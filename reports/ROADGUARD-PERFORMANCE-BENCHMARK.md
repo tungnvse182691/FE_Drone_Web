@@ -12,3 +12,9 @@
 
 - Functional Ready comparison: pending authenticated role samples.
 - Critical GET, bundle, CLS, long tasks and peak heap: pending focused runtime measurement.
+
+## UI-1 checkpoint
+
+- Shared token and shell changes are pushed separately.
+- Build still reports large chunks over 500 kB. This remains a PERF-0 observation.
+- Functional Ready, critical GET, bundle, CLS, long tasks and peak heap comparison for authenticated PM/Supervisor remain pending.

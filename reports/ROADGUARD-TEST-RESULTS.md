@@ -16,3 +16,12 @@
 - node --test tests/*.test.mjs: 31 passed, 0 failed
 - git diff --check: PASS
 - Live authenticated role regression: BLOCKED_ENV.
+
+## UI-1 checkpoint
+
+- Tokens and shell changed in commits 545c59c and 04f68a3.
+- Build mode ubuntu: PASS.
+- TypeScript noEmit: PASS before commit. A second noEmit process became unresponsive during the follow-up invocation and was stopped. The successful build also ran TypeScript compilation.
+- Node tests: 31 passed, 0 failed.
+- git diff --check: PASS.
+- Authenticated PM/Supervisor runtime: BLOCKED_ENV.
