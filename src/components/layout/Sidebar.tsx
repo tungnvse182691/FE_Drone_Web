@@ -211,7 +211,7 @@ export const Sidebar: React.FC = () => {
   }
 
   return (
-    <aside className="w-64 bg-white border-r border-[#E2E5E9] flex flex-col justify-between h-[calc(100vh-4rem)] sticky top-16 select-none shrink-0 shadow-2xs">
+    <aside className="w-56 bg-[#FEF5EF] border-r border-brand-border flex flex-col justify-between h-[calc(100vh-5rem)] sticky top-20 select-none shrink-0 shadow-2xs">
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5 custom-scrollbar">
         {/* Tiêu đề phân hệ */}
         <div className="px-3 py-1.5 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 flex items-center justify-between">
@@ -235,7 +235,7 @@ export const Sidebar: React.FC = () => {
                   return `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                     isMatch
                       ? isPM
-                        ? 'bg-amber-50 text-[#8C6D1F] border-l-4 border-[#C9A227] shadow-2xs'
+                        ? 'bg-[#FEE9D5] text-[#A94109] border-l-4 border-[#F47C20] shadow-2xs'
                         : 'bg-slate-100 text-slate-900 border-l-4 border-[#2D3748] shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                   }`
@@ -284,7 +284,7 @@ export const Sidebar: React.FC = () => {
                     className={`w-4 h-4 shrink-0 ${
                       hasActiveChild
                         ? isPM
-                          ? 'text-[#C9A227]'
+                          ? 'text-[#F47C20]'
                           : 'text-[#2D3748]'
                         : 'text-slate-400'
                     }`}
@@ -327,7 +327,7 @@ export const Sidebar: React.FC = () => {
                               `flex-1 flex items-center gap-2.5 pl-4 pr-2 py-2 rounded-lg text-xs transition-all relative ${
                                 isCustomActive
                                   ? isPM
-                                    ? 'bg-amber-50/90 text-amber-950 font-bold border-l-3 border-[#C9A227] shadow-2xs'
+                                    ? 'bg-[#FEE9D5] text-[#9B3D0A] font-bold border-l-3 border-[#F47C20] shadow-2xs'
                                     : 'bg-slate-100 text-slate-950 font-bold border-l-3 border-[#2D3748] shadow-2xs'
                                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium'
                               }`
@@ -371,13 +371,13 @@ export const Sidebar: React.FC = () => {
                                   to={child.path}
                                   className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[11px] transition-all ${
                                     isChildActive
-                                      ? 'bg-amber-100/80 text-[#8C6D1F] font-bold shadow-2xs'
+                                      ? 'bg-[#FEE9D5] text-[#A94109] font-bold shadow-2xs'
                                       : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50 font-medium'
                                   }`}
                                 >
                                   <span
                                     className={`w-1.5 h-1.5 rounded-full ${
-                                      isChildActive ? 'bg-[#C9A227]' : 'bg-slate-300'
+                                      isChildActive ? 'bg-[#F47C20]' : 'bg-slate-300'
                                     }`}
                                   />
                                   <span className="truncate">{child.label}</span>

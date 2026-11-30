@@ -10,7 +10,7 @@ export const PMLayout: React.FC = () => {
       <Header />
       <div className="flex flex-1 min-w-0">
         <Sidebar />
-        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-6 xl:p-8 max-w-7xl mx-auto w-full">
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-6 xl:p-8 mx-auto w-full">
           <div key={pathname} className="rg-page-enter">
             <Suspense fallback={<p role="status" className="p-4 text-xs text-slate-600">Đang tải trang…</p>}>
               <Outlet />

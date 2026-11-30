@@ -34,7 +34,7 @@ export const Header: React.FC = () => {
 
   return (
     <>
-      <header className="h-16 bg-white border-b border-brand-border px-6 flex items-center justify-between sticky top-0 z-50 shadow-xs">
+      <header className="h-20 bg-white border-b border-brand-border px-6 flex items-center justify-between sticky top-0 z-50 shadow-xs">
         <div className="flex items-center gap-3.5">
           {/* Logo Xe Bồn Cơ Giới Hoàng Hải */}
           <img
@@ -87,7 +87,7 @@ export const Header: React.FC = () => {
                       className="w-9 h-9 rounded-full object-cover ring-2 ring-brand-gold/30 group-hover:ring-brand-gold transition-all"
                     />
                   ) : (
-                    <div className="w-9 h-9 rounded-full bg-[#C9A227]/20 border border-[#C9A227] text-[#8C6D15] font-bold text-xs flex items-center justify-center ring-2 ring-brand-gold/30 group-hover:ring-brand-gold transition-all font-mono">
+                    <div className="w-9 h-9 rounded-full bg-[#FEE9D5] border border-[#E9A77E] text-[#A94109] font-bold text-xs flex items-center justify-center ring-2 ring-brand-gold/30 group-hover:ring-brand-gold transition-all font-mono">
                       {initials}
                     </div>
                   )}
