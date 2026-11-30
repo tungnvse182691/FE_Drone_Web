@@ -62,14 +62,14 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           <nav aria-label="Breadcrumb" className="flex flex-wrap min-w-0 items-center gap-1.5 text-slate-500 font-medium">
             <button
               onClick={() => navigate(`${basePath}/dashboard`)}
-              className="hover:text-brand-gold transition-colors cursor-pointer"
+              className="hover:text-[#A94109] transition-colors cursor-pointer"
             >
               Trang chủ
             </button>
             <Icon name="chevron_right" size={14} className="text-slate-400" />
             <button
               onClick={() => navigate(`${basePath}/projects`)}
-              className="hover:text-brand-gold transition-colors cursor-pointer"
+              className="hover:text-[#A94109] transition-colors cursor-pointer"
             >
               Dự án
             </button>
@@ -120,7 +120,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           <span className="hidden lg:inline text-slate-300">|</span>
 
           {/* Dropdown chọn dự án PM phụ trách */}
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 bg-amber-50/80 border border-amber-200/90 px-2.5 py-1 rounded-xl shadow-2xs">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 bg-[#FFF3E9] border border-[#E9A77E] px-2.5 py-1 rounded-xl shadow-2xs">
             <Icon name="domain" size={14} className="text-brand-gold shrink-0" />
             <span className="text-[11px] font-semibold text-slate-600">Dự án phụ trách:</span>
             <select
@@ -203,7 +203,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
                 ? 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
                 : alignmentStatus === 'PENDING_APPROVAL'
                 ? 'bg-blue-50 text-blue-700 border border-blue-200 cursor-not-allowed'
-                : 'bg-brand-gold hover:bg-[#B38E1F] text-white shadow-xs cursor-pointer'
+                : 'bg-[#C44D0A] hover:bg-[#A83E08] text-white shadow-xs cursor-pointer'
             }`}
             type="button"
           >
@@ -236,7 +236,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
                 ? 'bg-emerald-600 text-white opacity-90 cursor-default'
                 : commandBusy || !!confirmDisabledReason
                 ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-                : 'bg-brand-gold hover:bg-[#B38E1F] text-white cursor-pointer active:scale-98'
+                : 'bg-[#C44D0A] hover:bg-[#A83E08] text-white cursor-pointer active:scale-98'
             }`}
             type="button"
           >

@@ -135,7 +135,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
     <div className="xl:col-span-4 flex flex-col gap-3">
       <div className="bg-white rounded-xl p-4 shadow-2xs border border-brand-border flex flex-col gap-3">
         {/* Tabs: Segments vs Road Width Profile vs Slabs */}
-        <div className="flex items-center bg-slate-100 p-1 rounded-lg gap-1">
+        <div className="flex items-center bg-[#FEFDFC] border border-brand-border p-1 rounded-lg gap-1">
           <button
             type="button"
             onClick={() => onSetRightTab('SEGMENTS')}
@@ -145,9 +145,9 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
                 : 'text-slate-500 hover:text-brand-dark'
             }`}
           >
-            <SplitSquareVertical className="w-3.5 h-3.5 text-brand-gold" />
+            <SplitSquareVertical className="w-3.5 h-3.5 text-[#F47C20]" />
             <span className="truncate">Phân đoạn</span>
-            <span className="text-white text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-brand-gold">
+            <span className="text-white text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-[#F47C20]">
               {segmentCount ?? segmentCountMessage}
             </span>
           </button>
@@ -160,7 +160,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
                 : 'text-slate-500 hover:text-brand-dark'
             }`}
           >
-            <Sliders className="w-3.5 h-3.5 text-brand-gold" />
+            <Sliders className="w-3.5 h-3.5 text-[#F47C20]" />
             <span className="truncate">Bề rộng (m)</span>
           </button>
           <button
@@ -172,7 +172,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
                 : 'text-slate-500 hover:text-brand-dark'
             }`}
           >
-            <Grid className="w-3.5 h-3.5 text-brand-gold" />
+            <Grid className="w-3.5 h-3.5 text-[#F47C20]" />
             <span className="truncate">Tấm & Khe</span>
           </button>
         </div>
