@@ -140,7 +140,7 @@ export const OfflineCoordination: React.FC = () => {
 
   return (
     <div className="space-y-4" data-testid="offline-coordination">
-      <PanelShell icon="sync_alt" title="Điều phối ngoại tuyến" subtitle="Đọc thiết bị, gói và cấp quyền bàn giao theo dự án; thu hồi theo quyền. Đồng bộ/ký/nhập-xuất gói do ứng dụng di động thực hiện, web không có API xung đột.">
+      <PanelShell icon="sync_alt" title="Điều phối ngoại tuyến" subtitle="Đọc nguồn ngoại tuyến theo dự án và quyền hiện tại.">
         <div className="flex flex-wrap items-end gap-2">
           <select aria-label="Dự án" className="rg-field !w-auto" value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={!projects?.length}>
             {(projects || []).map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
@@ -158,7 +158,7 @@ export const OfflineCoordination: React.FC = () => {
             {rows.map((r) => {
               const eff = grantEffect(r), dev = deviceState(r)
               return (
-                <li key={r.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 ${selected?.id === r.id ? 'border-brand-navy bg-brand-surfaceAlt' : 'border-brand-border bg-white'}`}>
+                <li key={r.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-3 ${selected?.id === r.id ? 'border-[#E9A77E] bg-[#FFF3E9]' : 'border-brand-border bg-white'}`}>
                   <span className="font-mono text-xs font-semibold">{short(r.id)}</span>
                   {kind === 'devices' && <span className="text-xs text-slate-600">Thiết bị {short(r.deviceId)} · vai trò {String(r.role || '—')} · rev {String(r.revision ?? '—')}{r.actorId === actorId ? ' · của bạn' : ''}</span>}
                   {kind === 'packages' && <span className="text-xs text-slate-600">Nguồn: thiết bị {short(r.sourceDeviceRegistrationId)} · lô {short(r.sourceBatchId)}</span>}
