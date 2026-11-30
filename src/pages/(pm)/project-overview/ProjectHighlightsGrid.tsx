@@ -23,8 +23,8 @@ export const ProjectHighlightsGrid: React.FC<ProjectHighlightsGridProps> = ({
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-5 font-body">
       {/* Card 1: Thời hạn bảo hành (#C9A227 Gold) */}
-      <div className="relative bg-white border-[1.5px] border-[#C9A227]/30 rounded-[20px] p-5 shadow-2xs overflow-hidden flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(201,162,39,0.15)] bg-gradient-to-b from-[#C9A227]/[0.03] via-white/50 to-white">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#C9A227] to-amber-200" />
+      <div className="relative bg-white border-[1.5px] border-[#C9A227]/30 rounded-[20px] p-5 shadow-2xs overflow-hidden flex flex-col justify-between gap-4 transition-shadow duration-150 hover:shadow-md ">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-[#F47C20]" />
         <div className="flex items-start justify-between">
           <div className="flex flex-col">
             <div className="flex items-center gap-2 mb-1">
@@ -58,8 +58,8 @@ export const ProjectHighlightsGrid: React.FC<ProjectHighlightsGridProps> = ({
       </div>
 
       {/* Card 2: Tuyến Chính & Tuyến Phụ (#1E40AF Blue) */}
-      <div className="relative bg-white border-[1.5px] border-[#1E40AF]/25 rounded-[20px] p-5 shadow-2xs overflow-hidden flex flex-col justify-between gap-3 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(30,64,175,0.15)] bg-gradient-to-b from-[#1E40AF]/[0.03] via-white/50 to-white">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1E40AF] to-blue-200" />
+      <div className="relative bg-white border-[1.5px] border-[#1E40AF]/25 rounded-[20px] p-5 shadow-2xs overflow-hidden flex flex-col justify-between gap-3 transition-shadow duration-150 hover:shadow-md ">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-[#7E9FC3]" />
         <div className="flex items-start justify-between">
           <div className="flex flex-col">
             <div className="flex items-center gap-2 mb-1">
@@ -91,8 +91,8 @@ export const ProjectHighlightsGrid: React.FC<ProjectHighlightsGridProps> = ({
       </div>
 
       {/* Card 3: Thống kê khiếm khuyết (#047857 Emerald / #B45309 Amber) */}
-      <div className="relative bg-white border-[1.5px] border-[#047857]/25 rounded-[20px] p-5 shadow-2xs overflow-hidden flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(4,120,87,0.15)] bg-gradient-to-b from-[#047857]/[0.03] via-white/50 to-white">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#047857] to-emerald-200" />
+      <div className="relative bg-white border-[1.5px] border-[#047857]/25 rounded-[20px] p-5 shadow-2xs overflow-hidden flex flex-col justify-between gap-4 transition-shadow duration-150 hover:shadow-md ">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-[#70A87C]" />
         <div className="flex items-start justify-between">
           <div className="flex flex-col">
             <div className="flex items-center gap-2 mb-1">

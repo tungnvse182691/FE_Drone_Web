@@ -60,8 +60,8 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
       </nav>
 
       {/* Main Header Card - Minimalism */}
-      <div className="relative bg-white border border-[#E2E5E9] rounded-[20px] p-6 shadow-2xs overflow-hidden flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#C9A227] via-[#1E40AF] to-slate-200" />
+      <div className="relative bg-white border border-brand-border rounded-xl p-6 shadow-2xs overflow-hidden flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-[#F47C20]" />
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-xl lg:text-2xl font-bold text-slate-900 tracking-tight font-headline">
@@ -212,7 +212,7 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
             <button
               onClick={() => onNavigate(`${basePath}/proposals`)}
               type="button"
-              className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-brand-gold hover:bg-brand-goldMuted text-white text-xs font-semibold transition-colors cursor-pointer"
+              className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-semibold transition-colors cursor-pointer"
             >
               <span>{isSupervisor ? 'Thẩm duyệt phương án sửa chữa' : 'Xem các đề xuất đã trình'}</span>
               <Icon name="arrow_forward" size={16} />
@@ -239,7 +239,7 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
             <button
               onClick={() => onNavigate(`${basePath}/projects/${project.id}/alignment`)}
               type="button"
-              className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#C9A227] hover:bg-[#B38E1E] text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+              className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
             >
               <Icon name="alt_route" size={16} />
               <span>Thiết lập tim tuyến</span>
@@ -276,7 +276,7 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
           <button
             onClick={() => onNavigate(`${basePath}/projects/${project.id}/alignment`)}
             type="button"
-            className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-brand-gold hover:bg-brand-goldMuted text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+            className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
           >
             <span>{isSupervisor ? 'Thẩm duyệt tim tuyến' : 'Xem chi tiết tim tuyến'}</span>
             <Icon name="arrow_forward" size={16} />
@@ -286,8 +286,8 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
       {submissionManaged && <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
         <p role="status">{submissionLoading ? 'Đang đọc hồ sơ tuyến từ máy chủ…' : submissionError || (submission?.status === 'CONFIRMED' ? 'Hình học đã xác nhận; phân đoạn do PM quản lý và công bố.' : submission?.status === 'REJECTED' ? `Đã từ chối — lượt ${submission.currentReview?.number}: ${submission.currentReview?.rejectionReason}` : submission?.status === 'SUBMITTED' ? 'Đã trình — chờ Giám sát xác nhận hình học.' : project.server_facts?.routes.length ? 'Chưa có hồ sơ trình; tim tuyến hiện hành vẫn được đọc từ server.' : 'Chưa có hồ sơ trình')}</p>
         {submissionError && <button type="button" onClick={onRetrySubmission} className="px-3 py-2 rounded-lg border border-slate-200">Thử lại hồ sơ tuyến</button>}
-        {submission && !submissionLoading && !submissionError && <button type="button" onClick={() => onNavigate(dossierPath)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#C9A227] hover:bg-[#B38E1E] text-white text-xs font-bold transition shadow-2xs cursor-pointer">Xem hồ sơ tuyến</button>}
-        {!submission && submissionReady && !isSupervisor && <button type="button" onClick={() => onNavigate(`${basePath}/projects/${project.id}/alignment`)} className="px-3 py-2 rounded-lg border border-[#C9A227] bg-[#C9A227] hover:bg-[#B38E1E] text-white font-semibold">Thiết lập tim tuyến</button>}
+        {submission && !submissionLoading && !submissionError && <button type="button" onClick={() => onNavigate(dossierPath)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-bold transition shadow-2xs cursor-pointer">Xem hồ sơ tuyến</button>}
+        {!submission && submissionReady && !isSupervisor && <button type="button" onClick={() => onNavigate(`${basePath}/projects/${project.id}/alignment`)} className="px-3 py-2 rounded-lg border border-[#C9A227] bg-[#C44D0A] hover:bg-[#A83E08] text-white font-semibold">Thiết lập tim tuyến</button>}
       </div>}
     </div>
   )
