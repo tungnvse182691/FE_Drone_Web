@@ -95,3 +95,8 @@
 
 - R08: IMPLEMENTED_UNVERIFIED. FIELD measurement workspace received Warm Minimalism table/toolbar/presentation cleanup, preserving task creation, submission, review, assignment, evidence and pagination handlers. Commit 0d9f89c pushed.
 - NEXT=R09
+
+## V2 queue progress
+
+- R09: IMPLEMENTED_UNVERIFIED. Offline coordination now uses concise source scope text and warm selected/detail presentation. Revoke/journal/receipt logic unchanged. Commit 1faf013 pushed.
+- NEXT=R10

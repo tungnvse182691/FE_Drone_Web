@@ -91,3 +91,8 @@
 
 - UI source checks: PASS. TypeScript/Vite/tests/diff-check pass.
 - Runtime FIELD mutation and cross-role regression still pending.
+
+## R09
+
+- UI source checks: PASS. TypeScript/Vite/tests/diff-check pass.
+- Runtime offline revoke/readback regression remains pending.
