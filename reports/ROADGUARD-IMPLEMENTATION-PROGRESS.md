@@ -128,3 +128,9 @@
 
 - R14: IMPLEMENTED_UNVERIFIED. Personnel and permissions header/table presentation switched to Warm Minimalism surfaces and responsive data density, with membership/account handlers and role guards unchanged. Commit 0ca516e pushed.
 - NEXT=R15
+
+## V2 queue progress
+
+- R14: IMPLEMENTED_UNVERIFIED. Personnel workspace commit 0ca516e pushed.
+- R15: IMPLEMENTED_UNVERIFIED. Notification center heading aligned to Warm Minimalism, metadata/scope/mark-read/ACK handlers unchanged. Commit d52abda pushed.
+- NEXT=R16

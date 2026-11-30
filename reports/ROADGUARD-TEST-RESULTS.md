@@ -121,3 +121,8 @@
 
 - Source checks: PASS. TypeScript/Vite/tests/diff-check pass.
 - Runtime Supervisor account management, membership and modal matrix remains pending.
+
+## R14/R15
+
+- Source checks: PASS. TypeScript/Vite/tests/diff-check pass.
+- Runtime account management, notification mark-read/ACK/scope regression remains pending.
