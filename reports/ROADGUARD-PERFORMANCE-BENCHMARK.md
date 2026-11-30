@@ -55,3 +55,8 @@
 
 - No additional read/perf optimization was justified by source audit. Intake list, matching and mutation flows retain existing service/guard behavior.
 - Runtime benchmark and visual screenshot matrix remain pending.
+
+## R08 benchmark
+
+- No separate performance optimization justified from this presentation-only change. FIELD readers retain scoped pagination/abort behavior.
+- Runtime benchmark remains pending.

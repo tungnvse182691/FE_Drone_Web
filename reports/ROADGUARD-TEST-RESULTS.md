@@ -86,3 +86,8 @@
 
 - UI source checks: PASS. TypeScript, Vite, tests and diff-check pass.
 - Runtime: authenticated PM/Supervisor sessions available, but complete matching/triage workflow regression and screenshot matrix are pending.
+
+## R08
+
+- UI source checks: PASS. TypeScript/Vite/tests/diff-check pass.
+- Runtime FIELD mutation and cross-role regression still pending.

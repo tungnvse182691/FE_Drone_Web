@@ -90,3 +90,8 @@
 - R07: IMPLEMENTED_UNVERIFIED. Intake workspace now uses a master list plus selected-case summary rail, compact Warm Minimalism filters and preserved report/triage/matching handlers. Commit eda4f24 pushed.
 - R06 remains IMPLEMENTED_UNVERIFIED with BE list projection blocker BE-R06-AI-LIST-PROJECTION.
 - NEXT=R08
+
+## V2 queue progress
+
+- R08: IMPLEMENTED_UNVERIFIED. FIELD measurement workspace received Warm Minimalism table/toolbar/presentation cleanup, preserving task creation, submission, review, assignment, evidence and pagination handlers. Commit 0d9f89c pushed.
+- NEXT=R09
