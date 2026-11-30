@@ -229,7 +229,7 @@ const NotificationInbox: React.FC = () => {
     <div className="space-y-5" data-testid="notifications-hub">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Trung tâm thông báo</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[#241D19]">Trung tâm thông báo</h1>
           {query.isSuccess && <p className="text-xs text-slate-500 mt-1">{unreadCount} chưa đọc / {notifications.length} thông báo đã tải</p>}
         </div>
         <div className="flex flex-wrap gap-2">
