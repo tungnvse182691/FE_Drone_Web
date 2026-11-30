@@ -76,3 +76,8 @@
 - R04 UI source checks: PASS. Runtime/full visual matrix: IMPLEMENTED_UNVERIFIED.
 - R05 UI source checks: PASS. Runtime map/geometry matrix: IMPLEMENTED_UNVERIFIED.
 - No new regression in 31 existing tests. TypeScript diagnostics, Vite build and diff-check pass for both groups.
+
+## R06
+
+- UI source checks: PASS. Vite/typecheck/tests/diff-check pass.
+- AI runtime telemetry: VERIFIED on BE 610d9f5. AI list/detail first-use performance: BLOCKED_BE because list response provides detectionId/type/confidence while bbox/frame/timestamp are read from candidate facts per detection. No candidate DTO workaround was introduced.

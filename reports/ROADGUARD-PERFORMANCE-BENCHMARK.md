@@ -45,3 +45,8 @@
 
 - No performance commit was justified from current source audit. Existing project/alignment reads require dedicated baseline and multi-sample measurement.
 - Status is PASS_NO_PERF_CHANGE for source-only performance review, pending authenticated runtime benchmark.
+
+## R06
+
+- UI workspace layout changed in commit ddaac19 and is pushed.
+- PERF-2A: BLOCKED_BE. Current list DTO does not expose all fields needed to render bbox/frame/timestamp, so removing candidate reads would lose required data. Required BE evidence is a list projection with bbox/frame/timestamp and source identity, or an approved summary contract.

@@ -79,3 +79,8 @@
 - R04: IMPLEMENTED_UNVERIFIED. Project catalog header, filters, cards, project overview header and highlights received Warm Minimalism/layout cleanup. Source guards/API/handlers untouched. Commit ce1f9a3 and d2c0b14 pushed. Project runtime regression still pending wider role/route sweep.
 - R05: IMPLEMENTED_UNVERIFIED. Alignment header/sidebar presentation refined, map/geometry workflows untouched. Commit 3beea24 pushed. Map resize, draft/publish and save guards still need runtime sweep.
 - NEXT=R06
+
+## V2 queue progress
+
+- R06: IMPLEMENTED_UNVERIFIED. AI review workspace now has explicit scope summary, main canvas/detection rail layout and board-03 presentation. Telemetry source remains separated from road-defect position. Existing list/detail reader still loads candidate facts per detection because current list DTO lacks bbox/frame/timestamp fields, so PERF-2A is BLOCKED_BE by contract evidence pending a list DTO with required fields.
+- NEXT=R07

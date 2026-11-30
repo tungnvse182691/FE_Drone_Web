@@ -26,3 +26,13 @@
 - BE-RETEST-04 notification metadata: RESOLVED_VERIFIED.
 - BE-RETEST-03 occurrence version: MISSING_TEST_FIXTURE. The selected plan response had no occurrences array. No mutation was sent.
 - TypeScript standalone runner: RESOLVED_VERIFIED with diagnostics mode. No dependency or tsconfig change made.
+
+## R06 blocker
+
+- ID: BE-R06-AI-LIST-PROJECTION
+- Classification: BE_MISSING_FIELD / BLOCKED_BE
+- Endpoint: GET /api/v1/projects/{projectId}/ai-jobs/{jobId}/detections
+- Current response fields observed in source contract: detectionId, typeCode, confidence, jobId, attemptId, pagination.
+- FE currently needs bbox, frameFileId, timestampMs, sourceVideoFileId, positionStatus and source identity to render existing review UI safely.
+- FE action: preserved candidate fact reads and redesigned presentation without fabricating fields.
+- BE action: provide an approved list projection or contract that carries the required display fields, preserving dataset/work/job/attempt identity.
