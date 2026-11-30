@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
 
 export interface ProposalStatsProps {
@@ -45,28 +45,20 @@ const KpiCard: React.FC<KpiCardProps> = ({
   onClick,
   cfg
 }) => {
-  const [isHovered, setIsHovered] = useState(false)
-
   return (
     <div
       onClick={onClick}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
       style={{
         border: `1.5px solid ${isActive ? cfg.activeBorder : cfg.border}`,
-        background: cfg.bgTint,
-        transform: isHovered ? 'translateY(-4px)' : 'translateY(0)',
-        boxShadow: isHovered
-          ? cfg.hoverShadow
-          : isActive
-          ? `0 0 0 2px ${cfg.halo}, 0 4px 12px rgba(0,0,0,0.04)`
-          : '0 1px 3px rgba(0,0,0,0.03)',
-        transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
+        background: '#FFFFFF',
+        transform: 'none',
+        boxShadow: isActive ? `0 0 0 2px ${cfg.halo}` : '0 1px 3px rgba(36,29,25,0.05)',
+        transition: 'box-shadow 0.14s ease-out, border-color 0.14s ease-out'
       }}
       className="rounded-[20px] overflow-hidden cursor-pointer flex flex-col justify-between relative"
     >
       {/* 4px top gradient line */}
-      <div className="h-1 w-full" style={{ background: cfg.gradient }} />
+      <div className="h-1 w-full" style={{ background: cfg.dot }} />
 
       <div className="p-4 sm:p-5 flex flex-col justify-between flex-1 gap-3">
         <div className="flex items-start justify-between gap-3">
