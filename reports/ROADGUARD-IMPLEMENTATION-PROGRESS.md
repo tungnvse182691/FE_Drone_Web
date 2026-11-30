@@ -48,3 +48,18 @@
 - Vite build: PASS. Node tests: 31 passed, 0 failed. git diff --check: PASS.
 - Authenticated PM/Supervisor runtime and dashboard metric timing remain BLOCKED_ENV.
 - UI-3B and UI-3C remain pending.
+
+## Backend revalidation 610d9f5
+
+- PM WebSession: GET /auth/web/session 200 before telemetry, telemetry, and session after. Correlations were captured in the runtime log without credentials.
+- Telemetry: GET /projects/{projectId}/ai-videos/{workId}/telemetry returned 200, EMBEDDED_SRT, positionMeaning DRONE_REFERENCE_NOT_GROUND_LOCATION, 192 intervals, and valid startMs/endMs/latitude/longitude fields. FE integration already uses cookie credentials and exact work/attempt/sourceVideo matching.
+- Notification metadata: PM and Supervisor list GET returned metadata with all eight nullable keys. FE NotificationHandoffHub reads eventCode, senderKind, projectId, taskId, taskProjectId, taskCode, datasetId and assessmentId through the existing mapping.
+- Occurrence version: selected GET survey plan returned no occurrences array with data. occurrence version/delayed-read/write remains MISSING_TEST_FIXTURE, not a Backend contract failure.
+- TypeScript runner: tsc --noEmit --diagnostics completed with exit 0 in 29.17 seconds using Node 22.16.0 and TypeScript 5.7.3. The prior hangs were process-runner contention, not a source error.
+
+## PERF-1 checkpoint
+
+- Commit: 7374003, pushed to origin/feature/roadguard-ui-performance.
+- Scoped survey project catalog read cache keyed by authEpoch/user/role with 30-second freshness and in-flight deduplication.
+- No API, permission, payload or mutation changes.
+- TypeScript diagnostics: PASS. Vite build: PASS. Node tests: 31 passed, 0 failed. diff-check: PASS.

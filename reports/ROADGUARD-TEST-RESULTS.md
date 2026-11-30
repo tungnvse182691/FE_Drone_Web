@@ -48,3 +48,17 @@
 - Node tests: 31 passed, 0 failed.
 - git diff --check: PASS.
 - Dashboard runtime screenshots and metric source checks require an authenticated role session.
+
+## Backend revalidation 610d9f5
+
+- Authenticated PM and Supervisor runtime: VERIFIED.
+- Telemetry: VERIFIED 200 EMBEDDED_SRT with 192 intervals and exact source identity.
+- Notification metadata: VERIFIED list response contains all eight nullable keys.
+- Occurrence version: MISSING_TEST_FIXTURE because selected plan had no occurrences.
+
+## PERF-1
+
+- TypeScript diagnostics: PASS, 29.17 seconds, Node 22.16.0, TypeScript 5.7.3.
+- Vite build: PASS.
+- Node tests: 31 passed, 0 failed.
+- git diff --check: PASS.

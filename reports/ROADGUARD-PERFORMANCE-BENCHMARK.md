@@ -23,3 +23,13 @@
 
 - No performance claim is made from calendar rendering.
 - Affected route requires authenticated runtime measurement for Functional Ready, critical GET, render and heap.
+
+## Backend revalidation 610d9f5
+
+- PM/Supervisor authenticated runtime is available.
+- Telemetry server response and notification metadata are healthy. The prior telemetry auth blocker is RESOLVED_VERIFIED.
+- Occurrence version benchmark is blocked by missing occurrences in the selected fixture.
+
+## PERF-1
+
+- Survey project catalog reads are scoped by session actor and role with a short freshness window. Runtime request counts still include a second catalog read when the auth epoch changes during bootstrap. This is retained as a separate revalidation path rather than treated as a duplicate within one stable session.
