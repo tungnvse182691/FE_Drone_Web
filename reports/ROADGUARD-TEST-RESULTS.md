@@ -111,3 +111,8 @@
 
 - Source checks: PASS. TypeScript/Vite/tests/diff-check pass.
 - Runtime dispatch, approval, acceptance and export regression remains pending.
+
+## R12/R13
+
+- Source checks: PASS. TypeScript/Vite/tests/diff-check pass.
+- Runtime acceptance/profile/password regression remains pending.

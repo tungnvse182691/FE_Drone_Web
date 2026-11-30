@@ -117,3 +117,9 @@
 - R11: IMPLEMENTED_UNVERIFIED. FastTrack header commit fe2e272 pushed.
 - R12: IMPLEMENTED_UNVERIFIED. Acceptance overview KPI presentation simplified with Warm Minimalism surfaces. Commit aa4eb2f pushed. Evidence closeout logic untouched.
 - NEXT=R13
+
+## V2 queue progress
+
+- R12: IMPLEMENTED_UNVERIFIED. Acceptance overview commit aa4eb2f pushed.
+- R13: IMPLEMENTED_UNVERIFIED. Profile workspace redesigned with warm hero/tabs while auth/password handlers remain unchanged. Commit 90821ee pushed.
+- NEXT=R14
