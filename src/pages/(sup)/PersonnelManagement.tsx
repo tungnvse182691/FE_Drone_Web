@@ -26,8 +26,8 @@ export const PersonnelManagement: React.FC = () => {
   return (
     <div className="flex flex-col gap-5 min-w-0 max-w-[1720px] mx-auto w-full pb-16 bg-slate-50/50">
       {/* Header trang Quản lý nhân sự */}
-      <div className="flex flex-col gap-3 bg-white border-[1.5px] border-[#E2E5E9] p-5 rounded-[20px] shadow-2xs relative overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#C9A227] via-[#1E40AF] to-slate-200" />
+      <div className="flex flex-col gap-3 bg-white border border-brand-border p-6 rounded-xl shadow-2xs relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-[#F47C20]" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <nav className="flex items-center gap-2 text-xs text-slate-500 font-medium">
             <span className="hover:text-slate-800 transition-colors cursor-pointer">
@@ -61,7 +61,7 @@ export const PersonnelManagement: React.FC = () => {
                   p.setAddPersonnelTab('ASSIGN')
                   p.setShowAddPersonnelModal(true)
                 }}
-                className="px-3.5 py-2 rounded-[10px] bg-[#C9A227] hover:bg-[#B38E1F] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer border border-[#B38E1F]"
+                className="px-3.5 py-2 rounded-[10px] bg-[#C44D0A] hover:bg-[#A83E08] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer border border-[#B38E1F]"
               >
                 <span className="material-symbols-outlined text-[16px] text-white">swap_horiz</span>
                 <span>Điều chuyển & Bàn giao dự án</span>
@@ -72,7 +72,7 @@ export const PersonnelManagement: React.FC = () => {
                   p.setAddPersonnelTab('NEW')
                   p.setShowAddPersonnelModal(true)
                 }}
-                className="px-3.5 py-2 rounded-[10px] bg-[#C9A227] hover:bg-[#B38E1F] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer border border-[#B38E1F]"
+                className="px-3.5 py-2 rounded-[10px] bg-[#C44D0A] hover:bg-[#A83E08] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer border border-[#B38E1F]"
               >
                 <span className="material-symbols-outlined text-[16px] text-white">mail</span>
                 <span>+ Gửi lời mời nhân sự mới</span>
