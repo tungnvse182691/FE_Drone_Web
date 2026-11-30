@@ -1,0 +1,196 @@
+TAP version 13
+# Subtest: PM sends verified project file IDs and exact lifecycle headers, then reads the new declaration
+ok 1 - PM sends verified project file IDs and exact lifecycle headers, then reads the new declaration
+  ---
+  duration_ms: 4.21
+  type: 'test'
+  ...
+# Subtest: Supervisor uses a same-project declaration action ID, with no extra evidence required
+ok 2 - Supervisor uses a same-project declaration action ID, with no extra evidence required
+  ---
+  duration_ms: 1.5314
+  type: 'test'
+  ...
+# Subtest: missing ETag, missing evidence or an unlisted file blocks the command
+ok 3 - missing ETag, missing evidence or an unlisted file blocks the command
+  ---
+  duration_ms: 0.8693
+  type: 'test'
+  ...
+# Subtest: ambiguous POST retries use the same headers and body; known receipt retries only GET
+ok 4 - ambiguous POST retries use the same headers and body; known receipt retries only GET
+  ---
+  duration_ms: 1.0332
+  type: 'test'
+  ...
+# Subtest: coverage supplies only explicit fileId values from verified project file sources
+ok 5 - coverage supplies only explicit fileId values from verified project file sources
+  ---
+  duration_ms: 0.8553
+  type: 'test'
+  ...
+# Subtest: closure posts only verified target, reason and optional empty evidence using the lifecycle ETag
+ok 6 - closure posts only verified target, reason and optional empty evidence using the lifecycle ETag
+  ---
+  duration_ms: 8.1429
+  type: 'test'
+  ...
+# Subtest: no write for a mandatory obligation, mismatched source, or wrong role
+ok 7 - no write for a mandatory obligation, mismatched source, or wrong role
+  ---
+  duration_ms: 2.3312
+  type: 'test'
+  ...
+# Subtest: after a receipt, retry only reads the exact closure action
+ok 8 - after a receipt, retry only reads the exact closure action
+  ---
+  duration_ms: 1.8171
+  type: 'test'
+  ...
+# Subtest: a first-attempt concurrency rejection clears the intent for a new review
+ok 9 - a first-attempt concurrency rejection clears the intent for a new review
+  ---
+  duration_ms: 0.7983
+  type: 'test'
+  ...
+# Subtest: retry after a lost response reuses the original body and write headers
+ok 10 - retry after a lost response reuses the original body and write headers
+  ---
+  duration_ms: 1.7409
+  type: 'test'
+  ...
+# Subtest: a different lifecycle revision must be reviewed before sending a new closure
+ok 11 - a different lifecycle revision must be reviewed before sending a new closure
+  ---
+  duration_ms: 1.0262
+  type: 'test'
+  ...
+# Subtest: PM reads recurrence receipts only for the same project and either exact defect ID
+ok 12 - PM reads recurrence receipts only for the same project and either exact defect ID
+  ---
+  duration_ms: 1.1506
+  type: 'test'
+  ...
+# Subtest: only the exact effective confirmed decision of the same repair item and obligation is offered
+ok 13 - only the exact effective confirmed decision of the same repair item and obligation is offered
+  ---
+  duration_ms: 4.6331
+  type: 'test'
+  ...
+# Subtest: readback requires the exact predecessor, new defect and effective decision
+ok 14 - readback requires the exact predecessor, new defect and effective decision
+  ---
+  duration_ms: 0.4742
+  type: 'test'
+  ...
+# Subtest: Fast Track does not submit the survey task ID as the FIELD survey reference
+ok 15 - Fast Track does not submit the survey task ID as the FIELD survey reference
+  ---
+  duration_ms: 26.4576
+  type: 'test'
+  ...
+# Subtest: BE frame verifies explicit null pins, never an inferred segment
+ok 16 - BE frame verifies explicit null pins, never an inferred segment
+  ---
+  duration_ms: 6.8573
+  type: 'test'
+  ...
+# Subtest: require exact detection, evidence frame and processing job
+ok 17 - require exact detection, evidence frame and processing job
+  ---
+  duration_ms: 1.0902
+  type: 'test'
+  ...
+# Subtest: FT95 discovery preserves dataset/work/job/detection identities and follows offset pagination
+ok 18 - FT95 discovery preserves dataset/work/job/detection identities and follows offset pagination
+  ---
+  duration_ms: 3.6735
+  type: 'test'
+  ...
+# Subtest: cookie 401 is propagated and a different dataset scope fails before work discovery
+ok 19 - cookie 401 is propagated and a different dataset scope fails before work discovery
+  ---
+  duration_ms: 1.1005
+  type: 'test'
+  ...
+# Subtest: issue uses lifecycle obligation/hash and exact quoted source ETag; readback requires the new action
+ok 20 - issue uses lifecycle obligation/hash and exact quoted source ETag; readback requires the new action
+  ---
+  duration_ms: 4.9431
+  type: 'test'
+  ...
+# Subtest: accept uses the incoming action on the receiving project; responsibility is required in the receipt
+ok 21 - accept uses the incoming action on the receiving project; responsibility is required in the receipt
+  ---
+  duration_ms: 1.1766
+  type: 'test'
+  ...
+# Subtest: missing, weak or mismatched lifecycle ETag fails closed
+ok 22 - missing, weak or mismatched lifecycle ETag fails closed
+  ---
+  duration_ms: 0.6008
+  type: 'test'
+  ...
+# Subtest: only active plans expose postpone
+ok 23 - only active plans expose postpone
+  ---
+  duration_ms: 1.1428
+  type: 'test'
+  ...
+# Subtest: task transitions use server states, not merely not-cancelled
+ok 24 - task transitions use server states, not merely not-cancelled
+  ---
+  duration_ms: 2.4607
+  type: 'test'
+  ...
+# Subtest: AI run uses the exact geometry-package ETag for selected dataset scope
+ok 25 - AI run uses the exact geometry-package ETag for selected dataset scope
+  ---
+  duration_ms: 4.3856
+  type: 'test'
+  ...
+# Subtest: missing ETag or mismatched geometry scope prevents AI run submission
+ok 26 - missing ETag or mismatched geometry scope prevents AI run submission
+  ---
+  duration_ms: 1.2615
+  type: 'test'
+  ...
+# Subtest: Web PM verifies the committed AI decision after candidate source validation
+ok 27 - Web PM verifies the committed AI decision after candidate source validation
+  ---
+  duration_ms: 3.8775
+  type: 'test'
+  ...
+# Subtest: a mismatched target is not accepted, and a known receipt is retried without another POST
+ok 28 - a mismatched target is not accepted, and a known receipt is retried without another POST
+  ---
+  duration_ms: 1.3538
+  type: 'test'
+  ...
+# Subtest: recurrence is submitted atomically and a failed lifecycle readback does not repeat POST
+ok 29 - recurrence is submitted atomically and a failed lifecycle readback does not repeat POST
+  ---
+  duration_ms: 0.9828
+  type: 'test'
+  ...
+# Subtest: FT95 KEEP_NEW derives route from candidate facts and blocks stale snapshots before POST
+ok 30 - FT95 KEEP_NEW derives route from candidate facts and blocks stale snapshots before POST
+  ---
+  duration_ms: 0.6282
+  type: 'test'
+  ...
+# Subtest: FT95 REJECT reads its receipt without creating a defect
+ok 31 - FT95 REJECT reads its receipt without creating a defect
+  ---
+  duration_ms: 0.359
+  type: 'test'
+  ...
+1..31
+# tests 31
+# suites 0
+# pass 31
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 338.7857
