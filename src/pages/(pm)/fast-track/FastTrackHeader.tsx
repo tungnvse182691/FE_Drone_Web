@@ -28,7 +28,7 @@ export const FastTrackHeader: React.FC<FastTrackHeaderProps> = ({
           <Icon name="chevron_right" size={14} className="text-slate-400" />
           <span className="hover:text-brand-gold cursor-pointer transition-colors">Quản lý tuyến</span>
           <Icon name="chevron_right" size={14} className="text-slate-400" />
-          <span className="text-[#C9A227] font-semibold">Chính sách &amp; Điều phối xử lý nhanh</span>
+          <span className="text-[#A94109] font-semibold">Chính sách &amp; Điều phối xử lý nhanh</span>
         </nav>
 
         <div className="flex items-center gap-2.5 pt-0.5">
@@ -51,7 +51,7 @@ export const FastTrackHeader: React.FC<FastTrackHeaderProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white text-slate-700 text-xs font-semibold rounded-xl shadow-xs hover:bg-slate-50 border border-slate-200 cursor-pointer transition-colors"
             title="Lập dự thảo hoặc điều chỉnh chính sách xử lý nhanh"
           >
-            <Icon name="tune" size={16} className="text-[#C9A227]" />
+            <Icon name="tune" size={16} className="text-[#F47C20]" />
             <span>Điều chỉnh chính sách</span>
           </button>
         )}
@@ -60,7 +60,7 @@ export const FastTrackHeader: React.FC<FastTrackHeaderProps> = ({
           <button
             onClick={onScrollToDispatch}
             type="button"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#C9A227] hover:bg-[#B38E1F] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer transition-colors"
           >
             <Icon name="send" size={16} />
             <span>Tạo lệnh giao việc</span>
