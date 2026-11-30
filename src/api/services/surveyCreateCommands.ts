@@ -1,4 +1,3 @@
-import { readWarrantyScheduleSupport, surveyScheduleUnavailable } from './surveyWarrantySchedule'
 import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -64,9 +63,6 @@ export const surveyCreateCommands = {
     running.add(journal);const save=()=>sessionStorage.setItem(journal,JSON.stringify(c))
     const detail=async(id:string,kind:'PLAN'|'TASK')=>{const d=await surveyPlanningService.detail(projectId,id,kind);active();if(!same(d.scope,c!.input.scope))throw new Error('GET scope không khớp yêu cầu đã lưu.');if(kind==='TASK'&&d.operatorId!==c!.input.operatorId)throw new Error('GET Operator không khớp lệnh giao việc.');return d}
     try{
-      if(!persisted && (c.input.warrantyId || c.input.recurrence) && !await readWarrantyScheduleSupport()) {
-        throw new Error(surveyScheduleUnavailable)
-      }
       if(!this.pending(projectId)){
         if(!(await surveyPlanningService.operators(projectId)).some(o=>o.id===c!.input.operatorId))throw new Error('Operator không còn hiệu lực trong dự án.')
         const projects=await surveyPlanningService.projects(),project=projects.find(p=>p.projectId===projectId);if(!project)throw new Error('Dự án không thuộc phiên PM.');

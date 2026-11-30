@@ -6,6 +6,7 @@ import { aiApiErrorText } from './aiRunDetailService'
 import { useAuthStore } from '../../store/authStore'
 import { ProjectRouteConfig, AvailablePilot } from '../../pages/(pm)/create-survey/types'
 import { AIDetectionItem } from '../../pages/(pm)/drone-review/types'
+import type { DroneTelemetry } from '../../pages/(pm)/drone-review/droneTelemetry'
 
 export type { ProjectRouteConfig, AvailablePilot, AIDetectionItem }
 
@@ -328,6 +329,7 @@ async function buildDetectionItem(
     runId,
     workId: candFacts.mode === 'REAL' ? candFacts.runId : undefined,
     jobId: candFacts.jobId,
+    attemptId: candFacts.mode === 'REAL' ? candFacts.attemptId : undefined,
     datasetVersionId: candFacts.datasetVersionId,
     modelVersionId: candFacts.modelVersionId,
     fixtureVersion: candFacts.fixtureVersion,
@@ -572,6 +574,14 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
       if (!data.hasMore) return rows
       if (data.items.length !== 50) throw new Error('Phân trang phát hiện AI không tiến triển đúng giới hạn.')
     }
+  },
+
+  async getDroneTelemetry(projectId: string, workId: string, signal?: AbortSignal): Promise<DroneTelemetry> {
+    const { data } = await apiClient.get<DroneTelemetry>(
+      `/projects/${encodeURIComponent(projectId)}/ai-videos/${encodeURIComponent(workId)}/telemetry`,
+      { signal, withCredentials: true },
+    )
+    return data
   },
 
   /** Chi tiết ứng viên chỉ cần project/detection, không yêu cầu job/work hoặc Defect đã tạo. */

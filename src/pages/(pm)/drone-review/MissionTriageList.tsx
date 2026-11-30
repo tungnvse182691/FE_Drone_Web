@@ -6,6 +6,9 @@ import { Icon } from '../../../components/ui/Icon'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { AIDetectionItem } from './types'
+import type { DroneGps } from './droneTelemetry'
+import { DetectionFrame } from './DetectionFrame'
+import { DetectionFrameDialog } from './DetectionFrameDialog'
 
 export interface MissionTriageListProps {
   surveyRange?: string
@@ -30,6 +33,9 @@ export interface MissionTriageListProps {
   reviewProgressPercent: number
   showToast: (msg: string) => void
   isBaselineLocked?: boolean
+  droneGps?: (item: AIDetectionItem) => DroneGps
+  onRetryGps: () => void
+  detectionScope: string
 }
 
 export const MissionTriageList: React.FC<MissionTriageListProps> = ({
@@ -47,9 +53,13 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
   reviewProgressPercent,
   showToast: _showToast,
   surveyRange,
-  isBaselineLocked = false
+  isBaselineLocked = false,
+  droneGps, onRetryGps, detectionScope,
 }) => {
   const { user } = useAuthStore()
+  const [opened, setOpened] = React.useState<{ scope: string; id: string } | null>(null)
+  const popupItem = opened?.scope === detectionScope && droneGps
+    ? detections.find(item => item.id === opened.id) : undefined
   const location = useLocation()
   const basePath = user?.role === RoleCode.SUPERVISOR ? '/sup' : '/pm'
 
@@ -147,6 +157,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
             const viTypeLabel = item.type || 'Vết nứt mặt đường'
             const severityLabel =
               item.severityLevel || (item.confidence >= 85 ? 'Nghiêm trọng' : 'Trung bình')
+            const gps = droneGps?.(item)
 
             return (
               <div
@@ -265,6 +276,19 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                 )}
 
                 {/* TẦNG 2: MÔ TẢ KỸ THUẬT */}
+                {gps && <div className="flex flex-wrap items-start gap-2 pl-2 text-xs">
+                  <button type="button" aria-label={`Mở ảnh phát hiện ${item.code}`} className="block max-w-full cursor-zoom-in text-left"
+                    onClick={event => { event.stopPropagation(); setOpened({ scope: detectionScope, id: item.id }) }}>
+                    <DetectionFrame key={`${item.frameFileId}:${item.frameFileVersion}`} item={item} thumbnail />
+                  </button>
+                  <div className="min-w-32 flex-1 space-y-1 break-words">
+                    <p className="font-semibold">{viTypeLabel} · {item.confidence}%</p>
+                    <p><strong>GPS drone</strong> · {gps.text}</p>
+                    {gps.retry && isSelected && <button type="button" className="underline"
+                      onClick={event => { event.stopPropagation(); onRetryGps() }}>Tải lại GPS</button>}
+                    {item.positionStatus === 'UNKNOWN' && <p>Chưa xác định vị trí hư hỏng trên mặt đường</p>}
+                  </div>
+                </div>}
                 <div className="pl-2">
                   <p
                     className={`text-xs font-normal leading-relaxed break-words ${
@@ -383,6 +407,8 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
           })
         )}
       </div>
+      {popupItem && droneGps && <DetectionFrameDialog key={popupItem.id} item={popupItem} gps={droneGps(popupItem)}
+        onRetry={onRetryGps} onClose={() => setOpened(null)} />}
 
       {/* Triage Audit Summary Footer */}
       <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col gap-2">

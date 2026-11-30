@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios'
 import { useAuthStore } from '../../store/authStore'
-import { readWarrantyScheduleSupport, surveyTimeAtVietnam } from './surveyWarrantySchedule'
+import { surveyTimeAtVietnam } from './surveyWarrantySchedule'
 import { apiClient } from '../client'
 import { surveyPlanningService, type SurveyScope } from './surveyPlanningService'
 import { canPostpone, taskActions } from '../../pages/(pm)/surveys/surveyActionAvailability'
@@ -117,7 +117,6 @@ export const surveyActions = {
             command = { intent, key: crypto.randomUUID(), path: '/survey-plans/' + actualPlan.id + '/postpone', version: actualPlan.version, body }
           } else {
             if (!directPath || !occurrence || !canMoveUnmaterializedOccurrence(occurrence)) throw new Error('Chưa có phiên bản hợp lệ của lượt để dời lịch.')
-            if (!await readWarrantyScheduleSupport(undefined, 'postponeOccurrence')) throw new Error('Chưa xác minh được bản máy chủ hỗ trợ dời lượt chưa giao.')
             command = { intent, key: crypto.randomUUID(), path: directPath, version: occurrence.version!, body }
           }
         } else {
@@ -180,9 +179,17 @@ export const surveyActions = {
       if (occurrenceId) {
         const fresh = await surveyPlanningService.detail(projectId, seriesId, 'PLAN')
         const linked = fresh.occurrences?.find(row => row.id === occurrenceId)
+        let assignedPlanId = confirmed.planId
+        if (!postpone && linked?.surveyPlanId && assignedPlanId === undefined) {
+          // The task summary carries planId. The task detail DTO may omit it.
+          const tasks = await surveyPlanningService.records(projectId, 'TASK')
+          const summary = tasks.find(task => task.id === confirmed.id && task.version === confirmed.version &&
+            task.operatorId === confirmed.operatorId)
+          assignedPlanId = summary?.planId
+        }
         if (!linked?.surveyPlanId || (postpone
           ? linked.surveyPlanId !== targetPlanId || Date.parse(linked.plannedStartAt) !== Date.parse(surveyTimeAtVietnam(input.plannedAt))
-          : confirmed.planId !== linked.surveyPlanId || linked.status.replace(/_/g, '').toUpperCase() !== 'INPROGRESS')) {
+          : assignedPlanId !== linked.surveyPlanId || linked.status.replace(/_/g, '').toUpperCase() !== 'INPROGRESS')) {
           throw new Error('GET chuỗi chưa xác nhận trạng thái của lượt khảo sát.')
         }
       }

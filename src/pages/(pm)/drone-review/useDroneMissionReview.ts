@@ -2,6 +2,8 @@ import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
 import { detectionLocation } from './detectionLocation'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
 import * as maplibregl from 'maplibre-gl'
 import { getMapLibreStyle } from '../../../utils/maplibre'
 import { fetchProjectGeo, geoErrorMessage, type ProjectGeo } from '../../../api/services/defectGeoService'
@@ -9,6 +11,8 @@ import { AIDetectionItem } from './types'
 import { surveyService } from '../../../api/services'
 import { AiDecisionSourceChanged } from '../../../api/services/surveyService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
+import { gpsAtDetection, type DroneGps } from './droneTelemetry'
+import { RoleCode } from '../../../types/enums'
 
 import type { SurveyMissionItem } from '../../../api/services'
 
@@ -21,6 +25,7 @@ export function useDroneMissionReview(
   const scopeRunId = runScope?.runId || ''
   const scopeDatasetId = runScope?.datasetId || ''
   const epoch = useAuthStore(state => state.authEpoch)
+  const actor = useAuthStore(state => state.user)
   const decisionScope = `${epoch}:${currentSurvey?.project_id}:${surveyId}:${scopeRunId}:${scopeDatasetId}:${runScope?.workId}:${runScope?.jobId}`
   const latestDecisionScope = useRef(decisionScope)
   latestDecisionScope.current = decisionScope
@@ -66,6 +71,7 @@ export function useDroneMissionReview(
   const [detections, setDetections] = useState<AIDetectionItem[]>([])
   const [isLoadingDetections, setIsLoadingDetections] = useState<boolean>(!!surveyId)
   const [detectionsError, setDetectionsError] = useState<string>('')
+  const [detectionReload, setDetectionReload] = useState(0)
 
   // Xóa kết quả cũ trước khi vẽ khi đổi nhiệm vụ/dataset/work/job.
   useLayoutEffect(() => {
@@ -81,7 +87,11 @@ export function useDroneMissionReview(
         }
       } catch (err) {
         console.error('Lỗi khi tải danh sách phát hiện AI:', err)
-        if (isMounted && decisionCurrent()) { setDetections([]); setDetectionsError('Không tải được danh sách phát hiện AI.') }
+        if (isMounted && decisionCurrent()) {
+          setDetections([])
+          setDetectionsError(isAxiosError(err) && err.response?.status === 409 && err.response.data?.code === 'result_not_ready'
+            ? 'Kết quả phân tích AI đang được chuẩn bị.' : 'Không tải được danh sách phát hiện AI.')
+        }
       } finally {
         if (isMounted && decisionCurrent()) {
           setIsLoadingDetections(false)
@@ -92,7 +102,7 @@ export function useDroneMissionReview(
     return () => {
       isMounted = false
     }
-  }, [decisionScope, currentSurvey])
+  }, [decisionScope, currentSurvey, detectionReload])
 
   useEffect(() => {
     if (isLoadingDetections) return
@@ -355,9 +365,45 @@ const handleSelectDetection = (item: AIDetectionItem) => {
   }
 
   const selectedItem = detections.find((d) => d.id === selectedDetectionId)
+  const videoItem = selectedItem ?? detections[0]
+  const telemetryEnabled = actor?.role === RoleCode.PROJECT_MANAGER && !!currentSurvey &&
+    !!videoItem?.projectId && videoItem.projectId === currentSurvey.project_id &&
+    !!videoItem.workId && videoItem.workId === runScope?.workId && videoItem.jobId === runScope?.jobId &&
+    !!videoItem.attemptId && !!videoItem.sourceVideoFileId
+  const gps = useQuery({
+    queryKey: ['mission-drone-telemetry', actor?.id, decisionScope, videoItem?.attemptId, videoItem?.sourceVideoFileId],
+    enabled: telemetryEnabled,
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) => surveyService.getDroneTelemetry(videoItem!.projectId!, videoItem!.workId!, signal),
+  })
+  const droneGps = (item: AIDetectionItem): DroneGps => {
+    if (!telemetryEnabled || item.projectId !== videoItem?.projectId || item.workId !== videoItem.workId ||
+        item.jobId !== videoItem.jobId || item.attemptId !== videoItem.attemptId ||
+        item.sourceVideoFileId !== videoItem.sourceVideoFileId) return { text: 'Chưa có dữ liệu GPS cho video này.' }
+    if (gps.isFetching) return { text: 'Đang tải GPS drone…' }
+    if (gps.error) {
+      const response = isAxiosError(gps.error) ? gps.error.response : undefined
+      if (response?.status === 401) return { text: 'Không xác thực được phiên Web để đọc GPS drone.' }
+      if (response?.status === 403) return { text: 'Không có quyền xem GPS drone của dự án.' }
+      if (response?.status === 409 && response.data?.code === 'telemetry_source_not_ready') {
+        return { text: 'GPS drone đang được chuẩn bị.', retry: true }
+      }
+      if (response?.status === 409 && response.data?.code === 'telemetry_changed_retry_read') {
+        return { text: 'Nguồn GPS drone vừa thay đổi.', retry: true }
+      }
+      return { text: 'Không tải được GPS drone.', retry: true }
+    }
+    return gps.data ? gpsAtDetection(gps.data, item) : { text: 'Đang tải GPS drone…' }
+  }
 
   return {
     detectionsError,
+    reloadDetections: () => setDetectionReload(value => value + 1),
+    droneGps: actor?.role === RoleCode.PROJECT_MANAGER ? droneGps : undefined,
+    reloadDroneGps: () => { if (telemetryEnabled) void gps.refetch() },
+    detectionScope: JSON.stringify([actor?.id, decisionScope, videoItem?.attemptId, videoItem?.sourceVideoFileId]),
     selectionError,
     retryDetection,
     isAiOverlayVisible,

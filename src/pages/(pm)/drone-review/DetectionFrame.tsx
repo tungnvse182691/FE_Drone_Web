@@ -1,0 +1,51 @@
+import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { surveyService } from '../../../api/services/surveyService'
+import { useAuthStore } from '../../../store/authStore'
+import { detectionBoxStyle } from './droneTelemetry'
+import type { AIDetectionItem } from './types'
+
+export function DetectionFrame({ item, thumbnail = false }: { item: AIDetectionItem; thumbnail?: boolean }) {
+  const epoch = useAuthStore(state => state.authEpoch)
+  const container = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(false)
+  const [broken, setBroken] = useState(false)
+  useEffect(() => {
+    if (!thumbnail || visible) return
+    const target = container.current
+    if (!target) return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setVisible(true)
+    }, { rootMargin: '100px' })
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [thumbnail, visible])
+
+  const fileId = item.frameFileId
+  const frame = useQuery({
+    queryKey: ['ai-detection-frame', epoch, item.projectId, fileId, item.frameFileVersion],
+    enabled: !!fileId && (!thumbnail || visible),
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    queryFn: async () => {
+      const url = await surveyService.getFileContentUrl(fileId!)
+      if (!url) throw new Error('Không tải được ảnh khung hình.')
+      return url
+    },
+  })
+  const style = detectionBoxStyle(item.rawBbox)
+  return <div ref={container} className={thumbnail ? 'w-32 max-w-full' : 'flex justify-center'}>
+    {frame.data && !broken ? (
+      <div className="relative inline-block max-w-full overflow-hidden rounded-lg bg-slate-900">
+        <img src={frame.data} alt="Khung hình phát hiện AI"
+          className={thumbnail ? 'block h-auto w-full' : 'block h-auto max-h-[65dvh] max-w-full'}
+          onError={() => setBroken(true)} />
+        {style && <span aria-hidden="true" data-testid="detection-frame-box"
+          className="pointer-events-none absolute border-2" style={{ ...style, borderColor: item.bbox.borderColor }} />}
+      </div>
+    ) : <p className="grid min-h-20 place-items-center rounded-lg bg-slate-50 p-2 text-center text-xs text-slate-600">
+      {frame.isError || broken ? 'Không tải được ảnh khung hình.' : fileId ? 'Đang tải ảnh khung hình…' : 'Chưa có ảnh khung hình.'}
+    </p>}
+  </div>
+}

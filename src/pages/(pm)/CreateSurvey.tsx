@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { projectWarrantyService } from '../../api/services/projectWarrantyService'
-import { readWarrantyScheduleSupport, surveyScheduleIssue, surveyScheduleUnavailable, surveyTimeAtVietnam, surveyTimeInput, warrantyScheduleContains } from '../../api/services/surveyWarrantySchedule'
+import { surveyScheduleIssue, surveyTimeAtVietnam, surveyTimeInput, warrantyScheduleContains } from '../../api/services/surveyWarrantySchedule'
 import { surveyCreateCommands, type SurveyCreateInput } from '../../api/services/surveyCreateCommands'
 import { utm48NToWgs84 } from '../../api/services/alignmentService'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
@@ -18,7 +18,6 @@ const bandLabels: Record<SurveyScope['targetBand'], string> = {
   SURFACE: 'Mặt đường', LEFT_EDGE: 'Mép trái', RIGHT_EDGE: 'Mép phải',
 }
 const activePlanMessage = 'Đã có kế hoạch khảo sát đang hoạt động cùng tuyến và loại.'
-const scheduleUnavailableMessage = 'Máy chủ chưa xác nhận hỗ trợ lập lịch theo thời hạn bảo hành.'
 const createErrorLabels = new Map([
   ['survey_source_scope_invalid', 'Phạm vi khảo sát không còn hợp lệ. Hãy kiểm tra lại tuyến, bộ phân đoạn và dải khảo sát.'],
   ['survey_plan_state_conflict', 'Trạng thái hiện tại của kế hoạch chưa cho phép tạo nhiệm vụ.'],
@@ -161,22 +160,13 @@ export const CreateSurvey: React.FC = () => {
     queryFn: ({signal}) => projectWarrantyService.read(scheduleProject, signal),
     enabled: !!scheduleProject && surveyType === 'PERIODIC', retry:false,
   })
-  const capability = useQuery({
-    queryKey: ['survey-warranty-support', authEpoch],
-    queryFn: ({signal}) => readWarrantyScheduleSupport(signal),
-    enabled: !!scheduleProject && surveyType === 'PERIODIC', retry:false,
-  })
   const eligibleWarranties = (warrantyQuery.data?.warranties ?? []).filter(w =>
     ['ACTIVE', 'PLANNED'].includes((w.status ?? '').toUpperCase()) &&
     (w.scope === 'PROJECT' || w.scope === 'ROAD_SECTION' && w.roadSectionId === currentProject?.roadSectionId))
   const selectedWarranty = surveyType === 'PERIODIC' ? eligibleWarranties.find(w => warrantyChoice.route === currentProject?.id && w.warrantyId === warrantyChoice.id) : undefined
   const recurring = surveyType === 'PERIODIC' && frequency !== 'NONE'
-  const needsNewContract = recurring || !!selectedWarranty
   const windowStart = selectedWarranty?.warrantyStartDate, windowEnd = selectedWarranty?.warrantyEndDate
-  const scheduleBlock = needsNewContract && !capability.data
-    ? (capability.isFetching ? 'Đang kiểm tra hỗ trợ lập lịch bảo hành…'
-      : scheduleUnavailableMessage)
-    : recurring && !selectedWarranty ? 'Chọn hồ sơ bảo hành cho chu kỳ đã chọn.'
+  const scheduleBlock = recurring && !selectedWarranty ? 'Chọn hồ sơ bảo hành cho chu kỳ đã chọn.'
       : windowStart && windowEnd && date && !warrantyScheduleContains(windowStart, windowEnd, surveyTimeAtVietnam(date), 3600000)
         ? 'Toàn bộ lượt bay một giờ phải nằm trong thời hạn bảo hành đã chọn.'
         : windowStart && windowEnd && dueAt && !warrantyScheduleContains(windowStart, windowEnd, surveyTimeAtVietnam(dueAt), 0)
@@ -233,8 +223,7 @@ export const CreateSurvey: React.FC = () => {
       const activePlanConflict = status === 409 && error?.surveyPhase === 'PLAN' && code === 'survey_active_plan_conflict'
       setScheduleField(activePlanConflict || surveyType !== 'PERIODIC' && ['warrantyId', 'recurrence'].includes(scheduleField) ? '' : scheduleField)
       let message = scheduleIssue?.hint || createErrorLabels.get(code) ||
-        (error?.message === surveyScheduleUnavailable ? scheduleUnavailableMessage :
-          !sentScope && (conflictReason || scopeError) ? conflictReason || scopeError : fallback)
+        (!sentScope && (conflictReason || scopeError) ? conflictReason || scopeError : fallback)
 
       if (activePlanConflict) message = activePlanMessage
       if (activePlanConflict && data?.existingPlanId) {

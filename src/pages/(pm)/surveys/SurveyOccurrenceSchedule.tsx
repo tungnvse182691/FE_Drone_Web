@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { canMoveUnmaterializedOccurrence, canRescheduleSurvey, pendingSurveyOccurrence, surveyActions, SurveyOccurrenceRefreshRequired } from '../../../api/services/surveyActions'
 import { surveyPlanningService, surveyPlannedAtLabel, surveyStatusLabel, type SurveyRecord } from '../../../api/services/surveyPlanningService'
-import { readWarrantyScheduleSupport, surveyScheduleIssue, surveyTimeAtVietnam, warrantyScheduleContains } from '../../../api/services/surveyWarrantySchedule'
+import { surveyScheduleIssue, surveyTimeAtVietnam, warrantyScheduleContains } from '../../../api/services/surveyWarrantySchedule'
 import { projectWarrantyService } from '../../../api/services/projectWarrantyService'
 import { useToastStore } from '../../../store/toastStore'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
@@ -26,12 +26,6 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
   const guard = useSubmitGuard()
   const showToast = useToastStore(state => state.show)
   const epoch = useAuthStore(state => state.authEpoch)
-  const canCheckMove = editable && !!record.warrantyId && !!record.occurrences?.some(canMoveUnmaterializedOccurrence)
-  const occurrenceCapability = useQuery({
-    queryKey: ['survey-occurrence-postpone-support', epoch],
-    queryFn: ({ signal }) => readWarrantyScheduleSupport(signal, 'postponeOccurrence'),
-    enabled: canCheckMove, retry: false,
-  })
   const operators = useQuery({
     queryKey: ['survey-occurrence-operators', epoch, record.projectId],
     queryFn: () => surveyPlanningService.operators(record.projectId),
@@ -94,6 +88,8 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
   }
 
   if (!record.occurrences?.length) return null
+  const missingMoveVersion = editable && !!record.warrantyId && record.occurrences.some(row =>
+    row.surveyPlanId === null && row.status.toUpperCase() === 'SCHEDULED' && !canMoveUnmaterializedOccurrence(row))
   return <details className="rounded-xl border border-brand-border p-3 text-xs">
     <summary className="cursor-pointer font-semibold">Các lượt khảo sát{record.occurrenceCount != null && ' · ' + record.occurrenceCount}</summary>
     {record.firstPlannedAt && record.lastPlannedAt && <p>{surveyPlannedAtLabel(record.firstPlannedAt)} – {surveyPlannedAtLabel(record.lastPlannedAt)} (UTC+07:00)</p>}
@@ -107,7 +103,7 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
           <p>{surveyPlannedAtLabel(row.plannedStartAt)} – {surveyPlannedAtLabel(row.plannedEndAt)} · {label}</p>
           {editable && record.warrantyId && <div className="flex gap-2">
             {(pendingAssign || ['SCHEDULED','PLANNED'].includes(status)) && <button type="button" className="rg-btn" disabled={busy} onClick={() => select(row.id,'assign')}>{pendingAssign ? 'Đối chiếu lệnh giao' : 'Giao người điều khiển'}</button>}
-            {(pendingPostpone || (row.surveyPlanId ? canRescheduleSurvey(status) : canMoveUnmaterializedOccurrence(row))) && <button type="button" className="rg-btn" disabled={busy || !pendingPostpone && !row.surveyPlanId && !occurrenceCapability.data} onClick={() => select(row.id,'postpone')}>{pendingPostpone ? 'Đối chiếu dời lượt' : 'Dời lượt khảo sát'}</button>}
+            {(pendingPostpone || (row.surveyPlanId ? canRescheduleSurvey(status) : canMoveUnmaterializedOccurrence(row))) && <button type="button" className="rg-btn" disabled={busy} onClick={() => select(row.id,'postpone')}>{pendingPostpone ? 'Đối chiếu dời lượt' : 'Dời lượt khảo sát'}</button>}
           </div>}
           {selection?.id === row.id && <div className="space-y-2 mt-2">
             {selection.action === 'assign' ? <>
@@ -140,6 +136,6 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
         </li>
       })}
     </ul>
-    {canCheckMove && !occurrenceCapability.data && <p role="status">{occurrenceCapability.isFetching ? 'Đang xác minh hỗ trợ dời lượt…' : 'Chưa xác minh được bản máy chủ hỗ trợ dời lượt chưa giao.'}</p>}
+    {missingMoveVersion && <p role="status">Một số lượt chưa có phiên bản hợp lệ từ máy chủ để dời lịch.</p>}
   </details>
 }

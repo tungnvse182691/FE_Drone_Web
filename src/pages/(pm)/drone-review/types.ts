@@ -35,6 +35,7 @@ export interface AIDetectionItem {
   projectId?: string
   workId?: string
   jobId?: string
+  attemptId?: string
   runId?: string
   datasetVersionId?: string
   modelVersionId?: string

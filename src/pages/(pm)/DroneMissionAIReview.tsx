@@ -66,6 +66,10 @@ export const DroneMissionAIReview: React.FC = () => {
     handleRejectDetection,
     selectedItem,
     detectionsError,
+    reloadDetections,
+    droneGps,
+    reloadDroneGps,
+    detectionScope,
     selectionError,
     retryDetection
   } = useDroneMissionReview(id || '', currentSurvey, {
@@ -251,7 +255,10 @@ export const DroneMissionAIReview: React.FC = () => {
           <button type="button" onClick={() => setSearchParams({}, { replace: true })} className="text-xs font-semibold underline cursor-pointer whitespace-nowrap">Xem tất cả lần chạy của nhiệm vụ</button>
         </div>
       )}
-      {detectionsError && <div role="alert" className="rg-alert rg-alert-error"><p className="flex-1 min-w-0">Không tải được danh sách phát hiện AI.</p></div>}
+      {detectionsError && <div role="alert" className="rg-alert rg-alert-error">
+        <p className="flex-1 min-w-0">{detectionsError}</p>
+        {!isSupervisor && <button type="button" className="rg-btn" onClick={reloadDetections}>Tải lại phát hiện</button>}
+      </div>}
       {selectionError && <div role="alert" data-testid="ai-detection-not-found" className="rg-alert rg-alert-error"><p className="flex-1 min-w-0">{selectionError}</p></div>}
       {/* Breadcrumb, Topbar, Data Quality Assessment, AI Job Progress */}
       <MissionHeader
@@ -303,6 +310,9 @@ export const DroneMissionAIReview: React.FC = () => {
         {/* Right Column (40%): Triage List */}
         <MissionTriageList
           detections={detections}
+          droneGps={droneGps}
+          onRetryGps={reloadDroneGps}
+          detectionScope={detectionScope}
           selectedDetectionId={selectedDetectionId}
           onSelectDetection={handleSelectDetection}
           onRetryDetection={retryDetection}

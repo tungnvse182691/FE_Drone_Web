@@ -10,41 +10,6 @@ export function warrantyScheduleContains(start: string, end: string, at: string,
   return time >= Date.parse(start + 'T00:00:00+07:00') && (durationMs > 0 ? time + durationMs <= limit : time < limit)
 }
 
-// A published runtime schema establishes the request shape only. The API still decides eligibility.
-export async function readWarrantyScheduleSupport(signal?: AbortSignal, operation: 'schedule' | 'postponeOccurrence' = 'schedule'): Promise<boolean> {
-  try {
-    const swagger = import.meta.env.MODE === 'ubuntu'
-      ? 'https://roadguardsystem.tail79aea8.ts.net/swagger/v1/swagger.json'
-      : '/api/swagger/v1/swagger.json'
-    const response = await fetch(swagger, {
-      signal, cache: 'no-store', credentials: 'omit', headers: { Accept: 'application/json' },
-    })
-    if (!response.ok || !response.headers.get('content-type')?.includes('json')) return false
-    const spec = await response.json()
-    if (typeof spec?.openapi !== 'string') return false
-    const properties = (path: string) => {
-      const schema = spec.paths?.[path]?.post?.requestBody?.content?.['application/json']?.schema
-      const prefix = '#/components/schemas/'
-      return typeof schema?.$ref === 'string' && schema.$ref.startsWith(prefix)
-        ? spec.components?.schemas?.[schema.$ref.slice(prefix.length)]?.properties : schema?.properties
-    }
-    const plan = properties('/api/v1/projects/{projectId}/survey-plans')
-    const task = properties('/api/v1/projects/{projectId}/survey-tasks')
-    const move = properties('/api/v1/survey-plans/{planId}/postpone')
-    if (operation === 'postponeOccurrence') {
-      const occurrenceMove = properties('/api/v1/survey-plans/{planId}/occurrences/{occurrenceId}/postpone')
-      return !!(occurrenceMove?.plannedAt && occurrenceMove?.reason &&
-        spec.components?.schemas?.SurveyPlanOccurrenceDto?.properties?.version)
-    }
-    return !!(plan?.warrantyId && plan?.recurrence && task?.planId && task?.occurrenceId && move?.plannedAt)
-  } catch (error) {
-    if (signal?.aborted) throw error
-    return false
-  }
-}
-
-export const surveyScheduleUnavailable = 'Chưa xác minh được contract lập lịch bảo hành của Backend đang kết nối. Cần bản OpenAPI của runtime có các trường tạo chu kỳ, giao và dời lượt. Yêu cầu mới chưa được gửi.'
-
 const scheduleErrors: Record<string, string> = {
   project_dates_invalid: 'Ngày kết thúc dự án phải từ ngày bắt đầu trở đi.',
   warranty_dates_invalid: 'Kiểm tra ngày bắt đầu, ngày bàn giao và ngày hết bảo hành.',
