@@ -123,3 +123,8 @@
 - R12: IMPLEMENTED_UNVERIFIED. Acceptance overview commit aa4eb2f pushed.
 - R13: IMPLEMENTED_UNVERIFIED. Profile workspace redesigned with warm hero/tabs while auth/password handlers remain unchanged. Commit 90821ee pushed.
 - NEXT=R14
+
+## V2 queue progress
+
+- R14: IMPLEMENTED_UNVERIFIED. Personnel and permissions header/table presentation switched to Warm Minimalism surfaces and responsive data density, with membership/account handlers and role guards unchanged. Commit 0ca516e pushed.
+- NEXT=R15
