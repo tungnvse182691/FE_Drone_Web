@@ -108,22 +108,39 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
         </div>
 
         {/* Unified Table View: Supports all sources (Drone AI, Citizen, Patrol) with checkboxes and clear line labels */}
-        <CitizenTriageTable
-          cases={cases}
-          filteredCases={filteredCases}
-          selectedCase={selectedCase}
-          selectedReportIds={selectedReportIds}
-          collapseMergedRows={collapseMergedRows}
-          expandedMasterIds={expandedMasterIds}
-          isSupervisor={isSupervisor}
-          onSelectCase={onSelectCase}
-          onToggleSelectReport={onToggleSelectReport}
-          onSelectAllReports={onSelectAllReports}
-          onToggleExpandMaster={onToggleExpandMaster}
-          onOpenTriageProject={onOpenTriageProject}
-          onOpenMergeModal={onOpenMergeModal}
-          onUnlinkReport={onUnlinkReport}
-        />
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.45fr)_minmax(280px,.55fr)] gap-4 items-start">
+          <CitizenTriageTable
+            cases={cases}
+            filteredCases={filteredCases}
+            selectedCase={selectedCase}
+            selectedReportIds={selectedReportIds}
+            collapseMergedRows={collapseMergedRows}
+            expandedMasterIds={expandedMasterIds}
+            isSupervisor={isSupervisor}
+            onSelectCase={onSelectCase}
+            onToggleSelectReport={onToggleSelectReport}
+            onSelectAllReports={onSelectAllReports}
+            onToggleExpandMaster={onToggleExpandMaster}
+            onOpenTriageProject={onOpenTriageProject}
+            onOpenMergeModal={onOpenMergeModal}
+            onUnlinkReport={onUnlinkReport}
+          />
+          {selectedCase && <aside className="rounded-xl border border-brand-border bg-[#FEFDFC] p-4 space-y-3 sticky top-24" aria-label="Tóm tắt hồ sơ đang chọn">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[11px] uppercase tracking-wide font-semibold text-[#756A62]">Hồ sơ đang chọn</p>
+                <h3 className="mt-1 text-sm font-bold text-[#241D19]">{selectedCase.code}</h3>
+              </div>
+              <span className="rounded-full border border-[#E9A77E] bg-[#FEE9D5] px-2 py-0.5 text-[10px] font-semibold text-[#A94109]">{selectedCase.status_label}</span>
+            </div>
+            <dl className="grid grid-cols-1 gap-2 text-xs">
+              <div><dt className="text-[#756A62]">Nguồn</dt><dd className="font-semibold text-[#241D19]">{selectedCase.source_label}</dd></div>
+              <div><dt className="text-[#756A62]">Dự án</dt><dd className="font-semibold text-[#241D19] break-words">{selectedCase.project_name}</dd></div>
+              <div><dt className="text-[#756A62]">Khiếm khuyết</dt><dd className="font-semibold text-[#241D19] break-words">{selectedCase.defect_title}</dd></div>
+              <div><dt className="text-[#756A62]">Lý trình</dt><dd className="font-semibold text-[#241D19]">{selectedCase.stationing || 'Chưa ghi nhận lý trình'}</dd></div>
+            </dl>
+          </aside>}
+        </div>
       </div>
 
       {/* Pagination */}

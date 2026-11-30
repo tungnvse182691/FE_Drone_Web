@@ -51,7 +51,7 @@ export const AIReviewInbox: React.FC = () => {
 
   return (
     <CaseReportMediaProvider caseId={state.intake.selected?.id || ''} caseVersion={state.intake.selected?.version}>
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Toast Notification */}
       {toastMessage && createPortal(
         <div role="status" className="fixed bottom-6 right-6 z-[9999] max-w-[calc(100vw-3rem)] bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-700 animate-in fade-in slide-in-from-bottom-2">
@@ -102,7 +102,7 @@ export const AIReviewInbox: React.FC = () => {
       {state.isLoading && <p role="status" className="text-sm text-slate-500">Đang tải hồ sơ...</p>}
       {state.loadError && <div role="alert" className="text-sm text-rose-700">{state.loadError} <button type="button" onClick={state.retryLoad} className="underline">Thử lại</button></div>}
 
-      {/* 3. BẢNG DANH SÁCH HỒ SƠ */}
+      {/* 3. Master list and selected source summary */}
       {(!state.isLoading && !state.loadError || cases.length > 0) && <div className="w-full">
         <ReviewCasesTable
           viewSourceMode={viewSourceMode}

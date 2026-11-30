@@ -47,7 +47,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
   showToast,
 }) => {
   return (
-    <div className="bg-white rounded-2xl border border-[#E2E5E9] shadow-2xs p-4 space-y-3.5">
+    <div className="bg-white rounded-xl border border-brand-border shadow-2xs p-4 space-y-3.5">
       {/* 1. Horizontal Status Tabs (Spec: bo tròn 999px, padding 10px 18px, viền #E2E5E9, tab active nền đen #1A1D20 chữ trắng) */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
         <button
@@ -55,8 +55,8 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
           type="button"
           className={`px-[18px] py-[10px] rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'ALL'
-              ? 'bg-brand-gold text-white border-brand-gold shadow-xs font-bold'
-              : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
+              ? 'bg-[#FEE9D5] text-[#A94109] border-[#E9A77E] shadow-xs font-bold'
+              : 'bg-white text-slate-700 hover:bg-[#FFF3E9] border-brand-border'
           }`}
         >
           Tất cả <span className="ml-1 opacity-75">({cases.length})</span>
