@@ -73,9 +73,16 @@ export const projectReportingService={
   return {items,availability:availabilityValue,geometryFiltered:!!(f.routeVersionId||f.segmentSetId||f.segmentIds?.length)}
  },
  async geometry(p:string,signal?:AbortSignal):Promise<ReportingGeometry>{const s=scope(),roads=await triageGeometryService.routes(p,signal);active(s,signal);const result:ReportingGeometry={routes:[],segments:[],warnings:[]}
-  for(const road of roads){const {data:route}=await apiClient.get(`/projects/${p}/road-sections/${road.roadSectionId}/versions/${road.currentVersionId}/geometry`,{signal});active(s,signal);if(route?.projectId!==p||route.roadSectionId!==road.roadSectionId||route.routeVersionId!==road.currentVersionId)throw new Error('Tuyến sai project/reference.');result.routes.push({id:road.currentVersionId,name:road.name||road.code,coordinates:line({type:'LineString',coordinates:confirmedGeometryDisplay(route).coordinates})})
+  for(const road of roads){
+   const [geometryResponse, sets] = await Promise.all([
+    apiClient.get(`/projects/${p}/road-sections/${road.roadSectionId}/versions/${road.currentVersionId}/geometry`, { signal }),
+    triageGeometryService.sets(p, road, signal),
+   ])
+   active(s, signal)
+   const route = geometryResponse.data
+   if(route?.projectId!==p||route.roadSectionId!==road.roadSectionId||route.routeVersionId!==road.currentVersionId)throw new Error('Tuyến sai project/reference.')
+   result.routes.push({id:road.currentVersionId,name:road.name||road.code,coordinates:line({type:'LineString',coordinates:confirmedGeometryDisplay(route).coordinates})})
    if(!result.routes.at(-1)!.coordinates.length)result.warnings.push(`Chưa thể định vị tuyến ${road.name||road.code} với hệ tọa độ hiện có.`)
-   const sets=await triageGeometryService.sets(p,road,signal);active(s,signal)
    for(const set of sets){const {data}=await apiClient.get(`/projects/${p}/road-sections/${road.roadSectionId}/versions/${road.currentVersionId}/segment-sets/${set.id}`,{signal});active(s,signal);if(data?.id!==set.id||data.routeVersionId!==road.currentVersionId||data.status!=='PUBLISHED'||!Array.isArray(data.segments))throw new Error('Bộ phân đoạn sai tuyến hoặc không còn PUBLISHED.')
     for(const part of data.segments){if(!part.id||result.segments.some(x=>x.id===part.id)||![part.startStationMeters,part.endStationMeters,part.lengthMeters].every(Number.isFinite))throw new Error('Phân đoạn thiếu ID/lý trình/chiều dài.');result.segments.push({id:part.id,routeVersionId:road.currentVersionId,segmentSetId:set.id,roadSectionId:road.roadSectionId,name:`${road.name||road.code} · Đoạn ${part.sequence}`,from:part.startStationMeters,to:part.endStationMeters,length:part.lengthMeters,coordinates:part.wgs84Geometry?line(part.wgs84Geometry):route.engineeringSrid===32648?line({type:'LineString',coordinates:previewCenterlineCoordinates(part.metricGeometry?.coordinates,route.engineeringSrid)}):[]})}
    }
