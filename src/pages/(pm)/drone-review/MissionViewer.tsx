@@ -60,12 +60,12 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
   }
   return (
     <section
-      className={`lg:col-span-7 bg-white border border-[#E2E5E9] rounded-xl shadow-2xs overflow-hidden flex flex-col ${
+      className={`lg:col-span-8 lg:order-2 bg-white border border-brand-border rounded-xl shadow-2xs overflow-hidden flex flex-col ${
         isCanvasFullscreen ? 'fixed inset-4 z-50 max-w-none h-auto' : ''
       }`}
     >
       {/* Canvas Header */}
-      <div className="p-3 bg-slate-50 flex items-center justify-between border-b border-slate-200">
+      <div className="p-3 bg-[#FEFDFC] flex items-center justify-between border-b border-brand-border">
         <div className="flex items-center gap-2">
           <Icon name="photo_camera" size={18} className="text-[#C9A227]" />
           <div>

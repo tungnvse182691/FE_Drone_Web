@@ -80,7 +80,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
   })
 
   return (
-    <section className="lg:col-span-5 bg-white border border-brand-border rounded-xl shadow-2xs p-4 flex flex-col gap-3 min-w-0">
+    <section className="lg:col-span-4 lg:order-1 bg-white border border-brand-border rounded-xl shadow-2xs p-4 flex flex-col gap-3 min-w-0">
       {/* Header & Filter Chips */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">

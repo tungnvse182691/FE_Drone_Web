@@ -281,9 +281,24 @@ export const DroneMissionAIReview: React.FC = () => {
         reviewProgressPercent={reviewProgressPercent}
       />
 
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-3" aria-label="Phạm vi thẩm định AI">
+        <div className="rounded-xl border border-brand-border bg-white p-3 shadow-2xs">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#756A62]">Bản nộp đang xem</p>
+          <p className="mt-1 truncate text-sm font-semibold text-[#241D19]">{datasetId ? 'Bản nộp khảo sát đang xem' : 'Chưa chọn bản nộp'}</p>
+        </div>
+        <div className="rounded-xl border border-brand-border bg-white p-3 shadow-2xs">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#756A62]">Lần chạy AI</p>
+          <p className="mt-1 truncate text-sm font-semibold text-[#241D19]">{workId ? 'AI thực · Đang đối chiếu theo lần chạy' : 'Chưa chọn lần chạy'}</p>
+        </div>
+        <div className="rounded-xl border border-brand-border bg-white p-3 shadow-2xs">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#756A62]">Nguồn vị trí</p>
+          <p className="mt-1 text-sm font-semibold text-[#241D19]">GPS drone tách khỏi vị trí hư hỏng</p>
+        </div>
+      </section>
+
       {/* Interactive AI Review Workspace (60/40 Split) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Left Column (60%): Viewer & Controls */}
+        {/* Main review canvas */}
         <MissionViewer
           isCanvasFullscreen={isCanvasFullscreen}
           setIsCanvasFullscreen={setIsCanvasFullscreen}
@@ -308,7 +323,7 @@ export const DroneMissionAIReview: React.FC = () => {
           showToast={showToast}
         />
 
-        {/* Right Column (40%): Triage List */}
+        {/* Detection rail */}
         <MissionTriageList
           detections={detections}
           droneGps={droneGps}
