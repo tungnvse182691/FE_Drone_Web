@@ -101,3 +101,8 @@
 
 - UI source checks: PASS. TypeScript/Vite/tests/diff-check pass.
 - Runtime Normal/package create/detail/approval matrix remains pending.
+
+## R10/R11
+
+- Source checks: PASS. TypeScript/Vite/tests/diff-check pass.
+- Runtime Normal/FastTrack create, approval, dispatch, 409 and command reconciliation remain unverified.

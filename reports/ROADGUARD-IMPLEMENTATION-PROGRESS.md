@@ -105,3 +105,9 @@
 
 - R10: IMPLEMENTED_UNVERIFIED. Repair package header and KPI cards now use Warm Minimalism solid surfaces and non-animated presentation, with table/modal/source handlers unchanged. Commit 286e586 pushed.
 - NEXT=R11
+
+## V2 queue progress
+
+- R10: IMPLEMENTED_UNVERIFIED. Repair package overview presentation commit 286e586 pushed.
+- R11: IMPLEMENTED_UNVERIFIED. FastTrack header presentation commit fe2e272 pushed. Dispatch policy, crew, eligibility and command handlers unchanged.
+- NEXT=R12
