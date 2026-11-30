@@ -16,7 +16,7 @@ import { useAlignmentSegmentsState } from './useAlignmentSegmentsState'
 import { useAlignmentImportState } from './useAlignmentImportState'
 import { sameCoordinateDraftContent, restoreCoordinateDraft, type CoordinateDraftSource } from './roadGuardDraftImportHelpers'
 import { previewCenterlineCoordinates } from './alignmentImportHelpers'
-import { planMainlinePavement } from './alignmentPavementHelpers'
+import { initialPavementStripWidth, planMainlinePavement } from './alignmentPavementHelpers'
 import { confirmedGeometryDisplay } from './confirmedGeometryDisplay'
 import { usePavementWorkflow } from './usePavementWorkflow'
 import { useAsBuiltMapEditing } from './useAsBuiltMapEditing'
@@ -305,6 +305,15 @@ export function useAlignmentState() {
       setSlabThicknessCm(layout?.slabThicknessCentimeters ?? Number.NaN); setContractionSpacingM(layout?.contractionJointSpacingMeters ?? Number.NaN)
       setExpansionSpacingM(layout?.expansionJointSpacingMeters ?? Number.NaN); setExpansionGapMm(layout?.expansionJointGapMillimeters ?? Number.NaN)
     }, showToast, pavementEditRevision, pavementWidthRevision)
+  const initialStripWidth = !isSupervisor && selectedTargetType === 'MAINLINE' && !localWidthsDirty &&
+    pavementWorkflow.newLayoutReady && pavementGeometry?.metadataStatus === 'COMPLETE' &&
+    !!pavementGeometry.approvedBy && Number.isFinite(Date.parse(pavementGeometry.approvedAt || ''))
+    ? initialPavementStripWidth(pavementGeometry.widthProfile ?? [], pavementGeometry.lengthMeters) : null
+  useEffect(() => {
+    if (typeof initialStripWidth === 'number') {
+      setStripWidthMeters(current => Number.isNaN(current) ? initialStripWidth : current)
+    }
+  }, [initialStripWidth])
 
   // Hook 2: Map State & Interactions
   const mapState = useAlignmentMapState({
@@ -686,6 +695,8 @@ export function useAlignmentState() {
   return {
     geometryRead,
     pavementWorkflow,
+    stripWidthHint: initialStripWidth === 'VARIED' && Number.isNaN(stripWidthMeters)
+      ? 'Phạm vi có nhiều bề rộng đường. Cấu hình dùng một bề rộng tấm chung nên cần PM nhập giá trị phù hợp cho toàn phạm vi.' : '',
     fileDraft,
     draftContentSaved,
     localDraftDirty, markLocalDraft, markWidthDraft,

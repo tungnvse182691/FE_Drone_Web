@@ -2,9 +2,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
-import { fieldTaskService } from '../../api/services/fieldTaskService'
+import { FieldTaskFilterResponseError, fieldTaskService } from '../../api/services/fieldTaskService'
 import { projectService } from '../../api/services/projectService'
-import { FieldTask, HubProject } from '../../types/domain'
+import { FieldTask, FieldTaskStatus, HubProject } from '../../types/domain'
 import { Icon } from '../../components/ui/Icon'
 import { FieldTasksHeader } from './field-tasks/FieldTasksHeader'
 import { MeasurementsTab } from './field-tasks/MeasurementsTab'
@@ -20,7 +20,6 @@ export const FieldTasks: React.FC = () => {
   const actorScope = `${authEpoch}:${user?.id}:${user?.role}`
   const currentActor = useRef(actorScope)
   currentActor.current = actorScope
-  const taskRequest = useRef(0)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const isPM = user?.role === RoleCode.PROJECT_MANAGER
 
@@ -41,7 +40,11 @@ export const FieldTasks: React.FC = () => {
   useEffect(()=>{const c=new AbortController();setLinkedSourceError('');const report=searchParams.get('reportId'),decision=searchParams.get('decisionId');if(isPM && requestedProject!=='ALL' && linkedDefect && report && decision)reportKeepNewCommands.read(requestedProject,report,decision,c.signal).then(r=>{if(!c.signal.aborted && r?.defect.id!==linkedDefect)setLinkedSourceError('Khiếm khuyết trong liên kết không khớp quyết định nguồn. Chưa lập FIELD.')}).catch(e=>{if(!c.signal.aborted)setLinkedSourceError(e.message)});return()=>c.abort()},[actorScope,requestedProject,linkedDefect,searchParams.get('reportId'),searchParams.get('decisionId')])
 
   // Dữ liệu danh sách nhiệm vụ đo đạc hiện trường từ CSDL Backend
-  const [fieldTasks, setFieldTasks] = useState<FieldTask[]>([])
+  const [statusFilter, setStatusFilter] = useState<FieldTaskStatus | 'ALL'>('ALL')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [projectPage, setProjectPage] = useState({ scope: '', index: 0, afterId: undefined as string | undefined, previous: [] as string[] })
+  const [loaded, setLoaded] = useState<{key:string; items:FieldTask[]; nextCursor: string|null}>()
+  const [revision, setRevision] = useState(0)
   const [isLoadingTasks, setIsLoadingTasks] = useState<boolean>(true)
   const [apiError, setApiError] = useState<string | null>(null)
 
@@ -69,31 +72,66 @@ export const FieldTasks: React.FC = () => {
     }
   }, [actorScope])
 
-  const loadTasks = useCallback(async (projId: string = selectedProjectId) => {
-    const request = ++taskRequest.current
-    const current = () => request === taskRequest.current && currentActor.current === actorScope
-    setFieldTasks([])
-    if(!projectsLoaded){setIsLoadingTasks(false);return}
-    if(projId!=='ALL' && !availableProjects.some(p=>p.id===projId)){setIsLoadingTasks(false);setApiError('Dự án trong liên kết không thuộc danh mục được phép đọc; không tự chuyển dự án khác.');return}
-    setIsLoadingTasks(true)
-    setApiError(null)
-    try {
-      const data = await fieldTaskService.getTasks({
-        projectId: projId
-      })
-      if (!current()) return
-      setFieldTasks(data)
-    } catch (err: any) {
-      if (!current()) return
-      const errMsg = err?.response?.data?.message || err?.message || 'Lỗi khi tải danh sách nhiệm vụ từ CSDL Backend'
-      setApiError(errMsg)
-      showToast(`❌ Lỗi CSDL: ${errMsg}`, 'error')
-    } finally {
-      if (current()) setIsLoadingTasks(false)
+  const scope = JSON.stringify([actorScope, selectedProjectId, statusFilter, searchTerm.trim()])
+  const page = projectPage.scope === scope ? projectPage : { scope, index: 0, afterId: undefined, previous: [] }
+  const pageProjects = selectedProjectId === 'ALL' ? availableProjects : availableProjects.filter(project => project.id === selectedProjectId)
+  const project = pageProjects[page.index]
+  const pageKey = JSON.stringify([scope, project?.id, page.afterId, revision])
+  const latestPage = useRef(pageKey)
+  latestPage.current = pageKey
+  const fieldTasks = loaded?.key === pageKey ? loaded.items : []
+  const nextCursor = loaded?.key === pageKey ? loaded.nextCursor : null
+  const filterStatus = statusFilter === 'ALL' ? undefined : statusFilter
+  const searchCode = searchTerm.trim()
+  useEffect(() => {
+    const controller = new AbortController()
+    const current = () => !controller.signal.aborted && latestPage.current === pageKey
+    if (!projectsLoaded || !project) {
+      setIsLoadingTasks(false)
+      if (projectsLoaded && selectedProjectId !== 'ALL') setApiError('Dự án không thuộc danh mục được phép đọc.')
+      return
     }
-  }, [selectedProjectId, actorScope,projectsLoaded,availableProjects])
+    setApiError(null)
+    if (searchCode.length > 80) {
+      setIsLoadingTasks(false)
+      setApiError('Mã tìm kiếm tối đa 80 ký tự.')
+      return
+    }
+    setIsLoadingTasks(true)
+    const timer = window.setTimeout(() => {
+      fieldTaskService.getTaskPage(project, { status: filterStatus, search: searchCode, afterId: page.afterId }, controller.signal)
+        .then(result => {
+          if (current()) setLoaded({ key: pageKey, ...result })
+        })
+        .catch(error => {
+          if (current()) setApiError(error instanceof FieldTaskFilterResponseError ? error.message :
+            error?.response?.status === 403 ? 'Bạn không có quyền đọc nhiệm vụ của dự án.' : 'Không tải được danh sách nhiệm vụ.')
+        })
+        .finally(() => { if (current()) setIsLoadingTasks(false) })
+    }, searchCode ? 250 : 0)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [pageKey, project, page.afterId, projectsLoaded, selectedProjectId, filterStatus, searchCode])
+
+  const nextPage = () => {
+    if (loaded?.key !== pageKey) return
+    if (nextCursor) {
+      if (page.previous.includes(nextCursor) || nextCursor === page.afterId) {
+        setApiError('Máy chủ trả lại trang đã đọc. Hãy tải lại danh sách.')
+        return
+      }
+      setProjectPage({ ...page, afterId: nextCursor, previous: [...page.previous, ...(page.afterId ? [page.afterId] : [])] })
+    } else if (page.index + 1 < pageProjects.length) {
+      setProjectPage({ scope, index: page.index + 1, afterId: undefined, previous: [] })
+    }
+  }
+  const loadTasks = async () => {
+    setProjectPage({ scope, index: 0, afterId: undefined, previous: [] })
+    setRevision(value => value + 1)
+  }
 
   const handleSelectProject = (projId: string) => {
+    setProjectPage({ scope: '', index: 0, afterId: undefined, previous: [] })
+    setRevision(value => value + 1)
     setSelectedProjectId(projId)
     const next=new URLSearchParams(searchParams);next.set('projectId',projId);next.delete('defectId');next.delete('reportId');next.delete('decisionId');setSearchParams(next,{replace:true})
     const p = availableProjects.find((x) => x.id === projId)
@@ -105,7 +143,6 @@ export const FieldTasks: React.FC = () => {
   }
 
   useEffect(() => {void loadProjects()},[loadProjects])
-  useEffect(() => {void loadTasks()},[loadTasks])
 
   return (
     <div className="space-y-4">
@@ -162,7 +199,11 @@ export const FieldTasks: React.FC = () => {
       <MeasurementsTab
         key={`${actorScope}:${selectedProjectId}`}
         fieldTasks={fieldTasks}
-        onRefreshTasks={() => loadTasks(selectedProjectId)}
+        onRefreshTasks={loadTasks}
+        statusFilter={statusFilter}
+        searchTerm={searchTerm}
+        onStatusFilter={value => { setProjectPage({ scope: '', index: 0, afterId: undefined, previous: [] }); setRevision(n => n + 1); setStatusFilter(value) }}
+        onSearchTerm={value => { if (value.trim() !== searchCode) { setProjectPage({ scope: '', index: 0, afterId: undefined, previous: [] }); setRevision(n => n + 1) }; setSearchTerm(value) }}
         highlightCode={highlightCode}
         isLoading={isLoadingTasks}
         showToast={showToast}
@@ -172,6 +213,13 @@ export const FieldTasks: React.FC = () => {
         linkedDefectId={linkedSourceError?'':linkedDefect}
         onOpenFastTrack={defectId=>navigate(`${isSupervisor?'/sup':'/pm'}/fast-track?${new URLSearchParams({projectId:selectedProjectId,...(defectId?{defectId,open:'prepare'}:{})})}`)}
       />
+      {project && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span>{selectedProjectId === 'ALL' ? project.name + ' · ' : ''}{fieldTasks.length} nhiệm vụ trên trang</span>
+        <div className="flex gap-2">
+          <button type="button" className="rg-btn" onClick={loadTasks}>Trang đầu</button>
+          <button type="button" className="rg-btn" disabled={isLoadingTasks || loaded?.key !== pageKey || (!nextCursor && page.index + 1 >= pageProjects.length)} onClick={nextPage}>Trang tiếp</button>
+        </div>
+      </div>}
     </div>
   )
 }

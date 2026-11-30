@@ -1,6 +1,10 @@
+import { useToastStore } from '../../../store/toastStore'
+import { drawerDefectType, drawerName, drawerReportLabel, drawerStatus } from "./drawerPresentation"
 import React, { useEffect, useRef, useState } from 'react'
 import { reportMatchingService, matchingError, type MatchingLocationView } from '../../../api/services/reportMatchingService'
+import { useCaseReportMedia } from "./useCaseReportMedia"
 import { useAuthStore } from '../../../store/authStore'
+import { PossibleReportMatches } from './PossibleReportMatches'
 
 export interface MatchRow { detail?: {defectTypeCode?: string; status?: string; description?: string; roadSectionVersionId?: string; geometry?:{srid:number;wkt:string}}; detailError?: string; defectId: string; priorityGroup?: number | null; version?: string | null; distanceMeters?: number | null; accuracyMeters?: number | null; distanceStatus?: string | null; distanceMethod?: string | null; overlapStatus?: string | null; reasonCodes?: string[] | null; historySummary?: { sourceLinkCount?: number } | null }
 const STATUS_LABEL: Record<string, string> = { GPS_MISSING: 'Ảnh thiếu GPS', GPS_UNCONFIRMED: 'Có GPS nhưng PM chưa xác nhận', GPS_CONFIRMED: 'PM đã xác nhận GPS ảnh', SCOPE_CONFIRMED: 'PM đã xác nhận phạm vi segment', MATCHING_LOCATION_STALE: 'Cần xác nhận lại vị trí' }
@@ -51,10 +55,12 @@ function pointLocation(geometry?: {srid:number;wkt:string}) {
 }
 
 // B1: matching-location confirmation and explicit project-wide candidate search.
-export function ReportMatchingPanel({ projectId, reportId, evidenceId, sourceDescription, sourceReceivedAt, targetNames, typeNames, matches, loading, error, expanded, onExpand, onChanged }: {
-  typeNames?:Record<string,string>; sourceDescription?: string; sourceReceivedAt?: string; targetNames?: Record<string,string>; projectId: string; reportId: string; evidenceId: string | null; sourceVersion?: string; geometryVersion?: string
+export function ReportMatchingPanel({ projectId, caseId, caseVersion, reportId, evidenceId, sourceDescription, sourceReceivedAt, targetNames, typeNames, matches, loading, error, expanded, onExpand, onChanged }: {
+  typeNames?:Record<string,string>; sourceDescription?: string; sourceReceivedAt?: string; targetNames?: Record<string,string>; projectId: string; caseId: string; caseVersion?: string; reportId: string; evidenceId: string | null; sourceVersion?: string; geometryVersion?: string
   matches?: MatchRow[]; loading: boolean; error?: string; expanded: boolean; onExpand: () => void; onChanged: () => void
 }) {
+  const media = useCaseReportMedia()
+  const showToast = useToastStore(state => state.show)
   const epoch = useAuthStore(s => s.authEpoch)
   const scope = `${epoch}:${projectId}:${reportId}`
   const activeScope = useRef(scope); activeScope.current = scope
@@ -79,18 +85,22 @@ export function ReportMatchingPanel({ projectId, reportId, evidenceId, sourceDes
       const input = replay && held ? held.body : { sourceVersion: v!.data!.sourceVersion, geometryVersion: v!.data!.geometryVersion, evidenceId, segmentIds: [], reason }
       const fresh = await reportMatchingService.confirm(projectId, reportId, input)
       if (!active()) return
-      setView({ scope, data: fresh }); setOk('Đã xác nhận vị trí ảnh. Chưa xác nhận trùng hoặc liên kết khiếm khuyết.'); onChanged()
-    } catch (e) { if (active()) setErr(matchingError(e)) } finally { if (active()) setBusy(false) }
+      setView({ scope, data: fresh }); setOk('Đã xác nhận vị trí ảnh.'); showToast('success', 'Đã xác nhận vị trí ảnh.', 'amber'); onChanged()
+    } catch (e) {
+      if (active()) {
+        setErr(matchingError(e))
+        showToast('error', 'Chưa xác nhận được vị trí ảnh.', 'amber')
+      }
+    } finally { if (active()) setBusy(false) }
   }
   const refs = matches || []
   return <div className="rounded-lg border border-slate-200 bg-white p-2 space-y-2" data-testid="matching-panel">
     <p className="font-semibold text-slate-800">Đối chiếu khiếm khuyết đã có</p>
-    <p>Phản ánh nguồn RPT-{reportId.slice(0,8).toUpperCase()}{sourceReceivedAt && Number.isFinite(Date.parse(sourceReceivedAt)) ? ` · ${new Date(sourceReceivedAt).toLocaleString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh'})}` : ''}</p>
+    <p>{drawerReportLabel(media?.reports ?? [], reportId)}{sourceReceivedAt && Number.isFinite(Date.parse(sourceReceivedAt)) ? ` · ${new Date(sourceReceivedAt).toLocaleString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh'})}` : ''}</p>
     {sourceDescription && <p className="whitespace-pre-wrap">{sourceDescription}</p>}
     {!v && <p role="status" className="text-slate-500">Đang đọc xác nhận vị trí…</p>}
     {v?.error && <p role="alert" className="text-rose-700">{v.error} <button type="button" className="underline" onClick={() => setReload(n => n + 1)}>Thử lại</button></p>}
     {v?.data && <>
-      <p className="text-slate-600">Xác nhận vị trí ảnh chưa đồng nghĩa xác nhận trùng hoặc đã liên kết.</p>
       <p data-testid="matching-status" className="text-slate-600">{STATUS_LABEL[v.data.status] || 'Chưa xác nhận vị trí'}</p>
       {hasGps && !pending && v.data.confirmation?.evidenceId !== evidenceId && <div className="space-y-1">
         <input aria-label="Lý do xác nhận vị trí ảnh" value={reason} maxLength={1000} onChange={e => setReason(e.target.value)} placeholder="Lý do xác nhận vị trí ảnh" className="rg-field w-full" />
@@ -100,9 +110,11 @@ export function ReportMatchingPanel({ projectId, reportId, evidenceId, sourceDes
     </>}
     {journalError && <p role="alert" className="text-rose-700">{journalError}</p>}
     {err && <p role="alert" className="text-rose-700">{err}</p>}{ok && <p role="status" className="text-emerald-700">{ok}</p>}
+    {evidenceId && <PossibleReportMatches key={JSON.stringify([epoch, projectId, caseId, caseVersion, reportId, evidenceId])}
+      epoch={epoch} projectId={projectId} caseId={caseId} reportId={reportId} evidenceId={evidenceId} />}
     <div className="border-t pt-2 space-y-1" data-testid="matching-results">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-slate-600">{expanded ? 'Danh sách cùng dự án để đối chiếu thủ công, chưa xác nhận trùng.' : 'Đối chiếu theo phạm vi vị trí nguồn, chưa xác nhận trùng.'}</p>
+        {expanded && <p className="text-slate-600">Kết quả tìm trong cùng dự án.</p>}
         {!expanded && <button type="button" disabled={loading} onClick={onExpand} className="rg-btn text-xs" data-testid="matching-expand">Tìm trong dự án</button>}
       </div>
       {loading && <p role="status" className="text-slate-500">Đang tìm khiếm khuyết…</p>}
@@ -110,14 +122,14 @@ export function ReportMatchingPanel({ projectId, reportId, evidenceId, sourceDes
       {!loading && !error && <>
         {!refs.length && <p data-testid="matching-empty">Chưa tìm thấy khiếm khuyết trong phạm vi đã tìm.</p>}
         {refs.map(m=><div key={m.defectId} className="space-y-1 border-t pt-2">
-          <p className="font-semibold">Khiếm khuyết DEF-{m.defectId.slice(0,8).toUpperCase()}</p>
+          <p className="font-semibold">Khiếm khuyết · Chưa có thông tin tên</p>
           {m.detailError && <p role="alert">{m.detailError}</p>}
           {m.detail?.description && <p>{m.detail.description}</p>}
-          {m.detail?.defectTypeCode && <p>Loại: {typeNames?.[m.detail.defectTypeCode]||m.detail.defectTypeCode}</p>}
-          {m.detail?.status && <p>Trạng thái: {m.detail.status}</p>}
+          {m.detail?.defectTypeCode && <p>Loại: {drawerDefectType(typeNames?.[m.detail.defectTypeCode], m.detail.defectTypeCode)}</p>}
+          {m.detail?.status && <p>Trạng thái: {drawerStatus(m.detail.status)}</p>}
           {pointLocation(m.detail?.geometry) && <p>Vị trí khiếm khuyết: {pointLocation(m.detail?.geometry)}</p>}
           {!m.detail?.description && !m.detailError && <p className="text-slate-500">Hồ sơ đọc được chưa cung cấp mô tả.</p>}
-          {m.detail?.roadSectionVersionId && targetNames?.[m.detail.roadSectionVersionId] ? <p>Tuyến: {targetNames[m.detail.roadSectionVersionId]}</p> : !m.detailError && <p className="text-slate-500">Chưa có vị trí tuyến đọc được để hiển thị.</p>}
+          {!m.detailError && <p>Tuyến: {drawerName(m.detail?.roadSectionVersionId ? targetNames?.[m.detail.roadSectionVersionId] : undefined)}</p>}
           {matchingExplanation(m).map(note => <p key={note} className="text-slate-600">{note}</p>)}
         </div>)}
       </>}

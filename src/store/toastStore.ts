@@ -6,11 +6,12 @@ interface Toast {
   id: string
   type: ToastType
   message: string
+  appearance?: 'amber'
 }
 
 interface ToastState {
   toasts: Toast[]
-  show: (type: ToastType, message: string) => void
+  show: (type: ToastType, message: string, appearance?: Toast['appearance']) => void
   success: (message: string) => void
   error: (message: string) => void
   warning: (message: string) => void
@@ -23,10 +24,10 @@ let toastId = 0
 export const useToastStore = create<ToastState>((set) => ({
   toasts: [],
 
-  show: (type, message) => {
+  show: (type, message, appearance) => {
     const id = `toast-${++toastId}`
     set((state) => ({
-      toasts: [...state.toasts, { id, type, message }],
+      toasts: [...state.toasts, { id, type, message, appearance }],
     }))
     // Tự động dismiss sau 5s
     setTimeout(() => {

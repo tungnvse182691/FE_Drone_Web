@@ -40,9 +40,6 @@ export const FastTrackHeader: React.FC<FastTrackHeaderProps> = ({
             Dự án bảo hành
           </span>
         </div>
-        <p className="text-xs text-slate-500">
-          Thiết lập ngưỡng kỹ thuật khẩn cấp (Chỉ huy trưởng), phê duyệt độ phủ tuyến (Giám sát) và phân công thi công hiện trường.
-        </p>
       </div>
 
       {/* Action Buttons Top Bar */}

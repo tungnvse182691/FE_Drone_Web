@@ -1,35 +1,132 @@
 import { apiClient } from '../client'
+import { useAuthStore } from '../../store/authStore'
+import { RoleCode } from '../../types/enums'
 
-// PM chỉ định Giám sát nhận thông báo cho hạng mục Fast Track (BE: chỉ PM, chỉ Fast Track, body {supervisorId}).
-export interface NotificationSupervisor { assignmentId: string; supervisorId: string; status: string; assignedAt: string; revokedAt?: string | null; version: string }
+export interface NotificationSupervisor {
+  assignmentId: string
+  supervisorId: string
+  status: string
+  assignedAt: string
+  revokedAt?: string | null
+  version: string
+}
 
-const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
-const quote = (v: string) => (v.startsWith('"') ? v : `"${v}"`)
-const path = (p: string, pk: string, item: string) => `/projects/${p}/repair-packages/${pk}/items/${item}/notification-supervisor`
+export type NotificationScope = { projectId: string; packageId: string; itemId: string }
+
+type Command = {
+  method: 'PUT' | 'DELETE'
+  path: string
+  body?: { supervisorId: string }
+  key: string
+  ifMatch: string
+  assignmentId: string
+  receipt?: { assignmentId: string; etag: string }
+}
+
+const guid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+const etag = /^"[A-Za-z0-9+/]{11}="$/
+const quote = (value: string) => value.startsWith('"') ? value : '"' + value + '"'
+const path = ({ projectId, packageId, itemId }: NotificationScope) =>
+  '/projects/' + projectId + '/repair-packages/' + packageId + '/items/' + itemId + '/notification-supervisor'
+const busy = new Set<string>()
+
+function session() {
+  const { user, authEpoch } = useAuthStore.getState()
+  if (!user || user.role !== RoleCode.PROJECT_MANAGER) throw new Error('Cần phiên Chỉ huy trưởng.')
+  return { userId: user.id, epoch: authEpoch }
+}
+
+function assertSession(expected: ReturnType<typeof session>) {
+  const current = session()
+  if (current.userId !== expected.userId || current.epoch !== expected.epoch) throw new Error('Phiên làm việc đã thay đổi.')
+}
+
+const journalKey = (owner: string, scope: NotificationScope) => 'rg_notification_supervisor:' + owner + ':' + path(scope)
+
+function validateRead(data: NotificationSupervisor, version: unknown) {
+  if (!data?.assignmentId || !data.supervisorId || !data.version || !etag.test(quote(data.version)) || version !== quote(data.version)) {
+    throw new Error('Chưa xác minh được phiên bản chỉ định.')
+  }
+  return data
+}
 
 export const notificationSupervisorService = {
-  /** GET …/notification-supervisor — 404 nghĩa là chưa có chỉ định (trả null, không phải lỗi). */
-  async read(projectId: string, packageId: string, itemId: string): Promise<NotificationSupervisor | null> {
-    try {
-      const { data } = await apiClient.get<NotificationSupervisor>(path(projectId, packageId, itemId))
-      if (!data?.assignmentId || !data.version) throw new Error('BE trả chỉ định Giám sát sai contract.')
-      return data
-    } catch (e) {
-      if ((e as { response?: { status?: number } })?.response?.status === 404) return null
-      throw e
+  async read(scope: NotificationScope, signal?: AbortSignal) {
+    const owner = session()
+    const { data, headers } = await apiClient.get<NotificationSupervisor>(path(scope), { signal })
+    assertSession(owner)
+    return validateRead(data, headers.etag)
+  },
+
+  pending(scope: NotificationScope): Command | null {
+    const raw = sessionStorage.getItem(journalKey(session().userId, scope))
+    if (!raw) return null
+    const command = JSON.parse(raw) as Command
+    if (command.path !== path(scope) || !guid.test(command.key) || !guid.test(command.assignmentId) || !etag.test(command.ifMatch) ||
+      (command.method !== 'PUT' && command.method !== 'DELETE') ||
+      (command.method === 'PUT' ? !guid.test(command.body?.supervisorId ?? '') : command.body !== undefined) ||
+      (command.receipt && (!guid.test(command.receipt.assignmentId) || !etag.test(command.receipt.etag)))) {
+      throw new Error('Chưa xác minh được yêu cầu đã lưu.')
     }
+    return command
   },
-  /** PUT — tạo mới dùng If-None-Match: *, thay thế dùng If-Match = version hiện tại. */
-  async assign(projectId: string, packageId: string, itemId: string, supervisorId: string) {
-    if (!GUID.test(supervisorId.trim())) throw new Error('Mã Giám sát phải là GUID.')
-    const current = await this.read(projectId, packageId, itemId)
-    const cond = current ? { 'If-Match': quote(current.version) } : { 'If-None-Match': '*' }
-    return (await apiClient.put<NotificationSupervisor>(path(projectId, packageId, itemId), { supervisorId: supervisorId.trim() }, { headers: { 'Idempotency-Key': crypto.randomUUID(), ...cond } })).data
-  },
-  /** DELETE — thu hồi chỉ định, If-Match = version hiện tại. */
-  async revoke(projectId: string, packageId: string, itemId: string) {
-    const current = await this.read(projectId, packageId, itemId)
-    if (!current) throw new Error('Hạng mục chưa có Giám sát nhận thông báo.')
-    await apiClient.delete(path(projectId, packageId, itemId), { headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': quote(current.version) } })
+
+  async run(scope: NotificationScope, intent?: { current: NotificationSupervisor; supervisorId?: string }) {
+    const owner = session()
+    const key = journalKey(owner.userId, scope)
+    if (busy.has(key)) throw new Error('Yêu cầu đang được xử lý.')
+    busy.add(key)
+    try {
+      let command = this.pending(scope)
+      if (command && intent) throw new Error('Cần đối soát yêu cầu đang chờ.')
+      if (!command) {
+        if (!intent) throw new Error('Chưa có yêu cầu đang chờ.')
+        const supervisorId = intent.supervisorId?.trim()
+        if (supervisorId !== undefined && !guid.test(supervisorId)) throw new Error('Mã Giám sát không hợp lệ.')
+        command = {
+          method: supervisorId === undefined ? 'DELETE' : 'PUT',
+          path: path(scope), key: crypto.randomUUID(), ifMatch: quote(intent.current.version),
+          assignmentId: intent.current.assignmentId,
+          ...(supervisorId === undefined ? {} : { body: { supervisorId } }),
+        }
+        sessionStorage.setItem(key, JSON.stringify(command))
+      }
+      if (!command.receipt) {
+        const response = await apiClient.request<NotificationSupervisor>({
+          method: command.method, url: command.path, data: command.body,
+          headers: { 'Idempotency-Key': command.key, 'If-Match': command.ifMatch },
+          transformRequest: [(body: unknown) => {
+            assertSession(owner)
+            return body === undefined ? undefined : JSON.stringify(body)
+          }],
+        })
+        const version = response.headers.etag
+        if (command.method === 'PUT') {
+          const result = validateRead(response.data, version)
+          if (result.supervisorId.toLowerCase() !== command.body!.supervisorId.toLowerCase() || result.revokedAt) {
+            throw new Error('Chưa xác minh được kết quả chỉ định.')
+          }
+          command.receipt = { assignmentId: result.assignmentId, etag: quote(result.version) }
+        } else {
+          if (response.status !== 204 || typeof version !== 'string' || !etag.test(version)) {
+            throw new Error('Chưa xác minh được kết quả thu hồi.')
+          }
+          command.receipt = { assignmentId: command.assignmentId, etag: version }
+        }
+        // Store the reply for the original owner even if the view changed while it was in flight.
+        sessionStorage.setItem(key, JSON.stringify(command))
+      }
+      assertSession(owner)
+      const current = await this.read(scope)
+      if (current.assignmentId !== command.receipt.assignmentId || quote(current.version) !== command.receipt.etag ||
+        (command.method === 'DELETE' ? !current.revokedAt : !!current.revokedAt ||
+          current.supervisorId.toLowerCase() !== command.body!.supervisorId.toLowerCase())) {
+        throw new Error('Kết quả hiện tại chưa khớp yêu cầu đã gửi.')
+      }
+      sessionStorage.removeItem(key)
+      return current
+    } finally {
+      busy.delete(key)
+    }
   },
 }

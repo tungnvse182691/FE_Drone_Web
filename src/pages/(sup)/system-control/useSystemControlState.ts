@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { RoleCode } from '../../../types/enums'
 import { defectTypeCatalog, DefectTypeOption } from '../../../api/services/defectTypeCatalog'
 import { useLegalHoldState } from './useLegalHoldState'
+import { useToastStore } from '../../../store/toastStore'
 
 export const DEFECT_CATALOG_READONLY = 'Máy chủ chỉ cho đọc danh mục'
 export const DEFECT_CATALOG_PM_ONLY = 'Máy chủ chỉ cho PM đọc danh mục loại lỗi'
@@ -56,11 +57,9 @@ export function useSystemControlState(
     return () => ctrl.abort()
   }, [isPM])
 
-  const [actionSuccessNotice, setActionSuccessNotice] = useState<string | null>(null)
-
+  const show = useToastStore(state => state.show)
   const triggerNotice = (msg: string) => {
-    setActionSuccessNotice(msg)
-    setTimeout(() => setActionSuccessNotice(null), 3000)
+    show('success', msg, 'amber')
   }
 
   const legalHold = useLegalHoldState(currentUser, isSupervisor, triggerNotice)
@@ -72,7 +71,6 @@ export function useSystemControlState(
     defectCatalog,
     defectCatalogLoading,
     defectCatalogError,
-    actionSuccessNotice,
     triggerNotice,
     ...legalHold
   }

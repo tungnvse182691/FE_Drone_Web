@@ -211,7 +211,7 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
       }
       const mapped = accounts.map(account => {
         const memberRows = memberships.filter((m: any) => m.userId === account.id)
-        return { ...account, project_memberships: memberRows, assigned_project_ids: [...new Set(memberRows.map(m => m.projectId))], project_scope: memberRows.length ? [...new Set(memberRows.map(m => m.projectName))].join(', ') : errors.length ? 'Chưa tải đầy đủ phân công' : 'Không có membership hiệu lực trong phạm vi đã đọc' }
+        return { ...account, project_memberships: memberRows, assigned_project_ids: [...new Set(memberRows.map(m => m.projectId))], project_scope: memberRows.length ? [...new Set(memberRows.map(m => m.projectName))].join(', ') : errors.length ? 'Chưa tải đầy đủ phân công' : 'Chưa có phân công hiệu lực trong phạm vi đã tải' }
       })
       if (current()) { setUsersList(mapped); setError(errors.length ? errors.join(' ') : null) }
       return errors.length === 0

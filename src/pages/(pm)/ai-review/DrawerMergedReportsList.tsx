@@ -42,7 +42,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
 
       {/* Danh sách báo cáo đã gộp */}
       <div className="space-y-2.5">
-        {selectedCase.linked_report_ids.map((code) => {
+        {selectedCase.linked_report_ids.map((code, index) => {
           const secondary = cases.find((c) => c.code === code || c.id === code)
           const dupInfo = selectedCase.cluster_duplicates?.find((d) => d.code === code)
           const displayChannel =
@@ -51,7 +51,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
             dupInfo?.source ||
             'Ứng dụng Người dân'
           const displayReporter =
-            secondary?.reporter_name || dupInfo?.reporter || 'Người dân phản ánh'
+            secondary?.reporter_name || dupInfo?.reporter || 'Chưa có thông tin tên'
           const displayDesc =
             secondary?.description ||
             'Phản ánh hư hỏng mặt đường tại vị trí lân cận đã được gộp bằng chứng'
@@ -63,7 +63,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
           const displayGps = secondary?.gps || selectedCase.gps
 
           const isComparing = comparingReportCode === code
-          const reportShortCode = code.length > 12 ? `#REP-${code.slice(0, 8).toUpperCase()}` : code
+          const reportLabel = 'Phản ánh ' + (index + 1)
 
           return (
             <div
@@ -86,7 +86,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
                     {displayImage ? (
                       <img
                         src={displayImage}
-                        alt={code}
+                        alt={reportLabel}
                         className="w-full h-full object-cover group-hover/thumb:scale-110 transition-transform duration-200"
                       />
                     ) : (
@@ -100,7 +100,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-mono font-bold text-slate-900 text-xs">
-                        {reportShortCode}
+                        {reportLabel}
                       </span>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium border border-slate-200">
                         {displayChannel}
@@ -169,10 +169,10 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
                     {/* Cột 1: Ảnh của ca chính */}
                     <div className="space-y-1.5 bg-white p-2.5 rounded-lg border border-slate-200">
                       <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-bold text-slate-800">1. Ảnh Hồ sơ chính ({selectedCase.code})</span>
+                        <span className="font-bold text-slate-800">1. Ảnh hồ sơ chính</span>
                         <button
                           type="button"
-                          onClick={() => setZoomedImage({ url: selectedCase.image_url, title: `Hồ sơ chính: ${selectedCase.code}` })}
+                          onClick={() => setZoomedImage({ url: selectedCase.image_url, title: 'Ảnh hồ sơ chính' })}
                           className="text-[10px] text-brand-gold hover:underline font-semibold flex items-center gap-0.5"
                         >
                           <Icon name="zoom_in" size={12} />
@@ -195,10 +195,10 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
                     {/* Cột 2: Ảnh của báo cáo con */}
                     <div className="space-y-1.5 bg-white p-2.5 rounded-lg border border-slate-200">
                       <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-bold text-slate-800">2. Ảnh Báo cáo đã gộp ({reportShortCode})</span>
+                        <span className="font-bold text-slate-800">2. Ảnh Báo cáo đã gộp ({reportLabel})</span>
                         <button
                           type="button"
-                          onClick={() => setZoomedImage({ url: displayImage, title: `Báo cáo đã gộp: ${reportShortCode}` })}
+                          onClick={() => setZoomedImage({ url: displayImage, title: `Báo cáo đã gộp: ${reportLabel}` })}
                           className="text-[10px] text-brand-gold hover:underline font-semibold flex items-center gap-0.5"
                         >
                           <Icon name="zoom_in" size={12} />

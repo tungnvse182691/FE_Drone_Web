@@ -82,35 +82,6 @@ export const ProjectHighlightsGrid: React.FC<ProjectHighlightsGridProps> = ({
           </div>
         </div>
 
-        {/* Khối bóc tách chi tiết: Tuyến chính & Tuyến phụ */}
-        <div className="bg-slate-50/90 rounded-xl p-2.5 border border-slate-200 flex flex-col gap-1.5 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-slate-600 font-medium">
-              <span className="w-2 h-2 rounded-full bg-[#C9A227]" />
-              <span>Trục chính:</span>
-            </span>
-            <span className="font-mono font-bold text-slate-900">
-              {typeof mainlineLengthKm === 'number' && Number.isFinite(mainlineLengthKm) ? displayKm(mainlineLengthKm!) : 'Chưa cập nhật'}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between border-t border-slate-200/60 pt-1.5">
-            <span className="flex items-center gap-1.5 text-slate-600 font-medium">
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
-              <span>Tuyến phụ:</span>
-            </span>
-            <span className="font-mono font-bold text-slate-900">
-              {Number.isFinite(branchesCount) && Number.isFinite(branchesLengthKm) ? (
-                <span className="text-amber-800 font-bold">
-                  {displayKm(branchesLengthKm!)} ({branchesCount} nhánh)
-                </span>
-              ) : (
-                <span className="text-slate-400 font-normal italic">Chưa cập nhật</span>
-              )}
-            </span>
-          </div>
-        </div>
-
         <div className="flex items-center justify-between text-[11px] text-slate-500 font-medium">
           <span>Dải lý trình trục chính:</span>
           <span className="font-mono font-semibold text-slate-700 truncate max-w-[180px]">

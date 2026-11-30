@@ -4,6 +4,7 @@ import { SEVERITY_OPTIONS } from '../../../utils/severity'
 import type { TriageCase, ActiveTabFilter } from './types'
 
 export interface ReviewFilterBarProps {
+  citizenOnly?: boolean
   cases: TriageCase[]
   projectsList?: Array<{ id: string; code: string; name: string }>
   activeTab: ActiveTabFilter
@@ -25,6 +26,7 @@ export interface ReviewFilterBarProps {
 }
 
 export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
+  citizenOnly = false,
   cases,
   projectsList,
   activeTab,
@@ -113,10 +115,10 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
         </button>
       </div>
 
-      {/* 2. 5-Column Filter Selectors Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 pt-1 border-t border-slate-100">
+      {/* 2. Filter Selectors Grid */}
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${citizenOnly ? 'md:grid-cols-4' : 'md:grid-cols-5'} gap-3 pt-1 border-t border-slate-100`}>
         {/* Cột 1: Nguồn tiếp nhận */}
-        <div className="flex flex-col">
+        {!citizenOnly && <div className="flex flex-col">
           <label className="text-[11px] font-semibold text-slate-500 mb-1">Nguồn tiếp nhận</label>
           <select
             value={sourceFilter}
@@ -127,7 +129,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
             <option value="CITIZEN">Người dân phản ánh</option>
             <option value="PATROL">Đội tuần tra hiện trường</option>
           </select>
-        </div>
+        </div>}
 
         {/* Cột 2: Phạm vi tuyến đường (Trục chính vs Tuyến nhánh) */}
         <div className="flex flex-col">

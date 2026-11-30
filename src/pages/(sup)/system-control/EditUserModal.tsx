@@ -114,7 +114,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
             <div>
               <h3 className="text-base font-bold text-slate-900 leading-tight">
                 {isReporter
-                  ? 'Quản lý tài khoản Người dân (Reporter)'
+                  ? 'Quản lý tài khoản Người dân'
                   : 'Chỉnh sửa nhân sự trong CSDL Backend'}
               </h3>
               <p className="text-xs text-slate-500">
@@ -134,7 +134,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
         </div>
 
         {/* Modal Form */}
-        <form onSubmit={handleSaveEdit} className="p-6 overflow-y-auto space-y-4 text-xs">
+        <form onSubmit={handleSaveEdit} className="min-h-0 min-w-0 flex-1 flex flex-col text-xs"><div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 text-xs">
           <p className="text-xs text-slate-600">{personnelBlocks.account} Họ tên/email và phân công dự án là thông tin chỉ đọc ở form này.</p>
           {detailLoading && <p role="status">Đang đọc hồ sơ và phiên bản...</p>}
           {detailError && <p role="alert" className="text-xs text-rose-700">{detailError}</p>}
@@ -308,7 +308,8 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
             </fieldset>}
           </div>
 
-          <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
+          </div>
+          <div className="shrink-0 px-6 py-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100">
             <button
               type="button"
               onClick={() => setUserToEdit(null)}

@@ -48,9 +48,6 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
               Vòng đời quản lý dự án bảo hành
             </h2>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Quy trình chuẩn hóa 4 giai đoạn từ bàn giao tiếp nhận đến kết thúc nghĩa vụ bảo hành.
-          </p>
         </div>
         <span className="font-mono text-xs px-3.5 py-1 rounded-full bg-slate-100 text-slate-700 font-bold border border-slate-200 shrink-0">
           {currentStageLabel}
@@ -67,7 +64,7 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
             <Icon name="check" size={14} />
           </div>
           <div className="bg-slate-50 border border-[#E2E5E9] rounded-xl p-3.5 flex-1 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+            <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="text-xs text-slate-900 font-bold">
                 Giai đoạn 1: Tiếp nhận bàn giao &amp; Khởi tạo dự án
               </span>
@@ -75,10 +72,6 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
                 {project.handover_date || 'Bàn giao khởi tạo'}
               </span>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Giám sát trưởng đã lập hồ sơ quản lý công trình và bàn giao quyền điều phối tuyến cho Chỉ huy trưởng{' '}
-              <strong className="text-slate-900">{project.pm_name}</strong> {project.pm_email ? ` (${project.pm_email})` : ''}.
-            </p>
           </div>
         </div>
 
@@ -122,7 +115,7 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
                   : 'Đang chờ PM nạp tuyến'}
               </span>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
+            {(geometryStatus || isAlignmentDone || isClosed) && <p className="text-xs text-slate-600 leading-relaxed">
               {geometryStatus === 'CONFIRMED' ? 'Hồ sơ hình học đã được Giám sát xác nhận từ máy chủ. Phân đoạn do PM quản lý và công bố.' : geometryStatus === 'REJECTED' ? 'Hồ sơ đã từ chối — PM sửa cùng bản nháp và trình lại.' : geometryStatus === 'SUBMITTED' ? 'Hồ sơ đã trình — chờ Giám sát xác nhận hình học. Phân đoạn do PM quản lý và công bố.' : isAlignmentDone ? (
                 <>
                   Đã chuẩn hóa tim tuyến trục chính dài <strong className="text-slate-900">{project.length_km} km</strong>, hệ quy chiếu WGS84 EPSG:4326. Giám sát đã ký duyệt khóa mốc lý trình bất biến.
@@ -131,10 +124,8 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
                 <>
                   Dự án đã được Giám sát thực hiện thủ tục đóng kết thúc bảo hành trước hạn khi chưa phát sinh hồ sơ tim tuyến trắc địa.
                 </>
-              ) : (
-                <>PM nhập và lưu hồ sơ tuyến; Giám sát xác nhận hình học. Phân đoạn do PM quản lý và công bố.</>
-              )}
-            </p>
+              ) : null}
+            </p>}
             {!isAlignmentDone && !isClosed && geometryStatus !== 'SUBMITTED' && (
               <div className="mt-2.5">
                 {!isSupervisor ? (
@@ -217,15 +208,13 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
                   : warrantyReady ? `Chu trình lặp • Còn ${project.days_remaining} ngày` : 'Chưa cập nhật'}
               </span>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed mb-2.5">
+            {(isClosed && !isAlignmentDone || isSuspended) && <p className="text-xs text-slate-600 leading-relaxed mb-2.5">
               {isClosed && !isAlignmentDone ? (
                 <>Dự án kết thúc sớm và đóng băng hồ sơ lưu trữ trước khi bước vào chu trình theo dõi định kỳ và khảo sát bay Drone.</>
               ) : isSuspended ? (
                 <>Dự án đang tạm dừng vận hành. Các hoạt động tạo yêu cầu bay Drone và lập gói sửa chữa mới đang tạm ngưng theo lệnh điều hành.</>
-              ) : (
-                <>Chu trình tuần hoàn trong suốt thời hạn bảo hành: Khảo sát Drone AI phát hiện nứt vỡ, PM gom gói sửa chữa kỹ thuật và Giám sát nghiệm thu hiện trường đạt 100%.</>
-              )}
-            </p>
+              ) : null}
+            </p>}
 
           </div>
         </div>
@@ -254,9 +243,8 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
                 {isClosed ? (isEarlyClosedWithoutAlignment ? 'Đã đóng trước hạn' : 'Đã đóng dự án') : 'Hết hạn bảo hành & Sạch 100% lỗi'}
               </span>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              {isClosed ? (
-                <>
+            {isClosed && (
+              <p className="text-xs text-slate-600 leading-relaxed">
                   Dự án đã chính thức đóng kết thúc bảo hành vào ngày{' '}
                   <strong>
                     {project.closed_at
@@ -264,13 +252,8 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
                       : 'vừa qua'}
                   </strong>{' '}
                   bởi <strong>{project.closed_by || 'Giám sát viên'}</strong>. Toàn bộ hồ sơ trắc địa, nhật ký bay và nghiệm thu được chuyển sang kho số lưu trữ 5 năm.
-                </>
-              ) : (
-                <>
-                  Khi hết hạn bảo hành công trình và không còn bất kỳ khiếm khuyết nào tồn đọng (0 lỗi), Giám sát trưởng cùng Chủ đầu tư kiểm tra tổng thể lần cuối, ký số biên bản đóng dự án và chuyển sang chế độ lưu trữ số.
-                </>
-              )}
-            </p>
+              </p>
+            )}
           </div>
         </div>
       </div>

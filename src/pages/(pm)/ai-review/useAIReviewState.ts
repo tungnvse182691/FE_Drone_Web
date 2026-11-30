@@ -83,7 +83,7 @@ export const useAIReviewState = () => {
   }
 
   // Sub-hook: Filters & Search
-  const filters = useAIReviewFilters({ cases })
+  const filters = useAIReviewFilters({ cases, citizenOnly: intake.isProjectManager })
 
   // Sub-hook: Drawer & GIS maps
   const drawer = useAIReviewDrawer({ selectedCase })

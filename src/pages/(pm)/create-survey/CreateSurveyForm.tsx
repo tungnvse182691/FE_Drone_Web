@@ -31,6 +31,10 @@ interface CreateSurveyFormProps {
   setCustomOverlapSide: (val: string) => void
   showOverlapHelp: boolean
   setShowOverlapHelp: (val: boolean) => void
+  scheduleField?: string
+  scheduleFieldError?: string | null
+  scheduleControls?: React.ReactNode
+  usesSelectedWarranty?: boolean
   date: string
   setDate: (val: string) => void
   dueAt?: string
@@ -66,6 +70,7 @@ interface CreateSurveyFormProps {
 }
 
 export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
+  scheduleField, scheduleFieldError, scheduleControls, usesSelectedWarranty,
   dueAt='',setDueAt,commandBusy=false,recoveryLabel,resultVerified=false,onViewResult,scopeError='',
   scopeSummary = '', targetBand = '', onTargetBandChange, commandBlockedReason = '', operatorError = '', operatorLoading = false, onRetryOperators,
   projects,
@@ -110,7 +115,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
   }, [])
 
   const warranty = useWarrantyWindow(currentProject?.parentProjectId)
-  const dueWarrantyErr = warrantyDueError(warranty, dueAt, 'Hạn hoàn thành nhiệm vụ')
+  const dueWarrantyErr = usesSelectedWarranty ? '' : warrantyDueError(warranty, dueAt, 'Hạn hoàn thành nhiệm vụ')
   return (
     <form onSubmit={onSubmit} className="space-y-5 font-body">
       {/* THẺ 1: HÀNH LANG & TUYẾN ĐƯỜNG KHẢO SÁT (#1E40AF Blue) */}
@@ -270,16 +275,18 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-[#2D3748] uppercase tracking-wider mb-1.5 break-words">
-              Lịch Bay Dự Kiến
+              Lịch Bay Dự Kiến (UTC+07:00)
             </label>
             <input
               type="datetime-local"
               aria-label="Ngày bay dự kiến"
+              aria-invalid={scheduleField === 'plannedAt'} aria-describedby={scheduleField === 'plannedAt' ? 'survey-create-time-error' : undefined}
               value={date}
               onChange={(e) => setDate(e.target.value)}
               required
               className="w-full h-10 px-3.5 py-2 text-sm bg-white border border-[#E2E5E9] rounded-[10px] focus:outline-none focus:ring-1 focus:ring-[#C9A227] focus:border-[#C9A227] text-[#1A1D20]"
             />
+            {scheduleField === 'plannedAt' && <p role="alert" className="text-xs text-rose-700" id="survey-create-time-error">{scheduleFieldError}</p>}
           </div>
 
           <div>
@@ -288,6 +295,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
             </label>
             <select
               aria-label="Operator hiệu lực"
+              aria-invalid={scheduleField === 'operatorId'} aria-describedby={scheduleField === 'operatorId' ? 'survey-create-operator-error' : undefined}
               disabled={operatorLoading}
               value={pilotId}
               onChange={(e) => setPilotId(e.target.value)}
@@ -300,13 +308,15 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
                 </option>
               ))}
             </select>
+            {scheduleField === 'operatorId' && <p role="alert" className="text-xs text-rose-700" id="survey-create-operator-error">{scheduleFieldError}</p>}
             {operatorError && <span className="text-[10px] text-slate-500 mt-1.5 block">
               {operatorError}
               {operatorError && <button type="button" aria-label="Operator hiệu lực"
               disabled={operatorLoading} onClick={onRetryOperators} className="ml-2 underline">Đọc lại Operator</button>}
             </span>}
           </div>
-          <label className="block min-w-0 text-xs font-semibold text-slate-700 sm:col-span-3">Hạn hoàn thành nhiệm vụ (tùy chọn)<input type="datetime-local" aria-label="Hạn hoàn thành nhiệm vụ" value={dueAt} max={warrantyMaxDateTime(warranty)} onChange={e=>setDueAt?.(e.target.value)} className="mt-1 w-full h-10 px-3 border border-[#E2E5E9] rounded-[10px]" />{(warranty.status === 'loading' || warranty.status === 'unknown') && <span className="block mt-1 text-[11px] font-normal text-slate-500">{warrantyHint(warranty)}</span>}{dueWarrantyErr&&<span role="alert" data-testid="survey-due-warranty-error" className="block mt-1 text-[11px] font-normal text-rose-700">{dueWarrantyErr}</span>}</label>
+          {scheduleControls}
+          <label className="block min-w-0 text-xs font-semibold text-slate-700 sm:col-span-3">Hạn hoàn thành nhiệm vụ (tùy chọn)<input type="datetime-local" aria-label="Hạn hoàn thành nhiệm vụ" value={dueAt} aria-invalid={scheduleField === 'dueAt'} aria-describedby={scheduleField === 'dueAt' ? 'survey-create-due-error' : undefined} max={usesSelectedWarranty ? undefined : warrantyMaxDateTime(warranty)} onChange={e=>setDueAt?.(e.target.value)} className="mt-1 w-full h-10 px-3 border border-[#E2E5E9] rounded-[10px]" />{(warranty.status === 'loading' || warranty.status === 'unknown') && <span className="block mt-1 text-[11px] font-normal text-slate-500">{warrantyHint({ ...warranty, note: undefined })}</span>}{scheduleField === 'dueAt' && <span role="alert" className="block text-rose-700" id="survey-create-due-error">{scheduleFieldError}</span>}{dueWarrantyErr&&<span role="alert" data-testid="survey-due-warranty-error" className="block mt-1 text-[11px] font-normal text-rose-700">{dueWarrantyErr}</span>}</label>
         </fieldset>
       </div>
 

@@ -26,13 +26,9 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-brand-dark flex items-center gap-1.5">
             <Sliders className="w-3.5 h-3.5 text-brand-gold" />
-            <span>Hồ sơ Bề rộng mặt đường (RoadWidthProfile)</span>
+            <span>Hồ sơ bề rộng mặt đường</span>
           </span>
         </div>
-        <p className="text-[11px] text-slate-600 leading-relaxed">
-          Khai báo bề rộng mặt đường (mét) từng đoạn từ điểm A đến B. Hệ thống tự động tính bán rộng tim đường
-          (±W/2 mỗi bên) để vẽ tim đường trên bản đồ và phục vụ bay drone quét ranh giới hư hỏng.
-        </p>
 
         <div className="grid grid-cols-2 gap-2 pt-1 border-t border-amber-200/60">
           <div className="bg-white/80 p-2 rounded-lg border border-amber-100 flex flex-col">

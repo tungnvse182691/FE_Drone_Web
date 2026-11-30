@@ -1,4 +1,17 @@
 import type { SegmentItem, SlabItem } from './types'
+import type { WidthProfileItem } from '../../../api/services/alignmentService'
+
+export function initialPavementStripWidth(widths: WidthProfileItem[], length: number) {
+  if (!widths.length || !Number.isFinite(length) || length <= 0) return null
+  let end = 0
+  for (const width of widths) {
+    if (width.fromOffsetMeters !== end || !Number.isFinite(width.toOffsetMeters) || width.toOffsetMeters <= end ||
+        !Number.isFinite(width.widthMeters) || width.widthMeters <= 0) return null
+    end = width.toOffsetMeters
+  }
+  if (Math.abs(end - length) > 1e-12 * Math.max(1, length)) return null
+  return widths.every(width => width.widthMeters === widths[0].widthMeters) ? widths[0].widthMeters / 2 : 'VARIED'
+}
 
 export interface MainlinePavementConfig {
   stripWidthMeters?: number | string

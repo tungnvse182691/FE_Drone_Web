@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { surveyActions } from '../../../api/services/surveyActions'
 import { surveyDatasetService, type DatasetCoverage, type DatasetListItem } from '../../../api/services/surveyDatasetService'
-import { surveyPlanningService, type SurveyRecord } from '../../../api/services/surveyPlanningService'
-import { exportError } from '../../../api/services/projectExportService'
+import { surveyPlanningService, surveyStatusLabel, type SurveyRecord } from '../../../api/services/surveyPlanningService'
+import { useToastStore } from '../../../store/toastStore'
+import { surveyDetailLabel } from './surveyPlanAppearance'
 import { Feedback, Field, KV, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 
@@ -24,13 +25,14 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const guard = useSubmitGuard()
+  const showToast = useToastStore(state => state.show)
 
   useEffect(() => {
     if (record.status !== 'SUBMITTED') return
     let alive = true
     surveyDatasetService.listDatasets(record.id)
       .then((page) => { if (alive) { setDatasets(page.items); setLoaded(true) } })
-      .catch((e) => { if (alive) { setError(`Không đọc được các bản nộp của nhiệm vụ: ${exportError(e)}`); setLoaded(true) } })
+      .catch((e) => { if (alive) { setError('Không đọc được các bản nộp của nhiệm vụ.'); setLoaded(true) } })
     return () => { alive = false }
   }, [record.id, record.status])
 
@@ -40,7 +42,7 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
     let alive = true
     surveyDatasetService.coverage(datasetId)
       .then((c) => { if (alive) { setCoverage(c); setError('') } })
-      .catch((e) => { if (alive) setError(`Không đọc được độ phủ/đánh giá của bản nộp: ${exportError(e)}`) })
+      .catch((e) => { if (alive) setError('Không đọc được độ phủ và đánh giá của bản nộp.') })
     return () => { alive = false }
   }, [datasetId])
 
@@ -55,11 +57,15 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
     try {
       await surveyActions.completeTask(record.projectId, record.id, { datasetId, assessmentId: coverage.assessmentId, reason })
       const now = await surveyPlanningService.detail(record.projectId, record.id, 'TASK')
-      setMessage(`BE đã xác nhận. Trạng thái nhiệm vụ đọc lại: ${now.status}.`)
+      const notice = 'Trạng thái nhiệm vụ: ' + surveyStatusLabel(now.status) + '.'
+      setMessage(notice)
+      showToast('success', notice, 'amber')
       setReason('')
       onDone?.()
     } catch (e) {
-      setError(`Hoàn tất nhiệm vụ: ${exportError(e)}`)
+      const notice = 'Chưa xác nhận được kết quả hoàn tất nhiệm vụ.'
+      setError(notice)
+      showToast('error', notice, 'amber')
     } finally {
       setBusy(false); guard.release()
     }
@@ -67,9 +73,6 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
 
   return (
     <PanelShell icon="task_alt" title="Xác nhận hoàn tất nhiệm vụ khảo sát" className="mt-4">
-      <p className="text-xs text-slate-500">
-        PM chọn bản nộp và xác nhận khi đánh giá bằng chứng hiện hành của bản nộp đạt PASS (vị trí, chất lượng, độ phủ) cho toàn bộ phân đoạn và dải của nhiệm vụ. Trạng thái "Đã nộp" chưa phải hoàn thành.
-      </p>
       <div className="rg-grid">
         <Field label="Bản nộp bộ dữ liệu dùng để xác nhận" span="col-span-12 md:col-span-8">
           <select aria-label="Bản nộp xác nhận hoàn tất" className={cls} disabled={busy || !loaded} value={datasetId} onChange={(e) => setDatasetId(e.target.value)}>
@@ -81,11 +84,11 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
       {datasetId && coverage && (
         <div className="rg-subcard space-y-1 text-xs" data-testid="survey-complete-assessment">
           <KV items={[
-            { k: 'Đánh giá hiện hành', v: coverage.assessmentId ? coverage.assessmentId.slice(0, 8) : 'Chưa có', mono: true },
-            { k: 'Phương pháp', v: coverage.methodVersion || '—' },
+            { k: 'Đánh giá hiện hành', v: coverage.assessmentId ? 'Đã có' : 'Chưa có' },
+            { k: 'Phương pháp', v: coverage.methodVersion === METHOD ? 'Đánh giá bằng chứng' : 'Chưa xác định' },
           ]} />
-          {summary.map((s) => (<p key={s.idx}>Dải <b>{s.band}</b>: độ phủ <b>{s.overall}</b></p>))}
-          {!hasAssessment && <p role="alert" className="text-amber-800">Bản nộp chưa có đánh giá {METHOD} hiện hành. Tạo đánh giá bằng chứng cho bản nộp trước khi hoàn tất.</p>}
+          {summary.map((s) => (<p key={s.idx}>Dải <b>{surveyDetailLabel(s.band)}</b>: độ phủ <b>{surveyDetailLabel(s.overall)}</b></p>))}
+          {!hasAssessment && <p role="alert" className="text-amber-800">Bản nộp chưa có đánh giá bằng chứng hiện hành. Tạo đánh giá bằng chứng cho bản nộp trước khi hoàn tất.</p>}
         </div>
       )}
       <Field label="Lý do xác nhận">

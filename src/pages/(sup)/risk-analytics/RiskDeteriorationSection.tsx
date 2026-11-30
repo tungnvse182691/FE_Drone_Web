@@ -185,9 +185,9 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
               Danh sách phân đoạn kỹ thuật {loading ? '' : `(${segments.length})`}
             </h3>
           </div>
-          <span className="text-xs text-slate-500">
+          {!renderLayout && <span className="text-xs text-slate-500">
             Số liệu lý trình chuẩn công trình từ gói hình học công bố
-          </span>
+          </span>}
         </div>
 
         <div className="overflow-x-auto w-full">

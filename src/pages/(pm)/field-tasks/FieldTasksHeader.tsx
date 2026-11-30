@@ -25,10 +25,10 @@ export const FieldTasksHeader: React.FC<FieldTasksHeaderProps> = ({
 
   // Thống kê nhanh các trạng thái đo đạc
   const taskStats = useMemo(() => {
-    const assigned = fieldTasks.filter((t) => t.status === 'ASSIGNED').length
-    const inProgress = fieldTasks.filter((t) => t.status === 'IN_PROGRESS').length
-    const submitted = fieldTasks.filter((t) => t.status === 'SUBMITTED').length
-    const verified = fieldTasks.filter((t) => t.status === 'VERIFIED').length
+    const assigned = fieldTasks.filter((t) => t.status === 'NewAssigned').length
+    const inProgress = fieldTasks.filter((t) => t.status === 'InProgress').length
+    const submitted = fieldTasks.filter((t) => t.status === 'Submitted').length
+    const verified = fieldTasks.filter((t) => t.status === 'Completed').length
     return { assigned, inProgress, submitted, verified }
   }, [fieldTasks])
 
@@ -114,7 +114,7 @@ export const FieldTasksHeader: React.FC<FieldTasksHeaderProps> = ({
         </div>
       </div>
 
-      {/* 3. 4 THẺ KPI CHUYÊN BIỆT CHO NHIỆM VỤ ĐO ĐẠC */}
+      <p className="text-xs text-slate-500">Thống kê trên trang đang xem</p>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {/* KPI 1: Cần thực hiện */}
         <div

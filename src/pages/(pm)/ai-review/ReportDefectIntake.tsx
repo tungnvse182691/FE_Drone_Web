@@ -1,3 +1,5 @@
+import { useToastStore } from '../../../store/toastStore'
+import { drawerDefectType, drawerGoldButton, drawerName, drawerStatus } from './drawerPresentation'
 import { defectTypeCatalog, type DefectTypeOption } from '../../../api/services/defectTypeCatalog'
 import { triageGeometryService, type TriageRouteReference, type TriagePublishedSet } from '../../../api/services/triageGeometryService'
 import { Link } from 'react-router-dom'
@@ -24,7 +26,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded }: { selectedCase:
   type Match = {detail?: { id: string; defectTypeCode?: string; severity?: string; status?: string; description?: string; roadSectionVersionId?: string; geometry?: {srid: number; wkt: string} }; detailError?: string; priorityGroup?: number | null; defectId: string; version?: string | null; distanceMeters?: number | null; accuracyMeters?: number | null; distanceStatus?: string | null; distanceMethod?: string | null; overlapStatus?: string | null; reasonCodes?: string[] | null}
   const [expandState, setExpandState] = useState<{scope: string; on: boolean}>({scope: '', on: false})
   const [read, setRead] = useState<{scope: string; sourceVersion?: string; geometryVersion?: string; matches?: Match[]; error?: string} | null>(null)
-  // Quyết định nguồn Report: KEEP_NEW (tạo Defect), LINK_EXISTING (gắn Defect hiện có), REJECT (loại nguồn Report; KHÁC kết luận Case NO_DEFECT).
+  // Quyết định phản ánh nguồn: KEEP_NEW (tạo Defect), LINK_EXISTING (gắn Defect hiện có), REJECT (loại phản ánh nguồn; KHÁC kết luận Case NO_DEFECT).
   const [kindState, setKindState] = useState<{scope: string; kind: 'KEEP_NEW' | 'LINK_EXISTING' | 'REJECT'; targetId: string; shown: boolean}>({scope: '', kind: 'KEEP_NEW', targetId: '', shown: false})
   const [reload, setReload] = useState(0)
   const [form, setForm] = useState({scope: '', severity: '', reason: '', defectTypeCode:'', roadId:'',setId:''})
@@ -58,7 +60,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded }: { selectedCase:
         }
       }))
       if (!controller.signal.aborted) setRead({scope, sourceVersion, geometryVersion, matches: detailed})
-    })().catch(e => { if (!controller.signal.aborted && useAuthStore.getState().authEpoch === auth.authEpoch) setRead({scope, error: e?.response ? `Không đọc được nguồn Report: HTTP ${e.response.status} ${e.response.data?.code || ''}${e.response.data?.correlationId ? ` · Mã đối chiếu ${e.response.data.correlationId}` : ''}` : e.message || 'Không đọc được nguồn Report.'}) })
+    })().catch(e => { if (!controller.signal.aborted && useAuthStore.getState().authEpoch === auth.authEpoch) setRead({scope, error: e?.response ? `Không đọc được phản ánh nguồn: HTTP ${e.response.status} ${e.response.data?.code || ''}${e.response.data?.correlationId ? ` · Mã đối chiếu ${e.response.data.correlationId}` : ''}` : e.message || 'Không đọc được phản ánh nguồn.'}) })
     return () => controller.abort()
   }, [scope, allowed, !!report, media?.reportsError, media?.reportsLoading, selectedCase.version, reload, expandState.scope === scope && expandState.on])
   const [catalog, setCatalog] = useState<{scope:string; items:DefectTypeOption[]; error:string}|null>(null)
@@ -112,66 +114,67 @@ export function ReportDefectIntake({ selectedCase, onRecorded }: { selectedCase:
     if(road&&!setId)fieldErrors.set='Chọn bộ phân đoạn đã công bố.';else if(road&&setId&&currentPackage?.version!==read?.geometryVersion)fieldErrors.set=currentPackage?.error||'Hồ sơ hình học chưa đọc xong hoặc không khớp phiên bản nguồn.'
   }
   if(kind==='LINK_EXISTING'){
-    if(!targetId)fieldErrors.target='Chọn Defect đích từ danh sách máy chủ trả về.';else if(!target?.version)fieldErrors.target='Máy chủ không trả phiên bản của Defect đích; không thể gắn.'
+    if(!targetId)fieldErrors.target='Chọn khiếm khuyết từ danh sách máy chủ trả về.';else if(!target?.version)fieldErrors.target='Máy chủ không trả phiên bản của khiếm khuyết đích; không thể gắn.'
   }
   const readingReference=!!referenceId&&!currentRecorded
   const canSave=!readingReference&&!linked&&!currentRecorded?.loading&&!currentRecorded?.result&&!heldDecision&&!journalError&&allowed&&!!report&&!!read&&read.scope===scope&&!read.error&&!!read.sourceVersion&&!commandBusy&&!Object.keys(fieldErrors).length&&(kind!=='KEEP_NEW'||!currentPackage?.error)
-  const execute=async()=>{
+  const heldCandidate = !!selectedCase.project_id && !!report && surveyService.hasPendingCandidate(selectedCase.project_id, report.reportId)
+  const execute=async(resumeCandidate=false)=>{
     if(!selectedCase.project_id||!report||commandBusy||readingReference||linked||currentRecorded?.loading||currentRecorded?.result)return
     const project=selectedCase.project_id,reportId=report.reportId,start=scope
     setCommand({scope:start,busy:true,error:''})
     try{const held=reportKeepNewCommands.pending(project,reportId)
-      if(kind!=='KEEP_NEW'&&!held){
-        if(!canSave)throw new Error('Chưa đủ nguồn hoặc dữ liệu form.')
-        const dec=await surveyService.decideCandidate(project,{sourceKind:'REPORT',sourceId:reportId,decision:kind,reason:decisionReason.trim(),sourceVersion:read!.sourceVersion!,geometryVersion:read!.geometryVersion!,...(kind==='LINK_EXISTING'?{targetDefectId:targetId,targetVersion:target!.version!}:{})})
-        if(dec.sourceKind!=='REPORT'||dec.sourceId!==reportId||dec.decision!==kind||(kind==='LINK_EXISTING'&&dec.defectId!==targetId))throw new Error('Kết quả máy chủ không khớp phản ánh và khiếm khuyết đã chọn.')
-        reportKeepNewCommands.recordReference(project,reportId,dec.id,kind,dec.defectId)
+      if(resumeCandidate || kind!=='KEEP_NEW'&&!held){
+        if(!resumeCandidate&&!canSave)throw new Error('Chưa đủ nguồn hoặc dữ liệu form.')
+        const dec=resumeCandidate ? await surveyService.resumeCandidate(project,'REPORT',reportId) : await surveyService.decideCandidate(project,{sourceKind:'REPORT',sourceId:reportId,decision:kind,reason:decisionReason.trim(),sourceVersion:read!.sourceVersion!,geometryVersion:read!.geometryVersion!,...(kind==='LINK_EXISTING'?{targetDefectId:targetId,targetVersion:target!.version!}:{})})
+        if(dec.sourceKind!=='REPORT'||dec.sourceId!==reportId||(!resumeCandidate&&(dec.decision!==kind||(kind==='LINK_EXISTING'&&dec.defectId!==targetId)))||(dec.decision!=='LINK_EXISTING'&&dec.decision!=='REJECT'))throw new Error('Kết quả máy chủ không khớp phản ánh và khiếm khuyết đã chọn.')
+        reportKeepNewCommands.recordReference(project,reportId,dec.id,dec.decision,dec.defectId)
         const result=await reportKeepNewCommands.readDecision(project,reportId,dec.id)
-        if(!result||(kind==='LINK_EXISTING'&&(result.decision.decision!=='LINK_EXISTING'||result.defect?.id!==targetId)))throw new Error('Chưa đọc lại được đúng liên kết đã lưu; không gửi quyết định mới.')
-        if(canceled.current===start){setRecorded({scope:start,result:result||undefined});setCommand({scope:start,busy:false,error:''});onRecorded?.(kind==='REJECT'?'Đã từ chối phản ánh nguồn':`Đã liên kết vào khiếm khuyết DEF-${result!.decision.defectId!.slice(0,8).toUpperCase()}`)}
+        if(!result||(dec.decision==='LINK_EXISTING'&&(result.decision.decision!=='LINK_EXISTING'||result.defect?.id!==dec.defectId)))throw new Error('Chưa đọc lại được đúng liên kết đã lưu; không gửi quyết định mới.')
+        if(canceled.current===start){setRecorded({scope:start,result:result||undefined});setCommand({scope:start,busy:false,error:''});onRecorded?.(dec.decision==='REJECT'?'Đã từ chối phản ánh nguồn':'Đã liên kết khiếm khuyết.')}
         return
       }
       if(!held&&!canSave)throw new Error('Chưa đủ nguồn, phân loại hoặc tuyến.');
       const body:ReportKeepNewInput=held?.body||{sourceKind:'REPORT',sourceId:reportId,sourceVersion:read!.sourceVersion!,geometryVersion:read!.geometryVersion!,decision:'KEEP_NEW',classification:{defectTypeCode,severity,roadSectionVersionId:road!.currentVersionId},reason:decisionReason.trim()}
       const result=await reportKeepNewCommands.run(project,body)
       if(canceled.current===start){setRecorded({scope:start,result});setCommand({scope:start,busy:false,error:''});onRecorded?.('Đã ghi nhận khiếm khuyết')}
-    }catch(e:any){if(canceled.current===start)setCommand({scope:start,busy:false,error:`${e?.response?.status?`HTTP ${e.response.status} ${e.response.data?.code||''}${e.response.data?.correlationId?` · Mã đối chiếu ${e.response.data.correlationId}`:''}`:`Không gửi được quyết định: ${e.message}`}${e?.response?.data?.code==='invalid_state_transition'?' — nguồn Report này đã có quyết định chấp nhận trên máy chủ (không ghi nhận lại). Máy chủ chưa có API tra quyết định theo nguồn nên nhãn "Đã ghi nhận" chỉ hiện khi còn tham chiếu của phiên làm việc.':''}`})}
+    }catch(e:any){if(canceled.current===start){if(e?.response?.status===409 && e.response.data?.code==='repaired_defect_requires_recurrence_review'){const message='Khiếm khuyết đã sửa. Cần xác minh đây là sự việc cũ hay tái phát.';setCommand({scope:start,busy:false,error:message});useToastStore.getState().show('error', message, 'amber');return}useToastStore.getState().show('error', 'Chưa xác nhận được kết quả ghi nhận.', 'amber');setCommand({scope:start,busy:false,error:`${e?.response?.status?`HTTP ${e.response.status} ${e.response.data?.code||''}${e.response.data?.correlationId?` · Mã đối chiếu ${e.response.data.correlationId}`:''}`:`Không gửi được quyết định: ${e.message}`}${e?.response?.data?.code==='invalid_state_transition'?' — phản ánh nguồn này đã có quyết định chấp nhận trên máy chủ (không ghi nhận lại). Máy chủ chưa có API tra quyết định theo nguồn nên nhãn "Đã ghi nhận" chỉ hiện khi còn tham chiếu của phiên làm việc.':''}`})}}
   }
   const current = read?.scope === scope ? read : null
   const sourceStale = command.scope === scope && command.error.includes('Phiên bản nguồn/hình học thay đổi; cần đọc lại trước quyết định mới.')
   const packageMismatch = !!currentPackage?.version && !!current?.geometryVersion && currentPackage.version !== current.geometryVersion
-  const reason = !allowed ? 'Chỉ PM của dự án được ghi nhận khiếm khuyết từ Case OPEN đã phân công.'
-    : media?.reportsError ? `Không đọc được Report: ${media.reportsError}` : !report ? 'Cần đọc và chọn Report thuộc đúng hồ sơ.'
-    : !current ? 'Đang kiểm tra nguồn Report…' : current.error || (sourceStale || packageMismatch ? 'Phiên bản nguồn hoặc hình học không còn khớp; hãy tải lại dữ liệu ghi nhận.' : 'Đã đọc phiên bản nguồn Report và hình học từ máy chủ.')
+  const reason = !allowed ? 'Chỉ PM của dự án được ghi nhận khiếm khuyết từ hồ sơ đang mở đã phân công.'
+    : media?.reportsError ? `Không đọc được phản ánh: ${media.reportsError}` : !report ? 'Cần đọc và chọn phản ánh thuộc đúng hồ sơ.'
+    : !current ? 'Đang kiểm tra phản ánh nguồn…' : current.error || (sourceStale || packageMismatch ? 'Phiên bản nguồn hoặc hình học không còn khớp; hãy tải lại dữ liệu ghi nhận.' : 'Đã đọc phiên bản phản ánh nguồn và hình học từ máy chủ.')
   const err=(key:string)=>showErrors&&fieldErrors[key]?<span role="alert" data-testid={`err-${key}`} className="text-rose-700 font-semibold">{fieldErrors[key]}</span>:null
   const kindLabel=currentRecorded?.result?.decision.decision||'KEEP_NEW'
 
   const reportSelector=<label className="grid min-w-0 gap-1">
     Phản ánh nguồn
-    <select aria-label="Report nguồn ghi nhận khiếm khuyết" value={reportId} disabled={commandBusy || !!media?.reportsLoading || !!media?.reportsError || !reports.length} onChange={event=>setSourceChoice({scope:caseScope,reportId:event.target.value})} className="rg-field w-full min-w-0 max-w-full">
+    <select aria-label="Phản ánh nguồn ghi nhận khiếm khuyết" value={reportId} disabled={commandBusy || !!media?.reportsLoading || !!media?.reportsError || !reports.length} onChange={event=>setSourceChoice({scope:caseScope,reportId:event.target.value})} className="rg-field w-full min-w-0 max-w-full">
       {reports.length!==1&&<option value="">Chọn phản ánh nguồn</option>}
       {reports.map((r,i)=><option key={r.reportId} value={r.reportId}>Phản ánh {i+1} · {r.receivedAt && Number.isFinite(Date.parse(r.receivedAt)) ? new Date(r.receivedAt).toLocaleString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh'}) : 'Chưa có ngày tiếp nhận'}</option>)}
     </select>
   </label>
-  if(linked&&!currentRecorded?.result)return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">{reportSelector}<p>Đã liên kết vào khiếm khuyết DEF-{linked.defectId.slice(0,8).toUpperCase()}</p>{currentRecorded?.error&&<p role="alert">{currentRecorded.error}</p>}<Link className="underline" to={`/pm/defects/${linked.defectId}/verify`}>Xem khiếm khuyết đã liên kết</Link></div>
+  if(linked&&!currentRecorded?.result)return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">{reportSelector}<p>Đã liên kết khiếm khuyết</p>{currentRecorded?.error&&<p role="alert">{currentRecorded.error}</p>}<Link className="underline" to={`/pm/defects/${linked.defectId}/verify`}>Xem khiếm khuyết đã liên kết</Link></div>
   if(currentRecorded?.result)return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
     <p className="font-bold text-slate-800">Kết quả ghi nhận phản ánh</p>
     <ul data-testid="source-state" className="list-disc pl-4 text-slate-700">
-      <li>{kindLabel==='LINK_EXISTING'?'Đã liên kết vào khiếm khuyết':kindLabel==='REJECT'?'Đã từ chối phản ánh nguồn':'Đã ghi nhận khiếm khuyết'}{currentRecorded.result.defect ? ` DEF-${currentRecorded.result.defect.id.slice(0,8).toUpperCase()}` : ''}</li>
-      <li>Kết luận Case: {selectedCase.case_status === 'CONCLUDED' ? 'Đã có kết luận' : 'Chưa kết luận'}</li>
+      <li>{kindLabel==='LINK_EXISTING'?'Đã liên kết vào khiếm khuyết':kindLabel==='REJECT'?'Đã từ chối phản ánh nguồn':'Đã ghi nhận khiếm khuyết'}</li>
+      <li>Kết luận hồ sơ: {selectedCase.case_status === 'CONCLUDED' ? 'Đã có kết luận' : 'Chưa kết luận'}</li>
       <li>Kết quả chưa tự công bố cho người dân từ thao tác liên kết.</li>
     </ul>
     {reportSelector}
     {currentRecorded?.loading&&<p role="status">Đang đọc quyết định và khiếm khuyết từ máy chủ…</p>}
     {currentRecorded?.error&&<p role="alert">{currentRecorded.error}</p>}
     {currentRecorded?.result&&<>
-      {currentRecorded.result.defect?<p>Trạng thái Defect: {currentRecorded.result.defect.status} · Mức độ: {currentRecorded.result.defect.severity}{currentRecorded.result.decision.decision==='LINK_EXISTING'?' · Report đã được gắn vào Defect hiện có':''}</p>:<p>Quyết định REJECT nguồn Report: không tạo và không gắn Defect. Đây KHÔNG phải kết luận NO_DEFECT của Case.</p>}
-      <p>{kindLabel==='REJECT'?'Nguồn Report đã bị từ chối; ':'Nguồn đã ghi nhận; không tạo quyết định mới. '}Ghi nhận không đồng nghĩa đã xác minh kỹ thuật.</p>
-      {currentRecorded.result.defect&&<Link className="inline-block underline" to={`/pm/defects/${currentRecorded.result.defect.id}/verify`}>Xem khiếm khuyết DEF-{currentRecorded.result.defect.id.slice(0,8).toUpperCase()}</Link>}
+      {currentRecorded.result.defect?<p>Trạng thái khiếm khuyết: {drawerStatus(currentRecorded.result.defect.status)} · Mức độ: {drawerStatus(currentRecorded.result.defect.severity)}{currentRecorded.result.decision.decision==='LINK_EXISTING'?' · Phản ánh đã được gắn vào khiếm khuyết hiện có':''}</p>:<p>Đã từ chối phản ánh nguồn. Kết luận hồ sơ được ghi riêng.</p>}
+      <p>{kindLabel==='REJECT'?'Phản ánh nguồn đã bị từ chối; ':'Nguồn đã ghi nhận; không tạo quyết định mới. '}Ghi nhận không đồng nghĩa đã xác minh kỹ thuật.</p>
+      {currentRecorded.result.defect&&<Link className="inline-block underline" to={`/pm/defects/${currentRecorded.result.defect.id}/verify`}>Xem khiếm khuyết</Link>}
       {currentRecorded.result.defect&&<div className="flex flex-wrap gap-2"><Link className="border rounded-lg px-3 py-2" to={`/pm/field-tasks?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:currentRecorded.result.defect.id,reportId,decisionId:currentRecorded.result.decision.id})}`}>Lập phiếu hiện trường cho khiếm khuyết này</Link><Link className="border rounded-lg px-3 py-2" to={`/pm/fast-track?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:currentRecorded.result.defect.id,open:'prepare'})}`}>Lập phương án Fast Track</Link></div>}
       <Link className="inline-block underline" to={`/pm/ai-inbox?${new URLSearchParams({projectId:selectedCase.project_id!,caseId:selectedCase.id,reportId,decisionId:currentRecorded.result.decision.id})}`}>Liên kết đọc lại kết quả đã lưu</Link>
     </>}
-    {heldDecision&&<p role="status" className="break-all">Giữ nguyên journal của yêu cầu {heldDecision.key}. Reference kết quả này không tự giải quyết một yêu cầu khác key/body.</p>}
+    {heldDecision&&<p role="status" className="break-all">Có yêu cầu đang chờ đối chiếu.</p>}
     <button type="button" disabled={!!currentRecorded?.loading} onClick={()=>setReload(n=>n+1)} className="text-xs underline">Đọc lại kết quả ghi nhận</button>
   </div>
   return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
@@ -183,28 +186,28 @@ export function ReportDefectIntake({ selectedCase, onRecorded }: { selectedCase:
     {reportSelector}
     {currentRecorded?.error&&<p role="alert">{currentRecorded.error}</p>}
     {!referenceId&&<p className="text-slate-600">Chưa khôi phục được kết quả xử lý trước đó từ máy chủ.</p>}
-    {allowed && !!report && selectedCase.project_id && <ReportMatchingPanel typeNames={Object.fromEntries((activeCatalog?.items||[]).map(t=>[t.code,t.name]))} sourceDescription={report.description} sourceReceivedAt={report.receivedAt} targetNames={Object.fromEntries(roads.map(r=>[r.currentVersionId,r.name || r.code]))} projectId={selectedCase.project_id} reportId={report.reportId} evidenceId={media?.selected?.reportId === report.reportId ? media.selected.evidence.evidenceId : null} sourceVersion={current?.sourceVersion} geometryVersion={current?.geometryVersion} matches={current?.matches} loading={!current} error={current?.error} expanded={expandState.scope === scope && expandState.on} onExpand={() => setExpandState({scope, on: true})} onChanged={() => setReload(n => n + 1)} />}
+    {allowed && !!report && selectedCase.project_id && <ReportMatchingPanel typeNames={Object.fromEntries((activeCatalog?.items||[]).map(t=>[t.code,t.name]))} sourceDescription={report.description} sourceReceivedAt={report.receivedAt} targetNames={Object.fromEntries(roads.map(r=>[r.currentVersionId,drawerName(r.name)]))} projectId={selectedCase.project_id} caseId={selectedCase.id} caseVersion={selectedCase.version} reportId={report.reportId} evidenceId={media?.selected?.reportId === report.reportId ? media.selected.evidence.evidenceId : null} sourceVersion={current?.sourceVersion} geometryVersion={current?.geometryVersion} matches={current?.matches} loading={!current} error={current?.error} expanded={expandState.scope === scope && expandState.on} onExpand={() => setExpandState({scope, on: true})} onChanged={() => setReload(n => n + 1)} />}
     <label className="grid min-w-0 gap-1">Hướng xử lý
-      <select aria-label="Loại quyết định nguồn Report" value={kind} disabled={!allowed||commandBusy||!!heldDecision} onChange={e=>changeKind({kind:e.target.value as 'KEEP_NEW'|'LINK_EXISTING'|'REJECT',targetId:'',shown:false})} className="rg-field w-full min-w-0 max-w-full">
+      <select aria-label="Loại quyết định phản ánh nguồn" value={kind} disabled={!allowed||commandBusy||!!heldDecision} onChange={e=>changeKind({kind:e.target.value as 'KEEP_NEW'|'LINK_EXISTING'|'REJECT',targetId:'',shown:false})} className="rg-field w-full min-w-0 max-w-full">
         <option value="KEEP_NEW">Ghi nhận khiếm khuyết mới</option>
         <option value="LINK_EXISTING">Gắn vào khiếm khuyết đã có</option>
         <option value="REJECT">Từ chối phản ánh nguồn</option>
       </select>
-      {kind==='REJECT'&&<span className="text-slate-600 break-words">Từ chối nguồn Report không tạo Defect và khác kết luận Case “Không có khiếm khuyết” (NO_DEFECT) ở nút “Báo sai”.</span>}
+      {kind==='REJECT'&&<span className="text-slate-600 break-words">Thao tác này chỉ áp dụng cho phản ánh nguồn. Dùng nút “Báo sai” để kết luận hồ sơ không có khiếm khuyết.</span>}
     </label>
     {kind==='LINK_EXISTING'&&<label className="grid min-w-0 gap-1">Khiếm khuyết cần liên kết
       <select aria-label="Khiếm khuyết đích" value={targetId} disabled={!allowed||commandBusy||!current?.matches?.length} onChange={e=>changeKind({targetId:e.target.value})} className="rg-field w-full min-w-0 max-w-full">
         <option value="">{!current?'Đang đọc ứng viên…':current.matches?.length?'Chọn khiếm khuyết đích':'Chưa có khiếm khuyết để liên kết'}</option>
-        {current?.matches?.map(m=><option key={m.defectId} value={m.defectId}>DEF-{m.defectId.slice(0,8).toUpperCase()}{m.detail?.defectTypeCode ? ` · ${activeCatalog?.items.find(t=>t.code===m.detail!.defectTypeCode)?.name || m.detail.defectTypeCode}` : ''}{m.detail?.status ? ` · ${m.detail.status}` : ''}</option>)}
+        {current?.matches?.map(m=><option key={m.defectId} value={m.defectId}>{drawerName(undefined)}{m.detail?.defectTypeCode ? ' · ' + drawerDefectType(activeCatalog?.items.find(t=>t.code===m.detail?.defectTypeCode)?.name, m.detail.defectTypeCode) : ''}</option>)}
       </select>{err('target')}
-      {targetId && <span>Đích đang chọn: DEF-{targetId.slice(0,8).toUpperCase()}. Chưa liên kết cho đến khi máy chủ xác nhận.</span>}
+      {targetId && <span>Chưa liên kết cho đến khi máy chủ xác nhận.</span>}
     </label>}
     {kind==='KEEP_NEW'&&<div className="grid min-w-0 grid-cols-1 gap-2">
       <label className="grid min-w-0 gap-1">
         Loại lỗi
         <select aria-label="Loại lỗi" value={defectTypeCode} disabled={commandBusy||!activeCatalog||!!activeCatalog.error||!activeCatalog.items.length} onChange={e=>changeForm('defectTypeCode',e.target.value)} className="rg-field w-full min-w-0 max-w-full">
           <option value="">{!activeCatalog?'Đang tải loại lỗi…':activeCatalog.error?'Lỗi tải danh mục':!activeCatalog.items.length?'Chưa có loại lỗi hiệu lực':'Chọn loại lỗi'}</option>
-          {activeCatalog?.items.map(t=><option key={t.code} value={t.code}>{t.name}</option>)}
+          {activeCatalog?.items.map(t=><option key={t.code} value={t.code}>{drawerDefectType(t.name, t.code)}</option>)}
         </select>
         {activeCatalog?.error&&<span role="alert">{activeCatalog.error}</span>}
         {activeCatalog&&!activeCatalog.error&&!activeCatalog.items.length&&<span>Danh mục môi trường chưa có loại lỗi hiệu lực để nghiệm thu.</span>}
@@ -224,14 +227,15 @@ export function ReportDefectIntake({ selectedCase, onRecorded }: { selectedCase:
       <textarea aria-label="Lý do ghi nhận khiếm khuyết" aria-invalid={showErrors&&!!fieldErrors.reason} value={decisionReason} onChange={event => changeForm('reason', event.target.value)} disabled={!allowed} rows={2} className="rg-field w-full min-w-0 max-w-full" />
       {err('reason')}
     </label>
-    {kind==='KEEP_NEW'&&<><label className="grid min-w-0 gap-1">Tuyến hiện hành cho Defect<select aria-label="Tuyến ghi nhận khiếm khuyết" value={roadId} disabled={!allowed||commandBusy} onChange={e=>changeForm('roadId',e.target.value)} className="rg-field w-full min-w-0"><option value="">Chọn tuyến theo hồ sơ nguồn</option>{roads.map(r=><option key={r.roadSectionId} value={r.roadSectionId}>{r.code}{r.name?` — ${r.name}`:''}</option>)}</select>{err('road')}</label>
+    {kind==='KEEP_NEW'&&<><label className="grid min-w-0 gap-1">Tuyến của khiếm khuyết<select aria-label="Tuyến ghi nhận khiếm khuyết" value={roadId} disabled={!allowed||commandBusy} onChange={e=>changeForm('roadId',e.target.value)} className="rg-field w-full min-w-0"><option value="">Chọn tuyến theo hồ sơ nguồn</option>{roads.map(r=><option key={r.roadSectionId} value={r.roadSectionId}>{drawerName(r.name)}</option>)}</select>{err('road')}</label>
     <label className="grid min-w-0 gap-1">Bộ phân đoạn đã công bố<select aria-label="Bộ phân đoạn ghi nhận khiếm khuyết" value={setId} disabled={!allowed||commandBusy||!sets.length} onChange={e=>changeForm('setId',e.target.value)} className="rg-field w-full min-w-0"><option value="">{roadId?'Chọn bộ phân đoạn từ server':'Chọn tuyến trước'}</option>{sets.map((s,i)=><option key={s.id} value={s.id}>Bộ đã công bố {i+1}</option>)}</select>{setError&&<span role="alert">{setError}</span>}{err('set')}</label></>}
     {journalError&&<p role="alert">{journalError}</p>}
     {(roadError||currentPackage?.error)&&<p role="alert">{roadError||currentPackage?.error}</p>}
-    <button type="button" disabled={!allowed||!report||commandBusy||!!journalError||!!heldDecision} onClick={()=>{if(!canSave){changeKind({shown:true});return};void execute()}} className="rg-btn text-xs font-semibold">{commandBusy?'Đang ghi nhận…':kind==='REJECT'?'Xác nhận từ chối nguồn Report':kind==='LINK_EXISTING'?'Xác nhận gắn vào khiếm khuyết đã có':'Xác nhận ghi nhận khiếm khuyết'}</button>
-    {showErrors&&!canSave&&!Object.keys(fieldErrors).length&&<p role="alert" className="text-rose-700 font-semibold">{current?.error||media?.reportsError||(!current?'Đang kiểm tra nguồn Report; chưa thể gửi.':'Dữ liệu nguồn chưa hợp lệ; đọc lại trước khi gửi.')}</p>}
+    <button type="button" disabled={!allowed||!report||commandBusy||!!journalError||!!heldDecision||heldCandidate} onClick={()=>{if(!canSave){changeKind({shown:true});return};void execute()}} className={`rg-btn text-xs font-semibold ${drawerGoldButton}`}>{commandBusy?'Đang ghi nhận…':kind==='REJECT'?'Xác nhận từ chối phản ánh nguồn':kind==='LINK_EXISTING'?'Xác nhận gắn vào khiếm khuyết đã có':'Xác nhận ghi nhận khiếm khuyết'}</button>
+    {showErrors&&!canSave&&!Object.keys(fieldErrors).length&&<p role="alert" className="text-rose-700 font-semibold">{current?.error||media?.reportsError||(!current?'Đang kiểm tra phản ánh nguồn; chưa thể gửi.':'Dữ liệu nguồn chưa hợp lệ; đọc lại trước khi gửi.')}</p>}
+    {heldCandidate&&allowed&&<button type="button" disabled={commandBusy} onClick={()=>{void execute(true)}} className="text-xs underline">Đối chiếu quyết định phản ánh đang chờ</button>}
     {heldDecision&&<button type="button" disabled={commandBusy} onClick={()=>{void execute()}} className="text-xs underline">Đối chiếu yêu cầu ghi nhận đang chờ</button>}
     {command.scope===scope&&command.error&&<p role="alert">{command.error}</p>}
-    {selectedCase.case_status === 'OPEN' && current?.error && <p className="text-slate-600">Nếu Case thiếu phạm vi, dùng “Cập nhật phạm vi” trong khối Thông Tin Hồ Sơ; PM giữ nguyên dự án và chọn tuyến/bộ PUBLISHED. Chỉ ghi nhận khi GET nguồn trả đủ phiên bản hợp lệ.</p>}
+    {selectedCase.case_status === 'OPEN' && current?.error && <p className="text-slate-600">Nếu hồ sơ thiếu phạm vi, dùng “Cập nhật phạm vi” để chọn tuyến và bộ phân đoạn đã công bố.</p>}
   </div>
 }

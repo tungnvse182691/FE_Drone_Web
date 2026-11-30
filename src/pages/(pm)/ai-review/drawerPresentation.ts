@@ -1,0 +1,32 @@
+const defectTypes = new Map([
+  ['alligator crack', 'Nứt da cá'],
+  ['longitudinal crack', 'Nứt dọc'],
+  ['oblique crack', 'Nứt xiên'],
+  ['pothole', 'Ổ gà'],
+  ['repair patch', 'Dấu đã vá'],
+  ['transverse crack', 'Nứt ngang'],
+])
+
+export const drawerName = (name?: string | null) => name?.trim() || 'Chưa có thông tin tên'
+
+export function drawerDefectType(name?: string, code?: string) {
+  const label = defectTypes.get(name?.trim().toLowerCase() ?? '') ??
+    defectTypes.get(code?.toLowerCase().replace(/_/g, ' ') ?? '')
+  return label ?? drawerName(name)
+}
+
+export function drawerReportLabel(reports: readonly { reportId: string }[], reportId: string) {
+  const index = reports.findIndex(report => report.reportId === reportId)
+  return index >= 0 ? `Phản ánh ${index + 1}` : 'Phản ánh'
+}
+
+const statuses = new Map([
+  ['OPEN', 'Đang mở'], ['VERIFIED', 'Đã xác minh'], ['RESOLVED', 'Đã xử lý'], ['REJECTED', 'Đã từ chối'],
+  ['LINKED', 'Đã liên kết'], ['UNASSIGNED', 'Chưa phân công'], ['AWAITING_EVIDENCE', 'Chờ bổ sung bằng chứng'],
+  ['CONCLUDED', 'Đã kết luận'], ['ACTIVE', 'Đang hoạt động'], ['CLOSED', 'Đã đóng'],
+  ['LOW', 'Thấp'], ['MEDIUM', 'Trung bình'], ['HIGH', 'Cao'], ['CRITICAL', 'Nghiêm trọng'],
+  ['EXISTING_EVIDENCE', 'Bằng chứng hiện trường'], ['FIELD', 'Đo đạc thực địa'], ['DRONE', 'Khảo sát bằng thiết bị bay'],
+])
+
+export const drawerStatus = (value?: string | null) => statuses.get(value?.toUpperCase() ?? '') ?? 'Chưa xác định'
+export const drawerGoldButton = 'bg-brand-gold text-brand-dark border-brand-gold enabled:hover:bg-brand-gold/85 focus-visible:ring-2 focus-visible:ring-brand-goldMuted focus-visible:ring-offset-2 disabled:opacity-50'

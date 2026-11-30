@@ -1,3 +1,4 @@
+import { drawerName } from "./drawerPresentation"
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { getMapLibreStyle } from '../../../utils/maplibre'
@@ -144,8 +145,8 @@ export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { l
   const projects = useMemo(() => {
     const m = new Map<string, { name: string; status: string; routes: string[] }>()
     for (const f of routes) {
-      const e = m.get(f.properties.projectId) || { name: f.properties.projectName, status: f.properties.projectStatus, routes: [] }
-      e.routes.push(`${f.properties.roadSectionCode}${f.properties.isCurrent ? '' : ` v${f.properties.versionNo}`}`); m.set(f.properties.projectId, e)
+      const e = m.get(f.properties.projectId) || { name: drawerName(f.properties.projectName), status: f.properties.projectStatus, routes: [] }
+      e.routes.push(drawerName(f.properties.roadSectionName)); m.set(f.properties.projectId, e)
     }
     return [...m.entries()]
   }, [data])
@@ -167,7 +168,7 @@ export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { l
       <p data-testid="map-summary">{data.features.length} tuyến hiển thị · {projects.length} dự án · đọc đủ {data.pages} trang{data.unavailable.length ? ` · ${data.unavailable.length} tuyến không có hình học hiển thị được (không phải ngoài phạm vi)` : ''}</p>
       {data.features.length === 0 && <p>Chưa có tuyến nào trong phạm vi đọc được (đã đọc hết các trang).</p>}
 
-      {data.unavailable.length > 0 && <details><summary className="cursor-pointer">Tuyến không dựng được hình học ({data.unavailable.length})</summary><ul className="list-disc pl-4">{data.unavailable.map(u => <li key={u.routeVersionId} className="break-all">{u.routeVersionId}: {u.missingReasons.join(', ') || 'Chưa có lý do'} (bbox: {u.bboxRelation})</li>)}</ul></details>}
+      {data.unavailable.length > 0 && <details><summary className="cursor-pointer">Tuyến không dựng được hình học ({data.unavailable.length})</summary><ul className="list-disc pl-4">{data.unavailable.map(u => <li key={u.routeVersionId} className="break-all">Chưa có thông tin tên · Chưa dựng được hình học</li>)}</ul></details>}
       <p className="text-slate-500">Hình học chỉ để hiển thị, không chứng minh trách nhiệm. Đường nét đứt là phiên bản lịch sử.</p>
     </div>}
   </div>

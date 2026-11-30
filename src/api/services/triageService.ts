@@ -18,6 +18,7 @@ export interface InternalCaseDto {
   defectIds?: string[] | null
   verificationMethod?: string | null
   warrantyRouting?: string | null
+  routingDisposition?: TriageCase['routingDisposition']
   conclusion?: {
     id?: string
     outcome?: string | null
@@ -165,6 +166,7 @@ function mapBackendCaseToDomain(
     code,
     source: 'UNKNOWN',
     case_status: item.status || undefined,
+    routingDisposition: item.routingDisposition,
     source_label: 'Chưa xác định nguồn tiếp nhận',
     source_detail: item.verificationMethod ? `Phương thức xác minh: ${item.verificationMethod}` : 'Chưa chọn phương thức xác minh',
     verification_method: item.verificationMethod || undefined,
@@ -777,6 +779,11 @@ export const triageService = {
     const current = await this.getCaseById(masterId)
     assertCaseReadActive(session)
     if (!current || receipt.body.reportIds.some((id: string) => !current.report_ids?.includes(id))) throw new Error('Chưa GET xác nhận liên kết; thử lại để chỉ đọc kết quả.')
+    const reports = await caseReportService.read(masterId)
+    assertCaseReadActive(session)
+    if (receipt.body.reportIds.some((id: string) => !reports.some(report => report.reportId === id))) {
+      throw new Error('Danh sách phản ánh chưa khớp kết quả liên kết. Hãy đối chiếu lại.')
+    }
     receipt.complete()
     return { success: true, master: current }
   },

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
-import { pavementService, type PavementLayoutInput, type PavementLayoutView, type PavementPins, type PavementLayoutSummary } from '../../../api/services/pavementService'
+import { pavementService, type PavementLayoutInput, type PavementLayoutView, type PavementPins, type PavementLayoutSummary, type PavementPublication } from '../../../api/services/pavementService'
 import { pavementInput, pendingPavement, sameLayout, revisePavement, savePavement, completePavement, type PavementEditor } from '../../../api/services/pavementCommands'
 import { useAsBuiltWorkflow } from './useAsBuiltWorkflow'
 
@@ -15,7 +15,8 @@ export function usePavementWorkflow(projectId: string, sectionId: string, editor
   const [params, setParams] = useSearchParams()
   const actor = useAuthStore(), epoch = actor.authEpoch, layoutId = params.get('layoutId') || ''
   const scope = `${epoch}:${actor.user?.id}:${projectId}:${sectionId}:${params.get('routeVersionId') || ''}:${params.get('segmentSetId') || ''}:${layoutId}`, selection = useRef(scope); selection.current = `${scope}:${sectionId}:${params.get('routeVersionId') || ''}:${params.get('segmentSetId') || ''}`
-  const [pins, setPins] = useState<PavementPins | null>(null), [prerequisite, setPrerequisite] = useState('Đang đọc prerequisite tấm/khe.')
+  const [publicationReadback, setPublicationReadback] = useState<{ epoch: number; value: PavementPublication }>()
+  const [prerequisiteRead, setPrerequisiteRead] = useState<{ key: string; pins: PavementPins | null; message: string }>()
   const [snapshot, setSnapshot] = useState<PavementLayoutView | null>(null), [savedProfile, setSavedProfile] = useState<PavementLayoutInput['widthProfile'] | null>(null)
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false)
   const [pending, setPending] = useState<ReturnType<typeof pendingPavement>>(null), [reload, setReload] = useState(0)
@@ -31,11 +32,19 @@ export function usePavementWorkflow(projectId: string, sectionId: string, editor
   const [layoutDescriptionError,setLayoutDescriptionError] = useState('')
   const pinnedRoute = params.get('routeVersionId') || '', pinnedSet = params.get('segmentSetId') || ''
   const discoveryScope = `${epoch}:${actor.user?.id}:${projectId}:${sectionId}:${pinnedRoute}:${pinnedSet}`
+  const publication = publicationReadback?.epoch === epoch ? publicationReadback.value : null
+  const publishedReadback = publication?.projectId === projectId && publication.roadSectionId === sectionId &&
+    publication.routeVersionId === pinnedRoute && publication.data.id === pinnedSet ? publication : null
+  const refreshPublication = (value: PavementPublication) => setPublicationReadback({ epoch, value })
+  const prerequisiteKey = JSON.stringify([scope, reload, publishedReadback?.etag, publishedReadback?.data.geometryHash])
+  const currentRead = prerequisiteRead?.key === prerequisiteKey ? prerequisiteRead : undefined
+  const pins = currentRead?.pins ?? null
+  const prerequisite = currentRead?.message ?? 'Đang kiểm tra điều kiện lưu tấm/khe.'
   const discoveryRevision = useRef({ scope: discoveryScope, revision: editRevision })
   if (discoveryRevision.current.scope !== discoveryScope) discoveryRevision.current = { scope: discoveryScope, revision: editRevision }
   const openLayout = (id: string) => {
     const row = layouts.find(item => item.layoutId === id)
-    if (!row || listScope !== discoveryScope || busy || pending || asBuilt.active || asBuilt.pending) return
+    if (!row || listScope !== prerequisiteKey || busy || pending || asBuilt.active || asBuilt.pending) return
     setParams(current => { const next = new URLSearchParams(current); next.delete('publicationId'); next.set('layoutId', row.layoutId); next.set('roadSectionId', row.roadSectionId); next.set('routeVersionId', row.routeVersionId); next.set('segmentSetId', row.segmentSetId); return next })
   }
   useEffect(() => {
@@ -45,15 +54,15 @@ export function usePavementWorkflow(projectId: string, sectionId: string, editor
     setListLoading(true)
     pavementService.list(pins).then(rows => {
       if (!active || useAuthStore.getState().authEpoch !== epoch) return
-      setLayouts(rows); setListScope(discoveryScope)
-      if (!layoutId && rows.length === 1 && !pendingPavement(projectId)) setParams(current => {
+      setLayouts(rows); setListScope(prerequisiteKey)
+      if (!layoutId && !publishedReadback && rows.length === 1 && !pendingPavement(projectId)) setParams(current => {
         if (revision.current !== discoveryRevision.current.revision || current.get('layoutId') || current.get('segmentSetId') !== pins.segmentSetId || current.get('routeVersionId') !== pins.routeVersionId) return current
         const next = new URLSearchParams(current), row = rows[0]
         next.delete('publicationId'); next.set('layoutId', row.layoutId); next.set('roadSectionId', row.roadSectionId); next.set('routeVersionId', row.routeVersionId); next.set('segmentSetId', row.segmentSetId); return next
       }, {replace: true})
-    }).catch(e => { if (active) setListError(`Không đọc được danh sách layout: HTTP ${e?.response?.status || ''} ${e?.response?.data?.code || e.message}`) }).finally(() => { if (active) setListLoading(false) })
+    }).catch(e => { if (active) setListError(`Không đọc được danh sách cấu hình: ${e?.response ? `HTTP ${e.response.status} ${e.response.data?.code || ''}` : e.message}`) }).finally(() => { if (active) setListLoading(false) })
     return () => { active = false }
-  }, [pins, layoutId, prerequisite, discoveryScope, reload])
+  }, [pins, layoutId, prerequisite, prerequisiteKey, publishedReadback])
   useEffect(() => {
     let active=true
     setLayoutDescriptions({});setLayoutDescriptionError('')
@@ -64,17 +73,19 @@ export function usePavementWorkflow(projectId: string, sectionId: string, editor
       return [row.layoutId,pavementSizeLabel(value)] as const
     })).then(rows=>{if(active)setLayoutDescriptions(Object.fromEntries(rows))}).catch(e=>{if(active)setLayoutDescriptionError(e?.response?`Không đọc được kích thước cấu hình: HTTP ${e.response.status}.`:e.message)})
     return()=>{active=false}
-  },[layouts,listScope,discoveryScope,projectId])
+  },[layouts,listScope,prerequisiteKey,projectId])
   useEffect(() => {
     let active = true
-    setPins(null); setPrerequisite('Đang đọc prerequisite tấm/khe.')
-    if (!projectId) { setPrerequisite('Chưa chọn dự án.'); return }
-    if (!pinnedRoute || !pinnedSet) { setPrerequisite('Chọn phiên bản tuyến và bộ phân đoạn đã công bố trước khi lưu layout mới.'); return }
-    // A DRAFT selection must never silently become a different publication for a new layout.
-    pavementService.discover(projectId, sectionId, pinnedRoute, pinnedSet).then(value => { if (active) { setPins(value); setPrerequisite('') } })
-      .catch(error => { if (active) setPrerequisite(error?.response ? `Không đọc được prerequisite tấm/khe: HTTP ${error.response.status}, ${error.response.data?.code || 'unknown'}.` : error.message) })
+    const finish = (pins: PavementPins | null, message: string) => {
+      if (active && useAuthStore.getState().authEpoch === epoch) setPrerequisiteRead({ key: prerequisiteKey, pins, message })
+    }
+    if (!projectId) { finish(null, 'Chưa chọn dự án.'); return }
+    if (!pinnedRoute || !pinnedSet) { finish(null, 'Chọn phiên bản tuyến và bộ phân đoạn đã công bố trước khi lưu cấu hình mới.'); return }
+    pavementService.discover(projectId, sectionId, pinnedRoute, pinnedSet, publishedReadback ?? undefined)
+      .then(value => finish(value, ''))
+      .catch(error => finish(null, error?.response ? `Không đọc được điều kiện lưu tấm/khe: HTTP ${error.response.status} ${error.response.data?.code || ''}.` : error.message))
     return () => { active = false }
-  }, [projectId, sectionId, pinnedRoute, pinnedSet, layoutId, epoch, reload])
+  }, [prerequisiteKey, publishedReadback])
   useEffect(() => {
     let active = true
     const initialRevision = revision.current
@@ -104,7 +115,9 @@ export function usePavementWorkflow(projectId: string, sectionId: string, editor
   }, [projectId, layoutId, epoch, sectionId, pinnedRoute, pinnedSet, reload])
 
   let disabledReason = actor.user?.role !== RoleCode.PROJECT_MANAGER ? 'Chỉ PM được lưu cấu hình tấm/khe.'
-    : listLoading ? 'Đang tìm cấu hình server.' : listError ? listError : !layoutId && listScope === discoveryScope && layouts.length > 0 ? 'Chọn cấu hình đã lưu để xem; không tự ghi đè cấu hình hiện hữu.' : loading ? 'Đang đọc cấu hình từ máy chủ.' : error ? error : !mainline ? 'Chưa hỗ trợ lưu cấu hình tuyến nhánh.' : prerequisite
+    : loading ? 'Đang đọc cấu hình từ máy chủ.' : error ? error : !mainline ? 'Chưa hỗ trợ lưu cấu hình tuyến nhánh.'
+    : prerequisite || listError || (listLoading || !layoutId && listScope !== prerequisiteKey ? 'Đang tìm cấu hình từ máy chủ.'
+      : !layoutId && layouts.length > 0 ? 'Chọn cấu hình đã lưu để xem; không tự ghi đè cấu hình hiện hữu.' : '')
   let input: ReturnType<typeof pavementInput> | null = null
   if (!disabledReason && pins) {
     try { input = pavementInput(editor, savedProfile && savedWidthRevision === widthRevision ? savedProfile : widthProfile, pins.lengthMeters, PAVEMENT_RENDER_TOLERANCE_METERS) }
@@ -120,12 +133,12 @@ export function usePavementWorkflow(projectId: string, sectionId: string, editor
     try {
       let held = pendingPavement(projectId)
       if (held?.rejected && revised) { revisePavement(projectId); held = null; setPending(null) }
-      if (!held && (disabledReason || !pins || !input)) throw new Error(disabledReason || 'Thiếu prerequisite tấm/khe.')
+      if (!held && (disabledReason || !pins || !input)) throw new Error(disabledReason || 'Chưa đủ điều kiện lưu tấm/khe.')
       // New writes re-read pins. Receipt recovery only GETs and never creates again.
       if (!held) {
-        const fresh = await pavementService.discover(projectId, pins!.roadSectionId, pins!.routeVersionId, pins!.segmentSetId)
+        const fresh = await pavementService.discover(projectId, pins!.roadSectionId, pins!.routeVersionId, pins!.segmentSetId, publishedReadback ?? undefined)
         if (!current()) return
-        if (fresh.lengthMeters !== pins!.lengthMeters) throw new Error('Chiều dài tuyến server thay đổi; đọc lại prerequisite trước khi lưu.')
+        if (fresh.lengthMeters !== pins!.lengthMeters) throw new Error('Chiều dài tuyến trên máy chủ đã thay đổi. Hãy đọc lại điều kiện lưu tấm/khe.')
       }
       const result = await savePavement(projectId, held ? undefined : { pins: pins!, input: input! })
       if (!current()) return
@@ -167,5 +180,7 @@ export function usePavementWorkflow(projectId: string, sectionId: string, editor
     setParams(current => { const next = new URLSearchParams(current); next.set('layoutId', held.sourcePlanId); next.set('roadSectionId', held.pins.roadSectionId); next.set('routeVersionId', held.pins.routeVersionId); next.set('segmentSetId', held.pins.segmentSetId); return next })
   }
   const routeBase = useMemo(() => display?.route && snapshot?.kind === 'AS_BUILT' ? { ...display, segments: display.backgroundSegments, kmPoints: display.backgroundKmPoints } : display, [display, snapshot])
-  return { layoutDescriptions, layoutDescriptionError, asBuilt, openAsBuiltSource, layouts: listScope === discoveryScope ? layouts : [], openLayout, listLoading, listError, layoutDiscoveryMessage: !layoutId && pins && (!pinnedSet || pins.segmentSetId !== pinnedSet) ? 'Giữ bản phân đoạn đang chọn. Để xem cấu hình đã lưu, hãy chủ động chọn bộ phân đoạn đã công bố.' : listLoading ? 'Đang tìm cấu hình…' : listError || (!layoutId && listScope === discoveryScope ? layouts.length > 1 ? 'Có nhiều cấu hình; chọn theo loại và thời gian lưu.' : layouts.length === 1 ? 'Có cấu hình đã lưu; chọn để đọc cấu hình.' : 'Chưa có cấu hình' : ''), save, busy: busy || asBuilt.busy, loading, error, previewBase: hydrated.current === scope ? routeBase : null, display: asBuilt.preview || (hydrated.current === scope && (savedRevision === editRevision || !display?.previewReady) ? display : null), savedProfile, pending, snapshot, layoutId, message: [asBuilt.preview ? `Bản nhập hoàn công: ${asBuilt.slabs.length} tấm thực tế chưa lưu; Thiết kế nguồn giữ riêng.` : message, loading ? 'Đang đọc cấu hình từ máy chủ…' : error, display && savedRevision !== editRevision ? display.previewReady ? 'Preview PM mới chưa lưu; snapshot server được giữ riêng.' : display.previewBlocker : ''].filter(Boolean).join(' '), disabledReason, actionLabel, scopeMessage: pins ? 'Dùng tuyến và bộ phân đoạn đã công bố; hình học khe chưa được xác nhận.' : '', retry: () => setReload(value => value + 1) }
+  const newLayoutReady = !!pins && !layoutId && !loading && !error && !pending && !listLoading && !listError &&
+    listScope === prerequisiteKey && layouts.length === 0
+  return { refreshPublication, newLayoutReady, prerequisiteFailed: !!currentRead && !pins && !!pinnedSet && !!pinnedRoute, layoutDescriptions, layoutDescriptionError, asBuilt, openAsBuiltSource, layouts: listScope === prerequisiteKey ? layouts : [], openLayout, listLoading, listError, layoutDiscoveryMessage: !layoutId && pins && (!pinnedSet || pins.segmentSetId !== pinnedSet) ? 'Giữ bản phân đoạn đang chọn. Để xem cấu hình đã lưu, hãy chủ động chọn bộ phân đoạn đã công bố.' : listLoading ? 'Đang tìm cấu hình…' : listError || (!layoutId && listScope === prerequisiteKey ? layouts.length > 1 ? 'Có nhiều cấu hình; chọn theo loại và thời gian lưu.' : layouts.length === 1 ? 'Có cấu hình đã lưu; chọn để đọc cấu hình.' : 'Chưa có cấu hình' : ''), save, busy: busy || asBuilt.busy, loading, error, previewBase: hydrated.current === scope ? routeBase : null, display: asBuilt.preview || (hydrated.current === scope && (savedRevision === editRevision || !display?.previewReady) ? display : null), savedProfile, pending, snapshot, layoutId, message: [asBuilt.preview ? `Bản nhập hoàn công: ${asBuilt.slabs.length} tấm thực tế chưa lưu; Thiết kế nguồn giữ riêng.` : message, loading ? 'Đang đọc cấu hình từ máy chủ…' : error, display && savedRevision !== editRevision ? display.previewReady ? 'Preview PM mới chưa lưu; snapshot server được giữ riêng.' : display.previewBlocker : ''].filter(Boolean).join(' '), disabledReason, actionLabel, scopeMessage: pins ? 'Dùng tuyến và bộ phân đoạn đã công bố; hình học khe chưa được xác nhận.' : '', retry: () => setReload(value => value + 1) }
 }

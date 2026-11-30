@@ -106,18 +106,6 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
               <span>{project.stationing_text}</span>
             </div>
 
-            {/* Chi tiết Tuyến chính & Tuyến phụ Badge */}
-            <div className="flex items-center gap-1 font-mono text-[11px] bg-amber-50/90 text-amber-950 border border-amber-200/90 px-2 py-0.5 rounded shadow-2xs">
-              <span className="font-semibold">Trục chính: {Number.isFinite(mainlineLengthKm) ? displayKm(mainlineLengthKm!) : 'Chưa có phân loại tuyến'}</span>
-              {Number.isFinite(branchesCount) && branchesCount > 0 ? (
-                <span className="text-amber-800 font-bold">
-                  • {branchesCount} tuyến phụ ({displayKm(branchesLengthKm!)})
-                </span>
-              ) : (
-                <span className="text-slate-500 font-normal">{Number.isFinite(branchesCount) ? '• 0 tuyến phụ' : '• Chưa có phân loại nhánh'}</span>
-              )}
-            </div>
-
             <span className="text-slate-300">•</span>
             <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200">
               <Icon name="location_on" size={15} className="text-brand-gold shrink-0" />

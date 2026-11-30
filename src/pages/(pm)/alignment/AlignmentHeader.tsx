@@ -13,7 +13,6 @@ export interface AlignmentHeaderProps {
   confirmDisabledReason?: string
   basePath: string
   alignmentStatus: 'DRAFT' | 'PENDING_APPROVAL' | 'SUBMITTED' | 'REJECTED' | 'CONFIRMED'
-  activeProject: AssignedProjectOption
   selectedProjectId: string
   assignedProjects: AssignedProjectOption[]
   importedLengthKm: number
@@ -36,7 +35,6 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   saveDisabledReason = '',
   confirmDisabledReason = 'Chưa đọc điều kiện xác nhận.',
   alignmentStatus,
-  activeProject,
   selectedProjectId,
   assignedProjects,
   importedLengthKm,
@@ -53,6 +51,8 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
 }) => {
   const navigate = useNavigate()
   const displayTotalKm = totalProjectLengthKm !== undefined ? totalProjectLengthKm : importedLengthKm
+  const displayedMeters = (km: number) => Math.round((km >= 1 ? Number(km.toFixed(2)) : km) * 1000)
+  const showMainlineLength = displayedMeters(displayTotalKm) !== displayedMeters(importedLengthKm)
 
   return (
     <section className="bg-white rounded-xl px-5 py-3.5 shadow-2xs border border-brand-border flex flex-col gap-3">
@@ -133,20 +133,11 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
               ) : (
                 assignedProjects.map((p) => (
                   <option key={p.id} value={p.id}>
-                    [{p.code}] {p.name}
+                    {p.name?.trim() ? p.name : 'Chưa có thông tin tên'}
                   </option>
                 ))
               )}
             </select>
-          </div>
-
-          {/* Hiển thị địa bàn quản lý của dự án */}
-          <div className="flex items-center gap-1.5 bg-slate-100/90 border border-slate-200/90 px-2.5 py-1 rounded-xl shadow-2xs">
-            <Icon name="location_on" size={14} className="text-brand-gold shrink-0" />
-            <span className="text-[11px] font-semibold text-slate-600">Địa bàn:</span>
-            <span className={activeProject?.region ? 'text-xs font-bold text-slate-900' : 'text-xs text-slate-400 italic'}>
-              {activeProject?.region || 'Chưa thiết lập địa bàn'}
-            </span>
           </div>
 
           {displayTotalKm > 0 ? (
@@ -154,20 +145,16 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
               <span className="flex items-center gap-1 text-[11px] font-mono font-bold text-amber-900 bg-amber-100/80 border border-amber-300/80 px-2 py-0.5 rounded shadow-2xs">
                 Tổng L = {displayTotalKm >= 1 ? `${displayTotalKm.toFixed(2)} km` : `${Math.round(displayTotalKm * 1000)} mét`}
               </span>
-              <span className="flex items-center gap-1 text-[11px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+              {showMainlineLength && <span className="flex items-center gap-1 text-[11px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
                 Trục chính: {importedLengthKm >= 1 ? `${importedLengthKm.toFixed(2)} km` : `${Math.round(importedLengthKm * 1000)} m`}
                 {branchesCount > 0 ? ` • ${branchesCount} nhánh phụ: ${branchesTotalLengthKm >= 1 ? `${branchesTotalLengthKm.toFixed(2)} km` : `${Math.round(branchesTotalLengthKm * 1000)} m`}` : ''}
-              </span>
+              </span>}
             </div>
           ) : (
             <span className="flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded">
               {serverDraftStatus ? 'Chưa có chiều dài đã xác nhận' : 'Chưa có dữ liệu chiều dài'}
             </span>
           )}
-          <span className="hidden xl:flex items-center gap-1 text-[11px] text-slate-500 font-mono">
-            <Icon name="explore" size={14} className="text-brand-gold" />
-            {activeProject.crs}
-          </span>
         </div>
       </div>
 

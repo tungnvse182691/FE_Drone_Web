@@ -1,5 +1,5 @@
 import React from 'react'
-import { Plus, Edit2, ShieldCheck } from 'lucide-react'
+import { Plus, Edit2 } from 'lucide-react'
 import { DefectTypeOption } from '../../../api/services/defectTypeCatalog'
 import { DEFECT_CATALOG_READONLY } from './useSystemControlState'
 import { DefectTypeAdminPanel } from './DefectTypeAdminPanel'
@@ -17,7 +17,6 @@ export const DefectCatalogTab: React.FC<DefectCatalogTabProps> = ({
   error,
   isPM
 }) => {
-  const NA = 'Máy chủ chưa cung cấp'
   return (
     <div className="bg-white border border-slate-200 rounded-xl shadow-2xs p-5 flex flex-col gap-4">
       {/* Action Bar trên cùng */}
@@ -86,13 +85,7 @@ export const DefectCatalogTab: React.FC<DefectCatalogTabProps> = ({
                   <span className="text-xs font-bold text-slate-900">
                     {item.name}
                   </span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 bg-blue-50 border border-blue-200 rounded text-blue-700 font-bold">
-                    {NA}
-                  </span>
                 </div>
-                <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
-                  {NA}
-                </p>
               </div>
             </div>
 
@@ -133,21 +126,6 @@ export const DefectCatalogTab: React.FC<DefectCatalogTabProps> = ({
         ))}
       </div>
 
-      {/* Khối giải thích nghiệp vụ chuẩn */}
-      <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200 text-xs text-slate-700 space-y-1.5 mt-1">
-        <div className="flex items-center gap-1.5 font-bold text-amber-900">
-          <ShieldCheck className="w-4 h-4 text-amber-700" />
-          <span>Quy Chuẩn Quản Trị Danh Mục Khiếm Khuyết (QT03, QT04 &amp; FR-36):</span>
-        </div>
-        <ul className="list-disc pl-5 space-y-1 text-[11px] text-slate-600 leading-relaxed">
-          <li>
-            <strong>Thêm mới &amp; Cập nhật:</strong> Giám sát viên có quyền bổ sung loại khiếm khuyết mới hoặc cập nhật tiêu chuẩn viện dẫn khi dự án mở rộng sang các tuyến đường mới.
-          </li>
-          <li>
-            <strong>Nguyên tắc bất biến Soft-Disable:</strong> Hệ thống không cho phép xóa vĩnh viễn (Hard-Delete) bất kỳ mã lỗi nào nhằm bảo vệ toàn vẹn lịch sử hồ sơ hoàn công đã ký nghiệm thu.
-          </li>
-        </ul>
-      </div>
     </div>
   )
 }

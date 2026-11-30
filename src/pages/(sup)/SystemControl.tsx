@@ -18,16 +18,6 @@ export const SystemControl: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-5 max-w-[1720px] mx-auto w-full pb-16 bg-slate-50/50">
-      {/* Thông báo thành công nổi lên */}
-      {s.actionSuccessNotice && (
-        <div className="fixed top-20 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-xs font-semibold animate-in fade-in slide-in-from-top-2 border border-slate-800">
-          <span className="material-symbols-outlined text-[18px] text-brand-gold">
-            check_circle
-          </span>
-          <span>{s.actionSuccessNotice}</span>
-        </div>
-      )}
-
       {/* 1. Header chuyên biệt cho Lưu trữ hồ sơ & Phong tỏa pháp lý */}
       <SystemControlHeader
         isSupervisor={isSupervisor}
@@ -57,15 +47,6 @@ export const SystemControl: React.FC = () => {
               inventory_2
             </span>
             <span>Lưu trữ &amp; Phong tỏa pháp lý</span>
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 ${
-                s.activeLegalHoldProject
-                  ? 'bg-rose-100 text-rose-800 border border-rose-200'
-                  : 'bg-slate-100 text-slate-600'
-              }`}
-            >
-              {s.activeLegalHoldProject ? 'ĐANG BẬT' : 'BÌNH THƯỜNG'}
-            </span>
           </button>
 
           <button
@@ -100,7 +81,11 @@ export const SystemControl: React.FC = () => {
 
       {/* 3. Nội dung trang */}
       <div className="w-full">
-        {s.activeTab === 'retention-legal-hold' && (
+        {s.activeTab === 'retention-legal-hold' && s.isLoading && <p role="status" className="text-xs text-slate-600">Đang tải hồ sơ lưu trữ…</p>}
+        {s.activeTab === 'retention-legal-hold' && s.readError && <p role="alert" className="text-xs text-rose-700">
+          {s.readError} <button type="button" className="underline" onClick={() => void s.reloadData()}>Thử lại</button>
+        </p>}
+        {s.activeTab === 'retention-legal-hold' && !s.readError && !s.isLoading && (
           <RetentionLegalHoldTab
             legalHoldProjects={s.legalHoldProjects}
             isSupervisor={isSupervisor}

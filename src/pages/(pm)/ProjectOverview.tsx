@@ -13,7 +13,6 @@ import { PrimaryProjectManagerReadDto } from '../../api/services/personnelServic
 import { ProjectOverviewHeader } from './project-overview/ProjectOverviewHeader'
 import { ProjectHighlightsGrid } from './project-overview/ProjectHighlightsGrid'
 import { ProjectTimelineStepper } from './project-overview/ProjectTimelineStepper'
-import { ProjectSegmentsTable } from './project-overview/ProjectSegmentsTable'
 import { ProjectPersonnelCard } from './project-overview/ProjectPersonnelCard'
 import { ProjectCrsProfileCard } from './project-overview/ProjectCrsProfileCard'
 import { CloseProjectModal } from './projects/CloseProjectModal'
@@ -227,23 +226,6 @@ export const ProjectOverview: React.FC = () => {
           )}
           {isSupervisor && <ProjectRenewScopeCard projectId={project.id} />}
           {isSupervisor && <ProjectLocalityCard projectId={project.id} onSaved={() => { void loadProjectData() }} />}
-
-          <ProjectSegmentsTable
-            serverReadOnly={project.server_data_loaded}
-            hasRoutes={!!project.server_facts?.routes.length}
-            readError={segmentError}
-            canSetup={!isSupervisor && project.status!=='CLOSED'}
-            projectId={project.id}
-            segments={segments}
-            branches={alignmentDetail.branches}
-            mainlineLengthKm={alignmentDetail.mainlineLengthKm}
-            branchesLengthKm={alignmentDetail.branchesLengthKm}
-            basePath={basePath}
-            onNavigate={navigate}
-            onViewSegment={(code) => {const row=segments.find(s=>s.code===code);if(row)navigate(`${basePath}/projects/${project.id}/alignment?roadSectionId=${row.roadSectionId}&routeVersionId=${row.routeVersionId}&segmentSetId=${row.segmentSetId}`)}}
-            activeTab={activeAlignmentTab}
-            onTabChange={setActiveAlignmentTab}
-          />
         </div>
 
         {/* RIGHT COLUMN: 4 COLS */}

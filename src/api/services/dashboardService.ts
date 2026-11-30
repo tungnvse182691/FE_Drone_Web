@@ -3,7 +3,7 @@ import { TriageCase } from '../../types/domain'
 import { surveyService } from './surveyService'
 import { repairService } from './repairService'
 import { triageService } from './triageService'
-import { SEVERITY_LABEL } from '../../utils/severity'
+import { hasCitizenIntake } from '../../utils/citizenIntake'
 
 export interface H6ClockItem {
   id: string
@@ -22,17 +22,6 @@ export interface H6ClockItem {
   appointedRole: string
   /** ETag/version của clock, cần cho If-Match khi gia hạn. */
   version: string
-}
-
-export interface DashboardDefectRow {
-  id: string
-  code: string
-  image_url: string | null
-  severity: string
-  /** Lý trình theo service khảo sát (BE chưa trả lý trình nên là chuỗi thông báo). */
-  stationing: string
-  /** 0..1 (service khảo sát trả phần trăm 0..100, chia 100 ở đây). */
-  confidence_score: number
 }
 
 export interface DashboardRepairRow {
@@ -56,7 +45,6 @@ export type PMDashboardSection = 'surveys' | 'defects' | 'citizenCases' | 'repai
 
 export interface PMDashboardData {
   stats: PMDashboardStats
-  defects: DashboardDefectRow[]
   citizenCases: TriageCase[]
   repairBatches: DashboardRepairRow[]
   clocks: H6ClockItem[]
@@ -78,8 +66,6 @@ interface ClockViewDto {
   appointedRole?: string | null
 }
 interface ClockPageDto { items?: ClockViewDto[] | null; continuation?: unknown }
-
-const SEVERITY_CODE_BY_VI: Record<string, string> = Object.fromEntries(Object.entries(SEVERITY_LABEL).map(([code, label]) => [label, code]))
 
 const errorText = (e: unknown): string => {
   const anyErr = e as { response?: { status?: number; data?: { detail?: string; title?: string } }; message?: string }
@@ -132,7 +118,7 @@ export const dashboardService = {
     const [surveysR, detectionsR, casesR, packagesR, clocksR] = await Promise.allSettled([
       surveyService.getSurveys(),
       surveyService.getAllProjectAiDetections(),
-      triageService.getCases({ source: 'CITIZEN' }),
+      triageService.getCases(),
       (async () => {
         if (projectsError) throw new Error(projectsError)
         const lists = await Promise.all(projectIds.map((id) => repairService.fetchPackagesFromApi(id)))
@@ -155,28 +141,11 @@ export const dashboardService = {
     const surveysCount = surveysR.status === 'fulfilled' ? surveysR.value.length : 0
     if (surveysR.status === 'rejected') errors.surveys = errorText(surveysR.reason)
 
-    let defects: DashboardDefectRow[] = []
-    let pendingAIDefectsCount = 0
-    if (detectionsR.status === 'fulfilled') {
-      const pending = detectionsR.value.filter((d) => d.status === 'PENDING')
-      pendingAIDefectsCount = pending.length
-      const top = pending.slice(0, 5)
-      const urls = await Promise.allSettled(
-        top.map((d) => (d.frameFileId ? surveyService.getFileContentUrl(d.frameFileId) : Promise.resolve(null)))
-      )
-      defects = top.map((d, i) => ({
-        id: d.id,
-        code: d.code,
-        image_url: urls[i].status === 'fulfilled' ? urls[i].value : null,
-        severity: SEVERITY_CODE_BY_VI[d.severityLevel] || d.severityLevel,
-        stationing: d.stationing,
-        confidence_score: d.confidence / 100,
-      }))
-    } else {
-      errors.defects = errorText(detectionsR.reason)
-    }
+    const pendingAIDefectsCount = detectionsR.status === 'fulfilled'
+      ? detectionsR.value.filter((d) => d.status === 'PENDING').length : 0
+    if (detectionsR.status === 'rejected') errors.defects = errorText(detectionsR.reason)
 
-    const citizenCases = casesR.status === 'fulfilled' ? casesR.value : []
+    const citizenCases = casesR.status === 'fulfilled' ? casesR.value.filter(hasCitizenIntake) : []
     if (casesR.status === 'rejected') errors.citizenCases = errorText(casesR.reason)
 
     const repairBatches: DashboardRepairRow[] =
@@ -221,7 +190,6 @@ export const dashboardService = {
         runningBatchesCount: repairBatches.length,
         overdueClocksCount: clocks.filter((c) => c.overdue).length,
       },
-      defects,
       citizenCases,
       repairBatches,
       clocks,

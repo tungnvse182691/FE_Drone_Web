@@ -7,10 +7,20 @@ import type { SegmentItem, SlabItem } from './types'
 export function buildSavedPavement(snapshot: PavementLayoutView, layout: PavementLayoutInput | null, srid: number, origin?: number | null, route?: RoadGeometryVersionView & { crsProfileRevisionId?: string | null; routeSystemId?: string | null; pavementSegmentRanges?: PavementSegmentRange[] | null }) {
   if (srid !== 32648) throw new Error(`engineeringSrid ${srid}: chưa có adapter footprint được hỗ trợ; không tự đoán CRS.`)
   const planned = snapshot.kind === 'PLANNED'
-  const cells = snapshot.geometry.plan?.cells
+  const plan = snapshot.geometry.plan
+  const cells = plan?.cells
   if (planned && (!cells?.length || cells.length !== snapshot.geometry.slabs.length)) throw new Error('Snapshot thiếu geometry.plan.cells/geometry.slabs tương ứng.')
   const profile = layout?.widthProfile
   if (planned && !profile?.length) throw new Error('Snapshot chưa có widthProfile nguồn để hiển thị phạm vi pavement.')
+  const lastInterval = profile?.at(-1)
+  const analyticEnd = plan?.analyticLengthMeters
+  // The BE normalizes only the final profile endpoint when converting the route length to decimal.
+  const normalizedEnd = planned && plan && 'warnings' in plan && Array.isArray(plan.warnings) &&
+    plan.warnings.includes('NATIVE_OFFSET_NUMERIC_CONVERSION_NORMALIZED') &&
+    analyticEnd != null && Number.isFinite(analyticEnd) && analyticEnd > 0 &&
+    lastInterval && lastInterval.toOffsetMeters > 0 && lastInterval.toOffsetMeters < analyticEnd &&
+    analyticEnd - lastInterval.toOffsetMeters <= 1e-12 * Math.max(1, analyticEnd)
+    ? analyticEnd : undefined
   const station = Number.isFinite(origin) ? origin! : 0
   const segments: SegmentItem[] = (profile || []).map((w, i) => ({ id: `layout-${snapshot.id}-${i}`, code: `Khoảng bề rộng ${i + 1}`,
     startKm: Number.isFinite(origin) ? (origin! + w.fromOffsetMeters) / 1000 : Number.NaN, endKm: Number.isFinite(origin) ? (origin! + w.toOffsetMeters) / 1000 : Number.NaN, lengthKm: (w.toOffsetMeters - w.fromOffsetMeters) / 1000,
@@ -23,7 +33,9 @@ export function buildSavedPavement(snapshot: PavementLayoutView, layout: Pavemen
   const slabs: (SlabItem & { segmentId: string })[] = []
   snapshot.geometry.slabs.forEach((slab, i) => {
     const cell = planned ? cells![i] : cells?.find(c => slab.plannedSequence != null && c.sequence === slab.plannedSequence)
-    const index = planned ? profile!.findIndex(w => cell!.fromOffsetMeters >= w.fromOffsetMeters && cell!.toOffsetMeters <= w.toOffsetMeters) : 0
+    const index = planned ? profile!.findIndex((w, index) => cell!.fromOffsetMeters >= w.fromOffsetMeters &&
+      (cell!.toOffsetMeters <= w.toOffsetMeters ||
+        (index === profile!.length - 1 && normalizedEnd !== undefined && cell!.toOffsetMeters === normalizedEnd))) : 0
     if (planned && (index < 0 || slab.plannedSequence !== cell!.sequence || !slab.key || !(slab.lengthMeters! > 0) || !(slab.widthMeters! > 0))) throw new Error('Snapshot cell/tấm không khớp widthProfile hoặc sequence.')
     if (slab.footprint.length < 4 || !slab.footprint.every(p => Number.isFinite(p.x) && Number.isFinite(p.y))) throw new Error('Snapshot footprint chưa hợp lệ.')
     const ring = slab.footprint.map(p => utm48NToWgs84(p.x, p.y)), segment = segments[index]

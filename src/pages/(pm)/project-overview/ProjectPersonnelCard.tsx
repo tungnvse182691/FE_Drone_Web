@@ -48,9 +48,6 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
                 Cơ cấu nhân sự thực hiện
               </h2>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">
-              Phân cấp thẩm quyền &amp; vai trò trách nhiệm
-            </p>
           </div>
           
           <div className="flex items-center gap-2">
@@ -132,10 +129,6 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
                   <div className="flex items-center gap-1.5 text-slate-900 font-semibold">
                     <Icon name="verified_user" size={14} className="text-[#C9A227]" />
                     <span>{mem.membership_status || 'Chưa cập nhật trạng thái'}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1.5 border-t border-slate-100">
-                    <span>{mem.valid_from ? `Từ ${mem.valid_from}` : 'Chưa cập nhật ngày bắt đầu'}</span>
-                    <span className="truncate max-w-[140px] text-right font-medium">{mem.valid_to ? `Đến ${mem.valid_to}` : 'Không có ngày kết thúc'}</span>
                   </div>
                 </div>
               </div>

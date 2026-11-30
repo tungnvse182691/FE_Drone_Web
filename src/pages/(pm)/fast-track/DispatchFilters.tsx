@@ -1,3 +1,4 @@
+import { fastTrackCrewName } from './defectPresentation'
 import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import { ProjectOption, CrewTeam } from './types'
@@ -37,7 +38,7 @@ export const DispatchFilters: React.FC<DispatchFiltersProps> = ({
         >
           {projects.map((p, idx) => (
             <option key={p.id ? `prj-${p.id}` : `prj-idx-${idx}`} value={p.id}>
-              {p.name} ({p.projectCode})
+              {p.name || 'Chưa có thông tin tên'}
             </option>
           ))}
         </select>
@@ -56,7 +57,7 @@ export const DispatchFilters: React.FC<DispatchFiltersProps> = ({
           <option value="ALL">Tất cả nhân sự / tổ đội</option>
           {crews.map((c, idx) => (
             <option key={c.id ? `crew-${c.id}` : `crew-idx-${idx}`} value={c.name}>
-              {c.name} ({c.role || 'Thành viên'})
+              {fastTrackCrewName(c.name)}
             </option>
           ))}
         </select>

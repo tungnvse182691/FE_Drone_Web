@@ -10,7 +10,7 @@ import { RoleCode } from '../../../types/enums'
 import { StatisticsMenuPanel } from './StatisticsMenuPanel'
 import { DossierMenuPanel } from './DossierMenuPanel'
 import { ReportingGeometryMap } from './ReportingGeometryMap'
-import { availabilityLabel, availabilityTone, dateLabel, explainReasons, label, matchedDefectsLabel, numberLabel, unitLabel } from './reportMenuLabels'
+import { availabilityLabel, availabilityTone, dateLabel, explainReasons, label, matchedDefectsLabel, numberLabel, sourceTypeLabel, unitLabel } from './reportMenuLabels'
 
 const card = '!p-5 !rounded-[20px]'
 const listClass = 'divide-y divide-slate-100 rounded-xl border border-slate-200 bg-[#F8F9FA]'
@@ -22,17 +22,15 @@ const reportTabs = { sources: 'Nguồn & lịch sử', export: 'Xuất hồ sơ'
 const headerClass = 'flex flex-wrap items-center justify-between gap-3 border-b border-brand-border pb-4'
 
 function Availability({ value }: { value: Pick<Metric, 'availability' | 'reasonCodes'> }) {
+  if (value.availability === 'AVAILABLE' && !value.reasonCodes.length) return null
   return <div className="flex flex-wrap items-center gap-2 text-xs">
-    <Pill tone={availabilityTone(value.availability)}>{availabilityLabel(value.availability)}</Pill>
+    {value.availability !== 'AVAILABLE' && <Pill tone={availabilityTone(value.availability)}>{availabilityLabel(value.availability)}</Pill>}
     {!!value.reasonCodes.length && <span className="text-amber-800">{explainReasons(value.reasonCodes)}</span>}
   </div>
 }
 
 function SourceReference({ source }: { source: { type: string; id: string; version: string } }) {
-  return <details className="text-xs text-slate-600">
-    <summary className="cursor-pointer">{label(source.type)}</summary>
-    <p className="break-all pl-3">Mã {source.id} · Phiên bản {source.version}</p>
-  </details>
+  return <p className="text-xs text-slate-600">{sourceTypeLabel(source.type)}</p>
 }
 
 function MetricEntry({ metric, title, geometry, hasPeriod, compact = false }: {
@@ -42,39 +40,32 @@ function MetricEntry({ metric, title, geometry, hasPeriod, compact = false }: {
   const dimensions = [
     d.status && label(d.status),
     d.band && label(d.band),
-    d.routeVersionId && (geometry?.routes.find(row => row.id === d.routeVersionId)?.name || 'Tuyến đường'),
-    d.segmentSetId && 'Bộ phân đoạn',
+    d.routeVersionId && geometry?.routes.find(row => row.id === d.routeVersionId)?.name,
+    d.segmentSetId && metric.code !== 'baselineCoverageByBand' && 'Bộ phân đoạn',
   ].filter(Boolean).join(' · ')
+  const sources = [...new Set(metric.sourceRefs.map(ref => sourceTypeLabel(ref.type)))]
+  const coverage = metric.code === 'baselineCoverageByBand' && metric.numerator != null && metric.denominator != null
 
   return <div className={compact
     ? 'min-w-0 rounded-xl border border-brand-border bg-brand-surfaceAlt px-3 py-2.5'
     : 'min-w-0 px-3 py-2.5'}>
     <div className={compact ? 'space-y-1' : 'flex flex-wrap items-start justify-between gap-x-3 gap-y-1'}>
       <div className={compact ? '' : 'min-w-0 flex-[1_1_8rem]'}>
-        <p className="text-xs font-semibold text-brand-navy">{title}</p>
+        <p className="text-xs font-semibold text-brand-navy" title={metric.periodApplicable ? (hasPeriod ? 'Theo kỳ đã chọn' : 'Theo thời gian thuộc phạm vi báo cáo') : 'Hiện trạng tại thời điểm đọc'}>{title}</p>
         {dimensions && <p className="break-words text-xs text-slate-600">{dimensions}</p>}
       </div>
       <p className={metric.value == null ? 'text-xs font-medium text-slate-600' : compact
         ? 'font-sansation text-xl font-bold tabular-nums text-brand-dark'
         : 'text-sm font-bold tabular-nums text-brand-dark'}>
         {numberLabel(metric.value)}{metric.value != null && unitLabel(metric.unit) && ` ${unitLabel(metric.unit)}`}
+        {coverage && <span className="ml-2 text-xs font-medium">{numberLabel(metric.numerator)}/{numberLabel(metric.denominator)} phân đoạn</span>}
       </p>
     </div>
-    <div className="mt-1"><Availability value={metric} /></div>
-    <p className="mt-1 text-[11px] text-slate-600">{metric.periodApplicable
-      ? (hasPeriod ? 'Theo kỳ đã chọn' : 'Theo thời gian thuộc phạm vi báo cáo')
-      : 'Hiện trạng tại thời điểm đọc'}</p>
-    {(d.routeVersionId || d.segmentSetId ||
-      metric.numerator != null || metric.denominator != null || !!metric.sourceRefs.length) &&
+    {(metric.availability !== 'AVAILABLE' || !!metric.reasonCodes.length) && <div className="mt-1"><Availability value={metric} /></div>}
+    {!!sources.length &&
       <details className="mt-1 text-[11px] text-slate-600">
-        <summary className="cursor-pointer">Phạm vi và nguồn chỉ số{metric.sourceRefs.length ? ` (${metric.sourceRefs.length})` : ''}</summary>
-        <div className="max-h-48 space-y-1 overflow-auto break-all pt-1">
-          {d.routeVersionId && <p>Phiên bản tuyến {d.routeVersionId}</p>}
-          {d.segmentSetId && <p>Mã bộ phân đoạn {d.segmentSetId}</p>}
-          {(metric.numerator != null || metric.denominator != null) && <p>Tử số {numberLabel(metric.numerator)} · Mẫu số {numberLabel(metric.denominator)}</p>}
-          {metric.sourceRefs.map((ref, index) =>
-            <SourceReference key={`${ref.type}:${ref.id}:${ref.version}:${index}`} source={ref} />)}
-        </div>
+        <summary className="cursor-pointer">Nguồn chỉ số</summary>
+        <p className="pt-1">{sources.join(' · ')}</p>
       </details>}
   </div>
 }
@@ -164,7 +155,7 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
   const key = ['report-menu', epoch, projectId]
   const summary = useQuery({ queryKey: [...key, 'summary', filters], queryFn: ({ signal }) => projectReportingService.summary(projectId, filters, signal), retry: false })
   const geometry = useQuery({ queryKey: [...key, 'geometry'], queryFn: ({ signal }) => projectReportingService.geometry(projectId, signal), retry: false })
-  const segmentName = (id: string) => geometry.data?.segments.find(row => row.id === id)?.name || `Phân đoạn #${id.slice(0, 8)}`
+  const segmentName = (id: string) => geometry.data?.segments.find(row => row.id === id)?.name || 'Chưa có tên phân đoạn'
   const metrics = summary.isSuccess ? summary.data.metrics.filter(row => !auditOnly.has(row.code)) : []
   const metricCodes = [...new Set(metrics.map(row => row.code))].filter(code => code !== 'explicitSharedParts' && code !== 'segmentRelatedDefects')
   const selectedMetric = metricCodes.includes(metric) ? metric : ''
@@ -189,14 +180,14 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
       {summary.isSuccess && <>
         <p className="text-xs text-slate-500">Thời điểm đọc {dateLabel(summary.data.readAt)}</p>
         {!!summary.data.warnings.length && <p className="text-xs text-amber-800">{explainReasons(summary.data.warnings)}</p>}
-        {!metrics.length && <Empty>Backend chưa trả chỉ số trong phạm vi này.</Empty>}
+        {!metrics.length && <Empty>Chưa có chỉ số trong phạm vi này.</Empty>}
         {!!mainMetrics.length && <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{renderMetrics(mainMetrics, true)}</div>}
       </>}
     </PanelShell>
     {summary.isSuccess && !!metrics.length && <div className="grid items-start gap-4 lg:grid-cols-2">
       {([
         { title: 'Trạng thái hồ sơ', icon: 'assignment', codes: caseCodes },
-        { title: 'Khảo sát & độ phủ baseline', icon: 'map', codes: surveyCodes },
+        { title: 'Khảo sát và độ phủ mốc tham chiếu', icon: 'map', codes: surveyCodes },
       ]).map(group => {
         const rows = group.codes.flatMap(code => metrics.filter(row => row.code === code))
         return <PanelShell key={group.title} icon={group.icon} title={group.title} className={`${card} min-w-0`}>
@@ -227,7 +218,7 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
           </button>)}
       </div>
       <div id={`${tabsId}-sources`} role="tabpanel" aria-labelledby={`${tabsId}-sources-tab`} hidden={tab !== 'sources'}>
-        <PanelShell icon="fact_check" title="Nguồn chi tiết và lịch sử" className={card}>
+        <section className={`rg-panel ${card}`}>
           {!!metricCodes.length && <label className="grid gap-1 text-xs">Chỉ số cần đối chiếu
             <select className="rg-field w-full max-w-xl truncate" value={selectedMetric} onChange={e => setMetric(e.target.value)}>
               <option value="">Chọn chỉ số</option>
@@ -254,7 +245,7 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
               </li>}
             </ReportPages>
           </>}
-        </PanelShell>
+        </section>
       </div>
       <div id={`${tabsId}-export`} role="tabpanel" aria-labelledby={`${tabsId}-export-tab`} hidden={tab !== 'export'}>
         <DossierMenuPanel projectId={projectId} epoch={epoch} geometry={geometry.data} />

@@ -44,10 +44,10 @@ export const SourceDefectPanel: React.FC<{ projectId: string; packageId: string;
 
   if (!items.length) return null
   return (
-    <PanelShell icon="troubleshoot" title="Khiếm khuyết gốc của hạng mục" subtitle="Đọc từ máy chủ theo đúng hạng mục; không đoán từ khiếm khuyết lân cận" data-testid="source-defect-panel">
+    <PanelShell icon="troubleshoot" title="Khiếm khuyết gốc của hạng mục" data-testid="source-defect-panel">
       <div className="flex flex-wrap items-end gap-2">
         <select aria-label="Chọn hạng mục" className="rg-field !w-auto" value={itemId} onChange={(e) => { setItemId(e.target.value); setData(null) }}>
-          {items.map((i) => <option key={i.id} value={i.id}>Hạng mục {i.id.slice(0, 8).toUpperCase()}</option>)}
+          {items.map((i, index) => <option key={i.id} value={i.id}>Hạng mục {index + 1}</option>)}
         </select>
         <PanelButton variant="primary" loading={loading} disabled={loading || !itemId} onClick={() => { void load() }}>Xem khiếm khuyết gốc</PanelButton>
       </div>

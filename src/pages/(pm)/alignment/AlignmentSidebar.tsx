@@ -22,6 +22,7 @@ export interface AlignmentSidebarProps {
   segmentPlanning?: boolean
   segmentSetStatus?: string
   pavementWorkflow?: ReturnType<typeof usePavementWorkflow>
+  stripWidthHint?: string
   rightTab: 'SEGMENTS' | 'WIDTH_PROFILE' | 'SLABS'
   onSetRightTab: (tab: 'SEGMENTS' | 'WIDTH_PROFILE' | 'SLABS') => void
   segments: SegmentItem[]
@@ -79,7 +80,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
   routeLabel,
   draftContentSaved = false,
   segmentCount = null, segmentCountMessage = 'Chưa chọn set',
-  pavementWorkflow,
+  pavementWorkflow, stripWidthHint,
   segmentPlanning = false, segmentSetStatus,
   onSetRightTab,
   segments,
@@ -260,6 +261,8 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
         {rightTab === 'SLABS' && pavementWorkflow && <>
           {pavementWorkflow.layoutDiscoveryMessage && <p role="status" className="text-xs text-slate-600">{pavementWorkflow.layoutDiscoveryMessage}</p>}
           {pavementWorkflow.listError && <button type="button" onClick={pavementWorkflow.retry} className="rg-btn text-xs">Thử lại danh sách cấu hình</button>}
+          {pavementWorkflow.prerequisiteFailed && <button type="button" onClick={pavementWorkflow.retry} className="rg-btn text-xs">Đọc lại điều kiện lưu tấm/khe</button>}
+          {stripWidthHint && <p role="status" className="text-xs text-slate-600">{stripWidthHint}</p>}
           {pavementWorkflow.layouts?.length > 0 && <label className="block text-xs text-slate-600">Cấu hình đang xem<select aria-label="Cấu hình đang xem" value={pavementWorkflow.layoutId} disabled={pavementWorkflow.busy || pavementWorkflow.asBuilt.active || !!pavementWorkflow.asBuilt.pending} onChange={event => pavementWorkflow.openLayout(event.target.value)} className="rg-field max-w-full"><option value="">Chọn cấu hình theo loại và thời gian lưu</option>{pavementWorkflow.layouts.map((row, index) => <option key={row.layoutId} value={row.layoutId}>{displayStatus(row.kind)} {index + 1} · {pavementWorkflow.layoutDescriptions[row.layoutId] || 'Đang đọc kích thước…'} · {readableTime(row.createdAt)}</option>)}</select></label>}
 
           {pavementWorkflow.layoutDescriptionError && <p role="alert" className="text-xs text-slate-600">{pavementWorkflow.layoutDescriptionError}</p>}

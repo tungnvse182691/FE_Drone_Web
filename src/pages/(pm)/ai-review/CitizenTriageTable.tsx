@@ -64,7 +64,10 @@ export const CitizenTriageTable: React.FC<CitizenTriageTableProps> = ({
       {displayCases.length === 0 ? (
         <div className="bg-white border border-[#E2E5E9] rounded-[20px] p-12 text-center flex flex-col items-center justify-center space-y-2">
           <Icon name="inbox" size={36} className="text-slate-300" />
-          <h4 className="text-sm font-bold text-slate-700">Không tìm thấy hồ sơ khiếm khuyết nào</h4>
+          <h4 className="text-sm font-bold text-slate-700">
+            {isSupervisor ? 'Không tìm thấy hồ sơ khiếm khuyết nào'
+              : cases.length ? 'Không tìm thấy hồ sơ phản ánh của người dân phù hợp' : 'Chưa có hồ sơ phản ánh của người dân'}
+          </h4>
           <p className="text-xs text-slate-400">
             Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm để xem kết quả khác
           </p>

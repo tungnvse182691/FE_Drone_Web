@@ -1,4 +1,3 @@
-import { useFastTrackPeople } from './useFastTrackPeople'
 import { fastTrackTime, fastTrackTrialLabel } from './defectPresentation'
 import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
@@ -17,7 +16,6 @@ export const AuditModal: React.FC<AuditModalProps> = ({
   onClose,
   auditLogs
 }) => {
-  const people = useFastTrackPeople(isOpen ? [projectId] : [])
   if (!isOpen) return null
 
   return (
@@ -47,7 +45,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                 <span className="font-mono text-slate-400 text-[10px]">{fastTrackTime(log.time)}</span>
               </div>
               <p className="text-slate-600">
-                Người thực hiện: <strong>{people.name(projectId,log.user) || 'Chưa có thông tin người thực hiện'}</strong>
+                Người thực hiện: <strong>{log.actorDisplay?.trim() || (log.actorUnavailableReason === 'ACCOUNT_UNAVAILABLE' ? 'Không xác định được tài khoản' : log.actorUnavailableReason === 'DISPLAY_NAME_UNAVAILABLE' ? 'Tài khoản chưa có tên hiển thị' : 'Chưa có thông tin người thực hiện')}{log.actorDisplay?.trim() && log.actorDisplaySemantics === 'CURRENT_ACCOUNT' && <small className="ml-1 text-slate-500">(tên hiện tại)</small>}</strong>
               </p>
               <div className="text-[11px] text-slate-500 pt-1">
                 {fastTrackTrialLabel(log.provenance) && <span className="mr-2 font-semibold">{fastTrackTrialLabel(log.provenance)}</span>}{' '}{log.note}

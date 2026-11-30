@@ -2,6 +2,7 @@ import * as maplibregl from 'maplibre-gl'
 import { hasMapBaseStyle } from '../../../utils/maplibre'
 import { SegmentItem } from './types'
 import {
+  buildCenterlineGeoJSON,
   buildSegmentsSurfaceGeoJSON,
   buildSegmentsGeoJSON,
   buildPlanningCorridorGeoJSON,
@@ -88,7 +89,7 @@ export function syncMapDataDirect(
   if (!hasMapBaseStyle(map)) return
 
   // Đảm bảo các nguồn và lớp luôn tồn tại trước khi cập nhật dữ liệu
-  if (!map.getSource('segments-source') || !map.getSource('segments-surface-source')) {
+  if (!map.getSource('segments-source') || !map.getSource('segments-surface-source') || !map.getSource('alignment-centerline-source')) {
     try {
       setupAlignmentSourcesAndLayers(map, updatedSegs, coords, kmPts, selId, branches, customCfg, pavementPreview)
     } catch (e) {
@@ -97,6 +98,8 @@ export function syncMapDataDirect(
   }
 
   try {
+    const centerline = map.getSource('alignment-centerline-source') as maplibregl.GeoJSONSource | undefined
+    centerline?.setData(buildCenterlineGeoJSON(updatedSegs, coords, kmPts))
     const segSrc = map.getSource('segments-source') as maplibregl.GeoJSONSource
     if (segSrc) {
       segSrc.setData(buildSegmentsGeoJSON(updatedSegs, coords, kmPts, selId))

@@ -112,10 +112,23 @@ export interface FileMetadataDto {
 
 const fileBlobUrlCache = new Map<string, string>()
 const fileContentErrors = new Map<string, string>()
+let frameCacheEpoch: number | undefined
+
+function currentFrameCacheEpoch() {
+  const epoch = useAuthStore.getState().authEpoch
+  if (frameCacheEpoch !== epoch) {
+    for (const url of fileBlobUrlCache.values()) URL.revokeObjectURL(url)
+    fileBlobUrlCache.clear()
+    fileContentErrors.clear()
+    frameCacheEpoch = epoch
+  }
+  return epoch
+}
 
 export const DEFECT_TYPE_LABELS: Record<string, string> = {
   CRACK: 'Vết nứt mặt đường',
   POTHOLE: 'Ổ gà mặt đường',
+  REPAIR_PATCH: 'Dấu đã vá',
   LONGITUDINAL_CRACK: 'Nứt dọc mặt đường',
   TRANSVERSE_CRACK: 'Nứt ngang mặt đường',
   ALLIGATOR_CRACK: 'Nứt mạng lưới (da cá sấu)',
@@ -138,6 +151,7 @@ export function formatDefectTypeLabel(typeCode?: string | null, customLabel?: st
 }
 
 export interface SurveyMissionItem {
+  projectDisplayName?: string
   /** Nhiệm vụ thuộc kế hoạch này (survey-tasks.planId) — dùng để gắn lần chạy AI theo surveyTaskId. */
   task_ids?: string[]
   scope_summary?: string
@@ -201,6 +215,18 @@ async function ensureBearerToken(): Promise<null> {
 }
 
 const candidateWrites = new Set<string>()
+export class AiDecisionSourceChanged extends Error {
+  constructor() { super('Nguồn AI đã thay đổi. Đọc lại trước khi quyết định.') }
+}
+
+interface RealAiDetectionPage {
+  jobId: string
+  attemptId: string
+  items: Array<{ detectionId: string; typeCode?: string | null; confidence: number }>
+  offset: number
+  limit: number
+  hasMore: boolean
+}
 
 interface RunDetection {
   detectionId: string
@@ -222,9 +248,9 @@ export const detectionDisplayCode = (detectionId: string) => `DET-${String(detec
  * Lỗi của phát hiện này chỉ ảnh hưởng chính nó (không chặn cả phiên, không nhớ trạng thái "blocked"); tải lại là thử lại thật.
  * "Chưa có quyết định" (disposition rỗng) khác "không đọc được" (error).
  */
-async function readCandidateState(projectId: string, detectionId: string): Promise<{ facts: AiCandidateFactsDto | null; decision: CandidateDecisionDto | null; error?: string; restricted?: boolean }> {
+async function readCandidateState(projectId: string, detectionId: string, initialFacts?: AiCandidateFactsDto): Promise<{ facts: AiCandidateFactsDto | null; decision: CandidateDecisionDto | null; error?: string; restricted?: boolean }> {
   let facts: AiCandidateFactsDto
-  try { facts = await surveyService.getAiCandidateFacts(projectId, detectionId) } catch (e: any) {
+  try { facts = initialFacts || await surveyService.getAiCandidateFacts(projectId, detectionId) } catch (e: any) {
     if (e?.name === 'CanceledError') throw e
     return { facts: null, decision: null, error: aiApiErrorText(e, `Không đọc được ứng viên AI ${detectionDisplayCode(detectionId)} (GET ai-candidates)`) }
   }
@@ -241,10 +267,11 @@ async function buildDetectionItem(
   projectId: string,
   runId: string,
   d: RunDetection,
-  defectMap: Map<string, BackendDefectDto>
+  defectMap: Map<string, BackendDefectDto>,
+  initialFacts?: AiCandidateFactsDto
 ): Promise<AIDetectionItem> {
   // Khi không đọc được ứng viên, dựng phần hiển thị từ chính kết quả run (loại, độ tin cậy, khung, ảnh) và đánh dấu stateUnknown — không coi là chưa duyệt.
-  const read = await readCandidateState(projectId, d.detectionId)
+  const read = await readCandidateState(projectId, d.detectionId, initialFacts)
   const stateUnknown = !!read.error
   const decisionRestricted = !!read.restricted
   const x = d as any
@@ -502,8 +529,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
   },
 
   /**
-   * Đọc phát hiện FT95 real theo detectionId từ URL.
-   * BE chưa có API list detection theo job; không lấy kết quả mock thay thế.
+   * Đọc đủ các trang phát hiện FT95 real của job; chi tiết/trạng thái dùng luồng thẩm định hiện hành.
    */
   async getSurveyDetections(
     surveyId: string,
@@ -522,17 +548,39 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
     const projectId = preloadedProjectId || target?.project_id
     if (!projectId) throw new Error('Không xác định được dự án của nhiệm vụ khảo sát từ máy chủ.')
 
-    if (!scope?.detectionId) throw new Error('BE FT95 chưa có API phân trang phát hiện theo job. Không thể tải toàn bộ danh sách AI real.')
-    const facts = await this.getAiCandidateFacts(projectId, scope.detectionId)
-    if (facts.detectionId !== scope.detectionId || facts.projectId !== projectId || facts.mode !== 'REAL' ||
-        (scope.jobId && facts.jobId !== scope.jobId) || (scope.workId && facts.runId !== scope.workId)) throw new Error('Phát hiện không thuộc work/job/dự án AI real đang xem.')
-    if (scope.datasetId) {
-      const ds = (await apiClient.get<{ id: string; projectId: string; surveyTaskId: string; dataVersionId: string }>(`/datasets/${scope.datasetId}`)).data
-      if (ds.id !== scope.datasetId || ds.projectId !== projectId || ds.dataVersionId !== facts.datasetVersionId || !target?.task_ids?.includes(ds.surveyTaskId)) throw new Error('Phát hiện không thuộc bộ dữ liệu/nhiệm vụ đang xem.')
+    if (!scope?.jobId || !scope.workId || !scope.datasetId) throw new Error('Thiếu work/job/bộ dữ liệu của kết quả AI real.')
+    const ds = (await apiClient.get<{ id: string; projectId: string; surveyTaskId: string; dataVersionId: string }>(`/datasets/${scope.datasetId}`)).data
+    if (ds.id !== scope.datasetId || ds.projectId !== projectId || !target?.task_ids?.includes(ds.surveyTaskId)) throw new Error('Bộ dữ liệu không thuộc dự án/nhiệm vụ đang xem.')
+    const rows: AIDetectionItem[] = [], seen = new Set<string>()
+    let attemptId: string | undefined
+    for (let offset = 0; ; offset += 50) {
+      const { data }: { data: RealAiDetectionPage } = await apiClient.get<RealAiDetectionPage>(`/projects/${projectId}/ai-jobs/${scope.jobId}/detections`, { params: { offset, limit: 50 } })
+      if (data?.jobId !== scope.jobId || !data.attemptId || data.offset !== offset || data.limit !== 50 || !Array.isArray(data.items) || typeof data.hasMore !== 'boolean' || (attemptId && data.attemptId !== attemptId)) throw new Error('Danh sách phát hiện AI sai job/lần xử lý hoặc phân trang.')
+      attemptId = data.attemptId
+      for (const item of data.items) {
+        if (!item.detectionId || seen.has(item.detectionId)) throw new Error('Danh sách phát hiện AI thiếu hoặc trùng ID.')
+        seen.add(item.detectionId)
+      }
+      const page = await Promise.all(data.items.map(async item => {
+        const facts = await this.getAiCandidateFacts(projectId, item.detectionId)
+        if (facts.detectionId !== item.detectionId || facts.projectId !== projectId || facts.mode !== 'REAL' || facts.jobId !== scope.jobId || facts.runId !== scope.workId || facts.attemptId !== attemptId || facts.datasetVersionId !== ds.dataVersionId) throw new Error('Phát hiện không thuộc work/job/bộ dữ liệu AI real đang xem.')
+        const bbox = facts.boundingBox
+        const raw: RunDetection = { detectionId: facts.detectionId, typeCode: facts.typeCode, confidence: facts.confidence, bbox: [bbox.x, bbox.y, bbox.width, bbox.height], frameFileId: facts.frameFileId, timestampMs: facts.timestampMs }
+        return buildDetectionItem(projectId, facts.runId, raw, new Map(), facts)
+      }))
+      rows.push(...page)
+      if (!data.hasMore) return rows
+      if (data.items.length !== 50) throw new Error('Phân trang phát hiện AI không tiến triển đúng giới hạn.')
     }
-    const bbox = facts.boundingBox
-    const raw: RunDetection = { detectionId: facts.detectionId, typeCode: facts.typeCode, confidence: facts.confidence, bbox: [bbox.x, bbox.y, bbox.width, bbox.height], frameFileId: facts.frameFileId, timestampMs: facts.timestampMs }
-    return [await buildDetectionItem(projectId, facts.runId, raw, new Map())]
+  },
+
+  /** Chi tiết ứng viên chỉ cần project/detection, không yêu cầu job/work hoặc Defect đã tạo. */
+  async getDetectionDetail(projectId: string, detectionId: string): Promise<AIDetectionItem> {
+    const facts = await this.getAiCandidateFacts(projectId, detectionId)
+    if (facts.projectId !== projectId || facts.detectionId !== detectionId) throw new Error('Chi tiết ứng viên AI sai dự án/ID.')
+    const b = facts.boundingBox
+    const raw: RunDetection = { detectionId, typeCode: facts.typeCode, confidence: facts.confidence, bbox: [b.x, b.y, b.width, b.height], frameFileId: facts.frameFileId, timestampMs: facts.timestampMs }
+    return buildDetectionItem(projectId, facts.runId, raw, new Map(), facts)
   },
 
   /**
@@ -584,6 +632,15 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
    * [SWG-019] POST /api/v1/projects/{projectId}/candidate-decisions
    * Ra quyết định thẩm định ứng viên (KEEP_NEW | LINK_EXISTING | REJECT) chuẩn Candidate3
    */
+  hasPendingCandidate(projectId: string, sourceId: string) {
+    const actor = useAuthStore.getState().user
+    return actor?.role === 'PROJECT_MANAGER' && sessionStorage.getItem(`rg_candidate_command_${actor.id}_${projectId}_${sourceId}`) !== null
+  },
+
+  async resumeCandidate(projectId: string, sourceKind: 'AI_DETECTION' | 'REPORT', sourceId: string) {
+    return this.decideCandidate(projectId, { sourceKind, sourceId, decision: 'REJECT', reason: '' }, true)
+  },
+
   async decideCandidate(projectId: string, payload: {
     sourceKind: 'AI_DETECTION' | 'REPORT'; sourceId: string;
     decision: 'KEEP_NEW' | 'LINK_EXISTING' | 'REJECT'; reason: string;
@@ -593,57 +650,84 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
     defectTypeCode?: string; customTypeLabel?: string; severity?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
     roadSectionVersionId?: string; segmentId?: string | null; runId?: string | null
     recurrence?: RecurrenceInput
-  }): Promise<CandidateDecisionDto> {
+  }, resume = false): Promise<CandidateDecisionDto> {
     const actor = useAuthStore.getState().user
     const epoch = useAuthStore.getState().authEpoch
     if (!actor || actor.role !== 'PROJECT_MANAGER') throw new Error('Chỉ PM được quyết định Candidate.')
-    if (!payload.reason.trim()) throw new Error('Cần nhập lý do quyết định.')
-    if (payload.recurrence && (payload.decision !== 'KEEP_NEW' || !payload.recurrence.evidenceFileIds.length || !/^[0-9a-f]{64}$/.test(payload.recurrence.expectedLifecycleVersion))) throw new Error('Tái phát cần quyết định KEEP_NEW, bằng chứng và phiên bản vòng đời hợp lệ.')
-    // sourceVersion/geometryVersion: đọc lại từ BE (GET /candidates) ngay trước khi quyết định.
-    if (!payload.sourceVersion || !payload.geometryVersion) {
-      const m = await this.getCandidateMatches(projectId, payload.sourceKind, payload.sourceId)
-      payload = { ...payload, sourceVersion: m.source?.version, geometryVersion: m.geometryVersion }
-      if (!payload.sourceVersion || !payload.geometryVersion) throw new Error('BE không trả snapshot sourceVersion/geometryVersion của ứng viên.')
-    }
-    if (payload.sourceKind === 'AI_DETECTION') {
-      const facts = await this.getAiCandidateFacts(projectId, payload.sourceId)
-      if (facts.projectId !== projectId || facts.detectionId !== payload.sourceId || !facts.routeVersionId) throw new Error('Dữ kiện AI thiếu phiên bản tuyến hoặc sai nguồn.')
-      if (payload.sourceVersion !== facts.sourceVersion || payload.geometryVersion !== facts.geometryVersion) throw new Error('Nguồn AI đã thay đổi; đọc lại trước khi thẩm định.')
-      payload = { ...payload, roadSectionVersionId: facts.routeVersionId, segmentId: facts.segmentId }
-    }
-    if (payload.decision === 'KEEP_NEW' && (!payload.defectTypeCode || !payload.severity || !payload.roadSectionVersionId)) throw new Error('Thiếu classification có căn cứ cho KEEP_NEW.')
-    if (payload.decision === 'LINK_EXISTING' && (!payload.targetDefectId || !payload.targetVersion)) throw new Error('Thiếu Defect ID/version đích đã đọc.')
-    const body = { sourceKind: payload.sourceKind, sourceId: payload.sourceId, sourceVersion: payload.sourceVersion,
-      geometryVersion: payload.geometryVersion, decision: payload.decision, reason: payload.reason.trim(),
-      targetDefectId: payload.decision === 'LINK_EXISTING' ? payload.targetDefectId : null,
-      targetVersion: payload.decision === 'LINK_EXISTING' ? payload.targetVersion : null,
-      classification: payload.decision === 'KEEP_NEW' ? { defectTypeCode: payload.defectTypeCode, severity: payload.severity,
-        roadSectionVersionId: payload.roadSectionVersionId, segmentId: payload.segmentId ?? null, causeCategoryCode: null } : null,
-      supersedesDecisionId: payload.supersedesDecisionId ?? null, previousDecisionVersion: payload.previousDecisionVersion ?? null, recurrence: payload.recurrence ?? null }
-    const fingerprint = JSON.stringify(body)
     const journalKey = `rg_candidate_command_${actor.id}_${projectId}_${payload.sourceId}`
     const saved = sessionStorage.getItem(journalKey)
-    const command = saved ? JSON.parse(saved) : { key: crypto.randomUUID(), body, fingerprint }
-    if (command.fingerprint !== fingerprint) throw new Error('Ý định trước chưa đối chiếu xong; không đổi key/body/version để ghi đè.')
+    if (resume && !saved) throw new Error('Chưa có quyết định đang chờ.')
+    const command = saved ? JSON.parse(saved) : await (async () => {
+      if (!payload.reason.trim()) throw new Error('Cần nhập lý do quyết định.')
+      if (payload.recurrence && (payload.decision !== 'KEEP_NEW' || !payload.recurrence.evidenceFileIds.length || !/^[0-9a-f]{64}$/.test(payload.recurrence.expectedLifecycleVersion))) throw new Error('Tái phát cần quyết định KEEP_NEW, bằng chứng và phiên bản vòng đời hợp lệ.')
+      // sourceVersion/geometryVersion: đọc lại từ BE (GET /candidates) ngay trước khi quyết định.
+      if (!payload.sourceVersion || !payload.geometryVersion) {
+        const m = await this.getCandidateMatches(projectId, payload.sourceKind, payload.sourceId)
+        payload = { ...payload, sourceVersion: m.source?.version, geometryVersion: m.geometryVersion }
+        if (!payload.sourceVersion || !payload.geometryVersion) throw new Error('BE không trả snapshot sourceVersion/geometryVersion của ứng viên.')
+      }
+      if (payload.sourceKind === 'AI_DETECTION') {
+        const facts = await this.getAiCandidateFacts(projectId, payload.sourceId)
+        if (facts.projectId !== projectId || facts.detectionId !== payload.sourceId || !facts.routeVersionId) throw new Error('Dữ kiện AI thiếu phiên bản tuyến hoặc sai nguồn.')
+        if (payload.sourceVersion !== facts.sourceVersion || payload.geometryVersion !== facts.geometryVersion) throw new AiDecisionSourceChanged()
+        payload = { ...payload, roadSectionVersionId: facts.routeVersionId, segmentId: facts.segmentId }
+      }
+      if (payload.decision === 'KEEP_NEW' && (!payload.defectTypeCode || !payload.severity || !payload.roadSectionVersionId)) throw new Error('Thiếu classification có căn cứ cho KEEP_NEW.')
+      if (payload.decision === 'LINK_EXISTING' && (!payload.targetDefectId || !payload.targetVersion)) throw new Error('Thiếu Defect ID/version đích đã đọc.')
+      const body = { sourceKind: payload.sourceKind, sourceId: payload.sourceId, sourceVersion: payload.sourceVersion,
+        geometryVersion: payload.geometryVersion, decision: payload.decision, reason: payload.reason.trim(),
+        targetDefectId: payload.decision === 'LINK_EXISTING' ? payload.targetDefectId : null,
+        targetVersion: payload.decision === 'LINK_EXISTING' ? payload.targetVersion : null,
+        classification: payload.decision === 'KEEP_NEW' ? { defectTypeCode: payload.defectTypeCode, severity: payload.severity,
+          roadSectionVersionId: payload.roadSectionVersionId, segmentId: payload.segmentId ?? null, causeCategoryCode: null } : null,
+        supersedesDecisionId: payload.supersedesDecisionId ?? null, previousDecisionVersion: payload.previousDecisionVersion ?? null, recurrence: payload.recurrence ?? null }
+      return { key: crypto.randomUUID(), body, fingerprint: JSON.stringify(body) }
+    })()
+    const body = command.body as {sourceKind:string;sourceId:string;decision:string;reason:string;classification?: {defectTypeCode:string;severity:string};targetDefectId?:string; recurrence?:RecurrenceInput}
+    if (!command.key || command.fingerprint !== JSON.stringify(body) || body.sourceId !== payload.sourceId || body.sourceKind !== payload.sourceKind) {
+      throw new Error('Không xác minh được quyết định đang chờ.')
+    }
+    if (saved && !resume && (body.decision !== payload.decision || body.reason !== payload.reason.trim() ||
+      body.decision === 'KEEP_NEW' && (body.classification?.defectTypeCode !== payload.defectTypeCode || body.classification?.severity !== payload.severity) ||
+      body.decision === 'LINK_EXISTING' && (body.targetDefectId || null) !== (payload.targetDefectId || null) ||
+      JSON.stringify(body.recurrence ?? null) !== JSON.stringify(payload.recurrence ?? null))) {
+      throw new Error('Hãy đối soát quyết định đang chờ trước khi gửi nội dung khác.')
+    }
     const current = () => { if (useAuthStore.getState().authEpoch !== epoch || useAuthStore.getState().user?.id !== actor.id) throw new Error('Phiên Candidate đã thay đổi.') }
     if (candidateWrites.has(journalKey)) throw new Error('Đang gửi quyết định này.')
+    if (sessionStorage.getItem(journalKey) !== saved) throw new Error('Quyết định đang chờ đã thay đổi. Hãy đối soát lại.')
     candidateWrites.add(journalKey)
     try {
       current(); sessionStorage.setItem(journalKey, JSON.stringify(command))
       if (!command.receipt) {
-        const response = await apiClient.post<CandidateDecisionDto>(`/projects/${projectId}/candidate-decisions`, command.body, {
-          headers: { 'Idempotency-Key': command.key }, transformRequest: [(data: unknown) => { current(); return JSON.stringify(data) }] })
-        current(); command.receipt = response.data; sessionStorage.setItem(journalKey, JSON.stringify(command))
+        try {
+          const response = await apiClient.post<CandidateDecisionDto>(`/projects/${projectId}/candidate-decisions`, command.body, {
+            headers: { 'Idempotency-Key': command.key }, transformRequest: [(data: unknown) => { current(); return JSON.stringify(data) }] })
+          command.receipt = response.data; sessionStorage.setItem(journalKey, JSON.stringify(command)); current()
+        } catch (error: any) {
+          if (body.sourceKind === 'REPORT' && body.decision === 'LINK_EXISTING' && !command.receipt &&
+              error?.response?.status === 409 && error.response.data?.code === 'repaired_defect_requires_recurrence_review') {
+            current()
+            sessionStorage.removeItem(journalKey)
+          }
+          if (body.sourceKind === 'AI_DETECTION' && !command.receipt &&
+              error?.response?.status === 409 && error.response.data?.code === 'candidate_stale') {
+            current()
+            sessionStorage.removeItem(journalKey)
+            throw new AiDecisionSourceChanged()
+          }
+          throw error
+        }
       }
       if (!command.receipt.id || !command.receipt.version) throw new Error('BE chưa trả đủ mã và phiên bản biên nhận quyết định.')
       const decision = await this.getCandidateDecision(projectId, command.receipt.id)
       current()
       // Verify the committed receipt through the Web route; this read does not assert the current AI head.
       if (decision.id !== command.receipt.id || decision.version !== command.receipt.version ||
-          decision.sourceKind !== payload.sourceKind || decision.sourceId !== payload.sourceId ||
-          decision.decision !== payload.decision || decision.defectId !== command.receipt.defectId ||
-          (payload.decision === 'LINK_EXISTING' && decision.defectId !== payload.targetDefectId) ||
-          (payload.decision === 'KEEP_NEW' && !decision.defectId)) throw new Error('Quyết định đọc lại không khớp yêu cầu hoặc biên nhận.')
+          decision.sourceKind !== body.sourceKind || decision.sourceId !== body.sourceId ||
+          decision.decision !== body.decision || decision.defectId !== command.receipt.defectId ||
+          (body.decision === 'LINK_EXISTING' && decision.defectId !== body.targetDefectId) ||
+          (body.decision === 'KEEP_NEW' && !decision.defectId)) throw new Error('Quyết định đọc lại không khớp yêu cầu hoặc biên nhận.')
       if (command.body.recurrence) {
         await defectRecurrenceService.confirm(projectId, decision.defectId!, command.body.recurrence)
         current()
@@ -818,6 +902,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
    */
   async getFileContentUrl(fileId: string): Promise<string | null> {
     if (!fileId || !/^[0-9a-fA-F-]{36}$/.test(fileId)) return null
+    const epoch = currentFrameCacheEpoch()
     if (fileBlobUrlCache.has(fileId)) {
       return fileBlobUrlCache.get(fileId)!
     }
@@ -826,22 +911,27 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
       const res = await apiClient.get<Blob>(`/files/${fileId}/content`, {
         responseType: 'blob'
       })
-      if (res.data) {
+      if (epoch !== currentFrameCacheEpoch()) return null
+      if (res.data instanceof Blob && res.data.size && ['image/jpeg', 'image/png', 'image/webp'].includes(res.data.type.split(';')[0])) {
         const url = URL.createObjectURL(res.data)
         fileBlobUrlCache.set(fileId, url)
         fileContentErrors.delete(fileId)
         return url
       }
+      throw new Error('Nội dung nhận được không phải ảnh khung hình hợp lệ.')
     } catch (err: any) {
       // responseType blob: thân lỗi cũng là Blob — đọc lại thành ProblemDetails để có code/correlationId.
       if (err?.response?.data instanceof Blob) { try { err.response.data = JSON.parse(await err.response.data.text()) } catch { /* không phải JSON */ } }
       // Lỗi không bị nuốt: lưu status/code/correlationId thật để màn hình hiển thị; không cache lỗi nên bấm thử lại là gọi lại thật.
-      fileContentErrors.set(fileId, aiApiErrorText(err, 'Không tải được ảnh (GET files/{id}/content, phiên Web cookie)'))
+      if (epoch === currentFrameCacheEpoch()) fileContentErrors.set(fileId, aiApiErrorText(err, 'Không tải được ảnh khung hình'))
     }
     return null
   },
   /** Lỗi tải ảnh gần nhất của một tệp (undefined nếu chưa lỗi / đã tải được). */
-  fileContentError(fileId: string): string | undefined { return fileContentErrors.get(fileId) },
+  fileContentError(fileId: string): string | undefined {
+    currentFrameCacheEpoch()
+    return fileContentErrors.get(fileId)
+  },
 
   /**
    * Lấy toàn bộ danh sách ứng viên AI từ tất cả các AI Mock Runs SUCCEEDED trong CSDL

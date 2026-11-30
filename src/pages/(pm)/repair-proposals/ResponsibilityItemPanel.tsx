@@ -81,7 +81,7 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
   if (!allowed) return null
   const it = item.data, sc = it?.sourceContext, sd = source.data, pl = planning.data
   return (
-    <PanelShell icon="swap_horiz" title="Hồ sơ nghĩa vụ nhận chuyển (đọc theo hạng mục)" subtitle="Dự án gốc của hồ sơ khác dự án chịu trách nhiệm hiện hành; đọc theo đúng hạng mục và trách nhiệm hiện hành, không mở toàn bộ dự án gốc." data-testid="responsibility-item-panel">
+    <PanelShell icon="swap_horiz" title="Hồ sơ nghĩa vụ nhận chuyển (đọc theo hạng mục)" data-testid="responsibility-item-panel">
       {select}
       {projectId && rows.status === 'loading' && <Loading>Đang đọc vòng đời dự án…</Loading>}
       {rows.status === 'error' && <div className="rg-alert rg-alert-error"><p role="alert" className="min-w-0 break-words">Không đọc được vòng đời dự án: {rows.error}</p><PanelButton onClick={() => { void loadRows() }}>Thử lại</PanelButton></div>}
@@ -89,7 +89,7 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
       {rows.status === 'ready' && !!rows.data?.length && (
         <select aria-label="Nghĩa vụ nhận chuyển" className="rg-field w-full" value={picked} onChange={(e) => setPicked(e.target.value)}>
           <option value="">Chọn nghĩa vụ nhận chuyển</option>
-          {rows.data.map((r) => <option key={r.obligationId} value={r.obligationId}>Gói {short(r.packageId)} · hạng mục {short(r.currentRepairItemId)} · nguồn dự án {proj(r.originProjectId)}</option>)}
+          {rows.data.map((r) => <option key={r.obligationId} value={r.obligationId}>Nghĩa vụ sửa chữa · nguồn dự án {proj(r.originProjectId)}</option>)}
         </select>
       )}
       {chosen && (
@@ -97,7 +97,7 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
           <KV items={[
             { k: 'Dự án gốc của hồ sơ', v: proj(chosen.originProjectId), mono: true },
             { k: 'Dự án chịu trách nhiệm hiện hành', v: proj(chosen.currentProjectId), mono: true },
-            { k: 'Gói', v: short(chosen.packageId), mono: true },
+            { k: 'Gói', v: 'Gói sửa chữa' },
             { k: 'Hạng mục', v: short(chosen.currentRepairItemId), mono: true },
           ]} />
           {item.status === 'loading' && <Loading>Đang đọc hạng mục…</Loading>}

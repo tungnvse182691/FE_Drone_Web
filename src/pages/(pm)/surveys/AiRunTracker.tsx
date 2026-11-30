@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { aiRunDetailService, isAiRunTerminal, type AiRunDetail } from '../../../api/services/aiRunDetailService'
-import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
+import { surveyDetailLabel } from './surveyPlanAppearance'
 import { Empty, Loading, PanelButton, Pill, SectionTitle } from '../../../components/ui/PanelKit'
 
 const POLL_MS = 3000
@@ -42,7 +42,7 @@ export const AiRunTracker: React.FC<{
           timer = setTimeout(() => { void load() }, POLL_MS)
         } else setStalled(false)
       } catch (e) {
-        if (alive && !ctl.signal.aborted) { setRuns(null); setError(`Không đọc được work AI real của bản nộp (GET ai-videos): ${aiApiErrorText(e)}`) }
+        if (alive && !ctl.signal.aborted) { setRuns(null); setError('Không đọc được các lần xử lý AI của bản nộp.') }
       }
     }
     setRuns(null); setError(''); setStalled(false); void load()
@@ -61,17 +61,14 @@ export const AiRunTracker: React.FC<{
       {runs?.map((r) => (
         <div key={r.id} data-testid="ai-run-row" data-run-id={r.id} data-status={r.status || ''} className={`rg-row space-y-1.5 ${highlightRunId === r.id ? '!border-brand-navy' : ''}`}>
           <div className="flex flex-wrap items-center gap-2">
-            <Pill tone={STATUS_TONE(r.status)}>{r.status || '—'}</Pill>
-            <span className="text-[11px] text-slate-500">{r.stage || '—'} · trạng thái work/job do BE trả{r.datasetVersionNo ? ` · bản nộp ${r.datasetVersionNo}` : ''} · {dt(r.createdAt)}</span>
+            <Pill tone={STATUS_TONE(r.status)}>{surveyDetailLabel(r.status)}</Pill>
+            <span className="text-[11px] text-slate-500">{surveyDetailLabel(r.stage)}{r.datasetVersionNo ? ` · bản nộp ${r.datasetVersionNo}` : ''} · {dt(r.createdAt)}</span>
             {highlightRunId === r.id && <span className="rg-pill rg-pill-info">Vừa tạo</span>}
           </div>
-          <p className="text-[11px] font-mono break-all"><span className="font-sans font-semibold">Mã công việc AI (workId):</span> {r.id}</p>
-          <p className="text-[11px] font-mono break-all"><span className="font-sans font-semibold">Mã job xử lý (processingJobId):</span> {r.processingJobId || '—'}</p>
-          <p className="text-[11px] font-mono break-all" data-testid="ai-run-origin"><span className="font-sans font-semibold">Mã đối chiếu gốc của lần chạy (originCorrelationId):</span> {r.originCorrelationId || '—'}</p>
-          {/^FAIL/i.test(String(r.status)) && <p role="alert" className="text-xs text-rose-700 break-words">Lần chạy thất bại: {r.errorCode ? `BE báo mã lỗi ${r.errorCode}` : 'BE không trả mã lỗi'}{r.failure?.reasonCode ? ` · reasonCode ${r.failure.reasonCode}` : ''}{r.failure?.step ? ` · bước ${r.failure.step}` : ''}{r.failure?.field ? ` · trường ${r.failure.field}` : ''}{r.failure?.recovery ? ` · Hướng xử lý: ${r.failure.recovery}` : ''}{r.failure?.originCorrelationId || r.originCorrelationId ? ` · originCorrelationId ${r.failure?.originCorrelationId || r.originCorrelationId}` : ''}.</p>}
+          {/^FAIL/i.test(String(r.status)) && <p role="alert" className="text-xs text-rose-700 break-words">Lần xử lý AI thất bại.</p>}
           {!isAiRunTerminal(r.status) && <p className="text-[11px] text-slate-500">Đang chờ BE xử lý, tự đọc lại sau mỗi {POLL_MS / 1000} giây…</p>}
           <div className="rg-footer">
-            {r.processingJobId && <PanelButton onClick={() => onViewJob(r.processingJobId!)}>Xem job xử lý</PanelButton>}
+            {r.processingJobId && <PanelButton onClick={() => onViewJob(r.processingJobId!)}>Xem xử lý</PanelButton>}
             {/^SUCCE/i.test(String(r.status)) && <PanelButton variant="primary" onClick={() => open(r)}>Mở kết quả thẩm định</PanelButton>}
           </div>
         </div>

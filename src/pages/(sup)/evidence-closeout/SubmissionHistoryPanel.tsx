@@ -36,7 +36,7 @@ export const SubmissionHistoryPanel: React.FC<{ projectId: string; packageId: st
   const shell = (children: React.ReactNode) => (
     <section className="bg-white rounded-xl p-5 border border-slate-200 shadow-2xs space-y-3" data-testid="submission-history">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-bold text-base text-slate-900">Lịch sử bản nộp và review</h2>
+        <h2 className="font-bold text-base text-slate-900">Lịch sử bản nộp và đánh giá hồ sơ</h2>
         <button type="button" onClick={() => setAttempt((n) => n + 1)} className="text-xs underline text-slate-600 cursor-pointer">Đọc lại</button>
       </div>
       {children}
@@ -72,13 +72,13 @@ export const SubmissionHistoryPanel: React.FC<{ projectId: string; packageId: st
               <p className="text-slate-800">
                 <span className="font-semibold">{DECISION_LABEL[v.review.decision] || v.review.decision}</span>
                 {v.review.at ? ` · ${fmtTime(v.review.at)}` : ''}
-                {v.review.current ? ' · review hiện hành' : ' · review của bản này (không áp cho bản khác)'}
+                {v.review.current ? ' · đánh giá hiện hành' : ' · đánh giá của bản này'}
                 <span className="block text-slate-700">Lý do: {v.review.reason || NO_DATA}</span>
               </p>
             ) : (
-              <p className="text-slate-500">{v.effective ? 'Bản hiện hành chưa có review của PM.' : 'Bản này không có review riêng.'}</p>
+              <p className="text-slate-500">{v.effective ? 'Bản hiện hành chưa được PM đánh giá.' : 'Bản này chưa có đánh giá riêng.'}</p>
             )}
-            <p className="text-slate-500">{v.evidence.length} ảnh · {v.measurements.length} số đo · hash {v.contentHash ? v.contentHash.slice(0, 12) : NO_DATA}</p>
+            <p className="text-slate-500">{v.evidence.length} ảnh · {v.measurements.length} số đo</p>
           </div>
         ))}
       </div>
@@ -94,9 +94,8 @@ export const SubmissionHistoryPanel: React.FC<{ projectId: string; packageId: st
       <div className="pt-2 border-t border-slate-100 text-xs space-y-1">
         <span className="font-semibold text-slate-700 block">Mốc thi công (theo lần thi công, tách khỏi thời điểm nộp bản)</span>
         {data.attempts.length === 0 ? <p className="text-slate-500">{NO_DATA}</p> : data.attempts.map((a) => (
-          <p key={a.id} className="text-slate-700">Lần thi công #{a.number}: bắt đầu {fmtTime(a.startedAt)} · kết thúc {fmtTime(a.finishedAt)}{a.timeProvenance ? ` · nguồn thời gian ${a.timeProvenance}` : ''}</p>
+          <p key={a.id} className="text-slate-700">Lần thi công #{a.number}: bắt đầu {fmtTime(a.startedAt)} · kết thúc {fmtTime(a.finishedAt)}</p>
         ))}
-        <p className="text-slate-500">Các bản bổ sung dùng chung lần thi công; máy chủ không ghi mốc thi công riêng cho từng bản.</p>
       </div>
     </>
   )

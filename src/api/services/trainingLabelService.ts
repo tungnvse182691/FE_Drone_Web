@@ -11,7 +11,7 @@ export interface TrainingLabel {
 export interface AiDetection { detectionId: string; runId: string; frameFileId: string; typeCode: string; confidence?: number; timestampMs?: number; box: LabelBox }
 
 const quote = (v: string) => (v.startsWith('"') ? v : `"${v}"`)
-const validBox = (b: LabelBox) => [b.x, b.y, b.width, b.height].every(Number.isFinite) && b.x >= 0 && b.y >= 0 && b.width > 0 && b.height > 0 && b.x + b.width <= 1 && b.y + b.height <= 1
+export const validTrainingLabelBox = (b: LabelBox) => [b.x, b.y, b.width, b.height].every(Number.isFinite) && b.x >= 0 && b.y >= 0 && b.width > 0 && b.height > 0 && b.x + b.width <= 1 && b.y + b.height <= 1
 const annotation = (b: LabelBox) => ({ kind: 'BBOX', coordinateSpace: 'NORMALIZED', ...b })
 
 export const trainingLabelService = {
@@ -54,7 +54,7 @@ export const trainingLabelService = {
   /** POST /projects/{p}/labels — sourceVersion/fileId lấy từ GET ai-candidates/{detectionId} (BE kiểm candidate_stale). */
   async create(projectId: string, detectionId: string, box: LabelBox, defectTypeCode: string, reason: string,
     pinned?: { sourceVersion: string; frameFileId: string; key: string }) {
-    if (!validBox(box)) throw new Error('Khung chọn phải nằm trong ảnh (0..1, rộng/cao > 0).')
+    if (!validTrainingLabelBox(box)) throw new Error('Khung chọn phải nằm trong ảnh (0..1, rộng/cao > 0).')
     if (!defectTypeCode.trim() || !reason.trim()) throw new Error('Cần nhập mã loại khiếm khuyết và lý do.')
     const cand = pinned ? { ...pinned, detectionId } : (await apiClient.get<{ detectionId: string; sourceVersion: string; frameFileId: string }>(`/projects/${projectId}/ai-candidates/${detectionId}`)).data
     if (cand?.detectionId !== detectionId || !cand.sourceVersion || !cand.frameFileId) throw new Error('BE trả candidate AI sai contract.')
@@ -66,7 +66,7 @@ export const trainingLabelService = {
   /** POST /projects/{p}/labels/{id}/revisions — If-Match = version nhãn mới nhất. */
   async revise(projectId: string, labelId: string, box: LabelBox, defectTypeCode: string, reason: string,
     pinned?: { fileId: string; version: string; key: string }) {
-    if (!validBox(box)) throw new Error('Khung chọn phải nằm trong ảnh (0..1, rộng/cao > 0).')
+    if (!validTrainingLabelBox(box)) throw new Error('Khung chọn phải nằm trong ảnh (0..1, rộng/cao > 0).')
     if (!defectTypeCode.trim() || !reason.trim()) throw new Error('Cần nhập mã loại khiếm khuyết và lý do.')
     const label = pinned ?? await this.read(projectId, labelId)
     return (await apiClient.post<TrainingLabel>(`/projects/${projectId}/labels/${labelId}/revisions`, {

@@ -1,5 +1,5 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react'
-import { createPortal } from 'react-dom'
+import React, { useCallback } from 'react'
+import { useToastStore } from '../../store/toastStore'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { AccountsTab } from './system-control/AccountsTab'
@@ -15,33 +15,16 @@ export const PersonnelManagement: React.FC = () => {
   const { user } = useAuthStore()
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
 
-  const [notice, setNotice] = useState<{ message: string; kind: PersonnelNoticeKind } | null>(null)
-  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const show = useToastStore(state => state.show)
   const triggerNotice = useCallback((message: string, kind: PersonnelNoticeKind = 'info') => {
-    if (noticeTimer.current) clearTimeout(noticeTimer.current)
-    setNotice({ message, kind })
-    noticeTimer.current = setTimeout(() => setNotice(null), kind === 'error' ? 8000 : 4000)
-  }, [])
-  useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current) }, [])
+    const technical = /HTTP|correlation|[0-9a-f]{8}-[0-9a-f-]{27,}|\b[A-Z][A-Z0-9]+_[A-Z0-9_]+\b|\b[a-z][a-z0-9]+_[a-z0-9_]+\b/.test(message)
+    show(kind === 'warning' ? 'info' : kind, technical ? 'Cần kiểm tra lại trạng thái yêu cầu.' : message, 'amber')
+  }, [show])
 
   const p = usePersonnelState(triggerNotice)
 
   return (
-    <div className="flex flex-col gap-5 max-w-[1720px] mx-auto w-full pb-16 bg-slate-50/50">
-      {/* Toast thông báo - z-[9999] để luôn nổi trên tất cả modal */}
-      {notice && createPortal(
-        <div className="fixed top-6 right-6 z-[9999] max-w-md bg-slate-900/95 backdrop-blur-md text-white px-5 py-4 rounded-2xl shadow-2xl flex items-start gap-3 text-xs font-semibold animate-in fade-in slide-in-from-top-4 border border-slate-700/80">
-          <div className="flex-1 leading-relaxed break-words" role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.kind!=='success'&&<strong>{notice.kind === 'error' ? 'Không thể hoàn tất' : notice.kind === 'warning' ? 'Cần kiểm tra' : 'Thông tin'}: </strong>}{notice.message}</div>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            className="text-slate-400 hover:text-white cursor-pointer ml-1"
-          >
-            Đóng
-          </button>
-        </div>,document.body
-      )}
-
+    <div className="flex flex-col gap-5 min-w-0 max-w-[1720px] mx-auto w-full pb-16 bg-slate-50/50">
       {/* Header trang Quản lý nhân sự */}
       <div className="flex flex-col gap-3 bg-white border-[1.5px] border-[#E2E5E9] p-5 rounded-[20px] shadow-2xs relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#C9A227] via-[#1E40AF] to-slate-200" />
@@ -60,32 +43,13 @@ export const PersonnelManagement: React.FC = () => {
             </span>
           </nav>
 
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-200">
-              <span className="material-symbols-outlined text-[15px] text-[#C9A227]">
-                {isSupervisor ? 'admin_panel_settings' : 'engineering'}
-              </span>
-              <span>
-                {isSupervisor
-                  ? 'Giám sát: Toàn quyền quản trị tài khoản & phân quyền'
-                  : 'Chỉ huy trưởng: Quản lý nhân sự ban điều hành dự án'}
-              </span>
-            </span>
-          </div>
         </div>
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-1">
           <div className="space-y-1 max-w-4xl">
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              {isSupervisor
-                ? 'Quản Trị Tài Khoản, Phân Quyền & Nhân Sự Hệ Thống'
-                : 'Nhân Sự Ban Điều Hành Dự Án'}
+              Nhân sự &amp; Phân quyền
             </h1>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              {isSupervisor
-                ? 'Quản lý cấp phát tài khoản, phân quyền vai trò chuyên môn (PM, Giám sát, Kỹ sư Drone, Tổ thi công) và kiểm soát phiên làm việc trên toàn hệ thống.'
-                : 'Theo dõi danh sách kỹ sư và tổ thi công hiện trường được biên chế trong ban điều hành dự án.'}
-            </p>
           </div>
 
           {/* Nút hành động chuyên biệt cho nhân sự */}

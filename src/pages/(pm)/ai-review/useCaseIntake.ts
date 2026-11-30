@@ -1,10 +1,11 @@
 import { caseScopeService } from '../../../api/services/caseScopeService'
 import type { TriageGeometryPins } from '../../../api/services/triageGeometryService'
 import { readEligibleTriageProjects } from '../../../api/services/triageProjectEligibility'
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
+import { hasCitizenIntake } from '../../../utils/citizenIntake'
 import { triageService, CaseListReadError, isCaseReadCanceled, type CaseProjectOption, type PendingTriage, type CaseTriageInput } from '../../../api/services/triageService'
 import type { TriageCase } from './types'
 
@@ -64,6 +65,7 @@ export function useCaseIntake(defaultProjectFilter = 'UNASSIGNED') {
     ;(async()=>{
       const value=await triageService.getCaseById(caseId,controller.signal)
       if(!value || controller.signal.aborted)return
+      if (isProjectManager && !hasCitizenIntake(value)) throw new Error('Hồ sơ này không có phản ánh người dân đang liên kết.')
       setSnapshot({scope:detailScope,value});setBaseVersion(value.etag || value.version || '')
       const pending=pendingCommand(caseId)
       if(pending){setHeld(pending);setProjectId(pending.body.projectId);setBaseVersion(pending.version)}
@@ -73,7 +75,15 @@ export function useCaseIntake(defaultProjectFilter = 'UNASSIGNED') {
   },[detailScope,detailReload])
   const selected = snapshot?.scope === detailScope ? snapshot.value : null
   const projects = list?.scope === listScope ? list.projects : []
-  const cases = list?.scope === listScope ? list.items : []
+  const cases = useMemo(() => {
+    if (list?.scope !== listScope) return []
+    if (!isProjectManager) return list.items
+    return list.items.filter(hasCitizenIntake).map(item => ({
+      ...item,
+      source: 'CITIZEN' as const,
+      source_label: 'Phản ánh từ người dân',
+    }))
+  }, [list, listScope, isProjectManager])
   const canTriage = !detailLoading && !detailError && (isSupervisor && selected?.case_status === 'UNASSIGNED' && !selected.project_id || isProjectManager && !!selected?.project_id && ['OPEN','AWAITING_EVIDENCE'].includes(selected.case_status || ''))
   const openCase=(id:string,triage=false)=>{requestedTriage.current=triage?id:'';const next=new URLSearchParams(params);if(id)next.set('caseId',id);else next.delete('caseId');setParams(next)}
   const filter=(key:'projectId'|'status',value:string)=>{const next=new URLSearchParams(params);next.set(key,value);next.delete('caseId');setParams(next)}

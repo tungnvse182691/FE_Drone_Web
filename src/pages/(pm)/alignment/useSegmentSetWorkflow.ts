@@ -8,6 +8,7 @@ import { publishedSetForRoute, segmentSetService, type SegmentDefinition, type S
 import { pendingSegment, reviseSegment, runSegment, type SegmentIntent } from '../../../api/services/segmentSetCommands'
 import { previewCenterlineCoordinates } from './alignmentImportHelpers'
 import type { SegmentItem } from './types'
+import type { PavementPublication } from '../../../api/services/pavementService'
 
 export function segmentDefinition(distanceKm: number, boundaries?: number[]): SegmentDefinition {
   const targetLengthMeters = distanceKm * 1000
@@ -16,19 +17,28 @@ export function segmentDefinition(distanceKm: number, boundaries?: number[]): Se
   return { targetLengthMeters, remainderMode: 'KEEP', ...(boundaries ? { boundariesMeters: boundaries } : {}) }
 }
 export function segmentRows(value: { segments: SegmentPreview['segments'] }, label: string, geometry?: RoadGeometryVersionView | null): SegmentItem[] {
+  const coordinates = (segment: SegmentPreview['segments'][number]) => {
+    const wgs = segment.wgs84Geometry
+    if (wgs?.type === 'LineString' && Array.isArray(wgs.coordinates) && wgs.coordinates.length >= 2 &&
+        wgs.coordinates.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90)) {
+      return wgs.coordinates
+    }
+    return geometry?.engineeringSrid === 32648 ? previewCenterlineCoordinates(segment.metricGeometry.coordinates, geometry.engineeringSrid) : []
+  }
   return value.segments.map(s => ({ id: s.id || `preview-${s.sequence}`, code: `Phân đoạn ${s.sequence}`,
     startKm: s.startStationMeters / 1000, endKm: s.endStationMeters / 1000, lengthKm: s.lengthMeters / 1000,
-    serverCoordinates: s.wgs84Geometry?.coordinates || (geometry?.engineeringSrid === 32648 ? previewCenterlineCoordinates(s.metricGeometry.coordinates, geometry.engineeringSrid) : []),
+    serverCoordinates: coordinates(s),
     roadWidthM: geometry?.widthProfile?.filter(w => w.fromOffsetMeters < s.toOffsetMeters && w.toOffsetMeters > s.fromOffsetMeters).every((w, _, all) => w.widthMeters === all[0]?.widthMeters) ? geometry.widthProfile.find(w => w.fromOffsetMeters <= s.fromOffsetMeters && w.toOffsetMeters > s.fromOffsetMeters)?.widthMeters ?? Number.NaN : Number.NaN, laneCount: Number.NaN, surfaceMaterial: '', status: 'VALID', statusText: label, color: '#C9A227' }))
 }
 export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, routeVersionId: string,
-  geometry: RoadGeometryVersionView | null, mainline: boolean, distanceKm: number, restoreDistance: (n: number) => void, notify: (text: string) => void) {
+  geometry: RoadGeometryVersionView | null, mainline: boolean, distanceKm: number, restoreDistance: (n: number) => void, notify: (text: string) => void,
+  onPublished: (publication: PavementPublication) => void) {
   const [params, setParams] = useSearchParams(), auth = useAuthStore(), epoch = auth.authEpoch, actorId = auth.user?.id
   const distanceRef = useRef(distanceKm); distanceRef.current = distanceKm
   const setId = params.get('segmentSetId') || '', pins: SegmentPins = { projectId, roadSectionId, routeVersionId }
   const routeKey = `${epoch}:${auth.user?.id}:${projectId}:${roadSectionId}:${routeVersionId}`, key = `${routeKey}:${setId}`
   const selection = useRef(key); selection.current = key
-  const refs = useRef({ restoreDistance, notify }); refs.current = { restoreDistance, notify }
+  const refs = useRef({ restoreDistance, notify, onPublished }); refs.current = { restoreDistance, notify, onPublished }
   const [loadedKey, setLoadedKey] = useState(''), [loading, setLoading] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('')
   const [sets, setSets] = useState<SegmentSummary[]>([]), [snapshot, setSnapshot] = useState<Awaited<ReturnType<typeof segmentSetService.read>> | null>(null)
   const [preview, setPreview] = useState<{ value: SegmentPreview; input: SegmentDefinition } | null>(null)
@@ -55,7 +65,7 @@ export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, 
       setSets(rows); setSnapshot(value); setLoadedKey(key)
       if (!published) setMessage('PM chưa công bố phân đoạn')
       if (value?.data.definition) refs.current.restoreDistance(value.data.definition.targetLengthMeters / 1000)
-    })().catch(e => { if (active) setError(`Không đọc được segment set: HTTP ${e?.response?.status || ''} ${e?.response?.data?.code || e.message}`) }).finally(() => { if (active) setLoading(false) })
+    })().catch(e => { if (active) setError(`Không đọc được bộ phân đoạn: ${e?.response ? `HTTP ${e.response.status} ${e.response.data?.code || ''}` : e.message}`) }).finally(() => { if (active) setLoading(false) })
     return () => { active = false; attempt.current++ }
   }, [key, reload])
   const freshScope = loadedKey === key
@@ -113,7 +123,7 @@ export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, 
     try {
       const pending = pendingSegment(pins)
       const heldSetId = pending?.receipt?.id || (pending?.intent.kind !== 'create' ? pending?.intent.setId : '')
-      if (pending && setId && heldSetId !== setId) throw new Error(`Yêu cầu đang chờ thuộc set ${heldSetId || 'mới'}; mở đúng reference trước khi retry.`)
+      if (pending && setId && heldSetId !== setId) throw new Error('Yêu cầu đang chờ thuộc bộ phân đoạn khác. Hãy mở bộ phân đoạn của yêu cầu đang chờ.')
       if (!pending) {
         if (!intent || !routeMatches || !confirmationRead || !freshScope || error || loading) throw new Error('Chưa có đúng route/segment set đã đọc.')
         const route = await alignmentService.readConfirmedGeometry(projectId, roadSectionId, routeVersionId)
@@ -124,24 +134,31 @@ export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, 
         }
         if (intent.kind === 'publish') {
           const published = (await segmentSetService.list(pins)).filter(s => s.status === 'PUBLISHED')
-          if (!route.isCurrent || published.length > 1 || (published[0]?.id ?? null) !== intent.input.expectedPublishedSetId) throw new Error('Publication đã thay đổi; đọc hồ sơ và đối chiếu trước khi publish.')
+          if (!route.isCurrent || published.length > 1 || (published[0]?.id ?? null) !== intent.input.expectedPublishedSetId) throw new Error('Bộ phân đoạn hiện hành đã thay đổi. Hãy đọc lại hồ sơ trước khi công bố.')
         }
         if (!current()) return
       }
       const result = await runSegment(pins, intent)
       if (!current()) return
       setSnapshot(result); setHeld(null); setPreview(null); setReasonOpen(false)
-      const next = new URLSearchParams(params); next.set('segmentSetId', result.data.id); next.delete('layoutId'); setParams(next)
+      if (result.data.status === 'PUBLISHED') {
+        refs.current.onPublished({ ...pins, ...result })
+        if (!setId && !params.get('layoutId')) {
+          const next = new URLSearchParams(params); next.set('segmentSetId', result.data.id); setParams(next)
+        }
+      } else {
+        const next = new URLSearchParams(params); next.set('segmentSetId', result.data.id); next.delete('layoutId'); setParams(next)
+      }
       setReload(n => n + 1)
-      const text = `Đã GET segment set ${result.data.id} ${result.data.status}: ${result.data.segments.length} phân đoạn server.`
+      const text = `Đã đọc lại bộ phân đoạn · ${displayStatus(result.data.status)} · ${result.data.segments.length} phân đoạn.`
       setMessage(text); refs.current.notify(text)
     } catch (e) { fail(e, current) } finally { if (current()) { running.current = false; setBusy(false) } }
   }
   const publish = async () => {
     if (!editable || !currentSnapshot || currentPreview) return
-    if (!reason.trim()) { setMessage('Cần PM nhập lý do publish, không chỉ khoảng trắng.'); return }
+    if (!reason.trim()) { setMessage('Cần PM nhập lý do công bố.'); return }
     const published = sets.filter(s => s.status === 'PUBLISHED')
-    if (published.length > 1) { setMessage('Publication không duy nhất; cần đối chiếu.'); return }
+    if (published.length > 1) { setMessage('Có nhiều bộ phân đoạn đã công bố. Cần đọc lại để đối chiếu.'); return }
     await execute({ pins, kind: 'publish', setId, etag: currentSnapshot.etag, input: { expectedPublishedSetId: published[0]?.id ?? null, reason: reason.trim() } })
   }
   const review = async () => {

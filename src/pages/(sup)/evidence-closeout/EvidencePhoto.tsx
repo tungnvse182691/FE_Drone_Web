@@ -23,12 +23,12 @@ export const EvidencePhoto: React.FC<EvidencePhotoProps> = ({ projectId, photo, 
   const [loading, setLoading] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [zoom, setZoom] = useState(false)
-  const key = photo ? `${photo.source}:${photo.fileId}` : ''
+  const key = photo ? `${photo.source}:${photo.taskId}:${photo.fileId}:${photo.repair?.packageId}:${photo.repair?.itemId}:${photo.checksum}` : ''
 
   useEffect(() => {
     let revoked = ''
     const controller = new AbortController()
-    setUrl(''); setError('')
+    setUrl(''); setError(''); setZoom(false)
     if (!photo || !projectId) { setLoading(false); return }
     setLoading(true)
     loadAcceptancePhoto(projectId, photo, controller.signal)
@@ -46,10 +46,11 @@ export const EvidencePhoto: React.FC<EvidencePhotoProps> = ({ projectId, photo, 
     <div className={`relative w-full h-full ${className}`}>
       {state === 'ok' && (
         <>
-          <img src={url} alt={alt} className={`w-full h-full ${fit === 'contain' ? 'object-contain' : 'object-cover'}`} onClick={zoomable ? (e) => { e.stopPropagation(); setZoom(true) } : undefined} style={zoomable ? { cursor: 'zoom-in' } : undefined} />
+          <img src={url} alt={alt} onError={() => setError('Trình duyệt không thể hiển thị nội dung ảnh.')} className={`w-full h-full ${fit === 'contain' ? 'object-contain' : 'object-cover'}`} onClick={zoomable ? (e) => { e.stopPropagation(); setZoom(true) } : undefined} style={zoomable ? { cursor: 'zoom-in' } : undefined} />
           {zoom && (
             <div role="dialog" aria-modal="true" aria-label={alt} onClick={(e) => { e.stopPropagation(); setZoom(false) }} className="fixed inset-0 z-[9998] bg-slate-950/90 flex items-center justify-center p-6 cursor-zoom-out">
               <img src={url} alt={alt} className="max-w-full max-h-full object-contain rounded-lg" />
+              <button type="button" className="absolute top-4 right-4 rounded bg-white px-3 py-1 text-sm text-slate-900" onClick={e => { e.stopPropagation(); setZoom(false) }}>Thu nhỏ</button>
             </div>
           )}
         </>

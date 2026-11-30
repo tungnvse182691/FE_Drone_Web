@@ -37,8 +37,9 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
   onOpenRoadCoverageModal,
   onOpenPolicyModal
 }) => {
-  const people = useFastTrackPeople([projectId])
   const [isActivityModalOpen, setIsActivityModalOpen] = useState(false)
+  const needsActorNames = isActivityModalOpen && policyHistory.some(item => item.activatedBy)
+  const people = useFastTrackPeople(needsActorNames ? [projectId] : [], { projectOnly: true })
   const { names: typeNames } = useDefectTypeNames()
   const [activeTab, setActiveTab] = useState<'audit' | 'history'>('audit')
 
@@ -57,7 +58,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-base sm:text-lg font-bold text-brand-dark tracking-tight">
-                  Chính sách xử lý nhanh đã đọc
+                  Chính sách xử lý nhanh
                 </h2>
                 {currentPolicy ? (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -70,9 +71,6 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Bản đang xem độc lập với policy ghim trong lệnh; xuất bản không tự xác nhận độ phủ hoặc cấp quyền thi công.
-              </p>
             </div>
           </div>
 
@@ -95,7 +93,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
               onClick={() => setIsActivityModalOpen(true)}
               type="button"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium rounded-xl border border-slate-200 cursor-pointer transition-colors shadow-2xs"
-              title="Tra cứu toàn bộ nhật ký kiểm toán hệ thống và lịch sử các lần sửa đổi chính sách"
+              title="Xem nhật ký xác nhận độ phủ và lịch sử chính sách của dự án"
             >
               <Icon name="history_edu" size={15} className="text-[#C9A227]" />
               <span>Nhật ký &amp; Lịch sử ({totalLogs})</span>
@@ -113,7 +111,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
               <div className="space-y-1 text-xs">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-bold text-slate-900 text-xs sm:text-sm">
-                    Phạm vi nghĩa vụ đang đọc
+                    Phạm vi nghĩa vụ
                   </span>
                   <span className="font-mono text-[11px] text-slate-600 font-semibold bg-white px-2 py-0.5 rounded border border-slate-200">
                     {roadCoverage.scopes?.length===1 ? `Lý trình: Km ${roadCoverage.fromKm} - Km ${roadCoverage.toKm}` : `${roadCoverage.scopes?.length || 0} phạm vi nghĩa vụ — chọn trong hồ sơ độ phủ`}
@@ -132,17 +130,19 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                     {roadCoverage.coverageMessage || 'Chưa có kết quả xác nhận theo phạm vi'}
                   </span>
                 </div>
-                {onSelectCoverageScope && <select aria-label="Phạm vi độ phủ đang xem" value={roadCoverage.scopeObligationId} onChange={e=>onSelectCoverageScope(e.target.value)} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"><option value="">Chọn phạm vi, không suy toàn tuyến</option>{roadCoverage.scopes?.map((s,i)=><option key={s.obligationId} value={s.obligationId}>Phạm vi {i+1}: {s.from}–{s.to} m · lệch {s.offsetFrom}–{s.offsetTo} m</option>)}</select>}
+                {onSelectCoverageScope && <select aria-label="Phạm vi độ phủ đang xem" value={roadCoverage.scopeObligationId} onChange={e=>onSelectCoverageScope(e.target.value)} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"><option value="">Chọn phạm vi</option>{roadCoverage.scopes?.map((s,i)=><option key={s.obligationId} value={s.obligationId}>Phạm vi {i+1}: {s.from}–{s.to} m · lệch {s.offsetFrom}–{s.offsetTo} m</option>)}</select>}
                 <div className="text-[11px] text-slate-600 flex items-center gap-3 flex-wrap">
                   <span>Căn cứ pháp lý: <strong className="text-slate-800">{roadCoverage.sourceId ? (roadCoverage.sourceKind === 'WARRANTY' ? 'Hợp đồng bảo hành' : 'Bảo dưỡng thường xuyên') : 'Chưa có căn cứ đã xác nhận'}</strong></span>
+                  {roadCoverage.documentNo?.trim() && <>
+                    <span>•</span>
+                    <span>Số hiệu văn bản: <strong className="font-mono text-slate-800">{roadCoverage.documentNo}</strong></span>
+                  </>}
                   <span>•</span>
-                  <span>Số hiệu văn bản: <strong className="font-mono text-slate-800">{roadCoverage.documentNo || 'Chưa có hồ sơ bàn giao'}</strong></span>
-                  <span>•</span>
-                  <span>Hiệu lực áp dụng: <strong className="text-slate-800">{!roadCoverage.applicableFromUtc || roadCoverage.applicableFromUtc === '—' ? 'Chưa xác lập ngày' : `${roadCoverage.applicableFromUtc} → ${roadCoverage.applicableToUtc}`}</strong></span>
-                  {roadCoverage.confirmedBy && (
+                  <span>Hiệu lực áp dụng: <strong className="text-slate-800">{!roadCoverage.applicableFromUtc || roadCoverage.applicableFromUtc === '—' ? 'Chưa xác lập ngày' : `${fastTrackTime(roadCoverage.applicableFromUtc)} → ${fastTrackTime(roadCoverage.applicableToUtc)}`}</strong></span>
+                  {(roadCoverage.confirmedBy || roadCoverage.confirmedAt) && (
                     <>
                       <span>•</span>
-                      <span>Người phê duyệt: <strong className="text-emerald-700">{roadCoverage.confirmedBy}</strong> ({roadCoverage.confirmedAt})</span>
+                      <span>Người phê duyệt: <strong className="text-emerald-700">{roadCoverage.confirmedByDisplay?.trim() || 'Chưa có thông tin người thực hiện'}</strong>{roadCoverage.confirmedAt && ` (${fastTrackTime(roadCoverage.confirmedAt)})`}</span>
                     </>
                   )}
                 </div>
@@ -181,9 +181,8 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                 </span>
                 <span className="text-xs font-bold text-slate-500">{policyRuleHasBounds(areaRule) ? areaRule.unit : ''}</span>
               </div>
-              <p className="text-[10px] text-slate-500">
-                {areaRule && !policyRuleSupported(areaRule) ? 'Đơn vị đang lưu không khớp số đo Area: runtime lưu m². Không tự chuyển m2 thành m².' : policyRuleHasBounds(areaRule) ? 'Vượt ngưỡng: Không cấp quyền thi công Fast Track' : 'Chưa cấu hình quy tắc diện tích.'}
-              </p>
+              {areaRule && !policyRuleSupported(areaRule) ? <p className="text-[10px] text-slate-500">Đơn vị đang lưu không khớp số đo diện tích (m²).</p>
+                : !policyRuleHasBounds(areaRule) && <p className="text-[10px] text-slate-500">Chưa cấu hình quy tắc diện tích.</p>}
             </div>
 
             {/* Cột 2: Độ sâu tối đa */}
@@ -197,9 +196,8 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                 </span>
                 <span className="text-xs font-bold text-slate-500">{policyRuleHasBounds(depthRule) ? depthRule.unit : ''}</span>
               </div>
-              <p className="text-[10px] text-slate-500">
-                {depthRule && !policyRuleSupported(depthRule) ? 'Đơn vị đang lưu không khớp số đo độ dài. Không tự quy đổi.' : policyRuleHasBounds(depthRule) ? 'Ngưỡng theo đúng đơn vị đã cấu hình.' : 'Chưa cấu hình quy tắc độ sâu.'}
-              </p>
+              {depthRule && !policyRuleSupported(depthRule) ? <p className="text-[10px] text-slate-500">Đơn vị đang lưu không khớp số đo độ dài. Cần kiểm tra lại đơn vị.</p>
+                : !policyRuleHasBounds(depthRule) && <p className="text-[10px] text-slate-500">Chưa cấu hình quy tắc độ sâu.</p>}
             </div>
 
             {/* Cột 3: Loại hư hỏng áp dụng & Điều kiện dừng */}
@@ -211,15 +209,10 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                 <span className="px-2 py-0.5 bg-blue-50 text-blue-800 border border-blue-200 text-xs font-bold rounded">
                   {fastTrackTypeName(currentPolicy.defectTypeCode, typeNames)}
                 </span>
-                <span className="text-[10px] text-slate-500 font-medium">
-                  (Lần ban hành {currentPolicy.revision || 1})
-                </span>
               </div>
-              <p className="text-[10px] text-slate-500">
-                Điều kiện dừng: {currentPolicy.stopConditions && currentPolicy.stopConditions.length > 0
-                  ? currentPolicy.stopConditions.map(formatStopConditionVi).join(', ')
-                  : 'Chưa cấu hình điều kiện dừng; không suy thành không có nguy cơ'}
-              </p>
+              {!!currentPolicy.stopConditions?.length && <p className="text-[10px] text-slate-500">
+                Điều kiện dừng: {currentPolicy.stopConditions.map(formatStopConditionVi).join(', ')}
+              </p>}
             </div>
           </div>
         ) : (
@@ -253,7 +246,6 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">Nhật Ký Hoạt Động &amp; Lịch Sử Chính Sách</h3>
-                  <p className="text-[10px] text-slate-500">Hồ sơ kiểm toán điện tử bất biến và lịch sử các lần ban hành quy chuẩn</p>
                 </div>
               </div>
               <button
@@ -276,7 +268,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                 }`}
               >
                 <Icon name="fact_check" size={14} />
-                <span>Nhật ký thao tác hệ thống ({auditLogs.length})</span>
+                <span>Nhật ký xác nhận độ phủ ({auditLogs.length})</span>
               </button>
               <button
                 type="button"
@@ -303,7 +295,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                         <span className="font-mono text-slate-400 text-[10px]">{fastTrackTime(log.time)}</span>
                       </div>
                       <p className="text-slate-600">
-                        Người thực hiện: <strong className="text-slate-800">{people.name(projectId,log.user) || 'Chưa có thông tin người thực hiện'}</strong>
+                        Người thực hiện: <strong className="text-slate-800">{log.actorDisplay?.trim() || (log.actorUnavailableReason === 'ACCOUNT_UNAVAILABLE' ? 'Không xác định được tài khoản' : log.actorUnavailableReason === 'DISPLAY_NAME_UNAVAILABLE' ? 'Tài khoản chưa có tên hiển thị' : 'Chưa có thông tin người thực hiện')}{log.actorDisplay?.trim() && log.actorDisplaySemantics === 'CURRENT_ACCOUNT' && <small className="ml-1 text-slate-500">(tên hiện tại)</small>}</strong>
                       </p>
                       <div className="text-[11px] text-slate-500 pt-0.5">
                         {fastTrackTrialLabel(log.provenance) && <span className="mr-2 font-semibold">{fastTrackTrialLabel(log.provenance)}</span>}{' '}{log.note}
@@ -312,7 +304,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                   ))
                 ) : (
                   <div className="py-8 text-center text-xs text-slate-500">
-                    Chưa có nhật ký kiểm toán nào được ghi nhận.
+                    Chưa có sự kiện xác nhận độ phủ để hiển thị.
                   </div>
                 )}
               </div>
@@ -322,13 +314,20 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
             {activeTab === 'history' && (
               <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
                 {policyHistory.length > 0 ? (
-                  policyHistory.map((h, idx) => (
+                  policyHistory.map((h, idx) => {
+                    const issue = h.revision == null ? '' : `Lần ban hành ${h.revision}`
+                    const name = h.version?.trim()
+                    const title = (name || '').split(' · ').filter((part: string) => part.trim() && part.trim().toLocaleLowerCase('vi') !== issue.toLocaleLowerCase('vi'))
+                    if (issue) title.push(issue)
+                    if (h.status === 'DRAFT') title.push('Dự thảo')
+                    if (h.status === 'REVOKED') title.push('Đã thu hồi')
+                    return (
                     <div key={idx} className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5 text-xs">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-slate-900">{fastTrackPolicyVersion(h.version,h.revision)} · {h.status==='DRAFT'?'Dự thảo':h.status==='REVOKED'?'Đã thu hồi':`Lần ban hành ${h.revision ?? '—'}`}</span>
+                        <span className="font-bold text-slate-900">{[...new Set(title)].join(' · ') || 'Phiên bản chính sách'}</span>
                         <span className="text-[11px] text-slate-500">{fastTrackTime(h.activatedAt)}</span>
                       </div>
-                      {h.id && onReadPolicy && <button type="button" onClick={()=>{onReadPolicy(h.id!);setIsActivityModalOpen(false)}} className="px-3 py-1.5 border rounded-lg bg-white text-slate-700">{h.status==='DRAFT'?'Đọc / Tiếp tục draft':'Chi tiết / Thu hồi'}</button>}
+                      {h.id && onReadPolicy && <button type="button" onClick={()=>{onReadPolicy(h.id!);setIsActivityModalOpen(false)}} className="px-3 py-1.5 border rounded-lg bg-white text-slate-700">{h.status==='DRAFT'?'Đọc / Tiếp tục dự thảo':'Chi tiết / Thu hồi'}</button>}
                       <p className="text-slate-600">Người thực hiện: <strong>{people.name(projectId,h.activatedBy) || 'Chưa có thông tin người thực hiện'}</strong></p>
                       <p className="text-slate-600">{h.route}</p>
                       <div className="text-slate-600 flex items-center gap-3">
@@ -337,7 +336,8 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                         <span>Độ sâu: {policyRuleText(h.rules?.find((r: any)=>r.code==='DepressionDepth'))}</span>
                       </div>
                     </div>
-                  ))
+                    )
+                  })
                 ) : (
                   <div className="py-8 text-center text-xs text-slate-500">
                     Chưa có tham chiếu lịch sử đã đọc; không suy thành CSDL rỗng.

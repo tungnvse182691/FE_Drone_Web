@@ -129,7 +129,7 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
                 {project.project_name}
               </span>
               <span className="text-[11px] text-slate-500 font-mono">
-                Mã dự án: {project.project_code} • Hạn BH: {project.warranty_end_date}
+                Hạn bảo hành: {project.warranty_end_date}
               </span>
             </div>
             <span
@@ -139,7 +139,7 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
                   : 'bg-slate-200 text-slate-700'
               }`}
             >
-              {project.is_legal_hold ? 'ĐANG PHONG TỎA' : 'BÌNH THƯỜNG'}
+              {project.is_legal_hold ? 'ĐANG PHONG TỎA' : project.hold_status_known ? 'ĐÃ GỠ PHONG TỎA' : 'CHƯA XÁC ĐỊNH'}
             </span>
           </div>
         </div>

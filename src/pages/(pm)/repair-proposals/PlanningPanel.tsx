@@ -68,10 +68,10 @@ export const PlanningPanel: React.FC<{ projectId: string; packageId: string; ite
   }
 
   return (
-    <PanelShell icon="event_note" title="Kế hoạch điều phối (PM)" subtitle="Tên/hạn của gói, khối lượng & vật tư dự kiến của hạng mục; không thay phương án đã duyệt" data-testid="planning-panel">
+    <PanelShell icon="event_note" title="Kế hoạch điều phối (PM)" data-testid="planning-panel">
       <select aria-label="Đối tượng lập kế hoạch" className="rg-field !w-auto" value={target} disabled={busy} onChange={(e) => { setTarget(e.target.value); setReason('') }}>
         <option value="package">Gói sửa chữa</option>
-        {items.map((i) => <option key={i.id} value={i.id}>Hạng mục {i.id.slice(0, 8).toUpperCase()}</option>)}
+        {items.map((i, index) => <option key={i.id} value={i.id}>Hạng mục {index + 1}</option>)}
       </select>
       {loading && <Loading>Đang đọc kế hoạch…</Loading>}
       <Feedback error={error} message={message} />

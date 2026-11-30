@@ -123,7 +123,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
           type="button"
           onClick={() => {
             setViewMode('SINGLE')
-            navigate(`${basePath}/defects/${defect.id}/verify-a`, { replace: true, state: location.state })
+            navigate(`${basePath}/defects/${defect.id}/verify-a${location.search}`, { replace: true, state: location.state })
           }}
           className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer ${
             viewMode === 'SINGLE'
@@ -139,7 +139,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
           type="button"
           onClick={() => {
             setViewMode('TEMPORAL')
-            navigate(`${basePath}/defects/${defect.id}/verify-b`, { replace: true, state: location.state })
+            navigate(`${basePath}/defects/${defect.id}/verify-b${location.search}`, { replace: true, state: location.state })
           }}
           className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer ${
             viewMode === 'TEMPORAL'

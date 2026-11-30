@@ -1,6 +1,6 @@
 import { apiClient } from '../client'
 import { alignmentService, type WidthProfileItem } from './alignmentService'
-import { publishedSetForRoute, type SegmentSummary } from './segmentSetService'
+import { publishedSetForRoute, segmentSetService, type SegmentPins, type ServerSegmentSet } from './segmentSetService'
 
 export interface PavementLayoutInput {
   stripWidthMeters: number; slabLengthMeters: number; widthProfile: WidthProfileItem[]
@@ -26,6 +26,10 @@ export interface PavementLayoutView {
   }
 }
 export interface PavementPins { projectId: string; roadSectionId: string; routeVersionId: string; segmentSetId: string; lengthMeters: number }
+export type PavementPublication = SegmentPins & {
+  data: Pick<ServerSegmentSet, 'id' | 'version' | 'geometryHash'>
+  etag: string
+}
 export interface PavementLayoutSummary {
   layoutId: string; projectId: string; roadSectionId: string; routeVersionId: string; segmentSetId: string
   kind: 'PLANNED' | 'AS_BUILT'; sourcePlanId: string | null; createdAt: string; contentHash: string
@@ -47,7 +51,7 @@ export const pavementService = {
     } while (cursor)
     return all
   },
-  async discover(projectId: string, sectionId?: string, routeId?: string, setId?: string): Promise<PavementPins> {
+  async discover(projectId: string, sectionId?: string, routeId?: string, setId?: string, expected?: PavementPublication): Promise<PavementPins> {
     const context = await alignmentService.readProjectContext(projectId)
     if ((context as typeof context & { status?: string }).status !== 'ACTIVE') throw new Error('Project server chưa có trạng thái ACTIVE; chưa tạo pavement plan.')
     const roads = context.roadSections.filter(road => !sectionId || road.roadSectionId === sectionId)
@@ -55,21 +59,17 @@ export const pavementService = {
     const road = roads[0], version = routeId || road.currentVersionId
     const route = await alignmentService.readConfirmedGeometry(projectId, road.roadSectionId, version)
     if (route.projectId !== projectId || route.roadSectionId !== road.roadSectionId || route.routeVersionId !== version || !(route.lengthMeters > 0)) throw new Error('Route version trả sai phạm vi hoặc thiếu lengthMeters.')
-    const base = `/projects/${projectId}/road-sections/${road.roadSectionId}/versions/${version}/segment-sets`
-    const sets: SegmentSummary[] = [], seen = new Set<string>()
-    let cursor: string | undefined
-    do {
-      const response = await apiClient.get(base, { params: { pageSize: 100, cursor } })
-      if (!Array.isArray(response.data?.items)) throw new Error('Danh sách segment set trả sai contract.')
-      sets.push(...response.data.items); cursor = response.data.nextCursor || undefined
-      if (cursor && seen.has(cursor)) throw new Error('Cursor segment set bị lặp.')
-      if (cursor) seen.add(cursor)
-    } while (cursor)
+    const scope = { projectId, roadSectionId: road.roadSectionId, routeVersionId: version }
+    const sets = await segmentSetService.list(scope)
     const published = publishedSetForRoute(sets, version)
-    if (!published) throw new Error(`PM chưa công bố phân đoạn: route ${version}, ${sets.length} set, 0 set PUBLISHED. Chưa lưu tấm/khe.`)
-    if (setId && setId !== published.id) throw new Error(`Reference segment set ${setId} không khớp PUBLISHED ${published.id} của route ${version}; chưa lưu tấm/khe.`)
-    const set = (await apiClient.get(`${base}/${published.id}`)).data
-    if (set.id !== published.id || set.routeVersionId !== version || set.status !== 'PUBLISHED') throw new Error('Segment set đã thay đổi hoặc không đúng phạm vi.')
+    if (!published) throw new Error('PM chưa công bố phân đoạn cho phiên bản tuyến đang mở.')
+    if (setId && setId !== published.id) throw new Error('Bộ phân đoạn đang mở không phải bộ đã công bố hiện hành của phiên bản tuyến này.')
+    const { data: set, etag } = await segmentSetService.read(scope, published.id)
+    if (set.status !== 'PUBLISHED' || set.version !== published.version) throw new Error('Trạng thái hoặc phiên bản bộ phân đoạn đã đổi giữa hai lần đọc.')
+    if (expected && (expected.data.id !== set.id || expected.data.version !== set.version ||
+        expected.etag !== etag || expected.data.geometryHash !== set.geometryHash)) {
+      throw new Error('Bộ phân đoạn đọc lại không khớp biên nhận công bố. Hãy đọc lại bộ phân đoạn.')
+    }
     return { projectId, roadSectionId: road.roadSectionId, routeVersionId: version, segmentSetId: set.id, lengthMeters: route.lengthMeters }
   },
   async layoutRoute(projectId: string, layout: PavementLayoutView, sectionId?: string, routeId?: string, setId?: string) {

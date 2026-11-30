@@ -3,6 +3,7 @@
 import { createPortal } from 'react-dom'
 import React from 'react'
 import { useAuthStore } from '../../store/authStore'
+import { useToastStore } from '../../store/toastStore'
 import { RoleCode } from '../../types/enums'
 import { Icon } from '../../components/ui/Icon'
 
@@ -77,6 +78,7 @@ export const AIReviewInbox: React.FC = () => {
 
       {/* 2. Quick Filter Tabs & Search Controls */}
       <ReviewFilterBar
+        citizenOnly={state.intake.isProjectManager}
         cases={cases}
         projectsList={activeProjects}
         activeTab={activeTab}
@@ -133,7 +135,7 @@ export const AIReviewInbox: React.FC = () => {
 
       {/* 4. MODAL HỒ SƠ THẨM ĐỊNH */}
       <ReviewDetailModal
-        onDefectRecorded={showToast}
+        onDefectRecorded={message => useToastStore.getState().show('success', message, 'amber')}
         isOpen={isDetailModalOpen}
         evidenceRequest={state.evidenceRequest}
         loading={state.intake.detailLoading}

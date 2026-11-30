@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
 
@@ -74,15 +75,32 @@ export const routingMapService = {
   async readMap(opts: { includeHistorical?: boolean; bbox?: string; signal?: AbortSignal; onProgress?: (pages: number, features: number) => void } = {}): Promise<RoutingMapSnapshot> {
     const scope = actorScope(), seen = new Set<string>()
     const features = new Map<string, RoutingMapFeature>(), unavailable = new Map<string, RoutingUnavailableRoute>(), versions: string[] = []
-    let cursor: string | undefined, pages = 0, scanned = 0
+    const cachePrefix = [scope, opts.includeHistorical ? 1 : 0, opts.bbox || '', ''].join(':')
+    let cursor: string | undefined, pages = 0, scanned = 0, restarted = false
     do {
-      const key = `${scope}:${opts.includeHistorical ? 1 : 0}:${opts.bbox || ''}:${cursor || ''}`
+      assertActive(scope, opts.signal)
+      const key = cachePrefix + (cursor || '')
       const cached = mapCache.get(key)
       const res = await apiClient.get('/company/road-map', {
         params: { limit: 100, cursor, includeHistorical: opts.includeHistorical ? true : undefined, bbox: opts.bbox },
         headers: cached ? { 'If-None-Match': cached.etag } : undefined, signal: opts.signal,
         validateStatus: s => (s >= 200 && s < 300) || s === 304
+      }).catch(error => {
+        assertActive(scope, opts.signal)
+        if (cursor && !restarted && isAxiosError(error) && error.response?.data?.code === 'routing_cursor_stale') return null
+        throw error
       })
+      if (!res) {
+        restarted = true
+        for (const cachedKey of mapCache.keys()) if (cachedKey.startsWith(cachePrefix)) mapCache.delete(cachedKey)
+        cursor = undefined
+        seen.clear()
+        features.clear()
+        unavailable.clear()
+        versions.length = pages = scanned = 0
+        opts.onProgress?.(0, 0)
+        continue
+      }
       assertActive(scope, opts.signal)
       let page = res.data
       if (res.status === 304) { if (!cached) throw new Error('Máy chủ trả 304 nhưng không có bản lưu hợp lệ.'); page = cached.data }
@@ -101,7 +119,7 @@ export const routingMapService = {
       if (cursor && seen.has(cursor)) throw new Error('Cursor bản đồ lặp; dữ liệu chưa đầy đủ.')
       if (cursor) seen.add(cursor)
       if (pages > MAX_PAGES) throw new Error('Quá nhiều trang bản đồ; dừng để tránh kết quả thiếu.')
-    } while (cursor)
+    } while (cursor || !pages)
     return { features: [...features.values()], unavailable: [...unavailable.values()], pages, scanned, snapshotVersions: versions }
   },
 
@@ -177,12 +195,24 @@ export const routingMapService = {
     try {
       if (!cmd.receipt) {
         const res = await apiClient.post(`/cases/${caseId}/routing-decisions`, cmd.body, { headers: { 'Idempotency-Key': cmd.key, 'If-Match': cmd.version } })
+        cmd.receipt = res.data ?? {}
+        sessionStorage.setItem(journal, JSON.stringify(cmd))
         assertActive(scope)
-        if (!res.data?.decision?.decisionId || res.data.decision.outcome !== input.outcome) throw new Error('Phản hồi quyết định tiếp nhận sai contract; chỉ đối chiếu, không POST thêm.')
-        cmd.receipt = res.data; sessionStorage.setItem(journal, JSON.stringify(cmd))
+      }
+      const receipt = cmd.receipt!
+      if (!receipt.decision?.decisionId || receipt.decision.outcome !== input.outcome ||
+          receipt.decision.reportId !== input.reportId || (receipt.decision.evidenceId ?? null) !== (input.evidenceId ?? null)) {
+        throw new Error('Chưa xác minh được biên nhận quyết định tiếp nhận.')
+      }
+      const [current, history] = await Promise.all([apiClient.get(`/cases/${caseId}`), this.readDecisions(caseId)])
+      assertActive(scope)
+      if (current.data?.id !== caseId || !history.some(row =>
+        row.decisionId === receipt.decision.decisionId && row.reportId === input.reportId &&
+        (row.evidenceId ?? null) === (input.evidenceId ?? null))) {
+        throw new Error('Chưa đọc lại được quyết định trong lịch sử hồ sơ.')
       }
       sessionStorage.removeItem(journal)
-      return cmd.receipt!
+      return receipt
     } catch (error: any) {
       const status = error?.response?.status
       if (!cmd.receipt && status >= 400 && status < 500 && status !== 408 && status !== 429) { cmd.rejected = true; sessionStorage.setItem(journal, JSON.stringify(cmd)) }

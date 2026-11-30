@@ -1,9 +1,13 @@
-import { useState, useEffect, useRef } from 'react'
+import { useAuthStore } from '../../../store/authStore'
+import { useToastStore } from '../../../store/toastStore'
+import { detectionLocation } from './detectionLocation'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { getMapLibreStyle } from '../../../utils/maplibre'
 import { fetchProjectGeo, geoErrorMessage, type ProjectGeo } from '../../../api/services/defectGeoService'
 import { AIDetectionItem } from './types'
 import { surveyService } from '../../../api/services'
+import { AiDecisionSourceChanged } from '../../../api/services/surveyService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 
 import type { SurveyMissionItem } from '../../../api/services'
@@ -16,9 +20,17 @@ export function useDroneMissionReview(
 ) {
   const scopeRunId = runScope?.runId || ''
   const scopeDatasetId = runScope?.datasetId || ''
+  const epoch = useAuthStore(state => state.authEpoch)
+  const decisionScope = `${epoch}:${currentSurvey?.project_id}:${surveyId}:${scopeRunId}:${scopeDatasetId}:${runScope?.workId}:${runScope?.jobId}`
+  const latestDecisionScope = useRef(decisionScope)
+  latestDecisionScope.current = decisionScope
+  const [, setDecisionReload] = useState(0)
+  const decisionCurrent = () => latestDecisionScope.current === decisionScope && useAuthStore.getState().authEpoch === epoch
+
   const [isAiOverlayVisible, setIsAiOverlayVisible] = useState<boolean>(true)
   const [isPlaying, setIsPlaying] = useState<boolean>(false)
   const [currentFrame, setCurrentFrame] = useState<number>(1)
+  const [detectionSeek, setDetectionSeek] = useState(0)
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0)
   const [totalFrames, setTotalFrames] = useState<number>(1)
   const detectionGuard = useSubmitGuard()
@@ -48,47 +60,30 @@ export function useDroneMissionReview(
     }
   }, [currentSurvey, isPersistentLocked])
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
-  const showToast = (msg: string) => {
-    setToastMessage(msg)
-    setTimeout(() => setToastMessage(null), 3800)
-  }
+  const notify = useToastStore(state => state.show)
+  const showToast = (message: string) => notify('info', message, 'amber')
 
   const [detections, setDetections] = useState<AIDetectionItem[]>([])
   const [isLoadingDetections, setIsLoadingDetections] = useState<boolean>(!!surveyId)
   const [detectionsError, setDetectionsError] = useState<string>('')
 
-  // Tải danh sách detections từ Mock API Service (surveyService)
-  useEffect(() => {
+  // Xóa kết quả cũ trước khi vẽ khi đổi nhiệm vụ/dataset/work/job.
+  useLayoutEffect(() => {
     let isMounted = true
     const fetchDetections = async () => {
       if (!surveyId) { setDetections([]); setDetectionsError(''); setIsLoadingDetections(false); return }
       try {
-        setIsLoadingDetections(true); setDetections([]); setSelectedDetectionId(''); setDetectionsError(''); setIsPlaying(false)
+        setIsLoadingDetections(true); setDetections([]); setSelectedDetectionId(''); setSelectionError(''); setCurrentFrame(0); setDetectionsError(''); setIsPlaying(false)
         if (!currentSurvey) return
         const data = await surveyService.getSurveyDetections(surveyId, currentSurvey, currentSurvey.project_id, { workId: runScope?.workId, jobId: runScope?.jobId, datasetId: scopeDatasetId || undefined, detectionId: runScope?.detectionId })
-        if (isMounted) {
+        if (isMounted && decisionCurrent()) {
           setDetections(data)
-          const wanted = (runScope?.detectionId || '').toLowerCase()
-          if (wanted && !data.some((d) => d.id.toLowerCase() === wanted)) {
-            setSelectionError(`Không tìm thấy phát hiện AI có ID ${wanted} trong ${scopeRunId ? 'lần chạy AI đã chọn' : 'nhiệm vụ này'}. Không hiển thị phát hiện khác thay thế.`)
-            setSelectedDetectionId('')
-          } else {
-            setSelectionError('')
-            if (data.length > 0) {
-              setSelectedDetectionId((prev) => {
-                const target = prev || wanted
-                const matched = target ? data.find((d) => d.id.toLowerCase() === target.toLowerCase()) : undefined
-                return matched ? matched.id : data[0].id
-              })
-            }
-          }
         }
       } catch (err) {
         console.error('Lỗi khi tải danh sách phát hiện AI:', err)
-        if (isMounted) { setDetections([]); setDetectionsError(err instanceof Error ? err.message : 'Không tải được danh sách phát hiện AI từ máy chủ.') }
+        if (isMounted && decisionCurrent()) { setDetections([]); setDetectionsError('Không tải được danh sách phát hiện AI.') }
       } finally {
-        if (isMounted) {
+        if (isMounted && decisionCurrent()) {
           setIsLoadingDetections(false)
         }
       }
@@ -97,7 +92,15 @@ export function useDroneMissionReview(
     return () => {
       isMounted = false
     }
-  }, [surveyId, currentSurvey, scopeRunId, scopeDatasetId, runScope?.workId, runScope?.jobId, runScope?.detectionId])
+  }, [decisionScope, currentSurvey])
+
+  useEffect(() => {
+    if (isLoadingDetections) return
+    const wanted = (runScope?.detectionId || '').toLowerCase()
+    const matched = wanted ? detections.find(d => d.id.toLowerCase() === wanted) : detections[0]
+    setSelectedDetectionId(matched?.id || '')
+    setSelectionError(wanted && !matched ? 'Không tìm thấy phát hiện AI trong bản nộp đang xem.' : '')
+  }, [detections, isLoadingDetections, runScope?.detectionId])
 
   const totalCount = detections.length
   const approvedCount = detections.filter((d) => d.status === 'APPROVED').length
@@ -116,8 +119,7 @@ const handleSelectDetection = (item: AIDetectionItem) => {
   setSelectedDetectionId(item.id)
     setSelectionError('')
     runScope?.onSelect?.(item.id)
-    setCurrentFrame(item.timestampMs || 0)
-    showToast(`Đã trích xuất khung hình ${item.code} tại lý trình ${item.stationing}`)
+    setDetectionSeek(value => value + 1)
   }
 
   // Hình học hành lang lấy từ BE (geometry-package theo routeVersionId/segmentSetId của phát hiện)
@@ -138,7 +140,7 @@ const handleSelectDetection = (item: AIDetectionItem) => {
       .catch((err) => {
         if (!alive) return
         setGeo({ status: 'error', data: null, error: geoErrorMessage(err) })
-        showToast(`Lỗi máy chủ khi tải hình học tuyến: ${geoErrorMessage(err)}`)
+        notify('error', 'Không tải được hình học tuyến.', 'amber')
       })
     return () => {
       alive = false
@@ -233,7 +235,7 @@ const handleSelectDetection = (item: AIDetectionItem) => {
         el.innerHTML = `
           <div style="position:relative; width:${size}px; height:${size}px; display:flex; align-items:center; justify-content:center;">
             <div style="position:absolute; bottom:calc(100% + 5px); left:50%; transform:translateX(-50%); background:${isCurrent ? '#C9A227' : '#1E293B'}; color:#fff; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:4px; box-shadow:0 2px 4px rgba(0,0,0,0.4); white-space:nowrap; border:1px solid #fff; pointer-events:none; z-index:10;">
-              ${det.code || det.id} (${det.stationing})
+              ${[det.code || det.type, detectionLocation(det)].filter(Boolean).join(" · ")}
             </div>
             ${isCurrent ? `<div style="position:absolute; width:${size + 14}px; height:${size + 14}px; border-radius:50%; background:rgba(201,162,39,0.3); border:1.5px solid #C9A227; animation:ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>` : ''}
             <div style="position:relative; width:${size}px; height:${size}px; background:${dotColor}; border:2.5px solid #FFFFFF; border-radius:50%; box-shadow:0 0 8px rgba(0,0,0,0.6); z-index:2;"></div>
@@ -250,7 +252,7 @@ const handleSelectDetection = (item: AIDetectionItem) => {
             new maplibregl.Popup({ offset: 25 }).setHTML(`
               <div style="font-family:sans-serif; font-size:12px; padding:4px;">
                 <strong style="color:#C9A227;">${det.code || det.id} - ${det.type}</strong><br/>
-                <span style="color:#64748B;">${det.stationing} (${det.lane})</span><br/>
+                ${detectionLocation(det) ? `<span style="color:#64748B;">${detectionLocation(det)}</span><br/>` : ""}
                 <span style="font-weight:bold;">Độ tin cậy AI: ${det.confidence}%</span>
               </div>
             `)
@@ -275,8 +277,12 @@ const handleSelectDetection = (item: AIDetectionItem) => {
     const det = detections.find((d) => d.id === detId)
     const projectId = det?.projectId || currentSurvey?.project_id
     if (!det || !projectId) throw new Error('Không xác định được dự án của phát hiện AI.')
+    if (surveyService.hasPendingCandidate(projectId, det.id)) throw new Error('Hãy đối soát quyết định đang chờ trong danh sách.')
     if (det.stateUnknown) throw new Error('Chưa xác định được trạng thái thẩm định của phát hiện này (không đọc được từ máy chủ). Bấm Thử lại trước khi ghi quyết định để tránh tạo trùng.')
-    const payload: Parameters<typeof surveyService.decideCandidate>[1] = { sourceKind: 'AI_DETECTION', sourceId: det.id, decision, reason, segmentId: det.segmentId ?? null }
+    const payload: Parameters<typeof surveyService.decideCandidate>[1] = {
+      sourceKind: 'AI_DETECTION', sourceId: det.id, decision, reason, segmentId: det.segmentId ?? null,
+      sourceVersion: det.sourceVersion, geometryVersion: det.geometryVersion
+    }
     if (decision === 'KEEP_NEW') {
       const SEV: Record<string, 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'> = { 'Khẩn cấp': 'CRITICAL', 'Nghiêm trọng': 'HIGH', 'Trung bình': 'MEDIUM', 'Nhẹ': 'LOW' }
       const severity = SEV[severityLevel || '']
@@ -285,6 +291,14 @@ const handleSelectDetection = (item: AIDetectionItem) => {
       payload.severity = severity
     }
     return surveyService.decideCandidate(projectId, payload)
+  }
+
+  const showDecisionError = (error: unknown, detectionId: string, fallback: string) => {
+    if (!decisionCurrent()) return
+    if (error instanceof AiDecisionSourceChanged) {
+      setDetections(rows => rows.map(row => row.id === detectionId ? { ...row, stateUnknown: true } : row))
+      notify('error', 'Nguồn phát hiện đã thay đổi. Bấm Thử lại để đọc dữ liệu mới.', 'amber')
+    } else notify('error', fallback, 'amber')
   }
 
   const handleApproveDetection = async (
@@ -298,11 +312,12 @@ const handleSelectDetection = (item: AIDetectionItem) => {
       const targetDet = detections.find((d) => d.id === detId)
       await decide(detId, 'KEEP_NEW', (reason || 'PM xác nhận phát hiện AI là khiếm khuyết').trim(), customTypeCode, customSeverityLevel || targetDet?.severityLevel)
       const refreshed = await surveyService.refreshDetection(targetDet!)
+      if (!decisionCurrent()) return
       setDetections((prev) => prev.map((x) => x.id === detId ? refreshed : x))
-      showToast('Đã lưu quyết định KEEP_NEW trên máy chủ.')
+      notify('success', 'Đã lưu quyết định giữ phát hiện.', 'amber')
     } catch (err: any) {
-      showToast(`Lỗi máy chủ: ${err?.response?.data?.detail || err?.response?.data?.code || err?.message || 'Lỗi khi lưu quyết định thẩm định AI'}`)
-    } finally { detectionGuard.release() }
+      showDecisionError(err, detId, 'Chưa xác nhận được kết quả lưu quyết định.')
+    } finally { detectionGuard.release(); if (decisionCurrent()) setDecisionReload(n => n + 1) }
   }
 
   const handleRejectDetection = async (detId: string, reason?: string) => {
@@ -311,20 +326,32 @@ const handleSelectDetection = (item: AIDetectionItem) => {
       const target = detections.find(x => x.id === detId)
       await decide(detId, 'REJECT', (reason || 'PM từ chối phát hiện AI').trim())
       const refreshed = await surveyService.refreshDetection(target!)
+      if (!decisionCurrent()) return
       setDetections((prev) => prev.map(x => x.id === detId ? refreshed : x))
-      showToast('Đã lưu quyết định REJECT trên máy chủ.')
+      notify('success', 'Đã lưu quyết định bác bỏ phát hiện.', 'amber')
     } catch (err: any) {
-      showToast(`Lỗi máy chủ: ${err?.response?.data?.detail || err?.response?.data?.code || err?.message || 'Lỗi khi bác bỏ phát hiện AI'}`)
-    } finally { detectionGuard.release() }
+      showDecisionError(err, detId, 'Chưa xác nhận được kết quả bác bỏ phát hiện.')
+    } finally { detectionGuard.release(); if (decisionCurrent()) setDecisionReload(n => n + 1) }
   }
 
-  // Thử lại đọc trạng thái của đúng một phát hiện (GET candidate → decision → defect); không gọi lại KEEP_NEW.
   const retryDetection = async (item: AIDetectionItem) => {
+    if (!detectionGuard.acquire()) return
     try {
+      const projectId = item.projectId || currentSurvey?.project_id
+      if (projectId && surveyService.hasPendingCandidate(projectId, item.id)) {
+        await surveyService.resumeCandidate(projectId, 'AI_DETECTION', item.id)
+      }
+      if (!decisionCurrent()) return
       const fresh = await surveyService.refreshDetection(item)
-      setDetections((prev) => prev.map((x) => (x.id === item.id ? fresh : x)))
-      showToast(fresh.stateUnknown ? 'Vẫn chưa đọc được trạng thái thẩm định từ máy chủ.' : 'Đã đọc lại trạng thái thẩm định từ máy chủ.')
-    } catch (err) { showToast(`Lỗi máy chủ: ${err instanceof Error ? err.message : 'không đọc lại được phát hiện AI'}`) }
+      if (!decisionCurrent()) return
+      setDetections(prev => prev.map(x => x.id === item.id ? fresh : x))
+      showToast(fresh.stateUnknown ? 'Chưa đọc được trạng thái thẩm định.' : 'Đã đối chiếu trạng thái phát hiện.')
+    } catch (error) {
+      showDecisionError(error, item.id, 'Chưa đối soát được phát hiện.')
+    } finally {
+      detectionGuard.release()
+      if (decisionCurrent()) setDecisionReload(n => n + 1)
+    }
   }
 
   const selectedItem = detections.find((d) => d.id === selectedDetectionId)
@@ -339,6 +366,7 @@ const handleSelectDetection = (item: AIDetectionItem) => {
     setIsPlaying,
     currentFrame,
     setCurrentFrame,
+    detectionSeek,
     playbackSpeed,
     setPlaybackSpeed,
     totalFrames,
@@ -348,8 +376,6 @@ const handleSelectDetection = (item: AIDetectionItem) => {
     statusFilter,
     setStatusFilter,
     selectedDetectionId,
-    toastMessage,
-    setToastMessage,
     showToast,
     detections,
     totalCount,

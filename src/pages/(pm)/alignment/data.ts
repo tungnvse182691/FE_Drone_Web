@@ -269,6 +269,25 @@ export function generateRoadRibbonPolygon(
   return [...leftCoords, ...rightCoords.reverse(), leftCoords[0]]
 }
 
+function hasVertexStations(coords: [number, number][], kmPts: number[]) {
+  return coords.length >= 2 && kmPts.length === coords.length
+}
+
+function segmentLine(seg: SegmentItem, coords: [number, number][], kmPts: number[]) {
+  if (seg.serverCoordinates !== undefined) return seg.serverCoordinates
+  return hasVertexStations(coords, kmPts) ? getSubLineCoordinates(seg.startKm, seg.endKm, coords, kmPts) : []
+}
+
+export function buildCenterlineGeoJSON(
+  segments: SegmentItem[], coords: [number, number][], kmPts: number[]
+): GeoJSON.FeatureCollection {
+  const needsCenterline = !segments.length || segments.some(seg =>
+    seg.serverCoordinates !== undefined ? seg.serverCoordinates.length < 2 : !hasVertexStations(coords, kmPts))
+  return { type: 'FeatureCollection', features: coords.length >= 2 && needsCenterline ? [{
+    type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords }
+  }] : [] }
+}
+
 export function buildSegmentsGeoJSON(
   segList: SegmentItem[],
   coords: [number, number][],
@@ -277,13 +296,9 @@ export function buildSegmentsGeoJSON(
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = []
 
-  if (!segList.length && coords.length >= 2) features.push({
-    type: 'Feature', properties: { isLine: true, isLabelPoint: false },
-    geometry: { type: 'LineString', coordinates: coords }
-  })
-
   segList.forEach((seg, idx) => {
-    const lineCoords = seg.serverCoordinates || getSubLineCoordinates(seg.startKm, seg.endKm, coords, kmPts)
+    const lineCoords = segmentLine(seg, coords, kmPts)
+    if (lineCoords.length < 2) return
 
     // 1. Tim tuyến phân đoạn
     features.push({
@@ -307,7 +322,7 @@ export function buildSegmentsGeoJSON(
     })
 
     // 2. Điểm nhãn nằm bên ngoài mép đường (tránh bị che bởi tấm BTXM hay tim đường)
-    if (coords.length >= 2 && kmPts.length >= 2) {
+    if (hasVertexStations(coords, kmPts)) {
       const midKm = (seg.startKm + seg.endKm) / 2
       const centerPt = interpolateCoordAtKm(midKm, coords, kmPts)
       const pPrev = interpolateCoordAtKm(Math.max(kmPts[0], midKm - 0.02), coords, kmPts)
@@ -363,21 +378,22 @@ export function buildSegmentsSurfaceGeoJSON(
 
   segList.forEach((seg, idx) => {
     if (seg.serverCoordinates && (!Number.isFinite(seg.roadWidthM) || seg.roadWidthM <= 0)) return
-    const lineCoords = seg.serverCoordinates || getSubLineCoordinates(seg.startKm, seg.endKm, coords, kmPts)
+    const lineCoords = segmentLine(seg, coords, kmPts)
     if (!lineCoords || lineCoords.length < 2) return
 
     const prevSeg = segList.find((s) => s.id !== seg.id && Math.abs(s.endKm - seg.startKm) < 0.005)
     const nextSeg = segList.find((s) => s.id !== seg.id && Math.abs(s.startKm - seg.endKm) < 0.005)
 
-    const prevPt = seg.startKm > minKm ? interpolateCoordAtKm(Math.max(minKm, seg.startKm - 0.02), coords, kmPts) : undefined
-    const nextPt = seg.endKm < maxKm ? interpolateCoordAtKm(Math.min(maxKm, seg.endKm + 0.02), coords, kmPts) : undefined
+    const paired = hasVertexStations(coords, kmPts)
+    const prevPt = paired && seg.startKm > minKm ? interpolateCoordAtKm(Math.max(minKm, seg.startKm - 0.02), coords, kmPts) : undefined
+    const nextPt = paired && seg.endKm < maxKm ? interpolateCoordAtKm(Math.min(maxKm, seg.endKm + 0.02), coords, kmPts) : undefined
 
     const latMid = coords[0] ? coords[0][1] : 16.0
     const metersPerDegLat = 111320
     const metersPerDegLng = Math.max(1000, 111320 * Math.cos((latMid * Math.PI) / 180))
 
-    const startNorm = getAlignmentNormalAtKm(seg.startKm, coords, kmPts, metersPerDegLng, metersPerDegLat)
-    const endNorm = getAlignmentNormalAtKm(seg.endKm, coords, kmPts, metersPerDegLng, metersPerDegLat)
+    const startNorm = paired ? getAlignmentNormalAtKm(seg.startKm, coords, kmPts, metersPerDegLng, metersPerDegLat) : undefined
+    const endNorm = paired ? getAlignmentNormalAtKm(seg.endKm, coords, kmPts, metersPerDegLng, metersPerDegLat) : undefined
 
     let ribbonPolygon = generateRoadRibbonPolygon(
       lineCoords,

@@ -4,10 +4,13 @@ import { RoleCode } from '../../types/enums'
 import { useNavigate } from 'react-router-dom'
 import { Tooltip } from '../ui/Tooltip'
 import { UserProfileModal } from '../common/UserProfileModal'
+import { useNotificationInbox } from '../../hooks/useNotificationInbox'
 
 export const Header: React.FC = () => {
   const { user, logout, updateUser } = useAuthStore()
   const navigate = useNavigate()
+  const { items } = useNotificationInbox()
+  const hasUnread = items.some(item => !item.read)
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false)
   const [avatarError, setAvatarError] = useState<boolean>(false)
 
@@ -63,7 +66,7 @@ export const Header: React.FC = () => {
               className="relative p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
             >
               <span className="material-symbols-outlined text-[20px]">notifications</span>
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-gold rounded-full ring-2 ring-white animate-pulse" />
+              {hasUnread && <span aria-label="Có thông báo chưa đọc trong danh sách đã tải" className="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-gold rounded-full ring-2 ring-white" />}
             </button>
           </Tooltip>
 

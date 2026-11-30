@@ -1,3 +1,5 @@
+import { surveyService } from '../../../api/services'
+import { detectionLocation } from './detectionLocation'
 import React from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Icon } from '../../../components/ui/Icon'
@@ -183,12 +185,9 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                     <span className="font-mono text-xs font-bold text-slate-900 tracking-tight">
                       {item.code}
                     </span>
-                    <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold border border-slate-200/80">
-                      {item.stationing}
-                    </span>
-                    <span className="text-[11px] font-medium text-slate-600 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-100">
-                      {item.lane}
-                    </span>
+                    {detectionLocation(item) && <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold border border-slate-200/80">
+                      {detectionLocation(item)}
+                    </span>}
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                         severityLabel.includes('Khẩn cấp')
@@ -220,16 +219,12 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                     {item.decisionKind === 'LINK_EXISTING' ? (
                       <>
                         <Icon name="link" size={12} className="text-amber-700" />
-                        <span>
-                          Đã gom lỗi cũ {item.defectCode ? `→ ${item.defectCode}` : ''}
-                        </span>
+                        <span>Đã gom lỗi cũ</span>
                       </>
                     ) : isApproved ? (
                       <>
                         <Icon name="check_circle" size={12} className="text-emerald-700" />
-                        <span>
-                          Đã duyệt {item.defectCode ? `→ ${item.defectCode}` : ''}
-                        </span>
+                        <span>Đã xác minh</span>
                       </>
                     ) : isRejected ? (
                       <>
@@ -255,17 +250,15 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                   <div role="status" data-testid="ai-decision-restricted-row" className="pl-2">
                     <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-[11px] text-slate-700 break-words">
                       <p className="font-semibold">Đã có quyết định của PM — nội dung quyết định không thuộc phạm vi Giám sát được đọc.</p>
-                      <p className="mt-0.5">Giám sát chỉ xem dữ kiện ứng viên; đây không phải "chưa có dữ liệu" và không phải lỗi tải.</p>
                     </div>
                   </div>
                 )}
-                {item.stateUnknown && (
+                {(item.stateUnknown || !!item.projectId && surveyService.hasPendingCandidate(item.projectId, item.id)) && (
                   <div role="alert" data-testid="ai-detection-state-unknown" className="pl-2">
                     <div className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] text-rose-800 break-words">
-                      <p className="font-semibold">Chưa xác định được trạng thái thẩm định — các thao tác ghi quyết định đang bị khóa để tránh tạo trùng.</p>
-                      <p className="mt-0.5">{item.stateError}</p>
+                      <p className="font-semibold">Cần đối soát trạng thái thẩm định.</p>
                       {onRetryDetection && (
-                        <button type="button" onClick={(e) => { e.stopPropagation(); onRetryDetection(item) }} className="mt-1 underline font-semibold cursor-pointer">Thử lại</button>
+                        <button type="button" onClick={(e) => { e.stopPropagation(); onRetryDetection(item) }} className="mt-1 underline font-semibold cursor-pointer">Đối soát phát hiện</button>
                       )}
                     </div>
                   </div>
@@ -289,10 +282,10 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                       <div className="p-2.5 bg-white/95 rounded-lg border border-slate-200 text-[11px] text-slate-600 shadow-2xs space-y-1.5">
                         <div className="flex items-center justify-between">
                           <span className="text-slate-700 font-semibold">
-                            Thông số nhận diện AI (CSDL):
+                            Thông số nhận diện AI
                           </span>
                           <span className="font-mono text-[10px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                            {item.fixtureVersion || 'Road-YOLOv9'} • Độ tin cậy: {item.confidence}%
+                            Độ tin cậy: {item.confidence}%
                           </span>
                         </div>
 
@@ -320,7 +313,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                         </div>
                         {item.timestampMs != null && (
                           <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-100">
-                            <span>Lý trình khảo sát: {item.stationing}</span>
+                            {detectionLocation(item) && <span>{detectionLocation(item)}</span>}
                             <span className="font-mono">Thời điểm trích xuất: {item.timestampMs}ms ({(item.timestampMs / 1000).toFixed(2)}s)</span>
                           </div>
                         )}
@@ -335,8 +328,8 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                             <Icon name="check_circle" size={15} className="text-emerald-600" />
                             <span>
                               {item.decisionKind === 'LINK_EXISTING'
-                                ? `Đã gom vào hồ sơ cũ ${item.defectCode || ''}`
-                                : `Đã xác nhận hợp lệ ${item.defectCode ? `(${item.defectCode})` : ''}`}
+                                ? 'Đã gom vào hồ sơ cũ'
+                                : 'Đã xác minh'}
                             </span>
                           </span>
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white text-emerald-700 border border-emerald-200">
@@ -354,7 +347,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
 
                       {/* Nút duy nhất dẫn sang màn hình Thẩm định chi tiết (Màn 08 & 09) */}
                       <Link
-                        to={`${basePath}/defects/${item.id}/verify-a${item.runId ? `?run=${encodeURIComponent(item.runId)}${datasetParam ? `&dataset=${encodeURIComponent(datasetParam)}` : ''}` : ''}`}
+                        to={`${basePath}/defects/${item.id}/verify-a?project=${encodeURIComponent(item.projectId || '')}${item.runId ? `&run=${encodeURIComponent(item.runId)}` : ''}${item.workId ? `&work=${encodeURIComponent(item.workId)}` : ''}${item.jobId ? `&job=${encodeURIComponent(item.jobId)}` : ''}${datasetParam ? `&dataset=${encodeURIComponent(datasetParam)}` : ''}`}
                         state={{ from: `${location.pathname}?${backParams(item)}` }}
                         onClick={(e) => e.stopPropagation()}
                         className={`w-full py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-2xs ${

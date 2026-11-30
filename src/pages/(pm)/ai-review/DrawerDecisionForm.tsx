@@ -85,14 +85,6 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
             <span className="font-mono text-slate-700 text-xs mt-0.5 block">{selectedCase.fixture_version}</span>
           </div>
         )}
-        {selectedCase.linked_defect_id && (
-          <div>
-            <span className="text-slate-400 text-[11px] block font-medium">Hồ sơ khiếm khuyết CSDL:</span>
-            <span className="font-mono font-bold text-emerald-700 text-xs mt-0.5 block">
-              #DEF-{selectedCase.linked_defect_id.slice(0, 8).toUpperCase()}
-            </span>
-          </div>
-        )}
       </div>
 
       {evidenceRequest && <>
@@ -137,7 +129,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
             {!selectedCase.conclusion && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
                 <Icon name="hourglass_empty" size={14} className="text-slate-500" />
-                {selectedCase.case_status === 'UNASSIGNED' ? 'Chờ Giám sát điều phối' : 'Chưa có kết luận Case'}
+                {selectedCase.case_status === 'UNASSIGNED' ? 'Chờ Giám sát điều phối' : 'Chưa có kết luận hồ sơ'}
               </span>
             )}
           </div>

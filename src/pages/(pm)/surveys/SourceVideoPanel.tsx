@@ -4,6 +4,8 @@ import { Empty, Feedback, PanelButton, Pill, SectionTitle } from '../../../compo
 import { Icon } from '../../../components/ui/Icon'
 import { useAuthStore } from '../../../store/authStore'
 
+const videoErrorText = (error: SourceVideoError) => ({ pending: "Tệp chưa được xác minh.", forbidden: "Bạn không có quyền đọc video.", auth: "Phiên đăng nhập không còn hiệu lực.", "not-found": "Không tìm thấy video.", storage: "Kho lưu trữ video tạm thời không khả dụng.", integrity: "Tệp video không vượt qua kiểm tra tính toàn vẹn.", mime: "Tệp có định dạng không phù hợp.", size: "Tệp vượt giới hạn cho phép.", timeout: "Quá thời gian đọc video.", network: "Mất kết nối khi đọc video.", transport: "Chưa thể kết nối đến nguồn video.", aborted: "Đã dừng đọc video.", other: "Không đọc được video nguồn." }[error.kind])
+
 const mb = (n?: number) => (typeof n !== 'number' ? '—' : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`)
 const clock = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '—')
 const MEDIA_ERROR: Record<number, string> = {
@@ -78,7 +80,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
   return (
     <div className="space-y-3" data-testid="source-video-panel">
       <SectionTitle icon="movie">Video nguồn của bản nộp{typeof versionNo === 'number' ? ` · bản ${versionNo}` : ''}</SectionTitle>
-      {dlError && <Feedback error={dlError.message} />}
+      {dlError && <Feedback error={videoErrorText(dlError)} />}
       {videos.length === 0 ? (
         <Empty icon="videocam_off">Chưa có video nguồn trong bản nộp</Empty>
       ) : (
@@ -90,17 +92,16 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <span className="rg-panel-icon !h-7 !w-7"><Icon name="smart_display" size={16} /></span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-brand-dark truncate">Video nguồn · {f.fileId.slice(0, 8)}</p>
+                    <p className="text-xs font-semibold text-brand-dark truncate">{active && loaded?.fileName ? loaded.fileName : "Video nguồn"}</p>
                     <p className="mt-0.5 text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <Pill tone="neutral">{f.purpose}</Pill>
+                      <Pill tone="neutral">Video khảo sát</Pill>
                       <span>{f.mediaType || 'MIME chưa rõ'}</span><span>·</span><span>{mb(f.sizeBytes)}</span>
-                      {f.checksumSha256 && <><span>·</span><span className="font-mono" title={f.checksumSha256}>SHA-256 {f.checksumSha256.slice(0, 10)}…</span></>}
                     </p>
                   </div>
                   {active && (loading || loaded || error)
                     ? <PanelButton onClick={close} aria-label="Đóng video nguồn">{loading ? 'Hủy tải' : 'Đóng'}</PanelButton>
-                    : <PanelButton variant="primary" disabled={loading} onClick={() => { void open(f) }} aria-label={`Xem video nguồn ${f.fileId.slice(0, 8)}`}>Xem video nguồn</PanelButton>}
-                  <PanelButton disabled={!!downloading} onClick={() => { void download(f) }} aria-label={`Tải tệp nguồn ${f.fileId.slice(0, 8)}`}>{downloading === f.fileId ? 'Đang tải…' : 'Tải tệp nguồn'}</PanelButton>
+                    : <PanelButton variant="primary" disabled={loading} onClick={() => { void open(f) }} aria-label="Xem video nguồn">Xem video nguồn</PanelButton>}
+                  <PanelButton disabled={!!downloading} onClick={() => { void download(f) }} aria-label="Tải tệp nguồn">{downloading === f.fileId ? 'Đang tải…' : 'Tải tệp nguồn'}</PanelButton>
                 </div>
                 {active && (
                   <div className="mt-3 space-y-2">
@@ -109,7 +110,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                         <p className="text-[11px] text-slate-500">Đang kiểm tra quyền và mở luồng phát (HTTP Range)…</p>
                       </div>
                     )}
-                    {error && <Feedback error={error.message} />}
+                    {error && <Feedback error={videoErrorText(error)} />}
                     {loaded && (
                       <>
                         <video
@@ -125,7 +126,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                         />
                         {mediaError && <Feedback error={mediaError} />}
                         <p className="text-[11px] text-slate-500" data-testid="source-video-info">
-                          {duration !== null ? `Thời lượng ${clock(duration)} · ` : ''}{mb(loaded.sizeBytes)} · phát dần qua HTTP Range, tua bằng thanh điều khiển của video (không phải timeline khung AI). Xem video không tạo đánh giá, baseline hay job. "Tải tệp nguồn" tải toàn tệp và đối chiếu SHA-256.</p>
+                          {duration !== null ? `Thời lượng ${clock(duration)} · ` : ''}{mb(loaded.sizeBytes)} · phát dần qua HTTP Range, tua bằng thanh điều khiển của video (không phải timeline khung AI). Xem video không tạo đánh giá, baseline hay job. "Tải tệp nguồn" tải toàn tệp và kiểm tra tính toàn vẹn.</p>
                       </>
                     )}
                   </div>

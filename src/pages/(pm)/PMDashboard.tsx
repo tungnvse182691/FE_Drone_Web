@@ -9,8 +9,7 @@ import { OperationalClocksWidget } from './dashboard/OperationalClocksWidget'
 
 export const PMDashboard: React.FC = () => {
   const navigate = useNavigate()
-  const [inboxTab, setInboxTab] = useState<'DRONE' | 'CITIZEN'>('DRONE')
-  const [expandedInbox, setExpandedInbox] = useState({ DRONE: false, CITIZEN: false })
+  const [expandedInbox, setExpandedInbox] = useState(false)
   const [expandedRepairs, setExpandedRepairs] = useState(false)
 
   // Sử dụng TanStack Query gọi qua Mock API Service bất đồng bộ
@@ -86,7 +85,7 @@ export const PMDashboard: React.FC = () => {
     )
   }
 
-  const { stats, defects, citizenCases, repairBatches, clocks = [], errors, clocksTruncated } = data
+  const { stats, citizenCases, repairBatches, clocks = [], errors, clocksTruncated } = data
 
   return (
     <div className="pm-dashboard min-w-0 space-y-5 break-words">
@@ -247,7 +246,7 @@ export const PMDashboard: React.FC = () => {
 
         {/* KPI 2: Lỗi trí tuệ nhân tạo cần thẩm định */}
         <div
-          onClick={() => navigate('/pm/ai-inbox?source=drone')}
+          onClick={() => navigate('/pm/surveys')}
           className="pm-kpi-card pm-kpi-card-2 flex items-center justify-between"
         >
           <div className="space-y-1 min-w-0">
@@ -269,7 +268,7 @@ export const PMDashboard: React.FC = () => {
 
         {/* KPI 3: Phản ánh dân cần kết luận (chuẩn PM-11, Triage do Supervisor thực hiện) */}
         <div
-          onClick={() => navigate('/pm/ai-inbox?source=citizen')}
+          onClick={() => navigate('/pm/ai-inbox')}
           className="pm-kpi-card pm-kpi-card-3 flex items-center justify-between"
         >
           <div className="space-y-1 min-w-0">
@@ -277,7 +276,7 @@ export const PMDashboard: React.FC = () => {
               Phản Ánh Cần Kết Luận
             </span>
             <div className="text-[36px] leading-[42px] font-extrabold text-[#1A1D20] pm-kpi-value transition-transform duration-250 origin-left">
-              {stats.citizenCasesCount}
+              {errors.citizenCases ? '—' : stats.citizenCasesCount}
             </div>
             <div className="text-[11px] text-slate-500 flex items-center gap-1 pt-0.5">
               <Icon name="check_circle" className="text-sky-600" size={13} />
@@ -324,45 +323,19 @@ export const PMDashboard: React.FC = () => {
               <div>
                 <h3 className="font-bold text-base text-brand-dark">Hộp Thư Tiếp Nhận &amp; Thẩm Định</h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {inboxTab === 'DRONE'
-                    ? 'Các vị trí nứt lún được mô hình AI phát hiện cần xác minh khung nhận diện'
-                    : 'Tiếp nhận phản ánh từ công dân qua ứng dụng dịch vụ đường bộ để phân loại và xử lý trùng lặp'}
+                  Tiếp nhận phản ánh từ công dân qua ứng dụng dịch vụ đường bộ để phân loại và xử lý trùng lặp
                 </p>
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-              {/* Tabs: nền #F3F4F6, tab active nền trắng có shadow nhẹ */}
-              <div className="flex flex-wrap items-center bg-[#F3F4F6] p-1 rounded-lg border border-slate-200/80">
-                <button
-                  type="button"
-                  onClick={() => setInboxTab('DRONE')}
-                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                    inboxTab === 'DRONE'
-                      ? 'bg-white text-brand-dark shadow-2xs font-bold'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  Trí tuệ nhân tạo ({defects.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInboxTab('CITIZEN')}
-                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                    inboxTab === 'CITIZEN'
-                      ? 'bg-white text-brand-dark shadow-2xs font-bold'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  Người dân ({citizenCases.length})
-                </button>
-              </div>
+              {!errors.citizenCases && <span className="px-3 py-1 text-xs font-bold rounded-md bg-white text-brand-dark shadow-2xs">
+                Người dân ({citizenCases.length})
+              </span>}
 
               {/* Nút Xem tất cả */}
               <button
                 type="button"
-                onClick={() =>
-                  navigate(inboxTab === 'DRONE' ? '/pm/ai-inbox?source=drone' : '/pm/ai-inbox?source=citizen')
-                }
+                onClick={() => navigate('/pm/ai-inbox')}
                 className="inline-flex flex-wrap items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-brand-dark hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
               >
                 <span>Xem tất cả</span>
@@ -372,87 +345,43 @@ export const PMDashboard: React.FC = () => {
           </div>
 
           <div className="p-4 sm:p-5">
-            {inboxTab === 'DRONE' ? (
-              <div className="divide-y divide-slate-100">
-                {errors.defects && (
-                  <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được lỗi AI: {errors.defects}</div>
-                )}
-                {!errors.defects && defects.length === 0 && (
-                  <div className="p-4 text-center text-xs text-slate-500">Không có lỗi AI cần thẩm định trong CSDL.</div>
-                )}
-                {defects.slice(0, expandedInbox.DRONE ? undefined : 3).map((defect) => (
-                  <div key={defect.id} className="py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/50 px-1 rounded-lg transition-colors">
-                    <div className="flex items-center gap-3 min-w-0">
-                      {defect.image_url ? (
-                      <img
-                        src={defect.image_url}
-                        alt={defect.code}
-                        className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0"
-                      />
-                      ) : (
-                        <div className="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 shrink-0" />
-                      )}
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-brand-dark flex items-center gap-2">
-                          <span className="font-mono text-xs">{defect.code}</span>
-                          {renderSeverityBadge(defect.severity)}
-                        </div>
-                        <div className="text-xs text-slate-500 mt-0.5 truncate">
-                          Lý trình: {defect.stationing} • Độ tin cậy AI: {(defect.confidence_score * 100).toFixed(0)}%
-                        </div>
+            <div className="divide-y divide-slate-100">
+              {errors.citizenCases && (
+                <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được ca người dân: {errors.citizenCases}</div>
+              )}
+              {!errors.citizenCases && citizenCases.length === 0 && (
+                <div className="p-4 text-center text-xs text-slate-500">Không có ca người dân trong CSDL.</div>
+              )}
+              {citizenCases.slice(0, expandedInbox ? undefined : 3).map((item) => (
+                <div key={item.id} className="py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/50 px-1 rounded-lg transition-colors">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <img
+                      src={item.image_url}
+                      alt={item.code}
+                      className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-brand-dark flex items-center gap-2">
+                        <span className="font-mono text-xs">{item.code}</span>
+                        {renderSeverityBadge(item.severity)}
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5 truncate">
+                        {item.reporter_name} • {item.stationing} • {item.defect_title}
                       </div>
                     </div>
-                    {/* Nút Thẩm định: viền #E2E5E9, bo góc 10px, icon visibility + text */}
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/pm/defects/${defect.id}/verify-a`)}
-                      className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-[#E2E5E9] hover:border-slate-400 hover:bg-slate-50 rounded-[10px] transition-colors cursor-pointer"
-                    >
-                      <Icon name="visibility" size={15} className="text-slate-500" />
-                      <span>Thẩm Định</span>
-                    </button>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {errors.citizenCases && (
-                  <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được ca người dân: {errors.citizenCases}</div>
-                )}
-                {!errors.citizenCases && citizenCases.length === 0 && (
-                  <div className="p-4 text-center text-xs text-slate-500">Không có ca người dân trong CSDL.</div>
-                )}
-                {citizenCases.slice(0, expandedInbox.CITIZEN ? undefined : 3).map((item) => (
-                  <div key={item.id} className="py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/50 px-1 rounded-lg transition-colors">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={item.image_url}
-                        alt={item.code}
-                        className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-brand-dark flex items-center gap-2">
-                          <span className="font-mono text-xs">{item.code}</span>
-                          {renderSeverityBadge(item.severity)}
-                        </div>
-                        <div className="text-xs text-slate-500 mt-0.5 truncate">
-                          {item.reporter_name} • {item.stationing} • {item.defect_title}
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/pm/ai-inbox?source=citizen')}
-                      className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-[#E2E5E9] hover:border-slate-400 hover:bg-slate-50 rounded-[10px] transition-colors cursor-pointer"
-                    >
-                      <Icon name="checklist" size={15} className="text-slate-500" />
-                      <span>Xử Lý</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-            {(inboxTab === 'DRONE' ? defects.length : citizenCases.length) > 3 && <button type="button" aria-expanded={expandedInbox[inboxTab]} onClick={() => setExpandedInbox(previous => ({ ...previous, [inboxTab]: !previous[inboxTab] }))} className="mt-3 text-xs font-semibold text-slate-600 underline cursor-pointer">{expandedInbox[inboxTab] ? 'Thu gọn' : 'Xem thêm'}</button>}
+                  <button
+                    type="button"
+                    onClick={() => navigate('/pm/ai-inbox')}
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-[#E2E5E9] hover:border-slate-400 hover:bg-slate-50 rounded-[10px] transition-colors cursor-pointer"
+                  >
+                    <Icon name="checklist" size={15} className="text-slate-500" />
+                    <span>Xử Lý</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+            {citizenCases.length > 3 && <button type="button" aria-expanded={expandedInbox} onClick={() => setExpandedInbox(previous => !previous)} className="mt-3 text-xs font-semibold text-slate-600 underline cursor-pointer">{expandedInbox ? 'Thu gọn' : 'Xem thêm'}</button>}
           </div>
         </div>
 

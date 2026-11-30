@@ -116,15 +116,7 @@ export const ExportZipModal: React.FC<ExportZipModalProps> = ({
           <div className="bg-slate-50 p-2.5 rounded-md border border-slate-200 space-y-1 text-[11px] text-slate-600">
             <div className="flex justify-between">
               <span>Hạng mục:</span>
-              <span className="font-mono font-medium text-slate-900">{currentItem.defect_code} ({currentItem.item_code})</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Mã vụ việc:</span>
-              <span className="font-mono font-medium text-slate-900">{caseCode || '—'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Mã băm SHA-256:</span>
-              <span className="font-mono text-slate-700 font-medium">{currentItem.after_hash.slice(0, 16)}...</span>
+              <span className="font-mono font-medium text-slate-900">{currentItem.title}</span>
             </div>
           </div>
         </div>

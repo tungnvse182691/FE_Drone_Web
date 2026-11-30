@@ -1,22 +1,24 @@
+import { requireAvailableFormalScope } from './formalRepairScope'
 import { coverageScopeView } from './fastTrackCoverage'
 import { assertPolicyRules } from './fastTrackPolicyRules'
 import { fastTrackFormSources, type DerivedRowRef } from './fastTrackFormSources'
 import { defectTypeCatalog } from './defectTypeCatalog'
 import { apiClient } from '../client'
+import { parseFieldDueAt } from '../../utils/fieldDueAt'
 import { type FieldTaskDetail } from './fieldTaskReadService'
 import { workflowCollection } from './workflowCollection'
 import { useAuthStore } from '../../store/authStore'
 import { triageGeometryService } from './triageGeometryService'
 import { projectService } from './projectService'
-import { repairWorkflowService } from './repairWorkflowService'
+import { repairWorkflowService, type DefectRepairProfile } from './repairWorkflowService'
 import { assertFastTrackMeasurementScope, fastTrackMeasurementScope } from './fastTrackMeasurementScope'
 import { fastTrackCommand, fastTrackStorage, fastTrackPending } from './fastTrackJournal'
 import type { PolicyThresholdConfig, DefectItem, CrewTeam, ProjectOption, RoadCoverageFact, RoadCoverageInputDto, DispatchPayload } from '../../pages/(pm)/fast-track/types'
 export type { PolicyThresholdConfig, RoadCoverageFact, RoadCoverageInputDto, ProjectOption }
 export interface RepairMeasurementRule { code: string; unit: string; minimum: number; maximum: number }
 export interface RepairPolicyDefinitionInput { defectTypeCode: string; checklistVersion: string; measurements: RepairMeasurementRule[]; stopConditions: string[]; reason: string }
-export interface RepairPolicyView extends RepairPolicyDefinitionInput { id: string; projectId: string; currentChangeId?: string; publishedRevisionId?: string; revision?: number; state: string; actorId: string; at: string; version: string; draftId?:string; draftVersion?:string }
-export interface RoadCoverageReadFact { projectId: string; scopes: NonNullable<RoadCoverageFact['scopes']>; sources: NonNullable<RoadCoverageFact['sources']>; history: any[]; version: string }
+export interface RepairPolicyView extends RepairPolicyDefinitionInput { id: string; projectId: string; currentChangeId?: string; publishedRevisionId?: string; revision?: number; state: string; actorId: string; at: string; version: string; draftId?:string; draftVersion?:string; draftChangeReason?: string | null; publishReason?: string | null; revokeReason?: string | null }
+export interface RoadCoverageReadFact { projectId: string; scopes: NonNullable<RoadCoverageFact['scopes']>; sources: NonNullable<RoadCoverageFact['sources']>; history: NonNullable<RoadCoverageFact['history']>; version: string }
 const requireProject = (p: string) => { if (!p) throw new Error('Chọn dự án trước khi thao tác.') }
 async function versioned<T extends {version: string}>(path: string) {
   const response = await apiClient.get<T>(path)
@@ -49,7 +51,22 @@ export const fastTrackService = {
     return value
   },
   async getProjects(): Promise<ProjectOption[]> {
-    return (await projectService.fetchProjects()).map(p => ({id: p.id, name: p.name, projectCode: p.code}))
+    const epoch = useAuthStore.getState().authEpoch
+    const projects: ProjectOption[] = []
+    const cursors = new Set<string>()
+    let cursor: string | undefined
+    do {
+      const { data } = await apiClient.get('/projects', { params: { cursor } })
+      if (epoch !== useAuthStore.getState().authEpoch) throw new Error('Phiên đọc dự án đã thay đổi.')
+      if (!Array.isArray(data?.items)) throw new Error('Không đọc được danh sách dự án.')
+      projects.push(...data.items.map((project: {projectId: string; name: string; projectCode: string}) => ({
+        id: project.projectId, name: project.name, projectCode: project.projectCode,
+      })))
+      cursor = data.nextCursor || undefined
+      if (cursor && cursors.has(cursor)) throw new Error('Không thể đọc tiếp danh sách dự án.')
+      if (cursor) cursors.add(cursor)
+    } while (cursor)
+    return projects
   },
   async getRoadCoverage(projectId: string): Promise<RoadCoverageFact> {
     requireProject(projectId)
@@ -199,7 +216,11 @@ export const fastTrackService = {
       : await repairWorkflowService.defects(p)
     const result: DefectItem[] = []
     for (const d of defects) {
-      const items = (await Promise.all(packages.filter(pkg=>pkg.defectId===d.id).map(async pkg=>(await repairWorkflowService.items(p,pkg.id)).filter(i=>i.mode==='FastTrack').map(i=>({...i,packageId:pkg.id}))))).flat()
+      const packageRows = await Promise.all(packages.filter(pkg=>pkg.defectId===d.id).map(async pkg=>({pkg, items: await repairWorkflowService.items(p,pkg.id)})))
+      const repairProfiles: DefectRepairProfile[] = packageRows.map(({pkg, items}) => ({
+        packageId: pkg.id, items, allMandatoryResolved: pkg.allMandatoryResolved,
+      }))
+      const items = packageRows.flatMap(row=>row.items.filter(i=>i.mode==='FastTrack').map(i=>({...i,packageId:row.pkg.id})))
       for (const summary of items.length ? items : [null]) {
         const i=summary && !supervisor && summary.state==='ReadyToAssign'
           ? {...await repairWorkflowService.detail(p,summary.packageId,summary.id),packageId:summary.packageId} : summary
@@ -213,13 +234,14 @@ export const fastTrackService = {
           }
         }
         result.push({id:i?.id || d.id,defectId:d.id,code:`DEF-${d.id.slice(0,8)}${i ? ' · FT' : ''}`,projectId:p,defectTypeCode:d.defectTypeCode || '',severity:(d as any).severity || 'Chưa có thông tin',status:i?.state || d.status || '',version:i?.version || d.version,
-          packageId:i?.packageId,itemId:i?.id,obligationId:i?.obligationId,checklistVersion:i?proposalChecklist(p,i.packageId,i):undefined,checklistSource:i && proposalChecklist(p,i.packageId,i)?'Receipt đề xuất đã GET đối chiếu':undefined,canAssign:!!i && (i.state==='ReadyToAssign' || !!fastTrackPending(p,`assign:${i.id}`)),eligibilityKnown:known,isFastTrackEligible:eligible,violationReason:reason})
+          packageId:i?.packageId,itemId:i?.id,obligationId:i?.obligationId,repairProfiles,checklistVersion:i?proposalChecklist(p,i.packageId,i):undefined,checklistSource:i && proposalChecklist(p,i.packageId,i)?'Receipt đề xuất đã GET đối chiếu':undefined,canAssign:!!i && (i.state==='ReadyToAssign' || !!fastTrackPending(p,`assign:${i.id}`)),eligibilityKnown:known,isFastTrackEligible:eligible,violationReason:reason})
       }
     }
+    let transferReadFailed = false
     // Nghĩa vụ đã tiếp nhận từ dự án khác: packageId/currentRepairItemId từ lifecycle (gói không nằm trong collection package của dự án nhận).
     if(!supervisor){
       let transferred:Awaited<ReturnType<typeof repairWorkflowService.transferredIn>>=[]
-      try{transferred=await repairWorkflowService.transferredIn(p)}catch{/* lifecycle không đọc được: không có hạng mục nhận chuyển để hiển thị */}
+      try{transferred=await repairWorkflowService.transferredIn(p)}catch{transferReadFailed = true}
       for(const t of transferred){
         if(result.some(r=>r.itemId===t.currentRepairItemId))continue
         try{
@@ -227,10 +249,11 @@ export const fastTrackService = {
           if(i.mode!=='FastTrack')continue
           let typeCode='',version=i.version
           try{const sd=(await apiClient.get<{defectTypeCode?:string;version?:string}>(`/projects/${p}/repair-packages/${t.packageId}/items/${i.id}/source-defect`)).data;typeCode=sd.defectTypeCode||'';version=sd.version||version}catch{/* hiển thị thiếu loại lỗi */}
-          result.push({id:i.id,defectId:i.defectId,code:`DEF-${i.defectId.slice(0,8)} · FT · nhận chuyển`,projectId:p,originProjectId:t.originProjectId,defectTypeCode:typeCode,severity:'Nhận chuyển từ dự án khác',status:i.state,version,packageId:t.packageId,itemId:i.id,obligationId:i.obligationId,checklistVersion:proposalChecklist(p,t.packageId,i),checklistSource:proposalChecklist(p,t.packageId,i)?'Chi tiết hạng mục đã GET đối chiếu':undefined,canAssign:i.state==='ReadyToAssign' || !!fastTrackPending(p,`assign:${i.id}`),eligibilityKnown:false,isFastTrackEligible:false,violationReason:'Nghĩa vụ nhận chuyển: Crew, chính sách và nguồn thuộc dự án gốc; giao việc cần Crew còn quyền ở dự án gốc.'})
+          result.push({id:i.id,defectId:i.defectId,code:`DEF-${i.defectId.slice(0,8)} · FT · nhận chuyển`,projectId:p,originProjectId:t.originProjectId,defectTypeCode:typeCode,severity:'Nhận chuyển từ dự án khác',status:i.state,version,packageId:t.packageId,itemId:i.id,obligationId:i.obligationId,repairProfiles:[{packageId:t.packageId,items:[i]}],repairProfilesIncomplete:true,checklistVersion:proposalChecklist(p,t.packageId,i),checklistSource:proposalChecklist(p,t.packageId,i)?'Chi tiết hạng mục đã GET đối chiếu':undefined,canAssign:i.state==='ReadyToAssign' || !!fastTrackPending(p,`assign:${i.id}`),eligibilityKnown:false,isFastTrackEligible:false,violationReason:'Nghĩa vụ nhận chuyển: Crew, chính sách và nguồn thuộc dự án gốc; giao việc cần Crew còn quyền ở dự án gốc.'})
         }catch(e:any){result.push({id:t.currentRepairItemId,defectId:'',code:'Nhận chuyển · không đọc được',projectId:p,originProjectId:t.originProjectId,defectTypeCode:'',severity:'',status:'',isFastTrackEligible:false,canAssign:false,violationReason:`Không đọc được hạng mục nhận chuyển: ${e?.response?.status?'HTTP '+e.response.status+' '+(e.response.data?.code||''):e?.message||'lỗi'}`})}
       }
     }
+    if (transferReadFailed) for (const row of result) row.repairProfilesIncomplete = true
     const taskPages = new Map<string, Promise<FieldTaskDetail[]>>()
     for (const row of result.filter(r => r.itemId && r.packageId && !['ReadyToAssign','Cancelled'].includes(r.status))) {
       try {
@@ -244,6 +267,7 @@ export const fastTrackService = {
         if (!task || task.projectId !== sourceProject || task.defectId !== row.defectId || task.assignmentId !== item.currentBinding.assignmentId) throw new Error('Nhiệm vụ không khớp hạng mục đang xem.')
         row.assignedCrewId = task.assignedToUserId || undefined
         row.policyRevisionId = item.currentBinding.policyRevisionId
+        row.fieldTaskCode = task?.taskCode
         row.crewReadState = row.assignedCrewId ? 'ready' : 'missing'
       } catch (e: any) {
         row.assignedCrewId = undefined
@@ -260,8 +284,10 @@ export const fastTrackService = {
     const [sets,tasks]=await Promise.all([triageGeometryService.sets(p,road),fastTrackFormSources.list(p,[defect.id])])
     return {sets,tasks}
   },
-  async prepareItem(row:DefectItem, input:{fromMeters:number;toMeters:number;offsetFromMeters:number;offsetToMeters:number;segmentSetId:string|null;layoutRevisionId:string|null;slabId:string|null;repairPlan:string;checklistVersion:string;reason:string}) {
+  async prepareItem(row:DefectItem, input:{fromMeters:number;toMeters:number;offsetFromMeters:number;offsetToMeters:number;segmentSetId:string|null;layoutRevisionId:string|null;slabId:string|null;repairPlan:string;checklistVersion:string;reason:string}, preflightSignal?:AbortSignal) {
     const p=row.projectId, storage=fastTrackStorage(p,`prepare:${row.defectId || row.id}`)
+    const epoch=useAuthStore.getState().authEpoch
+    if(useAuthStore.getState().user?.role!=='PROJECT_MANAGER')throw new Error('Chỉ PM được lập phương án Fast Track.')
     if(row.itemId)throw new Error('Hạng mục đã tồn tại. Đọc lại danh sách, không lập trùng.')
     const defect=(await versioned<any>(`/projects/${p}/defects/${row.defectId || row.id}`)).data
     if(defect.projectId!==p || defect.id!==(row.defectId || row.id))throw new Error('Nguồn khiếm khuyết sai phạm vi.')
@@ -277,13 +303,19 @@ export const fastTrackService = {
       const body={defectId:defect.id,defectVersion:defect.version,obligations:[{kind:'FORMAL_REPAIR',mandatory:true,scope:{...scope,physicalRoadId:road.roadSectionId,routeVersionId:road.currentVersionId},reason}],reason}
       const held=fastTrackPending(p,`package:${defect.id}`),original=held?.body as typeof body|undefined
       if(original && !held?.receipt && (original.defectId!==body.defectId || original.reason!==body.reason || JSON.stringify(original.obligations)!==JSON.stringify(body.obligations)))throw new Error('Giữ nguyên phạm vi và căn cứ của package chưa rõ kết quả; không tạo ý định khác.')
+      if(!held) {
+        await requireAvailableFormalScope(p, defect.id, body.obligations[0].scope, preflightSignal)
+        preflightSignal?.throwIfAborted()
+      }
+      if(useAuthStore.getState().authEpoch!==epoch)throw new Error('Phiên đã thay đổi.')
       const pkg=await fastTrackCommand(p,`package:${defect.id}`,`/projects/${p}/repair-packages`,original || body,async()=>`"${defect.version}"`,async receipt=> {
         if(receipt?.projectId!==p || receipt.defectId!==defect.id || !receipt.version || receipt.unresolvedMandatoryObligationIds?.length!==1)throw new Error('Receipt tạo gói thiếu nghĩa vụ. Giữ receipt, không tạo lại.')
         if(!(await repairWorkflowService.packages(p)).some(r=>r.id===receipt.id))throw new Error('Chưa đọc lại được gói đã tạo.')
         return receipt
-      })
+      }, 'POST', preflightSignal)
       pipeline={input,pkg};localStorage.setItem(storage,JSON.stringify(pipeline));localStorage.removeItem(fastTrackStorage(p,`package:${defect.id}`))
     }
+    if(useAuthStore.getState().authEpoch!==epoch)throw new Error('Phiên đã thay đổi.')
     const pkg=pipeline.pkg, base=`/projects/${p}/repair-packages/${pkg.id}/items`
     const proposed=await fastTrackCommand(p,`propose:${pkg.id}`,base,{obligationId:pkg.unresolvedMandatoryObligationIds[0],mode:'FAST_TRACK',repairPlan:input.repairPlan,checklistVersion:input.checklistVersion,reason:input.reason},async()=>`"${pkg.version}"`,async receipt=> {
       if(receipt?.projectId!==p || receipt.mode!=='FastTrack' || !receipt.id)throw new Error('Receipt hạng mục không khớp Fast Track.')
@@ -336,13 +368,19 @@ export const fastTrackService = {
         assertFastTrackMeasurementScope(task.measurementScope)
         if(task.instructions != null && (typeof task.instructions!=='string' || task.instructions.trim().length>1000)) throw new Error('Chỉ dẫn trong lệnh vượt giới hạn runtime hoặc sai kiểu. Giữ nguyên journal; chưa gửi POST.')
       }
+      // Lệnh đang giữ đi thẳng qua journal, nên kiểm bộ pin đã lưu trước khi gọi.
+      if (saved && !source.derived) await fastTrackFormSources.assertDispatchFieldFrame(ref, commandBody.task)
       await fastTrackCommand(p,operation,`${base}/assign`,commandBody,async()=> {
         const current=await versioned<any>(base), policy=await this.getPolicyRevision(sourceProject,commandPolicy)
         const checklist=proposalChecklist(p,row.packageId!,current.data)
         if(!checklist)throw new Error('Chưa có nguồn checklist của phương án: API đọc item hiện không cung cấp checklist và chưa có receipt đề xuất đã đối chiếu. Không tự lấy checklist từ policy đang xem.')
         if(policy.checklistVersion!==checklist)throw new Error('Policy không khớp checklist phương án; chọn đúng revision, không tự đổi pin.')
         if (current.data.id!==row.itemId || (current.data.projectId!==p && current.data.projectId!==row.originProjectId) || current.data.mode!=='FastTrack' || current.data.state!=='ReadyToAssign' || policy.state!=='PUBLISHED' || policy.defectTypeCode!==d.defectTypeCode) throw new Error('Hạng mục/chính sách không còn phù hợp để giao việc.')
-        if (!Number.isFinite(Date.parse(task.dueAt)) || Date.parse(task.dueAt)<=Date.now() || !task.measurementScope.trim()) throw new Error('Nhập hạn hoàn thành trong tương lai và phạm vi đo có căn cứ.')
+        if (!Number.isFinite(parseFieldDueAt(task.dueAt)) || !task.measurementScope.trim()) throw new Error('Nhập hạn hoàn thành hợp lệ và phạm vi đo có căn cứ.')
+        if (!source.derived) {
+          if (!current.data.obligationId || current.data.obligationId !== ref.obligationId) throw new Error('Nghĩa vụ của hạng mục đã thay đổi. Đọc lại trước khi giao việc.')
+          await fastTrackFormSources.assertDispatchFieldFrame(ref, commandBody.task)
+        }
         return current.headers.etag
       },receipt=>this.readAssignment(p,row,receipt,commandBody))
     }

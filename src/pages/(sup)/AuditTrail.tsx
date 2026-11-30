@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService } from '../../api/services/projectService'
 import { projectReportingService, type TimelineItem } from '../../api/services/projectReportingService'
 import { exportError } from '../../api/services/projectExportService'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../components/ui/PanelKit'
+import { ProjectAuditTrail } from './audit-trail/ProjectAuditTrail'
 
 type Win = '24h' | '7d' | '30d' | 'all'
 interface Row extends TimelineItem { projectId: string; projectName: string }
@@ -13,7 +15,7 @@ interface Row extends TimelineItem { projectId: string; projectName: string }
  * Nhật ký hoạt động = GET /projects/{p}/reports/timeline (ReportingTimelinePageDto: eventId, occurredAt, actorDisplay, action, summary, source{type,id,version}).
  * BE không có API nhật ký kiểm toán riêng, không trả vai trò/lý do/trạng thái trước-sau/ảnh và không có API xuất riêng → màn chỉ hiển thị các trường BE trả.
  */
-export const AuditTrail: React.FC = () => {
+const LegacyAuditTrail: React.FC = () => {
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const scopeLabel = user?.role === RoleCode.SUPERVISOR ? 'Toàn bộ dự án' : 'Dự án thuộc phạm vi PM'
@@ -117,6 +119,11 @@ export const AuditTrail: React.FC = () => {
       </PanelShell>
     </div>
   )
+}
+
+export function AuditTrail() {
+  const { pathname } = useLocation()
+  return /^\/(pm|sup)\/audit-trail\/?$/i.test(pathname) ? <ProjectAuditTrail /> : <LegacyAuditTrail />
 }
 
 export default AuditTrail

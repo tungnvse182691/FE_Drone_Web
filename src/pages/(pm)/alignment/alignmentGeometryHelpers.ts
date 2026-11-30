@@ -32,7 +32,7 @@ export function getSubLineCoordinates(
   coords: [number, number][],
   kmPoints: number[]
 ): [number, number][] {
-  if (!coords || coords.length < 2) return coords || []
+  if (coords.length < 2 || coords.length !== kmPoints.length) return []
 
   // Nếu phân đoạn bao phủ toàn tuyến hoặc chỉ có 1 phân đoạn
   if (startKm <= kmPoints[0] && endKm >= kmPoints[kmPoints.length - 1]) {
@@ -50,18 +50,7 @@ export function getSubLineCoordinates(
 
   result.push(interpolateCoordAtKm(endKm, coords, kmPoints))
 
-  // Đảm bảo LineString trong GeoJSON luôn có ít nhất 2 tọa độ hợp lệ
-  if (result.length < 2) {
-    return coords.slice(0, 2)
-  }
-  // Nếu 2 điểm đầu cuối trùng nhau, tạo độ lệch vi mô để LineString luôn render được trên MapLibre
-  if (
-    result.length === 2 &&
-    Math.abs(result[0][0] - result[1][0]) < 1e-7 &&
-    Math.abs(result[0][1] - result[1][1]) < 1e-7
-  ) {
-    return [result[0], [result[0][0] + 0.0001, result[0][1] + 0.0001]]
-  }
+  if (result.length === 2 && result[0][0] === result[1][0] && result[0][1] === result[1][1]) return []
 
   return result
 }

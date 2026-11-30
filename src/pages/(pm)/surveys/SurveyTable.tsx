@@ -4,6 +4,7 @@ import { type SurveyMissionItem as SurveyMission, type HubProject } from '../../
 import { SurveyCard } from './SurveyCard'
 
 interface SurveyTableProps {
+  groupPlans?: boolean
   serverReadOnly?: boolean
   projects?: HubProject[]
   missions: SurveyMission[]
@@ -22,6 +23,7 @@ interface SurveyTableProps {
 }
 
 export const SurveyTable: React.FC<SurveyTableProps> = ({
+  groupPlans = false,
   serverReadOnly = false,
   projects = [],
   missions,
@@ -41,6 +43,29 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
   const pendingCount = missions.filter((m) => m.status === 'PENDING_AI_REVIEW').length
   const scheduledCount = missions.filter((m) => m.status === 'SCHEDULED').length
   const completedCount = missions.filter((m) => m.status === 'BASELINE_LOCKED').length
+  const matchesHighlight = (survey: SurveyMission) => !!highlightedCode &&
+    (survey.code.includes(highlightedCode.replace('#', '')) || survey.id.includes(highlightedCode))
+  const planKey = (project: string, id: string) => `${project}:${id}`
+  const loadedPlans = new Set(groupPlans
+    ? missions.filter(row => row.serverRecordKind === 'PLAN').map(row => planKey(row.project_id, row.id))
+    : [])
+  const visiblePlanTasks = new Map<string, SurveyMission[]>()
+  const groupedTasks = new Set<SurveyMission>()
+  if (groupPlans) {
+    for (const row of filteredMissions) {
+      if (row.serverRecordKind === 'PLAN') visiblePlanTasks.set(planKey(row.project_id, row.id), [])
+    }
+    for (const row of filteredMissions) {
+      const tasks = row.serverRecordKind === 'TASK' && row.plan_id
+        ? visiblePlanTasks.get(planKey(row.project_id, row.plan_id)) : undefined
+      if (tasks) {
+        tasks.push(row)
+        groupedTasks.add(row)
+      }
+    }
+  }
+
+  const visibleCards = filteredMissions.filter(survey => !groupedTasks.has(survey))
 
   // Danh mục Tuyến đường / Dự án trích xuất động theo BR-32 & DA05
   const routeOptions = React.useMemo(() => {
@@ -81,7 +106,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
                   : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
               }`}
             >
-              {serverReadOnly ? 'Tất cả bản ghi' : 'Tất cả đợt bay'} ({missions.length})
+              {groupPlans ? 'Hồ sơ kế hoạch và nhiệm vụ' : serverReadOnly ? 'Tất cả bản ghi' : 'Tất cả đợt bay'} ({missions.length})
             </button>
             <button
               type="button"
@@ -180,15 +205,18 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {filteredMissions.map((survey) => (
+          {visibleCards.map((survey) => (
             <SurveyCard
               key={survey.id}
               survey={survey}
-              isHighlighted={highlightedCode ? survey.code.includes(highlightedCode.replace('#', '')) || survey.id.includes(highlightedCode) : false}
+              isHighlighted={matchesHighlight(survey) || visiblePlanTasks.get(planKey(survey.project_id, survey.id))?.some(matchesHighlight)}
               basePath={basePath}
               onNavigate={onNavigate}
               onOpenSimulator={onOpenSimulator}
               onOpenRelated={onOpenRelated}
+              planTasks={survey.serverRecordKind === 'PLAN' ? visiblePlanTasks.get(planKey(survey.project_id, survey.id)) : undefined}
+              missingPlanLink={groupPlans && survey.serverRecordKind === 'TASK' && (!survey.plan_id ||
+                !loadedPlans.has(planKey(survey.project_id, survey.plan_id)))}
             />
           ))}
         </div>
@@ -203,7 +231,9 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
           </span>
         </div>}
         <span className="font-mono text-slate-500 shrink-0 font-medium">
-          Hiển thị {filteredMissions.length} / {missions.length} {serverReadOnly ? 'hồ sơ khảo sát' : 'nhiệm vụ'}
+          {groupPlans
+            ? `Hiển thị ${visibleCards.length} mục sau gom nhóm · ${filteredMissions.length} / ${missions.length} hồ sơ kế hoạch và nhiệm vụ`
+            : `Hiển thị ${filteredMissions.length} / ${missions.length} ${serverReadOnly ? 'hồ sơ khảo sát' : 'nhiệm vụ'}`}
         </span>
       </div>
     </div>

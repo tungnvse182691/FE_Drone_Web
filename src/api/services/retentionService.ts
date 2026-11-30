@@ -48,6 +48,8 @@ export const retentionService = {
           project_code: p.projectCode,
           project_name: p.name,
           warranty_end_date: end ? new Date(end).toLocaleDateString('vi-VN') : '—',
+          warranty_end_iso: end,
+          hold_status_known: !!stored,
           is_warranty_expired: expired,
           years_since_warranty_end: expired ? Math.floor((Date.now() - endMs) / (365.25 * 86400000)) : 0,
           is_legal_hold: active,

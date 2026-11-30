@@ -14,7 +14,7 @@ export interface MissionQualitySectionProps {
   rejectedCount?: number
   pendingCount?: number
   reviewProgressPercent?: number
-  isBaselineLocked?: boolean
+  baseline?: string
 }
 
 export const MissionQualitySection: React.FC<MissionQualitySectionProps> = ({
@@ -25,30 +25,11 @@ export const MissionQualitySection: React.FC<MissionQualitySectionProps> = ({
   rejectedCount = Number.NaN,
   pendingCount = Number.NaN,
   reviewProgressPercent = Number.NaN,
-  isBaselineLocked
+  baseline
 }) => {
   return (
     <section className="bg-white border border-[#E2E5E9] rounded-xl p-3 shadow-2xs">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-center divide-y md:divide-y-0 md:divide-x divide-slate-100">
-        {/* Chỉ số 1: Mô hình nhận diện AI */}
-        <div className="flex flex-col gap-1 pr-0 md:pr-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-              Mô hình nhận diện
-            </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
-              Chưa cập nhật
-            </span>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-lg font-bold text-[#1A1D20] font-mono">Chưa cập nhật</span>
-          </div>
-          <span className="text-[11px] text-slate-500 flex items-center gap-1">
-            <Icon name="memory" size={13} className="text-[#C9A227] shrink-0" />
-            <span>Phiên bản: Chưa cập nhật</span>
-          </span>
-        </div>
-
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 items-center divide-y md:divide-y-0 md:divide-x divide-slate-100">
         {/* Chỉ số 2: Tiến độ thẩm định AI */}
         <div className="flex flex-col gap-1 pt-2 md:pt-0 pl-0 md:pl-3 pr-0 md:pr-3">
           <div className="flex items-center justify-between">
@@ -100,36 +81,10 @@ export const MissionQualitySection: React.FC<MissionQualitySectionProps> = ({
           </span>
         </div>
 
-        {/* Chỉ số 4: Mốc Baseline công trình */}
-        <div className="flex flex-col gap-1 pt-2 md:pt-0 pl-0 md:pl-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-              Mốc Baseline
-            </span>
-            <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                isBaselineLocked
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  : 'bg-amber-50 text-amber-700 border border-amber-200'
-              }`}
-            >
-              {isBaselineLocked === undefined ? 'Chưa cập nhật' : isBaselineLocked ? 'ĐÃ KHÓA' : 'CHƯA KHÓA'}
-            </span>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-sm font-bold text-[#1A1D20]">
-              {isBaselineLocked === undefined ? 'Chưa cập nhật' : isBaselineLocked ? 'Đã chốt Baseline số' : 'Chờ PM khóa mốc'}
-            </span>
-          </div>
-          <span className="text-[11px] text-slate-500 flex items-center gap-1">
-            <Icon
-              name={isBaselineLocked ? 'verified' : 'info'}
-              size={13}
-              className={isBaselineLocked ? 'text-emerald-600' : 'text-slate-400'}
-            />
-            <span>{isBaselineLocked ? 'Đã lưu mốc bảo hành CSDL' : 'Cần thẩm định 100% để chốt'}</span>
-          </span>
-        </div>
+        {baseline && <div className="flex flex-col gap-1 pt-2 md:pt-0 md:pl-3">
+          <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Mốc Baseline</span>
+          <p role="status" className="text-xs font-semibold text-brand-dark">{baseline}</p>
+        </div>}
       </div>
     </section>
   )

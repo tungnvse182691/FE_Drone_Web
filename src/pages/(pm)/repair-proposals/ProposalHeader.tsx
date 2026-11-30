@@ -44,9 +44,6 @@ export const ProposalHeader: React.FC<ProposalHeaderProps> = ({
             {projectCode ? `${projectCode} • ` : ''}{totalPackagesCount} Gói công việc
           </span>
         </div>
-        <p className="text-xs text-slate-500">
-          Đề xuất phương án theo từng khiếm khuyết: Normal cần Giám sát duyệt; Fast Track do PM giao có điều kiện, chưa phải được phép thi công.
-        </p>
       </div>
 
       {/* Action Buttons Top Bar */}

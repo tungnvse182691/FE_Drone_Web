@@ -1,55 +1,65 @@
 import { fastTrackTypeName, fastTrackCrewLabel } from './defectPresentation'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { Icon } from '../../../components/ui/Icon'
-import { DefectItem, PolicyThresholdConfig } from './types'
+import { DefectItem } from './types'
 import { defectNotice, defectSeverity, defectStatus } from './defectPresentation'
-import { fastTrackService } from '../../../api/services/fastTrackService'
+import { DefectRepairProfiles } from '../repair-proposals/DefectRepairProfiles'
+import type { RepairPolicyView } from '../../../api/services/fastTrackService'
+import { fastTrackPending } from '../../../api/services/fastTrackJournal'
+import { dispatchPreparation } from './dispatchPreparation'
 
-export interface DispatchTableProps {
+interface DispatchTableProps {
   loading?: boolean
   readError?: string
-  selectedDefectIds: string[]
   filteredDefects: DefectItem[]
-  handleSelectAll: (checked: boolean) => void
-  handleToggleSelect: (id: string) => void
-  handleAssignCrew: (defectId: string, crew: string) => void
   setDetailDefect: (defect: DefectItem | null) => void
-  hasViolationItem: boolean
-  selectedItems: DefectItem[]
-  currentPolicy: PolicyThresholdConfig | null
-  onRemoveViolationItems?: () => void
-  onNavigateProposals?: () => void
+  dispatchPolicies: RepairPolicyView[] | null
+  policyError: string
+  onOpenPolicy: () => void
+  onOpenDispatch: (item: DefectItem) => void
+  onOpenTask: (item: DefectItem) => void
   isSupervisor?: boolean
-  eligibilityMap?: Record<string, { eligible: boolean; missingReasons: string[]; loading: boolean }>
 }
 
-interface DefectCardProps {
+function rowAction(item: DefectItem, policies: RepairPolicyView[] | null, policyError: string) {
+  try {
+    if (item.itemId && item.packageId && item.defectId && fastTrackPending(item.projectId, `assign:${item.itemId}`)) {
+      return { kind: 'dispatch', label: 'Đối chiếu lệnh đã gửi' } as const
+    }
+  } catch {
+    return { reason: 'Không đọc được lệnh giao việc đang lưu.' }
+  }
+  if (!item.defectId) return { reason: item.violationReason || 'Chưa đọc được hồ sơ hạng mục.' }
+  if (!item.itemId) {
+    const prep = dispatchPreparation(item)
+    return prep.label ? { kind: 'detail', ...prep } as const : { reason: prep.reason }
+  }
+  if (item.canAssign && item.packageId) {
+    if (!item.checklistVersion || !item.defectTypeCode) return { reason: 'Chưa đọc được loại lỗi hoặc checklist của hạng mục.' }
+    if (item.originProjectId) return { kind: 'dispatch', label: 'Kiểm tra nguồn và chính sách dự án gốc' } as const
+    if (!policies) return { kind: 'dispatch', label: 'Kiểm tra điều kiện giao',
+      reason: policyError || 'Chưa đọc đủ chính sách để xác định hạng mục có thể giao.' } as const
+    const match = policies.some(policy => policy.state === 'PUBLISHED' && policy.revision != null &&
+      policy.defectTypeCode === item.defectTypeCode && policy.checklistVersion === item.checklistVersion)
+    return match ? { kind: 'dispatch', label: 'Giao việc' } as const : { kind: 'policy', label: 'Cấu hình chính sách' } as const
+  }
+  if (item.crewReadState === 'ready' || item.assignedCrewId) return { kind: 'task', label: item.fieldTaskCode ? 'Xem nhiệm vụ · ' + item.fieldTaskCode : 'Xem nhiệm vụ' } as const
+  if (item.crewReadState === 'forbidden') return { reason: 'Không có quyền đọc nhiệm vụ của hạng mục.' }
+  if (item.crewReadState === 'error') return { reason: 'Không đọc được dữ liệu giao việc của hạng mục.' }
+  return { reason: `Chưa thể giao việc ở trạng thái ${defectStatus(item.status)}.` }
+}
+
+const DefectCard: React.FC<{
   defect: DefectItem
   index: number
-  isChecked: boolean
   isSupervisor: boolean
-  isEligible: boolean
-  isLoadingEligibility: boolean
-  missingReasons: string[]
-  onToggleSelect: () => void
-  onAssignCrew: (crew: string) => void
+  action?: ReturnType<typeof rowAction>
+  onAction: () => void
   onSetDetail: () => void
-  onNavigateProposals?: () => void
-}
-
-const DefectCard: React.FC<DefectCardProps> = ({
-  defect,
-  index,
-  isChecked,
-  isSupervisor,
-  isEligible,
-  isLoadingEligibility,
-  missingReasons,
-  onToggleSelect,
-  onSetDetail,
-  onNavigateProposals
-}) => {
+}> = ({ defect, index, isSupervisor, action, onAction, onSetDetail }) => {
+  const isEligible = defect.isFastTrackEligible
+  const missingReasons = defect.violationReason ? [defect.violationReason] : []
   const [isHovered, setIsHovered] = useState(false)
   const { names: typeNames } = useDefectTypeNames()
 
@@ -76,21 +86,18 @@ const DefectCard: React.FC<DefectCardProps> = ({
 
   return (
     <div
-      onClick={onToggleSelect}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       style={{
-        border: `1.5px solid ${isChecked && !isSupervisor ? '#C9A227' : cfg.border}`,
+        border: `1.5px solid ${cfg.border}`,
         background: cfg.bgTint,
         transform: isHovered ? 'translateY(-4px)' : 'translateY(0)',
         boxShadow: isHovered
           ? cfg.hoverShadow
-          : isChecked && !isSupervisor
-          ? '0 0 0 2px rgba(201, 162, 39, 0.35), 0 4px 12px rgba(0,0,0,0.05)'
           : '0 1px 3px rgba(0, 0, 0, 0.04)',
         transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
       }}
-      className="relative rounded-2xl p-4 flex flex-col justify-between cursor-pointer group"
+      className="relative rounded-2xl p-4 flex flex-col justify-between group"
     >
       <div className="space-y-3">
         {/* Header thẻ: Mã khiếm khuyết & Mức độ */}
@@ -101,29 +108,15 @@ const DefectCard: React.FC<DefectCardProps> = ({
               style={{ backgroundColor: cfg.dot, boxShadow: `0 0 0 4px ${cfg.halo}` }}
             />
             <div>
-              <span className={`font-mono font-bold text-sm ${defect.severity === 'CRITICAL' ? 'text-[#B91C1C]' : 'text-slate-900'}`}>
-                {defect.code}
-              </span>
-              <span className="ml-2 text-xs font-bold text-slate-800">
+              <span className="text-sm font-bold text-slate-800">
                 {defect.defectTypeCode ? fastTrackTypeName(defect.defectTypeCode, typeNames) : 'Chưa có thông tin'}
               </span>
             </div>
           </div>
 
-          <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
-            {isSupervisor ? (
-              <span className="w-6 h-6 rounded-lg bg-slate-100 border border-slate-200 text-slate-500 text-[11px] font-bold flex items-center justify-center">
-                #{index + 1}
-              </span>
-            ) : (
-              <input
-                type="checkbox"
-                checked={isChecked}
-                onChange={onToggleSelect}
-                className="w-4 h-4 rounded text-brand-gold focus:ring-brand-gold/30 border-slate-300 cursor-pointer"
-              />
-            )}
-          </div>
+          {isSupervisor && <span className="w-6 h-6 rounded-lg bg-slate-100 border border-slate-200 text-slate-500 text-[11px] font-bold flex items-center justify-center">
+            #{index + 1}
+          </span>}
         </div>
 
         {/* Thông tin kỹ thuật từ CSDL */}
@@ -137,22 +130,22 @@ const DefectCard: React.FC<DefectCardProps> = ({
             </span>
           </div>
           <div className="bg-slate-50 p-2 rounded-lg border border-slate-200/80">
-            <span className="text-[10px] text-slate-400 block font-medium">Trạng thái CSDL</span>
+            <span className="text-[10px] text-slate-400 block font-medium">Trạng thái</span>
             <span className="font-bold text-slate-800">{defectStatus(defect.status)}</span>
           </div>
         </div>
 
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] text-slate-700">
+          <DefectRepairProfiles projectId={defect.projectId} profiles={defect.repairProfiles}
+            isSupervisor={isSupervisor} incomplete={defect.repairProfilesIncomplete} hideCodes />
+        </div>
+
         {/* Trạng thái thỏa mãn tiêu chuẩn xử lý nhanh */}
         <div className="pt-1">
-          {isLoadingEligibility ? (
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-              <span className="w-2 h-2 rounded-full bg-slate-300 animate-ping"></span>
-              <span>Đang kiểm tra tiêu chuẩn kỹ thuật...</span>
-            </div>
-          ) : isEligible ? (
+          {isEligible ? (
             <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
               <Icon name="check_circle" size={13} className="text-emerald-600 shrink-0" />
-              <span>Đủ điều kiện xử lý nhanh</span>
+              <span>{isSupervisor ? 'Đủ điều kiện xử lý nhanh' : 'Đủ điều kiện thi công'}</span>
             </div>
           ) : (
             <div className="space-y-1">
@@ -169,6 +162,12 @@ const DefectCard: React.FC<DefectCardProps> = ({
           )}
         </div>
       </div>
+
+      {!isSupervisor && defect.itemId && defect.packageId && <p className="mt-2 text-[11px] text-slate-600">
+        Hạng mục trong gói sửa chữa
+      </p>}
+      {action?.reason && <p className="mt-2 text-xs text-amber-800">{action.reason}</p>}
+      {action?.kind && <button type="button" className="rg-btn mt-3 self-start" onClick={onAction}>{action.label}</button>}
 
       {/* Footer thẻ */}
       <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
@@ -193,43 +192,11 @@ const DefectCard: React.FC<DefectCardProps> = ({
 
 export const DispatchTable: React.FC<DispatchTableProps> = ({
   loading, readError,
-  selectedDefectIds,
-  filteredDefects,
-  handleSelectAll,
-  handleToggleSelect,
-  handleAssignCrew,
-  setDetailDefect,
-  hasViolationItem,
-  selectedItems,
-  currentPolicy,
-  onRemoveViolationItems,
-  onNavigateProposals,
-  isSupervisor = false,
-  eligibilityMap
+  filteredDefects, setDetailDefect, dispatchPolicies, policyError, onOpenPolicy, onOpenDispatch, onOpenTask,
+  isSupervisor = false
 }) => {
-  const isAllSelected =
-    filteredDefects.length > 0 && selectedDefectIds.length === filteredDefects.length
-
   return (
     <div className="space-y-4">
-      {/* Thanh chọn tất cả */}
-      {!isSupervisor && filteredDefects.length > 0 && (
-        <div className="flex items-center justify-between bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200 text-xs">
-          <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-700">
-            <input
-              type="checkbox"
-              checked={isAllSelected}
-              onChange={(e) => handleSelectAll(e.target.checked)}
-              className="w-4 h-4 rounded text-brand-gold focus:ring-brand-gold/30 border-slate-300 cursor-pointer"
-            />
-            <span>Chọn tất cả ({filteredDefects.length} vị trí)</span>
-          </label>
-          <span className="text-slate-500 font-medium">
-            Đã chọn: <strong className="text-slate-900">{selectedDefectIds.length}</strong> mục
-          </span>
-        </div>
-      )}
-
       {/* Grid danh sách thẻ */}
       {filteredDefects.length === 0 ? (
         <div className="text-center py-12 bg-white rounded-2xl border border-slate-200 space-y-2">
@@ -242,54 +209,27 @@ export const DispatchTable: React.FC<DispatchTableProps> = ({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredDefects.map((defect, index) => {
-            const el = eligibilityMap?.[defect.id]
-            const isChecked = selectedDefectIds.includes(defect.id)
-            const isLoadingEligibility = el ? el.loading : false
-            const isEligible = el ? el.eligible : defect.isFastTrackEligible
-            const missingReasons = el?.missingReasons?.length
-              ? el.missingReasons
-              : defect.violationReason
-              ? [defect.violationReason]
-              : []
-
+            const action = isSupervisor || loading ? undefined : rowAction(defect, dispatchPolicies, policyError)
             return (
               <DefectCard
                 key={defect.id}
                 defect={defect}
                 index={index}
-                isChecked={isChecked}
                 isSupervisor={isSupervisor}
-                isEligible={isEligible}
-                isLoadingEligibility={isLoadingEligibility}
-                missingReasons={missingReasons}
-                onToggleSelect={() => handleToggleSelect(defect.id)}
-                onAssignCrew={(crew) => handleAssignCrew(defect.id, crew)}
+                action={action}
                 onSetDetail={() => setDetailDefect(defect)}
-                onNavigateProposals={onNavigateProposals}
+                onAction={() => {
+                  if (action?.kind === 'dispatch') onOpenDispatch(defect)
+                  if (action?.kind === 'policy') onOpenPolicy()
+                  if (action?.kind === 'task') onOpenTask(defect)
+                  if (action?.kind === 'detail') setDetailDefect(defect)
+                }}
               />
             )
           })}
         </div>
       )}
 
-      {/* CẢNH BÁO KHI CÓ HẠNG MỤC VƯỢT NGƯỠNG */}
-      {hasViolationItem && (
-        <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-rose-800 font-medium">
-            <Icon name="warning" size={18} className="text-rose-600 shrink-0" />
-            <span>Có hạng mục chưa đủ điều kiện giao việc theo máy chủ (thiếu hạng mục Fast Track, chính sách hoặc độ phủ đã xác nhận). Xem lý do ở từng dòng.</span>
-          </div>
-          {onRemoveViolationItems && !isSupervisor && (
-            <button
-              onClick={onRemoveViolationItems}
-              type="button"
-              className="px-3 py-1 bg-white hover:bg-rose-100 text-rose-700 font-bold rounded-lg border border-rose-300 shadow-2xs shrink-0 cursor-pointer"
-            >
-              Bỏ chọn lỗi vi phạm
-            </button>
-          )}
-        </div>
-      )}
     </div>
   )
 }

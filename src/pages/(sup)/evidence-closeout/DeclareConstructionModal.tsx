@@ -5,8 +5,8 @@ import { NO_DATA, fmtTime, missingReasonText, repairStateLabel } from './accepta
 
 /**
  * Hộp thoại xác nhận thao tác nghiệm thu theo vai trò (dữ liệu từ bản nộp hiện hành):
- *  - normal: PM review ACCEPT (chấp nhận hồ sơ và trình Giám sát)
- *  - fast-track: PM review ACCEPT (nếu chưa có) rồi final-confirmation
+ *  - normal: PM chấp nhận hồ sơ (chấp nhận hồ sơ và trình Giám sát)
+ *  - fast-track: PM chấp nhận hồ sơ (nếu chưa có) rồi final-confirmation
  *  - supervisor-final: Giám sát final-confirmation (Normal)
  * Không có bằng chứng/lời khai/cam kết điền sẵn. Contract review chỉ nhận fieldSubmissionId + decision + reason.
  */
@@ -29,8 +29,8 @@ const TITLE: Record<ReviewModalVariant, string> = {
   'supervisor-final': 'Giám sát xác nhận nghiệm thu',
 }
 const SUBTITLE: Record<ReviewModalVariant, string> = {
-  normal: 'PM đánh giá: review ACCEPT cho bản nộp hiện hành; sau đó Giám sát xác nhận cuối',
-  'fast-track': 'PM chấp nhận (review ACCEPT) rồi xác nhận cuối Fast Track — hai bước tuần tự, đọc lại trạng thái giữa hai bước',
+  normal: 'PM đánh giá: chấp nhận hồ sơ cho bản nộp hiện hành; sau đó Giám sát xác nhận cuối',
+  'fast-track': 'PM chấp nhận (chấp nhận hồ sơ) rồi xác nhận cuối Fast Track — hai bước tuần tự, đọc lại trạng thái giữa hai bước',
   'supervisor-final': 'Xác nhận cuối (final-confirmation) cho hồ sơ PM đã chấp nhận',
 }
 const CHECK_TEXT: Record<ReviewModalVariant, string> = {
@@ -56,7 +56,7 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
 
   const refs = [currentItem.before_ref, currentItem.after_ref, ...(currentItem.other_refs || [])].filter(Boolean) as NonNullable<CaseItem['before_ref']>[]
   const alreadyAccepted = variant === 'fast-track' && currentItem.be_state === 'Reviewed'
-  // BE bắt buộc lý do cho final-confirmation; review ACCEPT thì ghi chú là tùy chọn.
+  // BE bắt buộc lý do cho final-confirmation; chấp nhận hồ sơ thì ghi chú là tùy chọn.
   const noteRequired = variant !== 'normal'
   const canConfirm = checked && !busy && (!noteRequired || notes.trim().length > 0)
 
@@ -91,17 +91,16 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
         <div className="bg-[#F8F9FA] p-3 rounded-xl border border-slate-200 text-xs space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1 text-slate-600 font-medium">
             <span>Gói: <strong className="text-slate-900">{currentPackage?.code || NO_DATA}</strong></span>
-            <span>Hạng mục: <strong className="text-slate-900 font-mono">{currentItem.item_code}</strong></span>
+            <span>Hạng mục: <strong className="text-slate-900 font-mono">{currentItem.title}</strong></span>
           </div>
           <div className="pt-1 border-t border-slate-200/80 text-[11px] text-slate-600 space-y-0.5">
             <div>Trạng thái hiện tại (BE): <strong className="text-slate-900">{repairStateLabel(currentItem.be_state)}</strong></div>
             <div>
               Bản nộp hiện hành: <strong className="text-slate-900">#{currentItem.submission_revision ?? '—'}</strong>{' '}
-              <span className="font-mono text-[10px] text-slate-500">({currentItem.submission_id ? currentItem.submission_id.slice(0, 8).toUpperCase() : NO_DATA})</span>
             </div>
-            <div>Crew nộp lúc: <strong className="text-slate-900">{fmtTime(currentItem.submitted_at)}</strong> • Kết thúc thi công: <strong className="text-slate-900">{fmtTime(currentItem.construction_end)}</strong></div>
+            <div>Đội hiện trường nộp lúc: <strong className="text-slate-900">{fmtTime(currentItem.submitted_at)}</strong> • Kết thúc thi công: <strong className="text-slate-900">{fmtTime(currentItem.construction_end)}</strong></div>
             {currentItem.missing_reasons && currentItem.missing_reasons.length > 0 && (
-              <div className="text-amber-800">BE ghi nhận: {currentItem.missing_reasons.map(missingReasonText).join('; ')}</div>
+              <div className="text-amber-800">Cảnh báo lúc tiếp nhận: {currentItem.missing_reasons.map(missingReasonText).join('; ')}</div>
             )}
           </div>
         </div>

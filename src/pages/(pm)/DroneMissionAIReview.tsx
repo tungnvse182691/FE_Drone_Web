@@ -1,3 +1,6 @@
+import { useQuery } from '@tanstack/react-query'
+import { apiClient } from '../../api/client'
+import type { SurveyScope } from '../../api/services/surveyPlanningService'
 import React, { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -36,6 +39,7 @@ export const DroneMissionAIReview: React.FC = () => {
     setIsPlaying,
     currentFrame,
     setCurrentFrame,
+    detectionSeek,
     playbackSpeed,
     setPlaybackSpeed,
     totalFrames,
@@ -45,8 +49,6 @@ export const DroneMissionAIReview: React.FC = () => {
     statusFilter,
     setStatusFilter,
     selectedDetectionId,
-    toastMessage,
-    setToastMessage,
     showToast,
     detections,
     totalCount,
@@ -59,8 +61,6 @@ export const DroneMissionAIReview: React.FC = () => {
     setViewerMode,
     corridorMapContainerRef,
     isBaselineLocked,
-    isLockedSuccess,
-    lockedBaselineRange,
     handleSelectDetection,
     handleApproveDetection,
     handleRejectDetection,
@@ -76,6 +76,43 @@ export const DroneMissionAIReview: React.FC = () => {
     // Giữ detectionId (cùng run/dataset) trên URL để F5/điều hướng lại đúng phát hiện đang xem.
     onSelect: (detectionId) => setSearchParams((prev) => { const n = new URLSearchParams(prev); n.set('det', detectionId); return n }, { replace: true })
   })
+
+  const projectId = currentSurvey?.project_id
+  const authEpoch = useAuthStore(state => state.authEpoch)
+  const baseline = useQuery({
+    queryKey: ['ai-review-baseline', authEpoch, projectId, id, datasetId],
+    enabled: !!(projectId && id && datasetId && workId && jobId),
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const { data: dataset } = await apiClient.get<{ id: string; projectId: string; surveyTaskId: string; scope?: SurveyScope[] }>(`/datasets/${encodeURIComponent(datasetId)}`, { signal })
+      if (!projectId || dataset.id !== datasetId || dataset.projectId !== projectId || dataset.surveyTaskId !== id) throw new Error('Sai phạm vi bản nộp.')
+      if (!dataset.scope?.length || dataset.scope.some(scope => !scope.routeVersionId || !scope.segmentSetId || !scope.targetBand || !scope.segmentIds?.length || scope.segmentIds.some(segment => !segment))) return null
+      const sets = [...new Set(dataset.scope.map(scope => scope.segmentSetId))]
+      const rows = (await Promise.all(sets.map(async segmentSetId => {
+        const { data } = await apiClient.get<{ items: { routeVersionId: string; segmentSetId: string; segmentId: string; targetBand: string; datasetId: string }[]; nextCursor?: string }>(
+          `/projects/${projectId}/baseline-selections`, { params: { segmentSetId }, signal })
+        if (!Array.isArray(data?.items) || data.nextCursor || data.items.some(row => row.segmentSetId !== segmentSetId ||
+            !row.routeVersionId || !row.segmentId || !row.targetBand || !row.datasetId)) throw new Error('Nguồn mốc tham chiếu chưa đầy đủ.')
+        return data.items
+      }))).flat()
+      const key = (route: string, set: string, segment: string, band: string) => JSON.stringify([route, set, segment, band])
+      const scopeKeys = new Set(dataset.scope.flatMap(scope => scope.segmentIds.map(segment => key(scope.routeVersionId, scope.segmentSetId, segment, scope.targetBand))))
+      const chosen = new Map<string, string>()
+      for (const row of rows) {
+        const id = key(row.routeVersionId, row.segmentSetId, row.segmentId, row.targetBand)
+        if (!scopeKeys.has(id)) continue
+        if (chosen.has(id)) throw new Error('Nguồn trả nhiều mốc cho cùng phân đoạn và dải.')
+        chosen.set(id, row.datasetId)
+      }
+      return { total: scopeKeys.size, current: [...chosen.values()].filter(dataset => dataset === datasetId).length, selected: chosen.size }
+    },
+  })
+  const baselineLabel = !(projectId && id && datasetId && workId && jobId) ? undefined
+    : baseline.isError ? 'Không đọc được mốc tham chiếu.'
+      : baseline.isPending ? 'Đang đọc mốc tham chiếu…'
+        : !baseline.data ? 'Bản nộp chưa có thông tin phạm vi để đối chiếu mốc.'
+          : baseline.data.current > 0 ? baseline.data.current + '/' + baseline.data.total + ' phân đoạn và dải dùng bản nộp này làm mốc.'
+            : baseline.data.selected ? 'Mốc hiện có thuộc bản nộp khác.' : 'Chưa có mốc cho phạm vi bản nộp.'
 
   // Tải dữ liệu đợt bay từ Mock API Service
   useEffect(() => {
@@ -93,7 +130,7 @@ export const DroneMissionAIReview: React.FC = () => {
           setCurrentSurvey(survey || null)
         }
       } catch (err) {
-        if (isMounted) setSurveyError(err instanceof Error ? err.message : 'Không tải được nhiệm vụ từ BE.')
+        if (isMounted) setSurveyError('Không tải được nhiệm vụ khảo sát.')
       } finally {
         if (isMounted) {
           setIsLoadingSurvey(false)
@@ -209,37 +246,21 @@ export const DroneMissionAIReview: React.FC = () => {
         <div role="note" data-testid="ai-run-scope-banner" className="rg-alert bg-brand-surfaceAlt border-brand-border text-slate-700">
           <Icon name="smart_toy" size={16} className="text-brand-navy shrink-0" />
           <p className="flex-1 min-w-0 text-xs">
-            Đang xem kết quả của <strong>{workId ? 'work AI real' : 'lần chạy AI'}</strong> <span className="font-mono">{(workId || runId).slice(0, 8)}</span>
-            {datasetId ? <> trên <strong>bản nộp</strong> <span className="font-mono">{datasetId.slice(0, 8)}</span></> : null}.
-            {jobId ? `Job xử lý: ${jobId}.` : 'Đây không phải mã job xử lý.'}
+            {datasetId ? 'Kết quả nhận diện từ bản nộp khảo sát' : 'Kết quả nhận diện khảo sát'}{workId ? ' · AI thực' : ''}.
           </p>
           <button type="button" onClick={() => setSearchParams({}, { replace: true })} className="text-xs font-semibold underline cursor-pointer whitespace-nowrap">Xem tất cả lần chạy của nhiệm vụ</button>
         </div>
       )}
-      {detParam && !detectionsError && <div role="note" className="rg-alert rg-alert-warn">Đang đọc một phát hiện theo detectionId. BE FT95 chưa có API tải toàn bộ danh sách/phân trang theo job; số lượng bên dưới chỉ thuộc phát hiện đang mở.</div>}
-      {detectionsError && <div role="alert" className="rg-alert rg-alert-error"><p className="flex-1 min-w-0">Không tải được danh sách phát hiện AI: {detectionsError}</p></div>}
+      {detectionsError && <div role="alert" className="rg-alert rg-alert-error"><p className="flex-1 min-w-0">Không tải được danh sách phát hiện AI.</p></div>}
       {selectionError && <div role="alert" data-testid="ai-detection-not-found" className="rg-alert rg-alert-error"><p className="flex-1 min-w-0">{selectionError}</p></div>}
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-700 animate-in fade-in slide-in-from-bottom-2">
-          <Icon name="check_circle" size={18} className="text-emerald-400 shrink-0" />
-          <span className="text-xs font-medium">{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-white cursor-pointer ml-2">
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      )}
-
       {/* Breadcrumb, Topbar, Data Quality Assessment, AI Job Progress */}
       <MissionHeader
         basePath={basePath}
-        missionCode={currentSurvey?.code || '#MS-2026-0000'}
         missionTitle={currentSurvey?.title || 'Nhiệm vụ bay khảo sát trắc địa'}
         missionStatus={currentSurvey?.status}
         setCurrentFrame={setCurrentFrame}
         showToast={showToast}
-        isBaselineLocked={isBaselineLocked}
-        lockedBaselineRange={lockedBaselineRange}
+        baseline={baselineLabel}
         pendingCount={pendingCount}
         detailHref={currentSurvey?.task_ids?.[0] ? `${basePath}/surveys?surveyRecordId=${currentSurvey.task_ids[0]}&surveyRecordKind=TASK` : undefined}
         droneModel={currentSurvey?.drone_model}
@@ -264,6 +285,7 @@ export const DroneMissionAIReview: React.FC = () => {
           setIsAiOverlayVisible={setIsAiOverlayVisible}
           currentFrame={currentFrame}
           setCurrentFrame={setCurrentFrame}
+          detectionSeek={detectionSeek}
           totalFrames={totalFrames}
           setTotalFrames={setTotalFrames}
           isPlaying={isPlaying}

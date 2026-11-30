@@ -1,3 +1,4 @@
+import { warrantyStatus } from './warrantyStatus'
 import React, { useEffect, useState } from 'react'
 import { LegalHoldProject } from '../../../types/domain'
 import { describeRetentionReason } from './retentionReasonLabels'
@@ -112,7 +113,7 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
                 Chi Tiết Hồ Sơ &amp; Tình Trạng Lưu Trữ
               </h3>
               <p className="text-[11px] text-slate-500 font-mono">
-                {project.project_code} • {project.project_name}
+                {project.project_name}
               </p>
             </div>
           </div>
@@ -167,9 +168,7 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
               <div>
                 <span className="font-bold block">ĐANG TRONG THỜI HẠN LƯU TRỮ PHÁP LÝ</span>
                 <span className="text-[11px] text-slate-600">
-                  {project.is_warranty_expired
-                    ? `Đã hết hạn bảo hành ${project.years_since_warranty_end.toFixed(1)} năm (yêu cầu tối thiểu 5 năm).`
-                    : 'Công trình đang trong thời hạn bảo hành. Không được phép đề xuất hủy dữ liệu.'}
+                  {warrantyStatus(project.warranty_end_iso)}
                 </span>
               </div>
             </div>
@@ -219,23 +218,13 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
         <div className="p-5 space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
             <div>
-              <span className="text-slate-500 text-[11px] block">Mã dự án:</span>
-              <span className="font-mono font-semibold text-slate-800">{project.project_code}</span>
-            </div>
-            <div>
               <span className="text-slate-500 text-[11px] block">Thời hạn bảo hành:</span>
               <span className="font-semibold text-slate-800">{project.warranty_end_date}</span>
             </div>
             <div>
               <span className="text-slate-500 text-[11px] block">Tình trạng bảo hành:</span>
               <span className="font-semibold text-slate-800">
-                {project.is_warranty_expired ? 'Đã hết bảo hành' : 'Đang bảo hành'}
-              </span>
-            </div>
-            <div>
-              <span className="text-slate-500 text-[11px] block">Thời gian sau bảo hành:</span>
-              <span className="font-semibold text-brand-goldDark">
-                {project.years_since_warranty_end > 0 ? `${project.years_since_warranty_end.toFixed(1)} năm` : '0 năm'}
+                {warrantyStatus(project.warranty_end_iso)}
               </span>
             </div>
           </div>

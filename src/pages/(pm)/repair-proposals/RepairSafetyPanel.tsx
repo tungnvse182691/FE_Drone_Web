@@ -122,7 +122,7 @@ export const RepairSafetyPanel: React.FC<{ projectId: string; packageId: string;
   }
 
   return (
-    <PanelShell as="div" icon="health_and_safety" title="Biện pháp an toàn thi công" subtitle="PM giao biện pháp cho Crew đang thi công hạng mục Normal; nghĩa vụ an toàn tạm thời lấy từ API của hạng mục." className="mt-4" data-testid="repair-safety-panel">
+    <PanelShell as="div" icon="health_and_safety" title="Biện pháp an toàn thi công" subtitle="PM giao biện pháp cho đội hiện trường đang thi công hạng mục thông thường." className="mt-4" data-testid="repair-safety-panel">
       <div className="rg-grid">
         <Field label="Hạng mục giao biện pháp an toàn">
           <select aria-label="Hạng mục giao biện pháp an toàn" value={itemId} disabled={busy} onChange={(e) => { setItemId(e.target.value); setError(''); setMessage(''); setAddError(''); void load(e.target.value) }} className={cls}>
@@ -138,8 +138,8 @@ export const RepairSafetyPanel: React.FC<{ projectId: string; packageId: string;
                 {obligations.map((s) => (<option key={s.safetyObligationId} value={s.safetyObligationId}>#{short(s.safetyObligationId)} · lý trình {s.scope.fromMeters}–{s.scope.toMeters} m · lệch {s.scope.offsetFromMeters}–{s.scope.offsetToMeters} m · {s.mandatory ? 'bắt buộc' : 'không bắt buộc'}</option>))}
               </select>
             </Field>
-            <Field label="Crew phụ trách biện pháp an toàn" hint="Theo binding hiện hành của hạng mục; không chọn Crew khác.">
-              <input aria-label="Crew phụ trách biện pháp an toàn" readOnly disabled value={crew.status === 'ready' ? crew.data!.name : crew.status === 'loading' ? 'Đang xác định Crew…' : 'Chưa xác định được Crew'} className={cls} />
+            <Field label="Đội hiện trường phụ trách biện pháp an toàn" hint="Đội hiện trường lấy từ nhiệm vụ đang được giao của hạng mục.">
+              <input aria-label="Đội hiện trường phụ trách biện pháp an toàn" readOnly disabled value={crew.status === 'ready' ? crew.data!.name : crew.status === 'loading' ? 'Đang xác định đội hiện trường…' : 'Chưa xác định được đội hiện trường'} className={cls} />
             </Field>
             <Field label="Lịch kiểm tra an toàn"><textarea aria-label="Lịch kiểm tra an toàn" rows={2} disabled={busy} value={schedule} onChange={(e) => setSchedule(e.target.value)} placeholder="Lịch kiểm tra" className={cls} /></Field>
             <Field label="Điều kiện thay thế"><textarea aria-label="Điều kiện thay thế" rows={2} disabled={busy} value={replacement} onChange={(e) => setReplacement(e.target.value)} placeholder="Điều kiện thay thế biện pháp" className={cls} /></Field>

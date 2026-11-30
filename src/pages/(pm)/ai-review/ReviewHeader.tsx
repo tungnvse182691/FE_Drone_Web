@@ -59,7 +59,7 @@ export const ReviewHeader: React.FC<ReviewHeaderProps> = ({
           <p className="text-xs text-slate-500 mt-1">
             {isSupervisor
               ? 'Theo dõi luồng khiếm khuyết từ Drone AI và phản ánh hiện trường phục vụ kiểm soát chất lượng'
-              : 'Sàng lọc khiếm khuyết từ Drone AI và phản ánh hiện trường theo quy chuẩn TCVN'}
+              : 'Tiếp nhận và xử lý hồ sơ từ phản ánh của người dân'}
           </p>
         </div>
 

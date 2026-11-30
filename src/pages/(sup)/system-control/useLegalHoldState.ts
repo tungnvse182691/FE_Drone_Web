@@ -10,6 +10,7 @@ export function useLegalHoldState(
 ) {
   const [legalHoldProjects, setLegalHoldProjects] = useState<LegalHoldProject[]>([])
   const [isLoading, setIsLoading] = useState<boolean>(true)
+  const [readError, setReadError] = useState('')
   const writeGuard = useSubmitGuard()
 
   // Modal xem chi tiết dự án & quyết định phong tỏa pháp lý
@@ -20,9 +21,10 @@ export function useLegalHoldState(
   const reloadData = async () => {
     try {
       setIsLoading(true)
+      setReadError('')
       setLegalHoldProjects(await retentionService.getRetentionProjects())
-    } catch {
-      triggerNotice('Không thể tải dữ liệu lưu trữ hồ sơ.')
+    } catch (error: any) {
+      setReadError(error?.response?.status === 403 ? 'Không có quyền xem dữ liệu lưu trữ hồ sơ.' : 'Không tải được dữ liệu lưu trữ hồ sơ.')
     } finally {
       setIsLoading(false)
     }
@@ -87,6 +89,8 @@ export function useLegalHoldState(
     legalHoldProjects,
     setLegalHoldProjects,
     isLoading,
+    readError,
+    reloadData,
     activeLegalHoldProject,
     selectedProjectForDetail,
     setSelectedProjectForDetail,

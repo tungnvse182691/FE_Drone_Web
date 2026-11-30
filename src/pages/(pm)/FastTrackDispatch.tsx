@@ -2,7 +2,6 @@ import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
-import { Icon } from '../../components/ui/Icon'
 
 import { PolicySection } from './fast-track/PolicySection'
 import { DispatchSection } from './fast-track/DispatchSection'
@@ -14,6 +13,7 @@ import { useFastTrackState } from './fast-track/useFastTrackState'
 export const FastTrackDispatch: React.FC = () => {
   const navigate = useNavigate()
   const { user } = useAuthStore()
+  const authEpoch = useAuthStore(state => state.authEpoch)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
 
@@ -22,8 +22,6 @@ export const FastTrackDispatch: React.FC = () => {
     projects,
     selectedProjectId,
     handleProjectChange,
-    toastMessage,
-    setToastMessage,
     showToast,
     // Policy states
     policyEditor, handleReadHistory,
@@ -51,9 +49,7 @@ export const FastTrackDispatch: React.FC = () => {
     handleActivateDraft,
     // Dispatch states
     crewTeams,
-    defects,
     selectedDefectIds,
-    setSelectedDefectIds,
     crewFilter,
     setCrewFilter,
     statusFilter,
@@ -68,11 +64,9 @@ export const FastTrackDispatch: React.FC = () => {
     setDetailDefect,
     filteredDefects,
     selectedItems,
-    hasViolationItem,
-    handleToggleSelect,
-    handleSelectAll,
-    handleRemoveViolationItems,
-    handleAssignCrew,
+    dispatchPolicies,
+    openDispatch,
+    openTask,
     handleExecuteDispatch,
     coverageError,
     isSubmittingCoverage
@@ -80,25 +74,6 @@ export const FastTrackDispatch: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Toast Notification (z-[9999] để luôn nổi trên tất cả các Modal) */}
-      {toastMessage && (
-        <div className={`fixed bottom-6 right-6 z-[9999] px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border animate-in slide-in-from-bottom-5 ${
-          toastMessage.toLowerCase().includes('lỗi')
-            ? 'bg-red-950 text-white border-red-800'
-            : 'bg-slate-900 text-white border-slate-700'
-        }`}>
-          <Icon
-            name={toastMessage.toLowerCase().includes('lỗi') ? 'error' : 'check_circle'}
-            size={20}
-            className={toastMessage.toLowerCase().includes('lỗi') ? 'text-red-400 shrink-0' : 'text-emerald-400 shrink-0'}
-          />
-          <span className="text-xs font-medium max-w-md break-words">{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-white cursor-pointer ml-1">
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      )}
-
       {/* 1. BREADCRUMB & HEADER SECTION */}
       <FastTrackHeader
         basePath={basePath}
@@ -111,10 +86,10 @@ export const FastTrackDispatch: React.FC = () => {
         }}
       />
 
-      {selectedProjectId && <div className="flex flex-wrap gap-2 text-xs"><button type="button" onClick={()=>navigate(`${basePath}/projects/${selectedProjectId}`)} className="border border-slate-200 bg-white rounded-lg px-3 py-2">Dự án · Nhân sự · Tài liệu/Bảo hành</button><button type="button" onClick={()=>navigate(`${basePath}/field-tasks?projectId=${encodeURIComponent(selectedProjectId)}`)} className="border border-slate-200 bg-white rounded-lg px-3 py-2">Nhiệm vụ nguồn hiện trường</button><button type="button" onClick={()=>navigate(`${basePath}/${isSupervisor?'cases':'ai-inbox'}?projectId=${encodeURIComponent(selectedProjectId)}`)} className="border border-slate-200 bg-white rounded-lg px-3 py-2">Phản ánh &amp; ghi nhận khiếm khuyết</button></div>}
       {(projectError || policyError || coverageError || dispatchError) && <p role="alert" className="text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl p-3">{[projectError,policyError,coverageError,dispatchError].filter(Boolean).join(' · ')}</p>}
       {/* 2. SECTION A: QUY CHUẨN CHÍNH SÁCH XỬ LÝ NHANH ÁP DỤNG & ĐỘ PHỦ TUYẾN (API-175, API-176) */}
       <PolicySection
+        key={`${authEpoch}:${selectedProjectId}`}
         projectId={selectedProjectId}
         onSelectCoverageScope={selectCoverageScope}
         onReadPolicy={handleReadHistory}
@@ -136,28 +111,19 @@ export const FastTrackDispatch: React.FC = () => {
         selectedProjectId={selectedProjectId}
         onProjectChange={handleProjectChange}
         crews={crewTeams}
-        defects={defects}
         filteredDefects={filteredDefects}
-        selectedDefectIds={selectedDefectIds}
         crewFilter={crewFilter}
         statusFilter={statusFilter}
-        currentPolicy={currentPolicy}
-        hasViolationItem={hasViolationItem}
-        selectedItems={selectedItems}
+        dispatchPolicies={dispatchPolicies}
+        policyError={policyError}
         setCrewFilter={setCrewFilter}
         setStatusFilter={setStatusFilter}
-        handleSelectAll={handleSelectAll}
-        handleToggleSelect={handleToggleSelect}
-        handleAssignCrew={handleAssignCrew}
         setDetailDefect={setDetailDefect}
-        setSelectedDefectIds={setSelectedDefectIds}
-        showToast={showToast}
-        onRemoveViolationItems={handleRemoveViolationItems}
-        onNavigateProposals={() => {
-          showToast('⚡ Chuyển sang trang Gói sửa chữa để gom đợt thi công trình Giám sát duyệt!')
-          navigate(`${basePath}/proposals`)
+        onOpenPolicy={() => setIsPolicyModalOpen(true)}
+        onOpenDispatch={openDispatch}
+        onOpenTask={row => {
+          void openTask(row, (projectId, taskId) => navigate(`${basePath}/field-tasks?${new URLSearchParams({projectId, highlightCode: taskId})}`))
         }}
-        onOpenDispatchModal={() => setIsDispatchModalOpen(true)}
         isSupervisor={isSupervisor}
       />
 

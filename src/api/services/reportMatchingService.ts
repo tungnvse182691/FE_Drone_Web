@@ -8,6 +8,21 @@ export interface MatchingLocationView { reportId: string; sourceVersion: string;
 export interface MatchingConfirmInput { sourceVersion: string; geometryVersion: string; evidenceId: string | null; segmentIds: string[]; reason: string }
 interface PendingMatching { key: string; body: MatchingConfirmInput; fingerprint: string; receipt?: MatchingLocationView; rejected?: boolean }
 
+interface PossibleReportMatch {
+  caseId: string
+  reportId: string
+  evidenceId: string
+  submittedAt: string | null
+  distanceMeters: number | null
+  timeDeltaSeconds: number | null
+}
+interface PossibleReportMatchPage {
+  source: { caseId: string; reportId: string; evidenceId: string }
+  locationStatus: 'GPS_AVAILABLE' | 'GPS_MISSING'
+  items: PossibleReportMatch[]
+  nextCursor: string | null
+}
+
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 const root = (p: string, r: string) => `/projects/${p}/reports/${r}/matching-location`
 const journal = (p: string, r: string) => `rg_report_matching_${useAuthStore.getState().user?.id}_${p}_${r}`
@@ -25,6 +40,18 @@ export function matchingError(e: any): string {
 }
 
 export const reportMatchingService = {
+  async possibleMatches(projectId: string, caseId: string, reportId: string, evidenceId: string, cursor: string | null, signal: AbortSignal) {
+    const { data } = await apiClient.get<PossibleReportMatchPage>(`/projects/${projectId}/reports/${reportId}/possible-matches`, {
+      params: { evidenceId, limit: 20, cursor: cursor ?? undefined }, signal,
+    })
+    if (data?.source?.caseId !== caseId || data.source.reportId !== reportId || data.source.evidenceId !== evidenceId ||
+        !['GPS_AVAILABLE', 'GPS_MISSING'].includes(data.locationStatus) || !Array.isArray(data.items) ||
+        data.items.some(item => !item?.caseId || !item.reportId || !item.evidenceId) ||
+        data.nextCursor !== null && (typeof data.nextCursor !== 'string' || !data.nextCursor)) {
+      throw new Error('Không xác minh được kết quả đối chiếu cho ảnh đang chọn.')
+    }
+    return data
+  },
   async read(projectId: string, reportId: string, signal?: AbortSignal): Promise<MatchingLocationView> {
     const { data } = await apiClient.get<MatchingLocationView>(root(projectId, reportId), { signal })
     if (data?.reportId !== reportId || !Array.isArray(data.evidence) || !data.status) throw new Error('Xác nhận vị trí Report sai contract; không coi là rỗng.')

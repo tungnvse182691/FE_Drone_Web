@@ -14,7 +14,7 @@ const CONTENT_TIMEOUT_MS = 180000
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export interface SourceVideoRef { fileId: string; checksumSha256?: string; sizeBytes?: number; mediaType?: string; purpose?: string }
-export interface SourceVideoLoaded { url: string; sizeBytes: number; mediaType: string; checksumVerified: boolean; release: () => void }
+export interface SourceVideoLoaded { url: string; sizeBytes: number; mediaType: string; checksumVerified: boolean; release: () => void; fileName?: string }
 export type SourceVideoProgress = (loaded: number, total: number | null) => void
 
 /** Lỗi đã phân loại để UI báo đúng nguyên nhân (không gộp thành "lỗi chung"). */
@@ -70,7 +70,15 @@ async function openStream(ref: SourceVideoRef, signal: AbortSignal): Promise<Sou
     if (stale()) throw new SourceVideoError('aborted', 'Phiên đã thay đổi; bỏ kết quả.')
     if (!probe.ok) { const body = await probe.blob().catch(() => null); throw await classify({ response: { status: probe.status, data: body } }) }
     void probe.body?.cancel()
-    return { url, sizeBytes: meta.sizeBytes ?? 0, mediaType, checksumVerified: false, release: () => {} }
+    const disposition = probe.headers.get('Content-Disposition') || ''
+    const encoded = /(?:^|;)\s*filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
+    const plain = /(?:^|;)\s*filename\s*=\s*(?:"([^"]+)"|([^;]+))/i.exec(disposition)
+    let fileName = (plain?.[1] ?? plain?.[2])?.trim()
+    if (encoded) {
+      try { fileName = decodeURIComponent(encoded.trim()) } catch { /* Giữ tên thay thế từ header. */ }
+    }
+    if (!fileName || fileName.toLowerCase().startsWith(ref.fileId.toLowerCase()) || /[\\/\u0000-\u001f]/.test(fileName)) fileName = undefined
+    return { url, sizeBytes: meta.sizeBytes ?? 0, mediaType, checksumVerified: false, release: () => {}, fileName }
   } catch (e) {
     throw await classify(e)
   }

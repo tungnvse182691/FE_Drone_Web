@@ -4,7 +4,7 @@ import { personnelService } from '../../../api/services/personnelService'
 import { projectService } from '../../../api/services/projectService'
 
 /** Share the permitted member directory across FastTrack cards and policy history. */
-export function useFastTrackPeople(projectIds: string[]) {
+export function useFastTrackPeople(projectIds: string[], { projectOnly = false } = {}) {
   const epoch = useAuthStore(s => s.authEpoch), user = useAuthStore(s => s.user)
   const projects = [...new Set(projectIds.filter(Boolean))].sort()
   const queries = useQueries({ queries: projects.map(projectId => ({
@@ -17,14 +17,15 @@ export function useFastTrackPeople(projectIds: string[]) {
   const directory = useQuery({
     queryKey: ['fasttrack-user-names', epoch, user?.id, user?.role],
     queryFn: () => personnelService.fetchStaffDirectory(),
-    enabled: !!projects.length && user?.role === 'SUPERVISOR',
+    enabled: !projectOnly && !!projects.length && user?.role === 'SUPERVISOR',
     staleTime: 30_000,
     retry: false,
   })
   const name = (projectId: string, userId?: string) => {
+    if (!userId) return undefined
     const members = queries[projects.indexOf(projectId)]?.data || []
-    const rows = [...members, ...(user?.role === 'SUPERVISOR' ? directory.data || [] : [])]
-    const names = [...new Set(rows.filter(m => m.userId === userId).map(m => String(m.displayName || '').trim()).filter(n => n && !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(n)))]
+    const rows = [...members, ...(!projectOnly && user?.role === 'SUPERVISOR' ? directory.data || [] : [])]
+    const names = [...new Set(rows.filter(m => m.userId === userId).map(m => String(m.displayName || '')).filter(n => n.trim()))]
     return names.length === 1 ? names[0] : undefined
   }
   const status = (projectId: string) => {

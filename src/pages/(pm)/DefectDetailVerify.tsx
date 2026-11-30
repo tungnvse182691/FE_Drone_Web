@@ -11,6 +11,7 @@ import {
   CandidateMatchItemDto,
   formatDefectTypeLabel
 } from '../../api/services/surveyService'
+import { apiClient } from '../../api/client'
 import { projectService } from '../../api/services/projectService'
 import { aiApiErrorText } from '../../api/services/aiRunDetailService'
 import { triageService } from '../../api/services/triageService'
@@ -183,6 +184,9 @@ export const DefectDetailVerify: React.FC = () => {
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
   const fallbackReturnUrl = isSupervisor ? '/sup/ai-inbox' : '/pm/ai-inbox'
+  const detailParams = new URLSearchParams(location.search)
+  const detailDatasetId = detailParams.get('dataset') || ''
+  const detailProjectId = detailParams.get('project') || ''
   const returnUrl = (location.state as any)?.from || fallbackReturnUrl
 
   const [isLoading, setIsLoading] = useState<boolean>(true)
@@ -216,7 +220,20 @@ export const DefectDetailVerify: React.FC = () => {
   const loadBackendData = useCallback(async (silent: boolean = false) => {
     if (!silent) setIsLoading(true)
     setApiError(null)
+    setAllDetections([]); setAllDefects([])
     try {
+      if (detailDatasetId || detailProjectId) {
+        let projectId = detailProjectId
+        if (detailDatasetId) {
+          const { data: dataset } = await apiClient.get<{ id: string; projectId: string }>(`/datasets/${detailDatasetId}`)
+          if (dataset.id !== detailDatasetId || !dataset.projectId || (projectId && projectId !== dataset.projectId)) throw new Error('Bộ dữ liệu không khớp dự án đang chọn.')
+          projectId = dataset.projectId
+        }
+        if (!id) throw new Error('Thiếu ID ứng viên AI cần đọc.')
+        const item = await surveyService.getDetectionDetail(projectId, id)
+        setAllDetections([{ item, projectId, projectName: '' }])
+        return
+      }
       let projects = projectService.getProjects()
       if (!projects || projects.length === 0) {
         projects = await projectService.fetchProjects()
@@ -317,16 +334,11 @@ export const DefectDetailVerify: React.FC = () => {
       setAllDetections(detEntries)
       setAllDefects(defEntries)
     } catch (err: any) {
-      const msg =
-        err?.response?.data?.message ||
-        err?.response?.data?.detail ||
-        err?.message ||
-        'Không thể tải dữ liệu khiếm khuyết từ CSDL Backend.'
-      setApiError(msg)
+      setApiError(aiApiErrorText(err, 'Không tải được chi tiết từ máy chủ'))
     } finally {
       setIsLoading(false)
     }
-  }, [id, isSupervisor, user])
+  }, [id, isSupervisor, user, detailDatasetId, detailProjectId])
 
   useEffect(() => {
     loadBackendData()
@@ -713,10 +725,10 @@ export const DefectDetailVerify: React.FC = () => {
         </div>
         <div className="space-y-1">
           <h2 className="text-base font-bold text-slate-900">
-            Không có dữ liệu khiếm khuyết trong CSDL
+            {apiError ? 'Không tải được hồ sơ thẩm định' : 'Không có dữ liệu khiếm khuyết trong CSDL'}
           </h2>
           <p className="text-xs text-slate-600 max-w-md mx-auto">
-            {`Không tìm thấy phát hiện AI hoặc Defect có ID "${id || ''}" trong CSDL Backend. Không hiển thị bản ghi khác thay thế.`}{apiError ? ` ${apiError}` : ''}
+            {apiError || `Không tìm thấy phát hiện AI hoặc Defect có ID "${id || ''}" trong dữ liệu đã đọc. Không hiển thị bản ghi khác thay thế.`}
           </p>
         </div>
         <button

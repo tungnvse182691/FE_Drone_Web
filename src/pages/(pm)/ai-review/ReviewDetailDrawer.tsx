@@ -108,7 +108,7 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
             />
 
             <DrawerReportDetails key={selectedCase.id} caseId={selectedCase.id} caseStatus={selectedCase.case_status} onSplit={isSupervisor ? undefined : async reportId => { await onUnlinkReport(reportId) }} />
-            <ReportRoutingPanel key={selectedCase.id} caseId={selectedCase.id} caseVersion={selectedCase.etag || selectedCase.version} caseStatus={selectedCase.case_status} onCaseChanged={onCaseChanged} onNotify={onDefectRecorded} />
+            <ReportRoutingPanel key={selectedCase.id} caseId={selectedCase.id} caseVersion={selectedCase.etag || selectedCase.version} caseStatus={selectedCase.case_status} routingDisposition={selectedCase.routingDisposition} onCaseChanged={onCaseChanged} onNotify={onDefectRecorded} />
             <DrawerMediaViewer
               sourceLabel={sourceLabel}
               selectedCase={selectedCase}

@@ -1,8 +1,10 @@
-import React from 'react'
-import { CaseItem } from './types'
+import React, { useState } from 'react'
+import { CaseItem, PhotoRef } from './types'
 import { BeforeViewer } from './BeforeViewer'
 import { AfterViewer } from './AfterViewer'
 import { EvidencePhoto } from './EvidencePhoto'
+import { NO_DATA } from './acceptanceLabels'
+import { FieldRepairProjection, fieldPhotoGps, groupSubmissionPhotos, photoLabels } from '../../(pm)/field-tasks/FieldSubmissionBlock'
 
 export interface ComparisonViewerProps {
   currentItem: CaseItem
@@ -21,6 +23,24 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
   setSliderPosition,
   isPMView: _isPMView
 }) => {
+  const [chosen, setChosen] = useState<{ submission?: string | null; before?: string; after?: string }>({})
+  const refs = [currentItem.before_ref, currentItem.after_ref, ...(currentItem.other_refs || [])]
+    .filter((ref): ref is PhotoRef => ref?.source === 'SUBMISSION')
+  const groups = groupSubmissionPhotos(refs)
+  const before = groups.find(group => group.role === 'BEFORE')?.files ?? []
+  const after = groups.find(group => group.role === 'AFTER')?.files ?? []
+  const selected = chosen.submission === currentItem.submission_id ? chosen : {}
+  const beforeRef = before.find(ref => ref.fileId === selected.before) ?? before[0] ?? null
+  const afterRef = after.find(ref => ref.fileId === selected.after) ?? after[0] ?? null
+  const displayItem = {
+    ...currentItem,
+    before_ref: beforeRef,
+    before_gps: fieldPhotoGps(beforeRef?.coordinates),
+    after_ref: afterRef,
+    after_gps: fieldPhotoGps(afterRef?.coordinates),
+  }
+  const canCompare = before.length > 0 && after.length > 0
+  const displayedMode = canCompare ? viewMode : 'side'
   return (
     <section className="bg-white rounded-xl p-5 border border-slate-200 shadow-2xs space-y-4">
       {/* Section Toolbar */}
@@ -30,13 +50,10 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
             <span className="material-symbols-outlined text-[20px] text-[#C9A227]">photo_camera</span>
             <span>Hình ảnh đối chứng trước và sau thi công</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Đối chiếu hiện trạng mặt đường hư hỏng ban đầu và chất lượng thực tế sau khi hoàn thành sửa chữa.
-          </p>
         </div>
 
         {/* Chế độ xem: Song song hoặc Vuốt trượt */}
-        <div className="inline-flex items-center p-0.5 rounded-lg bg-[#F8F9FA] border border-slate-200 gap-1 self-start sm:self-auto">
+        {canCompare && <div className="inline-flex items-center p-0.5 rounded-lg bg-[#F8F9FA] border border-slate-200 gap-1 self-start sm:self-auto">
           <button
             onClick={() => setViewMode('side')}
             type="button"
@@ -62,24 +79,33 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
             <span className="material-symbols-outlined text-[15px] text-[#C9A227]">tune</span>
             <span>Vuốt trượt</span>
           </button>
-        </div>
+        </div>}
       </div>
 
+      {currentItem.submission_id && <div className="text-xs">
+        {currentItem.chainage !== NO_DATA && <p>Lý trình quan sát · {currentItem.chainage}</p>}
+        <FieldRepairProjection submission={{ id: currentItem.submission_id, currentRepair: currentItem.current_repair }} />
+      </div>}
       {/* CHẾ ĐỘ 1: XEM SONG SONG */}
-      {viewMode === 'side' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <BeforeViewer currentItem={currentItem} />
-          <AfterViewer currentItem={currentItem} />
+      {displayedMode === 'side' && (
+        <div className={canCompare ? 'grid grid-cols-1 lg:grid-cols-2 gap-5' : 'space-y-3'}>
+          {!!before.length && <BeforeViewer currentItem={displayItem} />}
+          {!!after.length && <AfterViewer currentItem={displayItem} />}
+          {!after.length && currentItem.after_photo_required && <p className="text-xs text-slate-500">Bản nộp thiếu ảnh sau sửa chữa.</p>}
+          {!refs.length && !currentItem.after_photo_required && <p className="text-xs text-slate-500">
+            {currentItem.load_notes?.some(note => note.startsWith('Không đọc được bản nộp') || note.startsWith('Không đọc được nhiệm vụ'))
+              ? 'Không đọc được hồ sơ ảnh. Xem chi tiết lỗi tải bản nộp bên dưới.' : 'Chưa có ảnh trong bản nộp hiện hành.'}
+          </p>}
         </div>
       )}
 
       {/* CHẾ ĐỘ 2: VUỐT TRƯỢT SO SÁNH */}
-      {viewMode === 'slider' && (
+      {displayedMode === 'slider' && (
         <div className="space-y-3">
           <div className="relative w-full h-[min(70vh,640px)] min-h-[320px] rounded-xl overflow-hidden shadow-xs select-none bg-slate-900 border border-slate-200">
             {/* Ảnh sau sửa (Lớp nền) */}
             <div className="absolute inset-0">
-              <EvidencePhoto projectId={currentItem.project_id} photo={currentItem.after_ref} alt="Sau khi hoàn thành sửa chữa" emptyText="Chưa có ảnh sau" zoomable={false} fit="contain" />
+              <EvidencePhoto projectId={currentItem.project_id} photo={displayItem.after_ref} alt="Sau khi hoàn thành sửa chữa" emptyText="Chưa có ảnh sau" zoomable={false} fit="contain" />
             </div>
 
             {/* Ảnh trước sửa (Lớp phủ được cắt theo sliderPosition) */}
@@ -88,7 +114,7 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
               style={{ clipPath: `polygon(0 0, ${sliderPosition}% 0, ${sliderPosition}% 100%, 0 100%)` }}
             >
               <div className="absolute inset-0">
-                <EvidencePhoto projectId={currentItem.project_id} photo={currentItem.before_ref} alt="Trước khi sửa chữa" emptyText="Chưa có ảnh trước" zoomable={false} fit="contain" />
+                <EvidencePhoto projectId={currentItem.project_id} photo={displayItem.before_ref} alt="Trước khi sửa chữa" emptyText="Chưa có ảnh trước" zoomable={false} fit="contain" />
               </div>
               {/* Nhãn TRƯỚC SỬA */}
               <div className="absolute top-3 left-3 bg-rose-600/90 text-white font-medium text-xs px-2.5 py-1 rounded-md shadow-xs backdrop-blur-xs flex items-center gap-1.5">
@@ -99,7 +125,7 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
 
             {/* Nhãn SAU SỬA */}
             <div className="absolute top-3 right-3 bg-emerald-600/90 text-white font-medium text-xs px-2.5 py-1 rounded-md shadow-xs backdrop-blur-xs flex items-center gap-1.5">
-              <span>Ảnh sau (Crew kết thúc thi công)</span>
+              <span>Ảnh sau sửa chữa</span>
             </div>
 
             {/* Vạch chia Slider */}
@@ -130,22 +156,35 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
           </div>
         </div>
       )}
-      {/* Ảnh liên quan khác trong bản nộp hiện hành (nếu có) */}
-      {currentItem.other_refs && currentItem.other_refs.length > 0 && (
-        <div className="pt-3 border-t border-slate-100 space-y-2">
-          <span className="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Ảnh liên quan trong bản nộp ({currentItem.other_refs.length})</span>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {currentItem.other_refs.map((r) => (
-              <div key={r.fileId} className="space-y-1">
-                <div className="h-24 rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
-                  <EvidencePhoto projectId={currentItem.project_id} photo={r} alt={`Ảnh ${r.purpose}`} />
+      {(['before', 'after'] as const).map(role => {
+        const images = role === 'before' ? before : after
+        const label = role === 'before' ? photoLabels.BEFORE : photoLabels.AFTER
+        if (images.length < 2) return null
+        return <label key={role} className="block text-xs text-slate-700">
+          {label}
+          <select aria-label={label} className="rg-field block mt-1"
+            value={role === 'before' ? displayItem.before_ref?.fileId : displayItem.after_ref?.fileId}
+            onChange={event => setChosen({ ...selected, submission: currentItem.submission_id, [role]: event.target.value })}>
+            {images.map((ref, index) => <option key={ref.fileId} value={ref.fileId}>{label} {index + 1}</option>)}
+          </select>
+        </label>
+      })}
+      {groups.filter(group => group.role === 'MEASUREMENT' || group.role === 'UNKNOWN').map(({ role, label, files }) => (
+        <section key={role} aria-label={label} data-evidence-purpose={role} className="pt-3 border-t border-slate-100 space-y-2">
+          <h3 className="text-xs font-semibold text-slate-600">{label} ({files.length})</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {files.map(ref => {
+              const gps = fieldPhotoGps(ref.coordinates)
+              return <div key={ref.fileId} className="space-y-1">
+                <div className="h-48 rounded-lg overflow-hidden border border-slate-200 bg-slate-900">
+                  <EvidencePhoto projectId={currentItem.project_id} photo={ref} alt={label} fit="contain" />
                 </div>
-                <span className="text-[10px] text-slate-500 block">{r.purpose || 'Ảnh'}</span>
+                {gps !== 'Chưa có tọa độ' && <p className="text-xs text-slate-600">Tọa độ GPS · {gps}</p>}
               </div>
-            ))}
+            })}
           </div>
-        </div>
-      )}
+        </section>
+      ))}
     </section>
   )
 }

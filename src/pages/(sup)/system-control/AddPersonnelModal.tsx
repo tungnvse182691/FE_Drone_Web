@@ -171,7 +171,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleAddPersonnelSubmit} className="p-6 overflow-y-auto space-y-3.5 text-xs">
+        <form onSubmit={handleAddPersonnelSubmit} className="min-h-0 min-w-0 flex-1 flex flex-col text-xs"><div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-3.5 text-xs">
           {(blockedReason || assignmentMessage)&&<p role={blockedReason?'alert':'status'} className="text-slate-600">{blockedReason || assignmentMessage}</p>}
           <fieldset disabled={addPersonnelTab === 'NEW' ? invitationBusy : !!blockedReason || assignmentBusy || assignmentPending} className="border-0 p-0 m-0 min-w-0 space-y-3.5">
           {addPersonnelTab === 'NEW' ? (
@@ -351,7 +351,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                     .filter((u) => u.role === RoleCode.PROJECT_MANAGER && u.status === 'ACTIVE' && u.id !== (currentPrimaryPmId || selectedTargetProject?.pm_user_id))
                     .map((u) => (
                       <option key={u.id} value={u.id}>
-                        {u.full_name} (PM)
+                        {u.full_name}
                       </option>
                     ))}
                 </select>
@@ -439,7 +439,8 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
 
           </fieldset>
           {addPersonnelTab==='ASSIGN'&&assignmentBlockedReason&&!assignmentDateError&&!assignmentReasonError&&<p role="alert" className="text-xs text-rose-700">{assignmentBlockedReason}</p>}
-          <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
+          </div>
+          <div className="shrink-0 px-6 py-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100">
             <button
               type="button"
               onClick={onCancel || (() => setShowAddPersonnelModal(false))}

@@ -40,7 +40,7 @@ export const SafetyResolutionPanel: React.FC<{ projects: ProjectChoice[]; initia
   if (!isPm) return null
   const row = rows.find((r) => r.obligationId === picked)
   return (
-    <PanelShell icon="health_and_safety" title="Kết thúc biện pháp an toàn tạm thời (PM)" subtitle="Biện pháp thuộc trách nhiệm an toàn của dự án đang xem, lấy từ vòng đời (lifecycle) của dự án." data-testid="safety-resolution-panel">
+    <PanelShell icon="health_and_safety" title="Kết thúc biện pháp an toàn tạm thời (PM)" data-testid="safety-resolution-panel">
       {select}
       {state === 'loading' && <Loading>Đang đọc vòng đời dự án…</Loading>}
       {state === 'error' && <div className="rg-alert rg-alert-error"><p role="alert" className="min-w-0 break-words">Không đọc được vòng đời dự án: {error}</p><PanelButton onClick={() => { void load() }}>Thử lại</PanelButton></div>}
@@ -48,7 +48,7 @@ export const SafetyResolutionPanel: React.FC<{ projects: ProjectChoice[]; initia
       {state === 'ready' && rows.length > 0 && (
         <select aria-label="Biện pháp an toàn cần kết thúc" className="rg-field w-full" value={picked} onChange={(e) => setPicked(e.target.value)}>
           <option value="">Chọn biện pháp an toàn</option>
-          {rows.map((r) => <option key={r.obligationId} value={r.obligationId}>Biện pháp #{short(r.safetyContext.measureId)} · gói {short(r.safetyContext.packageId)} · hạng mục {short(r.safetyContext.itemId)}{r.originProjectId && r.originProjectId !== projectId ? ` · nguồn dự án ${short(r.originProjectId)}` : ''}</option>)}
+          {rows.map((r) => <option key={r.obligationId} value={r.obligationId}>Biện pháp #{short(r.safetyContext.measureId)} · hạng mục {short(r.safetyContext.itemId)}{r.originProjectId && r.originProjectId !== projectId ? ` · nguồn dự án ${short(r.originProjectId)}` : ''}</option>)}
         </select>
       )}
       {row && <SafetyResolveForm key={row.safetyContext.measureId} projectId={projectId} packageId={row.safetyContext.packageId} itemId={row.safetyContext.itemId} measureId={row.safetyContext.measureId} />}

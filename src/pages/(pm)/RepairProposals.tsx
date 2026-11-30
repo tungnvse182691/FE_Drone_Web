@@ -1,5 +1,4 @@
 import React from 'react'
-import { Icon } from '../../components/ui/Icon'
 import { ProposalHeader } from './repair-proposals/ProposalHeader'
 import { ProposalStats } from './repair-proposals/ProposalStats'
 import { ProposalTable } from './repair-proposals/ProposalTable'
@@ -34,8 +33,6 @@ export const RepairProposals: React.FC = () => {
     handleTabChange,
     isPDFPreviewModalOpen,
     setIsPDFPreviewModalOpen,
-    toastMessage,
-    setToastMessage,
     currentPage,
     setCurrentPage,
     pageSize,
@@ -86,17 +83,6 @@ export const RepairProposals: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-700 animate-in fade-in slide-in-from-bottom-5">
-          <Icon name="check_circle" size={18} className="text-emerald-400 shrink-0" />
-          <span className="text-xs font-medium">{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-white cursor-pointer ml-2">
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      )}
-
       {/* 1. WORKSPACE HEADER & BREADCRUMB */}
       <ProposalHeader
         basePath={basePath}

@@ -1,3 +1,4 @@
+import { drawerName, drawerStatus } from './drawerPresentation'
 import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
@@ -15,7 +16,7 @@ export const DrawerReporterInfo: React.FC<DrawerReporterInfoProps> = ({
   onOpenTriageProject,
   isSupervisor = false,
 }) => {
-  const verificationMethod = selectedCase.verification_method || 'Chưa chọn phương thức xác minh'
+  const verificationMethod = selectedCase.verification_method ? drawerStatus(selectedCase.verification_method) : 'Chưa chọn phương thức xác minh'
 
   return (
     <div className="bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-2.5">
@@ -31,17 +32,13 @@ export const DrawerReporterInfo: React.FC<DrawerReporterInfoProps> = ({
 
       <div className="grid grid-cols-2 gap-2 text-xs">
         <div>
-          <span className="text-[10px] text-slate-400 block">Mã hồ sơ:</span>
-          <span className="font-semibold text-slate-800">{selectedCase.code}</span>
-        </div>
-        <div>
           <span className="text-[10px] text-slate-400 block">Trạng thái hồ sơ:</span>
-          <span className="font-semibold text-slate-800">{selectedCase.case_status || 'Chưa có trạng thái từ máy chủ'}</span>
+          <span className="font-semibold text-slate-800">{drawerStatus(selectedCase.case_status)}</span>
         </div>
       </div>
 
       <div className="p-2.5 bg-white rounded-lg border border-slate-200 text-xs text-slate-700">
-        <span className="text-[10px] font-bold text-slate-400 block mb-0.5">Phương thức xác minh của Case:</span>
+        <span className="text-[10px] font-bold text-slate-400 block mb-0.5">Phương thức xác minh của hồ sơ:</span>
         <p className="text-slate-800 leading-relaxed">{verificationMethod}</p>
       </div>
 
@@ -51,7 +48,7 @@ export const DrawerReporterInfo: React.FC<DrawerReporterInfoProps> = ({
           <span className="text-[10px] text-slate-400">Dự án bảo hành phụ trách:</span>
           <span className="font-semibold text-xs text-brand-dark">
             {selectedCase.project_id
-              ? selectedCase.project_name
+              ? drawerName(selectedCase.project_name === 'Đã phân công — chưa có tên dự án' ? undefined : selectedCase.project_name)
               : isSupervisor
               ? 'Chưa phân loại dự án (Cần điều phối)'
               : 'Chờ Giám sát điều phối gán vào dự án'}
@@ -62,7 +59,7 @@ export const DrawerReporterInfo: React.FC<DrawerReporterInfoProps> = ({
             type="button"
             onClick={() => onOpenTriageProject(selectedCase)}
             className="px-2.5 py-1 rounded-lg bg-brand-gold hover:bg-[#B38E1F] text-white text-xs font-bold transition-colors shadow-2xs flex items-center gap-1 cursor-pointer"
-            title={isSupervisor ? 'Điều phối gán phản ánh vào dự án' : 'Cập nhật phương thức và phạm vi Case'}
+            title={isSupervisor ? 'Điều phối gán phản ánh vào dự án' : 'Cập nhật phương thức và phạm vi hồ sơ'}
           >
             <Icon name="arrow_forward" size={13} />
             <span>{isSupervisor ? 'Điều phối' : 'Cập nhật phạm vi'}</span>

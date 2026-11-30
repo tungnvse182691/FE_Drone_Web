@@ -1,3 +1,4 @@
+import { detectionLocation } from './detectionLocation'
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../../../components/ui/Icon'
@@ -34,7 +35,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
     <div className="p-3 bg-white flex flex-col gap-2 border-t border-slate-200">
       <div className="flex items-center justify-between font-mono text-xs text-slate-600">
         <span className="text-xs">
-          Đang xem: <strong>{selectedItem ? `Mục ${selectedItem.code} (${selectedItem.stationing})` : 'Toàn tuyến'}</strong>
+          Đang xem: <strong>{selectedItem ? [`Mục ${selectedItem.code}`, detectionLocation(selectedItem)].filter(Boolean).join(" · ") : 'Toàn tuyến'}</strong>
         </span>
         <span className="text-slate-400 text-[11px]">
           {selectedItem?.type || 'Trắc địa Drone'}
@@ -75,7 +76,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
               }}
               style={{ left: `${percent}%` }}
               className={`absolute top-0 bottom-0 w-2 ${dotColor} rounded-full transition-transform hover:scale-150`}
-              title={`${d.code}: ${d.type} tại ${d.stationing}`}
+              title={[`${d.code}: ${d.type}`, detectionLocation(d)].filter(Boolean).join(" · ")}
             ></div>
           )
         })}

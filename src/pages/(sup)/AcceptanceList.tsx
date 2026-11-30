@@ -108,10 +108,7 @@ export const AcceptanceList: React.FC = () => {
             <h1 className="text-2xl font-bold text-slate-900 font-headline">
               Danh sách hồ sơ &amp; Gói thầu chờ nghiệm thu
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Đối chiếu ảnh Trước/Sau của bản nộp hiện hành: PM đánh giá hồ sơ, sau đó Giám sát xác nhận nghiệm thu.
-            </p>
-          </div>
+              </div>
 
           <div className="flex items-center gap-2 self-start sm:self-auto">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#F8F9FA] border border-slate-200 text-slate-700 shadow-2xs">
@@ -209,7 +206,6 @@ export const AcceptanceList: React.FC = () => {
               </div>
               <div className="flex items-baseline gap-2 pt-1">
                 <span className="text-2xl font-bold text-[#047857] font-sansation">{stats.passed + stats.closed}</span>
-                <span className="text-[11px] text-slate-500 font-medium">(100% hạng mục đã nghiệm thu; BE chưa có trạng thái đóng gói riêng)</span>
               </div>
             </div>
           </div>
@@ -356,10 +352,7 @@ export const AcceptanceList: React.FC = () => {
                           <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: cfg.dot }} />
                           <span className="absolute inset-0 rounded-full" style={{ backgroundColor: cfg.halo }} />
                         </div>
-                        <span className="font-mono font-bold text-sm text-slate-900">{pkg.code}</span>
-                        <span className="font-mono text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
-                          {pkg.case_code}
-                        </span>
+                        <span className="font-mono font-bold text-sm text-slate-900">{pkg.code || 'Chưa có mã gói'}</span>
                       </div>
 
                       {/* Badge trạng thái */}

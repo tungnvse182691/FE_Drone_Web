@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { readUploadPartUrl } from './uploadPartUrl'
 import { fastTrackStorage } from './fastTrackJournal'
 import { useAuthStore } from '../../store/authStore'
 
@@ -35,10 +36,13 @@ export const coverageDocumentService={
           if(held.parts.some(p=>p.partNumber===part))continue
           held.leases[part] ||= crypto.randomUUID();save()
           // A signed URL is an ephemeral capability, never stored in the journal or sent with Web/Bearer credentials.
-          const {data}=await apiClient.post(`/uploads/${session.id}/part-urls`,{partNumbers:[part]},{headers:{'Idempotency-Key':held.leases[part]}});active()
-          const lease=data.parts?.find((p:any)=>p.partNumber===part)
-          if(!lease?.url || !Number.isFinite(Date.parse(lease.expiresAt)) || Date.parse(lease.expiresAt)<=Date.now())throw new Error('Liên kết tải thiếu hiệu lực hoặc đã hết hạn; giữ phiên/part/key để đối chiếu, chưa hoàn tất tệp.')
-          const response=await fetch(lease.url,{method:'PUT',credentials:'omit',body:bytes.slice((part-1)*session.partSizeBytes,part*session.partSizeBytes)})
+          const url = await readUploadPartUrl(session.id, part, held.leases[part], () => {
+            const key = crypto.randomUUID()
+            held.leases[part] = key
+            save()
+            return key
+          }, active)
+          const response=await fetch(url,{method:'PUT',credentials:'omit',body:bytes.slice((part-1)*session.partSizeBytes,part*session.partSizeBytes)})
           const etag=response.headers.get('ETag');active()
           if(!response.ok || !etag)throw new Error('Chưa nhận ETag phần tải; chọn lại cùng tệp để tiếp tục đúng part.')
           held.parts.push({partNumber:part,eTag:etag});save()

@@ -1,16 +1,35 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
+const ubuntuDevServer = () => ({
+  host: 'localhost',
+  port: 3000,
+  strictPort: true,
+  https: {
+    cert: readFileSync('.local-tls/localhost.pem'),
+    key: readFileSync('.local-tls/localhost-key.pem'),
+  },
+  proxy: {
+    '/api/v1': {
+      target: 'https://roadguardsystem.tail79aea8.ts.net',
+      changeOrigin: true,
+      secure: true,
+    },
+  },
+})
+
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
   ],
-  server: {
+  server: mode === 'ubuntu' ? ubuntuDevServer() : {
     port: 5173,
     open: false,
     proxy: {
       '/api': {
+        rewrite: path => path === '/api/swagger/v1/swagger.json' ? '/swagger/v1/swagger.json' : path,
         target: 'https://localhost:38443',
         changeOrigin: true,
         secure: false, // Dev proxy only: local backend uses its own TLS certificate.
@@ -38,4 +57,4 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['maplibre-gl'],
   },
-})
+}))

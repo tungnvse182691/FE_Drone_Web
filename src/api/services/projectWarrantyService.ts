@@ -5,7 +5,7 @@ export interface WarrantyInput {scope:'PROJECT'|'ROAD_SECTION';roadSectionId:str
 interface WarrantyBody extends WarrantyInput {operationId:string;status:'ACTIVE';retainedValue:null}
 interface Receipt extends WarrantyBody {warrantyId:string;projectId:string}
 interface Intent {body:WarrantyBody;receipt?:Receipt;uncertain?:boolean}
-export interface WarrantySources {warranties:Array<{warrantyId:string;handoverDocumentId?:string|null;handoverDate?:string;warrantyStartDate?:string;warrantyEndDate?:string;status?:string;scope?:string}>;roads:Array<{roadSectionId:string;code:string;name?:string}>;coverage:RoadCoverageReadFact}
+export interface WarrantySources {warranties:Array<{warrantyId:string;roadSectionId?:string|null;handoverDocumentId?:string|null;handoverDate?:string;warrantyStartDate?:string;warrantyEndDate?:string;status?:string;scope?:string}>;roads:Array<{roadSectionId:string;code:string;name?:string}>;coverage:RoadCoverageReadFact}
 const running=new Set<string>()
 function identity(project:string){const s=useAuthStore.getState();if(!s.user || !s.isAuthenticated)throw new Error('Chưa có phiên đọc hồ sơ bảo hành.');return `${s.user.id}:${s.user.role}:${project}`}
 const key=(p:string)=>`rg_warranty:${identity(p)}`

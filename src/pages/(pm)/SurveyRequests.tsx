@@ -19,6 +19,7 @@ export const SurveyRequests: React.FC = () => {
   const highlightCode = searchParams.get('highlightCode')
   const { user, authEpoch } = useAuthStore()
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
+  const isPM = user?.role === RoleCode.PROJECT_MANAGER
   const basePath = isSupervisor ? '/sup' : '/pm'
 
   const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'SCHEDULED' | 'COMPLETED'>('ALL')
@@ -82,18 +83,15 @@ export const SurveyRequests: React.FC = () => {
   const navigateRead=(path:string)=>{const id=path.match(/surveys\/([^/]+)\/review/)?.[1],mission=missions.find(m=>m.id===id);if(mission)void openDetail(mission);else navigate(path)}
   const sim = useDroneSimulator(fetchMissions)
 
-  const filteredMissions = missions.filter((m) => {
+  const projectMissions = missions.filter(m => selectedRouteFilter === 'ALL' || m.project_id === selectedRouteFilter)
+  const scopedMissions = isPM ? [...new Map(projectMissions.map(m => [`${m.serverRecordKind}:${m.id}`, m])).values()] : missions
+  const filteredMissions = (isPM ? scopedMissions : projectMissions).filter((m) => {
     // 1. Lọc theo Tab trạng thái
     if (activeTab === 'PENDING' && m.serverRecordKind !== 'TASK') return false
     if (activeTab === 'SCHEDULED' && m.serverRecordKind !== 'PLAN') return false
     if (activeTab === 'COMPLETED' && m.status !== 'BASELINE_LOCKED') return false
 
-    // 2. Lọc theo Tuyến đường / Dự án theo BR-32, BR-36
-    if (selectedRouteFilter !== 'ALL' && m.project_id !== selectedRouteFilter) {
-      return false
-    }
-
-    // 3. Tìm kiếm từ khóa bao quát theo DA05 & BR-32 (Mã, tên tuyến, lý trình từ Km đến Km, phi công, thiết bị)
+    // Tìm kiếm từ khóa bao quát theo DA05 & BR-32 (Mã, tên tuyến, lý trình từ Km đến Km, phi công, thiết bị)
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase()
       return (
@@ -121,7 +119,7 @@ export const SurveyRequests: React.FC = () => {
       />
 
       {/* 2. KPI Metrics Summary Cards */}
-      <SurveyKpiCards missions={missions} serverReadOnly loading={isLoading} readError={readError} />
+      <SurveyKpiCards missions={scopedMissions} projectScoped={isPM} serverReadOnly loading={isLoading} readError={readError} />
 
       {/* 3. Table of Survey Missions */}
       {readError ? <div role="alert" className="bg-white border rounded-xl p-6 text-sm">{readError}<button type="button" onClick={()=>{void fetchMissions()}} className="ml-3 underline">Thử lại</button></div> : isLoading ? (
@@ -131,8 +129,9 @@ export const SurveyRequests: React.FC = () => {
         </div>
       ) : (
         <SurveyTable
+          groupPlans={isPM}
           projects={projects}
-          missions={missions}
+          missions={scopedMissions}
           filteredMissions={filteredMissions}
           activeTab={activeTab}
           setActiveTab={tab=>{if(tab!=='COMPLETED')setActiveTab(tab);else setToastMessage('API plan/task chưa cung cấp trạng thái AI/Baseline; chỉ đọc trạng thái server trên từng bản ghi.')}}

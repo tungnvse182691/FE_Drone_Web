@@ -54,9 +54,6 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
               Hình học tuyến &amp; Phân đoạn công trình
             </h2>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Quản lý chi tiết phân đoạn lý trình của trục chính và hệ thống các tuyến nhánh phụ.
-          </p>
         </div>
 
         <button

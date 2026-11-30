@@ -1,4 +1,5 @@
 import { severityLabel } from '../../../utils/severity'
+import { taskAssigneeDisplayName } from '../../../api/services/taskAssigneeService'
 
 const UNKNOWN_CONDITION = 'Chưa đủ thông tin để xác định điều kiện thi công'
 // FT95 RoadCoverageResolver, RepairFtEligibility and RepairExecutionAuthorization.
@@ -27,14 +28,26 @@ export function defectNotice(value?: string | null, context: 'defect' | 'read' |
 
 export const defectSeverity = (value?: string) => severityLabel(value)
 export const defectStatus = (value?: string | null) => ({
-  READYTOASSIGN: 'Sẵn sàng giao việc có điều kiện', ASSIGNED: 'Đã giao Crew', INPROGRESS: 'Đang thi công', IN_PROGRESS: 'Đang thi công',
+  READYTOASSIGN: 'Sẵn sàng giao việc có điều kiện', ASSIGNED: 'Đã giao đội hiện trường', INPROGRESS: 'Đang thi công', IN_PROGRESS: 'Đang thi công',
   SUBMITTED: 'Chờ PM rà soát', REVIEWED: 'Đã rà soát', CONFIRMED: 'Đã xác nhận', CANCELLED: 'Đã hủy',
   OPEN: 'Chờ xử lý', VERIFIED: 'Đã xác minh', RESOLVED: 'Đã hoàn thành', COMPLETED: 'Đã hoàn thành', CLOSED: 'Đã đóng',
-  MEASURE_ONLY: 'Chỉ đo kiểm', CONDITIONAL_FT: 'Sửa nhanh có điều kiện', READY: 'Sẵn sàng',
+  MEASURE_ONLY: 'Chỉ đo kiểm', CONDITIONAL_FT: 'Sửa nhanh có điều kiện', READY: 'Sẵn sàng', INCOMPLETE: 'Chưa đầy đủ', CONFIRM: 'Đã xác nhận số đo', ACCEPT: 'Đã chấp nhận hồ sơ',
+  NO_DEFECT: 'Không có khiếm khuyết', SUPPLEMENT: 'Yêu cầu bổ sung', AWAITINGAPPROVAL: 'Chờ phê duyệt',
+  CORRECTIONREQUIRED: 'Cần hiệu chỉnh', NEWASSIGNED: 'Đã giao việc', ACCEPTED: 'Đã nhận việc', REASSIGNED: 'Đã giao lại',
 } as Record<string, string>)[String(value || '').toUpperCase()] || 'Chưa có thông tin'
 
 
-export const fastTrackTypeName = (code: string | null | undefined, names: Record<string, string>) => code && names[code] && names[code] !== code ? names[code] : 'Chưa có thông tin tên loại'
+export const fastTrackTypeName = (code: string | null | undefined, names: Record<string, string>) => {
+  const label = code ? names[code]?.trim() : undefined
+  const translated: Record<string, string> = {
+    pothole: 'Ổ gà', 'transverse crack': 'Nứt ngang', 'longitudinal crack': 'Nứt dọc',
+    'alligator crack': 'Nứt da cá', 'oblique crack': 'Nứt xiên', 'repair patch': 'Dấu đã vá',
+  }
+  const name = label && label !== code ? label : undefined
+  return translated[name?.toLowerCase() || ''] || translated[code?.toLowerCase().replace(/_/g, ' ') || ''] ||
+    name || 'Chưa có thông tin tên loại'
+}
+
 export const fastTrackTime = (value?: string) => {
   if (!value || !Number.isFinite(Date.parse(value))) return 'Chưa có thông tin thời gian'
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(value))
@@ -43,4 +56,8 @@ export const fastTrackTime = (value?: string) => {
 }
 export const fastTrackTrialLabel = (value?: string) => /TEST_ONLY/.test(value || '') ? 'Dữ liệu thử nghiệm' : /DEMO/.test(value || '') ? 'DEMO' : ''
 export const fastTrackPolicyVersion = (value?: string, revision?: number) => `${revision != null ? `Lần ban hành ${revision}` : 'Phiên bản chính sách'}${fastTrackTrialLabel(value) ? ` · ${fastTrackTrialLabel(value)}` : ''}`
-export const fastTrackCrewLabel = (row: { assignedCrew?: string; crewReadState?: string }) => row.assignedCrew || (row.crewReadState === 'forbidden' ? 'Chưa thể hiển thị do quyền truy cập' : row.crewReadState === 'error' ? 'Không tải được thông tin Crew' : 'Chưa có thông tin Crew')
+export const fastTrackCrewName = taskAssigneeDisplayName
+export const fastTrackCrewLabel = (row: { assignedCrew?: string; crewReadState?: string }) => row.assignedCrew?.trim() ? row.assignedCrew : (
+  row.crewReadState === 'forbidden' ? 'Chưa thể hiển thị do quyền truy cập' :
+  row.crewReadState === 'error' ? 'Không tải được thông tin đội hiện trường' : taskAssigneeDisplayName()
+)

@@ -7,6 +7,8 @@ import { useFastTrackPeople } from './useFastTrackPeople'
 import { useAuthStore } from '../../../store/authStore'
 import { exportError } from '../../../api/services/projectExportService'
 import { fastTrackService } from '../../../api/services/fastTrackService'
+import { repairWorkflowService } from '../../../api/services/repairWorkflowService'
+import { fastTrackPending } from '../../../api/services/fastTrackJournal'
 
 export function useFastTrackDispatch(
   selectedProjectId: string,
@@ -29,13 +31,17 @@ export function useFastTrackDispatch(
   const [dispatchNotes, setDispatchNotes] = useState(
     'Yêu cầu kiểm tra bằng thước cơ khí, chụp đầy đủ ảnh đối chiếu lý trình.'
   )
-  const [detailDefect, setDetailDefect] = useState<DispatchDefectItem | null>(null)
+  const [detailSelection, setDetailSelection] = useState<{projectId: string; epoch: number; defect: DispatchDefectItem} | null>(null)
+  const detailDefect = detailSelection?.projectId === selectedProjectId && detailSelection.epoch === epoch
+    ? detailSelection.defect : null
+  const setDetailDefect = (defect: DispatchDefectItem | null) =>
+    setDetailSelection(defect ? {projectId: selectedProjectId, epoch, defect} : null)
 
   useEffect(()=>{const reload=()=>setRevision(n=>n+1);window.addEventListener('fasttrack-refresh',reload);return()=>window.removeEventListener('fasttrack-refresh',reload)},[])
   // Tải dữ liệu thật từ CSDL Backend khi đổi dự án
   useEffect(() => {
     let isMounted = true
-    setDefects([]);setCrewTeams([]);setSelectedDefectIds([]);setSelectedDispatchCrew('');setDispatchError('');setDetailDefect(null);setDispatchLoading(!!selectedProjectId)
+    setDefects([]);setCrewTeams([]);setSelectedDefectIds([]);setSelectedDispatchCrew('');setDispatchError('');setDetailSelection(null);setIsDispatchModalOpen(false);setDispatchLoading(!!selectedProjectId)
     if (!selectedProjectId) return
 
     const loadDispatchData = async () => {
@@ -65,7 +71,7 @@ export function useFastTrackDispatch(
     }
   }, [selectedProjectId, showToast, epoch, revision])
 
-  const people = useFastTrackPeople([selectedProjectId, ...defects.map(d => d.originProjectId || d.projectId)])
+  const people = useFastTrackPeople(defects.filter(d => d.assignedCrewId).map(d => d.originProjectId || d.projectId))
   const namedDefects = defects.map(d => {
     const project = d.originProjectId || d.projectId
     const name = d.assignedCrewId ? people.name(project, d.assignedCrewId) : undefined
@@ -86,43 +92,39 @@ export function useFastTrackDispatch(
     return defects.filter((d) => selectedDefectIds.includes(d.id))
   }, [defects, selectedDefectIds])
 
-  const hasViolationItem = useMemo(() => {
-    return selectedItems.some((d) => !d.canAssign)
-  }, [selectedItems])
-
-  const handleToggleSelect = (id: string) => {
-    setSelectedDefectIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    )
+  const openDispatch = (row: DispatchDefectItem) => {
+    if (useAuthStore.getState().user?.role !== 'PROJECT_MANAGER' || dispatchLoading || row.projectId !== selectedProjectId ||
+        !row.canAssign || !row.itemId || !row.packageId || !row.defectId) return
+    if (!fastTrackPending(selectedProjectId, `assign:${row.itemId}`) && !row.checklistVersion) return
+    setDispatchError('')
+    setSelectedDispatchCrew('')
+    setSelectedDefectIds([row.id])
+    setIsDispatchModalOpen(true)
   }
-
-  const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      setSelectedDefectIds(filteredDefects.map((d) => d.id))
-    } else {
-      setSelectedDefectIds([])
+  const openTask = async (row: DispatchDefectItem, onRead: (project: string, task: string) => void) => {
+    if (row.projectId !== selectedProjectId || !row.packageId || !row.itemId || !row.defectId) return
+    const current = () => scope.current.project === row.projectId && scope.current.epoch === epoch
+    try {
+      const item = await repairWorkflowService.detail(row.projectId, row.packageId, row.itemId) as
+        Awaited<ReturnType<typeof repairWorkflowService.detail>> & { currentBinding?: { taskId?: string } | null }
+      if (!current()) return
+      if (item.id !== row.itemId || item.defectId !== row.defectId || item.mode !== 'FastTrack' ||
+          !item.currentBinding?.taskId) throw new Error('Hạng mục chưa trả nhiệm vụ hiện hành để mở.')
+      onRead(row.originProjectId || row.projectId, item.currentBinding.taskId)
+    } catch (error) {
+      if (current()) showToast('Không đọc được nhiệm vụ xử lý nhanh.')
     }
   }
-
-  const handleRemoveViolationItems = () => {
-    const validIds = selectedItems.filter((d) => d.canAssign).map((d) => d.id)
-    setSelectedDefectIds(validIds)
-    showToast('Đã bỏ các mục chưa sẵn sàng giao việc khỏi lựa chọn.')
-  }
-
-  const handleAssignCrew = (_defectId:string, crew:string) => {
-    setSelectedDispatchCrew(crew)
-    showToast('Đã chọn Crew cho biểu mẫu. Chưa gửi lệnh giao việc.')
-  }
   const handleExecuteDispatch = async(task:FastTrackTaskInput) => {
-    if(actionBusy.current)return
+    const row = selectedItems[0]
+    if (actionBusy.current || !isDispatchModalOpen || selectedItems.length !== 1 || row.projectId !== selectedProjectId) return
     actionBusy.current=true
     const project=selectedProjectId,version=epoch
     setDispatchError('')
     try {
       const res=await fastTrackService.executeDispatch({projectId:selectedProjectId,items:selectedItems,task,defectIds:selectedDefectIds,crewName:selectedDispatchCrew,notes:dispatchNotes})
       if(scope.current.project!==project || scope.current.epoch!==version)return
-      setIsDispatchModalOpen(false);setRevision(n=>n+1);showToast(res.message)
+      setIsDispatchModalOpen(false);setRevision(n=>n+1);showToast('Đã đối chiếu nhiệm vụ giao việc. Đội hiện trường vẫn cần kiểm tra điều kiện thi công.')
     }catch(e){if(scope.current.project===project && scope.current.epoch===version)setDispatchError(exportError(e))}finally{actionBusy.current=false}
   }
 
@@ -133,7 +135,6 @@ export function useFastTrackDispatch(
     defects,
     setDefects,
     selectedDefectIds,
-    setSelectedDefectIds,
     crewFilter,
     setCrewFilter,
     statusFilter,
@@ -148,11 +149,8 @@ export function useFastTrackDispatch(
     setDetailDefect,
     filteredDefects,
     selectedItems,
-    hasViolationItem,
-    handleToggleSelect,
-    handleSelectAll,
-    handleRemoveViolationItems,
-    handleAssignCrew,
+    openDispatch,
+    openTask,
     handleExecuteDispatch
   }
 }

@@ -46,14 +46,14 @@ function checkPage<T>(page: ReportPage<T>, cursor?: string) {
 }
 
 export const reportingMenuService = {
-  async projects(signal: AbortSignal) {
+  async projects(signal: AbortSignal, { requireName = true } = {}) {
     const rows: ReportProject[] = [], cursors = new Set<string>(), ids = new Set<string>()
     let cursor: string | undefined
     do {
       const { data } = await apiClient.get<{ items: ReportProject[]; nextCursor?: string | null }>('/projects', { params: { limit: 50, cursor }, signal })
       if (!Array.isArray(data?.items) || (data.nextCursor != null && typeof data.nextCursor !== 'string')) throw new Error('Danh sách dự án sai cấu trúc.')
       for (const row of data.items) {
-        if (!row.projectId || !row.name || ids.has(row.projectId)) throw new Error('Danh sách dự án thiếu hoặc trùng tham chiếu.')
+        if (!row.projectId || (requireName && !row.name) || ids.has(row.projectId)) throw new Error('Danh sách dự án thiếu hoặc trùng tham chiếu.')
         ids.add(row.projectId)
         rows.push(row)
       }

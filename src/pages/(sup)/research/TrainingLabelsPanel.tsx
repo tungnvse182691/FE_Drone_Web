@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { trainingLabelService, type AiDetection, type LabelBox, type TrainingLabel } from '../../../api/services/trainingLabelService'
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { trainingLabelService, validTrainingLabelBox, type AiDetection, type LabelBox, type TrainingLabel } from '../../../api/services/trainingLabelService'
 import type { AiCandidateFactsDto } from '../../../api/services/surveyService'
 import { defectTypeLabel } from '../../../api/services/defectTypeNames'
 import { exportError } from '../../../api/services/projectExportService'
 import { Empty, Feedback, Field, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../../components/ui/PanelKit'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
+import { TrainingLabelFrame } from './TrainingLabelFrame'
+import { useToastStore } from '../../../store/toastStore'
 
 const STATUS_LABEL: Record<string, string> = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Bị từ chối' }
 const num = (v: string) => (v.trim() === '' ? Number.NaN : Number(v))
@@ -28,12 +30,12 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
   const [typeCode, setTypeCode] = useState('')
   const [reason, setReason] = useState('')
   const [reviewReason, setReviewReason] = useState<Record<string, string>>({})
-  const [frame, setFrame] = useState('')
-  const [frameError, setFrameError] = useState('')
+  const [frameRead, setFrameRead] = useState<{ key: string; url?: string; error?: string } | null>(null)
   const [busy, setBusy] = useState('')
   const guard = useSubmitGuard()
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const showToast = useToastStore(state => state.show)
 
   const load = useCallback(async () => {
     if (!projectId) return
@@ -52,7 +54,7 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
   }, [projectId, research])
   useEffect(() => { setDetectionId(''); setEditId(''); void load(); return () => currentRead.current?.abort() }, [load])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!research) return
     setEditId(''); setEditVersion(''); setReason('')
     if (newSource) {
@@ -60,20 +62,22 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
       setBox({ x: String(b.x), y: String(b.y), width: String(b.width), height: String(b.height) })
       setTypeCode(newSource.typeCode)
     }
-  }, [research, newSource])
+  }, [projectId, research, newSource?.detectionId, newSource?.frameFileId, newSource?.sourceVersion])
 
   const chosen = detections.find((d) => d.detectionId === detectionId)
   const editing = labels.find((l) => l.id === editId)
   const fileId = editing?.fileId ?? (research ? newSource?.frameFileId : chosen?.frameFileId)
+  const frameKey = JSON.stringify([projectId, fileId, editId, research ? newSource?.detectionId : detectionId])
+  const frame = frameRead?.key === frameKey ? frameRead.url : undefined
+  const frameError = frameRead?.key === frameKey ? frameRead.error : undefined
   useEffect(() => {
     let url = ''
     let alive = true
-    setFrame(''); setFrameError('')
     if (fileId) trainingLabelService.frameUrl(fileId).then((u) => {
-      if (alive) { url = u; setFrame(u) } else URL.revokeObjectURL(u)
-    }).catch((e) => { if (alive) setFrameError(`Không tải được ảnh khung hình: ${exportError(e)}`) })
+      if (alive) { url = u; setFrameRead({ key: frameKey, url }) } else URL.revokeObjectURL(u)
+    }).catch((e) => { if (alive) setFrameRead({ key: frameKey, error: research ? 'Không tải được ảnh khung hình.' : `Không tải được ảnh khung hình: ${exportError(e)}` }) })
     return () => { alive = false; if (url) URL.revokeObjectURL(url) }
-  }, [fileId])
+  }, [frameKey, fileId, research])
 
   const pickDetection = (id: string) => {
     setDetectionId(id); setEditId('')
@@ -86,6 +90,7 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
     setBox({ x: String(l.annotation.x), y: String(l.annotation.y), width: String(l.annotation.width), height: String(l.annotation.height) }); setTypeCode(l.defectTypeCode)
   }
   const parsed: LabelBox = { x: num(box.x), y: num(box.y), width: num(box.width), height: num(box.height) }
+  const boxValid = validTrainingLabelBox(parsed)
   const run = async (key: string, fn: (requestKey: string) => Promise<unknown>, done: string) => {
     if (!guard.acquire()) return
     const requestKey = requests.current.get(key) ?? crypto.randomUUID()
@@ -94,7 +99,8 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
     try {
       await fn(requestKey)
       requests.current.delete(key)
-      setMessage(done)
+      if (research) showToast('success', done, 'amber')
+      else setMessage(done)
       if (research) { setEditId(''); setReason('') }
       await load()
     } catch (e) { setError(exportError(e)) } finally { setBusy(''); guard.release() }
@@ -117,11 +123,15 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
         {research && !newSource && !editing && <p className="text-sm text-slate-600">Chọn một phát hiện có khung hình ở phần nguồn AI để tạo nhãn.</p>}
         {(chosen || newSource || editing) && (
           <div className="grid md:grid-cols-2 gap-4">
-            <div className="relative border border-brand-border rounded-lg overflow-hidden bg-slate-50 min-h-24">
+            <div className={`relative border border-brand-border rounded-lg bg-slate-50 min-h-24 ${research ? 'self-start' : 'overflow-hidden'}`}>
               {frameError ? <div className="p-3"><Feedback error={frameError} /></div> : frame
-                ? <img src={frame} alt="Khung hình AI" className="w-full block" onError={() => setFrameError('Trình duyệt không hiển thị được khung hình.')} />
+                ? research
+                  ? <TrainingLabelFrame key={frameKey} url={frame} box={parsed} editable={!busy && (!editing || editVersion === editing.version)}
+                    onChange={next => setBox({ x: String(next.x), y: String(next.y), width: String(next.width), height: String(next.height) })}
+                    onError={() => setFrameRead({ key: frameKey, error: 'Trình duyệt không hiển thị được khung hình.' })} />
+                  : <img src={frame} alt="Khung hình AI" className="w-full block" onError={() => setFrameRead({ key: frameKey, error: 'Trình duyệt không hiển thị được khung hình.' })} />
                 : <div className="p-3"><Loading>Đang tải khung hình…</Loading></div>}
-              {!frameError && frame && Number.isFinite(parsed.x + parsed.y + parsed.width + parsed.height) && (
+              {!research && !frameError && frame && Number.isFinite(parsed.x + parsed.y + parsed.width + parsed.height) && (
                 <div className="absolute border-2 border-[#C9A227] pointer-events-none" style={{ left: `${parsed.x * 100}%`, top: `${parsed.y * 100}%`, width: `${parsed.width * 100}%`, height: `${parsed.height * 100}%` }} />
               )}
             </div>
@@ -134,10 +144,11 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
                   </div>
                 ))}
               </div>
+              {research && !boxValid && <p className="text-xs text-rose-700">Khung phải nằm trong ảnh. Chiều rộng và chiều cao phải lớn hơn 0.</p>}
               <Field label="Mã loại khiếm khuyết"><input aria-label="Mã loại khiếm khuyết" disabled={!!busy} value={typeCode} onChange={(e) => setTypeCode(e.target.value)} placeholder="defectTypeCode" className={`${cls} w-full`} /></Field>
               <Field label="Lý do gán nhãn"><textarea aria-label="Lý do gán nhãn" rows={2} maxLength={1000} disabled={!!busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" className={`${cls} w-full`} /></Field>
               <div className="rg-footer">
-                <PanelButton variant="primary" loading={!!busy} disabled={!!busy || !reason.trim() || !typeCode.trim() || (research && (!frame || !!frameError || !!editing && editVersion !== editing.version))} onClick={() => {
+                <PanelButton variant="primary" loading={!!busy} disabled={!!busy || !reason.trim() || !typeCode.trim() || (research && (!boxValid || !frame || !!frameError || !!editing && editVersion !== editing.version))} onClick={() => {
                   if (editing) {
                     const fingerprint = JSON.stringify(['revise', editId, editVersion, parsed, typeCode.trim(), reason.trim()])
                     void run(fingerprint, key => trainingLabelService.revise(projectId, editId, parsed, typeCode, reason,

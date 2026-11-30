@@ -16,7 +16,6 @@ interface KpiCardProps {
   title: string
   count: number
   badgeLabel: string
-  subText: string
   icon: string
   isActive: boolean
   onClick: () => void
@@ -41,7 +40,6 @@ const KpiCard: React.FC<KpiCardProps> = ({
   title,
   count,
   badgeLabel,
-  subText,
   icon,
   isActive,
   onClick,
@@ -108,8 +106,7 @@ const KpiCard: React.FC<KpiCardProps> = ({
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
-          <span className="text-slate-400 text-[11px] truncate">{subText}</span>
+        <div className="pt-2 border-t border-slate-100 flex items-center justify-end text-xs gap-2">
           <span
             className="px-[14px] py-[5px] rounded-full text-[11px] font-bold shrink-0 border"
             style={{
@@ -138,7 +135,6 @@ export const ProposalStats: React.FC<ProposalStatsProps> = ({
         title="Gói chờ chuẩn bị / giao"
         count={stats.draft}
         badgeLabel="Chờ chuẩn bị / giao"
-        subText="Chưa đề xuất hoặc Fast Track chờ PM giao"
         icon="edit"
         isActive={activeFilterTab === 'DRAFT'}
         onClick={() => onTabChange(activeFilterTab === 'DRAFT' ? 'ALL' : 'DRAFT')}
@@ -164,7 +160,6 @@ export const ProposalStats: React.FC<ProposalStatsProps> = ({
         title="Gói chờ duyệt"
         count={stats.submitted}
         badgeLabel="Đã gửi"
-        subText="Giám sát thẩm định"
         icon="schedule"
         isActive={activeFilterTab === 'SUBMITTED'}
         onClick={() => onTabChange(activeFilterTab === 'SUBMITTED' ? 'ALL' : 'SUBMITTED')}
@@ -190,7 +185,6 @@ export const ProposalStats: React.FC<ProposalStatsProps> = ({
         title="Gói có kết quả xử lý"
         count={stats.decided}
         badgeLabel="Đọc theo hạng mục"
-        subText="Đã có kết quả xử lý phương án"
         icon="check_circle"
         isActive={activeFilterTab === 'DECIDED'}
         onClick={() => onTabChange(activeFilterTab === 'DECIDED' ? 'ALL' : 'DECIDED')}
@@ -216,7 +210,6 @@ export const ProposalStats: React.FC<ProposalStatsProps> = ({
         title="Gói đã giao việc"
         count={stats.dispatched}
         badgeLabel="Đã giao việc"
-        subText="Đã phân công tổ thi công"
         icon="local_shipping"
         isActive={activeFilterTab === 'DISPATCHED'}
         onClick={() => onTabChange(activeFilterTab === 'DISPATCHED' ? 'ALL' : 'DISPATCHED')}

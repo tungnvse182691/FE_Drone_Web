@@ -144,14 +144,13 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
             {projects && projects.length > 0 ? (
               projects.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.code} — {p.name}
+                  {p.name}
                 </option>
               ))
             ) : null}
           </select>
         </div>
 
-        <p className="text-[11px] text-slate-500">Chưa có nguồn khối lượng hoặc Crew hiện hành để lọc gói; đọc theo dự án, trạng thái và từ khóa. Crew được đối chiếu trong nhiệm vụ sau giao việc.</p>
 
         {/* Nút reset nếu đang filter */}
         {(advRoute !== 'ALL' || advScale !== 'ALL' || advContractor !== 'ALL') && (
