@@ -84,3 +84,9 @@
 
 - R06: IMPLEMENTED_UNVERIFIED. AI review workspace now has explicit scope summary, main canvas/detection rail layout and board-03 presentation. Telemetry source remains separated from road-defect position. Existing list/detail reader still loads candidate facts per detection because current list DTO lacks bbox/frame/timestamp fields, so PERF-2A is BLOCKED_BE by contract evidence pending a list DTO with required fields.
 - NEXT=R07
+
+## V2 queue progress
+
+- R07: IMPLEMENTED_UNVERIFIED. Intake workspace now uses a master list plus selected-case summary rail, compact Warm Minimalism filters and preserved report/triage/matching handlers. Commit eda4f24 pushed.
+- R06 remains IMPLEMENTED_UNVERIFIED with BE list projection blocker BE-R06-AI-LIST-PROJECTION.
+- NEXT=R08

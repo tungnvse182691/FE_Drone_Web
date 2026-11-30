@@ -50,3 +50,8 @@
 
 - UI workspace layout changed in commit ddaac19 and is pushed.
 - PERF-2A: BLOCKED_BE. Current list DTO does not expose all fields needed to render bbox/frame/timestamp, so removing candidate reads would lose required data. Required BE evidence is a list projection with bbox/frame/timestamp and source identity, or an approved summary contract.
+
+## R07 benchmark
+
+- No additional read/perf optimization was justified by source audit. Intake list, matching and mutation flows retain existing service/guard behavior.
+- Runtime benchmark and visual screenshot matrix remain pending.

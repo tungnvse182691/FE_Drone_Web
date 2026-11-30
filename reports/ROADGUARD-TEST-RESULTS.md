@@ -81,3 +81,8 @@
 
 - UI source checks: PASS. Vite/typecheck/tests/diff-check pass.
 - AI runtime telemetry: VERIFIED on BE 610d9f5. AI list/detail first-use performance: BLOCKED_BE because list response provides detectionId/type/confidence while bbox/frame/timestamp are read from candidate facts per detection. No candidate DTO workaround was introduced.
+
+## R07
+
+- UI source checks: PASS. TypeScript, Vite, tests and diff-check pass.
+- Runtime: authenticated PM/Supervisor sessions available, but complete matching/triage workflow regression and screenshot matrix are pending.
