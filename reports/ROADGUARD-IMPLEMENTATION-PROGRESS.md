@@ -100,3 +100,8 @@
 
 - R09: IMPLEMENTED_UNVERIFIED. Offline coordination now uses concise source scope text and warm selected/detail presentation. Revoke/journal/receipt logic unchanged. Commit 1faf013 pushed.
 - NEXT=R10
+
+## V2 queue progress
+
+- R10: IMPLEMENTED_UNVERIFIED. Repair package header and KPI cards now use Warm Minimalism solid surfaces and non-animated presentation, with table/modal/source handlers unchanged. Commit 286e586 pushed.
+- NEXT=R11

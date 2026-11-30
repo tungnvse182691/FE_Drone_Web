@@ -96,3 +96,8 @@
 
 - UI source checks: PASS. TypeScript/Vite/tests/diff-check pass.
 - Runtime offline revoke/readback regression remains pending.
+
+## R10
+
+- UI source checks: PASS. TypeScript/Vite/tests/diff-check pass.
+- Runtime Normal/package create/detail/approval matrix remains pending.
