@@ -40,3 +40,8 @@
 - R01/R02/R03 require authenticated visual and performance samples before PASS.
 - PERF-1 shows scoped catalog dedupe for stable session reads. A second catalog request can occur when authEpoch changes during bootstrap. This remains a measured partial result.
 - Full benchmark has not run.
+
+## R04/R05 benchmark
+
+- No performance commit was justified from current source audit. Existing project/alignment reads require dedicated baseline and multi-sample measurement.
+- Status is PASS_NO_PERF_CHANGE for source-only performance review, pending authenticated runtime benchmark.

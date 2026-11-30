@@ -73,3 +73,9 @@
 - R03: IMPLEMENTED_UNVERIFIED. PM dashboard presentation commit exists. Supervisor visual regression and dashboard benchmark remain.
 - PERF-1: PARTIAL_BLOCKED. Scoped survey catalog cache commit 7374003 is typechecked, built and tested. Runtime still shows a second catalog request during auth/bootstrap epoch changes. No scope permission is served from cache.
 - NEXT=R04
+
+## V2 queue progress
+
+- R04: IMPLEMENTED_UNVERIFIED. Project catalog header, filters, cards, project overview header and highlights received Warm Minimalism/layout cleanup. Source guards/API/handlers untouched. Commit ce1f9a3 and d2c0b14 pushed. Project runtime regression still pending wider role/route sweep.
+- R05: IMPLEMENTED_UNVERIFIED. Alignment header/sidebar presentation refined, map/geometry workflows untouched. Commit 3beea24 pushed. Map resize, draft/publish and save guards still need runtime sweep.
+- NEXT=R06

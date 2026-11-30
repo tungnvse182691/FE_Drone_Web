@@ -70,3 +70,9 @@
 - PERF-1: PARTIAL_BLOCKED due auth/bootstrap epoch revalidation request behavior and pending full benchmark.
 - R04 onward: NOT_STARTED.
 - NEXT: R04.
+
+## R04/R05
+
+- R04 UI source checks: PASS. Runtime/full visual matrix: IMPLEMENTED_UNVERIFIED.
+- R05 UI source checks: PASS. Runtime map/geometry matrix: IMPLEMENTED_UNVERIFIED.
+- No new regression in 31 existing tests. TypeScript diagnostics, Vite build and diff-check pass for both groups.
