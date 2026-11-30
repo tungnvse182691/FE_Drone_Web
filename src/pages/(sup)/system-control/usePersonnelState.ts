@@ -164,6 +164,7 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
     setIsLoading(true); setError(null)
     const errors: string[] = []
     try {
+      const projectsRequest = loadProjects()
       if (user?.role === RoleCode.SUPERVISOR) {
         const loadGroup = async (group: 'staff' | 'reporter') => {
           try {
@@ -179,8 +180,11 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
         await Promise.all([loadGroup('staff'), loadGroup('reporter')])
         if (!current()) return
       }
-      const projects = await loadProjects()
+      const projects = await projectsRequest
       if (!current()) return false
+      const contactsRequest = projects && user?.role !== RoleCode.SUPERVISOR
+        ? Promise.allSettled(projects.map(project => projectService.fetchMemberContacts(project.id)))
+        : null
       const memberships: NonNullable<SystemUserAccount['project_memberships']> = []
       if (projects) {
         const results = await Promise.allSettled(projects.map(async project => {
@@ -192,8 +196,9 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
       } else errors.push('Phạm vi dự án chưa tải đầy đủ; chưa kết luận phân công.')
       // PM không đọc được /users: lấy email/SĐT hiện hành từ member-contacts của từng dự án (BE bản mới).
       const contactByUser = new Map<string, { email: string; phone: string }>()
-      if (projects && user?.role !== RoleCode.SUPERVISOR) {
-        const cs = await Promise.allSettled(projects.map(project => projectService.fetchMemberContacts(project.id)))
+      if (projects && contactsRequest) {
+        const cs = await contactsRequest
+        if (!current()) return false
         cs.forEach((r, i) => { if (r.status === 'fulfilled') r.value.forEach(c => { if (c.userId) contactByUser.set(c.userId, { email: c.email || '', phone: c.phoneNumber || '' }) }); else errors.push(`Chưa tải liên hệ thành viên dự án ${projects[i].name}.`) })
       }
       let accounts: SystemUserAccount[]
