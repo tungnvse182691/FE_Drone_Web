@@ -73,6 +73,17 @@
 
 /* UI đồng bộ 2026-11-16: control chuẩn cho panel nối API (xem docs/integration/UI-DONG-BO-20261116.md) */
 @layer components {
+  .pm-kpi-card { @apply min-w-0 min-h-[132px] gap-3 flex-wrap relative rounded-xl border bg-white p-5 cursor-pointer overflow-hidden; transition: box-shadow .14s ease-out, border-color .14s ease-out; }
+  .pm-kpi-card::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: #F47C20; }
+  .pm-kpi-card:hover { border-color: #E9A77E; box-shadow: 0 8px 20px rgba(36,29,25,.1); }
+  .pm-kpi-card-1 { border-color: #EADFD7; }
+  .pm-kpi-card-2 { background: #FFF8EF; border-color: #F2C49F; }
+  .pm-kpi-card-2::after { background: #F47C20; }
+  .pm-kpi-card-3 { border-color: #C8D9E8; }
+  .pm-kpi-card-3::after { background: #7E9FC3; }
+  .pm-kpi-card-4 { border-color: #B7D9C0; }
+  .pm-kpi-card-4::after { background: #70A87C; }
+  .pm-kpi-icon, .pm-kpi-value { transition: opacity .14s ease-out; }
   .rg-field {
     @apply px-3 py-2 text-xs bg-white border border-brand-border rounded-lg text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-gold disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed;
   }
