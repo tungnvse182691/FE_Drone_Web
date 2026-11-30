@@ -280,7 +280,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   }
 
   return (
-    <div className="rounded-[20px] overflow-hidden border border-[#E2E5E9] bg-white shadow-2xs">
+    <div className="rounded-xl overflow-hidden border border-brand-border bg-white shadow-2xs">
       {selectedProjectId!=='ALL' && onOpenFastTrack && <div className="flex flex-wrap items-center gap-3 p-3 border-b border-slate-200 text-xs"><p className="text-slate-600">{linkedDefectId?'Liên kết đang giữ khiếm khuyết nguồn; mở form để đọc và chọn trước khi tạo FIELD.':'FIELD là hồ sơ đo đạc; quyền thi công Fast Track phải đánh giá riêng.'}</p><button type="button" className="rg-btn" onClick={()=>onOpenFastTrack(selectedDefectId || (availableDefects.some(d=>d.id===linkedDefectId)?linkedDefectId:undefined))}>Mở phương án &amp; Điều phối nhanh</button></div>}
       {/* Banner thông báo khi được chuyển tiếp từ Triage */}
       {highlightCode && (
@@ -297,7 +297,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
       {linkedTaskError && <p role="alert" className="p-3 text-xs text-rose-700">{linkedTaskError}</p>}
       {/* TOOLBAR: FILTER TABS & ACTIONS */}
-      <div className="p-3.5 border-b border-[#EDEFF2] bg-[#F8F9FA]/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="p-3.5 border-b border-[#F0E7E0] bg-[#FEFDFC] flex flex-col md:flex-row md:items-center justify-between gap-3">
         <label className="flex min-w-0 items-center gap-2 text-xs">
           Trạng thái
           <select className="rg-field min-w-0" value={statusFilter} onChange={e => onStatusFilter(e.target.value as FieldTaskStatus | 'ALL')}>
@@ -317,7 +317,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               value={searchTerm}
               onChange={(e) => onSearchTerm(e.target.value)}
               placeholder="Tìm theo mã nhiệm vụ" aria-label="Tìm theo mã nhiệm vụ"
-              className="pl-8 pr-3 py-1.5 bg-white border border-[#E2E5E9] rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#C9A227] w-48 sm:w-56"
+              className="pl-8 pr-3 py-1.5 bg-white border border-brand-border rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#A94109] w-48 sm:w-56"
             />
             {searchTerm && (
               <button
@@ -333,7 +333,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
           <button
             type="button"
             onClick={handleOpenCreateModal}
-            className="px-3.5 py-1.5 rounded-lg bg-[#C9A227] hover:bg-[#B38E1F] text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
+            className="px-3.5 py-1.5 rounded-lg bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
           >
             <Icon name="add" size={15} />
             <span>Tạo nhiệm vụ</span>
@@ -345,8 +345,8 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-[#EDEFF2] bg-[#F8F9FA] text-slate-600">
-              <th className="sticky left-0 bg-[#F8F9FA] z-10 py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 shadow-[1px_0_0_#EDEFF2] whitespace-nowrap">
+            <tr className="border-b border-[#F0E7E0] bg-[#FEFDFC] text-slate-600">
+              <th className="sticky left-0 bg-[#FEFDFC] z-10 py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 shadow-[1px_0_0_#EDEFF2] whitespace-nowrap">
                 Mã Nhiệm Vụ
               </th>
               <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 whitespace-nowrap">Khiếm Khuyết & Vị Trí</th>
@@ -355,7 +355,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 whitespace-nowrap">Kỹ Sư Phụ Trách</th>
               <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 whitespace-nowrap">Ảnh Đối Chứng</th>
               <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 text-center whitespace-nowrap">Trạng Thái</th>
-              <th className="sticky right-0 z-10 bg-[#F8F9FA] py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 text-right whitespace-nowrap shadow-[-1px_0_0_#EDEFF2]">Thao Tác</th>
+              <th className="sticky right-0 z-10 bg-[#FEFDFC] py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 text-right whitespace-nowrap shadow-[-1px_0_0_#EDEFF2]">Thao Tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EDEFF2]">
@@ -404,7 +404,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 return (
                   <tr
                     key={task.id}
-                    className={`group transition-colors hover:bg-slate-50/80 border-b border-[#EDEFF2] ${
+                    className={`group transition-colors hover:bg-slate-50/80 border-b border-[#F0E7E0] ${
                       isHighlighted ? 'bg-amber-50/80 border-l-4 border-l-[#C9A227]' : ''
                     }`}
                   >
@@ -613,7 +613,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   aria-label="Chọn khiếm khuyết"
                   disabled={catalogPending || defectsLoading || !!catalogError}
                   onChange={(e) => handleSelectDefect(e.target.value)}
-                  className="w-full bg-white border border-slate-300 text-slate-800 text-xs p-2.5 rounded-lg focus:outline-none focus:border-[#C9A227] cursor-pointer font-medium"
+                  className="w-full bg-white border border-slate-300 text-slate-800 text-xs p-2.5 rounded-lg focus:outline-none focus:border-[#A94109] cursor-pointer font-medium"
                 >
                   <option value="">Chọn khiếm khuyết</option>
                   {availableDefects.length === 0 ? (
@@ -680,7 +680,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   onChange={(e) => {
                     setSelectedCrewId(e.target.value)
                   }}
-                  className="w-full bg-white border border-slate-200 text-slate-800 text-xs p-2 rounded-lg focus:outline-none focus:border-[#C9A227] cursor-pointer"
+                  className="w-full bg-white border border-slate-200 text-slate-800 text-xs p-2 rounded-lg focus:outline-none focus:border-[#A94109] cursor-pointer"
                 >
                   <option value="">{catalogPending || crewLoading ? 'Đang tải đội hiện trường…' : crewError || (crewMembers.length ? 'Chọn đội hiện trường' : 'Chưa có đội hiện trường đủ điều kiện')}</option>
                   {crewMembers.map((c) => (
@@ -702,7 +702,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   type="text"
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs p-2 rounded-lg focus:outline-none focus:border-[#C9A227]"
+                  className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs p-2 rounded-lg focus:outline-none focus:border-[#A94109]"
                 />
               </div>
 
@@ -739,7 +739,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmittingCreate||!!createJournalError||!heldCreate&&(catalogPending||defectsLoading||crewLoading||!selectedDefectId||!isSelectedDefectEligible||!newMeasurementType||!newDueAt||!selectedCrewId||!!fieldDueError(newDueAt)||createScope.enabled&&!createScope.pins)}
-                  className="px-3.5 py-1.5 text-xs font-medium bg-[#C9A227] hover:bg-[#B38E1F] text-white rounded-lg flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="px-3.5 py-1.5 text-xs font-medium bg-[#C44D0A] hover:bg-[#A83E08] text-white rounded-lg flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Icon name="check" size={15} />
                   <span>{heldCreate?.received?'Đọc lại phiếu đã tạo':heldCreate?'Đối chiếu đúng yêu cầu đang chờ':'Khởi tạo phiếu'}</span>
@@ -808,7 +808,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   value={submitNotes}
                   onChange={(e) => setSubmitNotes(e.target.value)}
                   placeholder="Ghi chú thêm về điều kiện đo đạc..."
-                  className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs p-2 rounded-lg focus:outline-none focus:border-[#C9A227]"
+                  className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs p-2 rounded-lg focus:outline-none focus:border-[#A94109]"
                 />
               </div>
 
@@ -1129,7 +1129,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                     disabled={!!reuseHeld||isSubmittingReuse||!!reuseResult}
                     onChange={(e) => setReuseReason(e.target.value)}
                     placeholder="Nhập căn cứ thẩm định của Chỉ huy trưởng..."
-                    className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs p-2.5 rounded-lg focus:outline-none focus:border-[#C9A227] focus:bg-white transition-colors"
+                    className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs p-2.5 rounded-lg focus:outline-none focus:border-[#A94109] focus:bg-white transition-colors"
                     required
                   />
                 </div>
