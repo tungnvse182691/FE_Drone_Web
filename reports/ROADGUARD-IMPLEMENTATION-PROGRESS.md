@@ -39,3 +39,12 @@
 - Preserved occurrence/detail actions, role guards, form fields, validation and service calls.
 - Vite build: PASS. Node tests: 31 passed, 0 failed. git diff --check: PASS.
 - Authenticated runtime remains BLOCKED_ENV. Standalone TypeScript runner remains unstable in this environment and is rerun from a clean process before final checkpoint.
+
+## UI-3A checkpoint
+
+- Commit: f969a6a, pushed to origin/feature/roadguard-ui-performance.
+- PM dashboard KPI presentation now uses shared Warm Minimalism classes without inline gradients, card scale animation or page-specific motion block.
+- Metric sources, values, routes, error states and handlers remain unchanged.
+- Vite build: PASS. Node tests: 31 passed, 0 failed. git diff --check: PASS.
+- Authenticated PM/Supervisor runtime and dashboard metric timing remain BLOCKED_ENV.
+- UI-3B and UI-3C remain pending.

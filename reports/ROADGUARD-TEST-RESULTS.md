@@ -41,3 +41,10 @@
 - git diff --check: PASS.
 - Authenticated PM/Supervisor runtime: BLOCKED_ENV.
 - TypeScript standalone invocation remains an environment limitation after repeated hangs. Vite transpilation and prior successful typecheck are recorded, with a clean typecheck required before final project completion.
+
+## UI-3A checkpoint
+
+- Vite build: PASS.
+- Node tests: 31 passed, 0 failed.
+- git diff --check: PASS.
+- Dashboard runtime screenshots and metric source checks require an authenticated role session.
