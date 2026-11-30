@@ -30,12 +30,19 @@ const LegacyAuditTrail: React.FC = () => {
   const [selectedId, setSelectedId] = useState('')
   const [reload, setReload] = useState(0)
 
-  useEffect(() => { projectService.fetchProjects().then((p) => setProjects(p.map((x) => ({ id: x.id, name: x.name, code: x.code })))).catch((e) => setError(exportError(e))) }, [authEpoch])
+  useEffect(() => {
+    setProjects([])
+    setRows([])
+    setSelectedId('')
+  }, [authEpoch])
 
   const load = useCallback(async (signal: AbortSignal) => {
-    setLoading(true); setError(''); setNotes([])
+    const current = () => !signal.aborted && useAuthStore.getState().authEpoch === authEpoch
+    setLoading(true); setError(''); setNotes([]); setRows([]); setSelectedId('')
     try {
-      const all = await projectService.fetchProjects()
+      const all = await projectService.fetchProjectCatalog(signal)
+      if (!current()) return
+      setProjects(all.map(({ id, name, code }) => ({ id, name, code })))
       const targets = all.filter((p) => projectId === 'all' || p.id === projectId)
       const hours = win === '24h' ? 24 : win === '7d' ? 168 : win === '30d' ? 720 : 0
       const filters = hours ? { from: new Date(Date.now() - hours * 3600000).toISOString(), to: new Date().toISOString() } : {}
@@ -48,10 +55,10 @@ const LegacyAuditTrail: React.FC = () => {
         for (const it of r.value.items) out.push({ ...it, projectId: targets[i].id, projectName: targets[i].name })
       })
       out.sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
-      if (signal.aborted) return
+      if (!current()) return
       setRows(out); setNotes(warn); setSelectedId((prev) => prev || out[0]?.eventId || '')
-    } catch (e) { if (!signal.aborted) { setRows([]); setError(exportError(e)) } } finally { if (!signal.aborted) setLoading(false) }
-  }, [projectId, win])
+    } catch (e) { if (current()) { setProjects([]); setRows([]); setError(exportError(e)) } } finally { if (current()) setLoading(false) }
+  }, [authEpoch, projectId, win])
   useEffect(() => { const c = new AbortController(); void load(c.signal); return () => c.abort() }, [load, reload, authEpoch])
 
   const filtered = useMemo(() => {
