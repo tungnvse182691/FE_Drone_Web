@@ -111,3 +111,9 @@
 - R10: IMPLEMENTED_UNVERIFIED. Repair package overview presentation commit 286e586 pushed.
 - R11: IMPLEMENTED_UNVERIFIED. FastTrack header presentation commit fe2e272 pushed. Dispatch policy, crew, eligibility and command handlers unchanged.
 - NEXT=R12
+
+## V2 queue progress
+
+- R11: IMPLEMENTED_UNVERIFIED. FastTrack header commit fe2e272 pushed.
+- R12: IMPLEMENTED_UNVERIFIED. Acceptance overview KPI presentation simplified with Warm Minimalism surfaces. Commit aa4eb2f pushed. Evidence closeout logic untouched.
+- NEXT=R13

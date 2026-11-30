@@ -106,3 +106,8 @@
 
 - Source checks: PASS. TypeScript/Vite/tests/diff-check pass.
 - Runtime Normal/FastTrack create, approval, dispatch, 409 and command reconciliation remain unverified.
+
+## R11/R12
+
+- Source checks: PASS. TypeScript/Vite/tests/diff-check pass.
+- Runtime dispatch, approval, acceptance and export regression remains pending.
