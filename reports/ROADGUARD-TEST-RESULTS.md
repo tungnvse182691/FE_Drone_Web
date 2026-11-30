@@ -25,3 +25,11 @@
 - Node tests: 31 passed, 0 failed.
 - git diff --check: PASS.
 - Authenticated PM/Supervisor runtime: BLOCKED_ENV.
+
+## UI-2A checkpoint
+
+- Presentation and Vite build are successful.
+- Node tests: 31 passed, 0 failed.
+- Diff check: PASS.
+- Standalone TypeScript process did not terminate in repeated runs after UI-2A and was stopped. The next checkpoint must rerun TypeScript from a clean process before acceptance.
+- Authenticated PM/Supervisor runtime remains BLOCKED_ENV.

@@ -18,3 +18,8 @@
 - Shared token and shell changes are pushed separately.
 - Build still reports large chunks over 500 kB. This remains a PERF-0 observation.
 - Functional Ready, critical GET, bundle, CLS, long tasks and peak heap comparison for authenticated PM/Supervisor remain pending.
+
+## UI-2A checkpoint
+
+- No performance claim is made from calendar rendering.
+- Affected route requires authenticated runtime measurement for Functional Ready, critical GET, render and heap.

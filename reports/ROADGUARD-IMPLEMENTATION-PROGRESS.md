@@ -18,3 +18,15 @@
 - App shell updates preserve routes, menu entries and handlers. Authenticated role screenshots and live action matrix remain BLOCKED_ENV until valid PM/Supervisor sessions are available.
 - Build after UI-1 changes: PASS. TypeScript noEmit and 31 tests: PASS. git diff --check: PASS.
 - No performance improvement claim is made for UI-1. Perf metrics remain pending focused runtime measurement.
+
+## UI-2A checkpoint
+
+- Commit: 098275c, pushed to origin/feature/roadguard-ui-performance.
+- Added presentation-only day/week/month calendar views alongside the existing list/cards.
+- Preserved activeTab semantics, route filter, search, PLAN/TASK grouping, deep-link selection and existing detail handler.
+- Records without a parseable flight time remain visible in a no-time notice and the list path.
+- Vite production transform/build: PASS.
+- Node tests: 31 passed, 0 failed.
+- git diff --check: PASS.
+- TypeScript runner became unresponsive in repeated standalone invocations after the UI-2A source change and was stopped. No type error was emitted. This is recorded as an environment verification limitation, not a pass claim.
+- UI-2B and UI-2C remain in progress.
