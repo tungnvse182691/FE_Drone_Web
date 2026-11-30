@@ -134,3 +134,9 @@
 - R14: IMPLEMENTED_UNVERIFIED. Personnel workspace commit 0ca516e pushed.
 - R15: IMPLEMENTED_UNVERIFIED. Notification center heading aligned to Warm Minimalism, metadata/scope/mark-read/ACK handlers unchanged. Commit d52abda pushed.
 - NEXT=R16
+
+## V2 queue progress
+
+- R15: IMPLEMENTED_UNVERIFIED. Notification header commit d52abda pushed.
+- R16: IMPLEMENTED_UNVERIFIED. Audit and retention/system-control surfaces refined, timeline/hold handlers unchanged. Commit 173fc39 pushed.
+- NEXT=R17

@@ -126,3 +126,8 @@
 
 - Source checks: PASS. TypeScript/Vite/tests/diff-check pass.
 - Runtime account management, notification mark-read/ACK/scope regression remains pending.
+
+## R15/R16
+
+- Source checks: PASS. TypeScript/Vite/tests/diff-check pass.
+- Runtime notification, timeline, retention and legal-hold regression remains pending.
