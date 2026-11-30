@@ -12,14 +12,14 @@ import { DossierMenuPanel } from './DossierMenuPanel'
 import { ReportingGeometryMap } from './ReportingGeometryMap'
 import { availabilityLabel, availabilityTone, dateLabel, explainReasons, label, matchedDefectsLabel, numberLabel, sourceTypeLabel, unitLabel } from './reportMenuLabels'
 
-const card = '!p-5 !rounded-[20px]'
+const card = '!p-4 !rounded-xl'
 const listClass = 'divide-y divide-slate-100 rounded-xl border border-slate-200 bg-[#F8F9FA]'
 const auditOnly = new Set(['validationMetrics'])
 const overviewCodes = ['reportsReceived', 'projectDistinctDefects', 'matchedDistinctDefects']
 const caseCodes = ['casesByStatus', 'defectsByStatus', 'repairItemsByStatus', 'repairAcceptanceRate']
 const surveyCodes = ['surveyTasksByStatus', 'legacyUnclassified', 'baselineCoverageByBand', 'verifiedSourceBytes']
 const reportTabs = { sources: 'Nguồn & lịch sử', export: 'Xuất hồ sơ' } as const
-const headerClass = 'flex flex-wrap items-center justify-between gap-3 border-b border-brand-border pb-4'
+const headerClass = 'flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-border bg-white p-4'
 
 function Availability({ value }: { value: Pick<Metric, 'availability' | 'reasonCodes'> }) {
   if (value.availability === 'AVAILABLE' && !value.reasonCodes.length) return null
@@ -184,6 +184,12 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
         {!!mainMetrics.length && <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{renderMetrics(mainMetrics, true)}</div>}
       </>}
     </PanelShell>
+    <ReportingGeometryMap projectName={projectName} geometry={geometry.data} filters={filters} loading={geometry.isLoading}
+      error={geometry.error ? aiApiErrorText(geometry.error) : undefined}
+      renderLayout={(map, segmentTable) => <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(340px,2fr)]">
+        <section className="min-w-0">{map}</section>
+        <StatisticsMenuPanel projectId={projectId} epoch={epoch} isPM={isPM} spatial={spatial} segmentName={segmentName} segmentTable={segmentTable} />
+      </div>} />
     {summary.isSuccess && !!metrics.length && <div className="grid items-start gap-4 lg:grid-cols-2">
       {([
         { title: 'Trạng thái hồ sơ', icon: 'assignment', codes: caseCodes },
@@ -195,12 +201,6 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
         </PanelShell>
       })}
     </div>}
-    <ReportingGeometryMap projectName={projectName} geometry={geometry.data} filters={filters} loading={geometry.isLoading}
-      error={geometry.error ? aiApiErrorText(geometry.error) : undefined}
-      renderLayout={(map, segmentTable) => <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section className="min-w-0 space-y-4">{map}</section>
-        <StatisticsMenuPanel projectId={projectId} epoch={epoch} isPM={isPM} spatial={spatial} segmentName={segmentName} segmentTable={segmentTable} />
-      </div>} />
     <div className="space-y-3">
       <div role="tablist" aria-label="Chi tiết báo cáo" className="flex flex-wrap gap-x-5 border-b border-brand-border px-1"
         onKeyDown={event => {
@@ -213,7 +213,7 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
         {(Object.keys(reportTabs) as (keyof typeof reportTabs)[]).map(name =>
           <button key={name} id={`${tabsId}-${name}-tab`} data-report-tab={name} type="button" role="tab"
             aria-selected={tab === name} aria-controls={`${tabsId}-${name}`} tabIndex={tab === name ? 0 : -1} onClick={() => setTab(name)}
-            className={`border-b-2 px-1 py-2.5 text-sm font-semibold ${tab === name ? 'border-brand-gold text-brand-navy' : 'border-transparent text-slate-600'}`}>
+            className={`border-b-2 px-1 py-2.5 text-sm font-semibold ${tab === name ? 'border-[#F47C20] text-[#A94109]' : 'border-transparent text-slate-600'}`}>
             {reportTabs[name]}
           </button>)}
       </div>

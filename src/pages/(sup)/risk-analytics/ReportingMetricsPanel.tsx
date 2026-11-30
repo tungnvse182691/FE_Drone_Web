@@ -466,7 +466,7 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                       <p className="text-slate-500 py-3">Không có chỉ số trong dữ liệu máy chủ.</p>
                     ) : (
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-[#F8F9FA] text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
+                        <thead className="bg-[#FEFDFC] text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                           <tr>
                             <th className="p-2.5">Chỉ số / phạm vi</th>
                             <th className="p-2.5">Giá trị / đơn vị</th>
@@ -541,7 +541,7 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                       <p className="text-slate-500 py-3">Chưa có bản ghi chi tiết trong phạm vi này; không suy thành số đo 0.</p>
                     ) : (
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-[#F8F9FA] text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
+                        <thead className="bg-[#FEFDFC] text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
                           <tr>
                             <th className="p-2.5">Nguồn / mã tham chiếu</th>
                             <th className="p-2.5">Trạng thái</th>
