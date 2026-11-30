@@ -4,7 +4,9 @@ import { readFile } from 'node:fs/promises'
 import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/api/services/surveyService.ts', import.meta.url), 'utf8')
+const concurrency = await readFile(new URL('../src/utils/mapConcurrent.ts', import.meta.url), 'utf8')
 const { code } = await transform(source
+  .replace("import { mapConcurrent } from '../../utils/mapConcurrent'", concurrency)
   .replace("import { apiClient } from '../client'", 'const apiClient = globalThis.testCandidateClient')
   .replace("import { useAuthStore } from '../../store/authStore'", 'const useAuthStore = globalThis.testCandidateAuth')
   .replace("import { defectRecurrenceService, type RecurrenceInput } from './defectRecurrenceService'", 'const defectRecurrenceService = globalThis.testRecurrenceReadback')

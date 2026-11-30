@@ -27,7 +27,7 @@ export function useRepairProposalsState(){
   const show = useToastStore(state => state.show)
   const showToast = (message: string) => show('info', message, 'amber')
   useEffect(()=>{const c=new AbortController();setRows([]);setProjects([]);setApiError('');setLoading(true)
-    ;(async()=>{const list=await projectService.fetchProjects();if(c.signal.aborted||latest.current!==actor)return;setProjects(list);setReadScope(`${actor}:${requested}`);const selection=requested==='ALL'?list:list.filter(p=>p.id===requested);if(requested!=='ALL'&&!selection.length)throw new Error('Dự án liên kết không thuộc danh mục được phép đọc.');const data=await readProposalPackages(selection,c.signal,true);if(!c.signal.aborted)setRows(data)})().catch(e=>{if(!c.signal.aborted)setApiError(exportError(e))}).finally(()=>{if(!c.signal.aborted)setLoading(false)});return()=>c.abort()
+    ;(async()=>{const list=await projectService.fetchProjectCatalog(c.signal);if(c.signal.aborted||latest.current!==actor)return;setProjects(list);setReadScope(`${actor}:${requested}`);const selection=requested==='ALL'?list:list.filter(p=>p.id===requested);if(requested!=='ALL'&&!selection.length)throw new Error('Dự án liên kết không thuộc danh mục được phép đọc.');const data=await readProposalPackages(selection,c.signal,true);if(!c.signal.aborted)setRows(data)})().catch(e=>{if(!c.signal.aborted)setApiError(exportError(e))}).finally(()=>{if(!c.signal.aborted)setLoading(false)});return()=>c.abort()
   },[actor,requested,revision])
   useEffect(()=>{setOpen(false);setSelectedPackageForDetail(null)},[actor,requested])
   useEffect(()=>{

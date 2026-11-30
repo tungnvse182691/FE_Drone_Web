@@ -1,4 +1,5 @@
 import { readProjectServerFacts, readProjectWorkPackage, type ProjectServerFacts } from './projectServerFacts'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { validWarrantyDates } from '../../utils/projectWarranty'
 import { personnelService } from './personnelService'
 import { apiClient } from '../client'
@@ -48,6 +49,33 @@ async function getUsersLookup(): Promise<Map<string, UserLookupInfo>> {
     userDirectory.registerUsers(entries)
   }
   return map
+}
+
+async function readProjectCatalog(signal?: AbortSignal): Promise<any[]> {
+  const state = useAuthStore.getState()
+  const rows: any[] = []
+  const cursors = new Set<string>()
+  let cursor: string | undefined
+  do {
+    signal?.throwIfAborted()
+    const { data } = await apiClient.get('/projects', { params: { cursor }, signal })
+    signal?.throwIfAborted()
+    const now = useAuthStore.getState()
+    if (now.authEpoch !== state.authEpoch || now.user?.id !== state.user?.id) throw new Error('Phiên đọc dự án đã thay đổi.')
+    if (!Array.isArray(data?.items)) throw new Error('Danh sách dự án trả sai contract.')
+    rows.push(...data.items)
+    cursor = data.nextCursor || undefined
+    if (cursor && cursors.has(cursor)) throw new Error('Cursor dự án bị lặp.')
+    if (cursor) cursors.add(cursor)
+  } while (cursor)
+  return rows
+}
+
+const projectCatalogReads = new Map<string, Promise<HubProject[]>>()
+const projectDetailReads = new Map<string, Promise<HubProject | undefined>>()
+const projectSession = () => {
+  const { authEpoch, user } = useAuthStore.getState()
+  return JSON.stringify([authEpoch, user?.id, user?.role])
 }
 
 const projectDescriptions = new Map<string, Promise<string>>()
@@ -233,27 +261,30 @@ export const projectService = {
     projectsInFlight = { epoch, promise }
     return promise
   },
-  async fetchProjectsUncached(): Promise<HubProject[]> {
+  fetchProjectCatalog(signal?: AbortSignal): Promise<HubProject[]> {
+    const read = () => readProjectCatalog(signal).then(rows => rows.map(item => mapBackendProjectToHub(item)))
+    if (signal) return read()
+    const scope = projectSession()
+    const held = projectCatalogReads.get(scope)
+    if (held) return held
+    const request = read().finally(() => projectCatalogReads.delete(scope))
+    projectCatalogReads.set(scope, request)
+    return request
+  },
+  async fetchProjectsUncached(projectKey?: string): Promise<HubProject[]> {
     const epoch = useAuthStore.getState().authEpoch
     {
       try {
         console.log('🚀 [CANDIDATE3 BE] Gọi GET /api/v1/projects...')
+        const catalog = await readProjectCatalog()
+        const rawItems = projectKey === undefined ? catalog : catalog.filter(item =>
+          (item.projectId || item.id) === projectKey || (item.projectCode || item.code) === projectKey)
+        if (!rawItems.length && projectKey !== undefined) return []
         let directoryError = ''
-        const usersMap = await getUsersLookup().catch(() => {
+        const users = getUsersLookup().catch(() => {
           directoryError = 'Chưa tải được thông tin danh bạ nhân sự.'
           return new Map<string, UserLookupInfo>()
         })
-        const rawItems: any[] = []
-        const cursors = new Set<string>()
-        let cursor: string | undefined
-        do {
-          const res = await apiClient.get('/projects', { params: { cursor } })
-          if (!Array.isArray(res.data?.items)) throw new Error('Danh sách dự án trả sai contract.')
-          rawItems.push(...res.data.items)
-          cursor = res.data.nextCursor || undefined
-          if (cursor && cursors.has(cursor)) throw new Error('Cursor dự án bị lặp.')
-          if (cursor) cursors.add(cursor)
-        } while (cursor)
 
         const currentUser = useAuthStore.getState().user
         const isPM = currentUser?.role === RoleCode.PROJECT_MANAGER
@@ -271,7 +302,7 @@ export const projectService = {
             if (Array.isArray(data)) for (const o of data) if (o?.projectId) overviews.set(String(o.projectId).toLowerCase(), o)
           } catch (e: any) { console.warn('Không đọc được /projects/overviews:', e?.response?.status, e?.response?.data?.code) }
         }
-        await Promise.all([...new Set(rawItems.map(item => String(item.projectId || item.id)))].map(async id => {
+        await mapConcurrent(allIds, 3, async id => {
           try {
             const facts = await readProjectServerFacts(id)
             serverFacts.set(id.toLowerCase(), facts)
@@ -282,22 +313,22 @@ export const projectService = {
             const message = `Chưa tải được địa bàn/hồ sơ server: ${error?.response?.status || ''} ${error?.response?.data?.code || error.message}`
             factErrors.set(id.toLowerCase(), message); descriptionErrors.set(id.toLowerCase(), message)
           }
-        }))
+        })
         const statsMap = new Map<string, { openDefects: number; repairPackages: number }>()
-        await Promise.all(
-          rawItems.map(async (item) => {
+        await mapConcurrent(rawItems, 4, async item => {
             const pId = item.projectId || item.id
             if (!pId) return
+            const metric = overviews.get(String(pId).toLowerCase())?.openDefects
+            const available = metric?.availability === 'AVAILABLE' && Number.isFinite(metric.value)
             const [defects, packages] = await Promise.allSettled([
-              apiClient.get<any>(`/projects/${pId}/${isPM ? 'defects' : 'defect-statistics'}`),
+              available ? null : apiClient.get<any>(`/projects/${pId}/${isPM ? 'defects' : 'defect-statistics'}`),
               apiClient.get<any>(`/projects/${pId}/repair-packages`)
             ])
             let openDefects = Number.NaN
             let repairPackages = Number.NaN
             const errors: string[] = []
-            const metric = overviews.get(String(pId).toLowerCase())?.openDefects
-            if (metric?.availability === 'AVAILABLE' && Number.isFinite(metric.value)) openDefects = metric.value
-            else if (defects.status === 'fulfilled') {
+            if (available) openDefects = metric.value
+            else if (defects.status === 'fulfilled' && defects.value) {
               const page = defects.value.data
               if (isPM && Array.isArray(page?.items) && !page.nextCursor) {
                 openDefects = page.items.filter((d: any) => !['RESOLVED', 'CLOSED', 'PASSED'].includes((d.status || d.verificationStatus || '').toUpperCase())).length
@@ -306,7 +337,7 @@ export const projectService = {
               }
             }
             // Giám sát: BE defect-statistics không có "số lỗi mở" (chỉ projectDistinctDefects…) nên để trống, không coi là lỗi tải.
-            const supStatsOk = !isPM && defects.status === 'fulfilled' && !!defects.value.data?.statistics
+            const supStatsOk = !isPM && defects.status === 'fulfilled' && !!defects.value?.data?.statistics
             if (!Number.isFinite(openDefects) && !supStatsOk) errors.push('Chưa tải đầy đủ số lỗi mở.')
             if (packages.status === 'fulfilled' && Array.isArray(packages.value.data?.items) && !packages.value.data.nextCursor) {
               repairPackages = packages.value.data.items.length
@@ -314,9 +345,9 @@ export const projectService = {
             if (!Number.isFinite(repairPackages)) errors.push('Chưa tải đầy đủ số gói sửa.')
             statsMap.set(pId.toLowerCase(), { openDefects, repairPackages })
             if (errors.length) statsErrors.set(pId.toLowerCase(), errors.join(' '))
-          })
-        )
+        })
 
+        const usersMap = await users
         const mapped = rawItems.map((item) => {
           const id = (item.projectId || item.id).toLowerCase()
           const project = mapBackendProjectToHub(item, usersMap, statsMap)
@@ -336,10 +367,12 @@ export const projectService = {
             stats_error: [directoryError, statsErrors.get(id), descriptionErrors.get(id), facts?.primaryError].filter(Boolean).join('; ') }
         })
         if (useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đã thay đổi; bỏ danh sách dự án cũ.')
-        projectStore = mapped
-        try {
-          sessionStorage.setItem('roadguard_project_store', JSON.stringify(mapped))
-        } catch {}
+        if (projectKey === undefined) {
+          projectStore = mapped
+          try {
+            sessionStorage.setItem('roadguard_project_store', JSON.stringify(mapped))
+          } catch {}
+        }
         return mapped
       } catch (err: any) {
         const detailMsg =
@@ -373,21 +406,25 @@ export const projectService = {
   /**
    * GET /projects/:id hoặc lấy chi tiết kèm thành viên / lifecycle
    */
-  async fetchProjectById(id: string): Promise<HubProject | undefined> {
-    const all = await this.fetchProjects()
-    return all.find(project => project.id === id || project.code === id)
+  fetchProjectById(id: string): Promise<HubProject | undefined> {
+    const scope = JSON.stringify([projectSession(), id])
+    const held = projectDetailReads.get(scope)
+    if (held) return held
+    const request = this.fetchProjectsUncached(id).then(rows => rows[0]).finally(() => projectDetailReads.delete(scope))
+    projectDetailReads.set(scope, request)
+    return request
   },
 
   /**
    * API-112: Lấy danh sách thành viên dự án (GET /projects/{projectId}/members)
    */
-  async fetchProjectMembers(projectId: string, includeHistory = false): Promise<any[]> {
+  async fetchProjectMembers(projectId: string, includeHistory = false, signal?: AbortSignal): Promise<any[]> {
     const epoch = useAuthStore.getState().authEpoch
     const items: any[] = []
     const cursors = new Set<string>()
     let cursor: string | undefined
     do {
-      const res = await apiClient.get(`/projects/${projectId}/members`, { params: { limit: 100, includeHistory: includeHistory && useAuthStore.getState().user?.role === RoleCode.SUPERVISOR, cursor } })
+      const res = await apiClient.get(`/projects/${projectId}/members`, { params: { limit: 100, includeHistory: includeHistory && useAuthStore.getState().user?.role === RoleCode.SUPERVISOR, cursor }, signal })
       if (useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đã thay đổi; bỏ dữ liệu thành viên cũ.')
       if (!Array.isArray(res.data?.items)) throw new Error('Danh sách thành viên trả sai contract.')
       items.push(...res.data.items)

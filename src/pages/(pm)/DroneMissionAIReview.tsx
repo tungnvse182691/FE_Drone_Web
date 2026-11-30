@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../../api/client'
-import type { SurveyScope } from '../../api/services/surveyPlanningService'
 import React, { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -88,8 +87,8 @@ export const DroneMissionAIReview: React.FC = () => {
     enabled: !!(projectId && id && datasetId && workId && jobId),
     retry: false,
     queryFn: async ({ signal }) => {
-      const { data: dataset } = await apiClient.get<{ id: string; projectId: string; surveyTaskId: string; scope?: SurveyScope[] }>(`/datasets/${encodeURIComponent(datasetId)}`, { signal })
-      if (!projectId || dataset.id !== datasetId || dataset.projectId !== projectId || dataset.surveyTaskId !== id) throw new Error('Sai phạm vi bản nộp.')
+      const dataset = currentSurvey?.reviewDataset
+      if (!projectId || !dataset || dataset.id !== datasetId || dataset.projectId !== projectId || dataset.surveyTaskId !== id) throw new Error('Sai phạm vi bản nộp.')
       if (!dataset.scope?.length || dataset.scope.some(scope => !scope.routeVersionId || !scope.segmentSetId || !scope.targetBand || !scope.segmentIds?.length || scope.segmentIds.some(segment => !segment))) return null
       const sets = [...new Set(dataset.scope.map(scope => scope.segmentSetId))]
       const rows = (await Promise.all(sets.map(async segmentSetId => {
@@ -121,6 +120,7 @@ export const DroneMissionAIReview: React.FC = () => {
   // Tải dữ liệu đợt bay từ Mock API Service
   useEffect(() => {
     let isMounted = true
+    const controller = new AbortController()
     const loadSurveyData = async () => {
       if (!id) {
         setCurrentSurvey(null) // đổi sang route không có :id thì bỏ đợt bay cũ, không hiển thị nhầm
@@ -129,7 +129,7 @@ export const DroneMissionAIReview: React.FC = () => {
       }
       try {
         setIsLoadingSurvey(true); setCurrentSurvey(null); setSurveyError('')
-        const survey = datasetId ? await surveyService.getRealSurvey(id, datasetId) : await surveyService.getSurveyById(id)
+        const survey = datasetId ? await surveyService.getRealSurvey(id, datasetId, controller.signal) : await surveyService.getSurveyById(id)
         if (isMounted) {
           setCurrentSurvey(survey || null)
         }
@@ -144,8 +144,9 @@ export const DroneMissionAIReview: React.FC = () => {
     loadSurveyData()
     return () => {
       isMounted = false
+      controller.abort()
     }
-  }, [id, datasetId])
+  }, [id, datasetId, authEpoch])
 
   if (surveyError) return <div role="alert" className="rg-alert rg-alert-error">{surveyError}</div>
 

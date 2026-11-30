@@ -61,7 +61,7 @@ export const FieldTasks: React.FC = () => {
   const loadProjects = useCallback(async () => {
     setAvailableProjects([]);setProjectsLoaded(false)
     try {
-      const hubProjects = await projectService.fetchProjects()
+      const hubProjects = await projectService.fetchProjectCatalog()
       if (currentActor.current !== actorScope) return
       setAvailableProjects(hubProjects)
       setProjectsLoaded(true)

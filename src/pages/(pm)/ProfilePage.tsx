@@ -25,7 +25,7 @@ export const ProfilePage: React.FC = () => {
     const read: Promise<string | null> = isSupervisor
       ? apiClient.get<{ organization?: string | null }>(`/users/${id}/organization`).then((r) => r.data.organization ?? null)
       // PM không được đọc /users/{id}/organization (403): lấy đơn vị công tác hiện hành của chính mình từ member-contacts của các dự án đang tham gia.
-      : projectService.fetchProjects().then(async (projects) => {
+      : projectService.fetchProjectCatalog().then(async (projects) => {
           for (const pr of projects) { const me = (await projectService.fetchMemberContacts(pr.id)).find((c) => c.userId?.toLowerCase() === id.toLowerCase()); if (me) return me.organization ?? null }
           return null
         })

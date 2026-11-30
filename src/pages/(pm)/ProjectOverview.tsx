@@ -114,15 +114,17 @@ export const ProjectOverview: React.FC = () => {
         // Width intervals and local edits are not persisted segment sets.
         setSegments([]);setSegmentError('')
         if(facts?.geometryError)setSegmentError(facts.geometryError)
-        else try{const rows=await readProjectPublishedSegments(data.id,facts?.routes||[]);if(current())setSegments(rows)}catch{if(current())setSegmentError('Không tải được phân đoạn đã công bố. Vui lòng tải lại.')}
-        if(!current())return
+        const segmentRead = facts?.geometryError ? Promise.resolve([]) : readProjectPublishedSegments(data.id, facts?.routes || [])
 
         // Directory, effective members and primary designation are separate read models.
-        const [memberResult, primaryResult] = await Promise.allSettled([
+        const [memberResult, primaryResult, segmentResult] = await Promise.allSettled([
           projectService.fetchProjectMembers(data.id, includeHistory),
-          personnelService.getPrimaryProjectManager(data.id)
+          personnelService.getPrimaryProjectManager(data.id),
+          segmentRead,
         ])
         if (!current()) return
+        if (segmentResult.status === 'fulfilled') setSegments(segmentResult.value)
+        else setSegmentError('Không tải được phân đoạn đã công bố. Vui lòng tải lại.')
         setMemberError(memberResult.status === 'rejected' ? 'Chưa tải được thành viên dự án. Vui lòng thử lại.' : null)
         setPrimaryError(primaryResult.status === 'rejected' ? 'Chưa tải được phân công PM chính. Vui lòng thử lại.' : null)
         if (primaryResult.status === 'fulfilled') setPrimaryPm(primaryResult.value)

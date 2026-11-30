@@ -1,3 +1,4 @@
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { confirmedGeometryDisplay } from '../../pages/(pm)/alignment/confirmedGeometryDisplay'
 import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
@@ -159,9 +160,8 @@ export const surveyPlanningService = {
     return {scopes,operatorName}
   },
   async missions(projects: SurveyProject[], signal?: AbortSignal): Promise<SurveyMissionItem[]> {
-    const current=session(), describeCache=new Map<string, Promise<any>>()
-    const rows: SurveyMissionItem[] = []
-    for (const project of projects) {
+    const current = session()
+    const projectRows = await mapConcurrent(projects, 3, async project => {
       const [plans,tasks] = await Promise.all([this.records(project.projectId,'PLAN',signal),this.records(project.projectId,'TASK',signal)])
             const built: SurveyMissionItem[] = []
       // BE bản mới: list đã có summary (operatorDisplayName, scopeSummary[], datasetCount, plannedEndAt) → KHÔNG gọi detail từng bản ghi (hết N+1).
@@ -186,9 +186,9 @@ export const surveyPlanningService = {
           start_km: '', end_km: '', flight_date: record.plannedAt ? `${surveyPlannedAtLabel(record.plannedAt)}${record.plannedEndAt ? ` → ${surveyPlannedAtLabel(record.plannedEndAt)}` : ''}` : '', pilot_name: record.recordKind === 'TASK' ? (record.operatorDisplayName || 'Chưa có tên người được giao') : [...(operatorsOfPlan.get(record.id) || [])].join(', '), drone_model: '', scope_summary: scopeText, read_error: '',
           total_photos: Number.NaN, gsd_resolution: '', ai_defects_count: Number.NaN, ai_pending_count: Number.NaN, coverage_percent: Number.NaN, serverStatus: record.status, status_label: surveyStatusLabel(record.status) } as SurveyMissionItem)
       }
-      rows.push(...built)
-    }
-    return rows
+      return built
+    }, signal)
+    return projectRows.flat()
   },
 
 }

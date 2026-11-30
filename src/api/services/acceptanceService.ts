@@ -1,3 +1,4 @@
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { apiClient } from '../client'
 import { taskAssigneeDisplayName } from './taskAssigneeService'
 import { useAuthStore } from '../../store/authStore'
@@ -478,7 +479,7 @@ export const acceptanceService = {
   /**
    * Lấy danh sách các gói chờ nghiệm thu TRỰC TIẾP TỪ BE (GET repair-packages + items + history/task để biết bước đang chờ).
    */
-  async getAcceptancePackages(filter?: { status?: string; projectId?: string; query?: string }, assertCurrent?: () => void): Promise<AcceptancePackage[]> {
+  async getAcceptancePackages(filter?: { status?: string; projectId?: string; query?: string; packageId?: string }, assertCurrent?: () => void): Promise<AcceptancePackage[]> {
     const wanted = filter?.projectId && filter.projectId !== 'ALL' && /^[0-9a-f-]{36}$/i.test(filter.projectId) ? filter.projectId : null
     const projectNames = new Map<string, string>()
     {
@@ -492,12 +493,12 @@ export const acceptanceService = {
       }
     }
     const projectIds = wanted ? [wanted] : [...projectNames.keys()]
-    const lists = await Promise.all(
-      projectIds.map(async (projectId) => {
+    const lists = await mapConcurrent(projectIds, 3, async (projectId) => {
         const pk = await apiClient.get<any>(`/projects/${projectId}/repair-packages`)
         assertCurrent?.()
         const out: AcceptancePackage[] = []
         for (const pkg of pk.data?.items || []) {
+          if (filter?.packageId && String(pkg.id).toLowerCase() !== filter.packageId) continue
           const itemsRes = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${pkg.id}/items`)
           assertCurrent?.()
           const items: any[] = itemsRes.data?.items || []
@@ -511,11 +512,10 @@ export const acceptanceService = {
           if (built) out.push(built)
         }
         return out
-      })
-    )
+    })
     assertCurrent?.()
     const packages = lists.flat()
-    if (!assertCurrent) inMemoryPackages = packages
+    if (!assertCurrent && !filter?.packageId) inMemoryPackages = packages
 
     let result = JSON.parse(JSON.stringify(packages)) as AcceptancePackage[]
     if (filter?.status && filter.status !== 'ALL') {
@@ -531,9 +531,10 @@ export const acceptanceService = {
 
   /** Lấy chi tiết gói theo mã (id hoặc code). Luôn đọc lại BE (không dùng cache cũ). */
   async getAcceptancePackageById(packageId: string, projectId?: string, assertCurrent?: () => void): Promise<AcceptancePackage | null> {
-    const packages = await acceptanceService.getAcceptancePackages({ projectId }, assertCurrent)
+    const exactId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(packageId) ? packageId.toLowerCase() : undefined
+    const packages = await acceptanceService.getAcceptancePackages({ projectId, packageId: exactId }, assertCurrent)
     assertCurrent?.()
-    const found = packages.find((p) => p.id === packageId || p.code === packageId || p.case_code === packageId)
+    const found = packages.find((p) => p.id === (exactId ?? packageId) || p.code === packageId || p.case_code === packageId)
     if (!found) return null
     const result = JSON.parse(JSON.stringify(found)) as AcceptancePackage
     try {

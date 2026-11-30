@@ -74,7 +74,7 @@ export const profileService = {
         : 'Đội trưởng thi công & Sửa chữa (Repair Crew)'
 
     // Lấy danh sách dự án thật mà tài khoản đang được phân công (API-006)
-    const projects = await projectService.fetchProjects()
+    const projects = await projectService.fetchProjectCatalog()
 
     return {
       userId: data.userId,

@@ -40,12 +40,12 @@ export function useProposalApprovalState(id: string | undefined) {
     if (!id) return
     setLoading(true)
     ;(async () => {
-      const projects = await projectService.fetchProjects()
+      const projects = await projectService.fetchProjectCatalog(c.signal)
       const candidates = requestedProject ? projects.filter((p) => p.id === requestedProject) : projects
       if (requestedProject && !candidates.length) throw new Error('Dự án liên kết không thuộc danh mục được phép đọc.')
       const wanted = id.trim().toLowerCase()
       for (const project of candidates) {
-        const rows = await readProposalPackages([project], c.signal)
+        const rows = await readProposalPackages([project], c.signal, false, wanted)
         const hit = rows.find((r) => r.raw.id.toLowerCase() === wanted || r.view.code.toLowerCase() === wanted)
         if (!hit) continue
         if (requestedItem && !hit.items.some(item => item.id === requestedItem)) throw new Error('Không tìm thấy hạng mục từ thông báo.')

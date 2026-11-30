@@ -1,3 +1,4 @@
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { apiClient } from '../client'
 import { SEVERITY_LABEL } from '../../utils/severity'
 import { defectRecurrenceService, type RecurrenceInput } from './defectRecurrenceService'
@@ -6,6 +7,7 @@ import { aiApiErrorText } from './aiRunDetailService'
 import { useAuthStore } from '../../store/authStore'
 import { ProjectRouteConfig, AvailablePilot } from '../../pages/(pm)/create-survey/types'
 import { AIDetectionItem } from '../../pages/(pm)/drone-review/types'
+import type { SurveyScope } from './surveyPlanningService'
 import type { DroneTelemetry } from '../../pages/(pm)/drone-review/droneTelemetry'
 
 export type { ProjectRouteConfig, AvailablePilot, AIDetectionItem }
@@ -151,7 +153,16 @@ export function formatDefectTypeLabel(typeCode?: string | null, customLabel?: st
   return typeCode
 }
 
+interface SurveyReviewDataset {
+  id: string
+  projectId: string
+  surveyTaskId: string
+  dataVersionId: string
+  scope?: SurveyScope[]
+}
+
 export interface SurveyMissionItem {
+  reviewDataset?: SurveyReviewDataset
   projectDisplayName?: string
   /** Nhiệm vụ thuộc kế hoạch này (survey-tasks.planId) — dùng để gắn lần chạy AI theo surveyTaskId. */
   task_ids?: string[]
@@ -249,14 +260,14 @@ export const detectionDisplayCode = (detectionId: string) => `DET-${String(detec
  * Lỗi của phát hiện này chỉ ảnh hưởng chính nó (không chặn cả phiên, không nhớ trạng thái "blocked"); tải lại là thử lại thật.
  * "Chưa có quyết định" (disposition rỗng) khác "không đọc được" (error).
  */
-async function readCandidateState(projectId: string, detectionId: string, initialFacts?: AiCandidateFactsDto): Promise<{ facts: AiCandidateFactsDto | null; decision: CandidateDecisionDto | null; error?: string; restricted?: boolean }> {
+async function readCandidateState(projectId: string, detectionId: string, initialFacts?: AiCandidateFactsDto, signal?: AbortSignal): Promise<{ facts: AiCandidateFactsDto | null; decision: CandidateDecisionDto | null; error?: string; restricted?: boolean }> {
   let facts: AiCandidateFactsDto
-  try { facts = initialFacts || await surveyService.getAiCandidateFacts(projectId, detectionId) } catch (e: any) {
+  try { facts = initialFacts || await surveyService.getAiCandidateFacts(projectId, detectionId, signal) } catch (e: any) {
     if (e?.name === 'CanceledError') throw e
     return { facts: null, decision: null, error: aiApiErrorText(e, `Không đọc được ứng viên AI ${detectionDisplayCode(detectionId)} (GET ai-candidates)`) }
   }
   if (!facts.disposition?.decisionId) return { facts, decision: null }
-  try { return { facts, decision: await surveyService.getCandidateDecision(projectId, facts.disposition.decisionId) } } catch (e: any) {
+  try { return { facts, decision: await surveyService.getCandidateDecision(projectId, facts.disposition.decisionId, signal) } } catch (e: any) {
     if (e?.name === 'CanceledError') throw e
     // B5: Giám sát được đọc dữ kiện ứng viên nhưng không được đọc quyết định/lý do của PM (403) — báo 'không được phép đọc', không coi là lỗi hay chưa có.
     if (e?.response?.status === 403 && useAuthStore.getState().user?.role === 'SUPERVISOR') return { facts, decision: null, restricted: true }
@@ -269,10 +280,11 @@ async function buildDetectionItem(
   runId: string,
   d: RunDetection,
   defectMap: Map<string, BackendDefectDto>,
-  initialFacts?: AiCandidateFactsDto
+  initialFacts?: AiCandidateFactsDto,
+  signal?: AbortSignal,
 ): Promise<AIDetectionItem> {
   // Khi không đọc được ứng viên, dựng phần hiển thị từ chính kết quả run (loại, độ tin cậy, khung, ảnh) và đánh dấu stateUnknown — không coi là chưa duyệt.
-  const read = await readCandidateState(projectId, d.detectionId, initialFacts)
+  const read = await readCandidateState(projectId, d.detectionId, initialFacts, signal)
   const stateUnknown = !!read.error
   const decisionRestricted = !!read.restricted
   const x = d as any
@@ -283,7 +295,7 @@ async function buildDetectionItem(
   const status: AIDetectionItem['status'] = decisionKind === 'REJECT' ? 'REJECTED'
     : decisionKind === 'KEEP_NEW' || decisionKind === 'LINK_EXISTING' ? 'APPROVED' : 'PENDING'
   let linkedDbDefect = defectId ? defectMap.get(defectId.toLowerCase()) : undefined
-  if (defectId && !linkedDbDefect) linkedDbDefect = (await surveyService.getDefectById(projectId, defectId))?.defect
+  if (defectId && !linkedDbDefect) linkedDbDefect = (await surveyService.getDefectById(projectId, defectId, signal))?.defect
   const bboxX = candFacts.boundingBox?.x ?? d.bbox[0]
   const bboxY = candFacts.boundingBox?.y ?? d.bbox[1]
   const bboxW = candFacts.boundingBox?.width ?? d.bbox[2]
@@ -386,7 +398,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
   async getSurveys(targetProjectId?: string): Promise<SurveyMissionItem[]> {
     await ensureBearerToken()
 
-    let projects = await projectService.fetchProjects()
+    let projects = await projectService.fetchProjectCatalog()
     if (targetProjectId) {
       projects = projects.filter((p) => p.id === targetProjectId || p.code === targetProjectId)
     }
@@ -512,13 +524,13 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
   /**
    * Lấy chi tiết nhiệm vụ khảo sát theo ID hoặc Code từ CSDL thật
    */
-  async getRealSurvey(taskId: string, datasetId: string): Promise<SurveyMissionItem> {
-    const ds = (await apiClient.get<{ id: string; surveyTaskId: string; projectId: string }>(`/datasets/${datasetId}`)).data
+  async getRealSurvey(taskId: string, datasetId: string, signal?: AbortSignal): Promise<SurveyMissionItem> {
+    const ds = (await apiClient.get<SurveyReviewDataset>(`/datasets/${datasetId}`, { signal })).data
     if (ds.id !== datasetId || ds.surveyTaskId !== taskId || !ds.projectId) throw new Error('Bản nộp không thuộc nhiệm vụ đang xem.')
-    const task = (await apiClient.get<{ id: string; projectId: string; surveyType?: string; status: string }>(`/survey-tasks/${taskId}`)).data
+    const task = (await apiClient.get<{ id: string; projectId: string; surveyType?: string; status: string }>(`/survey-tasks/${taskId}`, { signal })).data
     if (task.id !== taskId || task.projectId !== ds.projectId) throw new Error('Nhiệm vụ không thuộc dự án của bản nộp.')
     const type = task.surveyType === 'BASELINE' || task.surveyType === 'PERIODIC' || task.surveyType === 'AD_HOC' ? task.surveyType : null
-    return { id: task.id, task_ids: [task.id], code: task.id, title: 'Thẩm định AI của bản nộp',
+    return { id: task.id, task_ids: [task.id], code: task.id, title: 'Thẩm định AI của bản nộp', reviewDataset: ds,
       project_id: ds.projectId, project_name: '', survey_type: type, survey_type_label: task.surveyType || '',
       start_km: '', end_km: '', flight_date: '', pilot_name: '', drone_model: '', total_photos: Number.NaN,
       gsd_resolution: '', ai_defects_count: Number.NaN, ai_pending_count: Number.NaN, coverage_percent: Number.NaN,
@@ -538,7 +550,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
     preloadedMission?: SurveyMissionItem,
     preloadedProjectId?: string,
     // Real detail is scoped by dataset/work/job/detection from the URL; no mock result discovery.
-    scope?: { runId?: string; workId?: string; jobId?: string; datasetId?: string; detectionId?: string }
+    scope?: { runId?: string; workId?: string; jobId?: string; datasetId?: string; detectionId?: string; signal?: AbortSignal }
   ): Promise<AIDetectionItem[]> {
     await ensureBearerToken()
 
@@ -551,25 +563,25 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
     if (!projectId) throw new Error('Không xác định được dự án của nhiệm vụ khảo sát từ máy chủ.')
 
     if (!scope?.jobId || !scope.workId || !scope.datasetId) throw new Error('Thiếu work/job/bộ dữ liệu của kết quả AI real.')
-    const ds = (await apiClient.get<{ id: string; projectId: string; surveyTaskId: string; dataVersionId: string }>(`/datasets/${scope.datasetId}`)).data
+    const ds = target?.reviewDataset ?? (await apiClient.get<SurveyReviewDataset>(`/datasets/${scope.datasetId}`, { signal: scope.signal })).data
     if (ds.id !== scope.datasetId || ds.projectId !== projectId || !target?.task_ids?.includes(ds.surveyTaskId)) throw new Error('Bộ dữ liệu không thuộc dự án/nhiệm vụ đang xem.')
     const rows: AIDetectionItem[] = [], seen = new Set<string>()
     let attemptId: string | undefined
     for (let offset = 0; ; offset += 50) {
-      const { data }: { data: RealAiDetectionPage } = await apiClient.get<RealAiDetectionPage>(`/projects/${projectId}/ai-jobs/${scope.jobId}/detections`, { params: { offset, limit: 50 } })
+      const { data }: { data: RealAiDetectionPage } = await apiClient.get<RealAiDetectionPage>(`/projects/${projectId}/ai-jobs/${scope.jobId}/detections`, { params: { offset, limit: 50 }, signal: scope.signal })
       if (data?.jobId !== scope.jobId || !data.attemptId || data.offset !== offset || data.limit !== 50 || !Array.isArray(data.items) || typeof data.hasMore !== 'boolean' || (attemptId && data.attemptId !== attemptId)) throw new Error('Danh sách phát hiện AI sai job/lần xử lý hoặc phân trang.')
       attemptId = data.attemptId
       for (const item of data.items) {
         if (!item.detectionId || seen.has(item.detectionId)) throw new Error('Danh sách phát hiện AI thiếu hoặc trùng ID.')
         seen.add(item.detectionId)
       }
-      const page = await Promise.all(data.items.map(async item => {
-        const facts = await this.getAiCandidateFacts(projectId, item.detectionId)
+      const page = await mapConcurrent(data.items, 8, async item => {
+        const facts = await this.getAiCandidateFacts(projectId, item.detectionId, scope.signal)
         if (facts.detectionId !== item.detectionId || facts.projectId !== projectId || facts.mode !== 'REAL' || facts.jobId !== scope.jobId || facts.runId !== scope.workId || facts.attemptId !== attemptId || facts.datasetVersionId !== ds.dataVersionId) throw new Error('Phát hiện không thuộc work/job/bộ dữ liệu AI real đang xem.')
         const bbox = facts.boundingBox
         const raw: RunDetection = { detectionId: facts.detectionId, typeCode: facts.typeCode, confidence: facts.confidence, bbox: [bbox.x, bbox.y, bbox.width, bbox.height], frameFileId: facts.frameFileId, timestampMs: facts.timestampMs }
-        return buildDetectionItem(projectId, facts.runId, raw, new Map(), facts)
-      }))
+        return buildDetectionItem(projectId, facts.runId, raw, new Map(), facts, scope.signal)
+      }, scope.signal)
       rows.push(...page)
       if (!data.hasMore) return rows
       if (data.items.length !== 50) throw new Error('Phân trang phát hiện AI không tiến triển đúng giới hạn.')
@@ -597,10 +609,10 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
    * [SWG-005] GET /api/v1/projects/{projectId}/ai-candidates/{detectionId}
    * Đọc thông tin chuẩn xác (AiCandidateFactsV1) của một phát hiện AI từ CSDL Backend
    */
-  async getAiCandidateFacts(projectId: string, detectionId: string): Promise<AiCandidateFactsDto> {
+  async getAiCandidateFacts(projectId: string, detectionId: string, signal?: AbortSignal): Promise<AiCandidateFactsDto> {
     await ensureBearerToken()
     const res = await apiClient.get<AiCandidateFactsDto>(
-      `/projects/${projectId}/ai-candidates/${detectionId}`
+      `/projects/${projectId}/ai-candidates/${detectionId}`, { signal }
     )
     return res.data
   },
@@ -609,10 +621,10 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
    * [SWG-020] GET /api/v1/projects/{projectId}/candidate-decisions/{decisionId}
    * Đọc quyết định thẩm định (KEEP_NEW / LINK_EXISTING / REJECT) đã lưu trong CSDL
    */
-  async getCandidateDecision(projectId: string, decisionId: string): Promise<CandidateDecisionDto> {
+  async getCandidateDecision(projectId: string, decisionId: string, signal?: AbortSignal): Promise<CandidateDecisionDto> {
     await ensureBearerToken()
     const res = await apiClient.get<CandidateDecisionDto>(
-      `/projects/${projectId}/candidate-decisions/${decisionId}`
+      `/projects/${projectId}/candidate-decisions/${decisionId}`, { signal }
     )
     return res.data
   },
@@ -784,10 +796,11 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
    */
   async getDefectById(
     projectId: string,
-    defectId: string
+    defectId: string,
+    signal?: AbortSignal,
   ): Promise<{ defect: BackendDefectDto; etag: string }> {
     await ensureBearerToken()
-    const res = await apiClient.get<BackendDefectDto>(`/projects/${projectId}/defects/${defectId}`)
+    const res = await apiClient.get<BackendDefectDto>(`/projects/${projectId}/defects/${defectId}`, { signal })
     const rawEtag = res.headers?.etag || `"${res.data.version}"`
     const quotedEtag = rawEtag.startsWith('"') ? rawEtag : `"${rawEtag}"`
     return { defect: res.data, etag: quotedEtag }
@@ -950,7 +963,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
   async getAllProjectAiDetections(targetProjectId?: string): Promise<AIDetectionItem[]> {
     const actor = useAuthStore.getState().user
 
-    let projects = await projectService.fetchProjects()
+    let projects = await projectService.fetchProjectCatalog()
     if (targetProjectId) {
       projects = projects.filter((p) => p.id === targetProjectId || p.code === targetProjectId)
     }

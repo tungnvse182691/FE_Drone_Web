@@ -76,16 +76,18 @@ export function useDroneMissionReview(
   // Xóa kết quả cũ trước khi vẽ khi đổi nhiệm vụ/dataset/work/job.
   useLayoutEffect(() => {
     let isMounted = true
+    const controller = new AbortController()
     const fetchDetections = async () => {
       if (!surveyId) { setDetections([]); setDetectionsError(''); setIsLoadingDetections(false); return }
       try {
         setIsLoadingDetections(true); setDetections([]); setSelectedDetectionId(''); setSelectionError(''); setCurrentFrame(0); setDetectionsError(''); setIsPlaying(false)
         if (!currentSurvey) return
-        const data = await surveyService.getSurveyDetections(surveyId, currentSurvey, currentSurvey.project_id, { workId: runScope?.workId, jobId: runScope?.jobId, datasetId: scopeDatasetId || undefined, detectionId: runScope?.detectionId })
+        const data = await surveyService.getSurveyDetections(surveyId, currentSurvey, currentSurvey.project_id, { workId: runScope?.workId, jobId: runScope?.jobId, datasetId: scopeDatasetId || undefined, detectionId: runScope?.detectionId, signal: controller.signal })
         if (isMounted && decisionCurrent()) {
           setDetections(data)
         }
       } catch (err) {
+        if (controller.signal.aborted) return
         console.error('Lỗi khi tải danh sách phát hiện AI:', err)
         if (isMounted && decisionCurrent()) {
           setDetections([])
@@ -101,6 +103,7 @@ export function useDroneMissionReview(
     fetchDetections()
     return () => {
       isMounted = false
+      controller.abort()
     }
   }, [decisionScope, currentSurvey, detectionReload])
 

@@ -54,9 +54,10 @@ export const OfflineCoordination: React.FC = () => {
 
   useEffect(() => {
     let alive = true
+    const controller = new AbortController()
     setProjects(null); setProjectId(''); setRows(null); setSelected(null); setPending(null); setError(''); setMessage(''); setReason('')
-    projectService.fetchProjects().then((p) => { if (alive) { setProjects(p); setProjectId(p[0]?.id || '') } }).catch((e) => { if (alive) { setProjects([]); setError(`Không đọc được danh sách dự án: ${offlineError(e)}`) } })
-    return () => { alive = false }
+    projectService.fetchProjectCatalog(controller.signal).then((p) => { if (alive) { setProjects(p); setProjectId(p[0]?.id || '') } }).catch((e) => { if (alive) { setProjects([]); setError(`Không đọc được danh sách dự án: ${offlineError(e)}`) } })
+    return () => { alive = false; controller.abort() }
   }, [epoch, actorId])
 
   const load = useCallback(async () => {

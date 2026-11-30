@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { lazy, useEffect } from 'react'
 import { STORAGE_KEYS, removeFromStorage } from './api/services/storageHelper'
 import { useQueryClient } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
@@ -16,38 +16,38 @@ import { Login } from './pages/(auth)/Login'
 import { ForceChangePassword } from './pages/(auth)/ForceChangePassword'
 import { AcceptInvitation } from './pages/(auth)/AcceptInvitation'
 
-// PM Pages
 import { PMLayout } from './pages/(pm)/PMLayout'
-import { PMDashboard } from './pages/(pm)/PMDashboard'
-import { ProjectList } from './pages/(pm)/ProjectList'
-import { ProjectOverview } from './pages/(pm)/ProjectOverview'
-import { AlignmentSegments } from './pages/(pm)/AlignmentSegments'
-import { SurveyRequests } from './pages/(pm)/SurveyRequests'
-import { CreateSurvey } from './pages/(pm)/CreateSurvey'
-import { AIReviewInbox } from './pages/(pm)/AIReviewInbox'
-import { DefectDetailVerify } from './pages/(pm)/DefectDetailVerify'
-import { AssignCrew } from './pages/(pm)/AssignCrew'
-import { DroneMissionAIReview } from './pages/(pm)/DroneMissionAIReview'
-import { FieldTasks } from './pages/(pm)/FieldTasks'
-import { OfflineCoordination } from './pages/(pm)/OfflineCoordination'
-import { FastTrackDispatch } from './pages/(pm)/FastTrackDispatch'
-import { RepairProposals } from './pages/(pm)/RepairProposals'
-import { NotificationsHandoffHub } from './pages/(pm)/NotificationsHandoffHub'
+import { SupLayout } from './pages/(sup)/SupLayout'
+// PM Pages
+const PMDashboard = lazy(() => import('./pages/(pm)/PMDashboard').then(module => ({ default: module.PMDashboard })))
+const ProjectList = lazy(() => import('./pages/(pm)/ProjectList').then(module => ({ default: module.ProjectList })))
+const ProjectOverview = lazy(() => import('./pages/(pm)/ProjectOverview').then(module => ({ default: module.ProjectOverview })))
+const AlignmentSegments = lazy(() => import('./pages/(pm)/AlignmentSegments').then(module => ({ default: module.AlignmentSegments })))
+const SurveyRequests = lazy(() => import('./pages/(pm)/SurveyRequests').then(module => ({ default: module.SurveyRequests })))
+const CreateSurvey = lazy(() => import('./pages/(pm)/CreateSurvey').then(module => ({ default: module.CreateSurvey })))
+const AIReviewInbox = lazy(() => import('./pages/(pm)/AIReviewInbox').then(module => ({ default: module.AIReviewInbox })))
+const DefectDetailVerify = lazy(() => import('./pages/(pm)/DefectDetailVerify').then(module => ({ default: module.DefectDetailVerify })))
+const AssignCrew = lazy(() => import('./pages/(pm)/AssignCrew').then(module => ({ default: module.AssignCrew })))
+const DroneMissionAIReview = lazy(() => import('./pages/(pm)/DroneMissionAIReview').then(module => ({ default: module.DroneMissionAIReview })))
+const FieldTasks = lazy(() => import('./pages/(pm)/FieldTasks').then(module => ({ default: module.FieldTasks })))
+const OfflineCoordination = lazy(() => import('./pages/(pm)/OfflineCoordination').then(module => ({ default: module.OfflineCoordination })))
+const FastTrackDispatch = lazy(() => import('./pages/(pm)/FastTrackDispatch').then(module => ({ default: module.FastTrackDispatch })))
+const RepairProposals = lazy(() => import('./pages/(pm)/RepairProposals').then(module => ({ default: module.RepairProposals })))
+const NotificationsHandoffHub = lazy(() => import('./pages/(pm)/NotificationsHandoffHub').then(module => ({ default: module.NotificationsHandoffHub })))
 
 // Supervisor Pages
-import { SupLayout } from './pages/(sup)/SupLayout'
-import { SupDashboard } from './pages/(sup)/SupDashboard'
-import { ProposalApprovalDetail } from './pages/(sup)/ProposalApprovalDetail'
-import { EvidenceCloseoutDetail } from './pages/(sup)/EvidenceCloseoutDetail'
-import { AcceptanceList } from './pages/(sup)/AcceptanceList'
-import { RiskAnalytics } from './pages/(sup)/RiskAnalytics'
-import { ReportingMenu } from './pages/(sup)/risk-analytics/ReportingMenu'
-import { ResearchValidation } from './pages/(sup)/ResearchValidation'
-import { ResearchWorkspace } from './pages/(sup)/research/ResearchWorkspace'
-import { AuditTrail } from './pages/(sup)/AuditTrail'
-import { SystemControl } from './pages/(sup)/SystemControl'
-import { PersonnelManagement } from './pages/(sup)/PersonnelManagement'
-import { ProfilePage } from './pages/(pm)/ProfilePage'
+const SupDashboard = lazy(() => import('./pages/(sup)/SupDashboard').then(module => ({ default: module.SupDashboard })))
+const ProposalApprovalDetail = lazy(() => import('./pages/(sup)/ProposalApprovalDetail').then(module => ({ default: module.ProposalApprovalDetail })))
+const EvidenceCloseoutDetail = lazy(() => import('./pages/(sup)/EvidenceCloseoutDetail').then(module => ({ default: module.EvidenceCloseoutDetail })))
+const AcceptanceList = lazy(() => import('./pages/(sup)/AcceptanceList').then(module => ({ default: module.AcceptanceList })))
+const RiskAnalytics = lazy(() => import('./pages/(sup)/RiskAnalytics').then(module => ({ default: module.RiskAnalytics })))
+const ReportingMenu = lazy(() => import('./pages/(sup)/risk-analytics/ReportingMenu').then(module => ({ default: module.ReportingMenu })))
+const ResearchValidation = lazy(() => import('./pages/(sup)/ResearchValidation').then(module => ({ default: module.ResearchValidation })))
+const ResearchWorkspace = lazy(() => import('./pages/(sup)/research/ResearchWorkspace').then(module => ({ default: module.ResearchWorkspace })))
+const AuditTrail = lazy(() => import('./pages/(sup)/AuditTrail').then(module => ({ default: module.AuditTrail })))
+const SystemControl = lazy(() => import('./pages/(sup)/SystemControl').then(module => ({ default: module.SystemControl })))
+const PersonnelManagement = lazy(() => import('./pages/(sup)/PersonnelManagement').then(module => ({ default: module.PersonnelManagement })))
+const ProfilePage = lazy(() => import('./pages/(pm)/ProfilePage').then(module => ({ default: module.ProfilePage })))
 
 export const App: React.FC = () => {
   const { user, isAuthenticated } = useAuthStore()

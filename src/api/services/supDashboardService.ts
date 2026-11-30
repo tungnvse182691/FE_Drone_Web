@@ -1,3 +1,4 @@
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { apiClient } from '../client'
 import { projectReportingService, type Summary, type TimelineItem } from './projectReportingService'
 
@@ -63,7 +64,7 @@ export const supDashboardService = {
    * - GET /projects/{id}/reports/timeline (hoạt động gần đây)
    * Mỗi nguồn tải độc lập; lỗi nguồn nào hiển thị lỗi nguồn đó.
    */
-  async load(signal?: AbortSignal): Promise<SupDashboardData> {
+  async load(signal?: AbortSignal, onOverview?: (data: SupDashboardData) => void): Promise<SupDashboardData> {
     const data: SupDashboardData = { asOf: null, projects: [], overviews: {}, summaries: {}, activities: [], errors: {} }
 
     try {
@@ -93,10 +94,12 @@ export const supDashboardService = {
       }
     } catch (e) { data.errors.overviews = dashboardErrorText(e) }
 
+    signal?.throwIfAborted()
+    onOverview?.({ ...data, summaries: {}, activities: [], errors: { ...data.errors } })
+
     const summaryErrors: string[] = []
     const timelineErrors: string[] = []
-    await Promise.all(
-      data.projects.map(async (p) => {
+    await mapConcurrent(data.projects, 3, async (p) => {
         const [sum, tl] = await Promise.allSettled([
           projectReportingService.summary(p.projectId, {}, signal),
           apiClient.get<{ items?: TimelineItem[] }>(`/projects/${p.projectId}/reports/timeline`, {
@@ -111,8 +114,7 @@ export const supDashboardService = {
             data.activities.push({ ...it, projectId: p.projectId, projectCode: p.projectCode })
           }
         } else timelineErrors.push(`${p.projectCode}: ${dashboardErrorText(tl.reason)}`)
-      })
-    )
+    }, signal)
     if (summaryErrors.length) data.errors.summaries = summaryErrors.join(' | ')
     if (timelineErrors.length) data.errors.timeline = timelineErrors.join(' | ')
     return data
