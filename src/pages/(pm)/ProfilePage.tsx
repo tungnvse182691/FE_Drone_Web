@@ -159,10 +159,10 @@ export const ProfilePage: React.FC = () => {
       .join('') || 'HH'
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-12">
+    <div className="max-w-5xl mx-auto space-y-6 pb-12">
       {/* Banner hồ sơ */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="h-32 bg-linear-to-r from-[#2D3748] to-[#1A1D20] relative p-6 flex items-end">
+        <div className="h-32 bg-[#FEF5EF] border-b border-[#EADFD7] relative p-6 flex items-end">
           <div className="absolute top-4 right-4">
             <span
               className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
@@ -178,7 +178,7 @@ export const ProfilePage: React.FC = () => {
 
         <div className="px-6 pb-6 pt-0 relative flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 -mt-12">
           <div className="flex items-end gap-4">
-            <div className="w-24 h-24 rounded-full bg-[#C9A227]/20 border-4 border-white text-[#8C6D15] font-bold text-2xl flex items-center justify-center ring-2 ring-brand-gold/40 shadow-md font-mono shrink-0">
+            <div className="w-24 h-24 rounded-full bg-[#FEE9D5] border-4 border-white text-[#A94109] font-bold text-2xl flex items-center justify-center ring-2 ring-brand-gold/40 shadow-md font-mono shrink-0">
               {initials}
             </div>
             <div className="mb-1">
@@ -205,7 +205,7 @@ export const ProfilePage: React.FC = () => {
             onClick={() => setActiveTab('profile')}
             className={`py-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'profile'
-                ? 'border-brand-gold text-brand-goldDark'
+                ? 'border-[#F47C20] text-[#A94109]'
                 : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
@@ -217,7 +217,7 @@ export const ProfilePage: React.FC = () => {
             onClick={() => setActiveTab('security')}
             className={`py-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'security'
-                ? 'border-brand-gold text-brand-goldDark'
+                ? 'border-[#F47C20] text-[#A94109]'
                 : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
@@ -366,7 +366,7 @@ export const ProfilePage: React.FC = () => {
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2.5 rounded-lg bg-brand-gold hover:bg-brand-goldDark text-white text-xs font-bold flex items-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-60"
+                className="px-5 py-2.5 rounded-lg bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-bold flex items-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-60"
               >
                 <span className="material-symbols-outlined text-[18px]">save</span>
                 <span>{saving ? 'Đang lưu...' : 'Lưu Họ và Tên'}</span>
@@ -455,7 +455,7 @@ export const ProfilePage: React.FC = () => {
               <button
                 type="submit"
                 disabled={saving || passwordState.locked}
-                className="px-5 py-2.5 rounded-lg bg-brand-gold hover:bg-brand-goldDark text-white text-xs font-bold flex items-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-60"
+                className="px-5 py-2.5 rounded-lg bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-bold flex items-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-60"
               >
                 <span className="material-symbols-outlined text-[18px]">key</span>
                 <span>{saving ? 'Đang cập nhật...' : 'Cập nhật mật khẩu mới'}</span>
