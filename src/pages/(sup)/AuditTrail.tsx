@@ -70,7 +70,7 @@ const LegacyAuditTrail: React.FC = () => {
   return (
     <div className="space-y-4 pb-10" data-testid="audit-trail">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Nhật ký hoạt động</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-[#241D19]">Nhật ký hoạt động</h1>
         <p className="text-xs text-slate-500 mt-1">{scopeLabel} · Dữ liệu từ lịch sử báo cáo của máy chủ (reports/timeline).</p>
       </div>
       <PanelShell icon="history" title="Sự kiện nghiệp vụ" subtitle="Chỉ các trường máy chủ trả về" actions={<PanelButton onClick={() => setReload((n) => n + 1)} disabled={loading}>Tải lại</PanelButton>}>
@@ -95,7 +95,7 @@ const LegacyAuditTrail: React.FC = () => {
                 <thead><tr className="text-left text-slate-500 border-b"><th className="py-2 pr-3">Thời điểm</th><th className="pr-3">Dự án</th><th className="pr-3">Người thực hiện</th><th className="pr-3">Hành động</th><th>Mô tả</th></tr></thead>
                 <tbody>
                   {filtered.map((r) => (
-                    <tr key={`${r.projectId}:${r.eventId}`} onClick={() => setSelectedId(r.eventId)} className={`border-b cursor-pointer hover:bg-slate-50 ${selected?.eventId === r.eventId ? 'bg-brand-surfaceAlt' : ''}`}>
+                    <tr key={`${r.projectId}:${r.eventId}`} onClick={() => setSelectedId(r.eventId)} className={`border-b cursor-pointer hover:bg-slate-50 ${selected?.eventId === r.eventId ? 'bg-[#FFF3E9]' : ''}`}>
                       <td className="py-2 pr-3 whitespace-nowrap font-mono">{new Date(r.occurredAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</td>
                       <td className="pr-3">{r.projectName}</td>
                       <td className="pr-3">{r.actorDisplay || 'Máy chủ không trả tên'}</td>

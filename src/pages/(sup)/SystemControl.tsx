@@ -17,7 +17,7 @@ export const SystemControl: React.FC = () => {
   const s = useSystemControlState(user, isSupervisor)
 
   return (
-    <div className="flex flex-col gap-5 max-w-[1720px] mx-auto w-full pb-16 bg-slate-50/50">
+    <div className="flex flex-col gap-5 max-w-[1720px] mx-auto w-full pb-16 bg-[#FEFAF7]">
       {/* 1. Header chuyên biệt cho Lưu trữ hồ sơ & Phong tỏa pháp lý */}
       <SystemControlHeader
         isSupervisor={isSupervisor}
@@ -25,13 +25,13 @@ export const SystemControl: React.FC = () => {
 
       {/* 2. Tabs Navigation (Chỉ hiển thị cho Supervisor khi cần chuyển sang AI Models hoặc Danh mục khiếm khuyết) */}
       {canSeeTabs && (
-        <div className="bg-white border-[1.5px] border-[#E2E5E9] px-4 pt-2 rounded-[20px] shadow-2xs flex items-center gap-2 overflow-x-auto select-none">
+        <div className="bg-white border border-brand-border px-4 pt-2 rounded-xl shadow-2xs flex items-center gap-2 overflow-x-auto select-none">
           <button
             type="button"
             onClick={() => s.setActiveTab('retention-legal-hold')}
             className={`pb-3 px-4 flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               s.activeTab === 'retention-legal-hold'
-                ? 'text-slate-900 font-bold border-b-2 border-[#C9A227]'
+                ? 'text-slate-900 font-bold border-b-2 border-[#F47C20]'
                 : 'border-b-2 border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -40,7 +40,7 @@ export const SystemControl: React.FC = () => {
                 s.activeLegalHoldProject
                   ? 'text-rose-600'
                   : s.activeTab === 'retention-legal-hold'
-                  ? 'text-[#C9A227]'
+                  ? 'text-[#A94109]'
                   : 'text-slate-400'
               }`}
             >
@@ -54,13 +54,13 @@ export const SystemControl: React.FC = () => {
             onClick={() => s.setActiveTab('defect-catalog')}
             className={`pb-3 px-4 flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               s.activeTab === 'defect-catalog'
-                ? 'text-slate-900 font-bold border-b-2 border-[#C9A227]'
+                ? 'text-slate-900 font-bold border-b-2 border-[#F47C20]'
                 : 'border-b-2 border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             <span
               className={`material-symbols-outlined text-[18px] ${
-                s.activeTab === 'defect-catalog' ? 'text-[#C9A227]' : 'text-slate-400'
+                s.activeTab === 'defect-catalog' ? 'text-[#A94109]' : 'text-slate-400'
               }`}
             >
               fact_check
