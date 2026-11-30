@@ -6,13 +6,13 @@
 
 @layer base {
   :root {
-    --brand-gold: #C9A227;
-    --brand-gold-dark: #6B5219;
+    --brand-gold: #F47C20;
+    --brand-gold-dark: #A83E08;
     --brand-navy: #2D3748;
-    --brand-dark: #1A1D20;
+    --brand-dark: #241D19;
     --brand-surface: #FFFFFF;
-    --brand-surface-alt: #F8F9FA;
-    --brand-border: #E2E5E9;
+    --brand-surface-alt: #FEFAF7;
+    --brand-border: #EADFD7;
   }
 
   body {
@@ -118,36 +118,26 @@
 }
 
 /* ===== Hiệu ứng & chất liệu giao diện 2026-11-26 (chỉ thêm lớp CSS, không đổi bố cục/màu thương hiệu) ===== */
-@keyframes rg-fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes rg-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rg-pop-in { from { opacity: 0; transform: translateY(-8px) scale(.97); } to { opacity: 1; transform: none; } }
-@keyframes rg-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
-@keyframes rg-pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(201,162,39,.35); } 100% { box-shadow: 0 0 0 10px rgba(201,162,39,0); } }
 
-/* Chuyển trang: nội dung trượt nhẹ lên, các khối con vào lần lượt */
-.rg-page-enter > * { animation: rg-fade-up .45s cubic-bezier(.16,1,.3,1) backwards; }
-.rg-page-enter > *:nth-child(2) { animation-delay: .05s; }
-.rg-page-enter > *:nth-child(3) { animation-delay: .1s; }
-.rg-page-enter > *:nth-child(4) { animation-delay: .15s; }
-.rg-page-enter > *:nth-child(5) { animation-delay: .2s; }
-.rg-page-enter > *:nth-child(n+6) { animation-delay: .25s; }
+/* Trang không dùng animation entrance hoặc stagger hàng loạt. */
+.rg-page-enter > * { animation: none; }
 
 @layer components {
   /* Thẻ/khối: nâng nhẹ khi rê chuột, bóng mềm */
-  .rg-panel, .rg-row, .rg-subcard { transition: box-shadow .25s ease, transform .25s cubic-bezier(.16,1,.3,1), border-color .2s ease, background-color .2s ease; }
+  .rg-panel, .rg-row, .rg-subcard { transition: box-shadow .14s ease-out, border-color .14s ease-out, background-color .14s ease-out; }
   .rg-panel { box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 4px 14px -6px rgba(15,23,42,.08); }
   .rg-panel:hover { box-shadow: 0 2px 4px rgba(15,23,42,.05), 0 12px 28px -12px rgba(15,23,42,.16); border-color: #d6dbe1; }
-  .rg-row:hover { transform: translateY(-1px); box-shadow: 0 6px 16px -10px rgba(15,23,42,.25); }
-  .rg-panel-icon { background-image: linear-gradient(135deg, #ffffff, #f1f3f6); }
+  .rg-row:hover { box-shadow: 0 6px 16px -10px rgba(36,29,25,.25); }
   .rg-pill { transition: transform .2s ease; }
   .rg-pill:hover { transform: translateY(-1px); }
   .rg-alert { animation: rg-pop-in .3s cubic-bezier(.16,1,.3,1) backwards; }
-  .rg-empty { background-image: linear-gradient(135deg, rgba(248,249,250,.9), rgba(241,243,246,.9)); }
-  .rg-skeleton { background-image: linear-gradient(90deg, #f1f5f9 25%, #e8edf3 37%, #f1f5f9 63%); background-size: 200% 100%; animation: rg-shimmer 1.4s ease infinite; }
+  .rg-skeleton { background: #F3EEEA; }
   .rg-btn { box-shadow: 0 1px 1px rgba(15,23,42,.04); }
   .rg-btn:not(:disabled):hover { box-shadow: 0 4px 10px -6px rgba(15,23,42,.35); transform: translateY(-1px); }
-  .rg-btn-primary { background-image: linear-gradient(180deg, #364154, #2D3748); }
-  .rg-btn-primary:not(:disabled):hover { background-image: linear-gradient(180deg, #2b3445, #1f2633); }
+  .rg-btn-primary { background: #C44D0A; }
+  .rg-btn-primary:not(:disabled):hover { background: #A83E08; }
 }
 
 /* Nút nói chung: phản hồi khi nhấn, vòng focus rõ cho bàn phím */

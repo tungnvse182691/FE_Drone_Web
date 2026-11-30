@@ -18,24 +18,24 @@ export default {
     extend: {
       colors: {
         brand: {
-          gold: '#C9A227',
-          goldDark: '#6B5219',
-          goldMuted: '#8C6D1F',
+          gold: '#F47C20',
+          goldDark: '#A83E08',
+          goldMuted: '#A94109',
           navy: '#2D3748',
-          dark: '#1A1D20',
+          dark: '#241D19',
           surface: '#FFFFFF',
-          surfaceAlt: '#F8F9FA',
-          border: '#E2E5E9',
-          success: '#2F9E44',
-          warning: '#F59E0B',
-          error: '#E5484D',
-          info: '#3B82F6',
+          surfaceAlt: '#FEFAF7',
+          border: '#EADFD7',
+          success: '#25663A',
+          warning: '#82510C',
+          error: '#9B292A',
+          info: '#325A83',
         }
       },
       fontFamily: {
         sans: ['Roboto', 'sans-serif'],
-        headline: ['Sansation', 'Roboto', 'sans-serif'],
-        sansation: ['Sansation', 'Roboto', 'sans-serif'],
+        headline: ['Roboto', 'Arial', 'sans-serif'],
+        sansation: ['Roboto', 'Arial', 'sans-serif'],
       },
       backdropBlur: {
         xs: '2px',
