@@ -31,14 +31,14 @@ export function SurveyRecordDetailModal({projectName,record,description,loading,
   React.useEffect(() => {
     if (goldHeader && readError) showToast('error', readError, 'amber')
   }, [goldHeader, readError, showToast])
-  return <div role="dialog" aria-modal="true" aria-label="Chi tiết khảo sát" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-    <div className="bg-white rounded-2xl shadow-xl border border-[#E2E5E9] w-full max-w-3xl max-h-[90vh] overflow-auto animate-in zoom-in-95 duration-200">
-      <div className={`px-6 py-4 flex items-center justify-between border-b ${goldHeader ? 'bg-brand-gold text-brand-dark border-brand-goldMuted' : 'bg-[#1A1D20] text-white border-slate-800'}`}>
+  return <div role="dialog" aria-modal="true" aria-label="Chi tiết khảo sát" className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(36,29,25,0.36)] p-4 animate-in fade-in duration-180">
+    <div className="bg-white rounded-xl shadow-xl border border-brand-border w-full max-w-3xl max-h-[90vh] overflow-auto animate-in zoom-in-95 duration-180">
+      <div className={`px-6 py-4 flex items-center justify-between border-b ${goldHeader ? 'bg-[#FEE9D5] text-[#241D19] border-[#E9A77E]' : 'bg-[#FEF5EF] text-[#241D19] border-brand-border'}`}>
         <div className="flex items-center gap-3 min-w-0">
-          <div className={`w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${goldHeader ? 'bg-white/30 border-brand-goldMuted' : 'bg-amber-500/20 text-[#C9A227] border-amber-500/30'}`}><Icon name="flight_takeoff" size={20} /></div>
-          <div className="min-w-0"><h3 className="text-base font-bold tracking-tight font-sansation">{record?.recordKind==='PLAN'?'Chi tiết kế hoạch khảo sát':record?.recordKind==='TASK'?'Chi tiết nhiệm vụ khảo sát':'Chi tiết khảo sát'}</h3><p className={`text-xs mt-0.5 break-words ${goldHeader ? 'text-brand-dark' : 'text-slate-400'}`}>{displayProjectName}</p></div>
+          <div className="w-10 h-10 rounded-lg border border-[#E9A77E] bg-white/50 text-[#A94109] flex items-center justify-center shrink-0"><Icon name="flight_takeoff" size={20} /></div>
+          <div className="min-w-0"><h3 className="text-base font-bold tracking-tight font-headline">{record?.recordKind==='PLAN'?'Chi tiết kế hoạch khảo sát':record?.recordKind==='TASK'?'Chi tiết nhiệm vụ khảo sát':'Chi tiết khảo sát'}</h3><p className="text-xs mt-0.5 break-words text-[#645B55]">{displayProjectName}</p></div>
         </div>
-        <button type="button" onClick={onClose} aria-label="Đóng chi tiết" className={`p-1.5 rounded-lg transition-colors cursor-pointer ${goldHeader ? 'hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-brand-dark' : 'text-slate-400 hover:text-white hover:bg-slate-800'}`}><Icon name="close" size={20} /></button>
+        <button type="button" onClick={onClose} aria-label="Đóng chi tiết" className="p-1.5 rounded-lg text-[#645B55] hover:bg-white/60 focus-visible:ring-2 focus-visible:ring-[#A94109] transition-colors cursor-pointer"><Icon name="close" size={20} /></button>
       </div>
       <div className="p-6 space-y-5">
         {loading&&<p role="status" className="text-xs text-slate-500 flex items-center gap-2"><Icon name="sync" size={16} className="animate-spin" />Đang tải chi tiết khảo sát…</p>}
