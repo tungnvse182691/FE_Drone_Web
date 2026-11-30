@@ -30,3 +30,12 @@
 - git diff --check: PASS.
 - TypeScript runner became unresponsive in repeated standalone invocations after the UI-2A source change and was stopped. No type error was emitted. This is recorded as an environment verification limitation, not a pass claim.
 - UI-2B and UI-2C remain in progress.
+
+## UI-2B/UI-2C checkpoint
+
+- UI-2B commit: 8ed9cc8, survey detail modal presentation refined.
+- UI-2C commit: c0ed94d, survey and create-survey headers refined.
+- Both commits pushed to origin/feature/roadguard-ui-performance.
+- Preserved occurrence/detail actions, role guards, form fields, validation and service calls.
+- Vite build: PASS. Node tests: 31 passed, 0 failed. git diff --check: PASS.
+- Authenticated runtime remains BLOCKED_ENV. Standalone TypeScript runner remains unstable in this environment and is rerun from a clean process before final checkpoint.

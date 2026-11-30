@@ -33,3 +33,11 @@
 - Diff check: PASS.
 - Standalone TypeScript process did not terminate in repeated runs after UI-2A and was stopped. The next checkpoint must rerun TypeScript from a clean process before acceptance.
 - Authenticated PM/Supervisor runtime remains BLOCKED_ENV.
+
+## UI-2B/UI-2C checkpoint
+
+- Vite build: PASS.
+- Node tests: 31 passed, 0 failed.
+- git diff --check: PASS.
+- Authenticated PM/Supervisor runtime: BLOCKED_ENV.
+- TypeScript standalone invocation remains an environment limitation after repeated hangs. Vite transpilation and prior successful typecheck are recorded, with a clean typecheck required before final project completion.
