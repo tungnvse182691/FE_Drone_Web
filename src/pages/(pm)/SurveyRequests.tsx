@@ -11,6 +11,7 @@ import { DroneSimulatorModal } from './surveys/DroneSimulatorModal'
 import { useDroneSimulator } from './surveys/useDroneSimulator'
 import { Icon } from '../../components/ui/Icon'
 import { SurveyRecordDetailModal } from './surveys/SurveyRecordDetailModal'
+import type { SurveyCalendarView } from './surveys/SurveyCalendar'
 
 export const SurveyRequests: React.FC = () => {
   const navigate = useNavigate()
@@ -29,6 +30,7 @@ export const SurveyRequests: React.FC = () => {
   const [projects, setProjects] = useState<HubProject[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [toastMessage, setToastMessage] = useState<string | null>(location.state?.successMessage || null)
+  const [calendarView, setCalendarView] = useState<SurveyCalendarView | null>(null)
 
   const [highlightedCode, setHighlightedCode] = useState<string | null>(null)
 
@@ -145,6 +147,8 @@ export const SurveyRequests: React.FC = () => {
           onOpenSimulator={mission=>{void openDetail(mission)}}
           onOpenRelated={id=>{const target=missions.find(m=>m.id===id);if(target)void openDetail(target);else setToastMessage('Bản ghi liên quan không nằm trong danh sách được phép đọc.')}}
           serverReadOnly
+          calendarView={calendarView}
+          setCalendarView={setCalendarView}
         />
       )}
 

@@ -2,6 +2,7 @@ import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import { type SurveyMissionItem as SurveyMission, type HubProject } from '../../../api/services'
 import { SurveyCard } from './SurveyCard'
+import { SurveyCalendar, type SurveyCalendarView } from './SurveyCalendar'
 
 interface SurveyTableProps {
   groupPlans?: boolean
@@ -20,6 +21,8 @@ interface SurveyTableProps {
   onNavigate: (path: string) => void
   onOpenSimulator: (mission: SurveyMission) => void
   onOpenRelated?: (id: string) => void
+  calendarView: SurveyCalendarView | null
+  setCalendarView: (view: SurveyCalendarView | null) => void
 }
 
 export const SurveyTable: React.FC<SurveyTableProps> = ({
@@ -38,7 +41,9 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
   basePath,
   onNavigate,
   onOpenSimulator,
-  onOpenRelated
+  onOpenRelated,
+  calendarView,
+  setCalendarView
 }) => {
   const pendingCount = missions.filter((m) => m.status === 'PENDING_AI_REVIEW').length
   const scheduledCount = missions.filter((m) => m.status === 'SCHEDULED').length
@@ -97,6 +102,8 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* 1. Filter Tabs (Spec: bo tròn 999px, padding 10px 18px, viền #E2E5E9, tab active nền đen #1A1D20 chữ trắng) */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <button type="button" onClick={() => setCalendarView('WEEK')} className={`px-3 py-2 rounded-lg text-xs font-semibold border ${calendarView ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : 'bg-white border-brand-border text-slate-700'}`}>Lịch</button>
+            <button type="button" onClick={() => setCalendarView(null)} className={`px-3 py-2 rounded-lg text-xs font-semibold border ${!calendarView ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : 'bg-white border-brand-border text-slate-700'}`}>Danh sách</button>
             <button
               type="button"
               onClick={() => setActiveTab('ALL')}
@@ -194,7 +201,14 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
         </div>
       </div>
 
-      {/* CARD GRID: Chuyển toàn bộ bảng dày đặc sang lưới thẻ viền màu trầm */}
+      {calendarView && <div className="bg-white border border-brand-border rounded-2xl p-4 shadow-2xs">
+        <div className="flex items-center gap-2 mb-3">
+          {(['DAY', 'WEEK', 'MONTH'] as const).map(view => <button key={view} type="button" onClick={() => setCalendarView(view)} className={`rg-btn ${calendarView === view ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : ''}`}>{view === 'DAY' ? 'Ngày' : view === 'WEEK' ? 'Tuần' : 'Tháng'}</button>)}
+        </div>
+        <SurveyCalendar missions={filteredMissions} view={calendarView} onOpen={onOpenSimulator} />
+      </div>}
+
+      {!calendarView && <>{/* CARD GRID: Chuyển toàn bộ bảng dày đặc sang lưới thẻ viền màu trầm */}
       {filteredMissions.length === 0 ? (
         <div className="bg-white border border-[#E2E5E9] rounded-[20px] p-12 text-center flex flex-col items-center justify-center space-y-2">
           <Icon name="flight_takeoff" size={36} className="text-slate-300" />
@@ -220,7 +234,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
             />
           ))}
         </div>
-      )}
+      )}</>}
 
       {/* Footer Info Note */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-slate-500 pt-2 px-1 gap-2">
