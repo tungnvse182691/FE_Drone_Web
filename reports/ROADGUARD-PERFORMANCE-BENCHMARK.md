@@ -33,3 +33,10 @@
 ## PERF-1
 
 - Survey project catalog reads are scoped by session actor and role with a short freshness window. Runtime request counts still include a second catalog read when the auth epoch changes during bootstrap. This is retained as a separate revalidation path rather than treated as a duplicate within one stable session.
+
+## V2 queue status
+
+- R00 runtime authenticated checks are available on BE revision 610d9f5.
+- R01/R02/R03 require authenticated visual and performance samples before PASS.
+- PERF-1 shows scoped catalog dedupe for stable session reads. A second catalog request can occur when authEpoch changes during bootstrap. This remains a measured partial result.
+- Full benchmark has not run.

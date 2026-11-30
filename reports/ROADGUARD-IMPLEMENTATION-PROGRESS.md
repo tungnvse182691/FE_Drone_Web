@@ -63,3 +63,13 @@
 - Scoped survey project catalog read cache keyed by authEpoch/user/role with 30-second freshness and in-flight deduplication.
 - No API, permission, payload or mutation changes.
 - TypeScript diagnostics: PASS. Vite build: PASS. Node tests: 31 passed, 0 failed. diff-check: PASS.
+
+## V2 queue transition
+
+- V2 package read from START-HERE, Master Spec V2, Implementation Plan V2 and five references.
+- R00: PASS for source/runtime evidence. PM/Sup session 200, telemetry 200 EMBEDDED_SRT, metadata eight keys. Occurrence version remains MISSING_TEST_FIXTURE.
+- R01: IMPLEMENTED_UNVERIFIED. Tokens/shell commits exist, but board-level visual and authenticated regression require final R01 pass.
+- R02: IMPLEMENTED_UNVERIFIED. Calendar/detail/create header commits exist. Calendar still needs raw date/time grid, real occurrence fixture and authenticated visual regression.
+- R03: IMPLEMENTED_UNVERIFIED. PM dashboard presentation commit exists. Supervisor visual regression and dashboard benchmark remain.
+- PERF-1: PARTIAL_BLOCKED. Scoped survey catalog cache commit 7374003 is typechecked, built and tested. Runtime still shows a second catalog request during auth/bootstrap epoch changes. No scope permission is served from cache.
+- NEXT=R04

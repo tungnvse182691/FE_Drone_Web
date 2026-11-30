@@ -62,3 +62,11 @@
 - Vite build: PASS.
 - Node tests: 31 passed, 0 failed.
 - git diff --check: PASS.
+
+## V2 queue status
+
+- R00: PASS for available runtime evidence with occurrence fixture limitation.
+- R01/R02/R03: IMPLEMENTED_UNVERIFIED.
+- PERF-1: PARTIAL_BLOCKED due auth/bootstrap epoch revalidation request behavior and pending full benchmark.
+- R04 onward: NOT_STARTED.
+- NEXT: R04.
