@@ -101,16 +101,17 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
       className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="retention-detail-title"
     >
-      <div className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-lg w-full flex flex-col overflow-hidden">
+      <div className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-brand-border bg-white shadow-2xl">
         {/* Header */}
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div className="flex shrink-0 items-center justify-between border-b border-brand-border bg-[#FFFBF7] p-4">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-[20px] text-brand-gold">
               folder_managed
             </span>
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">
+              <h3 id="retention-detail-title" className="font-bold text-slate-900 text-sm">
                 Chi Tiết Hồ Sơ &amp; Tình Trạng Lưu Trữ
               </h3>
               <p className="text-[11px] text-slate-500 font-mono">
@@ -128,8 +129,9 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
           </button>
         </div>
 
-        {/* Trạng thái pháp lý nổi bật */}
-        <div className="px-5 pt-4 pb-1">
+        <div className="min-h-0 overflow-y-auto">
+        <div className="grid items-start gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="min-w-0 space-y-4">
           {project.is_legal_hold ? (
             <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 space-y-1.5 text-xs">
               <div className="flex items-center gap-2 font-bold text-rose-800">
@@ -174,10 +176,19 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
               </div>
             </div>
           )}
-        </div>
 
-        {/* Kết quả đánh giá lưu trữ từ BE */}
-        <div className="px-5 pt-3 text-xs">
+        <div className="space-y-3 text-xs">
+          <dl className="grid grid-cols-2 gap-3 rounded-lg border border-brand-border bg-[#FFFBF7] p-3">
+            <div><dt className="text-[#645B55]">Thời hạn bảo hành</dt><dd className="font-semibold">{project.warranty_end_date}</dd></div>
+            <div><dt className="text-[#645B55]">Tình trạng bảo hành</dt><dd className="font-semibold">{warrantyStatus(project.warranty_end_iso)}</dd></div>
+          </dl>
+          <div className="space-y-1 rounded-lg border border-brand-border bg-[#FFFBF7] p-3 text-[11px] text-[#645B55]">
+            <p className="font-semibold text-[#241D19]">Thời hạn lưu trữ hồ sơ công trình</p>
+            <p>Theo quy định quản lý chất lượng công trình giao thông và quy tắc <strong>BR-45</strong>, toàn bộ ảnh khảo sát Drone, video hành trình tuần đường, hồ sơ đo đạc và biên bản nghiệm thu phải được lưu trữ tối thiểu <strong>hết hạn bảo hành + 5 năm</strong>.</p>
+          </div>
+        </div>
+        </div>
+        <section aria-label="Kết quả đánh giá lưu trữ" className="min-w-0 text-xs">
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <h4 className="font-bold text-slate-800">Kết quả đánh giá lưu trữ từ hệ thống</h4>
             <button type="button" disabled={evalBusy || evalLoading} onClick={() => { void runEvaluation() }} className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer">{evalBusy ? 'Đang đánh giá…' : 'Chạy đánh giá mới'}</button>
@@ -213,36 +224,12 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
               ))}
             </div>
           )}
+        </section>
         </div>
-
-        {/* Bảng chi tiết thông số */}
-        <div className="p-5 space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
-            <div>
-              <span className="text-slate-500 text-[11px] block">Thời hạn bảo hành:</span>
-              <span className="font-semibold text-slate-800">{project.warranty_end_date}</span>
-            </div>
-            <div>
-              <span className="text-slate-500 text-[11px] block">Tình trạng bảo hành:</span>
-              <span className="font-semibold text-slate-800">
-                {warrantyStatus(project.warranty_end_iso)}
-              </span>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1 text-[11px] text-slate-600">
-            <div className="font-semibold text-slate-800 flex items-center gap-1">
-              <span className="material-symbols-outlined text-[15px] text-brand-gold">info</span>
-              <span>Quy định thời hạn lưu trữ hồ sơ công trình:</span>
-            </div>
-            <p className="leading-relaxed">
-              Theo quy định quản lý chất lượng công trình giao thông và quy tắc <strong>BR-45</strong>, toàn bộ ảnh khảo sát Drone, video hành trình tuần đường, hồ sơ đo đạc và biên bản nghiệm thu phải được lưu trữ tối thiểu <strong>hết hạn bảo hành + 5 năm</strong>.
-            </p>
-          </div>
         </div>
 
         {/* Footer actions */}
-        <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-brand-border bg-[#FFFBF7] p-4">
           <button
             type="button"
             onClick={onClose}
