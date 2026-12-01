@@ -50,3 +50,11 @@ The timeout observations match the existing Axios 15,000 ms limit (`src/api/clie
 - R20 navigation consolidation is a partial checkpoint. The V2 ledger must retain `IMPLEMENTED_UNVERIFIED`; no group is promoted to PASS from this sweep alone.
 
 NEXT=R19_NARROW_LAYOUT_AND_R20_BUSINESS_READY. Resolve the captured narrow shell/content overflow with preserved navigation; add explicit per-screen business-ready/error markers before measuring missing business-ready metrics. Revisit Supervisor projects' 404 response code and Supervisor proposals only when its timeout condition can be investigated with response/Backend evidence. Resume the existing fixture-dependent list when fixtures are supplied. Do not repeat accepted R16/R17/RPT-09 request reductions. Merge into `hoang` still requires user approval.
+
+## Checkpoint continuation — 2026-12-02
+
+- Added clean business-ready markers for PM/Supervisor Audit Trail, PM Risk Analytics and Supervisor Reports using 4225/4226. Audit retained `partial` source state with 271/272 visible rows. PM Risk selected DS2 and matched 14 KPI cards to the server metric count plus six segment rows in both builds. Supervisor Reports rendered nine project choices and the same KPI/segment state, while preserving the server's 403 export denial and 404 empty geometry response.
+- Added `r06-fixed-seek-pm-6` with the same 100 → 105 second seek and Range `bytes=454230016-` in both builds. Current was faster after the first byte in this pair. The preceding pair showed the opposite direction, so the transport/decoder split remains unresolved.
+- Raw rows are append-only in `artifacts/roadguard-r20-business-ready/samples.jsonl`. No source/API/permission change was made in this checkpoint.
+
+NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Continue proxy/Storage/decoder timing, fill remaining route markers and retain export, mutation, upload and ZIP gaps as fixture-dependent blockers.
