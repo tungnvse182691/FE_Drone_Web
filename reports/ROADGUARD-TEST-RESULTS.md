@@ -212,3 +212,6 @@
 - `tools/check-source-video-streaming.cjs`: 6/6 PASS.
 - `tools/check-project-exports.cjs`: 12 workflow groups PASS; runtime mutation remains `NOT_RUN` because no authorized fixture was used.
 - Runtime R20 evidence appended for PM/Supervisor Audit Trail, PM Risk Analytics and Supervisor Reports. Supervisor Reports retains two real HTTP permission/empty-source responses and is not labeled clean.
+
+- R20 F5 PM Risk Analytics: 14 KPI, 6 phân đoạn, 35 GET ở cả hai bản, không lỗi.
+- R20 F5 Supervisor Reports: 403/404 giữ nguyên theo Backend; current có một GET bị hủy. Cặp được lưu nhưng không tính là pass.

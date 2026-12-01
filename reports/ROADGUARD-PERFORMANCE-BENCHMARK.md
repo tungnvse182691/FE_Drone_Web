@@ -272,3 +272,9 @@ Cặp `r20-sup-audit-trail-clean-1` hiện 272 dòng lịch sử ở 5.614 → 5
 Cặp `r20-pm-risk-analytics-clean-1` chọn DS2 và hiện 14 KPI, 6 hàng phân đoạn, canvas bản đồ và 4 lựa chọn dự án. Mốc dữ liệu chính là 7.083 → 7.684 ms với 35 → 35 GET. Sau khi đổi dự án, 14 KPI khớp số thẻ máy chủ ở 1.474 → 1.370 ms, canvas và bảng phân đoạn hiện ở 2.888 → 2.944 ms, và nhóm sau chọn dùng 11 GET ở cả hai bản. Không có HTTP error, timeout hoặc request failure.
 
 Cặp `r20-sup-reports-clean-1` hiện 9 lựa chọn dự án và 14 KPI cùng 6 hàng phân đoạn sau khi chọn DS2. Mốc dữ liệu chính là 10.899 → 9.971 ms với 59 → 59 GET. Cả hai bản đều ghi 404 `road_geometry_submission_not_found` cho hồ sơ hình học rỗng và 403 `access_forbidden` cho danh mục export, với correlation riêng trong JSONL. Reader hiện xử lý 404 theo trạng thái rỗng và giữ thông báo từ chối export. Vì vậy cặp này là bằng chứng dữ liệu quan sát được kèm blocker quyền Backend, chưa phải cặp sạch. [Raw](../artifacts/roadguard-r20-business-ready/samples.jsonl)
+
+### R20 · F5 bổ sung cho Risk Analytics và Reports
+
+Cặp F5 `r20-pm-risk-analytics-f5-1` tiếp tục chọn DS2 với 14 KPI và 6 phân đoạn. Mốc dữ liệu chính là 6.749 → 7.143 ms, 35 → 35 GET, không lỗi hoặc timeout. Sau chọn, 14 KPI hiện ở 1.495 → 1.232 ms và canvas/bảng phân đoạn ở 2.897 → 2.848 ms, 11 GET mỗi bản.
+
+Cặp F5 `r20-sup-reports-f5-1` hiện 9 lựa chọn dự án và 14 KPI cùng 6 phân đoạn ở 10.124 → 24.100 ms với 59 → 59 GET. Cả hai bản vẫn có 404 `road_geometry_submission_not_found` và 403 `access_forbidden`. Current còn một GET `primary-project-manager` bị hủy, nên cặp này chỉ là bằng chứng F5 có cảnh báo, không phải cặp sạch. [Raw](../artifacts/roadguard-r20-business-ready/samples.jsonl)

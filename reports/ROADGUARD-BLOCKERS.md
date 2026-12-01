@@ -94,3 +94,6 @@ Cập nhật `r20-sup-proposals-clean-1`: cặp 4225/4226 đã hoàn tất với
 - R20 audit trail sạch ở cả hai vai trò, 6 → 6 GET cho Giám sát và 6 → 7 GET cho PM, đều không lỗi và hiển thị trạng thái `partial` với 272/271 dòng.
 - R20 PM Risk Analytics sạch, chọn DS2 với 14 KPI và 6 phân đoạn ở cả hai bản, 35 → 35 GET, không lỗi.
 - R20 Supervisor Reports tiếp tục ghi 404 `road_geometry_submission_not_found` cho hình học rỗng và 403 `access_forbidden` cho `/projects/{projectId}/exports` ở cả hai bản. 404 được reader xử lý thành rỗng. 403 là blocker quyền Backend cho ca export Giám sát, giữ thông báo từ chối và không dùng fallback.
+
+- R20 F5 PM Risk Analytics sạch: DS2, 14 KPI, 6 phân đoạn, 35 GET ở cả hai bản, không lỗi hoặc timeout.
+- R20 F5 Supervisor Reports giữ 403 export và 404 hình học rỗng ở cả hai bản. Current còn hủy GET `primary-project-manager` (`net::ERR_ABORTED`, correlation trong raw log), nên không dùng cặp này làm benchmark sạch. Đây là bằng chứng môi trường/Backend cần điều tra, không sửa bằng cách nới timeout hoặc fallback.

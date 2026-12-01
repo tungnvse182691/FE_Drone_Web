@@ -138,3 +138,10 @@ NEXT=R06_FIXED_SEEK_AND_R20_BUSINESS_READY. Tiếp tục fixed-seek R06 và các
 - Tất cả raw rows được append vào `artifacts/roadguard-r20-business-ready/samples.jsonl`. R20 vẫn `IMPLEMENTED_UNVERIFIED` vì còn full matrix, Functional Ready, mutation và fixture-dependent transfer.
 
 NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Không merge vào `hoang` trước khi Hoàng duyệt.
+
+## R20 F5 continuation — 2026-12-02
+
+- PM Risk Analytics F5 hiện DS2, 14 KPI và 6 phân đoạn ở 6.749 → 7.143 ms với 35 → 35 GET, không lỗi.
+- Supervisor Reports F5 hiện 9 dự án, 14 KPI và 6 phân đoạn ở 10.124 → 24.100 ms. Hai bản giữ 403 export và 404 hình học rỗng; current còn một GET bị hủy. Cặp F5 này không phải cặp sạch.
+
+NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Tiếp tục route F5/warm còn thiếu và phân loại request hủy bằng evidence Backend/proxy.

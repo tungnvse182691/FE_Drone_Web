@@ -58,3 +58,9 @@ NEXT=R19_NARROW_LAYOUT_AND_R20_BUSINESS_READY. Resolve the captured narrow shell
 - Raw rows are append-only in `artifacts/roadguard-r20-business-ready/samples.jsonl`. No source/API/permission change was made in this checkpoint.
 
 NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Continue proxy/Storage/decoder timing, fill remaining route markers and retain export, mutation, upload and ZIP gaps as fixture-dependent blockers.
+
+## F5 continuation — 2026-12-02
+
+Cặp F5 PM Risk Analytics và Supervisor Reports đã được append vào JSONL. PM Risk đạt marker sạch. Supervisor Reports giữ lỗi quyền export và một request bị hủy ở current, vì vậy chưa nâng nhóm.
+
+NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX.

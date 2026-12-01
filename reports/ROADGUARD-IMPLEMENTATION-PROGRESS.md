@@ -340,3 +340,10 @@ NEXT=R06_FIXED_SEEK_AND_R20_BUSINESS_READY. Tiếp tục fixed-seek R06 và các
 - Các ca mới được append ngay vào `artifacts/roadguard-r20-business-ready/samples.jsonl`. Không thay đổi API, nghiệp vụ, phân quyền hoặc dữ liệu giả.
 
 NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Tiếp tục phân loại throughput/decoder của fixed-seek, bổ sung các route R20 còn thiếu theo marker dữ liệu chính và giữ các ca export/mutation/upload phụ thuộc fixture ở trạng thái blocker.
+
+## R20 F5 bổ sung — 2026-12-02
+
+- Đã đo F5 PM Risk Analytics và Supervisor Reports trên 4225/4226. PM Risk giữ 14 KPI, 6 phân đoạn DS2 và 35 GET ở cả hai bản. Supervisor Reports giữ các phản hồi 403/404, còn current có một GET bị hủy nên chưa đạt cặp sạch.
+- Raw rows được append ngay vào `artifacts/roadguard-r20-business-ready/samples.jsonl`.
+
+NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Không nâng R20 lên PASS từ cặp Reports F5 có request failure.
