@@ -51,6 +51,7 @@ export const OfflineCoordination: React.FC = () => {
   const ctxRef = useRef(ctx); ctxRef.current = ctx
   const loadSeq = useRef(0), openSeq = useRef(0)
   const loadAbort = useRef<AbortController | null>(null)
+  const detailAbort = useRef<AbortController | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -67,18 +68,24 @@ export const OfflineCoordination: React.FC = () => {
     setRows(null); setError('')
     try { const r = await offlineCoordinationService.list(projectId, kind, ac.signal); if (loadSeq.current === seq && ctxRef.current === c) setRows(r) } catch (e) { if (loadSeq.current === seq && ctxRef.current === c && !ac.signal.aborted) { setRows([]); setError(`Không đọc được ${KIND_LABEL[kind].toLowerCase()}: ${offlineError(e)}`) } }
   }, [projectId, kind, epoch, actorId])
-  useEffect(() => { setSelected(null); setPending(null); setReason(''); setMessage(''); void load(); return () => { loadAbort.current?.abort() } }, [load])
+  useEffect(() => {
+    setSelected(null); setPending(null); setReason(''); setMessage(''); void load()
+    return () => { loadAbort.current?.abort(); detailAbort.current?.abort() }
+  }, [load])
 
   const readDetail = async (id: string): Promise<OfflineDetail | null> => {
     const c = ctxRef.current, seq = ++openSeq.current
-    const d = await offlineCoordinationService.detail(projectId, kind, id)
-    return openSeq.current === seq && ctxRef.current === c ? d : null
+    detailAbort.current?.abort()
+    const controller = new AbortController()
+    detailAbort.current = controller
+    const d = await offlineCoordinationService.detail(projectId, kind, id, controller.signal)
+    return !controller.signal.aborted && openSeq.current === seq && ctxRef.current === c ? d : null
   }
   const open = async (id: string) => {
     const c = ctxRef.current, seq = openSeq.current + 1
     setSelected({ id, loading: true }); setReason(''); setMessage(''); setError('')
     setPending(kind === 'packages' || !actorId ? null : intentJournal.get<Pending>(journalKey(actorId, projectId, kind, id)))
-    try { const detail = await readDetail(id); if (detail) setSelected({ id, loading: false, detail }) } catch (e) { if (openSeq.current === seq && ctxRef.current === c) setSelected({ id, loading: false, error: `Không đọc được chi tiết: ${offlineError(e)}` }) }
+    try { const detail = await readDetail(id); if (detail) setSelected({ id, loading: false, detail }) } catch (e) { if (openSeq.current === seq && ctxRef.current === c && !detailAbort.current?.signal.aborted) setSelected({ id, loading: false, error: `Không đọc được chi tiết: ${offlineError(e)}` }) }
   }
 
   const detail = selected?.detail?.data
