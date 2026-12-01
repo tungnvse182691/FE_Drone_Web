@@ -8,7 +8,7 @@ export const PMLayout: React.FC = () => {
   return (
     <div className="min-h-screen bg-brand-surfaceAlt flex flex-col">
       <Header />
-      <div className="flex flex-1 min-w-0">
+      <div className="flex flex-1 min-w-0 flex-col md:flex-row">
         <Sidebar />
         <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-6 xl:p-8 mx-auto w-full">
           <div key={pathname} className="rg-page-enter">
