@@ -35,8 +35,9 @@ export function useSystemControlState(
   const [defectCatalogError, setDefectCatalogError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!isPM) {
+    if (!isPM || activeTab !== 'defect-catalog') {
       setDefectCatalog([])
+      setDefectCatalogLoading(false)
       setDefectCatalogError(null)
       return
     }
@@ -45,7 +46,7 @@ export function useSystemControlState(
     setDefectCatalogError(null)
     defectTypeCatalog
       .read(ctrl.signal)
-      .then((rows) => setDefectCatalog(rows))
+      .then((rows) => { if (!ctrl.signal.aborted) setDefectCatalog(rows) })
       .catch((e) => {
         if (ctrl.signal.aborted) return
         setDefectCatalog([])
@@ -55,7 +56,7 @@ export function useSystemControlState(
         if (!ctrl.signal.aborted) setDefectCatalogLoading(false)
       })
     return () => ctrl.abort()
-  }, [isPM])
+  }, [isPM, activeTab, currentUser?.id])
 
   const show = useToastStore(state => state.show)
   const triggerNotice = (msg: string) => {

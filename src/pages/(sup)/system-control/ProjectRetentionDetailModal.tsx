@@ -35,24 +35,25 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
 
   useEffect(() => {
     if (!isOpen || !project) return
-    let active = true
+    const controller = new AbortController()
     setEvalItems([]); setEvalMeta(null); setEvalError(null); setFileInfo({}); setFileReasons({}); setEvalLoading(true)
     ;(async () => {
       try {
-        const list = await retentionService.getRetentionEvaluations(project.project_id)
+        const list = await retentionService.getRetentionEvaluations(project.project_id, controller.signal)
+        controller.signal.throwIfAborted()
         const latest = [...list].sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]
         if (!latest) return
-        const detail = await retentionService.getRetentionEvaluationDetail(project.project_id, latest.id)
-        if (!active) return
+        const detail = await retentionService.getRetentionEvaluationDetail(project.project_id, latest.id, controller.signal)
+        if (controller.signal.aborted) return
         setEvalMeta({ status: detail.status, evaluatedAt: detail.evaluatedAt, policyVersion: detail.policyVersion })
         setEvalItems(detail.items || [])
       } catch (err) {
-        if (active) setEvalError(beErr(err))
+        if (!controller.signal.aborted) setEvalError(beErr(err))
       } finally {
-        if (active) setEvalLoading(false)
+        if (!controller.signal.aborted) setEvalLoading(false)
       }
     })()
-    return () => { active = false }
+    return () => controller.abort()
   }, [isOpen, project?.project_id, reloadTick])
 
   // POST /projects/{p}/retention/evaluations (202) → poll GET evaluations/{id} đến khi BE hoàn tất → đọc lại kết quả.

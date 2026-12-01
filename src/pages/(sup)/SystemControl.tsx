@@ -9,7 +9,12 @@ import { LegalHoldModal } from './system-control/LegalHoldModal'
 import { useSystemControlState } from './system-control/useSystemControlState'
 
 export const SystemControl: React.FC = () => {
-  const { user } = useAuthStore()
+  const { user, authEpoch } = useAuthStore()
+  return <SystemControlWorkspace key={`${authEpoch}:${user?.id}:${user?.role}`} />
+}
+
+const SystemControlWorkspace: React.FC = () => {
+  const user = useAuthStore(state => state.user)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const isPM = user?.role === RoleCode.PROJECT_MANAGER
   const canSeeTabs = isSupervisor || isPM
@@ -73,7 +78,7 @@ export const SystemControl: React.FC = () => {
                   : 'bg-slate-100 text-slate-600 border-transparent'
               }`}
             >
-              {isPM ? (s.defectCatalogLoading || s.defectCatalogError ? '—' : `${s.defectCatalog.length} quy tắc`) : '—'}
+              {isPM && s.activeTab === 'defect-catalog' && !s.defectCatalogLoading && !s.defectCatalogError ? `${s.defectCatalog.length} quy tắc` : '—'}
             </span>
           </button>
         </div>

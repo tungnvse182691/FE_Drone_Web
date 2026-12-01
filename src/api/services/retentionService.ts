@@ -18,11 +18,11 @@ export const retentionService = {
    * Danh sách dự án và trạng thái lưu trữ/phong tỏa: GET /projects (phân trang) + GET /projects/{id}/work-package
    * (hạn bảo hành lớn nhất) + GET /retention/holds/{id} cho các lệnh phong tỏa đã tạo trong phiên.
    */
-  async getRetentionProjects(): Promise<LegalHoldProject[]> {
+  async getRetentionProjects(signal?: AbortSignal): Promise<LegalHoldProject[]> {
     const projects: Array<{ projectId: string; projectCode: string; name: string }> = []
     let cursor: string | null | undefined
     for (let page = 0; page < 20; page++) {
-      const res = await apiClient.get<any>('/projects', { params: cursor ? { cursor } : undefined })
+      const res = await apiClient.get<any>('/projects', { params: cursor ? { cursor } : undefined, signal })
       projects.push(...(res.data?.items || []))
       cursor = res.data?.nextCursor
       if (!cursor) break
@@ -31,7 +31,7 @@ export const retentionService = {
     let changed = false
     const rows = await Promise.all(
       projects.map(async (p): Promise<LegalHoldProject> => {
-        const wp = await apiClient.get<any>(`/projects/${p.projectId}/work-package`)
+        const wp = await apiClient.get<any>(`/projects/${p.projectId}/work-package`, { signal })
         const ends: string[] = (wp.data?.warranties || []).map((w: any) => w.warrantyEndDate).filter(Boolean).sort()
         const end = ends[ends.length - 1]
         const endMs = end ? new Date(end).getTime() : NaN
@@ -39,7 +39,7 @@ export const retentionService = {
         let active = false
         const stored = holds[p.projectId]
         if (stored) {
-          const h = await apiClient.get<any>(`/retention/holds/${stored.holdId}`)
+          const h = await apiClient.get<any>(`/retention/holds/${stored.holdId}`, { signal })
           active = !h.data?.releasedAt
           if (!active) { delete holds[p.projectId]; changed = true }
         }
@@ -58,6 +58,7 @@ export const retentionService = {
         }
       })
     )
+    signal?.throwIfAborted()
     if (changed) writeHolds(holds)
     return rows
   },
