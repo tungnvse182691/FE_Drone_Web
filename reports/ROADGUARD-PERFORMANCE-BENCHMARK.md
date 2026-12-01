@@ -246,3 +246,8 @@ Khi bấm **Xem đoạn**, thời gian đến lớp tô sáng hiện là 278 →
 | `r20-proposal-catalog-2` | 27,98 s | 21,92 s | 102 → 103 | 0 → 0 | Đủ mốc, một cặp |
 
 Baseline cặp 1 bị hủy ở GET members sau 42,05 s và current bị `ERR_CONNECTION_REFUSED`. Baseline cặp 3 bị hủy ở GET road-coverage và current hoàn tất 23,56 s. Các lượt lỗi được giữ trong JSONL, không dùng để ghép trung vị hay kết luận hồi quy. Cần thêm cặp sạch trước khi nâng trạng thái R20. [Mẫu](../artifacts/roadguard-r20-business-ready/samples.jsonl)
+
+### R20 · Giám sát Projects mốc dữ liệu chính
+
+- Cặp `r20-sup-projects-catalog-1` trên 4225/4226 hiện 9 thẻ dự án. Mốc đến danh sách là 10,22 → 9,85 s, với 50 → 50 GET.
+- Cả hai lượt nhận `404 road_geometry_submission_not_found` cho một dự án, có correlation và không có alert/request failure. Đây là trạng thái hồ sơ hình học thiếu mà reader đã quy định là rỗng, không phải lỗi đo. Cặp này được giữ riêng, không gộp với các mẫu có lỗi khác.

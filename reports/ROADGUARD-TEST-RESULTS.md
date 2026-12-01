@@ -180,3 +180,5 @@
 - `node --test tests/*.test.mjs`: 56/56 pass.
 - `tsc --noEmit --pretty false`: exit 0. Ubuntu Vite build: exit 0, 2,169 modules transformed, existing >500 kB chunk warnings only.
 - Mission viewport/streaming check, source-video Range check, project export harness and project server-facts harness pass. Export and mutation checks remain harness-only for writes and do not replace an authorized live fixture.
+
+- Cặp Giám sát Projects mới đạt 9 thẻ thật trên cả hai bản, 10,22 → 9,85 s và 50 → 50 GET. 404 `road_geometry_submission_not_found` được ghi với correlation ở cả hai lượt và không tạo cảnh báo giao diện.
