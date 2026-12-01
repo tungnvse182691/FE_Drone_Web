@@ -376,7 +376,7 @@ export const triageService = {
     status?: string
     pageSize?: number
     cursor?: string
-  }, signal?: AbortSignal): Promise<TriageCase[]> {
+  }, signal?: AbortSignal, catalog?: readonly CaseProjectOption[]): Promise<TriageCase[]> {
     const session = getCaseSessionKey()
     assertCaseReadActive(session, signal)
     try {
@@ -384,10 +384,10 @@ export const triageService = {
       if (!actor || ![RoleCode.SUPERVISOR, RoleCode.PROJECT_MANAGER].includes(actor.role)) {
         throw new Error('Không có quyền đọc danh sách Case.')
       }
-      const projects: Array<{ id: string; name: string; code?: string }> = []
+      const projects: Array<{ id: string; name: string; code?: string }> = catalog ? [...catalog] : []
       let projectCursor: string | undefined
       const seenProjectCursors = new Set<string>()
-      do {
+      while (!catalog) {
         const response = await apiClient.get<{ items: Array<{ id?: string; projectId?: string; name: string; projectCode?: string }>; nextCursor?: string }>('/projects', {
           params: { cursor: projectCursor }, signal
         })
@@ -398,9 +398,10 @@ export const triageService = {
           if (id) projects.push({ id, name: project.name, code: project.projectCode })
         }
         projectCursor = response.data.nextCursor || undefined
-        if (projectCursor && seenProjectCursors.has(projectCursor)) throw new Error('Cursor dự án bị lặp.')
-        if (projectCursor) seenProjectCursors.add(projectCursor)
-      } while (projectCursor)
+        if (!projectCursor) break
+        if (seenProjectCursors.has(projectCursor)) throw new Error('Cursor dự án bị lặp.')
+        seenProjectCursors.add(projectCursor)
+      }
       assertCaseReadActive(session, signal)
       const projectMap = Object.fromEntries(projects.map(p => [p.id, p.name]))
       const statusFilter = params?.status && params.status !== 'ALL' ? params.status : undefined
@@ -457,7 +458,7 @@ export const triageService = {
    * Lấy danh sách hồ sơ tiếp nhận Triage (Hộp thư AI & Phản ánh người dân - PA03, W03/W04)
    * 100% dữ liệu từ Database Candidate3 BE - Tuân thủ kỷ luật CẤM mock data ngầm khi đã gắn API
    */
-  async getCases(params?: TriageFilterParams, signal?: AbortSignal): Promise<TriageCase[]> {
+  async getCases(params?: TriageFilterParams, signal?: AbortSignal, catalog?: readonly CaseProjectOption[]): Promise<TriageCase[]> {
     const request = ++caseCacheRequest
     const session = getCaseSessionKey()
     assertCaseReadActive(session, signal)
@@ -467,7 +468,7 @@ export const triageService = {
       status: params?.status,
       pageSize: params?.pageSize,
       cursor: params?.cursor
-    }, signal)
+    }, signal, catalog)
 
     assertCaseReadActive(session, signal)
     // A valid independent consumer still receives its own result. Only the most

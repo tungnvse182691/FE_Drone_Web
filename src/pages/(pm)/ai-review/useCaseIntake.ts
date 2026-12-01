@@ -51,7 +51,7 @@ export function useCaseIntake(defaultProjectFilter = 'UNASSIGNED') {
     ;(async()=>{
       if (statusFilter !== 'ALL' && !CASE_STATUSES.includes(statusFilter)) throw new Error('Bộ lọc trạng thái không thuộc contract Case.')
       const projects = await triageService.getTriageProjects(controller.signal)
-      const items = await triageService.getCases({projectId:projectFilter,status:statusFilter},controller.signal)
+      const items = await triageService.getCases({projectId:projectFilter,status:statusFilter},controller.signal,projects)
       if (!controller.signal.aborted) setList({scope:listScope,projects,items})
     })().catch(error=>{if(!controller.signal.aborted && !isCaseReadCanceled(error)){setListError(caseIntakeError(error));if(error instanceof CaseListReadError)setList({scope:listScope,items:error.items,projects:[]})}})
       .finally(()=>{if(!controller.signal.aborted)setListLoading(false)})
