@@ -246,9 +246,15 @@ const NotificationInbox: React.FC = () => {
         <span className="text-slate-500">Tìm theo nội dung, tên dự án và mã hiện có</span>
         {projectQuery.isError && <span className="text-rose-700" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</span>}
       </div>
-      <NotificationsFeed basePath={basePath} expanded={expanded} loading={loading} error={apiError || (query.error ? notificationError(query.error) : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} detailLoading={detailLoading} detailError={detailError} busy={busy} filteredNotifications={filtered} onMarkAsRead={handleMarkAsRead} onNavigateAction={handleNavigateAction} />
-      {query.hasNextPage && !repeatedCursor && <PanelButton disabled={query.isFetching || busy} onClick={() => void query.fetchNextPage()}>Tải thêm thông báo</PanelButton>}
-      <DutyPanel key={sessionScope} />
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section aria-label="Thông báo đã nhận" className="min-w-0 space-y-3">
+          <NotificationsFeed basePath={basePath} expanded={expanded} loading={loading} error={apiError || (query.error ? notificationError(query.error) : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} detailLoading={detailLoading} detailError={detailError} busy={busy} filteredNotifications={filtered} onMarkAsRead={handleMarkAsRead} onNavigateAction={handleNavigateAction} />
+          {query.hasNextPage && !repeatedCursor && <PanelButton disabled={query.isFetching || busy} onClick={() => void query.fetchNextPage()}>Tải thêm thông báo</PanelButton>}
+        </section>
+        <aside aria-label="Tiếp nhận và phân công" className="min-w-0">
+          <DutyPanel key={sessionScope} projects={projectCatalog} projectError={projectQuery.isError ? lookupNote(projectQuery.error, 'danh sách dự án') : ''} onRetryProjects={() => { void projectQuery.refetch() }} />
+        </aside>
+      </div>
     </div>
   )
 }
