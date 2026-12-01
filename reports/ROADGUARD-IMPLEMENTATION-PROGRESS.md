@@ -195,3 +195,10 @@
 - `c1710e8` dành cột chính cho hồ sơ và hạng mục, cột phụ cho thao tác và tài liệu. PM mở được modal từ danh mục. Ảnh runtime ở `artifacts/roadguard-v2-r10-pm-detail.jpg`. Một lượt tải trên build UI hết hạn chờ request ở 15 giây, lượt tải lại hiện danh mục. Chưa xác minh endpoint của lượt quá hạn.
 - Typecheck, build production Ubuntu, diff check và 37 test Node đạt. Chưa có đối chiếu Giám sát và ca ghi phê duyệt, tạo hạng mục hay xuất hồ sơ trong lượt này.
 - NEXT=R11. Tiếp tục tách phần hiển thị phân công theo hồ sơ đang chọn và kiểm đọc theo hai vai trò.
+
+## R11 — Phân công đội thi công
+
+- `cd962f9` đọc danh sách hạng mục của tối đa ba gói song song, giữ thứ tự danh mục và điều kiện `ReadyToAssign`. `d52124f` nhóm đội thi công với hạn hoàn thành trên desktop, giữ nguồn và biện pháp an toàn ở hàng riêng.
+- Năm lượt PM mỗi bản đọc 20 danh sách hạng mục trong 26 GET. Trung vị từ điều hướng tới bộ chọn sẵn sàng giảm từ 23.072 xuống 11.074 ms. Hồ sơ mẫu chưa có hạng mục sẵn sàng giao. Đã kiểm trạng thái rỗng và nút giao bị khóa, còn thiếu ca có hạng mục hợp lệ và đối soát sau ghi.
+- Typecheck, build production Ubuntu, diff check và 37 kiểm thử Node đạt. Ảnh PM lưu ở `artifacts/roadguard-v2-r11-pm-assign.jpg`. Còn kiểm riêng màn Điều phối nhanh hai vai trò.
+- NEXT=R12. Rà cách xếp bằng chứng, lịch sử và thao tác nghiệm thu.

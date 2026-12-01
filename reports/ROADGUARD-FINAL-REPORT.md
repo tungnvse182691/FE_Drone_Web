@@ -2,7 +2,7 @@
 
 Date: 2026-12-01
 Branch: `feature/roadguard-ui-performance`
-Latest source checkpoint: `c1710e8`
+Latest source checkpoint: `d52124f`
 Backend/runtime used for the latest browser checks: Ubuntu production preview with the configured WebSession and existing server proxy. No production mutation was sent.
 
 ## Status
@@ -20,7 +20,8 @@ Backend/runtime used for the latest browser checks: Ubuntu production preview wi
 | R08 | IMPLEMENTED_UNVERIFIED | PM field task runtime and 5 + 5 layout samples. Crew request deferral was rolled back after the form became slower |
 | R09 | IMPLEMENTED_UNVERIFIED | PM list and selected detail screenshot, with rapid-selection samples. Supervisor and write workflows remain open |
 | R10 | IMPLEMENTED_UNVERIFIED | PM modal screenshot and 5 + 5 same-layout package benchmarks. Supervisor and command paths pending |
-| R11–R16 | IMPLEMENTED_UNVERIFIED | Existing per-group commits and reports, runtime coverage varies by route and fixture |
+| R11 | IMPLEMENTED_UNVERIFIED | Assign Crew screenshot and 5 + 5 samples for the empty result. FastTrack and assignable-item tests remain open |
+| R12–R16 | IMPLEMENTED_UNVERIFIED | Existing per-group commits and reports, runtime coverage varies by route and fixture |
 | R17 | IMPLEMENTED_UNVERIFIED | Segment/report runtime samples and screenshots still incomplete for export and alias routes |
 | R18 | IMPLEMENTED_UNVERIFIED | Research workspace samples, no approved manifest/ZIP fixture |
 | R19 | IMPLEMENTED_UNVERIFIED | `7f5f1c2`, dashboard catalog GET reduction, 3+3 authenticated samples |

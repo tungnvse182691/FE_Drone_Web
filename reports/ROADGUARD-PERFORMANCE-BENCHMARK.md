@@ -124,3 +124,7 @@ PM, production Ubuntu 4198 → 4200, năm lượt mỗi bản. Chọn hai thiế
 ## R10 — Gói sửa chữa
 
 Chrome PM, cùng dự án và bố cục trên hai bản production Ubuntu 4200 và 4201. Năm lượt mỗi bản, trung vị tới khi bảng hết tải là 28.688 → 21.550 ms. Khoảng quan sát 22.355–34.691 ms trước và 18.397–22.058 ms sau. Mỗi lượt giữ 70 GET. Ở bản sau, 20/20 cặp GET danh sách hạng mục và kế hoạch của gói có thời gian chồng nhau, so với 0/20 ở bản trước. Một lượt ở bản UI 4202 gặp timeout 15 giây và tải được khi thử lại. Lượt này nằm ngoài phép đo hiệu năng 4200/4201. [Mẫu đo](ROADGUARD-REPAIR-PACKAGE-SAMPLES.csv).
+
+## R11 — Phân công đội thi công
+
+Năm lượt Chrome PM trên mỗi bản production Ubuntu 4202 và 4203. Trung vị tới khi bộ chọn hạng mục kết thúc tải là 23.072 → 11.074 ms. Khoảng trước 22.151–23.766 ms, sau 10.614–11.527 ms. Cả hai bản có 26 GET, trong đó 20 GET danh sách hạng mục. Mẫu trả về bộ chọn rỗng. Thời gian giao hoặc đọc nguồn của hạng mục chưa được đo. [Mẫu đo](ROADGUARD-ASSIGN-CREW-SAMPLES.csv).
