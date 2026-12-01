@@ -54,16 +54,15 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
         </span>
       </div>
 
-      {/* Vertical Stepper: 4 Giai đoạn chuẩn */}
-      <div className="relative pl-6 sm:pl-8 flex flex-col gap-4 pt-2">
-        <div className="absolute left-3 sm:left-4 top-3 bottom-4 w-0.5 bg-[#E2E5E9] -translate-x-1/2" />
+      <div className="relative grid gap-4 pl-6 pt-2 sm:pl-8 2xl:grid-cols-2 2xl:pl-0">
+        <div className="absolute bottom-4 left-3 top-3 w-0.5 -translate-x-1/2 bg-[#E2E5E9] sm:left-4 2xl:hidden" />
 
         {/* GIAI ĐOẠN 1: Khởi tạo dự án & Bàn giao tuyến */}
-        <div className="relative flex items-start gap-4">
-          <div className="absolute -left-6 sm:-left-8 w-6 h-6 rounded-full bg-emerald-50 text-[#047857] flex items-center justify-center ring-4 ring-white shadow-2xs border border-emerald-200">
+        <div className="relative flex min-w-0 items-stretch 2xl:pl-3">
+          <div className="absolute -left-6 sm:-left-8 2xl:left-0 2xl:top-3.5 w-6 h-6 rounded-full bg-emerald-50 text-[#047857] flex items-center justify-center ring-4 ring-white shadow-2xs border border-emerald-200">
             <Icon name="check" size={14} />
           </div>
-          <div className="bg-slate-50 border border-[#E2E5E9] rounded-xl p-3.5 flex-1 shadow-2xs">
+          <div className="bg-[#FFFBF7] border border-brand-border rounded-xl p-3.5 flex-1 shadow-2xs 2xl:pl-5">
             <div className="flex flex-wrap items-center justify-between gap-1">
               <span className="text-xs text-slate-900 font-bold">
                 Giai đoạn 1: Tiếp nhận bàn giao &amp; Khởi tạo dự án
@@ -76,9 +75,9 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
         </div>
 
         {/* GIAI ĐOẠN 2: Thiết lập & Phê duyệt tim tuyến */}
-        <div className="relative flex items-start gap-4">
+        <div className="relative flex min-w-0 items-stretch 2xl:pl-3">
           <div
-            className={`absolute -left-6 sm:-left-8 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-white shadow-2xs border ${
+            className={`absolute -left-6 sm:-left-8 2xl:left-0 2xl:top-3.5 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-white shadow-2xs border ${
               isAlignmentDone
                 ? 'bg-emerald-50 text-[#047857] border-emerald-200'
                 : isClosed
@@ -89,7 +88,7 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
             <Icon name={isAlignmentDone ? 'check' : isClosed ? 'remove' : 'play_arrow'} size={14} />
           </div>
           <div
-            className={`border rounded-xl p-3.5 flex-1 shadow-2xs ${
+            className={`border rounded-xl p-3.5 flex-1 shadow-2xs 2xl:pl-5 ${
               isAlignmentDone
                 ? 'bg-slate-50 border-[#E2E5E9]'
                 : isClosed
@@ -149,9 +148,9 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
         </div>
 
         {/* GIAI ĐOẠN 3: Vận hành theo dõi & Khắc phục bảo hành */}
-        <div className="relative flex items-start gap-4">
+        <div className="relative flex min-w-0 items-stretch 2xl:pl-3">
           <div
-            className={`absolute -left-6 sm:-left-8 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-white shadow-2xs border ${
+            className={`absolute -left-6 sm:-left-8 2xl:left-0 2xl:top-3.5 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-white shadow-2xs border ${
               isClosed
                 ? (isAlignmentDone ? 'bg-emerald-50 text-[#047857] border-emerald-200' : 'bg-slate-100 text-slate-400 border-slate-300')
                 : isSuspended
@@ -172,7 +171,7 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
             )}
           </div>
           <div
-            className={`border rounded-xl p-3.5 flex-1 shadow-2xs ${
+            className={`border rounded-xl p-3.5 flex-1 shadow-2xs 2xl:pl-5 ${
               isSuspended
                 ? 'bg-amber-50/50 border-amber-300'
                 : isOperating
@@ -220,9 +219,9 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
         </div>
 
         {/* GIAI ĐOẠN 4: Nghiệm thu đóng dự án & Lưu trữ hồ sơ số */}
-        <div className="relative flex items-start gap-4">
+        <div className="relative flex min-w-0 items-stretch 2xl:pl-3">
           <div
-            className={`absolute -left-6 sm:-left-8 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-white shadow-2xs border ${
+            className={`absolute -left-6 sm:-left-8 2xl:left-0 2xl:top-3.5 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-white shadow-2xs border ${
               isClosed
                 ? 'bg-emerald-50 text-[#047857] border-emerald-200'
                 : 'bg-slate-100 text-slate-400 border-slate-200'
@@ -231,7 +230,7 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
             <Icon name={isClosed ? 'check' : 'lock'} size={14} />
           </div>
           <div
-            className={`border rounded-xl p-3.5 flex-1 shadow-2xs ${
+            className={`border rounded-xl p-3.5 flex-1 shadow-2xs 2xl:pl-5 ${
               isClosed ? 'bg-emerald-50/40 border-emerald-200' : 'bg-slate-50 border-[#E2E5E9] opacity-75'
             }`}
           >

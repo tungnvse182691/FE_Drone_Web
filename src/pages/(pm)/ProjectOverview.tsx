@@ -211,10 +211,8 @@ export const ProjectOverview: React.FC = () => {
         branchesCount={alignmentDetail.branchesCount}
       />
 
-      {/* 3. MAIN TWO-COLUMN SPLIT (8 cols Left | 4 cols Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN: 8 COLS */}
-        <div className="lg:col-span-8 space-y-6">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,8fr)_minmax(0,5fr)] xl:items-start">
+        <div className="min-w-0 space-y-4">
           <ProjectTimelineStepper
             geometryStatus={project.geometry_read_error ? null : project.server_facts?.geometryState === 'CONFIRMED' ? 'CONFIRMED' : submission.data?.status === 'CONFIRMED' ? null : submission.data?.status ?? null}
             project={project}
@@ -228,10 +226,6 @@ export const ProjectOverview: React.FC = () => {
           )}
           {isSupervisor && <ProjectRenewScopeCard projectId={project.id} />}
           {isSupervisor && <ProjectLocalityCard projectId={project.id} onSaved={() => { void loadProjectData() }} />}
-        </div>
-
-        {/* RIGHT COLUMN: 4 COLS */}
-        <div className="lg:col-span-4 space-y-6">
           <ProjectPersonnelCard
             members={members}
             project={project}
@@ -243,10 +237,12 @@ export const ProjectOverview: React.FC = () => {
             onReloadMembers={loadProjectData}
             showToast={showToast}
           />
-
-          <ProjectCrsProfileCard key={projectId} projectId={projectId} />
-          <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
         </div>
+
+        <aside aria-label="Hồ sơ bảo hành và hệ tọa độ" className="min-w-0 space-y-4">
+          <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
+          <ProjectCrsProfileCard key={projectId} projectId={projectId} />
+        </aside>
       </div>
 
       {/* MODAL ĐÓNG DỰ ÁN KHI HẾT HẠN BẢO HÀNH (DA12, QT13, BC10 - Duy nhất Supervisor) */}
