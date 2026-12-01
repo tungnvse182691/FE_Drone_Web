@@ -2,6 +2,7 @@ import { apiClient } from '../client'
 import { surveyService, type AiCandidateFactsDto } from './surveyService'
 import { aiApiErrorText } from './aiRunDetailService'
 import { parseFieldDueAt } from '../../utils/fieldDueAt'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import {
   ProposalWorkPackage,
   ItemApprovalStatus,
@@ -480,11 +481,12 @@ export const repairService = {
     const out: AssignableRepairItem[] = []
     for (const p of projects) {
       const pk = await apiClient.get<any>(`/projects/${p.projectId}/repair-packages`)
-      for (const pkg of pk.data?.items || []) {
+      const packageItems = await mapConcurrent(pk.data?.items || [], 3, async (pkg: RepairPackageSummaryDto) => {
         const its = await apiClient.get<any>(`/projects/${p.projectId}/repair-packages/${pkg.id}/items`)
+        const assignable: AssignableRepairItem[] = []
         for (const it of its.data?.items || []) {
           if (it.state !== 'ReadyToAssign') continue
-          out.push({
+          assignable.push({
             projectId: p.projectId,
             projectName: p.name,
             packageId: pkg.id,
@@ -496,7 +498,9 @@ export const repairService = {
             mode: it.mode,
           })
         }
-      }
+        return assignable
+      })
+      out.push(...packageItems.flat())
     }
     return out
   },
