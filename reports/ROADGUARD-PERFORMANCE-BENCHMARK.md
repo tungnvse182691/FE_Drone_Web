@@ -144,3 +144,7 @@ Chrome Giám sát, bản production Ubuntu 4207 → 4208, năm lượt mỗi b�
 ## R15 — Trung tâm thông báo
 
 Chrome PM trên Ubuntu production 4208 và 4210. Mỗi bản có năm lượt với 30 thông báo và GET yêu cầu tiếp nhận đã kết thúc. Trung vị 3.311 → 2.891 ms, khoảng trước 3.089–4.832 ms và sau 2.796–3.248 ms. Mỗi lượt giảm từ hai xuống một GET danh mục dự án và từ năm xuống bốn GET tổng. [Mẫu đo](ROADGUARD-NOTIFICATION-SAMPLES.csv).
+
+## R16 — Lưu trữ hồ sơ
+
+Chrome dùng production Ubuntu 4210 và 4211, năm lượt mỗi vai trò ở mỗi bản. Mốc đo là các hồ sơ và hạn bảo hành đã hiện trong danh sách. PM thấy ba hồ sơ ở cả hai bản, trung vị 3.388 → 3.675 ms và GET 7 → 5–6. GET danh mục loại khiếm khuyết giảm từ một xuống 0 trên tab mặc định. Giám sát thấy bảy hồ sơ, trung vị 4.473 → 4.218 ms với 10 GET mỗi lượt. Các mẫu này chứng minh lượt GET danh mục được chuyển sang tab tương ứng. Độ trễ vẫn dao động. [Mẫu PM](ROADGUARD-RETENTION-SAMPLES.csv), [mẫu Giám sát](ROADGUARD-SUP-RETENTION-SAMPLES.csv).

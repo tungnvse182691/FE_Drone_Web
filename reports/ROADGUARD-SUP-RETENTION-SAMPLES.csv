@@ -1,0 +1,11 @@
+sample,port,ready,ready_ms,gets,warranty_rows,defect_catalog_gets,http_errors
+1,4210,true,4652,10,7,0,
+1,4211,true,4237,10,7,0,
+2,4211,true,3756,10,7,0,
+2,4210,true,5426,10,7,0,
+3,4210,true,4473,10,7,0,
+3,4211,true,4509,10,7,0,
+4,4211,true,3888,10,7,0,
+4,4210,true,3726,10,7,0,
+5,4210,true,3808,10,7,0,
+5,4211,true,4218,10,7,0,

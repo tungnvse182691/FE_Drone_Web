@@ -230,3 +230,10 @@
 - `1a6fd71` dùng chung danh mục dự án của phiên cho tên dự án trong hộp thư và phần tiếp nhận. Phần tiếp nhận chỉ dùng danh mục sau khi đọc thành công, báo lỗi và cho thử lại khi nguồn đọc thất bại.
 - PM thấy 30 thông báo trong cả năm lượt mỗi bản. Khi cả danh sách và GET yêu cầu tiếp nhận đã có kết quả, trung vị 3.311 → 2.891 ms và GET 5 → 4. Typecheck, build Ubuntu, diff check và 37 kiểm thử Node đạt. Còn kiểm Giám sát, chuyển dự án và các thao tác ghi.
 - NEXT=R16. Tiếp tục rà Nhật ký hoạt động và Lưu trữ hồ sơ.
+
+## R16 — Lưu trữ hồ sơ
+
+- `5149a59` bố trí trạng thái phong tỏa và hạn bảo hành cạnh kết quả đánh giá, với vùng cuộn riêng trong modal. PM và Giám sát mở được chi tiết từ dữ liệu thật. Ảnh lưu trong `artifacts/roadguard-v2-r16` và `artifacts/roadguard-v2-r16-pm-detail.jpg`.
+- `809259f` hủy các lượt đọc cũ khi đổi phiên hoặc đóng chi tiết. Danh mục loại khiếm khuyết chỉ tải khi PM mở tab. Đã kiểm mở tab và nhận GET 200.
+- Cả hai build hoàn tất năm lượt trên mỗi vai trò. PM bớt một GET danh mục trên tab lưu trữ. Trung vị PM 3.388 → 3.675 ms và Giám sát 4.473 → 4.218 ms. Chưa có căn cứ khẳng định độ trễ giảm. Typecheck, build Ubuntu, diff check và 37 kiểm thử Node đạt.
+- NEXT=R17. Kiểm lại ảnh báo cáo và các đường xuất chưa nghiệm thu. R16 còn ca thời điểm đổi phiên trên trình duyệt, Nhật ký và các thao tác ghi.

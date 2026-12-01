@@ -2,7 +2,7 @@
 
 Date: 2026-12-01
 Branch: `feature/roadguard-ui-performance`
-Latest source checkpoint: `2542468`
+Latest source checkpoint: `5149a59`
 Backend/runtime used for the latest browser checks: Ubuntu production preview with the configured WebSession and existing server proxy. No production mutation was sent.
 
 ## Status
@@ -25,7 +25,7 @@ Backend/runtime used for the latest browser checks: Ubuntu production preview wi
 | R13 | IMPLEMENTED_UNVERIFIED | PM profile screenshot and five successful samples per build. Supervisor and account lifecycle cases remain open |
 | R14 | IMPLEMENTED_UNVERIFIED | Supervisor personnel detail screenshots and 5 + 5 list samples. Cross-role changes and account commands pending |
 | R15 | IMPLEMENTED_UNVERIFIED | PM workspace screenshot and 5 + 5 samples, catalog GET 2 → 1. Supervisor and full action matrix pending |
-| R16 | IMPLEMENTED_UNVERIFIED | Existing audit and retention presentation changes, runtime revalidation pending |
+| R16 | IMPLEMENTED_UNVERIFIED | Retention detail checked with both roles and five list samples per role and build. Timeline and write cases remain open |
 | R17 | IMPLEMENTED_UNVERIFIED | Segment/report runtime samples and screenshots still incomplete for export and alias routes |
 | R18 | IMPLEMENTED_UNVERIFIED | Research workspace samples, no approved manifest/ZIP fixture |
 | R19 | IMPLEMENTED_UNVERIFIED | `7f5f1c2`, dashboard catalog GET reduction, 3+3 authenticated samples |
