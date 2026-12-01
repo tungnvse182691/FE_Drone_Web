@@ -14,6 +14,11 @@ try {
  const i=role==='sup'?6:8
  const mode=process.env.RG_R20_MODE || 'document'
  if (!['document','cold','f5','warm'].includes(mode)) throw Error('Unsupported benchmark mode')
+ const routes = process.env.RG_R20_ROUTE ? [process.env.RG_R20_ROUTE] : ['projects','proposals']
+ const riskRoute = role === 'sup' ? 'reports' : 'risk-analytics'
+ if (routes.some(route => !['projects','proposals','audit-trail',riskRoute].includes(route))) {
+   throw Error('No business-ready marker for ' + routes.join(','))
+ }
  const context=await browser.createBrowserContext()
  const page=await context.newPage()
  await page.setViewport({width:1920,height:1080})
@@ -29,12 +34,14 @@ try {
  if(!login.ok())throw Error("WebSession login failed")
  await page.waitForFunction(role=>location.pathname.startsWith('/'+role+'/'),{timeout:20000},role)
 
- const projects = await page.evaluate(async () => {
+ const projects = routes.some(route => route === 'projects' || route === riskRoute) ? await page.evaluate(async () => {
    const response = await fetch('/api/v1/projects')
    if (!response.ok) throw Error('Project catalog HTTP '+response.status)
    return (await response.json()).items.map(row => ({id:row.projectId,name:row.name}))
- })
- await page.evaluateOnNewDocument(names => {
+ }) : []
+ await page.evaluateOnNewDocument((projects, riskRoute) => {
+   const names = new Set(projects.map(project => project.name))
+   const ids = new Set(projects.map(project => project.id))
    let started=0
    let target=location.pathname
    window.rgBusiness={readyMs:null,dataRows:0}
@@ -51,7 +58,7 @@ try {
      if (!main) return
      const visible = node => !!node.getClientRects().length
      if (location.pathname.endsWith('/projects')) {
-       const visibleProjects = [...main.querySelectorAll('h3')].filter(el => visible(el) && names.includes(el.textContent.trim()))
+       const visibleProjects = [...main.querySelectorAll('h3')].filter(el => visible(el) && names.has(el.textContent.trim()))
        if (!visibleProjects.length) return
        result.dataRows = visibleProjects.length
      } else if (location.pathname.endsWith('/proposals')) {
@@ -59,17 +66,35 @@ try {
        const proposals = [...main.querySelectorAll('tbody tr td:first-child [title]')].filter(visible)
        if (loading || !proposals.length) return
        result.dataRows = proposals.length
+     } else if (location.pathname.endsWith('/audit-trail')) {
+       const audit = main.querySelector('[data-testid="audit-trail"]')
+       if (!audit) return
+       const rows = [...audit.querySelectorAll('tbody tr')].filter(row => visible(row) && row.querySelector('button[aria-pressed]'))
+       const status = [...audit.querySelectorAll('[role=status], .rg-empty p, .rg-skeleton + p')].filter(visible).map(el => el.textContent.trim())
+       if (status.some(text => text.startsWith('Đang tải'))) return
+       if (rows.length) {
+         result.dataRows = rows.length
+         result.state = status.some(text => text.includes('Nguồn lịch sử chưa đầy đủ')) ? 'partial' : 'data'
+       } else if (status.some(text => text.includes('Máy chủ chưa trả sự kiện nào'))) result.state = 'empty'
+       else if (status.some(text => text.includes('Nguồn lịch sử chưa khả dụng'))) result.state = 'unavailable'
+       else return
+     } else if (location.pathname.endsWith('/'+riskRoute)) {
+       const options = [...main.querySelectorAll('select')].filter(visible).flatMap(select => [...select.options])
+       result.dataRows = new Set(options.map(option => option.value).filter(id => ids.has(id))).size
+       if (!result.dataRows) return
+       result.state = 'project-options'
      } else return
      result.readyMs = performance.now()-started
    }
    new MutationObserver(observe).observe(document,{childList:true,subtree:true,characterData:true})
- }, projects.map(x=>x.name))
- const routes = process.env.RG_R20_ROUTE ? [process.env.RG_R20_ROUTE] : ['projects','proposals']
+ }, projects, riskRoute)
  for (const route of routes) {
-   if (!['projects','proposals'].includes(route)) throw Error('No business-ready marker for route '+route)
    stage = route
    const path='/'+role+'/'+route
    const row = {role,route,mode,origin:base,date:new Date().toISOString(),http:[],timeouts:[],gets:0,itemPlanningGets:0}
+   if (process.env.RG_R20_PAIR) row.pair = process.env.RG_R20_PAIR
+   const trace = new Map()
+   const measureRequests = process.env.RG_R20_TRACE === '1'
    const waitReady = () => page.waitForFunction(()=>Number.isFinite(window.rgBusiness?.readyMs),{timeout:75000})
    await page.setCacheEnabled(mode!=='cold')
    if (mode==='f5'||mode==='warm') {
@@ -81,14 +106,25 @@ try {
      }
    }
    const responses=[]
+   const started = performance.now()
    const onRequest = request => {
      const path = new URL(request.url()).pathname
      if (request.method() !== 'GET' || !path.startsWith('/api/v1/')) return
      row.gets++
      if (/\/repair-packages\/[^/]+\/items\/[^/]+\/planning$/.test(path)) row.itemPlanningGets++
+     if (measureRequests) trace.set(request, { path, startMs: Math.round(performance.now() - started) })
    }
    const onResponse = response => {
      const path=new URL(response.url()).pathname
+     const entry = trace.get(response.request())
+     if (entry) {
+       const timing = response.timing()
+       entry.status = response.status()
+       entry.headersMs = Math.round(performance.now() - started)
+       if (timing?.receiveHeadersStart >= 0 && timing.sendStart >= 0) {
+         entry.ttfbMs = Math.round(timing.receiveHeadersStart - timing.sendStart)
+       }
+     }
      if(!path.includes('/api/v1/') || response.status()<400 || response.request().method()!=='GET') return
      responses.push((async()=>{
        const body=await response.json().catch(()=>null)
@@ -98,10 +134,20 @@ try {
    const onFailure=request=>{
      const path=new URL(request.url()).pathname
      if(path.includes('/api/v1/')&&request.method()==='GET')row.timeouts.push({path,error:request.failure()?.errorText})
+     const entry = trace.get(request)
+     if (entry) {
+       entry.failedMs = Math.round(performance.now() - started)
+       entry.error = request.failure()?.errorText
+     }
+   }
+   const onFinished = request => {
+     const entry = trace.get(request)
+     if (entry) entry.endMs = Math.round(performance.now() - started)
    }
    page.on('response',onResponse)
    page.on('request',onRequest)
    page.on('requestfailed',onFailure)
+   page.on('requestfinished',onFinished)
    try {
      if (mode==='warm') {
        await page.evaluate(target=>{
@@ -121,13 +167,20 @@ try {
      page.off('response',onResponse)
      page.off('request',onRequest)
      page.off('requestfailed',onFailure)
+     page.off('requestfinished',onFinished)
    }
    await Promise.allSettled(responses)
+   if (measureRequests) {
+     row.browser = await browser.version()
+     row.build = process.env.RG_R20_BUILD || null
+     row.getTrace = Array.from(trace.values())
+   }
    await appendFile(resolve(out,'samples.jsonl'),JSON.stringify(row)+'\n')
    console.log(JSON.stringify({route,origin:base,ready:row.result?.readyMs,rows:row.result?.dataRows,http:row.http.length,failed:row.timeouts.length,gets:row.gets,itemPlanningGets:row.itemPlanningGets}))
  }
 } catch (error) {
-  const failure = { origin:base, stage, date:new Date().toISOString(), error:error.message }
+  const failure = { origin:base, stage, date:new Date().toISOString(), error:error.message,
+    pair:process.env.RG_R20_PAIR, role:process.env.RG_R20_ROLE, route:process.env.RG_R20_ROUTE, mode:process.env.RG_R20_MODE }
   await appendFile(resolve(out,'runner-errors.jsonl'),JSON.stringify(failure)+'\n')
   console.error(JSON.stringify(failure))
   process.exitCode = 1

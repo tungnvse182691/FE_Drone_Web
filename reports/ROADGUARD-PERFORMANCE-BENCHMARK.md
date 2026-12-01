@@ -14,6 +14,21 @@
 
 Mỗi ô có một lượt trên `9b9b502`. Lượt warm bấm liên kết trong ứng dụng sau khi đã mở danh mục và tải lại bằng đường Dashboard. GET được đếm đến lúc lấy snapshot sau khi DOM có thẻ khớp tên dự án thật. Ba lượt Giám sát đều nhận `road_geometry_submission_not_found` ở dự án chưa có hồ sơ hình học. Lượt warm Giám sát có một GET gói sửa bị hủy và giao diện hiện cảnh báo thiếu thống kê. Đây là mốc thẻ của bản hiện tại. Còn thiếu cặp baseline và đo chức năng sẵn sàng cùng cấu hình. [JSONL](../artifacts/roadguard-r20-business-ready/samples.jsonl)
 
+### R20 · Đọc song song hồ sơ và thống kê dự án
+
+So sánh `9b9b502` (4220) và source `1fc6264` (4221) trên Chrome 158, 1920×1080, cùng WebSession theo vai trò. Trace Giám sát warm cho thấy chín GET danh sách gói sửa lần lượt bắt đầu từ 8,33 s và kết thúc tại 10,67 s trên baseline. Sau khi cho phép tối đa ba lượt đọc hồ sơ và hai lượt đọc thống kê dự án chạy đồng thời, nhóm GET gói bắt đầu từ 1,91 s và kết thúc tại 8,31 s. Danh mục vẫn đợi đủ hai nhóm trước khi hiển thị bộ thẻ. [Trace](../artifacts/roadguard-r20-business-ready/samples.jsonl)
+
+| Màn và mốc hiển thị | Chế độ | Trước → sau | GET trước → sau |
+| --- | --- | --- | --- |
+| PM Dự án, đủ 4 thẻ | Cold / F5 / warm | 7,38 → 6,45 s / 7,19 → 6,22 s / 6,46 → 5,83 s | 24 → 24 / 24 → 24 / 22 → 22 |
+| Giám sát Dự án, đủ 9 thẻ | Cold / F5 / warm | 11,81 → 9,29 s / 11,28 → 9,48 s / 10,70 → 9,09 s | 50 → 50 / 50 → 50 / 48 → 48 |
+| Giám sát Báo cáo, đủ 9 lựa chọn dự án | Cold | 12,82 → 9,95 s, cặp số 1 | 49 → 49 |
+| PM Risk, đủ 4 lựa chọn dự án | Cold | 7,28 → 8,00 s và 7,51 → 6,68 s, cặp số 1 và 3 | 24 → 24 ở cả hai cặp |
+| PM Nhật ký, 271 hàng `PARTIAL` | Cold | 5,31 → 5,51 s, trung vị 2 cặp | 6–7 → 6 |
+| Giám sát Nhật ký, 272 hàng `PARTIAL` | Cold | 5,20 → 5,21 s, trung vị 2 cặp | 6–7 → 6–7 |
+
+Các ô Dự án dùng lượt thăm dò sạch trước khi chạy xen kẽ. Trace có `pair` để truy nguyên từng lượt xen kẽ và giữ cả lỗi. PM Risk có GET bị hủy ở cả hai build trong cặp số 2, sau khoảng 15 s. Giám sát Báo cáo cặp số 2 trùng lúc kiểm PDF trên cùng môi trường và có một GET bị hủy. Hai màn mới đo bộ chọn dự án, KPI và bản đồ sau khi chọn dự án còn thiếu mốc. Nhật ký đã hiển thị sự kiện kèm trạng thái nguồn chưa đầy đủ. Dòng 404 `road_geometry_submission_not_found` là ca thiếu hồ sơ tuyến đã được reader xử lý. Chỉ ghép mẫu đủ số hàng hoặc lựa chọn, cùng trạng thái nghiệp vụ, có thời gian hữu hạn và không có GET bị hủy hay lỗi ngoài ca thiếu hồ sơ đã xác minh. [Mẫu raw](../artifacts/roadguard-r20-business-ready/samples.jsonl)
+
 ## UI-0
 
 - Server/profile: Vite Ubuntu profile at localhost:3000, proxy target is the configured RoadGuard server.

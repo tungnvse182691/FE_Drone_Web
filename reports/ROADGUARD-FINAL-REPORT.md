@@ -2,7 +2,7 @@
 
 Date: 2026-12-02
 Branch: `feature/roadguard-ui-performance`
-Latest source checkpoint: `ea3fb12`
+Latest source checkpoint: `1fc6264`
 Backend/runtime used for the latest browser checks: Ubuntu production preview with the configured WebSession and existing server proxy. No production mutation was sent.
 
 ## Status
@@ -92,3 +92,11 @@ NEXT=R19_NARROW_LAYOUT_AND_R20_BUSINESS_READY. R20 stays IMPLEMENTED_UNVERIFIED.
 - The [spec matrix](ROADGUARD-SPEC-COMPLIANCE.md) traces evidence and remaining gaps across A–G and R00–R20. The open phases include live multipart and export fixtures, mutation and scope revocation, visual/accessibility coverage, and the full business-ready benchmark.
 
 NEXT=R20_BUSINESS_READY_AND_R06_MEDIA. Trace slow Supervisor Projects requests, extend business-ready measurements across routes, and continue the AI media matrix and fixture-dependent transfer and mutation checks.
+
+## Checkpoint · Project readiness and original handover PDFs
+
+- Project list request traces identified the serialized repair-package statistics after project facts. `1fc6264` overlaps the two bounded read groups. In clean exploratory measurements all six Projects role/mode cells reached the full card list sooner with matching GET counts. Cold Risk and Reports measurements capture project options. The paired Audit draws capture visible rows with `PARTIAL` source status. [Timings, raw samples and exclusions](ROADGUARD-PERFORMANCE-BENCHMARK.md#r20--đọc-song-song-hồ-sơ-và-thống-kê-dự-án)
+- In `79facf1`, Supervisor can open the original PDF on the project warranty card. After F5, DKD and DS2 both returned HTTP 200 for the selected `fileId` through WebSession on click. The nine available projects each contained one attached handover document. No live empty, missing-file or multiple-document fixture was present. [Browser evidence](../artifacts/roadguard-handover-pdf/supervisor.jsonl)
+- Typecheck, 54 Node tests and 10 project server-binding checks passed. The cross-menu harness passed both warranty groups and then hit a legacy module-loader failure in its proposal group. [Checks and limitations](ROADGUARD-TEST-RESULTS.md)
+
+NEXT=R20_BUSINESS_READY_AND_R06_MEDIA. Finish the paired Projects comparison from the appended samples, extend the visible-data and Functional Ready markers across workflows, and continue the media and transfer checks. R20 remains `IMPLEMENTED_UNVERIFIED`.

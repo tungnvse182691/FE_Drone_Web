@@ -271,3 +271,12 @@ NEXT=R19_NARROW_LAYOUT_AND_R20_BUSINESS_READY. Sửa tràn ngang đã tái hiệ
 - PM AI kiểm deep link ngoài trang đầu, Phát, Tiến 5 giây và GPS nguồn bằng thao tác UI trên preview 4220. PM và Giám sát có một lượt cold/F5/warm cho danh mục Dự án. Lượt warm Giám sát có cảnh báo thiếu thống kê khi GET gói sửa bị hủy. [AI-PERF](ROADGUARD-AI-PERFORMANCE.md) · [R20 business-ready](ROADGUARD-PERFORMANCE-BENCHMARK.md)
 
 NEXT=R20_BUSINESS_READY_AND_R06_MEDIA. Xác định request gây chậm đường danh mục Dự án của Giám sát và đo cùng cấu hình trước/sau nếu có bản sửa. Tiếp tục marker nghiệp vụ ở các route khác và ma trận AI qua thao tác UI. F2 có kiểm byte/journal/signed PUT ở harness. Upload, xuất hồ sơ và mutation live còn cần fixture được phép.
+
+## R04 và R20 · Checkpoint đọc danh mục dự án
+
+- `79facf1` giữ chức năng chọn và xem biên bản bàn giao gốc cho Giám sát trong commit riêng. Đã kiểm lại DKD và DS2 sau F5 qua WebSession, chỉ GET nội dung của `fileId` sau khi bấm xem. Kiểm kê 9 dự án đều có một biên bản kèm PDF. [Log](../artifacts/roadguard-handover-pdf/supervisor.jsonl)
+- `1fc6264` cho phép nhóm đọc hồ sơ và nhóm thống kê Dự án chạy song song có giới hạn. Trace định vị thời gian chờ trước nhóm GET gói sửa. Lượt thăm dò có đủ thẻ nhanh hơn ở sáu ô vai trò/chế độ, số GET giữ nguyên. Báo cáo và Risk có thêm mốc bộ chọn dự án. Nhật ký có mốc hiển thị `PARTIAL` ở cả hai vai trò. [Kết quả](ROADGUARD-PERFORMANCE-BENCHMARK.md#r20--đọc-song-song-hồ-sơ-và-thống-kê-dự-án)
+- Typecheck và 54 test Node đạt. Bộ kiểm hồ sơ dự án đạt 10 nhóm, gồm chồng lấp lượt đọc danh mục, giữ thứ tự trên chi tiết và ngừng lượt xếp hàng sau đổi phiên. Bộ kiểm chéo FastTrack chạy qua hai ca bảo hành rồi dừng tại bộ nạp `../client` của ca proposal. Lỗi đó tái hiện với `ProjectWarrantyCard` trước `79facf1`.
+- R20 vẫn `IMPLEMENTED_UNVERIFIED`. Giữ 76/80 cặp điều hướng lịch sử và bằng chứng R16/R17/RPT-09. Các mốc hiện dữ liệu của đợt mới dùng JSONL riêng, có nhãn từng cặp.
+
+NEXT=R20_BUSINESS_READY_AND_R06_MEDIA. Tiếp tục dãy `r20-overlap-*` đang ghi từng lượt ở `artifacts/roadguard-r20-business-ready/samples.jsonl`. Đếm cặp hợp lệ theo vai trò, route và chế độ. Nếu phiên đo dừng, chạy lại đúng cặp thiếu hoặc có lỗi với 4220/4221 trước khi bổ sung mốc KPI/GIS. R06 tiếp tục đo buffering cùng thời lượng phát và dữ liệu khung thật. Các ca transfer/mutation phụ thuộc fixture nằm trong `ROADGUARD-BLOCKERS.md`.
