@@ -362,25 +362,28 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
         isPMView={isPMView}
       />
 
-      {!loadError && currentPackage?.project_id && currentItem.package_id === currentPackage.id && (
-        <SubmissionHistoryPanel projectId={currentPackage.project_id} packageId={currentPackage.id} itemId={currentItem.id} reloadKey={[currentItem.status, currentItem.submission_id || '', currentItem.item_version || ''].join(':')} />
-      )}
-
-      {/* Technical Criteria Checklist (TCVN 8819:2011) */}
-      <TechnicalCriteriaCard
-        currentItem={currentItem}
-        isSupervisorView={isSupervisorView}
-        onAcceptItem={handleAcceptItem}
-      />
-
-      {isSupervisorView && !loadError && currentPackage?.project_id && currentItem.package_id === currentPackage.id && (
-        <DefectClosurePanel
-          key={`${authEpoch}:${currentPackage.project_id}:${currentPackage.id}:${currentItem.id}:${currentItem.status}`}
-          projectId={currentPackage.project_id}
-          packageId={currentPackage.id}
-          itemId={currentItem.id}
-        />
-      )}
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="min-w-0">
+          {!loadError && currentPackage?.project_id && currentItem.package_id === currentPackage.id && (
+            <SubmissionHistoryPanel projectId={currentPackage.project_id} packageId={currentPackage.id} itemId={currentItem.id} reloadKey={[currentItem.status, currentItem.submission_id || '', currentItem.item_version || ''].join(':')} />
+          )}
+        </div>
+        <aside aria-label="Tiêu chí và kết quả nghiệm thu" className="min-w-0 space-y-4">
+          <TechnicalCriteriaCard
+            currentItem={currentItem}
+            isSupervisorView={isSupervisorView}
+            onAcceptItem={handleAcceptItem}
+          />
+          {isSupervisorView && !loadError && currentPackage?.project_id && currentItem.package_id === currentPackage.id && (
+            <DefectClosurePanel
+              key={`${authEpoch}:${currentPackage.project_id}:${currentPackage.id}:${currentItem.id}:${currentItem.status}`}
+              projectId={currentPackage.project_id}
+              packageId={currentPackage.id}
+              itemId={currentItem.id}
+            />
+          )}
+        </aside>
+      </div>
       {/* Modals */}
       <CloseoutModals
         currentItem={currentItem}
