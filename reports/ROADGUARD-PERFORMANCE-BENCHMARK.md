@@ -120,3 +120,7 @@ Thử nghiệm riêng trên Đường số 2, 4198 → 4199, năm lượt mỗi 
 ## R09 — Điều phối ngoại tuyến
 
 PM, production Ubuntu 4198 → 4200, năm lượt mỗi bản. Chọn hai thiết bị cách nhau khoảng 90 ms. Trước sửa có chín HTTP 200 hoàn tất. Sau sửa có năm HTTP 200 và năm request bị hủy ở trình duyệt. Trung vị chờ sau khi bắt đầu chọn là 1.085 → 1.086 ms. Chưa đo hiệu quả phía Backend hoặc phiên Giám sát. [Mẫu đo](ROADGUARD-OFFLINE-SAMPLES.csv).
+
+## R10 — Gói sửa chữa
+
+Chrome PM, cùng dự án và bố cục trên hai bản production Ubuntu 4200 và 4201. Năm lượt mỗi bản, trung vị tới khi bảng hết tải là 28.688 → 21.550 ms. Khoảng quan sát 22.355–34.691 ms trước và 18.397–22.058 ms sau. Mỗi lượt giữ 70 GET. Ở bản sau, 20/20 cặp GET danh sách hạng mục và kế hoạch của gói có thời gian chồng nhau, so với 0/20 ở bản trước. Một lượt ở bản UI 4202 gặp timeout 15 giây và tải được khi thử lại. Lượt này nằm ngoài phép đo hiệu năng 4200/4201. [Mẫu đo](ROADGUARD-REPAIR-PACKAGE-SAMPLES.csv).

@@ -188,3 +188,10 @@
 - `d4d0db5` hủy GET chi tiết khi người dùng chọn hồ sơ khác hoặc rời phạm vi. GET đối soát sau thu hồi đi theo đường cũ. Năm lượt PM trước và sau, mỗi lượt đọc hai thiết bị và chọn nhanh. Bản sau có một GET bị hủy và một HTTP 200 ở cả năm lượt. Kiểm DOM trên lượt cuối xác nhận chi tiết khớp thiết bị thứ hai. Thời gian mở chi tiết không cải thiện trong mẫu đo.
 - Typecheck, build Ubuntu, 37 test và diff check đạt. Chưa kiểm runtime Giám sát và ca ghi cấp quyền hoặc thu hồi.
 - NEXT=R10. Đối chiếu tiếp nhóm gói sửa chữa và các khoảng trống R01–R09 trước khi chạy lại R20.
+
+## R10 — Gói sửa chữa
+
+- `341b6cb` đọc đồng thời danh sách hạng mục và kế hoạch của gói. Đường đọc kế hoạch từng hạng mục vẫn dùng danh sách ID trả về. Năm lượt trước và sau ở PM đều tải 20 gói trong dự án Đường số 2 với 70 GET. Trung vị tới danh mục giảm từ 28.688 xuống 21.550 ms.
+- `c1710e8` dành cột chính cho hồ sơ và hạng mục, cột phụ cho thao tác và tài liệu. PM mở được modal từ danh mục. Ảnh runtime ở `artifacts/roadguard-v2-r10-pm-detail.jpg`. Một lượt tải trên build UI hết hạn chờ request ở 15 giây, lượt tải lại hiện danh mục. Chưa xác minh endpoint của lượt quá hạn.
+- Typecheck, build production Ubuntu, diff check và 37 test Node đạt. Chưa có đối chiếu Giám sát và ca ghi phê duyệt, tạo hạng mục hay xuất hồ sơ trong lượt này.
+- NEXT=R11. Tiếp tục tách phần hiển thị phân công theo hồ sơ đang chọn và kiểm đọc theo hai vai trò.
