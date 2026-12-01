@@ -172,3 +172,5 @@
 
 - Commit `4ab63b0` tối ưu đọc catalog gói theo dự án với tối đa ba worker, giữ thứ tự và bảo vệ phiên. Node suite hiện có 56/56 test pass và typecheck pass.
 - Ba cặp runtime Giám sát Proposals mới chỉ có một cặp baseline/current sạch. Cặp đó hiện 10 dòng, 27,98 → 21,92 s, 102 → 103 GET và không có GET kế hoạch hạng mục. Hai cặp còn lại giữ làm blocker do timeout, hủy request hoặc môi trường từ chối kết nối.
+
+- R06 fixed seek cặp 5 đạt cùng Range/206 và vị trí 100 → 105 s trên cả hai build. Byte đầu 685 → 791 ms nhưng mốc 4 MiB 2,65 → 11,71 s và khung 3,14 → 14,12 s. Đây là bằng chứng cần điều tra truyền/decoder, chưa đủ để gán hồi quy cho FE.

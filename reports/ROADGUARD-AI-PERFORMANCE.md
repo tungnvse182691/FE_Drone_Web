@@ -67,3 +67,5 @@ Ba cặp bổ sung `r06-fixed-seek-pm-2` đến `-4` luân phiên thứ tự bui
 | 4 | 742 → 748 ms | 12,54 → 3,07 s | 12,30 → 3,05 s | 14,13 → 3,62 s |
 
 Trong sáu lượt có mốc chunk, thời gian đến 4 MiB dao động 2,64–12,54 s dù byte đầu chỉ dao động 705–748 ms. Sau khi video báo đã đệm đến đích, còn 0,42–3,05 s đến khi Chrome đưa khung ra. Lượt chậm nhất của mỗi build xuất hiện ở các cặp khác nhau. Trace xác định hai khoảng chờ, còn thiếu timing từ proxy/Storage và phép đo decoder để quy toàn bộ chênh lệch cho một thành phần. Chưa xác lập hồi quy seek riêng của FE. [Log từng lượt](../artifacts/roadguard-ai-perf/ui-acceptance.jsonl)
+
+Cặp `r06-fixed-seek-pm-5` bổ sung cùng vị trí 100 → 105 s và cùng Range `bytes=454230016-`, HTTP 206. Byte đầu 4220 → 4223 là 685 → 791 ms. Nhận 4 MiB là 2,65 → 11,71 s, đệm đủ tới đích là 2,60 → 11,50 s. Khung tại 104,979875 s sau 3,14 → 14,12 s và `seeked` sau 3,45 → 16,68 s. Cả hai lượt ưu tiên đúng candidate deep link và không đổi nghiệp vụ. Khoảng sau byte đầu tiếp tục dao động lớn, nên chưa kết luận hồi quy FE hoặc nguyên nhân Storage.

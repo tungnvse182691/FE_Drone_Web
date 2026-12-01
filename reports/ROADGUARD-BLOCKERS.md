@@ -78,3 +78,5 @@ R20 is IMPLEMENTED_UNVERIFIED. Retry runner retains successful pairs and diagnos
 ## R20-SUP-PROPOSALS-TIMEOUT — cập nhật sau `4ab63b0`
 
 `readProposalPackages` đã bỏ GET kế hoạch hạng mục độc lập trong các lượt mới và giới hạn catalog gói đồng thời ở ba dự án. Cặp runtime sạch duy nhất là 27,98 → 21,92 s, 102 → 103 GET, 0 → 0 GET kế hoạch. Hai cặp còn lại không đủ vì baseline bị hủy/timeout hoặc current bị từ chối kết nối. Đây vẫn là blocker môi trường/Backend chưa có cặp benchmark đầy đủ, không phải lý do để nới timeout hay dùng mock.
+
+- R06-MEDIA-DELIVERY — Cặp fixed seek PM số 5 tiếp tục tái hiện HTTP 206 cùng Range nhưng chênh lệch sau byte đầu. Baseline/current nhận 4 MiB ở 2,65/11,71 s và hiện khung ở 3,14/14,12 s. Cần timing proxy/Storage và decoder để phân loại. [Log](../artifacts/roadguard-ai-perf/ui-acceptance.jsonl)
