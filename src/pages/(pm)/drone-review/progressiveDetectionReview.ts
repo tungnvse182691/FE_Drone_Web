@@ -31,7 +31,7 @@ function waitForBufferGrace(signal: AbortSignal): Promise<void> {
       signal.removeEventListener('abort', finish)
       resolve()
     }
-    const timer = setTimeout(finish, 4000)
+    const timer = setTimeout(finish, 2000)
     signal.addEventListener('abort', finish, { once: true })
   })
 }

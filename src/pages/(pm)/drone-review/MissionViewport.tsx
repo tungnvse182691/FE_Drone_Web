@@ -317,9 +317,14 @@ export const MissionViewport: React.FC<MissionViewportProps> = ({
     const intent = selectionIntent.current
     const changed = intent.id !== activeItem.id || intent.request !== detectionSeek || intent.key !== videoKey
     if (changed) {
+      const automaticFirstSelection = intent.id === '' && intent.key === videoKey && intent.request === detectionSeek
       intent.id = activeItem.id
       intent.key = videoKey
       intent.request = detectionSeek
+      if (automaticFirstSelection && isPlaying) {
+        intent.pending = false
+        return
+      }
       intent.pending = true
       video.current?.pause()
       callbacks.current.setIsPlaying(false)

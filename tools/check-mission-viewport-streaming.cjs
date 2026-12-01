@@ -84,6 +84,14 @@ assert.equal(hydration.element.currentTime, 2, 'explicit unloaded selection defe
 hydration.element.currentTime = 4
 hydration.render({ selectedItem: { ...hydration.item, id: 'two', timestampMs: 2000, frameFileVersion: 'new' } })
 assert.equal(hydration.element.currentTime, 4, 'later facts updates do not replay consumed seek')
+const firstPage = setup()
+firstPage.render({ selectedItem: null, detections: [], selectedDetectionId: '', sourceItem: { ...firstPage.item, id: '', timestampMs: undefined } })
+firstPage.render({ isPlaying: true })
+firstPage.element.currentTime = 4
+firstPage.render({ selectedItem: { id: 'one', code: 'ONE' }, selectedDetectionId: 'one' })
+firstPage.render({ selectedItem: firstPage.item })
+assert.equal(firstPage.element.paused, false, 'automatic first page selection keeps an already playing source running')
+assert.equal(firstPage.element.currentTime, 4, 'automatic first page selection cannot seek an already playing source')
 const deep = setup()
 deep.render({ selectedItem: { id: 'deep', code: 'DEEP' } })
 deep.render({ selectedItem: { ...deep.item, id: 'deep', timestampMs: 3000 } })
