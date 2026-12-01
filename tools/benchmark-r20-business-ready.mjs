@@ -16,9 +16,10 @@ try {
  if (!['document','cold','f5','warm'].includes(mode)) throw Error('Unsupported benchmark mode')
  const routes = process.env.RG_R20_ROUTE ? [process.env.RG_R20_ROUTE] : ['projects','proposals']
  const riskRoute = role === 'sup' ? 'reports' : 'risk-analytics'
- if (routes.some(route => !['projects','proposals','audit-trail',riskRoute].includes(route))) {
+ if (routes.some(route => !['dashboard','projects','proposals','audit-trail','notifications',riskRoute].includes(route))) {
    throw Error('No business-ready marker for ' + routes.join(','))
  }
+ if (mode === 'warm' && routes.includes('dashboard')) throw Error('Use a different origin route for warm Dashboard navigation')
  const context=await browser.createBrowserContext()
  const page=await context.newPage()
  await page.setViewport({width:1920,height:1080})
@@ -42,6 +43,8 @@ try {
  const selectedCode = process.env.RG_R20_PROJECT_CODE
  const selectedProject = selectedCode && projects.find(project => project.code === selectedCode)
  if (selectedCode && (!routes.includes(riskRoute) || !selectedProject)) throw Error('Select a project in the report route and current scope')
+ const inspectGeometry = process.env.RG_R20_GIS === '1'
+ if (inspectGeometry && !selectedProject) throw Error('GIS inspection requires a project selection')
  await page.evaluateOnNewDocument((projects, riskRoute) => {
    const names = new Set(projects.map(project => project.name))
    const ids = new Set(projects.map(project => project.id))
@@ -56,10 +59,52 @@ try {
    const observe = () => {
      const result=window.rgBusiness
      if (location.pathname!==target) return
-     if (result.readyMs !== null) return
      const main = document.querySelector('main')
      if (!main) return
      const visible = node => !!node.getClientRects().length
+     if (location.pathname.endsWith('/notifications')) {
+       const inbox = main.querySelector('section[aria-label="Thông báo đã nhận"]')
+       if (!inbox) return
+       const entries = [...inbox.querySelectorAll('article')].filter(visible)
+       if (entries.length) {
+         if (result.readyMs === null) {
+           result.readyMs = performance.now()-started
+           result.dataRows = entries.length
+           result.state = 'data'
+         }
+         const filter = main.querySelector('input[aria-label="Tìm trong thông báo đã tải"]')
+         const priority = main.querySelector('select[aria-label="Lọc theo ưu tiên"]')
+         if (result.functionalMs == null && filter && priority && !filter.disabled && !priority.disabled &&
+             [...entries[0].querySelectorAll('button[aria-expanded]')].some(button => visible(button) && !button.disabled)) {
+           result.functionalMs = performance.now()-started
+         }
+       } else if (result.readyMs === null && [...inbox.querySelectorAll('p')].some(p =>
+         visible(p) && p.textContent.trim() === 'Chưa có thông báo phù hợp.')) {
+         result.readyMs = performance.now()-started
+         result.state = 'empty'
+       }
+       return
+     }
+     if (location.pathname.endsWith('/dashboard')) {
+       const isPM = target.startsWith('/pm/')
+       const metrics = [...main.querySelectorAll(isPM ? '.pm-dashboard .pm-kpi-value' : '.font-sansation.text-3xl.text-slate-900.tracking-tight')]
+         .filter(visible)
+       const values = metrics.map(el => el.textContent.trim())
+       const numeric = values.filter(value => /^\d[\d.,\s]*$/.test(value)).length
+       if (result.readyMs === null && numeric) {
+         result.readyMs = performance.now()-started
+         result.dataRows = numeric
+         result.state = numeric === values.length ? 'metrics' : 'partial-metrics'
+       }
+       const expected = isPM ? 4 : 3
+       if (result.kpisSettledMs == null && values.length === expected && values.every(value => value === '—' || /^\d[\d.,\s]*$/.test(value))) {
+         result.kpisSettledMs = performance.now()-started
+         result.kpiValues = values
+         if (numeric === expected) result.allKpisMs = result.kpisSettledMs
+       }
+       return
+     }
+     if (result.readyMs !== null) return
      if (location.pathname.endsWith('/projects')) {
        const visibleProjects = [...main.querySelectorAll('h3')].filter(el => visible(el) && names.has(el.textContent.trim()))
        if (!visibleProjects.length) return
@@ -89,7 +134,7 @@ try {
      } else return
      result.readyMs = performance.now()-started
    }
-   new MutationObserver(observe).observe(document,{childList:true,subtree:true,characterData:true})
+   new MutationObserver(observe).observe(document,{childList:true,subtree:true,characterData:true,attributeFilter:['disabled']})
  }, projects, riskRoute)
  for (const route of routes) {
    stage = route
@@ -98,7 +143,12 @@ try {
    if (process.env.RG_R20_PAIR) row.pair = process.env.RG_R20_PAIR
    const trace = new Map()
    const measureRequests = process.env.RG_R20_TRACE === '1'
-   const waitReady = () => page.waitForFunction(()=>Number.isFinite(window.rgBusiness?.readyMs),{timeout:75000})
+   const waitReady = () => page.waitForFunction(route => {
+     const result = window.rgBusiness
+     if (route === 'dashboard') return Number.isFinite(result?.kpisSettledMs)
+     return Number.isFinite(result?.readyMs) &&
+       (route !== 'notifications' || result.state === 'empty' || Number.isFinite(result.functionalMs))
+   }, {timeout:75000}, route)
    await page.setCacheEnabled(mode!=='cold')
    if (mode==='f5'||mode==='warm') {
      await page.goto(base+path,{waitUntil:'domcontentloaded'})
@@ -124,7 +174,9 @@ try {
        const timing = response.timing()
        entry.status = response.status()
        entry.headersMs = Math.round(performance.now() - started)
+       entry.correlation = response.headers()['x-correlation-id'] ?? null
        if (timing?.receiveHeadersStart >= 0 && timing.sendStart >= 0) {
+         entry.sendDelayMs = Math.round(timing.sendStart)
          entry.ttfbMs = Math.round(timing.receiveHeadersStart - timing.sendStart)
        }
      }
@@ -166,6 +218,27 @@ try {
      await waitReady().catch(()=>{})
      row.result=await page.evaluate(()=>window.rgBusiness)
      if (route === riskRoute && selectedProject && Number.isFinite(row.result?.readyMs)) {
+       if (inspectGeometry) {
+         await page.evaluate(async () => {
+           const url = performance.getEntriesByType('resource').find(entry => /\/assets\/maplibre-[^/]+\.js$/.test(entry.name) && !entry.name.includes('-worker-'))?.name
+           if (!url) throw Error('MapLibre production module was not loaded')
+           const module = await import(url)
+           const MapLibre = Object.values(module).find(value => typeof value === 'function' &&
+             typeof value.prototype?.queryRenderedFeatures === 'function' && typeof value.prototype?.fitBounds === 'function')
+           if (!MapLibre) throw Error('MapLibre class was not exported')
+           const addLayer = MapLibre.prototype.addLayer
+           MapLibre.prototype.addLayer = function (layer, ...args) {
+             const result = addLayer.call(this, layer, ...args)
+             if (layer.id === 'risk-segments-line') window.rgSegmentsMap = this
+             return result
+           }
+           const fitBounds = MapLibre.prototype.fitBounds
+           MapLibre.prototype.fitBounds = function (...args) {
+             if (this.getContainer().closest('main')) window.rgSegmentsMap = this
+             return fitBounds.apply(this, args)
+           }
+         })
+       }
        const getsBeforeSelection = row.gets
        const summaryPath = '/api/v1/projects/' + selectedProject.id + '/reports/summary'
        const summary = page.waitForResponse(response => new URL(response.url()).pathname === summaryPath,
@@ -209,6 +282,8 @@ try {
          if (result.segmentMs === null && rows.length) {
            result.segmentMs = now()
            result.segmentRows = rows.length
+           result.focusableSegmentRows = rows.filter(tr =>
+             tr.querySelector('button[title="Phóng to toàn bộ đoạn trên bản đồ"]:enabled')).length
          }
          return [result.kpiMs, result.mapCanvasMs, result.segmentMs].every(Number.isFinite)
        }, { timeout: 60000 }).catch(() => {})
@@ -217,6 +292,75 @@ try {
        if (row.selection.kpiCards !== row.selection.kpiServerCards) row.selection.kpiMs = null
        row.selection.projectCode = selectedCode
        row.selection.gets = row.gets - getsBeforeSelection
+       if (inspectGeometry) {
+         if (row.selection.focusableSegmentRows === 0) row.selection.focus = { unavailable: 'No segment row has an enabled map focus control' }
+         const layers = page.waitForFunction(expectSegments => {
+           const map = window.rgSegmentsMap
+           if (!map?.getLayer('project-mainline-layer')) return false
+           const lineCount = map.queryRenderedFeatures({ layers: ['project-mainline-layer'] }).length
+           if (!expectSegments) return lineCount ? { lineCount, segmentCount: 0, readyMs: performance.now() - window.rgSelected.start } : false
+           if (!map.getLayer('risk-segments-line')) return false
+           const segmentCount = new Set(map.queryRenderedFeatures({ layers: ['risk-segments-line'] })
+             .map(feature => feature.properties.id).filter(Boolean)).size
+           return segmentCount && lineCount ? { lineCount, segmentCount, readyMs: performance.now() - window.rgSelected.start } : false
+         }, { timeout: 15000 }, Boolean(row.selection.focusableSegmentRows)).then(result => result.jsonValue()).catch(async error => {
+           const autoFitCaptured = await page.evaluate(() => Boolean(window.rgSegmentsMap))
+           if (!autoFitCaptured) {
+             const fit = await page.$('main button[title="Xem toàn bộ tim tuyến"]:enabled')
+             await fit?.click()
+             await fit?.dispose()
+           }
+           return { error: error.message, autoFitCaptured, ...(await page.evaluate(() => {
+             const map = window.rgSegmentsMap
+             if (!map) return { capturedMap: false }
+             const layers = ['project-mainline-layer', 'risk-segments-line']
+             return {
+               capturedMap: true,
+               zoom: map.getZoom(),
+               styleLoaded: map.isStyleLoaded(),
+               canvas: { width: map.getCanvas().clientWidth, height: map.getCanvas().clientHeight },
+               layers: layers.map(id => ({
+                 id, exists: Boolean(map.getLayer(id)),
+                 rendered: map.getLayer(id) ? map.queryRenderedFeatures({ layers: [id] }).length : null,
+               })),
+             }
+           })) }
+         })
+         row.selection.layers = await layers
+         const canMeasureFocus = row.selection.focusableSegmentRows > 0 &&
+           await page.evaluate(() => Boolean(window.rgSegmentsMap?.getLayer('risk-segments-selected')))
+         if (canMeasureFocus) {
+           await page.evaluate(() => {
+             const map = window.rgSegmentsMap
+             window.rgFocus = { uploads: { 'project-mainline': 0, 'risk-segments': 0 } }
+             for (const sourceId of Object.keys(window.rgFocus.uploads)) {
+               const source = map.getSource(sourceId)
+               const setData = source.setData
+               source.setData = function (...args) {
+                 window.rgFocus.uploads[sourceId]++
+                 return setData.apply(this, args)
+               }
+             }
+             document.querySelector('main button[title="Phóng to toàn bộ đoạn trên bản đồ"]')
+               .addEventListener('click', () => { window.rgFocus.start = performance.now() }, { capture: true, once: true })
+           })
+           await page.click('main button[title="Phóng to toàn bộ đoạn trên bản đồ"]')
+           await page.waitForFunction(() => {
+             const map = window.rgSegmentsMap
+             const segmentId = map.getFilter('risk-segments-selected')?.[2]
+             const highlighted = segmentId && map.queryRenderedFeatures({layers: ['risk-segments-selected']})
+               .some(feature => feature.properties.id === segmentId)
+             if (highlighted && !Number.isFinite(window.rgFocus.highlightMs)) window.rgFocus.highlightMs = performance.now() - window.rgFocus.start
+             return highlighted && !map.isMoving()
+           }, { timeout: 20000 }).catch(() => {})
+           row.selection.focus = await page.evaluate(() => ({
+             highlightMs: window.rgFocus.highlightMs ?? null,
+             uploads: window.rgFocus.uploads,
+             moving: window.rgSegmentsMap.isMoving(),
+             zoom: window.rgSegmentsMap.getZoom(),
+           }))
+         }
+       }
      }
      row.alerts=await page.evaluate(()=>[...document.querySelectorAll('main [role=alert]')].map(el=>el.textContent.slice(0,250)))
    } finally {

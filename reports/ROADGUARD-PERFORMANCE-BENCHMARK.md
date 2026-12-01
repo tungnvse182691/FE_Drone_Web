@@ -29,6 +29,32 @@ So sánh `9b9b502` (4220) và source `1fc6264` (4221) trên Chrome 158, 1920×10
 
 Các ô Dự án dùng lượt thăm dò sạch trước khi chạy xen kẽ. Trace có `pair` để truy nguyên từng lượt xen kẽ và giữ cả lỗi. PM Risk có GET bị hủy ở cả hai build trong cặp số 2, sau khoảng 15 s. Giám sát Báo cáo cặp số 2 trùng lúc kiểm PDF trên cùng môi trường và có một GET bị hủy. Hai màn mới đo bộ chọn dự án, KPI và bản đồ sau khi chọn dự án còn thiếu mốc. Nhật ký đã hiển thị sự kiện kèm trạng thái nguồn chưa đầy đủ. Dòng 404 `road_geometry_submission_not_found` là ca thiếu hồ sơ tuyến đã được reader xử lý. Chỉ ghép mẫu đủ số hàng hoặc lựa chọn, cùng trạng thái nghiệp vụ, có thời gian hữu hạn và không có GET bị hủy hay lỗi ngoài ca thiếu hồ sơ đã xác minh. [Mẫu raw](../artifacts/roadguard-r20-business-ready/samples.jsonl)
 
+Đợt xen kẽ sau khi chạy lại đúng phía thiếu hoặc lỗi có 24/24 cặp đủ điều kiện. Mỗi ô có bốn cặp. Cùng mốc đủ 4 thẻ PM hoặc 9 thẻ Giám sát, số đo là trung vị và khoảng quan sát.
+
+| Vai trò và chế độ | Baseline | Sau khi đọc song song | GET | Lượt nhanh hơn |
+| --- | --- | --- | --- | --- |
+| PM cold | 7,50 s (7,22–7,73) | 6,45 s (6,27–7,30) | 24 → 24 | 4/4 |
+| PM F5 | 7,46 s (7,04–8,30) | 6,72 s (6,65–6,78) | 24 → 24 | 4/4 |
+| PM warm | 6,77 s (6,31–7,05) | 5,97 s (5,96–6,31) | 22 → 22 | 4/4 |
+| Giám sát cold | 11,66 s (11,59–13,76) | 9,91 s (9,68–10,17) | 50 → 50 | 4/4 |
+| Giám sát F5 | 11,33 s (11,13–11,55) | 9,54 s (9,40–11,87) | 50 → 50 | 3/4 |
+| Giám sát warm | 10,71 s (10,26–10,84) | 9,04 s (8,65–9,82) | 48 → 48 | 4/4 |
+
+Cặp Giám sát F5 số 1 tăng từ 11,40 lên 11,87 s. Giữ raw của các lượt bị hủy, lỗi 500 và lỗi bộ đo. Bảng chọn lượt hợp lệ đầu tiên của mỗi phía trong từng cặp. Warm là chuyển trang từ Dashboard trong cùng phiên có cache trình duyệt. [JSONL](../artifacts/roadguard-r20-business-ready/samples.jsonl) · [Lỗi bộ đo](../artifacts/roadguard-r20-business-ready/runner-errors.jsonl)
+
+Đợt bổ sung lượt 5 giữ cùng cấu hình. Cột thời gian ghi trung vị và khoảng quan sát đến khi hiển thị đủ thẻ dự án. Cột GET đếm từ lúc bắt đầu phép đo đến snapshot sau mốc hiển thị.
+
+| Vai trò và chế độ | Cặp hợp lệ | Baseline | Sau khi đọc song song | GET | Lượt nhanh hơn |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PM cold | 5/5 | 7,46 s (7,22–7,73) | 6,52 s (6,27–7,30) | 24 → 24 | 5/5 |
+| PM F5 | 5/5 | 7,40 s (7,04–8,30) | 6,69 s (6,65–6,78) | 24 → 24 | 5/5 |
+| PM warm | 4/5 | 6,77 s (6,31–7,05) | 5,97 s (5,96–6,31) | 22 → 22 | 4/4 |
+| Giám sát cold | 5/5 | 11,64 s (11,49–13,76) | 9,79 s (9,68–10,17) | 50 → 50 | 5/5 |
+| Giám sát F5 | 5/5 | 11,40 s (11,13–11,62) | 9,61 s (9,40–11,87) | 50 → 50 | 4/5 |
+| Giám sát warm | 4/5 | 10,71 s (10,26–10,84) | 9,04 s (8,65–9,82) | 48 → 48 | 4/4 |
+
+Lượt 5 PM warm thiếu baseline hợp lệ sau một GET hồ sơ hình học bị hủy và một lần runner không tìm thấy form đăng nhập. Lượt 5 Giám sát warm thiếu current hợp lệ sau hai lần có GET bị hủy và cảnh báo thống kê thiếu. [Mẫu và lỗi](../artifacts/roadguard-r20-business-ready/samples.jsonl) · [Log runner](../artifacts/roadguard-r20-business-ready/runner-errors.jsonl)
+
 ## UI-0
 
 - Server/profile: Vite Ubuntu profile at localhost:3000, proxy target is the configured RoadGuard server.
@@ -185,3 +211,38 @@ Chrome dùng production Ubuntu 4210 và 4211, năm lượt mỗi vai trò ở m�
 RPT-09 PM giảm 10→6 qua hai cặp R20, bổ trợ kết quả năm cặp theo bàn giao phiên trước; không dựng thêm mẫu chưa có raw. R16/R17 dùng lại CSV đã có. Chỉ đo lại ca thiếu, lỗi công cụ hoặc mẫu Acceptance 50 resource bất thường (đo lại đạt 130). Các lượt truy nguyên riêng cho Dashboard/AI inbox/Audit được giữ ngoài bảng chính: có request bị hủy sau 15 giây, chưa xác định được nguyên nhân Backend/network/client, không sửa dịch vụ theo phỏng đoán.
 
 TTFB, request-start delay, transfer bytes, CLS, long tasks và heap snapshot có trong checkpoint JSON theo từng nhóm; không coi request-start delay là toàn bộ Queueing/Stalled, bytes là bundle size hay snapshot là peak heap. Cold/F5/warm, business-ready và render commit chưa đủ bằng chứng.
+
+### R17/R20 · KPI và phân đoạn DS2 sau khi chọn dự án
+
+Chrome production Ubuntu, `9b9b502` (4220) → `1bb19f0` (4223), một cặp mỗi vai trò. Thời gian tính từ khi đổi bộ chọn sang DS2. Mỗi lượt hiện 14 KPI, khớp số thẻ đối chiếu với DTO summary, và sáu hàng phân đoạn có nút định vị.
+
+| Màn | KPI hiển thị | Canvas hiện | Bảng phân đoạn hiện | GET sau chọn |
+| --- | --- | --- | --- | --- |
+| PM Phân tích rủi ro | 1,48 → 1,25 s | 2,88 → 2,75 s | 2,88 → 2,73 s | 11 → 11 |
+| Giám sát Báo cáo | 1,21 → 1,32 s | 3,19 → 2,86 s | 3,19 → 2,86 s | 10 → 10 |
+
+Cặp PM hoàn tất các lượt đọc quan sát. Hai lượt Giám sát báo 403 ở danh mục export, và baseline có một GET hình học bị hủy trước khi chọn DS2. Kết quả Giám sát đo các mốc KPI/bảng quan sát được và còn thiếu ca nghiệp vụ hoàn chỉnh. Canvas chỉ xác nhận phần tử bản đồ hiển thị. [JSONL](../artifacts/roadguard-r20-business-ready/samples.jsonl) · [Chi tiết lỗi](ROADGUARD-BLOCKERS.md)
+
+### R15/R20 · Trung tâm thông báo
+
+Một cặp cold mỗi vai trò, 4220 → 4223. PM hiện 30 thông báo ở 2,150 → 2,107 s và 4 → 4 GET. Bộ lọc và nút xem chi tiết bật ở 2,151 → 2,107 s. Giám sát hiện trạng thái rỗng ở 1,713 → 1,697 s với 6 → 5 GET ghi đến mốc. Trong lượt baseline, hai GET thông báo bắt đầu trước mốc rỗng. Chênh lệch cần đo lặp. Mốc này chưa bao phủ panel phân công hoặc hành động ghi. [JSONL](../artifacts/roadguard-r20-business-ready/samples.jsonl)
+
+### R03/R20 · Dashboard
+
+Một cặp cold mỗi vai trò, 4220 → 4223. Dashboard PM hiện bốn KPI số sau 12,54 → 13,10 s với 71 → 71 GET. Dashboard Giám sát hiện ba KPI số sau 2,85 → 2,87 s với 10 → 11 GET, khi mốc mới ghi nhận một phần KPI. Cả hai cặp có thời điểm hiển thị muộn hơn. Cần đo lặp và kiểm các mốc đầy đủ của Dashboard Giám sát để xác định hồi quy. [Mẫu dashboard theo vai trò](../artifacts/roadguard-r20-business-ready/samples.jsonl)
+
+### R17 · Vẽ và định vị phân đoạn
+
+Một cặp cold PM ở dự án mã 12, 4223 (`1bb19f0`) → 4225 (`24de510`). Hai bản hiện tám KPI khớp DTO và sáu hàng có nút định vị, 9 GET sau khi chọn dự án. Trước sửa, hai lớp tồn tại nhưng camera đứng ở zoom 1 và truy vấn lớp trên canvas trả 0 feature trong 15 giây. Sau sửa, camera tự căn khung. MapLibre tìm thấy tim tuyến và sáu phân đoạn sau 2,99 giây kể từ lúc chọn dự án.
+
+Khi bấm **Xem đoạn**, thời gian đến lớp tô sáng hiện là 278 → 56 ms. Hai nguồn GeoJSON ghi tổng cộng 4 → 0 lần `setData`. Cả hai lượt kết thúc ở zoom 16. Các số trên thuộc một cặp của một dự án. DS2 có sáu đoạn metric với SRID 0 và thiếu WGS84, nên dùng mã 12 với SRID 32648 để đo thao tác này. [Cặp runtime](../artifacts/roadguard-r20-business-ready/samples.jsonl) · [Kiểm kê hình học](../artifacts/roadguard-r20-business-ready/gis-fixture-inventory.jsonl)
+
+### R20 · Giám sát Proposals sau `4ab63b0`
+
+`readProposalPackages` hiện đọc catalog gói của tối đa ba dự án đồng thời, xác thực phiên trước khi ghép phần chi tiết và vẫn trả theo thứ tự đầu vào. Ba cặp bổ sung trên Chrome/WebSession ghi 10 dòng khi hoàn tất. Chỉ cặp 2 có đủ baseline/current sạch.
+
+| Cặp | Baseline | Current | GET | GET kế hoạch hạng mục | Trạng thái |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `r20-proposal-catalog-2` | 27,98 s | 21,92 s | 102 → 103 | 0 → 0 | Đủ mốc, một cặp |
+
+Baseline cặp 1 bị hủy ở GET members sau 42,05 s và current bị `ERR_CONNECTION_REFUSED`. Baseline cặp 3 bị hủy ở GET road-coverage và current hoàn tất 23,56 s. Các lượt lỗi được giữ trong JSONL, không dùng để ghép trung vị hay kết luận hồi quy. Cần thêm cặp sạch trước khi nâng trạng thái R20. [Mẫu](../artifacts/roadguard-r20-business-ready/samples.jsonl)

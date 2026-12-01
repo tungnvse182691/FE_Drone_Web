@@ -100,3 +100,13 @@ NEXT=R20_BUSINESS_READY_AND_R06_MEDIA. Trace slow Supervisor Projects requests, 
 - Typecheck, 54 Node tests and 10 project server-binding checks passed. The cross-menu harness passed both warranty groups and then hit a legacy module-loader failure in its proposal group. [Checks and limitations](ROADGUARD-TEST-RESULTS.md)
 
 NEXT=R20_BUSINESS_READY_AND_R06_MEDIA. Finish the paired Projects comparison from the appended samples, extend the visible-data and Functional Ready markers across workflows, and continue the media and transfer checks. R20 remains `IMPLEMENTED_UNVERIFIED`.
+
+## Checkpoint · Dữ liệu chính và video
+
+- R20 lịch sử giữ 76/80 cặp điều hướng ở 38/40 nhóm PM/Giám sát. Các mốc mới ghi riêng. Dự án có 28/30 cặp, trung vị thời gian hiện đủ thẻ giảm ở cả sáu nhóm vai trò/chế độ với số GET tương ứng giữ nguyên. Dashboard tăng từ 12,54 lên 13,10 s ở PM và 2,85 lên 2,87 s ở Giám sát trong một cặp cold mỗi vai trò. Mẫu Giám sát chỉ ghi nhận một phần KPI. [Benchmark](ROADGUARD-PERFORMANCE-BENCHMARK.md)
+- AI-PERF đã xác minh tải theo nhóm 10 và hiển thị đủ 252 mục ở 5/5 lượt current lịch sử. Năm cặp sau đó đo cùng cửa sổ phát 30 giây, với chờ đệm trung vị 22,30 → 20,06 s và seek 2,85 → 6,20 s. Cặp tua tại cùng vị trí ghi HTTP 206 và byte đầu đến gần như nhau, còn chênh lệch sau byte đầu. [Báo cáo AI](ROADGUARD-AI-PERFORMANCE.md)
+- PDF bàn giao Giám sát ở commit `79facf1`. Xác minh production `1bb19f0` sau F5 trên DKD và DS2 lưu tại `61c3a70`. Hai lượt dùng đúng mã tệp qua WebSession, trả PDF 200 sau thao tác bấm và hiện viewer. Mẫu thật cho trạng thái rỗng, nhiều hồ sơ, tệp thiếu hoặc lỗi tải vẫn mở. [Bằng chứng PDF](../artifacts/roadguard-handover-pdf/supervisor-1bb19f0.jsonl)
+- `24de510` khôi phục tự căn khung MapLibre cho dữ liệu có hình học hợp lệ. Ở dự án mã 12, sau khi chọn dự án mất 2,99 s để hiện tim tuyến và sáu đoạn. Cú bấm định vị tô sáng sau 278 → 56 ms với 4 → 0 lần `setData`. [Cặp GIS](ROADGUARD-PERFORMANCE-BENCHMARK.md#r17--vẽ-và-định-vị-phân-đoạn)
+- Typecheck, build, 55 test Node, 10 nhóm KPI/GIS và các bộ kiểm viewport, upload, export, Range đã chạy. [Kết quả và giới hạn](ROADGUARD-TEST-RESULTS.md)
+
+R20 giữ `IMPLEMENTED_UNVERIFIED`. Các phần còn mở gồm mốc dữ liệu chính và mốc sẵn sàng thao tác trên các màn chưa có mẫu, định vị phân đoạn DS2, video nguồn, ca ghi và truyền tệp bằng fixture. [Checklist và NEXT](ROADGUARD-IMPLEMENTATION-PROGRESS.md) · [Blocker](ROADGUARD-BLOCKERS.md)

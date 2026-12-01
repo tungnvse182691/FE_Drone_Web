@@ -289,3 +289,22 @@ NEXT=R20_BUSINESS_READY_AND_R06_MEDIA. Tiếp tục dãy `r20-overlap-*` đang g
 - Bộ đo R17 chọn DS2 qua control của màn. KPI dùng thẻ hoặc trạng thái rỗng hiển thị và đối chiếu số thẻ với DTO summary. Mốc GIS ghi canvas nhìn thấy và hàng phân đoạn có nút định vị. Các mốc ghi độc lập trong `selection` của JSONL.
 
 NEXT=R20_BUSINESS_READY_AND_R06_MEDIA. Kiểm các lượt `r20-overlap-*` còn thiếu hoặc lỗi ở 4220/4221 theo cùng cấu hình. Đối chiếu nhóm `r20-kpi-ds2-*` (4220/4223) theo từng mốc, chứng minh layer bản đồ và bổ sung dữ liệu chính của các màn còn thiếu. R06 còn thiếu phép đo video qua UI trên cùng cửa sổ phát, đủ cặp và phân loại dropped frames. Goal toàn bộ vẫn đang thực hiện.
+
+## R06, R17 và R20 · Tiếp tục từ `9c8fdf0`
+
+- `b9b6f00` là tổ tiên của HEAD đầu lượt. Nhánh `feature/roadguard-ui-performance` đã có commit riêng `79facf1` cho PDF bàn giao Giám sát. `61c3a70` lưu nghiệm thu 4223 sau F5 trên DKD và DS2. Ca rỗng, nhiều hồ sơ, thiếu tệp và lỗi tải chưa có mẫu thật. [Log PDF](../artifacts/roadguard-handover-pdf/supervisor-1bb19f0.jsonl)
+- Dự án có 28/30 cặp hợp lệ. Trung vị hiện đủ 4 thẻ PM hoặc 9 thẻ Giám sát giảm ở cả sáu ô role/mode, với số GET mỗi ô giữ nguyên. Hai nửa cặp warm lượt 5 gặp lỗi sau retry. Dashboard mới có một cặp cold mỗi vai trò với mốc KPI, trong đó Giám sát chỉ có một phần KPI. [Bảng và mẫu](ROADGUARD-PERFORMANCE-BENCHMARK.md)
+- Năm cặp kể từ khi có progressive loading cho thấy chờ bộ đệm trung vị 22,30 → 20,06 s trong cửa sổ phát 30 s. Mốc seek chậm hơn ở bốn cặp. Cặp 100 → 105 s có cùng byte range và mã 206, nhưng khung sau cú bấm đến muộn hơn ở 4223. [Chi tiết AI](ROADGUARD-AI-PERFORMANCE.md)
+- GIS trên working tree tách tô sáng khỏi cập nhật GeoJSON. Harness còn 0 lần `setData` khi chọn, so với 4 lần trước. Trên bản 4223 và 4224, trình duyệt báo 14 KPI khớp DTO và sáu hàng phân đoạn. Kiểm lớp MapLibre và độ trễ tô sáng còn mở. [JSONL](../artifacts/roadguard-r20-business-ready/samples.jsonl)
+
+- `24de510` bỏ điều kiện chờ style khi tự căn khung camera và tách thao tác tô sáng khỏi cập nhật nguồn. Dự án mã 12 có sáu đoạn trên canvas sau 2,99 s, tô sáng 278 → 56 ms và 4 → 0 lần `setData`. DS2 thiếu WGS84 phân đoạn và SRID hợp lệ, đã ghi blocker. [So sánh MapLibre](ROADGUARD-PERFORMANCE-BENCHMARK.md#r17--vẽ-và-định-vị-phân-đoạn)
+
+NEXT=R06_FIXED_SEEK_AND_R20_PROPOSALS. Đo mốc chunk trong Range sau byte đầu và giữ cùng vị trí tua. Bổ sung mốc dữ liệu chính cho các route chưa đo, bắt đầu với GET hạng mục bắt buộc của Giám sát Proposals và KPI đầy đủ Dashboard. R20 vẫn `IMPLEMENTED_UNVERIFIED`.
+
+## R20 · Giám sát Proposals sau tối ưu danh mục
+
+- `4ab63b0` giới hạn đọc danh mục gói theo dự án ở ba worker, giữ thứ tự dự án và hủy theo `AbortSignal`/`authEpoch`. Test nguồn xác nhận ba lượt đầu chạy chồng lấp và kết quả vẫn theo thứ tự.
+- Ba cặp runtime mới trên 4225/4226 ghi 10 dòng khi lượt hoàn tất. Cặp sạch duy nhất đo 27,98 → 21,92 s, 102 → 103 GET, và 0 GET kế hoạch hạng mục ở cả hai bản. Hai lượt baseline bị hủy/timeout, một lượt current bị từ chối kết nối. Giữ các lượt đó ngoài cặp đạt, không suy thành benchmark đầy đủ.
+- UI vẫn hiện 10 dòng thật và thông báo lỗi khi GET bắt buộc timeout. Không nới timeout, giảm phạm vi dữ liệu hoặc dùng dữ liệu giả.
+
+NEXT=R06_FIXED_SEEK_AND_R20_PROPOSALS. Cần thêm cặp baseline/current sạch cho Giám sát Proposals, rồi tiếp tục mốc seek/chunk R06 và các route R20 còn thiếu. R20 vẫn `IMPLEMENTED_UNVERIFIED`.

@@ -36,3 +36,34 @@ Cùng tài khoản PM, deep link, video nguồn và Chrome. Đồng hồ bắt �
 | GET candidate | 2 | 2 |
 
 Cả hai lượt ghi được `seeked`. Lượt 4220 hiện lỗi tải GPS drone. Lượt 4223 hiện tọa độ GPS nguồn. Hai build dành hơn 82% cửa sổ chờ bộ đệm. Cần thêm cặp để phân biệt dao động nguồn với ảnh hưởng của thay đổi FE. [JSONL](../artifacts/roadguard-ai-perf/ui-acceptance.jsonl)
+
+### Năm cặp lặp cùng cửa sổ phát
+
+Các cặp `r06-profiling-pm-1` đến `-5` dùng cùng đường dẫn, nguồn, thao tác UI và cửa sổ 30 giây. Hai build đều đã tải tăng dần các phát hiện. Số trong ngoặc là khoảng quan sát.
+
+| Mốc | `9b9b502` (4220) | `1bb19f0` (4223) |
+| --- | ---: | ---: |
+| Phát hiện từ deep link sẵn sàng | 4,51 s (4,31–4,67) | 4,38 s (4,33–4,81) |
+| Khung video đầu nhìn thấy | 10,18 s (9,98–11,54) | 9,93 s (9,50–11,32) |
+| Chờ bộ đệm | 22,30 s (16,84–24,51) | 20,06 s (19,27–25,78) |
+| Thời gian media tiến | 7,72 s (5,50–13,16) | 9,95 s (4,22–10,72) |
+| Từ nút Tiến 5 giây đến `seeked` | 2,85 s (2,36–4,18) | 6,20 s (1,93–6,97) |
+| Tỷ lệ frame rơi trên tổng frame Chrome báo | 10,75% (7,23–11,94) | 8,57% (8,26–12,15) |
+| React root commits | 68 (55–88) | 78 (51–82) |
+| Heap JS cao nhất trong các lần lấy mẫu | 13,68 MB (13,33–14,18) | 13,53 MB (13,29–13,82) |
+
+Mỗi lượt có hai GET candidate, hiện GPS nguồn và hoàn tất cửa sổ phát, với 0 long task được ghi. Tua chậm hơn ở 4/5 cặp. Các lượt bắt đầu tua ở vị trí media khác nhau sau cửa sổ phát và hai build có nhiều thay đổi. Cần thử ở cùng vị trí media và ghi Range, TTFB, byte đầu tiên và khung trình bày sau seek để khoanh nguyên nhân. [Mẫu theo cặp](../artifacts/roadguard-ai-perf/ui-acceptance.jsonl)
+
+Cặp truy nguyên `r06-fixed-seek-pm-1` bấm nút Tiến 5 giây khi video đang dừng tại 100 s. Cả hai bản đạt 105 s, khung trình bày ở 104,979875 s và gửi cùng Range `bytes=454230016-`, HTTP 206. Thời gian tới byte đầu từ lúc khởi tạo request là 741 → 735 ms. Thời gian từ nút bấm tới khung là 3,63 → 13,96 s và tới `seeked` là 4,08 → 15,49 s. Lượt mới còn có một Range trước cú bấm chờ phản hồi 15,78 s. Hai lượt nhận khoảng 5,96 và 5,95 MB dữ liệu của Range đích trong cửa sổ quan sát. Chênh lệch sau byte đầu cần thêm mẫu và mốc truyền từng chunk để tách thông lượng khỏi giải mã/lập lịch trình duyệt. [Mẫu Range theo thời điểm](../artifacts/roadguard-ai-perf/ui-acceptance.jsonl)
+
+### Mốc truyền và hiển thị khi tua 100 → 105 giây
+
+Ba cặp bổ sung `r06-fixed-seek-pm-2` đến `-4` luân phiên thứ tự build. Sáu lượt đều cần nạp đoạn đích, dùng cùng Range `bytes=454230016-`, nhận 206 và hiện khung tại 104,979875 s. Byte đầu và mốc 4 MiB tính từ lúc gửi Range. Mốc đệm đủ đến 105 s và mốc khung tính từ lúc bấm nút.
+
+| Cặp | Byte đầu 4220 → 4223 | Nhận 4 MiB | Đệm đủ | Hiện khung |
+| --- | ---: | ---: | ---: | ---: |
+| 2 | 731 → 712 ms | 3,19 → 2,64 s | 3,15 → 2,61 s | 3,80 → 3,03 s |
+| 3 | 705 → 732 ms | 6,07 → 5,52 s | 5,90 → 5,30 s | 7,20 → 8,36 s |
+| 4 | 742 → 748 ms | 12,54 → 3,07 s | 12,30 → 3,05 s | 14,13 → 3,62 s |
+
+Trong sáu lượt có mốc chunk, thời gian đến 4 MiB dao động 2,64–12,54 s dù byte đầu chỉ dao động 705–748 ms. Sau khi video báo đã đệm đến đích, còn 0,42–3,05 s đến khi Chrome đưa khung ra. Lượt chậm nhất của mỗi build xuất hiện ở các cặp khác nhau. Trace xác định hai khoảng chờ, còn thiếu timing từ proxy/Storage và phép đo decoder để quy toàn bộ chênh lệch cho một thành phần. Chưa xác lập hồi quy seek riêng của FE. [Log từng lượt](../artifacts/roadguard-ai-perf/ui-acceptance.jsonl)

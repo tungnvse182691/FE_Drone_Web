@@ -1,6 +1,6 @@
 # Đối chiếu RoadGuard Web PM/Giám sát với Master Spec V2
 
-Checkpoint source `1fc6264`, ngày 02/12/2026, nhánh `feature/roadguard-ui-performance`. Các mã A–G theo Master Spec V2. R00–R20 theo Implementation Plan V2. Các mục ghi **Một phần** còn thiếu bằng chứng hoặc còn việc FE. Bộ ảnh và lượt đo lịch sử giữ nguyên build ghi trong nguồn.
+Checkpoint source `24de510`, ngày 02/12/2026, nhánh `feature/roadguard-ui-performance`. Các mã A–G theo Master Spec V2. R00–R20 theo Implementation Plan V2. Các mục ghi **Một phần** còn thiếu bằng chứng hoặc còn việc FE. Bộ ảnh và lượt đo lịch sử giữ nguyên build ghi trong nguồn.
 
 | Điều khoản | Source và commit | Bằng chứng hiện có | Phần còn mở |
 | --- | --- | --- | --- |
@@ -28,3 +28,10 @@ Checkpoint source `1fc6264`, ngày 02/12/2026, nhánh `feature/roadguard-ui-perf
 | F6 · Full Regression và Full Benchmark | `tests`, `tools/benchmark-r20-resume.mjs`, `tools/benchmark-r20-business-ready.mjs`, `tools/benchmark-ai-review.mjs` | Typecheck, build Ubuntu, 54 test Node, viewport và 5 kiểm source video qua. [Kết quả](ROADGUARD-TEST-RESULTS.md). | Một phần. Chưa đạt full runtime/regression matrix hoặc 5 cặp AI hợp lệ ở cả hai bản. |
 
 [Báo cáo bàn giao](ROADGUARD-FINAL-REPORT.md) và [blocker](ROADGUARD-BLOCKERS.md) giữ trạng thái nghiệm thu của các nhóm trên.
+
+| Bổ sung | Source và commit | Bằng chứng | Phần còn mở |
+| --- | --- | --- | --- |
+| D2.3 · R04 | `ProjectWarrantyCard.tsx`, `handoverUploadService.ts`, `79facf1`, `61c3a70` | [PDF Giám sát kiểm lại sau F5](../artifacts/roadguard-handover-pdf/supervisor-1bb19f0.jsonl) và [28/30 cặp danh mục Dự án](ROADGUARD-PERFORMANCE-BENCHMARK.md#r20--đọc-song-song-hồ-sơ-và-thống-kê-dự-án). | Hai nửa cặp warm và trạng thái PDF cần fixture bổ sung. |
+| D2.13, F5 · R17/R19 | `useRiskAnalyticsState.ts`, `24de510` | [Cặp MapLibre PM mã 12](ROADGUARD-PERFORMANCE-BENCHMARK.md#r17--vẽ-và-định-vị-phân-đoạn), 10 nhóm harness. | DS2 thiếu hệ quy chiếu phân đoạn. Còn kiểm tương tác layer Giám sát và export live. |
+| D2.6, F3, F5 · R06 | `MissionViewport.tsx`, `sourceVideoService.ts`, `c8d5c9d`, `9c8fdf0` | [Năm cặp playback và cặp seek cùng vị trí](ROADGUARD-AI-PERFORMANCE.md). | Còn thông lượng sau byte đầu, video mượt và projection toàn job. |
+| F6 · R20 | `tools/benchmark-r20-business-ready.mjs`, bộ `tests/*.test.mjs` | [55 test Node, build và harness](ROADGUARD-TEST-RESULTS.md). | Mốc dữ liệu thật và full runtime còn thiếu trên nhiều màn và thao tác. |

@@ -155,3 +155,20 @@
 - AI, đọc dữ liệu thật và giới hạn test nằm trong [báo cáo AI](ROADGUARD-AI-PERFORMANCE.md) và [đối chiếu spec](ROADGUARD-SPEC-COMPLIANCE.md).
 - Upload harness passed six groups, including byte identity and checksum for `Uint8Array.subarray`, signed PUT and journal behavior. Export harness passed 12 groups. Live upload and export writes still need an authorized fixture.
 - A PM browser check played and presented a video frame, completed the Tiến 5 giây seek and displayed source GPS after a deep link outside the first batch. Projects cold/F5/warm ran once for each role. One Supervisor warm sample showed the part-data alert. [AI result](../artifacts/roadguard-ai-perf/ui-acceptance.jsonl) · [Projects results](../artifacts/roadguard-r20-business-ready/samples.jsonl)
+
+## 2026-12-02 · Xác minh PDF, KPI/GIS và video
+
+- `tsc -b --pretty false`, 55/55 test Node, 10 nhóm hồ sơ dự án, 12 nhóm export harness, kiểm viewport và sáu kiểm video nguồn đạt.
+- Giám sát tải lại danh mục, mở DKD và DS2 trên production `1bb19f0`, rồi xem PDF. Mỗi lượt trước khi bấm có 0 GET nội dung tệp đích. Sau cú bấm, WebSession gửi GET đúng `fileId`, trả HTTP 200 `application/pdf`, có chữ ký `%PDF-` và viewer hiện. Còn thiếu mẫu thật có nhiều hồ sơ, danh sách rỗng, thiếu tệp và lỗi tải ở màn này. [Hai lượt kiểm](../artifacts/roadguard-handover-pdf/supervisor-1bb19f0.jsonl)
+- PM và Giám sát thấy 14 KPI khớp DTO cùng sáu phân đoạn DS2 trên hai bản. Giám sát thấy thêm lỗi quyền của danh mục export. Video PM phát được khung thật, ghi sự kiện tua và còn chờ bộ đệm trong cả hai lượt. [KPI/GIS](ROADGUARD-PERFORMANCE-BENCHMARK.md) · [Video](ROADGUARD-AI-PERFORMANCE.md)
+
+## 2026-12-02 · Hồi quy trên checkpoint `9c8fdf0`
+
+- `npm exec -- tsc --noEmit`, `npm run build` và `node --test tests/*.test.mjs` qua. Node có 55 test qua, 0 lỗi. Build production chuyển đổi 2.169 module và còn cảnh báo chunk trên 500 kB. Repo chưa định nghĩa lệnh `npm run typecheck`; dùng trực tiếp TypeScript.
+- Harness đạt 10 nhóm KPI/GIS, 12 nhóm export, 6 nhóm upload, 6 ca video nguồn và kiểm viewport. Kiểm GIS xác nhận vẫn tô sáng và fit đủ hình học phân đoạn, không gọi `setData` khi chọn và xóa nguồn khi đổi phạm vi. Các nhóm upload/export chạy trên transport của harness.
+- Năm cặp Chrome dùng nút Phát và Tiến 5 giây trên fixture AI thật. GPS nguồn hiện và hai GET candidate được quan sát ở mỗi lượt. Các kết quả buffering, dropped frames, heap và React commit nằm trong [báo cáo AI](ROADGUARD-AI-PERFORMANCE.md).
+
+## 2026-12-02 · R20 Proposals overlap
+
+- Commit `4ab63b0` tối ưu đọc catalog gói theo dự án với tối đa ba worker, giữ thứ tự và bảo vệ phiên. Node suite hiện có 56/56 test pass và typecheck pass.
+- Ba cặp runtime Giám sát Proposals mới chỉ có một cặp baseline/current sạch. Cặp đó hiện 10 dòng, 27,98 → 21,92 s, 102 → 103 GET và không có GET kế hoạch hạng mục. Hai cặp còn lại giữ làm blocker do timeout, hủy request hoặc môi trường từ chối kết nối.
