@@ -11,8 +11,15 @@ const planErr=(e:any)=>`Không đọc được kế hoạch từ máy chủ (HTT
 const day=(v?:string|null)=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleDateString('vi-VN'):''
 export async function readProposalPackages(projects:Array<{id:string;name:string}>,signal?:AbortSignal, packageMenu=false, packageId?:string):Promise<ProposalRead[]> {
   const epoch=useAuthStore.getState().authEpoch,rows:ProposalRead[]=[]
-  for(const project of projects){
-    const list = await repairWorkflowService.packages(project.id, signal)
+  const assertActive = () => {
+    if (signal?.aborted || useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đọc gói sửa chữa đã thay đổi.')
+  }
+  const catalogs = await mapConcurrent(projects, 3, async project => {
+    assertActive()
+    return { project, list: await repairWorkflowService.packages(project.id, signal) }
+  }, signal)
+  for (const { project, list } of catalogs) {
+    assertActive()
     const packages = packageId === undefined ? list : list.filter(pkg => pkg.id.toLowerCase() === packageId)
     if (!packages.length) continue
     const [coverage, members] = await Promise.all([
@@ -43,7 +50,7 @@ export async function readProposalPackages(projects:Array<{id:string;name:string
       const planned=itemPlans.filter((p):p is ItemPlanning=>!!p&&p.plannedQuantity!=null&&!!p.plannedUnit)
       const quantityText=planned.length?planned.map(p=>`${p.plannedQuantity} ${p.plannedUnit}`).join(' + '):''
       const materialsText=itemPlans.map(p=>p?.plannedMaterials?.trim()).filter(Boolean).join('; ')
-      if(signal?.aborted || useAuthStore.getState().authEpoch!==epoch)throw new Error('Phiên đọc gói sửa chữa đã thay đổi.')
+      assertActive()
       const ready=items.some(i=>i.mode==='FastTrack'&&i.state==='ReadyToAssign'),awaiting=items.some(i=>i.mode==='Normal'&&i.state==='AwaitingApproval'),assigned=items.some(i=>['Assigned','InProgress','Submitted','Reviewed'].includes(i.state))
       const ranges=items.flatMap(i=>scopes.filter(s=>s.obligationId===i.obligationId)).map(s=>`${s.from}–${s.to} m · lệch ${s.offsetFrom}–${s.offsetTo} m`)
       const status:ProposalWorkPackage['status']=!items.length?'UNPROPOSED':ready?'READY_TO_ASSIGN':awaiting?'SUBMITTED':assigned?'DISPATCHED':'DECIDED'

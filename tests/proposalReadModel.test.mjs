@@ -43,3 +43,25 @@ test('the existing package detail reader retains planned quantities', async () =
   assert.equal(row.view.technical_scope, 'Dự kiến 20 m2')
   assert.ok(requests.includes('/projects/project/repair-packages/package/items/item/planning'))
 })
+
+test('independent project catalogs overlap within the limit and preserve project order', async t => {
+  const projects = ['a', 'b', 'c', 'd'].map(id => ({ id, name: id }))
+  const pending = new Map(projects.map(({ id }) => [id, Promise.withResolvers()]))
+  const started = []
+  t.mock.method(globalThis.proposalReadDependencies.repairWorkflowService, 'packages', id => {
+    started.push(id)
+    return pending.get(id).promise
+  })
+  const read = readProposalPackages(projects, undefined, true)
+  const release = id => pending.get(id).resolve([{ id: `package-${id}`, defectId: `defect-${id}` }])
+  try {
+    assert.deepEqual([...started], ['a', 'b', 'c'])
+    release('b')
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(started, ['a', 'b', 'c', 'd'])
+  } finally {
+    for (const { id } of projects) release(id)
+    const rows = await read
+    assert.deepEqual(rows.map(row => row.view.route_id), ['a', 'b', 'c', 'd'])
+  }
+})
