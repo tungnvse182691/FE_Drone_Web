@@ -169,17 +169,18 @@ export const AssignCrew: React.FC = () => {
         {/* Cột trái: Card Form phân công */}
         <div className="lg:col-span-2">
           <Card className="p-6">
-            <form onSubmit={handleAssign} className="space-y-4">
+            <form onSubmit={handleAssign} className="grid min-w-0 gap-4 sm:grid-cols-2">
               {loadError && (
-                <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">
+                <div role="alert" className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg sm:col-span-2">
                   Không tải được hạng mục chờ giao việc: {loadError}
                 </div>
               )}
-              <div>
+              <div className="min-w-0 sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                   Hạng Mục Cần Giao Việc
                 </label>
                 <select
+                  aria-label="Hạng mục cần giao việc"
                   value={selectedItemKey}
                   onChange={(e) => setSelectedItemKey(e.target.value)}
                   className="w-full px-3.5 py-2 text-sm bg-white border border-brand-border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-gold cursor-pointer"
@@ -209,6 +210,7 @@ export const AssignCrew: React.FC = () => {
                   Chỉ Định Đội Thi Công
                 </label>
                 <select
+                  aria-label="Đội thi công"
                   value={crewId}
                   onChange={(e) => setCrewId(e.target.value)}
                   disabled={!selected}
@@ -234,7 +236,7 @@ export const AssignCrew: React.FC = () => {
                 helperText="Hạn tính đến 23:59:59 giờ Việt Nam."
               />
 
-              <div>
+              <div className="min-w-0 sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                   Nguồn Khuyết Tật
                 </label>
@@ -257,11 +259,12 @@ export const AssignCrew: React.FC = () => {
                 {src.status === 'ready' && src.issues.length > 0 && <p className="text-[11px] text-amber-700 mt-1">{src.issues.join(' · ')}</p>}
               </div>
 
-              <div>
+              <div className="min-w-0 sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                   Biện Pháp Đảm Bảo An Toàn Giao Thông
                 </label>
                 <textarea
+                  aria-label="Biện pháp đảm bảo an toàn giao thông"
                   value={safetyNotes}
                   onChange={(e) => setSafetyNotes(e.target.value)}
                   rows={3}
@@ -270,7 +273,7 @@ export const AssignCrew: React.FC = () => {
                 />
               </div>
 
-              <Button type="submit" disabled={submitting || !selected || !chosenSource || !!deadlineError} className="w-full mt-4" size="lg" icon={<Users2 className="w-4 h-4" />}>
+              <Button type="submit" disabled={submitting || !selected || !chosenSource || !!deadlineError} className="w-full sm:col-span-2 sm:w-auto sm:justify-self-end" size="lg" icon={<Users2 className="w-4 h-4" />}>
                 Ban Hành Lệnh Giao Việc
               </Button>
             </form>
