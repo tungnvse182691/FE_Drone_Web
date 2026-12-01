@@ -836,16 +836,16 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
       {/* MODAL 3: XEM CHI TIẾT NHIỆM VỤ & ẢNH THƯỚC ĐO */}
       {selectedDetailTask && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-xl max-w-6xl w-full max-h-[92vh] overflow-y-auto p-5 border border-slate-200 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+          <div role="dialog" aria-modal="true" aria-labelledby="field-task-detail-title" className="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-brand-border bg-white shadow-2xl">
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-brand-border bg-[#FFFBF7] px-4 py-3 sm:px-5">
               <div className="flex items-center gap-2">
                 <div className="p-1.5 rounded-lg bg-amber-50 text-[#C9A227] border border-amber-200">
                   <Icon name="straighten" size={18} />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-slate-900">Chi Tiết Phiếu Đo Đạc Hiện Trường</h3>
+                    <h3 id="field-task-detail-title" className="text-sm font-bold text-slate-900">Chi Tiết Phiếu Đo Đạc Hiện Trường</h3>
                     <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                       {fieldTaskCodeLabel(selectedDetailTask.taskCode)} · {fieldTaskKindLabel(selectedDetailTask.task_mode)}
                     </span>
@@ -856,12 +856,14 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedDetailTask(null)}
+                aria-label="Đóng chi tiết phiếu đo đạc"
                 className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
               >
                 <Icon name="close" size={18} />
               </button>
             </div>
 
+            <div className="min-h-0 overflow-y-auto p-4 sm:p-5">
             {selectedDetailTask.project_id ? (
               <FieldTaskReadDetails
                 key={`${selectedDetailTask.project_id}:${selectedDetailTask.id}`}
@@ -908,9 +910,10 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 )}
               </FieldTaskReadDetails>
             ) : <p role="alert" className="text-xs text-rose-700">Nhiệm vụ thiếu dự án. Chưa đọc được hồ sơ.</p>}
+            </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-between pt-3 border-t border-slate-100 flex-wrap gap-2">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-brand-border px-4 py-3 sm:px-5">
               <span className="text-[11px] text-slate-400">
                 Thẩm quyền: Chỉ huy trưởng (PM) kiểm tra ảnh & xác minh
               </span>

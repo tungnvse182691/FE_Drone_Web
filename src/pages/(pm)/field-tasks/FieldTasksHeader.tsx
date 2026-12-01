@@ -6,6 +6,7 @@ export interface FieldTasksHeaderProps {
   isSupervisor: boolean
   isPM: boolean
   fieldTasks: FieldTask[]
+  taskPageReady: boolean
   projects: (Project | HubProject)[]
   selectedProjectId: string
   onSelectProject: (projectId: string) => void
@@ -15,6 +16,7 @@ export const FieldTasksHeader: React.FC<FieldTasksHeaderProps> = ({
   isSupervisor,
   isPM: _isPM,
   fieldTasks,
+  taskPageReady,
   projects,
   selectedProjectId,
   onSelectProject
@@ -114,160 +116,25 @@ export const FieldTasksHeader: React.FC<FieldTasksHeaderProps> = ({
         </div>
       </div>
 
-      <p className="text-xs text-slate-500">Thống kê trên trang đang xem</p>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {/* KPI 1: Cần thực hiện */}
-        <div
-          className="rounded-[20px] overflow-hidden flex flex-col justify-between transition-all duration-300 hover:-translate-y-1"
-          style={{
-            border: '1.5px solid #CBD5E1',
-            background: 'linear-gradient(180deg, #F8FAFC 0%, #ffffff 45%)',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = '#64748B'
-            e.currentTarget.style.boxShadow = '0 12px 28px rgba(100, 116, 139, 0.15)'
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = '#CBD5E1'
-            e.currentTarget.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.04)'
-          }}
-        >
-          <div className="h-1 w-full shrink-0" style={{ background: 'linear-gradient(90deg, #64748B, #94A3B8)' }} />
-          <div className="p-4 flex flex-col justify-between flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-[10px] h-[10px] rounded-full shrink-0"
-                  style={{ backgroundColor: '#64748B', boxShadow: '0 0 0 4px rgba(100, 116, 139, 0.15)' }}
-                />
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  Cần thực hiện
-                </span>
-              </div>
-              <Icon name="schedule" size={16} className="text-slate-400" />
+      <section aria-label="Thống kê trên trang đang xem" className="overflow-hidden rounded-xl border border-brand-border bg-white">
+        <h2 className="border-b border-brand-border px-4 py-2 text-xs font-semibold text-[#645B55]">Thống kê trên trang đang xem</h2>
+        <dl className="grid grid-cols-2 divide-x divide-brand-border sm:grid-cols-4">
+          {[
+            { label: 'Cần thực hiện', count: taskStats.assigned, note: 'phiếu', tone: 'text-[#241D19]' },
+            { label: 'Đang đo đạc', count: taskStats.inProgress, note: 'hiện trường', tone: 'text-[#8C441D]' },
+            { label: 'Đã nộp bản đo', count: taskStats.submitted, note: 'chờ PM thẩm định', tone: 'text-[#A94109]' },
+            { label: 'FIELD hoàn tất', count: taskStats.verified, note: 'đã review (Defect xét riêng)', tone: 'text-emerald-700' },
+          ].map(({ label, count, note, tone }) => (
+            <div key={label} className="min-w-0 px-4 py-3">
+              <dt className="text-xs font-semibold text-[#645B55]">{label}</dt>
+              <dd className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                <strong className={`text-2xl font-bold tabular-nums ${tone}`}>{taskPageReady ? count : '—'}</strong>
+                <span className="text-xs text-[#645B55]">{note}</span>
+              </dd>
             </div>
-            <div className="mt-3 flex items-baseline gap-1.5">
-              <span className="text-2xl font-bold font-mono text-slate-900">{taskStats.assigned}</span>
-              <span className="text-xs text-slate-500 font-medium">phiếu</span>
-            </div>
-          </div>
-        </div>
-
-        {/* KPI 2: Đang đo đạc */}
-        <div
-          className="rounded-[20px] overflow-hidden flex flex-col justify-between transition-all duration-300 hover:-translate-y-1"
-          style={{
-            border: '1.5px solid #B8C5D9',
-            background: 'linear-gradient(180deg, #F0F9FF 0%, #ffffff 45%)',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = '#1E40AF'
-            e.currentTarget.style.boxShadow = '0 12px 28px rgba(30, 64, 175, 0.15)'
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = '#B8C5D9'
-            e.currentTarget.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.04)'
-          }}
-        >
-          <div className="h-1 w-full shrink-0" style={{ background: 'linear-gradient(90deg, #1E40AF, #3B82F6)' }} />
-          <div className="p-4 flex flex-col justify-between flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-[10px] h-[10px] rounded-full shrink-0"
-                  style={{ backgroundColor: '#1E40AF', boxShadow: '0 0 0 4px rgba(30, 64, 175, 0.15)' }}
-                />
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  Đang đo đạc
-                </span>
-              </div>
-              <Icon name="more_horiz" size={16} className="text-[#1E40AF]" />
-            </div>
-            <div className="mt-3 flex items-baseline gap-1.5">
-              <span className="text-2xl font-bold font-mono text-slate-900">{taskStats.inProgress}</span>
-              <span className="text-xs text-slate-500 font-medium">hiện trường</span>
-            </div>
-          </div>
-        </div>
-
-        {/* KPI 3: Đã nộp (có bản nộp từ Crew, chưa chắc đã có giá trị đo) */}
-        <div
-          className="rounded-[20px] overflow-hidden flex flex-col justify-between transition-all duration-300 hover:-translate-y-1"
-          style={{
-            border: '1.5px solid #E3D3AC',
-            background: 'linear-gradient(180deg, #FFFBEB 0%, #ffffff 45%)',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = '#B45309'
-            e.currentTarget.style.boxShadow = '0 12px 28px rgba(180, 83, 9, 0.15)'
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = '#E3D3AC'
-            e.currentTarget.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.04)'
-          }}
-        >
-          <div className="h-1 w-full shrink-0" style={{ background: 'linear-gradient(90deg, #B45309, #F59E0B)' }} />
-          <div className="p-4 flex flex-col justify-between flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-[10px] h-[10px] rounded-full shrink-0"
-                  style={{ backgroundColor: '#B45309', boxShadow: '0 0 0 4px rgba(180, 83, 9, 0.15)' }}
-                />
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  Đã nộp bản đo
-                </span>
-              </div>
-              <Icon name="format_list_numbered" size={16} className="text-[#B45309]" />
-            </div>
-            <div className="mt-3 flex items-baseline gap-1.5">
-              <span className="text-2xl font-bold font-mono text-[#B45309]">{taskStats.submitted}</span>
-              <span className="text-xs text-slate-500 font-medium">chờ PM thẩm định</span>
-            </div>
-          </div>
-        </div>
-
-        {/* KPI 4: Đã xác minh */}
-        <div
-          className="rounded-[20px] overflow-hidden flex flex-col justify-between transition-all duration-300 hover:-translate-y-1"
-          style={{
-            border: '1.5px solid #A7C4B8',
-            background: 'linear-gradient(180deg, #F0FDF7 0%, #ffffff 45%)',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = '#047857'
-            e.currentTarget.style.boxShadow = '0 12px 28px rgba(4, 120, 87, 0.15)'
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = '#A7C4B8'
-            e.currentTarget.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.04)'
-          }}
-        >
-          <div className="h-1 w-full shrink-0" style={{ background: 'linear-gradient(90deg, #047857, #10B981)' }} />
-          <div className="p-4 flex flex-col justify-between flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-[10px] h-[10px] rounded-full shrink-0"
-                  style={{ backgroundColor: '#047857', boxShadow: '0 0 0 4px rgba(4, 120, 87, 0.15)' }}
-                />
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  FIELD hoàn tất
-                </span>
-              </div>
-              <Icon name="check_circle" size={16} className="text-[#047857]" />
-            </div>
-            <div className="mt-3 flex items-baseline gap-1.5">
-              <span className="text-2xl font-bold font-mono text-[#047857]">{taskStats.verified}</span>
-              <span className="text-xs text-slate-500 font-medium">đã review (Defect xét riêng)</span>
-            </div>
-          </div>
-        </div>
-      </div>
+          ))}
+        </dl>
+      </section>
     </div>
   )
 }
