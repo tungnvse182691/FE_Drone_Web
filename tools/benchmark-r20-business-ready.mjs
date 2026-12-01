@@ -37,8 +37,11 @@ try {
  const projects = routes.some(route => route === 'projects' || route === riskRoute) ? await page.evaluate(async () => {
    const response = await fetch('/api/v1/projects')
    if (!response.ok) throw Error('Project catalog HTTP '+response.status)
-   return (await response.json()).items.map(row => ({id:row.projectId,name:row.name}))
+   return (await response.json()).items.map(row => ({id:row.projectId,name:row.name,code:row.projectCode}))
  }) : []
+ const selectedCode = process.env.RG_R20_PROJECT_CODE
+ const selectedProject = selectedCode && projects.find(project => project.code === selectedCode)
+ if (selectedCode && (!routes.includes(riskRoute) || !selectedProject)) throw Error('Select a project in the report route and current scope')
  await page.evaluateOnNewDocument((projects, riskRoute) => {
    const names = new Set(projects.map(project => project.name))
    const ids = new Set(projects.map(project => project.id))
@@ -162,6 +165,59 @@ try {
      }
      await waitReady().catch(()=>{})
      row.result=await page.evaluate(()=>window.rgBusiness)
+     if (route === riskRoute && selectedProject && Number.isFinite(row.result?.readyMs)) {
+       const getsBeforeSelection = row.gets
+       const summaryPath = '/api/v1/projects/' + selectedProject.id + '/reports/summary'
+       const summary = page.waitForResponse(response => new URL(response.url()).pathname === summaryPath,
+         { timeout: 20000 }).then(async response => {
+         if (!response.ok()) return null
+         const body = await response.json()
+         const codes = ['surveyTasksByStatus', 'baselineCoverageByBand', 'reportsReceived', 'casesByStatus', 'defectsByStatus']
+         return Array.isArray(body.metrics) ? body.metrics.filter(metric => codes.includes(metric.code)).length : null
+       }).catch(() => null)
+       await page.evaluate(id => {
+         const select = [...document.querySelectorAll('main select')].find(el =>
+           el.options[0]?.value === 'ALL' && [...el.options].some(option => option.value === id))
+         if (!select || select.value === id) throw Error('Expected a change from all projects to the target project')
+         window.rgSelected = { start: performance.now(), kpiMs: null, mapCanvasMs: null, segmentMs: null }
+         select.value = id
+         select.dispatchEvent(new Event('change', { bubbles: true }))
+       }, selectedProject.id)
+       await page.waitForFunction(() => {
+         const result = window.rgSelected
+         const now = () => performance.now() - result.start
+         const visible = node => node?.getClientRects().length && getComputedStyle(node).visibility === 'visible'
+         const heading = [...document.querySelectorAll('main h2')].find(el =>
+           el.textContent.trim() === 'Bộ lọc phạm vi dữ liệu báo cáo & KPI')
+         const report = heading?.closest('section')
+         if (result.kpiMs === null && report) {
+           const grid = report.querySelector('[data-testid="reporting-metric-cards"]')
+           const received = [...report.querySelectorAll('span')].some(el => el.textContent.trim().startsWith('Đọc lúc '))
+           const cards = [...(grid ?? (received ? report : null))?.querySelectorAll('article') ?? []].filter(visible)
+           const empty = [...report.querySelectorAll('p')].some(el =>
+             visible(el) && el.textContent.trim() === 'Không có chỉ số tổng quan trong phạm vi này.')
+           if (cards.length || empty) {
+             result.kpiMs = now()
+             result.kpiCards = cards.length
+             result.kpiState = empty ? 'empty' : 'data'
+           }
+         }
+         if (result.mapCanvasMs === null && visible(document.querySelector('main canvas.maplibregl-canvas'))) result.mapCanvasMs = now()
+         const segments = [...document.querySelectorAll('main h3')].find(el => el.textContent.trim().startsWith('Danh sách phân đoạn kỹ thuật'))
+         const table = segments?.closest('.shadow-2xs')?.querySelector('table')
+         const rows = [...(table?.querySelectorAll('tbody tr') ?? [])].filter(tr => visible(tr) && tr.querySelector('button'))
+         if (result.segmentMs === null && rows.length) {
+           result.segmentMs = now()
+           result.segmentRows = rows.length
+         }
+         return [result.kpiMs, result.mapCanvasMs, result.segmentMs].every(Number.isFinite)
+       }, { timeout: 60000 }).catch(() => {})
+       row.selection = await page.evaluate(() => window.rgSelected)
+       row.selection.kpiServerCards = await summary
+       if (row.selection.kpiCards !== row.selection.kpiServerCards) row.selection.kpiMs = null
+       row.selection.projectCode = selectedCode
+       row.selection.gets = row.gets - getsBeforeSelection
+     }
      row.alerts=await page.evaluate(()=>[...document.querySelectorAll('main [role=alert]')].map(el=>el.textContent.slice(0,250)))
    } finally {
      page.off('response',onResponse)
@@ -176,7 +232,7 @@ try {
      row.getTrace = Array.from(trace.values())
    }
    await appendFile(resolve(out,'samples.jsonl'),JSON.stringify(row)+'\n')
-   console.log(JSON.stringify({route,origin:base,ready:row.result?.readyMs,rows:row.result?.dataRows,http:row.http.length,failed:row.timeouts.length,gets:row.gets,itemPlanningGets:row.itemPlanningGets}))
+   console.log(JSON.stringify({route,origin:base,ready:row.result?.readyMs,rows:row.result?.dataRows,selection:row.selection,http:row.http.length,failed:row.timeouts.length,gets:row.gets,itemPlanningGets:row.itemPlanningGets}))
  }
 } catch (error) {
   const failure = { origin:base, stage, date:new Date().toISOString(), error:error.message,

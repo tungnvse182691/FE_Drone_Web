@@ -280,3 +280,12 @@ NEXT=R20_BUSINESS_READY_AND_R06_MEDIA. Xác định request gây chậm đườn
 - R20 vẫn `IMPLEMENTED_UNVERIFIED`. Giữ 76/80 cặp điều hướng lịch sử và bằng chứng R16/R17/RPT-09. Các mốc hiện dữ liệu của đợt mới dùng JSONL riêng, có nhãn từng cặp.
 
 NEXT=R20_BUSINESS_READY_AND_R06_MEDIA. Tiếp tục dãy `r20-overlap-*` đang ghi từng lượt ở `artifacts/roadguard-r20-business-ready/samples.jsonl`. Đếm cặp hợp lệ theo vai trò, route và chế độ. Nếu phiên đo dừng, chạy lại đúng cặp thiếu hoặc có lỗi với 4220/4221 trước khi bổ sung mốc KPI/GIS. R06 tiếp tục đo buffering cùng thời lượng phát và dữ liệu khung thật. Các ca transfer/mutation phụ thuộc fixture nằm trong `ROADGUARD-BLOCKERS.md`.
+
+## R04, R06, R17 và R20 · Tiếp tục từ `1bb19f0`
+
+- Nhánh `feature/roadguard-ui-performance`. `b9b6f00` là tổ tiên của HEAD đầu phiên `1bb19f0`. Hai file tracked có thay đổi sẵn là runner R20 và JSONL kết quả. Giữ các artifact đã có. Lượt `r20-overlap-*` dùng 4220 (`9b9b502`) và 4221 (`1fc6264`), ghi riêng từng lượt theo `pair`, vai trò và chế độ.
+- `c8d5c9d` giới hạn tải tệp nguồn theo phiên và xác thực HTTP Range. `1bb19f0` chỉ hiển thị KPI từ số đo máy chủ và render trạng thái rỗng khi không có chỉ số tổng quan. Build Ubuntu tại HEAD khớp byte toàn bộ 86 file của preview 4223. Typecheck, 55 test Node, 6 kiểm streaming, kiểm viewport, 10 nhóm hồ sơ dự án, 6 nhóm upload và 12 nhóm export qua. Kiểm upload/export này chạy trong harness.
+- Hồ sơ bàn giao nằm trong commit riêng `79facf1`. Bằng chứng đã lưu tại `5652b13`. Nghiệm thu trước đó xác nhận DKD và DS2 sau F5 qua WebSession. Kiểm kê 9 dự án có một hồ sơ kèm tệp mỗi dự án.
+- Bộ đo R17 chọn DS2 qua control của màn. KPI dùng thẻ hoặc trạng thái rỗng hiển thị và đối chiếu số thẻ với DTO summary. Mốc GIS ghi canvas nhìn thấy và hàng phân đoạn có nút định vị. Các mốc ghi độc lập trong `selection` của JSONL.
+
+NEXT=R20_BUSINESS_READY_AND_R06_MEDIA. Kiểm các lượt `r20-overlap-*` còn thiếu hoặc lỗi ở 4220/4221 theo cùng cấu hình. Đối chiếu nhóm `r20-kpi-ds2-*` (4220/4223) theo từng mốc, chứng minh layer bản đồ và bổ sung dữ liệu chính của các màn còn thiếu. R06 còn thiếu phép đo video qua UI trên cùng cửa sổ phát, đủ cặp và phân loại dropped frames. Goal toàn bộ vẫn đang thực hiện.
