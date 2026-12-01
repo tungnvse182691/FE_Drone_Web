@@ -188,6 +188,8 @@ export interface SurveyMissionItem {
   start_km: string
   end_km: string
   flight_date: string
+  plannedStartAt?: string | null
+  plannedEndAt?: string | null
   pilot_name: string
   drone_model: string
   total_photos: number

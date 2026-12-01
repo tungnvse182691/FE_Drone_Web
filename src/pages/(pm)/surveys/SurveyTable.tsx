@@ -23,6 +23,8 @@ interface SurveyTableProps {
   onOpenRelated?: (id: string) => void
   calendarView: SurveyCalendarView | null
   setCalendarView: (view: SurveyCalendarView | null) => void
+  selectedRecord?: string
+  selectedKind?: string
 }
 
 export const SurveyTable: React.FC<SurveyTableProps> = ({
@@ -43,7 +45,9 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
   onOpenSimulator,
   onOpenRelated,
   calendarView,
-  setCalendarView
+  setCalendarView,
+  selectedRecord,
+  selectedKind
 }) => {
   const pendingCount = missions.filter((m) => m.status === 'PENDING_AI_REVIEW').length
   const scheduledCount = missions.filter((m) => m.status === 'SCHEDULED').length
@@ -205,7 +209,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
         <div className="flex items-center gap-2 mb-3">
           {(['DAY', 'WEEK', 'MONTH'] as const).map(view => <button key={view} type="button" onClick={() => setCalendarView(view)} className={`rg-btn ${calendarView === view ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : ''}`}>{view === 'DAY' ? 'Ngày' : view === 'WEEK' ? 'Tuần' : 'Tháng'}</button>)}
         </div>
-        <SurveyCalendar missions={filteredMissions} view={calendarView} onOpen={onOpenSimulator} />
+        <SurveyCalendar missions={filteredMissions} view={calendarView} onOpen={onOpenSimulator} onList={() => setCalendarView(null)} selectedId={selectedRecord} selectedKind={selectedKind} />
       </div>}
 
       {!calendarView && <>{/* CARD GRID: Chuyển toàn bộ bảng dày đặc sang lưới thẻ viền màu trầm */}

@@ -203,6 +203,7 @@ export const surveyPlanningService = {
           plan_id: record.recordKind === 'TASK' ? record.planId ?? null : null, supplement_task_id: record.supplementTaskId ?? null, parent_task_id: parentOf.get(record.id) ?? null,
           due_label: record.recordKind === 'TASK' ? when(record.dueAt) : '',
           survey_type: surveyTypeOf(record.surveyType), survey_type_label: surveyTypeLabel(record.surveyType), project_id: project.projectId, projectDisplayName: project.name, project_name: `${project.projectCode} · ${project.name}`,
+          plannedStartAt: record.plannedAt, plannedEndAt: record.plannedEndAt,
           start_km: '', end_km: '', flight_date: record.plannedAt ? `${surveyPlannedAtLabel(record.plannedAt)}${record.plannedEndAt ? ` → ${surveyPlannedAtLabel(record.plannedEndAt)}` : ''}` : '', pilot_name: record.recordKind === 'TASK' ? (record.operatorDisplayName || 'Chưa có tên người được giao') : [...(operatorsOfPlan.get(record.id) || [])].join(', '), drone_model: '', scope_summary: scopeText, read_error: '',
           total_photos: Number.NaN, gsd_resolution: '', ai_defects_count: Number.NaN, ai_pending_count: Number.NaN, coverage_percent: Number.NaN, serverStatus: record.status, status_label: surveyStatusLabel(record.status) } as SurveyMissionItem)
       }

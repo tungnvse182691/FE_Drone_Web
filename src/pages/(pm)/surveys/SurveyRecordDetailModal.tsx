@@ -15,10 +15,11 @@ import { surveyPlanPrimaryClass } from './surveyPlanAppearance'
 
 const shortOf = (kind: 'PLAN' | 'TASK', id: string) => `${kind === 'PLAN' ? 'KH' : 'NV'}-${id.replace(/-/g, '').slice(0, 8).toUpperCase()}`
 
-export function SurveyRecordDetailModal({projectName,record,description,loading,error,onRetry,onClose,onChanged,target,onOpenRelated,planTasks}: {
+export function SurveyRecordDetailModal({projectName,record,description,loading,error,onRetry,onClose,onChanged,target,onOpenRelated,planTasks,inline=false}: {
   projectName:string; record:SurveyRecord|null; description:SurveyPresentation|null; loading:boolean; error:string; onRetry:()=>void; onClose:()=>void; onChanged?:()=>void
   /** Dòng danh sách đã mở (mã rút gọn, quan hệ từ summary BE). */
   target?:SurveyMissionItem|null; onOpenRelated?:(id:string)=>void; planTasks?:{id:string;status:string}[]
+  inline?: boolean
 }) {
   const isPM=useAuthStore(s=>s.user?.role)===RoleCode.PROJECT_MANAGER
   const isSup=useAuthStore(s=>s.user?.role)===RoleCode.SUPERVISOR
@@ -31,8 +32,15 @@ export function SurveyRecordDetailModal({projectName,record,description,loading,
   React.useEffect(() => {
     if (goldHeader && readError) showToast('error', readError, 'amber')
   }, [goldHeader, readError, showToast])
-  return <div role="dialog" aria-modal="true" aria-label="Chi tiết khảo sát" className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(36,29,25,0.36)] p-4 animate-in fade-in duration-180">
-    <div className="bg-white rounded-xl shadow-xl border border-brand-border w-full max-w-3xl max-h-[90vh] overflow-auto animate-in zoom-in-95 duration-180">
+  const panel = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (inline) {
+      panel.current?.focus({ preventScroll: true })
+      panel.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [inline, target?.id])
+  return <div ref={panel} role={inline ? 'region' : 'dialog'} tabIndex={inline ? -1 : undefined} aria-modal={inline ? undefined : true} aria-label="Chi tiết khảo sát" className={inline ? 'min-w-0 self-start' : 'fixed inset-0 z-50 flex items-center justify-center bg-[rgba(36,29,25,0.36)] p-4 animate-in fade-in duration-180'}>
+    <div className={`bg-white rounded-xl border border-brand-border w-full overflow-auto ${inline ? 'max-h-[70vh]' : 'shadow-xl max-w-3xl max-h-[90vh] animate-in zoom-in-95 duration-180'}`}>
       <div className={`px-6 py-4 flex items-center justify-between border-b ${goldHeader ? 'bg-[#FEE9D5] text-[#241D19] border-[#E9A77E]' : 'bg-[#FEF5EF] text-[#241D19] border-brand-border'}`}>
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-lg border border-[#E9A77E] bg-white/50 text-[#A94109] flex items-center justify-center shrink-0"><Icon name="flight_takeoff" size={20} /></div>

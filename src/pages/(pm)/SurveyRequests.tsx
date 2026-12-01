@@ -30,7 +30,7 @@ export const SurveyRequests: React.FC = () => {
   const [projects, setProjects] = useState<HubProject[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [toastMessage, setToastMessage] = useState<string | null>(location.state?.successMessage || null)
-  const [calendarView, setCalendarView] = useState<SurveyCalendarView | null>(null)
+  const [calendarView, setCalendarView] = useState<SurveyCalendarView | null>('WEEK')
 
   const [highlightedCode, setHighlightedCode] = useState<string | null>(null)
 
@@ -44,6 +44,7 @@ export const SurveyRequests: React.FC = () => {
 
   useEffect(() => {
     if (highlightCode) {
+      setCalendarView(null)
       setHighlightedCode(highlightCode)
       setActiveTab('ALL')
       setSelectedRouteFilter('ALL')
@@ -111,6 +112,43 @@ export const SurveyRequests: React.FC = () => {
     return true
   })
 
+  const openRelated = (id: string) => {
+    const target = missions.find(mission => mission.id === id)
+    if (target) void openDetail(target)
+    else setToastMessage('Bản ghi liên quan không nằm trong danh sách được phép đọc.')
+  }
+  const planTasks = detailTarget?.serverRecordKind === 'PLAN' ? (() => {
+    const own = missions.filter(mission => mission.plan_id === detailTarget.id)
+    const ids = new Set(own.map(mission => mission.id))
+    return [...own, ...missions.filter(mission => mission.parent_task_id && ids.has(mission.parent_task_id) && !ids.has(mission.id))]
+      .map(mission => ({ id: mission.id, status: mission.serverStatus || '' }))
+  })() : undefined
+  const detailPanel = detailTarget && (
+    <SurveyRecordDetailModal
+      inline={!!calendarView}
+      projectName={detailTarget.project_name}
+      target={detailTarget}
+      planTasks={planTasks}
+      onOpenRelated={openRelated}
+      record={detail}
+      description={description}
+      loading={detailLoading}
+      error={detailError}
+      onRetry={() => { void openDetail(detailTarget) }}
+      onChanged={() => { void fetchMissions(); void openDetail(detailTarget) }}
+      onClose={() => {
+        detailGeneration.current++
+        setDetailTarget(null)
+        setDetail(null)
+        setDescription(null)
+        const next = new URLSearchParams(searchParams)
+        next.delete('surveyRecordId')
+        next.delete('surveyRecordKind')
+        setSearchParams(next)
+      }}
+    />
+  )
+
   return (
     <div className="w-full max-w-full overflow-x-hidden space-y-6">
       {/* 1. Header & Quick Actions */}
@@ -123,7 +161,8 @@ export const SurveyRequests: React.FC = () => {
       {/* 2. KPI Metrics Summary Cards */}
       <SurveyKpiCards missions={scopedMissions} projectScoped={isPM} serverReadOnly loading={isLoading} readError={readError} />
 
-      {/* 3. Table of Survey Missions */}
+      <div className={`grid min-w-0 gap-3 ${calendarView && detailPanel ? '2xl:grid-cols-[minmax(0,1fr)_22rem]' : ''}`}>
+      <div className="min-w-0">
       {readError ? <div role="alert" className="bg-white border rounded-xl p-6 text-sm">{readError}<button type="button" onClick={()=>{void fetchMissions()}} className="ml-3 underline">Thử lại</button></div> : isLoading ? (
         <div className="bg-white border border-[#E2E5E9] rounded-xl p-8 flex flex-col items-center justify-center space-y-3 min-h-[300px]">
           <Icon name="sync" size={28} className="text-[#C9A227] animate-spin" />
@@ -145,14 +184,18 @@ export const SurveyRequests: React.FC = () => {
           basePath={basePath}
           onNavigate={navigateRead}
           onOpenSimulator={mission=>{void openDetail(mission)}}
-          onOpenRelated={id=>{const target=missions.find(m=>m.id===id);if(target)void openDetail(target);else setToastMessage('Bản ghi liên quan không nằm trong danh sách được phép đọc.')}}
+          onOpenRelated={openRelated}
           serverReadOnly
           calendarView={calendarView}
           setCalendarView={setCalendarView}
+          selectedRecord={selectedRecord}
+          selectedKind={selectedKind}
         />
       )}
 
-      {detailTarget && <SurveyRecordDetailModal projectName={detailTarget.project_name} target={detailTarget} planTasks={detailTarget.serverRecordKind==='PLAN'?(()=>{const own=missions.filter(m=>m.plan_id===detailTarget.id),ids=new Set(own.map(m=>m.id));return[...own,...missions.filter(m=>m.parent_task_id&&ids.has(m.parent_task_id)&&!ids.has(m.id))]})().map(m=>({id:m.id,status:m.serverStatus||''})):undefined} onOpenRelated={id=>{const target=missions.find(m=>m.id===id);if(target)void openDetail(target);else setToastMessage('Bản ghi liên quan không nằm trong danh sách được phép đọc.')}} record={detail} description={description} loading={detailLoading} error={detailError} onRetry={()=>{void openDetail(detailTarget)}} onChanged={()=>{void fetchMissions();void openDetail(detailTarget)}} onClose={()=>{detailGeneration.current++;setDetailTarget(null);setDetail(null);setDescription(null);const next=new URLSearchParams(searchParams);next.delete('surveyRecordId');next.delete('surveyRecordKind');setSearchParams(next)}} />}
+      </div>
+      {detailPanel}
+      </div>
       {/* 4. Drone Simulator Modal */}
       <DroneSimulatorModal
         isOpen={sim.isSimulatorOpen}
