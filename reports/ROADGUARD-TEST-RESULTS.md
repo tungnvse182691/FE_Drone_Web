@@ -174,3 +174,9 @@
 - Ba cặp runtime Giám sát Proposals mới chỉ có một cặp baseline/current sạch. Cặp đó hiện 10 dòng, 27,98 → 21,92 s, 102 → 103 GET và không có GET kế hoạch hạng mục. Hai cặp còn lại giữ làm blocker do timeout, hủy request hoặc môi trường từ chối kết nối.
 
 - R06 fixed seek cặp 5 đạt cùng Range/206 và vị trí 100 → 105 s trên cả hai build. Byte đầu 685 → 791 ms nhưng mốc 4 MiB 2,65 → 11,71 s và khung 3,14 → 14,12 s. Đây là bằng chứng cần điều tra truyền/decoder, chưa đủ để gán hồi quy cho FE.
+
+## Fresh verification after `f773a50`
+
+- `node --test tests/*.test.mjs`: 56/56 pass.
+- `tsc --noEmit --pretty false`: exit 0. Ubuntu Vite build: exit 0, 2,169 modules transformed, existing >500 kB chunk warnings only.
+- Mission viewport/streaming check, source-video Range check, project export harness and project server-facts harness pass. Export and mutation checks remain harness-only for writes and do not replace an authorized live fixture.
