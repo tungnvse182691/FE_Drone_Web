@@ -1,5 +1,10 @@
 # ROADGUARD PERFORMANCE BENCHMARK
 
+## 2026-12-02 · AI REAL và danh mục gói Giám sát
+
+- AI REAL dùng fixture 252 phát hiện. Bản `deaebba` hiện 10 phát hiện đầu sau 4,26–4,72 giây và đủ 252 phát hiện sau 72,87–74,95 giây ở 5/5 lượt. Baseline có hai lượt hiện dữ liệu, với mốc 10 phát hiện trung vị 58,12 giây. [Bảng AI và các giới hạn phép đo](ROADGUARD-AI-PERFORMANCE.md).
+- Danh mục gói Giám sát trên `ea3fb12` giảm từ 136 xuống 96 GET trong các lượt hiển thị đủ 10 hàng. GET kế hoạch hạng mục giảm từ 40 xuống 0. Mốc dữ liệu hiển thị có trung vị 37,88 → 24,70 giây trong 4/5 lượt sạch mỗi bản. Một lượt baseline có request kế hoạch bị hủy nhưng vẫn hiện hàng. Một lượt bản mới báo timeout của GET hạng mục bắt buộc. Lượt cuối có một lần runner không thấy form đăng nhập và được chạy lại. [Mẫu và lỗi](../artifacts/roadguard-r20-business-ready/samples.jsonl).
+
 ## UI-0
 
 - Server/profile: Vite Ubuntu profile at localhost:3000, proxy target is the configured RoadGuard server.

@@ -260,3 +260,12 @@
 Files đọc: AGENTS.md, Implementation Plan V2 R16–R20, báo cáo/CSV cũ, hai runner/log cũ, Vite config, caller/state của Dashboard, FastTrack, Proposals, Acceptance, Offline, CreateSurvey, RPT-09 và shell. Files sửa: công cụ benchmark/phân tích và báo cáo/evidence; không đổi source sản phẩm, API, permission hay luồng ghi. Chi tiết và tiêu chí phân loại trong `ROADGUARD-R20-FINDINGS.md`; bảng từng màn ở `ROADGUARD-R20-NAVIGATION.md`.
 
 NEXT=R19_NARROW_LAYOUT_AND_R20_BUSINESS_READY. Sửa tràn ngang đã tái hiện với nguyên menu/nghiệp vụ; bổ sung mốc dữ liệu chính có căn cứ source và điều tra hai nhóm Giám sát còn thiếu. Ca ghi/ZIP/upload còn phụ thuộc fixture được phép. Không merge `hoang` trước khi Hoàng duyệt.
+
+## R06, R10, R19–R20 — 2026-12-02
+
+- `28382d1` và `deaebba` đưa danh sách AI sang trang 10 mục, xác minh nguồn video song song với trang đầu và tải đủ 252 phát hiện ở cả năm lượt đo mới. Candidate của mục được chọn hoặc đang thấy được đọc khi cần. Bản sửa giữ phát video khi hệ thống chọn phát hiện đầu. [AI-PERF](ROADGUARD-AI-PERFORMANCE.md)
+- `f47468b` giải quyết tràn ngang ở bốn màn đã tái hiện tại 390 px. Kiểm bằng bàn phím và hai vai trò. `79facf1` kiểm PDF bàn giao nguồn tại DKD và DS2 sau F5.
+- `ea3fb12` dời phần đọc kế hoạch chi tiết sang luồng chi tiết. Sup Projects có một mốc chín thẻ dự án thật và phân loại được 404. Sup Proposals có mốc mười dòng thực, giảm 40 GET kế hoạch trong các lượt mới hoàn tất. Giữ các lượt timeout trong log.
+- Typecheck, Ubuntu production build, 54 test Node, kiểm viewport và 5 kiểm source video đạt. [Đối chiếu spec](ROADGUARD-SPEC-COMPLIANCE.md)
+
+NEXT=R20_BUSINESS_READY_AND_R06_MEDIA. Chốt các lượt Proposals, bổ sung mốc nghiệp vụ cold/F5/warm theo route. AI cần thêm đo UX video qua thao tác UI, phạm vi deep link/GPS/seek và bằng chứng cho các trường hợp lỗi. Tiếp tục các ca F2–F5 theo fixture được phép và bảng đối chiếu spec.

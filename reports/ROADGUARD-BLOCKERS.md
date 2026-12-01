@@ -54,3 +54,11 @@
 - FIXTURE-R17-R18-EXPORT and occurrence/mutation/upload/storage fixture gaps remain OPEN. No approved fixture was identified in this continuation; no business write, upload, export job or storage operation was sent.
 
 R20 is IMPLEMENTED_UNVERIFIED. Retry runner retains successful pairs and diagnosed retry failures; set `RG_R20_RETRY_BLOCKED=1` only after the blocking condition changes. `RG_R20_ONLY=role:route` limits a targeted retry. NEXT and the per-group checklist are in `ROADGUARD-IMPLEMENTATION-PROGRESS.md`.
+
+## 2026-12-02
+
+- R06-MEDIA-DELIVERY — The 837,890,547-byte AVC source buffers repeatedly over the Ubuntu preview path. HTTP Range is supported. The `moov` atom is at byte 837846449. Current playback shows 27–32 dropped frames per run and 30–35 `waiting` events. Backend/Storage needs throughput, response timing and video packaging investigation. [Range audit](../artifacts/roadguard-ai-perf/media-audit.json), [AI measurements](ROADGUARD-AI-PERFORMANCE.md).
+- BE-R06-AI-LIST-PROJECTION remains open for exhaustive timestamp/frame/decision statistics. The FE loads all lightweight pages and hydrates individual confirmed candidates. Overlay and auto-pause coverage remains limited to confirmed frame timestamps.
+- R20-SUP-PROJECTS-PARTIAL — The observed 404 was `road_geometry_submission_not_found`, the existing reader's explicit empty submission case. Nine real project cards rendered at 11.57 s without interface alerts. [Observation](../artifacts/roadguard-r20-business-ready/samples.jsonl).
+- R20-SUP-PROPOSALS-TIMEOUT — The optimized list eliminates item-planning GETs. One required `/items` request still hit the 15 s limit during the repeat. The page surfaced the timeout. Retain the sample while investigating the remaining required read.
+- R19-NARROW-OVERFLOW — Fixed in the four measured routes at 390 px by `f47468b`. Wider UI and accessibility acceptance remains in the spec matrix.

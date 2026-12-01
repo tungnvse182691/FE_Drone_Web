@@ -145,3 +145,11 @@
 - Ghép 246 dòng thành 76/80 cặp điều hướng cho 38/40 nhóm. Đây là kiểm dữ liệu đo, không phải 76 ca nghiệp vụ đạt. Hai nhóm Sup Projects/Proposals chưa đủ cặp.
 - Alias PM risk-analytics, Sup reports và RPT-09 hai vai trò: có heading đúng, map ở report aliases, trạng thái chưa có nguồn kiểm định ở RPT-09; không ghi dữ liệu. 1920/1366 px không tràn document trong bốn ca, 390 px có tràn và không PASS responsive.
 - Xem `ROADGUARD-R20-FINDINGS.md` cho lỗi bộ đo, failed GET, fixture và các ca chưa xác minh. Không nâng trạng thái nhóm lên PASS chỉ từ suite/build hay heading.
+
+## 2026-12-02 — AI, menu màn hẹp và danh mục gói
+
+- `npx tsc --noEmit --pretty false`, `node --test tests/*.test.mjs` (54/54), Ubuntu production build và `git diff --check` đạt.
+- `tools/check-mission-viewport-streaming.cjs` kiểm chọn tự động trang đầu không dừng/tua lại video đang phát, giữ identity khi append, giữ seek chọn chủ động và bbox đúng mốc. `tools/check-source-video-streaming.cjs` qua năm ca, gồm chỉ mở URL native cho preview, dừng probe cũ, lỗi quyền và SHA-256 tải toàn tệp.
+- Kiểm trình duyệt với PM và Giám sát trên bốn màn responsive. Tại 390 px, chiều rộng document là 390, menu có 14 link, Escape trả focus và chuyển trang đóng menu. Xem `artifacts/roadguard-r19-responsive/samples.json`.
+- Giám sát mở đúng biên bản gốc DKD và DS2 sau F5 (`200 application/pdf`). Chưa có mẫu live rỗng, nhiều hồ sơ hoặc thiếu tệp.
+- AI, đọc dữ liệu thật và giới hạn test nằm trong [báo cáo AI](ROADGUARD-AI-PERFORMANCE.md) và [đối chiếu spec](ROADGUARD-SPEC-COMPLIANCE.md).

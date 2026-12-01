@@ -1,8 +1,8 @@
 # RoadGuard Web PM/Supervisor — V2 delivery audit
 
-Date: 2026-12-01
+Date: 2026-12-02
 Branch: `feature/roadguard-ui-performance`
-Latest source checkpoint: `b9b6f00` (R20 evidence continuation below)
+Latest source checkpoint: `ea3fb12`
 Backend/runtime used for the latest browser checks: Ubuntu production preview with the configured WebSession and existing server proxy. No production mutation was sent.
 
 ## Status
@@ -15,7 +15,7 @@ Backend/runtime used for the latest browser checks: Ubuntu production preview wi
 | R03 | IMPLEMENTED_UNVERIFIED | Dashboard catalog GET 3 → 2 in five paired PM observations. KPI timings remain inconclusive |
 | R04 | IMPLEMENTED_UNVERIFIED | Runtime screenshots and same-UI comparison on one project at 5 + 5 samples per role. Upload, download and membership scenarios remain open |
 | R05 | IMPLEMENTED_UNVERIFIED | Map/canvas sizing and a reduction of roughly five GETs confirmed on Đường số 2, with screenshot evidence from both roles. Save and publish remain open |
-| R06 | IMPLEMENTED_UNVERIFIED | Runtime evidence for the missing list projection. On-demand detail and media verification pending |
+| R06 | IMPLEMENTED_UNVERIFIED | Progressive reads and native video start measured. Exhaustive markers and smooth playback remain open |
 | R07 | IMPLEMENTED_UNVERIFIED | PM runtime screenshot and five samples per build. Supervisor route and workflow evidence pending |
 | R08 | IMPLEMENTED_UNVERIFIED | PM field task runtime and 5 + 5 layout samples. Crew request deferral was rolled back after the form became slower |
 | R09 | IMPLEMENTED_UNVERIFIED | PM list and selected detail screenshot, with rapid-selection samples. Supervisor and write workflows remain open |
@@ -78,3 +78,15 @@ See [per-screen navigation table](ROADGUARD-R20-NAVIGATION.md), [source referenc
 - Fresh typecheck, 37 tests and direct Vite Ubuntu production build passed. Full source output matched preview 4214 byte-for-byte. An earlier npm/PowerShell invocation failed because its flags were dropped; this is recorded, not hidden.
 
 NEXT=R19_NARROW_LAYOUT_AND_R20_BUSINESS_READY. R20 stays IMPLEMENTED_UNVERIFIED. No merge into hoang.
+
+## Checkpoint 2026-12-02
+
+- In five runs on the 252-detection fixture, the current build rendered the first 10 in 4.26–4.72 s and all 252 in 72.87–74.95 s. The first unobscured video frame appeared in 8.58–11.44 s. The baseline rendered data and a video frame in two of five runs. The other three failed to load the review list. [AI evidence](ROADGUARD-AI-PERFORMANCE.md)
+- The 837,890,547-byte source supported HTTP 206 and returned 416 for an unsatisfiable range. Playback continued to rebuffer. The MP4 has its `moov` after `mdat`, and this fixture needs further storage/network and video-delivery investigation.
+- R19 fixed document overflow in the four measured PM/Supervisor report pages at 390 px. The navigation menu remained keyboard operable and restored focus on Escape. [Responsive measurements](../artifacts/roadguard-r19-responsive/samples.json)
+- Supervisor Projects displayed nine live project cards at 11.57 s. Its HTTP 404 carried `road_geometry_submission_not_found`, the documented empty result handled by the existing reader. [Business data observations](../artifacts/roadguard-r20-business-ready/samples.jsonl)
+- Supervisor Proposals dropped item-planning fetches from the list. The focused compare retains all trials, including timeout on a required items GET. [Business data observations](../artifacts/roadguard-r20-business-ready/samples.jsonl)
+- Full Node suite passed 54 tests. Typecheck, production Ubuntu build, whitespace check and focused viewport/source video checks passed. Build emitted the existing large-chunk warning.
+- The [spec matrix](ROADGUARD-SPEC-COMPLIANCE.md) traces evidence and remaining gaps across A–G and R00–R20. The open phases include live multipart and export fixtures, mutation and scope revocation, visual/accessibility coverage, and the full business-ready benchmark.
+
+NEXT=R20_BUSINESS_READY_AND_R06_MEDIA. Finish repeated Proposals comparison. Expand real business-ready coverage and cold/F5/warm pairs for PM/Supervisor. Verify AI deep link, seek, GPS and playback on the final build with the per-presentation test path, and keep the remaining media/projection blockers open.
