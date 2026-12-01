@@ -131,3 +131,9 @@
 
 - Source checks: PASS. TypeScript/Vite/tests/diff-check pass.
 - Runtime notification, timeline, retention and legal-hold regression remains pending.
+
+## R17–R18
+
+- Typecheck, Vite production build chế độ Ubuntu, 31 test hiện có và diff-check đạt trên các thay đổi R17 và R18. Build còn cảnh báo chunk trên 500 kB.
+- Báo cáo PM và Phân tích rủi ro Giám sát đều đọc được dữ liệu thật, không có HTTP lỗi trong 20 mẫu R17. Hai màn ResearchWorkspace đọc được bộ dữ liệu, panel nhãn chỉ xuất hiện với PM. Rpt-09 mở được ở cả hai vai trò trong lần kiểm GET và chưa tái hiện 500.
+- Chrome đã hiển thị ảnh runtime R18 Giám sát ở trạng thái chọn nguồn. Ca screenshot R17 gặp timeout ở Page.captureScreenshot. Chưa có bộ ảnh đối chứng và chưa kiểm ca ghi, manifest hay tải tệp trên fixture được chỉ định.

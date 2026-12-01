@@ -140,3 +140,9 @@
 - R15: IMPLEMENTED_UNVERIFIED. Notification header commit d52abda pushed.
 - R16: IMPLEMENTED_UNVERIFIED. Audit and retention/system-control surfaces refined, timeline/hold handlers unchanged. Commit 173fc39 pushed.
 - NEXT=R17
+
+## R17–R18
+
+- R17 — Bản đồ và thống kê phân đoạn nằm ngay dưới tổng quan. Commit UI 7e02d79 và commit hiệu năng 3c4b0be. Hai vai trò đã kiểm đường tải dữ liệu chính. Còn thiếu đối chiếu ảnh đủ độ phân giải, ca xuất hồ sơ và các biến thể route phụ.
+- R18 — Bộ chọn dữ liệu, lượt xử lý và phát hiện nằm ở cột trái. Khung hình, thông tin phát hiện và công cụ PM nằm ở vùng chính. Commit UI e1f7232 và commit hiệu năng d2624a7. Cả hai vai trò mở được ResearchWorkspace và rpt-09. Còn thiếu ca đổi phát hiện, gán nhãn, manifest và tải ZIP trên fixture được duyệt.
+- NEXT=R19. Đối chiếu các phần R01–R18 chưa đủ bằng chứng, ưu tiên đường lịch R02 còn parse ngày hiển thị và dùng bước nhảy tháng 30 ngày. R20 vẫn yêu cầu full regression và full benchmark.

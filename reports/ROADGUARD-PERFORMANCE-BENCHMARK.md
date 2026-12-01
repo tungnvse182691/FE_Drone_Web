@@ -60,3 +60,16 @@
 
 - No separate performance optimization justified from this presentation-only change. FIELD readers retain scoped pagination/abort behavior.
 - Runtime benchmark remains pending.
+
+## R17–R18 production preview trên cùng Backend Ubuntu
+
+| Nhóm và mốc | Vai trò | Trước, trung vị (khoảng), ms | Sau, trung vị (khoảng), ms | Số mẫu đủ mốc trước/sau |
+| --- | --- | ---: | ---: | ---: |
+| R17 — GET bộ phân đoạn cuối kết thúc | PM | 6.773 (6.204–8.551) | 6.219 (5.895–7.046) | 5/5 và 5/5 |
+| R17 — GET bộ phân đoạn cuối kết thúc | Giám sát | 6.265 (6.123–8.325) | 5.712 (5.224–6.350) | 5/5 và 5/5 |
+| R18 — bộ chọn bộ dữ liệu có mục thật | PM | 13.490 (12.112–13.792) | 6.761 (6.349–7.209) | 5/5 và 4/5 |
+| R18 — bộ chọn bộ dữ liệu có mục thật | Giám sát | 12.132 (11.604–13.072) | 6.709 (6.486–7.117) | 5/5 và 4/5 |
+
+Đo xen kẽ bằng Chrome trên các bản production Ubuntu, cùng tài khoản và dự án theo từng vai trò. R17 dùng cổng 4186 và 4187. R18 dùng 4187 và 4188. Revision Backend 610d9f5 theo bàn giao, chưa có header xác minh revision runtime cho lần đo này. Phép đo dùng điều hướng tài liệu, cache trình duyệt theo mặc định, chưa tách cold/F5/warm. R17 giữ 9 GET ở hai vai trò. R18 có 18 GET ở PM và 14 GET ở Giám sát trong mẫu hoàn tất. Hai mẫu R18 sau sửa không quan sát được mốc trong cửa sổ đo và vẫn nằm trong CSV. Chưa đo hiệu năng ghi, export, heap hoặc CLS trong nhóm này.
+
+Dữ liệu gốc trong ROADGUARD-R17-SAMPLES.csv và ROADGUARD-R18-SAMPLES.csv. Nhãn PASS_NO_PERF_CHANGE từng ghi ở R04/R05 được rút lại cho đến khi đo đối chứng runtime.

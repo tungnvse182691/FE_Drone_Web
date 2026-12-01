@@ -36,3 +36,8 @@
 - FE currently needs bbox, frameFileId, timestampMs, sourceVideoFileId, positionStatus and source identity to render existing review UI safely.
 - FE action: preserved candidate fact reads and redesigned presentation without fabricating fields.
 - BE action: provide an approved list projection or contract that carries the required display fields, preserving dataset/work/job/attempt identity.
+
+## R17–R18 retest
+
+- ENV-R17-SCREENSHOT — Page.captureScreenshot của Chrome hết thời gian trên Báo cáo PM. GET vẫn trả 200. Thử lại ảnh ở R19 để phân biệt lỗi công cụ với lỗi render.
+- FIXTURE-R17-R18-EXPORT — Chưa có xác nhận job xuất hồ sơ và TRAINING ZIP được phép tạo trong lần kiểm này. Cần fixture để đo preflight, biên nhận, trạng thái job, manifest, tải xuống và checksum theo từng giai đoạn. Các GET mở màn hoạt động độc lập.
