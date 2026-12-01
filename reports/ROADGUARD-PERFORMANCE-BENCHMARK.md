@@ -116,3 +116,7 @@ Chrome PM trên hai bản production Ubuntu 4196 và 4197. Mỗi bản có năm 
 PM, production Ubuntu. Bố cục 4197 → 4198, năm lượt mỗi bản. Trung vị tới hàng nhiệm vụ thật đầu tiên 6.235 → 6.471 ms, sáu GET và 20 hàng ở mọi lượt. Chưa có bằng chứng cải thiện thời gian do bố cục.
 
 Thử nghiệm riêng trên Đường số 2, 4198 → 4199, năm lượt mỗi bản. Mở danh sách 8 → 7 GET và trung vị 5.717 → 5.424 ms. Mở form, ô chọn đội tăng 58 → 3.356 ms, giữ số lựa chọn và GET thành viên xảy ra khi mở. Chênh lệch làm chậm thao tác nên thử nghiệm đã được hoàn nguyên. [Mẫu đo](ROADGUARD-FIELD-SAMPLES.csv).
+
+## R09 — Điều phối ngoại tuyến
+
+PM, production Ubuntu 4198 → 4200, năm lượt mỗi bản. Chọn hai thiết bị cách nhau khoảng 90 ms. Trước sửa có chín HTTP 200 hoàn tất. Sau sửa có năm HTTP 200 và năm request bị hủy ở trình duyệt. Trung vị chờ sau khi bắt đầu chọn là 1.085 → 1.086 ms. Chưa đo hiệu quả phía Backend hoặc phiên Giám sát. [Mẫu đo](ROADGUARD-OFFLINE-SAMPLES.csv).

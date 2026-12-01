@@ -181,3 +181,10 @@
 - Năm lượt PM trước và sau đều hiển thị 20 nhiệm vụ với sáu GET đến mốc danh sách. Mở chi tiết cho thấy ảnh đo, lý trình quan sát 1 m và số đo 2 mm. Chưa kiểm ảnh có GPS, chuyển Crew và các bước ghi.
 - Thử dời GET thành viên tới lúc mở form giảm một GET trên danh sách, đồng thời tăng trung vị chờ ô chọn đội từ 58 ms lên 3.356 ms. Đã hoàn nguyên riêng thử nghiệm và giữ cách đọc hiện tại. Số liệu gốc ở `ROADGUARD-FIELD-SAMPLES.csv`.
 - NEXT=R09. Còn kiểm Giám sát và các ca thu hồi quyền, đổi tài khoản và đọc lại sau ghi.
+
+## R09 — Điều phối ngoại tuyến
+
+- `538e3f7` đặt chi tiết thiết bị, gói hoặc cấp quyền bên cạnh danh sách trên desktop rộng. Ảnh PM ở `artifacts/roadguard-v2-r09-pm-detail.jpg`.
+- `d4d0db5` hủy GET chi tiết khi người dùng chọn hồ sơ khác hoặc rời phạm vi. GET đối soát sau thu hồi đi theo đường cũ. Năm lượt PM trước và sau, mỗi lượt đọc hai thiết bị và chọn nhanh. Bản sau có một GET bị hủy và một HTTP 200 ở cả năm lượt. Kiểm DOM trên lượt cuối xác nhận chi tiết khớp thiết bị thứ hai. Thời gian mở chi tiết không cải thiện trong mẫu đo.
+- Typecheck, build Ubuntu, 37 test và diff check đạt. Chưa kiểm runtime Giám sát và ca ghi cấp quyền hoặc thu hồi.
+- NEXT=R10. Đối chiếu tiếp nhóm gói sửa chữa và các khoảng trống R01–R09 trước khi chạy lại R20.
