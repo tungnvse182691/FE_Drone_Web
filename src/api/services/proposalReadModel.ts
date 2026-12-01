@@ -35,7 +35,11 @@ export async function readProposalPackages(projects:Array<{id:string;name:string
           .catch(error => ({ planning: null, planningError: planErr(error) })),
       ])
       const { planning, planningError } = planRead
-      const itemPlans:Array<ItemPlanning|null>=await Promise.all(items.map(i=>apiClient.get<ItemPlanning>(`/projects/${project.id}/repair-packages/${pkg.id}/items/${i.id}/planning`,{signal}).then(r=>r.data).catch(()=>null)))
+      // The package list uses item state and scope. PlanningPanel reads item plans when opened.
+      const itemPlans: Array<ItemPlanning | null> = packageMenu ? [] : await Promise.all(items.map(i =>
+        apiClient.get<ItemPlanning>(`/projects/${project.id}/repair-packages/${pkg.id}/items/${i.id}/planning`, { signal })
+          .then(response => response.data).catch(() => null),
+      ))
       const planned=itemPlans.filter((p):p is ItemPlanning=>!!p&&p.plannedQuantity!=null&&!!p.plannedUnit)
       const quantityText=planned.length?planned.map(p=>`${p.plannedQuantity} ${p.plannedUnit}`).join(' + '):''
       const materialsText=itemPlans.map(p=>p?.plannedMaterials?.trim()).filter(Boolean).join('; ')
