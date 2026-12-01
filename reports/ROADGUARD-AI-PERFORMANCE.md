@@ -20,3 +20,19 @@ Range `0-0` trả 206 với `Content-Range: bytes 0-0/837890547`, `video/mp4`, T
 Log [baseline](../artifacts/roadguard-ai-perf/baseline-ui252.jsonl), [4 giây](../artifacts/roadguard-ai-perf/current-grace-ui252.jsonl), [2 giây](../artifacts/roadguard-ai-perf/current-2s-ui252.jsonl) và [Range](../artifacts/roadguard-ai-perf/media-audit.json).
 
 Trên preview 4220, deep link ngoài trang đầu hiển thị hành động của phát hiện được chọn sau 4,45 giây. Trình duyệt đọc candidate đích trước các candidate khác, ghim phát hiện trong khi danh sách còn tải và gửi hai GET candidate trong cả lượt kiểm. Nút Phát tạo sự kiện `playing` và khung video thật. Nút Tiến 5 giây tạo sự kiện `seeked` tại 104,03 giây. Sau khi chọn phát hiện khác, giao diện hiển thị GPS drone từ nguồn. Kết quả thuộc một lượt PM, với hai thao tác phát và tua qua nút của ứng dụng. [Log](../artifacts/roadguard-ai-perf/ui-acceptance.jsonl) · [Ảnh](../artifacts/roadguard-ai-perf/pm-review-ui.jpg)
+
+### Phát qua nút của ứng dụng trong cửa sổ 30 giây
+
+Cùng tài khoản PM, deep link, video nguồn và Chrome. Đồng hồ bắt đầu khi đã có cả sự kiện `playing` lẫn khung video thật. Một cặp giữa hai build đã có progressive loading `9b9b502` (4220) và `1bb19f0` (4223).
+
+| Mốc | 4220 | 4223 |
+| --- | --- | --- |
+| Deep link sẵn sàng | 4,78 s | 4,64 s |
+| Thời gian media tiến trong cửa sổ | 3,39 s | 5,20 s |
+| Số lần chờ bộ đệm | 11 | 15 |
+| Tổng thời gian chờ bộ đệm | 26,60 s | 24,81 s |
+| Frame rơi / frame Chrome báo | 11/86 | 15/130 |
+| Mốc media sau khi dùng nút Tiến 5 giây | 107,38 s | 109,21 s |
+| GET candidate | 2 | 2 |
+
+Cả hai lượt ghi được `seeked`. Lượt 4220 hiện lỗi tải GPS drone. Lượt 4223 hiện tọa độ GPS nguồn. Hai build dành hơn 82% cửa sổ chờ bộ đệm. Cần thêm cặp để phân biệt dao động nguồn với ảnh hưởng của thay đổi FE. [JSONL](../artifacts/roadguard-ai-perf/ui-acceptance.jsonl)
