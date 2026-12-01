@@ -174,3 +174,10 @@
 - R06 — GET danh sách REAL xác nhận ba field trên item. Ca loại toàn bộ GET ứng viên khỏi đường tải danh sách đủ trạng thái còn phụ thuộc projection. Bằng chứng và correlation ở `ROADGUARD-BLOCKERS.md`. Còn đường chọn và tải media theo nhu cầu để rà riêng.
 - R07 — `420be0e` đặt bộ lọc trong cột riêng cạnh danh sách và vùng hồ sơ đang chọn. `3cc3f34` tái sử dụng danh mục dự án mới đọc trong cùng lần tải. Chữ ký request Case, phạm vi, báo lỗi, cursor và mutation giữ hành vi sẵn có. PM tải 27 hồ sơ phản ánh trong mỗi mẫu, với 33 GET sau sửa so với 34 trước sửa. Ảnh runtime PM ở `artifacts/roadguard-v2-r07/pm-4197.jpg`. Giám sát đăng nhập hợp lệ và mở route, phép đo tự động chưa quan sát được danh sách hoàn tất. Chưa nghiệm thu mở ảnh và thao tác phân luồng trong lần này.
 - NEXT=R08. Tiếp tục FIELD và các ca đối chiếu runtime còn mở, gồm Giám sát R07 và R06 media.
+
+## R08 — Danh sách và chi tiết FIELD
+
+- `7dd8b35` gộp số liệu trang vào một dải. Ô số hiển thị dấu gạch trong lúc chưa có dữ liệu trang. Chi tiết có vùng cuộn riêng và giữ tiêu đề, nút đóng, thao tác ở hai đầu. Ảnh PM với dữ liệu thật ở `artifacts/roadguard-v2-r08-pm-detail.jpg`.
+- Năm lượt PM trước và sau đều hiển thị 20 nhiệm vụ với sáu GET đến mốc danh sách. Mở chi tiết cho thấy ảnh đo, lý trình quan sát 1 m và số đo 2 mm. Chưa kiểm ảnh có GPS, chuyển Crew và các bước ghi.
+- Thử dời GET thành viên tới lúc mở form giảm một GET trên danh sách, đồng thời tăng trung vị chờ ô chọn đội từ 58 ms lên 3.356 ms. Đã hoàn nguyên riêng thử nghiệm và giữ cách đọc hiện tại. Số liệu gốc ở `ROADGUARD-FIELD-SAMPLES.csv`.
+- NEXT=R09. Còn kiểm Giám sát và các ca thu hồi quyền, đổi tài khoản và đọc lại sau ghi.
