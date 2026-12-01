@@ -234,9 +234,7 @@ export const Sidebar: React.FC = () => {
                   const isMatch = isActive || (group.directPath ? location.pathname.startsWith(group.directPath) : false)
                   return `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                     isMatch
-                      ? isPM
-                        ? 'bg-[#FEE9D5] text-[#A94109] border-l-4 border-[#F47C20] shadow-2xs'
-                        : 'bg-slate-100 text-slate-900 border-l-4 border-[#2D3748] shadow-2xs'
+                      ? 'bg-[#FEE9D5] text-[#A94109] border-l-4 border-[#F47C20] shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                   }`
                 }}
@@ -283,9 +281,7 @@ export const Sidebar: React.FC = () => {
                   <GroupIcon
                     className={`w-4 h-4 shrink-0 ${
                       hasActiveChild
-                        ? isPM
-                          ? 'text-[#F47C20]'
-                          : 'text-[#2D3748]'
+                        ? 'text-[#A94109]'
                         : 'text-slate-400'
                     }`}
                   />
@@ -326,9 +322,7 @@ export const Sidebar: React.FC = () => {
                             className={() =>
                               `flex-1 flex items-center gap-2.5 pl-4 pr-2 py-2 rounded-lg text-xs transition-all relative ${
                                 isCustomActive
-                                  ? isPM
-                                    ? 'bg-[#FEE9D5] text-[#9B3D0A] font-bold border-l-3 border-[#F47C20] shadow-2xs'
-                                    : 'bg-slate-100 text-slate-950 font-bold border-l-3 border-[#2D3748] shadow-2xs'
+                                  ? 'bg-[#FEE9D5] text-[#9B3D0A] font-bold border-l-3 border-[#F47C20] shadow-2xs'
                                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium'
                               }`
                             }
