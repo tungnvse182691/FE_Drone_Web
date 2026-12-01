@@ -309,8 +309,7 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
         <>
           {/* Grid thẻ KPI chính tổng hợp theo chuẩn nghiệp vụ */}
           {state(data.summary, 'chỉ số')}
-          {(() => {
-            const rawMetrics = data.summary.value?.metrics || []
+          {data.summary.value && (() => {
 
             // Nhãn tiêu đề chính cho từng loại mã chỉ số
             const getCardTitle = (code: string) => {
@@ -339,25 +338,16 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
             }
 
             // Danh sách metrics hiển thị trên Grid
-            let displayMetrics: Metric[] = rawMetrics.filter(m =>
+            const displayMetrics = data.summary.value.metrics.filter(m =>
               ['surveyTasksByStatus', 'baselineCoverageByBand', 'reportsReceived', 'casesByStatus', 'defectsByStatus'].includes(m.code)
             )
 
-            // Nếu DB rỗng hoặc chưa có metric nào, hiển thị 7 thẻ mặc định chuẩn ban đầu như Ảnh 1
-            if (displayMetrics.length === 0) {
-              displayMetrics = [
-                { code: 'surveyTasksByStatus', dimensions: {}, value: 0, unit: 'count', numerator: null, denominator: null, periodApplicable: false, availability: 'AVAILABLE', reasonCodes: [], sourceRefs: [] },
-                { code: 'baselineCoverageByBand', dimensions: { band: 'SURFACE' }, value: 0, unit: 'percent', numerator: null, denominator: null, periodApplicable: false, availability: 'AVAILABLE', reasonCodes: [], sourceRefs: [] },
-                { code: 'baselineCoverageByBand', dimensions: { band: 'LEFT_EDGE' }, value: 0, unit: 'percent', numerator: null, denominator: null, periodApplicable: false, availability: 'AVAILABLE', reasonCodes: [], sourceRefs: [] },
-                { code: 'baselineCoverageByBand', dimensions: { band: 'RIGHT_EDGE' }, value: 0, unit: 'percent', numerator: null, denominator: null, periodApplicable: false, availability: 'AVAILABLE', reasonCodes: [], sourceRefs: [] },
-                { code: 'reportsReceived', dimensions: {}, value: 0, unit: 'count', numerator: null, denominator: null, periodApplicable: true, availability: 'AVAILABLE', reasonCodes: [], sourceRefs: [] },
-                { code: 'casesByStatus', dimensions: {}, value: 0, unit: 'count', numerator: null, denominator: null, periodApplicable: false, availability: 'AVAILABLE', reasonCodes: [], sourceRefs: [] },
-                { code: 'defectsByStatus', dimensions: {}, value: 0, unit: 'count', numerator: null, denominator: null, periodApplicable: false, availability: 'AVAILABLE', reasonCodes: [], sourceRefs: [] }
-              ]
-            }
+            if (!displayMetrics.length) return (
+              <p className="rounded-xl border border-brand-border bg-white p-4 text-slate-500">Không có chỉ số tổng quan trong phạm vi này.</p>
+            )
 
             return (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div data-testid="reporting-metric-cards" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {displayMetrics.map((m, idx) => {
                   const title = getCardTitle(m.code)
                   const subtitle = getCardSubtitle(m)
