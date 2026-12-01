@@ -4,6 +4,8 @@ import { surveyService } from './surveyService'
 import { repairService } from './repairService'
 import { triageService } from './triageService'
 import { hasCitizenIntake } from '../../utils/citizenIntake'
+import { useAuthStore } from '../../store/authStore'
+import { projectService, type HubProject } from './projectService'
 
 export interface H6ClockItem {
   id: string
@@ -54,7 +56,6 @@ export interface PMDashboardData {
   clocksTruncated: boolean
 }
 
-interface PageDto<T> { items?: T[]; nextCursor?: string | null }
 interface ClockViewDto {
   id: string
   projectId: string
@@ -85,20 +86,6 @@ const formatRemaining = (dueAt: string): string => {
   return diff <= 0 ? `Quá hạn ${text}` : `Còn ${text}`
 }
 
-async function readProjectIds(): Promise<string[]> {
-  const ids: string[] = []
-  let cursor: string | null | undefined
-  for (let page = 0; page < 20; page++) {
-    const res = await apiClient.get<PageDto<{ projectId: string }>>('/projects', {
-      params: cursor ? { cursor } : undefined,
-    })
-    for (const item of res.data?.items || []) ids.push(item.projectId)
-    cursor = res.data?.nextCursor
-    if (!cursor) break
-  }
-  return ids
-}
-
 export const dashboardService = {
   /**
    * Dashboard PM: 100% dữ liệu từ BE qua các service đã gắn API.
@@ -106,18 +93,24 @@ export const dashboardService = {
    * Mỗi phần tải độc lập; lỗi của phần nào hiển thị lỗi ở phần đó, không dùng dữ liệu giả.
    */
   async getPMDashboard(): Promise<PMDashboardData> {
+    const authEpoch = useAuthStore.getState().authEpoch
     const errors: PMDashboardData['errors'] = {}
+    let sourceProjects: HubProject[] = []
     let projectIds: string[] = []
     let projectsError: string | null = null
     try {
-      projectIds = await readProjectIds()
+      sourceProjects = await projectService.fetchProjectCatalog()
+      projectIds = sourceProjects.map(project => project.id)
     } catch (e) {
       projectsError = errorText(e)
     }
 
+    if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
+    const readSurveySection = <T>(read: () => Promise<T>): Promise<T> =>
+      projectsError ? Promise.reject(new Error(projectsError)) : read()
     const [surveysR, detectionsR, casesR, packagesR, clocksR] = await Promise.allSettled([
-      surveyService.getSurveys(undefined, projectIds),
-      surveyService.getAllProjectAiDetections(undefined, projectIds),
+      readSurveySection(() => surveyService.getSurveys(undefined, sourceProjects)),
+      readSurveySection(() => surveyService.getAllProjectAiDetections(undefined, sourceProjects)),
       triageService.getCases(),
       (async () => {
         if (projectsError) throw new Error(projectsError)
@@ -138,6 +131,7 @@ export const dashboardService = {
       })(),
     ])
 
+    if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
     const surveysCount = surveysR.status === 'fulfilled' ? surveysR.value.length : 0
     if (surveysR.status === 'rejected') errors.surveys = errorText(surveysR.reason)
 

@@ -3,6 +3,7 @@ import { apiClient } from '../client'
 import { SEVERITY_LABEL } from '../../utils/severity'
 import { defectRecurrenceService, type RecurrenceInput } from './defectRecurrenceService'
 import { projectService } from './projectService'
+import type { HubProject } from './projectService'
 import { aiApiErrorText } from './aiRunDetailService'
 import { useAuthStore } from '../../store/authStore'
 import { ProjectRouteConfig, AvailablePilot } from '../../pages/(pm)/create-survey/types'
@@ -397,12 +398,10 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
    * Lấy danh sách nhiệm vụ bay khảo sát trực tiếp từ CSDL Backend Candidate3 (W05 / ADD-05 / ADD-06)
    * Nghiêm cấm trả về mock data giả mạo. CSDL rỗng trả về [].
    */
-  async getSurveys(targetProjectId?: string, sourceProjectIds?: string[]): Promise<SurveyMissionItem[]> {
+  async getSurveys(targetProjectId?: string, sourceProjects?: HubProject[]): Promise<SurveyMissionItem[]> {
     await ensureBearerToken()
 
-    let projects = sourceProjectIds
-      ? sourceProjectIds.map(id => ({ id, code: id } as Awaited<ReturnType<typeof projectService.fetchProjectCatalog>>[number]))
-      : await projectService.fetchProjectCatalog()
+    let projects = sourceProjects ?? await projectService.fetchProjectCatalog()
     if (targetProjectId) {
       projects = projects.filter((p) => p.id === targetProjectId || p.code === targetProjectId)
     }
@@ -964,12 +963,10 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
    * Lấy toàn bộ danh sách ứng viên AI từ tất cả các AI Mock Runs SUCCEEDED trong CSDL
    * Phục vụ Hộp thư tiếp nhận lỗi (/pm/ai-inbox) và Thẩm định chi tiết (/pm/defects/:id/verify-a)
    */
-  async getAllProjectAiDetections(targetProjectId?: string, sourceProjectIds?: string[]): Promise<AIDetectionItem[]> {
+  async getAllProjectAiDetections(targetProjectId?: string, sourceProjects?: HubProject[]): Promise<AIDetectionItem[]> {
     const actor = useAuthStore.getState().user
 
-    let projects = sourceProjectIds
-      ? sourceProjectIds.map(id => ({ id, code: id } as Awaited<ReturnType<typeof projectService.fetchProjectCatalog>>[number]))
-      : await projectService.fetchProjectCatalog()
+    let projects = sourceProjects ?? await projectService.fetchProjectCatalog()
     if (targetProjectId) {
       projects = projects.filter((p) => p.id === targetProjectId || p.code === targetProjectId)
     }

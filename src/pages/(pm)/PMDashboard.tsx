@@ -132,11 +132,14 @@ export const PMDashboard: React.FC = () => {
               Đợt Bay Khảo Sát
             </span>
             <div className="text-[36px] leading-[42px] font-extrabold text-[#1A1D20] pm-kpi-value transition-transform duration-250 origin-left">
-              {stats.surveysCount}
+              {errors.surveys ? '—' : stats.surveysCount}
             </div>
             <div className="text-[11px] text-slate-500 flex items-center gap-1 pt-0.5">
-              <Icon name="check_circle" className="text-emerald-600" size={13} />
-              <span>Đã số hóa bản đồ trực ảnh</span>
+              {errors.surveys ? (
+                <button type="button" className="underline" onClick={event => { event.stopPropagation(); void refetch() }}>Không tải được kế hoạch · Thử lại</button>
+              ) : (
+                <><Icon name="check_circle" className="text-emerald-600" size={13} /><span>Đã số hóa bản đồ trực ảnh</span></>
+              )}
             </div>
           </div>
           <div className="w-[48px] h-[48px] rounded-[12px] bg-[#F1F5F9] text-[#475569] flex items-center justify-center transition-transform duration-250 pm-kpi-icon shrink-0">
@@ -154,11 +157,14 @@ export const PMDashboard: React.FC = () => {
               Lỗi trí tuệ nhân tạo cần thẩm định
             </span>
             <div className="text-[36px] leading-[42px] font-extrabold text-[#1A1D20] pm-kpi-value transition-transform duration-250 origin-left">
-              {stats.pendingAIDefectsCount}
+              {errors.defects ? '—' : stats.pendingAIDefectsCount}
             </div>
             <div className="text-[11px] text-amber-700 font-medium flex items-center gap-1 pt-0.5">
-              <Icon name="pending" size={13} className="text-amber-600" />
-              <span>Cần xác minh khung nhận diện</span>
+              {errors.defects ? (
+                <button type="button" className="underline" onClick={event => { event.stopPropagation(); void refetch() }}>Không tải được phát hiện · Thử lại</button>
+              ) : (
+                <><Icon name="pending" size={13} className="text-amber-600" /><span>Cần xác minh khung nhận diện</span></>
+              )}
             </div>
           </div>
           <div className="w-[48px] h-[48px] rounded-[12px] bg-[#FEF3C7] text-[#D97706] flex items-center justify-center transition-transform duration-250 pm-kpi-icon shrink-0">
