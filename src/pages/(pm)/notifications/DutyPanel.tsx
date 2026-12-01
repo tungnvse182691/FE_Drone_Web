@@ -24,12 +24,15 @@ const dutyLabels: Record<string, string> = {
 const dutyLabel = (value?: string | null) => dutyLabels[value || ''] || 'Chưa xác định'
 const appointableClocks = new Set(['ProjectManagerReview', 'SupervisorInitialApproval', 'SupervisorFinalConfirmation'])
 type Assignee = { id: string; name: string }
+const emptyProjects: DutyProject[] = []
 
 /**
  * Trung tâm thông báo: yêu cầu tiếp nhận nghiệp vụ, chỉ định người phụ trách đồng hồ, bản tóm tắt tuần.
  * Dữ liệu 100% từ BE; BE kiểm vai trò (Giám sát chỉ định, người chịu trách nhiệm xác nhận).
  */
-export const DutyPanel: React.FC = () => {
+export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: string; onRetryProjects: () => void }> = ({
+  projects: projectCatalog, projectError, onRetryProjects,
+}) => {
   const user = useAuthStore((s) => s.user)
   const [params] = useSearchParams()
   const digestProject = params.get('digestProject')
@@ -37,10 +40,14 @@ export const DutyPanel: React.FC = () => {
   const linkedProject = params.get('dutyProject')
   const linkedClock = params.get('clockId')
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
-  const [projects, setProjects] = useState<DutyProject[]>([])
-  const [projectId, setProjectId] = useState('')
-  const [requests, setRequests] = useState<DutyRequest[]>([])
-  const [clocks, setClocks] = useState<DutyClock[]>([])
+  const projects = projectCatalog ?? emptyProjects
+  const [selectedProject, setProjectId] = useState('')
+  const projectId = projects.some(project => project.projectId === selectedProject)
+    ? selectedProject : selectedProject ? '' : projects[0]?.projectId || ''
+  const [dutyRead, setDutyRead] = useState<{ projectId: string; requests: DutyRequest[]; clocks: DutyClock[] } | null>(null)
+  const currentRead = projectId && dutyRead?.projectId === projectId ? dutyRead : null
+  const requests = currentRead?.requests ?? []
+  const clocks = currentRead?.clocks ?? []
   const [assignees, setAssignees] = useState<{ sup: Assignee[]; pm: Assignee[] }>({ sup: [], pm: [] })
   const [pick, setPick] = useState<Record<string, string>>({})
   const [reason, setReason] = useState<Record<string, string>>({})
@@ -51,7 +58,7 @@ export const DutyPanel: React.FC = () => {
   const guard = useSubmitGuard()
   const [error, setError] = useState('')
   const show = useToastStore(state => state.show)
-  const [readSucceeded, setReadSucceeded] = useState(false)
+  const readSucceeded = !!currentRead
   const readSequence = useRef(0)
   const mounted = useRef(false)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; readSequence.current++ } }, [])
@@ -60,7 +67,6 @@ export const DutyPanel: React.FC = () => {
 
   useEffect(() => {
     let alive = true
-    dutyService.projects().then((p) => { if (alive) { setProjects(p); setProjectId(p[0]?.projectId || '') } }).catch((e) => { if (alive) setError(`Không đọc được danh sách dự án: ${notificationError(e)}`) })
     if (isSupervisor) {
       Promise.all([dutyService.assignees('SUPERVISOR'), dutyService.assignees('PM')]).then(([sup, pm]) => { if (alive) setAssignees({ sup, pm }) }).catch((e) => { if (alive) setError(`Không đọc được danh sách người được chỉ định: ${notificationError(e)}`) })
     }
@@ -71,16 +77,16 @@ export const DutyPanel: React.FC = () => {
     if (!projectId) return
     const read = ++readSequence.current
     const current = () => mounted.current && readSequence.current === read && activeProject.current === projectId
-    setLoading(true); setError(''); setReadSucceeded(false)
+    setLoading(true); setError(''); setDutyRead(null)
     try {
       const [r, c] = await Promise.all([dutyService.requests(projectId), isSupervisor || linkedClock ? dutyService.clocks(projectId) : []])
       if (current()) {
-        setRequests(r); setClocks(c); setReadSucceeded(true)
+        setDutyRead({ projectId, requests: r, clocks: c })
       }
     } catch (e) { if (current()) setError(notificationError(e)) }
     finally { if (current()) setLoading(false) }
   }, [projectId, isSupervisor, linkedClock])
-  useEffect(() => { setDigest(null); setDigestId(''); setRequests([]); setClocks([]); setPick({}); setReason({}); setReadSucceeded(false); void load() }, [load])
+  useEffect(() => { setDigest(null); setDigestId(''); setDutyRead(null); setPick({}); setReason({}); setLoading(false); void load() }, [load])
   useEffect(() => {
     if (!digestProject || !digestSource || !projects.some(project => project.projectId === digestProject)) return
     setProjectId(digestProject)
@@ -108,11 +114,19 @@ export const DutyPanel: React.FC = () => {
   return (
     <PanelShell icon="assignment_ind" title="Yêu cầu tiếp nhận và phân công nghiệp vụ" className="!p-5 space-y-5" data-testid="duty-panel"
       actions={<>
-        <select aria-label="Dự án" value={projectId} disabled={loading || !!busy} onChange={(e) => setProjectId(e.target.value)} className={`${cls} min-w-0 max-w-full`}>
+        <select aria-label="Dự án" value={projectId} disabled={loading || !!busy || !projects.length} onChange={(e) => setProjectId(e.target.value)} className={`${cls} min-w-0 max-w-full`}>
+          {!projectId && <option value="" disabled>Chọn dự án</option>}
           {projects.map((p) => (<option key={p.projectId} value={p.projectId}>{p.name || 'Chưa có tên dự án'}</option>))}
         </select>
         <PanelButton disabled={loading || !projectId} loading={loading} onClick={() => { void load() }}>{loading ? 'Đang tải…' : 'Tải lại'}</PanelButton>
       </>}>
+      {projectError && <div role="alert" className="rg-alert rg-alert-error">
+        <p>{projectError}</p>
+        <PanelButton onClick={onRetryProjects}>Thử lại</PanelButton>
+      </div>}
+      {!projectCatalog && !projectError && <Loading>Đang đọc danh sách dự án…</Loading>}
+      {projectCatalog?.length === 0 && <Empty>Chưa có dự án trong phạm vi được phép đọc.</Empty>}
+      {!!projectCatalog?.length && !projectId && <p role="status">Dự án đã chọn không còn trong danh sách được phép đọc.</p>}
       <Feedback error={error} />
 
       <div data-testid="duty-requests" className="space-y-2">

@@ -61,13 +61,13 @@ const NotificationInbox: React.FC = () => {
   const [expanded, setExpanded] = useState<string | null>(null)
   const role = user?.role
   const basePath = role === RoleCode.SUPERVISOR ? '/sup' : '/pm'
-  const hasProjectMetadata = items.some(item => !!item.metadata?.projectId)
   const projectQuery = useQuery({
     queryKey: ['notification-projects', sessionScope], staleTime: 30_000, retry: false,
     queryFn: ({ signal }) => reportingMenuService.projects(signal, { requireName: false }),
-    enabled: hasProjectMetadata,
+    refetchOnMount: 'always',
   })
-  const projectNames = new Map(projectQuery.data?.map(project => [project.projectId, project.name]))
+  const projectCatalog = projectQuery.isFetchedAfterMount && projectQuery.isSuccess ? projectQuery.data : undefined
+  const projectNames = new Map(projectCatalog?.map(project => [project.projectId, project.name]))
   const mapNotification = (n: NotificationDto, detail?: typeof details[string]): NotificationItem => {
     const identity = detail?.scope ?? n.metadata ?? undefined
     const projectName = n.metadata?.projectId ? projectNames.get(n.metadata.projectId) : undefined
