@@ -140,3 +140,7 @@ Chrome PM, bản production Ubuntu 4205 → 4207, năm lượt xen kẽ mỗi b�
 ## R14 — Nhân sự và phân quyền
 
 Chrome Giám sát, bản production Ubuntu 4207 → 4208, năm lượt mỗi bản. Trung vị khi danh sách đủ 15 hàng là 3.776 → 3.919 ms. Mỗi lượt có 12 GET. Thử mở chi tiết một lần mỗi bản và thấy thông tin liên hệ cùng phân công. Số đo chỉ đủ để giữ cơ chế đọc hiện có. [Mẫu đo](ROADGUARD-PERSONNEL-SAMPLES.csv).
+
+## R15 — Trung tâm thông báo
+
+Chrome PM trên Ubuntu production 4208 và 4210. Mỗi bản có năm lượt với 30 thông báo và GET yêu cầu tiếp nhận đã kết thúc. Trung vị 3.311 → 2.891 ms, khoảng trước 3.089–4.832 ms và sau 2.796–3.248 ms. Mỗi lượt giảm từ hai xuống một GET danh mục dự án và từ năm xuống bốn GET tổng. [Mẫu đo](ROADGUARD-NOTIFICATION-SAMPLES.csv).

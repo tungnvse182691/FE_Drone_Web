@@ -223,3 +223,10 @@
 - Năm lượt Giám sát trước và sau đều có 15 hàng và 12 GET. Trung vị 3.776 → 3.919 ms. Mở modal trên một lượt mỗi bản mất 5.632 → 5.693 ms. Chưa có bằng chứng tối ưu thời gian, nên giữ cơ chế đọc hiện có.
 - Typecheck, build production Ubuntu, diff check và 37 test Node đạt. Còn ca thay đổi PM chính, thu hồi quyền và phản hồi cũ sau đổi tài khoản.
 - NEXT=R15. Tiếp tục bố cục Hộp thư thông báo và đo hai vai trò.
+
+## R15 — Trung tâm thông báo
+
+- `2542468` đưa yêu cầu tiếp nhận và phân công sang cột riêng bên cạnh danh sách thông báo trên desktop. Ảnh runtime PM ở `artifacts/roadguard-v2-r15-pm.jpg`.
+- `1a6fd71` dùng chung danh mục dự án của phiên cho tên dự án trong hộp thư và phần tiếp nhận. Phần tiếp nhận chỉ dùng danh mục sau khi đọc thành công, báo lỗi và cho thử lại khi nguồn đọc thất bại.
+- PM thấy 30 thông báo trong cả năm lượt mỗi bản. Khi cả danh sách và GET yêu cầu tiếp nhận đã có kết quả, trung vị 3.311 → 2.891 ms và GET 5 → 4. Typecheck, build Ubuntu, diff check và 37 kiểm thử Node đạt. Còn kiểm Giám sát, chuyển dự án và các thao tác ghi.
+- NEXT=R16. Tiếp tục rà Nhật ký hoạt động và Lưu trữ hồ sơ.
