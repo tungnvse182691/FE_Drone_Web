@@ -110,3 +110,23 @@ NEXT=R20_BUSINESS_READY_AND_R06_MEDIA. Finish the paired Projects comparison fro
 - Typecheck, build, 55 test Node, 10 nhóm KPI/GIS và các bộ kiểm viewport, upload, export, Range đã chạy. [Kết quả và giới hạn](ROADGUARD-TEST-RESULTS.md)
 
 R20 giữ `IMPLEMENTED_UNVERIFIED`. Các phần còn mở gồm mốc dữ liệu chính và mốc sẵn sàng thao tác trên các màn chưa có mẫu, định vị phân đoạn DS2, video nguồn, ca ghi và truyền tệp bằng fixture. [Checklist và NEXT](ROADGUARD-IMPLEMENTATION-PROGRESS.md) · [Blocker](ROADGUARD-BLOCKERS.md)
+
+## Checkpoint · R20 Proposals pair
+
+Cặp `r20-sup-proposals-clean-1` đã hoàn tất trên 4225/4226. Hai bản cùng hiện 10 dòng thật, 102 GET, 0 GET kế hoạch hạng mục và không có timeout, HTTP error hoặc request failure. Mốc dữ liệu chính giảm 27,187 → 22,236 ms, khoảng 18,2%. R06 media, các route R20 khác và các ca cần fixture vẫn còn mở.
+
+NEXT=R06_FIXED_SEEK_AND_R20_BUSINESS_READY. Tiếp tục mốc chunk sau byte đầu, seek cùng vị trí và các route R20 còn thiếu.
+
+
+## Checkpoint · R20 Dashboard KPI pairs
+
+Cặp PM `r20-pm-dashboard-clean-1` hiện đủ 4 KPI thật ở 13.471 → 13.009 ms, giữ 71 GET. Cặp Giám sát `r20-sup-dashboard-clean-1` hiện đủ 3 KPI thật ở 2.961 → 2.872 ms, giữ 10 GET. Cả hai cặp không có HTTP error, timeout hoặc request failure. Đây là bằng chứng mốc dữ liệu chính của Dashboard theo vai trò, chưa thay thế mốc Functional Ready và full benchmark.
+
+NEXT=R06_FIXED_SEEK_AND_R20_BUSINESS_READY. Tiếp tục fixed-seek R06 và các route R20 còn thiếu. R20 vẫn `IMPLEMENTED_UNVERIFIED`.
+
+
+## Checkpoint · R20 Notifications pairs
+
+PM hiện 30 thông báo ở 2.268 → 2.228 ms với 3 → 4 GET. Giám sát hiện trạng thái rỗng ở 1.656 → 1.764 ms với 6 → 6 GET. Cả hai cặp không có HTTP error, timeout hoặc request failure. Cặp Giám sát xác nhận empty state của dữ liệu thật. R20 vẫn `IMPLEMENTED_UNVERIFIED`.
+
+NEXT=R06_FIXED_SEEK_AND_R20_BUSINESS_READY. Tiếp tục fixed-seek R06 và các route R20 còn thiếu.

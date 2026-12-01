@@ -35,3 +35,8 @@ Checkpoint source `24de510`, ngày 02/12/2026, nhánh `feature/roadguard-ui-perf
 | D2.13, F5 · R17/R19 | `useRiskAnalyticsState.ts`, `24de510` | [Cặp MapLibre PM mã 12](ROADGUARD-PERFORMANCE-BENCHMARK.md#r17--vẽ-và-định-vị-phân-đoạn), 10 nhóm harness. | DS2 thiếu hệ quy chiếu phân đoạn. Còn kiểm tương tác layer Giám sát và export live. |
 | D2.6, F3, F5 · R06 | `MissionViewport.tsx`, `sourceVideoService.ts`, `c8d5c9d`, `9c8fdf0` | [Năm cặp playback và cặp seek cùng vị trí](ROADGUARD-AI-PERFORMANCE.md). | Còn thông lượng sau byte đầu, video mượt và projection toàn job. |
 | F6 · R20 | `tools/benchmark-r20-business-ready.mjs`, bộ `tests/*.test.mjs` | [55 test Node, build và harness](ROADGUARD-TEST-RESULTS.md). | Mốc dữ liệu thật và full runtime còn thiếu trên nhiều màn và thao tác. |
+
+
+## R20 evidence continuation · Dashboard và Notifications
+
+Các cặp `r20-pm-dashboard-clean-1`, `r20-sup-dashboard-clean-1`, `r20-pm-notifications-clean-1` và `r20-sup-notifications-clean-1` đã được append vào `artifacts/roadguard-r20-business-ready/samples.jsonl`. Dashboard hiện đủ KPI thật cho hai vai trò. PM Notifications hiện 30 thông báo. Supervisor Notifications hiện empty state thật. Các lượt không có HTTP error hoặc timeout. Đây là bằng chứng runtime bổ sung, chưa thay thế full route, Functional Ready, mutation và fixture-dependent acceptance.

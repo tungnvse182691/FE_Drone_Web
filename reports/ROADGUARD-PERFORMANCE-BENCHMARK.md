@@ -245,9 +245,22 @@ Khi bấm **Xem đoạn**, thời gian đến lớp tô sáng hiện là 278 →
 | --- | ---: | ---: | ---: | ---: | --- |
 | `r20-proposal-catalog-2` | 27,98 s | 21,92 s | 102 → 103 | 0 → 0 | Đủ mốc, một cặp |
 
-Baseline cặp 1 bị hủy ở GET members sau 42,05 s và current bị `ERR_CONNECTION_REFUSED`. Baseline cặp 3 bị hủy ở GET road-coverage và current hoàn tất 23,56 s. Các lượt lỗi được giữ trong JSONL, không dùng để ghép trung vị hay kết luận hồi quy. Cần thêm cặp sạch trước khi nâng trạng thái R20. [Mẫu](../artifacts/roadguard-r20-business-ready/samples.jsonl)
+Baseline cặp 1 bị hủy ở GET members sau 42,05 s và current bị `ERR_CONNECTION_REFUSED`. Baseline cặp 3 bị hủy ở GET road-coverage và current hoàn tất 23,56 s. Các lượt lỗi được giữ trong JSONL, không dùng để ghép trung vị hay kết luận hồi quy. Cặp `r20-sup-proposals-clean-1` sau đó đã hoàn tất sạch trên 4225/4226 cùng cấu hình `document`. Hai bản hiện 10 dòng thật, 102 → 102 GET, 0 → 0 GET kế hoạch hạng mục, không HTTP error, timeout hoặc request failure. Mốc dữ liệu chính giảm 27,187 → 22,236 ms, khoảng 18,2%. [Mẫu](../artifacts/roadguard-r20-business-ready/samples.jsonl)
 
 ### R20 · Giám sát Projects mốc dữ liệu chính
 
 - Cặp `r20-sup-projects-catalog-1` trên 4225/4226 hiện 9 thẻ dự án. Mốc đến danh sách là 10,22 → 9,85 s, với 50 → 50 GET.
 - Cả hai lượt nhận `404 road_geometry_submission_not_found` cho một dự án, có correlation và không có alert/request failure. Đây là trạng thái hồ sơ hình học thiếu mà reader đã quy định là rỗng, không phải lỗi đo. Cặp này được giữ riêng, không gộp với các mẫu có lỗi khác.
+
+
+### R20 · Dashboard KPI cặp sạch sau khi đo lại
+
+- Cặp `r20-pm-dashboard-clean-1` trên 4225/4226 hiện đủ 4 KPI ở cả hai bản, 13.471 → 13.009 ms, 71 → 71 GET. Không có HTTP error, timeout hoặc request failure.
+- Cặp `r20-sup-dashboard-clean-1` hiện đủ 3 KPI ở cả hai bản, 2.961 → 2.872 ms, 10 → 10 GET. Không có HTTP error, timeout hoặc request failure.
+- Đây là mốc hiển thị KPI thật trong một cặp cho mỗi vai trò. Số GET không đổi và R20 tổng thể vẫn `IMPLEMENTED_UNVERIFIED` vì còn thiếu các route, mốc Functional Ready và ca fixture-dependent.
+
+
+### R20 · Notifications cặp sạch
+
+- PM `r20-pm-notifications-clean-1` hiện 30 thông báo ở 2.268 → 2.228 ms, 3 → 4 GET. Hai lượt không có HTTP error, timeout hoặc request failure.
+- Giám sát `r20-sup-notifications-clean-1` hiện trạng thái rỗng ở 1.656 → 1.764 ms, 6 → 6 GET. Hai lượt không có HTTP error, timeout hoặc request failure. Mốc này phân biệt rỗng thật với thiếu dữ liệu, không suy thành lỗi.

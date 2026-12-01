@@ -182,3 +182,22 @@
 - Mission viewport/streaming check, source-video Range check, project export harness and project server-facts harness pass. Export and mutation checks remain harness-only for writes and do not replace an authorized live fixture.
 
 - Cặp Giám sát Projects mới đạt 9 thẻ thật trên cả hai bản, 10,22 → 9,85 s và 50 → 50 GET. 404 `road_geometry_submission_not_found` được ghi với correlation ở cả hai lượt và không tạo cảnh báo giao diện.
+
+## Fresh R20 Proposals pair
+
+- Cặp `r20-sup-proposals-clean-1` chạy trên 4225/4226 cùng cấu hình `document`. Hai lượt hiện 10 dòng thật với 102 → 102 GET, 0 → 0 GET kế hoạch hạng mục, không HTTP error, timeout hoặc request failure.
+- Mốc dữ liệu chính giảm 27.187 → 22.236 ms. Các lượt lỗi trước đó không bị xóa và không được dùng để suy diễn kết quả cặp sạch.
+
+
+## Fresh R20 Dashboard pairs
+
+- PM Dashboard: 4 KPI thật, 13.471 → 13.009 ms, 71 → 71 GET, không lỗi hoặc timeout.
+- Supervisor Dashboard: 3 KPI thật, 2.961 → 2.872 ms, 10 → 10 GET, không lỗi hoặc timeout.
+- Raw rows được append trong `artifacts/roadguard-r20-business-ready/samples.jsonl` với pair IDs `r20-pm-dashboard-clean-1` và `r20-sup-dashboard-clean-1`.
+
+
+## Fresh R20 Notifications pairs
+
+- PM: 30 thông báo, 2.268 → 2.228 ms, 3 → 4 GET, không lỗi hoặc timeout.
+- Supervisor: empty state, 1.656 → 1.764 ms, 6 → 6 GET, không lỗi hoặc timeout.
+- Raw rows được append trong `artifacts/roadguard-r20-business-ready/samples.jsonl` với pair IDs `r20-pm-notifications-clean-1` và `r20-sup-notifications-clean-1`.

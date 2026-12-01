@@ -308,3 +308,27 @@ NEXT=R06_FIXED_SEEK_AND_R20_PROPOSALS. Đo mốc chunk trong Range sau byte đ�
 - UI vẫn hiện 10 dòng thật và thông báo lỗi khi GET bắt buộc timeout. Không nới timeout, giảm phạm vi dữ liệu hoặc dùng dữ liệu giả.
 
 NEXT=R06_FIXED_SEEK_AND_R20_PROPOSALS. Cần thêm cặp baseline/current sạch cho Giám sát Proposals, rồi tiếp tục mốc seek/chunk R06 và các route R20 còn thiếu. R20 vẫn `IMPLEMENTED_UNVERIFIED`.
+
+## R20 · Cặp Proposals sạch sau khi preview ổn định
+
+- Cặp `r20-sup-proposals-clean-1` chạy cùng cấu hình `document` trên 4225/4226. Cả hai bản hiện 10 dòng thật, 102 GET, 0 GET kế hoạch hạng mục, không HTTP error, timeout hoặc request failure.
+- Mốc dữ liệu chính là 27.187 → 22.236 ms, giảm khoảng 18,2%. Các lượt timeout/hủy trước đó vẫn được giữ và phân loại riêng trong JSONL.
+- R20 Proposals đã có một cặp baseline/current hợp lệ mới. Các route R20 khác, R06 media và các ca fixture-dependent vẫn chưa đủ để nâng trạng thái tổng thể.
+
+NEXT=R06_FIXED_SEEK_AND_R20_BUSINESS_READY. Tiếp tục đo chunk sau byte đầu và seek cùng vị trí trên R06, sau đó bổ sung các route R20 còn thiếu hoặc lỗi với cùng cấu hình.
+
+
+## R20 · Cặp Dashboard KPI sạch
+
+- Cặp `r20-pm-dashboard-clean-1` đạt 4 KPI thật ở 13.471 → 13.009 ms với 71 → 71 GET. Cặp `r20-sup-dashboard-clean-1` đạt 3 KPI thật ở 2.961 → 2.872 ms với 10 → 10 GET. Cả bốn lượt không có HTTP error, timeout hoặc request failure.
+- Mốc này bổ sung dữ liệu chính cho Dashboard hai vai trò. Không thay đổi API, phân quyền hay luồng ghi. R20 vẫn chưa đủ mốc Functional Ready và chưa đủ route để nâng trạng thái.
+
+NEXT=R06_FIXED_SEEK_AND_R20_BUSINESS_READY. Tiếp tục các phép đo R06 fixed-seek và route R20 còn thiếu bằng cùng cấu hình.
+
+
+## R20 · Cặp Notifications sạch
+
+- PM hiện 30 thông báo ở 2.268 → 2.228 ms với 3 → 4 GET. Giám sát hiện trạng thái rỗng ở 1.656 → 1.764 ms với 6 → 6 GET. Không có HTTP error, timeout hoặc request failure trong bốn lượt.
+- Cặp Giám sát là empty state thật theo marker của bộ đo. R20 vẫn `IMPLEMENTED_UNVERIFIED` vì chưa đủ Functional Ready và full route matrix.
+
+NEXT=R06_FIXED_SEEK_AND_R20_BUSINESS_READY. Tiếp tục fixed-seek R06 và các route R20 còn thiếu.

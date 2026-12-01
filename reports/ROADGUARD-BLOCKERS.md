@@ -79,6 +79,11 @@ R20 is IMPLEMENTED_UNVERIFIED. Retry runner retains successful pairs and diagnos
 
 `readProposalPackages` đã bỏ GET kế hoạch hạng mục độc lập trong các lượt mới và giới hạn catalog gói đồng thời ở ba dự án. Cặp runtime sạch duy nhất là 27,98 → 21,92 s, 102 → 103 GET, 0 → 0 GET kế hoạch. Hai cặp còn lại không đủ vì baseline bị hủy/timeout hoặc current bị từ chối kết nối. Đây vẫn là blocker môi trường/Backend chưa có cặp benchmark đầy đủ, không phải lý do để nới timeout hay dùng mock.
 
+Cập nhật `r20-sup-proposals-clean-1`: cặp 4225/4226 đã hoàn tất với 10 dòng thật ở cả hai bản, 102 → 102 GET, 0 → 0 GET kế hoạch hạng mục và không có timeout, HTTP error hoặc request failure. Cặp sạch này xác nhận đường Proposals sau tối ưu. Các lượt lỗi trước đó vẫn được giữ để theo dõi độ ổn định lặp lại.
+
 - R06-MEDIA-DELIVERY — Cặp fixed seek PM số 5 tiếp tục tái hiện HTTP 206 cùng Range nhưng chênh lệch sau byte đầu. Baseline/current nhận 4 MiB ở 2,65/11,71 s và hiện khung ở 3,14/14,12 s. Cần timing proxy/Storage và decoder để phân loại. [Log](../artifacts/roadguard-ai-perf/ui-acceptance.jsonl)
 
 - R20-SUP-PROJECTS-PARTIAL — Cặp mới 4225/4226 xác nhận 9 thẻ thật ở 10,22 → 9,85 s và 50 → 50 GET. Cả hai nhận 404 `road_geometry_submission_not_found` cùng trạng thái không alert, nên phân loại là hồ sơ hình học rỗng theo reader hiện có. Không còn thiếu mã phản hồi ở cặp này; các mẫu lịch sử vẫn giữ riêng.
+
+
+- R20 Dashboard KPI: hai cặp `r20-pm-dashboard-clean-1` và `r20-sup-dashboard-clean-1` đã có mốc dữ liệu thật, không lỗi hoặc timeout. Các cặp này không làm thay đổi blocker về các route chưa đo, mốc Functional Ready, full cold/F5/warm matrix và fixture-dependent mutation/export/storage.
