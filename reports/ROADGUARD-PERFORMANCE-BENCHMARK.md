@@ -132,3 +132,7 @@ Năm lượt Chrome PM trên mỗi bản production Ubuntu 4202 và 4203. Trung 
 ## R12 — Danh mục nghiệm thu
 
 Chrome PM, bản Ubuntu 4204 → 4205. Mốc đo là nút xem kết quả đầu tiên của danh mục. Trung vị các lượt đạt mốc là 25.033 → 11.744 ms. 5/5 lượt trước và 4/5 lượt sau đạt mốc. Lượt còn lại sau sửa đã quan sát 26 GET, chưa có kết quả hiển thị trong 53.059 ms. Giữ mẫu này trong CSV. Ở các lượt hoàn tất, cả hai bản dùng 26 GET, 20 lượt đọc danh sách hạng mục, và hiện năm nút xem kết quả. [Mẫu đo](ROADGUARD-ACCEPTANCE-SAMPLES.csv).
+
+## R13 — Hồ sơ tài khoản
+
+Chrome PM, bản production Ubuntu 4205 → 4207, năm lượt xen kẽ mỗi bản. Mốc đo có GET profile 200, thông tin tài khoản và đơn vị công tác. Trung vị 4.869 → 3.798 ms. Các lượt giảm từ sáu xuống năm GET, danh mục dự án từ hai xuống một GET. [Mẫu đo](ROADGUARD-PROFILE-SAMPLES.csv).

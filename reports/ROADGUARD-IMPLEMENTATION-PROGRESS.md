@@ -209,3 +209,10 @@
 - PM mở chi tiết hồ sơ từ danh mục và thấy vùng ảnh đối chứng cùng tiêu chí trên build 4205. Ảnh lưu tại `artifacts/roadguard-v2-r12-pm-detail.jpg`. Chưa nghiệm thu ảnh nhiều lần nộp, quyết định và thu hồi quyền.
 - Typecheck, build Ubuntu, diff check và 37 test Node đạt. Mốc danh mục được quan sát ở 5/5 lượt trước và 4/5 lượt sau. Chưa đo Giám sát.
 - NEXT=R13. Kiểm hồ sơ tài khoản và App Shell theo hai vai trò, tiếp tục R14–R20 sau các nhóm còn mở.
+
+## R13 — Hồ sơ tài khoản
+
+- `dce981b` tái sử dụng danh mục thuộc hồ sơ PM để đọc đơn vị công tác. Đọc liên hệ dự án được hủy khi rời màn. Kết quả hồ sơ được kiểm với phiên hiện tại trước khi hiển thị.
+- Năm lượt PM trước và sau đều tải được hồ sơ và đơn vị công tác. Trung vị 4.869 → 3.798 ms, 6 → 5 GET. Ảnh PM lưu tại `artifacts/roadguard-v2-r13-pm-profile.jpg`. Typecheck, build production Ubuntu, diff check và 37 test Node đạt.
+- Chưa kiểm hết phiên, bắt buộc đổi mật khẩu, gửi thay đổi hồ sơ hoặc đo profile Giám sát sau sửa.
+- NEXT=R14. Đo lần đọc danh mục và quyền theo dự án trước khi tối ưu Nhân sự.
