@@ -1,9 +1,101 @@
-import React,{useEffect,useRef,useState} from 'react'
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {useAuthStore} from '../../../store/authStore'
+import {apiClient} from '../../../api/client'
+import {listHandoverDocuments,type HandoverDocumentRow} from '../../../api/services/handoverUploadService'
 import {projectWarrantyService,type WarrantyInput,type WarrantySources} from '../../../api/services/projectWarrantyService'
 import {exportError} from '../../../api/services/projectExportService'
 import {CoverageDocumentUpload} from '../fast-track/CoverageDocumentUpload'
 const empty={scope:'PROJECT' as WarrantyInput['scope'],roadSectionId:'',handoverDocumentId:'',sourceDocumentId:'',handoverDate:'',warrantyStartDate:'',warrantyEndDate:'',terms:''}
+
+function OriginalHandover({ projectId, reload }: { projectId: string; reload: number }) {
+  const [rows, setRows] = useState<HandoverDocumentRow[] | null>(null)
+  const [selectedId, setSelectedId] = useState('')
+  const [listError, setListError] = useState('')
+  const [pdfError, setPdfError] = useState('')
+  const [opening, setOpening] = useState(false)
+  const [pdfUrl, setPdfUrl] = useState('')
+  const request = useRef<AbortController | null>(null)
+  const objectUrl = useRef('')
+
+  const releasePdf = () => {
+    request.current?.abort()
+    request.current = null
+    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current)
+    objectUrl.current = ''
+  }
+  const closePdf = () => {
+    releasePdf()
+    setPdfUrl('')
+    setPdfError('')
+    setOpening(false)
+  }
+
+  useLayoutEffect(() => {
+    const controller = new AbortController()
+    closePdf()
+    setRows(null)
+    setListError('')
+    listHandoverDocuments(projectId, controller.signal).then(items => {
+      if (controller.signal.aborted) return
+      setRows(items)
+      setSelectedId(previous => items.some(item => item.id === previous) ? previous : items[0]?.id ?? '')
+    }).catch(error => {
+      if (!controller.signal.aborted) setListError(exportError(error))
+    })
+    return () => { controller.abort(); releasePdf() }
+  }, [projectId, reload])
+
+  const selected = rows?.find(row => row.id === selectedId)
+  const openPdf = async () => {
+    if (!selected?.fileId || request.current) return
+    const controller = new AbortController()
+    request.current = controller
+    setPdfError('')
+    setOpening(true)
+    try {
+      const { data } = await apiClient.get<Blob>(`/files/${encodeURIComponent(selected.fileId)}/content`, {
+        responseType: 'blob', signal: controller.signal,
+      })
+      if (controller.signal.aborted) return
+      const mime = data.type.split(';')[0].toLowerCase()
+      if (!['application/pdf', 'application/octet-stream'].includes(mime) ||
+          !(await data.slice(0, 1024).text()).includes('%PDF-')) throw new Error('Tệp trả về không phải PDF hợp lệ.')
+      if (controller.signal.aborted) return
+      objectUrl.current = URL.createObjectURL(mime === 'application/pdf' ? data : new Blob([data], { type: 'application/pdf' }))
+      setPdfUrl(objectUrl.current)
+    } catch (error) {
+      if (!controller.signal.aborted) setPdfError(exportError(error))
+    } finally {
+      if (!controller.signal.aborted) {
+        request.current = null
+        setOpening(false)
+      }
+    }
+  }
+
+  const label = (row: HandoverDocumentRow) => `${row.documentNo || 'Chưa có số hiệu'} · ${row.handoverDate || 'Chưa có ngày bàn giao'}`
+  return <div aria-label="Biên bản bàn giao gốc" className="space-y-2 text-xs">
+    <p className="font-bold text-slate-700">Biên bản bàn giao gốc</p>
+    {listError ? <p role="alert" className="text-rose-700">Không đọc được hồ sơ bàn giao. {listError}</p>
+      : rows === null ? <p role="status">Đang đọc hồ sơ bàn giao…</p>
+      : !rows.length ? <p>Chưa có hồ sơ bàn giao</p>
+      : rows.length === 1 ? <p>{label(rows[0])}</p>
+      : <select aria-label="Chọn hồ sơ bàn giao" className="rg-field w-full" value={selectedId} onChange={event => {
+        closePdf()
+        setSelectedId(event.target.value)
+      }}>{rows.map(row => <option key={row.id} value={row.id}>{label(row)}</option>)}</select>}
+    {selected && !selected.fileId && <p>Chưa có tệp đính kèm</p>}
+    {selected?.fileId && !pdfUrl && <button type="button" className="rg-btn" disabled={opening} onClick={() => void openPdf()}>
+      {opening ? 'Đang tải biên bản PDF…' : 'Xem biên bản PDF'}
+    </button>}
+    {pdfError && <p role="alert" className="text-rose-700">Không mở được biên bản PDF. {pdfError}</p>}
+    {pdfUrl && <>
+      <button type="button" className="rg-btn" onClick={closePdf}>Đóng biên bản PDF</button>
+      <iframe title="Biên bản bàn giao PDF" src={pdfUrl} className="h-96 w-full rounded-lg border border-slate-200" />
+    </>}
+  </div>
+}
+
 export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string;onOpenCoverage:()=>void}){
   const auth=useAuthStore(),scope=`${auth.authEpoch}:${auth.user?.id}:${auth.user?.role}:${projectId}`,latest=useRef(scope);latest.current=scope
   const [sources,setSources]=useState<WarrantySources|null>(null),[reload,setReload]=useState(0),[error,setError]=useState(''),[loading,setLoading]=useState(false),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[ack,setAck]=useState(false),[form,setForm]=useState(empty)
@@ -19,6 +111,7 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
   const control='mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs'
   return <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 font-body"><h2 className="font-bold text-base text-slate-900">Tài liệu, bàn giao &amp; bảo hành</h2><p className="text-xs text-slate-600">{loading?'Đang đọc hồ sơ nguồn…':`Có ${files.length} tệp căn cứ, ${sources?.coverage.sources.filter(r=>r.kind==='HANDOVER').length||0} hồ sơ bàn giao đủ nguồn, ${sources?.coverage.sources.filter(r=>r.kind==='WARRANTY').length||0} nguồn bảo hành hiệu lực.`}</p>
     {sources?.warranties.map((w,i)=><p key={w.warrantyId} className="text-xs text-slate-600">Hồ sơ bảo hành {i+1} · {w.scope==='ROAD_SECTION'?'Theo tuyến':'Theo hồ sơ'} · {w.status||'Chưa có trạng thái'} · Bàn giao {w.handoverDate||'Chưa có ngày'} · {w.warrantyStartDate||'Chưa quy định'} đến {w.warrantyEndDate||'Chưa quy định'}</p>)}
+    {auth.user?.role==='SUPERVISOR' && <OriginalHandover key={scope} projectId={projectId} reload={reload}/>}
     <CoverageDocumentUpload projectId={projectId} showHint={false} onUploaded={()=>setReload(n=>n+1)}/>
     <div className="flex gap-2 flex-wrap text-xs"><button type="button" onClick={()=>{setError('');setReload(n=>n+1)}} className="rg-btn">Đọc lại hồ sơ</button><button type="button" onClick={onOpenCoverage} className="rg-btn">Mở độ phủ &amp; Điều phối nhanh</button>{auth.user?.role==='SUPERVISOR' && <button type="button" onClick={()=>setOpen(v=>!v)} className="rg-btn text-[#8C6D1F] font-semibold">{held?'Đối chiếu bảo hành đang chờ':'Lập bảo hành hiệu lực'}</button>}</div>
     {notice && <p role="status" className="text-xs text-emerald-800">{notice}</p>}{(error||journalError) && <p role="alert" className="text-xs text-rose-700">{error||journalError}</p>}
