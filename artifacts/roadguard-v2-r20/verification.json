@@ -1,0 +1,10 @@
+{
+  "sourceHead": "b9b6f00",
+  "typecheck": "exit 0; diagnostics 22.15s",
+  "tests": "37 pass, 0 fail",
+  "productionBuild": "direct Vite Ubuntu exit 0; 2168 modules; preview byte-identical",
+  "runnerSyntax": "passed",
+  "aggregationVerification": "76 unique pairs; source line refs, hashes, exclusions and target builds verified",
+  "businessVisibleTiming": "not measured",
+  "merge": "not performed"
+}

@@ -137,3 +137,11 @@
 - Typecheck, Vite production build chế độ Ubuntu, 31 test hiện có và diff-check đạt trên các thay đổi R17 và R18. Build còn cảnh báo chunk trên 500 kB.
 - Báo cáo PM và Phân tích rủi ro Giám sát đều đọc được dữ liệu thật, không có HTTP lỗi trong 20 mẫu R17. Hai màn ResearchWorkspace đọc được bộ dữ liệu, panel nhãn chỉ xuất hiện với PM. Rpt-09 mở được ở cả hai vai trò trong lần kiểm GET và chưa tái hiện 500.
 - Chrome đã hiển thị ảnh runtime R18 Giám sát ở trạng thái chọn nguồn. Ca screenshot R17 gặp timeout ở Page.captureScreenshot. Chưa có bộ ảnh đối chứng và chưa kiểm ca ghi, manifest hay tải tệp trên fixture được chỉ định.
+
+## R20 continuation từ b9b6f00 — 2026-12-01
+
+- Typecheck diagnostics: exit 0, 22,15 giây. Node suite: 37 pass, 0 fail.
+- Direct Vite production Ubuntu build: exit 0, 2.168 modules. Output khớp toàn bộ preview current 4214. Cảnh báo chunk >500 kB còn nguyên. Npm/PowerShell invocation trước đó làm rơi flags và lỗi entry `ubuntu/index.html`; không tính lượt đó là build thành công.
+- Ghép 246 dòng thành 76/80 cặp điều hướng cho 38/40 nhóm. Đây là kiểm dữ liệu đo, không phải 76 ca nghiệp vụ đạt. Hai nhóm Sup Projects/Proposals chưa đủ cặp.
+- Alias PM risk-analytics, Sup reports và RPT-09 hai vai trò: có heading đúng, map ở report aliases, trạng thái chưa có nguồn kiểm định ở RPT-09; không ghi dữ liệu. 1920/1366 px không tràn document trong bốn ca, 390 px có tràn và không PASS responsive.
+- Xem `ROADGUARD-R20-FINDINGS.md` cho lỗi bộ đo, failed GET, fixture và các ca chưa xác minh. Không nâng trạng thái nhóm lên PASS chỉ từ suite/build hay heading.

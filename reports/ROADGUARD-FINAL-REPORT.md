@@ -2,7 +2,7 @@
 
 Date: 2026-12-01
 Branch: `feature/roadguard-ui-performance`
-Latest source checkpoint: `5149a59`
+Latest source checkpoint: `b9b6f00` (R20 evidence continuation below)
 Backend/runtime used for the latest browser checks: Ubuntu production preview with the configured WebSession and existing server proxy. No production mutation was sent.
 
 ## Status
@@ -26,10 +26,10 @@ Backend/runtime used for the latest browser checks: Ubuntu production preview wi
 | R14 | IMPLEMENTED_UNVERIFIED | Supervisor personnel detail screenshots and 5 + 5 list samples. Cross-role changes and account commands pending |
 | R15 | IMPLEMENTED_UNVERIFIED | PM workspace screenshot and 5 + 5 samples, catalog GET 2 → 1. Supervisor and full action matrix pending |
 | R16 | IMPLEMENTED_UNVERIFIED | Retention detail checked with both roles and five list samples per role and build. Timeline and write cases remain open |
-| R17 | IMPLEMENTED_UNVERIFIED | Segment/report runtime samples and screenshots still incomplete for export and alias routes |
-| R18 | IMPLEMENTED_UNVERIFIED | Research workspace samples, no approved manifest/ZIP fixture |
+| R17 | IMPLEMENTED_UNVERIFIED | Retained five-pair role samples; report/map screenshots and two alias reads verified. Export remains fixture-dependent |
+| R18 | IMPLEMENTED_UNVERIFIED | Research samples retained; RPT-09 unavailable-result state verified for both roles. No approved manifest/ZIP fixture |
 | R19 | IMPLEMENTED_UNVERIFIED | `7f5f1c2`, dashboard catalog GET reduction, 3+3 authenticated samples |
-| R20 | IMPLEMENTED_UNVERIFIED | 28/28 authenticated route smoke, full source tests and production build |
+| R20 | IMPLEMENTED_UNVERIFIED | 76/80 navigation pairs, 38/40 role/route groups; business-visible timing and full acceptance remain unmeasured |
 
 No group is marked PASS solely from typecheck or HTTP 200. The remaining statuses require runtime fixtures or measurements described below.
 
@@ -65,3 +65,16 @@ No group is marked PASS solely from typecheck or HTTP 200. The remaining statuse
 - Prior R17/R18 sample CSVs remain in `reports/ROADGUARD-R17-SAMPLES.csv` and `reports/ROADGUARD-R18-SAMPLES.csv`.
 
 This report does not claim the entire business workflow is fully accepted. The remaining work is runtime acceptance and measurement, plus any FE correction found by those checks.
+
+## R20 evidence continuation — 2026-12-01
+
+See [per-screen navigation table](ROADGUARD-R20-NAVIGATION.md), [source references](ROADGUARD-R20-PAIRS.csv) and [findings / NEXT](ROADGUARD-R20-FINDINGS.md).
+
+- 246 raw rows retained. 76 paired samples across 38/40 role/route groups. Two pairs per complete group. The observed final-API median is lower on 25 groups and higher on 13; two groups have insufficient error-free pairs. This is not time to main data appearing and not a full performance PASS.
+- PM RPT-09 remains 10→6 resources; the supplied prior five-pair result is retained separately from the two R20 pairs. PM profile 6→5, notifications 5→4, project detail 19→17, alignment 35→30. Supervisor alignment 34→29, project detail 21→19, cases 86→85 and RPT-09 6→4. No Acceptance 130→50 reduction is claimed: the anomalous legacy sample was excluded and its retry used 130.
+- Supervisor Projects has HTTP 404 on road-geometry-submission in both builds; Supervisor Proposals exceeds the 45 s window and/or hits 15 s request timeouts. These remain partial, with exact log/correlation references in the evidence.
+- Targeted Dashboard/AI-inbox diagnostics captured 15 s aborted GETs. Audit timing regression did not reproduce in the diagnostic aggregate. No speculative service fix was made.
+- Report aliases and RPT-09 were checked at 1920, 1366 and 390 px. Desktop had no document overflow; narrow width failed. RPT-09 accurately showed unavailable result source. No mutation/export/upload/ZIP fixture was exercised.
+- Fresh typecheck, 37 tests and direct Vite Ubuntu production build passed. Full source output matched preview 4214 byte-for-byte. An earlier npm/PowerShell invocation failed because its flags were dropped; this is recorded, not hidden.
+
+NEXT=R19_NARROW_LAYOUT_AND_R20_BUSINESS_READY. R20 stays IMPLEMENTED_UNVERIFIED. No merge into hoang.

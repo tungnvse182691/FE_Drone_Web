@@ -237,3 +237,26 @@
 - `809259f` hủy các lượt đọc cũ khi đổi phiên hoặc đóng chi tiết. Danh mục loại khiếm khuyết chỉ tải khi PM mở tab. Đã kiểm mở tab và nhận GET 200.
 - Cả hai build hoàn tất năm lượt trên mỗi vai trò. PM bớt một GET danh mục trên tab lưu trữ. Trung vị PM 3.388 → 3.675 ms và Giám sát 4.473 → 4.218 ms. Chưa có căn cứ khẳng định độ trễ giảm. Typecheck, build Ubuntu, diff check và 37 kiểm thử Node đạt.
 - NEXT=R17. Kiểm lại ảnh báo cáo và các đường xuất chưa nghiệm thu. R16 còn ca thời điểm đổi phiên trên trình duyệt, Nhật ký và các thao tác ghi.
+
+## R16–R20 — checkpoint tiếp tục từ b9b6f00 (2026-12-01)
+
+Đã đọc Implementation Plan V2 trong gói `roadguard-v2-be8ecc631e8e4a239d42161dda1f58e1`, mục R16–R20; không chạy lại plan V1 hay đặt hàng đợi thứ hai. NEXT trước checkpoint là R17. Nhánh vẫn `feature/roadguard-ui-performance`, HEAD đầu phiên `b9b6f00`, tracked tree sạch; giữ toàn bộ `artifacts/`. Benchmark cũ đã dừng, các preview còn chạy.
+
+| Nhóm | Checklist đã đối chiếu | Còn thiếu / trạng thái |
+| --- | --- | --- |
+| R16 | Giữ nguyên năm mẫu mỗi build/vai trò và ảnh chi tiết; Audit có thêm cặp điều hướng và đo truy nguyên | Đổi phiên, cursor/PARTIAL và thao tác hold/ghi chưa đủ ca runtime; IMPLEMENTED_UNVERIFIED |
+| R17 | Giữ năm cặp mỗi vai trò; đã xem ảnh Reports PM và Risk Giám sát; kiểm alias PM risk-analytics / Sup reports trên current | Export/job/checksum chưa có fixture; bộ ảnh toàn trạng thái chưa đủ; IMPLEMENTED_UNVERIFIED |
+| R18 | RPT-09 hai vai trò hiển thị nguồn kiểm định chưa có và KPI gạch; xác nhận R20 PM 10→6 qua hai cặp | Kết quả năm cặp PM phiên trước giữ theo bàn giao, không tái tạo raw; nhãn/manifest/ZIP chưa fixture; IMPLEMENTED_UNVERIFIED |
+| R19 | Truy nguyên Dashboard/AI inbox/Audit chậm; alias ở 1920/1366/390 px; desktop không tràn ngang trong bốn ca | 390 px bị tràn, business-ready/peak heap/render/cold-warm còn thiếu; IMPLEMENTED_UNVERIFIED |
+| R20 | 246 dòng log, ghép 76/80 cặp cho 38/40 nhóm; tách build 4212 khỏi current 4214; typecheck, 37 test và build Ubuntu đạt | Sup Projects 404, Sup Proposals timeout; không dùng heading/API-end thay thời điểm dữ liệu chính; IMPLEMENTED_UNVERIFIED |
+
+- [x] Ghép theo role + route + pass; giữ nguyên raw, lỗi và mẫu trùng, lưu JSON từng nhóm và CSV có số dòng nguồn.
+- [x] Chỉ đo bổ sung ca thiếu/lỗi; sửa bộ đo cho h4 Offline, trạng thái chọn phạm vi CreateSurvey và cảnh báo quyền FastTrack có căn cứ source.
+- [x] Loại mẫu Acceptance Giám sát 50 resource chưa đủ bằng chứng; đo lại đúng current pass 2 đạt 130, không tuyên bố tối ưu giả 130→50.
+- [x] Giữ bằng chứng giảm GET R16/R17/RPT-09; đóng riêng lỗi công cụ screenshot R17 khi đã có ảnh.
+- [ ] Mốc dữ liệu chính hiển thị / First Business Data / Functional Ready / Full Ready: hai log không ghi, không thể suy ra.
+- [ ] Full role/action/fixture, media/export/upload/storage, thu hồi quyền và các kích thước/trạng thái chưa kiểm: chưa PASS.
+
+Files đọc: AGENTS.md, Implementation Plan V2 R16–R20, báo cáo/CSV cũ, hai runner/log cũ, Vite config, caller/state của Dashboard, FastTrack, Proposals, Acceptance, Offline, CreateSurvey, RPT-09 và shell. Files sửa: công cụ benchmark/phân tích và báo cáo/evidence; không đổi source sản phẩm, API, permission hay luồng ghi. Chi tiết và tiêu chí phân loại trong `ROADGUARD-R20-FINDINGS.md`; bảng từng màn ở `ROADGUARD-R20-NAVIGATION.md`.
+
+NEXT=R19_NARROW_LAYOUT_AND_R20_BUSINESS_READY. Sửa tràn ngang đã tái hiện với nguyên menu/nghiệp vụ; bổ sung mốc dữ liệu chính có căn cứ source và điều tra hai nhóm Giám sát còn thiếu. Ca ghi/ZIP/upload còn phụ thuộc fixture được phép. Không merge `hoang` trước khi Hoàng duyệt.

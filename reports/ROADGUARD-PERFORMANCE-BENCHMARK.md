@@ -148,3 +148,11 @@ Chrome PM trên Ubuntu production 4208 và 4210. Mỗi bản có năm lượt v�
 ## R16 — Lưu trữ hồ sơ
 
 Chrome dùng production Ubuntu 4210 và 4211, năm lượt mỗi vai trò ở mỗi bản. Mốc đo là các hồ sơ và hạn bảo hành đã hiện trong danh sách. PM thấy ba hồ sơ ở cả hai bản, trung vị 3.388 → 3.675 ms và GET 7 → 5–6. GET danh mục loại khiếm khuyết giảm từ một xuống 0 trên tab mặc định. Giám sát thấy bảy hồ sơ, trung vị 4.473 → 4.218 ms với 10 GET mỗi lượt. Các mẫu này chứng minh lượt GET danh mục được chuyển sang tab tương ứng. Độ trễ vẫn dao động. [Mẫu PM](ROADGUARD-RETENTION-SAMPLES.csv), [mẫu Giám sát](ROADGUARD-SUP-RETENTION-SAMPLES.csv).
+
+## R20 — ghép log và đo bổ sung
+
+[Bảng 40 màn/vai trò](ROADGUARD-R20-NAVIGATION.md), [CSV 76 cặp có dòng nguồn](ROADGUARD-R20-PAIRS.csv), [phân tích và giới hạn](ROADGUARD-R20-FINDINGS.md). Giữ 246 dòng raw; 38/40 nhóm đủ hai cặp điều hướng không có lỗi được ghi nhận. 25 nhóm có trung vị API-end thấp hơn, 13 cao hơn; không suy thành thời gian dữ liệu chính hiển thị hoặc PASS. Sup Projects có 404, Sup Proposals timeout nên chưa có cặp đủ điều kiện. Build hiện tại 4214 khớp byte với build mới từ b9b6f00; loại current 4212 cũ.
+
+RPT-09 PM giảm 10→6 qua hai cặp R20, bổ trợ kết quả năm cặp theo bàn giao phiên trước; không dựng thêm mẫu chưa có raw. R16/R17 dùng lại CSV đã có. Chỉ đo lại ca thiếu, lỗi công cụ hoặc mẫu Acceptance 50 resource bất thường (đo lại đạt 130). Các lượt truy nguyên riêng cho Dashboard/AI inbox/Audit được giữ ngoài bảng chính: có request bị hủy sau 15 giây, chưa xác định được nguyên nhân Backend/network/client, không sửa dịch vụ theo phỏng đoán.
+
+TTFB, request-start delay, transfer bytes, CLS, long tasks và heap snapshot có trong checkpoint JSON theo từng nhóm; không coi request-start delay là toàn bộ Queueing/Stalled, bytes là bundle size hay snapshot là peak heap. Cold/F5/warm, business-ready và render commit chưa đủ bằng chứng.

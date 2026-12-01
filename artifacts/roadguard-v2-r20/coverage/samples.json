@@ -1,0 +1,114 @@
+[
+  {
+    "role": "pm",
+    "route": "risk-analytics",
+    "ready": true,
+    "canvas": true,
+    "feed": 0,
+    "alerts": 0,
+    "unavailableValidation": false,
+    "api": 1,
+    "layouts": [
+      {
+        "viewport": 1920,
+        "pageWidth": 1920,
+        "overflow": false
+      },
+      {
+        "viewport": 1366,
+        "pageWidth": 1366,
+        "overflow": false
+      },
+      {
+        "viewport": 390,
+        "pageWidth": 523,
+        "overflow": true
+      }
+    ],
+    "httpErrors": []
+  },
+  {
+    "role": "pm",
+    "route": "rpt-09",
+    "ready": true,
+    "canvas": false,
+    "feed": 0,
+    "alerts": 0,
+    "unavailableValidation": true,
+    "api": 3,
+    "layouts": [
+      {
+        "viewport": 1920,
+        "pageWidth": 1920,
+        "overflow": false
+      },
+      {
+        "viewport": 1366,
+        "pageWidth": 1366,
+        "overflow": false
+      },
+      {
+        "viewport": 390,
+        "pageWidth": 458,
+        "overflow": true
+      }
+    ],
+    "httpErrors": []
+  },
+  {
+    "role": "sup",
+    "route": "reports",
+    "ready": true,
+    "canvas": true,
+    "feed": 0,
+    "alerts": 0,
+    "unavailableValidation": false,
+    "api": 2,
+    "layouts": [
+      {
+        "viewport": 1920,
+        "pageWidth": 1920,
+        "overflow": false
+      },
+      {
+        "viewport": 1366,
+        "pageWidth": 1366,
+        "overflow": false
+      },
+      {
+        "viewport": 390,
+        "pageWidth": 523,
+        "overflow": true
+      }
+    ],
+    "httpErrors": []
+  },
+  {
+    "role": "sup",
+    "route": "rpt-09",
+    "ready": true,
+    "canvas": false,
+    "feed": 0,
+    "alerts": 0,
+    "unavailableValidation": true,
+    "api": 3,
+    "layouts": [
+      {
+        "viewport": 1920,
+        "pageWidth": 1920,
+        "overflow": false
+      },
+      {
+        "viewport": 1366,
+        "pageWidth": 1366,
+        "overflow": false
+      },
+      {
+        "viewport": 390,
+        "pageWidth": 469,
+        "overflow": true
+      }
+    ],
+    "httpErrors": []
+  }
+]
