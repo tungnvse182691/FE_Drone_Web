@@ -37,7 +37,7 @@ export const handoverUploadService = {
     const st = useAuthStore.getState(), epoch = st.authEpoch, actor = st.user?.id
     const active = () => { const n = useAuthStore.getState(); if (n.authEpoch !== epoch || n.user?.id !== actor) throw new Error('Phiên đã thay đổi; hủy tải biên bản.') }
     onStep?.('Đang tính SHA-256…')
-    const bytes = await file.arrayBuffer()
+    const bytes = new Uint8Array(await file.arrayBuffer())
     const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (v) => v.toString(16).padStart(2, '0')).join('')
     active()
     const storageKey = 'rg_handover_upload:' + JSON.stringify([actor, scope?.projectId ?? null, sha, file.name, file.size])
@@ -86,7 +86,7 @@ export const handoverUploadService = {
           }, active)
           let response: Response
           try {
-            response = await fetch(url, { method: 'PUT', credentials: 'omit', body: bytes.slice((part - 1) * session.partSizeBytes, part * session.partSizeBytes) })
+            response = await fetch(url, { method: 'PUT', credentials: 'omit', body: bytes.subarray((part - 1) * session.partSizeBytes, part * session.partSizeBytes) })
           } catch {
             active()
             throw new Error('Không kết nối được kho lưu trữ. Chọn lại cùng biên bản để tiếp tục.')
