@@ -73,3 +73,13 @@
 Đo xen kẽ bằng Chrome trên các bản production Ubuntu, cùng tài khoản và dự án theo từng vai trò. R17 dùng cổng 4186 và 4187. R18 dùng 4187 và 4188. Revision Backend 610d9f5 theo bàn giao, chưa có header xác minh revision runtime cho lần đo này. Phép đo dùng điều hướng tài liệu, cache trình duyệt theo mặc định, chưa tách cold/F5/warm. R17 giữ 9 GET ở hai vai trò. R18 có 18 GET ở PM và 14 GET ở Giám sát trong mẫu hoàn tất. Hai mẫu R18 sau sửa không quan sát được mốc trong cửa sổ đo và vẫn nằm trong CSV. Chưa đo hiệu năng ghi, export, heap hoặc CLS trong nhóm này.
 
 Dữ liệu gốc trong ROADGUARD-R17-SAMPLES.csv và ROADGUARD-R18-SAMPLES.csv. Nhãn PASS_NO_PERF_CHANGE từng ghi ở R04/R05 được rút lại cho đến khi đo đối chứng runtime.
+
+## R02 / R19 / R20 continuation
+
+| Nhóm | Vai trò | Mẫu | Kết quả trước | Kết quả sau | Kết luận |
+| --- | --- | ---: | --- | --- | --- |
+| R02 survey list/calendar | PM | 5 + 5 | 3.326–3.941 ms đến dữ liệu chính trên preview cũ | 3.326–3.743 ms trên preview mới | Không dùng làm cải thiện hiệu năng vì bản build/server và cache không tách được hoàn toàn. Functional Ready đạt 5/5, 9 GET, 0 lỗi. |
+| R02 survey list/calendar | Giám sát | 5 + 5 | 4.387–6.198 ms | 4.432–5.045 ms | Không dùng làm cải thiện hiệu năng. Functional Ready đạt 5/5, 15 GET, 0 lỗi. |
+| R19 PM dashboard project scope | PM | 3 + 3 | 3 `/projects` GET, 4 nhóm endpoint trùng | 2 `/projects` GET, 2–3 nhóm endpoint trùng | Có giảm request catalog trực tiếp. Chưa khẳng định tổng dashboard tối ưu vì các panel độc lập vẫn đọc dữ liệu theo dự án. |
+
+R02 đo trên preview production Ubuntu `4188`/`4190`, R19 đo `4188`/`4191`, cùng phiên Web và Backend đã cấu hình. Các mốc `ms` là `responseEnd` của nhóm GET sau cửa sổ chờ, không phải TTFB hay thời gian render. Không có thao tác ghi. R20 route smoke 28/28 không thay thế full benchmark.
