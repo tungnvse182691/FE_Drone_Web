@@ -493,28 +493,32 @@ export const acceptanceService = {
       }
     }
     const projectIds = wanted ? [wanted] : [...projectNames.keys()]
-    const lists = await mapConcurrent(projectIds, 3, async (projectId) => {
-        const pk = await apiClient.get<any>(`/projects/${projectId}/repair-packages`)
-        assertCurrent?.()
-        const out: AcceptancePackage[] = []
-        for (const pkg of pk.data?.items || []) {
-          if (filter?.packageId && String(pkg.id).toLowerCase() !== filter.packageId) continue
-          const itemsRes = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${pkg.id}/items`)
-          assertCurrent?.()
-          const items: any[] = itemsRes.data?.items || []
-          if (!items.some((it) => ACCEPTANCE_STATES.includes(it.state || ''))) continue
-          const cores = new Map<string, ItemCore>()
-          // Chỉ hạng mục Submitted cần đọc task để phân biệt "chờ PM đánh giá" và "cần bổ sung".
-          await Promise.all(items.filter((it) => it.state === 'Submitted').map(async (it) => { cores.set(it.id, await readItemCore(projectId, pkg.id, it, true)) }))
-          assertCurrent?.()
-          if (!assertCurrent) for (const it of items) itemMeta.set(it.id, { projectId, packageId: pkg.id })
-          const built = buildPackage(pkg, projectId, projectNames.get(projectId) || projectId, items, cores)
-          if (built) out.push(built)
-        }
-        return out
+    const projectPackages = await mapConcurrent(projectIds, 3, async projectId => {
+      assertCurrent?.()
+      const { data } = await apiClient.get<any>(`/projects/${projectId}/repair-packages`)
+      assertCurrent?.()
+      const items: any[] = data?.items || []
+      return items
+        .filter(pkg => !filter?.packageId || String(pkg.id).toLowerCase() === filter.packageId)
+        .map(pkg => ({ projectId, pkg }))
+    })
+    const reads = await mapConcurrent(projectPackages.flat(), 3, async ({ projectId, pkg }) => {
+      assertCurrent?.()
+      const itemsRes = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${pkg.id}/items`)
+      assertCurrent?.()
+      const items: any[] = itemsRes.data?.items || []
+      if (!items.some(it => ACCEPTANCE_STATES.includes(it.state || ''))) return null
+      const cores = new Map<string, ItemCore>()
+      // Chỉ hạng mục Submitted cần đối chiếu bước chờ đánh giá hoặc bổ sung.
+      await Promise.all(items.filter(it => it.state === 'Submitted').map(async it => {
+        cores.set(it.id, await readItemCore(projectId, pkg.id, it, true))
+      }))
+      assertCurrent?.()
+      if (!assertCurrent) for (const it of items) itemMeta.set(it.id, { projectId, packageId: pkg.id })
+      return buildPackage(pkg, projectId, projectNames.get(projectId) || projectId, items, cores)
     })
     assertCurrent?.()
-    const packages = lists.flat()
+    const packages = reads.filter((pkg): pkg is AcceptancePackage => pkg !== null)
     if (!assertCurrent && !filter?.packageId) inMemoryPackages = packages
 
     let result = JSON.parse(JSON.stringify(packages)) as AcceptancePackage[]
