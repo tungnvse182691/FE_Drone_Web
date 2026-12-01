@@ -59,9 +59,9 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
     enabled: !!picked && !!work && !!version && !!attempt, retry: false })
   const facts = candidate.isSuccess ? candidate.data : undefined
 
-  return <>
-    <PanelShell icon="video_library" title="Nguồn phát hiện AI" subtitle="Duyệt theo bộ dữ liệu khảo sát và lượt xử lý." className="!p-5 !rounded-[16px]">
-      <div className="grid gap-4 lg:grid-cols-3">
+  return <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(220px,280px)_minmax(0,1fr)]">
+    <PanelShell icon="video_library" title="Nguồn phát hiện AI" className="min-w-0 !p-4 lg:sticky lg:top-24">
+      <div className="grid min-w-0 gap-3">
         <Field label="Bộ dữ liệu khảo sát">
           <select aria-label="Bộ dữ liệu khảo sát" className="rg-field w-full" value={datasetId}
             onChange={e => { setDatasetId(e.target.value); setWorkId(''); setDetectionId('') }}>
@@ -87,6 +87,11 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
           </select>
         </Field>}
       </div>
+      {job.isSuccess && <div className="flex flex-wrap items-center gap-2 border-t border-brand-border pt-3">
+        <Pill tone="info">AI thực (REAL)</Pill><Pill>{jobState(job.data.status)}</Pill>
+        {job.data.attemptNumber != null && <span className="text-xs text-slate-600">Lần xử lý {job.data.attemptNumber}</span>}
+        {job.data.status.toUpperCase() === 'FAILED' && work?.errorCode && <Feedback error={work.errorCode} />}
+      </div>}
       {[datasets, works, job, detections, candidate].some(query => query.isLoading) && <Loading>Đang đọc dữ liệu AI…</Loading>}
       {datasets.error && <Feedback error={aiApiErrorText(datasets.error, 'Không tải được bộ dữ liệu')} />}
       {works.error && <Feedback error={aiApiErrorText(works.error, 'Không tải được nguồn AI thực')} />}
@@ -96,25 +101,24 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
       {datasets.isSuccess && !datasets.data.length && <Empty>Dự án chưa có bộ dữ liệu khảo sát trong CSDL.</Empty>}
       {works.isSuccess && !works.data.rows.length && <Empty>Bộ dữ liệu chưa có lượt xử lý AI thực.</Empty>}
       {detections.isSuccess && !detections.data.rows.length && <Empty>Lượt xử lý chưa có phát hiện trong CSDL.</Empty>}
-      {job.isSuccess && <div className="flex flex-wrap items-center gap-2">
-        <Pill tone="info">AI thực (REAL)</Pill><Pill>{jobState(job.data.status)}</Pill>
-        {job.data.attemptNumber != null && <span className="text-xs text-slate-600">Lần xử lý {job.data.attemptNumber}</span>}
-        {job.data.status.toUpperCase() === 'FAILED' && work?.errorCode && <Feedback error={work.errorCode} />}
-      </div>}
-      {facts && <div className="grid gap-4 md:grid-cols-2">
-        {facts.frameFileId ? <CandidateFrame key={facts.frameFileId} fileId={facts.frameFileId} /> : <Empty>Phát hiện chưa có khung hình.</Empty>}
-        <KV items={[
-          { k: 'Loại phát hiện', v: defectTypeLabel(facts.typeCode, names) },
-          { k: 'Độ tin cậy của phát hiện', v: Number.isFinite(facts.confidence) ? `${(facts.confidence * 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%` : 'Chưa có dữ liệu' },
-          { k: 'Thời điểm trên video', v: Number.isFinite(facts.timestampMs) ? `${facts.timestampMs.toLocaleString('vi-VN')} ms` : 'Chưa có dữ liệu' },
-        ]} />
-      </div>}
     </PanelShell>
-    {isPM && <>
-      <TrainingLabelsPanel projectId={projectId} researchCandidate={facts ?? null} names={names} />
-      <TrainingExportPanel projectId={projectId} epoch={epoch} />
-    </>}
-  </>
+    <div className="min-w-0 space-y-4">
+      {facts && <PanelShell icon="image" title="Khung hình và thông tin phát hiện" className="min-w-0 !p-4">
+        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(200px,2fr)]">
+          {facts.frameFileId ? <CandidateFrame key={facts.frameFileId} fileId={facts.frameFileId} /> : <Empty>Phát hiện chưa có khung hình.</Empty>}
+          <KV items={[
+            { k: 'Loại phát hiện', v: defectTypeLabel(facts.typeCode, names) },
+            { k: 'Độ tin cậy của phát hiện', v: Number.isFinite(facts.confidence) ? `${(facts.confidence * 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%` : 'Chưa có dữ liệu' },
+            { k: 'Thời điểm trên video', v: Number.isFinite(facts.timestampMs) ? `${facts.timestampMs.toLocaleString('vi-VN')} ms` : 'Chưa có dữ liệu' },
+          ]} />
+        </div>
+      </PanelShell>}
+      {isPM && <>
+        <TrainingLabelsPanel projectId={projectId} researchCandidate={facts ?? null} names={names} />
+        <TrainingExportPanel projectId={projectId} epoch={epoch} />
+      </>}
+    </div>
+  </div>
 }
 
 export function ResearchWorkspace() {
@@ -128,19 +132,17 @@ export function ResearchWorkspace() {
     ? projects.data.find(project => project.projectId === selection)?.projectId ?? projects.data[0]?.projectId
     : undefined
 
-  return <div className="space-y-6 max-w-7xl mx-auto pb-16 text-[#1E293B]">
-    <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+  return <div className="mx-auto min-w-0 max-w-screen-2xl space-y-4 pb-16 text-brand-dark">
+    <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-brand-border bg-white p-4">
       <div>
         <p className="text-xs text-slate-500 mb-1">Báo cáo &amp; Hồ sơ</p>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2 font-sansation">
+        <h1 className="text-2xl font-bold tracking-tight">
           {isPM ? 'Thực nghiệm AI' : 'Kiểm định mô hình'}
-          <span aria-hidden="true" className="material-symbols-outlined text-[22px] text-brand-gold">science</span>
         </h1>
       </div>
-      <label className="flex items-center gap-2 bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs shadow-2xs">
-        <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-brand-gold">folder_open</span>
+      <label className="flex min-w-0 max-w-full items-center gap-2 text-xs">
         Dự án
-        <select className="bg-transparent font-bold text-slate-900 text-xs" value={projectId ?? ''} onChange={e => setSelection(e.target.value)}>
+        <select className="rg-field min-w-0 truncate" value={projectId ?? ''} onChange={e => setSelection(e.target.value)}>
           {!projectId && <option value="">Chọn dự án</option>}
           {projects.data?.map(project => <option key={project.projectId} value={project.projectId}>{project.name}</option>)}
         </select>
