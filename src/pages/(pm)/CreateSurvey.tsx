@@ -312,14 +312,21 @@ export const CreateSurvey: React.FC = () => {
       {skippedRoutes.length>0&&<p role="status" className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Một số tuyến chưa có đủ dữ liệu hình học để lập kế hoạch.</p>}
       {pendingCommand?.phase==='DONE'&&<button type="button" onClick={()=>{surveyCreateCommands.newRequest(pendingCommand!.projectId);setCommandReload(n=>n+1);setVerified(null);setShowResult(false);setDate('');setDueAt('');setSurveyType('');setPilotId('');setTargetBand('');setStartKm('');setEndKm('')}} className="text-xs underline">Tạo yêu cầu mới</button>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* 2. Form Cột Trái (7 cols) */}
-        <div className="lg:col-span-7">
+      <div className="min-w-0">
           <CreateSurveyForm
             projects={routes}
             projectId={projectId}
             onProjectChange={handleProjectChange}
             currentProject={currentProject}
+            corridorMap={<FlightCorridorMap
+              targetBand={targetBand}
+              currentProject={currentProject}
+              fullRouteCoords={fullRouteCoords}
+              surveySegmentCoords={surveySegmentCoords}
+              sKm={sKm}
+              eKm={eKm}
+              flightDistanceKm={flightDistanceKm}
+            />}
             startKm={startKm}
             setStartKm={setStartKm}
             endKm={endKm}
@@ -411,20 +418,6 @@ export const CreateSurvey: React.FC = () => {
             </label>
           </section>}
           {showResult&&verifiedResult&&<section aria-label="Kết quả kế hoạch và nhiệm vụ" className="mt-4 rounded-xl border border-[#E2E5E9] bg-white p-4 space-y-2 text-xs break-words"><h2 className="font-bold">Kế hoạch và nhiệm vụ đã tạo</h2><p>Kế hoạch: {surveyStatusLabel(verifiedResult.plan.status)}</p><p>Nhiệm vụ: {surveyStatusLabel(verifiedResult.task.status)}</p><p>Người điều khiển: {pilots.find(p=>p.id===verifiedResult.task.operatorId)?.name || 'Chưa có thông tin tên'}</p><div className="flex flex-wrap gap-3"><button type="button" className="underline" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(verifiedResult.plan.id)}&surveyRecordKind=PLAN`)}>Chi tiết kế hoạch</button><button type="button" className="underline" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(verifiedResult.task.id)}&surveyRecordKind=TASK`)}>Chi tiết nhiệm vụ</button></div></section>}
-        </div>
-
-        {/* 3. Bản Đồ Cột Phải (5 cols) */}
-        <div className="lg:col-span-5 space-y-4">
-          <FlightCorridorMap
-            targetBand={targetBand}
-            currentProject={currentProject}
-            fullRouteCoords={fullRouteCoords}
-            surveySegmentCoords={surveySegmentCoords}
-            sKm={sKm}
-            eKm={eKm}
-            flightDistanceKm={flightDistanceKm}
-          />
-        </div>
       </div>
     </div>
   )

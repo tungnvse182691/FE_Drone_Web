@@ -34,6 +34,7 @@ interface CreateSurveyFormProps {
   scheduleField?: string
   scheduleFieldError?: string | null
   scheduleControls?: React.ReactNode
+  corridorMap: React.ReactNode
   usesSelectedWarranty?: boolean
   date: string
   setDate: (val: string) => void
@@ -70,7 +71,7 @@ interface CreateSurveyFormProps {
 }
 
 export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
-  scheduleField, scheduleFieldError, scheduleControls, usesSelectedWarranty,
+  scheduleField, scheduleFieldError, scheduleControls, corridorMap, usesSelectedWarranty,
   dueAt='',setDueAt,commandBusy=false,recoveryLabel,resultVerified=false,onViewResult,scopeError='',
   scopeSummary = '', targetBand = '', onTargetBandChange, commandBlockedReason = '', operatorError = '', operatorLoading = false, onRetryOperators,
   projects,
@@ -118,13 +119,11 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
   const dueWarrantyErr = usesSelectedWarranty ? '' : warrantyDueError(warranty, dueAt, 'Hạn hoàn thành nhiệm vụ')
   return (
     <form onSubmit={onSubmit} className="space-y-5 font-body">
-      {/* THẺ 1: HÀNH LANG & TUYẾN ĐƯỜNG KHẢO SÁT (#1E40AF Blue) */}
-      <fieldset disabled={commandBusy || !!recoveryLabel} className="relative bg-white border border-[#E2E5E9] rounded-[20px] p-5 shadow-2xs flex flex-col gap-4 z-30 min-w-0">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1E40AF] to-blue-200 rounded-t-[20px]" />
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <fieldset disabled={commandBusy || !!recoveryLabel} className="relative z-30 flex min-w-0 flex-col gap-4 rounded-xl border border-brand-border bg-white p-4">
         <div className="flex items-center gap-2 pb-2 border-b border-[#EDEFF2]">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#1E40AF] ring-4 ring-[#1E40AF]/20" />
           <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-            1. Hành lang &amp; Tuyến đường khảo sát
+            Phạm vi khảo sát
           </h2>
         </div>
 
@@ -141,7 +140,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
             className="w-full flex items-center justify-between px-3.5 py-2.5 text-sm bg-white border border-[#E2E5E9] rounded-[10px] hover:border-[#C9A227] focus:outline-none focus:ring-1 focus:ring-[#C9A227] transition-all cursor-pointer text-left shadow-2xs"
           >
             <div className="flex items-center gap-2 truncate">
-              <Icon name="route" size={18} className="text-[#1E40AF] shrink-0" />
+              <Icon name="route" size={18} className="shrink-0 text-[#A94109]" />
               <span className="font-semibold text-[#1A1D20] truncate">
                 [{currentProject.code}] {currentProject.name}
               </span>
@@ -215,7 +214,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
 
         {scopeError && <p role="alert" className="text-xs text-rose-700">{scopeError}</p>}
         {/* 1.2 LÝ TRÌNH BẮT ĐẦU & KẾT THÚC */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-semibold text-[#2D3748] uppercase tracking-wider mb-1.5">
               Lý Trình Bắt Đầu (Km)
@@ -231,18 +230,17 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           </div>
         </div>
       </fieldset>
+      <aside aria-label="Bản đồ phạm vi khảo sát" className="min-w-0">{corridorMap}</aside>
+      </div>
 
-      {/* THẺ 2: KẾ HOẠCH BAY & PHI CÔNG THIẾT BỊ BAY (#047857 Emerald) */}
-      <div className="relative bg-white border border-[#E2E5E9] rounded-[20px] p-5 shadow-2xs overflow-hidden flex flex-col gap-4">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#047857] to-emerald-200" />
+      <section className="flex flex-col gap-4 rounded-xl border border-brand-border bg-white p-4">
         <div className="flex items-center gap-2 pb-2 border-b border-[#EDEFF2]">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#047857] ring-4 ring-[#047857]/20" />
           <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-            2. Lập lịch &amp; Chỉ định phi công thiết bị bay
+            Lịch bay và phân công
           </h2>
         </div>
 
-        <fieldset disabled={commandBusy || !!recoveryLabel} className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start border-0 p-0 m-0 min-w-0">
+        <fieldset disabled={commandBusy || !!recoveryLabel} className="m-0 grid min-w-0 items-start gap-4 border-0 p-0 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <label className="block text-xs font-semibold text-[#2D3748] uppercase tracking-wider mb-1.5 break-words">
               Loại Hình Khảo Sát
@@ -318,7 +316,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           {scheduleControls}
           <label className="block min-w-0 text-xs font-semibold text-slate-700 sm:col-span-3">Hạn hoàn thành nhiệm vụ (tùy chọn)<input type="datetime-local" aria-label="Hạn hoàn thành nhiệm vụ" value={dueAt} aria-invalid={scheduleField === 'dueAt'} aria-describedby={scheduleField === 'dueAt' ? 'survey-create-due-error' : undefined} max={usesSelectedWarranty ? undefined : warrantyMaxDateTime(warranty)} onChange={e=>setDueAt?.(e.target.value)} className="mt-1 w-full h-10 px-3 border border-[#E2E5E9] rounded-[10px]" />{(warranty.status === 'loading' || warranty.status === 'unknown') && <span className="block mt-1 text-[11px] font-normal text-slate-500">{warrantyHint({ ...warranty, note: undefined })}</span>}{scheduleField === 'dueAt' && <span role="alert" className="block text-rose-700" id="survey-create-due-error">{scheduleFieldError}</span>}{dueWarrantyErr&&<span role="alert" data-testid="survey-due-warranty-error" className="block mt-1 text-[11px] font-normal text-rose-700">{dueWarrantyErr}</span>}</label>
         </fieldset>
-      </div>
+      </section>
 
       <div className="space-y-3">
         {!recoveryLabel && conflictReason && <p role="alert" className="text-xs text-rose-700">{conflictReason}</p>}
