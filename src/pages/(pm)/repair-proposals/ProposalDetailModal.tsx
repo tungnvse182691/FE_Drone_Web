@@ -68,7 +68,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-      <div className="w-full max-w-4xl max-h-[92vh] bg-white rounded-2xl shadow-2xl border border-brand-border flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div role="dialog" aria-modal="true" aria-labelledby="repair-package-detail-title" className="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-brand-border bg-white shadow-2xl">
         {(error||journalError)&&<p role="alert" className="p-3 text-xs text-rose-700">{error||journalError}</p>}{message&&<p role="status" className="p-3 text-xs text-emerald-800">{message}</p>}
         {/* Header chi tiết */}
         <div className="p-5 bg-slate-50 border-b border-slate-200 flex items-start justify-between gap-4">
@@ -90,7 +90,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                   {items.length?[...new Set(items.map(i=>`${proposalModeLabel(i.mode)}: ${proposalStateLabel(i.state)}`))].join(' · '):proposalStatusLabel(selectedPackageForDetail.status_label)}
                 </span>
               </div>
-              <h3 className="text-base font-bold text-brand-dark mt-1">
+              <h3 id="repair-package-detail-title" className="text-base font-bold text-brand-dark mt-1">
                 {selectedPackageForDetail.title}
               </h3>
               <div className="flex items-center gap-3 text-xs text-slate-500 mt-0.5 flex-wrap">
@@ -102,6 +102,8 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
           </div>
 
           <button
+            type="button"
+            aria-label="Đóng chi tiết gói sửa chữa"
             onClick={() => setSelectedPackageForDetail(null)}
             className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
           >
@@ -109,8 +111,9 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
           </button>
         </div>
 
-        {/* Body: toàn bộ hồ sơ và thao tác xếp theo chiều dọc, cuộn trong khung */}
-        <div className="p-5 overflow-y-auto space-y-4 text-xs min-h-0">
+        <div className="min-h-0 overflow-y-auto p-4 text-xs sm:p-5">
+          <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <section aria-label="Hồ sơ và hạng mục sửa chữa" className="min-w-0 space-y-4">
           <div className={`grid grid-cols-1 gap-3 ${selectedPackageForDetail.date_range ? 'md:grid-cols-2' : ''}`}>
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
               <span className="text-[11px] text-slate-500 font-medium block">Số lượng khiếm khuyết</span>
@@ -179,7 +182,8 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Khối thao tác theo vai trò — xếp dọc, đầy đủ chiều rộng */}
+          </section>
+          <aside aria-label="Xử lý hồ sơ và tài liệu" className="min-w-0 space-y-4">
           {isSupervisor && items.some(i=>i.mode==='Normal') && (
             <div className="rg-subcard space-y-2 text-xs">
               <h4 className="font-bold text-sm text-brand-dark flex items-center gap-1.5"><Icon name="fact_check" size={16} className="text-emerald-700"/>Phê duyệt hạng mục thông thường</h4>
@@ -201,6 +205,8 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
               {items.filter(i=>i.mode==='FastTrack').map((item)=><button key={item.id} type="button" onClick={()=>navigate(`${isSupervisor?'/sup':'/pm'}/fast-track?${new URLSearchParams({projectId:selectedPackageForDetail.route_id,defectId:selectedPackageForDetail.defect_id||'',itemId:item.id,open:'prepare'})}`)} className="rg-btn text-xs font-semibold text-[#8C6D1F]">{isPM?'Điều phối xử lý nhanh có điều kiện':'Đọc độ phủ & điều phối xử lý nhanh'} · Hạng mục {items.findIndex(row => row.id === item.id) + 1}</button>)}
             </div>
           )}
+          </aside>
+          </div>
         </div>
 
         {/* Footer */}
