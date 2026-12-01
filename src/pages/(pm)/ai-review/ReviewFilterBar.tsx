@@ -49,7 +49,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
   return (
     <div className="bg-white rounded-xl border border-brand-border shadow-2xs p-4 space-y-3.5">
       {/* 1. Horizontal Status Tabs (Spec: bo tròn 999px, padding 10px 18px, viền #E2E5E9, tab active nền đen #1A1D20 chữ trắng) */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 xl:grid xl:items-stretch">
         <button
           onClick={() => setActiveTab('ALL')}
           type="button"
@@ -116,7 +116,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
       </div>
 
       {/* 2. Filter Selectors Grid */}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 ${citizenOnly ? 'md:grid-cols-4' : 'md:grid-cols-5'} gap-3 pt-1 border-t border-slate-100`}>
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${citizenOnly ? 'md:grid-cols-4' : 'md:grid-cols-5'} gap-3 pt-3 border-t border-brand-border xl:grid-cols-1`}>
         {/* Cột 1: Nguồn tiếp nhận */}
         {!citizenOnly && <div className="flex flex-col">
           <label className="text-[11px] font-semibold text-slate-500 mb-1">Nguồn tiếp nhận</label>

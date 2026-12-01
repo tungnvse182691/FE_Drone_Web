@@ -76,62 +76,66 @@ export const AIReviewInbox: React.FC = () => {
         showToast={showToast}
       />
 
-      {/* 2. Quick Filter Tabs & Search Controls */}
-      <ReviewFilterBar
-        citizenOnly={state.intake.isProjectManager}
-        cases={cases}
-        projectsList={activeProjects}
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        pendingCount={pendingCount}
-        mergedCount={mergedCount}
-        surveyCount={surveyCount}
-        criticalCount={criticalCount}
-        sourceFilter={sourceFilter}
-        setSourceFilter={setSourceFilter}
-        lineTypeFilter={lineTypeFilter}
-        setLineTypeFilter={setLineTypeFilter}
-        projectFilter={projectFilter}
-        setProjectFilter={setProjectFilter}
-        priorityFilter={priorityFilter}
-        setPriorityFilter={setPriorityFilter}
-        setSearchQuery={setSearchQuery}
-        showToast={showToast}
-      />
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[16rem_minmax(0,1fr)]">
+        <aside aria-label="Bộ lọc hồ sơ" className="min-w-0">
+          <ReviewFilterBar
+            citizenOnly={state.intake.isProjectManager}
+            cases={cases}
+            projectsList={activeProjects}
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            pendingCount={pendingCount}
+            mergedCount={mergedCount}
+            surveyCount={surveyCount}
+            criticalCount={criticalCount}
+            sourceFilter={sourceFilter}
+            setSourceFilter={setSourceFilter}
+            lineTypeFilter={lineTypeFilter}
+            setLineTypeFilter={setLineTypeFilter}
+            projectFilter={projectFilter}
+            setProjectFilter={setProjectFilter}
+            priorityFilter={priorityFilter}
+            setPriorityFilter={setPriorityFilter}
+            setSearchQuery={setSearchQuery}
+            showToast={showToast}
+          />
+        </aside>
+        <section aria-label="Danh sách hồ sơ tiếp nhận" className="min-w-0">
+          {state.isLoading && <p role="status" className="text-sm text-slate-500">Đang tải hồ sơ...</p>}
+          {state.loadError && <div role="alert" className="text-sm text-rose-700">{state.loadError} <button type="button" onClick={state.retryLoad} className="underline">Thử lại</button></div>}
 
-      {state.isLoading && <p role="status" className="text-sm text-slate-500">Đang tải hồ sơ...</p>}
-      {state.loadError && <div role="alert" className="text-sm text-rose-700">{state.loadError} <button type="button" onClick={state.retryLoad} className="underline">Thử lại</button></div>}
-
-      {/* 3. Master list and selected source summary */}
-      {(!state.isLoading && !state.loadError || cases.length > 0) && <div className="w-full">
-        <ReviewCasesTable
-          viewSourceMode={viewSourceMode}
-          cases={cases}
-          filteredCases={filteredCases}
-          selectedCase={selectedCase}
-          isSupervisor={isSupervisor}
-          onSelectCase={handleSelectCase}
-          selectedReportIds={selectedReportIds}
-          onToggleSelectReport={handleToggleSelectReport}
-          onSelectAllReports={handleSelectAllReports}
-          collapseMergedRows={collapseMergedRows}
-          setCollapseMergedRows={setCollapseMergedRows}
-          expandedMasterIds={expandedMasterIds}
-          onToggleExpandMaster={handleToggleExpandMaster}
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          onOpenTriageProject={handleOpenTriageProject}
-          onOpenLinkReportsModal={handleOpenLinkReportsModal}
-          onUnlinkReport={handleUnlinkReport}
-          onOpenMergeModal={(c) => {
-            handleSelectCase(c)
-            setIsMergeModalOpen(true)
-          }}
-          onClearSelectedReports={() => setSelectedReportIds([])}
-          onBulkVerify={handleBulkVerify}
-          onBulkNeedSurvey={handleBulkNeedSurvey}
-        />
-      </div>}
+          {/* 3. Master list and selected source summary */}
+          {(!state.isLoading && !state.loadError || cases.length > 0) && <div className="w-full">
+            <ReviewCasesTable
+              viewSourceMode={viewSourceMode}
+              cases={cases}
+              filteredCases={filteredCases}
+              selectedCase={selectedCase}
+              isSupervisor={isSupervisor}
+              onSelectCase={handleSelectCase}
+              selectedReportIds={selectedReportIds}
+              onToggleSelectReport={handleToggleSelectReport}
+              onSelectAllReports={handleSelectAllReports}
+              collapseMergedRows={collapseMergedRows}
+              setCollapseMergedRows={setCollapseMergedRows}
+              expandedMasterIds={expandedMasterIds}
+              onToggleExpandMaster={handleToggleExpandMaster}
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              onOpenTriageProject={handleOpenTriageProject}
+              onOpenLinkReportsModal={handleOpenLinkReportsModal}
+              onUnlinkReport={handleUnlinkReport}
+              onOpenMergeModal={(c) => {
+                handleSelectCase(c)
+                setIsMergeModalOpen(true)
+              }}
+              onClearSelectedReports={() => setSelectedReportIds([])}
+              onBulkVerify={handleBulkVerify}
+              onBulkNeedSurvey={handleBulkNeedSurvey}
+            />
+          </div>}
+        </section>
+      </div>
 
       {/* 4. MODAL HỒ SƠ THẨM ĐỊNH */}
       <ReviewDetailModal
