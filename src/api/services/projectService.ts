@@ -272,7 +272,10 @@ export const projectService = {
     return request
   },
   async fetchProjectsUncached(projectKey?: string): Promise<HubProject[]> {
-    const epoch = useAuthStore.getState().authEpoch
+    const scope = projectSession()
+    const assertCurrent = () => {
+      if (projectSession() !== scope) throw new Error('Phiên đã thay đổi; bỏ danh sách dự án cũ.')
+    }
     {
       try {
         console.log('🚀 [CANDIDATE3 BE] Gọi GET /api/v1/projects...')
@@ -297,12 +300,14 @@ export const projectService = {
         const overviews = new Map<string, any>()
         const allIds = [...new Set(rawItems.map(item => String(item.projectId || item.id)))]
         for (let i = 0; i < allIds.length; i += 20) {
+          assertCurrent()
           try {
             const { data } = await apiClient.get('/projects/overviews', { params: { ids: allIds.slice(i, i + 20) }, paramsSerializer: { indexes: null } })
             if (Array.isArray(data)) for (const o of data) if (o?.projectId) overviews.set(String(o.projectId).toLowerCase(), o)
           } catch (e: any) { console.warn('Không đọc được /projects/overviews:', e?.response?.status, e?.response?.data?.code) }
         }
-        await mapConcurrent(allIds, 3, async id => {
+        const factsRead = mapConcurrent(allIds, 3, async id => {
+          assertCurrent()
           try {
             const facts = await readProjectServerFacts(id)
             serverFacts.set(id.toLowerCase(), facts)
@@ -315,7 +320,10 @@ export const projectService = {
           }
         })
         const statsMap = new Map<string, { openDefects: number; repairPackages: number }>()
-        await mapConcurrent(rawItems, 4, async item => {
+        if (projectKey !== undefined) await factsRead
+        // The list statistics and project facts both depend on the catalog and overview.
+        const statsRead = mapConcurrent(rawItems, 2, async item => {
+            assertCurrent()
             const pId = item.projectId || item.id
             if (!pId) return
             const metric = overviews.get(String(pId).toLowerCase())?.openDefects
@@ -347,6 +355,7 @@ export const projectService = {
             if (errors.length) statsErrors.set(pId.toLowerCase(), errors.join(' '))
         })
 
+        await Promise.all([factsRead, statsRead])
         const usersMap = await users
         const mapped = rawItems.map((item) => {
           const id = (item.projectId || item.id).toLowerCase()
@@ -366,7 +375,7 @@ export const projectService = {
             pm_user_id: facts?.primary?.userId, pm_role_badge: facts?.primary ? 'PM Chính' : '',
             stats_error: [directoryError, statsErrors.get(id), descriptionErrors.get(id), facts?.primaryError].filter(Boolean).join('; ') }
         })
-        if (useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đã thay đổi; bỏ danh sách dự án cũ.')
+        assertCurrent()
         if (projectKey === undefined) {
           projectStore = mapped
           try {
