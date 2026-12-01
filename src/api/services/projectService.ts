@@ -436,13 +436,13 @@ export const projectService = {
   },
 
   /** GET /projects/{p}/member-contacts — liên hệ HIỆN HÀNH (email, SĐT, đơn vị) của thành viên còn hiệu lực; PM/Sup; null = chưa nhập. */
-  async fetchMemberContacts(projectId: string): Promise<Array<{ membershipId: string; userId: string; displayName?: string | null; role?: string | null; email?: string | null; phoneNumber?: string | null; phoneNumberConfirmed?: boolean; organization?: string | null }>> {
+  async fetchMemberContacts(projectId: string, signal?: AbortSignal): Promise<Array<{ membershipId: string; userId: string; displayName?: string | null; role?: string | null; email?: string | null; phoneNumber?: string | null; phoneNumberConfirmed?: boolean; organization?: string | null }>> {
     const epoch = useAuthStore.getState().authEpoch
     const items: any[] = []
     const seen = new Set<string>()
     let cursor: string | undefined
     do {
-      const res = await apiClient.get(`/projects/${projectId}/member-contacts`, { params: { limit: 100, cursor } })
+      const res = await apiClient.get(`/projects/${projectId}/member-contacts`, { params: { limit: 100, cursor }, signal })
       if (useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đã thay đổi; bỏ danh bạ liên hệ cũ.')
       if (!Array.isArray(res.data?.items)) throw new Error('Danh bạ liên hệ dự án trả sai contract.')
       items.push(...res.data.items)
