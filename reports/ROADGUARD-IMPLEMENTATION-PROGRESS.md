@@ -332,3 +332,11 @@ NEXT=R06_FIXED_SEEK_AND_R20_BUSINESS_READY. Tiếp tục các phép đo R06 fixe
 - Cặp Giám sát là empty state thật theo marker của bộ đo. R20 vẫn `IMPLEMENTED_UNVERIFIED` vì chưa đủ Functional Ready và full route matrix.
 
 NEXT=R06_FIXED_SEEK_AND_R20_BUSINESS_READY. Tiếp tục fixed-seek R06 và các route R20 còn thiếu.
+
+## R06 fixed-seek và R20 route markers — 2026-12-02
+
+- R06 fixed-seek pair `r06-fixed-seek-pm-6` đã đo cùng vị trí 100 → 105 s trên 4225/4226. Hai bản dùng cùng Range/206. Current nhanh hơn baseline ở mốc 4 MiB, khung và đệm trong cặp này. Cặp 5 trước đó có hướng ngược lại, nên chưa phân loại hồi quy FE.
+- R20 bổ sung mốc dữ liệu chính cho Supervisor Audit Trail, PM Audit Trail, PM Risk Analytics và Supervisor Reports. Audit hiển thị 272/271 dòng `partial`; Risk hiển thị 14 KPI và 6 phân đoạn DS2 ở cả hai bản; Reports hiển thị 9 lựa chọn dự án, 14 KPI và 6 phân đoạn nhưng giữ 403 export cùng 404 hình học rỗng.
+- Các ca mới được append ngay vào `artifacts/roadguard-r20-business-ready/samples.jsonl`. Không thay đổi API, nghiệp vụ, phân quyền hoặc dữ liệu giả.
+
+NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Tiếp tục phân loại throughput/decoder của fixed-seek, bổ sung các route R20 còn thiếu theo marker dữ liệu chính và giữ các ca export/mutation/upload phụ thuộc fixture ở trạng thái blocker.

@@ -130,3 +130,11 @@ NEXT=R06_FIXED_SEEK_AND_R20_BUSINESS_READY. Tiếp tục fixed-seek R06 và các
 PM hiện 30 thông báo ở 2.268 → 2.228 ms với 3 → 4 GET. Giám sát hiện trạng thái rỗng ở 1.656 → 1.764 ms với 6 → 6 GET. Cả hai cặp không có HTTP error, timeout hoặc request failure. Cặp Giám sát xác nhận empty state của dữ liệu thật. R20 vẫn `IMPLEMENTED_UNVERIFIED`.
 
 NEXT=R06_FIXED_SEEK_AND_R20_BUSINESS_READY. Tiếp tục fixed-seek R06 và các route R20 còn thiếu.
+
+## Checkpoint · R06 fixed-seek và R20 route markers — 2026-12-02
+
+- Cặp `r06-fixed-seek-pm-6` giữ cùng Range `bytes=454230016-`, HTTP 206 và vị trí 100 → 105 s trên 4225/4226. Current nhanh hơn baseline ở mốc 4 MiB, khung và đệm trong cặp này. Cặp trước đó có hướng ngược lại, nên nguyên nhân truyền sau byte đầu vẫn chưa được phân loại.
+- R20 bổ sung Audit Trail cho PM/Giám sát, Risk Analytics PM và Reports Giám sát. Audit hiển thị 271/272 dòng với trạng thái `partial`. Risk hiển thị 14 KPI và 6 phân đoạn DS2 ở cả hai bản. Reports hiển thị 9 dự án, 14 KPI và 6 phân đoạn nhưng nhận 403 export ở cả hai bản, kèm 404 hình học rỗng được reader xử lý.
+- Tất cả raw rows được append vào `artifacts/roadguard-r20-business-ready/samples.jsonl`. R20 vẫn `IMPLEMENTED_UNVERIFIED` vì còn full matrix, Functional Ready, mutation và fixture-dependent transfer.
+
+NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Không merge vào `hoang` trước khi Hoàng duyệt.

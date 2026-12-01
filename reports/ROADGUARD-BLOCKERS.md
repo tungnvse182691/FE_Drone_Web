@@ -87,3 +87,10 @@ Cập nhật `r20-sup-proposals-clean-1`: cặp 4225/4226 đã hoàn tất với
 
 
 - R20 Dashboard KPI: hai cặp `r20-pm-dashboard-clean-1` và `r20-sup-dashboard-clean-1` đã có mốc dữ liệu thật, không lỗi hoặc timeout. Các cặp này không làm thay đổi blocker về các route chưa đo, mốc Functional Ready, full cold/F5/warm matrix và fixture-dependent mutation/export/storage.
+
+## R06 fixed-seek và R20 routes bổ sung — 2026-12-02
+
+- R06 fixed-seek pair `r06-fixed-seek-pm-6` trên 4225/4226 giữ cùng vị trí 100 → 105 s, Range `bytes=454230016-`, HTTP 206 và `Content-Range`. Current nhanh hơn baseline ở mốc 4 MiB, khung và đệm trong cặp này, nhưng cặp 5 có hướng ngược lại. Chênh lệch sau byte đầu vẫn dao động, cần timing proxy/Storage và decoder. Không quy kết hồi quy FE.
+- R20 audit trail sạch ở cả hai vai trò, 6 → 6 GET cho Giám sát và 6 → 7 GET cho PM, đều không lỗi và hiển thị trạng thái `partial` với 272/271 dòng.
+- R20 PM Risk Analytics sạch, chọn DS2 với 14 KPI và 6 phân đoạn ở cả hai bản, 35 → 35 GET, không lỗi.
+- R20 Supervisor Reports tiếp tục ghi 404 `road_geometry_submission_not_found` cho hình học rỗng và 403 `access_forbidden` cho `/projects/{projectId}/exports` ở cả hai bản. 404 được reader xử lý thành rỗng. 403 là blocker quyền Backend cho ca export Giám sát, giữ thông báo từ chối và không dùng fallback.

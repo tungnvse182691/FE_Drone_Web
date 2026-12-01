@@ -1,6 +1,6 @@
 # Đối chiếu RoadGuard Web PM/Giám sát với Master Spec V2
 
-Checkpoint source `24de510`, ngày 02/12/2026, nhánh `feature/roadguard-ui-performance`. Các mã A–G theo Master Spec V2. R00–R20 theo Implementation Plan V2. Các mục ghi **Một phần** còn thiếu bằng chứng hoặc còn việc FE. Bộ ảnh và lượt đo lịch sử giữ nguyên build ghi trong nguồn.
+Checkpoint source `f369e3e`, ngày 02/12/2026, nhánh `feature/roadguard-ui-performance`. Các mã A–G theo Master Spec V2. R00–R20 theo Implementation Plan V2. Các mục ghi **Một phần** còn thiếu bằng chứng hoặc còn việc FE. Bộ ảnh và lượt đo lịch sử giữ nguyên build ghi trong nguồn.
 
 | Điều khoản | Source và commit | Bằng chứng hiện có | Phần còn mở |
 | --- | --- | --- | --- |
@@ -40,3 +40,11 @@ Checkpoint source `24de510`, ngày 02/12/2026, nhánh `feature/roadguard-ui-perf
 ## R20 evidence continuation · Dashboard và Notifications
 
 Các cặp `r20-pm-dashboard-clean-1`, `r20-sup-dashboard-clean-1`, `r20-pm-notifications-clean-1` và `r20-sup-notifications-clean-1` đã được append vào `artifacts/roadguard-r20-business-ready/samples.jsonl`. Dashboard hiện đủ KPI thật cho hai vai trò. PM Notifications hiện 30 thông báo. Supervisor Notifications hiện empty state thật. Các lượt không có HTTP error hoặc timeout. Đây là bằng chứng runtime bổ sung, chưa thay thế full route, Functional Ready, mutation và fixture-dependent acceptance.
+
+## Bổ sung checkpoint `f369e3e`
+
+| Điều khoản | Bằng chứng bổ sung | Trạng thái |
+| --- | --- | --- |
+| D2.3 · R04 · Supervisor handover PDF | `79facf1`, `ProjectWarrantyCard.tsx`, `handoverUploadService.ts`, [DKD/DS2 WebSession PDF log](../artifacts/roadguard-handover-pdf/supervisor-1bb19f0.jsonl) | Đã có chọn hồ sơ 0/1/n, phân biệt `id`/`fileId`, chỉ tải PDF khi bấm và hủy late response. Fixture rỗng/nhiều hồ sơ/thiếu tệp/lỗi tải còn thiếu. |
+| D2.14 · R20 business markers | [Audit/Risk/Reports raw rows](../artifacts/roadguard-r20-business-ready/samples.jsonl), [benchmark](ROADGUARD-PERFORMANCE-BENCHMARK.md) | Đã bổ sung mốc dữ liệu thật. Reports Giám sát còn 403 export và 404 hình học rỗng được xử lý theo reader. Full matrix và Functional Ready còn mở. |
+| D2.6 · R06 fixed seek | [UI acceptance log](../artifacts/roadguard-ai-perf/ui-acceptance.jsonl), [AI benchmark](ROADGUARD-AI-PERFORMANCE.md) | Cặp 100 → 105 s mới cùng Range/206 và current nhanh hơn trong cặp 6. Throughput sau byte đầu, decoder và smooth playback còn mở. |

@@ -264,3 +264,11 @@ Baseline cặp 1 bị hủy ở GET members sau 42,05 s và current bị `ERR_CO
 
 - PM `r20-pm-notifications-clean-1` hiện 30 thông báo ở 2.268 → 2.228 ms, 3 → 4 GET. Hai lượt không có HTTP error, timeout hoặc request failure.
 - Giám sát `r20-sup-notifications-clean-1` hiện trạng thái rỗng ở 1.656 → 1.764 ms, 6 → 6 GET. Hai lượt không có HTTP error, timeout hoặc request failure. Mốc này phân biệt rỗng thật với thiếu dữ liệu, không suy thành lỗi.
+
+### R20 · Audit trail, Risk Analytics và Reports bổ sung
+
+Cặp `r20-sup-audit-trail-clean-1` hiện 272 dòng lịch sử ở 5.614 → 5.655 ms với 6 → 6 GET, trạng thái `partial` do nguồn lịch sử có giới hạn. Cặp `r20-pm-audit-trail-clean-1` hiện 271 dòng ở 5.504 → 5.450 ms với 6 → 7 GET, cũng giữ trạng thái `partial`. Cả bốn lượt không có HTTP error, timeout hoặc request failure.
+
+Cặp `r20-pm-risk-analytics-clean-1` chọn DS2 và hiện 14 KPI, 6 hàng phân đoạn, canvas bản đồ và 4 lựa chọn dự án. Mốc dữ liệu chính là 7.083 → 7.684 ms với 35 → 35 GET. Sau khi đổi dự án, 14 KPI khớp số thẻ máy chủ ở 1.474 → 1.370 ms, canvas và bảng phân đoạn hiện ở 2.888 → 2.944 ms, và nhóm sau chọn dùng 11 GET ở cả hai bản. Không có HTTP error, timeout hoặc request failure.
+
+Cặp `r20-sup-reports-clean-1` hiện 9 lựa chọn dự án và 14 KPI cùng 6 hàng phân đoạn sau khi chọn DS2. Mốc dữ liệu chính là 10.899 → 9.971 ms với 59 → 59 GET. Cả hai bản đều ghi 404 `road_geometry_submission_not_found` cho hồ sơ hình học rỗng và 403 `access_forbidden` cho danh mục export, với correlation riêng trong JSONL. Reader hiện xử lý 404 theo trạng thái rỗng và giữ thông báo từ chối export. Vì vậy cặp này là bằng chứng dữ liệu quan sát được kèm blocker quyền Backend, chưa phải cặp sạch. [Raw](../artifacts/roadguard-r20-business-ready/samples.jsonl)

@@ -201,3 +201,14 @@
 - PM: 30 thông báo, 2.268 → 2.228 ms, 3 → 4 GET, không lỗi hoặc timeout.
 - Supervisor: empty state, 1.656 → 1.764 ms, 6 → 6 GET, không lỗi hoặc timeout.
 - Raw rows được append trong `artifacts/roadguard-r20-business-ready/samples.jsonl` với pair IDs `r20-pm-notifications-clean-1` và `r20-sup-notifications-clean-1`.
+
+## Fresh verification — 2026-12-02 checkpoint `f369e3e` + R20 evidence
+
+- `npx tsc --noEmit --pretty false`: exit 0.
+- `node --test tests/*.test.mjs`: 56/56 pass, 0 fail.
+- `npm run build`: exit 0, Vite transformed 2,169 modules. Existing warning remains for chunks larger than 500 kB.
+- `git diff --check`: exit 0. The command reports only line-ending normalization warnings for appended JSONL/Markdown files.
+- `tools/check-mission-viewport-streaming.cjs`: PASS.
+- `tools/check-source-video-streaming.cjs`: 6/6 PASS.
+- `tools/check-project-exports.cjs`: 12 workflow groups PASS; runtime mutation remains `NOT_RUN` because no authorized fixture was used.
+- Runtime R20 evidence appended for PM/Supervisor Audit Trail, PM Risk Analytics and Supervisor Reports. Supervisor Reports retains two real HTTP permission/empty-source responses and is not labeled clean.
