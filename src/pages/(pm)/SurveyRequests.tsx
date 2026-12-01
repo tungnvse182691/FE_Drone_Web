@@ -69,21 +69,40 @@ export const SurveyRequests: React.FC = () => {
   },[authEpoch])
   useEffect(()=>{setDetail(null);setDetailTarget(null);detailGeneration.current++;void fetchMissions();return()=>{generation.current++;detailGeneration.current++}},[fetchMissions])
   const selectedRecord = searchParams.get('surveyRecordId') || '', selectedKind = searchParams.get('surveyRecordKind') || ''
-  const openDetail=async(mission:SurveyMission)=>{
-    if(selectedRecord!==mission.id||selectedKind!==mission.serverRecordKind){const next = new URLSearchParams(searchParams); next.set('surveyRecordId',mission.id); next.set('surveyRecordKind',mission.serverRecordKind!); setSearchParams(next)}
-
+  const clearDetail = useCallback(() => {
+    detailGeneration.current++
+    setDetailTarget(null)
+    setDetail(null)
+    setDescription(null)
+    setDetailError('')
+    setDetailLoading(false)
+  }, [])
+  const loadDetail = useCallback(async (mission: SurveyMission) => {
     const n=++detailGeneration.current
     setDetailTarget(mission);setDetail(null);setDescription(null);setDetailError('');setDetailLoading(true)
     try{const value=await surveyPlanningService.detail(mission.project_id,mission.id,mission.serverRecordKind!);if(n!==detailGeneration.current||useAuthStore.getState().authEpoch!==authEpoch)return;setDetail(value);const description=await surveyPlanningService.describe(value);if(n===detailGeneration.current&&useAuthStore.getState().authEpoch===authEpoch)setDescription(description)}
     catch(e:any){if(n===detailGeneration.current&&useAuthStore.getState().authEpoch===authEpoch)setDetailError(`Không đọc được chi tiết: ${e?.response?.status||''} ${e?.response?.data?.code||e.message}`)}finally{if(n===detailGeneration.current&&useAuthStore.getState().authEpoch===authEpoch)setDetailLoading(false)}
+  }, [authEpoch])
+  const openDetail = (mission: SurveyMission) => {
+    if (selectedRecord === mission.id && selectedKind === mission.serverRecordKind) return
+    clearDetail()
+    const next = new URLSearchParams(searchParams)
+    next.set('surveyRecordId', mission.id)
+    next.set('surveyRecordKind', mission.serverRecordKind!)
+    setSearchParams(next)
   }
   useEffect(()=>{
-    if(isLoading || readError || !selectedRecord)return
+    if (!selectedRecord) {
+      clearDetail()
+      return
+    }
+    if(isLoading || readError)return
     const mission=missions.find(m=>m.id===selectedRecord&&m.serverRecordKind===selectedKind)
-    if(mission)void openDetail(mission)
+    if(mission)void loadDetail(mission)
     else{setDetailTarget(null);setDetail(null);setDetailError('Reference chi tiết không thuộc danh sách dự án được phép đọc.');setReadError('Reference khảo sát không hợp lệ hoặc không thuộc phạm vi phiên hiện tại; không mở bản ghi thay thế.')}
-  },[selectedRecord,selectedKind,isLoading,readError,missions])
-  const navigateRead=(path:string)=>{const id=path.match(/surveys\/([^/]+)\/review/)?.[1],mission=missions.find(m=>m.id===id);if(mission)void openDetail(mission);else navigate(path)}
+    return () => { detailGeneration.current++ }
+  },[selectedRecord,selectedKind,isLoading,readError,missions,loadDetail,clearDetail])
+  const navigateRead=(path:string)=>{const id=path.match(/surveys\/([^/]+)\/review/)?.[1],mission=missions.find(m=>m.id===id);if(mission)openDetail(mission);else navigate(path)}
   const sim = useDroneSimulator(fetchMissions)
 
   const projectMissions = missions.filter(m => selectedRouteFilter === 'ALL' || m.project_id === selectedRouteFilter)
@@ -123,7 +142,7 @@ export const SurveyRequests: React.FC = () => {
     return [...own, ...missions.filter(mission => mission.parent_task_id && ids.has(mission.parent_task_id) && !ids.has(mission.id))]
       .map(mission => ({ id: mission.id, status: mission.serverStatus || '' }))
   })() : undefined
-  const detailPanel = detailTarget && (
+  const detailPanel = detailTarget && detailTarget.id === selectedRecord && detailTarget.serverRecordKind === selectedKind && (
     <SurveyRecordDetailModal
       inline={!!calendarView}
       projectName={detailTarget.project_name}
@@ -134,13 +153,10 @@ export const SurveyRequests: React.FC = () => {
       description={description}
       loading={detailLoading}
       error={detailError}
-      onRetry={() => { void openDetail(detailTarget) }}
-      onChanged={() => { void fetchMissions(); void openDetail(detailTarget) }}
+      onRetry={() => { void loadDetail(detailTarget) }}
+      onChanged={() => { clearDetail(); void fetchMissions() }}
       onClose={() => {
-        detailGeneration.current++
-        setDetailTarget(null)
-        setDetail(null)
-        setDescription(null)
+        clearDetail()
         const next = new URLSearchParams(searchParams)
         next.delete('surveyRecordId')
         next.delete('surveyRecordKind')
