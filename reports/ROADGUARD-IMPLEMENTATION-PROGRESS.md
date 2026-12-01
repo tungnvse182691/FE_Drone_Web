@@ -168,3 +168,9 @@
 - `8c6b8b4` bỏ mount khối chẩn đoán tuyến nhánh vốn luôn ẩn. Ở cùng bố cục, các lượt hoàn tất giảm khoảng năm GET mỗi lần mở. Giữ các API đang phục vụ bản đồ, bộ phân đoạn, tấm khe và guard.
 - Typecheck, build production Ubuntu và 37 test Node đạt. PM quan sát được 4/5 lượt trước và 5/5 lượt sau. Giám sát quan sát được 5/5 mỗi bản, một lượt sau có HTTP 500 chưa truy được endpoint từ lần đo này. Chưa nghiệm thu lưu, công bố hoặc đổi phiên bản bằng dữ liệu ghi.
 - NEXT=R06. Kiểm payload danh sách phát hiện REAL và đường tới phát hiện đầu tiên bằng WebSession. Đối chiếu lại điều kiện FE có thể tách tải trước khi yêu cầu BE bổ sung projection.
+
+## R06–R07 — Nguồn phát hiện và Hộp thư tiếp nhận
+
+- R06 — GET danh sách REAL xác nhận ba field trên item. Ca loại toàn bộ GET ứng viên khỏi đường tải danh sách đủ trạng thái còn phụ thuộc projection. Bằng chứng và correlation ở `ROADGUARD-BLOCKERS.md`. Còn đường chọn và tải media theo nhu cầu để rà riêng.
+- R07 — `420be0e` đặt bộ lọc trong cột riêng cạnh danh sách và vùng hồ sơ đang chọn. `3cc3f34` tái sử dụng danh mục dự án mới đọc trong cùng lần tải. Chữ ký request Case, phạm vi, báo lỗi, cursor và mutation giữ hành vi sẵn có. PM tải 27 hồ sơ phản ánh trong mỗi mẫu, với 33 GET sau sửa so với 34 trước sửa. Ảnh runtime PM ở `artifacts/roadguard-v2-r07/pm-4197.jpg`. Giám sát đăng nhập hợp lệ và mở route, phép đo tự động chưa quan sát được danh sách hoàn tất. Chưa nghiệm thu mở ảnh và thao tác phân luồng trong lần này.
+- NEXT=R08. Tiếp tục FIELD và các ca đối chiếu runtime còn mở, gồm Giám sát R07 và R06 media.

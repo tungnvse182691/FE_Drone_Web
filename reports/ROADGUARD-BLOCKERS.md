@@ -36,6 +36,7 @@
 - FE currently needs bbox, frameFileId, timestampMs, sourceVideoFileId, positionStatus and source identity to render existing review UI safely.
 - FE action: preserved candidate fact reads and redesigned presentation without fabricating fields.
 - BE action: provide an approved list projection or contract that carries the required display fields, preserving dataset/work/job/attempt identity.
+- Runtime recheck on 2026-12-01 with the existing PM WebSession through Vite Ubuntu. GET detections with offset 0 and limit 50 returned HTTP 200 and 50 items, with `hasMore=true`. Each inspected first item exposed only `detectionId`, `typeCode` and `confidence`. Correlation `1de74587-2950-4a35-9836-aec318d7b613`. This confirms the list projection gap on the tested job. First-selection and media paths remain open for separate FE verification.
 
 ## R17–R18 retest
 

@@ -106,3 +106,7 @@ Mốc đo là canvas đã mount và bộ chọn hiển thị bộ phân đoạn 
 | Giám sát | 8.177 ms, 5/5 lượt đạt mốc | 7.763 ms, 5/5 | 22 / 17 |
 
 Lượt PM trước chưa tới mốc trong 23 giây và lượt Giám sát sau có HTTP 500 vẫn nằm trong CSV. Mốc chưa bao phủ thời gian render từng lớp, CLS và heap. Các bước lưu và công bố chưa chạy.
+
+## R07 — Hộp thư tiếp nhận
+
+Chrome PM trên hai bản production Ubuntu 4196 và 4197. Mỗi bản có năm mẫu đạt mốc danh sách hoàn tất. Trung vị 14.016 → 13.195 ms và GET 34 → 33. Số GET Case và phản ánh giữ lần lượt 3 và 27. Hai build khác cả layout và việc tái sử dụng danh mục. CSV `ROADGUARD-CASE-INTAKE-SAMPLES.csv` lưu các mẫu PM. Giám sát có WebSession 200 nhưng lần đo tự động chưa đạt mốc, nên chưa có số so sánh.

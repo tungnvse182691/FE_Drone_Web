@@ -2,7 +2,7 @@
 
 Date: 2026-12-01
 Branch: `feature/roadguard-ui-performance`
-Latest source checkpoint: `8c6b8b4`
+Latest source checkpoint: `3cc3f34`
 Backend/runtime used for the latest browser checks: Ubuntu production preview with the configured WebSession and existing server proxy. No production mutation was sent.
 
 ## Status
@@ -15,7 +15,9 @@ Backend/runtime used for the latest browser checks: Ubuntu production preview wi
 | R03 | IMPLEMENTED_UNVERIFIED | Dashboard catalog GET 3 → 2 in five paired PM observations. KPI timings remain inconclusive |
 | R04 | IMPLEMENTED_UNVERIFIED | Runtime screenshots and same-UI comparison on one project at 5 + 5 samples per role. Upload, download and membership scenarios remain open |
 | R05 | IMPLEMENTED_UNVERIFIED | Map/canvas sizing and a reduction of roughly five GETs confirmed on Đường số 2, with screenshot evidence from both roles. Save and publish remain open |
-| R06–R16 | IMPLEMENTED_UNVERIFIED | Existing per-group commits and reports, runtime coverage varies by route and fixture |
+| R06 | IMPLEMENTED_UNVERIFIED | Runtime evidence for the missing list projection. On-demand detail and media verification pending |
+| R07 | IMPLEMENTED_UNVERIFIED | PM runtime screenshot and five samples per build. Supervisor route and workflow evidence pending |
+| R08–R16 | IMPLEMENTED_UNVERIFIED | Existing per-group commits and reports, runtime coverage varies by route and fixture |
 | R17 | IMPLEMENTED_UNVERIFIED | Segment/report runtime samples and screenshots still incomplete for export and alias routes |
 | R18 | IMPLEMENTED_UNVERIFIED | Research workspace samples, no approved manifest/ZIP fixture |
 | R19 | IMPLEMENTED_UNVERIFIED | `7f5f1c2`, dashboard catalog GET reduction, 3+3 authenticated samples |
