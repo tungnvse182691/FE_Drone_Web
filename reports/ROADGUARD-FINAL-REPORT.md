@@ -2,7 +2,7 @@
 
 Date: 2026-12-01
 Branch: `feature/roadguard-ui-performance`
-Latest pushed commit: `2d1894e`
+Latest source checkpoint: `c2235be`
 Backend/runtime used for the latest browser checks: Ubuntu production preview with the configured WebSession and existing server proxy. No production mutation was sent.
 
 ## Status
@@ -10,10 +10,11 @@ Backend/runtime used for the latest browser checks: Ubuntu production preview wi
 | Group | Status | Evidence |
 | --- | --- | --- |
 | R00 | IMPLEMENTED_UNVERIFIED | Existing reports, source review, build and focused regression |
-| R01 | IMPLEMENTED_UNVERIFIED | Warm Minimalism shell commits and prior reports |
+| R01 | IMPLEMENTED_UNVERIFIED | Warm Minimalism shell commits including Supervisor navigation, runtime screenshots and benchmarks pending |
 | R02 | IMPLEMENTED_UNVERIFIED_RUNTIME_PARTIAL | `49569e4`, `b2d64c0`, authenticated PM/Supervisor calendar checks, focused calendar tests |
-| R03 | IMPLEMENTED_UNVERIFIED | Dashboard redesign and prior source/runtime evidence |
-| R04–R16 | IMPLEMENTED_UNVERIFIED | Existing per-group commits and reports, runtime coverage varies by route and fixture |
+| R03 | IMPLEMENTED_UNVERIFIED | Dashboard catalog GET 3 → 2 in five paired PM observations. KPI timings remain inconclusive |
+| R04 | IMPLEMENTED_UNVERIFIED | Runtime screenshots and same-UI comparison on one project at 5 + 5 samples per role. Upload, download and membership scenarios remain open |
+| R05–R16 | IMPLEMENTED_UNVERIFIED | Existing per-group commits and reports, runtime coverage varies by route and fixture |
 | R17 | IMPLEMENTED_UNVERIFIED | Segment/report runtime samples and screenshots still incomplete for export and alias routes |
 | R18 | IMPLEMENTED_UNVERIFIED | Research workspace samples, no approved manifest/ZIP fixture |
 | R19 | IMPLEMENTED_UNVERIFIED | `7f5f1c2`, dashboard catalog GET reduction, 3+3 authenticated samples |
@@ -33,7 +34,7 @@ No group is marked PASS solely from typecheck or HTTP 200. The remaining statuse
 - `tsc --noEmit --pretty false`: passed.
 - Ubuntu Vite production build: passed.
 - `git diff --check`: passed.
-- Full Node regression: 35 tests passed.
+- Full Node regression: 37 tests passed.
 - Calendar-focused tests: timezone, month/year boundary, cross-midnight and overlap lanes passed.
 - Authenticated browser route smoke: 14 PM routes plus 14 Supervisor routes visited on the new production preview. No route redirected to login and no role-page alert appeared.
 - Calendar runtime: 5/5 ready loads for each role. PM used 9 GETs and Supervisor 15 GETs with no HTTP errors in the measured samples.

@@ -1,0 +1,11 @@
+sample,port,ready,ready_ms,gets,catalog_gets,segment_set_gets,http_errors
+1,4192,true,11332,13,,2,
+1,4193,true,8627,11,,0,
+2,4192,true,11661,13,,2,
+2,4193,true,8989,11,,0,
+3,4192,true,12147,13,,2,
+3,4193,true,14925,11,,0,
+4,4192,true,10159,13,,2,
+4,4193,true,12989,11,,0,
+5,4192,true,12325,13,,2,
+5,4193,true,13800,11,,0,

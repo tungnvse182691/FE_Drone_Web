@@ -44,7 +44,7 @@
 ## R04/R05 benchmark
 
 - No performance commit was justified from current source audit. Existing project/alignment reads require dedicated baseline and multi-sample measurement.
-- Status is PASS_NO_PERF_CHANGE for source-only performance review, pending authenticated runtime benchmark.
+- At this checkpoint the source review was complete and the authenticated runtime benchmark was pending.
 
 ## R06
 
@@ -83,3 +83,15 @@ Dữ liệu gốc trong ROADGUARD-R17-SAMPLES.csv và ROADGUARD-R18-SAMPLES.csv.
 | R19 PM dashboard project scope | PM | 3 + 3 | 3 `/projects` GET, 4 nhóm endpoint trùng | 2 `/projects` GET, 2–3 nhóm endpoint trùng | Có giảm request catalog trực tiếp. Chưa khẳng định tổng dashboard tối ưu vì các panel độc lập vẫn đọc dữ liệu theo dự án. |
 
 R02 đo trên preview production Ubuntu `4188`/`4190`, R19 đo `4188`/`4191`, cùng phiên Web và Backend đã cấu hình. Các mốc `ms` là `responseEnd` của nhóm GET sau cửa sổ chờ, không phải TTFB hay thời gian render. Không có thao tác ghi. R20 route smoke 28/28 không thay thế full benchmark.
+
+## R03 và R04
+
+| Mốc | Vai trò | Trước | Sau | Mẫu hợp lệ |
+| --- | --- | --- | --- | --- |
+| R03 Dashboard hiển thị bốn KPI | PM | 3 GET danh mục | 2 GET danh mục | 1/5 trước và 3/5 sau đạt mốc trong cửa sổ quan sát khoảng 27 giây. Một lượt sau có HTTP 500 khi đọc dữ liệu phụ. |
+| R04 mở được hồ sơ Đường số 2 | PM | 10.694 ms (10.373–12.716), 13 GET | 8.378 ms (8.112–9.047), 11 GET | 5/5 mỗi bản |
+| R04 mở được hồ sơ Đường số 2 | Giám sát | 9.880 ms (8.913–13.329), 14–15 GET | 8.627 ms (7.749–8.933), 12 GET | 5/5 mỗi bản |
+
+Chrome dùng hai bản Vite production Ubuntu ở cổng 4190/4192 cho R03 và 4194/4193 cho R04. Hai bản R04 cùng bố cục để đo riêng việc bỏ GET phân đoạn. Mốc R04 được ghi khi tên hồ sơ xuất hiện. Các cột phụ có thể tiếp tục tải sau mốc. Bộ phân đoạn giảm từ hai GET xuống 0 ở cả hai vai trò. Bộ ảnh trước và sau được lưu ngoài Git. Phép đối chiếu cả UI lẫn hiệu năng PM ở cổng 4192/4193 cũng nằm trong CSV. Loạt đó bỏ hai GET nhưng trung vị dao động từ 11.661 tới 12.989 ms.
+
+CSV lưu toàn bộ mẫu, gồm các lượt chưa đạt mốc. R03 thiếu căn cứ xác nhận tốc độ cải thiện và cần truy nguyên request HTTP 500. R04 còn thiếu phép đo cold/F5/warm riêng, số đo thiết bị hẹp, upload, download, heap và render.

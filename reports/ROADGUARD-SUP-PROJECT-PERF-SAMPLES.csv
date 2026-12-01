@@ -1,0 +1,11 @@
+sample,port,ready,ready_ms,gets,segment_set_gets,http_errors,personnel,warranty
+1,4194,true,8913,14,2,,true,true
+1,4193,true,8857,12,0,,true,true
+2,4193,true,8627,12,0,,true,true
+2,4194,true,9880,14,2,,true,true
+3,4194,true,11198,14,2,,true,true
+3,4193,true,8933,12,0,,true,true
+4,4193,true,7749,12,0,,true,true
+4,4194,true,9799,14,2,,true,true
+5,4194,true,13329,15,2,,true,true
+5,4193,true,8127,12,0,,true,true
