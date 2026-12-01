@@ -136,3 +136,7 @@ Chrome PM, bản Ubuntu 4204 → 4205. Mốc đo là nút xem kết quả đầu
 ## R13 — Hồ sơ tài khoản
 
 Chrome PM, bản production Ubuntu 4205 → 4207, năm lượt xen kẽ mỗi bản. Mốc đo có GET profile 200, thông tin tài khoản và đơn vị công tác. Trung vị 4.869 → 3.798 ms. Các lượt giảm từ sáu xuống năm GET, danh mục dự án từ hai xuống một GET. [Mẫu đo](ROADGUARD-PROFILE-SAMPLES.csv).
+
+## R14 — Nhân sự và phân quyền
+
+Chrome Giám sát, bản production Ubuntu 4207 → 4208, năm lượt mỗi bản. Trung vị khi danh sách đủ 15 hàng là 3.776 → 3.919 ms. Mỗi lượt có 12 GET. Thử mở chi tiết một lần mỗi bản và thấy thông tin liên hệ cùng phân công. Số đo chỉ đủ để giữ cơ chế đọc hiện có. [Mẫu đo](ROADGUARD-PERSONNEL-SAMPLES.csv).

@@ -216,3 +216,10 @@
 - Năm lượt PM trước và sau đều tải được hồ sơ và đơn vị công tác. Trung vị 4.869 → 3.798 ms, 6 → 5 GET. Ảnh PM lưu tại `artifacts/roadguard-v2-r13-pm-profile.jpg`. Typecheck, build production Ubuntu, diff check và 37 test Node đạt.
 - Chưa kiểm hết phiên, bắt buộc đổi mật khẩu, gửi thay đổi hồ sơ hoặc đo profile Giám sát sau sửa.
 - NEXT=R14. Đo lần đọc danh mục và quyền theo dự án trước khi tối ưu Nhân sự.
+
+## R14 — Nhân sự và phân quyền
+
+- `d1e23de` bố trí dự án được phân công và liên hệ thành hai cột ở modal desktop, với header và footer ngoài vùng cuộn. Giám sát mở đúng người dùng PM, thấy cả liên hệ và phân công. Hai ảnh modal ở `artifacts/roadguard-v2-r14`. PM mở danh sách và thấy bảy hàng trên mẫu đã đọc.
+- Năm lượt Giám sát trước và sau đều có 15 hàng và 12 GET. Trung vị 3.776 → 3.919 ms. Mở modal trên một lượt mỗi bản mất 5.632 → 5.693 ms. Chưa có bằng chứng tối ưu thời gian, nên giữ cơ chế đọc hiện có.
+- Typecheck, build production Ubuntu, diff check và 37 test Node đạt. Còn ca thay đổi PM chính, thu hồi quyền và phản hồi cũ sau đổi tài khoản.
+- NEXT=R15. Tiếp tục bố cục Hộp thư thông báo và đo hai vai trò.
