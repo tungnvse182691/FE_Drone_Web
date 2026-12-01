@@ -128,3 +128,7 @@ Chrome PM, cùng dự án và bố cục trên hai bản production Ubuntu 4200 
 ## R11 — Phân công đội thi công
 
 Năm lượt Chrome PM trên mỗi bản production Ubuntu 4202 và 4203. Trung vị tới khi bộ chọn hạng mục kết thúc tải là 23.072 → 11.074 ms. Khoảng trước 22.151–23.766 ms, sau 10.614–11.527 ms. Cả hai bản có 26 GET, trong đó 20 GET danh sách hạng mục. Mẫu trả về bộ chọn rỗng. Thời gian giao hoặc đọc nguồn của hạng mục chưa được đo. [Mẫu đo](ROADGUARD-ASSIGN-CREW-SAMPLES.csv).
+
+## R12 — Danh mục nghiệm thu
+
+Chrome PM, bản Ubuntu 4204 → 4205. Mốc đo là nút xem kết quả đầu tiên của danh mục. Trung vị các lượt đạt mốc là 25.033 → 11.744 ms. 5/5 lượt trước và 4/5 lượt sau đạt mốc. Lượt còn lại sau sửa đã quan sát 26 GET, chưa có kết quả hiển thị trong 53.059 ms. Giữ mẫu này trong CSV. Ở các lượt hoàn tất, cả hai bản dùng 26 GET, 20 lượt đọc danh sách hạng mục, và hiện năm nút xem kết quả. [Mẫu đo](ROADGUARD-ACCEPTANCE-SAMPLES.csv).

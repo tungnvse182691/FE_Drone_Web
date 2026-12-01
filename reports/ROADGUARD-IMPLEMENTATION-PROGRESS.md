@@ -202,3 +202,10 @@
 - Năm lượt PM mỗi bản đọc 20 danh sách hạng mục trong 26 GET. Trung vị từ điều hướng tới bộ chọn sẵn sàng giảm từ 23.072 xuống 11.074 ms. Hồ sơ mẫu chưa có hạng mục sẵn sàng giao. Đã kiểm trạng thái rỗng và nút giao bị khóa, còn thiếu ca có hạng mục hợp lệ và đối soát sau ghi.
 - Typecheck, build production Ubuntu, diff check và 37 kiểm thử Node đạt. Ảnh PM lưu ở `artifacts/roadguard-v2-r11-pm-assign.jpg`. Còn kiểm riêng màn Điều phối nhanh hai vai trò.
 - NEXT=R12. Rà cách xếp bằng chứng, lịch sử và thao tác nghiệm thu.
+
+## R12 — Nghiệm thu
+
+- `b72602d` đọc danh sách hạng mục với tối đa ba gói cùng lúc, giữ thứ tự và tiếp tục đối chiếu lịch sử của hạng mục đã nộp. `748ed42` đặt lịch sử cạnh tiêu chí và kết quả nghiệm thu. Ảnh đối chứng giữ vùng riêng trên toàn chiều rộng.
+- PM mở chi tiết hồ sơ từ danh mục và thấy vùng ảnh đối chứng cùng tiêu chí trên build 4205. Ảnh lưu tại `artifacts/roadguard-v2-r12-pm-detail.jpg`. Chưa nghiệm thu ảnh nhiều lần nộp, quyết định và thu hồi quyền.
+- Typecheck, build Ubuntu, diff check và 37 test Node đạt. Mốc danh mục được quan sát ở 5/5 lượt trước và 4/5 lượt sau. Chưa đo Giám sát.
+- NEXT=R13. Kiểm hồ sơ tài khoản và App Shell theo hai vai trò, tiếp tục R14–R20 sau các nhóm còn mở.
