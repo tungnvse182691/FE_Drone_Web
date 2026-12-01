@@ -89,10 +89,8 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
   const pickedLenKm = calculateCoordsLengthKm(pickedCoords)
 
   return (
-    <div className="xl:col-span-8 flex flex-col gap-2">
-      <div className="relative w-full h-[660px] rounded-xl overflow-hidden shadow-md bg-slate-950 select-none flex flex-col justify-between border border-slate-800">
-        {/* MAP TOP FLOATING CONTROLS */}
-        <div className="relative z-30 p-3 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-slate-950/90 to-transparent pointer-events-none">
+    <div className="xl:col-span-8 flex min-w-0 flex-col overflow-hidden rounded-xl border border-brand-border bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border bg-[#FFFBF7] p-2.5">
           {/* Layer Switchers */}
           <div className="pointer-events-auto flex items-center gap-1 bg-slate-900/90 backdrop-blur-md p-1 rounded-lg shadow-lg border border-slate-700/60">
             <button
@@ -164,6 +162,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
           </div>
         </div>
 
+      <div className="relative isolate flex h-[clamp(420px,65dvh,660px)] flex-col justify-end overflow-hidden bg-slate-950 select-none">
         {/* FLOATING ACTION BAR: CHẾ ĐỘ CHẤM ĐIỂM TIM TUYẾN TRÊN BẢN ĐỒ */}
         {isPickingOnMap && (
           <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-auto flex items-center gap-3 bg-slate-900/95 backdrop-blur-md px-4 py-2.5 rounded-2xl text-white shadow-2xl border border-amber-500/70 animate-in fade-in zoom-in-95 max-w-2xl w-[94%] sm:w-full">
@@ -240,7 +239,9 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
         )}
 
         {/* MAPLIBRE GL JS CONTAINER */}
-        <div ref={mapContainerRef} className="absolute inset-0 z-10 w-full h-full" />
+        <div className="absolute inset-0 z-10">
+          <div ref={mapContainerRef} className="h-full w-full" />
+        </div>
 
         {/* MAP FLOATING BOTTOM OVERLAYS: Luôn luôn hiển thị 2 bảng chú thích và thông số mặt cắt */}
         <div className="relative z-30 p-3 flex flex-col md:flex-row items-end justify-between gap-3 pointer-events-none">
