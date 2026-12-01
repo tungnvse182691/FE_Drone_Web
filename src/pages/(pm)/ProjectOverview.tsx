@@ -3,8 +3,6 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
-import {readProjectPublishedSegments} from '../../api/services/projectPublishedSegments'
-import { alignmentService } from '../../api/services/alignmentService'
 import { geometrySubmissionService, type GeometrySubmission } from '../../api/services/geometrySubmissionService'
 import { Icon } from '../../components/ui/Icon'
 import { HubProject } from './projects/types'
@@ -48,8 +46,6 @@ export const ProjectOverview: React.FC = () => {
 
   const [project, setProject] = useState<HubProject | null>(null)
   const [isLoading, setIsLoading] = useState<boolean>(true)
-  const [segments, setSegments] = useState<Segment[]>([])
-  const [segmentError,setSegmentError]=useState('')
   const [members, setMembers] = useState<ProjectMember[]>([])
   const [projectError, setProjectError] = useState<string | null>(null)
   const [memberError, setMemberError] = useState<string | null>(null)
@@ -60,8 +56,6 @@ export const ProjectOverview: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [isCloseModalOpen, setIsCloseModalOpen] = useState(false)
 
-  // Chi tiết phân định Tuyến chính & Tuyến phụ
-  const [activeAlignmentTab, setActiveAlignmentTab] = useState<'MAINLINE' | 'BRANCHES'>('MAINLINE')
   const [alignmentDetail, setAlignmentDetail] = useState<{
     mainlineLengthKm: number
     branchesLengthKm: number
@@ -111,20 +105,12 @@ export const ProjectOverview: React.FC = () => {
           branchesCount: facts?.branchesCount ?? Number.NaN,
           branches: facts?.routes.filter(route => route.routeKind === 'BRANCH').map(route => ({id: route.routeVersionId, name: route.name, lengthKm: route.lengthMeters / 1000})) || []
         })
-        // Width intervals and local edits are not persisted segment sets.
-        setSegments([]);setSegmentError('')
-        if(facts?.geometryError)setSegmentError(facts.geometryError)
-        const segmentRead = facts?.geometryError ? Promise.resolve([]) : readProjectPublishedSegments(data.id, facts?.routes || [])
-
         // Directory, effective members and primary designation are separate read models.
-        const [memberResult, primaryResult, segmentResult] = await Promise.allSettled([
+        const [memberResult, primaryResult] = await Promise.allSettled([
           projectService.fetchProjectMembers(data.id, includeHistory),
           personnelService.getPrimaryProjectManager(data.id),
-          segmentRead,
         ])
         if (!current()) return
-        if (segmentResult.status === 'fulfilled') setSegments(segmentResult.value)
-        else setSegmentError('Không tải được phân đoạn đã công bố. Vui lòng tải lại.')
         setMemberError(memberResult.status === 'rejected' ? 'Chưa tải được thành viên dự án. Vui lòng thử lại.' : null)
         setPrimaryError(primaryResult.status === 'rejected' ? 'Chưa tải được phân công PM chính. Vui lòng thử lại.' : null)
         if (primaryResult.status === 'fulfilled') setPrimaryPm(primaryResult.value)
