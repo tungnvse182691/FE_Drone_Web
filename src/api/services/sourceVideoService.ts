@@ -14,6 +14,7 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export interface SourceVideoRef { fileId: string; checksumSha256?: string; sizeBytes?: number; mediaType?: string; purpose?: string }
 export interface SourceVideoLoaded { url: string; sizeBytes: number; mediaType: string; checksumVerified: boolean; release: () => void; fileName?: string }
+export interface SourceVideoStream extends SourceVideoLoaded { rangeSupported: boolean }
 export type SourceVideoProgress = (loaded: number, total: number | null) => void
 
 /** Lỗi đã phân loại để UI báo đúng nguyên nhân (không gộp thành "lỗi chung"). */
@@ -52,7 +53,7 @@ async function classify(e: any): Promise<SourceVideoError> {
 }
 
 /** Kiểm metadata + thăm dò Range 0-0 (401/403/404/503 hiện đúng nguyên nhân), rồi trả URL same-origin để <video> tự gửi Range (BE hỗ trợ 206/416). */
-async function openStream(ref: SourceVideoRef, signal: AbortSignal): Promise<SourceVideoLoaded> {
+async function openStream(ref: SourceVideoRef, signal: AbortSignal): Promise<SourceVideoStream> {
   const epoch = useAuthStore.getState().authEpoch
   const stale = () => signal.aborted || useAuthStore.getState().authEpoch !== epoch || !useAuthStore.getState().isAuthenticated
   try {
@@ -77,7 +78,8 @@ async function openStream(ref: SourceVideoRef, signal: AbortSignal): Promise<Sou
         try { fileName = decodeURIComponent(encoded.trim()) } catch { /* Giữ tên thay thế từ header. */ }
       }
       if (!fileName || fileName.toLowerCase().startsWith(ref.fileId.toLowerCase()) || /[\\/\u0000-\u001f]/.test(fileName)) fileName = undefined
-      return { url, sizeBytes: meta.sizeBytes ?? 0, mediaType, checksumVerified: false, release: () => {}, fileName }
+      const rangeSupported = probe.status === 206 && /^bytes 0-0\/[1-9]\d*$/i.test(probe.headers.get('Content-Range') ?? '')
+      return { url, sizeBytes: meta.sizeBytes ?? 0, mediaType, checksumVerified: false, release: () => {}, fileName, rangeSupported }
     } finally {
       // Stop the response even when the scope changed; a server may ignore Range and send the full file.
       await probe.body?.cancel().catch(() => {})

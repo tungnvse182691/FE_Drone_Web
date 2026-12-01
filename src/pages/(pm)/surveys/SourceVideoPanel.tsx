@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { sourceVideoService, sourceVideosOf, SourceVideoError, type SourceVideoLoaded, type SourceVideoRef } from '../../../api/services/sourceVideoService'
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { sourceVideoService, sourceVideosOf, SourceVideoError, type SourceVideoStream, type SourceVideoRef } from '../../../api/services/sourceVideoService'
 import { Empty, Feedback, PanelButton, Pill, SectionTitle } from '../../../components/ui/PanelKit'
 import { Icon } from '../../../components/ui/Icon'
 import { useAuthStore } from '../../../store/authStore'
@@ -17,7 +17,7 @@ const MEDIA_ERROR: Record<number, string> = {
 
 /**
  * Video nguồn của bản nộp (SURVEY_VIDEO) — chỉ đọc. Không tạo dataset/job/đánh giá/baseline khi xem.
- * Phát bằng thẻ <video> thật (tua theo video.currentTime), tải toàn tệp qua sourceVideoService; không dùng timeline frame AI.
+ * Phát bằng thẻ <video> thật, tải toàn tệp qua sourceVideoService khi người dùng chọn tải.
  * Dùng `key={datasetId}` ở nơi gọi để đổi bản nộp thì hủy tải và giải phóng ObjectURL.
  */
 export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; versionNo?: number | null }> = ({ sourceFiles, versionNo }) => {
@@ -25,12 +25,12 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
   const [openId, setOpenId] = useState('')
   const [loading, setLoading] = useState(false)
   const [progress, setProgress] = useState<{ loaded: number; total: number | null } | null>(null)
-  const [loaded, setLoaded] = useState<SourceVideoLoaded | null>(null)
+  const [loaded, setLoaded] = useState<SourceVideoStream | null>(null)
   const [error, setError] = useState<SourceVideoError | null>(null)
   const [mediaError, setMediaError] = useState('')
   const [duration, setDuration] = useState<number | null>(null)
   const abortRef = useRef<AbortController | null>(null)
-  const loadedRef = useRef<SourceVideoLoaded | null>(null)
+  const loadedRef = useRef<SourceVideoStream | null>(null)
   const epoch = useAuthStore((s) => s.authEpoch)
 
   const release = useCallback(() => {
@@ -50,31 +50,55 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
     const ctl = new AbortController(); abortRef.current = ctl
     try {
       const v = await sourceVideoService.openStream(ref, ctl.signal)
-      if (ctl.signal.aborted) { v.release(); return }
+      if (ctl.signal.aborted || useAuthStore.getState().authEpoch !== epoch) { v.release(); return }
       loadedRef.current = v; setLoaded(v)
     } catch (e) {
-      if (ctl.signal.aborted && (e as SourceVideoError).kind === 'aborted') return
+      if (ctl.signal.aborted || useAuthStore.getState().authEpoch !== epoch) return
       setError(e instanceof SourceVideoError ? e : new SourceVideoError('other', (e as Error).message))
     } finally {
       if (abortRef.current === ctl) setLoading(false)
     }
   }
 
-  // Tải tệp nguồn: cùng đường đọc + kiểm SHA-256 như khi xem; không giữ Blob sau khi lưu.
+  // Tải toàn tệp và kiểm SHA-256 trước khi chuyển cho trình tải của trình duyệt.
   const [downloading, setDownloading] = useState('')
   const [dlError, setDlError] = useState<SourceVideoError | null>(null)
+  const downloadAbortRef = useRef<AbortController | null>(null)
+  useLayoutEffect(() => {
+    setDownloading(''); setDlError(null)
+    return () => {
+      downloadAbortRef.current?.abort()
+      downloadAbortRef.current = null
+    }
+  }, [epoch])
+  const attachVideo = useCallback((video: HTMLVideoElement | null) => {
+    if (!video) return
+    return () => {
+      video.removeAttribute('src')
+      video.load()
+    }
+  }, [])
   const download = async (ref: SourceVideoRef) => {
-    if (downloading) return
+    if (downloadAbortRef.current) return
+    const ctl = new AbortController()
+    downloadAbortRef.current = ctl
+    const stale = () => ctl.signal.aborted || useAuthStore.getState().authEpoch !== epoch
     setDownloading(ref.fileId); setDlError(null)
     try {
-      const v = await sourceVideoService.loadBlob(ref, new AbortController().signal)
+      const v = await sourceVideoService.loadBlob(ref, ctl.signal)
+      if (stale()) { v.release(); return }
+      setTimeout(() => v.release(), 10000)
       const a = document.createElement('a')
       a.href = v.url; a.download = `video-nguon-${ref.fileId.slice(0, 8)}.${/webm/i.test(v.mediaType) ? 'webm' : /quicktime/i.test(v.mediaType) ? 'mov' : 'mp4'}`
       document.body.appendChild(a); a.click(); a.remove()
-      setTimeout(() => v.release(), 10000)
     } catch (e) {
-      setDlError(e instanceof SourceVideoError ? e : new SourceVideoError('other', (e as Error).message))
-    } finally { setDownloading('') }
+      if (!stale()) setDlError(e instanceof SourceVideoError ? e : new SourceVideoError('other', (e as Error).message))
+    } finally {
+      if (downloadAbortRef.current === ctl) {
+        downloadAbortRef.current = null
+        setDownloading('')
+      }
+    }
   }
   const pct = progress?.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null
   return (
@@ -115,6 +139,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                       <>
                         <video
                           key={loaded.url}
+                          ref={attachVideo}
                           data-testid="source-video-player"
                           src={loaded.url}
                           controls
@@ -126,7 +151,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                         />
                         {mediaError && <Feedback error={mediaError} />}
                         <p className="text-[11px] text-slate-500" data-testid="source-video-info">
-                          {duration !== null ? `Thời lượng ${clock(duration)} · ` : ''}{mb(loaded.sizeBytes)} · phát dần qua HTTP Range, tua bằng thanh điều khiển của video (không phải timeline khung AI). Xem video không tạo đánh giá, baseline hay job. "Tải tệp nguồn" tải toàn tệp và kiểm tra tính toàn vẹn.</p>
+                          {duration !== null ? `Thời lượng ${clock(duration)} · ` : ''}{mb(loaded.sizeBytes)} · {loaded.rangeSupported ? 'Phát dần qua HTTP Range.' : 'Máy chủ chưa xác nhận HTTP Range. Tua có thể phải chờ tải.'} Tua bằng thanh điều khiển của video (không phải timeline khung AI). Xem video không tạo đánh giá, baseline hay job. "Tải tệp nguồn" tải toàn tệp và kiểm tra tính toàn vẹn.</p>
                       </>
                     )}
                   </div>
