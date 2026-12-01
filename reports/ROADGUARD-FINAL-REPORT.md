@@ -145,3 +145,12 @@ NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Không merge vào `hoang` trước 
 - Supervisor Reports F5 hiện 9 dự án, 14 KPI và 6 phân đoạn ở 10.124 → 24.100 ms. Hai bản giữ 403 export và 404 hình học rỗng; current còn một GET bị hủy. Cặp F5 này không phải cặp sạch.
 
 NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Tiếp tục route F5/warm còn thiếu và phân loại request hủy bằng evidence Backend/proxy.
+
+## R20 targeted supplemental routes — 2026-12-02
+
+- Supervisor `projects` bổ sung mốc 9 thẻ thật. Baseline/current lần lượt 24.559/12.329 ms với 49/50 GET. Baseline có 404 hồ sơ hình học rỗng, một GET `work-package` bị hủy và cảnh báo một phần. Current giữ 404 tương tự nhưng không có request failure, vì vậy không ghép cặp sạch.
+- Supervisor `proposals` bổ sung cặp sạch 10 dòng thật. Mốc dữ liệu chính 48.855 → 38.427 ms, 145 → 144 GET và 42 → 42 GET kế hoạch hạng mục, không HTTP error, timeout hoặc request failure.
+
+Raw rows nằm trong `artifacts/roadguard-r20-business-ready/samples.jsonl`. Các mốc này không nâng R20 tổng thể khỏi `IMPLEMENTED_UNVERIFIED` vì full matrix, Functional Ready, media và fixture-dependent mutation/transfer vẫn còn mở.
+
+NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX.

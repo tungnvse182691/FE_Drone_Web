@@ -64,3 +64,14 @@ NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Continue proxy/Storage/decoder timi
 Cặp F5 PM Risk Analytics và Supervisor Reports đã được append vào JSONL. PM Risk đạt marker sạch. Supervisor Reports giữ lỗi quyền export và một request bị hủy ở current, vì vậy chưa nâng nhóm.
 
 NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX.
+
+## Targeted supplemental routes — 2026-12-02
+
+Hai route Giám sát còn thiếu trong bảng navigation lịch sử đã được chạy riêng và giữ raw rows append-only trong `artifacts/roadguard-r20-business-ready/samples.jsonl`.
+
+- `projects`: baseline hiện 9 thẻ sau 24.559 s với 49 GET, có 404 `road_geometry_submission_not_found`, GET `work-package` bị hủy và cảnh báo một phần dữ liệu. Current hiện 9 thẻ sau 12.329 s với 50 GET, có cùng 404 hình học rỗng nhưng không có request failure. Do baseline không sạch, không ghép cặp định lượng.
+- `proposals`: baseline/current đều hiện 10 dòng, không HTTP error, timeout hoặc request failure. Mốc dữ liệu chính 48.855 → 38.427 ms, với 145 → 144 GET và 42 → 42 GET kế hoạch hạng mục. Đây là cặp bổ sung hợp lệ cho marker dữ liệu chính, không phải bằng chứng full Functional Ready.
+
+Các lượt này dùng mode `document` trên 4213/4214. Bảng `ROADGUARD-R20-NAVIGATION.md` vẫn giữ nguyên ledger 76/80 cặp lịch sử, vì các mốc business-ready được lưu ở JSONL riêng và không được tráo vào số liệu `lastApiMs` cũ.
+
+NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Tiếp tục proxy/Storage/decoder timing và F5/warm markers. Giữ 404 hình học rỗng, lỗi hủy `work-package`, 403 export và các ca fixture-dependent làm evidence/blocker tương ứng.

@@ -347,3 +347,11 @@ NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Tiếp tục phân loại throughpu
 - Raw rows được append ngay vào `artifacts/roadguard-r20-business-ready/samples.jsonl`.
 
 NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Không nâng R20 lên PASS từ cặp Reports F5 có request failure.
+
+## R20 targeted supplemental routes — 2026-12-02
+
+- Đã chạy lại các route Giám sát còn thiếu bằng cùng Chrome/WebSession và hai bản preview 4213/4214. `projects` hiện 9 thẻ và 49 → 50 GET. Baseline có `404 road_geometry_submission_not_found`, một GET `work-package` bị hủy và cảnh báo một phần dữ liệu, nên không ghép thành cặp sạch. Current có 9 thẻ, cùng 404 hình học rỗng nhưng không có request failure.
+- `proposals` hiện 10 dòng ở cả hai bản, 145 → 144 GET và 42 → 42 GET kế hoạch hạng mục. Hai lượt không có HTTP error, timeout hoặc request failure. Mốc dữ liệu chính 48.855 → 38.427 ms, current nhanh hơn.
+- Raw rows được append vào `artifacts/roadguard-r20-business-ready/samples.jsonl`. Hai route này bổ sung bằng chứng mốc dữ liệu chính, chưa thay thế full matrix hoặc các ca `Functional Ready`/mutation.
+
+NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Tiếp tục phân loại throughput/decoder R06, bổ sung mốc F5/warm còn thiếu và giữ `projects` baseline cùng các ca export/mutation/upload/ZIP ở trạng thái blocker.

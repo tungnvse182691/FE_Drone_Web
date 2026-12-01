@@ -278,3 +278,10 @@ Cặp `r20-sup-reports-clean-1` hiện 9 lựa chọn dự án và 14 KPI cùng 
 Cặp F5 `r20-pm-risk-analytics-f5-1` tiếp tục chọn DS2 với 14 KPI và 6 phân đoạn. Mốc dữ liệu chính là 6.749 → 7.143 ms, 35 → 35 GET, không lỗi hoặc timeout. Sau chọn, 14 KPI hiện ở 1.495 → 1.232 ms và canvas/bảng phân đoạn ở 2.897 → 2.848 ms, 11 GET mỗi bản.
 
 Cặp F5 `r20-sup-reports-f5-1` hiện 9 lựa chọn dự án và 14 KPI cùng 6 phân đoạn ở 10.124 → 24.100 ms với 59 → 59 GET. Cả hai bản vẫn có 404 `road_geometry_submission_not_found` và 403 `access_forbidden`. Current còn một GET `primary-project-manager` bị hủy, nên cặp này chỉ là bằng chứng F5 có cảnh báo, không phải cặp sạch. [Raw](../artifacts/roadguard-r20-business-ready/samples.jsonl)
+
+### R20 · Supervisor Projects và Proposals bổ sung
+
+- `projects` hiện 9 thẻ thật ở 24.559 → 12.329 ms với 49 → 50 GET. Baseline có 404 `road_geometry_submission_not_found`, một GET `work-package` bị hủy và cảnh báo một phần. Current giữ 404 hình học rỗng nhưng không có request failure. Không ghép cặp sạch.
+- `proposals` hiện 10 dòng thật ở 48.855 → 38.427 ms với 145 → 144 GET và 42 → 42 GET kế hoạch hạng mục. Cả hai bản không có HTTP error, timeout hoặc request failure.
+
+[Raw business-ready rows](../artifacts/roadguard-r20-business-ready/samples.jsonl)

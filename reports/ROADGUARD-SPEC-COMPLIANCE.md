@@ -50,3 +50,5 @@ Các cặp `r20-pm-dashboard-clean-1`, `r20-sup-dashboard-clean-1`, `r20-pm-noti
 | D2.6 · R06 fixed seek | [UI acceptance log](../artifacts/roadguard-ai-perf/ui-acceptance.jsonl), [AI benchmark](ROADGUARD-AI-PERFORMANCE.md) | Cặp 100 → 105 s mới cùng Range/206 và current nhanh hơn trong cặp 6. Throughput sau byte đầu, decoder và smooth playback còn mở. |
 
 | D2.14 · R20 F5 | [PM Risk / Supervisor Reports F5](../artifacts/roadguard-r20-business-ready/samples.jsonl) | PM Risk sạch với 14 KPI/6 phân đoạn. Supervisor Reports giữ quyền export bị từ chối và có GET bị hủy ở current, nên chưa đạt cặp sạch. |
+
+Supplemental R20 markers for Supervisor Projects and Proposals are retained in the same append-only JSONL. Projects baseline has a cancelled `work-package` read and a partial warning, so it is not a clean pair. Proposals has 10 real rows on both builds with no HTTP error, timeout or request failure. These markers do not promote R20 beyond `IMPLEMENTED_UNVERIFIED` because Functional Ready, full matrix and fixture-dependent operations remain open.
