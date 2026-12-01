@@ -14,6 +14,7 @@ export interface MissionQualitySectionProps {
   rejectedCount?: number
   pendingCount?: number
   reviewProgressPercent?: number
+  statisticsComplete?: boolean
   baseline?: string
 }
 
@@ -25,6 +26,7 @@ export const MissionQualitySection: React.FC<MissionQualitySectionProps> = ({
   rejectedCount = Number.NaN,
   pendingCount = Number.NaN,
   reviewProgressPercent = Number.NaN,
+  statisticsComplete = true,
   baseline
 }) => {
   return (
@@ -38,12 +40,12 @@ export const MissionQualitySection: React.FC<MissionQualitySectionProps> = ({
             </span>
             <span
               className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                pendingCount === 0
+                statisticsComplete && pendingCount === 0
                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                   : 'bg-amber-50 text-amber-700 border border-amber-200'
               }`}
             >
-              {!Number.isFinite(pendingCount) ? 'Chưa cập nhật' : pendingCount === 0 ? 'HOÀN TẤT' : 'ĐANG RÀ SOÁT'}
+              {!statisticsComplete ? 'Dữ liệu chưa đầy đủ' : !Number.isFinite(pendingCount) ? 'Chưa cập nhật' : statisticsComplete && pendingCount === 0 ? 'HOÀN TẤT' : 'ĐANG RÀ SOÁT'}
             </span>
           </div>
           <div className="flex items-baseline gap-2">
@@ -64,7 +66,7 @@ export const MissionQualitySection: React.FC<MissionQualitySectionProps> = ({
         <div className="flex flex-col gap-1 pt-2 md:pt-0 pl-0 md:pl-3 pr-0 md:pr-3">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-              Phân loại kết quả
+              Phân loại kết quả{!statisticsComplete && ' · chưa đầy đủ'}
             </span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
               {Number.isFinite(totalCount) ? totalCount : 'Chưa cập nhật'} PHÁT HIỆN

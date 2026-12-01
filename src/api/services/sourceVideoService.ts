@@ -3,9 +3,8 @@ import { useAuthStore } from '../../store/authStore'
 
 /**
  * Đọc video nguồn (SURVEY_VIDEO) của một bản nộp khảo sát — chỉ đọc bytes, không tạo dataset/job/đánh giá/baseline.
- * Nguồn: GET /files/{fileId} (metadata: status, mediaType, sizeBytes, checksumSha256) rồi GET /files/{fileId}/content (Blob).
- * BE hiện chưa bật HTTP Range cho content (xem YEU-CAU-FE-XEM-VIDEO-NGUON.md mục 6) nên FE tải toàn tệp rồi phát ObjectURL;
- * không cache Blob giữa các lần mở/tài khoản. Route /files hiện Bearer-only: dev dùng [TEMP-BEARER] trong devFileBearer.ts.
+ * Phát native bằng URL /files/{fileId}/content với WebSession và HTTP Range sau khi kiểm metadata/quyền.
+ * Tải nguồn riêng qua Blob có kiểm kích thước/SHA-256; không cache Blob giữa các lần mở/tài khoản.
  */
 export const SOURCE_VIDEO_PURPOSE = 'SURVEY_VIDEO'
 /** Giới hạn tải toàn Blob vào bộ nhớ trình duyệt; vượt thì báo, không cố tải (cần Range/progressive từ BE). */
@@ -37,7 +36,7 @@ async function problemText(data: unknown): Promise<string> {
 
 async function classify(e: any): Promise<SourceVideoError> {
   if (e instanceof SourceVideoError) return e
-  if (e?.code === 'ERR_CANCELED' || e?.name === 'CanceledError') return new SourceVideoError('aborted', 'Đã hủy tải video.')
+  if (e?.code === 'ERR_CANCELED' || e?.name === 'CanceledError' || e?.name === 'AbortError') return new SourceVideoError('aborted', 'Đã hủy tải video.')
   if (e?.code === 'ECONNABORTED' || /timeout/i.test(e?.message || '')) return new SourceVideoError('timeout', `Quá thời gian tải video (${CONTENT_TIMEOUT_MS / 1000}s). Tệp có thể quá lớn cho cách tải toàn tệp; cần BE hỗ trợ Range.`)
   const status = e?.response?.status as number | undefined
   const detail = e?.response ? await problemText(e.response.data) : ''
@@ -67,18 +66,22 @@ async function openStream(ref: SourceVideoRef, signal: AbortSignal): Promise<Sou
     if (!/^video\//i.test(mediaType)) throw new SourceVideoError('mime', `Loại tệp ${mediaType || 'không rõ'} không phải video; không đưa vào trình phát.`)
     const url = `${apiClient.defaults.baseURL}/files/${ref.fileId}/content`
     const probe = await fetch(url, { credentials: 'include', headers: { Range: 'bytes=0-0' }, signal })
-    if (stale()) throw new SourceVideoError('aborted', 'Phiên đã thay đổi; bỏ kết quả.')
-    if (!probe.ok) { const body = await probe.blob().catch(() => null); throw await classify({ response: { status: probe.status, data: body } }) }
-    void probe.body?.cancel()
-    const disposition = probe.headers.get('Content-Disposition') || ''
-    const encoded = /(?:^|;)\s*filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
-    const plain = /(?:^|;)\s*filename\s*=\s*(?:"([^"]+)"|([^;]+))/i.exec(disposition)
-    let fileName = (plain?.[1] ?? plain?.[2])?.trim()
-    if (encoded) {
-      try { fileName = decodeURIComponent(encoded.trim()) } catch { /* Giữ tên thay thế từ header. */ }
+    try {
+      if (stale()) throw new SourceVideoError('aborted', 'Phiên đã thay đổi; bỏ kết quả.')
+      if (!probe.ok) { const body = await probe.blob().catch(() => null); throw await classify({ response: { status: probe.status, data: body } }) }
+      const disposition = probe.headers.get('Content-Disposition') || ''
+      const encoded = /(?:^|;)\s*filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
+      const plain = /(?:^|;)\s*filename\s*=\s*(?:"([^"]+)"|([^;]+))/i.exec(disposition)
+      let fileName = (plain?.[1] ?? plain?.[2])?.trim()
+      if (encoded) {
+        try { fileName = decodeURIComponent(encoded.trim()) } catch { /* Giữ tên thay thế từ header. */ }
+      }
+      if (!fileName || fileName.toLowerCase().startsWith(ref.fileId.toLowerCase()) || /[\\/\u0000-\u001f]/.test(fileName)) fileName = undefined
+      return { url, sizeBytes: meta.sizeBytes ?? 0, mediaType, checksumVerified: false, release: () => {}, fileName }
+    } finally {
+      // Stop the response even when the scope changed; a server may ignore Range and send the full file.
+      await probe.body?.cancel().catch(() => {})
     }
-    if (!fileName || fileName.toLowerCase().startsWith(ref.fileId.toLowerCase()) || /[\\/\u0000-\u001f]/.test(fileName)) fileName = undefined
-    return { url, sizeBytes: meta.sizeBytes ?? 0, mediaType, checksumVerified: false, release: () => {}, fileName }
   } catch (e) {
     throw await classify(e)
   }

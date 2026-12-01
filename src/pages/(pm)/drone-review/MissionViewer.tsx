@@ -23,6 +23,9 @@ export interface MissionViewerProps {
   setPlaybackSpeed: React.Dispatch<React.SetStateAction<number>>
   selectedDetectionId: string
   onSelectDetection: (item: AIDetectionItem) => void
+  videoSourceItem?: AIDetectionItem | null
+  onBufferingChange?: (blocked: boolean) => void
+  statisticsComplete?: boolean
   detections: AIDetectionItem[]
   selectedItem?: AIDetectionItem | null
   corridorMapContainerRef: React.RefObject<HTMLDivElement | null>
@@ -48,6 +51,9 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
   selectedDetectionId,
   onSelectDetection,
   detections,
+  videoSourceItem,
+  onBufferingChange,
+  statisticsComplete = true,
   selectedItem,
   corridorMapContainerRef,
   showToast
@@ -153,6 +159,8 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
 
       {/* Canvas Viewport: Ortho Photo vs Real MapLibre Map */}
       <MissionViewport
+        sourceItem={videoSourceItem}
+        onBufferingChange={onBufferingChange}
         isPlaying={isPlaying} setIsPlaying={setIsPlaying} playbackSpeed={playbackSpeed}
         pauseAtDetection={pauseAtDetection}
         detectionSeek={detectionSeek} scrubSeek={scrubSeek} onTimeChange={setCurrentFrame} onDuration={setTotalFrames}
@@ -177,6 +185,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
         setPlaybackSpeed={setPlaybackSpeed}
         selectedItem={selectedItem}
         detections={detections}
+        statisticsComplete={statisticsComplete}
         onSelectDetection={onSelectDetection}
       />
     </section>

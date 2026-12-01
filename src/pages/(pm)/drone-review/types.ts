@@ -15,7 +15,9 @@ export interface AIDetectionItem {
     reviewer?: string
     dismissReason?: string
   }
-  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'UNKNOWN'
+  /** List projection has no candidate facts; unknown never means pending. */
+  detailState?: 'unloaded' | 'loading' | 'ready' | 'error'
   isRecurrent?: boolean
   priorDefectCode?: string
   recurrenceReason?: string
@@ -41,6 +43,7 @@ export interface AIDetectionItem {
   modelVersionId?: string
   fixtureVersion?: string
   sourceVideoFileId?: string
+  sourceVideoFileVersion?: string
   frameFileId?: string
   frameFileVersion?: string
   frameSha256?: string

@@ -243,6 +243,46 @@ interface RealAiDetectionPage {
   hasMore: boolean
 }
 
+export interface ReviewDetectionScope {
+  datasetId: string
+  workId: string
+  jobId: string
+  authEpoch: number
+}
+
+export interface ReviewVideoWork {
+  workId: string
+  jobId: string
+  currentAttemptId: string
+  sourceVideoFileId: string
+  state: string
+}
+
+function assertReviewScope(mission: SurveyMissionItem, scope: ReviewDetectionScope, signal?: AbortSignal) {
+  signal?.throwIfAborted()
+  if (useAuthStore.getState().authEpoch !== scope.authEpoch) throw new Error('Phiên đọc thẩm định AI đã thay đổi.')
+  const ds = mission.reviewDataset
+  if (!scope.jobId || !scope.workId || !ds?.dataVersionId || ds.id !== scope.datasetId ||
+      ds.projectId !== mission.project_id || !mission.task_ids?.includes(ds.surveyTaskId)) {
+    throw new Error('Bộ dữ liệu không thuộc dự án/nhiệm vụ đang xem.')
+  }
+  return ds
+}
+
+function reviewProjection(projectId: string, scope: ReviewDetectionScope, work: ReviewVideoWork,
+  item: RealAiDetectionPage['items'][number]): AIDetectionItem {
+  return {
+    id: item.detectionId, code: detectionDisplayCode(item.detectionId), stationing: '', lane: '',
+    type: item.typeCode ? formatDefectTypeLabel(item.typeCode) : '', severityLevel: '',
+    confidence: Math.round(item.confidence > 1 ? item.confidence : item.confidence * 100),
+    description: 'Chưa đọc dữ kiện khung hình và trạng thái thẩm định.', metrics: {},
+    status: 'UNKNOWN', stateUnknown: true, detailState: 'unloaded', kmValue: Number.NaN,
+    bbox: { top: '', left: '', width: '', height: '', label: '', dims: '', borderColor: '' },
+    projectId, workId: scope.workId, runId: scope.workId, jobId: scope.jobId,
+    attemptId: work.currentAttemptId, rawTypeCode: item.typeCode || undefined,
+  }
+}
+
 interface RunDetection {
   detectionId: string
   typeCode: string
@@ -349,6 +389,7 @@ async function buildDetectionItem(
     modelVersionId: candFacts.modelVersionId,
     fixtureVersion: candFacts.fixtureVersion,
     sourceVideoFileId: candFacts.sourceVideoFileId,
+    sourceVideoFileVersion: candFacts.sourceVideoFileVersion,
     frameFileId: candFacts.frameFileId,
     frameFileVersion: candFacts.frameFileVersion,
     frameSha256: candFacts.frameSha256,
@@ -369,6 +410,80 @@ async function buildDetectionItem(
 }
 
 export const surveyService = {
+  /** Lightweight work list binds dataset -> work -> job -> current attempt and source video. */
+  async getReviewWork(mission: SurveyMissionItem, scope: ReviewDetectionScope, signal?: AbortSignal): Promise<ReviewVideoWork> {
+    assertReviewScope(mission, scope, signal)
+    const seen = new Set<string>()
+    for (let offset = 0; ; offset += 50) {
+      const { data } = await apiClient.get<{ items: ReviewVideoWork[]; hasMore: boolean }>(
+        `/projects/${mission.project_id}/ai-videos`, { params: { datasetId: scope.datasetId, offset, limit: 50 }, signal })
+      assertReviewScope(mission, scope, signal)
+      if (!Array.isArray(data?.items) || typeof data.hasMore !== 'boolean' || data.items.length > 50) throw new Error('Danh sách work AI sai phân trang.')
+      for (const row of data.items) {
+        if (!row.workId || seen.has(row.workId)) throw new Error('Danh sách work AI thiếu hoặc trùng ID.')
+        seen.add(row.workId)
+        if (row.workId !== scope.workId) continue
+        if (row.jobId !== scope.jobId || !row.currentAttemptId || !row.sourceVideoFileId) throw new Error('Work không thuộc job/lần xử lý/video đang xem.')
+        return row
+      }
+      if (!data.hasMore) throw new Error('Không tìm thấy work trong bản nộp đang xem.')
+      if (data.items.length !== 50) throw new Error('Phân trang work AI không tiến triển.')
+    }
+  },
+
+  /** Metadata verification runs beside page one, never behind candidate hydration or frame images. */
+  async getReviewVideoSource(mission: SurveyMissionItem, scope: ReviewDetectionScope, work: ReviewVideoWork, signal?: AbortSignal): Promise<AIDetectionItem> {
+    const ds = assertReviewScope(mission, scope, signal)
+    const { data } = await apiClient.get<FileMetadataDto>(`/files/${work.sourceVideoFileId}`, { signal })
+    assertReviewScope(mission, scope, signal)
+    if (data?.id !== work.sourceVideoFileId || data.status !== 'VERIFIED' || !/^video\//i.test(data.mediaType) ||
+        !data.version || !(data.sizeBytes > 0)) throw new Error('Nguồn video chưa được xác minh hoặc metadata sai kiểu/phiên bản.')
+    return { ...reviewProjection(mission.project_id, scope, work, { detectionId: '', confidence: 0 }),
+      datasetVersionId: ds.dataVersionId, sourceVideoFileId: data.id, sourceVideoFileVersion: data.version }
+  },
+
+  async getReviewDetectionPage(mission: SurveyMissionItem, scope: ReviewDetectionScope, work: ReviewVideoWork,
+    offset: number, signal?: AbortSignal): Promise<{ items: AIDetectionItem[]; hasMore: boolean }> {
+    const ds = assertReviewScope(mission, scope, signal)
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset % 10 !== 0) throw new Error('Offset phát hiện AI không hợp lệ.')
+    const { data } = await apiClient.get<RealAiDetectionPage>(`/projects/${mission.project_id}/ai-jobs/${scope.jobId}/detections`,
+      { params: { offset, limit: 10 }, signal })
+    assertReviewScope(mission, scope, signal)
+    if (data?.jobId !== scope.jobId || data.attemptId !== work.currentAttemptId) throw new Error('Danh sách phát hiện AI sai job/lần xử lý (attempt).')
+    if (data.offset !== offset || data.limit !== 10 || !Array.isArray(data.items) || data.items.length > 10 ||
+        typeof data.hasMore !== 'boolean' || data.hasMore && data.items.length !== 10) throw new Error('Phân trang phát hiện AI không tiến triển đúng giới hạn.')
+    const seen = new Set<string>()
+    const items = data.items.map(item => {
+      if (!item.detectionId || seen.has(item.detectionId) || !Number.isFinite(item.confidence)) throw new Error('Danh sách phát hiện AI thiếu/trùng ID hoặc sai độ tin cậy.')
+      seen.add(item.detectionId)
+      return { ...reviewProjection(mission.project_id, scope, work, item), datasetVersionId: ds.dataVersionId }
+    })
+    return { items, hasMore: data.hasMore }
+  },
+
+  async getReviewCandidate(mission: SurveyMissionItem, scope: ReviewDetectionScope, work: ReviewVideoWork,
+    detectionId: string, signal?: AbortSignal): Promise<AIDetectionItem> {
+    const ds = assertReviewScope(mission, scope, signal)
+    const facts = await this.getAiCandidateFacts(mission.project_id, detectionId, signal)
+    assertReviewScope(mission, scope, signal)
+    if (facts.detectionId !== detectionId || facts.projectId !== mission.project_id || facts.mode !== 'REAL' ||
+        facts.jobId !== scope.jobId || facts.runId !== scope.workId || facts.attemptId !== work.currentAttemptId ||
+        facts.datasetVersionId !== ds.dataVersionId || facts.sourceVideoFileId !== work.sourceVideoFileId) {
+      throw new Error('Phát hiện không thuộc work/job/lần xử lý/bộ dữ liệu/video AI real đang xem.')
+    }
+    const b = facts.boundingBox
+    if (!b || [b.x, b.y, b.width, b.height, facts.timestampMs].some(value => !Number.isFinite(value) || value < 0) ||
+        b.width <= 0 || b.height <= 0 || b.x + b.width > 1 || b.y + b.height > 1) throw new Error('Dữ kiện khung hình AI sai tọa độ/thời điểm.')
+    const item = await buildDetectionItem(mission.project_id, facts.runId, {
+      detectionId, typeCode: facts.typeCode, confidence: facts.confidence,
+      bbox: [b.x, b.y, b.width, b.height], frameFileId: facts.frameFileId, timestampMs: facts.timestampMs,
+    }, new Map(), facts, signal)
+    assertReviewScope(mission, scope, signal)
+    return { ...item, sourceVideoFileVersion: facts.sourceVideoFileVersion,
+      status: item.stateUnknown || item.decisionRestricted ? 'UNKNOWN' : item.status,
+      detailState: item.stateUnknown ? 'error' : 'ready' }
+  },
+
 /** Đọc lại đúng một phát hiện (nút "Thử lại"): không gọi lại KEEP_NEW, chỉ GET candidate → decision → defect. */
 async refreshDetection(item: AIDetectionItem): Promise<AIDetectionItem> {
     if (!item.projectId || !item.runId) throw new Error('Phát hiện thiếu projectId/runId để đọc lại.')

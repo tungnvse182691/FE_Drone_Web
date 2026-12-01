@@ -15,6 +15,7 @@ export interface MissionHeaderProps {
   coveragePercentage?: number
   hasBlindspot?: boolean
   baseline?: string
+  statisticsComplete?: boolean
   pendingCount: number
   detailHref?: string
   reviewedCount?: number
@@ -34,6 +35,7 @@ export const MissionHeader: React.FC<MissionHeaderProps> = ({
   hasBlindspot,
   baseline,
   pendingCount,
+  statisticsComplete = true,
   detailHref,
   reviewedCount = 0,
   totalCount = 0,
@@ -120,6 +122,7 @@ export const MissionHeader: React.FC<MissionHeaderProps> = ({
         rejectedCount={rejectedCount}
         pendingCount={pendingCount}
         reviewProgressPercent={reviewProgressPercent}
+        statisticsComplete={statisticsComplete}
         baseline={baseline}
       />
     </>

@@ -11,6 +11,14 @@ import { DetectionFrame } from './DetectionFrame'
 import { DetectionFrameDialog } from './DetectionFrameDialog'
 
 export interface MissionTriageListProps {
+  prioritySelectedItem?: AIDetectionItem | null
+  listComplete?: boolean
+  isLoadingDetections?: boolean
+  loadingNextBatch?: boolean
+  statisticsComplete?: boolean
+  candidateLoadingId?: string
+  onVisibleDetection?: (id: string) => void
+  loadedCount?: number
   surveyRange?: string
   detections: AIDetectionItem[]
   selectedDetectionId: string
@@ -40,6 +48,10 @@ export interface MissionTriageListProps {
 
 export const MissionTriageList: React.FC<MissionTriageListProps> = ({
   detections,
+  prioritySelectedItem,
+  listComplete = true, isLoadingDetections = false, loadingNextBatch = false,
+  statisticsComplete = true, candidateLoadingId, onVisibleDetection,
+  loadedCount = detections.length,
   selectedDetectionId,
   onSelectDetection,
   onRetryDetection,
@@ -56,6 +68,9 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
   isBaselineLocked = false,
   droneGps, onRetryGps, detectionScope,
 }) => {
+  const railRef = React.useRef<HTMLDivElement>(null)
+  const visibleHandler = React.useRef(onVisibleDetection)
+  visibleHandler.current = onVisibleDetection
   const { user } = useAuthStore()
   const [opened, setOpened] = React.useState<{ scope: string; id: string } | null>(null)
   const popupItem = opened?.scope === detectionScope && droneGps
@@ -72,12 +87,30 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
     return p.toString()
   }
 
+  const pinnedSelection = prioritySelectedItem && !detections.some(item => item.id === prioritySelectedItem.id) ? prioritySelectedItem : null
+
   const filteredDetections = detections.filter((d) => {
     if (statusFilter === 'PENDING') return d.status === 'PENDING'
     if (statusFilter === 'APPROVED') return d.status === 'APPROVED'
     if (statusFilter === 'REJECTED') return d.status === 'REJECTED'
     return true
   })
+
+  const visibleIds = filteredDetections.map(item => item.id).join('|')
+  React.useEffect(() => {
+    const root = railRef.current
+    if (!root || !visibleHandler.current) return
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const id = (entry.target as HTMLElement).dataset.detectionId
+          if (id) visibleHandler.current?.(id)
+        }
+      }
+    }, { root, threshold: 0.01 })
+    root.querySelectorAll('[data-detection-id]').forEach(card => observer.observe(card))
+    return () => observer.disconnect()
+  }, [visibleIds, detectionScope])
 
   return (
     <section className="lg:col-span-4 lg:order-1 bg-white border border-brand-border rounded-xl shadow-2xs p-4 flex flex-col gap-3 min-w-0">
@@ -89,7 +122,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
             <h3 className="font-bold text-sm text-brand-dark">Danh sách phát hiện AI</h3>
           </div>
           <span className="font-mono text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold border border-slate-200">
-            {totalCount} mục / {surveyRange || 'Toàn tuyến'}
+            {Number.isFinite(totalCount) ? totalCount : 'Chưa xác định tổng'} mục / {surveyRange || 'Toàn tuyến'}
           </span>
         </div>
 
@@ -104,7 +137,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
-            Tất cả ({totalCount})
+            Tất cả ({Number.isFinite(totalCount) ? totalCount : 'Chưa xác định tổng'})
           </button>
           <button
             type="button"
@@ -142,11 +175,25 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
         </div>
       </div>
 
+      <div role="status" className="text-[11px] text-slate-600">
+        {isLoadingDetections ? 'Đang tải nhóm phát hiện đầu tiên…' : `Đã tải ${loadedCount} phát hiện${listComplete ? ' · Danh sách đã đầy đủ.' : ' · Danh sách chưa đầy đủ.'}`}
+        {loadingNextBatch && ' Đang tải nhóm tiếp theo…'}
+        {!statisticsComplete && ' Thống kê và bộ lọc trạng thái chỉ gồm chi tiết đã xác minh; kết quả chưa đầy đủ.'}
+      </div>
+      {pinnedSelection && <aside aria-label="Phát hiện đang chọn" className="rounded-xl border border-brand-gold bg-amber-50/50 p-3 text-xs space-y-2">
+        <p className="font-semibold">Phát hiện đang chọn · chưa tới trang danh sách</p>
+        <p><strong>{pinnedSelection.code}</strong> · {pinnedSelection.type} · {pinnedSelection.confidence}%</p>
+        {pinnedSelection.detailState === 'ready' ? <Link
+          to={`${basePath}/defects/${pinnedSelection.id}/verify-a?project=${encodeURIComponent(pinnedSelection.projectId || '')}${pinnedSelection.runId ? `&run=${encodeURIComponent(pinnedSelection.runId)}` : ''}${pinnedSelection.workId ? `&work=${encodeURIComponent(pinnedSelection.workId)}` : ''}${pinnedSelection.jobId ? `&job=${encodeURIComponent(pinnedSelection.jobId)}` : ''}${datasetParam ? `&dataset=${encodeURIComponent(datasetParam)}` : ''}`}
+          state={{ from: `${location.pathname}?${backParams(pinnedSelection)}` }}
+          className="font-semibold underline">Xem chi tiết phát hiện đang chọn</Link>
+          : <p role="status">{pinnedSelection.detailState === 'error' ? (pinnedSelection.stateError || 'Không tải được chi tiết phát hiện.') : 'Đang tải chi tiết phát hiện…'}</p>}
+      </aside>}
       {/* Detections Card Stack */}
-      <div className="flex flex-col gap-2.5 max-h-[640px] overflow-y-auto pr-1">
+      <div ref={railRef} className="flex flex-col gap-2.5 max-h-[640px] overflow-y-auto pr-1">
         {filteredDetections.length === 0 ? (
           <div className="p-6 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-xl">
-            Không có bản ghi phát hiện AI nào trong trạng thái này.
+            {isLoadingDetections ? 'Đang tải phát hiện…' : !statisticsComplete ? 'Chưa có phát hiện đã xác minh trong bộ lọc này; dữ liệu chưa đầy đủ.' : 'Không có bản ghi phát hiện AI nào trong trạng thái này.'}
           </div>
         ) : (
           filteredDetections.map((item) => {
@@ -154,14 +201,16 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
             const isApproved = item.status === 'APPROVED'
             const isRejected = item.status === 'REJECTED'
             const isPending = item.status === 'PENDING'
-            const viTypeLabel = item.type || 'Vết nứt mặt đường'
+            const detailReady = !item.detailState || item.detailState === 'ready'
+            const viTypeLabel = item.type || 'Chưa có loại khiếm khuyết'
             const severityLabel =
-              item.severityLevel || (item.confidence >= 85 ? 'Nghiêm trọng' : 'Trung bình')
-            const gps = droneGps?.(item)
+              item.severityLevel || 'Chưa có dữ liệu'
+            const gps = detailReady ? droneGps?.(item) : undefined
 
             return (
               <div
                 key={item.id}
+                data-detection-id={item.id}
                 onClick={() => onSelectDetection(item)}
                 className={`rounded-xl border transition-all flex flex-col relative cursor-pointer ${
                   isSelected
@@ -199,7 +248,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                     {detectionLocation(item) && <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold border border-slate-200/80">
                       {detectionLocation(item)}
                     </span>}
-                    <span
+                    {detailReady && <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                         severityLabel.includes('Khẩn cấp')
                           ? 'bg-red-50 text-red-700 border-red-200'
@@ -211,7 +260,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                       }`}
                     >
                       Mức độ: {severityLabel}
-                    </span>
+                    </span>}
                   </div>
 
                   <span
@@ -257,6 +306,10 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                   </span>
                 </div>
 
+                {!detailReady && <div role={item.detailState === 'error' ? 'alert' : 'status'} className="pl-2 text-xs text-slate-600">
+                  {item.detailState === 'error' ? (item.stateError || 'Không tải được chi tiết phát hiện.') : candidateLoadingId === item.id || item.detailState === 'loading' ? 'Đang tải chi tiết phát hiện…' : 'Chưa đọc chi tiết và trạng thái thẩm định.'}
+                  {item.detailState === 'error' && onRetryDetection && <button type="button" className="ml-2 underline" onClick={event => { event.stopPropagation(); onRetryDetection(item) }}>Thử lại chi tiết</button>}
+                </div>}
                 {item.decisionRestricted && (
                   <div role="status" data-testid="ai-decision-restricted-row" className="pl-2">
                     <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-[11px] text-slate-700 break-words">
@@ -264,7 +317,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                     </div>
                   </div>
                 )}
-                {(item.stateUnknown || !!item.projectId && surveyService.hasPendingCandidate(item.projectId, item.id)) && (
+                {((detailReady && item.stateUnknown) || !!item.projectId && surveyService.hasPendingCandidate(item.projectId, item.id)) && (
                   <div role="alert" data-testid="ai-detection-state-unknown" className="pl-2">
                     <div className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] text-rose-800 break-words">
                       <p className="font-semibold">Cần đối soát trạng thái thẩm định.</p>
@@ -300,7 +353,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                 </div>
 
                 {/* KHI THẺ ĐƯỢC CHỌN: Hiển thị thông số nhận diện AI từ CSDL & Nút dẫn sang màn Thẩm định chi tiết */}
-                {isSelected ? (
+                {isSelected && detailReady ? (
                   <>
                     <div className="pl-2 animate-in fade-in duration-200">
                       <div className="p-2.5 bg-white/95 rounded-lg border border-slate-200 text-[11px] text-slate-600 shadow-2xs space-y-1.5">
@@ -398,7 +451,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                       <span>Bấm để xem thông số &amp; Thẩm định</span>
                     </span>
                     <span className="text-[10px] text-slate-600 font-mono bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
-                      {item.bbox.dims}
+                      {detailReady ? item.bbox.dims : 'Chưa đọc khung bao'}
                     </span>
                   </div>
                 )}
@@ -416,7 +469,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
           <span>
             Đã rà soát:{' '}
             <strong className="text-[#8F7212] font-mono">
-              {reviewedCount}/{totalCount} mục
+              {reviewedCount}/{Number.isFinite(totalCount) ? totalCount : 'Chưa xác định tổng'} mục
             </strong>
           </span>
           <div className="flex items-center gap-2 text-[11px]">
@@ -432,7 +485,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
         <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
           <div
             className="bg-brand-gold h-full rounded-full transition-all duration-300"
-            style={{ width: `${reviewProgressPercent}%` }}
+            style={{ width: Number.isFinite(reviewProgressPercent) ? `${reviewProgressPercent}%` : '0%' }}
           ></div>
         </div>
       </div>

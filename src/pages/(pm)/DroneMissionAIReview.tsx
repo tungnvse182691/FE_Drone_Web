@@ -70,7 +70,10 @@ export const DroneMissionAIReview: React.FC = () => {
     reloadDroneGps,
     detectionScope,
     selectionError,
-    retryDetection
+    retryDetection,
+    listComplete, isLoadingDetections, loadingNextBatch, statisticsComplete,
+    candidateLoadingId, onVisibleDetection, videoSourceItem, setMediaBuffering, loadedCount,
+    videoError, retryVideo
   } = useDroneMissionReview(id || '', currentSurvey, {
     runId: runId || undefined,
     workId: workId || undefined, jobId: jobId || undefined,
@@ -258,9 +261,10 @@ export const DroneMissionAIReview: React.FC = () => {
       )}
       {detectionsError && <div role="alert" className="rg-alert rg-alert-error">
         <p className="flex-1 min-w-0">{detectionsError}</p>
-        {!isSupervisor && <button type="button" className="rg-btn" onClick={reloadDetections}>Tải lại phát hiện</button>}
+        <button type="button" className="rg-btn" onClick={reloadDetections}>Thử lại trang phát hiện lỗi</button>
       </div>}
       {selectionError && <div role="alert" data-testid="ai-detection-not-found" className="rg-alert rg-alert-error"><p className="flex-1 min-w-0">{selectionError}</p></div>}
+      {videoError && <div role="alert" className="rg-alert rg-alert-error"><p>{videoError}</p><button type="button" className="rg-btn" onClick={retryVideo}>Thử lại nguồn video</button></div>}
       {/* Breadcrumb, Topbar, Data Quality Assessment, AI Job Progress */}
       <MissionHeader
         basePath={basePath}
@@ -269,6 +273,7 @@ export const DroneMissionAIReview: React.FC = () => {
         setCurrentFrame={setCurrentFrame}
         showToast={showToast}
         baseline={baselineLabel}
+        statisticsComplete={statisticsComplete}
         pendingCount={pendingCount}
         detailHref={currentSurvey?.task_ids?.[0] ? `${basePath}/surveys?surveyRecordId=${currentSurvey.task_ids[0]}&surveyRecordKind=TASK` : undefined}
         droneModel={currentSurvey?.drone_model}
@@ -317,6 +322,9 @@ export const DroneMissionAIReview: React.FC = () => {
           setPlaybackSpeed={setPlaybackSpeed}
           selectedDetectionId={selectedDetectionId}
           onSelectDetection={handleSelectDetection}
+          videoSourceItem={videoSourceItem}
+          onBufferingChange={setMediaBuffering}
+          statisticsComplete={statisticsComplete}
           detections={detections}
           selectedItem={selectedItem}
           corridorMapContainerRef={corridorMapContainerRef}
@@ -325,6 +333,14 @@ export const DroneMissionAIReview: React.FC = () => {
 
         {/* Detection rail */}
         <MissionTriageList
+          prioritySelectedItem={selectedItem}
+          listComplete={listComplete}
+          isLoadingDetections={isLoadingDetections}
+          loadingNextBatch={loadingNextBatch}
+          statisticsComplete={statisticsComplete}
+          candidateLoadingId={candidateLoadingId}
+          onVisibleDetection={onVisibleDetection}
+          loadedCount={loadedCount}
           detections={detections}
           droneGps={droneGps}
           onRetryGps={reloadDroneGps}

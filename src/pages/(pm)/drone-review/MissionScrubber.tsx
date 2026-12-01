@@ -14,6 +14,7 @@ export interface MissionScrubberProps {
   playbackSpeed: number
   setPlaybackSpeed: React.Dispatch<React.SetStateAction<number>>
   selectedItem?: AIDetectionItem | null
+  statisticsComplete?: boolean
   detections: AIDetectionItem[]
   onSelectDetection: (item: AIDetectionItem) => void
 }
@@ -29,6 +30,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
   setPlaybackSpeed,
   selectedItem,
   detections,
+  statisticsComplete = true,
   onSelectDetection
 }) => {
   return (
@@ -42,6 +44,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
         </span>
       </div>
 
+      {!statisticsComplete && <p role="status" className="text-[11px] text-amber-700">Timeline và dừng tại phát hiện chưa đầy đủ: chỉ dùng thời điểm đã xác minh.</p>}
       {/* Scrubber track */}
       <div
         onClick={(e) => {
@@ -53,12 +56,12 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
       >
         <div
           className="bg-brand-gold h-full rounded-full transition-all"
-          style={{ width: `${(currentFrame / totalFrames) * 100}%` }}
+          style={{ width: `${(totalFrames > 0 ? currentFrame / totalFrames : 0) * 100}%` }}
         ></div>
 
         {/* Defect marker dots along timeline */}
-        {detections.map((d) => {
-          const percent = Math.max(0, Math.min(100, (d.timestampMs || 0) / totalFrames * 100))
+        {detections.filter(d => Number.isFinite(d.timestampMs) && d.timestampMs! >= 0 && totalFrames > 0).map((d) => {
+          const percent = Math.max(0, Math.min(100, d.timestampMs! / totalFrames * 100))
           const dotColor =
             d.status === 'APPROVED'
               ? 'bg-emerald-500'
@@ -83,7 +86,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
 
         {/* Scrubber thumb */}
         <div
-          style={{ left: `${(currentFrame / totalFrames) * 100}%` }}
+          style={{ left: `${(totalFrames > 0 ? currentFrame / totalFrames : 0) * 100}%` }}
           className="absolute top-1/2 -translate-y-1/2 -ml-2 w-4 h-4 bg-brand-gold rounded-full shadow border-2 border-white pointer-events-none"
         ></div>
       </div>

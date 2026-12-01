@@ -22,6 +22,8 @@ export interface MissionViewportProps {
   selectedDetectionId: string | null
   onSelectDetection: (item: AIDetectionItem) => void
   selectedItem?: AIDetectionItem | null
+  sourceItem?: AIDetectionItem | null
+  onBufferingChange?: (blocked: boolean) => void
 }
 
 export const MissionViewport: React.FC<MissionViewportProps> = ({
@@ -31,9 +33,12 @@ export const MissionViewport: React.FC<MissionViewportProps> = ({
   detections,
   selectedDetectionId,
   onSelectDetection,
-  selectedItem, isPlaying, setIsPlaying, playbackSpeed, detectionSeek, scrubSeek, onTimeChange, onDuration, pauseAtDetection
+  selectedItem, sourceItem, onBufferingChange, isPlaying, setIsPlaying, playbackSpeed, detectionSeek, scrubSeek, onTimeChange, onDuration, pauseAtDetection
 }) => {
-  const activeItem = selectedItem || detections.find((d) => d.id === selectedDetectionId) || null
+  const activeItem = selectedItem || detections.find((d) => d.id === selectedDetectionId) || sourceItem || null
+  const mediaItem = sourceItem === undefined ? activeItem : sourceItem
+  const callbacks = useRef({ onDuration, onTimeChange, setIsPlaying, onBufferingChange })
+  callbacks.current = { onDuration, onTimeChange, setIsPlaying, onBufferingChange }
   const location = detectionLocation(activeItem)
   const [imageErrorMap, setImageErrorMap] = useState<Record<string, boolean>>({})
 
@@ -42,9 +47,10 @@ export const MissionViewport: React.FC<MissionViewportProps> = ({
   }
 
   const epoch = useAuthStore(state => state.authEpoch)
-  const videoId = activeItem?.sourceVideoFileId
-  const videoKey = JSON.stringify([epoch, activeItem?.projectId, activeItem?.datasetVersionId, activeItem?.jobId,
-    activeItem?.workId, activeItem?.runId, videoId])
+  const actor = useAuthStore(state => state.user?.id)
+  const videoId = mediaItem?.sourceVideoFileId
+  const videoKey = JSON.stringify([epoch, actor, mediaItem?.projectId, mediaItem?.datasetVersionId, mediaItem?.jobId,
+    mediaItem?.workId, mediaItem?.attemptId, mediaItem?.runId, videoId, mediaItem?.sourceVideoFileVersion])
   const [missedFrame, setMissedFrame] = useState<{ key: string; item: AIDetectionItem } | null>(null)
   const stillItem = missedFrame?.key === videoKey ? missedFrame.item : activeItem
   const fileId = stillItem?.frameFileId
@@ -78,10 +84,11 @@ export const MissionViewport: React.FC<MissionViewportProps> = ({
   const [imageRect, setImageRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
   const seekVideo = useRef<(ms: number, detection?: boolean) => void>(() => {})
   const consumedScrubSeek = useRef(scrubSeek)
-  const playbackScope = useMemo(() => detections.filter(d => videoId && activeItem?.workId && activeItem.jobId &&
-    d.sourceVideoFileId === videoId && d.workId === activeItem.workId && d.jobId === activeItem.jobId &&
-    d.projectId === activeItem.projectId && d.datasetVersionId === activeItem.datasetVersionId &&
-    d.runId === activeItem.runId), [detections, videoKey])
+  const playbackScope = useMemo(() => detections.filter(d => videoId && mediaItem?.workId && mediaItem.jobId &&
+    d.sourceVideoFileId === videoId && d.sourceVideoFileVersion === mediaItem.sourceVideoFileVersion &&
+    d.workId === mediaItem.workId && d.jobId === mediaItem.jobId &&
+    d.projectId === mediaItem.projectId && d.datasetVersionId === mediaItem.datasetVersionId &&
+    d.attemptId === mediaItem.attemptId && d.runId === mediaItem.runId), [detections, videoKey])
   const frames = useMemo(() => {
     const byTime = new Map<number, AIDetectionItem[]>()
     for (const d of playbackScope) {
@@ -128,7 +135,7 @@ export const MissionViewport: React.FC<MissionViewportProps> = ({
       : frameDetections?.length && !visibleDetections.length ? 'Nhiều khung hình có cùng timestampMs. Máy chủ chưa cung cấp PTS chính xác hoặc chỉ số khung hình để phân biệt.' : '')
 
   useLayoutEffect(() => {
-    setVideoError(''); setIsPlaying(false); setReadyVideo(''); setPresented(null); setImageRect(null)
+    setVideoError(''); callbacks.current.setIsPlaying(false); setReadyVideo(''); setPresented(null); setImageRect(null)
     const element = video.current
     if (!element) return
     let alive = true, callback = 0
@@ -141,6 +148,26 @@ export const MissionViewport: React.FC<MissionViewportProps> = ({
     let expectedDetectionMs: number | undefined
     let lastPlaybackMs: number | undefined
     let stoppedAtMs: number | undefined
+    let presentedMarker: number | undefined
+    let blocked: boolean | undefined
+    const reportBuffer = (value: boolean) => {
+      if (blocked === value) return
+      blocked = value
+      callbacks.current.onBufferingChange?.(value)
+    }
+    const bufferUpdate = () => {
+      let ahead = 0
+      for (let i = 0; i < element.buffered.length; i++) {
+        if (element.buffered.start(i) <= element.currentTime && element.buffered.end(i) >= element.currentTime) {
+          ahead = element.buffered.end(i) - element.currentTime
+          break
+        }
+      }
+      const remaining = Number.isFinite(element.duration) ? Math.max(0, element.duration - element.currentTime) : 2
+      reportBuffer(element.readyState < 2 || ahead < Math.min(2, remaining))
+    }
+    const waiting = () => reportBuffer(true)
+    reportBuffer(true)
     const resize = () => {
       const { clientWidth, clientHeight, videoWidth, videoHeight } = element
       if (!clientWidth || !clientHeight || !videoWidth || !videoHeight) return
@@ -153,6 +180,7 @@ export const MissionViewport: React.FC<MissionViewportProps> = ({
     const clearFrame = () => {
       lastFrameMs = undefined
       frameDuringSeek = undefined
+      presentedMarker = undefined
       setPresented(null)
     }
     const seek = (ms: number, detection = false) => {
@@ -175,14 +203,15 @@ export const MissionViewport: React.FC<MissionViewportProps> = ({
     }
     const metadata = () => {
       resize()
-      onDuration(Number.isFinite(element.duration) ? Math.max(1, element.duration * 1000) : 1)
+      callbacks.current.onDuration(Number.isFinite(element.duration) ? Math.max(1, element.duration * 1000) : 1)
       if (!hasFrameClock) applyPending()
     }
     const positionMs = () => origin === undefined ? undefined : (element.currentTime - origin) * 1000
     const timeUpdate = () => {
       const ms = positionMs()
       if (ms === undefined) return
-      onTimeChange(Math.max(0, ms))
+      callbacks.current.onTimeChange(Math.max(0, ms))
+      bufferUpdate()
       if (element.paused || element.seeking) return
       const previous = lastPlaybackMs ?? ms
       lastPlaybackMs = ms
@@ -195,9 +224,9 @@ export const MissionViewport: React.FC<MissionViewportProps> = ({
       element.pause()
       if (crossed !== undefined && origin !== undefined) element.currentTime = origin + crossed / 1000
       setMissedFrame({ key: videoKey, item })
-      setIsPlaying(false)
+      callbacks.current.setIsPlaying(false)
     }
-    const startPlayback = () => { lastPlaybackMs = positionMs() }
+    const startPlayback = () => { lastPlaybackMs = positionMs(); bufferUpdate() }
     const present = (mediaTime: number) => {
       if (origin === undefined) return
       const ms = Math.round((mediaTime - origin) * 1000)
@@ -208,9 +237,15 @@ export const MissionViewport: React.FC<MissionViewportProps> = ({
           hits.every(item => item.frameFileId === hits[0].frameFileId) && hits.some(item => item.rawBbox)) {
         element.pause()
         stoppedAtMs = ms
-        setIsPlaying(false)
+        callbacks.current.setIsPlaying(false)
       }
-      flushSync(() => setPresented({ key: videoKey, ms }))
+      // Only exact marked frames need React overlay commits. Consecutive empty frames
+      // keep an empty overlay without synchronously rendering at the video's frame rate.
+      const marker = hits?.length ? ms : undefined
+      if (marker !== presentedMarker) {
+        presentedMarker = marker
+        flushSync(() => setPresented(marker === undefined ? null : { key: videoKey, ms }))
+      }
     }
     const loaded = () => {
       if (origin !== undefined || !element.paused || element.seeking || !Number.isFinite(element.currentTime)) return
@@ -218,6 +253,7 @@ export const MissionViewport: React.FC<MissionViewportProps> = ({
       const firstFrame = frameDuringSeek
       applyPending()
       setReadyVideo(videoKey)
+      bufferUpdate()
       if (!element.seeking && firstFrame !== undefined) present(firstFrame)
     }
     const seeked = () => {
@@ -238,41 +274,69 @@ export const MissionViewport: React.FC<MissionViewportProps> = ({
     }
     element.addEventListener('loadedmetadata', metadata)
     element.addEventListener('loadeddata', loaded)
+    element.addEventListener('loadeddata', bufferUpdate)
     element.addEventListener('resize', resize)
     element.addEventListener('timeupdate', timeUpdate)
     element.addEventListener('playing', startPlayback)
     element.addEventListener('seeking', clearFrame)
     element.addEventListener('seeked', seeked)
     element.addEventListener('emptied', clearFrame)
+    element.addEventListener('waiting', waiting)
+    element.addEventListener('stalled', waiting)
+    element.addEventListener('progress', bufferUpdate)
+    element.addEventListener('canplay', bufferUpdate)
     if (hasFrameClock) callback = element.requestVideoFrameCallback(nextFrame)
     if (element.readyState >= 1) metadata()
     if (element.readyState >= 2) loaded()
+    if (element.readyState >= 2) bufferUpdate()
     return () => {
       alive = false
       if (hasFrameClock) element.cancelVideoFrameCallback(callback)
       observer.disconnect()
       element.removeEventListener('loadedmetadata', metadata)
       element.removeEventListener('loadeddata', loaded)
+      element.removeEventListener('loadeddata', bufferUpdate)
       element.removeEventListener('resize', resize)
       element.removeEventListener('timeupdate', timeUpdate)
       element.removeEventListener('playing', startPlayback)
       element.removeEventListener('seeking', clearFrame)
       element.removeEventListener('seeked', seeked)
       element.removeEventListener('emptied', clearFrame)
+      element.removeEventListener('waiting', waiting)
+      element.removeEventListener('stalled', waiting)
+      element.removeEventListener('progress', bufferUpdate)
+      element.removeEventListener('canplay', bufferUpdate)
+      callbacks.current.onBufferingChange?.(false)
       seekVideo.current = () => {}
     }
-  }, [videoKey, viewerMode, hasFrameClock, onDuration, onTimeChange, setIsPlaying])
+  }, [videoKey, viewerMode, hasFrameClock])
 
+  const selectionIntent = useRef<{ id?: string; key?: string; request: number; pending: boolean }>({ request: detectionSeek, pending: true })
   useLayoutEffect(() => {
     if (!activeItem || viewerMode !== 'ORTHO') return
-    video.current?.pause()
-    setIsPlaying(false)
+    const intent = selectionIntent.current
+    const changed = intent.id !== activeItem.id || intent.request !== detectionSeek || intent.key !== videoKey
+    if (changed) {
+      intent.id = activeItem.id
+      intent.key = videoKey
+      intent.request = detectionSeek
+      intent.pending = true
+      video.current?.pause()
+      callbacks.current.setIsPlaying(false)
+    } else if (isPlaying) {
+      // Starting playback supersedes an initial/deferred seek. Background facts
+      // must not interrupt playback when their timestamp/frame arrives later.
+      intent.pending = false
+    }
+    if (!intent.pending || activeItem.timestampMs == null) return
+    intent.pending = false
     setMissedFrame(null)
     setSelectedFrame(`${epoch}:${activeItem.frameFileId}:${activeItem.frameFileVersion}`)
-    if (activeItem.timestampMs != null) seekVideo.current(activeItem.timestampMs, true)
-  }, [videoKey, viewerMode, activeItem?.id, activeItem?.timestampMs, activeItem?.frameFileId, activeItem?.frameFileVersion, detectionSeek, setIsPlaying])
+    seekVideo.current(activeItem.timestampMs, true)
+  }, [videoKey, viewerMode, activeItem?.id, activeItem?.timestampMs, activeItem?.frameFileId, activeItem?.frameFileVersion, detectionSeek, isPlaying])
   useLayoutEffect(() => {
     if (scrubSeek && scrubSeek !== consumedScrubSeek.current) {
+      selectionIntent.current.pending = false
       setSelectedFrame(null)
       setMissedFrame(null)
       seekVideo.current(scrubSeek.ms)
@@ -291,11 +355,11 @@ export const MissionViewport: React.FC<MissionViewportProps> = ({
       void element.play().catch(() => {
         if (!active || element !== video.current) return
         setVideoError('Không phát được video nguồn trong phiên hiện tại.')
-        setIsPlaying(false)
+        callbacks.current.setIsPlaying(false)
       })
     } else element.pause()
     return () => { active = false }
-  }, [isPlaying, playbackSpeed, videoKey, viewerMode, setIsPlaying, readyVideo, hasFrameClock])
+  }, [isPlaying, playbackSpeed, videoKey, viewerMode, readyVideo, hasFrameClock])
 
   return (
     <div className="relative w-full aspect-[16/10] bg-slate-900 overflow-hidden select-none group">
@@ -330,8 +394,8 @@ export const MissionViewport: React.FC<MissionViewportProps> = ({
           {videoId && <video key={videoKey} ref={video}
             src={`/api/v1/files/${encodeURIComponent(videoId)}/content`} poster={frameUrl || undefined}
             className="absolute inset-0 w-full h-full object-cover" playsInline preload="auto"
-            onEnded={() => setIsPlaying(false)}
-            onError={() => { setPresented(null); setVideoError('Không tải được video nguồn trong phiên hiện tại.'); setIsPlaying(false) }} />}
+            onEnded={() => { callbacks.current.onBufferingChange?.(false); setIsPlaying(false) }}
+            onError={() => { callbacks.current.onBufferingChange?.(false); setPresented(null); setVideoError('Không tải được video nguồn trong phiên hiện tại.'); setIsPlaying(false) }} />}
           {videoError && <p role="alert" className="absolute bottom-10 left-3 text-xs text-white bg-slate-900">{videoError}</p>}
           {/* Vignette Shadow Overlay trắc địa */}
           <div className="absolute inset-0 z-[2] bg-gradient-to-t from-black/80 via-transparent to-black/40 pointer-events-none"></div>
