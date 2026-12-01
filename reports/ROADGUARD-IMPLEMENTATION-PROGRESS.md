@@ -161,3 +161,10 @@
 - R04 — `6530e49` chuyển bốn giai đoạn vào lưới trên desktop rộng và gom tài liệu bàn giao, bảo hành và hệ tọa độ vào một cột riêng. `62cd386` gỡ hai GET phân đoạn từng chỉ cấp dữ liệu cho khối UI đã được bỏ trước V2. Hai vai trò mở hồ sơ Đường số 2 bằng WebSession. Mỗi vai trò có năm mẫu trước và năm mẫu sau với cùng UI. Chưa kiểm thay đổi membership, tải lên hoặc tải xuống hồ sơ.
 - Typecheck, build production Ubuntu, kiểm whitespace và 37 kiểm thử Node đều đạt trên source đã push.
 - NEXT=R05 runtime và rà lại các mục chưa đủ bằng chứng. R20 tiếp tục sau khi xử lý các mục mở.
+
+## R05 — Tuyến và phân đoạn
+
+- `4444075` tách thanh công cụ ra khỏi vùng bản đồ. Cấu trúc bao giữ canvas đúng kích thước khi CSS MapLibre đặt container ở vị trí tương đối. PM đo được 88 → 547 px ở viewport 1920 × 842. Sau khi thu cửa sổ, canvas đo 937 × 595 px ở viewport thực 1710 × 915. Bộ ảnh thực tế ở `artifacts/roadguard-v2-r05`.
+- `8c6b8b4` bỏ mount khối chẩn đoán tuyến nhánh vốn luôn ẩn. Ở cùng bố cục, các lượt hoàn tất giảm khoảng năm GET mỗi lần mở. Giữ các API đang phục vụ bản đồ, bộ phân đoạn, tấm khe và guard.
+- Typecheck, build production Ubuntu và 37 test Node đạt. PM quan sát được 4/5 lượt trước và 5/5 lượt sau. Giám sát quan sát được 5/5 mỗi bản, một lượt sau có HTTP 500 chưa truy được endpoint từ lần đo này. Chưa nghiệm thu lưu, công bố hoặc đổi phiên bản bằng dữ liệu ghi.
+- NEXT=R06. Kiểm payload danh sách phát hiện REAL và đường tới phát hiện đầu tiên bằng WebSession. Đối chiếu lại điều kiện FE có thể tách tải trước khi yêu cầu BE bổ sung projection.

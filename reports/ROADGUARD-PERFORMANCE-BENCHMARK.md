@@ -95,3 +95,14 @@ R02 đo trên preview production Ubuntu `4188`/`4190`, R19 đo `4188`/`4191`, c�
 Chrome dùng hai bản Vite production Ubuntu ở cổng 4190/4192 cho R03 và 4194/4193 cho R04. Hai bản R04 cùng bố cục để đo riêng việc bỏ GET phân đoạn. Mốc R04 được ghi khi tên hồ sơ xuất hiện. Các cột phụ có thể tiếp tục tải sau mốc. Bộ phân đoạn giảm từ hai GET xuống 0 ở cả hai vai trò. Bộ ảnh trước và sau được lưu ngoài Git. Phép đối chiếu cả UI lẫn hiệu năng PM ở cổng 4192/4193 cũng nằm trong CSV. Loạt đó bỏ hai GET nhưng trung vị dao động từ 11.661 tới 12.989 ms.
 
 CSV lưu toàn bộ mẫu, gồm các lượt chưa đạt mốc. R03 thiếu căn cứ xác nhận tốc độ cải thiện và cần truy nguyên request HTTP 500. R04 còn thiếu phép đo cold/F5/warm riêng, số đo thiết bị hẹp, upload, download, heap và render.
+
+## R05 — Bản đồ và bộ phân đoạn công bố
+
+Mốc đo là canvas đã mount và bộ chọn hiển thị bộ phân đoạn đã công bố của Đường số 2. Hai bản production Ubuntu 4195 và 4196 dùng cùng bố cục. Kết quả theo vai trò nằm trong `ROADGUARD-ALIGNMENT-SAMPLES.csv`.
+
+| Vai trò | Trước | Sau | GET tại mốc trước / sau |
+| --- | --- | --- | --- |
+| PM | 9.519 ms, 4/5 lượt đạt mốc | 7.947 ms, 5/5 | 22–23 / 17–18 |
+| Giám sát | 8.177 ms, 5/5 lượt đạt mốc | 7.763 ms, 5/5 | 22 / 17 |
+
+Lượt PM trước chưa tới mốc trong 23 giây và lượt Giám sát sau có HTTP 500 vẫn nằm trong CSV. Mốc chưa bao phủ thời gian render từng lớp, CLS và heap. Các bước lưu và công bố chưa chạy.
