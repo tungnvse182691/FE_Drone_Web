@@ -153,3 +153,5 @@
 - Kiểm trình duyệt với PM và Giám sát trên bốn màn responsive. Tại 390 px, chiều rộng document là 390, menu có 14 link, Escape trả focus và chuyển trang đóng menu. Xem `artifacts/roadguard-r19-responsive/samples.json`.
 - Giám sát mở đúng biên bản gốc DKD và DS2 sau F5 (`200 application/pdf`). Chưa có mẫu live rỗng, nhiều hồ sơ hoặc thiếu tệp.
 - AI, đọc dữ liệu thật và giới hạn test nằm trong [báo cáo AI](ROADGUARD-AI-PERFORMANCE.md) và [đối chiếu spec](ROADGUARD-SPEC-COMPLIANCE.md).
+- Upload harness passed six groups, including byte identity and checksum for `Uint8Array.subarray`, signed PUT and journal behavior. Export harness passed 12 groups. Live upload and export writes still need an authorized fixture.
+- A PM browser check played and presented a video frame, completed the Tiến 5 giây seek and displayed source GPS after a deep link outside the first batch. Projects cold/F5/warm ran once for each role. One Supervisor warm sample showed the part-data alert. [AI result](../artifacts/roadguard-ai-perf/ui-acceptance.jsonl) · [Projects results](../artifacts/roadguard-r20-business-ready/samples.jsonl)

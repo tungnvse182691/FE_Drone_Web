@@ -9,7 +9,11 @@ const base='https://localhost:'+ (process.env.RG_R20_PORT || '4217')
 let stage = 'login'
 
 try {
- const role='sup',i=6
+ const role=process.env.RG_R20_ROLE || 'sup'
+ if (!['pm','sup'].includes(role)) throw Error('Unsupported benchmark role')
+ const i=role==='sup'?6:8
+ const mode=process.env.RG_R20_MODE || 'document'
+ if (!['document','cold','f5','warm'].includes(mode)) throw Error('Unsupported benchmark mode')
  const context=await browser.createBrowserContext()
  const page=await context.newPage()
  await page.setViewport({width:1920,height:1080})
@@ -31,8 +35,17 @@ try {
    return (await response.json()).items.map(row => ({id:row.projectId,name:row.name}))
  })
  await page.evaluateOnNewDocument(names => {
-   const result = window.rgBusiness = {readyMs:null, dataRows:0}
+   let started=0
+   let target=location.pathname
+   window.rgBusiness={readyMs:null,dataRows:0}
+   window.startBusinessNavigation=path=>{
+     started=performance.now()
+     target=path
+     window.rgBusiness={readyMs:null,dataRows:0}
+   }
    const observe = () => {
+     const result=window.rgBusiness
+     if (location.pathname!==target) return
      if (result.readyMs !== null) return
      const main = document.querySelector('main')
      if (!main) return
@@ -41,20 +54,32 @@ try {
        const visibleProjects = [...main.querySelectorAll('h3')].filter(el => visible(el) && names.includes(el.textContent.trim()))
        if (!visibleProjects.length) return
        result.dataRows = visibleProjects.length
-     } else {
+     } else if (location.pathname.endsWith('/proposals')) {
        const loading = [...main.querySelectorAll('[role=status]')].some(el => el.textContent.includes('Đang đọc gói và trạng thái hạng mục'))
        const proposals = [...main.querySelectorAll('tbody tr td:first-child [title]')].filter(visible)
        if (loading || !proposals.length) return
        result.dataRows = proposals.length
-     }
-     result.readyMs = performance.now()
+     } else return
+     result.readyMs = performance.now()-started
    }
    new MutationObserver(observe).observe(document,{childList:true,subtree:true,characterData:true})
  }, projects.map(x=>x.name))
  const routes = process.env.RG_R20_ROUTE ? [process.env.RG_R20_ROUTE] : ['projects','proposals']
  for (const route of routes) {
+   if (!['projects','proposals'].includes(route)) throw Error('No business-ready marker for route '+route)
    stage = route
-   const row = {role,route,origin:base,date:new Date().toISOString(),http:[],timeouts:[],gets:0,itemPlanningGets:0}
+   const path='/'+role+'/'+route
+   const row = {role,route,mode,origin:base,date:new Date().toISOString(),http:[],timeouts:[],gets:0,itemPlanningGets:0}
+   const waitReady = () => page.waitForFunction(()=>Number.isFinite(window.rgBusiness?.readyMs),{timeout:75000})
+   await page.setCacheEnabled(mode!=='cold')
+   if (mode==='f5'||mode==='warm') {
+     await page.goto(base+path,{waitUntil:'domcontentloaded'})
+     await waitReady()
+     if (mode==='warm') {
+       await page.goto(base+'/'+role+'/dashboard',{waitUntil:'domcontentloaded'})
+       await page.waitForSelector('a[href="'+path+'"]',{visible:true})
+     }
+   }
    const responses=[]
    const onRequest = request => {
      const path = new URL(request.url()).pathname
@@ -78,9 +103,18 @@ try {
    page.on('request',onRequest)
    page.on('requestfailed',onFailure)
    try {
-     const response=await page.goto(base+'/sup/'+route,{waitUntil:'domcontentloaded'})
-     row.documentStatus=response.status()
-     await page.waitForFunction(()=>window.rgBusiness?.readyMs!==null,{timeout:75000}).catch(()=>{})
+     if (mode==='warm') {
+       await page.evaluate(target=>{
+         window.startBusinessNavigation(target)
+         document.querySelector('a[href="'+target+'"]')?.click()
+       },path)
+     } else {
+       const response=mode==='f5'
+         ? await page.reload({waitUntil:'domcontentloaded'})
+         : await page.goto(base+path,{waitUntil:'domcontentloaded'})
+       row.documentStatus=response.status()
+     }
+     await waitReady().catch(()=>{})
      row.result=await page.evaluate(()=>window.rgBusiness)
      row.alerts=await page.evaluate(()=>[...document.querySelectorAll('main [role=alert]')].map(el=>el.textContent.slice(0,250)))
    } finally {

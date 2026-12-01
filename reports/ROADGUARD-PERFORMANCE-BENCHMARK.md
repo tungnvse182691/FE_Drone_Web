@@ -5,6 +5,15 @@
 - AI REAL dùng fixture 252 phát hiện. Bản `deaebba` hiện 10 phát hiện đầu sau 4,26–4,72 giây và đủ 252 phát hiện sau 72,87–74,95 giây ở 5/5 lượt. Baseline có hai lượt hiện dữ liệu, với mốc 10 phát hiện trung vị 58,12 giây. [Bảng AI và các giới hạn phép đo](ROADGUARD-AI-PERFORMANCE.md).
 - Danh mục gói Giám sát trên `ea3fb12` giảm từ 136 xuống 96 GET trong các lượt hiển thị đủ 10 hàng. GET kế hoạch hạng mục giảm từ 40 xuống 0. Mốc dữ liệu hiển thị có trung vị 37,88 → 24,70 giây trong 4/5 lượt sạch mỗi bản. Một lượt baseline có request kế hoạch bị hủy nhưng vẫn hiện hàng. Một lượt bản mới báo timeout của GET hạng mục bắt buộc. Lượt cuối có một lần runner không thấy form đăng nhập và được chạy lại. [Mẫu và lỗi](../artifacts/roadguard-r20-business-ready/samples.jsonl).
 
+### Mốc thẻ dự án trên preview 4220
+
+| Vai trò | Thẻ thật | Cold | F5 | Warm | GET cold/F5/warm đến mốc thẻ |
+| --- | --- | --- | --- | --- | --- |
+| PM | 4 | 7,38 s | 7,19 s | 6,46 s | 24 / 24 / 22 |
+| Giám sát | 9 | 11,98 s | 11,28 s | 25,01 s | 50 / 50 / 48 |
+
+Mỗi ô có một lượt trên `9b9b502`. Lượt warm bấm liên kết trong ứng dụng sau khi đã mở danh mục và tải lại bằng đường Dashboard. GET được đếm đến lúc lấy snapshot sau khi DOM có thẻ khớp tên dự án thật. Ba lượt Giám sát đều nhận `road_geometry_submission_not_found` ở dự án chưa có hồ sơ hình học. Lượt warm Giám sát có một GET gói sửa bị hủy và giao diện hiện cảnh báo thiếu thống kê. Đây là mốc thẻ của bản hiện tại. Còn thiếu cặp baseline và đo chức năng sẵn sàng cùng cấu hình. [JSONL](../artifacts/roadguard-r20-business-ready/samples.jsonl)
+
 ## UI-0
 
 - Server/profile: Vite Ubuntu profile at localhost:3000, proxy target is the configured RoadGuard server.
