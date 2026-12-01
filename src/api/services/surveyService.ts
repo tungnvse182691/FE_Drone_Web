@@ -397,10 +397,12 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
    * Lấy danh sách nhiệm vụ bay khảo sát trực tiếp từ CSDL Backend Candidate3 (W05 / ADD-05 / ADD-06)
    * Nghiêm cấm trả về mock data giả mạo. CSDL rỗng trả về [].
    */
-  async getSurveys(targetProjectId?: string): Promise<SurveyMissionItem[]> {
+  async getSurveys(targetProjectId?: string, sourceProjectIds?: string[]): Promise<SurveyMissionItem[]> {
     await ensureBearerToken()
 
-    let projects = await projectService.fetchProjectCatalog()
+    let projects = sourceProjectIds
+      ? sourceProjectIds.map(id => ({ id, code: id } as Awaited<ReturnType<typeof projectService.fetchProjectCatalog>>[number]))
+      : await projectService.fetchProjectCatalog()
     if (targetProjectId) {
       projects = projects.filter((p) => p.id === targetProjectId || p.code === targetProjectId)
     }
@@ -962,10 +964,12 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
    * Lấy toàn bộ danh sách ứng viên AI từ tất cả các AI Mock Runs SUCCEEDED trong CSDL
    * Phục vụ Hộp thư tiếp nhận lỗi (/pm/ai-inbox) và Thẩm định chi tiết (/pm/defects/:id/verify-a)
    */
-  async getAllProjectAiDetections(targetProjectId?: string): Promise<AIDetectionItem[]> {
+  async getAllProjectAiDetections(targetProjectId?: string, sourceProjectIds?: string[]): Promise<AIDetectionItem[]> {
     const actor = useAuthStore.getState().user
 
-    let projects = await projectService.fetchProjectCatalog()
+    let projects = sourceProjectIds
+      ? sourceProjectIds.map(id => ({ id, code: id } as Awaited<ReturnType<typeof projectService.fetchProjectCatalog>>[number]))
+      : await projectService.fetchProjectCatalog()
     if (targetProjectId) {
       projects = projects.filter((p) => p.id === targetProjectId || p.code === targetProjectId)
     }

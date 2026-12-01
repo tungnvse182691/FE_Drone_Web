@@ -116,8 +116,8 @@ export const dashboardService = {
     }
 
     const [surveysR, detectionsR, casesR, packagesR, clocksR] = await Promise.allSettled([
-      surveyService.getSurveys(),
-      surveyService.getAllProjectAiDetections(),
+      surveyService.getSurveys(undefined, projectIds),
+      surveyService.getAllProjectAiDetections(undefined, projectIds),
       triageService.getCases(),
       (async () => {
         if (projectsError) throw new Error(projectsError)
