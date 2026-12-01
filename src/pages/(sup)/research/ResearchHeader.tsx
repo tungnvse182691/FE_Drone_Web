@@ -6,7 +6,7 @@ interface ResearchHeaderProps {
   selectedProject: string
   onSelectProject: (projectId: string) => void
   projectOptions: ValidationProjectOption[]
-  activeRun: MeasurementValidationRun
+  activeRun: MeasurementValidationRun | null
 }
 
 export const ResearchHeader: React.FC<ResearchHeaderProps> = ({
@@ -24,9 +24,6 @@ export const ResearchHeader: React.FC<ResearchHeaderProps> = ({
             <span>Báo cáo &amp; Hồ sơ</span>
             <span>/</span>
             <span className="text-slate-800 font-semibold">Thực nghiệm AI (RPT-09)</span>
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-              Quy chuẩn v2.2 (FR-31 / BR-44)
-            </span>
           </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2 font-sansation">
             <span>Thực Nghiệm Đối Soát Mô Hình AI &amp; Thực Địa</span>
@@ -61,7 +58,7 @@ export const ResearchHeader: React.FC<ResearchHeaderProps> = ({
       </div>
 
       {/* Model & Dataset Metadata Ribbon */}
-      <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+      {activeRun && <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-1.5">
             <span className="text-slate-500">Mô hình AI:</span>
@@ -91,7 +88,7 @@ export const ResearchHeader: React.FC<ResearchHeaderProps> = ({
             Cập nhật: {activeRun.executed_at}
           </span>
         </div>
-      </div>
+      </div>}
     </>
   )
 }
