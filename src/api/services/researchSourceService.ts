@@ -2,6 +2,7 @@ import { apiClient } from '../client'
 import type { AiCandidateFactsDto } from './surveyService'
 import type { DatasetListItem, ProcessingJob } from './surveyDatasetService'
 import { workflowCollection } from './workflowCollection'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 
 interface CursorPage<T> { items: T[]; nextCursor?: string | null }
 interface OffsetPage<T> { items: T[]; offset: number; limit: number; hasMore: boolean }
@@ -44,15 +45,14 @@ export const researchSourceService = {
   },
   async datasets(projectId: string, signal: AbortSignal): Promise<ResearchDataset[]> {
     const tasks = await workflowCollection<ResearchTask>(`/projects/${projectId}/survey-tasks`, projectId, signal)
-    const rows: ResearchDataset[] = []
-    for (const task of tasks) {
+    const rows = await mapConcurrent(tasks, 3, async task => {
       const datasets = await cursorRows<DatasetListItem>(`/survey-tasks/${task.id}/datasets`, signal)
       if (datasets.some(row => !row.id || row.surveyTaskId !== task.id || !row.version)) {
         throw new Error('Bộ dữ liệu không khớp nhiệm vụ khảo sát.')
       }
-      rows.push(...datasets.map(row => ({ ...row, operator: task.operatorDisplayName })))
-    }
-    return rows
+      return datasets.map(row => ({ ...row, operator: task.operatorDisplayName }))
+    }, signal)
+    return rows.flat()
   },
   async works(projectId: string, dataset: ResearchDataset, signal: AbortSignal) {
     const { data: source } = await apiClient.get<{ id: string; dataVersionId: string; projectId: string; surveyTaskId: string; version: string }>(`/datasets/${dataset.id}`, { signal })
