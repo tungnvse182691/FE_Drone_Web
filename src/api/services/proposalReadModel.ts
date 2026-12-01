@@ -28,9 +28,13 @@ export async function readProposalPackages(projects:Array<{id:string;name:string
       if (member?.userId && member.displayName) memberName.set(String(member.userId).toLowerCase(), member.displayName)
     }
     const projectRows = await mapConcurrent(packages, 3, async pkg => {
-      const items=await repairWorkflowService.items(project.id,pkg.id,signal)
-      let planning:PackagePlanning|null=null,planningError=''
-      try{planning=(await apiClient.get<PackagePlanning>(`/projects/${project.id}/repair-packages/${pkg.id}/planning`,{signal})).data}catch(e:any){planningError=planErr(e)}
+      const [items, planRead] = await Promise.all([
+        repairWorkflowService.items(project.id, pkg.id, signal),
+        apiClient.get<PackagePlanning>(`/projects/${project.id}/repair-packages/${pkg.id}/planning`, { signal })
+          .then(response => ({ planning: response.data, planningError: '' }))
+          .catch(error => ({ planning: null, planningError: planErr(error) })),
+      ])
+      const { planning, planningError } = planRead
       const itemPlans:Array<ItemPlanning|null>=await Promise.all(items.map(i=>apiClient.get<ItemPlanning>(`/projects/${project.id}/repair-packages/${pkg.id}/items/${i.id}/planning`,{signal}).then(r=>r.data).catch(()=>null)))
       const planned=itemPlans.filter((p):p is ItemPlanning=>!!p&&p.plannedQuantity!=null&&!!p.plannedUnit)
       const quantityText=planned.length?planned.map(p=>`${p.plannedQuantity} ${p.plannedUnit}`).join(' + '):''
