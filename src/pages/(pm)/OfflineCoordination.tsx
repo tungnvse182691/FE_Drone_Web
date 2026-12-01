@@ -147,6 +147,8 @@ export const OfflineCoordination: React.FC = () => {
 
   return (
     <div className="space-y-4" data-testid="offline-coordination">
+      <div className={`grid min-w-0 items-start gap-4 ${selected ? 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}`}>
+      <div className="min-w-0">
       <PanelShell icon="sync_alt" title="Điều phối ngoại tuyến" subtitle="Đọc nguồn ngoại tuyến theo dự án và quyền hiện tại.">
         <div className="flex flex-wrap items-end gap-2">
           <select aria-label="Dự án" className="rg-field !w-auto" value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={!projects?.length}>
@@ -179,8 +181,9 @@ export const OfflineCoordination: React.FC = () => {
           </ul>
         )}
       </PanelShell>
-      {isSup && projectId && <OfflineSupervisorActions key={`${epoch}|${actorId}|${projectId}`} projectId={projectId} onChanged={() => { setKind('grants'); void load() }} />}
+      </div>
       {selected && (
+        <aside aria-label="Chi tiết ngoại tuyến" className="min-w-0">
         <PanelShell icon="info" title={`Chi tiết ${KIND_LABEL[kind].toLowerCase()} ${short(selected.id)}`} subtitle="Chỉ hiển thị các trường nghiệp vụ; payload mật mã, manifest, chữ ký và khóa không hiển thị. Trạng thái hiển thị không thay quyết định của máy chủ.">
           {selected.loading && <Loading>Đang đọc chi tiết…</Loading>}
           {selected.error && <div className="rg-alert rg-alert-error"><p role="alert" className="min-w-0 break-words">{selected.error}</p><PanelButton onClick={() => { void open(selected.id) }}>Thử lại</PanelButton></div>}
@@ -204,7 +207,10 @@ export const OfflineCoordination: React.FC = () => {
             </div>
           )}
         </PanelShell>
+        </aside>
       )}
+      </div>
+      {isSup && projectId && <OfflineSupervisorActions key={`${epoch}|${actorId}|${projectId}`} projectId={projectId} onChanged={() => { setKind('grants'); void load() }} />}
     </div>
   )
 }
