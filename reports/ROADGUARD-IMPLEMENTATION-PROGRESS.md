@@ -355,3 +355,11 @@ NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Không nâng R20 lên PASS từ c�
 - Raw rows được append vào `artifacts/roadguard-r20-business-ready/samples.jsonl`. Hai route này bổ sung bằng chứng mốc dữ liệu chính, chưa thay thế full matrix hoặc các ca `Functional Ready`/mutation.
 
 NEXT=R06_MEDIA_DELIVERY_AND_R20_FULL_MATRIX. Tiếp tục phân loại throughput/decoder R06, bổ sung mốc F5/warm còn thiếu và giữ `projects` baseline cùng các ca export/mutation/upload/ZIP ở trạng thái blocker.
+
+## Bàn giao cuối ngày 02/12/2026
+
+- Dừng triển khai và benchmark. Source ứng dụng chốt tại `4ab63b0` và biên bản PDF Giám sát ở commit riêng `79facf1`.
+- R06 giữ 5 mẫu Range 206 đủ 4 MiB. Decoder chưa đo. R20 giữ ba cặp Khảo sát PM cold/F5/warm đã lưu và chưa có cặp Khảo sát Giám sát. Trạng thái R06/R20 vẫn `IMPLEMENTED_UNVERIFIED`.
+- Typecheck, build, 56 regression tests và các kiểm tra cục bộ viewport, video nguồn, hồ sơ, upload và export đã đạt. Phạm vi runtime còn thiếu và các phụ thuộc Backend/Storage nằm trong [báo cáo bàn giao](ROADGUARD-FINAL-REPORT.md) và [blocker](ROADGUARD-BLOCKERS.md).
+
+NEXT=HANDOFF_STOPPED.

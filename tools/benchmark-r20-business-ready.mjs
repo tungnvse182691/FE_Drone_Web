@@ -16,13 +16,64 @@ try {
  if (!['document','cold','f5','warm'].includes(mode)) throw Error('Unsupported benchmark mode')
  const routes = process.env.RG_R20_ROUTE ? [process.env.RG_R20_ROUTE] : ['projects','proposals']
  const riskRoute = role === 'sup' ? 'reports' : 'risk-analytics'
- if (routes.some(route => !['dashboard','projects','proposals','audit-trail','notifications',riskRoute].includes(route))) {
+ if (routes.some(route => !['dashboard','projects','proposals','audit-trail','notifications','surveys',riskRoute].includes(route))) {
    throw Error('No business-ready marker for ' + routes.join(','))
  }
  if (mode === 'warm' && routes.includes('dashboard')) throw Error('Use a different origin route for warm Dashboard navigation')
  const context=await browser.createBrowserContext()
  const page=await context.newPage()
  await page.setViewport({width:1920,height:1080})
+ const profile = process.env.RG_R20_PROFILE === '1'
+ if (profile) await page.evaluateOnNewDocument(() => {
+   let start = 0
+   let rendererCount = 0
+   let shiftWindow = { first: -Infinity, last: -Infinity, value: 0 }
+   const supported = PerformanceObserver.supportedEntryTypes
+   window.resetR20Profile = from => {
+     start = from
+     shiftWindow = { first: -Infinity, last: -Infinity, value: 0 }
+     window.rgProfile = {
+       commits: 0,
+       sampledPeakHeapBytes: null,
+       cls: supported.includes('layout-shift') ? 0 : null,
+       longTaskCount: supported.includes('longtask') ? 0 : null,
+       longTaskMs: supported.includes('longtask') ? 0 : null,
+     }
+   }
+   window.resetR20Profile(0)
+   window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+     supportsFiber: true,
+     inject: () => ++rendererCount,
+     onCommitFiberRoot: () => { window.rgProfile.commits++ },
+     onCommitFiberUnmount: () => {},
+   }
+   window.sampleR20Profile = () => {
+     const result = window.rgProfile
+     const heap = performance.memory?.usedJSHeapSize
+     if (Number.isFinite(heap)) result.sampledPeakHeapBytes = Math.max(result.sampledPeakHeapBytes ?? 0, heap)
+     return { ...result, commits: rendererCount ? result.commits : null, observedMs: performance.now() - start }
+   }
+   setInterval(window.sampleR20Profile, 200)
+   if (supported.includes('longtask')) new PerformanceObserver(list => {
+     for (const entry of list.getEntries()) {
+       if (entry.startTime < start) continue
+       window.rgProfile.longTaskCount++
+       window.rgProfile.longTaskMs += entry.duration
+     }
+   }).observe({ type: 'longtask' })
+   if (supported.includes('layout-shift')) new PerformanceObserver(list => {
+     for (const entry of list.getEntries()) {
+       const at = entry.startTime
+       if (at < start || entry.hadRecentInput) continue
+       if (at - shiftWindow.last >= 1000 || at - shiftWindow.first >= 5000) {
+         shiftWindow = { first: at, last: at, value: 0 }
+       }
+       shiftWindow.last = at
+       shiftWindow.value += entry.value
+       window.rgProfile.cls = Math.max(window.rgProfile.cls, shiftWindow.value)
+     }
+   }).observe({ type: 'layout-shift' })
+ })
  const fields=rows[i].split('|').map(s=>s.trim().replace(/^\x60|\x60$/g,''))
  await page.goto(base+'/login',{waitUntil:'domcontentloaded',timeout:20000})
  await page.waitForSelector('input[type=email]',{timeout:25000})
@@ -55,6 +106,7 @@ try {
      started=performance.now()
      target=path
      window.rgBusiness={readyMs:null,dataRows:0}
+     window.resetR20Profile?.(started)
    }
    const observe = () => {
      const result=window.rgBusiness
@@ -62,6 +114,27 @@ try {
      const main = document.querySelector('main')
      if (!main) return
      const visible = node => !!node.getClientRects().length
+     if (location.pathname.endsWith('/surveys')) {
+       const calendar = main.querySelector('[aria-label="Lịch theo giờ"]')
+       const summary = [...main.querySelectorAll('span')].find(el =>
+         /^Hiển thị (?:\d+ mục sau gom nhóm · )?\d+ \/ \d+ hồ sơ (?:kế hoạch và nhiệm vụ|khảo sát)$/.test(el.textContent.trim()))
+       if (!calendar || !summary || !visible(calendar) || !visible(summary)) return
+       const records = Number(summary.textContent.match(/\/ (\d+) hồ sơ/)[1])
+       if (result.readyMs === null) {
+         result.readyMs = performance.now() - started
+         result.dataRows = records
+         result.calendarEntries = calendar.querySelectorAll('button[aria-label]').length
+         result.state = records ? 'data' : 'empty'
+       }
+       const projectFilter = main.querySelector('select[title="Lọc danh mục đợt bay theo tuyến đường"]:enabled')
+       const previous = main.querySelector('button[aria-label="Khoảng trước"]:enabled')
+       const next = main.querySelector('button[aria-label="Khoảng sau"]:enabled')
+       if (result.functionalMs == null && projectFilter && previous && next && [projectFilter, previous, next].every(visible)) {
+         result.functionalMs = performance.now() - started
+         result.fullReadyMs = result.functionalMs
+       }
+       return
+     }
      if (location.pathname.endsWith('/notifications')) {
        const inbox = main.querySelector('section[aria-label="Thông báo đã nhận"]')
        if (!inbox) return
@@ -147,6 +220,7 @@ try {
      const result = window.rgBusiness
      if (route === 'dashboard') return Number.isFinite(result?.kpisSettledMs)
      return Number.isFinite(result?.readyMs) &&
+       (route !== 'surveys' || Number.isFinite(result.fullReadyMs)) &&
        (route !== 'notifications' || result.state === 'empty' || Number.isFinite(result.functionalMs))
    }, {timeout:75000}, route)
    await page.setCacheEnabled(mode!=='cold')
@@ -217,6 +291,7 @@ try {
      }
      await waitReady().catch(()=>{})
      row.result=await page.evaluate(()=>window.rgBusiness)
+     if (profile) row.profile = await page.evaluate(() => window.sampleR20Profile())
      if (route === riskRoute && selectedProject && Number.isFinite(row.result?.readyMs)) {
        if (inspectGeometry) {
          await page.evaluate(async () => {

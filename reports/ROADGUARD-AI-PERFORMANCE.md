@@ -71,3 +71,17 @@ Trong sáu lượt có mốc chunk, thời gian đến 4 MiB dao động 2,64–
 Cặp `r06-fixed-seek-pm-5` bổ sung cùng vị trí 100 → 105 s và cùng Range `bytes=454230016-`, HTTP 206. Byte đầu 4220 → 4223 là 685 → 791 ms. Nhận 4 MiB là 2,65 → 11,71 s, đệm đủ tới đích là 2,60 → 11,50 s. Khung tại 104,979875 s sau 3,14 → 14,12 s và `seeked` sau 3,45 → 16,68 s. Cả hai lượt ưu tiên đúng candidate deep link và không đổi nghiệp vụ. Khoảng sau byte đầu tiếp tục dao động lớn, nên chưa kết luận hồi quy FE hoặc nguyên nhân Storage.
 
 Cặp `r06-fixed-seek-pm-6` lặp lại cùng vị trí 100 → 105 s trên 4225/4226. Cả hai phản hồi HTTP 206 với Range `bytes=454230016-` và cùng `Content-Range`. Baseline nhận 4 MiB sau 12,769 s, hiện khung sau 14,901 s và đủ đệm tới mốc sau 15,958 s. Current nhận 4 MiB sau 10,189 s, hiện khung sau 11,541 s và đủ đệm tới mốc sau 12,816 s. Current nhanh hơn 2,580 s ở mốc 4 MiB, 3,360 s ở khung và 3,142 s ở mốc đệm trong cặp này. Candidate deep link vẫn được ưu tiên, không có thay đổi nghiệp vụ. Cặp này không tái hiện hướng chậm hơn của cặp 5. Khoảng sau byte đầu tiếp tục dao động giữa các lượt, nên cần đo proxy/Storage và decoder trước khi quy kết hồi quy FE. [Log](../artifacts/roadguard-ai-perf/ui-acceptance.jsonl)
+
+### Đo đường truyền 4 MiB tại vị trí tua
+
+Năm GET tuần tự qua WebSession PM trên preview Ubuntu 4227, bỏ cache HTTP phía trình duyệt. Cả năm trả 206, `Content-Range: bytes 454230016-458424319/837890547`, cùng ETag và đủ 4.194.304 byte ở cả hai đồng hồ. Ghép theo `x-correlation-id`. Điểm đầu của mỗi đồng hồ là lúc gửi yêu cầu ở lớp tương ứng.
+
+| Lượt | Đến chunk đầu tại proxy / browser | Chunk đầu đến hết 4 MiB tại proxy / browser |
+| --- | ---: | ---: |
+| 1 | 835 / 842 ms | 31.828 / 31.831 ms |
+| 2 | 805 / 815 ms | 17.371 / 17.377 ms |
+| 3 | 855 / 864 ms | 27.474 / 27.476 ms |
+| 4 | 858 / 868 ms | 29.732 / 29.737 ms |
+| 5 | 825 / 831 ms | 22.756 / 22.760 ms |
+
+Khoảng truyền sau chunk đầu tại điểm nhận của proxy là 17,37–31,83 s, tương đương 1,05–1,93 Mbps cho đoạn này. Hai khoảng đo tại proxy và trình duyệt chênh 2–6 ms. Độ trễ truyền xuất hiện ngay trên đường upstream của Vite. Mốc proxy gộp mạng, Backend và Storage. Phép đo dùng Range có giới hạn cuối qua `fetch`, nằm tại cùng offset với phép tua qua `<video>` vốn gửi Range mở. Cần trace decoder và khung trình bày để lượng hóa phần sau khi Chrome có dữ liệu đích. [Năm mẫu và correlation ID](../artifacts/roadguard-ai-perf/range-delivery.jsonl)

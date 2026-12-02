@@ -97,3 +97,5 @@ Cập nhật `r20-sup-proposals-clean-1`: cặp 4225/4226 đã hoàn tất với
 
 - R20 F5 PM Risk Analytics sạch: DS2, 14 KPI, 6 phân đoạn, 35 GET ở cả hai bản, không lỗi hoặc timeout.
 - R20 F5 Supervisor Reports giữ 403 export và 404 hình học rỗng ở cả hai bản. Current còn hủy GET `primary-project-manager` (`net::ERR_ABORTED`, correlation trong raw log), nên không dùng cặp này làm benchmark sạch. Đây là bằng chứng môi trường/Backend cần điều tra, không sửa bằng cách nới timeout hoặc fallback.
+
+- R06-MEDIA-DELIVERY — Năm Range có giới hạn `bytes=454230016-458424319` đều nhận 206 và đủ 4 MiB qua WebSession PM. Từ chunk đầu tới hết đoạn mất 17,37–31,83 s tại đầu nhận của proxy Vite, với chênh lệch 2–6 ms tại trình duyệt. Backend/Storage cần đối chiếu thời điểm gửi chunk và thời gian đọc đối tượng theo năm `x-correlation-id`. Trace hiện đo chung mạng, Backend và Storage. [Số liệu và correlation](../artifacts/roadguard-ai-perf/range-delivery.jsonl)

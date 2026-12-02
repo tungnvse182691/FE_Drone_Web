@@ -1,6 +1,6 @@
 # Đối chiếu RoadGuard Web PM/Giám sát với Master Spec V2
 
-Checkpoint source `f369e3e`, ngày 02/12/2026, nhánh `feature/roadguard-ui-performance`. Các mã A–G theo Master Spec V2. R00–R20 theo Implementation Plan V2. Các mục ghi **Một phần** còn thiếu bằng chứng hoặc còn việc FE. Bộ ảnh và lượt đo lịch sử giữ nguyên build ghi trong nguồn.
+Source ứng dụng `4ab63b0`, bàn giao ngày 02/12/2026, nhánh `feature/roadguard-ui-performance`. Các mã A–G theo Master Spec V2. R00–R20 theo Implementation Plan V2. Các mục ghi **Một phần** còn thiếu bằng chứng hoặc còn việc FE. Bộ ảnh và lượt đo lịch sử giữ nguyên build ghi trong nguồn.
 
 | Điều khoản | Source và commit | Bằng chứng hiện có | Phần còn mở |
 | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ Checkpoint source `f369e3e`, ngày 02/12/2026, nhánh `feature/roadguard-ui-perf
 | F3/F3.1 · Download, media và export | `sourceVideoService.ts`, `projectExportService.ts`, `ProjectWarrantyCard.tsx`, `28382d1`, `79facf1` | `tools/check-source-video-streaming.cjs`, Range thật 206/416, PDF thật 200. `tools/check-project-exports.cjs` là kiểm riêng. | Một phần. Clip nguồn còn chờ bộ đệm. Còn đo export, ZIP, checksum và transfer trên fixture. |
 | F4 · Mutation | `src/api/client.ts`, `repairWorkflowService.ts`, `projectWarrantyService.ts`, `tests/webCandidateDecision.test.mjs` và bộ test Node | Test giữ journal, receipt, đọc lại và guard trong phạm vi của từng ca. | Một phần. Còn live 409/429/timeout sau receipt, mobile và thu hồi quyền. |
 | F5 · Render, memory, prefetch | `MissionViewport.tsx`, `28382d1`, `deaebba`, route lazy loading trong `App.tsx` | Kiểm `requestVideoFrameCallback`, bbox đúng mốc và tránh commit đồng bộ ở frame không marker. AI có heap lấy mẫu. | Một phần. Còn React commit đo trên profiler và bộ nhớ/GIS theo toàn app. |
-| F6 · Full Regression và Full Benchmark | `tests`, `tools/benchmark-r20-resume.mjs`, `tools/benchmark-r20-business-ready.mjs`, `tools/benchmark-ai-review.mjs` | Typecheck, build Ubuntu, 54 test Node, viewport và 5 kiểm source video qua. [Kết quả](ROADGUARD-TEST-RESULTS.md). | Một phần. Chưa đạt full runtime/regression matrix hoặc 5 cặp AI hợp lệ ở cả hai bản. |
+| F6 · Full Regression và Full Benchmark | `tests`, `tools/benchmark-r20-resume.mjs`, `tools/benchmark-r20-business-ready.mjs`, `tools/benchmark-ai-review.mjs` | Typecheck, production build, 56 test Node, viewport và 6 kiểm video nguồn đạt tại bàn giao. [Kết quả](ROADGUARD-TEST-RESULTS.md) | Một phần. Còn full runtime/regression matrix, full benchmark và các fixture nêu trong báo cáo bàn giao. |
 
 [Báo cáo bàn giao](ROADGUARD-FINAL-REPORT.md) và [blocker](ROADGUARD-BLOCKERS.md) giữ trạng thái nghiệm thu của các nhóm trên.
 

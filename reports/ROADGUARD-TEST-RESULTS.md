@@ -215,3 +215,19 @@
 
 - R20 F5 PM Risk Analytics: 14 KPI, 6 phân đoạn, 35 GET ở cả hai bản, không lỗi.
 - R20 F5 Supervisor Reports: 403/404 giữ nguyên theo Backend; current có một GET bị hủy. Cặp được lưu nhưng không tính là pass.
+
+## Kiểm tra bàn giao ngày 02/12/2026
+
+Kiểm tra lại trên nhánh `feature/roadguard-ui-performance`, từ HEAD `7a4f5b3` với phần source ứng dụng tại `4ab63b0`.
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| `tsc -b --pretty false` | Exit 0 |
+| `npm run build` | Exit 0, 2.169 module. Vite còn cảnh báo chunk trên 500 kB. |
+| `node --test tests/*.test.mjs` | 56/56 đạt, 0 lỗi, 0 bỏ qua |
+| `check-mission-viewport-streaming.cjs` và `check-source-video-streaming.cjs` | Kiểm viewport đạt, 6/6 ca video nguồn đạt |
+| `check-project-server-facts.cjs`, `check-coverage-document.cjs`, `check-project-exports.cjs` | 10 ca hồ sơ, 6 nhóm upload và 12 nhóm export đạt trong harness. Ghi và truyền tệp live vẫn chưa nghiệm thu. |
+| `node --check` cho ba công cụ R06/R20 đã lưu | Exit 0. Phần chẩn đoán decoder chưa chạy trên trình duyệt. |
+| `git diff --check` | Exit 0 |
+
+Lượt bàn giao dùng các mẫu runtime đã ghi. Full Regression trên trình duyệt và full benchmark giữ trạng thái chưa nghiệm thu.

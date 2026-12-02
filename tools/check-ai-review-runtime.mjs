@@ -47,9 +47,20 @@ try {
  const tail='fc2d9446-2d5d-5811-a29b-fe25d3db8c81'
  const requests=[]
  const mediaRequests = new Map()
- let cdp
+ const decoderProperties = new Map()
+ const cdp = measureFixedSeek || playbackWindowMs > 0 ? await page.createCDPSession() : null
+ if (playbackWindowMs > 0) {
+   const names = new Set(['kVideoDecoderName', 'kIsPlatformVideoDecoder', 'kVideoTracks', 'kResolution'])
+   cdp.on('Media.playerPropertiesChanged', ({ playerId, properties }) => {
+     for (const { name, value } of properties) {
+       if (!names.has(name)) continue
+       if (!decoderProperties.has(playerId)) decoderProperties.set(playerId, {})
+       decoderProperties.get(playerId)[name] = value
+     }
+   })
+   await cdp.send('Media.enable')
+ }
  if (measureFixedSeek) {
-   cdp = await page.createCDPSession()
    await cdp.send('Network.enable')
    const start = new Map()
    const byteMilestones = [256 * 1024, 1024 * 1024, 4 * 1024 * 1024, 16 * 1024 * 1024]
@@ -164,6 +175,14 @@ try {
        const commitsBefore = metrics.commits
        const longTasksBefore = metrics.longTasks.length
        let peakHeapBytes = performance.memory?.usedJSHeapSize ?? null
+       const processingMs = []
+       const frameBudgetMs = 1000 / 25
+       let frameCallback
+       const presented = (_now, metadata) => {
+         if (Number.isFinite(metadata.processingDuration)) processingMs.push(metadata.processingDuration * 1000)
+         frameCallback = video.requestVideoFrameCallback(presented)
+       }
+       frameCallback = video.requestVideoFrameCallback?.(presented)
        const heapSampler = setInterval(() => {
          if (peakHeapBytes !== null) peakHeapBytes = Math.max(peakHeapBytes, performance.memory.usedJSHeapSize)
        }, 250)
@@ -190,16 +209,25 @@ try {
          await new Promise(resolve => setTimeout(resolve, duration))
          playing()
          const after = video.getVideoPlaybackQuality()
+         processingMs.sort((a, b) => a - b)
+         const p95Index = Math.ceil(processingMs.length * 0.95) - 1
          return {
            windowMs: Math.round(performance.now() - start), mediaAdvancedMs: Math.round((video.currentTime - startTime) * 1000),
            waitingEvents: waitCount, waitingMs: Math.round(waitMs),
            frames: after.totalVideoFrames - before.totalVideoFrames, dropped: after.droppedVideoFrames - before.droppedVideoFrames,
+           presentedFrameDecode: {
+             samples: processingMs.length,
+             p95Ms: processingMs[p95Index] ?? null,
+             maxMs: processingMs.at(-1) ?? null,
+             over40Ms: processingMs.filter(duration => duration > frameBudgetMs).length,
+           },
            interrupted: interrupted || video.paused || video.seeking || !video.isConnected,
            reactRootCommits: commitsBefore > 0 ? metrics.commits - commitsBefore : null,
            longTasks: metrics.longTasks.slice(longTasksBefore).map(Math.round), peakSampledJsHeapBytes: peakHeapBytes,
          }
        } finally {
          clearInterval(heapSampler)
+         if (frameCallback != null) video.cancelVideoFrameCallback(frameCallback)
          video.removeEventListener('waiting', waiting)
          video.removeEventListener('playing', playing)
          video.removeEventListener('pause', interrupt)
@@ -231,6 +259,7 @@ try {
    }
  } catch(error) { row.error=error.message;process.exitCode=1 }
  if (measureFixedSeek) row.mediaRequests = [...mediaRequests.values()]
+ if (playbackWindowMs > 0) row.decoderProperties = [...decoderProperties.values()]
  row.candidateGets=requests.filter(path=>path.includes('/ai-candidates/')).length
  await save()
  console.log(JSON.stringify(row))

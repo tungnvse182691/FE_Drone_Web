@@ -2,8 +2,29 @@
 
 Date: 2026-12-02
 Branch: `feature/roadguard-ui-performance`
-Latest source checkpoint: `1fc6264`
+Latest application source commit: `4ab63b0`
+Handoff starting HEAD: `7a4f5b3`
 Backend/runtime used for the latest browser checks: Ubuntu production preview with the configured WebSession and existing server proxy. No production mutation was sent.
+
+## Bàn giao cuối ngày 02/12/2026
+
+Triển khai và benchmark dừng ở trạng thái hiện tại theo yêu cầu. Đợt bàn giao kiểm tra lại mã và ghi nhận số đo đã có. Nhánh bàn giao là `feature/roadguard-ui-performance`. Bảng và các checkpoint cũ phía dưới lưu bằng chứng theo đúng bản dựng đã đo. Mức nghiệm thu hiện hành nằm trong [ma trận Master Spec](ROADGUARD-SPEC-COMPLIANCE.md).
+
+### Chức năng và tối ưu đã xác minh
+
+- **AI Review PM.** Danh sách hiển thị 10 phát hiện đầu, tải video song song và nối từng nhóm 10 cho đến hết. Deep link ngoài trang đầu, phát khung thật, tua và GPS nguồn đã kiểm trên fixture PM. Các ca hồi quy viewport bao phủ bbox theo frame, giữ selection khi nối trang và hành vi auto-pause theo candidate đã xác minh. Trên fixture 252 phát hiện, bản tối ưu hiện 10 mục đầu sau 4,26–4,72 s ở 5/5 lượt. Hai lượt baseline có dữ liệu mất 56,69–59,55 s, ba lượt baseline còn lại lỗi đọc danh sách. Bản tối ưu tải đủ 252 mục sau 72,87–74,95 s ở 5/5 lượt. [AI-PERF](ROADGUARD-AI-PERFORMANCE.md)
+- **Video và truyền tệp.** Preview video dùng URL native và WebSession. Nguồn thật trả HTTP 206 cho Range hợp lệ và 416 cho Range vượt tệp. Kiểm tra cục bộ đạt cho bảo toàn byte và SHA-256 khi tải, signed PUT theo part và journal. [Kết quả kiểm tra](ROADGUARD-TEST-RESULTS.md) · [Range audit](../artifacts/roadguard-ai-perf/media-audit.json)
+- **Biên bản bàn giao Giám sát.** Commit riêng `79facf1` bổ sung chọn hồ sơ và xem PDF gốc theo `fileId`. DKD và DS2 mở đúng PDF sau F5 qua WebSession với HTTP 200 và `application/pdf`. Cả hai có 0 GET nội dung đích trước khi bấm xem. Các trạng thái danh sách rỗng, nhiều hồ sơ, thiếu tệp và lỗi tải 403/404 chưa có fixture live. [Hai lượt kiểm PDF](../artifacts/roadguard-handover-pdf/supervisor-1bb19f0.jsonl)
+- **Đọc dữ liệu, giao diện và GIS.** Danh mục Dự án chồng lấp lượt đọc hồ sơ và thống kê. Có 28/30 cặp dữ liệu chính, trung vị giảm ở sáu nhóm vai trò/chế độ với cùng số GET tương ứng. Danh sách Proposals giảm đọc chi tiết kế hoạch trong đường đọc đã tối ưu. Cặp Giám sát 4225/4226 sạch hiển thị 10 hàng sau 27,187 → 22,236 s với 102 GET mỗi bản và 0 GET kế hoạch hạng mục. Kết quả PM RPT‑09 đã bàn giao giữ mức 10 → 6 GET qua 5 cặp. Lịch khảo sát dùng giờ Việt Nam và dữ liệu lịch thật. Bốn màn báo cáo/RPT‑09 đã kiểm hết tràn ngang ở 390 px và thao tác menu bằng bàn phím. PM trên dự án mã 12 đã kiểm MapLibre hiển thị tuyến và sáu phân đoạn. [Benchmark](ROADGUARD-PERFORMANCE-BENCHMARK.md) · [Responsive](../artifacts/roadguard-r19-responsive/samples.json)
+
+### Hồi quy cuối và phạm vi chưa nghiệm thu
+
+- Typecheck `tsc -b --pretty false`, `npm run build`, `node --test tests/*.test.mjs` (56/56) và `git diff --check` đạt. Các kiểm tra riêng đạt cho viewport AI, 6 ca video nguồn, 10 ca hồ sơ dự án, 6 nhóm upload và 12 nhóm export. Các ca ghi và truyền tệp trong nhóm này chạy với harness. Vite còn cảnh báo chunk trên 500 kB. [Kết quả chi tiết](ROADGUARD-TEST-RESULTS.md)
+- **R20 `IMPLEMENTED_UNVERIFIED`.** Log lịch sử có 76/80 cặp hợp lệ trên 38/40 nhóm. Mốc lịch sử lấy từ API. Các log bổ sung dùng mốc dữ liệu hiển thị theo từng màn. Khảo sát PM, một cặp mỗi chế độ giữa `24de510` và `4ab63b0`, hiện 20 hồ sơ và 4 mục lịch ở cả hai bản. Cold 4,05 → 4,30 s với 11 GET, F5 4,38 → 5,19 s với 11 GET, warm 3,17 → 2,98 s với 9 GET. Sáu lượt không có lỗi HTTP hoặc request hủy. Mốc sẵn sàng của lịch quan sát bộ lọc và hai nút đổi khoảng, với 8–10 React root commits và 0 long task trong cửa sổ đo. Các lượt này chưa đủ để kết luận hồi quy Khảo sát. Giám sát chưa có cặp tương ứng. Full Regression trên trình duyệt, full benchmark, ma trận tác vụ/phân quyền, responsive và accessibility trên toàn bộ Web vẫn chưa nghiệm thu. [Bảng R20](ROADGUARD-R20-NAVIGATION.md) · [Mẫu dữ liệu hiển thị](../artifacts/roadguard-r20-business-ready/samples.jsonl)
+- **Backend và Storage.** R06 thiếu projection bbox/frame/timestamp và trạng thái ứng viên từ danh sách AI, nên độ phủ marker, auto-pause và thống kê toàn job còn giới hạn. Video nguồn còn chờ đệm và rơi frame. Năm Range 4 MiB nhận đủ HTTP 206, mất 17,37–31,83 s tại đầu nhận proxy sau chunk đầu. Chưa tách được thời gian của mạng, Backend và Storage, và chưa chạy phép đo decoder. Giám sát báo cáo DS2 nhận `403 access_forbidden` ở danh mục export. Hình học phân đoạn DS2 thiếu WGS84 và trả `engineeringSrid: 0`. Các GET timeout/hủy đã lưu bằng chứng, nguyên nhân còn mở. [Blocker và correlation ID](ROADGUARD-BLOCKERS.md) · [Log Range](../artifacts/roadguard-ai-perf/range-delivery.jsonl)
+- **Fixture còn thiếu.** Các ca live chưa nghiệm thu gồm ghi occurrence, sửa chữa/giao việc/nghiệm thu, thu hồi quyền, ghi nhãn AI, upload multipart, export/ZIP/manifest/checksum và các trạng thái PDF ngoài luồng DKD/DS2. Nhật ký hoạt động còn có nguồn lịch sử chỉ trả dữ liệu một phần. [Ma trận đối chiếu](ROADGUARD-SPEC-COMPLIANCE.md) · [Lưu trữ và R20](ROADGUARD-R20-FINDINGS.md)
+
+Các log Range và Khảo sát dùng trực tiếp trong bàn giao nằm trên nhánh. Artifact lịch sử ngoài Git, gồm ảnh, log cũ và đầu ra phụ, được giữ tại thư mục làm việc. `NEXT=HANDOFF_STOPPED`.
 
 ## Status
 
@@ -29,7 +50,7 @@ Backend/runtime used for the latest browser checks: Ubuntu production preview wi
 | R17 | IMPLEMENTED_UNVERIFIED | Retained five-pair role samples; report/map screenshots and two alias reads verified. Export remains fixture-dependent |
 | R18 | IMPLEMENTED_UNVERIFIED | Research samples retained; RPT-09 unavailable-result state verified for both roles. No approved manifest/ZIP fixture |
 | R19 | IMPLEMENTED_UNVERIFIED | `7f5f1c2`, dashboard catalog GET reduction, 3+3 authenticated samples |
-| R20 | IMPLEMENTED_UNVERIFIED | 76/80 navigation pairs, 38/40 role/route groups; business-visible timing and full acceptance remain unmeasured |
+| R20 | IMPLEMENTED_UNVERIFIED | 76/80 historical navigation pairs across 38/40 role/route groups. Supplemental business-visible timings cover selected screens. Full acceptance remains open. |
 
 No group is marked PASS solely from typecheck or HTTP 200. The remaining statuses require runtime fixtures or measurements described below.
 
