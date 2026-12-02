@@ -1,5 +1,5 @@
 import { displayStatus, segmentSetLabel } from './alignmentLabels'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
@@ -174,7 +174,8 @@ export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, 
     if (!reviewed) return
     try { reviseSegment(pins); setHeld(null); setPreview(null); setReasonOpen(false); setReviewed(false); setMessage('Đã chấp nhận hồ sơ vừa đọc; cần preview lại trước ý định ghi mới.') } catch (e) { setMessage((e as Error).message) }
   }
-  const display = currentPreview ? segmentRows(currentPreview.value, 'XEM TRƯỚC — CHƯA LƯU', geometry) : currentSnapshot ? segmentRows(currentSnapshot.data, `Bộ phân đoạn ${displayStatus(currentSnapshot.data.status)}`, geometry) : null
+  const display = useMemo(() => currentPreview ? segmentRows(currentPreview.value, 'XEM TRƯỚC — CHƯA LƯU', geometry) : currentSnapshot ? segmentRows(currentSnapshot.data, `Bộ phân đoạn ${displayStatus(currentSnapshot.data.status)}`, geometry) : null,
+    [currentPreview, currentSnapshot, geometry])
   return { selectionLabel, publicationLabel, publishedSet, enabled: validRoute, editable, loading, busy, error, message, setId, sets: freshScope ? sets : [], snapshot: currentSnapshot, preview: currentPreview, display, held: journalScope === key ? held : null, reviewed,
     openSet, openHeldSet: () => { if (busy || !held) return; const id = held.receipt?.id || (held.intent.kind !== 'create' ? held.intent.setId : ''); const next = new URLSearchParams(params); if (id) next.set('segmentSetId', id); else next.delete('segmentSetId'); next.delete('layoutId'); setParams(next) }, loadPreview, save, publish, retry: () => execute(), reload: () => setReload(n => n + 1), review, revise,
     reasonOpen, reason, setReason, closeReason: () => { if (!busy) setReasonOpen(false) }, openPublish: () => { if (editable && currentSnapshot && !currentPreview) { setReason(''); setReasonOpen(true) } },

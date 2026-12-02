@@ -17,6 +17,8 @@ import { userDirectory } from './userDirectory'
 import { useAuthStore } from '../../store/authStore'
 
 const memberWrites = new Set<string>()
+type ProjectMemberRole = 'OPERATOR' | 'CREW'
+type ProjectMemberSelection = { userId: string; role: ProjectMemberRole }
 
 export function projectMemberErrorMessage(error: any): string {
   console.warn('[Project members]', { status: error?.response?.status, code: error?.response?.data?.code,
@@ -417,9 +419,9 @@ export const personnelService = {
       limit?: number
       cursor?: string
     }, signal?: AbortSignal
-  ): Promise<{ items: { userId: string; displayName: string; role: string }[]; nextCursor?: string }> {
+  ): Promise<{ items: (ProjectMemberSelection & { displayName: string })[]; nextCursor?: string }> {
     const epoch = useAuthStore.getState().authEpoch
-    const items: { userId: string; displayName: string; role: string }[] = []
+    const items: (ProjectMemberSelection & { displayName: string })[] = []
     const seen = new Set<string>()
     let cursor = params.cursor
     do {
@@ -441,7 +443,7 @@ export const personnelService = {
    * Header bắt buộc: Idempotency-Key
    * Lỗi 409 Conflict: thành viên đã active
    */
-  pendingProjectMember(projectId:string):{userId:string;key:string;receipt?:any;uncertain?:boolean}|null {
+  pendingProjectMember(projectId:string):{userId:string;key:string;role?:ProjectMemberRole;receipt?:any;uncertain?:boolean}|null {
     const actor=useAuthStore.getState().user
     if(actor?.role!==RoleCode.PROJECT_MANAGER)return null
     const raw=sessionStorage.getItem(`rg_member_add_${actor.id}_${projectId}`)
@@ -452,16 +454,21 @@ export const personnelService = {
   async addProjectMember(
     projectId: string,
     userId: string,
-    idempotencyKey?: string
+    idempotencyKey?: string,
+    role?: ProjectMemberRole
   ): Promise<any> {
     const state = useAuthStore.getState(), epoch = state.authEpoch, actor = state.user
     if (!actor || actor.role !== RoleCode.PROJECT_MANAGER) throw new Error('Chỉ PM được thêm Operator/Crew vào dự án.')
     const journalKey = `rg_member_add_${actor.id}_${projectId}`
     const saved = sessionStorage.getItem(journalKey)
-    const command = saved ? JSON.parse(saved) : { userId, key: idempotencyKey || crypto.randomUUID() }
+    const command = saved ? JSON.parse(saved) : { userId, role, key: idempotencyKey || crypto.randomUUID() }
     if (command.userId !== userId) throw new Error('Lệnh thêm thành viên trước chưa đối chiếu xong; không tạo ý định mới.')
+    command.role ??= role
     if (memberWrites.has(journalKey)) throw new Error('Đang gửi lệnh thêm thành viên.')
     const current = () => { if (useAuthStore.getState().authEpoch !== epoch || useAuthStore.getState().user?.id !== actor.id) throw new Error('Phiên thành viên đã thay đổi.') }
+    const matches = (item: Awaited<ReturnType<typeof projectService.fetchProjectMembers>>[number]) =>
+      item.userId === userId && item.status === 'ACTIVE' &&
+      (command.role ? item.role === command.role : item.role === 'CREW' || item.role === 'OPERATOR')
     memberWrites.add(journalKey)
     try {
       current(); sessionStorage.setItem(journalKey, JSON.stringify(command))
@@ -473,7 +480,7 @@ export const personnelService = {
       }
       const members = await projectService.fetchProjectMembers(projectId)
       current()
-      const member = members.find(item => item.userId === userId && item.status === 'ACTIVE' && ['CREW','OPERATOR'].includes(item.role))
+      const member = members.find(matches)
       if (!member) throw new Error('Đã nhận biên nhận nhưng chưa đọc lại được membership ACTIVE; không POST thêm.')
       if(command.receipt?.userId && command.receipt.userId!==member.userId || command.receipt?.membershipId && command.receipt.membershipId!==member.membershipId || command.receipt?.role && command.receipt.role!==member.role)throw new Error('GET thành viên không khớp biên nhận; giữ journal và chỉ đọc lại.')
       sessionStorage.removeItem(journalKey)
@@ -486,10 +493,12 @@ export const personnelService = {
         (status === 409 && ['duplicate_request', 'idempotency_key_reused'].includes(code))
       if (!command.receipt && command.uncertain && status === 409 && code === 'duplicate_request') {
         // The API also uses this code when the project closes. Confirm the current membership before releasing the journal.
-        const members = await projectService.fetchProjectMembers(projectId).catch(() => null)
+        const members = await projectService.fetchProjectMembers(projectId)
         current()
-        if (members?.some(member => member.userId === userId && member.status === 'ACTIVE')) {
+        const member = command.role && members.find(matches)
+        if (member) {
           sessionStorage.removeItem(journalKey)
+          return member
         }
       }
       if(!status || status>=500 || status===408){command.uncertain=true;sessionStorage.setItem(journalKey,JSON.stringify(command))}
@@ -499,10 +508,11 @@ export const personnelService = {
 
   },
 
-  async addProjectMembers(projectId: string, userIds: string[], signal?: AbortSignal) {
+  async addProjectMembers(projectId: string, selection: ProjectMemberSelection[], signal?: AbortSignal) {
     const epoch = useAuthStore.getState().authEpoch
     const held = this.pendingProjectMember(projectId)
-    const ids = [...new Set(held ? [held.userId, ...userIds] : userIds)]
+    const roles = new Map(selection.map(({ userId, role }) => [userId, role]))
+    const ids = [...new Set(held ? [held.userId, ...roles.keys()] : roles.keys())]
     const added: string[] = []
     const failed: { userId: string; message: string }[] = []
     let pending: { userId: string; message: string } | null = null
@@ -512,7 +522,7 @@ export const personnelService = {
       if (signal?.aborted || useAuthStore.getState().authEpoch !== epoch) break
       attempted++
       try {
-        await this.addProjectMember(projectId, userId)
+        await this.addProjectMember(projectId, userId, undefined, roles.get(userId))
         added.push(userId)
       } catch (error) {
         const failure = { userId, message: projectMemberErrorMessage(error) }

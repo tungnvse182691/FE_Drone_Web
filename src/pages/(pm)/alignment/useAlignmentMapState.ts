@@ -283,7 +283,8 @@ export function useAlignmentMapState({
         onSelectSegmentRef
       })
       setSlabGridVisibility(map, slabGridVisible.current)
-      if (latestMapData.current.currentCoords.length) handleFitBounds(latestMapData.current.currentCoords)
+      const { selectedSegmentId, currentCoords } = latestMapData.current
+      if ((!selectedSegmentId || selectedSegmentId === 'ALL') && currentCoords.length) handleFitBounds(currentCoords)
     })
 
     mapRef.current = map

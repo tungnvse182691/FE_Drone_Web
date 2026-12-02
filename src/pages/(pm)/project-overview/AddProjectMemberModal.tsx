@@ -65,8 +65,8 @@ export function AddProjectMemberModal({ onClose, projectId, projectName, activeM
   const query = search.trim().toLocaleLowerCase('vi')
   const visible = members.filter(member => member.role === role && !alreadyAdded(member.userId) &&
     (member.displayName.toLocaleLowerCase('vi').includes(query) || member.userId.toLowerCase().includes(query)))
-  const readyIds = selected.filter(member => !alreadyAdded(member.userId)).map(member => member.userId)
-  const readyCount = new Set(held ? [held.userId, ...readyIds] : readyIds).size
+  const ready = selected.filter(member => !alreadyAdded(member.userId))
+  const readyCount = ready.length + (held && !ready.some(member => member.userId === held.userId) ? 1 : 0)
   const remove = (userId: string) => setSelected(items => items.filter(item => item.userId !== userId))
 
   async function submit() {
@@ -77,7 +77,7 @@ export function AddProjectMemberModal({ onClose, projectId, projectName, activeM
     setResult(null)
     setSubmitError('')
     try {
-      const batch = await personnelService.addProjectMembers(projectId, readyIds, signal)
+      const batch = await personnelService.addProjectMembers(projectId, ready, signal)
       if (!current()) return
       setConfirmed(ids => [...ids, ...batch.added])
       setSelected(items => items.filter(item => !batch.added.includes(item.userId)))

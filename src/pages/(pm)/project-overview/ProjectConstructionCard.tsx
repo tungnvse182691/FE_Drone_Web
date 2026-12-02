@@ -110,11 +110,13 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
         <fieldset className="rg-subcard space-y-2" disabled={locked}>
           <legend className="text-sm font-semibold">{isSupervisor ? 'Minh chứng bổ sung (không bắt buộc)' : 'Tệp minh chứng (bắt buộc)'}</legend>
           {!evidenceError && files.length === 0 && !loading && <Empty>Chưa có tệp dự án đã xác minh trong nguồn độ phủ tuyến.</Empty>}
+          {files.length > 0 && <div className="max-h-32 space-y-2 overflow-y-auto overscroll-contain">
           {files.map(file => <label className="flex gap-2 text-xs break-all" key={file.id}>
             <input type="checkbox" checked={selected.includes(file.id)} disabled={selected.length >= 100 && !selected.includes(file.id)}
               onChange={e => setSelected(ids => e.target.checked ? [...ids, file.id] : ids.filter(id => id !== file.id))} />
             <span>{file.kind === 'HANDOVER' ? 'Biên bản bàn giao' : 'Tệp thuộc dự án'} · {file.id}{file.provenance === 'TEST_ONLY' ? ' · Dữ liệu kiểm thử' : ''}</span>
           </label>)}
+          </div>}
         </fieldset>
         <div className="rg-footer">
           <PanelButton variant="primary" loading={busy} disabled={busy || loading || (!attempt.current && (!reason.trim() || (isSupervisor ? !validSource : !selected.length)))} onClick={() => { void submit() }}>

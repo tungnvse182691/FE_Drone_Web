@@ -7,6 +7,7 @@ import { transform } from 'esbuild'
 const source = await readFile(new URL('../src/api/services/personnelService.ts', import.meta.url), 'utf8')
 const { code } = await transform(source, { loader: 'ts', format: 'cjs' })
 const reject = (status, code) => Object.assign(new Error(code), { response: { status, data: { code } } })
+const selection = (...ids) => ids.map(userId => ({ userId, role: 'CREW' }))
 
 function setup(send, readback = members => [...members.values()]) {
   const module = { exports: {} }
@@ -41,13 +42,13 @@ function setup(send, readback = members => [...members.values()]) {
 test('batch continues after a definite conflict and retries only the unsuccessful selection', async () => {
   let rejected = true
   const { service, writes } = setup(id => { if (id === 'b' && rejected) throw reject(409, 'duplicate_request') })
-  const first = await service.addProjectMembers('project', ['a', 'b', 'c', 'a'])
+  const first = await service.addProjectMembers('project', selection('a', 'b', 'c', 'a'))
   assert.deepEqual([...first.added], ['a', 'c'])
   assert.deepEqual(Array.from(first.failed, failure => failure.userId), ['b'])
   assert.equal(first.pending, null)
   assert.equal(first.unsent, 0)
   rejected = false
-  const retry = await service.addProjectMembers('project', first.failed.map(failure => failure.userId))
+  const retry = await service.addProjectMembers('project', selection(...first.failed.map(failure => failure.userId)))
   assert.deepEqual([...retry.added], ['b'])
   assert.deepEqual(writes.map(write => write.userId), ['a', 'b', 'c', 'b'])
 })
@@ -55,13 +56,13 @@ test('batch continues after a definite conflict and retries only the unsuccessfu
 test('after an uncertain write, retry reuses its key before sending any other person', async () => {
   let uncertain = true
   const { service, writes } = setup(id => { if (id === 'b' && uncertain) throw reject(503, 'unavailable') })
-  const first = await service.addProjectMembers('project', ['a', 'b', 'c'])
+  const first = await service.addProjectMembers('project', selection('a', 'b', 'c'))
   assert.deepEqual([...first.added], ['a'])
   assert.equal(first.failed.length, 0)
   assert.equal(first.pending.userId, 'b')
   assert.equal(first.unsent, 1)
   uncertain = false
-  const retry = await service.addProjectMembers('project', ['c'])
+  const retry = await service.addProjectMembers('project', selection('c'))
   assert.deepEqual([...retry.added], ['b', 'c'])
   assert.deepEqual(writes.map(write => write.userId), ['a', 'b', 'b', 'c'])
   assert.equal(writes[1].key, writes[2].key)
@@ -70,7 +71,7 @@ test('after an uncertain write, retry reuses its key before sending any other pe
 test('retry of a received command performs readback without sending another POST', async () => {
   let readable = false
   const { service, writes } = setup(() => {}, members => readable ? [...members.values()] : [])
-  const first = await service.addProjectMembers('project', ['a'])
+  const first = await service.addProjectMembers('project', selection('a'))
   assert.equal(first.pending.userId, 'a')
   readable = true
   const retry = await service.addProjectMembers('project', [])
@@ -86,20 +87,35 @@ test('an active member found after a replay conflict does not block the rest of 
       throw attempts === 1 ? reject(503, 'unavailable') : reject(409, 'duplicate_request')
     }
   }, members => [...members.values(), { userId: 'b', role: 'CREW', status: 'ACTIVE' }])
-  const first = await service.addProjectMembers('project', ['a', 'b', 'c'])
+  const first = await service.addProjectMembers('project', selection('a', 'b', 'c'))
   assert.equal(first.pending.userId, 'b')
-  const retry = await service.addProjectMembers('project', ['b', 'c'])
-  assert.deepEqual(Array.from(retry.failed, failure => failure.userId), ['b'])
-  assert.deepEqual([...retry.added], ['c'])
+  const retry = await service.addProjectMembers('project', selection('c'))
+  assert.equal(retry.failed.length, 0)
+  assert.deepEqual([...retry.added], ['b', 'c'])
   assert.equal(retry.pending, null)
   assert.equal(service.pendingProjectMember('project'), null)
   assert.deepEqual(writes.map(write => write.userId), ['a', 'b', 'b', 'c'])
   assert.equal(writes[1].key, writes[2].key)
 })
 
+test('a replay conflict with a different active role retains the original command', async () => {
+  let attempts = 0
+  const { service, writes } = setup(() => {
+    throw ++attempts === 1 ? reject(503, 'unavailable') : reject(409, 'duplicate_request')
+  }, () => [{ userId: 'a', status: 'ACTIVE', role: 'OPERATOR' }])
+  await service.addProjectMembers('project', selection('a'))
+  const retry = await service.addProjectMembers('project', selection('b'))
+  assert.equal(retry.added.length, 0)
+  assert.equal(retry.pending.userId, 'a')
+  assert.equal(retry.unsent, 1)
+  assert.equal(service.pendingProjectMember('project').role, 'CREW')
+  assert.deepEqual(writes.map(write => write.userId), ['a', 'a'])
+  assert.equal(writes[0].key, writes[1].key)
+})
+
 test('navigation during a write stops subsequent writes', async () => {
   const controller = new AbortController()
   const { service, writes } = setup(() => { controller.abort() })
-  await service.addProjectMembers('project', ['a', 'b'], controller.signal)
+  await service.addProjectMembers('project', selection('a', 'b'), controller.signal)
   assert.deepEqual(writes.map(write => write.userId), ['a'])
 })

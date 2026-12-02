@@ -162,7 +162,7 @@ export const ProjectOverview: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 font-body">
+    <div className="space-y-4 font-body">
       {projectError && <div role="alert" className="text-sm text-rose-700">{projectError}<button type="button" onClick={() => { void loadProjectData() }}>Thử lại</button></div>}
       {project.stats_error && <div role="alert" className="text-sm text-rose-700">
         Một phần thông tin nhân sự hoặc thống kê chưa tải được. Các số liệu đã tải vẫn được giữ.
@@ -204,40 +204,38 @@ export const ProjectOverview: React.FC = () => {
         branchesCount={alignmentDetail.branchesCount}
       />
 
-      <ProjectPersonnelCard
-        key={submissionScope}
-        members={members}
-        project={project}
-        memberError={memberError}
-        primaryError={primaryError}
-        primaryPm={primaryPm}
-        includeHistory={includeHistory}
-        onChangeHistory={setIncludeHistory}
-        onReloadMembers={refreshMembers}
-        showToast={showToast}
-      />
-
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] xl:items-start">
-        <ProjectTimelineStepper
-          geometryStatus={project.geometry_read_error ? null : project.server_facts?.geometryState === 'CONFIRMED' ? 'CONFIRMED' : submission.data?.status === 'CONFIRMED' ? null : submission.data?.status ?? null}
-          project={project}
-          basePath={basePath}
-          isSupervisor={isSupervisor}
-          onNavigate={navigate}
-        />
-        <aside aria-label="Tài liệu, bàn giao và bảo hành" className="min-w-0">
-          <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
-        </aside>
-      </div>
-
-      <div className={`grid min-w-0 gap-4 ${isSupervisor ? 'xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] xl:items-start' : ''}`}>
-        {(user?.role === RoleCode.SUPERVISOR || user?.role === RoleCode.PROJECT_MANAGER) && (
-          <ProjectConstructionCard key={`${authEpoch}:${user.id}:${project.id}`} projectId={project.id} actorId={user.id} isSupervisor={isSupervisor} />
-        )}
-        {isSupervisor && <div className="min-w-0 space-y-4">
-          <ProjectRenewScopeCard projectId={project.id} />
-          <ProjectLocalityCard projectId={project.id} onSaved={() => { void loadProjectData() }} />
-        </div>}
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div className="min-w-0 space-y-4">
+          <ProjectPersonnelCard
+            key={submissionScope}
+            members={members}
+            project={project}
+            memberError={memberError}
+            primaryError={primaryError}
+            primaryPm={primaryPm}
+            includeHistory={includeHistory}
+            onChangeHistory={setIncludeHistory}
+            onReloadMembers={refreshMembers}
+            showToast={showToast}
+          />
+          <aside aria-label="Tài liệu, bàn giao và bảo hành" className="min-w-0">
+            <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
+          </aside>
+          {isSupervisor && <ProjectRenewScopeCard projectId={project.id} />}
+        </div>
+        <div className="min-w-0 space-y-4">
+          <ProjectTimelineStepper
+            geometryStatus={project.geometry_read_error ? null : project.server_facts?.geometryState === 'CONFIRMED' ? 'CONFIRMED' : submission.data?.status === 'CONFIRMED' ? null : submission.data?.status ?? null}
+            project={project}
+            basePath={basePath}
+            isSupervisor={isSupervisor}
+            onNavigate={navigate}
+          />
+          {(user?.role === RoleCode.SUPERVISOR || user?.role === RoleCode.PROJECT_MANAGER) && (
+            <ProjectConstructionCard key={`${authEpoch}:${user.id}:${project.id}`} projectId={project.id} actorId={user.id} isSupervisor={isSupervisor} />
+          )}
+          {isSupervisor && <ProjectLocalityCard projectId={project.id} onSaved={() => { void loadProjectData() }} />}
+        </div>
       </div>
 
       {/* MODAL ĐÓNG DỰ ÁN KHI HẾT HẠN BẢO HÀNH (DA12, QT13, BC10 - Duy nhất Supervisor) */}

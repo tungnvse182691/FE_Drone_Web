@@ -3,8 +3,16 @@ import { useNavigate } from 'react-router-dom'
 import { Icon } from '../../../components/ui/Icon'
 import { AssignedProjectOption } from './types'
 
+const controlSize = 'inline-flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60'
+export const alignmentControl = `${controlSize} border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100`
+export const alignmentPrimary = `${controlSize} border-transparent bg-[#C44D0A] text-white hover:bg-[#A83E08]`
+const actionGroup = 'flex min-w-0 flex-wrap items-center gap-2 empty:hidden'
+
 export interface AlignmentHeaderProps {
-  workflowActions?: React.ReactNode
+  routeAction?: React.ReactNode
+  alignmentActions?: React.ReactNode
+  segmentActions?: React.ReactNode
+  recoveryActions?: React.ReactNode
   statusMessage?: string
   serverDraftStatus?: string | null
   loading?: boolean
@@ -30,7 +38,8 @@ export interface AlignmentHeaderProps {
 
 export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   basePath,
-  workflowActions, statusMessage = '', serverDraftStatus, loading = false,
+  routeAction, alignmentActions, segmentActions, recoveryActions,
+  statusMessage = '', serverDraftStatus, loading = false,
   commandBusy = false,
   saveDisabledReason = '',
   confirmDisabledReason = 'Chưa đọc điều kiện xác nhận.',
@@ -158,14 +167,14 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
         </div>
       </div>
 
-      {/* Action Button Group */}
-      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 [&>*]:max-w-full [&>button]:h-auto [&>button]:min-h-8 [&>button]:py-1.5 [&>button]:whitespace-normal [&>a]:break-words">
+      <div className="flex min-w-0 flex-col gap-2.5 border-t border-brand-border pt-3">
+        {routeAction && <div role="group" aria-label="Chọn tuyến" className={actionGroup}>{routeAction}</div>}
+        <div role="group" aria-label="Thao tác tim tuyến" className={actionGroup}>
         {/* PM: Import Coordinates Button (Only allowed when in DRAFT) */}
-        {workflowActions}
         {!isSupervisor && ['DRAFT','REJECTED'].includes(alignmentStatus) && (
           <button
             onClick={onOpenImportModal}
-            className="h-8 px-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs border border-slate-200 transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            className={alignmentControl}
             type="button"
           >
             <Icon name="upload_file" size={14} className="text-slate-500" />
@@ -181,7 +190,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
                 onClearMainline()
               }
             }}
-            className="h-8 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs border border-rose-200 transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            className={`${controlSize} border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100`}
             type="button"
             title="Xóa toàn bộ tim tuyến trục chính để nhập hoặc vẽ lại từ đầu"
           >
@@ -198,12 +207,12 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
             disabled={commandBusy || !!saveDisabledReason}
             title={saveDisabledReason}
             aria-describedby={commandBusy || saveDisabledReason ? 'alignment-draft-save-reason' : undefined}
-            className={`h-8 px-3.5 rounded-lg font-semibold text-xs transition-all flex items-center gap-1.5 ${
+            className={`${
               alignmentStatus === 'CONFIRMED'
-                ? 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
+                ? `${controlSize} border-slate-200 bg-slate-100 text-slate-400`
                 : alignmentStatus === 'PENDING_APPROVAL'
-                ? 'bg-blue-50 text-blue-700 border border-blue-200 cursor-not-allowed'
-                : 'bg-[#C44D0A] hover:bg-[#A83E08] text-white shadow-xs cursor-pointer'
+                ? `${controlSize} border-blue-200 bg-blue-50 text-blue-700`
+                : commandBusy || saveDisabledReason ? alignmentControl : alignmentPrimary
             }`}
             type="button"
           >
@@ -217,7 +226,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
             </span>
           </button>
           {(commandBusy || saveDisabledReason) && (
-            <p id="alignment-draft-save-reason" role="status" className="text-xs text-slate-600 break-words">
+            <p id="alignment-draft-save-reason" role="status" className="order-last basis-full text-xs text-slate-600 break-words">
               {saveDisabledReason || 'Đang lưu hoặc đọc lại hồ sơ; vui lòng chờ.'}
             </p>
           )}
@@ -231,21 +240,23 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
             onClick={onLockAlignment}
             disabled={commandBusy || !!confirmDisabledReason}
             title={confirmDisabledReason || 'Xác nhận phiên bản bản nháp đã xem trước'}
-            className={`h-8 px-3.5 rounded-lg font-semibold text-xs shadow-xs flex items-center gap-1.5 transition-all ${
+            className={
               alignmentStatus === 'CONFIRMED'
-                ? 'bg-emerald-600 text-white opacity-90 cursor-default'
-                : commandBusy || !!confirmDisabledReason
-                ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-                : 'bg-[#C44D0A] hover:bg-[#A83E08] text-white cursor-pointer active:scale-98'
-            }`}
+                ? `${controlSize} border-transparent bg-emerald-600 text-white`
+                : commandBusy || confirmDisabledReason ? alignmentControl : alignmentPrimary
+            }
             type="button"
           >
             <Icon name="lock" size={14} />
             <span>{alignmentStatus === 'CONFIRMED' ? 'Đã khóa tim tuyến' : 'Xác nhận & Khóa tim tuyến'}</span>
           </button>
-          {confirmDisabledReason && alignmentStatus !== 'CONFIRMED' && <p role="status" className="text-xs text-slate-600 break-words">{confirmDisabledReason}</p>}
+          {confirmDisabledReason && alignmentStatus !== 'CONFIRMED' && <p role="status" className="order-last basis-full text-xs text-slate-600 break-words">{confirmDisabledReason}</p>}
           </>
         )}
+          {alignmentActions}
+        </div>
+        {segmentActions && <div role="group" aria-label="Thao tác phân đoạn" className={actionGroup}>{segmentActions}</div>}
+        <div role="group" aria-label="Tải lại và đối chiếu" className={actionGroup}>{recoveryActions}</div>
       </div>
     </section>
   )

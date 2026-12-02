@@ -23,7 +23,7 @@ async function handoverError(error: unknown) {
     problem?.correlationId || response?.headers['x-correlation-id']].filter(Boolean).join(' · ')
 }
 
-function HandoverPdf({ fileId, documentNo, documentId }: { fileId: string; documentNo?: string | null; documentId: string }) {
+function HandoverPdf({ fileId, documentNo, documentId, onRetry }: { fileId: string; documentNo?: string | null; documentId: string; onRetry: () => void }) {
   const [file, setFile] = useState<HandoverFile | null>(null)
   const [fileError, setFileError] = useState('')
   const [pdfError, setPdfError] = useState('')
@@ -96,7 +96,10 @@ function HandoverPdf({ fileId, documentNo, documentId }: { fileId: string; docum
   }
 
   return <>
-    {fileError ? <p role="alert" className="text-rose-700 break-words">Không đọc được thông tin tệp. {fileError}</p>
+    {fileError ? <div>
+      <p role="alert" className="text-rose-700 break-words">Không đọc được thông tin tệp. {fileError}</p>
+      <button type="button" className="rg-btn" onClick={onRetry}>Thử lại thông tin tệp</button>
+    </div>
       : !file ? <p role="status">Đang đọc thông tin tệp…</p>
       : <p className="text-slate-600 break-words">
         {file.mediaType || 'Chưa có định dạng'}{typeof file.sizeBytes === 'number' && ` · ${file.sizeBytes.toLocaleString('vi-VN')} byte`}
@@ -116,12 +119,13 @@ function HandoverPdf({ fileId, documentNo, documentId }: { fileId: string; docum
   </>
 }
 
-function OriginalHandover({ projectId, reload, supervisor, coverage, coverageError }: {
+function OriginalHandover({ projectId, reload, supervisor, coverage, coverageError, onRetry }: {
   projectId: string
   reload: number
   supervisor: boolean
   coverage: WarrantySources['coverage'] | undefined
   coverageError: string
+  onRetry: () => void
 }) {
   const [inventory, setInventory] = useState<HandoverDocumentRow[] | null>(null)
   const [selectedId, setSelectedId] = useState('')
@@ -150,7 +154,10 @@ function OriginalHandover({ projectId, reload, supervisor, coverage, coverageErr
 
   return <div aria-label="Biên bản bàn giao gốc" className="space-y-2 text-xs">
     <p className="font-bold text-slate-700">Biên bản bàn giao gốc</p>
-    {listError ? <p role="alert" className="text-rose-700 break-words">Không đọc được hồ sơ bàn giao. {listError}</p>
+    {listError ? <div>
+      <p role="alert" className="text-rose-700 break-words">Không đọc được hồ sơ bàn giao. {listError}</p>
+      <button type="button" className="rg-btn" onClick={onRetry}>Thử lại hồ sơ bàn giao</button>
+    </div>
       : rows === null ? <p role="status">Đang đọc hồ sơ bàn giao…</p>
       : !rows.length ? <p>{supervisor ? 'Chưa có hồ sơ bàn giao' : 'Chưa có nguồn bàn giao đủ điều kiện'}</p>
       : rows.length === 1 ? <p className="break-words">{label(rows[0])}</p>
@@ -160,7 +167,7 @@ function OriginalHandover({ projectId, reload, supervisor, coverage, coverageErr
       </select>}
     {selected && !selected.fileId && <p>Chưa có tệp đính kèm</p>}
     {selected?.fileId && !listError && <HandoverPdf key={`${reload}:${selected.id}:${selected.fileId}`}
-      fileId={selected.fileId} documentNo={selected.documentNo} documentId={selected.id} />}
+      fileId={selected.fileId} documentNo={selected.documentNo} documentId={selected.id} onRetry={onRetry} />}
   </div>
 }
 
@@ -172,6 +179,7 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
   const [workError, setWorkError] = useState('')
   const [coverageError, setCoverageError] = useState('')
   const supervisor = auth.user?.role === 'SUPERVISOR'
+  const retrySources = () => setReload(n => n + 1)
   let held:ReturnType<typeof projectWarrantyService.pending>=null,journalError=''
   try{held=projectWarrantyService.pending(projectId)}catch(e){journalError=exportError(e)}
   useEffect(()=>{setOpen(false);setForm(empty);setAck(false);setNotice('');setError('');setBusy(false);let pending:typeof held=null;try{pending=projectWarrantyService.pending(projectId)}catch(e){setError(exportError(e))}if(pending){const b=pending.body;setForm({scope:b.scope,roadSectionId:b.roadSectionId||'',handoverDocumentId:b.handoverDocumentId||'NONE',sourceDocumentId:b.sourceDocumentId,handoverDate:b.handoverDate,warrantyStartDate:b.warrantyStartDate,warrantyEndDate:b.warrantyEndDate,terms:b.terms||''});setOpen(true)}},[scope])
@@ -210,11 +218,12 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
     {coverage && <p className="text-xs text-slate-600">{`Có ${files.length} tệp căn cứ, ${coverage.sources.filter(r=>r.kind==='HANDOVER').length} hồ sơ bàn giao đủ nguồn, ${coverage.sources.filter(r=>r.kind==='WARRANTY').length} nguồn bảo hành hiệu lực.`}</p>}
     {work?.warranties.map((w,i)=><p key={w.warrantyId} className="text-xs text-slate-600">Hồ sơ bảo hành {i+1} · {w.scope==='ROAD_SECTION'?'Theo tuyến':'Theo hồ sơ'} · {w.status||'Chưa có trạng thái'} · Bàn giao {w.handoverDate||'Chưa có ngày'} · {w.warrantyStartDate||'Chưa quy định'} đến {w.warrantyEndDate||'Chưa quy định'}</p>)}
     {(supervisor || auth.user?.role === 'PROJECT_MANAGER') && <OriginalHandover key={scope} projectId={projectId}
-      reload={reload} supervisor={supervisor} coverage={coverage} coverageError={coverageError} />}
+      reload={reload} supervisor={supervisor} coverage={coverage} coverageError={coverageError} onRetry={retrySources} />}
     <CoverageDocumentUpload projectId={projectId} showHint={false} onUploaded={()=>setReload(n=>n+1)}/>
-    <div className="flex gap-2 flex-wrap text-xs"><button type="button" onClick={()=>{setError('');setReload(n=>n+1)}} className="rg-btn">Đọc lại hồ sơ</button><button type="button" onClick={onOpenCoverage} className="rg-btn">Mở độ phủ &amp; Điều phối nhanh</button>{auth.user?.role==='SUPERVISOR' && <button type="button" onClick={()=>setOpen(v=>!v)} className="rg-btn text-[#8C6D1F] font-semibold">{held?'Đối chiếu bảo hành đang chờ':'Lập bảo hành hiệu lực'}</button>}</div>
+    <div className="flex gap-2 flex-wrap text-xs"><button type="button" onClick={onOpenCoverage} className="rg-btn">Mở độ phủ &amp; Điều phối nhanh</button>{auth.user?.role==='SUPERVISOR' && <button type="button" onClick={()=>setOpen(v=>!v)} className="rg-btn text-[#8C6D1F] font-semibold">{held?'Đối chiếu bảo hành đang chờ':'Lập bảo hành hiệu lực'}</button>}</div>
     {workError && <p role="alert" className="text-xs text-rose-700 break-words">Không đọc được hồ sơ bảo hành. {workError}</p>}
     {supervisor && coverageError && <p role="alert" className="text-xs text-rose-700 break-words">Không đọc được hồ sơ độ phủ. {coverageError}</p>}
+    {(workError || (supervisor && coverageError)) && <button type="button" className="rg-btn" onClick={retrySources}>Thử lại nguồn hồ sơ</button>}
     {notice && <p role="status" className="text-xs text-emerald-800">{notice}</p>}{(error||journalError) && <p role="alert" className="text-xs text-rose-700">{error||journalError}</p>}
     {open && auth.user?.role==='SUPERVISOR' && <form onSubmit={submit} className="space-y-3 border-t pt-3 text-xs"><p className="text-slate-500">Tạo hồ sơ ACTIVE khi hồ sơ đã có hiệu lực. API này tạm dùng Bearer đúng tài khoản Sup ở dev/test; không hỗ trợ WebSession production.</p><fieldset disabled={busy||!!held} className="space-y-3">
       <label className="block">Phạm vi bảo hành<select aria-label="Phạm vi bảo hành" value={form.scope} onChange={e=>change('scope',e.target.value)} className={control}><option value="PROJECT">Dự án</option><option value="ROAD_SECTION">Một tuyến</option></select></label>

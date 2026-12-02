@@ -83,13 +83,14 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div role="region" aria-label="Danh sách thành viên" tabIndex={members.length > 3 ? 0 : undefined}
+            className="max-h-[174px] space-y-1.5 overflow-y-auto overscroll-contain rounded-xl">
             {members.map((mem) => (
               <div
                 key={mem.id}
-                className="p-3.5 rounded-xl bg-slate-50/90 border border-[#E2E5E9] hover:border-[#C9A227]/50 transition-colors flex flex-col gap-2.5 shadow-2xs"
+                className="flex min-h-[54px] items-center justify-between gap-2 rounded-xl border border-[#E2E5E9] bg-slate-50/90 px-2.5 py-1.5 transition-colors hover:border-[#C9A227]/50"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <div className="relative shrink-0">
                       {mem.avatar ? <img
@@ -109,14 +110,14 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
                       <span className="text-[11px] text-slate-500">{mem.role_title}</span>
                     </div>
                   </div>
-                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white text-slate-700 border border-slate-200 uppercase">
-                    {primaryPm?.userId===mem.user_id?'PM CHÍNH':mem.role_code}
-                  </span>
                 </div>
 
-                <div className="text-[11px] bg-white border border-[#E2E5E9] p-2.5 rounded-xl flex flex-col gap-1 text-slate-600">
-                  <div className="flex items-center gap-1.5 text-slate-900 font-semibold">
-                    <Icon name="verified_user" size={14} className="text-[#C9A227]" />
+                <div className="flex shrink-0 flex-col items-end gap-0.5">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-slate-700 border border-slate-200 uppercase">
+                    {primaryPm?.userId===mem.user_id?'PM CHÍNH':mem.role_code}
+                  </span>
+                  <div className="flex items-center gap-1 text-[11px] text-slate-600">
+                    <Icon name="verified_user" size={13} className="text-[#C9A227]" />
                     <span>{mem.membership_status || 'Chưa cập nhật trạng thái'}</span>
                   </div>
                 </div>

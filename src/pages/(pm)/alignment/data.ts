@@ -273,7 +273,7 @@ function hasVertexStations(coords: [number, number][], kmPts: number[]) {
   return coords.length >= 2 && kmPts.length === coords.length
 }
 
-function segmentLine(seg: SegmentItem, coords: [number, number][], kmPts: number[]) {
+export function segmentLine(seg: SegmentItem, coords: [number, number][], kmPts: number[]) {
   if (seg.serverCoordinates !== undefined) return seg.serverCoordinates
   return hasVertexStations(coords, kmPts) ? getSubLineCoordinates(seg.startKm, seg.endKm, coords, kmPts) : []
 }
