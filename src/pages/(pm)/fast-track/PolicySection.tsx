@@ -11,6 +11,7 @@ export interface PolicySectionProps {
   projectId: string
   onSelectCoverageScope?:(id:string)=>void
   onReadPolicy?: (id:string)=>void
+  policyReadStatus: 'loading' | 'ready' | 'error'
   currentPolicy: PolicyThresholdConfig | null
   policyHistory: (PolicyHistoryItem | any)[]
   auditLogs?: AuditLogItem[]
@@ -30,6 +31,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
   onSelectCoverageScope,
   onReadPolicy,
   currentPolicy,
+  policyReadStatus,
   policyHistory,
   auditLogs = [],
   isSupervisor = false,
@@ -44,6 +46,9 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
   const [activeTab, setActiveTab] = useState<'audit' | 'history'>('audit')
 
   const areaRule=currentPolicy?.rules?.find(r=>r.code==='Area'),depthRule=currentPolicy?.rules?.find(r=>r.code==='DepressionDepth')
+  const emptyPolicyMessage = policyReadStatus === 'loading' ? 'Đang tải chính sách…'
+    : policyReadStatus === 'error' ? 'Không tải được danh sách chính sách.'
+    : 'Chưa có chính sách.'
   const totalLogs = auditLogs.length + policyHistory.length
 
   return (
@@ -65,11 +70,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
                     {fastTrackPolicyVersion(currentPolicy.version)} ({currentPolicy.status==='DRAFT'?'DỰ THẢO':currentPolicy.status==='REVOKED'?'ĐÃ THU HỒI':'ĐÃ XUẤT BẢN'})
                   </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                    CHƯA CÓ THAM CHIẾU CHÍNH SÁCH
-                  </span>
-                )}
+                ) : null}
               </div>
             </div>
           </div>
@@ -215,11 +216,11 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
               </p>}
             </div>
           </div>
-        ) : (
+        ) : !isSupervisor && (
           <div className="p-4 bg-amber-50/50 rounded-xl border border-amber-200 text-center space-y-2">
             <Icon name="info" size={24} className="text-[#C9A227] mx-auto" />
             <p className="text-xs font-medium text-slate-700">
-              Chưa đọc được chính sách trong phạm vi hiện tại. Không suy thành chưa có chính sách.
+              {emptyPolicyMessage}
             </p>
             {!isSupervisor && onOpenPolicyModal && (
               <button
@@ -340,7 +341,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                   })
                 ) : (
                   <div className="py-8 text-center text-xs text-slate-500">
-                    Chưa có tham chiếu lịch sử đã đọc; không suy thành CSDL rỗng.
+                    {isSupervisor ? 'Lịch sử chính sách dành cho Quản lý dự án.' : emptyPolicyMessage}
                   </div>
                 )}
               </div>

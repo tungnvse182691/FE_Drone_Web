@@ -4,7 +4,7 @@ import type { FastTrackPolicyEditor } from './useFastTrackPolicy'
 import { defectTypeCatalog, type DefectTypeOption } from '../../../api/services/defectTypeCatalog'
 import { fastTrackService, type RepairPolicyView } from '../../../api/services/fastTrackService'
 import { policyRuleSupported, policyRuleText } from '../../../api/services/fastTrackPolicyRules'
-import { fastTrackStorage, fastTrackPending } from '../../../api/services/fastTrackJournal'
+import { fastTrackPending } from '../../../api/services/fastTrackJournal'
 import { exportError } from '../../../api/services/projectExportService'
 import { Icon } from '../../../components/ui/Icon'
 import { PolicyThresholdConfig, PolicyRuleSelection } from './types'
@@ -78,13 +78,13 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
   const revokePending=policyEditor.record?.revision!=null?fastTrackPending(projectId,`policy-revoke:${policyEditor.record.id}`):null
 
   const readReference=async()=>{try{setError('');setNotice('');const row=available.find(p=>p.id===reference);if(!row)throw new Error('Chọn chính sách từ hồ sơ đã đọc.');if(await policyEditor.read(row))setNotice('Đã tải chính sách đã chọn.')}catch(e){setError(exportError(e))}}
-  const stopCodes=[...new Set(policies.filter(p=>p.defectTypeCode===type).flatMap(p=>p.stopConditions))]
-  const pending=fastTrackPending(projectId,'policy-create')
-  const pipeline=JSON.parse(localStorage.getItem(fastTrackStorage(projectId,'policy-pipeline')) || 'null')
-  const lockedInput=(pending?.body || (policyEditor.mode==='new'?pipeline?.input:null)) as RepairPolicyView | undefined
-  const unsupportedPending=!!(lockedInput || policyEditor.record)?.measurements.some(r=>!policyRuleSupported(r))
-  const locked=!!lockedInput || unsupportedPending || policyEditor.pending || policyEditor.busy || policyEditor.mode==='view'
-  const canCreate=!policyEditor.busy && (policyEditor.hasReceipt || policyEditor.mode!=='view' && !loading && !unsupportedPending && types.some(t=>t.code===type) && !!formVersionName.trim() && formVersionName.length<=200 && !!formPolicyNote.trim() && formPolicyNote.length<=2000 && (ruleSelection.area || ruleSelection.depth) && (!ruleSelection.area || fastTrackService.policyBound(formMaxArea)!==null) && (!ruleSelection.depth || ['mm','cm','m'].includes(ruleSelection.depthUnit) && fastTrackService.policyBound(formMaxDepth)!==null) && ruleSelection.stopConditions.every(code=>stopCodes.includes(code)))
+  const savedStops = policyEditor.record?.stopConditions ?? []
+  const catalogStops = policies.filter(p=>p.defectTypeCode===type).flatMap(p=>p.stopConditions ?? [])
+    .filter(code=>code.trim() && code.length<=200)
+  const stopCodes=[...new Set([...catalogStops,...savedStops,...ruleSelection.stopConditions])]
+  const unsupportedPending=!!(policyEditor.pendingInput || policyEditor.record)?.measurements.some(r=>!policyRuleSupported(r))
+  const locked=unsupportedPending || policyEditor.pending || policyEditor.busy || policyEditor.mode==='view'
+  const canCreate=!locked && !loading && types.some(t=>t.code===type) && !!formVersionName.trim() && formVersionName.length<=200 && !!formPolicyNote.trim() && formPolicyNote.length<=2000 && (ruleSelection.area || ruleSelection.depth) && (!ruleSelection.area || fastTrackService.policyBound(formMaxArea)!==null) && (!ruleSelection.depth || ['mm','cm','m'].includes(ruleSelection.depthUnit) && fastTrackService.policyBound(formMaxDepth)!==null) && ruleSelection.stopConditions.every(code=>savedStops.includes(code) || catalogStops.includes(code))
   const currentArea=(policyEditor.record?.measurements || currentPolicy?.rules)?.find(r=>r.code==='Area'),currentDepth=(policyEditor.record?.measurements || currentPolicy?.rules)?.find(r=>r.code==='DepressionDepth')
   const additionalRules = policyEditor.record?.measurements.filter(rule => !['Area', 'DepressionDepth'].includes(rule.code)) || []
   const record = policyEditor.record
@@ -129,9 +129,9 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
           )}
           {(policyEditor.pendingRead || policyEditor.pendingNew) && <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-900"><p>Nội dung đang nhập chưa được lưu. Không tự ghi đè khi đọc bản khác hoặc tạo mới.</p><div className="flex gap-2 mt-2"><button type="button" onClick={()=>policyEditor.pendingRead ? policyEditor.read(policyEditor.pendingRead,true):policyEditor.newPolicy(true)} className="rg-btn">Bỏ nội dung chưa lưu để tiếp tục</button><button type="button" onClick={policyEditor.cancelRead} className="rg-btn">Giữ nội dung đang nhập</button></div></div>}
           {(error || actionMessage) && <p role="alert" className="text-red-800">{error || actionMessage}</p>}
-          <div className="space-y-2"><label>Chính sách đã lưu</label><div className="flex gap-2"><select aria-label="Nhóm chính sách" value={referenceKind} onChange={e=>{setReferenceKind(e.target.value as 'drafts'|'revisions');setReference('')}} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"><option value="revisions">Đã xuất bản</option><option value="drafts">Dự thảo</option></select><select aria-label="Chính sách đã lưu" value={reference} onChange={e=>setReference(e.target.value)} disabled={loading || !available.length} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs min-w-0 flex-1"><option value="">{loading?'Đang đọc…':available.length?'Chọn chính sách':policyReadFailed?'Không tải được chính sách trong nhóm này':'Chưa có chính sách trong nhóm này'}</option>{available.map(p=><option key={p.id} value={p.id}>{p.checklistVersion?.trim() || fastTrackPolicyVersion(undefined,p.revision)}{p.revision!=null ? ` · ${p.state==='REVOKED'?'Đã thu hồi':'Đã xuất bản'}` : ' · Dự thảo'}</option>)}</select><button type="button" disabled={!available.some(p=>p.id===reference)} onClick={readReference} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs">Đọc</button></div>{notice && <p role="status">{notice}</p>}</div>
-          <label className="block">Loại hư hỏng *<select aria-label="Loại hư hỏng chính sách" required value={type} onChange={e=>{setType(e.target.value);setRuleSelection(previous=>({...previous,stopConditions:[]}))}} disabled={loading || !types.length || locked} className="block w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs mt-1"><option value="">{loading?'Đang đọc danh mục…':types.length?'Chọn loại hư hỏng':'Chưa có danh mục loại hư hỏng'}</option>{policyEditor.record && !types.some(t=>t.code===type) && <option value={type}>Chưa có thông tin tên loại · Theo bản đã đọc</option>}{types.map(t=><option key={t.code} value={t.code}>{fastTrackTypeName(t.code,{[t.code]:t.name})}</option>)}</select></label>
-          {unsupportedPending && <p role="alert" className="text-red-800">{lockedInput || policyEditor.pending ? 'Quy tắc trong journal đang chờ không khớp đơn vị runtime. Giữ nguyên body/key; chưa gửi lại hay tự chuyển đơn vị.' : 'Bản đang xem có quy tắc/đơn vị không khớp runtime. Giữ nguyên dữ liệu đã lưu, không tự chuyển đơn vị.'}</p>}
+          <div className="space-y-2"><label>Chính sách đã lưu</label><div className="flex gap-2"><select aria-label="Nhóm chính sách" value={referenceKind} onChange={e=>{setReferenceKind(e.target.value as 'drafts'|'revisions');setReference('')}} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"><option value="revisions">Đã xuất bản</option><option value="drafts">Dự thảo</option></select><select aria-label="Chính sách đã lưu" value={reference} onChange={e=>setReference(e.target.value)} disabled={loading || !available.length} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs min-w-0 flex-1"><option value="">{loading?'Đang đọc…':available.length?'Chọn chính sách':policyReadFailed?'Không tải được chính sách trong nhóm này':'Chưa có chính sách trong nhóm này'}</option>{available.map(p=><option key={p.id} value={p.id}>{p.checklistVersion?.trim() || fastTrackPolicyVersion(undefined,p.revision)}{p.revision!=null ? ` · ${p.state==='REVOKED'?'Đã thu hồi':'Đã xuất bản'}` : ' · Dự thảo'}</option>)}</select><button type="button" disabled={policyEditor.pending || policyEditor.busy || !available.some(p=>p.id===reference)} onClick={readReference} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs">Đọc</button></div>{notice && <p role="status">{notice}</p>}</div>
+          <label className="block">Loại hư hỏng *<select aria-label="Loại hư hỏng chính sách" required value={type} onChange={e=>{setType(e.target.value);setRuleSelection(previous=>({...previous,stopConditions:previous.stopConditions.filter(code=>savedStops.includes(code))}))}} disabled={loading || !types.length || locked} className="block w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs mt-1"><option value="">{loading?'Đang đọc danh mục…':types.length?'Chọn loại hư hỏng':'Chưa có danh mục loại hư hỏng'}</option>{type && (policyEditor.record || policyEditor.pending) && !types.some(t=>t.code===type) && <option value={type}>{fastTrackTypeName(type,{})}</option>}{types.map(t=><option key={t.code} value={t.code}>{fastTrackTypeName(t.code,{[t.code]:t.name})}</option>)}</select></label>
+          {unsupportedPending && <p role="alert" className="text-red-800">{policyEditor.pending ? 'Quy tắc trong journal đang chờ không khớp đơn vị runtime. Giữ nguyên body/key; chưa gửi lại hay tự chuyển đơn vị.' : 'Bản đang xem có quy tắc/đơn vị không khớp runtime. Giữ nguyên dữ liệu đã lưu, không tự chuyển đơn vị.'}</p>}
           <div>
             <label className="block font-bold text-slate-700 uppercase mb-1">Tên phiên bản danh sách kiểm tra *</label>
             <input
@@ -180,14 +180,14 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
             {rule.code === 'SlabFaultingHeight' ? 'Độ chênh cao giữa hai tấm' : rule.code === 'ShoulderErosionExtent' ? 'Phạm vi xói lở lề đường' : 'Quy tắc đo đã lưu'} · {policyRuleText(rule)}
           </p>)}
 
-          <div>
+          {stopCodes.length > 0 && <div>
             <label className="block font-bold text-slate-700 uppercase mb-1">Điều kiện dừng</label>
-            <select aria-label="Điều kiện dừng chính sách" multiple={stopCodes.length>0} size={Math.max(1,Math.min(stopCodes.length,3))} value={stopCodes.length ? ruleSelection.stopConditions : ''} disabled={!stopCodes.length || locked} onChange={e=>setRuleSelection(previous=>({...previous,stopConditions:Array.from(e.target.selectedOptions,option=>option.value)}))} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs">
-              {!stopCodes.length && <option value="">{loading ? 'Đang đọc điều kiện dừng…' : policyReadFailed ? 'Không tải đủ nguồn điều kiện dừng' : 'Chưa có danh mục điều kiện dừng'}</option>}
-              {stopCodes.map((code,index)=><option key={code} value={code}>Chưa có tên điều kiện dừng · mục {index+1}</option>)}
+            <select aria-label="Điều kiện dừng chính sách" multiple size={Math.min(stopCodes.length,3)} value={ruleSelection.stopConditions} disabled={locked} onChange={e=>setRuleSelection(previous=>({...previous,stopConditions:Array.from(e.target.selectedOptions,option=>option.value)}))} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs">
+              {stopCodes.map(code=><option key={code} value={code}>{code}</option>)}
             </select>
-            {stopCodes.length > 0 && <p className="text-[10px] text-slate-500 mt-1">Đội hiện trường phải kiểm tra các điều kiện dừng đã chọn. Khi chưa rõ kết quả kiểm tra, chưa thể xác nhận an toàn.</p>}
-          </div>
+            {ruleSelection.stopConditions.length > 0 && <p className="text-[10px] text-slate-500 mt-1">Đội hiện trường phải kiểm tra các điều kiện dừng đã chọn trước khi xác nhận an toàn.</p>}
+          </div>}
+
 
           {viewing ? <p className="text-slate-600 whitespace-pre-wrap break-words"><strong>{record?.publishReason ? 'Lý do ban hành' : 'Căn cứ và lý do đã lưu'}</strong> · {viewReason || 'Chưa có thông tin'}</p> : <div>
             <label className="block font-bold text-slate-700 uppercase mb-1">Ghi chú căn cứ &amp; lý do ban hành *</label>
@@ -218,13 +218,13 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
           <div className="flex items-center gap-2">
             <button type="button" disabled={policyEditor.busy || policyEditor.pending} onClick={()=>policyEditor.newPolicy()} className="px-3.5 py-2 bg-white text-slate-600 text-xs font-semibold rounded-xl border border-slate-200">Tạo chính sách mới</button>
             <button
-              disabled={!canCreate}
+              disabled={policyEditor.pending ? policyEditor.busy : !canCreate}
               onClick={() => handleApplyPolicy('DRAFT')}
               type="button"
               className="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-[#8F7212] text-xs font-bold rounded-xl border border-amber-200 shadow-2xs cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               title="Lưu bản ghi dự thảo chính sách"
             >
-              {policyEditor.pending?'Đối chiếu / Lưu dự thảo':policyEditor.mode==='draft'?'Lưu đúng dự thảo đang mở':'Lưu dự thảo'}
+              {policyEditor.pending?'Đối chiếu yêu cầu':policyEditor.mode==='draft'?'Lưu đúng dự thảo đang mở':'Lưu dự thảo'}
             </button>
             <button
               disabled={!canCreate}
@@ -234,7 +234,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
               title="Xuất bản phiên bản chính sách để chọn cho lệnh phù hợp; không cấp quyền thi công"
             >
               <Icon name="check_circle" size={14} />
-              <span>{policyEditor.hasReceipt?'Đối chiếu kết quả đã nhận':'Xuất bản chính sách'}</span>
+              <span>Xuất bản chính sách</span>
             </button>
           </div>
         </div>

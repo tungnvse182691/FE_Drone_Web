@@ -18,7 +18,7 @@ export const FastTrackDispatch: React.FC = () => {
   const basePath = isSupervisor ? '/sup' : '/pm'
 
   const {
-    projectError, policyError, dispatchError, dispatchLoading,
+    projectError, policyError, policyReadStatus, dispatchError, dispatchLoading,
     projects,
     selectedProjectId,
     handleProjectChange,
@@ -94,6 +94,7 @@ export const FastTrackDispatch: React.FC = () => {
         onSelectCoverageScope={selectCoverageScope}
         onReadPolicy={handleReadHistory}
         currentPolicy={currentPolicy}
+        policyReadStatus={policyReadStatus}
         policyHistory={policyHistory}
         auditLogs={auditLogs}
         isSupervisor={isSupervisor}

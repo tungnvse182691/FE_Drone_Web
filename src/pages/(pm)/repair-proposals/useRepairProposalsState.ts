@@ -1,18 +1,16 @@
 import {useToastStore} from '../../../store/toastStore'
 import {useState,useEffect,useLayoutEffect,useRef} from 'react'
 import {useNavigate,useSearchParams} from 'react-router-dom'
-import {useQuery} from '@tanstack/react-query'
 import {useAuthStore} from '../../../store/authStore'
 import {projectService} from '../../../api/services/projectService'
 import {repairWorkflowService} from '../../../api/services/repairWorkflowService'
 import {readProposalPackages,type ProposalRead} from '../../../api/services/proposalReadModel'
 import {triageGeometryService} from '../../../api/services/triageGeometryService'
-import {alignmentService} from '../../../api/services/alignmentService'
-import {segmentSetService} from '../../../api/services/segmentSetService'
+import {useProposalChainage} from './useProposalChainage'
 import {fastTrackPending,fastTrackStorage} from '../../../api/services/fastTrackJournal'
 import {fastTrackService} from '../../../api/services/fastTrackService'
 import {exportError} from '../../../api/services/projectExportService'
-import type {ProposalCreateApi,ProposalWorkPackage,UnassignedDefectItem} from './types'
+import type {ProposalWorkPackage,UnassignedDefectItem} from './types'
 const uiKey=(id:string,role:string,p:string)=>`rg_proposal_ui:${id}:${role}:${p}`
 const blank={mode:'NORMAL' as 'NORMAL'|'FAST_TRACK',fromMeters:'',toMeters:'',offsetFromMeters:'',offsetToMeters:'',checklistVersion:''}
 export function useRepairProposalsState(){
@@ -52,74 +50,15 @@ export function useRepairProposalsState(){
   useEffect(()=>{const c=new AbortController();setRoad(null);setSets([]);setSelectedDefect(null);if(chosen&&formRouteId)(async()=>{const d=(await repairWorkflowService.defects(formRouteId,c.signal)).find(r=>r.id===chosen);if(!d)throw new Error('Khiếm khuyết đã đổi hoặc không còn trong nguồn.');const roads=await triageGeometryService.routes(formRouteId,c.signal),r=roads.find(r=>r.currentVersionId===d.roadSectionVersionId);if(!r)throw new Error('Tuyến hiện hành không khớp khiếm khuyết.');const sets=await triageGeometryService.sets(formRouteId,r,c.signal);if(!c.signal.aborted){setSelectedDefect(d);setRoad(r);setSets(sets.map((s,i)=>({id:s.id,code:`Bộ ${i+1}`,name:`Bộ phân đoạn đã công bố ${i+1}`})))}})().catch(e=>{if(!c.signal.aborted)setCreateError(exportError(e))});return()=>c.abort()},[formScope,chosen])
   useEffect(()=>{if(!formRouteId||!auth.user)return;if(hydrate.current){hydrate.current=false;return}localStorage.setItem(uiKey(auth.user.id,auth.user.role,formRouteId),JSON.stringify({form:apiForm,reason:formPackageName,plan:formTechnicalMethod,setId:formSegmentId,defectId:chosen||wantedDefect.current}))},[formScope,apiForm,formPackageName,formTechnicalMethod,formSegmentId,chosen])
   const scopeRoad = selectedDefect?.id === chosen && selectedDefect?.projectId === formRouteId ? road : null
-  const publishedReference = currentRouteSegments.length === 1 ? currentRouteSegments[0].id : ''
-  const chainageSetId = formSegmentId || publishedReference
-  const validSet = !formSegmentId || currentRouteSegments.some(s => s.id === formSegmentId)
-  const chainageQuery = useQuery({
-    queryKey: ['repair-proposal-chainage', formScope, scopeRoad?.roadSectionId, scopeRoad?.currentVersionId, chainageSetId],
-    enabled: isPM && isCreateModalOpen && !!scopeRoad && validSet,
-    staleTime: 0,
-    retry: false,
-    queryFn: async ({ signal }) => {
-      if (!scopeRoad) throw new Error('Chưa xác định được phiên bản tuyến của khiếm khuyết.')
-      const { roadSectionId, currentVersionId: routeVersionId } = scopeRoad
-      let start: number | undefined
-      let end: number | undefined
-      if (chainageSetId) {
-        // Backend publishes segment sets spanning the route version, with explicit station values.
-        const { data } = await segmentSetService.read({ projectId: formRouteId, roadSectionId, routeVersionId }, chainageSetId, signal)
-        if (data.status !== 'PUBLISHED') throw new Error('Bộ phân đoạn tham chiếu chưa được công bố hoặc đã bị thay thế.')
-        const { segments } = data
-        if (segments.some((s, i) => s.endStationMeters <= s.startStationMeters || (i > 0 && s.startStationMeters !== segments[i - 1].endStationMeters))) {
-          throw new Error('API chi tiết bộ phân đoạn thiếu dải lý trình liên tục.')
-        }
-        start = segments[0]?.startStationMeters
-        end = segments.at(-1)?.endStationMeters
-      } else {
-        const geometry = await alignmentService.readConfirmedGeometry(formRouteId, roadSectionId, routeVersionId, signal)
-        if (geometry?.projectId !== formRouteId || geometry.roadSectionId !== roadSectionId || geometry.routeVersionId !== routeVersionId || !geometry.isCurrent) {
-          throw new Error('API hình học trả sai phiên bản tuyến hiện hành.')
-        }
-        const controls = geometry.chainageCalibration?.controls
-        start = controls?.[0]?.stationMeters
-        end = controls?.at(-1)?.stationMeters
-      }
-      if (typeof start !== 'number' || typeof end !== 'number' || !Number.isFinite(start) || !Number.isFinite(end) || start >= end) {
-        throw new Error(chainageSetId ? 'API chi tiết bộ phân đoạn thiếu mốc lý trình đầu hoặc cuối hợp lệ.'
-          : 'API hình học phiên bản tuyến thiếu mốc lý trình hiệu chỉnh đầu/cuối và tuyến chưa có bộ phân đoạn công bố duy nhất.')
-      }
-      const min = Math.max(0, start) // Both proposal modes require a nonnegative starting station.
-      if (end <= min) throw new Error('Phạm vi từ máy chủ thiếu dải lý trình không âm để lập đề xuất.')
-      return { min, max: end }
-    },
+  const chainage = useProposalChainage({
+    projectId: formRouteId, formScope, defectId: chosen, scopeRoad, sets: currentRouteSegments,
+    segmentSetId: formSegmentId, apiForm, enabled: isPM && isCreateModalOpen,
   })
-  const bounds = scopeRoad && validSet && chainageQuery.isSuccess && !chainageQuery.isFetching ? chainageQuery.data : undefined
-  const chainageErrors: ProposalCreateApi['chainage']['errors'] = {}
-  const from = Number(apiForm.fromMeters), to = Number(apiForm.toMeters)
-  if (bounds) {
-    for (const key of ['fromMeters', 'toMeters'] as const) {
-      const value = apiForm[key].trim()
-      if (!value) {
-        if (apiForm.fromMeters || apiForm.toMeters) chainageErrors[key] = 'Nhập lý trình.'
-      } else if (!Number.isFinite(Number(value)) || Number(value) < bounds.min || Number(value) > bounds.max) {
-        chainageErrors[key] = 'Lý trình phải nằm trong phạm vi hợp lệ.'
-      }
-    }
-    if (apiForm.fromMeters && apiForm.toMeters && !chainageErrors.fromMeters && !chainageErrors.toMeters && to <= from) {
-      chainageErrors.toMeters = 'Lý trình đến phải lớn hơn lý trình từ.'
-    }
-  }
-  const canSubmitChainage = !!bounds && !!apiForm.fromMeters.trim() && !!apiForm.toMeters.trim() && !chainageErrors.fromMeters && !chainageErrors.toMeters
-  const chainageStatus = bounds ? '' : !chosen ? 'Chọn khiếm khuyết để xem phạm vi lý trình.'
-    : !scopeRoad ? 'Chưa xác định phạm vi lý trình của phiên bản tuyến.'
-    : !validSet ? 'Bộ phân đoạn tham chiếu chưa được công bố hoặc đã bị thay thế.'
-    : chainageQuery.isError ? `Không đọc được phạm vi lý trình. ${exportError(chainageQuery.error)}`
-    : 'Đang tải phạm vi lý trình…'
   const preflight = useRef<AbortController | null>(null)
   useLayoutEffect(() => () => preflight.current?.abort(), [formScope, requested, chosen, apiForm, formSegmentId, isCreateModalOpen])
   const handleSaveDraft=async()=>{if(creating||!isPM)return;const start=formScope;const check=new AbortController();preflight.current=check;setCreating(true);setCreateError('');try{if(readScope!==`${actor}:${requested}`||loading||!projects.some(p=>p.id===formRouteId))throw new Error('Chọn dự án từ nguồn đọc.');if(fastHeld&&apiForm.mode!=='FAST_TRACK')throw new Error('Đang có lệnh Fast Track cho khiếm khuyết này; mở biểu mẫu đang giữ lệnh, không tạo package Normal khác.');const old=repairWorkflowService.pendingCreation(formRouteId);let result:string
     if(old){result=await repairWorkflowService.createAndPropose(formRouteId,old.input)}else{
-      if(!fastHeld&&!canSubmitChainage)throw new Error(chainageStatus||chainageErrors.fromMeters||chainageErrors.toMeters||'Nhập đủ lý trình từ và đến.')
+      if(!fastHeld&&!chainage.canSubmit)throw new Error(chainage.status||chainage.errors.fromMeters||chainage.errors.toMeters||'Nhập đủ lý trình từ và đến.')
       if(!['NORMAL','FAST_TRACK'].includes(apiForm.mode))throw new Error('Chọn luồng đề xuất theo contract.');if(!selectedDefect||!road||!formPackageName.trim()||!formTechnicalMethod.trim()||!apiForm.checklistVersion.trim()||[apiForm.fromMeters,apiForm.toMeters,apiForm.offsetFromMeters,apiForm.offsetToMeters].some(v=>!v.trim()))throw new Error('Nhập khiếm khuyết, phương án, checklist, căn cứ và phạm vi thực tế; không lấy số đo từ ảnh.');if(formSegmentId&&!currentRouteSegments.some(s=>s.id===formSegmentId))throw new Error('Phân đoạn chưa công bố.');const f={defectId:selectedDefect.id,physicalRoadId:road.roadSectionId,routeVersionId:road.currentVersionId,segmentSetId:formSegmentId,fromMeters:Number(apiForm.fromMeters),toMeters:Number(apiForm.toMeters),offsetFromMeters:Number(apiForm.offsetFromMeters),offsetToMeters:Number(apiForm.offsetToMeters),repairPlan:formTechnicalMethod,checklistVersion:apiForm.checklistVersion,reason:formPackageName};if(apiForm.mode==='FAST_TRACK'){const {defectId,physicalRoadId,routeVersionId,...input}=f;const r=await fastTrackService.prepareItem({id:defectId,defectId,projectId:formRouteId} as any,{...input,segmentSetId:formSegmentId||null,layoutRevisionId:null,slabId:null},check.signal);result=r.packageId}else result=await repairWorkflowService.createAndPropose(formRouteId,f,check.signal)}
     if(check.signal.aborted||formCurrent.current!==start)return;setOpen(false);showToast('Đã gửi đề xuất sửa chữa.');setRevision(n=>n+1)
   }catch(e){if(!check.signal.aborted&&formCurrent.current===start)setCreateError(exportError(e))}finally{if(formCurrent.current===start)setCreating(false)}}
@@ -129,5 +68,5 @@ export function useRepairProposalsState(){
   const stats={draft:packages.filter(p=>['UNPROPOSED','READY_TO_ASSIGN'].includes(p.status)).length,submitted:packages.filter(p=>p.status==='SUBMITTED').length,decided:packages.filter(p=>p.status==='DECIDED').length,dispatched:packages.filter(p=>p.status==='DISPATCHED').length,total:packages.length}
   const currentProject=ownedProjects.find(p=>p.id===requested)||null,currentRoute=ownedProjects.find(p=>p.id===formRouteId),currentSegment=currentRouteSegments.find(s=>s.id===formSegmentId)
   const openSource=(id:string)=>{const row=rows.find(r=>r.raw.id===id);if(row)navigate(`${basePath}/fast-track?${new URLSearchParams({projectId:row.view.route_id,defectId:row.raw.defectId,open:'prepare'})}`)}
-  return {isSupervisor,isPM,basePath,packages,searchTerm,setSearchTerm,activeFilterTab,handleTabChange:(v:typeof activeFilterTab)=>{setTab(v);setCurrentPage(1)},isPDFPreviewModalOpen,setIsPDFPreviewModalOpen,currentPage,setCurrentPage,pageSize,totalPages:Math.max(1,Math.ceil(filteredPackages.length/pageSize)),advRoute:requested,setAdvRoute,advScale,setAdvScale,advContractor,setAdvContractor,selectedPackageForDetail:readScope===`${actor}:${requested}`?selectedPackageForDetail:null,setSelectedPackageForDetail,showToast,isCreateModalOpen:readScope===`${actor}:${requested}`&&isCreateModalOpen,setIsCreateModalOpen,formRouteId,formSegmentId,formPackageName,setFormPackageName,formContractor,setFormContractor,formDurationDays,setFormDurationDays,formTechnicalMethod,setFormTechnicalMethod,currentRoute,currentRouteSegments,currentSegment,unassignedDefects,handleRouteChange,handleSegmentChange:setFormSegmentId,modalCalculations:{count:unassignedDefects.filter(d=>d.selected).length,description:'Một package gắn một khiếm khuyết; phạm vi do PM nhập có căn cứ.'},handleToggleDefect:(id:string)=>setDefects(old=>old.map(d=>({...d,selected:d.id===id&&!d.selected}))),handleUpdateDefectSolution:(id:string,text:string)=>{setFormTechnicalMethod(text);setDefects(old=>old.map(d=>d.id===id?{...d,custom_solution:text}:d))},handleSaveDraft,handleSubmitDraftPackage:openSource,handleDeleteDraft:()=>showToast('Không có API xóa package. Đọc hạng mục và dùng nghiệp vụ hủy/tiếp nối khi có căn cứ.'),handleQuickApprove:(id:string)=>{const row=rows.find(r=>r.raw.id===id);if(row)setSelectedPackageForDetail(row.view)},stats,filteredPackages,paginatedPackages:filteredPackages.slice((currentPage-1)*pageSize,currentPage*pageSize),projects:ownedProjects,currentProject,availableRoutes:ownedProjects.map(p=>({id:p.id,name:p.name,code:p.code})),projectMembers:[],apiError,loading,apiForm,setApiForm,creating,createError,lockedCreate:!!pending||!!fastHeld,createApi:{fields:apiForm,onChange:(key:keyof typeof blank,value:string)=>{setCreateError('');setApiForm(old=>({...old,[key]:value}))},chainage:{bounds,status:chainageStatus,errors:chainageErrors,canSubmit:canSubmitChainage},error:createError||journalError,busy:creating,locked:!!pending||!!fastHeld,onResumeOriginal:fastHeld&&apiForm.mode!=='FAST_TRACK'?()=>navigate(`${basePath}/fast-track?${new URLSearchParams({projectId:formRouteId,defectId:chosen,open:'prepare'})}`):undefined}}
+  return {isSupervisor,isPM,basePath,packages,searchTerm,setSearchTerm,activeFilterTab,handleTabChange:(v:typeof activeFilterTab)=>{setTab(v);setCurrentPage(1)},isPDFPreviewModalOpen,setIsPDFPreviewModalOpen,currentPage,setCurrentPage,pageSize,totalPages:Math.max(1,Math.ceil(filteredPackages.length/pageSize)),advRoute:requested,setAdvRoute,advScale,setAdvScale,advContractor,setAdvContractor,selectedPackageForDetail:readScope===`${actor}:${requested}`?selectedPackageForDetail:null,setSelectedPackageForDetail,showToast,isCreateModalOpen:readScope===`${actor}:${requested}`&&isCreateModalOpen,setIsCreateModalOpen,formRouteId,formSegmentId,formPackageName,setFormPackageName,formContractor,setFormContractor,formDurationDays,setFormDurationDays,formTechnicalMethod,setFormTechnicalMethod,currentRoute,currentRouteSegments,currentSegment,unassignedDefects,handleRouteChange,handleSegmentChange:setFormSegmentId,modalCalculations:{count:unassignedDefects.filter(d=>d.selected).length,description:'Một package gắn một khiếm khuyết; phạm vi do PM nhập có căn cứ.'},handleToggleDefect:(id:string)=>setDefects(old=>old.map(d=>({...d,selected:d.id===id&&!d.selected}))),handleUpdateDefectSolution:(id:string,text:string)=>{setFormTechnicalMethod(text);setDefects(old=>old.map(d=>d.id===id?{...d,custom_solution:text}:d))},handleSaveDraft,handleSubmitDraftPackage:openSource,handleDeleteDraft:()=>showToast('Không có API xóa package. Đọc hạng mục và dùng nghiệp vụ hủy/tiếp nối khi có căn cứ.'),handleQuickApprove:(id:string)=>{const row=rows.find(r=>r.raw.id===id);if(row)setSelectedPackageForDetail(row.view)},stats,filteredPackages,paginatedPackages:filteredPackages.slice((currentPage-1)*pageSize,currentPage*pageSize),projects:ownedProjects,currentProject,availableRoutes:ownedProjects.map(p=>({id:p.id,name:p.name,code:p.code})),projectMembers:[],apiError,loading,apiForm,setApiForm,creating,createError,lockedCreate:!!pending||!!fastHeld,createApi:{fields:apiForm,onChange:(key:keyof typeof blank,value:string)=>{setCreateError('');setApiForm(old=>({...old,[key]:value}))},chainage,error:createError||journalError,busy:creating,locked:!!pending||!!fastHeld,onResumeOriginal:fastHeld&&apiForm.mode!=='FAST_TRACK'?()=>navigate(`${basePath}/fast-track?${new URLSearchParams({projectId:formRouteId,defectId:chosen,open:'prepare'})}`):undefined}}
 }

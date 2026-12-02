@@ -66,6 +66,7 @@ export const useFastTrackState = (isSupervisor = false) => {
   return {
     projectError,
     policyError: policy.policyError,
+    policyReadStatus: policy.policyReadStatus,
     dispatchPolicies: policy.dispatchPolicies,
     dispatchError: dispatch.dispatchError,
     dispatchLoading: dispatch.dispatchLoading,
