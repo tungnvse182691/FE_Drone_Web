@@ -8,6 +8,7 @@ import { surveyService } from '../../../api/services/surveyService'
 import { severityLabel } from '../../../utils/severity'
 import { drawerStatus } from '../ai-review/drawerPresentation'
 import { defectGpsPoint } from '../drone-review/detectionLocation'
+import { DefectRepairProfiles, useDefectRepairProfiles } from '../repair-proposals/DefectRepairProfiles'
 import {TriageGeometryScope} from '../ai-review/TriageGeometryScope'
 import type {TriageGeometryPins} from '../../../api/services/triageGeometryService'
 import { FieldTaskReadDetails } from './FieldTaskReadDetails'
@@ -28,9 +29,10 @@ import {
 } from '../../../api/services/fieldTaskService'
 import { PhotoLightboxModal } from '../../../components/common/PhotoLightboxModal'
 
-function MeasurementDefectDialog({ option, names, onClose }: {
+function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
   option: FieldDefectOption
   names: Record<string, string>
+  repairProfiles: React.ReactNode
   onClose: () => void
 }) {
   const dialog = React.useRef<HTMLDialogElement>(null)
@@ -56,20 +58,25 @@ function MeasurementDefectDialog({ option, names, onClose }: {
   const gps = defectGpsPoint(defect?.geometry)
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby={titleId}
-      className="m-auto max-h-[90dvh] w-[min(32rem,92vw)] space-y-3 overflow-auto rounded-xl border border-brand-border bg-white p-4 text-sm text-brand-dark backdrop:bg-slate-950/60">
+      className="m-auto max-h-[90dvh] w-[min(36rem,92vw)] space-y-4 overflow-auto rounded-xl border border-brand-border bg-white p-5 text-sm text-brand-dark backdrop:bg-slate-950/60 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h3 id={titleId} className="font-semibold">Chi tiết khiếm khuyết</h3>
+        <h3 id={titleId} className="text-base font-semibold">Chi tiết khiếm khuyết</h3>
         <PanelButton onClick={() => dialog.current?.close()}>Đóng</PanelButton>
       </div>
       {detail.isPending && <p role="status">Đang tải chi tiết khiếm khuyết…</p>}
       {detail.isError && <Feedback error={`Không tải được chi tiết khiếm khuyết · ${fieldReadError(detail.error)}`} />}
-      {defect && <KV items={[
-        { k: 'Mã khiếm khuyết', v: option.code, mono: true },
-        { k: 'Loại lỗi', v: fastTrackTypeName(defect.defectTypeCode, names) },
-        { k: 'Mức độ nghiêm trọng', v: severityLabel(defect.severity) },
-        { k: 'Trạng thái', v: drawerStatus(defect.status) },
-        { k: 'GPS khiếm khuyết', v: gps ? `${gps.lat}, ${gps.lng}` : 'Chưa xác định' },
-      ]} />}
+      {defect && (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 [&_.rg-kv]:grid-cols-2 [&_.rg-kv]:gap-y-4 [&_.rg-kv-k]:text-xs [&_.rg-kv-v]:mt-1 [&_.rg-kv-v]:text-sm">
+          <KV items={[
+            { k: 'Mã khiếm khuyết', v: option.code, mono: true },
+            { k: 'Loại lỗi', v: fastTrackTypeName(defect.defectTypeCode, names) },
+            { k: 'Mức độ nghiêm trọng', v: severityLabel(defect.severity) },
+            { k: 'Trạng thái', v: drawerStatus(defect.status) },
+            { k: 'GPS khiếm khuyết', v: gps ? `${gps.lat}, ${gps.lng}` : 'Chưa xác định' },
+          ]} />
+        </div>
+      )}
+      <div className="border-t border-slate-200 pt-4">{repairProfiles}</div>
     </dialog>
   )
 }
@@ -155,6 +162,11 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   let heldCreate:ReturnType<typeof fieldCreateCommands.pending>=null,createJournalError=''
   try{if(!isSupervisor&&selectedProjectId!=='ALL')heldCreate=fieldCreateCommands.pending(selectedProjectId)}catch(e){createJournalError=(e as Error).message}
   const selectedDefect=availableDefects.find(d=>d.id===selectedDefectId)
+  const profileQuery = useDefectRepairProfiles(isCreateModalOpen && !isSupervisor && selectedProjectId !== 'ALL' ? selectedProjectId : undefined)
+  const repairProfiles = selectedDefect && (
+    <DefectRepairProfiles projectId={selectedProjectId} loading={profileQuery.isPending}
+      profiles={profileQuery.isSuccess ? profileQuery.data.get(selectedDefect.id.toLowerCase()) || [] : undefined} />
+  )
   const isSelectedDefectEligible=!!selectedDefect&&selectedDefect.status.toUpperCase()==='OPEN'
   const selectedDefectStatusReason=selectedDefect&&!isSelectedDefectEligible?'Chỉ khiếm khuyết đang mở mới được tạo nhiệm vụ đo đạc.':null
   const handleSelectDefect=(id:string)=>{setCreateScope({project:selectedProjectId});setNewMeasurementType(0);setSelectedDefectId(id)}
@@ -701,6 +713,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                     <div className="min-w-0 space-y-1">
                       <p className="break-words font-semibold text-slate-700">{selectedDefect.code} · {fastTrackTypeName(selectedDefect.defect_type, defectNames)}</p>
                       <p className="text-slate-600">Mức độ: {severityLabel(selectedDefect.severity)} · Trạng thái: {drawerStatus(selectedDefect.status)}</p>
+                      <div className="text-[11px] text-slate-600">{repairProfiles}</div>
                     </div>
                     <PanelButton onClick={() => setIsDefectDetailOpen(true)}>Xem chi tiết khiếm khuyết</PanelButton>
                   </div>
@@ -793,7 +806,8 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               </div>
             </form>
             {isDefectDetailOpen && !catalogPending && selectedDefect && (
-              <MeasurementDefectDialog option={selectedDefect} names={defectNames} onClose={() => setIsDefectDetailOpen(false)} />
+              <MeasurementDefectDialog option={selectedDefect} names={defectNames} repairProfiles={repairProfiles}
+                onClose={() => setIsDefectDetailOpen(false)} />
             )}
           </div>
         </div>
