@@ -1,3 +1,4 @@
+import type { ReportLinkSelection } from '../../../api/services/triageService'
 import React from 'react'
 import type { TriageCase } from './types'
 import { SpatialMergeModal } from './SpatialMergeModal'
@@ -33,7 +34,7 @@ export interface ReviewModalsProps {
   setLinkMasterCaseId: (id: string) => void
   linkAuditNotes: string
   setLinkAuditNotes: (notes: string) => void
-  onConfirmLinkReports: () => void
+  onConfirmLinkReports: (reports: readonly ReportLinkSelection[]) => Promise<void>
 
   // Modal 5: Triage Project
   isTriageProjectModalOpen: boolean
@@ -132,15 +133,14 @@ export const ReviewModals: React.FC<ReviewModalsProps> = ({
       />
 
       {/* MODAL 3: PHÓNG TO ẢNH HIỆN TRƯỜNG */}
-      <PhotoZoomModal
-        isOpen={isPhotoZoomModalOpen}
+      {isPhotoZoomModalOpen && <PhotoZoomModal
+        key={selectedCase.id}
         onClose={() => setIsPhotoZoomModalOpen(false)}
-        selectedCase={selectedCase}
-      />
+        caseId={selectedCase.id}
+      />}
 
       {/* MODAL 4: LIÊN KẾT BÁO TRÙNG PHẢN ÁNH (PA04) */}
-      <LinkReportsModal
-        isOpen={isLinkReportsModalOpen}
+      {isLinkReportsModalOpen && <LinkReportsModal
         onClose={() => setIsLinkReportsModalOpen(false)}
         cases={cases}
         selectedReportIds={selectedReportIds}
@@ -149,7 +149,7 @@ export const ReviewModals: React.FC<ReviewModalsProps> = ({
         linkAuditNotes={linkAuditNotes}
         setLinkAuditNotes={setLinkAuditNotes}
         onConfirmLinkReports={onConfirmLinkReports}
-      />
+      />}
 
       {/* MODAL 5: ĐIỀU PHỐI GÁN VÀO DỰ ÁN BẢO HÀNH (PA03) */}
       <TriageProjectModal
@@ -163,7 +163,7 @@ export const ReviewModals: React.FC<ReviewModalsProps> = ({
         onRetryProjects={triagePending?.retryTargets}
         selectedProjectId={selectedProjectId}
         setSelectedProjectId={setSelectedProjectId}
-        onConfirmTriageProject={(method, reason, geometryPins) => { if (triagePending) void triagePending.execute(method, reason, false, geometryPins); else if (!geometryPins) onConfirmTriageProject(method, reason) }}
+        onConfirmTriageProject={(method, reason, geometryPins, grounds) => { if (triagePending) void triagePending.execute(method, reason, false, geometryPins, grounds); else if (!geometryPins) onConfirmTriageProject(method, reason) }}
         busy={triagePending?.busy}
         error={triagePending?.commandError}
         held={!!triagePending?.held}

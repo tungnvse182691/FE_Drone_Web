@@ -9,6 +9,7 @@ import { fastTrackFormSources, type FastTrackSource } from '../../api/services/f
 import { Users2, Calendar, ShieldAlert, ClipboardCheck, Smartphone, CheckCircle2 } from 'lucide-react'
 import { useToastStore } from '../../store/toastStore'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
+import { fieldTimeInput, parseFieldDueAt } from '../../utils/fieldDueAt'
 
 export const AssignCrew: React.FC = () => {
   const toast = useToastStore()
@@ -19,7 +20,7 @@ export const AssignCrew: React.FC = () => {
   const [selectedItemKey, setSelectedItemKey] = useState('')
   const [crews, setCrews] = useState<Array<{ id: string; name: string }>>([])
   const [crewId, setCrewId] = useState('')
-  const [deadline, setDeadline] = useState(() => new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10))
+  const [deadline, setDeadline] = useState(() => fieldTimeInput(new Date(Date.now() + 3 * 86400000).toISOString()).slice(0, 10))
   // Nguồn khuyết tật lấy từ Defect/hạng mục qua GET (source-defect + dataset), không mặc định REPORTER và không nhập tay surveyId.
   const [src, setSrc] = useState<{ status: 'idle' | 'loading' | 'ready' | 'error'; sources: FastTrackSource[]; issues: string[] }>({ status: 'idle', sources: [], issues: [] })
   const [srcId, setSrcId] = useState('')
@@ -68,6 +69,8 @@ export const AssignCrew: React.FC = () => {
   }, [isLoading, items, params, loadError])
 
   const selected = items.find((it) => `${it.projectId}:${it.itemId}` === selectedItemKey) || null
+  const due = parseFieldDueAt(deadline + 'T23:59:59')
+  const deadlineError = !Number.isFinite(due) ? 'Chọn ngày hoàn thành hợp lệ (UTC+07:00).' : ''
 
   useEffect(() => {
     setCrews([])
@@ -87,7 +90,9 @@ export const AssignCrew: React.FC = () => {
     setSrcId('')
     if (!selected) { setSrc({ status: 'idle', sources: [], issues: [] }); return }
     setSrc({ status: 'loading', sources: [], issues: [] })
-    fastTrackFormSources.derive({ projectId: selected.projectId, defectId: selected.defectId, packageId: selected.packageId, itemId: selected.itemId, obligationId: selected.obligationId })
+    // Chỉ Normal dùng resolver trực tiếp; giữ nguyên resolver và hành vi FastTrack.
+    const normalSources = { ...fastTrackFormSources, surveyIdForDetection: (projectId: string, detectionId: string) => repairService.surveyIdForRepairDetection(projectId, selected.defectId, detectionId) }
+    normalSources.derive({ projectId: selected.projectId, defectId: selected.defectId, packageId: selected.packageId, itemId: selected.itemId, obligationId: selected.obligationId })
       .then((r) => { if (srcSeq.current !== my) return; setSrc({ status: r.sources.length ? 'ready' : 'error', sources: r.sources, issues: r.issues }); if (r.sources.length === 1) setSrcId(r.sources[0].id) })
       .catch((err) => { if (srcSeq.current === my) setSrc({ status: 'error', sources: [], issues: [errText(err)] }) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -100,8 +105,7 @@ export const AssignCrew: React.FC = () => {
     if (selected.mode !== 'Normal') return toast.error('Hạng mục Fast Track được giao ở màn Điều phối nhanh.')
     if (!crewId) return toast.error('Chọn đội thi công.')
     if (!safetyNotes.trim()) return toast.error('Nhập chỉ dẫn và biện pháp an toàn giao thông.')
-    const due = new Date(deadline + 'T23:59:59')
-    if (!Number.isFinite(due.getTime()) || due.getTime() <= Date.now()) return toast.error('Hạn hoàn thành phải ở tương lai.')
+    if (deadlineError) return toast.error(deadlineError)
     if (!chosenSource) return toast.error(src.status === 'ready' ? 'Chọn nguồn khuyết tật hợp lệ do máy chủ xác định.' : 'Chưa xác định được nguồn khuyết tật của hạng mục; không thể giao việc.')
     if (result?.state === 'pending' && result.itemId === selected.itemId) return toast.error('Lệnh giao trước đó chưa đối chiếu xong; bấm "Đối chiếu lại" thay vì gửi lệnh mới.')
     if (!submitGuard.acquire()) return
@@ -114,7 +118,7 @@ export const AssignCrew: React.FC = () => {
         itemId: selected.itemId,
         defectId: selected.defectId,
         crewId,
-        dueAt: due.toISOString(),
+        dueAt: new Date(due).toISOString(),
         instructions: safetyNotes.trim(),
         sourceKind: chosenSource.pins.sourceKind as 'REPORTER' | 'SURVEY',
         surveyId: chosenSource.pins.surveyId || undefined,
@@ -165,17 +169,18 @@ export const AssignCrew: React.FC = () => {
         {/* Cột trái: Card Form phân công */}
         <div className="lg:col-span-2">
           <Card className="p-6">
-            <form onSubmit={handleAssign} className="space-y-4">
+            <form onSubmit={handleAssign} className="grid min-w-0 gap-4 sm:grid-cols-2">
               {loadError && (
-                <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">
+                <div role="alert" className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg sm:col-span-2">
                   Không tải được hạng mục chờ giao việc: {loadError}
                 </div>
               )}
-              <div>
+              <div className="min-w-0 sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                   Hạng Mục Cần Giao Việc
                 </label>
                 <select
+                  aria-label="Hạng mục cần giao việc"
                   value={selectedItemKey}
                   onChange={(e) => setSelectedItemKey(e.target.value)}
                   className="w-full px-3.5 py-2 text-sm bg-white border border-brand-border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-gold cursor-pointer"
@@ -205,6 +210,7 @@ export const AssignCrew: React.FC = () => {
                   Chỉ Định Đội Thi Công
                 </label>
                 <select
+                  aria-label="Đội thi công"
                   value={crewId}
                   onChange={(e) => setCrewId(e.target.value)}
                   disabled={!selected}
@@ -226,9 +232,11 @@ export const AssignCrew: React.FC = () => {
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
                 required
+                error={deadlineError || undefined}
+                helperText="Hạn tính đến 23:59:59 giờ Việt Nam."
               />
 
-              <div>
+              <div className="min-w-0 sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                   Nguồn Khuyết Tật
                 </label>
@@ -251,11 +259,12 @@ export const AssignCrew: React.FC = () => {
                 {src.status === 'ready' && src.issues.length > 0 && <p className="text-[11px] text-amber-700 mt-1">{src.issues.join(' · ')}</p>}
               </div>
 
-              <div>
+              <div className="min-w-0 sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
                   Biện Pháp Đảm Bảo An Toàn Giao Thông
                 </label>
                 <textarea
+                  aria-label="Biện pháp đảm bảo an toàn giao thông"
                   value={safetyNotes}
                   onChange={(e) => setSafetyNotes(e.target.value)}
                   rows={3}
@@ -264,7 +273,7 @@ export const AssignCrew: React.FC = () => {
                 />
               </div>
 
-              <Button type="submit" disabled={submitting || !selected || !chosenSource} className="w-full mt-4" size="lg" icon={<Users2 className="w-4 h-4" />}>
+              <Button type="submit" disabled={submitting || !selected || !chosenSource || !!deadlineError} className="w-full sm:col-span-2 sm:w-auto sm:justify-self-end" size="lg" icon={<Users2 className="w-4 h-4" />}>
                 Ban Hành Lệnh Giao Việc
               </Button>
             </form>

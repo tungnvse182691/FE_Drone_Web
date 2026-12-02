@@ -2,15 +2,15 @@ import React, { useState, useRef } from 'react'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { TriageCase } from './types'
-import { triageService, getCaseSessionKey } from '../../../api/services/triageService'
+import { triageService, getCaseSessionKey, type ReportLinkSelection } from '../../../api/services/triageService'
 
 export interface UseAIReviewLinkActionsProps {
   cases: TriageCase[]
   setCases: React.Dispatch<React.SetStateAction<TriageCase[]>>
   selectedCaseId: string
+  listScope: string
   applyCaseReadback: (value: TriageCase) => void
-  setSelectedCaseId: (id: string) => void
-  setExpandedMasterIds: React.Dispatch<React.SetStateAction<string[]>>
+  onReportsLinked: (master: TriageCase) => void
   showToast: (msg: string) => void
   filteredCases: TriageCase[]
 }
@@ -20,7 +20,9 @@ export const useAIReviewLinkActions = ({
   showToast,
   setCases,
   selectedCaseId,
+  listScope,
   applyCaseReadback,
+  onReportsLinked,
   filteredCases
 }: UseAIReviewLinkActionsProps) => {
   // Multi-select cho bảng tiếp nhận phản ánh người dân (Link Reports)
@@ -34,46 +36,45 @@ export const useAIReviewLinkActions = ({
   // Multi-select for Citizen Reports Table
   const handleToggleSelectReport = (id: string, e?: React.MouseEvent) => {
     e?.stopPropagation()
+    if (!cases.some(item => item.id === id && item.case_status !== 'LINKED')) return
     setSelectedReportIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     )
   }
 
   const handleSelectAllReports = () => {
-    const currentIds = filteredCases.map((c) => c.id)
-    if (selectedReportIds.length === currentIds.length) {
+    const currentIds = filteredCases.filter(c => c.case_status !== 'LINKED').map(c => c.id)
+    if (currentIds.every(id => selectedReportIds.includes(id))) {
       setSelectedReportIds([])
     } else {
       setSelectedReportIds(currentIds)
     }
   }
 
-  const readbackScope = `${getCaseSessionKey()}:${selectedCaseId}`
+  const readbackScope = `${getCaseSessionKey()}:${selectedCaseId}:${listScope}`
   const latestReadback = useRef({ scope: readbackScope })
   if (latestReadback.current.scope !== readbackScope) latestReadback.current = { scope: readbackScope }
   const linking = useRef(false)
   const canLink = () => useAuthStore.getState().user?.role === RoleCode.PROJECT_MANAGER
   const handleOpenLinkReportsModal = () => {
     if (!canLink()) return
-    if (selectedReportIds.length < 2) { showToast('Chọn ít nhất hai Case để liên kết.'); return }
-    setLinkMasterCaseId(selectedReportIds[0]); setLinkAuditNotes(triageService.pendingD2(selectedReportIds[0], 'report-links')?.body.reason || ''); setIsLinkReportsModalOpen(true)
+    const master = cases.find(c => c.id === selectedReportIds[0] && c.case_status !== 'LINKED')
+    if (!master?.project_id) { showToast('Chọn hồ sơ chính đã được phân công vào dự án.'); return }
+    setLinkMasterCaseId(master.id)
+    setLinkAuditNotes('')
+    setIsLinkReportsModalOpen(true)
   }
-  const handleConfirmLinkReports = async () => {
-    if (!canLink() || linking.current) return
-    if (!selectedReportIds.includes(linkMasterCaseId) || selectedReportIds.length < 2 || !linkAuditNotes.trim()) { showToast('Chọn Case chính và nhập lý do liên kết.'); return }
-    const selected = cases.filter(c => selectedReportIds.includes(c.id))
-    if (selected.length !== selectedReportIds.length || !selected[0]?.project_id || selected.some(c => c.project_id !== selected[0].project_id)) { showToast('Chỉ liên kết Case cùng dự án đã phân công.'); return }
+  const handleConfirmLinkReports = async (reports: readonly ReportLinkSelection[]) => {
+    if (!canLink() || linking.current || !selectedReportIds.includes(linkMasterCaseId)) return
     const session = getCaseSessionKey(), context = latestReadback.current
     linking.current = true
     try {
-      await triageService.linkDuplicateReports(linkMasterCaseId, selectedReportIds.filter(id => id !== linkMasterCaseId), linkAuditNotes)
-      const refreshed = await triageService.getCases()
+      const { master } = await triageService.linkDuplicateReports(linkMasterCaseId, reports, linkAuditNotes)
       if (session !== getCaseSessionKey() || latestReadback.current !== context) return
-      setCases(refreshed)
-      const current = refreshed.find(c => c.id === selectedCaseId)
-      if (current) applyCaseReadback(current)
-      setSelectedReportIds([]); setIsLinkReportsModalOpen(false)
-      showToast('Đã đọc lại danh sách sau liên kết Report. Chưa công bố kết quả.')
+      setSelectedReportIds([])
+      setIsLinkReportsModalOpen(false)
+      onReportsLinked(master)
+      showToast('Đã xác nhận liên kết phản ánh vào hồ sơ chính.')
     } catch (error: any) {
       if (session === getCaseSessionKey() && latestReadback.current === context) showToast(error.response?.data?.detail || error.message)
     } finally { linking.current = false }

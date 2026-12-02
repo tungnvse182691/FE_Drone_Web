@@ -1,4 +1,7 @@
 import { apiClient } from '../client'
+import { repairService } from './repairService'
+import { surveyService } from './surveyService'
+import { aiApiErrorText } from './aiRunDetailService'
 import { workflowCollection } from './workflowCollection'
 import { triageGeometryService } from './triageGeometryService'
 import { repairWorkflowService } from './repairWorkflowService'
@@ -9,6 +12,7 @@ export interface FastTrackSource {
   id: string; defectId: string; label: string; routeLabel: string
   pins: Pick<FastTrackTaskInput,'sourceKind'|'surveyId'|'segmentSetId'|'layoutRevisionId'|'slabId'|'mapPublicationId'|'crsProfileRevisionId'>
 
+  fieldInstructions?: string
   requiredMeasurementType: number
   /** true: nguồn dựng từ Defect/Report/Survey theo hợp đồng assign của BE (không có nhiệm vụ FIELD); loại đo do PM chọn (1–6). */
   derived?: boolean
@@ -24,10 +28,23 @@ async function frameHash(route: string, segmentSetId: string | null, layoutRevis
   return 'h4-frame-v1:' + [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
+type FieldDispatchFrame = { routeVersionId: string } & Partial<Pick<FastTrackTaskInput,'segmentSetId'|'layoutRevisionId'|'slabId'|'crsProfileRevisionId'>>
+export type FastTrackDispatchSource = FastTrackSource & { frameError?: string }
+
+async function assertFieldFrame(locationVersion: string | undefined, frame: FieldDispatchFrame) {
+  if (!locationVersion || !/^h4-frame-v1:[0-9a-f]{64}$/.test(locationVersion)) {
+    throw new Error('Chưa đọc được khung phạm vi của nghĩa vụ để đối chiếu nguồn FIELD.')
+  }
+  const hash = await frameHash(frame.routeVersionId, frame.segmentSetId ?? null, frame.layoutRevisionId ?? null, frame.slabId ?? null, frame.crsProfileRevisionId ?? null)
+  if (hash !== locationVersion) {
+    throw new Error('Khung phạm vi của nguồn FIELD không khớp nghĩa vụ sửa chữa FastTrack.')
+  }
+}
+
 interface SourceDefectView { defectId: string; version?: string | null; defectTypeCode?: string | null; sources?: Array<{ kind?: string | null; id: string; caseId?: string | null }> | null }
 
 export const fastTrackFormSources = {
-  async read(project: string, taskId: string, defectId: string): Promise<FastTrackSource> {
+  async read(project: string, taskId: string, defectId: string): Promise<FastTrackSource & { routeVersionId: string }> {
     const {data:task,headers}=await apiClient.get(`/projects/${project}/field-inspection-tasks/${taskId}`)
     if(task?.id!==taskId || task.projectId!==project || task.defectId!==defectId || !task.version || headers.etag!==`"${task.version}"` || !['REPORTER','SURVEY'].includes(task.sourceKind)) throw new Error('Hồ sơ nguồn không khớp khiếm khuyết hoặc thiếu phiên bản.')
     const {data:defect}=await apiClient.get(`/projects/${project}/defects/${defectId}`)
@@ -45,14 +62,40 @@ export const fastTrackFormSources = {
       if(map?.publicationId!==task.mapPublicationId || map.projectId!==project || map.routeVersionId!==task.routeVersionId || map.segmentSetId!==task.segmentSetId || map.layoutRevisionId!==task.layoutRevisionId) throw new Error('Bản đồ công bố không khớp hồ sơ nguồn.')
     }
     if((task.sourceKind==='SURVEY')!==!!task.surveyId) throw new Error('Nguồn Drone phải có đợt khảo sát; nguồn phản ánh không gắn đợt Drone.')
-    return {id:task.id,defectId:task.defectId,label:task.instructions || 'Hồ sơ nhiệm vụ hiện trường',routeLabel:road.name || road.code,requiredMeasurementType:task.requiredMeasurementType,
+    return {id:task.id,defectId:task.defectId,routeVersionId:task.routeVersionId,fieldInstructions:typeof task.instructions==='string' ? task.instructions.trim() : undefined,label:task.instructions || 'Hồ sơ nhiệm vụ hiện trường',routeLabel:road.name || road.code,requiredMeasurementType:task.requiredMeasurementType,
       pins:{sourceKind:task.sourceKind,surveyId:task.surveyId ?? null,segmentSetId:task.segmentSetId ?? null,layoutRevisionId:task.layoutRevisionId ?? null,slabId:task.slabId ?? null,mapPublicationId:task.mapPublicationId ?? null,crsProfileRevisionId:task.crsProfileRevisionId ?? null}}
   },
   // surveyTaskId đọc từ AI không phải surveyId mà BE yêu cầu cho FIELD.
-  async list(project: string, defectIds: string[]): Promise<FastTrackSource[]> {
+  async list(project: string, defectIds: string[]) {
     const tasks=await workflowCollection<any>(`/projects/${project}/field-inspection-tasks`,project)
     const candidates=tasks.filter(t=>defectIds.includes(t.defectId) && t.mode==='MEASURE_ONLY' && t.status!=='Cancelled')
     return Promise.all(candidates.map(t=>this.read(project,t.id,t.defectId)))
+  },
+
+  async listForDispatch(project: string, rows: DerivedRowRef[]): Promise<FastTrackDispatchSource[]> {
+    const sources = await this.list(project, rows.map(row => row.defectId))
+    if (!sources.length) return []
+    const scopes = await repairWorkflowService.coverage(project).then(data => data.scopes).catch(() => undefined)
+    return Promise.all(sources.map(async source => {
+      try {
+        for (const row of rows.filter(row => row.defectId === source.defectId)) {
+          const scope = scopes?.find(scope => scope.obligationId === row.obligationId)
+          await assertFieldFrame(scope?.locationVersion, { ...source.pins, routeVersionId: source.routeVersionId })
+        }
+        return source
+      } catch (error) {
+        return { ...source, frameError: error instanceof Error ? error.message : 'Không đối chiếu được khung phạm vi nguồn FIELD.' }
+      }
+    }))
+  },
+
+  async assertDispatchFieldFrame(row: DerivedRowRef, frame: FieldDispatchFrame) {
+    if (!row.obligationId) throw new Error('Hạng mục thiếu mã nghĩa vụ để đối chiếu nguồn FIELD.')
+    const coverage = await repairWorkflowService.coverage(row.projectId).catch(() => {
+      throw new Error('Không tải được phạm vi nghĩa vụ để đối chiếu nguồn FIELD.')
+    })
+    const scope = coverage.scopes.find(scope => scope.obligationId === row.obligationId)
+    await assertFieldFrame(scope?.locationVersion, frame)
   },
 
   /** Đọc Defect: ưu tiên dự án đang thao tác, sau đó dự án nguồn (nghĩa vụ nhận chuyển). Lỗi quyền được trả nguyên văn, không suy đoán. */
@@ -86,6 +129,7 @@ export const fastTrackFormSources = {
     // Nguồn gốc của khiếm khuyết (Report / phát hiện AI) từ source-defect.
     let sd: SourceDefectView
     try { sd = (await apiClient.get<SourceDefectView>(`/projects/${p}/repair-packages/${row.packageId}/items/${row.itemId}/source-defect`)).data } catch (e: any) { return { sources: [], issues: [`Không đọc được nguồn gốc khiếm khuyết (source-defect): HTTP ${e?.response?.status || 'mạng'} ${e?.response?.data?.code || ''}`.trim()] } }
+    if (sd?.defectId !== defect.id) return { sources: [], issues: ['Hồ sơ nguồn không khớp Defect của hạng mục.'] }
     // Bộ pin khớp locationVersion của nghĩa vụ (độ phủ → scopes[].locationVersion).
     let scope: { roadSectionId: string; locationVersion?: string } | undefined
     try { scope = (await repairWorkflowService.coverage(p)).scopes.find(s => s.obligationId === row.obligationId) as any } catch (e: any) { return { sources: [], issues: [`Không đọc được độ phủ để đối chiếu phạm vi nghĩa vụ: ${e?.message || e}`] } }
@@ -106,7 +150,7 @@ export const fastTrackFormSources = {
     if (hasReport) out.push({ id: 'derived:REPORTER', defectId: row.defectId, label: 'Phản ánh người dân đã được PM ghi nhận (KEEP_NEW)', routeLabel: 'Theo khiếm khuyết gốc', requiredMeasurementType: 0, derived: true, pins: { sourceKind: 'REPORTER', surveyId: null, ...pins } })
     for (const det of detections) {
       try {
-        const surveyId = await this.surveyIdForDetection(p, det.id)
+        const surveyId = await this.surveyIdForDetection(row.originProjectId || p, det.id, defect.id)
         if (!out.some(s => s.pins.surveyId === surveyId)) out.push({ id: `derived:SURVEY:${surveyId}`, defectId: row.defectId, label: `Đợt khảo sát Drone ${surveyId.slice(0, 8)} (phát hiện AI ${det.id.slice(0, 8)})`, routeLabel: 'Theo khiếm khuyết gốc', requiredMeasurementType: 0, derived: true, pins: { sourceKind: 'SURVEY', surveyId, ...pins } })
       } catch (e: any) { issues.push(`Phát hiện AI ${det.id.slice(0, 8)}: ${e?.message || e}`) }
     }
@@ -115,7 +159,13 @@ export const fastTrackFormSources = {
   },
 
   /** Phát hiện AI → dataset → surveyId thật (GET /datasets/{id}.surveyId). Không đoán khi BE trả null. */
-  async surveyIdForDetection(project: string, detectionId: string): Promise<string> {
+  async surveyIdForDetection(project: string, detectionId: string, defectId: string): Promise<string> {
+    const facts = await surveyService.getAiCandidateFacts(project, detectionId).catch(e => {
+      throw new Error(aiApiErrorText(e, 'Không đọc được ứng viên AI (GET ai-candidates)'))
+    })
+    if (facts.projectId !== project || facts.detectionId !== detectionId) throw new Error('Ứng viên AI sai dự án hoặc mã phát hiện.')
+    if (facts.mode !== 'MOCK') return repairService.surveyIdForRepairDetection(project, defectId, detectionId, facts)
+
     let datasetVersionId: string | undefined
     const runs = await apiClient.get<{ items?: Array<{ id: string; datasetId?: string; status?: string }> }>(`/projects/${project}/ai-mock-runs`, { params: { limit: 100 } })
     for (const run of runs.data?.items || []) {

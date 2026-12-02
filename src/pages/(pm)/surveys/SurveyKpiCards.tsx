@@ -7,9 +7,10 @@ interface SurveyKpiCardsProps {
   readError?: string
   missions?: SurveyMissionItem[]
   serverReadOnly?: boolean
+  projectScoped?: boolean
 }
 
-export const SurveyKpiCards: React.FC<SurveyKpiCardsProps> = ({ missions = [], serverReadOnly = false, loading = false, readError = '' }) => {
+export const SurveyKpiCards: React.FC<SurveyKpiCardsProps> = ({ missions = [], serverReadOnly = false, loading = false, readError = '', projectScoped = false }) => {
   const totalMissions = missions.length
   const lockedCount = missions.filter((m) => m.status === 'BASELINE_LOCKED').length
   const pendingReviewMissions = missions.filter((m) => m.status === 'PENDING_AI_REVIEW')
@@ -26,15 +27,15 @@ export const SurveyKpiCards: React.FC<SurveyKpiCardsProps> = ({ missions = [], s
           <Icon name="flight_takeoff" size={22} className="text-[#8C6D1F]" />
         </div>
         <div className="flex flex-col min-w-0">
-          <span className="text-xs text-slate-500 truncate">{serverReadOnly ? 'Tổng hồ sơ khảo sát' : 'Tổng đợt bay'}</span>
+          <span className={`text-xs text-slate-500${projectScoped ? '' : ' truncate'}`}>{projectScoped ? 'Hồ sơ kế hoạch và nhiệm vụ' : serverReadOnly ? 'Tổng hồ sơ khảo sát' : 'Tổng đợt bay'}</span>
           <span className="text-lg font-bold text-slate-900 font-mono">
             {unavailable || String(totalMissions).padStart(2, '0')}{' '}
             {!unavailable && <span className="text-xs font-normal text-slate-500 font-sans">{serverReadOnly ? 'hồ sơ' : 'nhiệm vụ'}</span>}
           </span>
-          <div className="text-[11px] text-[#2F9E44] font-medium flex items-center gap-1 mt-0.5">
+          {!projectScoped && <div className="text-[11px] text-[#2F9E44] font-medium flex items-center gap-1 mt-0.5">
             <Icon name="check_circle" size={13} className="text-[#2F9E44]" />
             <span className="truncate">{serverReadOnly ? 'Kế hoạch và nhiệm vụ' : `${String(lockedCount).padStart(2, '0')} đợt đã khóa Baseline`}</span>
-          </div>
+          </div>}
         </div>
       </div>
 

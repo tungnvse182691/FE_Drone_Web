@@ -1,0 +1,5 @@
+{"fixtures":[{"code":"DKD","status":200,"count":1,"files":1},{"code":"DS2","status":200,"count":1,"files":1},{"code":"DemoTestDuongKenhDong01","status":200,"count":1,"files":1},{"code":"12","status":200,"count":1,"files":1},{"code":"DemoForMinio01","status":200,"count":1,"files":1},{"code":"ABC","status":200,"count":1,"files":1},{"code":"DemoForMinio02","status":200,"count":1,"files":1},{"code":"DemoForMinio03","status":200,"count":1,"files":1},{"code":"HCM-NVH-2026-001","status":200,"count":1,"files":1}]}
+{"code":"DKD","pdfOpened":true,"status":200,"mime":"application/pdf","correlation":"a0ade7cf-b7cc-4f95-bf90-ba5559c6fcdd","correctFileId":true}
+{"code":"DKD","refresh":true,"documents":1,"missingAttachment":false}
+{"code":"DS2","pdfOpened":true,"status":200,"mime":"application/pdf","correlation":"afb92a2b-8413-4178-baf8-3a6f115667d1","correctFileId":true}
+{"code":"DS2","refresh":true,"documents":1,"missingAttachment":false}

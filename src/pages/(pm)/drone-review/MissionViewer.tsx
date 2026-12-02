@@ -1,8 +1,9 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import { AIDetectionItem } from './types'
 import { MissionViewport } from './MissionViewport'
 import { MissionScrubber } from './MissionScrubber'
+import { detectionLocation } from './detectionLocation'
 
 export interface MissionViewerProps {
   isCanvasFullscreen: boolean
@@ -11,15 +12,17 @@ export interface MissionViewerProps {
   setViewerMode: (mode: 'ORTHO' | 'GIS_MAP') => void
   isAiOverlayVisible: boolean
   setIsAiOverlayVisible: React.Dispatch<React.SetStateAction<boolean>>
-  currentFrame: number
-  setCurrentFrame: React.Dispatch<React.SetStateAction<number>>
-  totalFrames: number
+  detectionSeek: { id: string } | null
+  onPlaybackDetection: (id: string | null) => void
   isPlaying: boolean
   setIsPlaying: React.Dispatch<React.SetStateAction<boolean>>
   playbackSpeed: number
   setPlaybackSpeed: React.Dispatch<React.SetStateAction<number>>
   selectedDetectionId: string
   onSelectDetection: (item: AIDetectionItem) => void
+  videoSourceItem?: AIDetectionItem | null
+  onBufferingChange?: (blocked: boolean) => void
+  statisticsComplete?: boolean
   detections: AIDetectionItem[]
   selectedItem?: AIDetectionItem | null
   corridorMapContainerRef: React.RefObject<HTMLDivElement | null>
@@ -33,9 +36,8 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
   setViewerMode,
   isAiOverlayVisible,
   setIsAiOverlayVisible,
-  currentFrame,
-  setCurrentFrame,
-  totalFrames,
+  detectionSeek,
+  onPlaybackDetection,
   isPlaying,
   setIsPlaying,
   playbackSpeed,
@@ -43,27 +45,36 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
   selectedDetectionId,
   onSelectDetection,
   detections,
+  videoSourceItem,
+  onBufferingChange,
+  statisticsComplete = true,
   selectedItem,
   corridorMapContainerRef,
   showToast
 }) => {
+  const [currentFrame, setCurrentFrame] = useState(0)
+  const [totalFrames, setTotalFrames] = useState(1)
+  const [scrubSeek, setScrubSeek] = useState<{ ms: number } | null>(null)
+  const [pauseAtDetection, setPauseAtDetection] = useState(false)
+  const location = detectionLocation(selectedItem)
+  const seekFromScrubber: React.Dispatch<React.SetStateAction<number>> = value => {
+    setScrubSeek({ ms: typeof value === 'function' ? value(currentFrame) : value })
+  }
   return (
     <section
-      className={`lg:col-span-7 bg-white border border-[#E2E5E9] rounded-xl shadow-2xs overflow-hidden flex flex-col ${
+      className={`lg:col-span-8 lg:order-2 bg-white border border-brand-border rounded-xl shadow-2xs overflow-hidden flex flex-col ${
         isCanvasFullscreen ? 'fixed inset-4 z-50 max-w-none h-auto' : ''
       }`}
     >
       {/* Canvas Header */}
-      <div className="p-3 bg-slate-50 flex items-center justify-between border-b border-slate-200">
+      <div className="p-3 bg-[#FEFDFC] flex items-center justify-between border-b border-brand-border">
         <div className="flex items-center gap-2">
           <Icon name="photo_camera" size={18} className="text-[#C9A227]" />
           <div>
             <h3 className="font-bold text-xs text-[#1A1D20] leading-tight">
-              Khung hình trích xuất {selectedItem ? `#FR-${selectedItem.code || currentFrame}` : `#FR-${currentFrame}`}
+              Video nguồn · {(currentFrame / 1000).toFixed(2)}s / {(totalFrames / 1000).toFixed(2)}s
             </h3>
-            <span className="font-mono text-[11px] text-slate-500">
-              {selectedItem ? `${selectedItem.stationing} (${selectedItem.lane})` : 'Toàn tuyến'}
-            </span>
+            {location && <span className="font-mono text-[11px] text-slate-500">{location}</span>}
           </div>
         </div>
 
@@ -97,6 +108,10 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
 
           {viewerMode === 'ORTHO' && (
             <div className="flex items-center gap-1.5 bg-white px-2 py-0.5 rounded-lg border border-slate-200 shadow-2xs">
+              <label className="flex items-center gap-1 text-xs font-medium">
+                <input type="checkbox" checked={pauseAtDetection} onChange={event => setPauseAtDetection(event.target.checked)} />
+                Dừng tại phát hiện
+              </label>
               {/* Toggle AI Layer Button */}
               <button
                 type="button"
@@ -140,6 +155,11 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
 
       {/* Canvas Viewport: Ortho Photo vs Real MapLibre Map */}
       <MissionViewport
+        sourceItem={videoSourceItem}
+        onBufferingChange={onBufferingChange}
+        isPlaying={isPlaying} setIsPlaying={setIsPlaying} playbackSpeed={playbackSpeed}
+        pauseAtDetection={pauseAtDetection}
+        detectionSeek={detectionSeek} onPlaybackDetection={onPlaybackDetection} scrubSeek={scrubSeek} onTimeChange={setCurrentFrame} onDuration={setTotalFrames}
         viewerMode={viewerMode}
         corridorMapContainerRef={corridorMapContainerRef}
         isAiOverlayVisible={isAiOverlayVisible}
@@ -153,7 +173,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
       <MissionScrubber
           onSelectGisMap={() => setViewerMode('GIS_MAP')}
         currentFrame={currentFrame}
-        setCurrentFrame={setCurrentFrame}
+        setCurrentFrame={seekFromScrubber}
         totalFrames={totalFrames}
         isPlaying={isPlaying}
         setIsPlaying={setIsPlaying}
@@ -161,6 +181,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
         setPlaybackSpeed={setPlaybackSpeed}
         selectedItem={selectedItem}
         detections={detections}
+        statisticsComplete={statisticsComplete}
         onSelectDetection={onSelectDetection}
       />
     </section>

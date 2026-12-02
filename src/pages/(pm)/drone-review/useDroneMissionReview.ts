@@ -1,10 +1,19 @@
-import { useState, useEffect, useRef } from 'react'
+import { useAuthStore } from '../../../store/authStore'
+import { useToastStore } from '../../../store/toastStore'
+import { detectionLocation } from './detectionLocation'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
 import * as maplibregl from 'maplibre-gl'
 import { getMapLibreStyle } from '../../../utils/maplibre'
 import { fetchProjectGeo, geoErrorMessage, type ProjectGeo } from '../../../api/services/defectGeoService'
 import { AIDetectionItem } from './types'
 import { surveyService } from '../../../api/services'
+import { AiDecisionSourceChanged } from '../../../api/services/surveyService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
+import { gpsAtDetection, type DroneGps } from './droneTelemetry'
+import { RoleCode } from '../../../types/enums'
+import { startMissionDetectionReview, type ProgressiveReviewState } from './progressiveDetectionReview'
 
 import type { SurveyMissionItem } from '../../../api/services'
 
@@ -12,15 +21,23 @@ export function useDroneMissionReview(
   surveyId: string = '',
   currentSurvey?: SurveyMissionItem | null,
   // Ngữ cảnh từ "Mở kết quả" (lần chạy AI + bản nộp): chỉ đọc phát hiện của đúng lần chạy đó.
-  runScope?: { runId?: string; datasetId?: string; detectionId?: string; onSelect?: (detectionId: string) => void }
+  runScope?: { runId?: string; workId?: string; jobId?: string; datasetId?: string; detectionId?: string; onSelect?: (detectionId: string) => void }
 ) {
   const scopeRunId = runScope?.runId || ''
   const scopeDatasetId = runScope?.datasetId || ''
+  const epoch = useAuthStore(state => state.authEpoch)
+  const actor = useAuthStore(state => state.user)
+  const decisionScope = `${epoch}:${currentSurvey?.project_id}:${surveyId}:${scopeRunId}:${scopeDatasetId}:${runScope?.workId}:${runScope?.jobId}`
+  const latestDecisionScope = useRef(decisionScope)
+  latestDecisionScope.current = decisionScope
+  const [, setDecisionReload] = useState(0)
+  const decisionCurrent = () => latestDecisionScope.current === decisionScope && useAuthStore.getState().authEpoch === epoch
+
   const [isAiOverlayVisible, setIsAiOverlayVisible] = useState<boolean>(true)
   const [isPlaying, setIsPlaying] = useState<boolean>(false)
-  const [currentFrame, setCurrentFrame] = useState<number>(1)
+  const [detectionSeek, setDetectionSeek] = useState<{ id: string } | null>(null)
+  const [playbackDetectionId, setPlaybackDetectionId] = useState<string | null>(null)
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0)
-  const totalFrames = 100
   const detectionGuard = useSubmitGuard()
   const reFlightGuard = useSubmitGuard()
   const baselineGuard = useSubmitGuard()
@@ -28,7 +45,6 @@ export function useDroneMissionReview(
   const [isCanvasFullscreen, setIsCanvasFullscreen] = useState<boolean>(false)
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL')
   // detectionId yêu cầu từ URL (?det=): chỉ đọc lúc mở; khớp theo detectionId, không có thì báo rõ — không chọn bản ghi đầu.
-  const wantedDetectionId = useRef((runScope?.detectionId || '').toLowerCase())
   const [selectedDetectionId, setSelectedDetectionId] = useState<string>('')
   const [selectionError, setSelectionError] = useState<string>('')
 
@@ -49,96 +65,65 @@ export function useDroneMissionReview(
     }
   }, [currentSurvey, isPersistentLocked])
 
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
-  const showToast = (msg: string) => {
-    setToastMessage(msg)
-    setTimeout(() => setToastMessage(null), 3800)
-  }
+  const notify = useToastStore(state => state.show)
+  const showToast = useCallback((message: string) => notify('info', message, 'amber'), [notify])
 
   const [detections, setDetections] = useState<AIDetectionItem[]>([])
-  const [isLoadingDetections, setIsLoadingDetections] = useState<boolean>(!!surveyId)
-  const [detectionsError, setDetectionsError] = useState<string>('')
-
-  // Tải danh sách detections từ Mock API Service (surveyService)
-  useEffect(() => {
-    let isMounted = true
-    const fetchDetections = async () => {
-      if (!surveyId) { setDetections([]); setDetectionsError(''); setIsLoadingDetections(false); return }
-      try {
-        setIsLoadingDetections(true); setDetectionsError('')
-        const data = await surveyService.getSurveyDetections(surveyId, undefined, undefined, scopeRunId ? { runId: scopeRunId, datasetId: scopeDatasetId || undefined } : undefined)
-        if (isMounted) {
-          setDetections(data)
-          const wanted = wantedDetectionId.current
-          if (wanted && !data.some((d) => d.id.toLowerCase() === wanted)) {
-            setSelectionError(`Không tìm thấy phát hiện AI có ID ${wanted} trong ${scopeRunId ? 'lần chạy AI đã chọn' : 'nhiệm vụ này'}. Không hiển thị phát hiện khác thay thế.`)
-            setSelectedDetectionId('')
-          } else {
-            setSelectionError('')
-            if (data.length > 0) {
-              setSelectedDetectionId((prev) => {
-                const target = prev || wanted
-                const matched = target ? data.find((d) => d.id.toLowerCase() === target.toLowerCase()) : undefined
-                return matched ? matched.id : data[0].id
-              })
-            }
-          }
-        }
-      } catch (err) {
-        console.error('Lỗi khi tải danh sách phát hiện AI:', err)
-        if (isMounted) { setDetections([]); setDetectionsError(err instanceof Error ? err.message : 'Không tải được danh sách phát hiện AI từ máy chủ.') }
-      } finally {
-        if (isMounted) {
-          setIsLoadingDetections(false)
-        }
-      }
-    }
-    fetchDetections()
-    return () => {
-      isMounted = false
-    }
-  }, [surveyId, scopeRunId, scopeDatasetId])
-
-  const totalCount = detections.length
-  const approvedCount = detections.filter((d) => d.status === 'APPROVED').length
-  const rejectedCount = detections.filter((d) => d.status === 'REJECTED').length
-  const pendingCount = detections.filter((d) => d.status === 'PENDING').length
+  const [review, setReview] = useState<ProgressiveReviewState | null>(null)
+  const reviewSession = useRef<ReturnType<typeof startMissionDetectionReview> | null>(null)
+  const isLoadingDetections = !review || review.initialLoading
+  const detectionsError = review?.error || ''
+  const listComplete = review?.listComplete ?? false
+  const loadingNextBatch = review?.loadingNextBatch ?? false
+  const statisticsComplete = listComplete && detections.every(item => item.detailState === 'ready' && !item.stateUnknown && !item.decisionRestricted)
+  const totalCount = listComplete ? detections.length : Number.NaN
+  const approvedCount = detections.filter(item => item.status === 'APPROVED' && !item.stateUnknown).length
+  const rejectedCount = detections.filter(item => item.status === 'REJECTED' && !item.stateUnknown).length
+  const pendingCount = detections.filter(item => item.status === 'PENDING' && !item.stateUnknown).length
   const reviewedCount = approvedCount + rejectedCount
-  const reviewProgressPercent = Math.round((reviewedCount / totalCount) * 100)
+  const reviewProgressPercent = statisticsComplete && totalCount ? Math.round(reviewedCount / totalCount * 100) : Number.NaN
+
+  useLayoutEffect(() => {
+    const controller = new AbortController()
+    setDetections([]); setReview(null); setSelectedDetectionId(''); setSelectionError('')
+    setDetectionSeek(null); setPlaybackDetectionId(null); setIsPlaying(false)
+    if (!surveyId || !currentSurvey || !runScope?.workId || !runScope.jobId || !scopeDatasetId) {
+      reviewSession.current = null
+      return () => controller.abort()
+    }
+    const session = startMissionDetectionReview(currentSurvey, {
+      datasetId: scopeDatasetId, workId: runScope.workId, jobId: runScope.jobId, authEpoch: epoch,
+    }, controller.signal, state => {
+      if (!decisionCurrent()) return
+      setReview(state); setDetections(state.items); setSelectedDetectionId(state.selectedId)
+      setSelectionError(state.selectionError)
+    }, runScope.detectionId)
+    reviewSession.current = session
+    return () => { controller.abort(); if (reviewSession.current === session) reviewSession.current = null }
+  }, [decisionScope, currentSurvey])
+
+  // URL selection can change without restarting the list, source video or completed pages.
+  useEffect(() => {
+    if (runScope?.detectionId && runScope.detectionId !== selectedDetectionId) reviewSession.current?.select(runScope.detectionId)
+  }, [runScope?.detectionId])
+  const onVisibleDetection = useCallback((id: string) => reviewSession.current?.visible(id), [])
+  const setMediaBuffering = useCallback((blocked: boolean) => reviewSession.current?.setBuffering(blocked), [])
+  const retryNextPage = useCallback(() => reviewSession.current?.retryPage(), [])
 
   const [viewerMode, setViewerMode] = useState<'ORTHO' | 'GIS_MAP'>('ORTHO')
   const corridorMapContainerRef = useRef<HTMLDivElement>(null)
   const corridorMapInstanceRef = useRef<maplibregl.Map | null>(null)
 
-  useEffect(() => {
-    let interval: NodeJS.Timeout
-    if (isPlaying) {
-      interval = setInterval(() => {
-        setCurrentFrame((prev) => {
-          if (prev >= totalFrames) {
-            setIsPlaying(false)
-            return totalFrames
-          }
-          return prev + Math.floor(4 * playbackSpeed)
-      })
-    }, 100)
-  }
-  return () => clearInterval(interval)
-}, [isPlaying, playbackSpeed])
-
 const isBaselineLocked = isLockedSuccess
 
-const handleSelectDetection = (item: AIDetectionItem) => {
-  setSelectedDetectionId(item.id)
+  const handleSelectDetection = useCallback((item: AIDetectionItem) => {
+    reviewSession.current?.select(item.id)
+    setSelectedDetectionId(item.id)
     setSelectionError('')
-    wantedDetectionId.current = item.id.toLowerCase()
+    setIsPlaying(false)
     runScope?.onSelect?.(item.id)
-    const frameMap: Record<string, number> = {}
-    if (frameMap[item.id]) {
-      setCurrentFrame(frameMap[item.id])
-    }
-    showToast(`Đã trích xuất khung hình ${item.code} tại lý trình ${item.stationing}`)
-  }
+    setDetectionSeek({ id: item.id })
+  }, [runScope?.onSelect])
 
   // Hình học hành lang lấy từ BE (geometry-package theo routeVersionId/segmentSetId của phát hiện)
   const effProjectId = currentSurvey?.project_id || detections[0]?.projectId
@@ -158,7 +143,7 @@ const handleSelectDetection = (item: AIDetectionItem) => {
       .catch((err) => {
         if (!alive) return
         setGeo({ status: 'error', data: null, error: geoErrorMessage(err) })
-        showToast(`Lỗi máy chủ khi tải hình học tuyến: ${geoErrorMessage(err)}`)
+        notify('error', 'Không tải được hình học tuyến.', 'amber')
       })
     return () => {
       alive = false
@@ -253,7 +238,7 @@ const handleSelectDetection = (item: AIDetectionItem) => {
         el.innerHTML = `
           <div style="position:relative; width:${size}px; height:${size}px; display:flex; align-items:center; justify-content:center;">
             <div style="position:absolute; bottom:calc(100% + 5px); left:50%; transform:translateX(-50%); background:${isCurrent ? '#C9A227' : '#1E293B'}; color:#fff; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:4px; box-shadow:0 2px 4px rgba(0,0,0,0.4); white-space:nowrap; border:1px solid #fff; pointer-events:none; z-index:10;">
-              ${det.code || det.id} (${det.stationing})
+              ${[det.code || det.type, detectionLocation(det)].filter(Boolean).join(" · ")}
             </div>
             ${isCurrent ? `<div style="position:absolute; width:${size + 14}px; height:${size + 14}px; border-radius:50%; background:rgba(201,162,39,0.3); border:1.5px solid #C9A227; animation:ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>` : ''}
             <div style="position:relative; width:${size}px; height:${size}px; background:${dotColor}; border:2.5px solid #FFFFFF; border-radius:50%; box-shadow:0 0 8px rgba(0,0,0,0.6); z-index:2;"></div>
@@ -270,7 +255,7 @@ const handleSelectDetection = (item: AIDetectionItem) => {
             new maplibregl.Popup({ offset: 25 }).setHTML(`
               <div style="font-family:sans-serif; font-size:12px; padding:4px;">
                 <strong style="color:#C9A227;">${det.code || det.id} - ${det.type}</strong><br/>
-                <span style="color:#64748B;">${det.stationing} (${det.lane})</span><br/>
+                ${detectionLocation(det) ? `<span style="color:#64748B;">${detectionLocation(det)}</span><br/>` : ""}
                 <span style="font-weight:bold;">Độ tin cậy AI: ${det.confidence}%</span>
               </div>
             `)
@@ -292,11 +277,15 @@ const handleSelectDetection = (item: AIDetectionItem) => {
 
   // Quyết định ứng viên AI = POST /projects/{p}/candidate-decisions (PM). BE không có thao tác "mở lại": muốn đổi thì ghi quyết định mới (supersedes) — ở màn chi tiết khiếm khuyết.
   const decide = async (detId: string, decision: 'KEEP_NEW' | 'REJECT', reason: string, typeCode?: 'POTHOLE' | 'CRACK', severityLevel?: string) => {
-    const det = detections.find((d) => d.id === detId)
+    const det = detections.find((d) => d.id === detId) ?? (review?.selectedItem?.id === detId ? review.selectedItem : undefined)
     const projectId = det?.projectId || currentSurvey?.project_id
     if (!det || !projectId) throw new Error('Không xác định được dự án của phát hiện AI.')
+    if (surveyService.hasPendingCandidate(projectId, det.id)) throw new Error('Hãy đối soát quyết định đang chờ trong danh sách.')
     if (det.stateUnknown) throw new Error('Chưa xác định được trạng thái thẩm định của phát hiện này (không đọc được từ máy chủ). Bấm Thử lại trước khi ghi quyết định để tránh tạo trùng.')
-    const payload: Parameters<typeof surveyService.decideCandidate>[1] = { sourceKind: 'AI_DETECTION', sourceId: det.id, decision, reason, runId: det.runId, segmentId: det.segmentId ?? null }
+    const payload: Parameters<typeof surveyService.decideCandidate>[1] = {
+      sourceKind: 'AI_DETECTION', sourceId: det.id, decision, reason, segmentId: det.segmentId ?? null,
+      sourceVersion: det.sourceVersion, geometryVersion: det.geometryVersion
+    }
     if (decision === 'KEEP_NEW') {
       const SEV: Record<string, 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'> = { 'Khẩn cấp': 'CRITICAL', 'Nghiêm trọng': 'HIGH', 'Trung bình': 'MEDIUM', 'Nhẹ': 'LOW' }
       const severity = SEV[severityLevel || '']
@@ -307,6 +296,15 @@ const handleSelectDetection = (item: AIDetectionItem) => {
     return surveyService.decideCandidate(projectId, payload)
   }
 
+  const showDecisionError = (error: unknown, detectionId: string, fallback: string) => {
+    if (!decisionCurrent()) return
+    if (error instanceof AiDecisionSourceChanged) {
+      const item = detections.find(row => row.id === detectionId) ?? review?.selectedItem
+      if (item?.id === detectionId) reviewSession.current?.replace({ ...item, stateUnknown: true })
+      notify('error', 'Nguồn phát hiện đã thay đổi. Bấm Thử lại để đọc dữ liệu mới.', 'amber')
+    } else notify('error', fallback, 'amber')
+  }
+
   const handleApproveDetection = async (
     detId: string,
     reason?: string,
@@ -315,57 +313,114 @@ const handleSelectDetection = (item: AIDetectionItem) => {
   ) => {
     if (!detectionGuard.acquire()) return
     try {
-      const targetDet = detections.find((d) => d.id === detId)
-      const d = await decide(detId, 'KEEP_NEW', (reason || 'PM xác nhận phát hiện AI là khiếm khuyết').trim(), customTypeCode, customSeverityLevel || targetDet?.severityLevel)
-      setDetections((prev) => prev.map((x) => (x.id === detId ? { ...x, status: 'APPROVED', decisionKind: d.decision } : x)))
-      showToast('Đã lưu quyết định KEEP_NEW trên máy chủ.')
+      const targetDet = detections.find((d) => d.id === detId) ?? (review?.selectedItem?.id === detId ? review.selectedItem : undefined)
+      await decide(detId, 'KEEP_NEW', (reason || 'PM xác nhận phát hiện AI là khiếm khuyết').trim(), customTypeCode, customSeverityLevel || targetDet?.severityLevel)
+      const refreshed = await surveyService.refreshDetection(targetDet!)
+      if (!decisionCurrent()) return
+      reviewSession.current?.replace(refreshed)
+      notify('success', 'Đã lưu quyết định giữ phát hiện.', 'amber')
     } catch (err: any) {
-      showToast(`Lỗi máy chủ: ${err?.response?.data?.detail || err?.response?.data?.code || err?.message || 'Lỗi khi lưu quyết định thẩm định AI'}`)
-    } finally { detectionGuard.release() }
+      showDecisionError(err, detId, 'Chưa xác nhận được kết quả lưu quyết định.')
+    } finally { detectionGuard.release(); if (decisionCurrent()) setDecisionReload(n => n + 1) }
   }
 
   const handleRejectDetection = async (detId: string, reason?: string) => {
     if (!detectionGuard.acquire()) return
     try {
-      const d = await decide(detId, 'REJECT', (reason || 'PM từ chối phát hiện AI').trim())
-      setDetections((prev) => prev.map((x) => (x.id === detId ? { ...x, status: 'REJECTED', decisionKind: d.decision } : x)))
-      showToast('Đã lưu quyết định REJECT trên máy chủ.')
+      const target = detections.find(x => x.id === detId) ?? (review?.selectedItem?.id === detId ? review.selectedItem : undefined)
+      await decide(detId, 'REJECT', (reason || 'PM từ chối phát hiện AI').trim())
+      const refreshed = await surveyService.refreshDetection(target!)
+      if (!decisionCurrent()) return
+      reviewSession.current?.replace(refreshed)
+      notify('success', 'Đã lưu quyết định bác bỏ phát hiện.', 'amber')
     } catch (err: any) {
-      showToast(`Lỗi máy chủ: ${err?.response?.data?.detail || err?.response?.data?.code || err?.message || 'Lỗi khi bác bỏ phát hiện AI'}`)
-    } finally { detectionGuard.release() }
+      showDecisionError(err, detId, 'Chưa xác nhận được kết quả bác bỏ phát hiện.')
+    } finally { detectionGuard.release(); if (decisionCurrent()) setDecisionReload(n => n + 1) }
   }
 
-  // Thử lại đọc trạng thái của đúng một phát hiện (GET candidate → decision → defect); không gọi lại KEEP_NEW.
   const retryDetection = async (item: AIDetectionItem) => {
+    if (item.detailState && item.detailState !== 'ready' && !surveyService.hasPendingCandidate(item.projectId || '', item.id)) {
+      await reviewSession.current?.retryCandidate(item.id)
+      return
+    }
+    if (!detectionGuard.acquire()) return
     try {
+      const projectId = item.projectId || currentSurvey?.project_id
+      if (projectId && surveyService.hasPendingCandidate(projectId, item.id)) {
+        await surveyService.resumeCandidate(projectId, 'AI_DETECTION', item.id)
+      }
+      if (!decisionCurrent()) return
       const fresh = await surveyService.refreshDetection(item)
-      setDetections((prev) => prev.map((x) => (x.id === item.id ? fresh : x)))
-      showToast(fresh.stateUnknown ? 'Vẫn chưa đọc được trạng thái thẩm định từ máy chủ.' : 'Đã đọc lại trạng thái thẩm định từ máy chủ.')
-    } catch (err) { showToast(`Lỗi máy chủ: ${err instanceof Error ? err.message : 'không đọc lại được phát hiện AI'}`) }
+      if (!decisionCurrent()) return
+      reviewSession.current?.replace(fresh)
+      showToast(fresh.stateUnknown ? 'Chưa đọc được trạng thái thẩm định.' : 'Đã đối chiếu trạng thái phát hiện.')
+    } catch (error) {
+      showDecisionError(error, item.id, 'Chưa đối soát được phát hiện.')
+    } finally {
+      detectionGuard.release()
+      if (decisionCurrent()) setDecisionReload(n => n + 1)
+    }
   }
 
-  const selectedItem = detections.find((d) => d.id === selectedDetectionId)
+  const selectedItem = review?.selectedItem ?? detections.find((d) => d.id === selectedDetectionId)
+  const videoItem = review?.videoSourceItem
+  const telemetryEnabled = actor?.role === RoleCode.PROJECT_MANAGER && !!currentSurvey &&
+    !!videoItem?.projectId && videoItem.projectId === currentSurvey.project_id &&
+    !!videoItem.workId && videoItem.workId === runScope?.workId && videoItem.jobId === runScope?.jobId &&
+    !!videoItem.attemptId && !!videoItem.sourceVideoFileId
+  const gps = useQuery({
+    queryKey: ['mission-drone-telemetry', actor?.id, decisionScope, videoItem?.attemptId, videoItem?.sourceVideoFileId],
+    enabled: telemetryEnabled,
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) => surveyService.getDroneTelemetry(videoItem!.projectId!, videoItem!.workId!, signal),
+  })
+  const droneGps = (item: AIDetectionItem): DroneGps => {
+    if (!telemetryEnabled || item.projectId !== videoItem?.projectId || item.workId !== videoItem.workId ||
+        item.jobId !== videoItem.jobId || item.attemptId !== videoItem.attemptId ||
+        item.sourceVideoFileId !== videoItem.sourceVideoFileId) return { text: 'Chưa có dữ liệu GPS cho video này.' }
+    if (gps.isFetching) return { text: 'Đang tải GPS drone…' }
+    if (gps.error) {
+      const response = isAxiosError(gps.error) ? gps.error.response : undefined
+      if (response?.status === 401) return { text: 'Không xác thực được phiên Web để đọc GPS drone.' }
+      if (response?.status === 403) return { text: 'Không có quyền xem GPS drone của dự án.' }
+      if (response?.status === 409 && response.data?.code === 'telemetry_source_not_ready') {
+        return { text: 'GPS drone đang được chuẩn bị.', retry: true }
+      }
+      if (response?.status === 409 && response.data?.code === 'telemetry_changed_retry_read') {
+        return { text: 'Nguồn GPS drone vừa thay đổi.', retry: true }
+      }
+      return { text: 'Không tải được GPS drone.', retry: true }
+    }
+    return gps.data ? gpsAtDetection(gps.data, item) : { text: 'Đang tải GPS drone…' }
+  }
 
   return {
     detectionsError,
+    reloadDetections: retryNextPage,
+    retryNextPage, listComplete, isLoadingDetections, loadingNextBatch, statisticsComplete,
+    candidateLoadingId: review?.candidateLoadingId || '', onVisibleDetection, setMediaBuffering,
+    videoSourceItem: videoItem ?? null, loadedCount: detections.length,
+    videoError: review?.videoError || '',
+    retryVideo: () => reviewSession.current?.retryVideo(),
+    droneGps: actor?.role === RoleCode.PROJECT_MANAGER ? droneGps : undefined,
+    reloadDroneGps: () => { if (telemetryEnabled) void gps.refetch() },
+    detectionScope: JSON.stringify([actor?.id, decisionScope, videoItem?.attemptId, videoItem?.sourceVideoFileId]),
     selectionError,
     retryDetection,
     isAiOverlayVisible,
     setIsAiOverlayVisible,
     isPlaying,
     setIsPlaying,
-    currentFrame,
-    setCurrentFrame,
+    detectionSeek, playbackDetectionId, setPlaybackDetectionId,
     playbackSpeed,
     setPlaybackSpeed,
-    totalFrames,
     isCanvasFullscreen,
     setIsCanvasFullscreen,
     statusFilter,
     setStatusFilter,
     selectedDetectionId,
-    toastMessage,
-    setToastMessage,
     showToast,
     detections,
     totalCount,

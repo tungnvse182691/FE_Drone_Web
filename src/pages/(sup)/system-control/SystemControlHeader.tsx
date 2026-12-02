@@ -44,11 +44,6 @@ export const SystemControlHeader: React.FC<SystemControlHeaderProps> = ({
               ? 'Quản Trị Lưu Trữ Hồ Sơ & Phong Tỏa Pháp Lý'
               : 'Lưu Trữ Bảo Hành & Phong Tỏa Pháp Lý'}
           </h1>
-          <p className="text-xs text-slate-500 leading-relaxed">
-            {isSupervisor
-              ? 'Giám sát thời hạn lưu trữ hồ sơ công trình, kiểm soát mô hình AI và kích hoạt chế độ phong tỏa hồ sơ phục vụ thanh tra theo quy chuẩn BR-45.'
-              : 'Theo dõi tình trạng lưu trữ chứng cứ kỹ thuật công trình (hết bảo hành + 5 năm) và lập đề xuất giải phóng dữ liệu khi đủ điều kiện.'}
-          </p>
         </div>
 
       </div>

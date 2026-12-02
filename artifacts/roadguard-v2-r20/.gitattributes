@@ -1,0 +1,2 @@
+# Preserve source-log bytes so checkpoint SHA-256 stays valid across checkouts.
+*.jsonl -text

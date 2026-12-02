@@ -68,32 +68,24 @@ export const CloseoutHeader: React.FC<CloseoutHeaderProps> = ({
             </button>
             <span className="material-symbols-outlined text-[14px] text-slate-400">chevron_right</span>
             <span className="text-slate-700 font-mono">
-              {currentPackage?.code || 'Chưa có dữ liệu'}
+              {currentPackage?.title || 'Gói sửa chữa'}
             </span>
             <span className="material-symbols-outlined text-[14px] text-slate-400">chevron_right</span>
-            <span className="text-slate-900 font-medium">{currentItem.item_code}</span>
+            <span className="text-slate-900 font-medium">{currentItem.title}{currentItem.task_code && <span className="block break-all text-xs text-slate-500">{currentItem.task_code}</span>}</span>
           </nav>
 
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight font-sansation">
-              {currentPackage ? `${currentPackage.code}: ${currentPackage.title}` : `Hồ sơ nghiệm thu: ${currentItem.defect_code}`}
+              {currentPackage ? [currentPackage.title, currentPackage.code].filter(Boolean).join(' · ') : 'Hồ sơ nghiệm thu'}
             </h1>
-            <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-medium">
-              {currentItem.chainage}
-            </span>
-            {currentPackage?.case_code && (
-              <span className="font-mono text-xs px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80 font-medium">
-                {currentPackage.case_code}
-              </span>
-            )}
           </div>
 
           <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>Dự án: <strong className="font-medium text-slate-800">{currentPackage?.project_name || 'Chưa có dữ liệu'}</strong></span>
             <span className="text-slate-300">•</span>
-            <span>Đoạn tuyến: <strong className="font-medium text-slate-800">{currentPackage?.chainage_display || currentItem.chainage}</strong></span>
+            <span>Tuyến: <strong className="font-medium text-slate-800">{currentItem.route_name || 'Chưa có thông tin tên tuyến'}</strong></span>
             <span className="text-slate-300">•</span>
-            <span>Crew thực hiện: <strong className="font-medium text-slate-800">{currentItem.after_crew}</strong></span>
+            <span>Đội hiện trường: <strong className="font-medium text-slate-800">{currentItem.after_crew}</strong></span>
           </p>
         </div>
 
@@ -143,7 +135,7 @@ export const CloseoutHeader: React.FC<CloseoutHeaderProps> = ({
                   {item.status === 'CANCELLED' && (
                     <span className="w-2 h-2 rounded-full bg-slate-400"></span>
                   )}
-                  <span>{item.item_code}</span>
+                  <span>{item.title}</span>
                 </button>
               )
             })}

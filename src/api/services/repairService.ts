@@ -1,4 +1,8 @@
 import { apiClient } from '../client'
+import { surveyService, type AiCandidateFactsDto } from './surveyService'
+import { aiApiErrorText } from './aiRunDetailService'
+import { parseFieldDueAt } from '../../utils/fieldDueAt'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import {
   ProposalWorkPackage,
   ItemApprovalStatus,
@@ -340,7 +344,7 @@ export const repairService = {
     const rawList = res.data?.items || []
     const mappedList: ProposalWorkPackage[] = rawList.map((pkg, idx) => ({
       id: pkg.id,
-      code: `PKG-${pkg.id.slice(0, 8).toUpperCase()}`,
+      code: '',
       title: `Gói sửa chữa công trình #${idx + 1}`,
       route_id: projectId,
       route_name: 'Tuyến đường dự án',
@@ -477,15 +481,16 @@ export const repairService = {
     const out: AssignableRepairItem[] = []
     for (const p of projects) {
       const pk = await apiClient.get<any>(`/projects/${p.projectId}/repair-packages`)
-      for (const pkg of pk.data?.items || []) {
+      const packageItems = await mapConcurrent(pk.data?.items || [], 3, async (pkg: RepairPackageSummaryDto) => {
         const its = await apiClient.get<any>(`/projects/${p.projectId}/repair-packages/${pkg.id}/items`)
+        const assignable: AssignableRepairItem[] = []
         for (const it of its.data?.items || []) {
           if (it.state !== 'ReadyToAssign') continue
-          out.push({
+          assignable.push({
             projectId: p.projectId,
             projectName: p.name,
             packageId: pkg.id,
-            packageCode: `PKG-${String(pkg.id).slice(0, 8).toUpperCase()}`,
+            packageCode: 'Chưa có mã gói',
             itemId: it.id,
             itemCode: `ITEM-${String(it.id).slice(0, 8).toUpperCase()}`,
             defectId: it.defectId,
@@ -493,9 +498,27 @@ export const repairService = {
             mode: it.mode,
           })
         }
-      }
+        return assignable
+      })
+      out.push(...packageItems.flat())
     }
     return out
+  },
+
+  /** Nguồn AI của giao sửa chữa: dùng đúng detection từ source-defect, không dò lượt chạy mock. */
+  async surveyIdForRepairDetection(projectId: string, defectId: string, detectionId: string, candidate?: AiCandidateFactsDto): Promise<string> {
+    const candidatePath = `/projects/${projectId}/ai-candidates/${detectionId}`
+    const facts = candidate ?? await surveyService.getAiCandidateFacts(projectId, detectionId).catch(e => { throw new Error(aiApiErrorText(e, `GET ${candidatePath}`)) })
+    if (facts.projectId !== projectId || facts.detectionId !== detectionId || !facts.datasetVersionId) throw new Error('Ứng viên AI sai dự án/ID hoặc thiếu datasetVersionId.')
+    if (!facts.disposition?.decisionId) throw new Error('Ứng viên AI chưa có quyết định ghi nhận để đối chiếu với Defect.')
+    const decisionPath = `/projects/${projectId}/candidate-decisions/${facts.disposition.decisionId}`
+    const decision = await surveyService.getCandidateDecision(projectId, facts.disposition.decisionId).catch(e => { throw new Error(aiApiErrorText(e, `GET ${decisionPath}`)) })
+    if (decision.id !== facts.disposition.decisionId || decision.sourceKind !== 'AI_DETECTION' || decision.sourceId !== detectionId || decision.defectId !== defectId || !['KEEP_NEW','LINK_EXISTING'].includes(decision.decision)) throw new Error('Quyết định AI không khớp Defect của hạng mục được chọn.')
+    const datasetPath = `/datasets/${facts.datasetVersionId}`
+    const { data: dataset } = await apiClient.get<{ id: string; projectId: string; dataVersionId: string; surveyId?: string | null }>(datasetPath).catch(e => { throw new Error(aiApiErrorText(e, `GET ${datasetPath}`)) })
+    if (dataset.id !== facts.datasetVersionId || dataset.projectId !== projectId || dataset.dataVersionId !== facts.datasetVersionId) throw new Error('Dataset không khớp dự án/phiên bản của phát hiện AI.')
+    if (!dataset.surveyId) throw new Error(`GET ${datasetPath} không trả surveyId; chưa đủ nguồn Survey để giao việc.`)
+    return dataset.surveyId
   },
 
   /**
@@ -534,6 +557,8 @@ export const repairService = {
     const item = await apiClient.get<any>(base)
     const version = item.headers?.['etag'] || item.data?.version
     if (!version) throw new Error('BE không trả ETag/version của hạng mục.')
+    const due = parseFieldDueAt(input.dueAt)
+    if (!Number.isFinite(due)) throw new Error('Hạn hoàn thành không hợp lệ.')
     const res = await apiClient.post<any>(
       `${base}/assign`,
       {
@@ -550,7 +575,7 @@ export const repairService = {
           measurementScope: '{}',
           instructions: input.instructions,
           assignedToUserId: input.crewId,
-          dueAt: input.dueAt,
+          dueAt: new Date(due).toISOString(),
         },
         reason: input.instructions,
       },

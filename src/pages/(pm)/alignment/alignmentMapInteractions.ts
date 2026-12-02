@@ -185,10 +185,6 @@ export function setupAlignmentMapInteractions(
               </div>
             </div>
 
-            <div class="mt-2.5 pt-2 border-t border-slate-800/80 flex items-center gap-1.5 text-[11px] text-slate-300">
-              <span>🧱</span>
-              <span><strong>Tấm BTXM:</strong> 5.0m × ${halfWidth}m • Khe co 5m • Khe giãn 50m</span>
-            </div>
           </div>
         `)
         .addTo(map)

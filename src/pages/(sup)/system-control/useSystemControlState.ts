@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { RoleCode } from '../../../types/enums'
 import { defectTypeCatalog, DefectTypeOption } from '../../../api/services/defectTypeCatalog'
 import { useLegalHoldState } from './useLegalHoldState'
+import { useToastStore } from '../../../store/toastStore'
 
 export const DEFECT_CATALOG_READONLY = 'Máy chủ chỉ cho đọc danh mục'
 export const DEFECT_CATALOG_PM_ONLY = 'Máy chủ chỉ cho PM đọc danh mục loại lỗi'
@@ -34,8 +35,9 @@ export function useSystemControlState(
   const [defectCatalogError, setDefectCatalogError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!isPM) {
+    if (!isPM || activeTab !== 'defect-catalog') {
       setDefectCatalog([])
+      setDefectCatalogLoading(false)
       setDefectCatalogError(null)
       return
     }
@@ -44,7 +46,7 @@ export function useSystemControlState(
     setDefectCatalogError(null)
     defectTypeCatalog
       .read(ctrl.signal)
-      .then((rows) => setDefectCatalog(rows))
+      .then((rows) => { if (!ctrl.signal.aborted) setDefectCatalog(rows) })
       .catch((e) => {
         if (ctrl.signal.aborted) return
         setDefectCatalog([])
@@ -54,13 +56,11 @@ export function useSystemControlState(
         if (!ctrl.signal.aborted) setDefectCatalogLoading(false)
       })
     return () => ctrl.abort()
-  }, [isPM])
+  }, [isPM, activeTab, currentUser?.id])
 
-  const [actionSuccessNotice, setActionSuccessNotice] = useState<string | null>(null)
-
+  const show = useToastStore(state => state.show)
   const triggerNotice = (msg: string) => {
-    setActionSuccessNotice(msg)
-    setTimeout(() => setActionSuccessNotice(null), 3000)
+    show('success', msg, 'amber')
   }
 
   const legalHold = useLegalHoldState(currentUser, isSupervisor, triggerNotice)
@@ -72,7 +72,6 @@ export function useSystemControlState(
     defectCatalog,
     defectCatalogLoading,
     defectCatalogError,
-    actionSuccessNotice,
     triggerNotice,
     ...legalHold
   }

@@ -80,6 +80,6 @@ export function beErrorText(err: unknown): string {
 export const fmtTime = (iso?: string | null): string => {
   if (!iso) return 'Chưa có dữ liệu'
   const t = Date.parse(iso)
-  return Number.isFinite(t) ? new Date(t).toLocaleString('vi-VN') : 'Chưa có dữ liệu'
+  return Number.isFinite(t) ? new Date(t).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa có dữ liệu'
 }
 export const NO_DATA = 'Chưa có dữ liệu'

@@ -1,7 +1,6 @@
-import { taskAssigneeService } from './taskAssigneeService'
+import { missingAssigneeName, taskAssigneeDisplayName, taskAssigneeService } from './taskAssigneeService'
 import { apiClient } from '../client'
-import { FieldTask } from '../../types/domain'
-import { projectService } from './projectService'
+import { FieldTask, FieldTaskStatus, HubProject } from '../../types/domain'
 import { surveyService } from './surveyService'
 import { isFieldMeasurementCode, measurementTypeLabel } from './fieldMeasurementTypes'
 
@@ -14,9 +13,13 @@ import { isFieldMeasurementCode, measurementTypeLabel } from './fieldMeasurement
  */
 
 export interface FieldTaskFilterParams {
-  status?: string
+  status?: FieldTaskStatus
   search?: string
-  projectId?: string
+  afterId?: string
+}
+
+export class FieldTaskFilterResponseError extends Error {
+  constructor() { super('Máy chủ trả dữ liệu không khớp bộ lọc nhiệm vụ.') }
 }
 
 export interface CreateFieldTaskPayload {
@@ -50,6 +53,7 @@ export interface FieldEvidenceReuseInput {
 }
 
 export interface BackendFieldTaskViewFact {
+  taskCode?: string | null
   id: string
   projectId: string
   defectId: string
@@ -62,6 +66,7 @@ export interface BackendFieldTaskViewFact {
   purpose?: string | null
   mode?: string | null
   status?: string | null
+  latestSubmissionId?: string | null
   assignmentId?: string | null
   assignedToUserId?: string | null
   version?: string | null
@@ -76,33 +81,31 @@ function formatMeasurementTypeName(typeNum: number): string {
   return measurementTypeLabel(typeNum)
 }
 
-function mapBackendTaskStatus(status?: string | null): FieldTask['status'] {
-  const s = String(status || '').toUpperCase()
-  if (s === 'VERIFIED' || s === 'REVIEWED' || s === 'COMPLETED') {
-    return 'VERIFIED'
-  }
-  if (s === 'SUBMITTED' || s === 'INSPECTED') {
-    return 'SUBMITTED'
-  }
-  if (s === 'IN_PROGRESS' || s === 'INPROGRESS' || s === 'STARTED') {
-    return 'IN_PROGRESS'
-  }
-  if (s === 'NEWASSIGNED' || s === 'NEW_ASSIGNED' || s === 'ASSIGNED' || s === 'ACCEPTED') return 'ASSIGNED'
-  if (s === 'SUPPLEMENTREQUIRED' || s === 'SUPPLEMENT_REQUIRED') return 'SUPPLEMENT_REQUIRED'
-  if (s === 'CANCELLED' || s === 'CANCELED') return 'CANCELLED'
-  if (s === 'REJECTED') return 'REJECTED'
-  return 'UNKNOWN'
+const fieldTaskLabels: Record<FieldTaskStatus, string> = {
+  Unknown: 'Chưa xác định',
+  NewAssigned: 'Đã giao nhiệm vụ',
+  Accepted: 'Đã nhận nhiệm vụ',
+  Rejected: 'Đã từ chối',
+  InProgress: 'Đang thực hiện',
+  SupplementRequired: 'Cần bổ sung',
+  Submitted: 'Đã nộp kết quả',
+  Completed: 'Đã hoàn thành',
+  Cancelled: 'Đã hủy',
+}
+export const fieldTaskStatuses = Object.keys(fieldTaskLabels) as FieldTaskStatus[]
+
+export function mapBackendTaskStatus(status?: string | null): FieldTaskStatus {
+  const value = status?.trim().toLowerCase()
+  return fieldTaskStatuses.find(key => key.toLowerCase() === value) ?? 'Unknown'
 }
 
-/** Nhãn tiếng Việt cho trạng thái nhiệm vụ FIELD (đủ các giá trị FieldInspectionTaskStatus của BE: NewAssigned, Accepted, Rejected, InProgress, SupplementRequired, Submitted, Completed, Cancelled). */
 export function fieldTaskStatusLabel(status?: string | null): string {
-  switch (status) {
-    case 'VERIFIED': return 'ĐÃ HOÀN TẤT FIELD'
-    case 'SUPPLEMENT_REQUIRED': return 'CẦN BỔ SUNG'
-    case 'CANCELLED': return 'ĐÃ HỦY'
-    case 'REJECTED': return 'ĐÃ TỪ CHỐI'
-    default: return 'CHƯA ÁNH XẠ TRẠNG THÁI'
-  }
+  return fieldTaskLabels[mapBackendTaskStatus(status)]
+}
+
+export function fieldTaskCodeLabel(code?: string | null): string {
+  if (code == null) return 'Máy chủ chưa cung cấp mã'
+  return code === '' ? 'Chưa có mã' : code
 }
 
 function generateUuid(): string {
@@ -120,54 +123,30 @@ export const fieldTaskService = {
   /**
    * Lấy danh sách nhiệm vụ đo đạc hiện trường từ CSDL Backend (GET /api/v1/projects/{projectId}/field-inspection-tasks)
    */
-  async getTasks(params?: FieldTaskFilterParams): Promise<FieldTask[]> {
-    let targetProjectIds: string[] = []
-
-    if (params?.projectId && params.projectId !== 'ALL') {
-      targetProjectIds = [params.projectId]
-    } else {
-      const allProjects = await projectService.fetchProjects()
-      targetProjectIds = allProjects.map((p) => p.id)
-    }
-
-    if (targetProjectIds.length === 0) {
-      return []
-    }
-
-    const tasksByProject = await Promise.all(
-      targetProjectIds.map(async (pId) => {
-        try {
-          const rows:BackendFieldTaskViewFact[]=[],seen=new Set<string>();let afterId:string|undefined
-          do {
-            const res=await apiClient.get<{items:BackendFieldTaskViewFact[];nextCursor:string|null}>(`/projects/${pId}/field-inspection-tasks`,{params:{limit:100,afterId}})
-            if(!Array.isArray(res.data?.items)||res.data.nextCursor!=null&&(typeof res.data.nextCursor!=='string'||!res.data.nextCursor))throw new Error('Danh sách nhiệm vụ FIELD sai contract.')
-            for(const row of res.data.items){if(!row.id||row.projectId!==pId||rows.some(r=>r.id===row.id))throw new Error('Nhiệm vụ FIELD sai dự án hoặc trùng ID.');rows.push(row)}
-            afterId=res.data.nextCursor||undefined;if(afterId&&seen.has(afterId))throw new Error('Cursor FIELD lặp.');if(afterId)seen.add(afterId)
-          }while(afterId)
-          return rows
-        } catch (err: any) {
-          throw err // API failure is not an empty project.
-        }
-      })
+  async getTaskPage(project: HubProject, filters: FieldTaskFilterParams, signal?: AbortSignal): Promise<{items: FieldTask[]; nextCursor: string | null}> {
+    const search = filters.search?.trim()
+    if (search && search.length > 80) throw new Error('Mã tìm kiếm tối đa 80 ký tự.')
+    const { data } = await apiClient.get<{ items: BackendFieldTaskViewFact[]; nextCursor: string | null }>(
+      '/projects/' + project.id + '/field-inspection-tasks',
+      { params: { limit: 20, status: filters.status, search: search || undefined, afterId: filters.afterId }, signal },
     )
-
-    const rawTasks = tasksByProject.flat()
-    // Tên người được giao: GET /projects/{p}/task-assignees (batch ≤100); lỗi tên không chặn danh sách, hiện nhãn "chưa có tên từ máy chủ".
-    const assigneeNames = new Map<string, string>()
-    await Promise.all(targetProjectIds.map(async (pId) => {
-      const ids = rawTasks.filter((t) => t.projectId === pId && t.assignedToUserId).map((t) => t.id)
-      if (!ids.length) return
-      try { for (const [k, v] of await taskAssigneeService.currentNames(pId, ids)) assigneeNames.set(k, v) }
-      catch (e: any) { console.warn('[fieldTaskService] Không đọc được task-assignees:', e?.response?.status, e?.response?.data?.code) }
-    }))
-
-    // Lấy thông tin phụ trợ (Tên Dự án, Kỹ sư, Khiếm khuyết) từ DB để ánh xạ đầy đủ
-    const projectsList = await projectService.fetchProjects()
-    const projectMap = new Map(projectsList.map((p) => [p.id.toLowerCase(), p]))
-
-    let mappedTasks: FieldTask[] = rawTasks.map((item: BackendFieldTaskViewFact) => {
-      const proj = projectMap.get(item.projectId.toLowerCase())
-      const shortId = item.id.replace(/-/g, '').slice(0, 8).toUpperCase()
+    if (!Array.isArray(data?.items) || data.nextCursor != null && (typeof data.nextCursor !== 'string' || !data.nextCursor) ||
+        data.items.some(row => !row.id || row.projectId !== project.id) || new Set(data.items.map(row => row.id)).size !== data.items.length) {
+      throw new Error('Dữ liệu trang nhiệm vụ không hợp lệ.')
+    }
+    const rawTasks = data.items
+    if (rawTasks.some(task => (filters.status && task.status?.toLowerCase() !== filters.status.toLowerCase()) ||
+        (search && (typeof task.taskCode !== 'string' || !task.taskCode.toLowerCase().includes(search.toLowerCase()))))) {
+      throw new FieldTaskFilterResponseError()
+    }
+    const ids = rawTasks.filter(task => task.assignedToUserId).map(task => task.id)
+    let assigneeNames = new Map<string, string>()
+    if (ids.length) {
+      try { assigneeNames = await taskAssigneeService.currentNames(project.id, ids) }
+      catch (error) { if (signal?.aborted) throw error }
+    }
+    signal?.throwIfAborted()
+    const mappedTasks: FieldTask[] = rawTasks.map((item: BackendFieldTaskViewFact) => {
       const defectShort = item.defectId ? item.defectId.replace(/-/g, '').slice(0, 8).toUpperCase() : 'UNKNOWN'
 
       const parsedMethod = formatMeasurementTypeName(item.requiredMeasurementType)
@@ -186,16 +165,22 @@ export const fieldTaskService = {
 
       return {
         id: item.id,
-        code: `TSK-MEAS-${shortId.slice(0, 4)}`,
+        code: item.taskCode ?? '',
+        taskCode: item.taskCode,
         project_id: item.projectId,
-        project_name: proj?.name || 'Chưa có tên dự án',
+        project_name: project.name || 'Chưa có tên dự án',
         defect_id: item.defectId,
         defect_code: `#DEF-${defectShort}`,
         defect_name: `Khiếm khuyết mặt đường [#DEF-${defectShort}]`,
         measurement_type: parsedMethod,
+        measurement_type_num: item.requiredMeasurementType,
+        latest_submission_id: item.latestSubmissionId,
+        task_mode: item.mode,
+        server_status: item.status,
+        purpose: item.purpose,
         chainage_km: parsedChainage,
         status: mapBackendTaskStatus(item.status),
-        technician_name: item.assignedToUserId ? (assigneeNames.get(item.id.toLowerCase()) || `Crew ${item.assignedToUserId.slice(0, 8)} (chưa có tên từ máy chủ)`) : 'Chưa phân công',
+        technician_name: item.assignedToUserId ? taskAssigneeDisplayName(assigneeNames.get(item.id.toLowerCase())) : 'Chưa phân công',
         created_at: undefined,
         lane: parsedLane,
         notes: item.instructions || item.purpose || '',
@@ -210,49 +195,37 @@ export const fieldTaskService = {
       }
     })
 
-    if (params?.status && params.status !== 'ALL') {
-      mappedTasks = mappedTasks.filter((t) => t.status === params.status)
-    }
-
-    if (params?.search && params.search.trim()) {
-      const q = params.search.trim().toLowerCase()
-      mappedTasks = mappedTasks.filter(
-        (t) =>
-          t.code.toLowerCase().includes(q) ||
-          t.defect_code.toLowerCase().includes(q) ||
-          t.measurement_type.toLowerCase().includes(q) ||
-          t.technician_name.toLowerCase().includes(q) ||
-          (t.notes && t.notes.toLowerCase().includes(q))
-      )
-    }
-
-    return mappedTasks
+    return { items: mappedTasks, nextCursor: data.nextCursor ?? null }
   },
 
   /**
    * Lấy chi tiết một nhiệm vụ theo ID (GET /api/v1/projects/{projectId}/field-inspection-tasks/{taskId})
    */
-  async getTaskById(projectId: string, taskId: string): Promise<FieldTask | null> {
+  async getTaskById(projectId: string, taskId: string, signal?: AbortSignal): Promise<FieldTask | null> {
     const res = await apiClient.get<BackendFieldTaskViewFact>(
-      `/projects/${projectId}/field-inspection-tasks/${taskId}`
+      `/projects/${projectId}/field-inspection-tasks/${taskId}`, { signal }
     )
     const item = res.data
     if (!item) return null
+    if (item.id !== taskId || item.projectId !== projectId) throw new Error('Nhiệm vụ không khớp hồ sơ đang mở.')
 
-    const shortId = item.id.replace(/-/g, '').slice(0, 8).toUpperCase()
     const defectShort = item.defectId ? item.defectId.replace(/-/g, '').slice(0, 8).toUpperCase() : 'UNKNOWN'
 
     return {
       id: item.id,
-      code: `TSK-MEAS-${shortId.slice(0, 4)}`,
+      code: item.taskCode ?? '',
+      taskCode: item.taskCode,
       project_id: item.projectId,
+      task_mode: item.mode,
+      latest_submission_id: item.latestSubmissionId,
+      server_status: item.status,
       defect_id: item.defectId,
       defect_code: `#DEF-${defectShort}`,
       defect_name: `Khiếm khuyết mặt đường [#DEF-${defectShort}]`,
       measurement_type: formatMeasurementTypeName(item.requiredMeasurementType),
       chainage_km: null,
       status: mapBackendTaskStatus(item.status),
-      technician_name: item.assignedToUserId ? `Crew ${item.assignedToUserId.slice(0, 8)} (chưa có tên từ máy chủ)` : 'Chưa phân công',
+      technician_name: item.assignedToUserId ? missingAssigneeName : 'Chưa phân công',
       created_at: undefined,
       notes: item.instructions || item.purpose || '',
       version: item.version || null
@@ -327,12 +300,12 @@ export const fieldTaskService = {
       )
 
       const item = res.data
-      const shortId = item.id.replace(/-/g, '').slice(0, 8).toUpperCase()
       const defectShort = item.defectId ? item.defectId.replace(/-/g, '').slice(0, 8).toUpperCase() : 'UNKNOWN'
 
       return {
         id: item.id,
-        code: `TSK-MEAS-${shortId.slice(0, 4)}`,
+        code: item.taskCode ?? '',
+        taskCode: item.taskCode,
         project_id: item.projectId,
         defect_id: item.defectId,
         defect_code: `#DEF-${defectShort}`,
@@ -340,8 +313,8 @@ export const fieldTaskService = {
         measurement_type: formatMeasurementTypeName(item.requiredMeasurementType),
         chainage_km: payload.chainage_km ?? null,
         lane: payload.lane || '',
-        status: 'ASSIGNED',
-        technician_name: payload.technician_name || `Crew (${assignedUserId})`,
+        status: mapBackendTaskStatus(item.status),
+        technician_name: taskAssigneeDisplayName(payload.technician_name),
         created_at: new Date().toISOString().split('T')[0],
         notes: item.instructions || item.purpose || '',
         source_origin: payload.source_origin || 'DRONE'

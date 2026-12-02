@@ -57,7 +57,7 @@ export const ReworkModal: React.FC<ReworkModalProps> = ({
         <div className="p-4 bg-rose-50 border-b border-rose-200 text-rose-900 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-[20px] text-rose-600">warning</span>
-            <h3 className="font-bold text-sm font-sansation">Yêu cầu bổ sung hồ sơ (PM review SUPPLEMENT)</h3>
+            <h3 className="font-bold text-sm font-sansation">Yêu cầu bổ sung hồ sơ (PM yêu cầu bổ sung)</h3>
           </div>
           <button
             onClick={onClose}
@@ -69,12 +69,12 @@ export const ReworkModal: React.FC<ReworkModalProps> = ({
 
         <div className="p-4 space-y-3 text-xs">
           <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 flex justify-between items-center">
-            <span className="text-slate-600">Hạng mục: <strong>{currentItem.item_code}</strong> ({currentItem.defect_code})</span>
+            <span className="text-slate-600">Hạng mục: <strong>{currentItem.title}</strong></span>
             <span className="text-slate-600">Lý trình: <strong>{currentItem.chainage}</strong></span>
           </div>
 
           <div className="space-y-1.5">
-            <label className="font-semibold text-slate-800 block">Nội dung cần Crew bổ sung (chọn nếu phù hợp, hoặc ghi ở ô bên dưới):</label>
+            <label className="font-semibold text-slate-800 block">Nội dung cần đội hiện trường bổ sung (chọn nếu phù hợp, hoặc ghi ở ô bên dưới):</label>
             <div className="space-y-1.5">
               <label className="flex items-center gap-2 p-2 bg-slate-50 hover:bg-slate-100 rounded-md border border-slate-200 cursor-pointer">
                 <input
@@ -142,7 +142,7 @@ export const ReworkModal: React.FC<ReworkModalProps> = ({
             <label className="font-semibold text-slate-800 block">Ghi chú yêu cầu bổ sung của PM:</label>
             <textarea
               rows={3}
-              placeholder="Nhập nội dung PM yêu cầu Crew bổ sung…"
+              placeholder="Nhập nội dung PM yêu cầu đội hiện trường bổ sung…"
               value={reworkNotes}
               onChange={(e) => setReworkNotes(e.target.value)}
               className="w-full p-2 bg-white rounded-md border border-slate-300 text-slate-800 text-xs focus:outline-none focus:border-rose-500 resize-none"
@@ -156,7 +156,7 @@ export const ReworkModal: React.FC<ReworkModalProps> = ({
           <div className="p-2.5 bg-amber-50 rounded-md border border-amber-200 text-amber-900 text-[11px] flex items-start gap-1.5 leading-relaxed">
             <span className="material-symbols-outlined text-[15px] text-amber-700 shrink-0 mt-0.5">info</span>
             <span>
-              PM gửi review SUPPLEMENT cho bản nộp hiện hành; Crew nhận trạng thái Cần bổ sung và nộp bản bổ sung. Đây không phải lệnh sửa chữa lại (hiệu chỉnh).
+              PM gửi yêu cầu bổ sung cho bản nộp hiện hành; đội hiện trường nhận trạng thái Cần bổ sung và nộp bản bổ sung. Đây không phải lệnh sửa chữa lại (hiệu chỉnh).
             </span>
           </div>
         </div>

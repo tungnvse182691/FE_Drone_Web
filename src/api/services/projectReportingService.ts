@@ -1,3 +1,4 @@
+import {isAxiosError} from 'axios'
 import {confirmedGeometryDisplay} from '../../pages/(pm)/alignment/confirmedGeometryDisplay'
 import {previewCenterlineCoordinates} from '../../pages/(pm)/alignment/alignmentImportHelpers'
 import {apiClient} from '../client'
@@ -8,7 +9,7 @@ export interface ReportingFilters {from?:string;to?:string;routeVersionId?:strin
 export interface Metric {code:string;dimensions:{status?:string|null;band?:string|null;routeVersionId?:string|null;segmentSetId?:string|null};value:number|null;unit:string;numerator:number|null;denominator:number|null;periodApplicable:boolean;availability:string;reasonCodes:string[];sourceRefs:Array<{type:string;id:string;version:string}>}
 export interface Summary {schemaVersion:string;projectId:string;readAt:string;definitionVersion:string;filters:ReportingFilters;metrics:Metric[];warnings:string[];isolation:string}
 export interface ReportItem {id:string;metric:string;type:string;version:string;status?:string|null;routeVersionId?:string|null;segmentSetId?:string|null;segmentId?:string|null;band?:string|null;sizeBytes?:number|null;unit?:string|null;bias?:number|null;mae?:number|null;rmse?:number|null;used?:number|null;excluded?:number|null;measurementType?:string|null}
-export interface TimelineItem {eventId:string;occurredAt:string;actorDisplay:string|null;action:string;summary:string;source:{type:string;id:string;version:string}}
+export interface TimelineItem {eventId:string;occurredAt:string;actorDisplay:string|null;actorId?:string|null;actorKind?:string|null;actorUnavailableReason?:string|null;actorDisplaySemantics?:string|null;action:string;summary:string;source:{type:string;id:string;version:string}}
 export interface MapSegment {id:string;routeVersionId:string;segmentSetId:string;roadSectionId:string;name:string;from:number;to:number;length:number;coordinates:[number,number][]}
 export interface ReportingGeometry {routes:Array<{id:string;name:string;coordinates:[number,number][]}>;segments:MapSegment[];warnings:string[]}
 function scope(){const s=useAuthStore.getState();if(!s.user||!['PROJECT_MANAGER','SUPERVISOR'].includes(s.user.role))throw new Error('Chưa có quyền PM/Giám sát đọc báo cáo.');return `${s.authEpoch}:${s.user.id}:${s.user.role}`}
@@ -30,16 +31,58 @@ export const projectReportingService={
    for(const r of data.items){if(!r.id||r.metric!==metric||!r.type||!r.version||items.some(x=>x.id===r.id))throw new Error('Dòng metric sai reference/version hoặc bị trùng.');items.push(r)}cursor=data.nextCursor||undefined;if(cursor&&seen.has(cursor))throw new Error('Cursor metric lặp.');if(cursor)seen.add(cursor)
   }while(cursor);return {items,availability:availabilityValue!}
  },
- async timeline(p:string,f:ReportingFilters,signal?:AbortSignal){filter(f);const s=scope(),items:TimelineItem[]=[],seen=new Set<string>();let cursor:string|undefined,availabilityValue:{availability:string;reasonCodes:string[]}|undefined
-  do{const {data}=await apiClient.get(`/projects/${p}/reports/timeline`,{params:{aggregateType:'Project',aggregateId:p,from:f.from,to:f.to,pageSize:100,cursor},signal});active(s,signal);availability(data.availability);availabilityValue=merge(availabilityValue,data.availability)
+ async timeline(p:string,f:ReportingFilters,signal?:AbortSignal) {
+  filter(f)
+  const session=scope()
+  const items:TimelineItem[]=[]
+  const events=new Set<string>(), seen=new Set<string>()
+  let cursor:string|undefined, restarted=false
+  let availabilityValue:{availability:string;reasonCodes:string[]}|undefined
+  do {
+   active(session,signal)
+   const response=await apiClient.get(`/projects/${p}/reports/timeline`,{
+    params:{aggregateType:'Project',aggregateId:p,from:f.from,to:f.to,pageSize:100,cursor},signal,
+   }).catch(error=>{
+    active(session,signal)
+    if(cursor&&!restarted&&isAxiosError(error)&&error.response?.status===400&&error.response.data?.code==='cursor_invalid') return null
+    throw error
+   })
+   if(!response) {
+    restarted=true
+    cursor=undefined
+    items.length=0
+    events.clear()
+    seen.clear()
+    availabilityValue=undefined
+    continue
+   }
+   active(session,signal)
+   const {data}=response
+   availability(data.availability)
+   availabilityValue=merge(availabilityValue,data.availability)
    if(data.schemaVersion!=='anh02.reporting.v1'||!Array.isArray(data.items)||data.nextCursor!=null&&(typeof data.nextCursor!=='string'||!data.nextCursor))throw new Error('Lịch sử báo cáo sai contract.')
-   for(const row of data.items){if(!row.eventId||!row.source?.id||!row.source?.version||!row.occurredAt||items.some(x=>x.eventId===row.eventId))throw new Error('Sự kiện thiếu source/version hoặc trùng.');items.push(row)}cursor=data.nextCursor||undefined;if(cursor&&seen.has(cursor))throw new Error('Cursor lịch sử lặp.');if(cursor)seen.add(cursor)
-  }while(cursor);return {items,availability:availabilityValue!,geometryFiltered:!!(f.routeVersionId||f.segmentSetId||f.segmentIds?.length)}
+   for(const row of data.items){
+    if(!row.eventId||!row.source?.type||!row.source.id||!row.source.version||!row.occurredAt)throw new Error('Sự kiện thiếu thông tin nguồn hoặc phiên bản.')
+    const key=JSON.stringify([row.source.type,row.eventId])
+    if(!events.has(key)){events.add(key);items.push(row)}
+   }
+   cursor=data.nextCursor||undefined
+   if(cursor&&seen.has(cursor))throw new Error('Cursor lịch sử lặp.')
+   if(cursor)seen.add(cursor)
+  }while(cursor||!availabilityValue)
+  return {items,availability:availabilityValue,geometryFiltered:!!(f.routeVersionId||f.segmentSetId||f.segmentIds?.length)}
  },
  async geometry(p:string,signal?:AbortSignal):Promise<ReportingGeometry>{const s=scope(),roads=await triageGeometryService.routes(p,signal);active(s,signal);const result:ReportingGeometry={routes:[],segments:[],warnings:[]}
-  for(const road of roads){const {data:route}=await apiClient.get(`/projects/${p}/road-sections/${road.roadSectionId}/versions/${road.currentVersionId}/geometry`,{signal});active(s,signal);if(route?.projectId!==p||route.roadSectionId!==road.roadSectionId||route.routeVersionId!==road.currentVersionId)throw new Error('Tuyến sai project/reference.');result.routes.push({id:road.currentVersionId,name:road.name||road.code,coordinates:line({type:'LineString',coordinates:confirmedGeometryDisplay(route).coordinates})})
+  for(const road of roads){
+   const [geometryResponse, sets] = await Promise.all([
+    apiClient.get(`/projects/${p}/road-sections/${road.roadSectionId}/versions/${road.currentVersionId}/geometry`, { signal }),
+    triageGeometryService.sets(p, road, signal),
+   ])
+   active(s, signal)
+   const route = geometryResponse.data
+   if(route?.projectId!==p||route.roadSectionId!==road.roadSectionId||route.routeVersionId!==road.currentVersionId)throw new Error('Tuyến sai project/reference.')
+   result.routes.push({id:road.currentVersionId,name:road.name||road.code,coordinates:line({type:'LineString',coordinates:confirmedGeometryDisplay(route).coordinates})})
    if(!result.routes.at(-1)!.coordinates.length)result.warnings.push(`Chưa thể định vị tuyến ${road.name||road.code} với hệ tọa độ hiện có.`)
-   const sets=await triageGeometryService.sets(p,road,signal);active(s,signal)
    for(const set of sets){const {data}=await apiClient.get(`/projects/${p}/road-sections/${road.roadSectionId}/versions/${road.currentVersionId}/segment-sets/${set.id}`,{signal});active(s,signal);if(data?.id!==set.id||data.routeVersionId!==road.currentVersionId||data.status!=='PUBLISHED'||!Array.isArray(data.segments))throw new Error('Bộ phân đoạn sai tuyến hoặc không còn PUBLISHED.')
     for(const part of data.segments){if(!part.id||result.segments.some(x=>x.id===part.id)||![part.startStationMeters,part.endStationMeters,part.lengthMeters].every(Number.isFinite))throw new Error('Phân đoạn thiếu ID/lý trình/chiều dài.');result.segments.push({id:part.id,routeVersionId:road.currentVersionId,segmentSetId:set.id,roadSectionId:road.roadSectionId,name:`${road.name||road.code} · Đoạn ${part.sequence}`,from:part.startStationMeters,to:part.endStationMeters,length:part.lengthMeters,coordinates:part.wgs84Geometry?line(part.wgs84Geometry):route.engineeringSrid===32648?line({type:'LineString',coordinates:previewCenterlineCoordinates(part.metricGeometry?.coordinates,route.engineeringSrid)}):[]})}
    }

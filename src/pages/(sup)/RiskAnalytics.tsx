@@ -71,7 +71,7 @@ export const RiskAnalytics: React.FC = () => {
   React.useEffect(()=>{const g=reporting.geometry.value,f=reporting.filters;bindReportingGeometry(g?{...g,routes:g.routes.filter(r=>!f.routeVersionId||r.id===f.routeVersionId),segments:g.segments.filter(s=>(!f.routeVersionId||s.routeVersionId===f.routeVersionId)&&(!f.segmentSetId||s.segmentSetId===f.segmentSetId)&&(!f.segmentIds?.length||f.segmentIds.includes(s.id)))}:null)},[reporting.geometry.value,reporting.filters,bindReportingGeometry])
 
   return (
-    <div className="space-y-6 pb-16 text-[#1E293B]">
+    <div className="space-y-6 pb-16 text-[#241D19]">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 animate-in fade-in slide-in-from-bottom-4 duration-200">
@@ -144,15 +144,15 @@ export const RiskAnalytics: React.FC = () => {
 
       {/* DANH MỤC HỒ SƠ GIẢI TRÌNH ĐÃ KẾT XUẤT (BỌC THẺ BO 20PX, THEAD #F8F9FA, HÀNG HOVER) */}
       <div className="space-y-4">
-        <div className="relative bg-white rounded-[20px] border border-[#E2E5E9] shadow-2xs overflow-hidden flex flex-col">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1E40AF] via-[#C9A227] to-slate-200" />
+        <div className="relative bg-white rounded-xl border border-brand-border shadow-2xs overflow-hidden flex flex-col">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-[#F47C20]" />
           
           {/* Table Header & Controls */}
           <div className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#EDEFF2]">
             <div className="space-y-1">
               <div className="flex items-center gap-2.5 flex-wrap">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#1E40AF] ring-4 ring-[#1E40AF]/20" />
-                <h2 className="font-sansation text-lg font-bold text-slate-900">
+                <h2 className="font-headline text-lg font-bold text-slate-900">
                   Danh mục hồ sơ giải trình đã kết xuất
                 </h2>
                 <span className="px-[12px] py-[3px] rounded-full bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200">

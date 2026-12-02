@@ -1,14 +1,17 @@
+import { fastTrackTime, fastTrackTrialLabel } from './defectPresentation'
 import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import { AuditLogItem } from './types'
 
 export interface AuditModalProps {
+  projectId: string
   isOpen: boolean
   onClose: () => void
   auditLogs: AuditLogItem[]
 }
 
 export const AuditModal: React.FC<AuditModalProps> = ({
+  projectId,
   isOpen,
   onClose,
   auditLogs
@@ -23,7 +26,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
             <Icon name="history" size={20} className="text-[#C9A227]" />
             <div>
               <h3 className="text-base font-bold text-brand-dark">Nhật Ký Kiểm Toán Thay Đổi Chính Sách (Audit Trail)</h3>
-              <p className="text-[10px] text-slate-500 font-mono">Bất biến • Ghi nhận xác thực bằng mã băm SHA-256</p>
+              <p className="text-[10px] text-slate-500 font-mono">Lịch sử các thay đổi đã được ghi nhận</p>
             </div>
           </div>
           <button
@@ -39,16 +42,13 @@ export const AuditModal: React.FC<AuditModalProps> = ({
             <div key={idx} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-brand-dark">{log.title}</span>
-                <span className="font-mono text-slate-400 text-[10px]">{log.time}</span>
+                <span className="font-mono text-slate-400 text-[10px]">{fastTrackTime(log.time)}</span>
               </div>
               <p className="text-slate-600">
-                Người thực hiện: <strong>{log.user}</strong> • Hash kiểm tra:{' '}
-                <code className="bg-white px-1.5 py-0.5 rounded text-[10px] text-amber-700 border border-slate-200">
-                  {log.hash}
-                </code>
+                Người thực hiện: <strong>{log.actorDisplay?.trim() || (log.actorUnavailableReason === 'ACCOUNT_UNAVAILABLE' ? 'Không xác định được tài khoản' : log.actorUnavailableReason === 'DISPLAY_NAME_UNAVAILABLE' ? 'Tài khoản chưa có tên hiển thị' : 'Chưa có thông tin người thực hiện')}{log.actorDisplay?.trim() && log.actorDisplaySemantics === 'CURRENT_ACCOUNT' && <small className="ml-1 text-slate-500">(tên hiện tại)</small>}</strong>
               </p>
               <div className="text-[11px] text-slate-500 pt-1">
-                {log.note}
+                {fastTrackTrialLabel(log.provenance) && <span className="mr-2 font-semibold">{fastTrackTrialLabel(log.provenance)}</span>}{' '}{log.note}
               </div>
             </div>
           ))}

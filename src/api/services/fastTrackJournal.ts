@@ -17,13 +17,14 @@ export function fastTrackPending(project: string, operation: string): Command | 
 }
 // Exact command identity survives reload and ambiguous transport outcomes. No credentials are stored.
 export async function fastTrackCommand<T>(project: string, operation: string, path: string, body: unknown,
-  preflight: () => Promise<string | undefined>, readback: (receipt: any) => Promise<T>, method:'POST'|'PUT'='POST'): Promise<T> {
+  preflight: () => Promise<string | undefined>, readback: (receipt: any) => Promise<T>, method:'POST'|'PUT'='POST', freshSignal?: AbortSignal): Promise<T> {
   const storage = fastTrackStorage(project, operation), epoch = useAuthStore.getState().authEpoch
   const active = () => { if (epoch !== useAuthStore.getState().authEpoch || storage !== fastTrackStorage(project, operation)) throw new Error('Phiên Fast Track đã thay đổi.') }
   if (useAuthStore.getState().user?.role !== (operation === 'coverage' ? 'SUPERVISOR' : 'PROJECT_MANAGER')) throw new Error('Không có quyền thực hiện thao tác này.')
   if (running.has(storage)) throw new Error('Thao tác đang xử lý.')
   running.add(storage)
   let held = fastTrackPending(project, operation)
+  const signal = held ? undefined : freshSignal
   const save = () => localStorage.setItem(storage, JSON.stringify(held))
   try {
     // A receipt always reconciles by GET, regardless of edits made after reload.
@@ -32,16 +33,27 @@ export async function fastTrackCommand<T>(project: string, operation: string, pa
     }
     if (held && ((held.method || 'POST')!==method || held.path !== path || JSON.stringify(held.body) !== JSON.stringify(body))) throw new Error('Có yêu cầu chưa rõ kết quả. Giữ nguyên nội dung cũ để đối chiếu, không tạo yêu cầu mới.')
     if (!held) {
-      const etag = await preflight(); active()
+      const etag = await preflight(); active(); signal?.throwIfAborted()
       held = {...(method==='PUT'?{method}:{}),path, body: JSON.parse(JSON.stringify(body)), etag, key: crypto.randomUUID()}; save()
     }
+    let dispatched = false
     try {
-      const response = await (method==='PUT' ? apiClient.put : apiClient.post)(held.path, held.body, {headers: {'Idempotency-Key': held.key, ...(held.etag ? {'If-Match': held.etag} : {})}})
+      const response = await (method==='PUT' ? apiClient.put : apiClient.post)(held.path, held.body, {
+        headers: {'Idempotency-Key': held.key, ...(held.etag ? {'If-Match': held.etag} : {})},
+        transformRequest: [(data: unknown) => {
+          active()
+          signal?.throwIfAborted()
+          const serialized = JSON.stringify(data)
+          dispatched = true
+          return serialized
+        }],
+      })
       // Save receipt even if the actor changes while receiving the response; never POST it again.
       held.receipt = response.data; save()
     } catch (error: any) {
       const status = error.response?.status
-      if (!status || status >= 500 || status === 408) {held.uncertain = true; save()}
+      if (signal?.aborted && !dispatched) localStorage.removeItem(storage)
+      else if (!status || status >= 500 || status === 408 || status === 429) {held.uncertain = true; save()}
       else if (!held.uncertain) localStorage.removeItem(storage)
       throw error
     }

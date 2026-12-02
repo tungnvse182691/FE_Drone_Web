@@ -1,7 +1,9 @@
+import { drawerStatus } from './drawerPresentation'
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
+import { severityLabel as sharedSeverityLabel } from '../../../utils/severity'
 
 export interface DrawerDecisionBannersProps {
   selectedCase: TriageCase
@@ -22,13 +24,7 @@ export const DrawerDecisionBanners: React.FC<DrawerDecisionBannersProps> = ({
   const basePath = isSupervisor ? '/sup' : '/pm'
 
   const severityLabel =
-    selectedCase.severity === 'UNKNOWN' ? 'Chưa xác định' : selectedCase.severity === 'CRITICAL'
-      ? 'Khẩn cấp'
-      : selectedCase.severity === 'HIGH'
-        ? 'Nghiêm trọng'
-        : selectedCase.severity === 'MEDIUM'
-          ? 'Vừa'
-          : 'Nhẹ'
+    selectedCase.severity === 'UNKNOWN' ? 'Chưa xác định' : sharedSeverityLabel(selectedCase.severity)
 
   const urgencyLabel =
     selectedCase.urgency === 'UNKNOWN' ? 'Chưa xác định' : selectedCase.urgency === 'EMERGENCY'
@@ -73,9 +69,9 @@ export const DrawerDecisionBanners: React.FC<DrawerDecisionBannersProps> = ({
         <div className="p-3 bg-teal-50 border border-teal-200 rounded-xl text-teal-950 animate-in fade-in">
           <span className="font-bold text-xs block">ĐÃ GHI NHẬN QUYẾT ĐỊNH (KEEP_NEW)</span>
           <span className="text-[11px] text-teal-800">
-            {selectedCase.linked_defect_id ? <>Khiếm khuyết <strong>#DEF-{selectedCase.linked_defect_id.slice(0, 8).toUpperCase()}</strong></> : 'Khiếm khuyết đã tạo'}
-            {selectedCase.defect_status ? <> • Trạng thái Defect do máy chủ trả: <strong>{selectedCase.defect_status}</strong></> : null}
-            . Trạng thái này tách khỏi trạng thái hồ sơ (Case) và khỏi kết luận Case.
+            {selectedCase.linked_defect_id ? 'Đã liên kết khiếm khuyết' : 'Khiếm khuyết đã tạo'}
+            {selectedCase.defect_status ? <> • Trạng thái khiếm khuyết: <strong>{drawerStatus(selectedCase.defect_status)}</strong></> : null}
+            .
           </span>
         </div>
       )}
@@ -90,10 +86,10 @@ export const DrawerDecisionBanners: React.FC<DrawerDecisionBannersProps> = ({
             <Icon name="link" size={20} className="text-purple-600 shrink-0" />
             <div>
               <span className="font-bold text-xs block">
-                {selectedCase.decision_kind === 'LINK_EXISTING' && selectedCase.linked_defect_id ? `ĐÃ LIÊN KẾT DEFECT #DEF-${selectedCase.linked_defect_id.slice(0,8).toUpperCase()}` : 'HỒ SƠ CÓ LIÊN KẾT BÁO CÁO'}
+                {selectedCase.decision_kind === 'LINK_EXISTING' && selectedCase.linked_defect_id ? 'ĐÃ LIÊN KẾT KHIẾM KHUYẾT' : 'HỒ SƠ CÓ LIÊN KẾT BÁO CÁO'}
               </span>
               <span className="text-[11px] text-purple-700">
-                Liên kết báo cáo giữa các Case không xác nhận đã liên kết hoặc thẩm định một Defect.
+                Hồ sơ lưu liên kết giữa các phản ánh.
               </span>
             </div>
           </div>
@@ -109,7 +105,7 @@ export const DrawerDecisionBanners: React.FC<DrawerDecisionBannersProps> = ({
               </button>
             ) : (
               <span className="px-2.5 py-1 bg-purple-100 text-purple-800 text-xs font-semibold rounded-lg border border-purple-200">
-                Đã liên kết CSDL
+                Đã liên kết
               </span>
             )}
             {!isSupervisor && selectedCase.master_case_id && (

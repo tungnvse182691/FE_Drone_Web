@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { caseReportService, type CaseReportDetail, type CaseReportEvidence } from '../../../api/services/caseReportService'
 import { useAuthStore } from '../../../store/authStore'
 import { Icon } from '../../../components/ui/Icon'
@@ -19,7 +19,7 @@ export function reportError(error: any): string {
 export function evidenceGps(evidence?: CaseReportEvidence | null): { located: boolean; text: string; lat?: number; lng?: number; source: string } {
   const source = evidence?.locationSource || 'UNKNOWN'
   const lat = evidence?.location?.latitude, lng = evidence?.location?.longitude
-  if (evidence && source !== 'UNKNOWN' && typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng))
+  if (evidence && source !== 'UNKNOWN' && typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180)
     return { located: true, text: `${lat}, ${lng}`, lat, lng, source }
   return { located: false, text: evidence ? 'UNKNOWN — chưa có vị trí được xác nhận' : 'Chưa chọn ảnh/bằng chứng', source }
 }
@@ -27,10 +27,16 @@ const evidenceKey = (reportId: string, evidence: CaseReportEvidence) => `${repor
 
 export function useReportMediaState(caseId: string, caseVersion = '') {
   const epoch = useAuthStore(state => state.authEpoch), scope = `${epoch}:${caseId}:${caseVersion}`
+  const [links, setLinks] = useState<{scope:string; values:Record<string,{defectId:string;decisionId:string}>}>({scope:'',values:{}})
+  const confirmLink = useCallback((reportId:string,defectId:string,decisionId:string) => setLinks(old => old.scope===scope && old.values[reportId]?.decisionId===decisionId ? old : {scope,values:{...(old.scope===scope?old.values:{}),[reportId]:{defectId,decisionId}}}),[scope])
   const [snapshot, setSnapshot] = useState<{scope: string; reports: CaseReportDetail[]; error: string} | null>(null)
-  const [reload, setReload] = useState(0), [choice, setChoice] = useState<{scope: string; key: string} | null>(null)
+  const [reload, setReload] = useState(0), [choice, setChoice] = useState<{scope: string; reportId: string; key?: string} | null>(null)
+  const selectReport = useCallback((reportId: string) => {
+    setChoice(old => old?.scope === scope && old.reportId === reportId ? old : { scope, reportId })
+  }, [scope])
   const [image, setImage] = useState<{scope: string; key: string; url: string; error: string} | null>(null)
   const [imageReload, setImageReload] = useState(0)
+  const [mapRequest, setMapRequest] = useState<{ scope: string; key: string; serial: number } | null>(null)
   useEffect(() => {
     const controller = new AbortController()
     setSnapshot(null)
@@ -42,7 +48,11 @@ export function useReportMediaState(caseId: string, caseVersion = '') {
   const current = snapshot?.scope === scope ? snapshot : null
   const reports = current?.reports || []
   const evidence = reports.flatMap(report => [...report.originalEvidence, ...report.supplements.flatMap(s => s.evidence)].map(item => ({reportId: report.reportId, evidence: item})))
-  const selected = evidence.find(item => choice?.scope === scope && evidenceKey(item.reportId, item.evidence) === choice.key) || evidence[0] || null
+  const activeChoice = choice?.scope === scope ? choice : null
+  const reportEvidence = activeChoice ? evidence.filter(item => item.reportId === activeChoice.reportId) : evidence
+  const selected = reportEvidence.find(item => evidenceKey(item.reportId, item.evidence) === activeChoice?.key)
+    ?? (activeChoice ? reportEvidence.find(item => evidenceGps(item.evidence).located) : undefined)
+    ?? reportEvidence[0] ?? null
   const key = selected ? evidenceKey(selected.reportId, selected.evidence) : ''
   useEffect(() => {
     const controller = new AbortController(); let url = ''
@@ -54,9 +64,11 @@ export function useReportMediaState(caseId: string, caseVersion = '') {
     return () => { controller.abort(); if (url) URL.revokeObjectURL(url) }
   }, [scope, key, selected?.evidence.contentPath, imageReload])
   const activeImage = image?.scope === scope && image.key === key ? image : null
-  return {caseId, reports, reportsLoading: !!caseId && !current, reportsError: current?.error || '', selected,
+  return {caseId, reports, confirmedLinks: links.scope===scope?links.values:{}, confirmLink, mapRequest: mapRequest?.scope === scope && mapRequest.key === key ? mapRequest : null,
+    navigateToPhoto: () => { if (selected && evidenceGps(selected.evidence).located) setMapRequest(old => ({ scope, key, serial: (old?.serial || 0) + 1 })) }, reportsLoading: !!caseId && !current, reportsError: current?.error || '', selected,
     url: activeImage?.url || '', imageLoading: !!selected && !activeImage, imageError: activeImage?.error || '',
-    select: (reportId: string, item: CaseReportEvidence) => setChoice({scope, key: evidenceKey(reportId, item)}),
+    selectReport,
+    select: (reportId: string, item: CaseReportEvidence) => setChoice({scope, reportId, key: evidenceKey(reportId, item)}),
     retry: () => setReload(n => n + 1), retryImage: () => setImageReload(n => n + 1),
     decodeError: () => setImage({scope, key, url: '', error: 'Không thể hiển thị ảnh máy chủ trả về. Vui lòng thử lại.'})}
 }
@@ -91,4 +103,9 @@ export function reportSourceLabelForCase(caseId: string, media: CaseReportMedia 
   const reports = media.selected ? media.reports.filter(r => r.reportId === media.selected!.reportId) : media.reports
   const uuid = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value) && !/^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(value)
   return reports.length && reports.every(r => r.caseId === caseId && uuid(r.reportId) && uuid(r.reporterUserId)) ? 'Phản ánh từ người dân' : fallback
+}
+
+export function useConfirmedReportLink(caseId:string, reportIds?:string[]) {
+  const media=useCaseReportMedia()
+  return !!reportIds?.length && media?.caseId===caseId && reportIds.every(id=>!!media.confirmedLinks[id])
 }

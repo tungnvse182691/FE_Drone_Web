@@ -1,0 +1,88 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { transform } from 'esbuild'
+
+const path = new URL('../src/pages/(pm)/drone-review/progressiveDetectionReview.ts', import.meta.url)
+const text = await readFile(path, 'utf8').catch(() => 'export const startMissionDetectionReview = undefined')
+const { code } = await transform(text.replace("import { surveyService } from '../../../api/services/surveyService'", 'const surveyService = globalThis.sessionService'), { loader: 'ts', format: 'esm' })
+globalThis.sessionService = {}
+const { startMissionDetectionReview } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const tick = () => new Promise(resolve => setTimeout(resolve, 5))
+const until = async check => { for (let i=0;i<100&&!check();i++) await tick(); assert.ok(check(), 'condition did not settle') }
+const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
+const row = id => ({ id, status: 'UNKNOWN', stateUnknown: true, detailState: 'unloaded' })
+function setup(pageRead, waitForBackground) {
+  const calls = [], snapshots = [], candidate = deferred(), video = deferred(), controller = new AbortController()
+  Object.assign(globalThis.sessionService, {
+    async getReviewWork() { calls.push('work'); return { currentAttemptId: 'attempt', sourceVideoFileId: 'video' } },
+    getReviewVideoSource() { calls.push('video'); return video.promise },
+    async getReviewDetectionPage(mission, scope, work, offset) { calls.push(offset); return pageRead(offset) },
+    getReviewCandidate(mission, scope, work, id) { calls.push('candidate:' + id); return candidate.promise.then(() => ({ ...row(id), detailState: 'ready', stateUnknown: false, status: 'PENDING' })) },
+  })
+  const session = startMissionDetectionReview({}, {}, controller.signal, value => snapshots.push(value), '', waitForBackground)
+  return { session, calls, snapshots, candidate, video, controller, get state() { return snapshots.at(-1) } }
+}
+
+test('page one is published before page two and video does not wait for candidate hydration', async () => {
+  const next = deferred()
+  const s = setup(offset => offset === 0 ? { items: Array.from({ length: 10 }, (_, i) => row('d' + i)), hasMore: true } : next.promise)
+  await tick()
+  assert.equal(s.state.items.length, 10)
+  assert.equal(s.state.listComplete, false)
+  s.video.resolve({ sourceVideoFileId: 'video' }); await tick()
+  assert.equal(s.state.videoSourceItem.sourceVideoFileId, 'video')
+  assert.equal(s.state.selectedItem.detailState, 'loading')
+  next.resolve({ items: [row('d10')], hasMore: false }); await tick()
+  assert.equal(s.state.items.length, 11)
+  assert.equal(s.state.selectedId, 'd0')
+  s.controller.abort()
+})
+
+test('failed next page retains first ten and retry resumes the failed offset only', async () => {
+  let fail = true
+  const s = setup(offset => { if (offset === 10 && fail) throw new Error('HTTP 503'); return { items: offset ? [row('last')] : Array.from({ length: 10 }, (_, i) => row('d' + i)), hasMore: !offset } })
+  await until(() => !!s.state?.error)
+  assert.equal(s.state.items.length, 10)
+  assert.match(s.state.error, /503/)
+  fail = false; s.session.retryPage(); await tick()
+  assert.equal(s.state.items.length, 11)
+  assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0, 10, 10])
+  s.controller.abort()
+})
+
+test('buffer gate stops only background reads, selection remains available, and abort drops late rows', async () => {
+  const next = deferred()
+  const s = setup(offset => offset ? next.promise : { items: [row('first')], hasMore: true })
+  // Set the gate before the verified work resolves; first page stays P0.
+  s.session.setBuffering(true); await tick()
+  assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0])
+  s.session.select('outside-first-page'); await tick()
+  assert.ok(s.calls.includes('candidate:outside-first-page'))
+  s.session.setBuffering(false); await tick()
+  assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0, 10])
+  s.controller.abort(); const count = s.snapshots.length
+  next.resolve({ items: [row('late')], hasMore: false }); await tick()
+  assert.equal(s.snapshots.length, count)
+})
+
+test('deduplicates pages and rejects a repeating non-progressing page instead of looping', async () => {
+  const s = setup(() => ({ items: [row('same')], hasMore: true }))
+  await until(() => !!s.state?.error)
+  assert.equal(s.state.items.length, 1)
+  assert.match(s.state.error, /tiến triển|trùng/)
+  assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0, 10])
+  s.controller.abort()
+})
+
+test('persistent video buffering delays pages without starving the lightweight list', async () => {
+  const grace = deferred()
+  const s = setup(offset => ({ items: [row('d' + offset)], hasMore: !offset }), () => grace.promise)
+  s.session.setBuffering(true)
+  await until(() => s.state?.items.length === 1)
+  assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0])
+  grace.resolve()
+  await until(() => s.state?.listComplete)
+  assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0, 10])
+  s.controller.abort()
+})

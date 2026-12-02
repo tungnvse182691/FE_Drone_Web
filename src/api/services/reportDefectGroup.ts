@@ -1,0 +1,100 @@
+import { useAuthStore } from '../../store/authStore'
+import { RoleCode } from '../../types/enums'
+import { aiApiErrorText } from './aiRunDetailService'
+import { caseReportService } from './caseReportService'
+import { reportKeepNewCommands } from './reportKeepNewCommands'
+import { surveyService } from './surveyService'
+
+export interface ReportDefectGroupPlan {
+  reportIds: string[]
+  reason: string
+  kind: 'KEEP_NEW' | 'LINK_EXISTING'
+  targetId?: string
+  linked: string[]
+  errors: Record<string, string>
+}
+
+const running = new Set<string>()
+
+export function reportDefectGroupKey(projectId: string, caseId: string, primaryId: string) {
+  return `rg_report_defect_group_${useAuthStore.getState().user?.id}_${projectId}_${caseId}_${primaryId}`
+}
+
+export function readReportDefectGroup(key: string): ReportDefectGroupPlan | null {
+  const stored = sessionStorage.getItem(key)
+  return stored ? JSON.parse(stored) : null
+}
+
+export function saveReportDefectGroup(key: string, plan: ReportDefectGroupPlan) {
+  sessionStorage.setItem(key, JSON.stringify(plan))
+}
+
+export async function linkReportSources(projectId: string, caseId: string, primaryId: string, defectId: string) {
+  const { user, authEpoch } = useAuthStore.getState()
+  if (user?.role !== RoleCode.PROJECT_MANAGER) throw new Error('Chỉ PM được liên kết phản ánh.')
+  const active = () => useAuthStore.getState().authEpoch === authEpoch
+  const key = reportDefectGroupKey(projectId, caseId, primaryId)
+  const plan = readReportDefectGroup(key)
+  if (!plan || plan.targetId && plan.targetId !== defectId) throw new Error('Khiếm khuyết không khớp lượt liên kết đã xác nhận.')
+  if (running.has(key)) throw new Error('Đang xử lý lượt liên kết này.')
+  running.add(key)
+  try {
+    const members = new Set((await caseReportService.read(caseId)).map(report => report.reportId))
+    if (!members.has(primaryId)) throw new Error('Phản ánh nguồn chính đã rời hồ sơ.')
+    if (!active()) throw new Error('Phiên liên kết phản ánh đã thay đổi.')
+    plan.targetId = defectId
+    saveReportDefectGroup(key, plan)
+    for (const reportId of plan.reportIds) {
+      if (plan.linked.includes(reportId)) continue
+      try {
+        if (!members.has(reportId)) throw new Error('Phản ánh đã rời hồ sơ.')
+        const reference = await reportKeepNewCommands.readDecision(projectId, reportId)
+        if (!active()) throw new Error('Phiên liên kết phản ánh đã thay đổi.')
+        if (reference) {
+          if (reference.defect?.id !== defectId) throw new Error('Phản ánh đã có quyết định khác.')
+        } else {
+          if (reportKeepNewCommands.pending(projectId, reportId)) throw new Error('Phản ánh có lệnh ghi nhận mới đang chờ đối chiếu.')
+          const expected = { targetDefectId: defectId, reason: plan.reason }
+          const decision = surveyService.hasPendingCandidate(projectId, reportId)
+            ? await surveyService.resumeCandidate(projectId, 'REPORT', reportId, expected)
+            : await linkInScope(projectId, reportId, expected, active)
+          if (!active()) throw new Error('Phiên liên kết phản ánh đã thay đổi.')
+          if (decision.sourceKind !== 'REPORT' || decision.sourceId !== reportId || decision.decision !== 'LINK_EXISTING' || decision.defectId !== defectId) {
+            throw new Error('Kết quả đọc lại không khớp phản ánh và khiếm khuyết.')
+          }
+          reportKeepNewCommands.recordReference(projectId, reportId, decision.id, decision.decision, defectId)
+        }
+        plan.linked.push(reportId)
+        delete plan.errors[reportId]
+      } catch (error) {
+        if (!active()) throw error
+        plan.errors[reportId] = aiApiErrorText(error)
+      }
+      saveReportDefectGroup(key, plan)
+    }
+    return plan
+  } finally {
+    running.delete(key)
+  }
+}
+
+async function linkInScope(
+  projectId: string,
+  reportId: string,
+  expected: { targetDefectId: string; reason: string },
+  active: () => boolean,
+) {
+  const page = await surveyService.listCandidateMatches(projectId, 'REPORT', reportId, new AbortController().signal)
+  const target = page.items.find(item => item.defectId === expected.targetDefectId)
+  if (!target?.version) throw new Error('Khiếm khuyết chưa có đề xuất hợp lệ cho phản ánh này.')
+  if (!active()) throw new Error('Phiên liên kết phản ánh đã thay đổi.')
+  return surveyService.decideCandidate(projectId, {
+    sourceKind: 'REPORT',
+    sourceId: reportId,
+    decision: 'LINK_EXISTING',
+    sourceVersion: page.source.version,
+    geometryVersion: page.geometryVersion,
+    targetVersion: target.version,
+    ...expected,
+  })
+}

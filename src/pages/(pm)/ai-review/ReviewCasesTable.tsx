@@ -20,13 +20,13 @@ export interface ReviewCasesTableProps {
   onToggleExpandMaster: (id: string, e: React.MouseEvent) => void
   searchQuery: string
   setSearchQuery: (val: string) => void
+  sourceFilter: string
+  setSourceFilter: (val: string) => void
   onOpenTriageProject: (c: TriageCase, e?: React.MouseEvent) => void
   onOpenLinkReportsModal: () => void
   onUnlinkReport: (childId: string, e: React.MouseEvent) => void
   onOpenMergeModal: (c: TriageCase) => void
   onClearSelectedReports: () => void
-  onBulkVerify?: () => void
-  onBulkNeedSurvey?: () => void
 }
 
 export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
@@ -45,13 +45,13 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
   onToggleExpandMaster,
   searchQuery,
   setSearchQuery,
+  sourceFilter,
+  setSourceFilter,
   onOpenTriageProject,
   onOpenLinkReportsModal,
   onUnlinkReport,
   onOpenMergeModal,
-  onClearSelectedReports,
-  onBulkVerify,
-  onBulkNeedSurvey
+  onClearSelectedReports
 }) => {
   return (
     <div className="flex-1 w-full bg-white rounded-2xl border border-[#E2E5E9] shadow-2xs p-4 flex flex-col justify-between">
@@ -64,8 +64,6 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
           onOpenLinkReportsModal={onOpenLinkReportsModal}
           onOpenTriageProject={onOpenTriageProject}
           onClearSelectedReports={onClearSelectedReports}
-          onBulkVerify={onBulkVerify}
-          onBulkNeedSurvey={onBulkNeedSurvey}
         />
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
@@ -95,35 +93,46 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
               )}
             </div>
           </div>
-          <div className="relative w-full sm:w-64">
-            <Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Tìm theo mã, người gửi, SĐT, lý trình..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 bg-slate-50 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            {isSupervisor && <select aria-label="Nguồn tiếp nhận" value={sourceFilter}
+              onChange={e => setSourceFilter(e.target.value)}
+              className="h-8 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-brand-gold">
+              <option value="ALL">Tất cả nguồn tiếp nhận</option>
+              <option value="CITIZEN">Người dân phản ánh</option>
+              <option value="PATROL">Đội tuần tra hiện trường</option>
+            </select>}
+            <div className="relative w-full sm:w-64">
+              <Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Tìm theo mã, người gửi, SĐT, lý trình..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-8 w-full pl-9 pr-3 bg-slate-50 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold"
+              />
+            </div>
           </div>
         </div>
 
         {/* Unified Table View: Supports all sources (Drone AI, Citizen, Patrol) with checkboxes and clear line labels */}
-        <CitizenTriageTable
-          cases={cases}
-          filteredCases={filteredCases}
-          selectedCase={selectedCase}
-          selectedReportIds={selectedReportIds}
-          collapseMergedRows={collapseMergedRows}
-          expandedMasterIds={expandedMasterIds}
-          isSupervisor={isSupervisor}
-          onSelectCase={onSelectCase}
-          onToggleSelectReport={onToggleSelectReport}
-          onSelectAllReports={onSelectAllReports}
-          onToggleExpandMaster={onToggleExpandMaster}
-          onOpenTriageProject={onOpenTriageProject}
-          onOpenMergeModal={onOpenMergeModal}
-          onUnlinkReport={onUnlinkReport}
-        />
+        <div className="min-w-0">
+          <CitizenTriageTable
+            cases={cases}
+            filteredCases={filteredCases}
+            selectedCase={selectedCase}
+            selectedReportIds={selectedReportIds}
+            collapseMergedRows={collapseMergedRows}
+            expandedMasterIds={expandedMasterIds}
+            isSupervisor={isSupervisor}
+            onSelectCase={onSelectCase}
+            onToggleSelectReport={onToggleSelectReport}
+            onSelectAllReports={onSelectAllReports}
+            onToggleExpandMaster={onToggleExpandMaster}
+            onOpenTriageProject={onOpenTriageProject}
+            onOpenMergeModal={onOpenMergeModal}
+            onUnlinkReport={onUnlinkReport}
+          />
+        </div>
       </div>
 
       {/* Pagination */}

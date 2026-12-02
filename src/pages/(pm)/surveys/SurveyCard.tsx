@@ -7,6 +7,8 @@ interface SurveyCardProps {
   basePath: string
   onNavigate: (path: string) => void
   onOpenSimulator: (mission: SurveyMission) => void
+  planTasks?: SurveyMission[]
+  missingPlanLink?: boolean
   /** Mở bản ghi liên quan (kế hoạch ↔ nhiệm vụ, nhiệm vụ gốc ↔ bổ sung) theo ID. */
   onOpenRelated?: (id: string) => void
 }
@@ -17,6 +19,8 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
   basePath,
   onNavigate,
   onOpenSimulator,
+  planTasks,
+  missingPlanLink = false,
   onOpenRelated
 }) => {
   const [isHovered, setIsHovered] = useState(false)
@@ -70,6 +74,7 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
   const pilotClean = survey.pilot_name
     .replace(' (Drone Pilot)', '')
     .replace(' (Phi công thiết bị bay)', '')
+  const isPlanGroup = planTasks !== undefined
 
   return (
     <div
@@ -107,7 +112,7 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
               }}
             />
             <h3 className="text-sm font-bold text-slate-900 truncate tracking-tight font-sansation">
-              {survey.title}
+              {isPlanGroup && survey.survey_type !== 'PERIODIC' ? 'Đợt khảo sát' : survey.title}
             </h3>
             {survey.serverRecordKind && (
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0 border ${survey.serverRecordKind === 'PLAN' ? 'bg-sky-50 text-sky-800 border-sky-200' : 'bg-teal-50 text-teal-800 border-teal-200'}`}>{survey.serverRecordKind === 'PLAN' ? 'KẾ HOẠCH' : 'NHIỆM VỤ'}</span>
@@ -146,8 +151,8 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
         <div className="text-xs text-slate-500 font-medium flex items-center flex-wrap gap-x-2 gap-y-1">
           <span className="text-slate-800 font-semibold">{survey.project_name}</span>
           {survey.serverRecordKind ? <>
-            {survey.pilot_name && <span>Operator: {pilotClean}</span>}
-            {survey.serverRecordKind === 'PLAN' && !survey.pilot_name && <span>Operator: chưa có nhiệm vụ giao</span>}
+            {!isPlanGroup && survey.pilot_name && <span>Operator: {pilotClean}</span>}
+            {!isPlanGroup && survey.serverRecordKind === 'PLAN' && !survey.pilot_name && <span>Operator: chưa có nhiệm vụ giao</span>}
             {survey.flight_date && <span>Lịch bay dự kiến: {survey.flight_date}</span>}
             {survey.serverRecordKind === 'TASK' && <span>Hạn hoàn thành: {survey.due_label || 'không đặt'}</span>}
           </> : <><span>•</span>
@@ -162,8 +167,36 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
         <p role={survey.read_error ? 'alert' : undefined} className="text-xs text-slate-600 leading-relaxed break-words">
           {survey.serverRecordKind ? survey.read_error || survey.scope_summary : <>Nhiệm vụ bay khảo sát trắc địa mặt đường • {Number.isFinite(survey.ai_defects_count) ? `Ghi nhận ${survey.ai_defects_count} khiếm khuyết AI` : 'Chưa đọc được số khiếm khuyết AI'} • Thiết bị: {survey.drone_model}.</>}
         </p>
+        {missingPlanLink && <p className="text-[11px] text-slate-500">
+          {survey.plan_id ? 'Kế hoạch liên kết chưa có trong danh sách đã tải.' : 'Chưa có liên kết kế hoạch trong dữ liệu nhiệm vụ.'}
+        </p>}
 
-        {survey.serverRecordKind && (
+        {isPlanGroup && <div className="space-y-2 text-xs" onClick={event => event.stopPropagation()}>
+          {planTasks.length > 0 && <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white/80">
+            {planTasks.map(task => <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+              <div className="min-w-0 space-y-1">
+                <p className="font-semibold text-slate-900">{task.title} · {task.short_code || task.id}</p>
+                <p className="text-slate-600">Operator: {task.pilot_name}</p>
+                <p className="text-slate-600">{task.status_label} · Hạn hoàn thành: {task.due_label || 'không đặt'}</p>
+                <p role={task.read_error ? 'alert' : undefined} className="break-words text-slate-600">{task.read_error || task.scope_summary}</p>
+              </div>
+              <button type="button" onClick={() => onOpenSimulator(task)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-brand-navy hover:bg-slate-50">
+                Xem nhiệm vụ
+              </button>
+            </li>)}
+          </ul>}
+          {planTasks.length === 0 && <p className="text-slate-500">Chưa có nhiệm vụ liên kết trong kết quả đang xem.</p>}
+          {survey.survey_type === 'PERIODIC' && <p className="text-slate-500">Danh sách chưa có tham chiếu chuỗi và lượt khảo sát để gom lịch định kỳ.</p>}
+          <details className="rounded-xl border border-slate-200 bg-white/80 px-3 py-2 text-slate-600">
+            <summary className="cursor-pointer font-semibold text-brand-navy">Chi tiết kế hoạch và tham chiếu</summary>
+            <p className="mt-2 break-all">Mã kế hoạch: {survey.id}</p>
+            {planTasks.map(task => <p key={task.id} className="break-all">Mã nhiệm vụ: {task.id}</p>)}
+            <button type="button" onClick={() => onOpenSimulator(survey)} className="mt-2 font-semibold text-brand-navy underline">Xem chi tiết kế hoạch</button>
+          </details>
+        </div>}
+
+        {survey.serverRecordKind && !isPlanGroup && (
           <div className="text-[11px] text-slate-500 flex items-center flex-wrap gap-x-3 gap-y-1">
             <span>Loại khảo sát: {survey.survey_type_label}{survey.parent_task_id ? ' · Bổ sung (theo nhiệm vụ gốc)' : ''}</span>
             {survey.plan_id && onOpenRelated && <button type="button" onClick={e => { e.stopPropagation(); onOpenRelated(survey.plan_id!) }} className="underline text-brand-navy cursor-pointer">Kế hoạch KH-{survey.plan_id.replace(/-/g, '').slice(0, 8).toUpperCase()}</button>}
@@ -210,7 +243,7 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
         </div>}
 
         {/* 3. Đường kẻ phân cách */}
-        <div className="border-t border-slate-100 pt-3 flex items-center justify-between gap-3 mt-auto">
+        {!isPlanGroup && <div className="border-t border-slate-100 pt-3 flex items-center justify-between gap-3 mt-auto">
           {/* Mã đợt bay monospace */}
           <span className="font-mono font-bold text-xs text-slate-800 tracking-wider">
             {survey.serverRecordKind ? `${survey.serverRecordKind === 'PLAN' ? 'Kế hoạch' : 'Nhiệm vụ'} · ${survey.short_code || survey.id.slice(0, 8)}` : survey.code}
@@ -251,7 +284,7 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
               Xem chi tiết
             </button>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   )

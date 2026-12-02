@@ -3,17 +3,18 @@ import type { PhotoRef } from './types'
 import { acceptanceService } from '../../../api/services/acceptanceService'
 import { EvidencePhoto } from './EvidencePhoto'
 import { beErrorText } from './acceptanceLabels'
+import { groupSubmissionPhotos } from '../../(pm)/field-tasks/FieldSubmissionBlock'
 
 /** Ảnh Trước/Sau thu nhỏ trên thẻ danh sách: đọc từ bản nộp hiện hành của hạng mục đại diện; đang tải / chưa có ảnh / lỗi (thử lại) tách bạch. */
 export const PackageThumbs: React.FC<{ projectId: string; packageId: string; itemId?: string }> = ({ projectId, packageId, itemId }) => {
-  const [refs, setRefs] = useState<{ before: PhotoRef | null; after: PhotoRef | null } | null>(null)
+  const [refs, setRefs] = useState<PhotoRef[] | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let alive = true
     setRefs(null); setError('')
-    if (!itemId) { setRefs({ before: null, after: null }); return }
+    if (!itemId) { setRefs([]); return }
     acceptanceService.getItemPhotoRefs(projectId, packageId, itemId)
       .then((r) => { if (alive) setRefs(r) })
       .catch((e) => { if (alive) setError(beErrorText(e)) })
@@ -28,21 +29,18 @@ export const PackageThumbs: React.FC<{ projectId: string; packageId: string; ite
       </div>
     )
   }
-  return (
-    <>
-      <div className="space-y-1">
-        <div className="w-full h-24 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 relative">
-          {refs ? <EvidencePhoto projectId={projectId} photo={refs.before} alt="Trước thi công" emptyText="Chưa có ảnh trước" /> : <div role="status" className="absolute inset-0 flex items-center justify-center text-[11px] text-slate-600">Đang tải…</div>}
-          <span className="absolute top-1.5 left-1.5 bg-black/70 text-white text-[9px] font-bold px-1.5 py-0.5 rounded z-10">Trước</span>
-        </div>
-      </div>
-      <div className="space-y-1">
-        <div className="w-full h-24 rounded-xl overflow-hidden bg-slate-100 border border-emerald-300 relative">
-          {refs ? <EvidencePhoto projectId={projectId} photo={refs.after} alt="Sau thi công" emptyText="Chưa có ảnh sau" /> : <div role="status" className="absolute inset-0 flex items-center justify-center text-[11px] text-slate-600">Đang tải…</div>}
-          <span className="absolute top-1.5 left-1.5 bg-emerald-900/80 text-emerald-200 text-[9px] font-bold px-1.5 py-0.5 rounded z-10">Sau</span>
-        </div>
-      </div>
-    </>
-  )
+  if (!refs) return <p role="status" className="col-span-2 text-[11px] text-slate-600">Đang tải ảnh…</p>
+  if (!refs.length) return <p className="col-span-2 text-[11px] text-slate-600">Chưa có ảnh trong bản nộp hiện hành.</p>
+
+  return <>
+    {groupSubmissionPhotos(refs).map(({ role, label, files }) => {
+      return <section key={role} aria-label={label} data-evidence-purpose={role} className={role === 'MEASUREMENT' || role === 'UNKNOWN' ? 'col-span-2 space-y-1' : 'space-y-1'}>
+        <h3 className="text-[11px] text-slate-700">{label}</h3>
+        {files.map(ref => <div key={ref.fileId} className="w-full h-24 rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
+          <EvidencePhoto projectId={projectId} photo={ref} alt={label} />
+        </div>)}
+      </section>
+    })}
+  </>
 }
 export default PackageThumbs

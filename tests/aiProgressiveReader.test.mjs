@@ -1,0 +1,93 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { transform } from 'esbuild'
+
+const source = await readFile(new URL('../src/api/services/surveyService.ts', import.meta.url), 'utf8')
+const concurrency = await readFile(new URL('../src/utils/mapConcurrent.ts', import.meta.url), 'utf8')
+const { code } = await transform(source
+  .replace("import { mapConcurrent } from '../../utils/mapConcurrent'", concurrency)
+  .replace("import { apiClient } from '../client'", 'const apiClient = globalThis.progressiveClient')
+  .replace("import { useAuthStore } from '../../store/authStore'", 'const useAuthStore = globalThis.progressiveAuth')
+  .replace("import { defectRecurrenceService, type RecurrenceInput } from './defectRecurrenceService'", 'const defectRecurrenceService = {}')
+  .replace("import { SEVERITY_LABEL } from '../../utils/severity'", 'const SEVERITY_LABEL = {}')
+  .replace("import { aiApiErrorText } from './aiRunDetailService'", 'const aiApiErrorText = e => e.message')
+  .replace("import { projectService } from './projectService'", 'const projectService = {}'), { loader: 'ts', format: 'esm' })
+let epoch = 1
+const calls = []
+let page, facts, work
+const dataset = { id: 'dataset', projectId: 'project', surveyTaskId: 'task', dataVersionId: 'dataset-version' }
+const mission = { project_id: 'project', task_ids: ['task'], reviewDataset: dataset }
+const scope = { datasetId: 'dataset', workId: 'work', jobId: 'job', authEpoch: 1 }
+globalThis.progressiveAuth = { getState: () => ({ authEpoch: epoch, user: { id: 'pm', role: 'PROJECT_MANAGER' } }) }
+globalThis.progressiveClient = { async get(path, options) {
+  calls.push([path, options])
+  if (path.endsWith('/ai-videos')) return { data: { items: [work], offset: 0, limit: 50, hasMore: false } }
+  if (path.endsWith('/detections')) return { data: page }
+  if (path.endsWith('/ai-candidates/detection-0')) return { data: facts }
+  if (path === '/files/video') return { data: { id: 'video', status: 'VERIFIED', mediaType: 'video/mp4', sizeBytes: 123, version: 'video-version' } }
+  throw new Error('Unexpected request ' + path)
+} }
+const { surveyService } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+function reset(size = 10, more = true) {
+  epoch = 1; calls.length = 0
+  work = { workId: 'work', jobId: 'job', currentAttemptId: 'attempt', sourceVideoFileId: 'video', state: 'Ingested' }
+  page = { jobId: 'job', attemptId: 'attempt', offset: 0, limit: 10, hasMore: more,
+    items: Array.from({ length: size }, (_, i) => ({ detectionId: 'detection-' + i, typeCode: 'CRACK', confidence: .8 })) }
+  facts = { detectionId: 'detection-0', projectId: 'project', mode: 'REAL', runId: 'work', jobId: 'job', attemptId: 'attempt',
+    datasetVersionId: 'dataset-version', sourceVideoFileId: 'video', sourceVideoFileVersion: 'video-version',
+    frameFileId: 'frame', timestampMs: 1000, boundingBox: { x: .1, y: .2, width: .3, height: .4 },
+    typeCode: 'CRACK', confidence: .8, disposition: null }
+}
+
+test('first page returns ten list projections without any candidate or image request', async () => {
+  reset()
+  const result = await surveyService.getReviewDetectionPage(mission, scope, work, 0)
+  assert.equal(result.items.length, 10)
+  assert.equal(result.hasMore, true)
+  assert.deepEqual(calls.map(([path, opts]) => [path, opts.params]), [['/projects/project/ai-jobs/job/detections', { offset: 0, limit: 10 }]])
+  assert.ok(result.items.every(row => row.status === 'UNKNOWN' && row.stateUnknown && !row.rawBbox && row.timestampMs === undefined))
+})
+
+test('0/1/10 final pages stay real, and short hasMore or changed attempt is rejected', async () => {
+  for (const size of [0, 1, 10]) {
+    reset(size, false)
+    assert.equal((await surveyService.getReviewDetectionPage(mission, scope, work, 0)).items.length, size)
+  }
+  reset(1, true)
+  await assert.rejects(surveyService.getReviewDetectionPage(mission, scope, work, 0), /phân trang|tiến triển/)
+  reset(); page.attemptId = 'old-attempt'
+  await assert.rejects(surveyService.getReviewDetectionPage(mission, scope, work, 0), /lần xử lý|attempt/)
+})
+
+test('verified dataset work and file metadata start video with no dependency on detections', async () => {
+  reset()
+  const verified = await surveyService.getReviewWork(mission, scope)
+  const video = await surveyService.getReviewVideoSource(mission, scope, verified)
+  assert.equal(video.sourceVideoFileId, 'video')
+  assert.equal(video.sourceVideoFileVersion, 'video-version')
+  assert.deepEqual(calls.map(([path]) => path), ['/projects/project/ai-videos', '/files/video'])
+})
+
+test('candidate hydration validates every identity and reads only the requested ID', async () => {
+  reset()
+  const row = await surveyService.getReviewCandidate(mission, scope, work, 'detection-0')
+  assert.equal(row.status, 'PENDING')
+  assert.equal(row.detailState, 'ready')
+  assert.equal(row.timestampMs, 1000)
+  assert.deepEqual(row.rawBbox, facts.boundingBox)
+  assert.equal(calls.length, 1)
+  for (const key of ['jobId', 'runId', 'attemptId', 'datasetVersionId', 'sourceVideoFileId']) {
+    reset(); facts[key] = 'wrong'
+    await assert.rejects(surveyService.getReviewCandidate(mission, scope, work, 'detection-0'), /không thuộc/)
+  }
+})
+
+test('old session and cancellation fail before issuing another request', async () => {
+  reset(); epoch = 2
+  await assert.rejects(surveyService.getReviewDetectionPage(mission, scope, work, 0), /Phiên/)
+  assert.equal(calls.length, 0)
+  reset(); const controller = new AbortController(); controller.abort()
+  await assert.rejects(surveyService.getReviewDetectionPage(mission, scope, work, 0, controller.signal))
+  assert.equal(calls.length, 0)
+})

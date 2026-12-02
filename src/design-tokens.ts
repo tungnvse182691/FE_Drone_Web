@@ -4,20 +4,20 @@
  */
 
 export const colors = {
-  primary: '#C9A227', // Vàng đồng Hoàng Hải
-  primaryDark: '#6B5219',
-  brandGold: '#8C6D1F',
+  primary: '#C44D0A', // Warm Minimalism action
+  primaryDark: '#A83E08',
+  brandGold: '#F47C20',
   secondary: '#2D3748', // Slate / Navy
-  neutral: '#1A1D20', // Đen chữ chính
+  neutral: '#241D19', // Chữ chính
   surface: '#FFFFFF',
-  surfaceAlt: '#F8F9FA', // Nền trang web xám nhạt
+  surfaceAlt: '#FEFAF7', // Nền trang kem sáng
   onPrimary: '#FFFFFF',
-  onSurface: '#1A1D20',
-  border: '#E2E5E9',
-  success: '#2F9E44',
-  warning: '#F59E0B',
-  error: '#E5484D',
-  info: '#3B82F6',
+  onSurface: '#241D19',
+  border: '#EADFD7',
+  success: '#25663A',
+  warning: '#82510C',
+  error: '#9B292A',
+  info: '#325A83',
 } as const
 
 export const typography = {

@@ -16,10 +16,11 @@ import { useAlignmentSegmentsState } from './useAlignmentSegmentsState'
 import { useAlignmentImportState } from './useAlignmentImportState'
 import { sameCoordinateDraftContent, restoreCoordinateDraft, type CoordinateDraftSource } from './roadGuardDraftImportHelpers'
 import { previewCenterlineCoordinates } from './alignmentImportHelpers'
-import { planMainlinePavement } from './alignmentPavementHelpers'
+import { initialPavementStripWidth, planMainlinePavement } from './alignmentPavementHelpers'
 import { confirmedGeometryDisplay } from './confirmedGeometryDisplay'
 import { usePavementWorkflow } from './usePavementWorkflow'
 import { useAsBuiltMapEditing } from './useAsBuiltMapEditing'
+import { useSegmentSetWorkflow } from './useSegmentSetWorkflow'
 
 export function useAlignmentState() {
   const { user, authEpoch } = useAuthStore()
@@ -305,14 +306,39 @@ export function useAlignmentState() {
       setSlabThicknessCm(layout?.slabThicknessCentimeters ?? Number.NaN); setContractionSpacingM(layout?.contractionJointSpacingMeters ?? Number.NaN)
       setExpansionSpacingM(layout?.expansionJointSpacingMeters ?? Number.NaN); setExpansionGapMm(layout?.expansionJointGapMillimeters ?? Number.NaN)
     }, showToast, pavementEditRevision, pavementWidthRevision)
+  const initialStripWidth = !isSupervisor && selectedTargetType === 'MAINLINE' && !localWidthsDirty &&
+    pavementWorkflow.newLayoutReady && pavementGeometry?.metadataStatus === 'COMPLETE' &&
+    !!pavementGeometry.approvedBy && Number.isFinite(Date.parse(pavementGeometry.approvedAt || ''))
+    ? initialPavementStripWidth(pavementGeometry.widthProfile ?? [], pavementGeometry.lengthMeters) : null
+  useEffect(() => {
+    if (typeof initialStripWidth === 'number') {
+      setStripWidthMeters(current => Number.isNaN(current) ? initialStripWidth : current)
+    }
+  }, [initialStripWidth])
+
+  const isMainline = selectedTargetType === 'MAINLINE'
+  const currentBranch = useMemo(() => {
+    return branches.find((b) => b.id === selectedTargetType) || null
+  }, [branches, selectedTargetType])
+  const activeSplitDistance = isMainline ? segmentsState.splitDistance : currentBranch?.splitDistance ?? Number.NaN
+  const segmentWorkflow = useSegmentSetWorkflow(selectedProjectId, geometryRead.roadReference, geometryRead.versionReference,
+    geometryRead.geometry, isMainline, activeSplitDistance, segmentsState.setSplitDistance, showToast, pavementWorkflow.refreshPublication)
+  const segmentRows = isMainline && rightTab === 'SEGMENTS' ? segmentWorkflow.display : null
+  const selectedSegmentId = segmentsState.selectedSegmentId
+  const selectedServerRowMissing = !!segmentRows && selectedSegmentId !== 'ALL' && !segmentRows.some(segment => segment.id === selectedSegmentId)
+  useEffect(() => {
+    if (selectedServerRowMissing) segmentsState.setSelectedSegmentId('ALL')
+  }, [selectedServerRowMissing])
 
   // Hook 2: Map State & Interactions
   const mapState = useAlignmentMapState({
-    segments: pavementWorkflow.previewBase?.segments || segmentsState.segments,
+    segments: segmentRows || pavementWorkflow.previewBase?.segments || segmentsState.segments,
     savedPavement: pavementWorkflow.display?.preview,
-    currentCoords: pavementWorkflow.previewBase ? pavementWorkflow.display ? pavementWorkflow.previewBase.coordinates : pavementWorkflow.previewBase.previewCoordinates : currentCoords,
-    currentKmPoints: pavementWorkflow.previewBase ? pavementWorkflow.previewBase.kmPoints : currentKmPoints,
-    selectedSegmentId: pavementWorkflow.previewBase && !pavementWorkflow.previewBase.segments.some(segment => segment.id === segmentsState.selectedSegmentId) ? 'ALL' : selectedTargetType !== 'MAINLINE' && segmentsState.selectedSegmentId === 'ALL' ? selectedTargetType : segmentsState.selectedSegmentId,
+    currentCoords: !segmentRows && pavementWorkflow.previewBase ? pavementWorkflow.display ? pavementWorkflow.previewBase.coordinates : pavementWorkflow.previewBase.previewCoordinates : currentCoords,
+    currentKmPoints: !segmentRows && pavementWorkflow.previewBase ? pavementWorkflow.previewBase.kmPoints : currentKmPoints,
+    selectedSegmentId: selectedServerRowMissing ? 'ALL'
+      : !segmentRows && pavementWorkflow.previewBase && !pavementWorkflow.previewBase.segments.some(segment => segment.id === selectedSegmentId) ? 'ALL'
+      : !isMainline && selectedSegmentId === 'ALL' ? selectedTargetType : selectedSegmentId,
     setSelectedSegmentId: (id: string | null) => {
       if (id) {
         handleSelectSegmentFromMap(id)
@@ -434,7 +460,9 @@ export function useAlignmentState() {
       return (fileDraft.stationOriginMeters + offset) / 1000
     }) || []
     setCurrentCoords(filePreviewCoords); setCurrentKmPoints(filePreviewCoords.length ? kmPoints : [])
-    mapState.handleFitBounds(filePreviewCoords)
+    if (!segmentsState.selectedSegmentId || segmentsState.selectedSegmentId === 'ALL') {
+      mapState.handleFitBounds(filePreviewCoords)
+    }
   }, [filePreviewCoords, fileDraft, scopeKey])
 
   // Reset this hook before children can render the new draft with the previous draft's edits.
@@ -515,11 +543,6 @@ export function useAlignmentState() {
     }
   }, [urlProjectId])
 
-  const isMainline = selectedTargetType === 'MAINLINE'
-  const currentBranch = useMemo(() => {
-    return branches.find((b) => b.id === selectedTargetType) || null
-  }, [branches, selectedTargetType])
-
   // Danh sách phân đoạn đang kích hoạt (Tuyến chính hoặc Tuyến nhánh được chọn)
   const activeSegments = useMemo(() => {
     if (isMainline) return [...segmentsState.segments].sort((a, b) => segmentsState.splitSortOrder === 'desc' ? b.startKm - a.startKm : a.startKm - b.startKm)
@@ -531,12 +554,6 @@ export function useAlignmentState() {
     if (isMainline) return importedLengthKm
     return currentBranch?.lengthKm ?? Number.NaN
   }, [isMainline, importedLengthKm, currentBranch])
-
-  // Cự ly chia đoạn đang kích hoạt
-  const activeSplitDistance = useMemo(() => {
-    if (isMainline) return segmentsState.splitDistance
-    return currentBranch?.splitDistance ?? Number.NaN
-  }, [isMainline, segmentsState.splitDistance, currentBranch])
 
   // Cập nhật cự ly chia đoạn
   const handleSetSplitDistance = (dist: number) => {
@@ -686,6 +703,8 @@ export function useAlignmentState() {
   return {
     geometryRead,
     pavementWorkflow,
+    stripWidthHint: initialStripWidth === 'VARIED' && Number.isNaN(stripWidthMeters)
+      ? 'Phạm vi có nhiều bề rộng đường. Cấu hình dùng một bề rộng tấm chung nên cần PM nhập giá trị phù hợp cho toàn phạm vi.' : '',
     fileDraft,
     draftContentSaved,
     localDraftDirty, markLocalDraft, markWidthDraft,
@@ -735,6 +754,8 @@ export function useAlignmentState() {
     activeSegments: rightTab === 'SLABS' && pavementWorkflow.previewBase ? pavementWorkflow.previewBase.segments : activeSegments,
     activeLengthKm,
     activeSplitDistance,
+    segmentWorkflow,
+    segmentRows,
     handleSetSplitDistance,
     handleApplyAutoSplit,
     handleSplitSegmentSubmit,

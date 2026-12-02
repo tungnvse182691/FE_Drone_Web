@@ -1,0 +1,87 @@
+{
+  "measuredAt": "2026-12-01T20:46:20.861Z",
+  "fileId": "0448fd2b-9761-4a4e-833a-a4e907d9bd49",
+  "metadataStatus": 200,
+  "sizeBytes": 837890547,
+  "mediaType": "video/mp4",
+  "probe": {
+    "status": 206,
+    "headers": {
+      "content-type": "video/mp4",
+      "content-length": "1",
+      "content-range": "bytes 0-0/837890547",
+      "accept-ranges": "bytes",
+      "etag": "\"AAAAAAABgY0=\"",
+      "cache-control": "private, no-store"
+    },
+    "ttfbMs": 805.6999999955297,
+    "elapsedMs": 806.3999999985099,
+    "bytesRead": 1
+  },
+  "invalid": {
+    "status": 416,
+    "headers": {
+      "content-type": "application/problem+json; charset=utf-8",
+      "content-length": null,
+      "content-range": "bytes */837890547",
+      "accept-ranges": "bytes",
+      "etag": "\"AAAAAAABgY0=\"",
+      "cache-control": "private, no-store"
+    },
+    "ttfbMs": 2062.39999999851,
+    "elapsedMs": 2062.60000000149,
+    "bytesRead": 0
+  },
+  "atoms": [
+    {
+      "type": "ftyp",
+      "offset": 0,
+      "size": 28
+    },
+    {
+      "type": "wide",
+      "offset": 28,
+      "size": 8
+    },
+    {
+      "type": "mdat",
+      "offset": 36,
+      "size": 837846413
+    },
+    {
+      "type": "moov",
+      "offset": 837846449,
+      "size": 44098
+    }
+  ],
+  "trackMetadata": [
+    {
+      "type": "mdhd",
+      "timescale": 24000,
+      "duration": 4597593,
+      "durationSeconds": 191.566375
+    },
+    {
+      "type": "avc1",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "type": "stss",
+      "syncSampleCount": 154
+    },
+    {
+      "type": "mdhd",
+      "timescale": 24000,
+      "duration": 0,
+      "durationSeconds": 0
+    },
+    {
+      "type": "mdhd",
+      "timescale": 24000,
+      "duration": 4608000,
+      "durationSeconds": 192
+    }
+  ],
+  "fastStart": false
+}

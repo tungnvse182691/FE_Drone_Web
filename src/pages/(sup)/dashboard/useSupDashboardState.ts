@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
+import { useAuthStore } from '../../../store/authStore'
 import { supDashboardService, dashboardErrorText, type SupDashboardData } from '../../../api/services/supDashboardService'
 
 /** Dashboard Giám sát: chỉ dữ liệu BE (GET /projects, /projects/overviews, /reports/summary|timeline). Không có API danh mục rủi ro/bản đồ nên không dựng. */
 export function useSupDashboardState() {
+  const authEpoch = useAuthStore(state => state.authEpoch)
   const [dashboardData, setDashboardData] = useState<SupDashboardData | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -13,14 +15,16 @@ export function useSupDashboardState() {
 
   useEffect(() => {
     const controller = new AbortController()
+    const current = () => !controller.signal.aborted && useAuthStore.getState().authEpoch === authEpoch
     setIsLoading(true)
+    setDashboardData(null)
     setLoadError(null)
     supDashboardService
-      .load(controller.signal)
-      .then((d) => { if (controller.signal.aborted) return; setDashboardData(d); setIsLoading(false); setIsRefreshing(false) })
-      .catch((e) => { if (controller.signal.aborted) return; setLoadError(dashboardErrorText(e)); setIsLoading(false); setIsRefreshing(false) })
+      .load(controller.signal, data => { if (current()) setDashboardData(data) })
+      .then((d) => { if (!current()) return; setDashboardData(d); setIsLoading(false); setIsRefreshing(false) })
+      .catch((e) => { if (!current()) return; setLoadError(dashboardErrorText(e)); setIsLoading(false); setIsRefreshing(false) })
     return () => controller.abort()
-  }, [reloadKey])
+  }, [reloadKey, authEpoch])
 
   const showToast = (msg: string) => { setToastMessage(msg); setTimeout(() => setToastMessage(null), 3500) }
   const handleRefresh = () => { setIsRefreshing(true); setReloadKey((k) => k + 1) }

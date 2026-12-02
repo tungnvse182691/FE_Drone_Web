@@ -1,5 +1,4 @@
 import React from 'react'
-import { Icon } from '../../../components/ui/Icon'
 
 export interface DrawerFooterProps {
   handleClose?: () => void
@@ -7,11 +6,7 @@ export interface DrawerFooterProps {
 
 export const DrawerFooter: React.FC<DrawerFooterProps> = ({ handleClose }) => {
   return (
-    <div className="p-4 px-6 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between shrink-0">
-      <div className="text-xs text-slate-500 flex items-center gap-1.5">
-        <Icon name="verified_user" size={16} className="text-brand-gold" />
-        <span>Hồ sơ thẩm định chất lượng hạ tầng đường bộ - Hoàng Hải.</span>
-      </div>
+    <div className="p-4 px-6 border-t border-slate-100 bg-slate-50/80 flex items-center justify-end shrink-0">
       <button
         type="button"
         onClick={handleClose}

@@ -11,8 +11,11 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
   const scopeRef=useRef({project:selectedProjectId,epoch});scopeRef.current={project:selectedProjectId,epoch}
   const activeScope=(project:string,version:number)=>scopeRef.current.project===project && scopeRef.current.epoch===version
   const [currentPolicy,setCurrentPolicy]=useState<PolicyThresholdConfig|null>(null),[policies,setPolicies]=useState<RepairPolicyView[]>([])
+  const [policyRead, setPolicyRead] = useState({ project: '', epoch: -1, complete: false })
   const [policyHistory,setPolicyHistory]=useState<PolicyHistoryItem[]>([]),[auditLogs,setAuditLogs]=useState<AuditLogItem[]>([])
   const [roadCoverage,setRoadCoverage]=useState<RoadCoverageFact|null>(null)
+  const [historyScope, setHistoryScope] = useState({project:'', epoch:-1})
+  const historyIsCurrent = historyScope.project === selectedProjectId && historyScope.epoch === epoch
   const [isRoadCoverageModalOpen,setIsRoadCoverageModalOpen]=useState(false),[isPolicyModalOpen,setIsPolicyModalOpen]=useState(false),[isAuditModalOpen,setIsAuditModalOpen]=useState(false)
   const [formVersionName,setFormVersionName]=useState(''),[formMaxArea,setFormMaxArea]=useState(''),[formMaxDepth,setFormMaxDepth]=useState(''),[formPolicyNote,setFormPolicyNote]=useState(''),[formType,setFormType]=useState('')
   const [ruleSelection,setRuleSelection]=useState<PolicyRuleSelection>({area:false,depth:false,depthUnit:'mm',stopConditions:[]})
@@ -27,6 +30,8 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
   const adopt=(row:RepairPolicyView)=>{const f=fromRow(row),m=row.state==='DRAFT'?'draft':'view';hydrate(f);setRecord(row);setMode(m);setBase(JSON.stringify(f));storeEditor(m,row,f,JSON.stringify(f))}
   const pending=selectedProjectId ? fastTrackPending(selectedProjectId,'policy-create') || (record?.state==='DRAFT' ? fastTrackPending(selectedProjectId,`policy-update:${record.id}`) || fastTrackPending(selectedProjectId,`policy-publish:${record.id}`) : null) : null
   useEffect(()=>{
+    setHistoryScope({project:'',epoch:-1})
+    setIsAuditModalOpen(false)
     if(!selectedProjectId)return
     skipPersist.current=true
     const saved=JSON.parse(localStorage.getItem(fastTrackStorage(selectedProjectId,'policy-editor')) || 'null')
@@ -41,18 +46,21 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
   const loadPolicyData=useCallback(async(preferred?:string)=>{
     if(!activeScope(selectedProjectId,epoch))return
     const gen=++generation.current
+    setPolicyRead({project:selectedProjectId,epoch,complete:false})
     if(!selectedProjectId){setPolicies([]);setCurrentPolicy(null);setRoadCoverage(null);return}
     let policyReadWarning=''
     const [pol,cov]=await Promise.allSettled([fastTrackService.getPolicies(selectedProjectId,message=>{policyReadWarning=message}),fastTrackService.getRoadCoverage(selectedProjectId)])
-    if(generation.current!==gen)return
+    if(generation.current!==gen || !activeScope(selectedProjectId,epoch))return
     if(pol.status==='fulfilled'){
+      setPolicyRead({project:selectedProjectId,epoch,complete:!policyReadWarning})
       const rows=pol.value,chosen=preferred || localStorage.getItem(fastTrackStorage(selectedProjectId,'policy-view')),view=rows.find(r=>r.id===chosen || r.draftId===chosen) || rows[0]
       setPolicies(rows);setCurrentPolicy(view ? fastTrackService.policyView(view):null)
       if(view)localStorage.setItem(fastTrackStorage(selectedProjectId,'policy-view'),view.id)
       setPolicyHistory(rows.map(r=>({id:r.id,draftId:r.draftId,revision:r.revision,version:r.checklistVersion,status:fastTrackService.policyView(r).status,activatedBy:r.actorId,activatedAt:r.at,route:r.reason,rules:r.measurements})))
       setPolicyError(policyReadWarning || (role==='SUPERVISOR'?'Chính sách và số liệu khiếm khuyết gốc hiện chỉ PM đọc được. Giám sát xem hạng mục sửa chữa và xác nhận độ phủ tại đây.':!rows.length?'Chưa có tham chiếu chính sách đã đọc; không suy thành chưa có policy trong hệ thống.':''))
-    }else{setPolicies([]);setCurrentPolicy(null);setPolicyError(exportError(pol.reason))}
-    if(cov.status==='fulfilled'){setRoadCoverage(cov.value);setCoverageError(null);setAuditLogs((cov.value.history||[]).map(h=>({title:'Xác nhận độ phủ đã lưu',time:h.confirmedAtUtc,user:h.actorId,hash:h.id,note:`${h.provenance} · ${h.reason}`})))}else{setRoadCoverage(null);setCoverageError(exportError(cov.reason))}
+    }else{setPolicies([]);setCurrentPolicy(null);setPolicyHistory([]);setPolicyError(exportError(pol.reason))}
+    if(cov.status==='fulfilled'){setRoadCoverage(cov.value);setCoverageError(null);setAuditLogs((cov.value.history||[]).filter(h=>h.projectId===selectedProjectId).map(h=>({title:'Xác nhận độ phủ đã lưu',time:h.confirmedAtUtc,user:h.actorId,actorDisplay:h.actorDisplay,actorDisplaySemantics:h.actorDisplaySemantics,actorUnavailableReason:h.actorUnavailableReason,hash:h.id,note:h.reason,provenance:h.provenance})))}else{setRoadCoverage(null);setAuditLogs([]);setCoverageError(exportError(cov.reason))}
+    setHistoryScope({project:selectedProjectId,epoch})
   },[selectedProjectId,epoch,role])
   useEffect(()=>{void loadPolicyData();const refresh=()=>void loadPolicyData();window.addEventListener('fasttrack-refresh',refresh);return()=>{generation.current++;window.removeEventListener('fasttrack-refresh',refresh)}},[loadPolicyData])
   const readPolicy=async(row:RepairPolicyView,discard=false)=>{
@@ -76,7 +84,7 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
         const row=create?.receipt ? await fastTrackService.createPolicyDraft(p,create.body as RepairPolicyDefinitionInput) : update?.receipt && record ? await fastTrackService.updatePolicyDraft(p,record.id,update.body as RepairPolicyDefinitionInput,record.version) : record ? await fastTrackService.publishPolicy(p,record.id,(pending.body as {reason:string}).reason) : null
         if(!row)throw new Error('Receipt chưa gắn được với hồ sơ; giữ nguyên journal.')
         if(!activeScope(p,actionEpoch))return
-        adopt(row);localStorage.removeItem(fastTrackStorage(p,'policy-create'));localStorage.removeItem(fastTrackStorage(p,'policy-pipeline'));if(update?.receipt && record)localStorage.removeItem(fastTrackStorage(p,`policy-update:${record.id}`));await loadPolicyData(row.id);showToast('Đã GET đối chiếu receipt. Chưa gửi thao tác tiếp theo.');return
+        adopt(row);localStorage.removeItem(fastTrackStorage(p,'policy-create'));localStorage.removeItem(fastTrackStorage(p,'policy-pipeline'));if(update?.receipt && record)localStorage.removeItem(fastTrackStorage(p,`policy-update:${record.id}`));await loadPolicyData(row.id);showToast('Đã đối chiếu chính sách.');return
       }
       const area=fastTrackService.policyBound(formMaxArea),depth=fastTrackService.policyBound(formMaxDepth)
       if(!formType || !formVersionName.trim() || formVersionName.length>200 || !formPolicyNote.trim() || formPolicyNote.length>2000 || (!ruleSelection.area && !ruleSelection.depth) || ruleSelection.area && area===null || ruleSelection.depth && depth===null)throw new Error('Chọn loại hư hỏng, quy tắc và nhập đủ checklist, ngưỡng, căn cứ hợp lệ.')
@@ -96,7 +104,7 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
       if(row.state==='PUBLISHED' && row.revision==null && row.publishedRevisionId)row=await fastTrackService.getPolicyRevision(p,row.publishedRevisionId)
       if(!activeScope(p,actionEpoch))return
       adopt(row);localStorage.removeItem(fastTrackStorage(p,'policy-pipeline'));if(old)localStorage.removeItem(fastTrackStorage(p,`policy-update:${old.id}`))
-      await loadPolicyData(row.id);showToast(`Đã GET đối chiếu ${row.checklistVersion}: ${row.state==='DRAFT'?'Dự thảo':row.state==='REVOKED'?'Đã thu hồi':'Đã xuất bản'}.`)
+      await loadPolicyData(row.id);showToast(`Chính sách: ${row.state==='DRAFT'?'Đã lưu dự thảo':row.state==='REVOKED'?'Đã thu hồi':'Đã xuất bản'}.`)
       // Công bố xong và đã đọc lại bản đã xuất bản → tự đóng bảng nhập.
       if(shouldPublish && row.state==='PUBLISHED')setIsPolicyModalOpen(false)
     }catch(e){setPolicyError(exportError(e))}finally{busy.current=false;setPolicyBusy(false)}
@@ -105,16 +113,17 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
     if(busy.current)return false
     busy.current=true;setPolicyBusy(true)
     const p=selectedProjectId,version=epoch
-    try{const result=await fastTrackService.revokePolicy(p,row.id,reason);if(!activeScope(p,version))return false;adopt(result);await loadPolicyData(result.id);showToast('Đã GET đối chiếu thu hồi. Không đổi policy ghim trong nhiệm vụ cũ.');return true}catch(e){setPolicyError(exportError(e));return false}finally{busy.current=false;setPolicyBusy(false)}
+    try{const result=await fastTrackService.revokePolicy(p,row.id,reason);if(!activeScope(p,version))return false;adopt(result);await loadPolicyData(result.id);showToast('Đã xác nhận thu hồi chính sách.');return true}catch(e){setPolicyError(exportError(e));return false}finally{busy.current=false;setPolicyBusy(false)}
   }
   const handleReadHistory=(id:string)=>{const row=policies.find(r=>r.id===id);if(row){setIsPolicyModalOpen(true);void readPolicy(row)}}
   const handleActivateDraft=async(item:PolicyHistoryItem)=>{if(item.id)handleReadHistory(item.id)}
   const selectCoverageScope=(id:string)=>{localStorage.setItem(fastTrackStorage(selectedProjectId,'coverage-scope'),id);setRoadCoverage(current=>current?.readFact && current.etag ? coverageScopeView(current.readFact,current.etag,id,current.coverageReadAt):current)}
   const handleConfirmRoadCoverage=async(input:RoadCoverageInputDto)=>{
     if(busy.current)return;busy.current=true;setIsSubmittingCoverage(true);setCoverageError(null)
-    try{if(!roadCoverage?.etag)throw new Error('Đọc lại phiên bản độ phủ.');await fastTrackService.confirmRoadCoverage(selectedProjectId,input,roadCoverage.etag);if(!activeScope(selectedProjectId,epoch))return;localStorage.setItem(fastTrackStorage(selectedProjectId,'coverage-scope'),input.scopeObligationId);await loadPolicyData();setIsRoadCoverageModalOpen(false);showToast('Đã GET đối chiếu xác nhận. Đọc hiệu lực theo đúng phạm vi.')}catch(e){setCoverageError(exportError(e))}finally{busy.current=false;setIsSubmittingCoverage(false)}
+    try{if(!roadCoverage?.etag)throw new Error('Đọc lại phiên bản độ phủ.');await fastTrackService.confirmRoadCoverage(selectedProjectId,input,roadCoverage.etag);if(!activeScope(selectedProjectId,epoch))return;localStorage.setItem(fastTrackStorage(selectedProjectId,'coverage-scope'),input.scopeObligationId);await loadPolicyData();setIsRoadCoverageModalOpen(false);showToast('Đã đối chiếu xác nhận độ phủ.')}catch(e){setCoverageError(exportError(e))}finally{busy.current=false;setIsSubmittingCoverage(false)}
   }
   const policyEditor={mode,record,dirty,busy:policyBusy,pending:!!pending,hasReceipt:!!pending?.receipt,formType,setFormType,read:readPolicy,newPolicy,revoke:revokePolicy,pendingRead,pendingNew,cancelRead:()=>{setPendingRead(null);setPendingNew(false)}}
-  return {selectCoverageScope,policyEditor,handleReadHistory,ruleSelection,setRuleSelection,currentPolicy,policyHistory,auditLogs,roadCoverage,isRoadCoverageModalOpen,setIsRoadCoverageModalOpen,handleConfirmRoadCoverage,coverageError,policyError,isSubmittingCoverage,formVersionName,setFormVersionName,formMaxArea,setFormMaxArea,formMaxDepth,setFormMaxDepth,formPolicyNote,setFormPolicyNote,isPolicyModalOpen,setIsPolicyModalOpen,isAuditModalOpen,setIsAuditModalOpen,handleApplyPolicy,handleActivateDraft,loadPolicyData}
+  const dispatchPolicies = policyRead.project === selectedProjectId && policyRead.epoch === epoch && policyRead.complete ? policies : null
+  return {selectCoverageScope,policyEditor,handleReadHistory,ruleSelection,setRuleSelection,currentPolicy:historyIsCurrent?currentPolicy:null,policyHistory:historyIsCurrent?policyHistory:[],auditLogs:historyIsCurrent?auditLogs:[],roadCoverage:historyIsCurrent?roadCoverage:null,isRoadCoverageModalOpen,setIsRoadCoverageModalOpen,handleConfirmRoadCoverage,coverageError,policyError,isSubmittingCoverage,formVersionName,setFormVersionName,formMaxArea,setFormMaxArea,formMaxDepth,setFormMaxDepth,formPolicyNote,setFormPolicyNote,isPolicyModalOpen,setIsPolicyModalOpen,isAuditModalOpen:historyIsCurrent&&isAuditModalOpen,setIsAuditModalOpen,handleApplyPolicy,handleActivateDraft,loadPolicyData,dispatchPolicies}
 }
 export type FastTrackPolicyEditor=ReturnType<typeof useFastTrackPolicy>['policyEditor']

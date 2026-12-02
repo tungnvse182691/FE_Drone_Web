@@ -3,8 +3,6 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
-import {readProjectPublishedSegments} from '../../api/services/projectPublishedSegments'
-import { alignmentService } from '../../api/services/alignmentService'
 import { geometrySubmissionService, type GeometrySubmission } from '../../api/services/geometrySubmissionService'
 import { Icon } from '../../components/ui/Icon'
 import { HubProject } from './projects/types'
@@ -13,9 +11,7 @@ import { PrimaryProjectManagerReadDto } from '../../api/services/personnelServic
 import { ProjectOverviewHeader } from './project-overview/ProjectOverviewHeader'
 import { ProjectHighlightsGrid } from './project-overview/ProjectHighlightsGrid'
 import { ProjectTimelineStepper } from './project-overview/ProjectTimelineStepper'
-import { ProjectSegmentsTable } from './project-overview/ProjectSegmentsTable'
 import { ProjectPersonnelCard } from './project-overview/ProjectPersonnelCard'
-import { ProjectCrsProfileCard } from './project-overview/ProjectCrsProfileCard'
 import { CloseProjectModal } from './projects/CloseProjectModal'
 import { ProjectRenewScopeCard } from './project-overview/ProjectRenewScopeCard'
 import { ProjectConstructionCard } from './project-overview/ProjectConstructionCard'
@@ -49,8 +45,6 @@ export const ProjectOverview: React.FC = () => {
 
   const [project, setProject] = useState<HubProject | null>(null)
   const [isLoading, setIsLoading] = useState<boolean>(true)
-  const [segments, setSegments] = useState<Segment[]>([])
-  const [segmentError,setSegmentError]=useState('')
   const [members, setMembers] = useState<ProjectMember[]>([])
   const [projectError, setProjectError] = useState<string | null>(null)
   const [memberError, setMemberError] = useState<string | null>(null)
@@ -61,8 +55,6 @@ export const ProjectOverview: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [isCloseModalOpen, setIsCloseModalOpen] = useState(false)
 
-  // Chi tiết phân định Tuyến chính & Tuyến phụ
-  const [activeAlignmentTab, setActiveAlignmentTab] = useState<'MAINLINE' | 'BRANCHES'>('MAINLINE')
   const [alignmentDetail, setAlignmentDetail] = useState<{
     mainlineLengthKm: number
     branchesLengthKm: number
@@ -93,7 +85,30 @@ export const ProjectOverview: React.FC = () => {
     }
   }
 
-  // Fetch Project Data bất đồng bộ qua Mock API
+  const loadMembers = useCallback(async (id: string, current: () => boolean) => {
+    const [memberResult, primaryResult] = await Promise.allSettled([
+      projectService.fetchProjectMembers(id, includeHistory),
+      personnelService.getPrimaryProjectManager(id),
+    ])
+    if (!current()) return false
+    setMemberError(memberResult.status === 'rejected' ? 'Chưa tải được thành viên dự án. Vui lòng thử lại.' : null)
+    setPrimaryError(primaryResult.status === 'rejected' ? 'Chưa tải được phân công PM chính. Vui lòng thử lại.' : null)
+    if (primaryResult.status === 'fulfilled') setPrimaryPm(primaryResult.value)
+    if (memberResult.status === 'fulfilled') setMembers(memberResult.value.map((m: any) => ({
+      id: m.membershipId, user_id:m.userId, name: m.displayName || 'Chưa cập nhật tên', role_code: m.role,
+      role_title: m.role === 'PM' ? 'Chỉ huy trưởng dự án' : m.role === 'OPERATOR' ? 'Phi công Drone' : m.role === 'CREW' ? 'Đội thi công' : m.role || 'Chưa cập nhật vai trò',
+      role_badge: primaryResult.status === 'fulfilled' && primaryResult.value?.userId === m.userId ? 'PM CHÍNH' : m.role || 'Chưa cập nhật',
+      avatar: '', authority: '', contact: '', unit: '',
+      valid_from: m.validFrom, valid_to: m.validTo, membership_status: m.status
+    })))
+    return memberResult.status === 'fulfilled'
+  }, [includeHistory])
+
+  const refreshMembers = () => {
+    const request = requestId.current
+    return loadMembers(projectId, () => request === requestId.current && useAuthStore.getState().authEpoch === authEpoch)
+  }
+
   const loadProjectData = useCallback(async () => {
     const request = ++requestId.current
     const current = () => request === requestId.current && useAuthStore.getState().authEpoch === authEpoch
@@ -112,28 +127,7 @@ export const ProjectOverview: React.FC = () => {
           branchesCount: facts?.branchesCount ?? Number.NaN,
           branches: facts?.routes.filter(route => route.routeKind === 'BRANCH').map(route => ({id: route.routeVersionId, name: route.name, lengthKm: route.lengthMeters / 1000})) || []
         })
-        // Width intervals and local edits are not persisted segment sets.
-        setSegments([]);setSegmentError('')
-        if(facts?.geometryError)setSegmentError(facts.geometryError)
-        else try{const rows=await readProjectPublishedSegments(data.id,facts?.routes||[]);if(current())setSegments(rows)}catch{if(current())setSegmentError('Không tải được phân đoạn đã công bố. Vui lòng tải lại.')}
-        if(!current())return
-
-        // Directory, effective members and primary designation are separate read models.
-        const [memberResult, primaryResult] = await Promise.allSettled([
-          projectService.fetchProjectMembers(data.id, includeHistory),
-          personnelService.getPrimaryProjectManager(data.id)
-        ])
-        if (!current()) return
-        setMemberError(memberResult.status === 'rejected' ? 'Chưa tải được thành viên dự án. Vui lòng thử lại.' : null)
-        setPrimaryError(primaryResult.status === 'rejected' ? 'Chưa tải được phân công PM chính. Vui lòng thử lại.' : null)
-        if (primaryResult.status === 'fulfilled') setPrimaryPm(primaryResult.value)
-        if (memberResult.status === 'fulfilled') setMembers(memberResult.value.map((m: any) => ({
-          id: m.membershipId, user_id:m.userId, name: m.displayName || 'Chưa cập nhật tên', role_code: m.role,
-          role_title: m.role === 'PM' ? 'Chỉ huy trưởng dự án' : m.role === 'OPERATOR' ? 'Phi công Drone' : m.role === 'CREW' ? 'Đội thi công' : m.role || 'Chưa cập nhật vai trò',
-          role_badge: primaryResult.status==='fulfilled'&&primaryResult.value?.userId===m.userId ? 'PM CHÍNH' : m.role || 'Chưa cập nhật',
-          avatar: '', authority: '', contact: '', unit: '',
-          valid_from: m.validFrom, valid_to: m.validTo, membership_status: m.status
-        })))
+        await loadMembers(data.id, current)
       } else {
         // Fallback an toàn nếu không tìm thấy ID
         setProject(null)
@@ -144,7 +138,7 @@ export const ProjectOverview: React.FC = () => {
     } finally {
       if (current()) setIsLoading(false)
     }
-  }, [projectId, authEpoch, includeHistory])
+  }, [projectId, authEpoch, loadMembers])
 
   useEffect(() => {
     setProject(null)
@@ -158,7 +152,7 @@ export const ProjectOverview: React.FC = () => {
   }, [loadProjectData])
 
   if (projectError && !project) return <div role="alert" className="p-6 border rounded-xl text-sm text-rose-700">{projectError}<button type="button" className="ml-3 underline" onClick={() => { void loadProjectData() }}>Thử lại</button></div>
-  if (isLoading || !project) {
+  if (isLoading || !project || project.id !== projectId) {
     return (
       <div className="p-16 text-center bg-white rounded-[20px] border-[1.5px] border-[#E2E5E9] text-slate-500 text-xs flex flex-col items-center justify-center gap-2 shadow-2xs">
         <Icon name="sync" size={24} className="animate-spin text-[#C9A227]" />
@@ -168,7 +162,7 @@ export const ProjectOverview: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 font-body">
+    <div className="space-y-4 font-body">
       {projectError && <div role="alert" className="text-sm text-rose-700">{projectError}<button type="button" onClick={() => { void loadProjectData() }}>Thử lại</button></div>}
       {project.stats_error && <div role="alert" className="text-sm text-rose-700">
         Một phần thông tin nhân sự hoặc thống kê chưa tải được. Các số liệu đã tải vẫn được giữ.
@@ -210,45 +204,10 @@ export const ProjectOverview: React.FC = () => {
         branchesCount={alignmentDetail.branchesCount}
       />
 
-      {/* 3. MAIN TWO-COLUMN SPLIT (8 cols Left | 4 cols Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN: 8 COLS */}
-        <div className="lg:col-span-8 space-y-6">
-          <ProjectTimelineStepper
-            geometryStatus={project.geometry_read_error ? null : project.server_facts?.geometryState === 'CONFIRMED' ? 'CONFIRMED' : submission.data?.status === 'CONFIRMED' ? null : submission.data?.status ?? null}
-            project={project}
-            basePath={basePath}
-            isSupervisor={isSupervisor}
-            onNavigate={navigate}
-          />
-
-          {project.id === projectId && (user?.role === RoleCode.SUPERVISOR || user?.role === RoleCode.PROJECT_MANAGER) && (
-            <ProjectConstructionCard key={`${authEpoch}:${user.id}:${project.id}`} projectId={project.id} actorId={user.id} isSupervisor={isSupervisor} />
-          )}
-          {isSupervisor && <ProjectRenewScopeCard projectId={project.id} />}
-          {isSupervisor && <ProjectLocalityCard projectId={project.id} onSaved={() => { void loadProjectData() }} />}
-
-          <ProjectSegmentsTable
-            serverReadOnly={project.server_data_loaded}
-            hasRoutes={!!project.server_facts?.routes.length}
-            readError={segmentError}
-            canSetup={!isSupervisor && project.status!=='CLOSED'}
-            projectId={project.id}
-            segments={segments}
-            branches={alignmentDetail.branches}
-            mainlineLengthKm={alignmentDetail.mainlineLengthKm}
-            branchesLengthKm={alignmentDetail.branchesLengthKm}
-            basePath={basePath}
-            onNavigate={navigate}
-            onViewSegment={(code) => {const row=segments.find(s=>s.code===code);if(row)navigate(`${basePath}/projects/${project.id}/alignment?roadSectionId=${row.roadSectionId}&routeVersionId=${row.routeVersionId}&segmentSetId=${row.segmentSetId}`)}}
-            activeTab={activeAlignmentTab}
-            onTabChange={setActiveAlignmentTab}
-          />
-        </div>
-
-        {/* RIGHT COLUMN: 4 COLS */}
-        <div className="lg:col-span-4 space-y-6">
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div className="min-w-0 space-y-4">
           <ProjectPersonnelCard
+            key={submissionScope}
             members={members}
             project={project}
             memberError={memberError}
@@ -256,12 +215,26 @@ export const ProjectOverview: React.FC = () => {
             primaryPm={primaryPm}
             includeHistory={includeHistory}
             onChangeHistory={setIncludeHistory}
-            onReloadMembers={loadProjectData}
+            onReloadMembers={refreshMembers}
             showToast={showToast}
           />
-
-          <ProjectCrsProfileCard key={projectId} projectId={projectId} />
-          <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
+          <aside aria-label="Tài liệu, bàn giao và bảo hành" className="min-w-0">
+            <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
+          </aside>
+          {isSupervisor && <ProjectRenewScopeCard projectId={project.id} />}
+        </div>
+        <div className="min-w-0 space-y-4">
+          <ProjectTimelineStepper
+            geometryStatus={project.geometry_read_error ? null : project.server_facts?.geometryState === 'CONFIRMED' ? 'CONFIRMED' : submission.data?.status === 'CONFIRMED' ? null : submission.data?.status ?? null}
+            project={project}
+            basePath={basePath}
+            isSupervisor={isSupervisor}
+            onNavigate={navigate}
+          />
+          {(user?.role === RoleCode.SUPERVISOR || user?.role === RoleCode.PROJECT_MANAGER) && (
+            <ProjectConstructionCard key={`${authEpoch}:${user.id}:${project.id}`} projectId={project.id} actorId={user.id} isSupervisor={isSupervisor} />
+          )}
+          {isSupervisor && <ProjectLocalityCard projectId={project.id} onSaved={() => { void loadProjectData() }} />}
         </div>
       </div>
 

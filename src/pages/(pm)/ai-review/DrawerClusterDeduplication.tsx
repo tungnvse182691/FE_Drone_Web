@@ -1,3 +1,4 @@
+import { drawerName } from "./drawerPresentation"
 import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
@@ -44,7 +45,7 @@ export const DrawerClusterDeduplication: React.FC<DrawerClusterDeduplicationProp
       </div>
 
       <div className="space-y-1.5">
-        {selectedCase.cluster_duplicates.map((dup) => (
+        {selectedCase.cluster_duplicates.map((dup, index) => (
           <div
             key={dup.code}
             className={`flex items-start gap-2.5 p-2 rounded-lg bg-white border border-amber-200/60 ${
@@ -64,13 +65,13 @@ export const DrawerClusterDeduplication: React.FC<DrawerClusterDeduplicationProp
             )}
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-brand-dark">{dup.code}</span>
+                <span className="font-mono text-xs font-bold text-brand-dark">Phản ánh {index + 1}</span>
                 <span className="text-[10px] text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full font-semibold">
                   Cách: {dup.distance_m}m
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                {dup.source} • {dup.reporter}
+                {dup.source} • {drawerName(dup.reporter)}
               </p>
             </div>
           </div>

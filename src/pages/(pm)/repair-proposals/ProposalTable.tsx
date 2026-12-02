@@ -139,12 +139,8 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="bg-[#F8F9FA] border-b border-[#EDEFF2] text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
-              <th className="py-3 px-3 whitespace-nowrap sticky left-0 bg-[#F8F9FA] z-20 w-[88px] min-w-[88px] shadow-[1px_0_0_#EDEFF2]">
-                Mã gói
-              </th>
               <th className="py-3 px-3 min-w-[180px]">Tên gói công việc &amp; Phạm vi lý trình</th>
               <th className="py-3 px-3 whitespace-nowrap w-[100px] min-w-[100px]">Hạng mục lỗi</th>
-              <th className="py-3 px-3 whitespace-nowrap w-[125px] min-w-[125px]">Khối lượng dự kiến</th>
               <th className="py-3 px-3 whitespace-nowrap w-[105px] min-w-[105px]">Thời gian thi công</th>
               <th className="py-3 px-3 whitespace-nowrap w-[125px] min-w-[125px]">Người lập / Ngày trình</th>
               <th className="py-3 px-3 whitespace-nowrap w-[105px] min-w-[105px]">Trạng thái</th>
@@ -157,7 +153,7 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
           <tbody className="divide-y divide-slate-100">
             {paginatedPackages.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-8 text-center text-slate-400">
+                <td colSpan={7} className="py-8 text-center text-slate-400">
                   Không tìm thấy gói đề xuất kỹ thuật nào phù hợp với bộ lọc.
                 </td>
               </tr>
@@ -251,14 +247,16 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
             }`}
           >
             <div className="px-3 py-1 mb-1 border-b border-slate-100 flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider font-mono">
-                {activeMenu.pkg.code}
+              <span className="text-[11px] font-bold text-slate-500 truncate">
+                {activeMenu.pkg.title}
               </span>
             </div>
             <button
+              disabled={!activeMenu.pkg.code}
+              title={!activeMenu.pkg.code ? 'Máy chủ chưa cung cấp mã gói' : undefined}
               onClick={() => {
                 navigator.clipboard.writeText(activeMenu.pkg.code)
-                showToast(`Đã sao chép mã gói [${activeMenu.pkg.code}]!`)
+                showToast('Đã sao chép mã gói.')
                 setActiveMenu(null)
               }}
               className="w-full px-3 py-1.5 text-slate-700 hover:bg-slate-50 flex items-center gap-2 font-normal transition cursor-pointer"

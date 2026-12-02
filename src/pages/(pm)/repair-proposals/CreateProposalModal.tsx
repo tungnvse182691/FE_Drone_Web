@@ -71,9 +71,6 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-brand-dark">Khởi tạo gói đề xuất sửa chữa kỹ thuật mới</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Lập nghĩa vụ và phương án kỹ thuật từ khiếm khuyết trong đúng dự án; không tự cấp quyền thi công.
-              </p>
             </div>
           </div>
           <button
@@ -88,7 +85,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
         <div className={picked ? 'flex flex-1 min-h-0' : 'contents'}>
         <div className={`p-6 overflow-y-auto space-y-5 text-xs ${picked ? 'flex-1 min-w-0' : ''}`}>
           {createApi?.error&&<p role="alert" className="text-rose-700">{createApi.error}</p>}
-          {createApi?.onResumeOriginal&&<button type="button" onClick={createApi.onResumeOriginal} className="rg-btn text-[#8C6D1F]">Mở biểu mẫu Fast Track đang giữ lệnh để đối chiếu</button>}
+          {createApi?.onResumeOriginal&&<button type="button" onClick={createApi.onResumeOriginal} className="rg-btn text-[#8C6D1F]">Mở biểu mẫu xử lý nhanh đang giữ lệnh để đối chiếu</button>}
           <fieldset disabled={createApi?.busy||createApi?.locked} className="space-y-5">
           {/* Tên gói */}
           <div className="space-y-1.5">
@@ -101,7 +98,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
               maxLength={2000}
               aria-label="Căn cứ đề xuất gói"
               onChange={(e) => setFormPackageName(e.target.value)}
-              placeholder="Ví dụ: Xử lý ổ gà và trám nứt mặt đường đoạn Km 1028 - Km 1033..."
+              placeholder="Nhập căn cứ đề xuất"
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-gold"
             />
           </div>
@@ -151,7 +148,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
             </div>
           </div>
 
-          {createApi ? <div className="space-y-3"><label className="block font-semibold">Luồng đề xuất<select aria-label="Luồng đề xuất sửa chữa" value={createApi.fields.mode} onChange={e=>createApi.onChange('mode',e.target.value)} className="block w-full p-2 border rounded-xl bg-slate-50"><option value="NORMAL">Normal — Giám sát duyệt phương án</option><option value="FAST_TRACK">Fast Track — PM giao việc có điều kiện</option></select></label><p className="text-slate-500">Mỗi package gắn một khiếm khuyết. Nhập phạm vi theo căn cứ thực tế, không suy số đo từ ảnh hoặc toàn tuyến. Giao Crew và deadline ở bước giao việc.</p><div className="grid grid-cols-2 gap-3">{(['fromMeters','toMeters','offsetFromMeters','offsetToMeters'] as const).map((key,i)=><label key={key}>{['Từ lý trình (m)','Đến lý trình (m)','Độ lệch từ (m)','Độ lệch đến (m)'][i]}<input type="number" step="any" aria-label={['Từ lý trình đề xuất','Đến lý trình đề xuất','Độ lệch từ đề xuất','Độ lệch đến đề xuất'][i]} value={createApi.fields[key]} onChange={e=>createApi.onChange(key,e.target.value)} className="block w-full p-2 border rounded-xl bg-slate-50"/></label>)}</div><label className="block">Phiên bản checklist phương án<input aria-label="Checklist phương án đề xuất" maxLength={200} value={createApi.fields.checklistVersion} onChange={e=>createApi.onChange('checklistVersion',e.target.value)} className="block w-full p-2 border rounded-xl bg-slate-50"/></label></div> : <>          {/* Tổ đội thi công & Thời gian dự kiến */}
+          {createApi ? <div className="space-y-3"><label className="block font-semibold">Luồng đề xuất<select aria-label="Luồng đề xuất sửa chữa" value={createApi.fields.mode} onChange={e=>createApi.onChange('mode',e.target.value)} className="block w-full p-2 border rounded-xl bg-slate-50"><option value="NORMAL">Thông thường — Giám sát duyệt</option><option value="FAST_TRACK">Xử lý nhanh — Giao việc có điều kiện</option></select></label><div className="grid grid-cols-2 gap-3">{(['fromMeters','toMeters','offsetFromMeters','offsetToMeters'] as const).map((key,i)=><label key={key}>{['Từ lý trình (m)','Đến lý trình (m)','Độ lệch từ (m)','Độ lệch đến (m)'][i]}<input type="number" step="any" aria-label={['Từ lý trình đề xuất','Đến lý trình đề xuất','Độ lệch từ đề xuất','Độ lệch đến đề xuất'][i]} value={createApi.fields[key]} onChange={e=>createApi.onChange(key,e.target.value)} className="block w-full p-2 border rounded-xl bg-slate-50"/></label>)}</div><label className="block">Phiên bản danh sách kiểm tra<input aria-label="Phiên bản danh sách kiểm tra" maxLength={200} value={createApi.fields.checklistVersion} onChange={e=>createApi.onChange('checklistVersion',e.target.value)} className="block w-full p-2 border rounded-xl bg-slate-50"/></label></div> : <>          {/* Tổ đội thi công & Thời gian dự kiến */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="block font-bold text-slate-700 uppercase text-[11px]">
@@ -201,6 +198,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
             unassignedDefects={unassignedDefects}
             handleToggleDefect={handleToggleDefect}
             modalCalculations={modalCalculations}
+            projectId={formRouteId}
           />
 
           {/* Phương án kỹ thuật sửa chữa tổng quát */}
@@ -211,11 +209,10 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                 <span>Phương án kỹ thuật sửa chữa <span className="text-rose-500">*</span></span>
               </label>
               <span className="text-[10px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 font-medium">
-                {createApi?.fields.mode==='FAST_TRACK'?'PM đề xuất Fast Track — giao có điều kiện':'PM đề xuất Normal — Giám sát duyệt'}
+                {createApi?.fields.mode==='FAST_TRACK'?'PM đề xuất xử lý nhanh — giao có điều kiện':'PM đề xuất thông thường — Giám sát duyệt'}
               </span>
             </div>
 
-            <p className="text-slate-500">PM nhập phương án theo hồ sơ kỹ thuật có căn cứ; không tự áp công thức vật tư hoặc phương án từ mức độ hư hỏng.</p>
             <textarea
               rows={3}
               value={formTechnicalMethod} aria-label="Phương án đề xuất gói" maxLength={2000}
@@ -256,7 +253,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
             className="px-5 py-2 rounded-xl bg-brand-gold hover:bg-[#B38E1F] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Icon name="send" className="text-sm" />
-            <span>{createApi?createApi.busy?'Đang đối chiếu…':createApi.locked?'Tiếp tục / Đối chiếu yêu cầu':'Đề xuất hạng mục và GET xác nhận':'Khóa & Trình duyệt ngay'}</span>
+            <span>{createApi?createApi.busy?'Đang đối chiếu…':createApi.locked?'Tiếp tục / Đối chiếu yêu cầu':'Gửi đề xuất':'Khóa & Trình duyệt ngay'}</span>
           </button>
         </div>
       </div>

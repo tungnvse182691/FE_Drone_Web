@@ -1,3 +1,4 @@
+import { proposalModeLabel, proposalStateLabel } from './proposalLabels'
 import React, { useEffect, useRef, useState } from 'react'
 import { repairItemActions, type CorrectionResult } from '../../../api/services/repairItemActions'
 import { repairWorkflowService, type RepairItem } from '../../../api/services/repairWorkflowService'
@@ -10,7 +11,7 @@ import { useToastStore } from '../../../store/toastStore'
 type ActionKey = 'cancel' | 'continue' | 'correct' | 'review'
 const ACTION_LABEL: Record<ActionKey, string> = {
   cancel: 'Hủy hạng mục',
-  continue: 'Tạo hạng mục Normal kế tiếp',
+  continue: 'Tạo hạng mục thông thường kế tiếp',
   correct: 'Hiệu chỉnh quyết định hiệu lực',
   review: 'Yêu cầu xem xét lại kết quả',
 }
@@ -70,7 +71,7 @@ export const RepairItemActions: React.FC<RepairItemActionsProps> = ({ projectId,
     : current.status === 'loading' ? 'Đang đọc trạng thái hạng mục từ máy chủ…'
     : current.status === 'error' ? 'Không đọc được trạng thái hiện hành của hạng mục nên khóa hiệu chỉnh.'
     : !live ? ''
-    : (chosen.mode === 'Normal' ? !isSupervisor : !isPM) ? `Hạng mục ${chosen.mode === 'Normal' ? 'Normal do Giám sát' : 'Fast Track do PM'} hiệu chỉnh quyết định; vai trò hiện tại không được phép.`
+    : (chosen.mode === 'Normal' ? !isSupervisor : !isPM) ? `Hạng mục ${chosen.mode === 'Normal' ? 'thông thường do Giám sát' : 'xử lý nhanh do PM'} hiệu chỉnh quyết định; vai trò hiện tại không được phép.`
     : live.state === 'Cancelled' ? 'Hạng mục đã hủy; không có quyết định để hiệu chỉnh.'
     : !live.effectiveDecisionId ? 'Hạng mục chưa có quyết định hiệu lực (chưa qua xác nhận/xem xét) nên chưa thể hiệu chỉnh.' : ''
   const ready = !!itemId && !!reason.trim() && !correctionBlock && (action !== 'continue' || (!!repairPlan.trim() && !!checklistVersion.trim())) && (action !== 'correct' || (!!basis.trim() && !!result && current.status === 'ready'))
@@ -89,9 +90,9 @@ export const RepairItemActions: React.FC<RepairItemActionsProps> = ({ projectId,
         // Đọc lại kết quả/lịch sử sau khi ghi thành công.
         const [item, history] = await Promise.all([repairWorkflowService.detail(projectId, packageId, itemId), repairWorkflowService.history(projectId, packageId, itemId)])
         setCurrent({ status: 'ready', item, decisions: history.decisions.length })
-        done += ` Máy chủ xác nhận: ${item.state}, kết quả ${resultText(item.result)}.`
-      } catch (e) { done += ` Chưa đọc lại được trạng thái mới (${exportError(e)}); cần đối chiếu.` }
-      setMessage(done); toast.success(done)
+        done += ` Máy chủ xác nhận: ${proposalStateLabel(item.state)}, kết quả ${resultText(item.result)}.`
+      } catch { done += ' Chưa đọc lại được trạng thái mới. Cần đối chiếu.' }
+      setMessage(done); toast.show('info', done, 'amber')
       setReason(''); setRepairPlan(''); setChecklistVersion(''); setBasis(''); setResult('')
       onDone()
     } catch (e) {
@@ -103,14 +104,14 @@ export const RepairItemActions: React.FC<RepairItemActionsProps> = ({ projectId,
   }
 
   return (
-    <PanelShell as="div" icon="build_circle" title="Xử lý ngoại lệ và hiệu chỉnh" subtitle="Hủy, tạo hạng mục kế tiếp, hiệu chỉnh quyết định hoặc yêu cầu xem xét lại. Chỉ dùng cho trường hợp ngoại lệ." className="mt-4" data-testid="repair-item-actions"
+    <PanelShell as="div" icon="build_circle" title="Xử lý ngoại lệ và hiệu chỉnh" className="mt-4" data-testid="repair-item-actions"
       actions={<PanelButton aria-expanded={open} data-testid="repair-item-actions-toggle" onClick={() => setOpen((v) => !v)}>{open ? 'Thu gọn' : 'Mở rộng'}</PanelButton>}>
       {open && (<>
         <div className="rg-grid">
           <Field label="Hạng mục thao tác">
             <select aria-label="Hạng mục thao tác" value={itemId} disabled={busy} onChange={(e) => { setItemId(e.target.value); setError(''); setMessage(''); setResult(''); void readCurrent(e.target.value) }} className="rg-field w-full">
               <option value="">Chọn hạng mục</option>
-              {items.map((i) => (<option key={i.id} value={i.id}>{i.mode} · {i.state} · {i.id.slice(0, 8).toUpperCase()}</option>))}
+              {items.map((i, index) => (<option key={i.id} value={i.id}>Hạng mục {index + 1} · {proposalModeLabel(i.mode)} · {proposalStateLabel(i.state)}</option>))}
             </select>
           </Field>
           <Field label="Loại thao tác hạng mục">
@@ -123,7 +124,7 @@ export const RepairItemActions: React.FC<RepairItemActionsProps> = ({ projectId,
               {current.status === 'loading' && <p className="rg-hint">Đang đọc trạng thái hiện hành từ máy chủ…</p>}
               {current.status === 'error' && <div className="rg-alert rg-alert-error"><Icon name="error" size={16} className="mt-px" /><p role="alert" className="min-w-0 break-words">Không đọc được trạng thái hạng mục: {current.error}</p><PanelButton onClick={() => { void readCurrent(chosen.id) }}>Thử lại</PanelButton></div>}
               {live && <KV items={[
-                { k: 'Trạng thái hiện hành (BE)', v: `${live.mode}: ${live.state}` },
+                { k: 'Trạng thái hiện hành (BE)', v: `${proposalModeLabel(live.mode)}: ${proposalStateLabel(live.state)}` },
                 { k: 'Kết quả hiện hành (BE)', v: resultText(live.result) },
                 { k: 'Quyết định hiệu lực', v: live.effectiveDecisionId ? `#${live.effectiveDecisionId.slice(0, 8)}` : 'Chưa có', mono: true },
                 { k: 'Số quyết định trong lịch sử', v: current.decisions ?? 0 },
@@ -149,7 +150,7 @@ export const RepairItemActions: React.FC<RepairItemActionsProps> = ({ projectId,
           )}
           <Field label="Lý do thao tác hạng mục"><textarea aria-label="Lý do thao tác hạng mục" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" className="rg-field w-full" /></Field>
         </div>
-        {correctionBlock && <div className="rg-alert rg-alert-warn" data-testid="correction-lock"><Icon name="warning" size={16} className="mt-px" /><p>{correctionBlock} (Hiệu chỉnh: hạng mục Normal do Giám sát thực hiện, Fast Track do PM thực hiện.)</p></div>}
+        {correctionBlock && <div className="rg-alert rg-alert-warn" data-testid="correction-lock"><Icon name="warning" size={16} className="mt-px" /><p>{correctionBlock} (Hiệu chỉnh: hạng mục thông thường do Giám sát thực hiện, hạng mục xử lý nhanh do PM thực hiện.)</p></div>}
         <Feedback error={error} message={message} />
         <div className="rg-footer">
           <PanelButton variant={action === 'cancel' ? 'danger' : 'primary'} loading={busy} disabled={busy || !ready} onClick={() => { if (action === 'correct') setConfirming(true); else void submit() }}>{busy ? 'Đang gửi…' : 'Gửi thao tác'}</PanelButton>

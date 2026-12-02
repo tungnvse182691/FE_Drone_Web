@@ -22,6 +22,7 @@ function toApprovalStatus(state: string): ItemApprovalStatus {
 export function useProposalApprovalState(id: string | undefined) {
   const [params] = useSearchParams()
   const requestedProject = params.get('projectId')
+  const requestedItem = params.get('itemId')
   const isSupervisorRole = useAuthStore((s) => s.user?.role === 'SUPERVISOR')
   const [read, setRead] = useState<ProposalRead | null>(null)
   const [defectTypes, setDefectTypes] = useState<Record<string, string>>({})
@@ -39,14 +40,15 @@ export function useProposalApprovalState(id: string | undefined) {
     if (!id) return
     setLoading(true)
     ;(async () => {
-      const projects = await projectService.fetchProjects()
+      const projects = await projectService.fetchProjectCatalog(c.signal)
       const candidates = requestedProject ? projects.filter((p) => p.id === requestedProject) : projects
       if (requestedProject && !candidates.length) throw new Error('Dự án liên kết không thuộc danh mục được phép đọc.')
       const wanted = id.trim().toLowerCase()
       for (const project of candidates) {
-        const rows = await readProposalPackages([project], c.signal)
+        const rows = await readProposalPackages([project], c.signal, false, wanted)
         const hit = rows.find((r) => r.raw.id.toLowerCase() === wanted || r.view.code.toLowerCase() === wanted)
         if (!hit) continue
+        if (requestedItem && !hit.items.some(item => item.id === requestedItem)) throw new Error('Không tìm thấy hạng mục từ thông báo.')
         // Supervisor không có quyền đọc /defects (HTTP 403 đã kiểm thật): chỉ PM đọc loại khiếm khuyết, Supervisor hiện '—'
         const [defects, coverage] = await Promise.all([
           useAuthStore.getState().user?.role === 'PROJECT_MANAGER' ? repairWorkflowService.defects(project.id, c.signal) : Promise.resolve([]),
@@ -67,9 +69,9 @@ export function useProposalApprovalState(id: string | undefined) {
         if (!c.signal.aborted) setLoading(false)
       })
     return () => c.abort()
-  }, [id, requestedProject, revision])
+  }, [id, requestedProject, requestedItem, revision])
 
-  const rawItems: RepairItem[] = read?.items ?? []
+  const rawItems: RepairItem[] = read?.items.filter(item => !requestedItem || item.id === requestedItem) ?? []
   const items = useMemo<RepairItemDetail[]>(
     () =>
       rawItems.map((it) => {
@@ -100,7 +102,7 @@ export function useProposalApprovalState(id: string | undefined) {
   )
 
   // Package Data State (chỉ dữ liệu BE; thiếu nguồn thì hiện "—")
-  const packageCode = read?.view.code || (id ? id.toUpperCase() : NO_SOURCE)
+  const packageCode = read?.view.code || NO_SOURCE
   const packageName = read?.view.title || NO_SOURCE
   const routeDisplay = read?.view.route_name || NO_SOURCE
   const chainageDisplay = read?.view.chainage_display || NO_SOURCE

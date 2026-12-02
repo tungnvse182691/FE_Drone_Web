@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react'
 import { Button } from '../../../components/ui/Button'
 import { Icon } from '../../../components/ui/Icon'
 import { ProjectRouteConfig, AvailablePilot } from './types'
+import { useWarrantyWindow } from '../../../hooks/useWarrantyWindow'
+import { warrantyDueError, warrantyHint, warrantyMaxDateTime } from '../../../utils/warrantyDeadline'
 
 interface CreateSurveyFormProps {
   projects: ProjectRouteConfig[]
@@ -29,6 +31,11 @@ interface CreateSurveyFormProps {
   setCustomOverlapSide: (val: string) => void
   showOverlapHelp: boolean
   setShowOverlapHelp: (val: boolean) => void
+  scheduleField?: string
+  scheduleFieldError?: string | null
+  scheduleControls?: React.ReactNode
+  corridorMap: React.ReactNode
+  usesSelectedWarranty?: boolean
   date: string
   setDate: (val: string) => void
   dueAt?: string
@@ -64,6 +71,7 @@ interface CreateSurveyFormProps {
 }
 
 export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
+  scheduleField, scheduleFieldError, scheduleControls, corridorMap, usesSelectedWarranty,
   dueAt='',setDueAt,commandBusy=false,recoveryLabel,resultVerified=false,onViewResult,scopeError='',
   scopeSummary = '', targetBand = '', onTargetBandChange, commandBlockedReason = '', operatorError = '', operatorLoading = false, onRetryOperators,
   projects,
@@ -107,15 +115,16 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  const warranty = useWarrantyWindow(currentProject?.parentProjectId)
+  const dueWarrantyErr = usesSelectedWarranty ? '' : warrantyDueError(warranty, dueAt, 'Hạn hoàn thành nhiệm vụ')
   return (
     <form onSubmit={onSubmit} className="space-y-5 font-body">
-      {/* THẺ 1: HÀNH LANG & TUYẾN ĐƯỜNG KHẢO SÁT (#1E40AF Blue) */}
-      <fieldset disabled={commandBusy || !!recoveryLabel} className="relative bg-white border border-[#E2E5E9] rounded-[20px] p-5 shadow-2xs flex flex-col gap-4 z-30 min-w-0">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1E40AF] to-blue-200 rounded-t-[20px]" />
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div className="min-w-0 space-y-4">
+      <fieldset disabled={commandBusy || !!recoveryLabel} className="relative z-30 flex min-w-0 flex-col gap-4 rounded-xl border border-brand-border bg-white p-4">
         <div className="flex items-center gap-2 pb-2 border-b border-[#EDEFF2]">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#1E40AF] ring-4 ring-[#1E40AF]/20" />
           <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-            1. Hành lang &amp; Tuyến đường khảo sát
+            Phạm vi khảo sát
           </h2>
         </div>
 
@@ -132,7 +141,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
             className="w-full flex items-center justify-between px-3.5 py-2.5 text-sm bg-white border border-[#E2E5E9] rounded-[10px] hover:border-[#C9A227] focus:outline-none focus:ring-1 focus:ring-[#C9A227] transition-all cursor-pointer text-left shadow-2xs"
           >
             <div className="flex items-center gap-2 truncate">
-              <Icon name="route" size={18} className="text-[#1E40AF] shrink-0" />
+              <Icon name="route" size={18} className="shrink-0 text-[#A94109]" />
               <span className="font-semibold text-[#1A1D20] truncate">
                 [{currentProject.code}] {currentProject.name}
               </span>
@@ -191,25 +200,8 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
             </div>
           )}
 
-          {currentProject.serverSet && <div className="mt-2 text-xs text-slate-600 space-y-1"><p>Route {currentProject.routeVersionId} · Set {currentProject.serverSet.id} · PUBLISHED</p><p>Contract chỉ nhận nguyên segment. Mốc hợp lệ (m): {currentProject.serverSet.segments.map(s=>`${s.sequence}: ${s.startStationMeters}–${s.endStationMeters}`).join('; ')}</p><label className="block">Dải khảo sát<select aria-label="Dải khảo sát server" value={targetBand} onChange={e=>onTargetBandChange?.(e.target.value)} className="ml-2 border rounded-lg p-1"><option value="">Chọn dải</option><option value="SURFACE">Mặt đường (SURFACE)</option><option value="LEFT_EDGE">Mép trái (LEFT_EDGE)</option><option value="RIGHT_EDGE">Mép phải (RIGHT_EDGE)</option></select></label></div>}
+          {currentProject.serverSet && <div className="mt-2 text-xs text-slate-600 space-y-1"><label className="block">Dải khảo sát<select aria-label="Dải khảo sát server" value={targetBand} onChange={e=>onTargetBandChange?.(e.target.value)} className="ml-2 border rounded-lg p-1"><option value="">Chọn dải</option><option value="SURFACE">Mặt đường (SURFACE)</option><option value="LEFT_EDGE">Mép trái (LEFT_EDGE)</option><option value="RIGHT_EDGE">Mép phải (RIGHT_EDGE)</option></select></label></div>}
           {scopeSummary && <p role="status" className="text-xs text-slate-600 break-all">{scopeSummary}</p>}
-          {/* Thông tin phụ trợ */}
-          <div className="mt-1.5 text-[11px] text-slate-500 flex items-center gap-1.5 px-0.5">
-            <Icon name="info" size={13} className="text-slate-400 shrink-0" />
-            <span>
-              {currentProject.hasAlignment ? (
-                <>
-                  Đang chọn dự án <strong>[{currentProject.code}] {currentProject.name}</strong> • Chiều dài:{' '}
-                  {currentProject.lengthKm} km (Km {currentProject.startKm} → Km {currentProject.endKm}).
-                </>
-              ) : (
-                <span className="text-amber-800 font-semibold">
-                  Dự án <strong>[{currentProject.code}] {currentProject.name}</strong> chưa có tim tuyến được phê duyệt trong hệ thống.
-                </span>
-              )}
-            </span>
-          </div>
-
           {/* Banner cảnh báo nếu dự án chưa có tim tuyến */}
           {!currentProject.hasAlignment && (
             <div className="mt-3 p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5 leading-relaxed">
@@ -223,40 +215,30 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
 
         {scopeError && <p role="alert" className="text-xs text-rose-700">{scopeError}</p>}
         {/* 1.2 LÝ TRÌNH BẮT ĐẦU & KẾT THÚC */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-semibold text-[#2D3748] uppercase tracking-wider mb-1.5">
               Lý Trình Bắt Đầu (Km)
             </label>
-            <select aria-label="Lý trình bắt đầu theo segment" value={startKm} disabled={!currentProject.serverSet} onChange={e=>setStartKm(e.target.value)} required className="w-full px-3.5 py-2 text-sm font-mono font-bold border border-[#E2E5E9] rounded-[10px]"><option value="">Chọn mốc segment</option>{currentProject.serverSet?.segments.map(s=><option key={s.id} value={String(s.startStationMeters / 1000)}>Km {s.startStationMeters / 1000} · {s.id}</option>)}</select>
-            <span className="text-[10px] text-slate-400 mt-1 block font-mono">
-              {currentProject.hasAlignment ? `Giới hạn tuyến: Km ${currentProject.startKm}` : 'Chưa có tim tuyến'}
-            </span>
+            <select aria-label="Lý trình bắt đầu theo segment" value={startKm} disabled={!currentProject.serverSet} onChange={e=>setStartKm(e.target.value)} required className="w-full px-3.5 py-2 text-sm font-mono font-bold border border-[#E2E5E9] rounded-[10px]"><option value="">Chọn mốc segment</option>{currentProject.serverSet?.segments.map(s=><option key={s.id} value={String(s.startStationMeters / 1000)}>Km {(s.startStationMeters / 1000).toFixed(3)}</option>)}</select>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-[#2D3748] uppercase tracking-wider mb-1.5">
               Lý Trình Kết Thúc (Km)
             </label>
-            <select aria-label="Lý trình kết thúc theo segment" value={endKm} disabled={!currentProject.serverSet} onChange={e=>setEndKm(e.target.value)} required className="w-full px-3.5 py-2 text-sm font-mono font-bold border border-[#E2E5E9] rounded-[10px]"><option value="">Chọn mốc segment</option>{currentProject.serverSet?.segments.map(s=><option key={s.id} value={String(s.endStationMeters / 1000)}>Km {s.endStationMeters / 1000} · {s.id}</option>)}</select>
-            <span className="text-[10px] text-slate-400 mt-1 block font-mono">
-              {currentProject.hasAlignment ? `Đến tối đa: Km ${currentProject.endKm}` : 'Chưa có tim tuyến'}
-            </span>
+            <select aria-label="Lý trình kết thúc theo segment" value={endKm} disabled={!currentProject.serverSet} onChange={e=>setEndKm(e.target.value)} required className="w-full px-3.5 py-2 text-sm font-mono font-bold border border-[#E2E5E9] rounded-[10px]"><option value="">Chọn mốc segment</option>{currentProject.serverSet?.segments.map(s=><option key={s.id} value={String(s.endStationMeters / 1000)}>Km {(s.endStationMeters / 1000).toFixed(3)}</option>)}</select>
           </div>
         </div>
       </fieldset>
-
-      {/* THẺ 2: KẾ HOẠCH BAY & PHI CÔNG THIẾT BỊ BAY (#047857 Emerald) */}
-      <div className="relative bg-white border border-[#E2E5E9] rounded-[20px] p-5 shadow-2xs overflow-hidden flex flex-col gap-4">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#047857] to-emerald-200" />
+      <section className="flex flex-col gap-4 rounded-xl border border-brand-border bg-white p-4">
         <div className="flex items-center gap-2 pb-2 border-b border-[#EDEFF2]">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#047857] ring-4 ring-[#047857]/20" />
           <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-            2. Lập lịch &amp; Chỉ định phi công thiết bị bay
+            Lịch bay và phân công
           </h2>
         </div>
 
-        <fieldset disabled={commandBusy || !!recoveryLabel} className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start border-0 p-0 m-0 min-w-0">
+        <fieldset disabled={commandBusy || !!recoveryLabel} className="m-0 grid min-w-0 items-start gap-4 border-0 p-0 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-semibold text-[#2D3748] uppercase tracking-wider mb-1.5 break-words">
               Loại Hình Khảo Sát
@@ -285,24 +267,22 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
                 Khảo sát cơ sở {hasBaseline ? '— Đã thiết lập mốc Baseline' : ''}
               </option>
             </select>
-            <span className="text-[10px] text-slate-500 mt-1.5 block">Loại khảo sát sẽ gửi cùng kế hoạch và nhiệm vụ.</span>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-[#2D3748] uppercase tracking-wider mb-1.5 break-words">
-              Lịch Bay Dự Kiến
+              Lịch Bay Dự Kiến (UTC+07:00)
             </label>
             <input
               type="datetime-local"
               aria-label="Ngày bay dự kiến"
+              aria-invalid={scheduleField === 'plannedAt'} aria-describedby={scheduleField === 'plannedAt' ? 'survey-create-time-error' : undefined}
               value={date}
               onChange={(e) => setDate(e.target.value)}
               required
               className="w-full h-10 px-3.5 py-2 text-sm bg-white border border-[#E2E5E9] rounded-[10px] focus:outline-none focus:ring-1 focus:ring-[#C9A227] focus:border-[#C9A227] text-[#1A1D20]"
             />
-            <span className="text-[10px] text-slate-500 mt-1.5 block">
-              Thời gian cất cánh ngoài thực địa.
-            </span>
+            {scheduleField === 'plannedAt' && <p role="alert" className="text-xs text-rose-700" id="survey-create-time-error">{scheduleFieldError}</p>}
           </div>
 
           <div>
@@ -311,6 +291,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
             </label>
             <select
               aria-label="Operator hiệu lực"
+              aria-invalid={scheduleField === 'operatorId'} aria-describedby={scheduleField === 'operatorId' ? 'survey-create-operator-error' : undefined}
               disabled={operatorLoading}
               value={pilotId}
               onChange={(e) => setPilotId(e.target.value)}
@@ -323,14 +304,19 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
                 </option>
               ))}
             </select>
-            <span className="text-[10px] text-slate-500 mt-1.5 block">
-              {operatorError || 'Chọn đúng Operator ID từ membership hiệu lực của dự án.'}
+            {scheduleField === 'operatorId' && <p role="alert" className="text-xs text-rose-700" id="survey-create-operator-error">{scheduleFieldError}</p>}
+            {operatorError && <span className="text-[10px] text-slate-500 mt-1.5 block">
+              {operatorError}
               {operatorError && <button type="button" aria-label="Operator hiệu lực"
               disabled={operatorLoading} onClick={onRetryOperators} className="ml-2 underline">Đọc lại Operator</button>}
-            </span>
+            </span>}
           </div>
-          <label className="block min-w-0 text-xs font-semibold text-slate-700 sm:col-span-3">Hạn hoàn thành nhiệm vụ (tùy chọn)<input type="datetime-local" aria-label="Hạn hoàn thành nhiệm vụ" value={dueAt} onChange={e=>setDueAt?.(e.target.value)} className="mt-1 w-full h-10 px-3 border border-[#E2E5E9] rounded-[10px]" /></label>
+          {scheduleControls}
+          <label className="block min-w-0 text-xs font-semibold text-slate-700 sm:col-span-2">Hạn hoàn thành nhiệm vụ (tùy chọn)<input type="datetime-local" aria-label="Hạn hoàn thành nhiệm vụ" value={dueAt} aria-invalid={scheduleField === 'dueAt'} aria-describedby={scheduleField === 'dueAt' ? 'survey-create-due-error' : undefined} max={usesSelectedWarranty ? undefined : warrantyMaxDateTime(warranty)} onChange={e=>setDueAt?.(e.target.value)} className="mt-1 w-full h-10 px-3 border border-[#E2E5E9] rounded-[10px]" />{(warranty.status === 'loading' || warranty.status === 'unknown') && <span className="block mt-1 text-[11px] font-normal text-slate-500">{warrantyHint({ ...warranty, note: undefined })}</span>}{scheduleField === 'dueAt' && <span role="alert" className="block text-rose-700" id="survey-create-due-error">{scheduleFieldError}</span>}{dueWarrantyErr&&<span role="alert" data-testid="survey-due-warranty-error" className="block mt-1 text-[11px] font-normal text-rose-700">{dueWarrantyErr}</span>}</label>
         </fieldset>
+      </section>
+      </div>
+      <aside aria-label="Bản đồ phạm vi khảo sát" className="min-w-0 lg:sticky lg:top-4">{corridorMap}</aside>
       </div>
 
       <div className="space-y-3">
@@ -346,7 +332,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           <Button
             type={resultVerified ? 'button' : 'submit'}
             onClick={resultVerified ? onViewResult : undefined}
-            disabled={commandBusy || !!commandBlockedReason || !recoveryLabel && (!currentProject.hasAlignment || Boolean(conflictReason) || !!scopeError)}
+            disabled={commandBusy || !!commandBlockedReason || !recoveryLabel && (!!dueWarrantyErr || !currentProject.hasAlignment || Boolean(conflictReason) || !!scopeError)}
             title={
               commandBlockedReason || (!currentProject.hasAlignment
                 ? 'Dự án chưa có tim tuyến kỹ thuật để lập kế hoạch bay'

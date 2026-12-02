@@ -2,8 +2,10 @@ import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import { type SurveyMissionItem as SurveyMission, type HubProject } from '../../../api/services'
 import { SurveyCard } from './SurveyCard'
+import { SurveyCalendar, type SurveyCalendarView } from './SurveyCalendar'
 
 interface SurveyTableProps {
+  groupPlans?: boolean
   serverReadOnly?: boolean
   projects?: HubProject[]
   missions: SurveyMission[]
@@ -19,9 +21,14 @@ interface SurveyTableProps {
   onNavigate: (path: string) => void
   onOpenSimulator: (mission: SurveyMission) => void
   onOpenRelated?: (id: string) => void
+  calendarView: SurveyCalendarView | null
+  setCalendarView: (view: SurveyCalendarView | null) => void
+  selectedRecord?: string
+  selectedKind?: string
 }
 
 export const SurveyTable: React.FC<SurveyTableProps> = ({
+  groupPlans = false,
   serverReadOnly = false,
   projects = [],
   missions,
@@ -36,11 +43,38 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
   basePath,
   onNavigate,
   onOpenSimulator,
-  onOpenRelated
+  onOpenRelated,
+  calendarView,
+  setCalendarView,
+  selectedRecord,
+  selectedKind
 }) => {
   const pendingCount = missions.filter((m) => m.status === 'PENDING_AI_REVIEW').length
   const scheduledCount = missions.filter((m) => m.status === 'SCHEDULED').length
   const completedCount = missions.filter((m) => m.status === 'BASELINE_LOCKED').length
+  const matchesHighlight = (survey: SurveyMission) => !!highlightedCode &&
+    (survey.code.includes(highlightedCode.replace('#', '')) || survey.id.includes(highlightedCode))
+  const planKey = (project: string, id: string) => `${project}:${id}`
+  const loadedPlans = new Set(groupPlans
+    ? missions.filter(row => row.serverRecordKind === 'PLAN').map(row => planKey(row.project_id, row.id))
+    : [])
+  const visiblePlanTasks = new Map<string, SurveyMission[]>()
+  const groupedTasks = new Set<SurveyMission>()
+  if (groupPlans) {
+    for (const row of filteredMissions) {
+      if (row.serverRecordKind === 'PLAN') visiblePlanTasks.set(planKey(row.project_id, row.id), [])
+    }
+    for (const row of filteredMissions) {
+      const tasks = row.serverRecordKind === 'TASK' && row.plan_id
+        ? visiblePlanTasks.get(planKey(row.project_id, row.plan_id)) : undefined
+      if (tasks) {
+        tasks.push(row)
+        groupedTasks.add(row)
+      }
+    }
+  }
+
+  const visibleCards = filteredMissions.filter(survey => !groupedTasks.has(survey))
 
   // Danh mục Tuyến đường / Dự án trích xuất động theo BR-32 & DA05
   const routeOptions = React.useMemo(() => {
@@ -72,6 +106,8 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* 1. Filter Tabs (Spec: bo tròn 999px, padding 10px 18px, viền #E2E5E9, tab active nền đen #1A1D20 chữ trắng) */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <button type="button" onClick={() => setCalendarView('WEEK')} className={`px-3 py-2 rounded-lg text-xs font-semibold border ${calendarView ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : 'bg-white border-brand-border text-slate-700'}`}>Lịch</button>
+            <button type="button" onClick={() => setCalendarView(null)} className={`px-3 py-2 rounded-lg text-xs font-semibold border ${!calendarView ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : 'bg-white border-brand-border text-slate-700'}`}>Danh sách</button>
             <button
               type="button"
               onClick={() => setActiveTab('ALL')}
@@ -81,7 +117,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
                   : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
               }`}
             >
-              {serverReadOnly ? 'Tất cả bản ghi' : 'Tất cả đợt bay'} ({missions.length})
+              {groupPlans ? 'Hồ sơ kế hoạch và nhiệm vụ' : serverReadOnly ? 'Tất cả bản ghi' : 'Tất cả đợt bay'} ({missions.length})
             </button>
             <button
               type="button"
@@ -169,7 +205,14 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
         </div>
       </div>
 
-      {/* CARD GRID: Chuyển toàn bộ bảng dày đặc sang lưới thẻ viền màu trầm */}
+      {calendarView && <div className="bg-white border border-brand-border rounded-2xl p-4 shadow-2xs">
+        <div className="flex items-center gap-2 mb-3">
+          {(['DAY', 'WEEK', 'MONTH'] as const).map(view => <button key={view} type="button" onClick={() => setCalendarView(view)} className={`rg-btn ${calendarView === view ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : ''}`}>{view === 'DAY' ? 'Ngày' : view === 'WEEK' ? 'Tuần' : 'Tháng'}</button>)}
+        </div>
+        <SurveyCalendar missions={filteredMissions} view={calendarView} onOpen={onOpenSimulator} onList={() => setCalendarView(null)} selectedId={selectedRecord} selectedKind={selectedKind} />
+      </div>}
+
+      {!calendarView && <>{/* CARD GRID: Chuyển toàn bộ bảng dày đặc sang lưới thẻ viền màu trầm */}
       {filteredMissions.length === 0 ? (
         <div className="bg-white border border-[#E2E5E9] rounded-[20px] p-12 text-center flex flex-col items-center justify-center space-y-2">
           <Icon name="flight_takeoff" size={36} className="text-slate-300" />
@@ -180,19 +223,22 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {filteredMissions.map((survey) => (
+          {visibleCards.map((survey) => (
             <SurveyCard
               key={survey.id}
               survey={survey}
-              isHighlighted={highlightedCode ? survey.code.includes(highlightedCode.replace('#', '')) || survey.id.includes(highlightedCode) : false}
+              isHighlighted={matchesHighlight(survey) || visiblePlanTasks.get(planKey(survey.project_id, survey.id))?.some(matchesHighlight)}
               basePath={basePath}
               onNavigate={onNavigate}
               onOpenSimulator={onOpenSimulator}
               onOpenRelated={onOpenRelated}
+              planTasks={survey.serverRecordKind === 'PLAN' ? visiblePlanTasks.get(planKey(survey.project_id, survey.id)) : undefined}
+              missingPlanLink={groupPlans && survey.serverRecordKind === 'TASK' && (!survey.plan_id ||
+                !loadedPlans.has(planKey(survey.project_id, survey.plan_id)))}
             />
           ))}
         </div>
-      )}
+      )}</>}
 
       {/* Footer Info Note */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-slate-500 pt-2 px-1 gap-2">
@@ -203,7 +249,9 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
           </span>
         </div>}
         <span className="font-mono text-slate-500 shrink-0 font-medium">
-          Hiển thị {filteredMissions.length} / {missions.length} {serverReadOnly ? 'hồ sơ khảo sát' : 'nhiệm vụ'}
+          {groupPlans
+            ? `Hiển thị ${visibleCards.length} mục sau gom nhóm · ${filteredMissions.length} / ${missions.length} hồ sơ kế hoạch và nhiệm vụ`
+            : `Hiển thị ${filteredMissions.length} / ${missions.length} ${serverReadOnly ? 'hồ sơ khảo sát' : 'nhiệm vụ'}`}
         </span>
       </div>
     </div>

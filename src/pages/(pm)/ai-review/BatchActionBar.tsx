@@ -9,8 +9,6 @@ export interface BatchActionBarProps {
   onOpenLinkReportsModal: () => void
   onOpenTriageProject: (c: TriageCase, e?: React.MouseEvent) => void
   onClearSelectedReports: () => void
-  onBulkVerify?: () => void
-  onBulkNeedSurvey?: () => void
 }
 
 export const BatchActionBar: React.FC<BatchActionBarProps> = ({
@@ -19,50 +17,23 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
   isSupervisor = false,
   onOpenLinkReportsModal,
   onOpenTriageProject,
-  onClearSelectedReports,
-  onBulkVerify,
-  onBulkNeedSurvey
+  onClearSelectedReports
 }) => {
   if (selectedReportIds.length === 0) return null
 
   return (
-    <div className="bg-amber-500 text-slate-950 px-4 py-2.5 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 shadow-lg border border-amber-400 animate-in fade-in slide-in-from-top-2">
+    <div className="bg-amber-500 text-slate-950 px-4 py-2.5 rounded-xl flex flex-col sm:flex-row items-start sm:items-center gap-2 shadow-lg border border-amber-400 animate-in fade-in slide-in-from-top-2">
       <div className="flex items-center gap-2">
         <Icon name="check_box" size={16} className="text-slate-950 font-bold" />
         <span className="text-xs font-bold">
-          Đã chọn {selectedReportIds.length} khiếm khuyết
+          Đã chọn {selectedReportIds.length} hồ sơ
         </span>
       </div>
       <div className="flex items-center gap-2 flex-wrap">
-        {!isSupervisor && onBulkVerify && (
-          <button
-            type="button"
-            onClick={onBulkVerify}
-            disabled
-            className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
-            title="Chưa tích hợp thao tác này"
-          >
-            <Icon name="check_circle" size={14} />
-            <span>Xác nhận hàng loạt</span>
-          </button>
-        )}
-        {!isSupervisor && onBulkNeedSurvey && (
-          <button
-            type="button"
-            onClick={onBulkNeedSurvey}
-            disabled
-            className="px-3 py-1.5 rounded-lg bg-blue-700 text-white hover:bg-blue-800 text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
-            title="Chưa tích hợp thao tác này"
-          >
-            <Icon name="rule" size={14} />
-            <span>Đánh dấu kiểm tra lại</span>
-          </button>
-        )}
         {!isSupervisor && (
           <button
             type="button"
             onClick={onOpenLinkReportsModal}
-            disabled={selectedReportIds.length < 2}
             className="px-3 py-1.5 rounded-lg bg-slate-950 text-white hover:bg-slate-900 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
             title="Liên kết các Case cùng dự án"
           >

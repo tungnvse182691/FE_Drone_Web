@@ -1,3 +1,4 @@
+import type { DefectRepairProfile } from '../../../api/services/repairWorkflowService'
 import type { RoadCoverageReadFact } from '../../../api/services/fastTrackService'
 // ==========================================
 // ROADGUARD FAST TRACK (W08) - DOMAIN TYPES
@@ -11,6 +12,7 @@ export interface ProjectOption {
 }
 
 export interface DefectItem {
+  fieldTaskCode?: string | null
   id: string
   code: string
   projectId: string
@@ -33,8 +35,11 @@ export interface DefectItem {
   policyRevisionId?: string
   isFastTrackEligible: boolean
   violationReason?: string
+  crewReadState?: 'ready' | 'missing' | 'forbidden' | 'error'
   assignedCrewId?: string
   assignedCrew?: string
+  repairProfiles?: DefectRepairProfile[]
+  repairProfilesIncomplete?: boolean
 }
 
 export interface PolicyRuleSelection { area:boolean; depth:boolean; depthUnit:'mm'|'cm'|'m'; stopConditions:string[] }
@@ -80,8 +85,12 @@ export interface CrewTeam {
 }
 
 export interface AuditLogItem {
+  provenance?: string
   time: string
   user: string
+  actorDisplay?: string | null
+  actorDisplaySemantics?: string | null
+  actorUnavailableReason?: string | null
   hash: string
   note: string
   title: string
@@ -125,11 +134,12 @@ export interface RoadCoverageFact {
   applicableToUtc: string
   status: 'CONFIRMED' | 'PENDING'
   confirmedBy?: string
+  confirmedByDisplay?: string | null
   confirmedAt?: string
   reason?: string
   sourceId?: string
   sourceVersion?: string
-  history?: Array<{id:string;scopeObligationId:string;supersedesId?:string|null;actorId:string;confirmedAtUtc:string;reason:string;provenance:string;sourceKind?:string;sourceId?:string;handoverDocumentId?:string}>
+  history?: Array<{id:string;projectId:string;scopeObligationId:string;supersedesId?:string|null;actorId:string;actorDisplay?:string|null;actorDisplaySemantics?:string|null;actorUnavailableReason?:string|null;roadSectionId?:string;locationVersion?:string;from:number;to:number;offsetFrom:number;offsetTo:number;applicableFromUtc:string;applicableToUtc:string;confirmedAtUtc:string;reason:string;provenance:string;sourceKind?:string;sourceId?:string;handoverDocumentId?:string}>
   provenance?: string
   blockers?: string[]
   scopes?: Array<{obligationId: string; roadSectionId: string; locationVersion?: string; from: number; to: number; offsetFrom: number; offsetTo: number; scopeHash: string}>

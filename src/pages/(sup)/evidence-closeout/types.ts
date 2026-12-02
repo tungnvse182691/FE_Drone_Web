@@ -1,3 +1,5 @@
+import type { FieldCurrentRepair, FieldPhotoCoordinates } from '../../../api/services/fieldTaskReadService'
+
 export type RepairTrackType = 'APPROVAL_TRACK' | 'FAST_TRACK' | 'EMERGENCY'
 export type ItemReviewStatus = 'PENDING_INSPECTION' | 'ACCEPTED' | 'REWORK_REQUIRED' | 'CLOSED' | 'CANCELLED'
 
@@ -11,14 +13,17 @@ export interface PhotoRef {
   taskId: string
   checksum?: string
   capturedAt?: string | null
+  coordinates?: FieldPhotoCoordinates | null
   source: 'SUBMISSION' | 'DEFECT_SOURCE'
   contentPath?: string
+  repair?: { packageId: string; itemId: string }
 }
 
 export interface SubmissionMeasurement { sampleId?: string | null; type?: string | null; value?: number | null; state?: string | null; unit?: string | null; unknownReason?: string | null }
 
 
 export interface CaseItem {
+  task_code?: string | null
   id: string
   package_id?: string
   package_code?: string
@@ -29,6 +34,8 @@ export interface CaseItem {
   status: ItemReviewStatus
   status_label: string
   track_type: RepairTrackType
+  task_mode?: string | null
+  after_photo_required?: boolean
   attempt_number: number
   area_m2: number | null
   depth_cm: number | null
@@ -56,6 +63,7 @@ export interface CaseItem {
   rework_directives?: string[]
   // ---- Dữ liệu thật từ BE (RepairItemState / history / FIELD submission). Thiếu nguồn thì để undefined, UI ghi "Chưa có dữ liệu".
   project_id?: string
+  route_name?: string
   be_state?: string
   item_version?: string
   task_id?: string | null
@@ -69,6 +77,7 @@ export interface CaseItem {
   time_provenance?: string | null
   crew_id?: string | null
   crew_display?: string | null
+  current_repair?: FieldCurrentRepair | null
   readiness?: string | null
   missing_reasons?: string[]
   measurements?: SubmissionMeasurement[]

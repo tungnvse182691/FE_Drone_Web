@@ -32,7 +32,7 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
         return (
           <div
             key={prj.id}
-            className="bg-white rounded-xl border border-slate-200 shadow-2xs hover:shadow-md transition-all flex flex-col overflow-hidden group relative"
+            className="bg-white rounded-xl border border-brand-border shadow-2xs hover:shadow-md transition-shadow flex flex-col overflow-hidden group relative"
           >
             {/* IDOR 403 Restricted Overlay khi ở vai trò PM xem dự án ngoài thẩm quyền */}
             {isRestrictedForCurrentPM && (
@@ -58,10 +58,10 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
             {/* Card Banner / Spatial Reference */}
             <div className="h-32 relative bg-slate-100 overflow-hidden">
               <div
-                className="w-full h-full bg-cover bg-center transition-transform duration-500 group-hover:scale-105"
+                className="w-full h-full bg-cover bg-center"
                 style={{ backgroundImage: `url('${prj.image_url}')` }}
               ></div>
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"></div>
+              <div className="absolute inset-0 bg-[rgba(36,29,25,0.38)]"></div>
 
               <div className="absolute top-3 left-3">
                 <span className="font-mono px-2 py-0.5 bg-white/95 rounded-md text-[11px] text-slate-900 font-bold shadow-2xs">

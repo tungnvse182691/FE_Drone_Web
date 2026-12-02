@@ -1,28 +1,37 @@
 import {fieldEvidenceReuseCommands,type ReuseSource} from '../../../api/services/fieldEvidenceReuseCommands'
+import { fastTrackTypeName } from '../fast-track/defectPresentation'
+import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import {ReuseSavedResult} from './ReuseSavedResult'
-import {fieldTaskStatusLabel} from '../../../api/services/fieldTaskService'
-import {fieldCreateCommands,FieldInputError,type FieldDefectOption} from '../../../api/services/fieldCreateCommands'
+import {fieldTaskStatusLabel,fieldTaskStatuses,fieldTaskCodeLabel,mapBackendTaskStatus} from '../../../api/services/fieldTaskService'
+import {fieldCreateCommands,fieldDueError,FieldInputError,type FieldDefectOption} from '../../../api/services/fieldCreateCommands'
+import { DefectRepairProfiles, useDefectRepairProfiles } from '../repair-proposals/DefectRepairProfiles'
 import {TriageGeometryScope} from '../ai-review/TriageGeometryScope'
 import type {TriageGeometryPins} from '../../../api/services/triageGeometryService'
-import { FieldTaskReadDetails, type FieldRead } from './FieldTaskReadDetails'
-import { FieldSubmissionPhotos, FieldSubmissionSummary } from './FieldSubmissionBlock'
-import { FIELD_MEASUREMENT_TYPES, measurementTypeLabel } from '../../../api/services/fieldMeasurementTypes'
-import { apiClient } from '../../../api/client'
+import { FieldTaskReadDetails } from './FieldTaskReadDetails'
+import { FieldEvidenceList, fieldChainage, fieldMeasurementName, fieldMeasurementPhase, fieldTaskKindLabel, fieldTime } from './FieldSubmissionBlock'
+import { fieldSubmissionQuery, fieldReadError } from '../../../api/services/fieldTaskReadService'
+import { useAuthStore } from '../../../store/authStore'
+import { useToastStore } from '../../../store/toastStore'
+import { useQueries } from '@tanstack/react-query'
+import { FIELD_MEASUREMENT_TYPES } from '../../../api/services/fieldMeasurementTypes'
 import React, { useState, useMemo } from 'react'
 import { Card } from '../../../components/ui/Card'
 import { Icon } from '../../../components/ui/Icon'
-import { FieldTask, Project, HubProject } from '../../../types/domain'
+import { FieldTask, FieldTaskStatus, Project, HubProject } from '../../../types/domain'
 import { SafeImage } from '../../../components/common/SafeImage'
 import {
   fieldTaskService,
 } from '../../../api/services/fieldTaskService'
 import { PhotoLightboxModal } from '../../../components/common/PhotoLightboxModal'
-import { ImageComparisonSlider } from '../../../components/common/ImageComparisonSlider'
 
 export interface MeasurementsTabProps {
   linkedDefectId?:string
   onOpenFastTrack?:(defectId?:string)=>void
   fieldTasks: FieldTask[]
+  statusFilter: FieldTaskStatus | 'ALL'
+  searchTerm: string
+  onStatusFilter: (value: FieldTaskStatus | 'ALL') => void
+  onSearchTerm: (value: string) => void
   onRefreshTasks: (projId?: string) => Promise<void>
   highlightCode: string | null
   isLoading?: boolean
@@ -33,7 +42,7 @@ export interface MeasurementsTabProps {
 }
 
 export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
-  fieldTasks,
+  fieldTasks, statusFilter, searchTerm, onStatusFilter, onSearchTerm,
   onRefreshTasks,
   highlightCode,
   isLoading = false,
@@ -45,9 +54,9 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   const createContext = React.useRef({project:selectedProjectId,active:true})
   if(createContext.current.project!==selectedProjectId)createContext.current={project:selectedProjectId,active:true}
   React.useEffect(()=>{const context=createContext.current;context.active=true;return()=>{context.active=false}},[selectedProjectId])
+  const { names: defectNames } = useDefectTypeNames()
+  const showCreateToast = useToastStore(state => state.show)
   // Bộ lọc trạng thái & từ khóa
-  const [statusFilter, setStatusFilter] = useState<string>('ALL')
-  const [searchTerm, setSearchTerm] = useState<string>('')
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null)
 
   // Hàm thông báo an toàn
@@ -63,18 +72,22 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
   const [catalogError,setCatalogError]=useState('')
   const [crewError,setCrewError]=useState('')
-  const [defectsLoading,setDefectsLoading]=useState(false)
+  const [defectsLoading,setDefectsLoading]=useState(true)
+  const [crewLoading,setCrewLoading]=useState(true)
+  const [catalogProject,setCatalogProject]=useState('')
+  const [catalogRetry,setCatalogRetry]=useState(0)
+  const catalogPending = catalogProject !== selectedProjectId
   const [crewMembers,setCrewMembers]=useState<{id:string;name:string}[]>([])
   const [selectedCrewId,setSelectedCrewId]=useState('')
-  React.useEffect(()=>{const c=new AbortController();setAvailableDefects([]);setCrewMembers([]);setCatalogError('');setCrewError('');setSelectedCrewId('');setDefectsLoading(false)
-    const error=(e:any)=>e?.response?`HTTP ${e.response.status} ${e.response.data?.code||e.message}`:e.message
+  React.useEffect(()=>{const c=new AbortController();setAvailableDefects([]);setCrewMembers([]);setCatalogError('');setCrewError('');setSelectedCrewId('');setCatalogProject(selectedProjectId);setDefectsLoading(false);setCrewLoading(false)
+    const error=(e:any, subject:string)=>e?.response?.status === 403 ? `Bạn không có quyền xem ${subject}.` : `Không tải được ${subject}.`
     if(!isSupervisor&&selectedProjectId!=='ALL'){
-      setDefectsLoading(true)
-      fieldCreateCommands.defects(selectedProjectId,c.signal).then(defects=>{if(!c.signal.aborted)setAvailableDefects(defects)}).catch(e=>{if(!c.signal.aborted)setCatalogError(`Không tải được Defect: ${error(e)}`)}).finally(()=>{if(!c.signal.aborted)setDefectsLoading(false)})
-      fieldCreateCommands.crews(selectedProjectId).then(crews=>{if(!c.signal.aborted)setCrewMembers(crews)}).catch(e=>{if(!c.signal.aborted)setCrewError(`Không tải được Crew: ${error(e)}`)})
+      setDefectsLoading(true);setCrewLoading(true)
+      fieldCreateCommands.defects(selectedProjectId,c.signal).then(defects=>{if(!c.signal.aborted)setAvailableDefects(defects)}).catch(e=>{if(!c.signal.aborted)setCatalogError(error(e,'danh sách khiếm khuyết'))}).finally(()=>{if(!c.signal.aborted)setDefectsLoading(false)})
+      fieldCreateCommands.crews(selectedProjectId).then(crews=>{if(!c.signal.aborted)setCrewMembers(crews)}).catch(e=>{if(!c.signal.aborted)setCrewError(error(e,'danh sách đội hiện trường'))}).finally(()=>{if(!c.signal.aborted)setCrewLoading(false)})
     }
     return()=>c.abort()
-  },[selectedProjectId,isSupervisor])
+  },[selectedProjectId,isSupervisor,catalogRetry])
 
   // Modal Tạo nhiệm vụ mới
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
@@ -83,8 +96,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
 
   const [selectedDefectId, setSelectedDefectId] = useState<string>('')
-  const [newDefectCode, setNewDefectCode] = useState('')
-  const [newDefectName, setNewDefectName] = useState('')
+  React.useEffect(() => { setIsCreateModalOpen(false); setSelectedDefectId(''); setCreateScope({ project: selectedProjectId }) }, [selectedProjectId])
   const [newNotes, setNewNotes] = useState('')
 
   const [newMeasurementType,setNewMeasurementType]=useState(0),[newDueAt,setNewDueAt]=useState('')
@@ -92,14 +104,15 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   let heldCreate:ReturnType<typeof fieldCreateCommands.pending>=null,createJournalError=''
   try{if(!isSupervisor&&selectedProjectId!=='ALL')heldCreate=fieldCreateCommands.pending(selectedProjectId)}catch(e){createJournalError=(e as Error).message}
   const selectedDefect=availableDefects.find(d=>d.id===selectedDefectId)
+  const profileQuery = useDefectRepairProfiles(isCreateModalOpen && !isSupervisor && selectedProjectId !== 'ALL' ? selectedProjectId : undefined)
   const isSelectedDefectEligible=!!selectedDefect&&selectedDefect.status.toUpperCase()==='OPEN'
-  const selectedDefectStatusReason=selectedDefect&&!isSelectedDefectEligible?'Chỉ Defect OPEN được tạo phiếu FIELD.':null
-  const handleSelectDefect=(id:string)=>{setCreateScope({project:selectedProjectId});setNewMeasurementType(0);setSelectedDefectId(id);const d=availableDefects.find(r=>r.id===id);setNewDefectCode(d?.code||'');setNewDefectName(d?.defect_type||'')}
+  const selectedDefectStatusReason=selectedDefect&&!isSelectedDefectEligible?'Chỉ khiếm khuyết đang mở mới được tạo nhiệm vụ đo đạc.':null
+  const handleSelectDefect=(id:string)=>{setCreateScope({project:selectedProjectId});setNewMeasurementType(0);setSelectedDefectId(id)}
   const handleOpenCreateModal=()=>{
     if(isSupervisor||selectedProjectId==='ALL'){notify('Chọn một dự án thật trước khi tạo FIELD.','error');return}
     setCreateModalError(null);setCreateScope({project:selectedProjectId})
-    const intended=heldCreate?.input.defectId || (availableDefects.some(d=>d.id===linkedDefectId)?linkedDefectId:''),source=availableDefects.find(d=>d.id===intended)
-    setSelectedDefectId(intended);setNewDefectCode(source?.code||'');setNewDefectName(source?.defect_type||'');setNewNotes(heldCreate?.input.instructions||'');setSelectedCrewId(heldCreate?.input.assignedToUserId||'');setNewMeasurementType(heldCreate?.input.requiredMeasurementType||0);setNewDueAt(heldCreate?.input.dueAt||'');setIsCreateModalOpen(true)
+    const intended=heldCreate?.input.defectId || (availableDefects.some(d=>d.id===linkedDefectId)?linkedDefectId:'')
+    setSelectedDefectId(intended);setNewNotes(heldCreate?.input.instructions||'');setSelectedCrewId(heldCreate?.input.assignedToUserId||'');setNewMeasurementType(heldCreate?.input.requiredMeasurementType||0);setNewDueAt(heldCreate?.input.dueAt||'');setIsCreateModalOpen(true)
   }
 
   // Modal Ghi nhận số đo
@@ -110,25 +123,19 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
   // Modal Xem chi tiết & Ảnh thước đo
   const [selectedDetailTask, setSelectedDetailTask] = useState<FieldTask | null>(null)
-  const [modalPhotoTab, setModalPhotoTab] = useState<'RULER' | 'DRONE' | 'SPLIT' | 'REUSED'>('RULER')
-  // Dữ liệu GET thật của nhiệm vụ + bản nộp mới nhất (một nguồn cho khối hồ sơ và khối số đo/ảnh).
-  const [detailRead, setDetailRead] = useState<{ taskId: string; read: FieldRead } | null>(null)
-  const [defectInfo, setDefectInfo] = useState<{ taskId: string; text: string } | null>(null)
-  const liveRead = detailRead && selectedDetailTask && detailRead.taskId === selectedDetailTask.id ? detailRead.read : null
+  const [linkedTaskError, setLinkedTaskError] = useState('')
   React.useEffect(() => {
-    if (!selectedDetailTask?.project_id || !liveRead?.task.defectId) return
-    let on = true
-    const taskId = selectedDetailTask.id
-    apiClient.get(`/projects/${selectedDetailTask.project_id}/defects/${liveRead.task.defectId}`)
-      .then((r) => { if (on) setDefectInfo({ taskId, text: String(r.data?.status || 'Máy chủ không trả trạng thái') }) })
-      .catch((e) => { if (on) setDefectInfo({ taskId, text: e?.response ? `Không đọc được (HTTP ${e.response.status})` : 'Không đọc được' }) })
-    return () => { on = false }
-  }, [selectedDetailTask?.id, liveRead?.task.defectId])
-
+    if (selectedProjectId === 'ALL' || !highlightCode || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(highlightCode)) return
+    const controller = new AbortController()
+    setLinkedTaskError('')
+    fieldTaskService.getTaskById(selectedProjectId, highlightCode, controller.signal)
+      .then(task => { if (!controller.signal.aborted && task) setSelectedDetailTask(task) })
+      .catch(() => { if (!controller.signal.aborted) setLinkedTaskError('Không mở được nhiệm vụ từ liên kết.') })
+    return () => controller.abort()
+  }, [highlightCode, selectedProjectId])
   // Modal Lightbox Phóng to ảnh & So sánh song song
   const [lightboxTask, setLightboxTask] = useState<FieldTask | null>(null)
   const [lightboxInitialMode, setLightboxInitialMode] = useState<'PRIMARY' | 'SECONDARY' | 'SPLIT'>('PRIMARY')
-
   // Modal Tái sử dụng ảnh phản ánh (API-084 Evidence Reuse)
   const [isReuseModalOpen, setIsReuseModalOpen] = useState(false)
   const [taskForReuse, setTaskForReuse] = useState<FieldTask | null>(null)
@@ -153,38 +160,18 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
     return()=>{c.abort();if(url)URL.revokeObjectURL(url)}
   },[reuseScope,reuseChoice])
 
-  // Đếm theo từng trạng thái phục vụ hiển thị số lượng trên Tab lọc
-  const counts = useMemo(() => {
-    return {
-      all: fieldTasks.length,
-      assigned: fieldTasks.filter((t) => t.status === 'ASSIGNED').length,
-      inProgress: fieldTasks.filter((t) => t.status === 'IN_PROGRESS').length,
-      submitted: fieldTasks.filter((t) => t.status === 'SUBMITTED').length,
-      verified: fieldTasks.filter((t) => t.status === 'VERIFIED').length
-    }
-  }, [fieldTasks])
+  const filteredTasks = fieldTasks
 
-  // Lọc danh sách theo Tab trạng thái và Tìm kiếm
-  const filteredTasks = useMemo(() => {
-    return fieldTasks.filter((task) => {
-      // 1. Lọc theo trạng thái
-      if (statusFilter !== 'ALL' && task.status !== statusFilter) {
-        return false
-      }
-      // 2. Lọc theo từ khóa tìm kiếm
-      if (searchTerm.trim()) {
-        const q = searchTerm.trim().toLowerCase()
-        const match =
-          task.code.toLowerCase().includes(q) ||
-          task.defect_code.toLowerCase().includes(q) ||
-          task.measurement_type.toLowerCase().includes(q) ||
-          task.technician_name.toLowerCase().includes(q) ||
-          (task.lane && task.lane.toLowerCase().includes(q))
-        if (!match) return false
-      }
-      return true
-    })
-  }, [fieldTasks, statusFilter, searchTerm])
+  const authEpoch = useAuthStore(state => state.authEpoch)
+  const submittedTasks = filteredTasks.flatMap(task => task.project_id && task.latest_submission_id
+    ? [{ projectId: task.project_id, taskId: task.id, submissionId: task.latest_submission_id }]
+    : [])
+  const submissions = useQueries({
+    queries: submittedTasks.map(task => fieldSubmissionQuery(authEpoch, task.projectId, task.taskId, task.submissionId)),
+  })
+  const submissionByTask = new Map(submittedTasks.map((task, index) => [
+    task.projectId + ':' + task.taskId, submissions[index],
+  ] as const))
 
   // Xử lý tạo nhiệm vụ mới qua API
   const handleCreateTask = async (e:React.FormEvent)=>{
@@ -194,12 +181,21 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
     try{
       if(selectedProjectId==='ALL')throw new Error('Chọn dự án cụ thể; không tự lấy dự án đầu tiên.')
       const target=availableDefects.find(d=>d.id===selectedDefectId)
-      if(!heldCreate){const missing:string[]=[];if(!target)missing.push('Khiếm khuyết');else if(!isSelectedDefectEligible)missing.push('Khiếm khuyết phải ở trạng thái OPEN');if(createScope.project!==selectedProjectId||createScope.enabled&&!createScope.pins)missing.push('Phạm vi hình học đã công bố (PUBLISHED)');if(missing.length)throw new FieldInputError('Chưa nhập hoặc nhập sai: '+missing.join('; ')+'.')}
+      if(!heldCreate){const missing:string[]=[];if(!target)missing.push('Khiếm khuyết');else if(!isSelectedDefectEligible)missing.push('Khiếm khuyết phải ở trạng thái OPEN');if(createScope.project!==selectedProjectId||createScope.enabled&&!createScope.pins)missing.push('Phạm vi hình học đã công bố (PUBLISHED)');if(missing.length)throw new FieldInputError('Chưa nhập hoặc nhập sai: '+missing.join('; ')+'.');const due=fieldDueError(newDueAt);if(due)throw new FieldInputError(due)}
       const choice=heldCreate?.input||{defectId:target!.id,defectVersion:target!.version,routeVersionId:target!.route_version_id,assignedToUserId:selectedCrewId,requiredMeasurementType:newMeasurementType,instructions:newNotes,dueAt:newDueAt,...(createScope.pins?{pins:createScope.pins}:{})}
-      const created=await fieldCreateCommands.request(selectedProjectId,choice)
+      await fieldCreateCommands.request(selectedProjectId,choice)
       if(!current())return
-      setIsCreateModalOpen(false);await onRefreshTasks();if(current())notify(`Đã GET xác nhận tạo phiếu FIELD ${created.id}.`,'success')
-    }catch(e:any){if(!current())return;const server=!!e?.response,message=server?`HTTP ${e.response.status} ${e.response.data?.code||e.message}${e.response.data?.detail?` — ${e.response.data.detail}`:''}`:e.message;setCreateModalError({kind:e instanceof FieldInputError?'input':server?'server':'check',message});notify(message,'error')}finally{if(current())setIsSubmittingCreate(false)}
+      setIsCreateModalOpen(false);await onRefreshTasks();if(current())showCreateToast('success', 'Đã tạo nhiệm vụ đo đạc.', 'amber')
+    }catch(e:any){
+      if(!current())return
+      const status = e?.response?.status
+      const message = e instanceof FieldInputError ? e.message
+        : status === 403 ? 'Bạn không có quyền thực hiện yêu cầu này.'
+        : status === 409 || status === 412 ? 'Hồ sơ đã thay đổi hoặc có yêu cầu xung đột. Kiểm tra lại trước khi đối soát.'
+        : 'Chưa xác nhận được kết quả tạo nhiệm vụ. Kiểm tra yêu cầu đang chờ trước khi thử lại.'
+      setCreateModalError({kind:e instanceof FieldInputError?'input':'check',message})
+      showCreateToast('error', e instanceof FieldInputError ? 'Kiểm tra lại thông tin nhiệm vụ.' : 'Chưa xác nhận được kết quả tạo nhiệm vụ.', 'amber')
+    }finally{if(current())setIsSubmittingCreate(false)}
   }
 
   // Xử lý chuyển sang trạng thái Đang đo đạc (IN_PROGRESS)
@@ -259,7 +255,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   // Xác minh số liệu vào hồ sơ (chuyển sang VERIFIED)
   const handleVerifyTask = (taskId:string) => {
     const task=fieldTasks.find(item=>item.id===taskId)
-    if(task){setSelectedDetailTask(old=>old?.id===task.id?old:task);setTimeout(()=>document.querySelector<HTMLSelectElement>('[aria-label="Quyết định review FIELD"]')?.focus(),0)}
+    if(task){setSelectedDetailTask(old=>old?.id===task.id?old:task);setTimeout(()=>document.querySelector<HTMLSelectElement>('[aria-label="Quyết định review FIELD"], [aria-label="Quyết định review sửa chữa"]')?.focus(),0)}
     else notify('Không tìm thấy nhiệm vụ trong danh sách hiện tại; hãy đọc lại.','error')
   }
 
@@ -284,7 +280,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   }
 
   return (
-    <div className="rounded-[20px] overflow-hidden border border-[#E2E5E9] bg-white shadow-2xs">
+    <div className="rounded-xl overflow-hidden border border-brand-border bg-white shadow-2xs">
       {selectedProjectId!=='ALL' && onOpenFastTrack && <div className="flex flex-wrap items-center gap-3 p-3 border-b border-slate-200 text-xs"><p className="text-slate-600">{linkedDefectId?'Liên kết đang giữ khiếm khuyết nguồn; mở form để đọc và chọn trước khi tạo FIELD.':'FIELD là hồ sơ đo đạc; quyền thi công Fast Track phải đánh giá riêng.'}</p><button type="button" className="rg-btn" onClick={()=>onOpenFastTrack(selectedDefectId || (availableDefects.some(d=>d.id===linkedDefectId)?linkedDefectId:undefined))}>Mở phương án &amp; Điều phối nhanh</button></div>}
       {/* Banner thông báo khi được chuyển tiếp từ Triage */}
       {highlightCode && (
@@ -299,66 +295,16 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
         </div>
       )}
 
+      {linkedTaskError && <p role="alert" className="p-3 text-xs text-rose-700">{linkedTaskError}</p>}
       {/* TOOLBAR: FILTER TABS & ACTIONS */}
-      <div className="p-3.5 border-b border-[#EDEFF2] bg-[#F8F9FA]/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        {/* Bộ lọc trạng thái (Pills) */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setStatusFilter('ALL')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'ALL'
-                ? 'bg-[#1A1D20] text-white border-[#1A1D20] shadow-xs'
-                : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
-            }`}
-          >
-            Tất cả ({counts.all})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter('ASSIGNED')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'ASSIGNED'
-                ? 'bg-[#1A1D20] text-white border-[#1A1D20] shadow-xs'
-                : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
-            }`}
-          >
-            Cần thực hiện ({counts.assigned})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter('IN_PROGRESS')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'IN_PROGRESS'
-                ? 'bg-[#1E40AF] text-white border-[#1E40AF] shadow-xs'
-                : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
-            }`}
-          >
-            Đang đo đạc ({counts.inProgress})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter('SUBMITTED')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'SUBMITTED'
-                ? 'bg-[#B45309] text-white border-[#B45309] shadow-xs'
-                : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
-            }`}
-          >
-            Đã nộp ({counts.submitted})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter('VERIFIED')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'VERIFIED'
-                ? 'bg-[#047857] text-white border-[#047857] shadow-xs'
-                : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
-            }`}
-          >
-            FIELD hoàn tất ({counts.verified})
-          </button>
-        </div>
+      <div className="p-3.5 border-b border-[#F0E7E0] bg-[#FEFDFC] flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <label className="flex min-w-0 items-center gap-2 text-xs">
+          Trạng thái
+          <select className="rg-field min-w-0" value={statusFilter} onChange={e => onStatusFilter(e.target.value as FieldTaskStatus | 'ALL')}>
+            <option value="ALL">Tất cả</option>
+            {fieldTaskStatuses.map(status => <option key={status} value={status}>{fieldTaskStatusLabel(status)}</option>)}
+          </select>
+        </label>
 
         {/* Search input & Nút Tạo nhiệm vụ */}
         <div className="flex items-center gap-2">
@@ -369,14 +315,14 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
             <input
               type="text"
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm theo mã, lỗi, kỹ sư..."
-              className="pl-8 pr-3 py-1.5 bg-white border border-[#E2E5E9] rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#C9A227] w-48 sm:w-56"
+              onChange={(e) => onSearchTerm(e.target.value)}
+              placeholder="Tìm theo mã nhiệm vụ" aria-label="Tìm theo mã nhiệm vụ"
+              className="pl-8 pr-3 py-1.5 bg-white border border-brand-border rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#A94109] w-48 sm:w-56"
             />
             {searchTerm && (
               <button
                 type="button"
-                onClick={() => setSearchTerm('')}
+                onClick={() => onSearchTerm('')}
                 className="absolute inset-y-0 right-0 pr-2 flex items-center text-slate-400 hover:text-slate-600"
               >
                 <Icon name="close" size={14} />
@@ -387,7 +333,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
           <button
             type="button"
             onClick={handleOpenCreateModal}
-            className="px-3.5 py-1.5 rounded-lg bg-[#C9A227] hover:bg-[#B38E1F] text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
+            className="px-3.5 py-1.5 rounded-lg bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
           >
             <Icon name="add" size={15} />
             <span>Tạo nhiệm vụ</span>
@@ -399,8 +345,8 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-[#EDEFF2] bg-[#F8F9FA] text-slate-600">
-              <th className="sticky left-0 bg-[#F8F9FA] z-10 py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 shadow-[1px_0_0_#EDEFF2] whitespace-nowrap">
+            <tr className="border-b border-[#F0E7E0] bg-[#FEFDFC] text-slate-600">
+              <th className="sticky left-0 bg-[#FEFDFC] z-10 py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 shadow-[1px_0_0_#EDEFF2] whitespace-nowrap">
                 Mã Nhiệm Vụ
               </th>
               <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 whitespace-nowrap">Khiếm Khuyết & Vị Trí</th>
@@ -409,7 +355,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 whitespace-nowrap">Kỹ Sư Phụ Trách</th>
               <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 whitespace-nowrap">Ảnh Đối Chứng</th>
               <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 text-center whitespace-nowrap">Trạng Thái</th>
-              <th className="sticky right-0 z-10 bg-[#F8F9FA] py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 text-right whitespace-nowrap shadow-[-1px_0_0_#EDEFF2]">Thao Tác</th>
+              <th className="sticky right-0 z-10 bg-[#FEFDFC] py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 text-right whitespace-nowrap shadow-[-1px_0_0_#EDEFF2]">Thao Tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EDEFF2]">
@@ -443,16 +389,27 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   (task.id===highlightCode || task.defect_code.toLowerCase().includes(highlightCode!.toLowerCase()) ||
                     task.code.toLowerCase().includes(highlightCode!.toLowerCase()))
                 const isProcessing = actionLoadingId === task.id
+                const query = submissionByTask.get(task.project_id + ':' + task.id)
+                const submission = query?.data || null
+                const measurements = submission?.measurements || []
+                const phase = fieldMeasurementPhase(task.purpose)
+                const chainage = fieldChainage(submission)
+                const status = (task.server_status || '').toUpperCase().replace(/_/g, '')
+                const emptyMeasurement = submission ? 'Chưa có giá trị đo trong bản nộp'
+                  : status === 'INPROGRESS' ? 'Đang đo · Chưa nộp'
+                  : ['NEWASSIGNED', 'ACCEPTED', 'ASSIGNED'].includes(status) ? 'Chưa bắt đầu'
+                  : task.latest_submission_id === undefined ? 'Chưa xác định bản nộp hiện hành' : 'Chưa có bản nộp'
+
 
                 return (
                   <tr
                     key={task.id}
-                    className={`group transition-colors hover:bg-slate-50/80 border-b border-[#EDEFF2] ${
+                    className={`group transition-colors hover:bg-slate-50/80 border-b border-[#F0E7E0] ${
                       isHighlighted ? 'bg-amber-50/80 border-l-4 border-l-[#C9A227]' : ''
                     }`}
                   >
                     {/* Mã nhiệm vụ (Sticky trái) */}
-                    <td className={`sticky left-0 z-10 whitespace-nowrap py-3.5 px-3 font-mono font-medium text-slate-800 shadow-[1px_0_0_#EDEFF2] transition-colors ${
+                    <td className={`sticky left-0 z-10 max-w-[14rem] break-all py-3.5 px-3 font-mono font-medium text-slate-800 shadow-[1px_0_0_#EDEFF2] transition-colors ${
                       isHighlighted ? 'bg-amber-50/90' : 'bg-white group-hover:bg-slate-50/90'
                     }`}>
                       <button
@@ -463,43 +420,37 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                       >
                         {isHighlighted && <Icon name="bolt" size={13} className="text-[#C9A227]" />}
                         <span className="font-semibold underline decoration-slate-300 group-hover/btn:decoration-[#C9A227] underline-offset-2">
-                          {task.code}
+                          {fieldTaskCodeLabel(task.taskCode)}
+                          <span className="block font-normal text-slate-500">{fieldTaskKindLabel(task.task_mode)}</span>
                         </span>
                       </button>
                     </td>
 
                     {/* Khiếm khuyết & Vị trí */}
                     <td className="py-3.5 px-3">
-                      <div className="font-mono font-semibold text-slate-900 max-w-[150px] truncate" title={task.defect_code}>{task.defect_code}</div>
-                      {task.defect_name && (
-                        <div className="text-[11px] text-slate-600 line-clamp-1 max-w-[150px]" title={task.defect_name}>{task.defect_name}</div>
-                      )}
-                      <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
-                        Km {task.chainage_km} {task.lane ? `• ${task.lane}` : ''}
-                      </div>
+                      <div className="text-xs text-slate-700">Khiếm khuyết liên quan</div>
+                      {chainage && <div className="text-[10px] text-slate-500 mt-0.5 font-mono">Lý trình bản nộp · {chainage}</div>}
                     </td>
 
                     {/* Loại đo yêu cầu (requiredMeasurementType) */}
                     <td className="py-3.5 px-3 text-slate-700 max-w-[110px]">
-                      <div className="line-clamp-2 leading-relaxed text-xs">{task.measurement_type}</div>
+                      <div className="line-clamp-2 leading-relaxed text-xs">{fieldMeasurementName(task.measurement_type_num)}</div>
+                      <div className="text-[11px] text-slate-500">{fieldTaskKindLabel(task.task_mode)}</div>
                     </td>
 
                     {/* Số đo thực tế */}
                     <td className="py-3.5 px-3 font-mono">
-                      {task.status === 'ASSIGNED' ? (
-                        <span className="text-slate-400 italic text-[11px]">Chưa đo</span>
-                      ) : task.status === 'IN_PROGRESS' ? (
-                        <span className="text-[#1E40AF] italic text-[11px] flex items-center gap-1">
-                          <Icon name="pending" size={13} />
-                          <span>Đang thực hiện</span>
-                        </span>
-                      ) : task.measured_value != null ? (
-                        <span className="font-bold text-slate-900 text-xs font-mono">
-                          {task.measured_value} mm
-                        </span>
-                      ) : (
-                        <span className="text-slate-500 italic text-[11px]">Xem giá trị trong Chi tiết</span>
-                      )}
+                      {query?.isError && !submission ? <span role="alert" className="text-rose-700 text-[11px]">Không tải được số đo · {fieldReadError(query.error)}</span>
+                        : query?.isPending ? <span className="text-slate-500 text-[11px]">Đang đọc số đo…</span>
+                        : measurements.length ? <ul className="space-y-1 text-xs">
+                          {phase && <li className="text-slate-500 font-sans">{phase}</li>}
+                          {measurements.map((measurement, index) => <li key={(measurement.sampleId || 'sample') + ':' + index}>
+                            <span className="font-sans">{fieldMeasurementName(undefined, measurement.type)} · </span>
+                            {typeof measurement.value === 'number' && Number.isFinite(measurement.value)
+                              ? <strong>{measurement.value}{measurement.unit ? ' ' + measurement.unit : ' · Chưa có đơn vị'}</strong>
+                              : 'Chưa có giá trị'}
+                          </li>)}
+                        </ul> : <span className="text-slate-500 text-[11px]">{emptyMeasurement}</span>}
                     </td>
 
                     {/* Kỹ sư phụ trách */}
@@ -507,126 +458,33 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                       <span className="block truncate" title={task.technician_name}>{task.technician_name}</span>
                     </td>
 
-                    {/* Ảnh đối chứng (Cặp Trước - Sau: Hiện trạng vs Thước đo) */}
-                    <td className="py-3.5 px-3">
-                      <div className="flex items-center gap-2">
-                        {/* 1. ẢNH TRƯỚC (Before): Hiện trạng ban đầu hoặc Ảnh phản ánh được duyệt API-084 */}
-                        {task.reused_evidence ? (
-                          <div className="flex flex-col items-start gap-0.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setTaskForReuse(task)
-                                setIsReuseModalOpen(true)
-                              }}
-                              className="relative group w-11 h-11 rounded-lg overflow-hidden border border-amber-400 ring-2 ring-amber-300/60 bg-slate-100 block cursor-pointer transition-transform hover:scale-105 shrink-0"
-                              title={`Ảnh TRƯỚC: Đã duyệt tái sử dụng từ Phản ánh người dân (API-084)\nLý do: ${task.reused_evidence.reason}\n(Bấm để xem hồ sơ API-084)`}
-                            >
-                              {task.reused_evidence.photo_url || task.defect_photo_url ? (
-                                <img
-                                  src={task.reused_evidence.photo_url || task.defect_photo_url}
-                                  alt="Ảnh phản ánh"
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <span className="w-full h-full flex items-center justify-center text-[7px] text-slate-400 text-center leading-tight">Chưa có ảnh từ máy chủ</span>
-                              )}
-                              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
-                                <Icon name="zoom_in" size={14} />
-                              </div>
-                              <span className="absolute bottom-0 inset-x-0 text-[8px] font-mono font-bold text-center py-0.2 bg-amber-900/90 text-amber-200">
-                                Trước • API-084
-                              </span>
-                            </button>
-                          </div>
-                        ) : task.defect_photo_url ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setLightboxTask(task)
-                              setLightboxInitialMode('SECONDARY')
-                            }}
-                            className="relative group w-11 h-11 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 block cursor-pointer transition-transform hover:scale-105 shrink-0"
-                            title="Ảnh TRƯỚC: Hiện trạng khảo sát ban đầu từ Drone (Bấm để phóng to)"
-                          >
-                            <img
-                              src={task.defect_photo_url}
-                              alt="Ảnh Drone"
-                              className="w-full h-full object-cover"
-                            />
-                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
-                              <Icon name="zoom_in" size={14} />
-                            </div>
-                            <span className="absolute bottom-0 inset-x-0 bg-slate-900/80 text-[8px] font-mono font-bold text-amber-300 text-center py-0.2">
-                              Trước • Drone
-                            </span>
-                          </button>
-                        ) : (
-                          <div
-                            className="flex flex-col items-center justify-center w-11 h-11 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-slate-400 shrink-0"
-                            title="Chưa có ảnh hiện trạng ban đầu"
-                          >
-                            <Icon name="hide_image" size={14} className="text-slate-400" />
-                            <span className="text-[7px] font-medium leading-tight text-center text-slate-500 mt-0.5">
-                              Không ảnh
-                            </span>
-                          </div>
-                        )}
-
-                        {/* 2. ẢNH SAU (After): Thước đo đối chứng từ Kỹ sư hiện trường */}
-                        {task.evidence_photo_url ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setLightboxTask(task)
-                              setLightboxInitialMode('PRIMARY')
-                            }}
-                            className="relative group w-11 h-11 rounded-lg overflow-hidden border border-emerald-400 ring-2 ring-emerald-300/60 bg-slate-100 block cursor-pointer transition-transform hover:scale-105 shrink-0"
-                            title="Ảnh SAU: Thước đo đối chứng từ Mobile do Kỹ sư nộp (Bấm để phóng to)"
-                          >
-                            <img
-                              src={task.evidence_photo_url}
-                              alt="Ảnh thước đo"
-                              className="w-full h-full object-cover"
-                            />
-                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
-                              <Icon name="zoom_in" size={14} />
-                            </div>
-                            <span className="absolute bottom-0 inset-x-0 text-[8px] font-mono font-bold text-center py-0.2 bg-emerald-900/90 text-emerald-200">
-                              Sau • Thước đo
-                            </span>
-                          </button>
-                        ) : (
-                          <div
-                            className="flex flex-col items-center justify-center w-11 h-11 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-slate-400 shrink-0"
-                            title="Ảnh SAU: Đang chờ Kỹ sư hiện trường cắm thước đo chụp nộp về"
-                          >
-                            <Icon name="straighten" size={14} className="text-slate-400" />
-                            <span className="text-[7px] font-medium leading-tight text-center text-slate-500 mt-0.5">
-                              Chờ đo
-                            </span>
-                          </div>
-                        )}
-                      </div>
+                    {/* Ảnh của đúng bản nộp hiện hành. */}
+                    <td className="py-3.5 px-3 text-[11px]">
+                      {query?.isError && !submission ? <span role="alert" className="text-rose-700">Không tải được hồ sơ ảnh · {fieldReadError(query.error)}</span>
+                        : query?.isPending ? <span className="text-slate-500">Đang đọc hồ sơ ảnh…</span>
+                        : submission && task.project_id ? <FieldEvidenceList key={submission.id} projectId={task.project_id} taskId={task.id} submission={submission} />
+                        : <span className="text-slate-500">{task.latest_submission_id === undefined ? 'Chưa xác định bản nộp hiện hành' : 'Chưa có bản nộp'}</span>}
+                      {task.reused_evidence && <button type="button" className="mt-1 block underline text-amber-900" onClick={() => handleOpenReuseModal(task)}>Ảnh phản ánh đã tái sử dụng</button>}
+                      {(task.defect_photo_url || task.evidence_photo_url) && <button type="button" className="mt-1 block underline text-slate-600" onClick={() => setSelectedDetailTask(task)}>Ảnh đối chứng bổ sung</button>}
                     </td>
 
                     {/* Trạng thái (Pill 999px chuẩn spec) */}
                     <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                      {task.status === 'ASSIGNED' ? (
+                      {task.status === 'NewAssigned' || task.status === 'Accepted' ? (
                         <span className="inline-block px-[10px] py-[5px] rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-300">
-                          CẦN THỰC HIỆN
+                          {fieldTaskStatusLabel(task.status)}
                         </span>
-                      ) : task.status === 'IN_PROGRESS' ? (
+                      ) : task.status === 'InProgress' ? (
                         <span className="inline-block px-[10px] py-[5px] rounded-full text-[11px] font-bold bg-[#F0F9FF] text-[#1E40AF] border border-[#B8C5D9]">
-                          ĐANG ĐO ĐẠC
+                          {fieldTaskStatusLabel(task.status)}
                         </span>
-                      ) : task.status === 'SUBMITTED' ? (
+                      ) : task.status === 'Submitted' ? (
                         <span className="inline-block px-[10px] py-[5px] rounded-full text-[11px] font-bold bg-[#FFFBEB] text-[#B45309] border border-[#E3D3AC]">
-                          ĐÃ NỘP · CHỜ THẨM ĐỊNH
+                          {fieldTaskStatusLabel(task.status)}
                         </span>
                       ) : (
-                        <span className={`inline-block px-[10px] py-[5px] rounded-full text-[11px] font-bold border ${task.status==='CANCELLED'||task.status==='REJECTED'?'bg-slate-100 text-slate-700 border-slate-300':'bg-[#F0FDF7] text-[#047857] border-[#A7C4B8]'}`}>
-                          {fieldTaskStatusLabel(task.status)}
+                        <span className={`inline-block px-[10px] py-[5px] rounded-full text-[11px] font-bold border ${task.status==='Cancelled'||task.status==='Rejected'?'bg-slate-100 text-slate-700 border-slate-300':'bg-[#F0FDF7] text-[#047857] border-[#A7C4B8]'}`}>
+                          {task.status === 'Completed' ? 'Đã hoàn thành' : fieldTaskStatusLabel(task.status)}
                         </span>
                       )}
                     </td>
@@ -659,7 +517,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                             !task.reused_evidence &&
                             (task.source_origin === 'CITIZEN_REPORT' ||
                               Boolean(task.linked_case_code)) &&
-                            (task.status === 'ASSIGNED' || task.status === 'IN_PROGRESS' || task.status === 'SUPPLEMENT_REQUIRED') ? (
+                            (task.status === 'NewAssigned' || task.status === 'Accepted' || task.status === 'InProgress' || task.status === 'SupplementRequired') ? (
                             <button
                               type="button"
                               onClick={() => handleOpenReuseModal(task)}
@@ -681,7 +539,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                             <span>Chi tiết & Ảnh</span>
                           </button>
 
-                          {!isSupervisor && task.status === 'SUBMITTED' && (
+                          {!isSupervisor && task.status === 'Submitted' && (
                             <button
                               type="button"
                               onClick={() => setSelectedDetailTask(task)}
@@ -693,7 +551,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                             </button>
                           )}
 
-                          {task.status === 'VERIFIED' && (
+                          {task.status === 'Completed' && (
                             <span className="text-[11px] text-emerald-700 font-medium inline-flex items-center gap-1">
                               <Icon name="check_circle" size={14} className="text-emerald-600" />
                               <span>Đã lưu</span>
@@ -713,7 +571,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
       {/* MODAL 1: TẠO NHIỆM VỤ ĐO ĐẠC MỚI */}
       {isCreateModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 border border-slate-200 shadow-2xl space-y-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden p-4 sm:p-6 border border-slate-200 shadow-2xl gap-3">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <div className="p-1.5 rounded-lg bg-amber-50 text-[#C9A227] border border-amber-200">
@@ -721,7 +579,6 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Tạo Nhiệm Vụ Đo Đạc Hiện Trường</h3>
-                  <p className="text-[11px] text-slate-500">Chỉ định khiếm khuyết, phương pháp đo và người thực hiện</p>
                 </div>
               </div>
               <button
@@ -733,10 +590,12 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleCreateTask} className="space-y-3.5 text-xs">
-              {heldCreate&&<p role="status" className="break-all">Giữ yêu cầu tạo FIELD {heldCreate.key} cho Defect {heldCreate.input.defectId}; dùng đúng body/key đã lưu để đối chiếu.</p>}
+            <form onSubmit={handleCreateTask} className="flex min-h-0 min-w-0 flex-col text-xs">
+              <div className="min-h-0 overflow-y-auto space-y-3.5 pr-1">
+              {heldCreate&&<p role="status" className="break-all">Có yêu cầu tạo nhiệm vụ đang chờ đối chiếu.</p>}
               {(catalogError||createJournalError)&&<p role="alert" className="text-rose-700">{catalogError||createJournalError}</p>}
               {crewError&&<p role="alert" className="text-rose-700">{crewError}</p>}
+              {(catalogError || crewError) && <button type="button" className="underline" onClick={() => setCatalogRetry(value => value + 1)}>Thử lại</button>}
               <fieldset disabled={isSubmittingCreate||!!heldCreate} className="border-0 p-0 m-0 space-y-3.5 min-w-0">
               {/* Chọn khiếm khuyết nguồn từ đợt bay Drone / khảo sát */}
               <div className="flex flex-col bg-slate-50/80 p-3.5 rounded-xl border border-slate-200">
@@ -746,48 +605,41 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                     <span>Chọn khiếm khuyết cần đo đạc</span>
                   </label>
                   <span className="text-[11px] font-medium text-slate-500">
-                    {defectsLoading?'Đang tải Defect…':catalogError?'Lỗi tải Defect':`${availableDefects.length} hồ sơ trong tuyến`}
+                    {catalogPending || defectsLoading ? 'Đang tải khiếm khuyết…' : catalogError ? '' : `${availableDefects.length} hồ sơ trong dự án`}
                   </span>
                 </div>
                 <select
-                  value={selectedDefectId}
+                  value={catalogPending ? '' : selectedDefectId}
+                  aria-label="Chọn khiếm khuyết"
+                  disabled={catalogPending || defectsLoading || !!catalogError}
                   onChange={(e) => handleSelectDefect(e.target.value)}
-                  className="w-full bg-white border border-slate-300 text-slate-800 text-xs p-2.5 rounded-lg focus:outline-none focus:border-[#C9A227] cursor-pointer font-medium"
+                  className="w-full bg-white border border-slate-300 text-slate-800 text-xs p-2.5 rounded-lg focus:outline-none focus:border-[#A94109] cursor-pointer font-medium"
                 >
-                  <option value="">Chọn Defect nguồn</option>
+                  <option value="">Chọn khiếm khuyết</option>
                   {availableDefects.length === 0 ? (
-                    <option value="">{defectsLoading?'Đang tải Defect…':catalogError?'Không tải được danh sách Defect':'Không có khiếm khuyết nào trong tuyến cần đo đạc'}</option>
+                    <option value="">{catalogPending || defectsLoading ? 'Đang tải khiếm khuyết…' : catalogError || 'Chưa có khiếm khuyết trong dự án'}</option>
                   ) : (
                     availableDefects.map((d) => {
                       const notOpen = d.status.toUpperCase()!=='OPEN'
                       const activeTask = fieldTasks.find(
                         (t) =>
                           (t.defect_id?.toLowerCase() === d.id.toLowerCase() || t.defect_code === d.code) &&
-                          (t.status === 'ASSIGNED' || t.status === 'IN_PROGRESS')
+                          (t.status === 'NewAssigned' || t.status === 'Accepted' || t.status === 'InProgress')
                       )
                       const isCompleted = fieldTasks.some(
                         (t) =>
                           (t.defect_id?.toLowerCase() === d.id.toLowerCase() || t.defect_code === d.code) &&
-                          t.status === 'VERIFIED'
+                          t.status === 'Completed'
                       )
 
-                      let label = `${d.code} • ${d.defect_type} • ${d.status}`
-                      let isDisabled = false
-
-                      if (notOpen) {
-                        label += ' [Không phải Defect OPEN]'
-                        isDisabled = true
-                      } else if (activeTask) {
-                        label += ` [Có phiếu FIELD đang chạy: ${activeTask.code}]`
-                      } else if (isCompleted) {
-                        label += ' (Đã có FIELD hoàn tất; máy chủ kiểm điều kiện mới)'
-                      } else {
-                        label += ' (Chọn để kiểm tra điều kiện nguồn)'
-                      }
+                      const label = fastTrackTypeName(d.defect_type, defectNames)
+                      const note = notOpen ? ' · Khiếm khuyết chưa ở trạng thái đang mở'
+                        : activeTask ? ' · Có nhiệm vụ đang thực hiện'
+                        : isCompleted ? ' · Đã có nhiệm vụ hoàn tất' : ''
 
                       return (
-                        <option key={d.id} value={d.id} disabled={isDisabled}>
-                          {label}
+                        <option key={d.id} value={d.id} disabled={notOpen}>
+                          {label}{note}
                         </option>
                       )
                     })
@@ -797,32 +649,16 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 {selectedDefectId ? (
                   <div className="mt-2.5 p-3 bg-white rounded-lg border border-slate-200 flex items-center justify-between gap-3 text-xs shadow-2xs">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-amber-50 text-[#C9A227] border border-amber-200 flex items-center justify-center font-bold font-mono text-[11px] shrink-0">
-                        DEF
-                      </div>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold font-mono text-slate-900">{newDefectCode}</span>
-                          <span className="text-slate-300">•</span>
-                          <span className="text-slate-700 font-semibold truncate">{newDefectName}</span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
-                          Hồ sơ khiếm khuyết đã được xác thực trong CSDL
-                        </div>
+                        <p className="text-slate-700 font-semibold break-words">{fastTrackTypeName(selectedDefect?.defect_type, defectNames)}</p>
+                        {selectedDefect && <div className="text-[11px] text-slate-600 mt-1">
+                          <DefectRepairProfiles projectId={selectedProjectId} loading={profileQuery.isPending}
+                            profiles={profileQuery.isSuccess ? profileQuery.data.get(selectedDefect.id.toLowerCase()) || [] : undefined} />
+                        </div>}
                       </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <div className="font-mono text-slate-900 font-bold text-xs">
-                        Chưa có thông tin lý trình
-                      </div>
-                      <div className="text-[10px] text-slate-500">Lý trình thực địa</div>
-                    </div>
                   </div>
-                ) : (
-                  <div className="mt-2.5 p-2.5 bg-amber-50 text-amber-900 text-xs rounded-lg border border-amber-200">
-                    Vui lòng chọn một khiếm khuyết có sẵn trong dự án để lập lệnh đo đạc hiện trường.
-                  </div>
-                )}
+                ) : null}
 
                 {selectedDefectStatusReason && (
                   <div className="mt-2 p-2.5 bg-amber-50 rounded-lg border border-amber-300 text-amber-900 text-xs flex items-center gap-2 animate-in fade-in">
@@ -834,38 +670,44 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
               
 
-              <div className="flex flex-col">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex min-w-0 flex-col">
                 <label className="font-medium text-slate-700 mb-1">Kỹ sư / Tổ đo đạc thực hiện <span className="text-rose-500">*</span></label>
                 <select
-                  value={selectedCrewId}
+                  value={catalogPending ? '' : selectedCrewId}
+                  aria-label="Chọn đội hiện trường"
+                  disabled={catalogPending || crewLoading || !!crewError}
                   onChange={(e) => {
                     setSelectedCrewId(e.target.value)
                   }}
-                  className="w-full bg-white border border-slate-200 text-slate-800 text-xs p-2 rounded-lg focus:outline-none focus:border-[#C9A227] cursor-pointer"
+                  className="w-full bg-white border border-slate-200 text-slate-800 text-xs p-2 rounded-lg focus:outline-none focus:border-[#A94109] cursor-pointer"
                 >
-                  <option value="">Chọn Crew đang ACTIVE trong dự án</option>
+                  <option value="">{catalogPending || crewLoading ? 'Đang tải đội hiện trường…' : crewError || (crewMembers.length ? 'Chọn đội hiện trường' : 'Chưa có đội hiện trường đủ điều kiện')}</option>
                   {crewMembers.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {c.name === c.id ? 'Chưa có thông tin tên' : c.name}
                     </option>
                   ))}
                 </select>
               </div>
 
+              <label className="grid gap-1">Chỉ số cần đo<select aria-label="Chỉ số cần đo" value={newMeasurementType||''} onChange={e=>setNewMeasurementType(Number(e.target.value))} className="rg-field w-full"><option value="">Chọn loại đo</option>{FIELD_MEASUREMENT_TYPES.map(t=><option key={t.code} value={t.code}>{t.label}</option>)}</select></label>
+              <label className="grid min-w-0 gap-1">Hạn xử lý <span className="sr-only">(bắt buộc)</span>
+                <input aria-label="Hạn xử lý nhiệm vụ đo đạc (UTC+07:00)" type="datetime-local" value={newDueAt} required disabled={!!heldCreate || isSubmittingCreate} onChange={e=>setNewDueAt(e.target.value)} className="rg-field w-full min-w-0" />
+                {!heldCreate && newDueAt && fieldDueError(newDueAt) && <span role="alert" className="text-rose-700">{fieldDueError(newDueAt)}</span>}
+              </label>
               <div className="flex flex-col">
                 <label className="font-medium text-slate-700 mb-1">Ghi chú chỉ dẫn</label>
                 <input
                   type="text"
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs p-2 rounded-lg focus:outline-none focus:border-[#C9A227]"
+                  className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs p-2 rounded-lg focus:outline-none focus:border-[#A94109]"
                 />
               </div>
 
-              <label className="grid gap-1">Chỉ số cần đo<select aria-label="Loại đo FIELD canonical" value={newMeasurementType||''} onChange={e=>setNewMeasurementType(Number(e.target.value))} className="rg-field w-full"><option value="">Chọn loại đo</option>{FIELD_MEASUREMENT_TYPES.map(t=><option key={t.code} value={t.code}>{t.label}</option>)}</select></label>
-              <label className="grid gap-1">Hạn xử lý<input aria-label="Hạn xử lý FIELD" type="datetime-local" value={newDueAt} onChange={e=>setNewDueAt(e.target.value)} className="rg-field w-full" /></label>
+              </div>
               <TriageGeometryScope forField projectId={selectedProjectId==='ALL'?'':selectedProjectId} caseId={selectedDefectId} disabled={!!heldCreate||isSubmittingCreate} onChange={(enabled,pins)=>setCreateScope(old=>old.project===selectedProjectId&&old.enabled===enabled&&old.pins?.geometryVersion===(enabled?pins?.geometryVersion:undefined)&&old.pins?.routeVersionId===(enabled?pins?.routeVersionId:undefined)&&old.pins?.segmentSetId===(enabled?pins?.segmentSetId:undefined)?old:{project:selectedProjectId,enabled,pins:enabled?pins:undefined})} />
-              <p>Chỉ tạo phiếu từ phản ánh đã ghi nhận và đối chiếu được nguồn. Nguồn khảo sát chưa có đủ thông tin đối chiếu sẽ bị chặn.</p>
               </fieldset>
               {/* Thông báo lỗi trực tiếp bên trong Modal nếu Backend trả về lỗi */}
               {createModalError && (
@@ -885,7 +727,8 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              </div>
+              <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
@@ -895,8 +738,8 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmittingCreate||!!createJournalError||!heldCreate&&(!selectedDefectId||!isSelectedDefectEligible||!newMeasurementType||!newDueAt||!selectedCrewId||createScope.enabled&&!createScope.pins)}
-                  className="px-3.5 py-1.5 text-xs font-medium bg-[#C9A227] hover:bg-[#B38E1F] text-white rounded-lg flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  disabled={isSubmittingCreate||!!createJournalError||!heldCreate&&(catalogPending||defectsLoading||crewLoading||!selectedDefectId||!isSelectedDefectEligible||!newMeasurementType||!newDueAt||!selectedCrewId||!!fieldDueError(newDueAt)||createScope.enabled&&!createScope.pins)}
+                  className="px-3.5 py-1.5 text-xs font-medium bg-[#C44D0A] hover:bg-[#A83E08] text-white rounded-lg flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Icon name="check" size={15} />
                   <span>{heldCreate?.received?'Đọc lại phiếu đã tạo':heldCreate?'Đối chiếu đúng yêu cầu đang chờ':'Khởi tạo phiếu'}</span>
@@ -919,7 +762,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">[Mô Phỏng Mobile] Đồng Bộ Số Đo Hiện Trường</h3>
                   <p className="text-[11px] text-slate-500 font-mono">
-                    Giả lập App Mobile của Crew nộp số đo cho {selectedTaskToSubmit.code} • {selectedTaskToSubmit.defect_code}
+                    Giả lập App Mobile của Crew nộp số đo cho {fieldTaskKindLabel(selectedTaskToSubmit.task_mode)}
                   </p>
                 </div>
               </div>
@@ -965,7 +808,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   value={submitNotes}
                   onChange={(e) => setSubmitNotes(e.target.value)}
                   placeholder="Ghi chú thêm về điều kiện đo đạc..."
-                  className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs p-2 rounded-lg focus:outline-none focus:border-[#C9A227]"
+                  className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs p-2 rounded-lg focus:outline-none focus:border-[#A94109]"
                 />
               </div>
 
@@ -993,18 +836,18 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
       {/* MODAL 3: XEM CHI TIẾT NHIỆM VỤ & ẢNH THƯỚC ĐO */}
       {selectedDetailTask && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-5 border border-slate-200 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+          <div role="dialog" aria-modal="true" aria-labelledby="field-task-detail-title" className="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-brand-border bg-white shadow-2xl">
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-brand-border bg-[#FFFBF7] px-4 py-3 sm:px-5">
               <div className="flex items-center gap-2">
                 <div className="p-1.5 rounded-lg bg-amber-50 text-[#C9A227] border border-amber-200">
                   <Icon name="straighten" size={18} />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-slate-900">Chi Tiết Phiếu Đo Đạc Hiện Trường</h3>
+                    <h3 id="field-task-detail-title" className="text-sm font-bold text-slate-900">Chi Tiết Phiếu Đo Đạc Hiện Trường</h3>
                     <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                      {selectedDetailTask.code}
+                      {fieldTaskCodeLabel(selectedDetailTask.taskCode)} · {fieldTaskKindLabel(selectedDetailTask.task_mode)}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500">Đối chiếu ảnh chụp thực địa và số đo do Repair Crew nộp về</p>
@@ -1013,440 +856,64 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedDetailTask(null)}
+                aria-label="Đóng chi tiết phiếu đo đạc"
                 className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
               >
                 <Icon name="close" size={18} />
               </button>
             </div>
 
-            {selectedDetailTask.project_id?<FieldTaskReadDetails projectId={selectedDetailTask.project_id} taskId={selectedDetailTask.id} onLoaded={read=>setDetailRead({taskId:selectedDetailTask.id,read})} onReviewed={task=>{setSelectedDetailTask(old=>old?.id===task.id?{...old,version:task.version,status:task.status?.toUpperCase()==='COMPLETED'?'VERIFIED':task.status?.replace(/_/g,'').toUpperCase()==='SUPPLEMENTREQUIRED'?'SUPPLEMENT_REQUIRED':'UNKNOWN'}:old);void onRefreshTasks()}} />:<p role="alert" className="text-xs text-rose-700">Nhiệm vụ thiếu projectId từ máy chủ; chưa đọc hồ sơ.</p>}
-
-            {/* Content: 2 cột */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Cột trái: Xem ảnh với Tabs chuyển đổi & Chế độ so sánh song song */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between flex-wrap gap-1">
-                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-                    Hình ảnh kỹ thuật đối chứng
-                  </span>
-                  <div className="flex items-center gap-1 flex-wrap">
-                    {/* Tab Ảnh Thước đo */}
-                    {selectedDetailTask.evidence_photo_url && (
-                      <button
-                        type="button"
-                        onClick={() => setModalPhotoTab('RULER')}
-                        className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-                          modalPhotoTab === 'RULER'
-                            ? 'bg-emerald-600 text-white font-semibold'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        }`}
-                      >
-                        Thước đo
-                      </button>
-                    )}
-
-                    {/* Tab Ảnh Drone */}
-                    {selectedDetailTask.defect_photo_url && (
-                      <button
-                        type="button"
-                        onClick={() => setModalPhotoTab('DRONE')}
-                        className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-                          modalPhotoTab === 'DRONE'
-                            ? 'bg-amber-600 text-white font-semibold'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        }`}
-                      >
-                        Drone
-                      </button>
-                    )}
-
-                    {/* Tab Ảnh Phản ánh tái sử dụng */}
-                    {selectedDetailTask.reused_evidence && (
-                      <button
-                        type="button"
-                        onClick={() => setModalPhotoTab('REUSED')}
-                        className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer flex items-center gap-1 ${
-                          modalPhotoTab === 'REUSED'
-                            ? 'bg-amber-600 text-white font-semibold'
-                            : 'bg-amber-100 hover:bg-amber-200 text-amber-900'
-                        }`}
-                      >
-                        <Icon name="history_edu" size={11} />
-                        <span>Phản ánh (API-084)</span>
-                      </button>
-                    )}
-
-                    {/* Tab Chia đôi nội bộ */}
-                    {selectedDetailTask.evidence_photo_url && selectedDetailTask.defect_photo_url && (
-                      <button
-                        type="button"
-                        onClick={() => setModalPhotoTab(modalPhotoTab === 'SPLIT' ? 'RULER' : 'SPLIT')}
-                        className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-                          modalPhotoTab === 'SPLIT'
-                            ? 'bg-blue-600 text-white font-semibold'
-                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        }`}
-                        title="Xem 2 ảnh cạnh nhau trong bảng này"
-                      >
-                        Chia đôi
-                      </button>
-                    )}
-
-                    {/* Nút So sánh 2 ảnh Fullscreen */}
-                    {selectedDetailTask.evidence_photo_url && selectedDetailTask.defect_photo_url && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLightboxTask(selectedDetailTask)
-                          setLightboxInitialMode('SPLIT')
-                        }}
-                        className="px-2.5 py-1 rounded text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1 bg-[#C9A227] hover:bg-[#b08d20] text-white shadow-2xs"
-                        title="Bung toàn màn hình so sánh song song 1-1 giữa Ảnh Drone và Ảnh Thước đo Mobile"
-                      >
-                        <Icon name="vertical_split" size={13} />
-                        <span>So sánh 2 ảnh</span>
-                      </button>
-                    )}
-
-                    {/* Nút Phóng to toàn màn hình */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLightboxTask(selectedDetailTask)
-                        setLightboxInitialMode(
-                          modalPhotoTab === 'SPLIT'
-                            ? 'SPLIT'
-                            : modalPhotoTab === 'DRONE'
-                            ? 'SECONDARY'
-                            : 'PRIMARY'
-                        )
-                      }}
-                      className="px-2 py-1 rounded text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-white transition-colors cursor-pointer flex items-center gap-1"
-                      title="Phóng to toàn màn hình để soi chi tiết vạch thước kẻ"
-                    >
-                      <Icon name="zoom_in" size={13} />
-                      <span>Phóng to</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* KHUNG HIỂN THỊ ẢNH THEO CHẾ ĐỘ ĐANG CHỌN */}
-                <div className="space-y-2">
-                  {modalPhotoTab === 'SPLIT' && selectedDetailTask.evidence_photo_url && selectedDetailTask.defect_photo_url ? (
-                    /* 1. CHẾ ĐỘ KÉO THANH TRƯỢT SPLIT-SCREEN SO SÁNH TRỰC TIẾP */
-                    <div className="space-y-2">
-                      <ImageComparisonSlider
-                        leftImageUrl={selectedDetailTask.defect_photo_url}
-                        leftLabel="Không ảnh Drone"
-                        leftSubLabel="Triage"
-                        rightImageUrl={selectedDetailTask.evidence_photo_url}
-                        rightLabel="Thước đo Mobile"
-                        rightSubLabel={selectedDetailTask.exif_device || 'Thực địa'}
-                        aspectRatioClass="h-56"
-                        showControls={true}
-                        showPresets={true}
-                      />
-                      <div className="p-2 rounded-lg bg-amber-50/70 border border-amber-200/60 text-[10px] text-amber-900 flex items-center justify-between">
-                        <span>Kéo thanh trượt để đối chiếu sự tương ứng giữa Không ảnh Drone và Thước đo thực địa</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLightboxTask(selectedDetailTask)
-                            setLightboxInitialMode('SPLIT')
-                          }}
-                          className="font-bold underline hover:text-amber-950 cursor-pointer flex items-center gap-0.5"
-                        >
-                          <span>Toàn màn hình</span>
-                          <Icon name="open_in_full" size={11} />
-                        </button>
-                      </div>
-                    </div>
-                  ) : modalPhotoTab === 'DRONE' && selectedDetailTask.defect_photo_url ? (
-                    /* 2. CHẾ ĐỘ XEM ẢNH DRONE KHẢO SÁT BAN ĐẦU */
-                    <div
-                      onClick={() => {
-                        setLightboxTask(selectedDetailTask)
-                        setLightboxInitialMode('SECONDARY')
-                      }}
-                      className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900 shadow-inner group cursor-pointer"
-                    >
-                      <img
-                        src={selectedDetailTask.defect_photo_url}
-                        alt="Ảnh Drone khảo sát ban đầu"
-                        className="w-full h-56 object-cover object-center group-hover:scale-102 transition-transform duration-200"
-                      />
-                      <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors flex items-center justify-center">
-                        <span className="opacity-0 group-hover:opacity-100 bg-slate-900/90 text-white text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-lg transition-opacity">
-                          <Icon name="zoom_in" size={16} />
-                          <span>Bấm để phóng to ảnh Drone</span>
-                        </span>
-                      </div>
-                      <div className="absolute bottom-2 left-2 right-2 bg-slate-900/85 backdrop-blur-xs text-white p-2 rounded-lg text-[11px] flex items-center justify-between">
-                        <div className="flex items-center gap-1.5">
-                          <Icon name="flight" size={13} className="text-amber-400" />
-                          <span className="font-medium text-amber-300">Ảnh Drone khảo sát ban đầu</span>
-                        </div>
-                        <span className="font-mono text-slate-300 text-[10px]">
-                          Zenmuse P1 (GSD 0.8cm/px)
-                        </span>
-                      </div>
-                    </div>
-                  ) : modalPhotoTab === 'REUSED' && selectedDetailTask.reused_evidence ? (
-                    /* 4. CHẾ ĐỘ XEM ẢNH PHẢN ÁNH TÁI SỬ DỤNG (API-084) */
-                    <div
-                      onClick={() => {
-                        handleOpenReuseModal(selectedDetailTask)
-                      }}
-                      className="relative rounded-xl overflow-hidden border border-amber-300 bg-slate-900 shadow-inner group cursor-pointer"
-                    >
-                      {selectedDetailTask.reused_evidence.photo_url || selectedDetailTask.defect_photo_url ? (
-                        <img
-                          src={selectedDetailTask.reused_evidence.photo_url || selectedDetailTask.defect_photo_url}
-                          alt="Ảnh phản ánh tái sử dụng"
-                          className="w-full h-56 object-cover object-center group-hover:scale-102 transition-transform duration-200"
-                        />
-                      ) : (
-                        <div className="w-full h-56 flex items-center justify-center text-xs text-slate-400">Chưa có ảnh từ máy chủ</div>
-                      )}
-                      <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors flex items-center justify-center">
-                        <span className="opacity-0 group-hover:opacity-100 bg-amber-950/90 text-amber-200 text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-lg transition-opacity border border-amber-400">
-                          <Icon name="history_edu" size={16} />
-                          <span>Xem chi tiết hồ sơ thẩm định API-084</span>
-                        </span>
-                      </div>
-                      <div className="absolute bottom-2 left-2 right-2 bg-slate-900/85 backdrop-blur-xs text-white p-2 rounded-lg text-[11px] flex items-center justify-between">
-                        <div className="flex items-center gap-1.5">
-                          <Icon name="history_edu" size={13} className="text-amber-400" />
-                          <span className="font-medium text-amber-300">
-                            Ảnh phản ánh ({selectedDetailTask.reused_evidence.source_kind === 'CITIZEN_REPORT' ? 'Người dân' : 'Tuần kiểm'})
-                          </span>
-                        </div>
-                        <span className="font-mono text-amber-400 font-bold text-[10px]">
-                          API-084 Approved
-                        </span>
-                      </div>
-                    </div>
-                  ) : selectedDetailTask.evidence_photo_url ? (
-                    /* 3. CHẾ ĐỘ XEM ẢNH THƯỚC ĐO HIỆN TRƯỜNG */
-                    <div
-                      onClick={() => {
-                        setLightboxTask(selectedDetailTask)
-                        setLightboxInitialMode('PRIMARY')
-                      }}
-                      className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900 shadow-inner group cursor-pointer"
-                    >
-                      <img
-                        src={selectedDetailTask.evidence_photo_url}
-                        alt="Ảnh thước đo đối chứng"
-                        className="w-full h-56 object-cover object-center group-hover:scale-102 transition-transform duration-200"
-                      />
-                      <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors flex items-center justify-center">
-                        <span className="opacity-0 group-hover:opacity-100 bg-slate-900/90 text-white text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-lg transition-opacity">
-                          <Icon name="zoom_in" size={16} />
-                          <span>Bấm để phóng to & soi chi tiết vạch thước</span>
-                        </span>
-                      </div>
-                      <div className="absolute bottom-2 left-2 right-2 bg-slate-900/85 backdrop-blur-xs text-white p-2 rounded-lg text-[11px] flex items-center justify-between">
-                        <div className="flex items-center gap-1.5">
-                          <Icon name="straighten" size={13} className="text-emerald-400" />
-                          <span className="font-medium text-emerald-300">Ảnh thước đo Mobile</span>
-                        </div>
-                        <span className="font-mono text-slate-300 text-[10px]">
-                          {selectedDetailTask.exif_device || 'EXIF Verified'}
-                        </span>
-                      </div>
-                    </div>
-                  ) : (
-                    <FieldSubmissionPhotos projectId={selectedDetailTask.project_id || ''} taskId={selectedDetailTask.id} read={liveRead} />
-                  )}
-
-                  {/* Thumbnail chuyển đổi nhanh ở phía dưới */}
-                  {modalPhotoTab !== 'SPLIT' && (
-                    <div className="flex items-center gap-2 pt-1 flex-wrap">
+            <div className="min-h-0 overflow-y-auto p-4 sm:p-5">
+            {selectedDetailTask.project_id ? (
+              <FieldTaskReadDetails
+                key={`${selectedDetailTask.project_id}:${selectedDetailTask.id}`}
+                projectId={selectedDetailTask.project_id}
+                taskId={selectedDetailTask.id}
+                defectCode="Thông tin mã khiếm khuyết chưa được cung cấp"
+                onReviewed={task => {
+                  setSelectedDetailTask(old => old?.id === task.id ? {
+                    ...old, version: task.version,
+                    status: mapBackendTaskStatus(task.status),
+                    code: task.taskCode ?? '',
+                    taskCode: task.taskCode,
+                  } : old)
+                  void onRefreshTasks()
+                }}
+              >
+                {(selectedDetailTask.evidence_photo_url || selectedDetailTask.defect_photo_url || selectedDetailTask.reused_evidence) && (
+                  <details className="rounded-lg border border-slate-200 p-2 space-y-2">
+                    <summary className="cursor-pointer font-semibold">Ảnh đối chứng bổ sung</summary>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {selectedDetailTask.evidence_photo_url && (
-                        <button
-                          type="button"
-                          onClick={() => setModalPhotoTab('RULER')}
-                          className={`flex-1 min-w-[120px] p-1.5 rounded-lg border text-left transition-colors flex items-center gap-2 cursor-pointer ${
-                            modalPhotoTab === 'RULER'
-                              ? 'bg-emerald-50/70 border-emerald-300'
-                              : 'bg-white border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          <img
-                            src={selectedDetailTask.evidence_photo_url}
-                            alt="Thước đo"
-                            className="w-10 h-8 rounded object-cover"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <span className="text-[10px] font-bold text-slate-800 block truncate">
-                              Ảnh thước đo
-                            </span>
-                            <span className="text-[9px] text-slate-500 block">Mobile hiện trường</span>
-                          </div>
+                        <button type="button" onClick={() => { setLightboxTask(selectedDetailTask); setLightboxInitialMode('PRIMARY') }}>
+                          <img className="w-full h-28 rounded object-contain bg-slate-900" src={selectedDetailTask.evidence_photo_url} alt="Ảnh thước đo" />
+                          <span>Ảnh thước đo</span>
                         </button>
                       )}
-
-                      {selectedDetailTask.reused_evidence && (
-                        <button
-                          type="button"
-                          onClick={() => setModalPhotoTab('REUSED')}
-                          className={`flex-1 min-w-[120px] p-1.5 rounded-lg border text-left transition-colors flex items-center gap-2 cursor-pointer ${
-                            modalPhotoTab === 'REUSED'
-                              ? 'bg-amber-100/80 border-amber-300'
-                              : 'bg-white border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          {selectedDetailTask.reused_evidence.photo_url || selectedDetailTask.defect_photo_url ? (
-                            <img
-                              src={selectedDetailTask.reused_evidence.photo_url || selectedDetailTask.defect_photo_url}
-                              alt="Phản ánh"
-                              className="w-10 h-8 rounded object-cover"
-                            />
-                          ) : (
-                            <span className="w-10 h-8 rounded bg-slate-100 text-[7px] text-slate-400 flex items-center justify-center text-center leading-tight">Chưa có ảnh từ máy chủ</span>
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <span className="text-[10px] font-bold text-amber-900 block truncate">
-                              Ảnh phản ánh
-                            </span>
-                            <span className="text-[9px] text-amber-700 block">API-084</span>
-                          </div>
-                        </button>
-                      )}
-
                       {selectedDetailTask.defect_photo_url && (
-                        <button
-                          type="button"
-                          onClick={() => setModalPhotoTab('DRONE')}
-                          className={`flex-1 min-w-[120px] p-1.5 rounded-lg border text-left transition-colors flex items-center gap-2 cursor-pointer ${
-                            modalPhotoTab === 'DRONE'
-                              ? 'bg-amber-50/70 border-amber-300'
-                              : 'bg-white border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          <img
-                            src={selectedDetailTask.defect_photo_url}
-                            alt="Drone"
-                            className="w-10 h-8 rounded object-cover"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <span className="text-[10px] font-bold text-slate-800 block truncate">
-                              Ảnh Drone
-                            </span>
-                            <span className="text-[9px] text-slate-500 block">Flycam ban đầu</span>
-                          </div>
+                        <button type="button" onClick={() => { setLightboxTask(selectedDetailTask); setLightboxInitialMode('SECONDARY') }}>
+                          <img className="w-full h-28 rounded object-contain bg-slate-900" src={selectedDetailTask.defect_photo_url} alt="Ảnh khảo sát Drone" />
+                          <span>Ảnh khảo sát Drone</span>
                         </button>
                       )}
                     </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Cột phải: Thông số kỹ thuật & Số đo */}
-              <div className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                  <span className="text-slate-500 font-medium">Trạng thái:</span>
-                  <div>
-                    {selectedDetailTask.status === 'ASSIGNED' ? (
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
-                        CẦN THỰC HIỆN
-                      </span>
-                    ) : selectedDetailTask.status === 'IN_PROGRESS' ? (
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200">
-                        ĐANG ĐO ĐẠC
-                      </span>
-                    ) : selectedDetailTask.status === 'SUBMITTED' ? (
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
-                        ĐÃ NỘP · CHỜ THẨM ĐỊNH
-                      </span>
-                    ) : (
-                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${selectedDetailTask.status==='CANCELLED'||selectedDetailTask.status==='REJECTED'?'bg-slate-100 text-slate-700 border-slate-300':'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
-                        {fieldTaskStatusLabel(selectedDetailTask.status)}
-                      </span>
+                    {selectedDetailTask.evidence_photo_url && selectedDetailTask.defect_photo_url && (
+                      <button type="button" className="underline" onClick={() => { setLightboxTask(selectedDetailTask); setLightboxInitialMode('SPLIT') }}>Đối chiếu ảnh Drone và ảnh thước đo</button>
                     )}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div>
-                    <span className="text-slate-500 block text-[11px]">Mã khiếm khuyết liên kết:</span>
-                    <span className="font-mono font-bold text-slate-900 text-sm">
-                      {selectedDetailTask.defect_code}
-                    </span>
-                    {selectedDetailTask.defect_name && (
-                      <span className="text-slate-600 block text-xs mt-0.5 font-medium">
-                        {selectedDetailTask.defect_name}
-                      </span>
+                    {selectedDetailTask.reused_evidence && (
+                      <div className="p-2 rounded-lg bg-amber-50 text-amber-900">
+                        <button type="button" className="underline" onClick={() => handleOpenReuseModal(selectedDetailTask)}>Xem ảnh phản ánh đã tái sử dụng</button>
+                        {selectedDetailTask.reused_evidence.reason && <p>{selectedDetailTask.reused_evidence.reason}</p>}
+                      </div>
                     )}
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500 block text-[11px]">Vị trí lý trình:</span>
-                    <span className="font-semibold text-slate-800">
-                      Km {selectedDetailTask.chainage_km} {selectedDetailTask.lane ? `• ${selectedDetailTask.lane}` : ''}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500 block text-[11px]">Loại đo yêu cầu:</span>
-                    <span className="text-slate-800 font-medium">
-                      {liveRead ? measurementTypeLabel(liveRead.task.requiredMeasurementType) : selectedDetailTask.measurement_type}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="text-slate-500 block text-[11px]">Kỹ sư / Đội thực hiện:</span>
-                    <span className="text-slate-800 font-medium">
-                      {selectedDetailTask.technician_name}
-                    </span>
-                  </div>
-
-                  {/* Số đo, ảnh, READY/INCOMPLETE của bản nộp mới nhất — dữ liệu GET thật, hợp nhất với khối hồ sơ phía trên */}
-                  <FieldSubmissionSummary read={liveRead} defectStatus={defectInfo?.taskId === selectedDetailTask.id ? defectInfo.text : (liveRead ? 'Đang đọc…' : '—')} />
-
-                  {/* Thông tin bằng chứng tái sử dụng (API-084) nếu có */}
-                  {selectedDetailTask.reused_evidence && (
-                    <div className="p-3 bg-amber-50/80 rounded-lg border border-amber-300 space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-amber-900 font-bold text-[11px]">
-                        <Icon name="history_edu" size={15} className="text-amber-700" />
-                        <span>Đã tái sử dụng ảnh phản ánh (API-084)</span>
-                      </div>
-                      <div className="text-[11px] text-amber-900 space-y-0.5">
-                        <p>
-                          <span className="text-amber-700 font-medium">Nguồn dữ liệu: </span>
-                          <span className="font-semibold">
-                            Phản ánh người dân (CITIZEN_REPORT • API-084)
-                          </span>
-                        </p>
-                        <p>
-                          <span className="text-amber-700 font-medium">Lý do PM duyệt: </span>
-                          <span>{selectedDetailTask.reused_evidence.reason}</span>
-                        </p>
-                        {selectedDetailTask.reused_evidence.checksum_sha256 && (
-                          <p className="font-mono text-[10px] text-amber-800 break-all">
-                            <span className="text-amber-700 font-sans font-medium">SHA-256: </span>
-                            {selectedDetailTask.reused_evidence.checksum_sha256}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {selectedDetailTask.notes && (
-                    <div>
-                      <span className="text-slate-500 block text-[11px]">Ghi chú hiện trường:</span>
-                      <p className="text-slate-700 italic bg-white p-2 rounded border border-slate-200 text-[11px] mt-0.5">
-                        "{selectedDetailTask.notes}"
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
+                  </details>
+                )}
+              </FieldTaskReadDetails>
+            ) : <p role="alert" className="text-xs text-rose-700">Nhiệm vụ thiếu dự án. Chưa đọc được hồ sơ.</p>}
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-between pt-3 border-t border-slate-100 flex-wrap gap-2">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-brand-border px-4 py-3 sm:px-5">
               <span className="text-[11px] text-slate-400">
                 Thẩm quyền: Chỉ huy trưởng (PM) kiểm tra ảnh & xác minh
               </span>
@@ -1468,7 +935,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   !selectedDetailTask.reused_evidence &&
                   (selectedDetailTask.source_origin === 'CITIZEN_REPORT' ||
                     Boolean(selectedDetailTask.linked_case_code)) &&
-                  (selectedDetailTask.status === 'ASSIGNED' || selectedDetailTask.status === 'IN_PROGRESS' || selectedDetailTask.status === 'SUPPLEMENT_REQUIRED') ? (
+                  (selectedDetailTask.status === 'NewAssigned' || selectedDetailTask.status === 'Accepted' || selectedDetailTask.status === 'InProgress' || selectedDetailTask.status === 'SupplementRequired') ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -1489,19 +956,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 >
                   Đóng
                 </button>
-                {!isSupervisor && selectedDetailTask.status === 'SUBMITTED' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const id = selectedDetailTask.id
-                      handleVerifyTask(id)
-                    }}
-                    className="px-4 py-1.5 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    <Icon name="check" size={15} />
-                    <span>Xác minh số liệu này</span>
-                  </button>
-                )}
+
               </div>
             </div>
           </div>
@@ -1528,7 +983,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500">
-                    Phê duyệt dùng ảnh phản ánh chất lượng cao làm bằng chứng "Trước thi công" cho nhiệm vụ {taskForReuse.code}
+                    Phê duyệt dùng ảnh phản ánh chất lượng cao làm bằng chứng "Trước thi công" cho nhiệm vụ {fieldTaskKindLabel(taskForReuse.task_mode)}
                   </p>
                 </div>
               </div>
@@ -1608,11 +1063,11 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-200 space-y-1">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-amber-800 font-medium">Nhiệm vụ:</span>
-                    <span className="font-mono font-bold text-slate-900">{taskForReuse.code}</span>
+                    <span className="font-mono font-bold text-slate-900">{fieldTaskKindLabel(taskForReuse.task_mode)}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-amber-800 font-medium">Khiếm khuyết:</span>
-                    <span className="font-mono font-semibold text-slate-800">{taskForReuse.defect_code}</span>
+                    <span className="font-mono font-semibold text-slate-800">Khiếm khuyết liên quan</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-amber-800 font-medium">Vị trí:</span>
@@ -1677,7 +1132,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                     disabled={!!reuseHeld||isSubmittingReuse||!!reuseResult}
                     onChange={(e) => setReuseReason(e.target.value)}
                     placeholder="Nhập căn cứ thẩm định của Chỉ huy trưởng..."
-                    className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs p-2.5 rounded-lg focus:outline-none focus:border-[#C9A227] focus:bg-white transition-colors"
+                    className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs p-2.5 rounded-lg focus:outline-none focus:border-[#A94109] focus:bg-white transition-colors"
                     required
                   />
                 </div>
@@ -1734,44 +1189,36 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
         <PhotoLightboxModal
           isOpen={Boolean(lightboxTask)}
           onClose={() => setLightboxTask(null)}
-          title={`Phiếu Đo: ${lightboxTask.code} • ${lightboxTask.defect_code}`}
-          subtitle={`${lightboxTask.defect_name || lightboxTask.measurement_type} — Km ${lightboxTask.chainage_km} (${lightboxTask.lane || 'Làn cơ giới'})`}
+          title={fieldTaskKindLabel(lightboxTask.task_mode)}
+          subtitle="Ảnh nhiệm vụ hiện trường"
           initialViewMode={lightboxInitialMode}
           primaryPhotoUrl={lightboxTask.evidence_photo_url || ''}
-          primaryPhotoLabel="Ảnh Thước Đo (Hiện trường)"
+          primaryPhotoLabel="Ảnh thước đo hiện trường"
           secondaryPhotoUrl={lightboxTask.defect_photo_url || ''}
-          secondaryPhotoLabel="Ảnh Khảo Sát Drone"
-          measuredValue={lightboxTask.measured_value}
-          unit="mm"
-          chainage={lightboxTask.chainage_km ?? undefined}
-          lane={lightboxTask.lane}
-          gpsLat={lightboxTask.gps_lat || 16.2405}
-          gpsLng={lightboxTask.gps_lng || 108.1310}
-          deviceInfo={lightboxTask.exif_device || 'Samsung Galaxy Tab Active 4 Pro'}
-          capturedAt={lightboxTask.exif_captured_at || lightboxTask.created_at}
-          technicianName={lightboxTask.technician_name}
+          secondaryPhotoLabel="Ảnh khảo sát Drone"
+          capturedAt={lightboxInitialMode === 'PRIMARY' && lightboxTask.exif_captured_at ? fieldTime(lightboxTask.exif_captured_at) : undefined}
           notes={lightboxTask.notes}
           statusBadge={
-            lightboxTask.status === 'ASSIGNED' ? (
+            lightboxTask.status === 'NewAssigned' || lightboxTask.status === 'Accepted' ? (
               <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-700 text-slate-200">
                 CẦN THỰC HIỆN
               </span>
-            ) : lightboxTask.status === 'IN_PROGRESS' ? (
+            ) : lightboxTask.status === 'InProgress' ? (
               <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-900/80 text-blue-200">
                 ĐANG ĐO ĐẠC
               </span>
-            ) : lightboxTask.status === 'SUBMITTED' ? (
+            ) : lightboxTask.status === 'Submitted' ? (
               <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-900/80 text-amber-200">
                 ĐÃ NỘP · CHỜ THẨM ĐỊNH
               </span>
             ) : (
               <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-900/80 text-emerald-200">
-                {fieldTaskStatusLabel(lightboxTask.status)}
+                {lightboxTask.status === 'Completed' ? 'Đã hoàn thành' : fieldTaskStatusLabel(lightboxTask.status)}
               </span>
             )
           }
           onVerifyAction={
-            !isSupervisor && lightboxTask.status === 'SUBMITTED'
+            !isSupervisor && lightboxTask.status === 'Submitted'
               ? () => {
                   const id = lightboxTask.id
                   setLightboxTask(null)

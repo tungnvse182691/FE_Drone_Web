@@ -22,6 +22,7 @@ export interface AlignmentSidebarProps {
   segmentPlanning?: boolean
   segmentSetStatus?: string
   pavementWorkflow?: ReturnType<typeof usePavementWorkflow>
+  stripWidthHint?: string
   rightTab: 'SEGMENTS' | 'WIDTH_PROFILE' | 'SLABS'
   onSetRightTab: (tab: 'SEGMENTS' | 'WIDTH_PROFILE' | 'SLABS') => void
   segments: SegmentItem[]
@@ -79,7 +80,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
   routeLabel,
   draftContentSaved = false,
   segmentCount = null, segmentCountMessage = 'Chưa chọn set',
-  pavementWorkflow,
+  pavementWorkflow, stripWidthHint,
   segmentPlanning = false, segmentSetStatus,
   onSetRightTab,
   segments,
@@ -134,7 +135,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
     <div className="xl:col-span-4 flex flex-col gap-3">
       <div className="bg-white rounded-xl p-4 shadow-2xs border border-brand-border flex flex-col gap-3">
         {/* Tabs: Segments vs Road Width Profile vs Slabs */}
-        <div className="flex items-center bg-slate-100 p-1 rounded-lg gap-1">
+        <div className="flex items-center bg-[#FEFDFC] border border-brand-border p-1 rounded-lg gap-1">
           <button
             type="button"
             onClick={() => onSetRightTab('SEGMENTS')}
@@ -144,9 +145,9 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
                 : 'text-slate-500 hover:text-brand-dark'
             }`}
           >
-            <SplitSquareVertical className="w-3.5 h-3.5 text-brand-gold" />
+            <SplitSquareVertical className="w-3.5 h-3.5 text-[#F47C20]" />
             <span className="truncate">Phân đoạn</span>
-            <span className="text-white text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-brand-gold">
+            <span className="text-white text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-[#F47C20]">
               {segmentCount ?? segmentCountMessage}
             </span>
           </button>
@@ -159,7 +160,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
                 : 'text-slate-500 hover:text-brand-dark'
             }`}
           >
-            <Sliders className="w-3.5 h-3.5 text-brand-gold" />
+            <Sliders className="w-3.5 h-3.5 text-[#F47C20]" />
             <span className="truncate">Bề rộng (m)</span>
           </button>
           <button
@@ -171,7 +172,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
                 : 'text-slate-500 hover:text-brand-dark'
             }`}
           >
-            <Grid className="w-3.5 h-3.5 text-brand-gold" />
+            <Grid className="w-3.5 h-3.5 text-[#F47C20]" />
             <span className="truncate">Tấm & Khe</span>
           </button>
         </div>
@@ -260,6 +261,8 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
         {rightTab === 'SLABS' && pavementWorkflow && <>
           {pavementWorkflow.layoutDiscoveryMessage && <p role="status" className="text-xs text-slate-600">{pavementWorkflow.layoutDiscoveryMessage}</p>}
           {pavementWorkflow.listError && <button type="button" onClick={pavementWorkflow.retry} className="rg-btn text-xs">Thử lại danh sách cấu hình</button>}
+          {pavementWorkflow.prerequisiteFailed && <button type="button" onClick={pavementWorkflow.retry} className="rg-btn text-xs">Đọc lại điều kiện lưu tấm/khe</button>}
+          {stripWidthHint && <p role="status" className="text-xs text-slate-600">{stripWidthHint}</p>}
           {pavementWorkflow.layouts?.length > 0 && <label className="block text-xs text-slate-600">Cấu hình đang xem<select aria-label="Cấu hình đang xem" value={pavementWorkflow.layoutId} disabled={pavementWorkflow.busy || pavementWorkflow.asBuilt.active || !!pavementWorkflow.asBuilt.pending} onChange={event => pavementWorkflow.openLayout(event.target.value)} className="rg-field max-w-full"><option value="">Chọn cấu hình theo loại và thời gian lưu</option>{pavementWorkflow.layouts.map((row, index) => <option key={row.layoutId} value={row.layoutId}>{displayStatus(row.kind)} {index + 1} · {pavementWorkflow.layoutDescriptions[row.layoutId] || 'Đang đọc kích thước…'} · {readableTime(row.createdAt)}</option>)}</select></label>}
 
           {pavementWorkflow.layoutDescriptionError && <p role="alert" className="text-xs text-slate-600">{pavementWorkflow.layoutDescriptionError}</p>}

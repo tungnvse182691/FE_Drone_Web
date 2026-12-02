@@ -1,0 +1,436 @@
+[
+  {
+    "projectId": "1088e345-8446-4653-9610-67cd3a6e5480",
+    "taskId": "1bddef40-1386-42f0-b9b3-b212d8e89868",
+    "datasetId": "b5bf356e-3950-464c-a833-731c388b69de",
+    "works": {
+      "status": 200,
+      "data": {
+        "items": [
+          {
+            "workId": "751f0fc7-b27e-40a9-b90f-4cb773916e1b",
+            "sourceVideoFileId": "269c46b2-899b-46f1-a834-9de59d6f1c12",
+            "jobId": "cc2d8d6d-fb76-4fb9-bd42-8ced5394ca6c",
+            "currentAttemptId": "6f6e714d-a9ae-458a-8f49-48d6c402ae2a",
+            "state": "Ingested",
+            "errorCode": null,
+            "detections": {
+              "status": 200,
+              "data": {
+                "jobId": "cc2d8d6d-fb76-4fb9-bd42-8ced5394ca6c",
+                "attemptId": "6f6e714d-a9ae-458a-8f49-48d6c402ae2a",
+                "items": [
+                  {
+                    "detectionId": "11d47409-1de6-555c-8e5e-1484357211f6",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.62243
+                  },
+                  {
+                    "detectionId": "7bfe2626-7e16-5104-9904-4b1d67164fae",
+                    "typeCode": "REPAIR_PATCH",
+                    "confidence": 0.31097
+                  },
+                  {
+                    "detectionId": "da26b842-4757-5dd8-93d4-529b59493907",
+                    "typeCode": "OBLIQUE_CRACK",
+                    "confidence": 0.37751
+                  },
+                  {
+                    "detectionId": "b30aab37-4831-5d7b-bcbb-61cebb1f0c0a",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.26671
+                  },
+                  {
+                    "detectionId": "3c370c25-ac21-5142-8aa4-66d997ba1670",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.67034
+                  },
+                  {
+                    "detectionId": "67428936-235e-5b61-acb4-67f9ec65b6b9",
+                    "typeCode": "REPAIR_PATCH",
+                    "confidence": 0.49502
+                  },
+                  {
+                    "detectionId": "9ee7d32a-50f9-5007-847f-691a7006f152",
+                    "typeCode": "REPAIR_PATCH",
+                    "confidence": 0.30726
+                  },
+                  {
+                    "detectionId": "5772e761-bc60-5e58-9103-70114acb117f",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.27538
+                  },
+                  {
+                    "detectionId": "c1880d37-853f-5062-97fe-7339048fc570",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.43087
+                  },
+                  {
+                    "detectionId": "0a65ebde-597a-5563-81ba-8d20249661af",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.32488
+                  }
+                ],
+                "offset": 0,
+                "limit": 10,
+                "hasMore": true
+              }
+            },
+            "tail250": {
+              "status": 200,
+              "data": {
+                "jobId": "cc2d8d6d-fb76-4fb9-bd42-8ced5394ca6c",
+                "attemptId": "6f6e714d-a9ae-458a-8f49-48d6c402ae2a",
+                "items": [],
+                "offset": 250,
+                "limit": 10,
+                "hasMore": false
+              }
+            }
+          }
+        ],
+        "offset": 0,
+        "limit": 50,
+        "hasMore": false
+      }
+    }
+  },
+  {
+    "projectId": "1088e345-8446-4653-9610-67cd3a6e5480",
+    "taskId": "9ba96577-3a29-497f-a4af-d72f1502975b",
+    "datasetId": "cb397858-ce83-482b-92a7-3ede8e128a35",
+    "works": {
+      "status": 200,
+      "data": {
+        "items": [
+          {
+            "workId": "188bb712-35bc-42db-9c8d-a10c58252c4c",
+            "sourceVideoFileId": "d6b0b6ba-7d77-471f-8d39-879a22f260ec",
+            "jobId": "bfc30d17-f438-41ca-9a8d-d20a6fa1b478",
+            "currentAttemptId": "ec713ff9-7c3a-4825-b6ee-ae8f238e5579",
+            "state": "Ingested",
+            "errorCode": null,
+            "detections": {
+              "status": 200,
+              "data": {
+                "jobId": "bfc30d17-f438-41ca-9a8d-d20a6fa1b478",
+                "attemptId": "ec713ff9-7c3a-4825-b6ee-ae8f238e5579",
+                "items": [
+                  {
+                    "detectionId": "109e025b-93c4-5e8b-bb46-166c0bbf6b63",
+                    "typeCode": "REPAIR_PATCH",
+                    "confidence": 0.30726
+                  },
+                  {
+                    "detectionId": "dca92dc2-5984-57ce-b507-2aee5c58b2f7",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.62243
+                  },
+                  {
+                    "detectionId": "fdc6ff6c-58c8-57c8-8287-429195c995c5",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.2735
+                  },
+                  {
+                    "detectionId": "989817a0-afb8-5ce6-937e-438383d01990",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.62885
+                  },
+                  {
+                    "detectionId": "4d82bd48-61ba-5dc4-9774-461932e22d22",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.46305
+                  },
+                  {
+                    "detectionId": "ee713fcc-3853-5600-b8ed-51f3f901e33d",
+                    "typeCode": "OBLIQUE_CRACK",
+                    "confidence": 0.37751
+                  },
+                  {
+                    "detectionId": "23a9d1d2-48a9-55f3-ae09-5a7240919a46",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.31391
+                  },
+                  {
+                    "detectionId": "6ad9e208-c06f-5634-843c-62a433b1863e",
+                    "typeCode": "OBLIQUE_CRACK",
+                    "confidence": 0.60912
+                  },
+                  {
+                    "detectionId": "bf4b5318-5d5f-5659-b6c0-70cae6179d48",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.43087
+                  },
+                  {
+                    "detectionId": "31b681cd-c45c-5bc5-b19b-7d5620662acd",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.25978
+                  }
+                ],
+                "offset": 0,
+                "limit": 10,
+                "hasMore": true
+              }
+            },
+            "tail250": {
+              "status": 200,
+              "data": {
+                "jobId": "bfc30d17-f438-41ca-9a8d-d20a6fa1b478",
+                "attemptId": "ec713ff9-7c3a-4825-b6ee-ae8f238e5579",
+                "items": [],
+                "offset": 250,
+                "limit": 10,
+                "hasMore": false
+              }
+            }
+          }
+        ],
+        "offset": 0,
+        "limit": 50,
+        "hasMore": false
+      }
+    }
+  },
+  {
+    "projectId": "b3dad73f-bb33-4244-abed-4bcbe9909955",
+    "taskId": "d40770e0-0008-420c-b949-9d93cf5bd1a4",
+    "datasetId": "0b8d08b7-c008-446c-943d-adedb6ceb9b9",
+    "works": {
+      "status": 200,
+      "data": {
+        "items": [
+          {
+            "workId": "97852647-5d31-49a4-85d7-075abd0c777a",
+            "sourceVideoFileId": "0448fd2b-9761-4a4e-833a-a4e907d9bd49",
+            "jobId": "6cc07152-8023-48be-bbb1-68e0aba7bc04",
+            "currentAttemptId": "edf6c295-3289-4abb-b2fa-b4b1611bbae8",
+            "state": "TerminalFailed",
+            "errorCode": "FRAME_LIMIT_EXCEEDED",
+            "detections": {
+              "status": 409,
+              "data": {
+                "title": "Video telemetry request could not be completed",
+                "status": 409,
+                "instance": "/api/v1/projects/b3dad73f-bb33-4244-abed-4bcbe9909955/ai-jobs/6cc07152-8023-48be-bbb1-68e0aba7bc04/detections",
+                "code": "result_not_ready",
+                "correlationId": "a2e182ca-2935-4076-8d23-78b4067c106f"
+              }
+            },
+            "tail250": {
+              "status": 409,
+              "data": {
+                "title": "Video telemetry request could not be completed",
+                "status": 409,
+                "instance": "/api/v1/projects/b3dad73f-bb33-4244-abed-4bcbe9909955/ai-jobs/6cc07152-8023-48be-bbb1-68e0aba7bc04/detections",
+                "code": "result_not_ready",
+                "correlationId": "70a17290-28d0-421a-84ac-bd73702aaf8a"
+              }
+            }
+          },
+          {
+            "workId": "3825f8e3-e730-4408-bfc5-4d72ac837c42",
+            "sourceVideoFileId": "0448fd2b-9761-4a4e-833a-a4e907d9bd49",
+            "jobId": "61da5352-d1f5-40f0-a884-57a919596863",
+            "currentAttemptId": "d2cd6aa7-bd32-4f75-9ecd-3a4ba58ab741",
+            "state": "Ingested",
+            "errorCode": null,
+            "detections": {
+              "status": 200,
+              "data": {
+                "jobId": "61da5352-d1f5-40f0-a884-57a919596863",
+                "attemptId": "d2cd6aa7-bd32-4f75-9ecd-3a4ba58ab741",
+                "items": [
+                  {
+                    "detectionId": "42288eb7-5bc8-53be-9f0d-0287bbc81a01",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.34351
+                  },
+                  {
+                    "detectionId": "c981484f-853b-568c-9b7d-03268c0bfa6a",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.67435
+                  },
+                  {
+                    "detectionId": "d951a8b4-ac4c-5a86-88d0-03ed8b2a48b2",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.39651
+                  },
+                  {
+                    "detectionId": "e3239862-ee98-58b0-be51-0474d397f716",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.42575
+                  },
+                  {
+                    "detectionId": "1d5c2a4c-0730-56f0-8589-047d61e96aa9",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.39747
+                  },
+                  {
+                    "detectionId": "0e8ad2d3-9a81-517e-ae9f-049ad00936bc",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.46893
+                  },
+                  {
+                    "detectionId": "75a87a5d-1d5d-558f-80db-04e96eb6f805",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.56393
+                  },
+                  {
+                    "detectionId": "90988150-5270-5918-9657-05f1df394ea4",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.51553
+                  },
+                  {
+                    "detectionId": "baf10de6-da06-539f-bf93-06b57a56be65",
+                    "typeCode": "OBLIQUE_CRACK",
+                    "confidence": 0.29516
+                  },
+                  {
+                    "detectionId": "1d362db1-ee30-5b6a-9a10-07fc7a142a21",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.41133
+                  }
+                ],
+                "offset": 0,
+                "limit": 10,
+                "hasMore": true
+              }
+            },
+            "tail250": {
+              "status": 200,
+              "data": {
+                "jobId": "61da5352-d1f5-40f0-a884-57a919596863",
+                "attemptId": "d2cd6aa7-bd32-4f75-9ecd-3a4ba58ab741",
+                "items": [
+                  {
+                    "detectionId": "fc2d9446-2d5d-5811-a29b-fe25d3db8c81",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.54249
+                  },
+                  {
+                    "detectionId": "05b91dc1-23a9-5cc7-a75f-fe60e32c7078",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.59801
+                  }
+                ],
+                "offset": 250,
+                "limit": 10,
+                "hasMore": false
+              }
+            }
+          }
+        ],
+        "offset": 0,
+        "limit": 50,
+        "hasMore": false
+      }
+    }
+  },
+  {
+    "projectId": "3e9486f9-bbc7-4c28-8ad0-81e36d205a16",
+    "taskId": "bb5861f0-18b4-4099-a0ce-610666f5fff7",
+    "datasetId": "4289d271-8c4e-42d4-8b30-6d164bf0dc8b",
+    "works": {
+      "status": 200,
+      "data": {
+        "items": [
+          {
+            "workId": "0d467308-f99b-44a1-8dce-4af9f6ed8a9b",
+            "sourceVideoFileId": "a9c0e10c-ab3e-40dd-abe1-655506f9afab",
+            "jobId": "0f783af0-40a8-4273-bb3f-a55613a31cc4",
+            "currentAttemptId": "9b4970db-d828-41d3-980e-af242f5ce6de",
+            "state": "Ingested",
+            "errorCode": null,
+            "detections": {
+              "status": 200,
+              "data": {
+                "jobId": "0f783af0-40a8-4273-bb3f-a55613a31cc4",
+                "attemptId": "9b4970db-d828-41d3-980e-af242f5ce6de",
+                "items": [
+                  {
+                    "detectionId": "3bda1287-c60f-5554-a7f0-0105b4341404",
+                    "typeCode": "REPAIR_PATCH",
+                    "confidence": 0.30753
+                  },
+                  {
+                    "detectionId": "dfd8ae8d-9161-52a9-bc0b-0447474681c6",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.44488
+                  },
+                  {
+                    "detectionId": "b676636f-03b8-5217-ad9c-046ecad5687b",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.35093
+                  },
+                  {
+                    "detectionId": "9fed3f36-8ee3-5eec-9980-055f9888971f",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.46307
+                  },
+                  {
+                    "detectionId": "c0f90dcc-0420-526b-9799-0631d66cdeaf",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.42614
+                  },
+                  {
+                    "detectionId": "49346a28-f857-584f-900b-068bffe40885",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.29237
+                  },
+                  {
+                    "detectionId": "28a51a1b-51f4-5785-8f77-06939d6f7e59",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.25656
+                  },
+                  {
+                    "detectionId": "657c5a79-533b-54cf-bcaa-07cd7c379d45",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.59598
+                  },
+                  {
+                    "detectionId": "ad230c36-50e0-5d5c-9bf9-08a0eec8bcef",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.37097
+                  },
+                  {
+                    "detectionId": "7bb40c7b-6c47-5878-96f5-08d422d44c95",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.26554
+                  }
+                ],
+                "offset": 0,
+                "limit": 10,
+                "hasMore": true
+              }
+            },
+            "tail250": {
+              "status": 200,
+              "data": {
+                "jobId": "0f783af0-40a8-4273-bb3f-a55613a31cc4",
+                "attemptId": "9b4970db-d828-41d3-980e-af242f5ce6de",
+                "items": [
+                  {
+                    "detectionId": "be0327cc-9319-570e-b261-fcf8575756cc",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.3431
+                  },
+                  {
+                    "detectionId": "60e6848f-aff2-5acc-95c2-ff8e42ccd921",
+                    "typeCode": "TRANSVERSE_CRACK",
+                    "confidence": 0.58426
+                  }
+                ],
+                "offset": 250,
+                "limit": 10,
+                "hasMore": false
+              }
+            }
+          }
+        ],
+        "offset": 0,
+        "limit": 50,
+        "hasMore": false
+      }
+    }
+  }
+]

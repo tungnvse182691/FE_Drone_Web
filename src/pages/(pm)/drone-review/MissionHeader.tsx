@@ -8,15 +8,14 @@ export interface MissionHeaderProps {
   totalPhotos?: number
   aiDetectionsCount?: number
   basePath: string
-  missionCode?: string
   missionTitle?: string
+  taskCode?: string
   missionStatus?: 'PENDING_AI_REVIEW' | 'BASELINE_LOCKED' | 'SCHEDULED' | 'PROCESSING_AI'
-  setCurrentFrame: (f: number) => void
   showToast: (msg: string) => void
   coveragePercentage?: number
   hasBlindspot?: boolean
-  isBaselineLocked: boolean
-  lockedBaselineRange?: string | null
+  baseline?: string
+  statisticsComplete?: boolean
   pendingCount: number
   detailHref?: string
   reviewedCount?: number
@@ -28,16 +27,15 @@ export interface MissionHeaderProps {
 
 export const MissionHeader: React.FC<MissionHeaderProps> = ({
   basePath,
-  missionCode = '#MS-2026-0000',
   missionTitle = 'Nhiệm vụ bay khảo sát trắc địa',
+  taskCode,
   missionStatus = 'PENDING_AI_REVIEW',
-  setCurrentFrame,
   showToast,
   coveragePercentage,
   hasBlindspot,
-  isBaselineLocked,
-  lockedBaselineRange,
+  baseline,
   pendingCount,
+  statisticsComplete = true,
   detailHref,
   reviewedCount = 0,
   totalCount = 0,
@@ -45,7 +43,6 @@ export const MissionHeader: React.FC<MissionHeaderProps> = ({
   rejectedCount = 0,
   reviewProgressPercent = 0
 }) => {
-  const isLocked = isBaselineLocked || missionStatus === 'BASELINE_LOCKED'
 
   return (
     <>
@@ -62,7 +59,7 @@ export const MissionHeader: React.FC<MissionHeaderProps> = ({
               Khảo sát
             </Link>
             <Icon name="chevron_right" size={14} className="text-slate-400" />
-            <span className="text-slate-800 font-semibold truncate">{missionCode}</span>
+            <span className="text-slate-800 font-semibold truncate">{missionTitle}</span>
           </nav>
         </div>
 
@@ -73,16 +70,7 @@ export const MissionHeader: React.FC<MissionHeaderProps> = ({
               <h1 className="text-xl font-bold text-[#1A1D20] tracking-tight">
                 {missionTitle}
               </h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-mono text-xs font-bold border border-slate-200">
-                {missionCode}
-              </span>
-              {/* Badge trạng thái đồng bộ 100% với bên ngoài */}
-              {isLocked ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold bg-[#EDF7ED] text-[#1B5E20] border border-emerald-200">
-                  <Icon name="verified" size={14} className="text-[#2F9E44]" />
-                  <span>Đã khóa Baseline</span>
-                </span>
-              ) : missionStatus === 'PENDING_AI_REVIEW' ? (
+              {missionStatus === 'PENDING_AI_REVIEW' ? (
                 <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
                   <span>Chờ thẩm định AI</span>
@@ -98,9 +86,7 @@ export const MissionHeader: React.FC<MissionHeaderProps> = ({
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500">
-              Thẩm định không ảnh trắc địa & phát hiện tự động từ đợt bay Drone theo CSDL Backend.
-            </p>
+            {taskCode && <p className="text-xs text-slate-600">Mã nhiệm vụ <code className="font-semibold text-[#241D19]">{taskCode}</code></p>}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -118,12 +104,6 @@ export const MissionHeader: React.FC<MissionHeaderProps> = ({
                     <span>Chi tiết nhiệm vụ: bản nộp, đánh giá, Baseline, bay bổ sung</span>
                   </Link>
                 )}
-                {isLocked && (
-                  <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border shadow-2xs bg-emerald-100 text-emerald-800 border-emerald-300">
-                    <Icon name="verified" size={14} className="text-emerald-700" />
-                    <span>{lockedBaselineRange ? `Đã khóa Baseline (${lockedBaselineRange})` : 'Đã khóa Baseline số'}</span>
-                  </span>
-                )}
               </>
             )}
           </div>
@@ -134,7 +114,6 @@ export const MissionHeader: React.FC<MissionHeaderProps> = ({
       <MissionQualitySection
         coveragePercentage={coveragePercentage}
         hasBlindspot={hasBlindspot}
-        setCurrentFrame={setCurrentFrame}
         showToast={showToast}
         aiDetectionsCount={totalCount}
         reviewedCount={reviewedCount}
@@ -143,7 +122,8 @@ export const MissionHeader: React.FC<MissionHeaderProps> = ({
         rejectedCount={rejectedCount}
         pendingCount={pendingCount}
         reviewProgressPercent={reviewProgressPercent}
-        isBaselineLocked={isLocked}
+        statisticsComplete={statisticsComplete}
+        baseline={baseline}
       />
     </>
   )

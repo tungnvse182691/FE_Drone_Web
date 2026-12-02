@@ -23,7 +23,7 @@ export function DefectRecurrenceForm({ projectId, busy, onSubmit }: { projectId:
     return () => controller.abort()
   }, [projectId, open, revision])
 
-  if (!open) return <PanelButton disabled={busy} onClick={() => setOpen(true)}>Ghi nhận khiếm khuyết tái phát</PanelButton>
+  if (!open) return <PanelButton className="w-full min-h-10 rounded-[10px] font-bold" disabled={busy} onClick={() => setOpen(true)}>Ghi nhận khiếm khuyết tái phát</PanelButton>
   const source = options?.sources.find(row => row.priorRepairDecisionId === sourceId)
   const file = options?.files.find(row => row.id === fileId)
   return <PanelShell icon="history" title="Ghi nhận khiếm khuyết tái phát" subtitle="Tạo hồ sơ mới và liên kết với lần sửa trước; khác với gom vào hồ sơ cũ.">

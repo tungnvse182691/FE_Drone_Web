@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { apiClient } from '../../api/client'
+import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useAuthStore } from '../../store/authStore'
@@ -17,13 +19,24 @@ export const DroneMissionAIReview: React.FC = () => {
   // Ngữ cảnh khi mở từ "Mở kết quả" của lần chạy AI vừa tạo: ?run=<runId>&dataset=<datasetId>.
   const [searchParams, setSearchParams] = useSearchParams()
   const runId = searchParams.get('run') || ''
+  const workId = searchParams.get('work') || ''
+  const jobId = searchParams.get('job') || ''
   const datasetId = searchParams.get('dataset') || ''
   const detParam = searchParams.get('det') || ''
-  const { user } = useAuthStore()
+  const user = useAuthStore(state => state.user)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
 
+  const setDetectionParam = useCallback((detectionId: string) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.set('det', detectionId)
+      return next
+    }, { replace: true })
+  }, [setSearchParams])
+
   const [currentSurvey, setCurrentSurvey] = useState<SurveyMissionItem | null>(null)
+  const [surveyError, setSurveyError] = useState('')
   const [isLoadingSurvey, setIsLoadingSurvey] = useState<boolean>(true)
 
   const {
@@ -31,18 +44,14 @@ export const DroneMissionAIReview: React.FC = () => {
     setIsAiOverlayVisible,
     isPlaying,
     setIsPlaying,
-    currentFrame,
-    setCurrentFrame,
+    detectionSeek, playbackDetectionId, setPlaybackDetectionId,
     playbackSpeed,
     setPlaybackSpeed,
-    totalFrames,
     isCanvasFullscreen,
     setIsCanvasFullscreen,
     statusFilter,
     setStatusFilter,
     selectedDetectionId,
-    toastMessage,
-    setToastMessage,
     showToast,
     detections,
     totalCount,
@@ -55,26 +64,70 @@ export const DroneMissionAIReview: React.FC = () => {
     setViewerMode,
     corridorMapContainerRef,
     isBaselineLocked,
-    isLockedSuccess,
-    lockedBaselineRange,
     handleSelectDetection,
     handleApproveDetection,
     handleRejectDetection,
     selectedItem,
     detectionsError,
+    reloadDetections,
+    droneGps,
+    reloadDroneGps,
+    detectionScope,
     selectionError,
-    retryDetection
+    retryDetection,
+    listComplete, isLoadingDetections, loadingNextBatch, statisticsComplete,
+    candidateLoadingId, onVisibleDetection, videoSourceItem, setMediaBuffering, loadedCount,
+    videoError, retryVideo
   } = useDroneMissionReview(id || '', currentSurvey, {
     runId: runId || undefined,
+    workId: workId || undefined, jobId: jobId || undefined,
     datasetId: datasetId || undefined,
     detectionId: detParam || undefined,
     // Giữ detectionId (cùng run/dataset) trên URL để F5/điều hướng lại đúng phát hiện đang xem.
-    onSelect: (detectionId) => setSearchParams((prev) => { const n = new URLSearchParams(prev); n.set('det', detectionId); return n }, { replace: true })
+    onSelect: setDetectionParam
   })
 
-  // Tải dữ liệu đợt bay từ Mock API Service
+  const projectId = currentSurvey?.project_id
+  const authEpoch = useAuthStore(state => state.authEpoch)
+  const baseline = useQuery({
+    queryKey: ['ai-review-baseline', authEpoch, projectId, id, datasetId],
+    enabled: !!(projectId && id && datasetId && currentSurvey?.reviewDataset?.id === datasetId),
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const dataset = currentSurvey?.reviewDataset
+      if (!projectId || !dataset || dataset.id !== datasetId || dataset.projectId !== projectId || dataset.surveyTaskId !== id) throw new Error('Sai phạm vi bản nộp.')
+      if (!dataset.scope?.length || dataset.scope.some(scope => !scope.routeVersionId || !scope.segmentSetId || !scope.targetBand || !scope.segmentIds?.length || scope.segmentIds.some(segment => !segment))) return null
+      const sets = [...new Set(dataset.scope.map(scope => scope.segmentSetId))]
+      const rows = (await Promise.all(sets.map(async segmentSetId => {
+        const { data } = await apiClient.get<{ items: { routeVersionId: string; segmentSetId: string; segmentId: string; targetBand: string; datasetId: string }[]; nextCursor?: string }>(
+          `/projects/${projectId}/baseline-selections`, { params: { segmentSetId }, signal })
+        if (!Array.isArray(data?.items) || data.nextCursor || data.items.some(row => row.segmentSetId !== segmentSetId ||
+            !row.routeVersionId || !row.segmentId || !row.targetBand || !row.datasetId)) throw new Error('Nguồn mốc tham chiếu chưa đầy đủ.')
+        return data.items
+      }))).flat()
+      const key = (route: string, set: string, segment: string, band: string) => JSON.stringify([route, set, segment, band])
+      const scopeKeys = new Set(dataset.scope.flatMap(scope => scope.segmentIds.map(segment => key(scope.routeVersionId, scope.segmentSetId, segment, scope.targetBand))))
+      const chosen = new Map<string, string>()
+      for (const row of rows) {
+        const id = key(row.routeVersionId, row.segmentSetId, row.segmentId, row.targetBand)
+        if (!scopeKeys.has(id)) continue
+        if (chosen.has(id)) throw new Error('Nguồn trả nhiều mốc cho cùng phân đoạn và dải.')
+        chosen.set(id, row.datasetId)
+      }
+      return { total: scopeKeys.size, current: [...chosen.values()].filter(dataset => dataset === datasetId).length }
+    },
+  })
+  const reviewDataset = currentSurvey?.reviewDataset
+  const baselineLabel = !reviewDataset ? undefined
+    : baseline.isError ? 'Không đọc được mốc tham chiếu.'
+      : baseline.isPending ? 'Đang đọc mốc tham chiếu…'
+        : baseline.data ? `${baseline.data.current}/${baseline.data.total}`
+          : 'Bản nộp thiếu phạm vi để đối chiếu Baseline.'
+
+  // Đọc nhiệm vụ và bản nộp theo phạm vi của màn thẩm định.
   useEffect(() => {
     let isMounted = true
+    const controller = new AbortController()
     const loadSurveyData = async () => {
       if (!id) {
         setCurrentSurvey(null) // đổi sang route không có :id thì bỏ đợt bay cũ, không hiển thị nhầm
@@ -82,13 +135,13 @@ export const DroneMissionAIReview: React.FC = () => {
         return
       }
       try {
-        setIsLoadingSurvey(true)
-        const survey = await surveyService.getSurveyById(id)
+        setIsLoadingSurvey(true); setCurrentSurvey(null); setSurveyError('')
+        const survey = datasetId ? await surveyService.getRealSurvey(id, datasetId, controller.signal) : await surveyService.getSurveyById(id)
         if (isMounted) {
           setCurrentSurvey(survey || null)
         }
       } catch (err) {
-        console.error('Lỗi khi tải thông tin đợt bay:', err)
+        if (isMounted) setSurveyError('Không tải được nhiệm vụ khảo sát.')
       } finally {
         if (isMounted) {
           setIsLoadingSurvey(false)
@@ -98,8 +151,11 @@ export const DroneMissionAIReview: React.FC = () => {
     loadSurveyData()
     return () => {
       isMounted = false
+      controller.abort()
     }
-  }, [id])
+  }, [id, datasetId, authEpoch])
+
+  if (surveyError) return <div role="alert" className="rg-alert rg-alert-error">{surveyError}</div>
 
   // Trường hợp đang tải
   if (isLoadingSurvey) {
@@ -198,40 +254,29 @@ export const DroneMissionAIReview: React.FC = () => {
   return (
     <div className="space-y-4">
       {!id && <div role="alert" className="rg-alert rg-alert-warn"><p className="flex-1 min-w-0">Chưa chọn đợt khảo sát: đường dẫn thiếu mã nhiệm vụ. Mở từ danh sách khảo sát để xem phát hiện AI của đúng đợt.</p></div>}
-      {runId && (
+      {(runId || workId) && (
         <div role="note" data-testid="ai-run-scope-banner" className="rg-alert bg-brand-surfaceAlt border-brand-border text-slate-700">
           <Icon name="smart_toy" size={16} className="text-brand-navy shrink-0" />
           <p className="flex-1 min-w-0 text-xs">
-            Đang xem kết quả của <strong>lần chạy AI</strong> <span className="font-mono">{runId.slice(0, 8)}</span>
-            {datasetId ? <> trên <strong>bản nộp</strong> <span className="font-mono">{datasetId.slice(0, 8)}</span></> : null}.
-            Đây không phải mã job xử lý. Các thao tác thẩm định giữ nguyên.
+            {datasetId ? 'Kết quả nhận diện từ bản nộp khảo sát' : 'Kết quả nhận diện khảo sát'}{workId ? ' · AI thực' : ''}.
           </p>
-          <button type="button" onClick={() => setSearchParams({}, { replace: true })} className="text-xs font-semibold underline cursor-pointer whitespace-nowrap">Xem tất cả lần chạy của nhiệm vụ</button>
         </div>
       )}
-      {detectionsError && <div role="alert" className="rg-alert rg-alert-error"><p className="flex-1 min-w-0">Không tải được danh sách phát hiện AI: {detectionsError}</p></div>}
+      {detectionsError && <div role="alert" className="rg-alert rg-alert-error">
+        <p className="flex-1 min-w-0">{detectionsError}</p>
+        <button type="button" className="rg-btn" onClick={reloadDetections}>Thử lại trang phát hiện lỗi</button>
+      </div>}
       {selectionError && <div role="alert" data-testid="ai-detection-not-found" className="rg-alert rg-alert-error"><p className="flex-1 min-w-0">{selectionError}</p></div>}
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-700 animate-in fade-in slide-in-from-bottom-2">
-          <Icon name="check_circle" size={18} className="text-emerald-400 shrink-0" />
-          <span className="text-xs font-medium">{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-white cursor-pointer ml-2">
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      )}
-
+      {videoError && <div role="alert" className="rg-alert rg-alert-error"><p>{videoError}</p><button type="button" className="rg-btn" onClick={retryVideo}>Thử lại nguồn video</button></div>}
       {/* Breadcrumb, Topbar, Data Quality Assessment, AI Job Progress */}
       <MissionHeader
         basePath={basePath}
-        missionCode={currentSurvey?.code || '#MS-2026-0000'}
         missionTitle={currentSurvey?.title || 'Nhiệm vụ bay khảo sát trắc địa'}
         missionStatus={currentSurvey?.status}
-        setCurrentFrame={setCurrentFrame}
+        taskCode={reviewDataset?.surveyTaskId.slice(0, 8)}
         showToast={showToast}
-        isBaselineLocked={isBaselineLocked}
-        lockedBaselineRange={lockedBaselineRange}
+        baseline={baselineLabel}
+        statisticsComplete={statisticsComplete}
         pendingCount={pendingCount}
         detailHref={currentSurvey?.task_ids?.[0] ? `${basePath}/surveys?surveyRecordId=${currentSurvey.task_ids[0]}&surveyRecordKind=TASK` : undefined}
         droneModel={currentSurvey?.drone_model}
@@ -246,7 +291,7 @@ export const DroneMissionAIReview: React.FC = () => {
 
       {/* Interactive AI Review Workspace (60/40 Split) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Left Column (60%): Viewer & Controls */}
+        {/* Main review canvas */}
         <MissionViewer
           isCanvasFullscreen={isCanvasFullscreen}
           setIsCanvasFullscreen={setIsCanvasFullscreen}
@@ -254,24 +299,38 @@ export const DroneMissionAIReview: React.FC = () => {
           setViewerMode={setViewerMode}
           isAiOverlayVisible={isAiOverlayVisible}
           setIsAiOverlayVisible={setIsAiOverlayVisible}
-          currentFrame={currentFrame}
-          setCurrentFrame={setCurrentFrame}
-          totalFrames={totalFrames}
+          detectionSeek={detectionSeek}
+          onPlaybackDetection={setPlaybackDetectionId}
           isPlaying={isPlaying}
           setIsPlaying={setIsPlaying}
           playbackSpeed={playbackSpeed}
           setPlaybackSpeed={setPlaybackSpeed}
           selectedDetectionId={selectedDetectionId}
           onSelectDetection={handleSelectDetection}
+          videoSourceItem={videoSourceItem}
+          onBufferingChange={setMediaBuffering}
+          statisticsComplete={statisticsComplete}
           detections={detections}
           selectedItem={selectedItem}
           corridorMapContainerRef={corridorMapContainerRef}
           showToast={showToast}
         />
 
-        {/* Right Column (40%): Triage List */}
+        {/* Detection rail */}
         <MissionTriageList
+          prioritySelectedItem={selectedItem}
+          playbackDetectionId={isPlaying ? playbackDetectionId : null}
+          listComplete={listComplete}
+          isLoadingDetections={isLoadingDetections}
+          loadingNextBatch={loadingNextBatch}
+          statisticsComplete={statisticsComplete}
+          candidateLoadingId={candidateLoadingId}
+          onVisibleDetection={onVisibleDetection}
+          loadedCount={loadedCount}
           detections={detections}
+          droneGps={droneGps}
+          onRetryGps={reloadDroneGps}
+          detectionScope={detectionScope}
           selectedDetectionId={selectedDetectionId}
           onSelectDetection={handleSelectDetection}
           onRetryDetection={retryDetection}

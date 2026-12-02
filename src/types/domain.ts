@@ -114,10 +114,18 @@ export interface RepairBatch {
   approved_at?: string
 }
 
+export type FieldTaskStatus = 'Unknown' | 'NewAssigned' | 'Accepted' | 'Rejected' | 'InProgress' | 'SupplementRequired' | 'Submitted' | 'Completed' | 'Cancelled'
+
 export interface FieldTask {
   id: string
   code: string
+  taskCode?: string | null
   version?: string | null
+  latest_submission_id?: string | null
+  task_mode?: string | null
+  server_status?: string | null
+  purpose?: string | null
+  measurement_type_num?: number
   project_id?: string
   project_name?: string
   defect_id: string
@@ -126,7 +134,7 @@ export interface FieldTask {
   defect_photo_url?: string // Ảnh chụp khiếm khuyết từ Drone (Triage)
   measurement_type: string
   chainage_km: number | null
-  status: 'ASSIGNED' | 'IN_PROGRESS' | 'SUBMITTED' | 'VERIFIED' | 'SUPPLEMENT_REQUIRED' | 'CANCELLED' | 'REJECTED' | 'UNKNOWN'
+  status: FieldTaskStatus
   measured_value?: number
   evidence_photo_url?: string // Ảnh chụp thước đo đối chứng từ hiện trường (Mobile)
   technician_name: string
@@ -596,6 +604,8 @@ export interface LegalHoldProject {
   project_code: string
   project_name: string
   warranty_end_date: string
+  warranty_end_iso?: string
+  hold_status_known?: boolean
   is_warranty_expired: boolean
   years_since_warranty_end: number
   is_legal_hold: boolean
@@ -704,6 +714,8 @@ export interface TriageCase {
   code: string
   source: 'DRONE_AI' | 'CITIZEN' | 'PATROL' | 'UNKNOWN'
   case_status?: string
+  routingDisposition?: { decisionId: string; outcome: string | null; state: string; decidedAt: string } | null
+  routingSource?: { source: { roadSectionId: string; routeVersionId?: string | null; segmentSetId?: string | null; geometryVersion?: string | null } } | null
   verification_method?: string
   source_label: string
   source_detail: string
@@ -765,6 +777,8 @@ export interface TriageCase {
   /** Quyết định Report→Defect (KEEP_NEW) đã đọc lại từ BE. Tách khỏi trạng thái Case và trạng thái xác minh Defect. */
   decision_recorded?: boolean
   decision_read_error?: string
+  /** Lỗi đọc thông tin người gửi (GET /cases/{id}/reports) cho danh sách; không điền dữ liệu giả. */
+  reporter_read_error?: string
   /** Trạng thái Defect do BE trả (GET /defects/{id}); không suy ra từ Case. */
   defect_status?: string | null
   /** Case đã OPEN lại sau khi có bổ sung; kết luận trước đó chuyển vào lịch sử. */

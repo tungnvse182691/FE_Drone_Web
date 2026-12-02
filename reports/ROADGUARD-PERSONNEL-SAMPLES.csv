@@ -1,0 +1,11 @@
+sample,port,ready,ready_ms,gets,rows,detail_ms,detail,assignments,http_errors
+1,4207,true,3776,12,15,5632,true,true,
+1,4208,true,3771,12,15,5693,true,true,
+2,4208,true,4847,12,15,,,,
+2,4207,true,3846,12,15,,,,
+3,4207,true,3753,12,15,,,,
+3,4208,true,4102,12,15,,,,
+4,4208,true,3734,12,15,,,,
+4,4207,true,3738,12,15,,,,
+5,4207,true,3977,12,15,,,,
+5,4208,true,3919,12,15,,,,

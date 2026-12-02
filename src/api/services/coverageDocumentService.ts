@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { readUploadPartUrl } from './uploadPartUrl'
 import { fastTrackStorage } from './fastTrackJournal'
 import { useAuthStore } from '../../store/authStore'
 
@@ -19,7 +20,7 @@ export const coverageDocumentService={
     running.add(key)
     try {
       if(!file.size || !['application/pdf','image/jpeg','image/png'].includes(file.type))throw new Error('Chọn PDF, JPEG hoặc PNG có nội dung.')
-      const bytes=await file.arrayBuffer(),sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');active()
+      const bytes=new Uint8Array(await file.arrayBuffer()),sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');active()
       const body={purpose:'DOCUMENT',projectId:project,targetId:project,fileName:file.name,mediaType:file.type,sizeBytes:file.size,checksumSha256:sha}
       let held=this.pending(project)
       if(held && JSON.stringify(held.body)!==JSON.stringify(body))throw new Error('Chọn lại đúng tệp của phiên tải đang chờ; không đổi body/key.')
@@ -35,10 +36,13 @@ export const coverageDocumentService={
           if(held.parts.some(p=>p.partNumber===part))continue
           held.leases[part] ||= crypto.randomUUID();save()
           // A signed URL is an ephemeral capability, never stored in the journal or sent with Web/Bearer credentials.
-          const {data}=await apiClient.post(`/uploads/${session.id}/part-urls`,{partNumbers:[part]},{headers:{'Idempotency-Key':held.leases[part]}});active()
-          const lease=data.parts?.find((p:any)=>p.partNumber===part)
-          if(!lease?.url || !Number.isFinite(Date.parse(lease.expiresAt)) || Date.parse(lease.expiresAt)<=Date.now())throw new Error('Liên kết tải thiếu hiệu lực hoặc đã hết hạn; giữ phiên/part/key để đối chiếu, chưa hoàn tất tệp.')
-          const response=await fetch(lease.url,{method:'PUT',credentials:'omit',body:bytes.slice((part-1)*session.partSizeBytes,part*session.partSizeBytes)})
+          const url = await readUploadPartUrl(session.id, part, held.leases[part], () => {
+            const key = crypto.randomUUID()
+            held.leases[part] = key
+            save()
+            return key
+          }, active)
+          const response=await fetch(url,{method:'PUT',credentials:'omit',body:bytes.subarray((part-1)*session.partSizeBytes,part*session.partSizeBytes)})
           const etag=response.headers.get('ETag');active()
           if(!response.ok || !etag)throw new Error('Chưa nhận ETag phần tải; chọn lại cùng tệp để tiếp tục đúng part.')
           held.parts.push({partNumber:part,eTag:etag});save()

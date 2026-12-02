@@ -30,7 +30,7 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
   onChangeViewMode
 }) => {
   return (
-    <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div className="bg-white p-3.5 rounded-xl border border-brand-border shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
       {/* State Pills / Filter Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
         <button
@@ -38,8 +38,8 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
           onClick={() => onSelectFilterTab('ALL')}
           className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
             filterTab === 'ALL'
-              ? 'bg-brand-gold text-white shadow-2xs'
-              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+              ? 'bg-[#FEE9D5] text-[#A94109] border border-[#E9A77E] shadow-2xs'
+              : 'bg-white hover:bg-[#FFF3E9] text-slate-700 border border-transparent'
           }`}
         >
           <span>Tất cả</span>
@@ -114,7 +114,7 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
             value={searchQuery}
             onChange={(e) => onChangeSearchQuery(e.target.value)}
             placeholder="Tìm theo tên dự án, mã PRJ, hoặc PM phụ trách..."
-            className="w-full pl-9 pr-3 py-1.5 bg-slate-50 text-slate-800 placeholder-slate-400 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-gold transition"
+            className="w-full pl-9 pr-3 py-1.5 bg-[#FEFDFC] text-[#241D19] placeholder-[#756A62] text-xs rounded-lg border border-brand-border focus:outline-none focus:ring-2 focus:ring-[#A94109] transition"
           />
         </div>
 

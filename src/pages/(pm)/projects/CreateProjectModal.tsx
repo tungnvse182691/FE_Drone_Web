@@ -177,7 +177,6 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                       aria-invalid={codeError}
                       className={`rg-field w-full font-mono font-bold ${codeError ? 'border-rose-400 bg-rose-50/30 focus:ring-rose-400' : ''}`}
                     />
-                    <p className="rg-hint">Mã in hoa, không dấu, không trùng dự án đã có.</p>
                   </div>
                   <div className="md:col-span-2">
                     <label className="rg-label" htmlFor="project-name">
@@ -245,7 +244,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                       required
                       aria-label="CRS kỹ thuật dự án"
                       aria-invalid={crsInvalid}
-                      aria-describedby="project-crs-help project-crs-error"
+                      aria-describedby="project-crs-error"
                       value={engineeringCrs}
                       onChange={event => onChangeEngineeringCrs?.(event.target.value)}
                       className={`rg-field w-full ${crsInvalid ? 'border-rose-300' : ''}`}
@@ -256,9 +255,6 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                     </select>
                   </div>
                 </div>
-                <p id="project-crs-help" className="rg-hint">
-                  Chọn theo hồ sơ tọa độ kỹ thuật của dự án, không suy từ địa điểm. CRS nguồn tuyến phải khớp; FE không tự chuyển tọa độ.
-                </p>
                 {crsInvalid && (
                   <p id="project-crs-error" role="alert" className="text-[11px] font-medium text-rose-700">
                     Bắt buộc chọn CRS kỹ thuật trước khi tạo dự án.
@@ -314,9 +310,6 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                   <div className="rg-section-title"><Icon name="attach_file" size={16} className="text-brand-navy" /><p>Tài liệu / Biên bản bàn giao ban đầu</p></div>
                   <span className="rg-pill rg-pill-warn">Bắt buộc</span>
                 </div>
-                <p className="rg-hint">
-                  Biên bản bàn giao (PDF, tối đa 20 MiB) được tải lên và xác minh trước khi tạo dự án. Điều phối nhanh dùng tài liệu này làm căn cứ bàn giao khi xác nhận độ phủ, nên không thể tạo dự án thiếu biên bản.
-                </p>
                 <label htmlFor="project-handover-file" className={`flex items-center justify-center gap-2 p-3 border-2 border-dashed rounded-lg text-slate-600 ${busy ? 'border-brand-border bg-slate-50/60 cursor-not-allowed' : 'border-brand-border bg-slate-50/60 hover:border-brand-gold cursor-pointer'}`}>
                   <input
                     id="project-handover-file"

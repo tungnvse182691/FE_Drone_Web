@@ -28,6 +28,7 @@ export const ResearchValidation: React.FC = () => {
   // Scope Dự án (Phục vụ PM được giao 1 hoặc nhiều dự án)
   const [selectedProject, setSelectedProject] = useState<string>('')
   const isPM = useAuthStore((s) => s.user?.role) === RoleCode.PROJECT_MANAGER
+  const authEpoch = useAuthStore(s => s.authEpoch)
   const [projectOptions, setProjectOptions] = useState<ValidationProjectOption[]>([])
 
   // Loading & In-Memory Data State
@@ -52,26 +53,27 @@ export const ResearchValidation: React.FC = () => {
   }, [])
 
   // Tải dữ liệu bất đồng bộ từ validationService (In-Memory Mock API)
-  const loadData = useCallback(async (projId: string) => {
-    try {
-      setLoading(true)
-      const res = await validationService.getValidationOverview(projId)
+  const [readError, setReadError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    const active = () => !controller.signal.aborted && useAuthStore.getState().authEpoch === authEpoch
+    setLoading(true)
+    setReadError(false)
+    setSelectedProject('')
+    setProjectOptions([])
+    validationService.getValidationOverview(controller.signal).then(res => {
+      if (!active()) return
       setActiveRun(res.activeRun)
       setSamples(res.samples)
       setRuns(res.runs)
       setActiveJob(res.activeJob)
       setProjectOptions(res.projects)
-      if (!projId && res.projects.length > 0) setSelectedProject(res.projects[0].id)
-    } catch (err) {
-      showToast('Không tải được dữ liệu kiểm định: ' + beErrorText(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [showToast])
-
-  useEffect(() => {
-    loadData(selectedProject)
-  }, [loadData, selectedProject])
+      setSelectedProject(res.projects[0]?.id ?? '')
+    }).catch(() => { if (active()) setReadError(true) })
+      .finally(() => { if (active()) setLoading(false) })
+    return () => controller.abort()
+  }, [authEpoch, reloadKey])
 
   // Xử lý khi PM chuyển dự án
   const handleSelectProject = (newProjId: string) => {
@@ -132,7 +134,7 @@ export const ResearchValidation: React.FC = () => {
     }
   }
 
-  if (loading || !activeRun) {
+  if (loading) {
     return (
       <div className="space-y-6 max-w-7xl mx-auto pb-16 animate-pulse">
         <div className="h-20 bg-slate-100 rounded-xl" />
@@ -146,6 +148,10 @@ export const ResearchValidation: React.FC = () => {
       </div>
     )
   }
+  if (readError) return <div role="alert" className="rg-alert rg-alert-error">
+    <p>Không tải được danh mục dự án kiểm định.</p>
+    <button type="button" className="rg-btn" onClick={() => setReloadKey(value => value + 1)}>Thử lại</button>
+  </div>
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16 text-[#1E293B]">
@@ -157,9 +163,7 @@ export const ResearchValidation: React.FC = () => {
         activeRun={activeRun}
       />
 
-      <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-        Màn này chưa có dữ liệu thật: BE chưa có API liệt kê mẫu đối soát hay các đợt kiểm định (chỉ có tạo theo danh sách cặp id số đo và đọc số liệu theo id, và các API đó chưa mở cho cookie web). Các thẻ bên dưới hiển thị 0 vì chưa có dữ liệu, không phải kết quả kiểm định.
-      </p>
+      {!activeRun && <p role="status" className="rg-alert rg-alert-warn">Chưa có nguồn danh sách kết quả kiểm định để hiển thị.</p>}
 
       {/* 3. BỘ 4 THẺ CHỈ SỐ SAI SỐ KỸ THUẬT MET-12 CÓ ĐIỂM NHẤN */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -175,18 +179,18 @@ export const ResearchValidation: React.FC = () => {
                 </span>
               </div>
               <span className="px-[10px] py-[3px] rounded-full text-[11px] font-bold bg-emerald-50 text-[#047857] border border-emerald-200">
-                {validCount}/{totalCount} cặp
+                {activeRun ? `${validCount}/${totalCount} cặp` : '—'}
               </span>
             </div>
             <div className="flex items-baseline gap-2 mt-2">
               <span className="text-3xl font-bold font-sansation text-slate-900 tracking-tight">
-                {validRatio}%
+                {activeRun ? `${validRatio}%` : '—'}
               </span>
               <span className="text-xs text-slate-500 font-medium">tỷ lệ hợp lệ</span>
             </div>
           </div>
           <div className="text-[11px] text-slate-500 mt-4 pt-3 border-t border-slate-100 flex items-center justify-between font-medium">
-            <span>Bị loại: <strong className="text-rose-600 font-bold">{excludedCount}</strong> mẫu</span>
+            <span>Bị loại: <strong className="text-rose-600 font-bold">{activeRun ? excludedCount : '—'}</strong> mẫu</span>
             <span className="text-slate-600 font-semibold">Quy chuẩn DD-C09</span>
           </div>
         </div>
@@ -208,13 +212,13 @@ export const ResearchValidation: React.FC = () => {
             </div>
             <div className="flex items-baseline gap-2 mt-2">
               <span className="text-3xl font-bold font-sansation text-slate-900 tracking-tight">
-                {bias > 0 ? `+${bias.toFixed(1)}` : bias.toFixed(1)}
+                {activeRun ? (bias > 0 ? `+${bias.toFixed(1)}` : bias.toFixed(1)) : '—'}
               </span>
               <span className="text-xs text-slate-500 font-bold font-mono">mm</span>
             </div>
           </div>
-          <div className="text-[11px] text-slate-500 mt-4 pt-3 border-t border-slate-100 font-medium line-clamp-1" title={bias > 0 ? `Ước lượng sâu hơn thực tế ${Math.abs(bias).toFixed(1)} mm` : `Ước lượng nông hơn thực tế ${Math.abs(bias).toFixed(1)} mm`}>
-            {bias > 0
+          <div className="text-[11px] text-slate-500 mt-4 pt-3 border-t border-slate-100 font-medium line-clamp-1">
+            {!activeRun ? 'Chưa có dữ liệu kiểm định' : bias > 0
               ? `Ước lượng sâu hơn thực tế ${Math.abs(bias).toFixed(1)} mm`
               : `Ước lượng nông hơn thực tế ${Math.abs(bias).toFixed(1)} mm`}
           </div>
@@ -237,7 +241,7 @@ export const ResearchValidation: React.FC = () => {
             </div>
             <div className="flex items-baseline gap-2 mt-2">
               <span className="text-3xl font-bold font-sansation text-slate-900 tracking-tight">
-                {mae.toFixed(1)}
+                {activeRun ? mae.toFixed(1) : '—'}
               </span>
               <span className="text-xs text-slate-500 font-bold font-mono">mm</span>
             </div>
@@ -265,14 +269,14 @@ export const ResearchValidation: React.FC = () => {
             </div>
             <div className="flex items-baseline gap-2 mt-2">
               <span className="text-3xl font-bold font-sansation text-slate-900 tracking-tight">
-                {rmse.toFixed(1)}
+                {activeRun ? rmse.toFixed(1) : '—'}
               </span>
               <span className="text-xs text-slate-500 font-bold font-mono">mm</span>
             </div>
           </div>
           <div className="text-[11px] text-slate-500 mt-4 pt-3 border-t border-slate-100 flex items-center justify-between font-medium">
             <span>Độ không đảm bảo:</span>
-            <span className="font-bold text-slate-800 font-mono">±{activeRun.uncertainty_value} mm</span>
+            <span className="font-bold text-slate-800 font-mono">{activeRun?.uncertainty_value == null ? '—' : `±${activeRun.uncertainty_value} mm`}</span>
           </div>
         </div>
       </div>

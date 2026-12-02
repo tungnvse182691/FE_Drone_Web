@@ -1,6 +1,7 @@
-import { projectExportService, exportError } from '../../api/services/projectExportService'
-import React, { useState, useMemo, useEffect, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useToastStore } from '../../store/toastStore'
+import { projectExportService } from '../../api/services/projectExportService'
+import React, { useState, useMemo, useEffect, useCallback, useLayoutEffect, useRef } from 'react'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { RepairTrackType, ItemReviewStatus, CaseItem } from './evidence-closeout/types'
@@ -9,17 +10,42 @@ import { ComparisonViewer } from './evidence-closeout/ComparisonViewer'
 import { TechnicalCriteriaCard } from './evidence-closeout/TechnicalCriteriaCard'
 import { CloseoutModals } from './evidence-closeout/CloseoutModals'
 import { DefectClosurePanel } from './evidence-closeout/DefectClosurePanel'
+import { SubmissionHistoryPanel } from './evidence-closeout/SubmissionHistoryPanel'
 import { acceptanceService, AcceptancePackage, AcceptanceStaleError, AcceptanceStepError } from '../../api/services/acceptanceService'
 import { ReviewModalVariant } from './evidence-closeout/DeclareConstructionModal'
-import { beErrorText, repairStateLabel } from './evidence-closeout/acceptanceLabels'
+import { beErrorText } from './evidence-closeout/acceptanceLabels'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
 
 export type { RepairTrackType, ItemReviewStatus, CaseItem }
 
 export const EvidenceCloseoutDetail: React.FC = () => {
   const { id, batchId } = useParams<{ id?: string; batchId?: string }>()
+  const [params] = useSearchParams()
+  const requestedItem = params.get('itemId')
+  const requestedProject = params.get('projectId')
+  const { user, authEpoch } = useAuthStore()
+  const packageId = batchId || id || ''
+  const scope = JSON.stringify([authEpoch, user?.id, user?.role, packageId, requestedProject, requestedItem])
+  return <CloseoutDetail key={scope} packageId={packageId} requestedProject={requestedProject} requestedItem={requestedItem} />
+}
+
+class CloseoutReadSuperseded extends Error {}
+
+const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | null; requestedItem: string | null }> = ({
+  packageId, requestedProject, requestedItem,
+}) => {
   const navigate = useNavigate()
   const { user, authEpoch } = useAuthStore()
+  const mounted = useRef(false)
+  const readSequence = useRef(0)
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false; readSequence.current++ }
+  }, [])
+  const isCurrentSession = useCallback(() => {
+    const state = useAuthStore.getState()
+    return mounted.current && state.authEpoch === authEpoch && state.user?.id === user?.id && state.user?.role === user?.role
+  }, [authEpoch, user?.id, user?.role])
 
   // Thẩm quyền xác thực trực tiếp từ phiên đăng nhập (KHÔNG dùng widget switcher đổi role giả lập)
   const isSupervisorView = user?.role === RoleCode.SUPERVISOR
@@ -37,17 +63,25 @@ export const EvidenceCloseoutDetail: React.FC = () => {
   // Tải dữ liệu thật từ BE (gói + hạng mục + bản nộp hiện hành). keepSelection: giữ hạng mục đang xem sau khi ghi.
   const [reloadTick, setReloadTick] = useState(0)
   const reload = useCallback(async (keepSelection: boolean): Promise<CaseItem[]> => {
-    const targetPkgId = batchId || id || ''
-    // Tuần tự: gói trước (làm mới danh sách), rồi hạng mục dùng danh sách vừa đọc, tránh tải trùng song song.
-    const pkg = await acceptanceService.getAcceptancePackageById(targetPkgId)
-    const items = await acceptanceService.getCloseoutItems(targetPkgId)
-    const statusInfo = await acceptanceService.getCaseCloseoutStatus(targetPkgId)
+    const sequence = ++readSequence.current
+    const assertCurrent = () => {
+      if (!isCurrentSession() || sequence !== readSequence.current) throw new CloseoutReadSuperseded()
+    }
+    assertCurrent()
+    const pkg = await acceptanceService.getAcceptancePackageById(packageId, requestedProject || undefined, assertCurrent)
+    assertCurrent()
+    if (requestedProject && pkg?.project_id !== requestedProject) throw new Error('Dự án không khớp thông báo.')
+    const items = pkg ? await acceptanceService.getCloseoutItems(pkg, assertCurrent) : []
+    assertCurrent()
+    if (requestedItem && !items.some(item => item.id === requestedItem)) throw new Error('Không tìm thấy hạng mục từ thông báo.')
+    const statusInfo = await acceptanceService.getCaseCloseoutStatus(packageId)
+    assertCurrent()
     setCurrentPackage(pkg)
     setCaseItems(items)
     setIsCaseClosed(statusInfo.isCaseClosed)
-    setSelectedItemId((prev) => (keepSelection && items.some((it) => it.id === prev) ? prev : items[0]?.id || ''))
+    setSelectedItemId((prev) => (keepSelection && items.some((it) => it.id === prev) ? prev : requestedItem || items[0]?.id || ''))
     return items
-  }, [id, batchId])
+  }, [packageId, requestedItem, requestedProject, isCurrentSession])
 
   useEffect(() => {
     let isMounted = true
@@ -55,14 +89,13 @@ export const EvidenceCloseoutDetail: React.FC = () => {
     setLoadError(null)
     reload(false)
       .catch((err) => {
-        console.error('Lỗi khi tải dữ liệu nghiệm thu:', err)
-        if (isMounted) setLoadError(beErrorText(err))
+        if (isMounted && isCurrentSession() && !(err instanceof CloseoutReadSuperseded)) setLoadError(beErrorText(err))
       })
-      .finally(() => { if (isMounted) setIsLoading(false) })
+      .finally(() => { if (isMounted && isCurrentSession()) setIsLoading(false) })
     return () => {
       isMounted = false
     }
-  }, [reload, reloadTick])
+  }, [reload, reloadTick, isCurrentSession])
 
   const currentItem = useMemo(() => {
     if (!caseItems.length) return null
@@ -96,23 +129,19 @@ export const EvidenceCloseoutDetail: React.FC = () => {
 
   // Export Form State
   const [exportFormat, setExportFormat] = useState<'PDF_A' | 'ZIP_PACKAGE'>('PDF_A')
-  const [includeSha256Checksum, setIncludeSha256Checksum] = useState(true)
   const [includeDroneRawTiff, setIncludeDroneRawTiff] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
 
   // Status Success feedback
   const [isCaseClosed, setIsCaseClosed] = useState(false)
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const show = useToastStore(state => state.show)
   const [busy, setBusy] = useState(false)
   const [modalError, setModalError] = useState('')
   const [reviewVariant, setReviewVariant] = useState<ReviewModalVariant>('normal')
   // Thông báo cần đối soát bền vững (ghi thành công một phần / đã đổi dữ liệu)
   const [reconcileNote, setReconcileNote] = useState('')
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg)
-    setTimeout(() => setToastMessage(null), 6000)
-  }
+  const showToast = (msg: string) => { if (isCurrentSession()) show('info', msg, 'amber') }
 
   // Composite Case Status Calculation
   const acceptedCount = useMemo(() => {
@@ -130,11 +159,15 @@ export const EvidenceCloseoutDetail: React.FC = () => {
 
   // Lỗi chung của thao tác ghi: stale -> tải lại; còn lại -> hiện đúng status/code/mã đối chiếu (không chỉ "Repair request failed")
   const onWriteError = async (err: unknown, prefix: string) => {
+    if (!isCurrentSession() || err instanceof CloseoutReadSuperseded) return
     const message = err instanceof AcceptanceStaleError || err instanceof AcceptanceStepError ? err.message : beErrorText(err)
     setModalError(`${prefix}: ${message}`)
     if (err instanceof AcceptanceStepError || err instanceof AcceptanceStaleError) setReconcileNote(`${prefix}: ${message}`)
-    try { await reload(true) } catch (e) { setReconcileNote(`Không tải lại được trạng thái từ BE: ${beErrorText(e)}`) }
-    showToast(`${prefix}: ${message}`)
+    try { await reload(true) } catch (e) {
+      if (!isCurrentSession() || e instanceof CloseoutReadSuperseded) return
+      setReconcileNote(`Không tải lại được trạng thái từ BE: ${beErrorText(e)}`)
+    }
+    showToast(`${prefix}. Kiểm tra trạng thái hồ sơ trước khi thử lại.`)
   }
 
   // PM yêu cầu bổ sung hồ sơ = review SUPPLEMENT (khác yêu cầu sửa lại/hiệu chỉnh)
@@ -159,8 +192,8 @@ export const EvidenceCloseoutDetail: React.FC = () => {
       setReconcileNote('')
       showToast(
         fresh?.pending_step === 'SUPPLEMENT'
-          ? `Đã gửi yêu cầu bổ sung hồ sơ (review SUPPLEMENT) cho ${currentItem.item_code}. BE ghi nhận: Cần bổ sung, chờ Crew nộp bản bổ sung.`
-          : `Đã gửi review SUPPLEMENT cho ${currentItem.item_code} nhưng BE chưa phản ánh trạng thái Cần bổ sung (hiện: ${repairStateLabel(fresh?.be_state)}); hãy tải lại để đối soát.`
+          ? 'Đã yêu cầu đội hiện trường bổ sung hồ sơ.'
+          : 'Đã gửi yêu cầu bổ sung. Tải lại để đối chiếu kết quả.'
       )
     } catch (err) {
       await onWriteError(err, 'Không gửi được yêu cầu bổ sung')
@@ -193,17 +226,17 @@ export const EvidenceCloseoutDetail: React.FC = () => {
         await acceptanceService.supervisorFinalConfirm(currentItem.id, notes, expect)
         const fresh = await refreshAfterWrite(currentItem.id)
         setIsDeclareModalOpen(false); setReconcileNote('')
-        showToast(fresh?.be_state === 'Confirmed' ? `Giám sát đã xác nhận nghiệm thu hạng mục ${currentItem.item_code}. BE ghi nhận: Đã nghiệm thu.` : `Đã gửi xác nhận cuối nhưng BE chưa phản ánh trạng thái Đã nghiệm thu (hiện: ${repairStateLabel(fresh?.be_state)}); hãy tải lại để đối soát.`)
+        showToast(fresh?.be_state === 'Confirmed' ? 'Giám sát đã xác nhận nghiệm thu.' : 'Đã gửi xác nhận. Tải lại để đối chiếu kết quả.')
       } else if (reviewVariant === 'fast-track') {
-        const r = await acceptanceService.closeFastTrackItem(currentItem.id, notes, expect)
+        await acceptanceService.closeFastTrackItem(currentItem.id, notes, expect)
         const fresh = await refreshAfterWrite(currentItem.id)
         setIsDeclareModalOpen(false); setReconcileNote('')
-        showToast(fresh?.be_state === 'Confirmed' ? `PM đã hoàn tất: ${r.completed.join(' → ')} cho ${currentItem.item_code}. BE ghi nhận: Đã nghiệm thu.` : `Đã gửi các bước (${r.completed.join(' → ')}) nhưng BE chưa phản ánh trạng thái Đã nghiệm thu (hiện: ${repairStateLabel(fresh?.be_state)}); hãy tải lại để đối soát.`)
+        showToast(fresh?.be_state === 'Confirmed' ? 'Đã nghiệm thu hạng mục xử lý nhanh.' : 'Đã gửi yêu cầu nghiệm thu. Tải lại để đối chiếu kết quả.')
       } else {
         await acceptanceService.pmAcceptReview(currentItem.id, notes, expect)
         const fresh = await refreshAfterWrite(currentItem.id)
         setIsDeclareModalOpen(false); setReconcileNote('')
-        showToast(fresh?.be_state === 'Reviewed' ? `PM đã chấp nhận hồ sơ ${currentItem.item_code} (review ACCEPT). BE ghi nhận: ${repairStateLabel(fresh.be_state)} — chờ Giám sát xác nhận cuối.` : `Đã gửi review ACCEPT nhưng BE chưa phản ánh trạng thái PM đã chấp nhận (hiện: ${repairStateLabel(fresh?.be_state)}); hãy tải lại để đối soát.`)
+        showToast(fresh?.be_state === 'Reviewed' ? 'PM đã chấp nhận hồ sơ. Đang chờ Giám sát xác nhận.' : 'Đã gửi đánh giá. Tải lại để đối chiếu kết quả.')
       }
     } catch (err) {
       await onWriteError(err, reviewVariant === 'supervisor-final' ? 'Không xác nhận được nghiệm thu' : reviewVariant === 'fast-track' ? 'Không đóng được Fast Track' : 'Không chấp nhận được hồ sơ')
@@ -228,9 +261,9 @@ export const EvidenceCloseoutDetail: React.FC = () => {
       const a = document.createElement('a'); a.href = url; a.download = file.fileName; document.body.appendChild(a); a.click(); a.remove()
       setTimeout(() => URL.revokeObjectURL(url), 10000)
       setIsExportModalOpen(false)
-      showToast(`Đã tạo và tải hồ sơ nghiệm thu (${format})${job.completeness === 'PARTIAL' ? ' — chưa đầy đủ: ' + (job.missingSections || []).join(', ') : ''}.`)
+      showToast(`Đã tạo và tải hồ sơ nghiệm thu (${format})${job.completeness === 'PARTIAL' ? ' · dữ liệu chưa đầy đủ' : ''}.`)
     } catch (err: any) {
-      showToast(exportError(err))
+      showToast('Chưa tải được hồ sơ nghiệm thu. Kiểm tra kết quả xuất hồ sơ.')
     } finally { setIsExporting(false); writeGuard.release() }
   }
 
@@ -270,20 +303,25 @@ export const EvidenceCloseoutDetail: React.FC = () => {
 
   return (
     <div className="space-y-5 pb-16 text-[#1A1D20]">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div role="status" className="fixed bottom-6 right-6 z-[10000] max-w-[calc(100vw-3rem)] md:max-w-xl flex items-center gap-2.5 bg-slate-900 text-white px-4 py-3 rounded-lg shadow-xl border border-slate-700 animate-in fade-in duration-200">
-          <span className="material-symbols-outlined text-[18px] text-[#C9A227]">check_circle</span>
-          <span className="text-xs font-medium break-words min-w-0">{toastMessage}</span>
-          <button
-            onClick={() => setToastMessage(null)}
-            className="text-slate-400 hover:text-white ml-2 text-xs font-bold cursor-pointer"
-          >
-            ✕
-          </button>
+      {acceptanceService.hasPendingCloseout(currentItem.id) && (
+        <div role="status" className="p-3 text-xs bg-amber-50 border border-amber-300 rounded-lg flex items-center gap-2">
+          <span>Có lệnh nghiệm thu đang chờ đối soát.</span>
+          <button type="button" disabled={busy} className="rg-btn" onClick={async () => {
+            if (!writeGuard.acquire()) return
+            setBusy(true)
+            try {
+              await acceptanceService.resumeCloseout(currentItem.id)
+              await refreshAfterWrite(currentItem.id)
+              showToast('Đã đối soát lệnh nghiệm thu.')
+            } catch (error) {
+              await onWriteError(error, 'Chưa đối soát được lệnh nghiệm thu')
+            } finally {
+              writeGuard.release()
+              setBusy(false)
+            }
+          }}>Đối soát lệnh</button>
         </div>
       )}
-
       {reconcileNote && (
         <div role="alert" data-testid="reconcile-note" className="p-3 text-xs text-amber-900 bg-amber-50 border border-amber-300 rounded-lg flex flex-wrap items-center justify-between gap-2">
           <span className="break-words min-w-0">{reconcileNote}</span>
@@ -324,21 +362,28 @@ export const EvidenceCloseoutDetail: React.FC = () => {
         isPMView={isPMView}
       />
 
-      {/* Technical Criteria Checklist (TCVN 8819:2011) */}
-      <TechnicalCriteriaCard
-        currentItem={currentItem}
-        isSupervisorView={isSupervisorView}
-        onAcceptItem={handleAcceptItem}
-      />
-
-      {isSupervisorView && !loadError && currentPackage?.project_id && currentItem.package_id === currentPackage.id && (
-        <DefectClosurePanel
-          key={`${authEpoch}:${currentPackage.project_id}:${currentPackage.id}:${currentItem.id}:${currentItem.status}`}
-          projectId={currentPackage.project_id}
-          packageId={currentPackage.id}
-          itemId={currentItem.id}
-        />
-      )}
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="min-w-0">
+          {!loadError && currentPackage?.project_id && currentItem.package_id === currentPackage.id && (
+            <SubmissionHistoryPanel projectId={currentPackage.project_id} packageId={currentPackage.id} itemId={currentItem.id} reloadKey={[currentItem.status, currentItem.submission_id || '', currentItem.item_version || ''].join(':')} />
+          )}
+        </div>
+        <aside aria-label="Tiêu chí và kết quả nghiệm thu" className="min-w-0 space-y-4">
+          <TechnicalCriteriaCard
+            currentItem={currentItem}
+            isSupervisorView={isSupervisorView}
+            onAcceptItem={handleAcceptItem}
+          />
+          {isSupervisorView && !loadError && currentPackage?.project_id && currentItem.package_id === currentPackage.id && (
+            <DefectClosurePanel
+              key={`${authEpoch}:${currentPackage.project_id}:${currentPackage.id}:${currentItem.id}:${currentItem.status}`}
+              projectId={currentPackage.project_id}
+              packageId={currentPackage.id}
+              itemId={currentItem.id}
+            />
+          )}
+        </aside>
+      </div>
       {/* Modals */}
       <CloseoutModals
         currentItem={currentItem}
@@ -356,8 +401,6 @@ export const EvidenceCloseoutDetail: React.FC = () => {
         setIsExportModalOpen={setIsExportModalOpen}
         exportFormat={exportFormat}
         setExportFormat={setExportFormat}
-        includeSha256Checksum={includeSha256Checksum}
-        setIncludeSha256Checksum={setIncludeSha256Checksum}
         includeDroneRawTiff={includeDroneRawTiff}
         setIncludeDroneRawTiff={setIncludeDroneRawTiff}
         isExporting={isExporting}

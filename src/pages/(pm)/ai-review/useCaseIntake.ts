@@ -1,14 +1,16 @@
 import { caseScopeService } from '../../../api/services/caseScopeService'
 import type { TriageGeometryPins } from '../../../api/services/triageGeometryService'
 import { readEligibleTriageProjects } from '../../../api/services/triageProjectEligibility'
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
+import { hasCitizenIntake } from '../../../utils/citizenIntake'
 import { triageService, CaseListReadError, isCaseReadCanceled, type CaseProjectOption, type PendingTriage, type CaseTriageInput } from '../../../api/services/triageService'
 import type { TriageCase } from './types'
 
 export const CASE_STATUSES = ['UNASSIGNED','OPEN','AWAITING_EVIDENCE','CONCLUDED','LINKED']
+const isCitizenInboxCase = (item: TriageCase) => hasCitizenIntake(item) || item.case_status === 'LINKED'
 export function caseIntakeError(error: any): string {
   if (!error?.response) return error?.message || 'Không thể đọc hồ sơ.'
   const {status,data} = error.response
@@ -24,6 +26,7 @@ export function useCaseIntake(defaultProjectFilter = 'UNASSIGNED') {
   const projectFilter = params.get('projectId') || (isSupervisor ? defaultProjectFilter : 'ALL'), statusFilter = params.get('status') || 'ALL', caseId = params.get('caseId') || ''
   const listScope = `${actorScope}:${projectFilter}:${statusFilter}`, detailScope = `${actorScope}:${caseId}`
   const selection = useRef(detailScope); selection.current = detailScope
+  const confirmedCase = useRef<{ scope: string; value: TriageCase } | null>(null)
   const [reload,setReload] = useState(0), [detailReload,setDetailReload] = useState(0)
   const [list,setList] = useState<{scope:string;items:TriageCase[];projects:CaseProjectOption[]} | null>(null)
   const [listLoading,setListLoading] = useState(true), [listError,setListError] = useState('')
@@ -50,7 +53,7 @@ export function useCaseIntake(defaultProjectFilter = 'UNASSIGNED') {
     ;(async()=>{
       if (statusFilter !== 'ALL' && !CASE_STATUSES.includes(statusFilter)) throw new Error('Bộ lọc trạng thái không thuộc contract Case.')
       const projects = await triageService.getTriageProjects(controller.signal)
-      const items = await triageService.getCases({projectId:projectFilter,status:statusFilter},controller.signal)
+      const items = await triageService.getCases({projectId:projectFilter,status:statusFilter},controller.signal,projects)
       if (!controller.signal.aborted) setList({scope:listScope,projects,items})
     })().catch(error=>{if(!controller.signal.aborted && !isCaseReadCanceled(error)){setListError(caseIntakeError(error));if(error instanceof CaseListReadError)setList({scope:listScope,items:error.items,projects:[]})}})
       .finally(()=>{if(!controller.signal.aborted)setListLoading(false)})
@@ -62,9 +65,13 @@ export function useCaseIntake(defaultProjectFilter = 'UNASSIGNED') {
     if(!caseId)return()=>controller.abort()
     if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(caseId)){setDetailError('Case ID không hợp lệ; không dùng mã hiển thị thay ID.');setDetailLoading(false);return()=>controller.abort()}
     ;(async()=>{
-      const value=await triageService.getCaseById(caseId,controller.signal)
+      const confirmed = confirmedCase.current
+      confirmedCase.current = null
+      const value = confirmed?.scope === detailScope ? confirmed.value : await triageService.getCaseById(caseId,controller.signal)
       if(!value || controller.signal.aborted)return
+      if (isProjectManager && !isCitizenInboxCase(value)) throw new Error('Hồ sơ này không có phản ánh người dân đang liên kết.')
       setSnapshot({scope:detailScope,value});setBaseVersion(value.etag || value.version || '')
+      if (value.case_status === 'LINKED') return
       const pending=pendingCommand(caseId)
       if(pending){setHeld(pending);setProjectId(pending.body.projectId);setBaseVersion(pending.version)}
       if(requestedTriage.current === caseId && (pending || isSupervisor && value.case_status === 'UNASSIGNED' && !value.project_id || isProjectManager && !!value.project_id && ['OPEN','AWAITING_EVIDENCE'].includes(value.case_status || ''))) {setTriageOpen(true);requestedTriage.current=''}
@@ -73,19 +80,43 @@ export function useCaseIntake(defaultProjectFilter = 'UNASSIGNED') {
   },[detailScope,detailReload])
   const selected = snapshot?.scope === detailScope ? snapshot.value : null
   const projects = list?.scope === listScope ? list.projects : []
-  const cases = list?.scope === listScope ? list.items : []
+  const cases = useMemo(() => {
+    if (list?.scope !== listScope) return []
+    if (!isProjectManager) return list.items
+    return list.items.filter(isCitizenInboxCase).map(item => item.case_status === 'LINKED' ? item : ({
+      ...item,
+      source: 'CITIZEN' as const,
+      source_label: 'Phản ánh từ người dân',
+    }))
+  }, [list, listScope, isProjectManager])
   const canTriage = !detailLoading && !detailError && (isSupervisor && selected?.case_status === 'UNASSIGNED' && !selected.project_id || isProjectManager && !!selected?.project_id && ['OPEN','AWAITING_EVIDENCE'].includes(selected.case_status || ''))
-  const openCase=(id:string,triage=false)=>{requestedTriage.current=triage?id:'';const next=new URLSearchParams(params);if(id)next.set('caseId',id);else next.delete('caseId');setParams(next)}
+  const openCase = (id: string, triage = false, clearReport = id !== caseId) => {
+    requestedTriage.current = triage ? id : ''
+    const next = new URLSearchParams(params)
+    if (id) next.set('caseId', id)
+    else next.delete('caseId')
+    if (clearReport) {
+      next.delete('reportId')
+      next.delete('decisionId')
+    }
+    setParams(next)
+  }
+  const openLinkedMaster = (master: TriageCase) => {
+    confirmedCase.current = { scope: `${actorScope}:${master.id}`, value: master }
+    openCase(master.id, false, true)
+    if (caseId === master.id) setDetailReload(n => n + 1)
+  }
+  const retry = () => setReload(n => n + 1)
   const filter=(key:'projectId'|'status',value:string)=>{const next=new URLSearchParams(params);next.set(key,value);next.delete('caseId');setParams(next)}
   const openTriage=()=>{if(!canTriage && !held)return;setProjectId(held?.body.projectId || (isProjectManager ? selected?.project_id : '') || '');setBaseVersion(held?.version || selected?.etag || selected?.version || '');setCommandError('');setTriageOpen(true)}
-  const execute=async(method?:CaseTriageInput['verificationMethod'],reason?:string,retry=false,geometryPins?: TriageGeometryPins)=>{
+  const execute=async(method?:CaseTriageInput['verificationMethod'],reason?:string,retry=false,geometryPins?: TriageGeometryPins,grounds?:{reportId:string;evidenceId?:string;roadSectionId?:string;routingEvaluationVersion?:string})=>{
     if(running.current || !isSupervisor && !isProjectManager || !selected || !retry && !canTriage)return
     const scope=detailScope,current=()=>selection.current===scope && useAuthStore.getState().authEpoch===auth.authEpoch
     running.current=true;setBusy(true);setCommandError('')
     try{
       const old=pendingCommand(caseId)
       if(retry && !old)throw new Error('Không có lệnh triage đang chờ.')
-      const input:CaseTriageInput=retry ? {...old!.body,version:old!.version} : {projectId:isProjectManager ? selected.project_id : projectId,verificationMethod:method,reason,version:baseVersion,...geometryPins}
+      const input:CaseTriageInput=retry ? {...old!.body,version:old!.version} : {projectId:isProjectManager ? selected.project_id : projectId,verificationMethod:method,reason,version:baseVersion,...geometryPins,...(isSupervisor?grounds:undefined)}
       if(!retry && isSupervisor && (targetLoading || targetError || !eligibleProjects.some(p=>p.id===projectId)))throw new Error('Chọn dự án từ danh sách server hiện tại.')
       const value=await (isProjectManager ? caseScopeService.request(caseId,input) : triageService.triageCase(caseId,input))
       if(!current())return
@@ -106,5 +137,5 @@ export function useCaseIntake(defaultProjectFilter = 'UNASSIGNED') {
     setList(old => old?.scope === listScope ? {...old, items: old.items.map(item => item.id === value.id ? {...value, project_name: item.project_name} : item)} : old)
   }
   const setCases: Dispatch<SetStateAction<TriageCase[]>> = update => setList(old => old?.scope === listScope ? {...old,items:typeof update === 'function' ? update(old.items) : update} : old)
-  return {eligibleProjects,targetLoading: isSupervisor && (targetLoading || triageOpen && !targetError && targetProjects?.scope !== detailScope),targetError,retryTargets:()=>setTargetReload(n=>n+1),applyReadback,setCases,caseId,selected,cases,projects,isSupervisor,isProjectManager,projectFilter,statusFilter,listLoading,listError,detailLoading,detailError,triageOpen,projectId,setProjectId,held,busy,commandError,message,comparison,reviewed,canTriage,openCase,filter,openTriage,closeTriage:()=>{if(!busy)setTriageOpen(false)},execute,review,acceptReviewed,retryDetail:()=>setDetailReload(n=>n+1),retry:()=>setReload(n=>n+1)}
+  return {eligibleProjects,targetLoading: isSupervisor && (targetLoading || triageOpen && !targetError && targetProjects?.scope !== detailScope),targetError,retryTargets:()=>setTargetReload(n=>n+1),applyReadback,setCases,caseId,selected,cases,projects,isSupervisor,isProjectManager,projectFilter,statusFilter,listLoading,listError,detailLoading,detailError,triageOpen,projectId,setProjectId,held,busy,commandError,message,comparison,reviewed,canTriage,openCase,openLinkedMaster,filter,openTriage,closeTriage:()=>{if(!busy)setTriageOpen(false)},execute,review,acceptReviewed,retryDetail:()=>setDetailReload(n=>n+1),retry}
 }

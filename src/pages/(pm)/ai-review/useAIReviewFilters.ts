@@ -4,9 +4,10 @@ import { TriageCase, ViewSourceMode, ActiveTabFilter } from './types'
 
 export interface UseAIReviewFiltersProps {
   cases: TriageCase[]
+  citizenOnly: boolean
 }
 
-export const useAIReviewFilters = ({ cases }: UseAIReviewFiltersProps) => {
+export const useAIReviewFilters = ({ cases, citizenOnly }: UseAIReviewFiltersProps) => {
   const [searchParams, setSearchParams] = useSearchParams()
   const sourceParam = searchParams.get('source')
 
@@ -22,6 +23,7 @@ export const useAIReviewFilters = ({ cases }: UseAIReviewFiltersProps) => {
   const [searchQuery, setSearchQuery] = useState('')
 
   useEffect(() => {
+    if (citizenOnly) return
     if (sourceParam === 'drone') {
       setSourceFilter('DRONE_AI')
     } else if (sourceParam === 'citizen') {
@@ -29,7 +31,7 @@ export const useAIReviewFilters = ({ cases }: UseAIReviewFiltersProps) => {
     } else if (sourceParam === 'patrol' || sourceParam === 'field') {
       setSourceFilter('PATROL')
     }
-  }, [sourceParam])
+  }, [sourceParam, citizenOnly])
 
   // Chuyển chế độ xem: tự động reset bộ lọc để không bao giờ bị lọc chéo ra 0 bản ghi
   const handleSetViewSourceMode = (mode: ViewSourceMode) => {
@@ -54,7 +56,7 @@ export const useAIReviewFilters = ({ cases }: UseAIReviewFiltersProps) => {
       if (projectFilter === 'ASSIGNED' && !c.project_id) return false
 
       // 3. Dropdown filters: Nguồn tiếp nhận
-      if (sourceFilter !== 'ALL' && c.source !== sourceFilter) return false
+      if (!citizenOnly && sourceFilter !== 'ALL' && c.source !== sourceFilter) return false
 
       // 4. Lọc theo phạm vi tuyến (Trục chính vs Tuyến nhánh theo PM-05)
       if (lineTypeFilter === 'MAIN_LINE' && c.stationing.includes('Nhánh')) return false
@@ -79,7 +81,7 @@ export const useAIReviewFilters = ({ cases }: UseAIReviewFiltersProps) => {
       }
       return true
     })
-  }, [visibleCases, viewSourceMode, activeTab, sourceFilter, lineTypeFilter, projectFilter, priorityFilter, searchQuery])
+  }, [visibleCases, viewSourceMode, activeTab, sourceFilter, citizenOnly, lineTypeFilter, projectFilter, priorityFilter, searchQuery])
 
   // Count stats
   const pendingCount = visibleCases.filter((c) => c.status === 'PENDING').length
@@ -87,9 +89,9 @@ export const useAIReviewFilters = ({ cases }: UseAIReviewFiltersProps) => {
   const mergedCount = visibleCases.filter((c) => c.status === 'MERGED').length
   const surveyCount = visibleCases.filter((c) => (c.status === 'NEED_SURVEY' || c.status === 'AWAITING_EVIDENCE')).length
 
-  const citizenCount = visibleCases.filter((c) => c.source === 'CITIZEN' || c.source === 'PATROL').length
+  const citizenCount = visibleCases.filter((c) => citizenOnly || c.source === 'CITIZEN' || c.source === 'PATROL').length
   const unassignedCitizenCount = visibleCases.filter(
-    (c) => (c.source === 'CITIZEN' || c.source === 'PATROL') && (!c.project_id || c.project_id === '')
+    (c) => (citizenOnly || c.source === 'CITIZEN' || c.source === 'PATROL') && (!c.project_id || c.project_id === '')
   ).length
   const droneAICount = visibleCases.filter((c) => c.source === 'DRONE_AI').length
 

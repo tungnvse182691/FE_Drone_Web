@@ -1,3 +1,4 @@
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { displayMeters } from '../../utils/projectDistanceDisplay'
 import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
@@ -66,9 +67,9 @@ export async function readProjectServerFacts(projectId: string): Promise<Project
     facts.warrantyError = 'Chưa kiểm tra được hồ sơ bảo hành trong work-package.'
     return facts
   }
-  const refs = context.roadSections.filter((s: any) => s.currentVersionId).map((s: any) => ({section: s.roadSectionId, version: s.currentVersionId, code: s.code, name: s.name}))
-  const errors: string[] = [], seen = new Set<string>()
-  for (const ref of refs) {
+  const refs: { section: string; version: string; code: string; name: string }[] = context.roadSections.filter((s: any) => s.currentVersionId).map((s: any) => ({section: s.roadSectionId, version: s.currentVersionId, code: s.code, name: s.name}))
+  const seen = new Set<string>()
+  const results = await mapConcurrent(refs, 2, async ref => {
     try {
       if (!ref.section || !ref.version || seen.has(ref.section)) throw new Error('Reference tuyến hiện hành thiếu hoặc trùng.')
       seen.add(ref.section)
@@ -76,9 +77,12 @@ export async function readProjectServerFacts(projectId: string): Promise<Project
       if (route?.projectId !== projectId || route.roadSectionId !== ref.section || route.routeVersionId !== ref.version || !Number.isFinite(route.lengthMeters) || route.lengthMeters <= 0 || !line(route.metricCenterline) && !line(route.wgs84Centerline)) throw new Error('Geometry trả sai scope/chiều dài/tọa độ.')
       if (route.isCurrent !== true) throw new Error('Dữ liệu không nhất quán: reference hiện hành trỏ đến geometry không hiện hành.')
       const wgs84 = line(route.wgs84Centerline) && route.wgs84Centerline.coordinates.every((p: number[]) => Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90) ? route.wgs84Centerline.coordinates : []
-      facts.routes.push({roadSectionId: ref.section, routeVersionId: ref.version, code: ref.code || '', name: ref.name || '', lengthMeters: route.lengthMeters, stationOriginMeters: route.stationOriginMeters, routeKind: route.routeKind, approved: !!route.approvedBy && Number.isFinite(Date.parse(route.approvedAt)), wgs84})
-    } catch (error) { active(); errors.push(errorText(error)) }
-  }
+      const routeFact: ProjectRouteFact = {roadSectionId: ref.section, routeVersionId: ref.version, code: ref.code || '', name: ref.name || '', lengthMeters: route.lengthMeters, stationOriginMeters: route.stationOriginMeters, routeKind: route.routeKind, approved: !!route.approvedBy && Number.isFinite(Date.parse(route.approvedAt)), wgs84}
+      return { route: routeFact }
+    } catch (error) { active(); return { error: errorText(error) } }
+  })
+  const errors = results.flatMap(result => result.error ? [result.error] : [])
+  facts.routes = results.flatMap(result => result.route ? [result.route] : [])
   facts.geometryError = errors.join('; ')
   if (errors.length) { facts.geometryState = 'ERROR'; facts.geometryLabel = facts.stationing = errors.some(error => error.includes('không nhất quán')) ? 'Dữ liệu tuyến hiện hành không nhất quán' : 'Không tải đầy đủ dữ liệu tim tuyến' }
   else if (facts.routes.length) {

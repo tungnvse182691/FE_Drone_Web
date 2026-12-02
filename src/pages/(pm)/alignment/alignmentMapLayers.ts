@@ -2,6 +2,7 @@ import * as maplibregl from 'maplibre-gl'
 import { hasMapBaseStyle } from '../../../utils/maplibre'
 import { SegmentItem } from './types'
 import {
+  buildCenterlineGeoJSON,
   buildSegmentsSurfaceGeoJSON,
   buildSegmentsGeoJSON,
   buildPlanningCorridorGeoJSON,
@@ -24,6 +25,13 @@ export function setupAlignmentSourcesAndLayers(
   pavementPreview?: PavementPreview
 ) {
   if (!hasMapBaseStyle(map)) return
+
+  if (!map.getSource('alignment-centerline-source')) {
+    map.addSource('alignment-centerline-source', {
+      type: 'geojson',
+      data: buildCenterlineGeoJSON(segments, currentCoords, currentKmPoints)
+    })
+  }
 
   // 0. Thêm GeoJSON Source cho bề mặt dải mặt đường (Polygon)
   if (!map.getSource('segments-surface-source')) {
@@ -151,6 +159,15 @@ export function setupAlignmentSourcesAndLayers(
   }
 
   // 5. Tim tuyến trung tâm LineString
+  if (!map.getLayer('alignment-centerline-layer')) {
+    map.addLayer({
+      id: 'alignment-centerline-layer',
+      type: 'line',
+      source: 'alignment-centerline-source',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#C9A227', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 16, 3, 20, 4] }
+    })
+  }
   if (!map.getLayer('segments-glow-layer')) {
     map.addLayer({
       id: 'segments-glow-layer',

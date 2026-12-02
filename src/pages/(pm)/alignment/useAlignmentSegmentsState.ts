@@ -257,10 +257,10 @@ export function useAlignmentSegmentsState({
     if (!fitServerCoordinates(mapRef.current, coords)) showToast('Chưa có geometry server hợp lệ của tuyến để định vị.')
   }
 
-  const handleSelectSegment = (seg: SegmentItem) => {
+  const handleSelectSegment = (seg: SegmentItem, coordinates = seg.serverCoordinates) => {
     setSelectedSegmentId(seg.id)
     popupRef.current?.remove()
-    if (!fitServerCoordinates(mapRef.current, seg.serverCoordinates)) showToast('Chưa có geometry server hợp lệ của phân đoạn để định vị.')
+    if (!fitServerCoordinates(mapRef.current, coordinates, true)) showToast('Chưa có hình học hợp lệ của phân đoạn để định vị.')
   }
 
   return {

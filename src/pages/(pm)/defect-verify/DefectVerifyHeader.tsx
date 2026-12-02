@@ -7,7 +7,7 @@ import { Icon } from '../../../components/ui/Icon'
 
 interface DefectVerifyHeaderProps {
   defect: Defect
-  severity: Severity
+  severity: Severity | ''
   viewMode: 'SINGLE' | 'TEMPORAL' | 'GIS_MAP'
   setViewMode: (mode: 'SINGLE' | 'TEMPORAL' | 'GIS_MAP') => void
   onBack: () => void
@@ -51,7 +51,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
               Thẩm Định Khiếm Khuyết CSDL: {defect.code}
             </h1>
             <StatusBadge status={defect.status} />
-            <StatusBadge status={severity} />
+            {severity && <StatusBadge status={severity} />}
             {defect.decision_kind === 'LINK_EXISTING' && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs">
                 <Icon name="link" size={14} className="text-[#C9A227]" />
@@ -101,12 +101,13 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
             )}
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Dự án: <span className="font-semibold text-slate-700">{defect.project_name}</span> • Lý trình:{' '}
-            <strong className="text-slate-800 font-mono">
-              {Number.isFinite(defect.chainage_km)
-                ? `Km ${Math.floor(defect.chainage_km)}+${String(Math.round((defect.chainage_km % 1) * 1000)).padStart(3, '0')}`
-                : 'Chưa có lý trình từ server'}
-            </strong>
+            Dự án: <span className="font-semibold text-slate-700">{defect.project_name}</span>
+            {Number.isFinite(defect.chainage_km) && <>
+              {' '}• Lý trình:{' '}
+              <strong className="text-slate-800 font-mono">
+                {`Km ${Math.floor(defect.chainage_km)}+${String(Math.round((defect.chainage_km % 1) * 1000)).padStart(3, '0')}`}
+              </strong>
+            </>}
             {defect.fixture_version && (
               <>
                 {' '}
@@ -123,7 +124,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
           type="button"
           onClick={() => {
             setViewMode('SINGLE')
-            navigate(`${basePath}/defects/${defect.id}/verify-a`, { replace: true, state: location.state })
+            navigate(`${basePath}/defects/${defect.id}/verify-a${location.search}`, { replace: true, state: location.state })
           }}
           className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer ${
             viewMode === 'SINGLE'
@@ -139,7 +140,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
           type="button"
           onClick={() => {
             setViewMode('TEMPORAL')
-            navigate(`${basePath}/defects/${defect.id}/verify-b`, { replace: true, state: location.state })
+            navigate(`${basePath}/defects/${defect.id}/verify-b${location.search}`, { replace: true, state: location.state })
           }}
           className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer ${
             viewMode === 'TEMPORAL'

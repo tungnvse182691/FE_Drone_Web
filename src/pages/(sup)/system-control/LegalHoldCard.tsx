@@ -1,3 +1,4 @@
+import { warrantyStatus } from './warrantyStatus'
 import React from 'react'
 import { LegalHoldProject } from '../../../types/domain'
 
@@ -28,17 +29,12 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
             <h2 className="text-sm font-bold text-slate-900">
               Cơ Chế Phong Tỏa Pháp Lý
             </h2>
-            <p className="text-[11px] text-slate-500">Bảo vệ nguyên trạng hồ sơ kiểm toán nhà nước</p>
           </div>
         </div>
         <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold border border-slate-200 whitespace-nowrap shrink-0">
           Lưu trữ bảo hành
         </span>
       </div>
-
-      <p className="text-xs text-slate-600 leading-relaxed">
-        Thiết lập giữ nguyên trạng hồ sơ công trình phục vụ các đoàn thanh tra, kiểm toán nhà nước. Khi chế độ phong tỏa được kích hoạt, hệ thống sẽ tự động khóa cứng và nghiêm cấm mọi thao tác xóa dữ liệu.
-      </p>
 
       {/* Danh sách các dự án và trạng thái Legal Hold */}
       <div className="space-y-3">
@@ -59,22 +55,13 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
                   <span className="font-bold text-xs text-slate-900 hover:text-[#C9A227] transition-colors">
                     {proj.project_name}
                   </span>
-                  <span className="font-mono text-[10px] px-2 py-0.5 bg-white rounded-[6px] border border-slate-200 text-slate-600 font-semibold">
-                    {proj.project_code}
-                  </span>
                   <span className="material-symbols-outlined text-[14px] text-slate-400">
                     info
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-500">
                   Hạn bảo hành: <span className="font-semibold text-slate-800">{proj.warranty_end_date}</span>{' '}
-                  {proj.is_warranty_expired ? (
-                    <span className="text-emerald-700 font-semibold">
-                      (Hết hạn đã {proj.years_since_warranty_end.toFixed(1)} năm)
-                    </span>
-                  ) : (
-                    <span className="text-slate-600 font-medium">(Đang trong thời hạn bảo hành)</span>
-                  )}
+                  <span className="text-slate-600 font-medium">· {warrantyStatus(proj.warranty_end_iso)}</span>
                 </div>
               </div>
 
@@ -116,7 +103,7 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
                         proj.is_legal_hold ? 'text-rose-700' : 'text-slate-500'
                       }`}
                     >
-                      {proj.is_legal_hold ? 'PHONG TỎA: BẬT' : 'BÌNH THƯỜNG'}
+                      {proj.is_legal_hold ? 'PHONG TỎA: BẬT' : proj.hold_status_known ? 'ĐÃ GỠ PHONG TỎA' : 'CHƯA XÁC ĐỊNH'}
                     </span>
                   </>
                 ) : (
@@ -130,7 +117,7 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
                     <span className="material-symbols-outlined text-[13px]">
                       {proj.is_legal_hold ? 'lock' : 'check'}
                     </span>
-                    {proj.is_legal_hold ? 'ĐANG PHONG TỎA' : 'BÌNH THƯỜNG'}
+                    {proj.is_legal_hold ? 'ĐANG PHONG TỎA' : proj.hold_status_known ? 'ĐÃ GỠ PHONG TỎA' : 'CHƯA XÁC ĐỊNH'}
                   </span>
                 )}
               </div>
@@ -152,15 +139,6 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
         ))}
       </div>
 
-      {/* Chú thích lưu trữ */}
-      <div className="p-3.5 bg-[#F8F9FA] rounded-[14px] border border-[#E2E5E9] text-[11px] text-slate-600 flex items-start gap-2.5">
-        <span className="material-symbols-outlined text-[16px] text-[#C9A227] shrink-0 mt-0.5">
-          info
-        </span>
-        <p className="leading-relaxed">
-          Hồ sơ công trình bắt buộc phải được lưu trữ tối thiểu đến hết thời hạn bảo hành cộng thêm <strong>5 năm</strong>. Mọi đề xuất xóa dữ liệu chỉ có hiệu lực khi được <strong>Giám sát phê duyệt</strong>; các hồ sơ đang trong diện phong tỏa thanh tra bị nghiêm cấm xóa vĩnh viễn. Nhấp vào từng dự án để xem chi tiết hồ sơ lưu trữ.
-        </p>
-      </div>
     </div>
   )
 }

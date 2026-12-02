@@ -1,0 +1,141 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { canMoveUnmaterializedOccurrence, canRescheduleSurvey, pendingSurveyOccurrence, surveyActions, SurveyOccurrenceRefreshRequired } from '../../../api/services/surveyActions'
+import { surveyPlanningService, surveyPlannedAtLabel, surveyStatusLabel, type SurveyRecord } from '../../../api/services/surveyPlanningService'
+import { surveyScheduleIssue, surveyTimeAtVietnam, warrantyScheduleContains } from '../../../api/services/surveyWarrantySchedule'
+import { projectWarrantyService } from '../../../api/services/projectWarrantyService'
+import { useToastStore } from '../../../store/toastStore'
+import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
+import { useAuthStore } from '../../../store/authStore'
+
+export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record: SurveyRecord; editable: boolean; onDone: () => void }) {
+  const [selection, setSelection] = useState<{ id: string; action: 'assign' | 'postpone' }>()
+  const [operator, setOperator] = useState('')
+  const [dueAt, setDueAt] = useState('')
+  const [plannedAt, setPlannedAt] = useState('')
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const [errorField, setErrorField] = useState('')
+  const fieldFeedback = (field: string) => errorField === field && error
+    ? <small id={'survey-action-error-' + field} role="alert" className="block text-rose-700">{error}</small> : null
+  const fieldAttributes = (field: string) => ({
+    'aria-invalid': errorField === field,
+    'aria-describedby': errorField === field ? 'survey-action-error-' + field : undefined,
+  })
+  const [busy, setBusy] = useState(false)
+  const guard = useSubmitGuard()
+  const showToast = useToastStore(state => state.show)
+  const epoch = useAuthStore(state => state.authEpoch)
+  const operators = useQuery({
+    queryKey: ['survey-occurrence-operators', epoch, record.projectId],
+    queryFn: () => surveyPlanningService.operators(record.projectId),
+    enabled: editable && selection?.action === 'assign', retry: false,
+  })
+  const warranties = useQuery({
+    queryKey: ['survey-warranty', epoch, record.projectId],
+    queryFn: ({ signal }) => projectWarrantyService.read(record.projectId, signal),
+    enabled: editable && !!selection && !!record.warrantyId, retry: false,
+  })
+  const warranty = warranties.data?.warranties.find(row => row.warrantyId === record.warrantyId)
+  const inputAt = selection?.action === 'postpone' ? plannedAt : dueAt
+  const selectedRow = record.occurrences?.find(row => row.id === selection?.id)
+  const durationMs = selectedRow ? Date.parse(selectedRow.plannedEndAt) - Date.parse(selectedRow.plannedStartAt) : NaN
+  const heldSelection = editable && selection && pendingSurveyOccurrence(record.projectId, record.id, selection.id, selection.action)
+  const outside = !heldSelection && inputAt && warranty?.warrantyStartDate && warranty.warrantyEndDate &&
+    !warrantyScheduleContains(warranty.warrantyStartDate, warranty.warrantyEndDate, surveyTimeAtVietnam(inputAt),
+      selection?.action === 'postpone' ? durationMs : 0)
+
+  async function submit() {
+    if (!editable || !selection || outside || !guard.acquire()) return
+    setError(''); setErrorField(''); setBusy(true)
+    try {
+      await surveyActions.scheduleOccurrence(record.projectId, record.id, selection.id, selection.action === 'assign'
+        ? { operatorId: operator, dueAt: dueAt || undefined }
+        : { plannedAt, reason })
+      if (useAuthStore.getState().authEpoch !== epoch) return
+      showToast('success', selection.action === 'assign' ? 'Đã giao lượt khảo sát.' : 'Đã cập nhật lịch khảo sát.', 'amber')
+      setSelection(undefined)
+      onDone()
+    } catch (err) {
+      if (useAuthStore.getState().authEpoch !== epoch) return
+      const issue = surveyScheduleIssue(err)
+      const fields = selection.action === 'assign' ? ['dueAt', 'operatorId'] : ['plannedAt', 'reason']
+      setErrorField(issue?.field && [...fields, 'warrantyId', 'occurrenceId'].includes(issue.field) ? issue.field : '')
+      const notice = err instanceof SurveyOccurrenceRefreshRequired && !err.refreshed
+        ? `${issue?.hint || 'Lệnh đã bị từ chối.'} Chưa đọc lại được lịch. Hãy thử đối chiếu lại.`
+        : issue?.hint || 'Chưa xác nhận được kết quả cập nhật lượt khảo sát.'
+      setError(notice)
+      showToast('error', notice, 'amber')
+      if (err instanceof SurveyOccurrenceRefreshRequired && err.refreshed) {
+        setSelection(undefined)
+        if (record.warrantyId) void warranties.refetch()
+        onDone()
+      }
+    } finally {
+      setBusy(false); guard.release()
+    }
+  }
+
+  function select(id: string, action: 'assign' | 'postpone') {
+    const held = pendingSurveyOccurrence(record.projectId, record.id, id, action)
+    const assignment = held && 'operatorId' in held ? held : null
+    const postponement = held && 'plannedAt' in held ? held : null
+    setOperator(assignment?.operatorId ?? '')
+    setDueAt(assignment?.dueAt ?? '')
+    setPlannedAt(postponement?.plannedAt ?? '')
+    setReason(postponement?.reason ?? '')
+    setSelection({id,action}); setError(''); setErrorField('')
+  }
+
+  if (!record.occurrences?.length) return null
+  const missingMoveVersion = editable && !!record.warrantyId && record.occurrences.some(row =>
+    row.surveyPlanId === null && row.status.toUpperCase() === 'SCHEDULED' && !canMoveUnmaterializedOccurrence(row))
+  return <details className="rounded-xl border border-brand-border p-3 text-xs">
+    <summary className="cursor-pointer font-semibold">Các lượt khảo sát{record.occurrenceCount != null && ' · ' + record.occurrenceCount}</summary>
+    {record.firstPlannedAt && record.lastPlannedAt && <p>{surveyPlannedAtLabel(record.firstPlannedAt)} – {surveyPlannedAtLabel(record.lastPlannedAt)} (UTC+07:00)</p>}
+    <ul className="mt-2 divide-y">
+      {record.occurrences.map(row => {
+        const status = row.status.replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase()
+        const pendingAssign = editable && pendingSurveyOccurrence(record.projectId,record.id,row.id,'assign')
+        const pendingPostpone = editable && pendingSurveyOccurrence(record.projectId,record.id,row.id,'postpone')
+        const label = status === 'SCHEDULED' ? 'Chờ kích hoạt' : surveyStatusLabel(status)
+        return <li className="py-2" key={row.id}>
+          <p>{surveyPlannedAtLabel(row.plannedStartAt)} – {surveyPlannedAtLabel(row.plannedEndAt)} · {label}</p>
+          {editable && record.warrantyId && <div className="flex gap-2">
+            {(pendingAssign || ['SCHEDULED','PLANNED'].includes(status)) && <button type="button" className="rg-btn" disabled={busy} onClick={() => select(row.id,'assign')}>{pendingAssign ? 'Đối chiếu lệnh giao' : 'Giao người điều khiển'}</button>}
+            {(pendingPostpone || (row.surveyPlanId ? canRescheduleSurvey(status) : canMoveUnmaterializedOccurrence(row))) && <button type="button" className="rg-btn" disabled={busy} onClick={() => select(row.id,'postpone')}>{pendingPostpone ? 'Đối chiếu dời lượt' : 'Dời lượt khảo sát'}</button>}
+          </div>}
+          {selection?.id === row.id && <div className="space-y-2 mt-2">
+            {selection.action === 'assign' ? <>
+              <label className="grid gap-1">Người điều khiển thiết bị bay
+                <select className="rg-field" {...fieldAttributes('operatorId')} value={operator} disabled={busy || !!pendingAssign} onChange={event => setOperator(event.target.value)}>
+                  <option value="">Chọn người điều khiển</option>
+                  {operators.data?.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+                </select>{fieldFeedback('operatorId')}
+              </label>
+              {operators.error && <p role="alert">Không đọc được danh sách người điều khiển thiết bị bay.</p>}
+              <label className="grid gap-1">Hạn hoàn thành (UTC+07:00)
+                <input className="rg-field" type="datetime-local" {...fieldAttributes('dueAt')} value={dueAt} disabled={busy || !!pendingAssign} onChange={event => setDueAt(event.target.value)} />{fieldFeedback('dueAt')}
+              </label>
+            </> : <>
+              <label className="grid gap-1">Lịch mới (UTC+07:00)
+                <input className="rg-field" type="datetime-local" {...fieldAttributes('plannedAt')} value={plannedAt} disabled={busy || !!pendingPostpone} onChange={event => setPlannedAt(event.target.value)} />{fieldFeedback('plannedAt')}
+              </label>
+              <label className="grid gap-1">Lý do dời lịch
+                <textarea className="rg-field" {...fieldAttributes('reason')} value={reason} disabled={busy || !!pendingPostpone} maxLength={2000} onChange={event => setReason(event.target.value)} />{fieldFeedback('reason')}
+              </label>
+            </>}
+            {outside && <p role="alert">Thời gian vượt giới hạn của hồ sơ bảo hành đã gắn.</p>}
+            {errorField === 'warrantyId' && <div>Hồ sơ bảo hành gắn với lượt{fieldFeedback('warrantyId')}</div>}
+            {fieldFeedback('occurrenceId')}
+            {error && !errorField && <p role="alert">{error}</p>}
+            <button type="button" className="rg-btn" {...fieldAttributes('occurrenceId')} disabled={busy || !!outside || !heldSelection && (selection.action === 'assign' ? !operator || !operators.isSuccess : !plannedAt || !reason.trim())} onClick={() => { void submit() }}>
+              {heldSelection ? 'Đối chiếu lệnh đã gửi' : selection.action === 'assign' ? 'Xác nhận giao nhiệm vụ' : 'Xác nhận dời lượt'}
+            </button>
+          </div>}
+        </li>
+      })}
+    </ul>
+    {missingMoveVersion && <p role="status">Một số lượt chưa có phiên bản hợp lệ từ máy chủ để dời lịch.</p>}
+  </details>
+}

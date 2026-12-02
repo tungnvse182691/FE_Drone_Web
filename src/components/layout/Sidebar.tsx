@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -46,6 +46,17 @@ export const Sidebar: React.FC = () => {
   const location = useLocation()
   const navigate = useNavigate()
   const isPM = user?.role === RoleCode.PROJECT_MANAGER
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const mobileToggle = useRef<HTMLButtonElement>(null)
+  const closeAfterNavigation = useRef(false)
+
+  useEffect(() => {
+    if (closeAfterNavigation.current) {
+      closeAfterNavigation.current = false
+      mobileToggle.current?.focus()
+    }
+    setMobileOpen(false)
+  }, [location.pathname, location.search])
 
   // Danh mục nhóm điều hướng PM (Chỉ huy trưởng)
   const pmNavGroups: NavGroup[] = [
@@ -211,7 +222,29 @@ export const Sidebar: React.FC = () => {
   }
 
   return (
-    <aside className="w-64 bg-white border-r border-[#E2E5E9] flex flex-col justify-between h-[calc(100vh-4rem)] sticky top-16 select-none shrink-0 shadow-2xs">
+    <>
+    <div className="md:hidden border-b border-brand-border bg-[#FEF5EF] px-4 py-2">
+      <button ref={mobileToggle} type="button" aria-expanded={mobileOpen} aria-controls="roadguard-navigation"
+        className="rg-btn" onClick={() => setMobileOpen(open => !open)}>
+        <Icon name="menu" size={18} /> Menu điều hướng
+      </button>
+    </div>
+    <aside id="roadguard-navigation" aria-label="Điều hướng chính"
+      onClick={event => {
+        if (mobileOpen && event.target instanceof Element && event.target.closest('a[href]')) {
+          closeAfterNavigation.current = true
+          setMobileOpen(false)
+          mobileToggle.current?.focus()
+        }
+      }}
+      onKeyDown={event => {
+        if (mobileOpen && event.key === 'Escape') {
+          event.stopPropagation()
+          setMobileOpen(false)
+          mobileToggle.current?.focus()
+        }
+      }}
+      className={`${mobileOpen ? 'flex' : 'hidden'} w-full max-h-[55dvh] md:flex md:w-56 md:max-h-none bg-[#FEF5EF] border-b md:border-b-0 md:border-r border-brand-border flex-col justify-between md:h-[calc(100vh-5rem)] md:sticky md:top-20 select-none shrink-0 shadow-2xs`}>
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5 custom-scrollbar">
         {/* Tiêu đề phân hệ */}
         <div className="px-3 py-1.5 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 flex items-center justify-between">
@@ -234,9 +267,7 @@ export const Sidebar: React.FC = () => {
                   const isMatch = isActive || (group.directPath ? location.pathname.startsWith(group.directPath) : false)
                   return `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                     isMatch
-                      ? isPM
-                        ? 'bg-amber-50 text-[#8C6D1F] border-l-4 border-[#C9A227] shadow-2xs'
-                        : 'bg-slate-100 text-slate-900 border-l-4 border-[#2D3748] shadow-2xs'
+                      ? 'bg-[#FEE9D5] text-[#A94109] border-l-4 border-[#F47C20] shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                   }`
                 }}
@@ -283,9 +314,7 @@ export const Sidebar: React.FC = () => {
                   <GroupIcon
                     className={`w-4 h-4 shrink-0 ${
                       hasActiveChild
-                        ? isPM
-                          ? 'text-[#C9A227]'
-                          : 'text-[#2D3748]'
+                        ? 'text-[#A94109]'
                         : 'text-slate-400'
                     }`}
                   />
@@ -326,9 +355,7 @@ export const Sidebar: React.FC = () => {
                             className={() =>
                               `flex-1 flex items-center gap-2.5 pl-4 pr-2 py-2 rounded-lg text-xs transition-all relative ${
                                 isCustomActive
-                                  ? isPM
-                                    ? 'bg-amber-50/90 text-amber-950 font-bold border-l-3 border-[#C9A227] shadow-2xs'
-                                    : 'bg-slate-100 text-slate-950 font-bold border-l-3 border-[#2D3748] shadow-2xs'
+                                  ? 'bg-[#FEE9D5] text-[#9B3D0A] font-bold border-l-3 border-[#F47C20] shadow-2xs'
                                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium'
                               }`
                             }
@@ -371,13 +398,13 @@ export const Sidebar: React.FC = () => {
                                   to={child.path}
                                   className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[11px] transition-all ${
                                     isChildActive
-                                      ? 'bg-amber-100/80 text-[#8C6D1F] font-bold shadow-2xs'
+                                      ? 'bg-[#FEE9D5] text-[#A94109] font-bold shadow-2xs'
                                       : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50 font-medium'
                                   }`}
                                 >
                                   <span
                                     className={`w-1.5 h-1.5 rounded-full ${
-                                      isChildActive ? 'bg-[#C9A227]' : 'bg-slate-300'
+                                      isChildActive ? 'bg-[#F47C20]' : 'bg-slate-300'
                                     }`}
                                   />
                                   <span className="truncate">{child.label}</span>
@@ -402,5 +429,6 @@ export const Sidebar: React.FC = () => {
         <div className="text-[10px] text-slate-400 font-mono">Hạ tầng đường bộ</div>
       </div>
     </aside>
+    </>
   )
 }

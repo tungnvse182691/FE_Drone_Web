@@ -1,16 +1,33 @@
 import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
-export interface FieldTaskDetail {id:string;projectId:string;defectId:string;routeVersionId:string;segmentSetId?:string|null;crsProfileRevisionId?:string|null;status?:string|null;version?:string|null;assignedToUserId?:string|null;latestSubmissionId?:string|null;instructions?:string|null;measurementScope?:string|null;requiredMeasurementType:number;dueAt?:string|null;firstStartOriginId?:string|null;mode?:string|null;purpose?:string|null}
-export interface FieldMeasurement {sampleId?:string|null;type?:string|null;value?:number|null;state?:string|null;unknownReason?:string|null;dimension?:string|null;unit?:string|null;instrument?:string|null;method?:string|null;notes?:string|null}
-export interface FieldSubmission {id:string;taskId:string;revision:number;serverReceivedAt:string;readiness?:string|null;missingReasons?:string[]|null;contentHash?:string|null;measurements?:FieldMeasurement[]|null;evidence?:Array<{fileId?:string|null;captureOriginId:string;purpose?:string|null;checksumSha256?:string|null}>|null}
-export interface FieldHistory {assignments:Array<{id:string;assignedToUserId:string;assignedAt:string;endedAt:string|null;status:number;reason:string|null}>;events:Array<{id:string;kind:string;actorId:string;reason:string;occurredAt:string;factsJson:string}>}
+export type RepairEvidenceScope = { packageId: string; itemId: string }
+export interface FieldTaskDetail {id:string;taskCode?:string|null;projectId:string;defectId:string;routeVersionId:string;segmentSetId?:string|null;crsProfileRevisionId?:string|null;status?:string|null;version?:string|null;assignedToUserId?:string|null;latestSubmissionId?:string|null;instructions?:string|null;measurementScope?:string|null;requiredMeasurementType:number;dueAt?:string|null;firstStartOriginId?:string|null;mode?:string|null;purpose?:string|null;defectTarget?:{longitude:number;latitude:number}|null}
+export interface FieldMeasurement {sampleId?:string|null;type?:string|null;value?:number|null;state?:string|null;unknownReason?:string|null;dimension?:string|null;unit?:string|null;instrument?:string|null;method?:string|null;notes?:string|null;locationReason?:string|null;longitude?:number|null;latitude?:number|null}
+export interface FieldPhotoCoordinates { longitude:number; latitude:number; accuracyMeters?:number|null }
+export interface FieldEvidenceReference {
+ evidenceLinkId:string; captureOriginId:string; fileId:string; fileVersion:string; checksumSha256:string
+}
+export interface FieldCurrentRepair {
+ itemId:string; itemVersion:string; itemStatus:string
+ bindingId:string|null; attemptId:string|null; effectiveSubmissionId:string|null; isEffectiveSubmission:boolean
+ reviewId:string|null; reviewDecision:string|null; reviewReason:string|null
+ finalDecisionId:string|null; finalDecisionResult:string|null; missingReasons:string[]
+}
+export interface FieldSubmission {currentRepair?:FieldCurrentRepair|null;evidenceReferences?:FieldEvidenceReference[]|null;id:string;taskId:string;revision:number;parentId?:string|null;serverReceivedAt:string;readiness?:string|null;missingReasons?:string[]|null;contentHash?:string|null;unrepairedReason?:string|null;captureType?:string|null;repaired?:boolean|null;locationProof?:{observedChainageMeters?:number|null}|null;measurements?:FieldMeasurement[]|null;evidence?:Array<{fileId?:string|null;captureOriginId:string;purpose?:string|null;checksumSha256?:string|null;capturedAt?:string|null;coordinates?:FieldPhotoCoordinates|null}>|null}
+export function fieldEvidenceReference(submission: FieldSubmission | null | undefined, evidence: {fileId?:string|null;captureOriginId:string}) {
+ return submission?.evidenceReferences?.find(ref => ref.captureOriginId===evidence.captureOriginId && ref.fileId===evidence.fileId)
+}
+export interface FieldHistory {assignments:Array<{id:string;assignedToUserId:string;assignedAt:string;endedAt:string|null;status:number;reason:string|null}>;events:Array<{id:string;assignmentId?:string|null;kind:string;actorId:string;reason:string;occurredAt:string;factsJson:string}>;details?:{submissions:Array<{id:string;rootId:string;parentSubmissionId?:string|null;revision:number;contentHash:string;readiness:string;serverReceivedAt:string}>;reviews:Array<{id:string;submissionId:string;actorId:string;decision:string;reason:string;occurredAt:string}>;evidenceReuse:Array<{id:string;fileId:string;sourceEvidenceId:string;actorId:string;sourceKind:string;fileChecksum:string;reason:string;occurredAt:string}>}|null}
 function scope(){const s=useAuthStore.getState();if(!s.user||![RoleCode.PROJECT_MANAGER,RoleCode.SUPERVISOR].includes(s.user.role))throw new Error('Chưa có quyền PM/Giám sát đọc FIELD.');return `${s.authEpoch}:${s.user.id}:${s.user.role}`}
 function active(s:string,signal?:AbortSignal){if(signal?.aborted||s!==scope())throw new Error('Phiên đọc nhiệm vụ đã thay đổi.')}
 const etag=(v:string)=>v.startsWith('"')?v:`"${v}"`
 export const fieldTaskReadService={
- async evidenceImage(projectId:string,taskId:string,fileId:string,checksum?:string|null,signal?:AbortSignal){
-  const s=scope(),root=`/projects/${projectId}/field-inspection-tasks/${taskId}/evidence/${fileId}`
+ async evidenceImage(projectId:string,taskId:string,fileId:string,checksum?:string|null,signal?:AbortSignal,repair?:RepairEvidenceScope){
+  const taskPath = repair
+    ? `/projects/${projectId}/repair-packages/${repair.packageId}/items/${repair.itemId}/source-tasks/${taskId}`
+    : `/projects/${projectId}/field-inspection-tasks/${taskId}`
+  const s=scope(),root=`${taskPath}/evidence/${fileId}`
   const {data:file}=await apiClient.get(root,{signal});active(s,signal)
   if(file?.fileId!==fileId||file.state!=='VERIFIED'||!file.checksum||checksum&&file.checksum!==checksum)throw new Error('Ảnh FIELD chưa VERIFIED hoặc checksum/reference đã thay đổi.')
   let r
@@ -22,7 +39,31 @@ export const fieldTaskReadService={
  },
  async detail(projectId:string,taskId:string,signal?:AbortSignal):Promise<FieldTaskDetail>{const s=scope(),r=await apiClient.get<FieldTaskDetail>(`/projects/${projectId}/field-inspection-tasks/${taskId}`,{signal});active(s,signal);if(r.data?.id!==taskId||r.data.projectId!==projectId||!r.data.version||r.headers?.etag!==etag(r.data.version))throw new Error('GET nhiệm vụ sai task/project/version/ETag.');return r.data},
  async history(projectId:string,taskId:string,signal?:AbortSignal):Promise<FieldHistory>{const s=scope(),{data}=await apiClient.get<FieldHistory>(`/projects/${projectId}/field-inspection-tasks/${taskId}/history`,{signal});active(s,signal);if(!Array.isArray(data?.assignments)||!Array.isArray(data?.events))throw new Error('Lịch sử FIELD thiếu assignments/events.');return data},
- async submission(projectId:string,taskId:string,submissionId:string,signal?:AbortSignal):Promise<FieldSubmission>{const s=scope(),{data}=await apiClient.get<FieldSubmission>(`/projects/${projectId}/field-inspection-tasks/${taskId}/submissions/${submissionId}`,{signal});active(s,signal);if(data?.id!==submissionId||data.taskId!==taskId||data.measurements!=null&&!Array.isArray(data.measurements)||data.evidence!=null&&!Array.isArray(data.evidence))throw new Error('Submission sai nhiệm vụ/reference/số đo.');return {...data,measurements:data.measurements||[],evidence:data.evidence||[]}},
+ async submission(projectId:string,taskId:string,submissionId:string,signal?:AbortSignal,repair?:RepairEvidenceScope):Promise<FieldSubmission>{
+  const session=scope()
+  const path=repair
+   ? '/projects/'+projectId+'/repair-packages/'+repair.packageId+'/items/'+repair.itemId+'/source-tasks/'+taskId
+   : '/projects/'+projectId+'/field-inspection-tasks/'+taskId
+  const {data}=await apiClient.get<FieldSubmission>(path+'/submissions/'+submissionId,{signal})
+  active(session,signal)
+  if(data?.id!==submissionId||data.taskId!==taskId||data.measurements!=null&&!Array.isArray(data.measurements)||data.evidence!=null&&!Array.isArray(data.evidence)||data.evidenceReferences!=null&&!Array.isArray(data.evidenceReferences)||repair&&data.currentRepair&&data.currentRepair.itemId!==repair.itemId)throw new Error('Submission sai nhiệm vụ, hạng mục hoặc tham chiếu.')
+  for(const reference of data.evidenceReferences??[]){
+   const capture=data.evidence?.find(e=>e.captureOriginId===reference.captureOriginId&&e.fileId===reference.fileId)
+   if(!capture||!reference.fileVersion||!reference.evidenceLinkId||!reference.checksumSha256||capture.checksumSha256&&capture.checksumSha256!==reference.checksumSha256)throw new Error('Tham chiếu tệp và phiên bản ảnh không khớp bản nộp.')
+  }
+  return {...data,measurements:data.measurements||[],evidence:data.evidence||[]}
+ },
  async read(projectId:string,taskId:string,signal?:AbortSignal){const task=await this.detail(projectId,taskId,signal),history=await this.history(projectId,taskId,signal);const submission=task.latestSubmissionId?await this.submission(projectId,taskId,task.latestSubmissionId,signal):null;return{task,history,submission}}
 }
 export function fieldReadError(e:any){return e?.response?`HTTP ${e.response.status} · ${e.response.data?.code||e.response.data?.title||'Lỗi FIELD'}${e.response.data?.correlationId?` · Mã đối chiếu ${e.response.data.correlationId}`:''}`:e?.message||'Không tải được hồ sơ FIELD.'}
+
+/** Cùng query cho danh sách/modal. Projection hiện hành có thể đổi dù submissionId giữ nguyên. */
+export function fieldSubmissionQuery(epoch: number, projectId: string, taskId: string, submissionId: string) {
+  return {
+    queryKey: ['field-current-submission', epoch, projectId, taskId, submissionId] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => fieldTaskReadService.submission(projectId, taskId, submissionId, signal),
+    staleTime: 0,
+    refetchOnMount: 'always' as const,
+    retry: false,
+  }
+}

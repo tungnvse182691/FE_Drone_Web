@@ -55,7 +55,6 @@ export const AlignmentMapLegend: React.FC = () => {
           </div>
           <div className="flex items-center gap-2 pt-1 border-t border-slate-800">
             <span className="w-4 h-1 border-b-2 border-dashed border-amber-400 inline-block"></span>
-            <span className="text-amber-300 text-[11px]">Tuyến nhánh (Nút rẽ)</span>
           </div>
         </div>
       )}

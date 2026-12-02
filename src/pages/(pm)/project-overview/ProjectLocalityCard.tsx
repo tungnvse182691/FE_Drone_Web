@@ -41,7 +41,7 @@ export const ProjectLocalityCard: React.FC<{ projectId: string; onSaved?: () => 
   }
 
   return (
-    <PanelShell icon="location_on" title="Địa bàn dự án" subtitle="Giám sát nhập địa bàn; PM và các màn khác đọc lại từ máy chủ" data-testid="project-locality-card">
+    <PanelShell icon="location_on" title="Địa bàn dự án" data-testid="project-locality-card">
       {!loaded && !error && <Loading>Đang đọc địa bàn…</Loading>}
       <Feedback error={error} message={message} />
       {loaded && (

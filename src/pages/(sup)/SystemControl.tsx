@@ -9,7 +9,12 @@ import { LegalHoldModal } from './system-control/LegalHoldModal'
 import { useSystemControlState } from './system-control/useSystemControlState'
 
 export const SystemControl: React.FC = () => {
-  const { user } = useAuthStore()
+  const { user, authEpoch } = useAuthStore()
+  return <SystemControlWorkspace key={`${authEpoch}:${user?.id}:${user?.role}`} />
+}
+
+const SystemControlWorkspace: React.FC = () => {
+  const user = useAuthStore(state => state.user)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const isPM = user?.role === RoleCode.PROJECT_MANAGER
   const canSeeTabs = isSupervisor || isPM
@@ -17,17 +22,7 @@ export const SystemControl: React.FC = () => {
   const s = useSystemControlState(user, isSupervisor)
 
   return (
-    <div className="flex flex-col gap-5 max-w-[1720px] mx-auto w-full pb-16 bg-slate-50/50">
-      {/* Thông báo thành công nổi lên */}
-      {s.actionSuccessNotice && (
-        <div className="fixed top-20 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-xs font-semibold animate-in fade-in slide-in-from-top-2 border border-slate-800">
-          <span className="material-symbols-outlined text-[18px] text-brand-gold">
-            check_circle
-          </span>
-          <span>{s.actionSuccessNotice}</span>
-        </div>
-      )}
-
+    <div className="flex flex-col gap-5 max-w-[1720px] mx-auto w-full pb-16 bg-[#FEFAF7]">
       {/* 1. Header chuyên biệt cho Lưu trữ hồ sơ & Phong tỏa pháp lý */}
       <SystemControlHeader
         isSupervisor={isSupervisor}
@@ -35,13 +30,13 @@ export const SystemControl: React.FC = () => {
 
       {/* 2. Tabs Navigation (Chỉ hiển thị cho Supervisor khi cần chuyển sang AI Models hoặc Danh mục khiếm khuyết) */}
       {canSeeTabs && (
-        <div className="bg-white border-[1.5px] border-[#E2E5E9] px-4 pt-2 rounded-[20px] shadow-2xs flex items-center gap-2 overflow-x-auto select-none">
+        <div className="bg-white border border-brand-border px-4 pt-2 rounded-xl shadow-2xs flex items-center gap-2 overflow-x-auto select-none">
           <button
             type="button"
             onClick={() => s.setActiveTab('retention-legal-hold')}
             className={`pb-3 px-4 flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               s.activeTab === 'retention-legal-hold'
-                ? 'text-slate-900 font-bold border-b-2 border-[#C9A227]'
+                ? 'text-slate-900 font-bold border-b-2 border-[#F47C20]'
                 : 'border-b-2 border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -50,22 +45,13 @@ export const SystemControl: React.FC = () => {
                 s.activeLegalHoldProject
                   ? 'text-rose-600'
                   : s.activeTab === 'retention-legal-hold'
-                  ? 'text-[#C9A227]'
+                  ? 'text-[#A94109]'
                   : 'text-slate-400'
               }`}
             >
               inventory_2
             </span>
             <span>Lưu trữ &amp; Phong tỏa pháp lý</span>
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 ${
-                s.activeLegalHoldProject
-                  ? 'bg-rose-100 text-rose-800 border border-rose-200'
-                  : 'bg-slate-100 text-slate-600'
-              }`}
-            >
-              {s.activeLegalHoldProject ? 'ĐANG BẬT' : 'BÌNH THƯỜNG'}
-            </span>
           </button>
 
           <button
@@ -73,13 +59,13 @@ export const SystemControl: React.FC = () => {
             onClick={() => s.setActiveTab('defect-catalog')}
             className={`pb-3 px-4 flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               s.activeTab === 'defect-catalog'
-                ? 'text-slate-900 font-bold border-b-2 border-[#C9A227]'
+                ? 'text-slate-900 font-bold border-b-2 border-[#F47C20]'
                 : 'border-b-2 border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             <span
               className={`material-symbols-outlined text-[18px] ${
-                s.activeTab === 'defect-catalog' ? 'text-[#C9A227]' : 'text-slate-400'
+                s.activeTab === 'defect-catalog' ? 'text-[#A94109]' : 'text-slate-400'
               }`}
             >
               fact_check
@@ -92,7 +78,7 @@ export const SystemControl: React.FC = () => {
                   : 'bg-slate-100 text-slate-600 border-transparent'
               }`}
             >
-              {isPM ? (s.defectCatalogLoading || s.defectCatalogError ? '—' : `${s.defectCatalog.length} quy tắc`) : '—'}
+              {isPM && s.activeTab === 'defect-catalog' && !s.defectCatalogLoading && !s.defectCatalogError ? `${s.defectCatalog.length} quy tắc` : '—'}
             </span>
           </button>
         </div>
@@ -100,7 +86,11 @@ export const SystemControl: React.FC = () => {
 
       {/* 3. Nội dung trang */}
       <div className="w-full">
-        {s.activeTab === 'retention-legal-hold' && (
+        {s.activeTab === 'retention-legal-hold' && s.isLoading && <p role="status" className="text-xs text-slate-600">Đang tải hồ sơ lưu trữ…</p>}
+        {s.activeTab === 'retention-legal-hold' && s.readError && <p role="alert" className="text-xs text-rose-700">
+          {s.readError} <button type="button" className="underline" onClick={() => void s.reloadData()}>Thử lại</button>
+        </p>}
+        {s.activeTab === 'retention-legal-hold' && !s.readError && !s.isLoading && (
           <RetentionLegalHoldTab
             legalHoldProjects={s.legalHoldProjects}
             isSupervisor={isSupervisor}

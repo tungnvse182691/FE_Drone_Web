@@ -29,6 +29,6 @@ export function confirmedGeometryDisplay(route: Route) {
     const paired = coordinates.length === converted.length && coordinates.every((p, i) => Math.abs(p[0] - converted![i][0]) <= 1e-6 && Math.abs(p[1] - converted![i][1]) <= 1e-6)
     if (paired && Math.abs(offset - length) <= 1e-12 * Math.max(1, length)) kmPoints.push(...offsets.map(value => (origin! + value) / 1000))
     else warnings.push('metricCenterline/lengthMeters: chưa khớp chiều dài hoặc cặp điểm WGS84 để dựng lý trình.')
-  } else if (coordinates.length) warnings.push('Chưa đủ metadata COORDINATES để ghép lý trình; không dùng native ARC tessellation hoặc chiều dài haversine.')
+  } else if (coordinates.length) warnings.push('Đã đọc tim tuyến. Chưa đủ dữ liệu lý trình để vẽ theo từng phân đoạn.')
   return { coordinates, kmPoints, lengthKm: Number.isFinite(length) && length > 0 ? length / 1000 : 0, warnings }
 }

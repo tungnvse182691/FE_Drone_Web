@@ -8,32 +8,40 @@ import { apiClient } from '../../api/client'
 import { projectService } from '../../api/services/projectService'
 
 export const ProfilePage: React.FC = () => {
-  const { user, updateUser } = useAuthStore()
+  const { user, updateUser, authEpoch } = useAuthStore()
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
 
   const passwordState = useProfilePasswordState()
   const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile')
   const [loading, setLoading] = useState<boolean>(false)
   const [saving, setSaving] = useState<boolean>(false)
-  const [profile, setProfile] = useState<UserProfileFact | null>(null)
+  const [profileRead, setProfile] = useState<{ epoch: number; value: UserProfileFact } | null>(null)
+  const profile = profileRead?.epoch === authEpoch && profileRead.value.userId === user?.id ? profileRead.value : null
   // Đơn vị công tác: GET /users/{id}/organization (BE; null = chưa nhập). Không dùng chuỗi cố định.
-  const [organization, setOrganization] = useState<{ value: string | null; error: string } | null>(null)
+  const [organizationRead, setOrganization] = useState<{ profile: UserProfileFact; value: string | null; error: string } | null>(null)
+  const organization = organizationRead?.profile === profile ? organizationRead : null
   useEffect(() => {
-    const id = profile?.userId
-    if (!id) { setOrganization(null); return }
-    let alive = true
+    if (!profile) { setOrganization(null); return }
+    const id = profile.userId
+    const controller = new AbortController()
+    setOrganization(null)
     const read: Promise<string | null> = isSupervisor
-      ? apiClient.get<{ organization?: string | null }>(`/users/${id}/organization`).then((r) => r.data.organization ?? null)
+      ? apiClient.get<{ organization?: string | null }>(`/users/${id}/organization`, { signal: controller.signal }).then((r) => r.data.organization ?? null)
       // PM không được đọc /users/{id}/organization (403): lấy đơn vị công tác hiện hành của chính mình từ member-contacts của các dự án đang tham gia.
-      : projectService.fetchProjects().then(async (projects) => {
-          for (const pr of projects) { const me = (await projectService.fetchMemberContacts(pr.id)).find((c) => c.userId?.toLowerCase() === id.toLowerCase()); if (me) return me.organization ?? null }
+      : (async () => {
+          for (const project of profile.assignedProjects) {
+            controller.signal.throwIfAborted()
+            const contacts = await projectService.fetchMemberContacts(project.id, controller.signal)
+            const own = contacts.find(contact => contact.userId?.toLowerCase() === id.toLowerCase())
+            if (own) return own.organization ?? null
+          }
           return null
-        })
-    read.then((v) => { if (alive) setOrganization({ value: v, error: '' }) })
-      .catch((e: any) => { if (alive) setOrganization({ value: null, error: `Không đọc được đơn vị công tác (HTTP ${e?.response?.status || 'mạng'})` }) })
-    return () => { alive = false }
-  }, [profile?.userId, isSupervisor])
-  const organizationText = organization ? (organization.value || organization.error || 'Chưa nhập đơn vị công tác') : 'Đang đọc đơn vị công tác…'
+        })()
+    read.then(value => { if (!controller.signal.aborted) setOrganization({ profile, value, error: '' }) })
+      .catch(error => { if (!controller.signal.aborted) setOrganization({ profile, value: null, error: error?.response?.status === 403 ? 'Không có quyền xem đơn vị công tác' : 'Không tải được đơn vị công tác' }) })
+    return () => controller.abort()
+  }, [profile, isSupervisor])
+  const organizationText = !profile ? 'Chưa có thông tin đơn vị công tác' : organization ? (organization.value || organization.error || 'Chưa nhập đơn vị công tác') : 'Đang đọc đơn vị công tác…'
 
   // Chỉnh sửa hồ sơ
   const [fullName, setFullName] = useState<string>('')
@@ -60,8 +68,8 @@ export const ProfilePage: React.FC = () => {
     profileService
       .getProfile()
       .then((prof) => {
-        if (!isMounted) return
-        setProfile(prof)
+        if (!isMounted || useAuthStore.getState().authEpoch !== authEpoch) return
+        setProfile({ epoch: authEpoch, value: prof })
         setFullName(prof.displayName)
       })
       .catch((err) => {
@@ -77,7 +85,7 @@ export const ProfilePage: React.FC = () => {
     return () => {
       isMounted = false
     }
-  }, [user])
+  }, [user, authEpoch])
 
   // Lưu thông tin cá nhân lên CSDL Backend (API-048)
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -97,7 +105,8 @@ export const ProfilePage: React.FC = () => {
         email: profile.email || user?.email,
         expectedRowVersion: profile.rowVersion
       })
-      setProfile(updated)
+      if (useAuthStore.getState().authEpoch !== authEpoch) return
+      setProfile({ epoch: authEpoch, value: updated })
       setFullName(updated.displayName)
 
       updateUser({
@@ -151,7 +160,7 @@ export const ProfilePage: React.FC = () => {
   }
 
   const initials =
-    (fullName || profile?.displayName || 'HH')
+    ((profile && fullName) || profile?.displayName || user?.full_name || 'HH')
       .split(' ')
       .filter(Boolean)
       .slice(-2)
@@ -159,10 +168,10 @@ export const ProfilePage: React.FC = () => {
       .join('') || 'HH'
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-12">
+    <div className="max-w-5xl mx-auto space-y-6 pb-12">
       {/* Banner hồ sơ */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="h-32 bg-linear-to-r from-[#2D3748] to-[#1A1D20] relative p-6 flex items-end">
+        <div className="h-32 bg-[#FEF5EF] border-b border-[#EADFD7] relative p-6 flex items-end">
           <div className="absolute top-4 right-4">
             <span
               className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
@@ -178,12 +187,12 @@ export const ProfilePage: React.FC = () => {
 
         <div className="px-6 pb-6 pt-0 relative flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 -mt-12">
           <div className="flex items-end gap-4">
-            <div className="w-24 h-24 rounded-full bg-[#C9A227]/20 border-4 border-white text-[#8C6D15] font-bold text-2xl flex items-center justify-center ring-2 ring-brand-gold/40 shadow-md font-mono shrink-0">
+            <div className="w-24 h-24 rounded-full bg-[#FEE9D5] border-4 border-white text-[#A94109] font-bold text-2xl flex items-center justify-center ring-2 ring-brand-gold/40 shadow-md font-mono shrink-0">
               {initials}
             </div>
             <div className="mb-1">
               <h1 className="text-xl font-bold text-slate-900 font-headline">
-                {profile?.displayName || fullName || 'Nhân sự Hoàng Hải'}
+                {profile?.displayName || user?.full_name || 'Nhân sự Hoàng Hải'}
               </h1>
               <p className="text-xs text-slate-500 font-mono">{profile?.email || user?.email}</p>
               <p className="text-xs text-slate-500 mt-0.5">{organizationText}</p>
@@ -193,7 +202,7 @@ export const ProfilePage: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
               <span className={`w-2 h-2 rounded-full ${profile?.status === 'ACTIVE' ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
-              <span>{profile?.status === 'ACTIVE' ? 'Đang hoạt động (Bình thường)' : 'Đã bị khóa / Đình chỉ'}</span>
+              <span>{!profile ? 'Chưa đọc trạng thái tài khoản' : profile.status === 'ACTIVE' ? 'Đang hoạt động (Bình thường)' : 'Đã bị khóa / Đình chỉ'}</span>
             </span>
           </div>
         </div>
@@ -205,7 +214,7 @@ export const ProfilePage: React.FC = () => {
             onClick={() => setActiveTab('profile')}
             className={`py-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'profile'
-                ? 'border-brand-gold text-brand-goldDark'
+                ? 'border-[#F47C20] text-[#A94109]'
                 : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
@@ -217,7 +226,7 @@ export const ProfilePage: React.FC = () => {
             onClick={() => setActiveTab('security')}
             className={`py-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'security'
-                ? 'border-brand-gold text-brand-goldDark'
+                ? 'border-[#F47C20] text-[#A94109]'
                 : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
@@ -262,7 +271,7 @@ export const ProfilePage: React.FC = () => {
                 <input
                   type="text"
                   required
-                  value={fullName}
+                  value={profile ? fullName : ''}
                   onChange={(e) => setFullName(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-900 focus:outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold/30"
                   placeholder="Nhập họ và tên thật..."
@@ -327,7 +336,7 @@ export const ProfilePage: React.FC = () => {
                 </label>
                 <div className="flex items-center gap-2 h-10 px-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-emerald-700 font-bold">
                   <span className={`w-2 h-2 rounded-full ${profile?.status === 'ACTIVE' ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
-                  <span>{profile?.status === 'ACTIVE' ? 'Đang hoạt động (Bình thường)' : 'Đã bị khóa / Đình chỉ'}</span>
+                  <span>{!profile ? 'Chưa đọc trạng thái tài khoản' : profile.status === 'ACTIVE' ? 'Đang hoạt động (Bình thường)' : 'Đã bị khóa / Đình chỉ'}</span>
                 </div>
               </div>
             </div>
@@ -366,7 +375,7 @@ export const ProfilePage: React.FC = () => {
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2.5 rounded-lg bg-brand-gold hover:bg-brand-goldDark text-white text-xs font-bold flex items-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-60"
+                className="px-5 py-2.5 rounded-lg bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-bold flex items-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-60"
               >
                 <span className="material-symbols-outlined text-[18px]">save</span>
                 <span>{saving ? 'Đang lưu...' : 'Lưu Họ và Tên'}</span>
@@ -455,7 +464,7 @@ export const ProfilePage: React.FC = () => {
               <button
                 type="submit"
                 disabled={saving || passwordState.locked}
-                className="px-5 py-2.5 rounded-lg bg-brand-gold hover:bg-brand-goldDark text-white text-xs font-bold flex items-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-60"
+                className="px-5 py-2.5 rounded-lg bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-bold flex items-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-60"
               >
                 <span className="material-symbols-outlined text-[18px]">key</span>
                 <span>{saving ? 'Đang cập nhật...' : 'Cập nhật mật khẩu mới'}</span>

@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { readUploadPartUrl } from './uploadPartUrl'
 import { useAuthStore } from '../../store/authStore'
 
 /**
@@ -10,6 +11,14 @@ import { useAuthStore } from '../../store/authStore'
 export const HANDOVER_MAX_BYTES = 20 * 1024 * 1024
 interface Session { id: string; fileId: string; status: string; partSizeBytes: number; version: string }
 export interface HandoverStaged { fileId: string; etag: string; sha256: string; sizeBytes: number; fileName: string }
+interface HandoverUploadJournal {
+  intentKey: string
+  session?: Session
+  leaseKeys: Record<number, string>
+  parts: Array<{ partNumber: number; eTag: string }>
+  completion?: { key: string; version: string; acknowledged?: boolean }
+}
+const pendingUploads = new Set<string>()
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export function validateHandoverFile(file: File | null | undefined): string {
@@ -28,57 +37,119 @@ export const handoverUploadService = {
     const st = useAuthStore.getState(), epoch = st.authEpoch, actor = st.user?.id
     const active = () => { const n = useAuthStore.getState(); if (n.authEpoch !== epoch || n.user?.id !== actor) throw new Error('Phiên đã thay đổi; hủy tải biên bản.') }
     onStep?.('Đang tính SHA-256…')
-    const bytes = await file.arrayBuffer()
+    const bytes = new Uint8Array(await file.arrayBuffer())
     const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (v) => v.toString(16).padStart(2, '0')).join('')
     active()
-    onStep?.('Đang tạo phiên tải…')
-    const body = { purpose: 'DOCUMENT', ...(scope ? { projectId: scope.projectId, targetId: scope.projectId } : {}), fileName: file.name, mediaType: 'application/pdf', sizeBytes: file.size, checksumSha256: sha }
-    const created = (await apiClient.post<Session>(scope ? '/uploads' : '/projects/handover-upload-intents', body, { headers: { 'Idempotency-Key': crypto.randomUUID() } })).data
-    active()
-    if (!created?.id || !created.fileId) throw new Error('BE trả phiên tải thiếu định danh.')
-    const read = async () => {
-      const r = await apiClient.get<Session>(`/uploads/${created.id}`); active()
-      if (r.data.id !== created.id || r.data.fileId !== created.fileId) throw new Error('GET phiên tải không khớp phiên vừa tạo.')
-      return r
-    }
-    let session = (await read()).data
-    if (!(session.partSizeBytes > 0)) throw new Error('BE không trả kích thước phần tải.')
-    const parts: Array<{ partNumber: number; eTag: string }> = []
-    const total = Math.ceil(file.size / session.partSizeBytes)
-    for (let part = 1; part <= total; part++) {
-      onStep?.(`Đang tải lên (${part}/${total})…`)
-      const { data } = await apiClient.post(`/uploads/${created.id}/part-urls`, { partNumbers: [part] }, { headers: { 'Idempotency-Key': crypto.randomUUID() } }); active()
-      const lease = data.parts?.find((p: any) => p.partNumber === part)
-      if (!lease?.url || !Number.isFinite(Date.parse(lease.expiresAt)) || Date.parse(lease.expiresAt) <= Date.now()) throw new Error('Liên kết tải thiếu hiệu lực hoặc đã hết hạn.')
-      const response = await fetch(lease.url, { method: 'PUT', credentials: 'omit', body: bytes.slice((part - 1) * session.partSizeBytes, part * session.partSizeBytes) })
-      const eTag = response.headers.get('ETag'); active()
-      if (!response.ok || !eTag) throw new Error('Kho lưu trữ không trả ETag cho phần tải (kiểm tra CORS/ExposeHeaders của MinIO).')
-      parts.push({ partNumber: part, eTag })
-    }
-    onStep?.('Đang hoàn tất và xác minh…')
-    session = (await read()).data
-    await apiClient.post(`/uploads/${created.id}/complete`, { parts, checksumSha256: sha }, { headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': `"${session.version}"` } }); active()
-    for (let i = 0; i < 40; i++) {
-      const r = await read()
-      if (r.data.status === 'VERIFIED') {
-        const etag = (r.headers.etag as string | undefined) || ''
-        if (!etag) throw new Error('BE không trả ETag của phiên tải đã xác minh.')
-        return { fileId: created.fileId, etag, sha256: sha, sizeBytes: file.size, fileName: file.name }
+    const storageKey = 'rg_handover_upload:' + JSON.stringify([actor, scope?.projectId ?? null, sha, file.name, file.size])
+    if (pendingUploads.has(storageKey)) throw new Error('Biên bản này đang được tải.')
+    pendingUploads.add(storageKey)
+    try {
+      const saved = sessionStorage.getItem(storageKey)
+      const journal: HandoverUploadJournal = saved ? JSON.parse(saved) : { intentKey: crypto.randomUUID(), leaseKeys: {}, parts: [] }
+      const save = () => sessionStorage.setItem(storageKey, JSON.stringify(journal))
+      if (!journal.session) {
+        onStep?.('Đang tạo phiên tải…')
+        save()
+        const body = { purpose: 'DOCUMENT', ...(scope ? { projectId: scope.projectId, targetId: scope.projectId } : {}), fileName: file.name, mediaType: 'application/pdf', sizeBytes: file.size, checksumSha256: sha }
+        journal.session = (await apiClient.post<Session>(scope ? '/uploads' : '/projects/handover-upload-intents', body, {
+          headers: { 'Idempotency-Key': journal.intentKey },
+        })).data
+        save()
+        active()
       }
-      if (['FAILED', 'REJECTED', 'EXPIRED', 'CANCELLED'].includes(r.data.status)) throw new Error(`Tệp biên bản không qua xác minh (trạng thái ${r.data.status}).`)
-      await sleep(1500)
+      const created = journal.session
+      if (!created?.id || !created.fileId) throw new Error('Chưa xác minh được phiên tải biên bản.')
+      const uploadPath = '/uploads/' + created.id
+      const read = async () => {
+        const r = await apiClient.get<Session>(uploadPath)
+        active()
+        if (r.data?.id !== created.id || r.data.fileId !== created.fileId || !r.data.version ||
+            r.headers.etag !== '"' + r.data.version + '"') throw new Error('Chưa xác minh được phiên tải biên bản.')
+        return r
+      }
+      const unsuccessful = (status: string) => ['FAILED', 'REJECTED', 'EXPIRED', 'CANCELLED'].includes(status)
+      let session = (await read()).data
+      if (unsuccessful(session.status)) throw new Error('Phiên tải biên bản đã kết thúc mà chưa xác minh được tệp.')
+      if (!journal.completion && !['VERIFYING', 'VERIFIED'].includes(session.status)) {
+        if (!Number.isSafeInteger(session.partSizeBytes) || session.partSizeBytes <= 0) throw new Error('Chưa xác minh được kích thước phần tải.')
+        const total = Math.ceil(file.size / session.partSizeBytes)
+        for (let part = 1; part <= total; part++) {
+          if (journal.parts.some(savedPart => savedPart.partNumber === part)) continue
+          onStep?.('Đang tải lên (' + part + '/' + total + ')…')
+          journal.leaseKeys[part] ||= crypto.randomUUID()
+          save()
+          const url = await readUploadPartUrl(created.id, part, journal.leaseKeys[part], () => {
+            const key = crypto.randomUUID()
+            journal.leaseKeys[part] = key
+            save()
+            return key
+          }, active)
+          let response: Response
+          try {
+            response = await fetch(url, { method: 'PUT', credentials: 'omit', body: bytes.subarray((part - 1) * session.partSizeBytes, part * session.partSizeBytes) })
+          } catch {
+            active()
+            throw new Error('Không kết nối được kho lưu trữ. Chọn lại cùng biên bản để tiếp tục.')
+          }
+          active()
+          const eTag = response.headers.get('ETag')
+          if (!response.ok) throw new Error('Kho lưu trữ từ chối phần tải biên bản. Chọn lại cùng tệp để tiếp tục.')
+          if (!eTag) throw new Error('Chưa xác minh được phần biên bản vừa tải.')
+          journal.parts.push({ partNumber: part, eTag })
+          save()
+        }
+        session = (await read()).data
+        journal.completion = { key: crypto.randomUUID(), version: session.version }
+        save()
+      }
+      onStep?.('Đang hoàn tất và xác minh…')
+      if (journal.completion && !journal.completion.acknowledged && !['VERIFYING', 'VERIFIED'].includes(session.status)) {
+        await apiClient.post(uploadPath + '/complete', { parts: journal.parts, checksumSha256: sha }, {
+          headers: { 'Idempotency-Key': journal.completion.key, 'If-Match': '"' + journal.completion.version + '"' },
+        })
+        journal.completion.acknowledged = true
+        save()
+        active()
+      }
+      for (let i = 0; i < 40; i++) {
+        const r = await read()
+        if (r.data.status === 'VERIFIED') {
+          sessionStorage.removeItem(storageKey)
+          return { fileId: created.fileId, etag: r.headers.etag as string, sha256: sha, sizeBytes: file.size, fileName: file.name }
+        }
+        if (unsuccessful(r.data.status)) throw new Error('Tệp biên bản chưa qua xác minh.')
+        await sleep(1500)
+      }
+      throw new Error('Chưa xác minh xong biên bản. Chọn lại cùng tệp để đọc tiếp.')
+    } finally {
+      pendingUploads.delete(storageKey)
     }
-    throw new Error('Quá thời gian chờ xác minh biên bản. Thử lại với tệp mới.')
+
   },
 }
 
 export interface HandoverDocumentRow { id: string; documentNo?: string | null; handoverDate?: string | null; fileId: string | null; version: string; isMapped: boolean; canAttachFile: boolean }
 
 /** GET /projects/{p}/handover-documents (chỉ Supervisor): kiểm kê TOÀN BỘ hồ sơ bàn giao, kể cả hồ sơ thiếu tệp. items rỗng = chưa có hồ sơ. */
-export async function listHandoverDocuments(projectId: string): Promise<HandoverDocumentRow[]> {
-  const { data } = await apiClient.get<{ projectId?: string; items?: HandoverDocumentRow[] }>(`/projects/${projectId}/handover-documents`)
+export async function listHandoverDocuments(projectId: string, signal?: AbortSignal): Promise<HandoverDocumentRow[]> {
+  const { data } = await apiClient.get<{ projectId?: string; items?: HandoverDocumentRow[] }>(`/projects/${projectId}/handover-documents`, { signal })
   if (data?.projectId !== projectId || !Array.isArray(data.items) || data.items.some((x) => !x?.id)) throw new Error('BE trả kiểm kê hồ sơ bàn giao sai dự án/cấu trúc.')
   return data.items
+}
+
+export async function readHandoverFile(fileId: string, signal: AbortSignal) {
+  const { data } = await apiClient.get<{ id: string; mediaType?: string | null; sizeBytes?: number }>(
+    `/files/${encodeURIComponent(fileId)}`, { signal },
+  )
+  if (data?.id !== fileId) throw new Error('Metadata trả về sai mã tệp bàn giao.')
+  return data
+}
+
+export async function readHandoverContent(fileId: string, signal: AbortSignal) {
+  const { data } = await apiClient.get<Blob>(`/files/${encodeURIComponent(fileId)}/content`, {
+    responseType: 'blob', signal,
+  })
+  return data
 }
 
 /**

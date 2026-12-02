@@ -44,6 +44,9 @@ export function useRiskAnalyticsState() {
 
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<maplibregl.Map | null>(null)
+  const mapLoadedRef = useRef(false)
+  const activeSegmentRef = useRef(activeSegmentId)
+  activeSegmentRef.current = activeSegmentId
   const markersRef = useRef<maplibregl.Marker[]>([])
 
   const [isExportModalOpen, setIsExportModalOpen] = useState(false)
@@ -118,13 +121,7 @@ export function useRiskAnalyticsState() {
   const syncMapGeometry = useCallback(() => {
     const map = mapInstanceRef.current
     if (!map) return
-    if (!map.isStyleLoaded()) {
-      map.once('load', () => syncMapGeometry())
-      return
-    }
-
     // 1. Tuyến đường tim tuyến toàn dự án (LineString chính)
-    for(const id of ['project-mainline','risk-segments']){const source=map.getSource(id) as maplibregl.GeoJSONSource|undefined;source?.setData({type:'FeatureCollection',features:[]})}
     if (mainlineCoords.length) {
       const mainlineGeoJson: GeoJSON.Feature = {
         type: 'Feature',
@@ -178,6 +175,8 @@ export function useRiskAnalyticsState() {
           }
         })
       }
+    } else {
+      map.getSource<maplibregl.GeoJSONSource>('project-mainline')?.setData({ type: 'FeatureCollection', features: [] })
     }
 
     // 2. Các phân đoạn suy thoái mặt đường rủi ro cao (RPT-06)
@@ -274,18 +273,18 @@ export function useRiskAnalyticsState() {
             'line-join': 'round',
             'line-cap': 'round'
           },
-          filter: ['==', ['get', 'id'], activeSegmentId],
+          filter: ['==', ['get', 'id'], activeSegmentRef.current],
           paint: {
             'line-color': '#C9A227',
             'line-width': 8.5,
             'line-opacity': 0.95
           }
         })
-      } else {
-        map.setFilter('risk-segments-selected', ['==', ['get', 'id'], activeSegmentId])
       }
+    } else {
+      map.getSource<maplibregl.GeoJSONSource>('risk-segments')?.setData({ type: 'FeatureCollection', features: [] })
     }
-  }, [mainlineCoords, rpt06Segments, activeSegmentId])
+  }, [mainlineCoords, rpt06Segments])
 
   // 1. Khởi tạo bản đồ MapLibre duy nhất 1 lần khi component mount
   useEffect(() => {
@@ -302,13 +301,12 @@ export function useRiskAnalyticsState() {
       pitch: 0
     })
 
-    map.on('load', () => {
-      syncMapGeometry()
-    })
+    map.once('load', () => { mapLoadedRef.current = true })
 
     mapInstanceRef.current = map
 
     return () => {
+      mapLoadedRef.current = false
       map.remove()
       mapInstanceRef.current = null
     }
@@ -327,19 +325,19 @@ export function useRiskAnalyticsState() {
     }
   }, [mapLayer])
 
-  // 3. Kích hoạt vẽ đường hình học khi dữ liệu hoặc phân đoạn chọn thay đổi
+  // 3. Cập nhật dữ liệu hình học và bộ lọc phân đoạn độc lập
   useEffect(() => {
     const map = mapInstanceRef.current
-    if (map) {
-      if (map.isStyleLoaded()) {
-        syncMapGeometry()
-      } else {
-        map.once('load', () => {
-          syncMapGeometry()
-        })
-      }
-    }
+    if (!map) return
+    if (mapLoadedRef.current || map.isStyleLoaded()) syncMapGeometry()
+    else map.once('load', syncMapGeometry)
+    return () => { map.off('load', syncMapGeometry) }
   }, [syncMapGeometry])
+
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (map?.getLayer('risk-segments-selected')) map.setFilter('risk-segments-selected', ['==', ['get', 'id'], activeSegmentId])
+  }, [activeSegmentId])
 
   // Render Markers on Map - Neo chính xác bằng anchor bottom, màu chuẩn Hoàng Hải
   useEffect(() => {
@@ -387,7 +385,9 @@ export function useRiskAnalyticsState() {
     const bounds=new maplibregl.LngLatBounds();coordinates.forEach(c=>bounds.extend(c));mapInstanceRef.current.fitBounds(bounds,{padding:60,maxZoom,duration:600})
   },[])
   const handleFocusSegment=useCallback((segment:Rpt06RiskSegment)=>{setActiveSegmentId(segment.id);fitCoordinates(segment.coordinates)},[fitCoordinates])
-  useEffect(()=>{const map=mapInstanceRef.current;if(!map)return;const fit=()=>fitCoordinates(mainlineCoords.flat(),15);if(map.isStyleLoaded())fit();else map.once('load',fit);return()=>{map.off('load',fit)}},[mainlineCoords,fitCoordinates])
+  useEffect(() => {
+    fitCoordinates(mainlineCoords.flat(), 15)
+  }, [mainlineCoords, fitCoordinates])
   const bindReportingGeometry=useCallback((data:ReportingGeometry|null)=>{
     setMainlineCoords(data?.routes.map(r=>r.coordinates).filter(c=>c.length>1)||[])
     setRpt06Segments(data?.segments.map(s=>({id:s.id,project_id:'',project_name:'',section_name:s.name,chainage_start:`${s.from} m`,chainage_end:`${s.to} m`,chainage_display:`${s.from} → ${s.to} m`,risk_level:'UNKNOWN',risk_level_label:'Chưa có dữ liệu đánh giá',risk_score:NaN,open_defects_count:NaN,defect_summary:'Chưa có nguồn đánh giá nguy cơ/đa kỳ',damaged_area_m2:NaN,crack_length_m:NaN,avg_depth_cm:NaN,deterioration_rate_pct:NaN,temporal_comparison:{baseline_epoch:'Chưa có dữ liệu',current_epoch:'Chưa có dữ liệu',growth_pct:NaN},sla_remaining:'Chưa có nguồn SLA',sla_status:'normal',gps_lng:s.coordinates[0]?.[0]??NaN,gps_lat:s.coordinates[0]?.[1]??NaN,start_km_num:s.from/1000,end_km_num:s.to/1000,coordinates:s.coordinates}))||[])

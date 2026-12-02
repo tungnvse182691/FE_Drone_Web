@@ -3,6 +3,7 @@
 import { createPortal } from 'react-dom'
 import React from 'react'
 import { useAuthStore } from '../../store/authStore'
+import { useToastStore } from '../../store/toastStore'
 import { RoleCode } from '../../types/enums'
 import { Icon } from '../../components/ui/Icon'
 
@@ -45,12 +46,12 @@ export const AIReviewInbox: React.FC = () => {
     handleConfirmLinkReports, handleUnlinkReport, handleOpenTriageProject, handleConfirmTriageProject,
     handleOpenNoDefectModal, handleConfirmNoDefect, handleConclusionOutOfScope,
     handleResetConclusion, handleOpenPublishModal, handleConfirmPublishResult,
-    handleExecuteMerge, handleBulkVerify, handleBulkNeedSurvey
+    handleExecuteMerge
   } = state
 
   return (
     <CaseReportMediaProvider caseId={state.intake.selected?.id || ''} caseVersion={state.intake.selected?.version}>
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Toast Notification */}
       {toastMessage && createPortal(
         <div role="status" className="fixed bottom-6 right-6 z-[9999] max-w-[calc(100vw-3rem)] bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-700 animate-in fade-in slide-in-from-bottom-2">
@@ -68,77 +69,79 @@ export const AIReviewInbox: React.FC = () => {
         isSupervisor={isSupervisor}
         cases={cases}
         pendingCount={pendingCount}
-        selectedReportIds={selectedReportIds}
         selectedCase={selectedCase}
-        onOpenLinkReportsModal={handleOpenLinkReportsModal}
         onNavigateFastTrack={handleNavigateFastTrack}
         showToast={showToast}
       />
 
-      {/* 2. Quick Filter Tabs & Search Controls */}
-      <ReviewFilterBar
-        cases={cases}
-        projectsList={activeProjects}
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        pendingCount={pendingCount}
-        mergedCount={mergedCount}
-        surveyCount={surveyCount}
-        criticalCount={criticalCount}
-        sourceFilter={sourceFilter}
-        setSourceFilter={setSourceFilter}
-        lineTypeFilter={lineTypeFilter}
-        setLineTypeFilter={setLineTypeFilter}
-        projectFilter={projectFilter}
-        setProjectFilter={setProjectFilter}
-        priorityFilter={priorityFilter}
-        setPriorityFilter={setPriorityFilter}
-        setSearchQuery={setSearchQuery}
-        showToast={showToast}
-      />
+      <div className="min-w-0 space-y-4">
+        <section aria-label="Bộ lọc hồ sơ" className="min-w-0">
+          <ReviewFilterBar
+            cases={cases}
+            projectsList={activeProjects}
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            pendingCount={pendingCount}
+            mergedCount={mergedCount}
+            surveyCount={surveyCount}
+            criticalCount={criticalCount}
+            setSourceFilter={setSourceFilter}
+            lineTypeFilter={lineTypeFilter}
+            setLineTypeFilter={setLineTypeFilter}
+            projectFilter={projectFilter}
+            setProjectFilter={setProjectFilter}
+            priorityFilter={priorityFilter}
+            setPriorityFilter={setPriorityFilter}
+            setSearchQuery={setSearchQuery}
+            showToast={showToast}
+          />
+        </section>
+        <section aria-label="Danh sách hồ sơ tiếp nhận" className="min-w-0">
+          {state.isLoading && <p role="status" className="text-sm text-slate-500">Đang tải hồ sơ...</p>}
+          {state.loadError && <div role="alert" className="text-sm text-rose-700">{state.loadError} <button type="button" onClick={state.retryLoad} className="underline">Thử lại</button></div>}
 
-      {state.isLoading && <p role="status" className="text-sm text-slate-500">Đang tải hồ sơ...</p>}
-      {state.loadError && <div role="alert" className="text-sm text-rose-700">{state.loadError} <button type="button" onClick={state.retryLoad} className="underline">Thử lại</button></div>}
-
-      {/* 3. BẢNG DANH SÁCH HỒ SƠ */}
-      {(!state.isLoading && !state.loadError || cases.length > 0) && <div className="w-full">
-        <ReviewCasesTable
-          viewSourceMode={viewSourceMode}
-          cases={cases}
-          filteredCases={filteredCases}
-          selectedCase={selectedCase}
-          isSupervisor={isSupervisor}
-          onSelectCase={handleSelectCase}
-          selectedReportIds={selectedReportIds}
-          onToggleSelectReport={handleToggleSelectReport}
-          onSelectAllReports={handleSelectAllReports}
-          collapseMergedRows={collapseMergedRows}
-          setCollapseMergedRows={setCollapseMergedRows}
-          expandedMasterIds={expandedMasterIds}
-          onToggleExpandMaster={handleToggleExpandMaster}
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          onOpenTriageProject={handleOpenTriageProject}
-          onOpenLinkReportsModal={handleOpenLinkReportsModal}
-          onUnlinkReport={handleUnlinkReport}
-          onOpenMergeModal={(c) => {
-            handleSelectCase(c)
-            setIsMergeModalOpen(true)
-          }}
-          onClearSelectedReports={() => setSelectedReportIds([])}
-          onBulkVerify={handleBulkVerify}
-          onBulkNeedSurvey={handleBulkNeedSurvey}
-        />
-      </div>}
+          {/* 3. Master list and selected source summary */}
+          {(!state.isLoading && !state.loadError || cases.length > 0) && <div className="w-full">
+            <ReviewCasesTable
+              viewSourceMode={viewSourceMode}
+              cases={cases}
+              filteredCases={filteredCases}
+              selectedCase={selectedCase}
+              isSupervisor={isSupervisor}
+              onSelectCase={handleSelectCase}
+              selectedReportIds={selectedReportIds}
+              onToggleSelectReport={handleToggleSelectReport}
+              onSelectAllReports={handleSelectAllReports}
+              collapseMergedRows={collapseMergedRows}
+              setCollapseMergedRows={setCollapseMergedRows}
+              expandedMasterIds={expandedMasterIds}
+              onToggleExpandMaster={handleToggleExpandMaster}
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              sourceFilter={sourceFilter}
+              setSourceFilter={setSourceFilter}
+              onOpenTriageProject={handleOpenTriageProject}
+              onOpenLinkReportsModal={handleOpenLinkReportsModal}
+              onUnlinkReport={handleUnlinkReport}
+              onOpenMergeModal={(c) => {
+                handleSelectCase(c)
+                setIsMergeModalOpen(true)
+              }}
+              onClearSelectedReports={() => setSelectedReportIds([])}
+            />
+          </div>}
+        </section>
+      </div>
 
       {/* 4. MODAL HỒ SƠ THẨM ĐỊNH */}
       <ReviewDetailModal
-        onDefectRecorded={showToast}
+        onDefectRecorded={message => useToastStore.getState().show('success', message, 'amber')}
         isOpen={isDetailModalOpen}
         evidenceRequest={state.evidenceRequest}
         loading={state.intake.detailLoading}
         error={state.intake.detailError}
         onRetry={state.intake.retryDetail}
+        onCaseChanged={state.intake.retryDetail}
         onClose={() => setIsDetailModalOpen(false)}
         selectedCase={selectedCase}
         isSupervisor={isSupervisor}

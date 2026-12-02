@@ -31,13 +31,11 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
   const mapInstanceRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef<maplibregl.Marker[]>([])
 
-  useEffect(() => {
-    if (!mapContainerRef.current || !currentProject?.hasAlignment || fullRouteCoords.length < 2) return
+  const hasGeometry = !!currentProject?.hasAlignment && fullRouteCoords.length >= 2
+  const lastFocus = useRef<[number, number][] | null>(null)
 
-    if (mapInstanceRef.current) {
-      mapInstanceRef.current.remove()
-      mapInstanceRef.current = null
-    }
+  useEffect(() => {
+    if (!mapContainerRef.current || !hasGeometry) return
 
     const midCoord =
       surveySegmentCoords[Math.floor(surveySegmentCoords.length / 2)] ||
@@ -60,13 +58,8 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
       map.addSource('full-route-source', {
         type: 'geojson',
         data: {
-          type: 'Feature',
-          geometry: {
-            type: 'LineString',
-            coordinates:
-              fullRouteCoords
-          },
-          properties: {}
+          type: 'FeatureCollection',
+          features: []
         }
       })
 
@@ -97,12 +90,11 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
       })
 
       // Survey Segment Source
-      const validSegmentCoords = surveySegmentCoords
       map.addSource('survey-segment-source', {
         type: 'geojson',
         data: {
           type: 'FeatureCollection',
-          features: validSegmentCoords.length >= 2 ? [{type:'Feature',geometry:{type:'LineString',coordinates:validSegmentCoords},properties:{}}] : []
+          features: []
         }
       })
 
@@ -131,10 +123,42 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
         }
       })
 
-      map.addSource('selected-band-source',{type:'geojson',data:band.data})
+      map.addSource('selected-band-source',{type:'geojson',data:{type:'FeatureCollection',features:[]}})
       map.addLayer({id:'selected-band-fill',type:'fill',source:'selected-band-source',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#C9A227','fill-opacity':0.25}})
-      map.addLayer({id:'selected-band-line',type:'line',source:'selected-band-source',paint:{'line-width':4,'line-color':targetBand==='LEFT_EDGE'?'#0284C7':targetBand==='RIGHT_EDGE'?'#E5484D':'#C9A227'}})
-      // Markers
+      map.addLayer({id:'selected-band-line',type:'line',source:'selected-band-source',paint:{'line-width':4,'line-color':'#C9A227'}})
+    })
+
+    const resize = new ResizeObserver(() => map.resize())
+    resize.observe(map.getContainer())
+    mapInstanceRef.current = map
+    return () => {
+      resize.disconnect()
+      markersRef.current.forEach(marker => marker.remove())
+      markersRef.current = []
+      lastFocus.current = null
+      map.remove()
+      mapInstanceRef.current = null
+    }
+  }, [hasGeometry])
+
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (!map) return
+    const update = () => {
+      const setLine = (id: string, coordinates: [number, number][]) => {
+        map.getSource<maplibregl.GeoJSONSource>(id)?.setData({
+          type: 'FeatureCollection',
+          features: coordinates.length >= 2 ? [{
+            type: 'Feature', geometry: { type: 'LineString', coordinates }, properties: {},
+          }] : [],
+        })
+      }
+      setLine('full-route-source', fullRouteCoords)
+      setLine('survey-segment-source', surveySegmentCoords)
+      map.getSource<maplibregl.GeoJSONSource>('selected-band-source')?.setData(band.data)
+      map.setPaintProperty('selected-band-line', 'line-color',
+        targetBand === 'LEFT_EDGE' ? '#0284C7' : targetBand === 'RIGHT_EDGE' ? '#E5484D' : '#C9A227')
+      const validSegmentCoords = surveySegmentCoords
       markersRef.current.forEach((m) => m.remove())
       markersRef.current = []
 
@@ -172,24 +196,26 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
           .addTo(map)
         markersRef.current.push(endMarker)
 
-        // Fit bounds
-        const bounds = new maplibregl.LngLatBounds()
-        validSegmentCoords.forEach((c) => bounds.extend(c))
-        map.fitBounds(bounds, { padding: {top:85,bottom:75,left:65,right:65}, speed: 1.2 })
       }
 
-      setTimeout(() => map.resize(), 100)
-    })
-
-    mapInstanceRef.current = map
-
-    return () => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove()
-        mapInstanceRef.current = null
-      }
+      const focus = validSegmentCoords.length >= 2 ? validSegmentCoords : fullRouteCoords
+      if (lastFocus.current === focus) return
+      const bounds = new maplibregl.LngLatBounds()
+      focus.forEach(point => bounds.extend(point))
+      const camera = map.cameraForBounds(bounds, {
+        padding: { top: 85, bottom: 75, left: 65, right: 65 },
+        maxZoom: 19,
+        bearing: map.getBearing(),
+      })
+      if (!camera) return
+      lastFocus.current = focus
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) map.jumpTo(camera)
+      else map.flyTo({ ...camera, duration: 1750 })
     }
-  }, [sKm, eKm, fullRouteCoords, surveySegmentCoords, currentProject, targetBand])
+    if (map.getSource('full-route-source')) update()
+    else map.once('load', update)
+    return () => { map.off('load', update) }
+  }, [hasGeometry, sKm, eKm, fullRouteCoords, surveySegmentCoords, currentProject, targetBand])
 
   return (
     <Card>
@@ -206,8 +232,8 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
         </div>
 
         {/* Map Canvas */}
-        {!currentProject?.hasAlignment || fullRouteCoords.length < 2 ? (
-          <div className="w-full h-80 rounded-xl overflow-hidden relative shadow-inner border border-[#E2E5E9] bg-slate-50 flex flex-col items-center justify-center p-6 text-center space-y-2.5">
+        {!hasGeometry ? (
+          <div className="w-full h-80 lg:h-[clamp(21rem,49vh,34rem)] rounded-xl overflow-hidden relative shadow-inner border border-[#E2E5E9] bg-slate-50 flex flex-col items-center justify-center p-6 text-center space-y-2.5">
             <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center text-amber-700">
               <Icon name="wrong_location" size={24} />
             </div>
@@ -219,7 +245,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
             </p>
           </div>
         ) : (
-          <div className="w-full h-80 rounded-xl overflow-hidden relative shadow-inner border border-[#E2E5E9]">
+          <div className="w-full h-80 lg:h-[clamp(21rem,49vh,34rem)] rounded-xl overflow-hidden relative shadow-inner border border-[#E2E5E9]">
             <div ref={mapContainerRef} className="w-full h-full" />
 
             {/* Overlay Badge - Chi tiết tuyến dự án */}

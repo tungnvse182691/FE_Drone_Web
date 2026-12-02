@@ -52,57 +52,58 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-[#151C27]/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-brand-border max-w-2xl w-full flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        <div className="bg-gradient-to-r from-[#C9A227] to-[#A88214] text-white p-5 flex items-center justify-between shadow-xs">
-          <div className="flex items-center gap-3.5">
+      <div role="dialog" aria-modal="true" aria-labelledby="personnel-detail-title" className="flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-brand-border bg-white shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-brand-border bg-[#FEE9D5] p-5 text-[#241D19]">
+          <div className="flex min-w-0 items-center gap-3.5">
             <div
-              className={`w-12 h-12 rounded-full font-bold flex items-center justify-center text-sm shadow-md text-white border-2 border-white/20 ${
+              className={`w-12 h-12 shrink-0 rounded-full font-bold flex items-center justify-center text-sm text-white ${
                 account.status === 'SUSPENDED'
                   ? 'bg-slate-600'
                   : account.role === RoleCode.SUPERVISOR
-                  ? 'bg-brand-gold'
+                  ? 'bg-[#A94109]'
                   : account.role === RoleCode.PROJECT_MANAGER
-                  ? 'bg-blue-600'
+                  ? 'bg-[#8C441D]'
                   : 'bg-emerald-600'
               }`}
             >
               {account.full_name.substring(0, 2).toUpperCase()}
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold leading-tight font-headline">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 id="personnel-detail-title" className="break-words text-base font-bold leading-tight font-headline">
                   {account.full_name}
                 </h3>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                     account.status === 'ACTIVE'
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                       : account.status === 'SUSPENDED'
-                      ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                      : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                      ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                      : 'bg-amber-50 text-amber-800 border border-amber-200'
                   }`}
                 >
                   {loading ? 'Đang tải' : account.status==='ACTIVE'?'Đang hoạt động':account.status==='SUSPENDED'?'Đã đình chỉ':account.status==='INVITED'?'Chờ kích hoạt':'Chưa có thông tin trạng thái'}
                 </span>
               </div>
-              <p className="text-xs text-amber-100 font-mono mt-0.5">
+              <p className="mt-0.5 text-xs text-[#645B55]">
                 {loading ? 'Đang đọc hồ sơ…' : detail ? account.role===RoleCode.DRONE_OPERATOR?'Phi công thiết bị bay':account.role_label : 'Chưa xác minh vai trò tài khoản'}
               </p>
             </div>
           </div>
           <button
             type="button"
+            aria-label="Đóng hồ sơ nhân sự"
             onClick={() => setSelectedUserDetail(null)}
-            className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-black/15 transition cursor-pointer"
+            className="shrink-0 rounded-lg p-1.5 text-[#645B55] hover:bg-white/60 focus-visible:outline focus-visible:outline-[#A94109]"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto space-y-4 text-xs">
+        <div className="min-h-0 space-y-4 overflow-y-auto p-4 text-xs sm:p-6">
           {loading&&<p role="status" className="text-slate-500">Đang tải hồ sơ nhân sự…</p>}
           {current?.error&&<p role="alert" className="text-rose-700">{current.error}<button type="button" onClick={()=>setReload(n=>n+1)} className="ml-2 underline">Thử lại</button></p>}
-          {detail&&<>
+          {detail&&<div className={`grid min-w-0 items-start gap-4 ${assignmentsAllowed ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}`}>
           {assignmentsAllowed&&<div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
             <h4 className="font-bold text-slate-900 text-xs flex items-center gap-2"><Briefcase className="w-4 h-4 text-brand-gold" /><span>Dự án được phân công</span></h4>
             {detail.assignmentError&&<p role="alert" className="text-rose-700">{detail.assignmentError}<button type="button" onClick={()=>setReload(n=>n+1)} className="ml-2 underline">Thử tải lại</button></p>}
@@ -117,15 +118,15 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
           </div>}
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
             <h4 className="font-bold text-slate-900 text-xs flex items-center gap-2"><Phone className="w-4 h-4 text-brand-gold" /><span>Thông tin liên hệ</span></h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="grid gap-3 text-xs">
               <div><span className="text-slate-500 text-[11px] block">Số điện thoại di động:</span><span className="font-bold text-slate-800 font-mono">{account.phone||'Chưa có thông tin'}</span></div>
               <div><span className="text-slate-500 text-[11px] block">Email:</span><span className="font-mono text-slate-800 break-words">{account.email||'Chưa có thông tin'}</span></div>
             </div>
           </div>
-          </>}
+          </div>}
         </div>
 
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-brand-border bg-[#FFFBF7] p-4">
           <span className="text-[11px] text-slate-500">
             Phân quyền thao tác do máy chủ kiểm tra
           </span>

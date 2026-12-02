@@ -1,3 +1,4 @@
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { confirmedGeometryDisplay } from '../../pages/(pm)/alignment/confirmedGeometryDisplay'
 import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
@@ -10,10 +11,13 @@ import type { SurveyMissionItem } from './surveyService'
 // Web mutations use the shared cookie/CSRF client, per BE b89a52f handoff.
 export interface SurveyScope { routeVersionId: string; segmentSetId: string; segmentIds: string[]; targetBand: 'SURFACE' | 'LEFT_EDGE' | 'RIGHT_EDGE' }
 export interface SurveyProject { projectId: string; projectCode: string; name: string; status: string }
+export interface SurveyOccurrence { id: string; plannedStartAt: string; plannedEndAt: string; status: string; surveyPlanId: string | null; version?: string | null }
 export interface SurveyRecord {
   id: string; projectId: string; status: string; version: string; scope?: SurveyScope[]
   plannedAt?: string; operatorId?: string; supplementTaskId?: string | null
   dueAt?: string | null; parentTaskId?: string | null; plannedEndAt?: string | null; planId?: string | null
+  warrantyId?: string | null; occurrenceCount?: number | null; firstPlannedAt?: string | null; lastPlannedAt?: string | null
+  occurrences?: SurveyOccurrence[] | null; occurrenceId?: string | null
   surveyType?: string; completion?: PlanCompletion | null
   recordKind: 'PLAN' | 'TASK'
 }
@@ -22,7 +26,7 @@ export const surveyTypeOf = (raw?: string | null): 'BASELINE' | 'PERIODIC' | 'AD
 export const surveyTypeLabel = (raw?: string | null) => { const t = surveyTypeOf(raw); return t ? {BASELINE:'Khảo sát cơ sở (Baseline)',PERIODIC:'Khảo sát định kỳ',AD_HOC:'Khảo sát đột xuất'}[t] : 'Chưa xác định (BE trả UNKNOWN)' }
 export interface SurveyPresentation {
   operatorName?: string
-  scopes: {routeName: string; band: string; ranges: string; historical: boolean}[]
+  scopes: {routeName: string; routeDisplayName?: string; band: string; ranges: string; historical: boolean}[]
 }
 export const surveyStatusLabel = (status: string) => ({PLANNED:'Đã lập kế hoạch',IN_PROGRESS:'Đang thực hiện',NEW_ASSIGNED:'Đã giao nhiệm vụ',REASSIGNED:'Đã giao lại',ACCEPTED:'Đã tiếp nhận',SUBMITTED:'Đã nộp kết quả',SUPPLEMENT_REQUIRED:'Chờ bổ sung',COMPLETED:'Hoàn thành',REJECTED:'Đã từ chối',CANCELLED:'Đã hủy',POSTPONED:'Đã hoãn'}[status] || 'Trạng thái chưa được hỗ trợ')
 export const surveyPlannedAtLabel = (value: string) => new Intl.DateTimeFormat('vi-VN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(value))
@@ -34,6 +38,10 @@ function session() {
     if (!now.isAuthenticated || now.authEpoch !== epoch || now.user?.id !== actor) throw new Error('Phiên khảo sát đã thay đổi; bỏ kết quả cũ.')
   }
 }
+
+const projectReads = new Map<string, Promise<SurveyProject[]>>()
+const projectReadCache = new Map<string, { rows: SurveyProject[]; expiresAt: number }>()
+
 export function scopeForStations(route: ProjectRouteConfig, startKm: string, endKm: string, targetBand: string): SurveyScope {
   if (!route.serverSet || route.serverSet.status !== 'PUBLISHED' || route.serverSet.routeVersionId !== route.routeVersionId || !route.routeVersionId || !['SURFACE','LEFT_EDGE','RIGHT_EDGE'].includes(targetBand)) throw new Error('Chọn route, segment set PUBLISHED và dải khảo sát từ máy chủ.')
   if (!startKm.trim() || !endKm.trim()) throw new Error('Chọn lý trình đầu/cuối đúng ranh giới segment server.')
@@ -67,9 +75,25 @@ export const surveyPlanningService = {
     return all
   },
   async projects(signal?: AbortSignal) {
-    const rows = await this.page<SurveyProject>('/projects', signal)
-    if (rows.some(p => !p.projectId || !p.projectCode || !p.name) || new Set(rows.map(p => p.projectId)).size !== rows.length) throw new Error('Danh sách dự án sai ID/contract.')
-    return rows
+    if (signal) {
+      const rows = await this.page<SurveyProject>('/projects', signal)
+      if (rows.some(p => !p.projectId || !p.projectCode || !p.name) || new Set(rows.map(p => p.projectId)).size !== rows.length) throw new Error('Danh sách dự án sai ID/contract.')
+      return rows
+    }
+    const state = useAuthStore.getState()
+    const key = `${state.authEpoch}:${state.user?.id || ''}:${state.user?.role || ''}`
+    const held = projectReads.get(key)
+    if (held) return held
+    const cached = projectReadCache.get(key)
+    if (cached && cached.expiresAt > Date.now()) return cached.rows
+    const request = (async () => {
+      const rows = await this.page<SurveyProject>('/projects')
+      if (rows.some(p => !p.projectId || !p.projectCode || !p.name) || new Set(rows.map(p => p.projectId)).size !== rows.length) throw new Error('Danh sách dự án sai ID/contract.')
+      projectReadCache.set(key, { rows, expiresAt: Date.now() + 30_000 })
+      return rows
+    })().finally(() => { if (projectReads.get(key) === request) projectReads.delete(key) })
+    projectReads.set(key, request)
+    return request
   },
   /** onSkip: tuyến có hình học chưa COMPLETE (vd LEGACY_INCOMPLETE) không dùng được để lập khảo sát; bỏ qua và báo, không làm hỏng cả danh sách. */
   async routes(project: SurveyProject, onSkip?: (message: string) => void): Promise<ProjectRouteConfig[]> {
@@ -117,8 +141,8 @@ export const surveyPlanningService = {
     if (rows.some(r => !r.id || r.projectId !== projectId || !r.status || !r.version || kind === 'PLAN' && !Number.isFinite(Date.parse(r.plannedAt || '')) || kind === 'TASK' && !r.operatorId) || new Set(rows.map(r => r.id)).size !== rows.length) throw new Error('Danh sách khảo sát sai ID/project/status/version.')
     return rows.map(r => ({...r,recordKind:kind}))
   },
-  async detail(projectId: string, id: string, kind: SurveyRecord['recordKind']): Promise<SurveyRecord> {
-    const current = session(), {data,headers} = await apiClient.get(`/survey-${kind === 'PLAN' ? 'plans' : 'tasks'}/${id}`)
+  async detail(projectId: string, id: string, kind: SurveyRecord['recordKind'], signal?: AbortSignal): Promise<SurveyRecord> {
+    const current = session(), {data,headers} = await apiClient.get(`/survey-${kind === 'PLAN' ? 'plans' : 'tasks'}/${id}`, {signal})
     current()
     if (data?.id !== id || data.projectId !== projectId || !data.status || !data.version || headers.etag !== `"${data.version}"`) throw new Error('Chi tiết khảo sát sai reference/version/ETag.')
     validateScope(data.scope)
@@ -144,7 +168,7 @@ export const surveyPlanningService = {
       const ranges:{start:number;end:number}[]=[]
       for(const s of selected){const last=ranges.at(-1);if(last&&last.end===s.startStationMeters)last.end=s.endStationMeters;else ranges.push({start:s.startStationMeters,end:s.endStationMeters})}
       const km=(meters:number)=>(meters/1000).toLocaleString('vi-VN',{minimumFractionDigits:5,maximumFractionDigits:5})
-      scopes.push({routeName:road.name?`${road.code} — ${road.name}`:road.code,band:{SURFACE:'Mặt đường',LEFT_EDGE:'Mép trái',RIGHT_EDGE:'Mép phải'}[scope.targetBand],ranges:ranges.map(r=>`Km ${km(r.start)} → Km ${km(r.end)}`).join('; '),historical:p.segmentSet.status==='SUPERSEDED'||p.route.isCurrent===false})
+      scopes.push({routeDisplayName:road.name,routeName:road.name?`${road.code} — ${road.name}`:road.code,band:{SURFACE:'Mặt đường',LEFT_EDGE:'Mép trái',RIGHT_EDGE:'Mép phải'}[scope.targetBand],ranges:ranges.map(r=>`Km ${km(r.start)} → Km ${km(r.end)}`).join('; '),historical:p.segmentSet.status==='SUPERSEDED'||p.route.isCurrent===false})
     }
     let operatorName: string | undefined
     if(record.recordKind==='TASK'){
@@ -156,9 +180,8 @@ export const surveyPlanningService = {
     return {scopes,operatorName}
   },
   async missions(projects: SurveyProject[], signal?: AbortSignal): Promise<SurveyMissionItem[]> {
-    const current=session(), describeCache=new Map<string, Promise<any>>()
-    const rows: SurveyMissionItem[] = []
-    for (const project of projects) {
+    const current = session()
+    const projectRows = await mapConcurrent(projects, 3, async project => {
       const [plans,tasks] = await Promise.all([this.records(project.projectId,'PLAN',signal),this.records(project.projectId,'TASK',signal)])
             const built: SurveyMissionItem[] = []
       // BE bản mới: list đã có summary (operatorDisplayName, scopeSummary[], datasetCount, plannedEndAt) → KHÔNG gọi detail từng bản ghi (hết N+1).
@@ -179,13 +202,14 @@ export const surveyPlanningService = {
         built.push({ id: record.id, code: record.id, short_code: shortCode(record.recordKind, record.id), title: record.recordKind === 'PLAN' ? 'Kế hoạch khảo sát' : parentOf.has(record.id) ? 'Nhiệm vụ khảo sát bổ sung' : 'Nhiệm vụ khảo sát', serverRecordKind: record.recordKind,
           plan_id: record.recordKind === 'TASK' ? record.planId ?? null : null, supplement_task_id: record.supplementTaskId ?? null, parent_task_id: parentOf.get(record.id) ?? null,
           due_label: record.recordKind === 'TASK' ? when(record.dueAt) : '',
-          survey_type: surveyTypeOf(record.surveyType), survey_type_label: surveyTypeLabel(record.surveyType), project_id: project.projectId, project_name: `${project.projectCode} · ${project.name}`,
+          survey_type: surveyTypeOf(record.surveyType), survey_type_label: surveyTypeLabel(record.surveyType), project_id: project.projectId, projectDisplayName: project.name, project_name: `${project.projectCode} · ${project.name}`,
+          plannedStartAt: record.plannedAt, plannedEndAt: record.plannedEndAt,
           start_km: '', end_km: '', flight_date: record.plannedAt ? `${surveyPlannedAtLabel(record.plannedAt)}${record.plannedEndAt ? ` → ${surveyPlannedAtLabel(record.plannedEndAt)}` : ''}` : '', pilot_name: record.recordKind === 'TASK' ? (record.operatorDisplayName || 'Chưa có tên người được giao') : [...(operatorsOfPlan.get(record.id) || [])].join(', '), drone_model: '', scope_summary: scopeText, read_error: '',
           total_photos: Number.NaN, gsd_resolution: '', ai_defects_count: Number.NaN, ai_pending_count: Number.NaN, coverage_percent: Number.NaN, serverStatus: record.status, status_label: surveyStatusLabel(record.status) } as SurveyMissionItem)
       }
-      rows.push(...built)
-    }
-    return rows
+      return built
+    }, signal)
+    return projectRows.flat()
   },
 
 }

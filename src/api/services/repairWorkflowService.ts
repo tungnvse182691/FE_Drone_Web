@@ -1,3 +1,4 @@
+import { requireAvailableFormalScope } from './formalRepairScope'
 import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
 import { workflowCollection } from './workflowCollection'
@@ -22,11 +23,16 @@ export interface RepairEligibility {
 }
 export interface RoadCoverage {
   projectId: string; version: string
-  scopes: Array<{obligationId: string; roadSectionId: string; from: number; to: number; offsetFrom: number; offsetTo: number}>
+  scopes: Array<{obligationId: string; roadSectionId: string; locationVersion?: string; from: number; to: number; offsetFrom: number; offsetTo: number}>
   sources: Array<{kind: string; id: string; from?: string; to?: string; provenance?: string}>
   history: Array<{id: string; applicableFromUtc: string; applicableToUtc: string; confirmedAtUtc: string; reason?: string; provenance?: string}>
 }
 export interface RepairResponsibility { obligationId: string; originProjectId: string; currentProjectId: string; acceptanceActionId?: string; packageId?: string | null; currentRepairItemId?: string | null }
+export interface DefectRepairProfile {
+  packageId: string
+  items: Pick<RepairItem, 'id' | 'mode' | 'state'>[]
+  allMandatoryResolved?: boolean
+}
 interface Creation {
   uncertain?:boolean
   input: RepairDraft; createKey: string; proposeKey: string
@@ -72,7 +78,7 @@ export const repairWorkflowService = {
     return r.data
   },
   async defects(p: string, signal?: AbortSignal) {
-    const s = identity(), rows: Array<{id: string; projectId: string; defectTypeCode?: string; status?: string; roadSectionVersionId?: string; version: string}> = []
+    const s = identity(), rows: Array<{id: string; projectId: string; defectTypeCode?: string; status?: string; severity?: string | null; roadSectionVersionId?: string; version: string}> = []
     let cursor: string | undefined
     const seen = new Set<string>()
     do {
@@ -85,16 +91,32 @@ export const repairWorkflowService = {
     } while (cursor)
     return rows
   },
+  async defectProfiles(p: string, signal?: AbortSignal): Promise<Map<string, DefectRepairProfile[]>> {
+    const profiles = new Map<string, DefectRepairProfile[]>()
+    for (const pkg of await this.packages(p, signal)) {
+      const items = await this.items(p, pkg.id, signal)
+      if (!pkg.defectId || typeof pkg.allMandatoryResolved !== 'boolean' || items.some(item => item.defectId !== pkg.defectId)) {
+        throw new Error('Hồ sơ sửa chữa thiếu thông tin hoặc không khớp khiếm khuyết.')
+      }
+      const key = pkg.defectId.toLowerCase()
+      const current = profiles.get(key) || []
+      current.push({ packageId: pkg.id, items, allMandatoryResolved: pkg.allMandatoryResolved })
+      profiles.set(key, current)
+    }
+    return profiles
+  },
   pendingCreation(p: string): Creation | null {
     identity(); const raw = sessionStorage.getItem(key(`create:${p}`))
     return raw ? JSON.parse(raw) as Creation : null
   },
-  async createAndPropose(p: string, input: RepairDraft) {
+  async createAndPropose(p: string, input: RepairDraft, preflightSignal?: AbortSignal) {
     const s = identity(), k = key(`create:${p}`)
     if (useAuthStore.getState().user?.role !== 'PROJECT_MANAGER') throw new Error('Chỉ PM được tạo gói và đề xuất hạng mục.')
     if (busy.has(k)) throw new Error('Đang đối chiếu gói sửa chữa.')
     busy.add(k)
     let held:Creation|null=null
+    let freshPackage = false
+    let dispatched = false
     try {
       held = this.pendingCreation(p)
       if (held && JSON.stringify(held.input) !== JSON.stringify(input)) throw new Error('Giữ nguyên dữ liệu gói đang chờ; không tạo key/body khác.')
@@ -105,12 +127,24 @@ export const repairWorkflowService = {
         if (r.data?.id !== input.defectId || r.data.projectId !== p || r.data.roadSectionVersionId !== input.routeVersionId || !r.data.version || r.headers?.etag !== `"${r.data.version}"`) throw new Error('Defect/tuyến/ETag không còn khớp. Đọc lại nguồn.')
         const {reason, physicalRoadId, routeVersionId, segmentSetId, fromMeters, toMeters, offsetFromMeters, offsetToMeters} = input
         const body = {defectId: input.defectId, defectVersion: r.data.version, obligations: [{kind: 'FORMAL_REPAIR', mandatory: true, scope: {physicalRoadId, routeVersionId, segmentSetId:segmentSetId || null, fromMeters, toMeters, offsetFromMeters, offsetToMeters}, reason}], reason}
+        await requireAvailableFormalScope(p, input.defectId, body.obligations[0].scope, preflightSignal)
+        preflightSignal?.throwIfAborted(); active(s)
         held = {input, createBody: body, version: r.data.version, createKey: crypto.randomUUID(), proposeKey: crypto.randomUUID()}
+        freshPackage = true
         sessionStorage.setItem(k, JSON.stringify(held))
       }
       if (!held.packageReceived) {
-        const {data} = await apiClient.post(`/projects/${p}/repair-packages`, held.createBody, {headers: {'Idempotency-Key': held.createKey, 'If-Match': `"${held.version}"`}}); active(s)
-        held.packageReceived = true; held.receipt = data; sessionStorage.setItem(k, JSON.stringify(held))
+        const {data} = await apiClient.post(`/projects/${p}/repair-packages`, held.createBody, {
+          headers: {'Idempotency-Key': held.createKey, 'If-Match': `"${held.version}"`},
+          transformRequest: [(body: unknown) => {
+            active(s)
+            if (freshPackage) preflightSignal?.throwIfAborted()
+            const serialized = JSON.stringify(body)
+            dispatched = true
+            return serialized
+          }],
+        })
+        held.packageReceived = true; held.receipt = data; sessionStorage.setItem(k, JSON.stringify(held)); active(s)
       }
       const receipt = held.receipt
       if (!receipt?.id || receipt.projectId !== p || receipt.defectId !== input.defectId || !receipt.version || receipt.unresolvedMandatoryObligationIds?.length !== 1) throw new Error('Đã nhận receipt tạo gói nhưng thiếu nguồn nghĩa vụ/version; giữ receipt, không POST tạo lại.')
@@ -130,7 +164,8 @@ export const repairWorkflowService = {
       sessionStorage.removeItem(k)
       return receipt.id
     } catch(error:any) {
-      if(held && !held.packageReceived && !held.receipt){const status=error.response?.status;if(!status || status>=500 || status===408){held.uncertain=true;sessionStorage.setItem(k,JSON.stringify(held))}else if(!held.uncertain && status>=400 && status<500)sessionStorage.removeItem(k)}
+      if (freshPackage && !dispatched && preflightSignal?.aborted) sessionStorage.removeItem(k)
+      else if(held && !held.packageReceived && !held.receipt){const status=error.response?.status;if(!status || status>=500 || status===408 || status===429){held.uncertain=true;sessionStorage.setItem(k,JSON.stringify(held))}else if(!held.uncertain && status>=400 && status<500)sessionStorage.removeItem(k)}
       throw error
     } finally { busy.delete(k) }
   },

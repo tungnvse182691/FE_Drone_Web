@@ -1,0 +1,6694 @@
+{
+  "sourceSha256": {
+    "r20-navigation.jsonl": "3c6429c7bb81eafebc4ef4bbf5b86b6e0e5786faf73afb6a2e38751b015df007",
+    "r20-navigation-resumed.jsonl": "eb7d8ea143263b53c767cea999dbce4bffd61ab9ff65330315b0601b19c8a740",
+    "r20-navigation-retry.jsonl": "49035b86f3f0c2adbb8cd3e0305f9829929ae9b50b393ac9008396cc13578f29"
+  },
+  "rawRows": 246,
+  "pairedSamples": 76,
+  "excluded": [
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 2,
+      "role": "pm",
+      "route": "dashboard",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 3,
+      "role": "pm",
+      "route": "projects",
+      "build": "baseline",
+      "pass": 1,
+      "reasons": [
+        "tool_error",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 4,
+      "role": "pm",
+      "route": "projects",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 6,
+      "role": "pm",
+      "route": "project-detail",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 8,
+      "role": "pm",
+      "route": "alignment",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 10,
+      "role": "pm",
+      "route": "surveys",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 12,
+      "role": "pm",
+      "route": "fast-track",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 14,
+      "role": "pm",
+      "route": "field-tasks",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 15,
+      "role": "pm",
+      "route": "proposals",
+      "build": "baseline",
+      "pass": 1,
+      "reasons": [
+        "alert"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 16,
+      "role": "pm",
+      "route": "proposals",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "alert"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 18,
+      "role": "pm",
+      "route": "acceptance",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 19,
+      "role": "pm",
+      "route": "offline",
+      "build": "baseline",
+      "pass": 1,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 20,
+      "role": "pm",
+      "route": "offline",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 22,
+      "role": "pm",
+      "route": "research-validation",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 24,
+      "role": "pm",
+      "route": "rpt-09",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 26,
+      "role": "pm",
+      "route": "audit-trail",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 28,
+      "role": "pm",
+      "route": "personnel",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 30,
+      "role": "pm",
+      "route": "profile",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 32,
+      "role": "pm",
+      "route": "notifications",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 33,
+      "role": "pm",
+      "route": "surveys/create",
+      "build": "baseline",
+      "pass": 1,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 34,
+      "role": "pm",
+      "route": "surveys/create",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 36,
+      "role": "pm",
+      "route": "ai-inbox",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 38,
+      "role": "pm",
+      "route": "repair-batches/assign",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 40,
+      "role": "pm",
+      "route": "reports",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 42,
+      "role": "pm",
+      "route": "retention",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "alert"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 43,
+      "role": "pm",
+      "route": "dashboard",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 45,
+      "role": "pm",
+      "route": "projects",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 46,
+      "role": "pm",
+      "route": "projects",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 47,
+      "role": "pm",
+      "route": "project-detail",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 48,
+      "role": "pm",
+      "route": "project-detail",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "alert"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 49,
+      "role": "pm",
+      "route": "alignment",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 51,
+      "role": "pm",
+      "route": "surveys",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 53,
+      "role": "pm",
+      "route": "fast-track",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 55,
+      "role": "pm",
+      "route": "field-tasks",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 57,
+      "role": "pm",
+      "route": "proposals",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "alert"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 58,
+      "role": "pm",
+      "route": "proposals",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 59,
+      "role": "pm",
+      "route": "acceptance",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 60,
+      "role": "pm",
+      "route": "acceptance",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 61,
+      "role": "pm",
+      "route": "offline",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 62,
+      "role": "pm",
+      "route": "offline",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 63,
+      "role": "pm",
+      "route": "research-validation",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 64,
+      "role": "pm",
+      "route": "research-validation",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 65,
+      "role": "pm",
+      "route": "rpt-09",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 66,
+      "role": "pm",
+      "route": "rpt-09",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 67,
+      "role": "pm",
+      "route": "audit-trail",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 68,
+      "role": "pm",
+      "route": "audit-trail",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 69,
+      "role": "pm",
+      "route": "personnel",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 70,
+      "role": "pm",
+      "route": "personnel",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 71,
+      "role": "pm",
+      "route": "profile",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 72,
+      "role": "pm",
+      "route": "profile",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 73,
+      "role": "pm",
+      "route": "notifications",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 74,
+      "role": "pm",
+      "route": "notifications",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 75,
+      "role": "pm",
+      "route": "surveys/create",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 76,
+      "role": "pm",
+      "route": "surveys/create",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 77,
+      "role": "pm",
+      "route": "ai-inbox",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 78,
+      "role": "pm",
+      "route": "ai-inbox",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 79,
+      "role": "pm",
+      "route": "repair-batches/assign",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 80,
+      "role": "pm",
+      "route": "repair-batches/assign",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 81,
+      "role": "pm",
+      "route": "reports",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 82,
+      "role": "pm",
+      "route": "reports",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 83,
+      "role": "pm",
+      "route": "retention",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "older current preview 4212; target is 4214",
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation.jsonl",
+      "line": 84,
+      "role": "pm",
+      "route": "retention",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "tool_error",
+        "pending or unmeasured GET",
+        "missing timing/count"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 3,
+      "role": "sup",
+      "route": "projects",
+      "build": "baseline",
+      "pass": 1,
+      "reasons": [
+        "HTTP error; partial source"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 4,
+      "role": "sup",
+      "route": "projects",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "HTTP error; partial source"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 11,
+      "role": "sup",
+      "route": "fast-track",
+      "build": "baseline",
+      "pass": 1,
+      "reasons": [
+        "alert"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 12,
+      "role": "sup",
+      "route": "fast-track",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "alert"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 15,
+      "role": "sup",
+      "route": "proposals",
+      "build": "baseline",
+      "pass": 1,
+      "reasons": [
+        "45s/navigation timeout",
+        "pending or unmeasured GET"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 16,
+      "role": "sup",
+      "route": "proposals",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "45s/navigation timeout",
+        "pending or unmeasured GET"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 19,
+      "role": "sup",
+      "route": "offline",
+      "build": "baseline",
+      "pass": 1,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 20,
+      "role": "sup",
+      "route": "offline",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 41,
+      "role": "sup",
+      "route": "projects",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "HTTP error; partial source"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 42,
+      "role": "sup",
+      "route": "projects",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "HTTP error; partial source"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 49,
+      "role": "sup",
+      "route": "fast-track",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "alert"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 50,
+      "role": "sup",
+      "route": "fast-track",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "alert",
+        "45s/navigation timeout",
+        "pending or unmeasured GET"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 53,
+      "role": "sup",
+      "route": "proposals",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "45s/navigation timeout",
+        "pending or unmeasured GET"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 54,
+      "role": "sup",
+      "route": "proposals",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "45s/navigation timeout",
+        "pending or unmeasured GET"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 55,
+      "role": "sup",
+      "route": "acceptance",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "unverified count divergence 50 vs 130; no DOM list-success evidence"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 57,
+      "role": "sup",
+      "route": "offline",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 58,
+      "role": "sup",
+      "route": "offline",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 85,
+      "role": "pm",
+      "route": "proposals",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "alert"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 87,
+      "role": "pm",
+      "route": "offline",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 94,
+      "role": "pm",
+      "route": "surveys/create",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 111,
+      "role": "pm",
+      "route": "offline",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 112,
+      "role": "pm",
+      "route": "offline",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 125,
+      "role": "pm",
+      "route": "surveys/create",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation-resumed.jsonl",
+      "line": 126,
+      "role": "pm",
+      "route": "surveys/create",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation-retry.jsonl",
+      "line": 3,
+      "role": "sup",
+      "route": "proposals",
+      "build": "baseline",
+      "pass": 1,
+      "reasons": [
+        "45s/navigation timeout",
+        "pending or unmeasured GET"
+      ]
+    },
+    {
+      "source": "r20-navigation-retry.jsonl",
+      "line": 4,
+      "role": "sup",
+      "route": "proposals",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "alert",
+        "failed GET"
+      ]
+    },
+    {
+      "source": "r20-navigation-retry.jsonl",
+      "line": 10,
+      "role": "sup",
+      "route": "proposals",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "45s/navigation timeout",
+        "pending or unmeasured GET"
+      ]
+    },
+    {
+      "source": "r20-navigation-retry.jsonl",
+      "line": 17,
+      "role": "pm",
+      "route": "surveys/create",
+      "build": "baseline",
+      "pass": 1,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation-retry.jsonl",
+      "line": 18,
+      "role": "pm",
+      "route": "surveys/create",
+      "build": "current",
+      "pass": 1,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation-retry.jsonl",
+      "line": 22,
+      "role": "pm",
+      "route": "surveys/create",
+      "build": "current",
+      "pass": 2,
+      "reasons": [
+        "heading_absent"
+      ]
+    },
+    {
+      "source": "r20-navigation-retry.jsonl",
+      "line": 23,
+      "role": "pm",
+      "route": "surveys/create",
+      "build": "baseline",
+      "pass": 2,
+      "reasons": [
+        "heading_absent"
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "role": "pm",
+      "route": "acceptance",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 31061.5,
+          "min": 30478,
+          "max": 31645
+        },
+        "api": {
+          "median": 66.0,
+          "min": 66,
+          "max": 66
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 1204810.0,
+          "min": 1204810,
+          "max": 1204810
+        },
+        "scriptBytes": {
+          "median": 15542.0,
+          "min": 8958,
+          "max": 22126
+        },
+        "apiTtfbMs": {
+          "median": 948.0,
+          "min": 933,
+          "max": 963
+        },
+        "apiBeforeSendMs": {
+          "median": 347.0,
+          "min": 202,
+          "max": 492
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.034792877652517554,
+          "min": 0.034792877652517554,
+          "max": 0.034792877652517554
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 32293367.0,
+          "min": 29403294,
+          "max": 35183440
+        },
+        "firstHeadingMs": {
+          "median": 1293.8499999996275,
+          "min": 1262.699999999255,
+          "max": 1325
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 18272.5,
+          "min": 18194,
+          "max": 18351
+        },
+        "api": {
+          "median": 66.0,
+          "min": 66,
+          "max": 66
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 1204810.0,
+          "min": 1204810,
+          "max": 1204810
+        },
+        "scriptBytes": {
+          "median": 5823.5,
+          "min": 2700,
+          "max": 8947
+        },
+        "apiTtfbMs": {
+          "median": 962.0,
+          "min": 957,
+          "max": 967
+        },
+        "apiBeforeSendMs": {
+          "median": 332.0,
+          "min": 320,
+          "max": 344
+        },
+        "navigationTtfbMs": {
+          "median": 3.0,
+          "min": 1,
+          "max": 5
+        },
+        "cls": {
+          "median": 0.042769413865642786,
+          "min": 0.03987129117235725,
+          "max": 0.045667536558928315
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 33402683.5,
+          "min": 32579035,
+          "max": 34226332
+        },
+        "firstHeadingMs": {
+          "median": 1260.1500000003725,
+          "min": 1186.6000000014901,
+          "max": 1333.699999999255
+        }
+      },
+      "changePct": -41.2,
+      "observation": "faster"
+    },
+    {
+      "role": "pm",
+      "route": "ai-inbox",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 10860.5,
+          "min": 10560,
+          "max": 11161
+        },
+        "api": {
+          "median": 34.0,
+          "min": 34,
+          "max": 34
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 65150.5,
+          "min": 65150,
+          "max": 65151
+        },
+        "scriptBytes": {
+          "median": 74024.5,
+          "min": 73147,
+          "max": 74902
+        },
+        "apiTtfbMs": {
+          "median": 950.5,
+          "min": 933,
+          "max": 968
+        },
+        "apiBeforeSendMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "navigationTtfbMs": {
+          "median": 3.0,
+          "min": 2,
+          "max": 4
+        },
+        "cls": {
+          "median": 0.0006117668779789176,
+          "min": 0.0006117668779789176,
+          "max": 0.0006117668779789176
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 37458289.0,
+          "min": 31958529,
+          "max": 42958049
+        },
+        "firstHeadingMs": {
+          "median": 1161.75,
+          "min": 1156.199999999255,
+          "max": 1167.300000000745
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 15738.0,
+          "min": 9553,
+          "max": 21923
+        },
+        "api": {
+          "median": 33.0,
+          "min": 33,
+          "max": 33
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 63514.5,
+          "min": 62961,
+          "max": 64068
+        },
+        "scriptBytes": {
+          "median": 39353.5,
+          "min": 5100,
+          "max": 73607
+        },
+        "apiTtfbMs": {
+          "median": 884.0,
+          "min": 871,
+          "max": 897
+        },
+        "apiBeforeSendMs": {
+          "median": 4.0,
+          "min": 2,
+          "max": 6
+        },
+        "navigationTtfbMs": {
+          "median": 3.5,
+          "min": 2,
+          "max": 5
+        },
+        "cls": {
+          "median": 0.0002746963265501423,
+          "min": 8.432176378038194e-06,
+          "max": 0.0005409604767222464
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 28696126.0,
+          "min": 26692711,
+          "max": 30699541
+        },
+        "firstHeadingMs": {
+          "median": 1145.800000000745,
+          "min": 1131.800000000745,
+          "max": 1159.800000000745
+        }
+      },
+      "changePct": 44.9,
+      "observation": "slower"
+    },
+    {
+      "role": "pm",
+      "route": "alignment",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 15865.5,
+          "min": 15353,
+          "max": 16378
+        },
+        "api": {
+          "median": 35.0,
+          "min": 35,
+          "max": 35
+        },
+        "duplicateApi": {
+          "median": 21.0,
+          "min": 21,
+          "max": 21
+        },
+        "apiBytes": {
+          "median": 489272.5,
+          "min": 489272,
+          "max": 489273
+        },
+        "scriptBytes": {
+          "median": 400370.5,
+          "min": 400028,
+          "max": 400713
+        },
+        "apiTtfbMs": {
+          "median": 870.0,
+          "min": 860,
+          "max": 880
+        },
+        "apiBeforeSendMs": {
+          "median": 3.0,
+          "min": 3,
+          "max": 3
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.6572667555691283,
+          "min": 0.6450101875218834,
+          "max": 0.6695233236163731
+        },
+        "longTaskCount": {
+          "median": 0.5,
+          "min": 0,
+          "max": 1
+        },
+        "longTaskTotalMs": {
+          "median": 74.5,
+          "min": 0,
+          "max": 149
+        },
+        "heapBytes": {
+          "median": 33670314.5,
+          "min": 27794366,
+          "max": 39546263
+        },
+        "firstHeadingMs": {
+          "median": 1151.25,
+          "min": 1142.4000000003725,
+          "max": 1160.0999999996275
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 14717.5,
+          "min": 14129,
+          "max": 15306
+        },
+        "api": {
+          "median": 30.0,
+          "min": 30,
+          "max": 30
+        },
+        "duplicateApi": {
+          "median": 16.0,
+          "min": 16,
+          "max": 16
+        },
+        "apiBytes": {
+          "median": 463711.5,
+          "min": 463696,
+          "max": 463727
+        },
+        "scriptBytes": {
+          "median": 202683.5,
+          "min": 4500,
+          "max": 400867
+        },
+        "apiTtfbMs": {
+          "median": 895.0,
+          "min": 877,
+          "max": 913
+        },
+        "apiBeforeSendMs": {
+          "median": 5.0,
+          "min": 3,
+          "max": 7
+        },
+        "navigationTtfbMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "cls": {
+          "median": 1.2013621803978343,
+          "min": 1.1298087051258165,
+          "max": 1.272915655669852
+        },
+        "longTaskCount": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "longTaskTotalMs": {
+          "median": 90.0,
+          "min": 52,
+          "max": 128
+        },
+        "heapBytes": {
+          "median": 36958086.5,
+          "min": 30608143,
+          "max": 43308030
+        },
+        "firstHeadingMs": {
+          "median": 1267.1499999985099,
+          "min": 1239.5,
+          "max": 1294.7999999970198
+        }
+      },
+      "changePct": -7.2,
+      "observation": "faster"
+    },
+    {
+      "role": "pm",
+      "route": "audit-trail",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 5129.0,
+          "min": 5004,
+          "max": 5254
+        },
+        "api": {
+          "median": 6.0,
+          "min": 6,
+          "max": 6
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 156819.5,
+          "min": 156819,
+          "max": 156820
+        },
+        "scriptBytes": {
+          "median": 14693.0,
+          "min": 13242,
+          "max": 16144
+        },
+        "apiTtfbMs": {
+          "median": 880.0,
+          "min": 861,
+          "max": 899
+        },
+        "apiBeforeSendMs": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "navigationTtfbMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.0007655666492603443,
+          "min": 0.0007655666492603443,
+          "max": 0.0007655666492603443
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 29673128.5,
+          "min": 26030693,
+          "max": 33315564
+        },
+        "firstHeadingMs": {
+          "median": 1169.2000000001863,
+          "min": 1080.4000000003725,
+          "max": 1258
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 6606.5,
+          "min": 5808,
+          "max": 7405
+        },
+        "api": {
+          "median": 6.0,
+          "min": 6,
+          "max": 6
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 156819.5,
+          "min": 156819,
+          "max": 156820
+        },
+        "scriptBytes": {
+          "median": 7990.0,
+          "min": 2700,
+          "max": 13280
+        },
+        "apiTtfbMs": {
+          "median": 972.5,
+          "min": 950,
+          "max": 995
+        },
+        "apiBeforeSendMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 5.0,
+          "min": 1,
+          "max": 9
+        },
+        "cls": {
+          "median": 0.0004993024990882402,
+          "min": 0.0002330383489161362,
+          "max": 0.0007655666492603443
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 28192246.0,
+          "min": 28108150,
+          "max": 28276342
+        },
+        "firstHeadingMs": {
+          "median": 1244.5,
+          "min": 1205.0999999977648,
+          "max": 1283.9000000022352
+        }
+      },
+      "changePct": 28.8,
+      "observation": "slower"
+    },
+    {
+      "role": "pm",
+      "route": "dashboard",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 12409.0,
+          "min": 11859,
+          "max": 12959
+        },
+        "api": {
+          "median": 62.0,
+          "min": 62,
+          "max": 62
+        },
+        "duplicateApi": {
+          "median": 5.0,
+          "min": 5,
+          "max": 5
+        },
+        "apiBytes": {
+          "median": 157760.5,
+          "min": 157744,
+          "max": 157777
+        },
+        "scriptBytes": {
+          "median": 135756.0,
+          "min": 50472,
+          "max": 221040
+        },
+        "apiTtfbMs": {
+          "median": 905.5,
+          "min": 898,
+          "max": 913
+        },
+        "apiBeforeSendMs": {
+          "median": 63.0,
+          "min": 6,
+          "max": 120
+        },
+        "navigationTtfbMs": {
+          "median": 6.0,
+          "min": 2,
+          "max": 10
+        },
+        "cls": {
+          "median": 0.15512796417675884,
+          "min": 0.15512796417675884,
+          "max": 0.15512796417675884
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 19471934.0,
+          "min": 9968207,
+          "max": 28975661
+        },
+        "firstHeadingMs": {
+          "median": 12417.200000000186,
+          "min": 11867.900000000373,
+          "max": 12966.5
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 22412.5,
+          "min": 19381,
+          "max": 25444
+        },
+        "api": {
+          "median": 61.0,
+          "min": 61,
+          "max": 61
+        },
+        "duplicateApi": {
+          "median": 4.0,
+          "min": 4,
+          "max": 4
+        },
+        "apiBytes": {
+          "median": 155984.0,
+          "min": 155586,
+          "max": 156382
+        },
+        "scriptBytes": {
+          "median": 5100.0,
+          "min": 5100,
+          "max": 5100
+        },
+        "apiTtfbMs": {
+          "median": 901.0,
+          "min": 887,
+          "max": 915
+        },
+        "apiBeforeSendMs": {
+          "median": 56.5,
+          "min": 49,
+          "max": 64
+        },
+        "navigationTtfbMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.012851196289062498,
+          "min": 0.012851196289062498,
+          "max": 0.012851196289062498
+        },
+        "longTaskCount": {
+          "median": 0.5,
+          "min": 0,
+          "max": 1
+        },
+        "longTaskTotalMs": {
+          "median": 25.5,
+          "min": 0,
+          "max": 51
+        },
+        "heapBytes": {
+          "median": 16752763.5,
+          "min": 5174843,
+          "max": 28330684
+        },
+        "firstHeadingMs": {
+          "median": 22421.150000000373,
+          "min": 19391.800000000745,
+          "max": 25450.5
+        }
+      },
+      "changePct": 80.6,
+      "observation": "slower"
+    },
+    {
+      "role": "pm",
+      "route": "fast-track",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 34330.0,
+          "min": 33573,
+          "max": 35087
+        },
+        "api": {
+          "median": 45.0,
+          "min": 45,
+          "max": 45
+        },
+        "duplicateApi": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "apiBytes": {
+          "median": 170552.5,
+          "min": 170552,
+          "max": 170553
+        },
+        "scriptBytes": {
+          "median": 69027.0,
+          "min": 69027,
+          "max": 69027
+        },
+        "apiTtfbMs": {
+          "median": 833.0,
+          "min": 799,
+          "max": 867
+        },
+        "apiBeforeSendMs": {
+          "median": 3.5,
+          "min": 2,
+          "max": 5
+        },
+        "navigationTtfbMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.028747502487873344,
+          "min": 0.028747502487873344,
+          "max": 0.028747502487873344
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 39067304.5,
+          "min": 36131007,
+          "max": 42003602
+        },
+        "firstHeadingMs": {
+          "median": 1217.1500000003725,
+          "min": 1106.0999999996275,
+          "max": 1328.2000000011176
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 35367.5,
+          "min": 34983,
+          "max": 35752
+        },
+        "api": {
+          "median": 45.0,
+          "min": 45,
+          "max": 45
+        },
+        "duplicateApi": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "apiBytes": {
+          "median": 170553.0,
+          "min": 170553,
+          "max": 170553
+        },
+        "scriptBytes": {
+          "median": 37976.0,
+          "min": 6900,
+          "max": 69052
+        },
+        "apiTtfbMs": {
+          "median": 903.0,
+          "min": 900,
+          "max": 906
+        },
+        "apiBeforeSendMs": {
+          "median": 4.0,
+          "min": 2,
+          "max": 6
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 1,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.037558061780262386,
+          "min": 0.037557881249321835,
+          "max": 0.037558242311202944
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 29380121.0,
+          "min": 27835206,
+          "max": 30925036
+        },
+        "firstHeadingMs": {
+          "median": 1226.75,
+          "min": 1218.699999999255,
+          "max": 1234.800000000745
+        }
+      },
+      "changePct": 3.0,
+      "observation": "slower"
+    },
+    {
+      "role": "pm",
+      "route": "field-tasks",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 6623.5,
+          "min": 6582,
+          "max": 6665
+        },
+        "api": {
+          "median": 21.0,
+          "min": 21,
+          "max": 21
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 86879.0,
+          "min": 86879,
+          "max": 86879
+        },
+        "scriptBytes": {
+          "median": 58076.0,
+          "min": 58076,
+          "max": 58076
+        },
+        "apiTtfbMs": {
+          "median": 858.0,
+          "min": 838,
+          "max": 878
+        },
+        "apiBeforeSendMs": {
+          "median": 25.5,
+          "min": 6,
+          "max": 45
+        },
+        "navigationTtfbMs": {
+          "median": 2.5,
+          "min": 1,
+          "max": 4
+        },
+        "cls": {
+          "median": 0.06302170802143868,
+          "min": 0.06290489578247072,
+          "max": 0.06313852026040664
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 43526045.0,
+          "min": 41865257,
+          "max": 45186833
+        },
+        "firstHeadingMs": {
+          "median": 1192.5000000009313,
+          "min": 1173.2000000011176,
+          "max": 1211.800000000745
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 6812.0,
+          "min": 6558,
+          "max": 7066
+        },
+        "api": {
+          "median": 21.0,
+          "min": 21,
+          "max": 21
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 86910.0,
+          "min": 86910,
+          "max": 86910
+        },
+        "scriptBytes": {
+          "median": 32646.5,
+          "min": 7500,
+          "max": 57793
+        },
+        "apiTtfbMs": {
+          "median": 917.0,
+          "min": 872,
+          "max": 962
+        },
+        "apiBeforeSendMs": {
+          "median": 14.0,
+          "min": 8,
+          "max": 20
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.08870431629424233,
+          "min": 0.08858332274480121,
+          "max": 0.08882530984368345
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 30231905.5,
+          "min": 29581884,
+          "max": 30881927
+        },
+        "firstHeadingMs": {
+          "median": 1340.8499999996275,
+          "min": 1253,
+          "max": 1428.699999999255
+        }
+      },
+      "changePct": 2.8,
+      "observation": "slower"
+    },
+    {
+      "role": "pm",
+      "route": "notifications",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 3519.5,
+          "min": 3034,
+          "max": 4005
+        },
+        "api": {
+          "median": 5.0,
+          "min": 5,
+          "max": 5
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 33824.0,
+          "min": 33823,
+          "max": 33825
+        },
+        "scriptBytes": {
+          "median": 13653.0,
+          "min": 13653,
+          "max": 13653
+        },
+        "apiTtfbMs": {
+          "median": 903.5,
+          "min": 886,
+          "max": 921
+        },
+        "apiBeforeSendMs": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 1,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.5565776995906124,
+          "min": 0.5565776995906124,
+          "max": 0.5565776995906124
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 31422727.5,
+          "min": 28969638,
+          "max": 33875817
+        },
+        "firstHeadingMs": {
+          "median": 1164.0499999998137,
+          "min": 1137.800000000745,
+          "max": 1190.2999999988824
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 3474.5,
+          "min": 2840,
+          "max": 4109
+        },
+        "api": {
+          "median": 4.0,
+          "min": 4,
+          "max": 4
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 32741.5,
+          "min": 32741,
+          "max": 32742
+        },
+        "scriptBytes": {
+          "median": 8631.0,
+          "min": 3300,
+          "max": 13962
+        },
+        "apiTtfbMs": {
+          "median": 975.0,
+          "min": 807,
+          "max": 1143
+        },
+        "apiBeforeSendMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 3.5,
+          "min": 2,
+          "max": 5
+        },
+        "cls": {
+          "median": 0.03454231091487555,
+          "min": 0.03306028864118788,
+          "max": 0.03602433318856322
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 30218732.0,
+          "min": 28526706,
+          "max": 31910758
+        },
+        "firstHeadingMs": {
+          "median": 1357.800000000745,
+          "min": 1215.1000000014901,
+          "max": 1500.5
+        }
+      },
+      "changePct": -1.3,
+      "observation": "faster"
+    },
+    {
+      "role": "pm",
+      "route": "offline",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 3224.0,
+          "min": 3191,
+          "max": 3257
+        },
+        "api": {
+          "median": 4.0,
+          "min": 4,
+          "max": 4
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 24406.0,
+          "min": 24406,
+          "max": 24406
+        },
+        "scriptBytes": {
+          "median": 5874.0,
+          "min": 1200,
+          "max": 10548
+        },
+        "apiTtfbMs": {
+          "median": 999.0,
+          "min": 984,
+          "max": 1014
+        },
+        "apiBeforeSendMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "navigationTtfbMs": {
+          "median": 4.0,
+          "min": 2,
+          "max": 6
+        },
+        "cls": {
+          "median": 0.00237632652565285,
+          "min": 0.00237632652565285,
+          "max": 0.00237632652565285
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 17874900.5,
+          "min": 12577936,
+          "max": 23171865
+        },
+        "firstHeadingMs": {
+          "median": 1411.550000000745,
+          "min": 1314,
+          "max": 1509.1000000014901
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 3584.0,
+          "min": 3577,
+          "max": 3591
+        },
+        "api": {
+          "median": 4.0,
+          "min": 4,
+          "max": 4
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 24406.0,
+          "min": 24406,
+          "max": 24406
+        },
+        "scriptBytes": {
+          "median": 5918.5,
+          "min": 1200,
+          "max": 10637
+        },
+        "apiTtfbMs": {
+          "median": 1148.0,
+          "min": 1124,
+          "max": 1172
+        },
+        "apiBeforeSendMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 3.5,
+          "min": 2,
+          "max": 5
+        },
+        "cls": {
+          "median": 0.00237632652565285,
+          "min": 0.00237632652565285,
+          "max": 0.00237632652565285
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 18796845.5,
+          "min": 13965630,
+          "max": 23628061
+        },
+        "firstHeadingMs": {
+          "median": 1473.7499999981374,
+          "min": 1455.0999999977648,
+          "max": 1492.3999999985099
+        }
+      },
+      "changePct": 11.2,
+      "observation": "slower"
+    },
+    {
+      "role": "pm",
+      "route": "personnel",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 3043.0,
+          "min": 2989,
+          "max": 3097
+        },
+        "api": {
+          "median": 9.0,
+          "min": 9,
+          "max": 9
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 34374.5,
+          "min": 34374,
+          "max": 34375
+        },
+        "scriptBytes": {
+          "median": 32199.0,
+          "min": 31584,
+          "max": 32814
+        },
+        "apiTtfbMs": {
+          "median": 868.0,
+          "min": 839,
+          "max": 897
+        },
+        "apiBeforeSendMs": {
+          "median": 3.5,
+          "min": 1,
+          "max": 6
+        },
+        "navigationTtfbMs": {
+          "median": 4.0,
+          "min": 2,
+          "max": 6
+        },
+        "cls": {
+          "median": 0.00997226173495069,
+          "min": 0.00997226173495069,
+          "max": 0.00997226173495069
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 31081869.5,
+          "min": 28462134,
+          "max": 33701605
+        },
+        "firstHeadingMs": {
+          "median": 1148.75,
+          "min": 1143.5,
+          "max": 1154
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 3204.0,
+          "min": 3073,
+          "max": 3335
+        },
+        "api": {
+          "median": 9.0,
+          "min": 9,
+          "max": 9
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 34374.0,
+          "min": 34373,
+          "max": 34375
+        },
+        "scriptBytes": {
+          "median": 17209.5,
+          "min": 2700,
+          "max": 31719
+        },
+        "apiTtfbMs": {
+          "median": 870.5,
+          "min": 864,
+          "max": 877
+        },
+        "apiBeforeSendMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 2.5,
+          "min": 1,
+          "max": 4
+        },
+        "cls": {
+          "median": 0.013056619691260067,
+          "min": 0.012790355541087962,
+          "max": 0.013322883841432171
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 29091000.5,
+          "min": 26893452,
+          "max": 31288549
+        },
+        "firstHeadingMs": {
+          "median": 1447.1500000003725,
+          "min": 1279.800000000745,
+          "max": 1614.5
+        }
+      },
+      "changePct": 5.3,
+      "observation": "slower"
+    },
+    {
+      "role": "pm",
+      "route": "profile",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 4884.0,
+          "min": 4588,
+          "max": 5180
+        },
+        "api": {
+          "median": 6.0,
+          "min": 6,
+          "max": 6
+        },
+        "duplicateApi": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "apiBytes": {
+          "median": 27118.5,
+          "min": 27118,
+          "max": 27119
+        },
+        "scriptBytes": {
+          "median": 4758.0,
+          "min": 4758,
+          "max": 4758
+        },
+        "apiTtfbMs": {
+          "median": 946.0,
+          "min": 919,
+          "max": 973
+        },
+        "apiBeforeSendMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 3.0,
+          "min": 2,
+          "max": 4
+        },
+        "cls": {
+          "median": 0.0015336646091790845,
+          "min": 0.0015336646091790845,
+          "max": 0.0015336646091790845
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 30711863.5,
+          "min": 27826662,
+          "max": 33597065
+        },
+        "firstHeadingMs": {
+          "median": 1191.699999999255,
+          "min": 1111.300000000745,
+          "max": 1272.0999999977648
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 3815.0,
+          "min": 3727,
+          "max": 3903
+        },
+        "api": {
+          "median": 5.0,
+          "min": 5,
+          "max": 5
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 26037.0,
+          "min": 26037,
+          "max": 26037
+        },
+        "scriptBytes": {
+          "median": 2755.5,
+          "min": 600,
+          "max": 4911
+        },
+        "apiTtfbMs": {
+          "median": 846.0,
+          "min": 842,
+          "max": 850
+        },
+        "apiBeforeSendMs": {
+          "median": 3.0,
+          "min": 1,
+          "max": 5
+        },
+        "navigationTtfbMs": {
+          "median": 3.5,
+          "min": 1,
+          "max": 6
+        },
+        "cls": {
+          "median": 0.0012674004590069806,
+          "min": 0.0010011363088348764,
+          "max": 0.0015336646091790845
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 31636312.5,
+          "min": 29504107,
+          "max": 33768518
+        },
+        "firstHeadingMs": {
+          "median": 1187.550000000745,
+          "min": 1139,
+          "max": 1236.1000000014901
+        }
+      },
+      "changePct": -21.9,
+      "observation": "faster"
+    },
+    {
+      "role": "pm",
+      "route": "project-detail",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 11399.0,
+          "min": 11184,
+          "max": 11614
+        },
+        "api": {
+          "median": 19.0,
+          "min": 19,
+          "max": 19
+        },
+        "duplicateApi": {
+          "median": 4.0,
+          "min": 4,
+          "max": 4
+        },
+        "apiBytes": {
+          "median": 213790.0,
+          "min": 213790,
+          "max": 213790
+        },
+        "scriptBytes": {
+          "median": 46535.0,
+          "min": 42779,
+          "max": 50291
+        },
+        "apiTtfbMs": {
+          "median": 1026.0,
+          "min": 967,
+          "max": 1085
+        },
+        "apiBeforeSendMs": {
+          "median": 4.0,
+          "min": 4,
+          "max": 4
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.026792385823442122,
+          "min": 0.026792385823442122,
+          "max": 0.026792385823442122
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 18719249.5,
+          "min": 15003051,
+          "max": 22435448
+        },
+        "firstHeadingMs": {
+          "median": 9094.050000000745,
+          "min": 8819.60000000149,
+          "max": 9368.5
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 9055.0,
+          "min": 9000,
+          "max": 9110
+        },
+        "api": {
+          "median": 17.0,
+          "min": 17,
+          "max": 17
+        },
+        "duplicateApi": {
+          "median": 4.0,
+          "min": 4,
+          "max": 4
+        },
+        "apiBytes": {
+          "median": 172044.0,
+          "min": 172044,
+          "max": 172044
+        },
+        "scriptBytes": {
+          "median": 22822.5,
+          "min": 5400,
+          "max": 40245
+        },
+        "apiTtfbMs": {
+          "median": 889.5,
+          "min": 850,
+          "max": 929
+        },
+        "apiBeforeSendMs": {
+          "median": 5.0,
+          "min": 3,
+          "max": 7
+        },
+        "navigationTtfbMs": {
+          "median": 3.5,
+          "min": 2,
+          "max": 5
+        },
+        "cls": {
+          "median": 0.043313801243472,
+          "min": 0.04304753709329989,
+          "max": 0.043580065393644105
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 20513607.0,
+          "min": 12452397,
+          "max": 28574817
+        },
+        "firstHeadingMs": {
+          "median": 6592.750000001863,
+          "min": 6541.10000000149,
+          "max": 6644.400000002235
+        }
+      },
+      "changePct": -20.6,
+      "observation": "faster"
+    },
+    {
+      "role": "pm",
+      "route": "projects",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 6979.0,
+          "min": 6960,
+          "max": 6998
+        },
+        "api": {
+          "median": 19.0,
+          "min": 19,
+          "max": 19
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 109006.5,
+          "min": 108991,
+          "max": 109022
+        },
+        "scriptBytes": {
+          "median": 103895.5,
+          "min": 2700,
+          "max": 205091
+        },
+        "apiTtfbMs": {
+          "median": 907.5,
+          "min": 899,
+          "max": 916
+        },
+        "apiBeforeSendMs": {
+          "median": 8.0,
+          "min": 3,
+          "max": 13
+        },
+        "navigationTtfbMs": {
+          "median": 3.0,
+          "min": 2,
+          "max": 4
+        },
+        "cls": {
+          "median": 0.0005325283003442082,
+          "min": 0.0005325283003442082,
+          "max": 0.0005325283003442082
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 19236674.0,
+          "min": 9363650,
+          "max": 29109698
+        },
+        "firstHeadingMs": {
+          "median": 1309.0500000026077,
+          "min": 1208.7000000029802,
+          "max": 1409.4000000022352
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 6712.0,
+          "min": 6454,
+          "max": 6970
+        },
+        "api": {
+          "median": 19.0,
+          "min": 19,
+          "max": 19
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 109022.0,
+          "min": 109022,
+          "max": 109022
+        },
+        "scriptBytes": {
+          "median": 11815.0,
+          "min": 2700,
+          "max": 20930
+        },
+        "apiTtfbMs": {
+          "median": 889.5,
+          "min": 831,
+          "max": 948
+        },
+        "apiBeforeSendMs": {
+          "median": 7.5,
+          "min": 3,
+          "max": 12
+        },
+        "navigationTtfbMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.0002662641501721041,
+          "min": 0,
+          "max": 0.0005325283003442082
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 20689283.5,
+          "min": 10943282,
+          "max": 30435285
+        },
+        "firstHeadingMs": {
+          "median": 1161.7999999988824,
+          "min": 1148.5999999977648,
+          "max": 1175
+        }
+      },
+      "changePct": -3.8,
+      "observation": "faster"
+    },
+    {
+      "role": "pm",
+      "route": "proposals",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 25538.5,
+          "min": 24307,
+          "max": 26770
+        },
+        "api": {
+          "median": 69.0,
+          "min": 69,
+          "max": 69
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 103229.5,
+          "min": 103229,
+          "max": 103230
+        },
+        "scriptBytes": {
+          "median": 194034.0,
+          "min": 108134,
+          "max": 279934
+        },
+        "apiTtfbMs": {
+          "median": 894.5,
+          "min": 867,
+          "max": 922
+        },
+        "apiBeforeSendMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.24898979502548405,
+          "min": 0.24898979502548405,
+          "max": 0.24898979502548405
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 20659750.5,
+          "min": 9060480,
+          "max": 32259021
+        },
+        "firstHeadingMs": {
+          "median": 1144.8499999977648,
+          "min": 1140.2999999970198,
+          "max": 1149.3999999985099
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 20290.5,
+          "min": 18880,
+          "max": 21701
+        },
+        "api": {
+          "median": 69.0,
+          "min": 69,
+          "max": 69
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 103230.0,
+          "min": 103230,
+          "max": 103230
+        },
+        "scriptBytes": {
+          "median": 47645.5,
+          "min": 7500,
+          "max": 87791
+        },
+        "apiTtfbMs": {
+          "median": 929.5,
+          "min": 877,
+          "max": 982
+        },
+        "apiBeforeSendMs": {
+          "median": 3.0,
+          "min": 3,
+          "max": 3
+        },
+        "navigationTtfbMs": {
+          "median": 3.0,
+          "min": 2,
+          "max": 4
+        },
+        "cls": {
+          "median": 0.289721558786714,
+          "min": 0.28945529463654196,
+          "max": 0.28998782293688613
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 21991522.0,
+          "min": 11430785,
+          "max": 32552259
+        },
+        "firstHeadingMs": {
+          "median": 1156.800000000745,
+          "min": 1131.6000000014901,
+          "max": 1182
+        }
+      },
+      "changePct": -20.5,
+      "observation": "faster"
+    },
+    {
+      "role": "pm",
+      "route": "repair-batches/assign",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 23842.0,
+          "min": 23715,
+          "max": 23969
+        },
+        "api": {
+          "median": 26.0,
+          "min": 26,
+          "max": 26
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 40850.0,
+          "min": 40850,
+          "max": 40850
+        },
+        "scriptBytes": {
+          "median": 10514.0,
+          "min": 10514,
+          "max": 10514
+        },
+        "apiTtfbMs": {
+          "median": 885.5,
+          "min": 862,
+          "max": 909
+        },
+        "apiBeforeSendMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 3.0,
+          "min": 3,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.0017795422243973846,
+          "min": 0.0017795422243973846,
+          "max": 0.0017795422243973846
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 34003678.0,
+          "min": 31525651,
+          "max": 36481705
+        },
+        "firstHeadingMs": {
+          "median": 1275.1499999985099,
+          "min": 1220,
+          "max": 1330.2999999970198
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 11393.0,
+          "min": 10873,
+          "max": 11913
+        },
+        "api": {
+          "median": 26.0,
+          "min": 26,
+          "max": 26
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 40850.0,
+          "min": 40850,
+          "max": 40850
+        },
+        "scriptBytes": {
+          "median": 7698.5,
+          "min": 4800,
+          "max": 10597
+        },
+        "apiTtfbMs": {
+          "median": 894.0,
+          "min": 859,
+          "max": 929
+        },
+        "apiBeforeSendMs": {
+          "median": 4.0,
+          "min": 2,
+          "max": 6
+        },
+        "navigationTtfbMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.0011736205693625619,
+          "min": 0.0009073564191904578,
+          "max": 0.001439884719534666
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 31440683.5,
+          "min": 28953330,
+          "max": 33928037
+        },
+        "firstHeadingMs": {
+          "median": 1241.25,
+          "min": 1185.6000000014901,
+          "max": 1296.8999999985099
+        }
+      },
+      "changePct": -52.2,
+      "observation": "faster"
+    },
+    {
+      "role": "pm",
+      "route": "reports",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 6102.0,
+          "min": 5938,
+          "max": 6266
+        },
+        "api": {
+          "median": 9.0,
+          "min": 9,
+          "max": 9
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 141878.5,
+          "min": 141863,
+          "max": 141894
+        },
+        "scriptBytes": {
+          "median": 24764.0,
+          "min": 24764,
+          "max": 24764
+        },
+        "apiTtfbMs": {
+          "median": 887.5,
+          "min": 863,
+          "max": 912
+        },
+        "apiBeforeSendMs": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "navigationTtfbMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.16576457467098785,
+          "min": 0.16576457467098785,
+          "max": 0.16576457467098785
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 35650801.0,
+          "min": 32558939,
+          "max": 38742663
+        },
+        "firstHeadingMs": {
+          "median": 1196.3499999986961,
+          "min": 1176.0999999977648,
+          "max": 1216.5999999996275
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 5111.5,
+          "min": 4946,
+          "max": 5277
+        },
+        "api": {
+          "median": 9.0,
+          "min": 9,
+          "max": 9
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 141893.0,
+          "min": 141892,
+          "max": 141894
+        },
+        "scriptBytes": {
+          "median": 14352.5,
+          "min": 3900,
+          "max": 24805
+        },
+        "apiTtfbMs": {
+          "median": 878.0,
+          "min": 852,
+          "max": 904
+        },
+        "apiBeforeSendMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 3.0,
+          "min": 1,
+          "max": 5
+        },
+        "cls": {
+          "median": 0.21382412291946729,
+          "min": 0.21355785876929517,
+          "max": 0.21409038706963937
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 32913469.5,
+          "min": 31735525,
+          "max": 34091414
+        },
+        "firstHeadingMs": {
+          "median": 1175.5,
+          "min": 1163,
+          "max": 1188
+        }
+      },
+      "changePct": -16.2,
+      "observation": "faster"
+    },
+    {
+      "role": "pm",
+      "route": "research-validation",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 12303.5,
+          "min": 11799,
+          "max": 12808
+        },
+        "api": {
+          "median": 18.0,
+          "min": 18,
+          "max": 18
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 36129.0,
+          "min": 36129,
+          "max": 36129
+        },
+        "scriptBytes": {
+          "median": 15412.0,
+          "min": 15412,
+          "max": 15412
+        },
+        "apiTtfbMs": {
+          "median": 853.5,
+          "min": 838,
+          "max": 869
+        },
+        "apiBeforeSendMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.011703822901219497,
+          "min": 0.011703822901219497,
+          "max": 0.011703822901219497
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 29339819.5,
+          "min": 27920407,
+          "max": 30759232
+        },
+        "firstHeadingMs": {
+          "median": 1140.199999999255,
+          "min": 1089.5,
+          "max": 1190.8999999985099
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 6796.0,
+          "min": 6615,
+          "max": 6977
+        },
+        "api": {
+          "median": 18.0,
+          "min": 18,
+          "max": 18
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 36128.5,
+          "min": 36128,
+          "max": 36129
+        },
+        "scriptBytes": {
+          "median": 9344.0,
+          "min": 3300,
+          "max": 15388
+        },
+        "apiTtfbMs": {
+          "median": 917.5,
+          "min": 905,
+          "max": 930
+        },
+        "apiBeforeSendMs": {
+          "median": 3.5,
+          "min": 2,
+          "max": 5
+        },
+        "navigationTtfbMs": {
+          "median": 3.0,
+          "min": 3,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.0005063340693344304,
+          "min": 0.0002400699191623264,
+          "max": 0.0007725982195065346
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 27656500.5,
+          "min": 25912895,
+          "max": 29400106
+        },
+        "firstHeadingMs": {
+          "median": 1121.0499999988824,
+          "min": 1100.199999999255,
+          "max": 1141.8999999985099
+        }
+      },
+      "changePct": -44.8,
+      "observation": "faster"
+    },
+    {
+      "role": "pm",
+      "route": "retention",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 3190.0,
+          "min": 2862,
+          "max": 3518
+        },
+        "api": {
+          "median": 7.0,
+          "min": 7,
+          "max": 7
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 51144.5,
+          "min": 51129,
+          "max": 51160
+        },
+        "scriptBytes": {
+          "median": 104114.0,
+          "min": 16767,
+          "max": 191461
+        },
+        "apiTtfbMs": {
+          "median": 886.5,
+          "min": 779,
+          "max": 994
+        },
+        "apiBeforeSendMs": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.0005325283003442082,
+          "min": 0.0005325283003442082,
+          "max": 0.0005325283003442082
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 35437232.0,
+          "min": 31384523,
+          "max": 39489941
+        },
+        "firstHeadingMs": {
+          "median": 1180.6000000005588,
+          "min": 1068.1000000014901,
+          "max": 1293.0999999996275
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 3387.5,
+          "min": 3122,
+          "max": 3653
+        },
+        "api": {
+          "median": 6.0,
+          "min": 6,
+          "max": 6
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 50540.5,
+          "min": 50525,
+          "max": 50556
+        },
+        "scriptBytes": {
+          "median": 9305.0,
+          "min": 2100,
+          "max": 16510
+        },
+        "apiTtfbMs": {
+          "median": 981.5,
+          "min": 912,
+          "max": 1051
+        },
+        "apiBeforeSendMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 1,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.0002662641501721041,
+          "min": 0,
+          "max": 0.0005325283003442082
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 37268742.0,
+          "min": 33240095,
+          "max": 41297389
+        },
+        "firstHeadingMs": {
+          "median": 1312.6499999985099,
+          "min": 1160.699999999255,
+          "max": 1464.5999999977648
+        }
+      },
+      "changePct": 6.2,
+      "observation": "slower"
+    },
+    {
+      "role": "pm",
+      "route": "rpt-09",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 5646.0,
+          "min": 5333,
+          "max": 5959
+        },
+        "api": {
+          "median": 10.0,
+          "min": 10,
+          "max": 10
+        },
+        "duplicateApi": {
+          "median": 5.0,
+          "min": 5,
+          "max": 5
+        },
+        "apiBytes": {
+          "median": 26543.0,
+          "min": 26543,
+          "max": 26543
+        },
+        "scriptBytes": {
+          "median": 11136.0,
+          "min": 11136,
+          "max": 11136
+        },
+        "apiTtfbMs": {
+          "median": 864.5,
+          "min": 820,
+          "max": 909
+        },
+        "apiBeforeSendMs": {
+          "median": 12.5,
+          "min": 9,
+          "max": 16
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.010736232004047911,
+          "min": 0.010736232004047911,
+          "max": 0.010736232004047911
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 30034700.5,
+          "min": 27504418,
+          "max": 32564983
+        },
+        "firstHeadingMs": {
+          "median": 1950.6500000003725,
+          "min": 1936.699999999255,
+          "max": 1964.6000000014901
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 3757.0,
+          "min": 3718,
+          "max": 3796
+        },
+        "api": {
+          "median": 6.0,
+          "min": 6,
+          "max": 6
+        },
+        "duplicateApi": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "apiBytes": {
+          "median": 24470.5,
+          "min": 24470,
+          "max": 24471
+        },
+        "scriptBytes": {
+          "median": 7630.5,
+          "min": 4200,
+          "max": 11061
+        },
+        "apiTtfbMs": {
+          "median": 876.5,
+          "min": 851,
+          "max": 902
+        },
+        "apiBeforeSendMs": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "navigationTtfbMs": {
+          "median": 4.0,
+          "min": 1,
+          "max": 7
+        },
+        "cls": {
+          "median": 0.009649301701612434,
+          "min": 0.00938303755144033,
+          "max": 0.009915565851784538
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 27339189.0,
+          "min": 25842466,
+          "max": 28835912
+        },
+        "firstHeadingMs": {
+          "median": 2077.7999999988824,
+          "min": 2059.89999999851,
+          "max": 2095.699999999255
+        }
+      },
+      "changePct": -33.5,
+      "observation": "faster"
+    },
+    {
+      "role": "pm",
+      "route": "surveys",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 3027.5,
+          "min": 2841,
+          "max": 3214
+        },
+        "api": {
+          "median": 9.0,
+          "min": 9,
+          "max": 9
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 36710.0,
+          "min": 36710,
+          "max": 36710
+        },
+        "scriptBytes": {
+          "median": 43381.0,
+          "min": 43381,
+          "max": 43381
+        },
+        "apiTtfbMs": {
+          "median": 908.5,
+          "min": 849,
+          "max": 968
+        },
+        "apiBeforeSendMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.0005758681748629597,
+          "min": 0.0005758681748629597,
+          "max": 0.0005758681748629597
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 38173884.0,
+          "min": 35240120,
+          "max": 41107648
+        },
+        "firstHeadingMs": {
+          "median": 1235.7999999998137,
+          "min": 1124.0999999996275,
+          "max": 1347.5
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 3194.5,
+          "min": 2978,
+          "max": 3411
+        },
+        "api": {
+          "median": 9.0,
+          "min": 9,
+          "max": 9
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 36710.0,
+          "min": 36710,
+          "max": 36710
+        },
+        "scriptBytes": {
+          "median": 24815.5,
+          "min": 3000,
+          "max": 46631
+        },
+        "apiTtfbMs": {
+          "median": 884.0,
+          "min": 882,
+          "max": 886
+        },
+        "apiBeforeSendMs": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 1,
+          "max": 3
+        },
+        "cls": {
+          "median": 4.346418576966588e-05,
+          "min": 4.346418576966588e-05,
+          "max": 4.346418576966588e-05
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 42346953.5,
+          "min": 36049597,
+          "max": 48644310
+        },
+        "firstHeadingMs": {
+          "median": 1197.0,
+          "min": 1097.5,
+          "max": 1296.5
+        }
+      },
+      "changePct": 5.5,
+      "observation": "slower"
+    },
+    {
+      "role": "pm",
+      "route": "surveys/create",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 2562.0,
+          "min": 2529,
+          "max": 2595
+        },
+        "api": {
+          "median": 3.0,
+          "min": 3,
+          "max": 3
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 23481.0,
+          "min": 23481,
+          "max": 23481
+        },
+        "scriptBytes": {
+          "median": 246680.0,
+          "min": 3000,
+          "max": 490360
+        },
+        "apiTtfbMs": {
+          "median": 1014.0,
+          "min": 938,
+          "max": 1090
+        },
+        "apiBeforeSendMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.0014883872923046474,
+          "min": 0.0014883872923046474,
+          "max": 0.0014883872923046474
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 13700335.5,
+          "min": 11687018,
+          "max": 15713653
+        },
+        "firstHeadingMs": null
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 2437.5,
+          "min": 2226,
+          "max": 2649
+        },
+        "api": {
+          "median": 3.0,
+          "min": 3,
+          "max": 3
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 23481.0,
+          "min": 23481,
+          "max": 23481
+        },
+        "scriptBytes": {
+          "median": 161456.5,
+          "min": 3000,
+          "max": 319913
+        },
+        "apiTtfbMs": {
+          "median": 1054.5,
+          "min": 938,
+          "max": 1171
+        },
+        "apiBeforeSendMs": {
+          "median": 3.0,
+          "min": 2,
+          "max": 4
+        },
+        "navigationTtfbMs": {
+          "median": 5.0,
+          "min": 3,
+          "max": 7
+        },
+        "cls": {
+          "median": 0.0012221231421325432,
+          "min": 0.0009558589919604392,
+          "max": 0.0014883872923046474
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 16356736.0,
+          "min": 13966294,
+          "max": 18747178
+        },
+        "firstHeadingMs": null
+      },
+      "changePct": -4.9,
+      "observation": "faster"
+    },
+    {
+      "role": "sup",
+      "route": "acceptance",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 37027.0,
+          "min": 33848,
+          "max": 40206
+        },
+        "api": {
+          "median": 130.0,
+          "min": 130,
+          "max": 130
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 2288265.0,
+          "min": 2288265,
+          "max": 2288265
+        },
+        "scriptBytes": {
+          "median": 5829.0,
+          "min": 2700,
+          "max": 8958
+        },
+        "apiTtfbMs": {
+          "median": 926.5,
+          "min": 882,
+          "max": 971
+        },
+        "apiBeforeSendMs": {
+          "median": 2020.0,
+          "min": 1895,
+          "max": 2145
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.03232061302907182,
+          "min": 0.03232061302907182,
+          "max": 0.03232061302907182
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 34531862.5,
+          "min": 34447936,
+          "max": 34615789
+        },
+        "firstHeadingMs": {
+          "median": 1151.6499999985099,
+          "min": 1143.5,
+          "max": 1159.7999999970198
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 33370.0,
+          "min": 30308,
+          "max": 36432
+        },
+        "api": {
+          "median": 130.0,
+          "min": 130,
+          "max": 130
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 2288265.0,
+          "min": 2288265,
+          "max": 2288265
+        },
+        "scriptBytes": {
+          "median": 18494.0,
+          "min": 8947,
+          "max": 28041
+        },
+        "apiTtfbMs": {
+          "median": 943.5,
+          "min": 878,
+          "max": 1009
+        },
+        "apiBeforeSendMs": {
+          "median": 2070.0,
+          "min": 1878,
+          "max": 2262
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.04444251725310651,
+          "min": 0.041531799065232765,
+          "max": 0.04735323544098025
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 20332806.5,
+          "min": 6762300,
+          "max": 33903313
+        },
+        "firstHeadingMs": {
+          "median": 1415.300000000745,
+          "min": 1159.5,
+          "max": 1671.1000000014901
+        }
+      },
+      "changePct": -9.9,
+      "observation": "faster"
+    },
+    {
+      "role": "sup",
+      "route": "alignment",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 17300.5,
+          "min": 14767,
+          "max": 19834
+        },
+        "api": {
+          "median": 34.0,
+          "min": 34,
+          "max": 34
+        },
+        "duplicateApi": {
+          "median": 20.0,
+          "min": 20,
+          "max": 20
+        },
+        "apiBytes": {
+          "median": 460687.0,
+          "min": 460687,
+          "max": 460687
+        },
+        "scriptBytes": {
+          "median": 200939.5,
+          "min": 4500,
+          "max": 397379
+        },
+        "apiTtfbMs": {
+          "median": 923.0,
+          "min": 898,
+          "max": 948
+        },
+        "apiBeforeSendMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.06373464492122824,
+          "min": 0.05672233139242165,
+          "max": 0.07074695845003481
+        },
+        "longTaskCount": {
+          "median": 0.5,
+          "min": 0,
+          "max": 1
+        },
+        "longTaskTotalMs": {
+          "median": 60.5,
+          "min": 0,
+          "max": 121
+        },
+        "heapBytes": {
+          "median": 36527140.0,
+          "min": 26745601,
+          "max": 46308679
+        },
+        "firstHeadingMs": {
+          "median": 1189.7999999988824,
+          "min": 1064.3999999985099,
+          "max": 1315.199999999255
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 14681.0,
+          "min": 13930,
+          "max": 15432
+        },
+        "api": {
+          "median": 29.0,
+          "min": 29,
+          "max": 29
+        },
+        "duplicateApi": {
+          "median": 15.0,
+          "min": 15,
+          "max": 15
+        },
+        "apiBytes": {
+          "median": 435133.0,
+          "min": 435133,
+          "max": 435133
+        },
+        "scriptBytes": {
+          "median": 201017.0,
+          "min": 4500,
+          "max": 397534
+        },
+        "apiTtfbMs": {
+          "median": 895.5,
+          "min": 879,
+          "max": 912
+        },
+        "apiBeforeSendMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.18831685915307259,
+          "min": 0.1768108422510909,
+          "max": 0.19982287605505428
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 37602258.0,
+          "min": 32569516,
+          "max": 42635000
+        },
+        "firstHeadingMs": {
+          "median": 1251.5000000018626,
+          "min": 1220.6000000014901,
+          "max": 1282.4000000022352
+        }
+      },
+      "changePct": -15.1,
+      "observation": "faster"
+    },
+    {
+      "role": "sup",
+      "route": "audit-trail",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 5452.0,
+          "min": 5101,
+          "max": 5803
+        },
+        "api": {
+          "median": 6.0,
+          "min": 6,
+          "max": 6
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 136562.5,
+          "min": 136562,
+          "max": 136563
+        },
+        "scriptBytes": {
+          "median": 6341.0,
+          "min": 2700,
+          "max": 9982
+        },
+        "apiTtfbMs": {
+          "median": 926.5,
+          "min": 876,
+          "max": 977
+        },
+        "apiBeforeSendMs": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.0008210114844051409,
+          "min": 0.0008210114844051409,
+          "max": 0.0008210114844051409
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 33839081.5,
+          "min": 33486425,
+          "max": 34191738
+        },
+        "firstHeadingMs": {
+          "median": 1284.5999999996275,
+          "min": 1266.8999999985099,
+          "max": 1302.300000000745
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 6120.5,
+          "min": 5280,
+          "max": 6961
+        },
+        "api": {
+          "median": 6.0,
+          "min": 6,
+          "max": 6
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 136563.5,
+          "min": 136563,
+          "max": 136564
+        },
+        "scriptBytes": {
+          "median": 6353.0,
+          "min": 2700,
+          "max": 10006
+        },
+        "apiTtfbMs": {
+          "median": 888.5,
+          "min": 817,
+          "max": 960
+        },
+        "apiBeforeSendMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 3.0,
+          "min": 2,
+          "max": 4
+        },
+        "cls": {
+          "median": 0.0008210114844051409,
+          "min": 0.0008210114844051409,
+          "max": 0.0008210114844051409
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 33858526.0,
+          "min": 33572294,
+          "max": 34144758
+        },
+        "firstHeadingMs": {
+          "median": 1279.5,
+          "min": 1175.199999999255,
+          "max": 1383.800000000745
+        }
+      },
+      "changePct": 12.3,
+      "observation": "slower"
+    },
+    {
+      "role": "sup",
+      "route": "cases",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 24227.0,
+          "min": 23987,
+          "max": 24467
+        },
+        "api": {
+          "median": 86.0,
+          "min": 86,
+          "max": 86
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 114815.0,
+          "min": 114814,
+          "max": 114816
+        },
+        "scriptBytes": {
+          "median": 39163.0,
+          "min": 5100,
+          "max": 73226
+        },
+        "apiTtfbMs": {
+          "median": 952.0,
+          "min": 944,
+          "max": 960
+        },
+        "apiBeforeSendMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.0006672117131237141,
+          "min": 0.0006672117131237141,
+          "max": 0.0006672117131237141
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 35519590.5,
+          "min": 34541074,
+          "max": 36498107
+        },
+        "firstHeadingMs": {
+          "median": 1130.7000000011176,
+          "min": 1109.9000000022352,
+          "max": 1151.5
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 21942.0,
+          "min": 21677,
+          "max": 22207
+        },
+        "api": {
+          "median": 85.0,
+          "min": 85,
+          "max": 85
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 112766.0,
+          "min": 112766,
+          "max": 112766
+        },
+        "scriptBytes": {
+          "median": 39393.0,
+          "min": 5100,
+          "max": 73686
+        },
+        "apiTtfbMs": {
+          "median": 921.5,
+          "min": 911,
+          "max": 932
+        },
+        "apiBeforeSendMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.0005964053118670429,
+          "min": 0.0005964053118670429,
+          "max": 0.0005964053118670429
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 35901156.5,
+          "min": 35350988,
+          "max": 36451325
+        },
+        "firstHeadingMs": {
+          "median": 1248.25,
+          "min": 1165.699999999255,
+          "max": 1330.800000000745
+        }
+      },
+      "changePct": -9.4,
+      "observation": "faster"
+    },
+    {
+      "role": "sup",
+      "route": "dashboard",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 6425.0,
+          "min": 6314,
+          "max": 6536
+        },
+        "api": {
+          "median": 18.0,
+          "min": 18,
+          "max": 18
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 118304.0,
+          "min": 118304,
+          "max": 118304
+        },
+        "scriptBytes": {
+          "median": 94236.5,
+          "min": 2100,
+          "max": 186373
+        },
+        "apiTtfbMs": {
+          "median": 1012.0,
+          "min": 1005,
+          "max": 1019
+        },
+        "apiBeforeSendMs": {
+          "median": 3.0,
+          "min": 3,
+          "max": 3
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.014862580036430203,
+          "min": 0.014862580036430203,
+          "max": 0.014862580036430203
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 26161227.5,
+          "min": 9738914,
+          "max": 42583541
+        },
+        "firstHeadingMs": {
+          "median": 1298.949999999255,
+          "min": 1234.8999999985099,
+          "max": 1363
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 6323.5,
+          "min": 5916,
+          "max": 6731
+        },
+        "api": {
+          "median": 18.0,
+          "min": 18,
+          "max": 18
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 118306.0,
+          "min": 118306,
+          "max": 118306
+        },
+        "scriptBytes": {
+          "median": 2100.0,
+          "min": 2100,
+          "max": 2100
+        },
+        "apiTtfbMs": {
+          "median": 968.5,
+          "min": 940,
+          "max": 997
+        },
+        "apiBeforeSendMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "navigationTtfbMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.01926238392017506,
+          "min": 0.018968397352430555,
+          "max": 0.019556370487919562
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 28255750.5,
+          "min": 10889829,
+          "max": 45621672
+        },
+        "firstHeadingMs": {
+          "median": 1226.6499999994412,
+          "min": 1124.2999999988824,
+          "max": 1329
+        }
+      },
+      "changePct": -1.6,
+      "observation": "faster"
+    },
+    {
+      "role": "sup",
+      "route": "fast-track",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 34633.0,
+          "min": 33059,
+          "max": 36207
+        },
+        "api": {
+          "median": 39.0,
+          "min": 39,
+          "max": 39
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 123035.0,
+          "min": 123035,
+          "max": 123035
+        },
+        "scriptBytes": {
+          "median": 155299.0,
+          "min": 40826,
+          "max": 269772
+        },
+        "apiTtfbMs": {
+          "median": 902.0,
+          "min": 873,
+          "max": 931
+        },
+        "apiBeforeSendMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "navigationTtfbMs": {
+          "median": 13.0,
+          "min": 2,
+          "max": 24
+        },
+        "cls": {
+          "median": 0.0644540989879718,
+          "min": 0.0644540989879718,
+          "max": 0.0644540989879718
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 12870248.0,
+          "min": 8901644,
+          "max": 16838852
+        },
+        "firstHeadingMs": {
+          "median": 1297.25,
+          "min": 1204.300000000745,
+          "max": 1390.199999999255
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 34507.0,
+          "min": 33829,
+          "max": 35185
+        },
+        "api": {
+          "median": 39.0,
+          "min": 39,
+          "max": 39
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 123035.0,
+          "min": 123035,
+          "max": 123035
+        },
+        "scriptBytes": {
+          "median": 155343.0,
+          "min": 40860,
+          "max": 269826
+        },
+        "apiTtfbMs": {
+          "median": 881.5,
+          "min": 847,
+          "max": 916
+        },
+        "apiBeforeSendMs": {
+          "median": 3.5,
+          "min": 2,
+          "max": 5
+        },
+        "navigationTtfbMs": {
+          "median": 3.5,
+          "min": 2,
+          "max": 5
+        },
+        "cls": {
+          "median": 0.07217040428114527,
+          "min": 0.07114862719877267,
+          "max": 0.07319218136351786
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 12807826.0,
+          "min": 10281593,
+          "max": 15334059
+        },
+        "firstHeadingMs": {
+          "median": 1521.0499999988824,
+          "min": 1172,
+          "max": 1870.0999999977648
+        }
+      },
+      "changePct": -0.4,
+      "observation": "faster"
+    },
+    {
+      "role": "sup",
+      "route": "field-tasks",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 6661.5,
+          "min": 6424,
+          "max": 6899
+        },
+        "api": {
+          "median": 22.0,
+          "min": 22,
+          "max": 22
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 68582.0,
+          "min": 68582,
+          "max": 68582
+        },
+        "scriptBytes": {
+          "median": 32788.0,
+          "min": 7500,
+          "max": 58076
+        },
+        "apiTtfbMs": {
+          "median": 866.5,
+          "min": 815,
+          "max": 918
+        },
+        "apiBeforeSendMs": {
+          "median": 805.5,
+          "min": 770,
+          "max": 841
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.06019426793620419,
+          "min": 0.060078051147146976,
+          "max": 0.06031048472526141
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 43305119.0,
+          "min": 41864338,
+          "max": 44745900
+        },
+        "firstHeadingMs": {
+          "median": 1167.6499999985099,
+          "min": 1162.0999999977648,
+          "max": 1173.199999999255
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 7108.0,
+          "min": 6606,
+          "max": 7610
+        },
+        "api": {
+          "median": 22.0,
+          "min": 22,
+          "max": 22
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 68581.5,
+          "min": 68581,
+          "max": 68582
+        },
+        "scriptBytes": {
+          "median": 32646.5,
+          "min": 7500,
+          "max": 57793
+        },
+        "apiTtfbMs": {
+          "median": 922.5,
+          "min": 851,
+          "max": 994
+        },
+        "apiBeforeSendMs": {
+          "median": 850.5,
+          "min": 771,
+          "max": 930
+        },
+        "navigationTtfbMs": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "cls": {
+          "median": 0.08366871946044419,
+          "min": 0.08366815651787653,
+          "max": 0.08366928240301186
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 43259907.0,
+          "min": 42676373,
+          "max": 43843441
+        },
+        "firstHeadingMs": {
+          "median": 1153.449999999255,
+          "min": 1143.5,
+          "max": 1163.3999999985099
+        }
+      },
+      "changePct": 6.7,
+      "observation": "slower"
+    },
+    {
+      "role": "sup",
+      "route": "notifications",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 3266.0,
+          "min": 3222,
+          "max": 3310
+        },
+        "api": {
+          "median": 7.0,
+          "min": 7,
+          "max": 7
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 68013.5,
+          "min": 68013,
+          "max": 68014
+        },
+        "scriptBytes": {
+          "median": 8476.5,
+          "min": 3300,
+          "max": 13653
+        },
+        "apiTtfbMs": {
+          "median": 893.0,
+          "min": 852,
+          "max": 934
+        },
+        "apiBeforeSendMs": {
+          "median": 2.0,
+          "min": 1,
+          "max": 3
+        },
+        "navigationTtfbMs": {
+          "median": 3.0,
+          "min": 2,
+          "max": 4
+        },
+        "cls": {
+          "median": 0.07219828852900753,
+          "min": 0.06975063911092626,
+          "max": 0.0746459379470888
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 35329111.5,
+          "min": 34351733,
+          "max": 36306490
+        },
+        "firstHeadingMs": {
+          "median": 1187.5999999996275,
+          "min": 1184.699999999255,
+          "max": 1190.5
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 3296.0,
+          "min": 3198,
+          "max": 3394
+        },
+        "api": {
+          "median": 7.0,
+          "min": 7,
+          "max": 7
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 68012.5,
+          "min": 68011,
+          "max": 68014
+        },
+        "scriptBytes": {
+          "median": 8631.0,
+          "min": 3300,
+          "max": 13962
+        },
+        "apiTtfbMs": {
+          "median": 925.5,
+          "min": 879,
+          "max": 972
+        },
+        "apiBeforeSendMs": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.04869870748637635,
+          "min": 0.04869870748637635,
+          "max": 0.04869870748637635
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 35516757.5,
+          "min": 35057287,
+          "max": 35976228
+        },
+        "firstHeadingMs": {
+          "median": 1239.1500000003725,
+          "min": 1126,
+          "max": 1352.300000000745
+        }
+      },
+      "changePct": 0.9,
+      "observation": "slower"
+    },
+    {
+      "role": "sup",
+      "route": "offline",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 4136.0,
+          "min": 4127,
+          "max": 4145
+        },
+        "api": {
+          "median": 6.0,
+          "min": 6,
+          "max": 6
+        },
+        "duplicateApi": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "apiBytes": {
+          "median": 5482.5,
+          "min": 5482,
+          "max": 5483
+        },
+        "scriptBytes": {
+          "median": 90826.0,
+          "min": 1200,
+          "max": 180452
+        },
+        "apiTtfbMs": {
+          "median": 810.0,
+          "min": 809,
+          "max": 811
+        },
+        "apiBeforeSendMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.017947723891018837,
+          "min": 0.017947723891018837,
+          "max": 0.017947723891018837
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 17152435.5,
+          "min": 12727786,
+          "max": 21577085
+        },
+        "firstHeadingMs": {
+          "median": 1161.25,
+          "min": 1112.699999999255,
+          "max": 1209.800000000745
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 3801.5,
+          "min": 3640,
+          "max": 3963
+        },
+        "api": {
+          "median": 6.0,
+          "min": 6,
+          "max": 6
+        },
+        "duplicateApi": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "apiBytes": {
+          "median": 5482.5,
+          "min": 5482,
+          "max": 5483
+        },
+        "scriptBytes": {
+          "median": 5918.5,
+          "min": 1200,
+          "max": 10637
+        },
+        "apiTtfbMs": {
+          "median": 876.0,
+          "min": 822,
+          "max": 930
+        },
+        "apiBeforeSendMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.026744253276306907,
+          "min": 0.026744253276306907,
+          "max": 0.026744253276306907
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 17939047.5,
+          "min": 14069626,
+          "max": 21808469
+        },
+        "firstHeadingMs": {
+          "median": 1185.199999999255,
+          "min": 1184.7999999970198,
+          "max": 1185.6000000014901
+        }
+      },
+      "changePct": -8.1,
+      "observation": "faster"
+    },
+    {
+      "role": "sup",
+      "route": "personnel",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 3924.0,
+          "min": 3674,
+          "max": 4174
+        },
+        "api": {
+          "median": 12.0,
+          "min": 12,
+          "max": 12
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 16730.0,
+          "min": 16730,
+          "max": 16730
+        },
+        "scriptBytes": {
+          "median": 16946.5,
+          "min": 2700,
+          "max": 31193
+        },
+        "apiTtfbMs": {
+          "median": 867.5,
+          "min": 836,
+          "max": 899
+        },
+        "apiBeforeSendMs": {
+          "median": 5.0,
+          "min": 3,
+          "max": 7
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.05189798532493811,
+          "min": 0.0477485610271187,
+          "max": 0.056047409622757526
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 35604700.5,
+          "min": 32549132,
+          "max": 38660269
+        },
+        "firstHeadingMs": {
+          "median": 1353.8499999996275,
+          "min": 1223,
+          "max": 1484.699999999255
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 3758.0,
+          "min": 3553,
+          "max": 3963
+        },
+        "api": {
+          "median": 12.0,
+          "min": 12,
+          "max": 12
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 16727.5,
+          "min": 16727,
+          "max": 16728
+        },
+        "scriptBytes": {
+          "median": 17014.0,
+          "min": 2700,
+          "max": 31328
+        },
+        "apiTtfbMs": {
+          "median": 889.0,
+          "min": 826,
+          "max": 952
+        },
+        "apiBeforeSendMs": {
+          "median": 5.5,
+          "min": 5,
+          "max": 6
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.04566140229025005,
+          "min": 0.04566140229025005,
+          "max": 0.04566140229025005
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 35968534.5,
+          "min": 34632553,
+          "max": 37304516
+        },
+        "firstHeadingMs": {
+          "median": 1260.6500000003725,
+          "min": 1129.1000000014901,
+          "max": 1392.199999999255
+        }
+      },
+      "changePct": -4.2,
+      "observation": "faster"
+    },
+    {
+      "role": "sup",
+      "route": "profile",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 3627.5,
+          "min": 3493,
+          "max": 3762
+        },
+        "api": {
+          "median": 5.0,
+          "min": 5,
+          "max": 5
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 3965.0,
+          "min": 3965,
+          "max": 3965
+        },
+        "scriptBytes": {
+          "median": 2679.0,
+          "min": 600,
+          "max": 4758
+        },
+        "apiTtfbMs": {
+          "median": 835.5,
+          "min": 807,
+          "max": 864
+        },
+        "apiBeforeSendMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.002003978493772907,
+          "min": 0.002003978493772907,
+          "max": 0.002003978493772907
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 34647009.0,
+          "min": 34024951,
+          "max": 35269067
+        },
+        "firstHeadingMs": {
+          "median": 1182.699999999255,
+          "min": 1115.300000000745,
+          "max": 1250.0999999977648
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 3922.5,
+          "min": 3818,
+          "max": 4027
+        },
+        "api": {
+          "median": 5.0,
+          "min": 5,
+          "max": 5
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 3965.0,
+          "min": 3965,
+          "max": 3965
+        },
+        "scriptBytes": {
+          "median": 2755.5,
+          "min": 600,
+          "max": 4911
+        },
+        "apiTtfbMs": {
+          "median": 811.5,
+          "min": 748,
+          "max": 875
+        },
+        "apiBeforeSendMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.002003978493772907,
+          "min": 0.002003978493772907,
+          "max": 0.002003978493772907
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 34860263.0,
+          "min": 33806984,
+          "max": 35913542
+        },
+        "firstHeadingMs": {
+          "median": 1235.7999999988824,
+          "min": 1111,
+          "max": 1360.5999999977648
+        }
+      },
+      "changePct": 8.1,
+      "observation": "slower"
+    },
+    {
+      "role": "sup",
+      "route": "project-detail",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 10938.0,
+          "min": 10224,
+          "max": 11652
+        },
+        "api": {
+          "median": 21.0,
+          "min": 21,
+          "max": 21
+        },
+        "duplicateApi": {
+          "median": 5.0,
+          "min": 5,
+          "max": 5
+        },
+        "apiBytes": {
+          "median": 205790.5,
+          "min": 205790,
+          "max": 205791
+        },
+        "scriptBytes": {
+          "median": 25063.0,
+          "min": 5700,
+          "max": 44426
+        },
+        "apiTtfbMs": {
+          "median": 957.5,
+          "min": 914,
+          "max": 1001
+        },
+        "apiBeforeSendMs": {
+          "median": 3.0,
+          "min": 3,
+          "max": 3
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.2306955382107707,
+          "min": 0.2306955382107707,
+          "max": 0.2306955382107707
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 24607161.0,
+          "min": 14662910,
+          "max": 34551412
+        },
+        "firstHeadingMs": {
+          "median": 8567.900000000373,
+          "min": 7923.60000000149,
+          "max": 9212.199999999255
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 10149.5,
+          "min": 10081,
+          "max": 10218
+        },
+        "api": {
+          "median": 19.0,
+          "min": 19,
+          "max": 19
+        },
+        "duplicateApi": {
+          "median": 5.0,
+          "min": 5,
+          "max": 5
+        },
+        "apiBytes": {
+          "median": 164045.0,
+          "min": 164045,
+          "max": 164045
+        },
+        "scriptBytes": {
+          "median": 23645.0,
+          "min": 5400,
+          "max": 41890
+        },
+        "apiTtfbMs": {
+          "median": 927.5,
+          "min": 904,
+          "max": 951
+        },
+        "apiBeforeSendMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.05708838305061245,
+          "min": 0.05708838305061245,
+          "max": 0.05708838305061245
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 27746391.5,
+          "min": 16508960,
+          "max": 38983823
+        },
+        "firstHeadingMs": {
+          "median": 7827.299999998882,
+          "min": 7629.79999999702,
+          "max": 8024.800000000745
+        }
+      },
+      "changePct": -7.2,
+      "observation": "faster"
+    },
+    {
+      "role": "sup",
+      "route": "projects",
+      "pairedSamples": 0,
+      "missing": [
+        {
+          "pass": 1,
+          "builds": [
+            "baseline",
+            "current"
+          ]
+        },
+        {
+          "pass": 2,
+          "builds": [
+            "baseline",
+            "current"
+          ]
+        }
+      ],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": null,
+        "api": null,
+        "duplicateApi": null,
+        "apiBytes": null,
+        "scriptBytes": null,
+        "apiTtfbMs": null,
+        "apiBeforeSendMs": null,
+        "navigationTtfbMs": null,
+        "cls": null,
+        "longTaskCount": null,
+        "longTaskTotalMs": null,
+        "heapBytes": null,
+        "firstHeadingMs": null
+      },
+      "after": {
+        "lastApiMs": null,
+        "api": null,
+        "duplicateApi": null,
+        "apiBytes": null,
+        "scriptBytes": null,
+        "apiTtfbMs": null,
+        "apiBeforeSendMs": null,
+        "navigationTtfbMs": null,
+        "cls": null,
+        "longTaskCount": null,
+        "longTaskTotalMs": null,
+        "heapBytes": null,
+        "firstHeadingMs": null
+      },
+      "observation": "insufficient evidence"
+    },
+    {
+      "role": "sup",
+      "route": "proposals",
+      "pairedSamples": 0,
+      "missing": [
+        {
+          "pass": 1,
+          "builds": [
+            "baseline",
+            "current"
+          ]
+        },
+        {
+          "pass": 2,
+          "builds": [
+            "baseline"
+          ]
+        }
+      ],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": null,
+        "api": null,
+        "duplicateApi": null,
+        "apiBytes": null,
+        "scriptBytes": null,
+        "apiTtfbMs": null,
+        "apiBeforeSendMs": null,
+        "navigationTtfbMs": null,
+        "cls": null,
+        "longTaskCount": null,
+        "longTaskTotalMs": null,
+        "heapBytes": null,
+        "firstHeadingMs": null
+      },
+      "after": {
+        "lastApiMs": null,
+        "api": null,
+        "duplicateApi": null,
+        "apiBytes": null,
+        "scriptBytes": null,
+        "apiTtfbMs": null,
+        "apiBeforeSendMs": null,
+        "navigationTtfbMs": null,
+        "cls": null,
+        "longTaskCount": null,
+        "longTaskTotalMs": null,
+        "heapBytes": null,
+        "firstHeadingMs": null
+      },
+      "observation": "insufficient evidence"
+    },
+    {
+      "role": "sup",
+      "route": "research-validation",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 11420.0,
+          "min": 10770,
+          "max": 12070
+        },
+        "api": {
+          "median": 14.0,
+          "min": 14,
+          "max": 14
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 13146.0,
+          "min": 13146,
+          "max": 13146
+        },
+        "scriptBytes": {
+          "median": 9356.0,
+          "min": 3300,
+          "max": 15412
+        },
+        "apiTtfbMs": {
+          "median": 852.0,
+          "min": 782,
+          "max": 922
+        },
+        "apiBeforeSendMs": {
+          "median": 3.5,
+          "min": 2,
+          "max": 5
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 1,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.0008475860470116384,
+          "min": 0.0008475860470116384,
+          "max": 0.0008475860470116384
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 31727958.0,
+          "min": 31342630,
+          "max": 32113286
+        },
+        "firstHeadingMs": {
+          "median": 1307.8999999985099,
+          "min": 1209.0999999977648,
+          "max": 1406.699999999255
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 6651.0,
+          "min": 6142,
+          "max": 7160
+        },
+        "api": {
+          "median": 14.0,
+          "min": 14,
+          "max": 14
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 13146.0,
+          "min": 13146,
+          "max": 13146
+        },
+        "scriptBytes": {
+          "median": 9344.0,
+          "min": 3300,
+          "max": 15388
+        },
+        "apiTtfbMs": {
+          "median": 876.5,
+          "min": 838,
+          "max": 915
+        },
+        "apiBeforeSendMs": {
+          "median": 3.0,
+          "min": 2,
+          "max": 4
+        },
+        "navigationTtfbMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.0007867940266927083,
+          "min": 0.0007867940266927083,
+          "max": 0.0007867940266927083
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 34283380.0,
+          "min": 33274075,
+          "max": 35292685
+        },
+        "firstHeadingMs": {
+          "median": 1177.0,
+          "min": 1094.699999999255,
+          "max": 1259.300000000745
+        }
+      },
+      "changePct": -41.8,
+      "observation": "faster"
+    },
+    {
+      "role": "sup",
+      "route": "risk-analytics",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 6751.0,
+          "min": 6677,
+          "max": 6825
+        },
+        "api": {
+          "median": 9.0,
+          "min": 9,
+          "max": 9
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 176179.5,
+          "min": 176179,
+          "max": 176180
+        },
+        "scriptBytes": {
+          "median": 14332.0,
+          "min": 3900,
+          "max": 24764
+        },
+        "apiTtfbMs": {
+          "median": 926.0,
+          "min": 860,
+          "max": 992
+        },
+        "apiBeforeSendMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.16587638283560796,
+          "min": 0.16587638283560796,
+          "max": 0.16587638283560796
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 40900240.5,
+          "min": 38563787,
+          "max": 43236694
+        },
+        "firstHeadingMs": {
+          "median": 1281.6000000014901,
+          "min": 1203.7000000029802,
+          "max": 1359.5
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 5630.0,
+          "min": 5508,
+          "max": 5752
+        },
+        "api": {
+          "median": 9.0,
+          "min": 9,
+          "max": 9
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 176179.5,
+          "min": 176179,
+          "max": 176180
+        },
+        "scriptBytes": {
+          "median": 14352.5,
+          "min": 3900,
+          "max": 24805
+        },
+        "apiTtfbMs": {
+          "median": 960.5,
+          "min": 951,
+          "max": 970
+        },
+        "apiBeforeSendMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.218715802306501,
+          "min": 0.218715802306501,
+          "max": 0.218715802306501
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 40178448.0,
+          "min": 39432815,
+          "max": 40924081
+        },
+        "firstHeadingMs": {
+          "median": 1197.5999999996275,
+          "min": 1079.8999999985099,
+          "max": 1315.300000000745
+        }
+      },
+      "changePct": -16.6,
+      "observation": "faster"
+    },
+    {
+      "role": "sup",
+      "route": "rpt-09",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 4123.0,
+          "min": 3629,
+          "max": 4617
+        },
+        "api": {
+          "median": 6.0,
+          "min": 6,
+          "max": 6
+        },
+        "duplicateApi": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "apiBytes": {
+          "median": 5732.5,
+          "min": 5732,
+          "max": 5733
+        },
+        "scriptBytes": {
+          "median": 7668.0,
+          "min": 4200,
+          "max": 11136
+        },
+        "apiTtfbMs": {
+          "median": 958.5,
+          "min": 825,
+          "max": 1092
+        },
+        "apiBeforeSendMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 2.5,
+          "min": 2,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.010791676839192708,
+          "min": 0.010791676839192708,
+          "max": 0.010791676839192708
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 33239685.5,
+          "min": 32835022,
+          "max": 33644349
+        },
+        "firstHeadingMs": {
+          "median": 2036.75,
+          "min": 1896.2999999970198,
+          "max": 2177.2000000029802
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 3002.0,
+          "min": 2656,
+          "max": 3348
+        },
+        "api": {
+          "median": 4.0,
+          "min": 4,
+          "max": 4
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 3352.5,
+          "min": 3352,
+          "max": 3353
+        },
+        "scriptBytes": {
+          "median": 7630.5,
+          "min": 4200,
+          "max": 11061
+        },
+        "apiTtfbMs": {
+          "median": 834.5,
+          "min": 755,
+          "max": 914
+        },
+        "apiBeforeSendMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.009971010686929333,
+          "min": 0.009971010686929333,
+          "max": 0.009971010686929333
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 33089960.0,
+          "min": 32456860,
+          "max": 33723060
+        },
+        "firstHeadingMs": {
+          "median": 2106.449999999255,
+          "min": 1921.0999999977648,
+          "max": 2291.800000000745
+        }
+      },
+      "changePct": -27.2,
+      "observation": "faster"
+    },
+    {
+      "role": "sup",
+      "route": "surveys",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 5447.0,
+          "min": 5341,
+          "max": 5553
+        },
+        "api": {
+          "median": 17.0,
+          "min": 17,
+          "max": 17
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 27930.5,
+          "min": 27930,
+          "max": 27931
+        },
+        "scriptBytes": {
+          "median": 23854.5,
+          "min": 3000,
+          "max": 44709
+        },
+        "apiTtfbMs": {
+          "median": 1010.0,
+          "min": 977,
+          "max": 1043
+        },
+        "apiBeforeSendMs": {
+          "median": 3.0,
+          "min": 3,
+          "max": 3
+        },
+        "navigationTtfbMs": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.0006282052287348995,
+          "min": 0.0006282052287348995,
+          "max": 0.0006282052287348995
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 38666909.5,
+          "min": 35329442,
+          "max": 42004377
+        },
+        "firstHeadingMs": {
+          "median": 1158.0499999988824,
+          "min": 1095.5,
+          "max": 1220.5999999977648
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 5217.0,
+          "min": 4652,
+          "max": 5782
+        },
+        "api": {
+          "median": 17.0,
+          "min": 17,
+          "max": 17
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 27930.5,
+          "min": 27930,
+          "max": 27931
+        },
+        "scriptBytes": {
+          "median": 25478.5,
+          "min": 3000,
+          "max": 47957
+        },
+        "apiTtfbMs": {
+          "median": 882.0,
+          "min": 837,
+          "max": 927
+        },
+        "apiBeforeSendMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 3.0,
+          "min": 2,
+          "max": 4
+        },
+        "cls": {
+          "median": 0.0006283295399858137,
+          "min": 0.0006283295399858137,
+          "max": 0.0006283295399858137
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 39301328.0,
+          "min": 35646331,
+          "max": 42956325
+        },
+        "firstHeadingMs": {
+          "median": 1443.0499999988824,
+          "min": 1112.5999999977648,
+          "max": 1773.5
+        }
+      },
+      "changePct": -4.2,
+      "observation": "faster"
+    },
+    {
+      "role": "sup",
+      "route": "system-control",
+      "pairedSamples": 2,
+      "missing": [],
+      "businessDataVisibleMs": null,
+      "functionalReadyMs": null,
+      "before": {
+        "lastApiMs": {
+          "median": 4244.5,
+          "min": 4219,
+          "max": 4270
+        },
+        "api": {
+          "median": 10.0,
+          "min": 10,
+          "max": 10
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 67394.0,
+          "min": 67394,
+          "max": 67394
+        },
+        "scriptBytes": {
+          "median": 9091.0,
+          "min": 2100,
+          "max": 16082
+        },
+        "apiTtfbMs": {
+          "median": 1005.5,
+          "min": 951,
+          "max": 1060
+        },
+        "apiBeforeSendMs": {
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "cls": {
+          "median": 0.0005879731354890047,
+          "min": 0.0005879731354890047,
+          "max": 0.0005879731354890047
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 44904416.5,
+          "min": 43605971,
+          "max": 46202862
+        },
+        "firstHeadingMs": {
+          "median": 1232.9000000022352,
+          "min": 1154.2000000029802,
+          "max": 1311.6000000014901
+        }
+      },
+      "after": {
+        "lastApiMs": {
+          "median": 4206.5,
+          "min": 4095,
+          "max": 4318
+        },
+        "api": {
+          "median": 10.0,
+          "min": 10,
+          "max": 10
+        },
+        "duplicateApi": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "apiBytes": {
+          "median": 67394.0,
+          "min": 67394,
+          "max": 67394
+        },
+        "scriptBytes": {
+          "median": 9305.0,
+          "min": 2100,
+          "max": 16510
+        },
+        "apiTtfbMs": {
+          "median": 902.5,
+          "min": 864,
+          "max": 941
+        },
+        "apiBeforeSendMs": {
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "navigationTtfbMs": {
+          "median": 2.0,
+          "min": 1,
+          "max": 3
+        },
+        "cls": {
+          "median": 0.0005879731354890047,
+          "min": 0.0005879731354890047,
+          "max": 0.0005879731354890047
+        },
+        "longTaskCount": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "longTaskTotalMs": {
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "heapBytes": {
+          "median": 46605115.5,
+          "min": 44784106,
+          "max": 48426125
+        },
+        "firstHeadingMs": {
+          "median": 1172.4500000011176,
+          "min": 1119,
+          "max": 1225.9000000022352
+        }
+      },
+      "changePct": -0.9,
+      "observation": "faster"
+    }
+  ]
+}

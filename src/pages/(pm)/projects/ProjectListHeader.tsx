@@ -30,18 +30,16 @@ export const ProjectListHeader: React.FC<ProjectListHeaderProps> = ({
       </div>
 
       {/* PAGE HEADER & PRIMARY ACTIONS */}
-      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white p-6 rounded-xl border border-brand-border shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div className="flex items-start sm:items-center gap-3.5 max-w-3xl">
-          <div className="w-11 h-11 rounded-lg bg-brand-gold/15 text-brand-gold flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-lg bg-[#FEE9D5] text-[#A94109] flex items-center justify-center shrink-0">
             <Icon name="folder_open" size={24} />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight leading-tight font-headline">
+            <h1 className="text-2xl font-bold text-[#241D19] tracking-tight leading-tight font-headline">
               Quản lý danh mục dự án bảo hành đường bộ
             </h1>
-            <p className="text-xs text-slate-500 mt-1 leading-relaxed font-body">
-              Theo dõi tiến độ bảo hành, rủi ro suy thoái và phân bổ nhân sự PM quản lý dự án.
-            </p>
+            <p className="text-xs text-[#645B55] mt-1 leading-relaxed font-body">Danh mục dự án trong phạm vi được phép đọc.</p>
           </div>
         </div>
 
@@ -51,7 +49,7 @@ export const ProjectListHeader: React.FC<ProjectListHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenCreateModal}
-              className="px-4 py-2 bg-brand-gold hover:bg-brand-goldMuted text-white rounded-lg text-xs font-semibold transition shadow-xs flex items-center gap-2 cursor-pointer active:scale-95"
+              className="px-4 py-2 bg-[#C44D0A] hover:bg-[#A83E08] text-white rounded-lg text-xs font-semibold transition-colors shadow-xs flex items-center gap-2 cursor-pointer"
             >
               <Icon name="add" size={18} />
               <span>Thêm mới dự án</span>

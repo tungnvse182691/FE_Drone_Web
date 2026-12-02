@@ -3,8 +3,16 @@ import { useNavigate } from 'react-router-dom'
 import { Icon } from '../../../components/ui/Icon'
 import { AssignedProjectOption } from './types'
 
+const controlSize = 'inline-flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60'
+export const alignmentControl = `${controlSize} border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100`
+export const alignmentPrimary = `${controlSize} border-transparent bg-[#C44D0A] text-white hover:bg-[#A83E08]`
+const actionGroup = 'flex min-w-0 flex-wrap items-center gap-2 empty:hidden'
+
 export interface AlignmentHeaderProps {
-  workflowActions?: React.ReactNode
+  routeAction?: React.ReactNode
+  alignmentActions?: React.ReactNode
+  segmentActions?: React.ReactNode
+  recoveryActions?: React.ReactNode
   statusMessage?: string
   serverDraftStatus?: string | null
   loading?: boolean
@@ -13,7 +21,6 @@ export interface AlignmentHeaderProps {
   confirmDisabledReason?: string
   basePath: string
   alignmentStatus: 'DRAFT' | 'PENDING_APPROVAL' | 'SUBMITTED' | 'REJECTED' | 'CONFIRMED'
-  activeProject: AssignedProjectOption
   selectedProjectId: string
   assignedProjects: AssignedProjectOption[]
   importedLengthKm: number
@@ -31,12 +38,12 @@ export interface AlignmentHeaderProps {
 
 export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   basePath,
-  workflowActions, statusMessage = '', serverDraftStatus, loading = false,
+  routeAction, alignmentActions, segmentActions, recoveryActions,
+  statusMessage = '', serverDraftStatus, loading = false,
   commandBusy = false,
   saveDisabledReason = '',
   confirmDisabledReason = 'Chưa đọc điều kiện xác nhận.',
   alignmentStatus,
-  activeProject,
   selectedProjectId,
   assignedProjects,
   importedLengthKm,
@@ -53,6 +60,8 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
 }) => {
   const navigate = useNavigate()
   const displayTotalKm = totalProjectLengthKm !== undefined ? totalProjectLengthKm : importedLengthKm
+  const displayedMeters = (km: number) => Math.round((km >= 1 ? Number(km.toFixed(2)) : km) * 1000)
+  const showMainlineLength = displayedMeters(displayTotalKm) !== displayedMeters(importedLengthKm)
 
   return (
     <section className="bg-white rounded-xl px-5 py-3.5 shadow-2xs border border-brand-border flex flex-col gap-3">
@@ -62,14 +71,14 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           <nav aria-label="Breadcrumb" className="flex flex-wrap min-w-0 items-center gap-1.5 text-slate-500 font-medium">
             <button
               onClick={() => navigate(`${basePath}/dashboard`)}
-              className="hover:text-brand-gold transition-colors cursor-pointer"
+              className="hover:text-[#A94109] transition-colors cursor-pointer"
             >
               Trang chủ
             </button>
             <Icon name="chevron_right" size={14} className="text-slate-400" />
             <button
               onClick={() => navigate(`${basePath}/projects`)}
-              className="hover:text-brand-gold transition-colors cursor-pointer"
+              className="hover:text-[#A94109] transition-colors cursor-pointer"
             >
               Dự án
             </button>
@@ -120,7 +129,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           <span className="hidden lg:inline text-slate-300">|</span>
 
           {/* Dropdown chọn dự án PM phụ trách */}
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 bg-amber-50/80 border border-amber-200/90 px-2.5 py-1 rounded-xl shadow-2xs">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 bg-[#FFF3E9] border border-[#E9A77E] px-2.5 py-1 rounded-xl shadow-2xs">
             <Icon name="domain" size={14} className="text-brand-gold shrink-0" />
             <span className="text-[11px] font-semibold text-slate-600">Dự án phụ trách:</span>
             <select
@@ -133,20 +142,11 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
               ) : (
                 assignedProjects.map((p) => (
                   <option key={p.id} value={p.id}>
-                    [{p.code}] {p.name}
+                    {p.name?.trim() ? p.name : 'Chưa có thông tin tên'}
                   </option>
                 ))
               )}
             </select>
-          </div>
-
-          {/* Hiển thị địa bàn quản lý của dự án */}
-          <div className="flex items-center gap-1.5 bg-slate-100/90 border border-slate-200/90 px-2.5 py-1 rounded-xl shadow-2xs">
-            <Icon name="location_on" size={14} className="text-brand-gold shrink-0" />
-            <span className="text-[11px] font-semibold text-slate-600">Địa bàn:</span>
-            <span className={activeProject?.region ? 'text-xs font-bold text-slate-900' : 'text-xs text-slate-400 italic'}>
-              {activeProject?.region || 'Chưa thiết lập địa bàn'}
-            </span>
           </div>
 
           {displayTotalKm > 0 ? (
@@ -154,31 +154,27 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
               <span className="flex items-center gap-1 text-[11px] font-mono font-bold text-amber-900 bg-amber-100/80 border border-amber-300/80 px-2 py-0.5 rounded shadow-2xs">
                 Tổng L = {displayTotalKm >= 1 ? `${displayTotalKm.toFixed(2)} km` : `${Math.round(displayTotalKm * 1000)} mét`}
               </span>
-              <span className="flex items-center gap-1 text-[11px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+              {showMainlineLength && <span className="flex items-center gap-1 text-[11px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
                 Trục chính: {importedLengthKm >= 1 ? `${importedLengthKm.toFixed(2)} km` : `${Math.round(importedLengthKm * 1000)} m`}
                 {branchesCount > 0 ? ` • ${branchesCount} nhánh phụ: ${branchesTotalLengthKm >= 1 ? `${branchesTotalLengthKm.toFixed(2)} km` : `${Math.round(branchesTotalLengthKm * 1000)} m`}` : ''}
-              </span>
+              </span>}
             </div>
           ) : (
             <span className="flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded">
               {serverDraftStatus ? 'Chưa có chiều dài đã xác nhận' : 'Chưa có dữ liệu chiều dài'}
             </span>
           )}
-          <span className="hidden xl:flex items-center gap-1 text-[11px] text-slate-500 font-mono">
-            <Icon name="explore" size={14} className="text-brand-gold" />
-            {activeProject.crs}
-          </span>
         </div>
       </div>
 
-      {/* Action Button Group */}
-      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 [&>*]:max-w-full [&>button]:h-auto [&>button]:min-h-8 [&>button]:py-1.5 [&>button]:whitespace-normal [&>a]:break-words">
+      <div className="flex min-w-0 flex-col gap-2.5 border-t border-brand-border pt-3">
+        {routeAction && <div role="group" aria-label="Chọn tuyến" className={actionGroup}>{routeAction}</div>}
+        <div role="group" aria-label="Thao tác tim tuyến" className={actionGroup}>
         {/* PM: Import Coordinates Button (Only allowed when in DRAFT) */}
-        {workflowActions}
         {!isSupervisor && ['DRAFT','REJECTED'].includes(alignmentStatus) && (
           <button
             onClick={onOpenImportModal}
-            className="h-8 px-3 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs border border-slate-200 transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            className={alignmentControl}
             type="button"
           >
             <Icon name="upload_file" size={14} className="text-slate-500" />
@@ -194,7 +190,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
                 onClearMainline()
               }
             }}
-            className="h-8 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs border border-rose-200 transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            className={`${controlSize} border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100`}
             type="button"
             title="Xóa toàn bộ tim tuyến trục chính để nhập hoặc vẽ lại từ đầu"
           >
@@ -211,12 +207,12 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
             disabled={commandBusy || !!saveDisabledReason}
             title={saveDisabledReason}
             aria-describedby={commandBusy || saveDisabledReason ? 'alignment-draft-save-reason' : undefined}
-            className={`h-8 px-3.5 rounded-lg font-semibold text-xs transition-all flex items-center gap-1.5 ${
+            className={`${
               alignmentStatus === 'CONFIRMED'
-                ? 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
+                ? `${controlSize} border-slate-200 bg-slate-100 text-slate-400`
                 : alignmentStatus === 'PENDING_APPROVAL'
-                ? 'bg-blue-50 text-blue-700 border border-blue-200 cursor-not-allowed'
-                : 'bg-brand-gold hover:bg-[#B38E1F] text-white shadow-xs cursor-pointer'
+                ? `${controlSize} border-blue-200 bg-blue-50 text-blue-700`
+                : commandBusy || saveDisabledReason ? alignmentControl : alignmentPrimary
             }`}
             type="button"
           >
@@ -230,7 +226,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
             </span>
           </button>
           {(commandBusy || saveDisabledReason) && (
-            <p id="alignment-draft-save-reason" role="status" className="text-xs text-slate-600 break-words">
+            <p id="alignment-draft-save-reason" role="status" className="order-last basis-full text-xs text-slate-600 break-words">
               {saveDisabledReason || 'Đang lưu hoặc đọc lại hồ sơ; vui lòng chờ.'}
             </p>
           )}
@@ -244,21 +240,23 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
             onClick={onLockAlignment}
             disabled={commandBusy || !!confirmDisabledReason}
             title={confirmDisabledReason || 'Xác nhận phiên bản bản nháp đã xem trước'}
-            className={`h-8 px-3.5 rounded-lg font-semibold text-xs shadow-xs flex items-center gap-1.5 transition-all ${
+            className={
               alignmentStatus === 'CONFIRMED'
-                ? 'bg-emerald-600 text-white opacity-90 cursor-default'
-                : commandBusy || !!confirmDisabledReason
-                ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-                : 'bg-brand-gold hover:bg-[#B38E1F] text-white cursor-pointer active:scale-98'
-            }`}
+                ? `${controlSize} border-transparent bg-emerald-600 text-white`
+                : commandBusy || confirmDisabledReason ? alignmentControl : alignmentPrimary
+            }
             type="button"
           >
             <Icon name="lock" size={14} />
             <span>{alignmentStatus === 'CONFIRMED' ? 'Đã khóa tim tuyến' : 'Xác nhận & Khóa tim tuyến'}</span>
           </button>
-          {confirmDisabledReason && alignmentStatus !== 'CONFIRMED' && <p role="status" className="text-xs text-slate-600 break-words">{confirmDisabledReason}</p>}
+          {confirmDisabledReason && alignmentStatus !== 'CONFIRMED' && <p role="status" className="order-last basis-full text-xs text-slate-600 break-words">{confirmDisabledReason}</p>}
           </>
         )}
+          {alignmentActions}
+        </div>
+        {segmentActions && <div role="group" aria-label="Thao tác phân đoạn" className={actionGroup}>{segmentActions}</div>}
+        <div role="group" aria-label="Tải lại và đối chiếu" className={actionGroup}>{recoveryActions}</div>
       </div>
     </section>
   )

@@ -1,4 +1,5 @@
-import React from 'react'
+import { PhotoMapButton } from './PhotoMapButton'
+import React, { useState } from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
 import { CaseReportImage, evidenceGps, useCaseReportMedia } from './useCaseReportMedia'
@@ -16,6 +17,20 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
 }) => {
   const media = useCaseReportMedia()
   const gps = evidenceGps(media?.caseId === selectedCase.id ? media.selected?.evidence : null)
+  const [showInfo, setShowInfo] = useState(true)
+  const sel = media?.caseId === selectedCase.id ? media.selected : null
+  const report = sel ? media?.reports.find(r => r.reportId === sel.reportId) : undefined
+  const ev = sel?.evidence
+  const date = (value?: string | null) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : null
+  const received = ev?.supplementId ? report?.supplements.find(x => x.id === ev.supplementId)?.receivedAt : report?.receivedAt
+  const rows = (sel && report && ev ? [
+    ['Người gửi', report.reporterDisplayName || null], ['SĐT người gửi', report.reporterPhoneNumber || null],
+    ['Loại ảnh', ev.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'],
+    ['Thời điểm chụp (thiết bị khai)', date(ev.capturedAt)],
+    [ev.supplementId ? 'Tiếp nhận bổ sung' : 'Tiếp nhận phản ánh', date(received)],
+    ['Nguồn GPS', ev.locationSource && ev.locationSource !== 'UNKNOWN' ? ev.locationSource : null],
+    ['Sai số GPS', typeof ev.location?.accuracyMeters === 'number' && Number.isFinite(ev.location.accuracyMeters) ? `${ev.location.accuracyMeters} m` : null]
+  ] : []).filter((row): row is [string, string] => row[1] != null)
   return (
     <>
       <div className="flex items-center justify-between">
@@ -24,12 +39,18 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
         </div>
       </div>
 
+      <PhotoMapButton />
+
       {/* Photo Viewport with Telemetry HUD */}
       <div className="relative w-full rounded-xl overflow-hidden bg-slate-900 shadow-inner group h-80 lg:h-[380px]">
         <CaseReportImage caseId={selectedCase.id} alt={selectedCase.defect_title}
           className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300" />
+        {media?.caseId === selectedCase.id && media.url && (
+          <button type="button" aria-label="Mở ảnh gốc" onClick={onOpenPhotoZoomModal}
+            className="absolute inset-0 cursor-zoom-in focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-gold" />
+        )}
         {/* Top-left GPS ảnh/bằng chứng đang xem */}
-        <div data-testid="evidence-gps-overlay" className="absolute top-2.5 left-2.5 max-w-[calc(100%-1.25rem)] bg-slate-950/80 backdrop-blur-md px-3 py-1 rounded-full text-white font-mono text-[10px] flex items-center gap-2 shadow-md border border-white/10">
+        {gps.located && <div data-testid="evidence-gps-overlay" className="absolute top-2.5 left-2.5 max-w-[calc(100%-1.25rem)] bg-slate-950/80 backdrop-blur-md px-3 py-1 rounded-full text-white font-mono text-[10px] flex items-center gap-2 shadow-md border border-white/10">
           <div className="flex items-center gap-1 font-bold text-brand-gold">
             <Icon name="location_on" size={12} className="text-brand-gold" />
             <span>GPS ảnh/bằng chứng: {gps.located ? `${gps.text} (${gps.source})` : gps.text}</span>
@@ -52,7 +73,12 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
               <span className="opacity-90 text-amber-300">Ghi nhận từ thiết bị tuần tra</span>
             </>
           )}
-        </div>
+        </div>}
+
+        {rows.length > 0 && <div className="absolute top-11 left-2.5 max-w-[calc(100%-1.25rem)] text-white">
+          <button type="button" onClick={() => setShowInfo(v => !v)} className="bg-slate-950/80 border border-white/10 rounded-full px-2.5 py-0.5 text-[10px] font-semibold cursor-pointer">{showInfo ? 'Ẩn bảng thông tin ảnh' : 'Hiện bảng thông tin ảnh'}</button>
+          {showInfo && <table data-testid="evidence-info-table" className="mt-1 bg-slate-950/80 backdrop-blur-md border border-white/10 rounded-lg text-[10px] font-mono"><tbody>{rows.map(([k, v]) => <tr key={k}><th className="text-left font-semibold text-slate-300 px-2 py-0.5 whitespace-nowrap">{k}</th><td className="px-2 py-0.5 break-all">{v}</td></tr>)}</tbody></table>}
+        </div>}
 
         {/* Bottom-right quick view buttons */}
         <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">

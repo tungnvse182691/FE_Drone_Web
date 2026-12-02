@@ -1,3 +1,4 @@
+import { detectionLocation } from './detectionLocation'
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../../../components/ui/Icon'
@@ -13,6 +14,7 @@ export interface MissionScrubberProps {
   playbackSpeed: number
   setPlaybackSpeed: React.Dispatch<React.SetStateAction<number>>
   selectedItem?: AIDetectionItem | null
+  statisticsComplete?: boolean
   detections: AIDetectionItem[]
   onSelectDetection: (item: AIDetectionItem) => void
 }
@@ -28,19 +30,21 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
   setPlaybackSpeed,
   selectedItem,
   detections,
+  statisticsComplete = true,
   onSelectDetection
 }) => {
   return (
     <div className="p-3 bg-white flex flex-col gap-2 border-t border-slate-200">
       <div className="flex items-center justify-between font-mono text-xs text-slate-600">
         <span className="text-xs">
-          Đang xem: <strong>{selectedItem ? `Mục ${selectedItem.code} (${selectedItem.stationing})` : 'Toàn tuyến'}</strong>
+          Đang xem: <strong>{selectedItem ? [`Mục ${selectedItem.code}`, detectionLocation(selectedItem)].filter(Boolean).join(" · ") : 'Toàn tuyến'}</strong>
         </span>
         <span className="text-slate-400 text-[11px]">
           {selectedItem?.type || 'Trắc địa Drone'}
         </span>
       </div>
 
+      {!statisticsComplete && <p role="status" className="text-[11px] text-amber-700">Timeline và dừng tại phát hiện chưa đầy đủ: chỉ dùng thời điểm đã xác minh.</p>}
       {/* Scrubber track */}
       <div
         onClick={(e) => {
@@ -52,15 +56,12 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
       >
         <div
           className="bg-brand-gold h-full rounded-full transition-all"
-          style={{ width: `${(currentFrame / totalFrames) * 100}%` }}
+          style={{ width: `${(totalFrames > 0 ? currentFrame / totalFrames : 0) * 100}%` }}
         ></div>
 
         {/* Defect marker dots along timeline */}
-        {detections.map((d) => {
-          const minKm = Math.min(...detections.map((x) => x.kmValue), 0)
-          const maxKm = Math.max(...detections.map((x) => x.kmValue), 1)
-          const range = Math.max(0.01, maxKm - minKm)
-          const percent = Math.max(0, Math.min(100, ((d.kmValue - minKm) / range) * 100))
+        {detections.filter(d => Number.isFinite(d.timestampMs) && d.timestampMs! >= 0 && totalFrames > 0).map((d) => {
+          const percent = Math.max(0, Math.min(100, d.timestampMs! / totalFrames * 100))
           const dotColor =
             d.status === 'APPROVED'
               ? 'bg-emerald-500'
@@ -78,14 +79,14 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
               }}
               style={{ left: `${percent}%` }}
               className={`absolute top-0 bottom-0 w-2 ${dotColor} rounded-full transition-transform hover:scale-150`}
-              title={`${d.code}: ${d.type} tại ${d.stationing}`}
+              title={[`${d.code}: ${d.type}`, detectionLocation(d)].filter(Boolean).join(" · ")}
             ></div>
           )
         })}
 
         {/* Scrubber thumb */}
         <div
-          style={{ left: `${(currentFrame / totalFrames) * 100}%` }}
+          style={{ left: `${(totalFrames > 0 ? currentFrame / totalFrames : 0) * 100}%` }}
           className="absolute top-1/2 -translate-y-1/2 -ml-2 w-4 h-4 bg-brand-gold rounded-full shadow border-2 border-white pointer-events-none"
         ></div>
       </div>
@@ -94,9 +95,9 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
       <div className="flex items-center justify-between pt-1">
         <div className="flex items-center gap-1.5">
           <button
-            onClick={() => setCurrentFrame((prev) => Math.max(1, prev - 50))}
+            onClick={() => setCurrentFrame((prev) => Math.max(1, prev - 5000))}
             className="p-1 rounded-lg hover:bg-slate-100 text-slate-700 cursor-pointer"
-            title="Lùi 50 frames"
+            title="Lùi 5 giây"
             type="button"
           >
             <Icon name="skip_previous" size={16} />
@@ -112,9 +113,9 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
           </button>
 
           <button
-            onClick={() => setCurrentFrame((prev) => Math.min(totalFrames, prev + 50))}
+            onClick={() => setCurrentFrame((prev) => Math.min(totalFrames, prev + 5000))}
             className="p-1 rounded-lg hover:bg-slate-100 text-slate-700 cursor-pointer"
-            title="Tiến 50 frames"
+            title="Tiến 5 giây"
             type="button"
           >
             <Icon name="skip_next" size={16} />

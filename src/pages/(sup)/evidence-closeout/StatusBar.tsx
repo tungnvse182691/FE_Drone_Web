@@ -1,5 +1,6 @@
 import React from 'react'
 import { CaseItem } from './types'
+import { fieldTaskKindLabel } from '../../(pm)/field-tasks/FieldSubmissionBlock'
 import { repairStateLabel } from './acceptanceLabels'
 
 export interface StatusBarProps {
@@ -24,11 +25,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({ currentItem }) => {
           {currentItem.track_type === 'FAST_TRACK' ? 'bolt' : 'route'}
         </span>
         <span>
-          {currentItem.track_type === 'APPROVAL_TRACK'
-            ? 'Nhánh: Phê duyệt tiêu chuẩn'
-            : currentItem.track_type === 'FAST_TRACK'
-            ? 'Nhánh: Cấp bách Fast Track'
-            : 'Nhánh: Điều phối khẩn'}
+          {fieldTaskKindLabel(currentItem.task_mode)}
         </span>
       </span>
 
@@ -65,9 +62,9 @@ export const StatusBar: React.FC<StatusBarProps> = ({ currentItem }) => {
       )}
 
       {/* Trạng thái gốc của BE (RepairItemState) */}
-      {currentItem.be_state && (
+      {currentItem.be_state && currentItem.be_state !== 'Confirmed' && (
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-white text-slate-600 border border-slate-200" title={`RepairItemState: ${currentItem.be_state}`}>
-          <span>BE: {repairStateLabel(currentItem.be_state)}</span>
+          <span>{repairStateLabel(currentItem.be_state)}</span>
         </span>
       )}
 
@@ -77,7 +74,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({ currentItem }) => {
         <span>Lần thi công #{currentItem.attempts_count ?? currentItem.attempt_number}</span>
       </span>
       {currentItem.submission_revision != null && (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200" title="Bản nộp hiện hành của Crew (revision)">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200" title="Bản nộp hiện hành của đội hiện trường">
           <span className="material-symbols-outlined text-[14px]">description</span>
           <span>Bản nộp #{currentItem.submission_revision}</span>
         </span>

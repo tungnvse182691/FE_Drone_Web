@@ -24,7 +24,7 @@ export const Button: React.FC<ButtonProps> = ({
   }[size]
 
   const variantStyles = {
-    primary: 'bg-brand-gold hover:bg-brand-goldDark text-white focus:ring-brand-gold shadow-sm',
+    primary: 'bg-[#C44D0A] hover:bg-brand-goldDark text-white focus:ring-brand-gold shadow-sm',
     secondary: 'bg-brand-navy hover:bg-[#1f2633] text-white focus:ring-brand-navy shadow-sm',
     outline: 'border border-brand-border bg-white text-brand-dark hover:bg-brand-surfaceAlt focus:ring-brand-navy',
     danger: 'bg-brand-error hover:bg-[#c93b40] text-white focus:ring-brand-error shadow-sm',

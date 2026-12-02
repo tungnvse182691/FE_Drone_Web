@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService } from '../../api/services/projectService'
 import { projectReportingService, type TimelineItem } from '../../api/services/projectReportingService'
 import { exportError } from '../../api/services/projectExportService'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../components/ui/PanelKit'
+import { ProjectAuditTrail } from './audit-trail/ProjectAuditTrail'
 
 type Win = '24h' | '7d' | '30d' | 'all'
 interface Row extends TimelineItem { projectId: string; projectName: string }
@@ -13,7 +15,7 @@ interface Row extends TimelineItem { projectId: string; projectName: string }
  * Nhật ký hoạt động = GET /projects/{p}/reports/timeline (ReportingTimelinePageDto: eventId, occurredAt, actorDisplay, action, summary, source{type,id,version}).
  * BE không có API nhật ký kiểm toán riêng, không trả vai trò/lý do/trạng thái trước-sau/ảnh và không có API xuất riêng → màn chỉ hiển thị các trường BE trả.
  */
-export const AuditTrail: React.FC = () => {
+const LegacyAuditTrail: React.FC = () => {
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const scopeLabel = user?.role === RoleCode.SUPERVISOR ? 'Toàn bộ dự án' : 'Dự án thuộc phạm vi PM'
@@ -28,12 +30,19 @@ export const AuditTrail: React.FC = () => {
   const [selectedId, setSelectedId] = useState('')
   const [reload, setReload] = useState(0)
 
-  useEffect(() => { projectService.fetchProjects().then((p) => setProjects(p.map((x) => ({ id: x.id, name: x.name, code: x.code })))).catch((e) => setError(exportError(e))) }, [authEpoch])
+  useEffect(() => {
+    setProjects([])
+    setRows([])
+    setSelectedId('')
+  }, [authEpoch])
 
   const load = useCallback(async (signal: AbortSignal) => {
-    setLoading(true); setError(''); setNotes([])
+    const current = () => !signal.aborted && useAuthStore.getState().authEpoch === authEpoch
+    setLoading(true); setError(''); setNotes([]); setRows([]); setSelectedId('')
     try {
-      const all = await projectService.fetchProjects()
+      const all = await projectService.fetchProjectCatalog(signal)
+      if (!current()) return
+      setProjects(all.map(({ id, name, code }) => ({ id, name, code })))
       const targets = all.filter((p) => projectId === 'all' || p.id === projectId)
       const hours = win === '24h' ? 24 : win === '7d' ? 168 : win === '30d' ? 720 : 0
       const filters = hours ? { from: new Date(Date.now() - hours * 3600000).toISOString(), to: new Date().toISOString() } : {}
@@ -46,10 +55,10 @@ export const AuditTrail: React.FC = () => {
         for (const it of r.value.items) out.push({ ...it, projectId: targets[i].id, projectName: targets[i].name })
       })
       out.sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
-      if (signal.aborted) return
+      if (!current()) return
       setRows(out); setNotes(warn); setSelectedId((prev) => prev || out[0]?.eventId || '')
-    } catch (e) { if (!signal.aborted) { setRows([]); setError(exportError(e)) } } finally { if (!signal.aborted) setLoading(false) }
-  }, [projectId, win])
+    } catch (e) { if (current()) { setProjects([]); setRows([]); setError(exportError(e)) } } finally { if (current()) setLoading(false) }
+  }, [authEpoch, projectId, win])
   useEffect(() => { const c = new AbortController(); void load(c.signal); return () => c.abort() }, [load, reload, authEpoch])
 
   const filtered = useMemo(() => {
@@ -61,7 +70,7 @@ export const AuditTrail: React.FC = () => {
   return (
     <div className="space-y-4 pb-10" data-testid="audit-trail">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Nhật ký hoạt động</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-[#241D19]">Nhật ký hoạt động</h1>
         <p className="text-xs text-slate-500 mt-1">{scopeLabel} · Dữ liệu từ lịch sử báo cáo của máy chủ (reports/timeline).</p>
       </div>
       <PanelShell icon="history" title="Sự kiện nghiệp vụ" subtitle="Chỉ các trường máy chủ trả về" actions={<PanelButton onClick={() => setReload((n) => n + 1)} disabled={loading}>Tải lại</PanelButton>}>
@@ -86,7 +95,7 @@ export const AuditTrail: React.FC = () => {
                 <thead><tr className="text-left text-slate-500 border-b"><th className="py-2 pr-3">Thời điểm</th><th className="pr-3">Dự án</th><th className="pr-3">Người thực hiện</th><th className="pr-3">Hành động</th><th>Mô tả</th></tr></thead>
                 <tbody>
                   {filtered.map((r) => (
-                    <tr key={`${r.projectId}:${r.eventId}`} onClick={() => setSelectedId(r.eventId)} className={`border-b cursor-pointer hover:bg-slate-50 ${selected?.eventId === r.eventId ? 'bg-brand-surfaceAlt' : ''}`}>
+                    <tr key={`${r.projectId}:${r.eventId}`} onClick={() => setSelectedId(r.eventId)} className={`border-b cursor-pointer hover:bg-slate-50 ${selected?.eventId === r.eventId ? 'bg-[#FFF3E9]' : ''}`}>
                       <td className="py-2 pr-3 whitespace-nowrap font-mono">{new Date(r.occurredAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</td>
                       <td className="pr-3">{r.projectName}</td>
                       <td className="pr-3">{r.actorDisplay || 'Máy chủ không trả tên'}</td>
@@ -117,6 +126,11 @@ export const AuditTrail: React.FC = () => {
       </PanelShell>
     </div>
   )
+}
+
+export function AuditTrail() {
+  const { pathname } = useLocation()
+  return /^\/(pm|sup)\/audit-trail\/?$/i.test(pathname) ? <ProjectAuditTrail /> : <LegacyAuditTrail />
 }
 
 export default AuditTrail

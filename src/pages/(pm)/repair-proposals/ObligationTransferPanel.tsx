@@ -5,6 +5,8 @@ import { exportError } from '../../../api/services/projectExportService'
 import { createObligationTransferService, incomingOffers, type TransferAttempt, type TransferSnapshot } from '../../../api/services/obligationTransferService'
 import { repairWorkflowService } from '../../../api/services/repairWorkflowService'
 import { useAuthStore } from '../../../store/authStore'
+import { fastTrackTypeName } from '../fast-track/defectPresentation'
+import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import { RoleCode } from '../../../types/enums'
 
 const service = createObligationTransferService(apiClient)
@@ -32,12 +34,12 @@ function TransferWorkspace({ projects, initialProjectId, actorId, supervisor }: 
   const [locked, setLocked] = useState(false)
   return (
     <section className="space-y-3 rounded-xl border border-[#E2E5E9] bg-white p-4 text-slate-700">
-      <h2 className="text-sm font-bold text-[#2D3748]">Chuyển giao nghĩa vụ sửa chữa (LD06)</h2>
+      <h2 className="text-sm font-bold text-[#2D3748]">Chuyển giao nghĩa vụ sửa chữa</h2>
       <label className="block max-w-lg space-y-1 text-sm">
         <span>Dự án tra cứu</span>
         <select className={field} value={projectId} disabled={locked || !projects.length} onChange={event => setChosenProject(event.target.value)}>
           <option value="">Chọn dự án</option>
-          {projects.map(project => <option key={project.id} value={project.id}>{project.code} — {project.name}</option>)}
+          {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
         </select>
       </label>
       {!supervisor && <p className="text-sm text-slate-600">Chỉ Giám sát được phát hành và tiếp nhận chuyển giao. PM có thể tra cứu dự án được phân quyền.</p>}
@@ -120,9 +122,10 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
     })()
     return () => c.abort()
   }, [view, supervisor, projectId])
+  const { names } = useDefectTypeNames()
   const labelOf = (row: { id: string; kind: string; routeLabel: string; from: number; to: number }) => {
     const d = details[row.id]
-    return `${d?.packageId ? 'PKG-' + short(d.packageId) : 'Gói: chưa đọc được'} · ${d?.defectId ? 'DEF-' + short(d.defectId) + (d.defectType ? ` (${d.defectType})` : '') : 'Defect: chưa đọc được'} · ${row.kind} · ${row.routeLabel} ${row.from}–${row.to} m`
+    return `${d?.packageId ? 'Gói sửa chữa' : 'Gói: chưa đọc được'} · ${d?.defectId ? fastTrackTypeName(d.defectType, names) : 'Defect: chưa đọc được'} · ${row.kind} · ${row.routeLabel} ${row.from}–${row.to} m`
   }
 
   const targets = projects.filter(project => project.id !== projectId)
@@ -196,21 +199,20 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
             {mode === 'issue' && <label className="space-y-1 text-sm"><span>Dự án nhận</span>
               <select className={field} value={receiver} onChange={event => { setReceiver(event.target.value); setReviewing(false) }} required>
                 <option value="">{targets.length ? 'Chọn dự án nhận' : 'Không có dự án nhận trong danh mục'}</option>
-                {targets.map(project => <option key={project.id} value={project.id}>{project.code} — {project.name}</option>)}
+                {targets.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
               </select>
             </label>}
             <label className="space-y-1 text-sm sm:col-span-2"><span>Lý do</span>
               <textarea className={field} value={reason} onChange={event => setReason(event.target.value)} required maxLength={2000} />
             </label>
           </fieldset>
-          {mode === 'accept' && <p className="text-xs text-slate-600">Máy chủ kiểm tra đề nghị còn hiệu lực và phạm vi, phiên bản, trách nhiệm chưa thay đổi khi tiếp nhận.</p>}
           {reviewing && !pending && (() => {
             const row = scopes.find(r => r.id === selected), d = details[selected], rcv = targets.find(p => p.id === receiver), offer = offers.find(o => o.id === selected)
             return <div data-testid="transfer-review" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs">
               <p className="font-bold">Đối chiếu trước khi gửi — kiểm tra đúng nghĩa vụ</p>
               {mode === 'issue' && row ? <>
-                <p>Gói: <strong>{d?.packageId ? 'PKG-' + short(d.packageId) : 'chưa đọc được'}</strong> · Hạng mục: <strong>{d?.itemId ? 'ITEM-' + short(d.itemId) : '—'}</strong> ({d?.mode || '—'} · {d?.itemState || '—'})</p>
-                <p>Defect: <strong>{d?.defectId ? 'DEF-' + short(d.defectId) : 'chưa đọc được'}</strong> · loại {d?.defectType || '—'} · trạng thái {d?.defectStatus || '—'} · mức độ {d?.severity || '—'}</p>
+                <p>Gói: <strong>{d?.packageId ? 'Gói sửa chữa' : 'chưa đọc được'}</strong> · Hạng mục: <strong>{d?.itemId ? 'Hạng mục sửa chữa' : '—'}</strong> ({d?.mode || '—'} · {d?.itemState || '—'})</p>
+                <p>Khiếm khuyết: <strong>{d?.defectId ? fastTrackTypeName(d.defectType, names) : 'Chưa đọc được'}</strong> · trạng thái {d?.defectStatus || '—'} · mức độ {d?.severity || '—'}</p>
                 <p>Loại nghĩa vụ: <strong>{row.kind}</strong> · {row.routeLabel} · {row.from}–{row.to} m</p>
                 <p>Dự án nhận: <strong>{rcv ? `${rcv.code} — ${rcv.name}` : '—'}</strong></p>
                 <p className="break-all">Mã nghĩa vụ: {row.id}</p>

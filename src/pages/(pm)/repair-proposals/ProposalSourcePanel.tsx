@@ -1,19 +1,25 @@
+import { fieldTaskCodeLabel, fieldTaskStatusLabel } from '../../../api/services/fieldTaskService'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { apiClient } from '../../../api/client'
 import { exportError } from '../../../api/services/projectExportService'
 import { triageGeometryService } from '../../../api/services/triageGeometryService'
 import { workflowCollection } from '../../../api/services/workflowCollection'
-import { fieldTaskReadService, type FieldMeasurement } from '../../../api/services/fieldTaskReadService'
-import { measurementEnumLabel, measurementTypeLabel } from '../../../api/services/fieldMeasurementTypes'
+import { fieldTaskReadService, type FieldHistory, type FieldMeasurement } from '../../../api/services/fieldTaskReadService'
+import { defectNotice, defectSeverity, defectStatus, fastTrackTime, fastTrackTypeName } from '../fast-track/defectPresentation'
+import { FIELD_MEASUREMENT_TYPES } from '../../../api/services/fieldMeasurementTypes'
 import { Icon } from '../../../components/ui/Icon'
+import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 
 const NONE = 'Chưa có dữ liệu'
 type Section<T> = { status: 'loading' | 'ready' | 'error'; data?: T; error?: string }
 interface DefectFacts { id: string; defectTypeCode?: string | null; status?: string | null; severity?: string | null; segmentId?: string | null; roadSectionVersionId?: string | null; geometry?: { srid?: number; wkt?: string | null } | null }
 interface TaskFacts {
+  taskCode?: string | null
   id: string; status?: string | null; mode?: string | null; requiredMeasurementType?: number; measurementScope?: string | null
-  latestSubmissionId?: string | null; submission?: { id: string; revision: number; readiness?: string | null; measurements: FieldMeasurement[] } | null
+  latestSubmissionId?: string | null; submission?: { id: string; revision: number; readiness?: string | null; measurements: FieldMeasurement[]; observedChainageMeters?: number | null } | null
   reviews: Array<{ kind: string; reason: string; at: string }>; submissionError?: string
+  submissionReview?: { decision: string; reason: string }
+  reviewHistory?: NonNullable<FieldHistory['details']>['reviews']
 }
 export interface ProposalSourceRange { fromMeters: string; toMeters: string; offsetFromMeters: string; offsetToMeters: string }
 
@@ -28,7 +34,9 @@ function chainageOf(scope?: string | null): string | null {
  *  GET /projects/{p}/work-package (tên tuyến), GET /projects/{p}/field-inspection-tasks (+ chi tiết, bản nộp, lịch sử/review).
  * Không suy luận phạm vi từ vị trí Defect; không ghi đè phạm vi PM nhập.
  */
-export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string; defectCode: string; segmentSetLabel?: string; range?: ProposalSourceRange }> = ({ projectId, defectId, defectCode, segmentSetLabel, range }) => {
+export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string; defectCode: string; segmentSetLabel?: string; range?: ProposalSourceRange; hidePmRange?: boolean; fastTrackUi?: boolean }> = ({ projectId, defectId, segmentSetLabel, range, hidePmRange, fastTrackUi = false }) => {
+  const none = fastTrackUi ? 'Chưa có thông tin' : NONE
+  const { names: typeNames } = useDefectTypeNames()
   const [defect, setDefect] = useState<Section<DefectFacts>>({ status: 'loading' })
   const [route, setRoute] = useState<Section<string | null>>({ status: 'loading' })
   const [tasks, setTasks] = useState<Section<TaskFacts[]>>({ status: 'loading' })
@@ -47,7 +55,7 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
       if (live()) setDefect({ status: 'ready', data: d })
     } catch (e) { if (live()) { setDefect({ status: 'error', error: exportError(e) }); setRoute({ status: 'error', error: 'Cần đọc được Defect trước.' }) } }
     if (d) {
-      triageGeometryService.routes(projectId).then((rs) => { if (live()) setRoute({ status: 'ready', data: (() => { const r = rs.find((x) => x.currentVersionId === d!.roadSectionVersionId); return r ? [r.code, r.name].filter(Boolean).join(' - ') || null : null })() }) })
+      triageGeometryService.routes(projectId).then((rs) => { if (live()) setRoute({ status: 'ready', data: (() => { const r = rs.find((x) => x.currentVersionId === d!.roadSectionVersionId); return r ? r.name?.trim() || null : null })() }) })
         .catch((e) => { if (live()) setRoute({ status: 'error', error: exportError(e) }) })
     }
     try {
@@ -58,76 +66,100 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
         const read = await fieldTaskReadService.read(projectId, t.id)
         const task = read.task as unknown as TaskFacts & { latestSubmissionId?: string | null }
         const sub = read.submission
+        const reviews = read.history.details?.reviews
+        const reviewHistory = fastTrackUi && Array.isArray(reviews) ? reviews : undefined
+        const submissionReview = sub
+          ? reviewHistory?.filter(review => review.submissionId === sub.id)
+            .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt)).at(-1)
+          : undefined
         facts.push({
-          id: t.id, status: task.status, mode: task.mode, requiredMeasurementType: task.requiredMeasurementType, measurementScope: task.measurementScope, latestSubmissionId: task.latestSubmissionId,
-          submission: sub ? { id: sub.id, revision: sub.revision, readiness: sub.readiness, measurements: sub.measurements ?? [] } : null,
+          id: t.id, taskCode: read.task.taskCode, status: task.status, mode: task.mode, requiredMeasurementType: task.requiredMeasurementType, measurementScope: task.measurementScope, latestSubmissionId: task.latestSubmissionId,
+          submission: sub ? { id: sub.id, revision: sub.revision, readiness: sub.readiness, measurements: sub.measurements ?? [], observedChainageMeters: sub.locationProof === null ? null : sub.locationProof?.observedChainageMeters } : null,
           reviews: read.history.events.filter((ev) => /REVIEW/i.test(ev.kind)).map((ev) => ({ kind: ev.kind, reason: ev.reason, at: ev.occurredAt })),
+          submissionReview, reviewHistory,
         })
       }
       if (live()) setTasks({ status: 'ready', data: facts })
     } catch (e) { if (live()) setTasks({ status: 'error', error: exportError(e) }) }
-  }, [projectId, defectId])
+  }, [projectId, defectId, fastTrackUi])
 
   // Đổi Defect/dự án: bỏ dữ liệu cũ ngay (state về loading) và hủy phản hồi muộn bằng seq.
   useEffect(() => { void load(); return () => { seq.current++ } }, [load, retry])
 
   const err = (label: string, s: Section<unknown>) => s.status === 'error' && (
-    <p role="alert" className="text-rose-700">Không đọc được {label}: {s.error} <button type="button" onClick={() => setRetry((n) => n + 1)} className="underline font-semibold">Thử lại</button></p>
+    <p role="alert" className="text-rose-700">{fastTrackUi ? (label === 'Defect' && /403|access_forbidden/.test(s.error || '') ? 'Bạn không có quyền xem hồ sơ khiếm khuyết này.' : `Không đọc được ${label === 'Defect' ? 'hồ sơ khiếm khuyết' : label}: ${defectNotice(s.error, label === 'Defect' ? 'defect' : 'read')}`) : <>Không đọc được {label}: {s.error}</>} <button type="button" onClick={() => setRetry((n) => n + 1)} className="underline font-semibold">Thử lại</button></p>
   )
   const row = (k: string, v: React.ReactNode) => <div className="flex justify-between gap-3"><span className="text-slate-500">{k}</span><span className="font-semibold text-slate-800 text-right break-words min-w-0">{v}</span></div>
   const d = defect.data
-  const pmRange = range && (range.fromMeters || range.toMeters || range.offsetFromMeters || range.offsetToMeters)
+  const FieldSection = fastTrackUi ? 'details' : 'section'
 
   return (
     <aside data-testid="proposal-source-panel" aria-label="Thông tin nguồn của khiếm khuyết" className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
       <h4 className="flex items-center gap-1.5 font-bold text-slate-800 uppercase text-[11px]"><Icon name="troubleshoot" size={14} className="text-brand-gold" />Thông tin nguồn của khiếm khuyết</h4>
       <section className="space-y-1" data-testid="source-defect">
-        <p className="font-semibold text-slate-600">Khiếm khuyết (từ máy chủ)</p>
-        {defect.status === 'loading' && <p role="status" className="text-slate-500">Đang đọc Defect…</p>}
+        {!fastTrackUi && <p className="font-semibold text-slate-600">Khiếm khuyết</p>}
+        {defect.status === 'loading' && <p role="status" className="text-slate-500">{fastTrackUi ? 'Đang đọc hồ sơ khiếm khuyết…' : 'Đang đọc Defect…'}</p>}
         {err('Defect', defect)}
         {d && <>
-          {row('Mã', defectCode)}
-          {row('Loại', d.defectTypeCode || NONE)}
-          {row('Trạng thái', d.status || NONE)}
-          {row('Mức độ', d.severity || NONE)}
+          {row('Loại', fastTrackTypeName(d.defectTypeCode, typeNames))}
+          {row(fastTrackUi ? 'Trạng thái khiếm khuyết' : 'Trạng thái', d.status?.toUpperCase() === 'OPEN' ? 'Đang mở' : defectStatus(d.status))}
+          {row('Mức độ', defectSeverity(d.severity || undefined))}
         </>}
       </section>
       <section className="space-y-1" data-testid="source-location">
-        <p className="font-semibold text-slate-600">Vị trí của khiếm khuyết (không phải phạm vi PM đề xuất)</p>
+        <p className="font-semibold text-slate-600">Vị trí khiếm khuyết</p>
         {route.status === 'loading' && defect.status !== 'error' && <p role="status" className="text-slate-500">Đang đọc tuyến…</p>}
-        {err('tuyến', route)}
+        {(!fastTrackUi || defect.status !== 'error') && err('tuyến', route)}
+        {fastTrackUi && defect.status === 'error' && <p className="text-slate-500">Chưa thể hiển thị vị trí khi chưa đọc được hồ sơ khiếm khuyết.</p>}
         {d && <>
-          {row('Tuyến', route.status === 'ready' ? (route.data || NONE) : NONE)}
-          {row('Phân đoạn', d.segmentId ? d.segmentId.slice(0, 8).toUpperCase() : NONE)}
-          {row('Hình học Defect', d.geometry?.wkt ? `${d.geometry.wkt} (SRID ${d.geometry.srid ?? '—'})` : NONE)}
-          {row('Lý trình / độ lệch của Defect', NONE)}
+          {row('Tuyến', route.status === 'ready' ? (route.data || (fastTrackUi ? 'Chưa có thông tin tên' : none)) : none)}
+          {d.segmentId?.trim() && row('Phân đoạn', 'Có tham chiếu · Chưa có thông tin tên')}
+          {d.geometry?.wkt?.trim() && row('Hình học khiếm khuyết', fastTrackUi ? d.geometry.wkt : `${d.geometry.wkt}${d.geometry.srid ? ` (SRID ${d.geometry.srid})` : ''}`)}
         </>}
       </section>
-      <section className="space-y-1" data-testid="source-pm-range">
-        <p className="font-semibold text-slate-600">Phạm vi PM đề xuất sửa chữa (nhập ở biểu mẫu, không suy từ Defect)</p>
-        {row('Bộ phân đoạn tham chiếu', segmentSetLabel || NONE)}
-        {row('Lý trình', pmRange && range ? `${range.fromMeters || '—'} → ${range.toMeters || '—'} m` : 'Chưa nhập')}
-        {row('Độ lệch', pmRange && range ? `${range.offsetFromMeters || '—'} → ${range.offsetToMeters || '—'} m` : 'Chưa nhập')}
-      </section>
-      <section className="space-y-2" data-testid="source-field">
-        <p className="font-semibold text-slate-600">Đo hiện trường (FIELD)</p>
+      {!hidePmRange && <section className="space-y-1" data-testid="source-pm-range">
+        <p className="font-semibold text-slate-600">Phạm vi đề xuất sửa chữa</p>
+        {segmentSetLabel && row('Bộ phân đoạn tham chiếu', segmentSetLabel)}
+        {range && (range.fromMeters || range.toMeters) && row('Lý trình', `${range.fromMeters || '—'} → ${range.toMeters || '—'} m`)}
+        {range && (range.offsetFromMeters || range.offsetToMeters) && row('Độ lệch', `${range.offsetFromMeters || '—'} → ${range.offsetToMeters || '—'} m`)}
+      </section>}
+      <FieldSection className="space-y-2" data-testid="source-field">
+        {fastTrackUi ? <summary className="font-semibold text-slate-600 cursor-pointer">Đo hiện trường</summary> : <p className="font-semibold text-slate-600">Đo hiện trường</p>}
         {tasks.status === 'loading' && <p role="status" className="text-slate-500">Đang đọc nhiệm vụ đo…</p>}
-        {err('nhiệm vụ đo FIELD', tasks)}
-        {tasks.status === 'ready' && !tasks.data?.length && <p className="text-slate-600">{NONE} — Defect này chưa có nhiệm vụ đo FIELD.</p>}
+        {err(fastTrackUi ? 'nhiệm vụ đo hiện trường' : 'nhiệm vụ đo FIELD', tasks)}
+        {tasks.status === 'ready' && !tasks.data?.length && <p className="text-slate-600">{fastTrackUi ? 'Chưa có nhiệm vụ đo hiện trường cho khiếm khuyết này.' : `${NONE} — Defect này chưa có nhiệm vụ đo FIELD.`}</p>}
         {tasks.data?.map((t) => {
           const known = (t.submission?.measurements || []).filter((m) => m.state === 'KNOWN' && m.value != null)
+          const assignedChainage = chainageOf(t.measurementScope)
+          const observedChainage = t.submission?.observedChainageMeters
           return (
             <div key={t.id} className="rounded-lg border border-slate-200 bg-white p-2 space-y-1">
-              {row('Nhiệm vụ', `TSK-${t.id.slice(0, 8).toUpperCase()} · ${t.mode || NONE} · ${t.status || NONE}`)}
-              {row('Loại đo yêu cầu', typeof t.requiredMeasurementType === 'number' ? measurementTypeLabel(t.requiredMeasurementType) : NONE)}
-              {row('Lý trình đo (nhiệm vụ)', chainageOf(t.measurementScope) || NONE)}
-              {row('Bản nộp', t.submission ? `${t.submission.id.slice(0, 8).toUpperCase()} · bản sửa ${t.submission.revision} · ${t.submission.readiness || NONE}` : NONE)}
-              {row('Giá trị đo', known.length ? known.map((m) => `${measurementEnumLabel(m.type)}: ${m.value} ${m.unit || ''}`.trim()).join('; ') : NONE)}
-              {row('Kết quả duyệt', t.reviews.length ? `${t.reviews[t.reviews.length - 1].kind} — ${t.reviews[t.reviews.length - 1].reason}` : NONE)}
+              {row('Nhiệm vụ', [fieldTaskCodeLabel(t.taskCode), t.mode === 'CONDITIONAL_FT' ? 'Xử lý nhanh có điều kiện' : t.mode === 'NORMAL' ? 'Thông thường' : t.mode ? defectStatus(t.mode) : 'Nhiệm vụ hiện trường', fieldTaskStatusLabel(t.status)].filter(Boolean).join(' · '))}
+              {row('Loại đo yêu cầu', typeof t.requiredMeasurementType === 'number' ? (FIELD_MEASUREMENT_TYPES.find(m => m.code === t.requiredMeasurementType)?.label || none) : none)}
+              {assignedChainage && row('Lý trình giao trong nhiệm vụ', assignedChainage)}
+              {fastTrackUi && t.submission && row('Lý trình đo trong bản nộp',
+                typeof observedChainage === 'number' && Number.isFinite(observedChainage)
+                  ? `${observedChainage} m`
+                  : observedChainage === null ? 'Chưa ghi nhận lý trình đo' : 'Thông tin lý trình đo chưa được cung cấp')}
+              {row('Bản nộp', t.submission ? `Phiên bản ${t.submission.revision}${t.submission.readiness ? ' · ' + defectStatus(t.submission.readiness) : ''}` : none)}
+              {row('Giá trị đo', known.length ? known.map((m) => `${(FIELD_MEASUREMENT_TYPES.find(t => t.enumName === m.type)?.label || none)}: ${m.value} ${m.unit || ''}`.trim()).join('; ') : none)}
+              {!fastTrackUi && row('Kết quả duyệt', t.reviews.length ? `${defectStatus(t.reviews[t.reviews.length - 1].kind)} — ${t.reviews[t.reviews.length - 1].reason}` : none)}
+              {fastTrackUi && !!t.reviewHistory?.length && <details>
+                <summary className="cursor-pointer font-semibold text-slate-600">Lịch sử duyệt nhiệm vụ</summary>
+                <ul className="space-y-1 pt-1">{t.reviewHistory.map(review => (
+                  <li key={review.id} className="break-words">
+                    {fastTrackTime(review.occurredAt)} · {defectStatus(review.decision)}
+                    {review.submissionId === t.submission?.id && ' · Bản nộp đang xem'}
+                    {review.reason && <p className="whitespace-pre-wrap">{review.reason}</p>}
+                  </li>
+                ))}</ul>
+              </details>}
+              {fastTrackUi && row('Kết quả duyệt bản nộp', t.submissionReview
+                ? [defectStatus(t.submissionReview.decision), t.submissionReview.reason].filter(Boolean).join(' — ') : none)}
             </div>
           )
         })}
-      </section>
+      </FieldSection>
     </aside>
   )
 }

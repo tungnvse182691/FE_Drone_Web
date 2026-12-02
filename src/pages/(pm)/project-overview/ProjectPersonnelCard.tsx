@@ -1,7 +1,7 @@
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import React, { useState } from 'react'
-import { UserPlus, Users, Verified } from 'lucide-react'
+import { UserPlus, Users } from 'lucide-react'
 import { Icon } from '../../../components/ui/Icon'
 import { ProjectMember } from './types'
 import { HubProject } from '../projects/types'
@@ -16,7 +16,7 @@ interface ProjectPersonnelCardProps {
   onChangeHistory?: (value: boolean) => void
   members: ProjectMember[]
   project: HubProject
-  onReloadMembers?: () => Promise<void> | void
+  onReloadMembers: () => Promise<boolean>
   showToast?: (msg: string) => void
 }
 
@@ -40,7 +40,7 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
       <div className="relative bg-white border border-[#E2E5E9] rounded-[20px] p-5 shadow-2xs overflow-hidden flex flex-col gap-4 font-body">
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#047857] via-[#C9A227] to-slate-200" />
         
-        <div className="flex items-center justify-between pb-3 border-b border-[#EDEFF2]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#EDEFF2]">
           <div>
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-[#047857] ring-4 ring-[#047857]/20" />
@@ -48,12 +48,9 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
                 Cơ cấu nhân sự thực hiện
               </h2>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">
-              Phân cấp thẩm quyền &amp; vai trò trách nhiệm
-            </p>
           </div>
           
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
               {memberError || currentMembers.some(m=>!m.user_id) ? 'Chưa tải đầy đủ số nhân sự' : `Số nhân sự: ${count}`}
             </span>
@@ -64,7 +61,7 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
               title="Thêm Drone Operator hoặc Repair Crew vào dự án"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              <span>Thêm nhân sự</span>
+              <span>Thêm thành viên</span>
             </button>}
           </div>
         </div>
@@ -75,7 +72,7 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
           {isSupervisor && <label className="flex gap-2"><input type="checkbox" checked={includeHistory} onChange={e => onChangeHistory?.(e.target.checked)} />Xem lịch sử thành viên</label>}
           {isSupervisor && <a href="/sup/personnel" className="inline-block underline text-brand-goldMuted">Đổi PM chính: Nhân sự → Điều chuyển &amp; Bàn giao dự án</a>}
           {memberError && <p role="alert" className="text-rose-700">{memberError}</p>}
-          {(memberError || primaryError) && <button type="button" className="underline" onClick={() => { void onReloadMembers?.() }}>Thử lại phân công</button>}
+          {(memberError || primaryError) && <button type="button" className="underline" onClick={() => { void onReloadMembers() }}>Thử lại phân công</button>}
         </div>
         {/* Personnel List */}
         {members.length === 0 && !memberError ? (
@@ -84,28 +81,18 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
             <div className="text-xs font-semibold text-slate-600">
               Không có thành viên trong phạm vi truy vấn hiện tại
             </div>
-            <p className="text-[11px] text-slate-400 max-w-xs">
-              Chỉ huy trưởng dự án có thể phân công Drone Operator và Repair Crew vào dự án ngay.
-            </p>
-            {canAdd && <button
-              type="button"
-              onClick={() => setIsAddModalOpen(true)}
-              className="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C9A227] text-white text-xs font-bold hover:bg-[#B38E1E] transition cursor-pointer"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>Phân công nhân sự ngay</span>
-            </button>}
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div role="region" aria-label="Danh sách thành viên" tabIndex={members.length > 3 ? 0 : undefined}
+            className="max-h-[174px] space-y-1.5 overflow-y-auto overscroll-contain rounded-xl">
             {members.map((mem) => (
               <div
                 key={mem.id}
-                className="p-3.5 rounded-xl bg-slate-50/90 border border-[#E2E5E9] hover:border-[#C9A227]/50 transition-colors flex flex-col gap-2.5 shadow-2xs"
+                className="flex min-h-[54px] items-center justify-between gap-2 rounded-xl border border-[#E2E5E9] bg-slate-50/90 px-2.5 py-1.5 transition-colors hover:border-[#C9A227]/50"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="relative">
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="relative shrink-0">
                       {mem.avatar ? <img
                         src={mem.avatar}
                         alt={mem.name}
@@ -118,24 +105,20 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
                         />
                       )}
                     </div>
-                    <div className="flex flex-col">
-                      <span className="text-xs font-bold text-slate-900">{mem.name}</span>
+                    <div className="flex min-w-0 flex-col">
+                      <span className="text-xs font-bold text-slate-900 break-words">{mem.name}</span>
                       <span className="text-[11px] text-slate-500">{mem.role_title}</span>
                     </div>
                   </div>
-                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white text-slate-700 border border-slate-200 uppercase">
-                    {primaryPm?.userId===mem.user_id?'PM CHÍNH':mem.role_code}
-                  </span>
                 </div>
 
-                <div className="text-[11px] bg-white border border-[#E2E5E9] p-2.5 rounded-xl flex flex-col gap-1 text-slate-600">
-                  <div className="flex items-center gap-1.5 text-slate-900 font-semibold">
-                    <Icon name="verified_user" size={14} className="text-[#C9A227]" />
+                <div className="flex shrink-0 flex-col items-end gap-0.5">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-slate-700 border border-slate-200 uppercase">
+                    {primaryPm?.userId===mem.user_id?'PM CHÍNH':mem.role_code}
+                  </span>
+                  <div className="flex items-center gap-1 text-[11px] text-slate-600">
+                    <Icon name="verified_user" size={13} className="text-[#C9A227]" />
                     <span>{mem.membership_status || 'Chưa cập nhật trạng thái'}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1.5 border-t border-slate-100">
-                    <span>{mem.valid_from ? `Từ ${mem.valid_from}` : 'Chưa cập nhật ngày bắt đầu'}</span>
-                    <span className="truncate max-w-[140px] text-right font-medium">{mem.valid_to ? `Đến ${mem.valid_to}` : 'Không có ngày kết thúc'}</span>
                   </div>
                 </div>
               </div>
@@ -145,16 +128,12 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
       </div>
 
       {/* Modal Thêm Nhân Sự Vào Dự Án */}
-      {canAdd && <AddProjectMemberModal
-        isOpen={isAddModalOpen}
+      {canAdd && isAddModalOpen && <AddProjectMemberModal
         onClose={() => setIsAddModalOpen(false)}
         projectId={project.id}
         projectName={project.name || project.code || 'Dự án'}
-        onMemberAdded={async () => {
-          if (onReloadMembers) {
-            await onReloadMembers()
-          }
-        }}
+        activeMemberIds={new Set(currentMembers.flatMap(member => member.user_id ? [member.user_id] : []))}
+        onMemberAdded={onReloadMembers}
         showToast={showToast}
       />}
     </>

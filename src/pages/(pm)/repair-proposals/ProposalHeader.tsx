@@ -33,7 +33,7 @@ export const ProposalHeader: React.FC<ProposalHeaderProps> = ({
           <Icon name="chevron_right" size={14} className="text-slate-400" />
           <span className="hover:text-brand-gold cursor-pointer transition-colors">Sửa chữa</span>
           <Icon name="chevron_right" size={14} className="text-slate-400" />
-          <span className="text-brand-gold font-semibold">Gói đề xuất kỹ thuật</span>
+          <span className="text-[#A94109] font-semibold">Gói đề xuất kỹ thuật</span>
         </nav>
 
         <div className="flex items-center gap-3 pt-1 flex-wrap">
@@ -44,9 +44,6 @@ export const ProposalHeader: React.FC<ProposalHeaderProps> = ({
             {projectCode ? `${projectCode} • ` : ''}{totalPackagesCount} Gói công việc
           </span>
         </div>
-        <p className="text-xs text-slate-500">
-          Đề xuất phương án theo từng khiếm khuyết: Normal cần Giám sát duyệt; Fast Track do PM giao có điều kiện, chưa phải được phép thi công.
-        </p>
       </div>
 
       {/* Action Buttons Top Bar */}
@@ -55,7 +52,7 @@ export const ProposalHeader: React.FC<ProposalHeaderProps> = ({
           <button
             onClick={onOpenCreateModal}
             type="button"
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#C9A227] hover:bg-[#B38E1F] text-white font-bold text-xs shadow-2xs transition-all cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#C44D0A] hover:bg-[#A83E08] text-white font-bold text-xs shadow-2xs transition-colors cursor-pointer"
           >
             <Icon name="add" size={17} />
             <span>Tạo gói đề xuất mới</span>

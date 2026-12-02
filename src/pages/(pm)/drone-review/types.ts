@@ -15,7 +15,9 @@ export interface AIDetectionItem {
     reviewer?: string
     dismissReason?: string
   }
-  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'UNKNOWN'
+  /** List projection has no candidate facts; unknown never means pending. */
+  detailState?: 'unloaded' | 'loading' | 'ready' | 'error'
   isRecurrent?: boolean
   priorDefectCode?: string
   recurrenceReason?: string
@@ -33,17 +35,23 @@ export interface AIDetectionItem {
   }
   // Canonical Backend Candidate3 fields (AiCandidateFactsV1 & CandidateDecisionResponseDto)
   projectId?: string
+  workId?: string
+  jobId?: string
+  attemptId?: string
   runId?: string
   datasetVersionId?: string
   modelVersionId?: string
   fixtureVersion?: string
   sourceVideoFileId?: string
+  sourceVideoFileVersion?: string
   frameFileId?: string
   frameFileVersion?: string
   frameSha256?: string
   frameSizeBytes?: number
   frameMediaType?: string
   timestampMs?: number
+  reviewedTypeCode?: string | null
+  defectGeometry?: { srid: number; wkt: string | null } | null
   rawTypeCode?: 'CRACK' | 'POTHOLE' | string
   rawBbox?: { x: number; y: number; width: number; height: number }
   routeVersionId?: string
@@ -58,4 +66,6 @@ export interface AIDetectionItem {
   /** Không đọc được trạng thái thẩm định từ BE (khác với "chưa có quyết định"): khóa thao tác ghi, cho thử lại. */
   stateUnknown?: boolean
   stateError?: string
+  /** Giám sát đọc dữ kiện ứng viên nhưng quyết định của PM không thuộc phạm vi được đọc (403) — khác với 'chưa có dữ liệu'. */
+  decisionRestricted?: boolean
 }

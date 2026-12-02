@@ -47,9 +47,9 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   setShowResetPasswordModal
 }) => {
   return (
-    <div className="bg-white border-[1.5px] border-[#E2E5E9] rounded-[20px] shadow-2xs p-5 flex flex-col gap-4 w-full relative overflow-hidden">
-      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1E40AF] via-[#C9A227] to-slate-200" />
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[#EDEFF2]">
+    <div className="bg-white border border-brand-border rounded-xl shadow-2xs p-5 flex flex-col gap-4 w-full relative overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 h-1 bg-[#F47C20]" />
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[#F0E7E0]">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-[10px] bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 shrink-0">
             <span className="material-symbols-outlined text-[18px]">group</span>
@@ -58,11 +58,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
             <h2 className="text-sm font-bold text-slate-900">
               Danh sách nhân sự hệ thống
             </h2>
-            <p className="text-xs text-slate-500">
-              {isSupervisor
-                ? 'Quản lý danh sách tài khoản, vai trò chuyên môn và phân công dự án bảo hành (100% CSDL Backend)'
-                : 'Danh sách nhân sự trong ban điều hành dự án (Chế độ xem Chỉ huy trưởng PM)'}
-            </p>
           </div>
         </div>
 
@@ -76,21 +71,21 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               value={userSearchTerm}
               onChange={(e) => setUserSearchTerm(e.target.value)}
               placeholder="Tìm tên, email, dự án..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-[10px] border border-[#E2E5E9] bg-white text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#C9A227] transition-all"
+              className="w-full pl-9 pr-3 py-1.5 rounded-[10px] border border-brand-border bg-white text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#A94109] transition-all"
             />
           </div>
 
           <select
             value={userRoleFilter}
             onChange={(e) => setUserRoleFilter(e.target.value)}
-            className="px-3 py-1.5 rounded-[10px] border border-[#E2E5E9] bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#C9A227] cursor-pointer transition-all"
+            className="px-3 py-1.5 rounded-[10px] border border-brand-border bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#A94109] cursor-pointer transition-all"
           >
             <option value="all">Tất cả vai trò</option>
             <option value={RoleCode.SUPERVISOR}>Giám sát (Supervisor)</option>
-            <option value={RoleCode.PROJECT_MANAGER}>Chỉ huy trưởng (PM)</option>
+            <option value={RoleCode.PROJECT_MANAGER}>Chỉ huy trưởng</option>
             <option value={RoleCode.DRONE_OPERATOR}>Kỹ sư Drone</option>
             <option value={RoleCode.REPAIR_CREW}>Đội trưởng thi công</option>
-            <option value={RoleCode.REPORTER}>Người phản ánh (Reporter / Dân)</option>
+            <option value={RoleCode.REPORTER}>Người phản ánh</option>
           </select>
         </div>
       </div>
@@ -130,12 +125,12 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
           <p className="text-[11px] text-slate-400">Vui lòng kiểm tra lại bộ lọc tìm kiếm hoặc thêm nhân sự mới vào hệ thống.</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-[14px] border border-[#E2E5E9]">
-          <table className="w-full text-left border-collapse text-xs">
+        <div className="min-w-0 max-w-full overflow-x-auto rounded-[14px] border border-brand-border">
+          <table className="w-full min-w-[780px] text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-[#F8F9FA] text-slate-700 font-semibold uppercase tracking-wider border-b border-[#EDEFF2] text-[12px]">
+              <tr className="bg-[#FEFDFC] text-slate-700 font-semibold uppercase tracking-wider border-b border-[#F0E7E0] text-[12px]">
                 <th className="py-3 px-4">Thành viên</th>
-                <th className="py-3 px-3">Gmail / Email</th>
+                <th className="py-3 px-3">Email</th>
                 <th className="py-3 px-3">Số điện thoại</th>
                 <th className="py-3 px-3">Vai trò &amp; Dự án phụ trách</th>
                 <th className="py-3 px-3">Trạng thái tài khoản</th>
@@ -160,14 +155,14 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     }`}
                   >
                     {/* Thành viên */}
-                    <td className="py-3 px-4 whitespace-nowrap">
+                    <td className="py-3 px-4 min-w-[140px] max-w-[240px]">
                       <div className="flex items-center gap-2.5">
                         <div
                           className={`w-8 h-8 rounded-full font-bold flex items-center justify-center text-[11px] shadow-2xs text-white shrink-0 ${
                             isSuspended
                               ? 'bg-slate-400'
                               : normalizedRole === RoleCode.SUPERVISOR
-                              ? 'bg-[#C9A227]'
+                              ? 'bg-[#F47C20]'
                               : normalizedRole === RoleCode.PROJECT_MANAGER
                               ? 'bg-[#1E40AF]'
                               : normalizedRole === RoleCode.DRONE_OPERATOR
@@ -180,7 +175,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           {u.full_name.substring(0, 2).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-semibold text-slate-900 flex items-center gap-1.5 leading-tight">
+                          <div className="font-semibold text-slate-900 flex flex-wrap items-center gap-1.5 leading-tight [overflow-wrap:anywhere]">
                             <span className={isSuspended ? 'line-through text-slate-400' : ''}>
                               {u.full_name}
                             </span>
@@ -194,11 +189,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                       </div>
                     </td>
 
-                    {/* Gmail / Email */}
+                    {/* Email */}
                     <td className="py-3 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-1.5 text-slate-700 font-mono text-[11.5px]">
                         <span className="material-symbols-outlined text-[15px] text-slate-400 shrink-0">mail</span>
-                        <span className="hover:text-slate-900 transition-colors select-all">{u.email || 'Chưa có thông tin'}</span>
+                        <span className="min-w-0 max-w-[220px] whitespace-normal [overflow-wrap:anywhere] hover:text-slate-900 transition-colors select-all">{u.email || 'Chưa có thông tin'}</span>
                       </div>
                     </td>
 
@@ -227,17 +222,17 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           }`}
                         >
                           {normalizedRole === RoleCode.SUPERVISOR
-                            ? 'Giám sát (CĐT)'
+                            ? 'Giám sát'
                             : normalizedRole === RoleCode.PROJECT_MANAGER
-                            ? 'Chỉ huy trưởng (PM)'
+                            ? 'Chỉ huy trưởng'
                             : normalizedRole === RoleCode.DRONE_OPERATOR
                             ? 'Phi công UAV'
                             : normalizedRole === RoleCode.REPAIR_CREW
                             ? 'Tổ thi công'
-                            : 'Người phản ánh (Reporter)'}
+                            : 'Người phản ánh'}
                         </span>
                         <span
-                          className="text-[11px] text-slate-600 font-medium truncate max-w-[220px] block"
+                          className="text-[11px] text-slate-600 font-medium min-w-0 max-w-[240px] break-words [overflow-wrap:anywhere] block"
                           title={u.project_scope}
                         >
                           {u.project_scope}
@@ -272,8 +267,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         <button
                           type="button"
                           onClick={() => setSelectedUserDetail(u)}
-                          className="p-1.5 rounded-[8px] border border-[#E2E5E9] bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-all cursor-pointer shadow-2xs shrink-0"
-                          title="Xem hồ sơ nhân sự chi tiết"
+                          className="p-1.5 rounded-[8px] border border-brand-border bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-all cursor-pointer shadow-2xs shrink-0"
+                          title="Xem hồ sơ nhân sự" aria-label="Xem hồ sơ nhân sự"
                         >
                           <span className="material-symbols-outlined text-[17px] block">
                             visibility
@@ -287,8 +282,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                             <button
                               type="button"
                               onClick={() => handleOpenEdit(u)}
-                              className="p-1.5 rounded-[8px] border border-[#E2E5E9] bg-white hover:bg-amber-50 text-slate-600 hover:text-[#C9A227] hover:border-amber-300 transition-all cursor-pointer shadow-2xs shrink-0"
-                              title="Chỉnh sửa phân quyền & tuyến phụ trách (QT01, QT02)"
+                              className="p-1.5 rounded-[8px] border border-brand-border bg-white hover:bg-amber-50 text-slate-600 hover:text-[#C9A227] hover:border-amber-300 transition-all cursor-pointer shadow-2xs shrink-0"
+                              title="Chỉnh sửa phân quyền và tuyến phụ trách" aria-label="Chỉnh sửa phân quyền và tuyến phụ trách"
                             >
                               <span className="material-symbols-outlined text-[17px] block">
                                 edit
@@ -303,7 +298,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                 setShowResetPasswordModal(true)
                               }}
                               className="p-1.5 rounded-[8px] border border-blue-200 bg-blue-50/60 hover:bg-blue-100 text-blue-700 transition-all cursor-pointer shadow-2xs shrink-0"
-                              title="Đặt lại mật khẩu tạm thời cho nhân sự (API-240 / CN10)"
+                              title="Đặt lại mật khẩu tạm thời" aria-label="Đặt lại mật khẩu tạm thời"
                             >
                               <span className="material-symbols-outlined text-[17px] block">
                                 lock_reset
@@ -316,7 +311,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                 type="button"
                                 onClick={() => handleRestoreUser(u.id)}
                                 className="p-1.5 rounded-[8px] border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-all cursor-pointer shadow-2xs shrink-0"
-                                title="Khôi phục tài khoản — nhập lý do trước khi xác nhận"
+                                title="Khôi phục tài khoản" aria-label="Khôi phục tài khoản"
                               >
                                 <span className="material-symbols-outlined text-[17px] block">
                                   restore
@@ -330,7 +325,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                   setShowSuspendModal(true)
                                 }}
                                 className="p-1.5 rounded-[8px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition-all cursor-pointer shadow-2xs shrink-0"
-                                title="Đình chỉ tài khoản nhân sự (API-239)"
+                                title="Đình chỉ tài khoản" aria-label="Đình chỉ tài khoản"
                               >
                                 <span className="material-symbols-outlined text-[17px] block">
                                   block
