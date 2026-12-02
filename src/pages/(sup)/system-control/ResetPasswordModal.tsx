@@ -76,11 +76,8 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 font-headline">
-                Đặt lại mật khẩu nhân sự (CN10)
+                Đặt lại mật khẩu nhân sự
               </h3>
-              <p className="text-[11px] text-slate-500">
-                POST /users/{'{userId}'}/password-reset • Cấp mật khẩu tạm
-              </p>
             </div>
           </div>
           <button
@@ -156,15 +153,6 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
               <div className="text-slate-500 text-[11px] flex items-center gap-1 font-mono">
                 <Icon name="mail" size={14} className="text-slate-400" />
                 <span>{user.email}</span>
-              </div>
-            </div>
-
-            {/* QUY TRÌNH AN TOÀN (CN10 / QT09) */}
-            <div className="p-3 bg-amber-50/80 rounded-lg border border-amber-200 text-[11px] text-amber-950 flex items-start gap-2.5">
-              <Icon name="security" size={18} className="text-[#D97706] shrink-0 mt-0.5" />
-              <div className="leading-relaxed">
-                <strong>Quy tắc bảo mật (CN10 &amp; QT09):</strong> Hệ thống không tiết lộ mật khẩu cũ.
-                Sau khi đặt lại, nhân sự sẽ bị thu hồi toàn bộ token và bắt buộc phải đổi mật khẩu mới ở lần đăng nhập kế tiếp. Hành động này được ghi vào Audit Trail.
               </div>
             </div>
 
