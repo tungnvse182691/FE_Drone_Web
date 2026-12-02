@@ -92,11 +92,13 @@ export const fastTrackService = {
   async confirmRoadCoverage(p: string, requested: RoadCoverageInputDto, ifMatch: string): Promise<RoadCoverageReadFact> {
     const input=(fastTrackPending(p,'coverage')?.body as RoadCoverageInputDto | undefined) || requested
     return fastTrackCommand(p, 'coverage', `/projects/${p}/road-coverage`, input, async () => {
+      if (input.provenance !== 'REAL_SOURCE') throw new Error('Xác nhận mới phải sử dụng hồ sơ thực tế.')
+      if (input.sourceKind !== 'WARRANTY') throw new Error('Backend chưa phân loại tệp căn cứ bảo trì.')
       const current = await this.getRoadCoverage(p)
       const scope = current.scopes?.find(s=>s.obligationId===input.scopeObligationId)
       const handover = current.sources?.find(s=>s.kind==='HANDOVER' && s.id===input.handoverDocumentId && s.version===input.handoverVersion)
       const source = current.sources?.find(s=>s.kind===input.sourceKind && s.id===input.sourceId && s.version===input.sourceVersion)
-      if (!scope || scope.scopeHash!==input.expectedScopeHash || !handover || !source || current.etag!==ifMatch) throw new Error('Căn cứ độ phủ thiếu hoặc đã thay đổi; đọc lại hồ sơ trước khi xác nhận.')
+      if (!scope || scope.scopeHash!==input.expectedScopeHash || !handover?.fileId || !source?.fileId || current.etag!==ifMatch) throw new Error('Căn cứ độ phủ thiếu hoặc đã thay đổi; đọc lại hồ sơ trước khi xác nhận.')
       if (input.provenance==='REAL_SOURCE' && [handover,source].some(s=>!['SOURCE_NOT_EXTERNALLY_VERIFIED','REAL_SOURCE'].includes(s.provenance || ''))) throw new Error('Nguồn thử nghiệm hoặc chưa rõ nguồn gốc không được khai báo là căn cứ thực tế.')
       return current.etag
     }, async receipt => {
