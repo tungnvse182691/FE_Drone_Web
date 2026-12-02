@@ -1,7 +1,15 @@
 import { ProposalWorkPackage, RepairItemDetail } from '../../../types/domain'
 
 export type { ProposalWorkPackage, RepairItemDetail }
-export interface ProposalCreateApi {fields:{mode:'NORMAL'|'FAST_TRACK';fromMeters:string;toMeters:string;offsetFromMeters:string;offsetToMeters:string;checklistVersion:string};onChange:(key:keyof ProposalCreateApi['fields'],value:string)=>void;error:string;busy:boolean;locked:boolean;onResumeOriginal?:()=>void}
+export interface ProposalCreateApi {
+  fields:{mode:'NORMAL'|'FAST_TRACK';fromMeters:string;toMeters:string;offsetFromMeters:string;offsetToMeters:string;checklistVersion:string}
+  onChange:(key:keyof ProposalCreateApi['fields'],value:string)=>void
+  chainage:{bounds?:{min:number;max:number};status:string;errors:Partial<Record<'fromMeters'|'toMeters',string>>;canSubmit:boolean}
+  error:string
+  busy:boolean
+  locked:boolean
+  onResumeOriginal?:()=>void
+}
 
 export interface UnassignedDefectItem {
   id: string

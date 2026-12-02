@@ -126,6 +126,7 @@ export interface RoadGeometryVersionView {
   sourceCrs?: number | null
   engineeringSrid: number
   stationOriginMeters?: number | null
+  chainageCalibration?: ChainageCalibrationInput | null
   widthProfile?: WidthProfileItem[] | null
   surveyWidthMeters?: number | null
   metricCenterline?: {
@@ -310,8 +311,8 @@ export const alignmentService = {
     return value
   },
 
-  async readConfirmedGeometry(projectId: string, roadSectionId: string, routeVersionId: string): Promise<RoadGeometryVersionView> {
-    const response = await apiClient.get(`/projects/${projectId}/road-sections/${roadSectionId}/versions/${routeVersionId}/geometry`)
+  async readConfirmedGeometry(projectId: string, roadSectionId: string, routeVersionId: string, signal?: AbortSignal): Promise<RoadGeometryVersionView> {
+    const response = await apiClient.get(`/projects/${projectId}/road-sections/${roadSectionId}/versions/${routeVersionId}/geometry`, { signal })
     return response.data
   },
 

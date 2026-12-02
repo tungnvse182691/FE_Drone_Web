@@ -51,8 +51,8 @@ export const segmentSetService = {
     if (new Set(all.map(s => s.id)).size !== all.length) throw new Error('Danh sách segment set trùng ID.')
     return all
   },
-  async read(pins: SegmentPins, setId: string) {
-    const response = await apiClient.get<ServerSegmentSet>(`${segmentBase(pins)}/${setId}`), value = response.data
+  async read(pins: SegmentPins, setId: string, signal?: AbortSignal) {
+    const response = await apiClient.get<ServerSegmentSet>(`${segmentBase(pins)}/${setId}`, { signal }), value = response.data
     const etag = response.headers.etag || (value?.version ? `"${value.version}"` : '')
     if (value?.id !== setId || value.routeVersionId !== pins.routeVersionId || !['DRAFT', 'PUBLISHED', 'SUPERSEDED'].includes(value.status) || !validSetEtag(etag) || etag !== `"${value.version}"`) throw new Error('Segment set trả sai ID/route/version/ETag.')
     if (value.metadataStatus !== 'COMPLETE' || value.missingMetadata?.length || !value.definition || !value.geometryHash) throw new Error('Segment set chưa có metadata COMPLETE từ server.')

@@ -59,6 +59,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
 }) => {
   if (!isCreateModalOpen) return null
   const picked = createApi ? unassignedDefects.find((d) => d.selected) : undefined
+  const bounds = createApi?.chainage.bounds
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
@@ -148,7 +149,43 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
             </div>
           </div>
 
-          {createApi ? <div className="space-y-3"><label className="block font-semibold">Luồng đề xuất<select aria-label="Luồng đề xuất sửa chữa" value={createApi.fields.mode} onChange={e=>createApi.onChange('mode',e.target.value)} className="block w-full p-2 border rounded-xl bg-slate-50"><option value="NORMAL">Thông thường — Giám sát duyệt</option><option value="FAST_TRACK">Xử lý nhanh — Giao việc có điều kiện</option></select></label><div className="grid grid-cols-2 gap-3">{(['fromMeters','toMeters','offsetFromMeters','offsetToMeters'] as const).map((key,i)=><label key={key}>{['Từ lý trình (m)','Đến lý trình (m)','Độ lệch từ (m)','Độ lệch đến (m)'][i]}<input type="number" step="any" aria-label={['Từ lý trình đề xuất','Đến lý trình đề xuất','Độ lệch từ đề xuất','Độ lệch đến đề xuất'][i]} value={createApi.fields[key]} onChange={e=>createApi.onChange(key,e.target.value)} className="block w-full p-2 border rounded-xl bg-slate-50"/></label>)}</div><label className="block">Phiên bản danh sách kiểm tra<input aria-label="Phiên bản danh sách kiểm tra" maxLength={200} value={createApi.fields.checklistVersion} onChange={e=>createApi.onChange('checklistVersion',e.target.value)} className="block w-full p-2 border rounded-xl bg-slate-50"/></label></div> : <>          {/* Tổ đội thi công & Thời gian dự kiến */}
+          {createApi ? <div className="space-y-3">
+            <label className="block font-semibold">Luồng đề xuất<select aria-label="Luồng đề xuất sửa chữa" value={createApi.fields.mode} onChange={e=>createApi.onChange('mode',e.target.value)} className="block w-full p-2 border rounded-xl bg-slate-50"><option value="NORMAL">Thông thường — Giám sát duyệt</option><option value="FAST_TRACK">Xử lý nhanh — Giao việc có điều kiện</option></select></label>
+            <div className="space-y-1.5">
+              <p role="status" className="font-semibold text-slate-700">
+                {bounds
+                  ? `Phạm vi lý trình hợp lệ: ${bounds.min.toLocaleString('vi-VN', { maximumFractionDigits: 20 })} – ${bounds.max.toLocaleString('vi-VN', { maximumFractionDigits: 20 })} m`
+                  : createApi.chainage.status}
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                {(['fromMeters', 'toMeters', 'offsetFromMeters', 'offsetToMeters'] as const).map((key, i) => {
+                  const isChainage = key === 'fromMeters' || key === 'toMeters'
+                  const error = !createApi.locked && isChainage ? createApi.chainage.errors[key] : undefined
+                  return (
+                    <div key={key}>
+                      <label>
+                        {['Từ lý trình (m)', 'Đến lý trình (m)', 'Độ lệch từ (m)', 'Độ lệch đến (m)'][i]}
+                        <input
+                          type="number"
+                          step="any"
+                          min={isChainage ? bounds?.min : undefined}
+                          max={isChainage ? bounds?.max : undefined}
+                          aria-label={['Từ lý trình đề xuất', 'Đến lý trình đề xuất', 'Độ lệch từ đề xuất', 'Độ lệch đến đề xuất'][i]}
+                          aria-invalid={error ? true : undefined}
+                          aria-describedby={error ? `proposal-${key}-error` : undefined}
+                          value={createApi.fields[key]}
+                          onChange={e => createApi.onChange(key, e.target.value)}
+                          className="block w-full p-2 border rounded-xl bg-slate-50"
+                        />
+                      </label>
+                      {error && <p id={`proposal-${key}-error`} className="mt-1 text-rose-700">{error}</p>}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+            <label className="block">Phiên bản danh sách kiểm tra<input aria-label="Phiên bản danh sách kiểm tra" maxLength={200} value={createApi.fields.checklistVersion} onChange={e=>createApi.onChange('checklistVersion',e.target.value)} className="block w-full p-2 border rounded-xl bg-slate-50"/></label>
+          </div> : <>          {/* Tổ đội thi công & Thời gian dự kiến */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="block font-bold text-slate-700 uppercase text-[11px]">
@@ -247,10 +284,10 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
             <span>Lưu bản nháp</span>
           </button>}
           <button
-            disabled={createApi?.busy}
+            disabled={createApi && (createApi.busy || (!createApi.locked && !createApi.chainage.canSubmit))}
             onClick={() => handleSaveDraft(true)}
             type="button"
-            className="px-5 py-2 rounded-xl bg-brand-gold hover:bg-[#B38E1F] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+            className="px-5 py-2 rounded-xl bg-brand-gold hover:bg-[#B38E1F] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <Icon name="send" className="text-sm" />
             <span>{createApi?createApi.busy?'Đang đối chiếu…':createApi.locked?'Tiếp tục / Đối chiếu yêu cầu':'Gửi đề xuất':'Khóa & Trình duyệt ngay'}</span>
