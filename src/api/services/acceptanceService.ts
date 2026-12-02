@@ -291,7 +291,7 @@ async function postReview(h: Head, decision: 'ACCEPT' | 'SUPPLEMENT', reason?: s
   })
 }
 
-export interface SubmissionVersion { submissionId: string; revision: number | null; receivedAt: string | null; parentSubmissionId: string | null; effective: boolean; contentHash: string | null; review: { decision: string; reason: string | null; at: string | null; role: string | null; current: boolean } | null; evidence: PhotoRef[]; measurements: SubmissionMeasurement[] }
+export interface SubmissionVersion { submissionId: string; revision: number | null; receivedAt: string | null; parentSubmissionId: string | null; effective: boolean; contentHash: string | null; review: { decision: string; reason: string | null; at: string | null; role: string | null; actorId?: string | null; current: boolean } | null; evidence: PhotoRef[]; measurements: SubmissionMeasurement[] }
 export interface SubmissionLineage { taskId: string | null; versions: SubmissionVersion[]; attempts: Array<{ number: number; id: string; startedAt: string | null; finishedAt: string | null; serverReceivedAt: string | null; timeProvenance: string | null }>; notes: string[] }
 
 /** Liên kết task FIELD sửa chữa với hạng mục (binding hiện hành) để dùng review sửa chữa thay review FIELD. */
@@ -692,9 +692,9 @@ export const acceptanceService = {
    * Review gắn theo submissionId do BE trả (KHÔNG theo thời gian mới nhất); ảnh/số đo mỗi bản đọc từ GET submissions/{id}, không từ attempt.evidence.
    * Lỗi từng khối ghi vào notes (403 = không được phép đọc, khác với rỗng).
    */
-  async getSubmissionLineage(projectId: string, packageId: string, itemId: string): Promise<SubmissionLineage> {
+  async getSubmissionLineage(projectId: string, packageId: string, itemId: string, signal?: AbortSignal, includeSubmissionDetails = true): Promise<SubmissionLineage> {
     const notes: string[] = []
-    const hist = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}/history`)
+    const hist = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}/history`, { signal })
     const h = hist.data || {}
     const attempts: any[] = h.attempts || []
     const taskId: string | null = h.item?.currentBinding?.taskId ?? attempts[attempts.length - 1]?.taskId ?? null
@@ -702,7 +702,7 @@ export const acceptanceService = {
     const reviews: any[] = h.attemptReviews || []
     let fieldHist: any = null
     if (taskId) {
-      try { fieldHist = (await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}/source-tasks/${taskId}/history`)).data } catch (e) { notes.push(`Không đọc được lịch sử FIELD của nhiệm vụ: ${beErrorText(e)}`) }
+      try { fieldHist = (await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}/source-tasks/${taskId}/history`, { signal })).data } catch (e) { if (!signal?.aborted) notes.push(`Không đọc được lịch sử FIELD của nhiệm vụ: ${beErrorText(e)}`) }
     }
     const fsubs: any[] = fieldHist?.details?.submissions || []
     const freviews: any[] = fieldHist?.details?.reviews || []
@@ -715,7 +715,7 @@ export const acceptanceService = {
       const rv = reviews.find((r) => r.submissionId === id) ?? null
       const fr = freviews.find((r) => r.submissionId === id) ?? null
       let detail: FieldSubmission | null = null
-      if (taskId) { try { detail = await fieldTaskReadService.submission(projectId, taskId, id, undefined, { packageId, itemId }) } catch (e) { notes.push(`Không đọc được bản nộp ${id.slice(0, 8)}: ${beErrorText(e)}`) } }
+      if (taskId && includeSubmissionDetails) { try { detail = await fieldTaskReadService.submission(projectId, taskId, id, signal, { packageId, itemId }) } catch (e) { if (!signal?.aborted) notes.push(`Không đọc được bản nộp ${id.slice(0, 8)}: ${beErrorText(e)}`) } }
       const toRef = (e: any): PhotoRef => ({ fileId: e.fileId, purpose: String(e.purpose || ''), taskId: taskId as string, checksum: fieldEvidenceReference(detail, e)?.checksumSha256 ?? e.checksumSha256, capturedAt: e.capturedAt ?? null, coordinates: e.coordinates, source: 'SUBMISSION', repair: { packageId, itemId } })
       versions.push({
         submissionId: id,
@@ -724,9 +724,9 @@ export const acceptanceService = {
         parentSubmissionId: fs_?.parentSubmissionId ?? detail?.parentId ?? null,
         effective: effectiveId ? id === effectiveId : false,
         contentHash: link?.contentHash ?? fs_?.contentHash ?? null,
-        review: rv ? { decision: rv.decision, reason: rv.reason ?? null, at: rv.at ?? null, role: rv.role ?? null, current: detail?.currentRepair === undefined ? !!rv.current : detail.currentRepair?.isEffectiveSubmission === true && detail.currentRepair.effectiveSubmissionId === id && detail.currentRepair.reviewId === rv.id } : fr ? { decision: fr.decision, reason: fr.reason ?? null, at: fr.occurredAt ?? null, role: null, current: false } : null,
+        review: rv ? { decision: rv.decision, reason: rv.reason ?? null, at: rv.at ?? null, role: rv.role ?? null, actorId: rv.actorId ?? null, current: detail?.currentRepair === undefined ? !!rv.current : detail.currentRepair?.isEffectiveSubmission === true && detail.currentRepair.effectiveSubmissionId === id && detail.currentRepair.reviewId === rv.id } : fr ? { decision: fr.decision, reason: fr.reason ?? null, at: fr.occurredAt ?? null, role: null, actorId: fr.actorId ?? null, current: false } : null,
         evidence: ((detail?.evidence || []) as any[]).filter((e) => e.fileId).map(toRef),
-        measurements: ((detail?.measurements || []) as any[]).map((m) => ({ sampleId: m.sampleId, type: m.type, value: m.value, state: m.state, unit: m.unit, unknownReason: m.unknownReason })),
+        measurements: ((detail?.measurements || []) as any[]).map((m) => ({ sampleId: m.sampleId, type: m.type, value: m.value, state: m.state, unit: m.unit, unknownReason: m.unknownReason, instrument: m.instrument ?? null, method: m.method ?? null, notes: m.notes ?? null, locationReason: m.locationReason ?? null, longitude: m.longitude ?? null, latitude: m.latitude ?? null })),
       })
     }
     versions.sort((x, y) => (x.revision ?? 0) - (y.revision ?? 0))

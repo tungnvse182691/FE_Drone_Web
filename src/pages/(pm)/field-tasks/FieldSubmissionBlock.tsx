@@ -127,7 +127,7 @@ export function fieldMeasurementPhase(purpose?: string | null) {
   }
 }
 
-function EvidenceGroup({ projectId, taskId, role, label, files, submission }: { projectId: string; taskId: string; role: PhotoRole; label: string; files: Evidence[]; submission: FieldSubmission }) {
+function EvidenceGroup({ projectId, taskId, role, label, files, submission, repair }: { projectId: string; taskId: string; role: PhotoRole; label: string; files: Evidence[]; submission: FieldSubmission; repair?: { packageId: string; itemId: string } }) {
   const [choice, setChoice] = useState(0)
   const [expanded, setExpanded] = useState(false)
   const [retry, setRetry] = useState(0)
@@ -142,7 +142,7 @@ function EvidenceGroup({ projectId, taskId, role, label, files, submission }: { 
     if (!fileId) return
     const controller = new AbortController()
     let url = ''
-    fieldTaskReadService.evidenceImage(projectId, taskId, fileId, checksum, controller.signal)
+    fieldTaskReadService.evidenceImage(projectId, taskId, fileId, checksum, controller.signal, repair)
       .then(result => {
         if (controller.signal.aborted) return
         url = URL.createObjectURL(result.blob)
@@ -185,7 +185,7 @@ function EvidenceGroup({ projectId, taskId, role, label, files, submission }: { 
   </section>
 }
 
-export function FieldEvidenceList({ projectId, taskId, submission }: { projectId: string; taskId: string; submission: FieldSubmission }) {
+export function FieldEvidenceList({ projectId, taskId, submission, repair }: { projectId: string; taskId: string; submission: FieldSubmission; repair?: { packageId: string; itemId: string } }) {
   const [activeRole, setActiveRole] = useState<PhotoRole | null>(null)
   const groups = fieldEvidenceGroups(submission)
   if (!groups.length) return <span className="text-slate-500">Bản nộp chưa có ảnh</span>
@@ -205,7 +205,7 @@ export function FieldEvidenceList({ projectId, taskId, submission }: { projectId
         </button>
       })}
     </div>
-    {active && <EvidenceGroup key={active.role} projectId={projectId} taskId={taskId} role={active.role} label={active.label} files={active.files} submission={submission} />}
+    {active && <EvidenceGroup key={active.role} projectId={projectId} taskId={taskId} role={active.role} label={active.label} files={active.files} submission={submission} repair={repair} />}
   </div>
 }
 
