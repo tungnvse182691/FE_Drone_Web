@@ -61,7 +61,10 @@ export const handoverUploadService = {
       if (!created?.id || !created.fileId) throw new Error('Chưa xác minh được phiên tải biên bản.')
       const uploadPath = '/uploads/' + created.id
       const read = async () => {
-        const r = await apiClient.get<Session>(uploadPath)
+        const r = await apiClient.get<Session>(uploadPath, {
+          adapter: 'fetch',
+          fetchOptions: { cache: 'no-store' },
+        })
         active()
         if (r.data?.id !== created.id || r.data.fileId !== created.fileId || !r.data.version ||
             r.headers.etag !== '"' + r.data.version + '"') throw new Error('Chưa xác minh được phiên tải biên bản.')
