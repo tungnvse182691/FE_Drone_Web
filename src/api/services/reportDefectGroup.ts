@@ -39,11 +39,12 @@ export async function linkReportSources(projectId: string, caseId: string, prima
   if (running.has(key)) throw new Error('Đang xử lý lượt liên kết này.')
   running.add(key)
   try {
-    const members = new Set((await caseReportService.read(caseId)).map(report => report.reportId))
-    if (!members.has(primaryId)) throw new Error('Phản ánh nguồn chính đã rời hồ sơ.')
     if (!active()) throw new Error('Phiên liên kết phản ánh đã thay đổi.')
     plan.targetId = defectId
     saveReportDefectGroup(key, plan)
+    const members = new Set((await caseReportService.read(caseId)).map(report => report.reportId))
+    if (!active()) throw new Error('Phiên liên kết phản ánh đã thay đổi.')
+    if (!members.has(primaryId)) throw new Error('Phản ánh nguồn chính đã rời hồ sơ.')
     for (const reportId of plan.reportIds) {
       if (plan.linked.includes(reportId)) continue
       try {
@@ -57,7 +58,7 @@ export async function linkReportSources(projectId: string, caseId: string, prima
           const expected = { targetDefectId: defectId, reason: plan.reason }
           const decision = surveyService.hasPendingCandidate(projectId, reportId)
             ? await surveyService.resumeCandidate(projectId, 'REPORT', reportId, expected)
-            : await linkInScope(projectId, reportId, expected, active)
+            : await linkToConfirmedDefect(projectId, reportId, expected, active)
           if (!active()) throw new Error('Phiên liên kết phản ánh đã thay đổi.')
           if (decision.sourceKind !== 'REPORT' || decision.sourceId !== reportId || decision.decision !== 'LINK_EXISTING' || decision.defectId !== defectId) {
             throw new Error('Kết quả đọc lại không khớp phản ánh và khiếm khuyết.')
@@ -78,15 +79,18 @@ export async function linkReportSources(projectId: string, caseId: string, prima
   }
 }
 
-async function linkInScope(
+async function linkToConfirmedDefect(
   projectId: string,
   reportId: string,
   expected: { targetDefectId: string; reason: string },
   active: () => boolean,
 ) {
-  const page = await surveyService.listCandidateMatches(projectId, 'REPORT', reportId, new AbortController().signal)
-  const target = page.items.find(item => item.defectId === expected.targetDefectId)
-  if (!target?.version) throw new Error('Khiếm khuyết chưa có đề xuất hợp lệ cho phản ánh này.')
+  // Đích đã được PM xác nhận qua quyết định của nguồn chính. Danh sách đề xuất chỉ cung cấp phiên bản nguồn và hình học.
+  const page = await surveyService.getCandidateMatches(projectId, 'REPORT', reportId)
+  const { defect: target } = await surveyService.getDefectById(projectId, expected.targetDefectId)
+  if (target.id !== expected.targetDefectId || target.projectId !== projectId || !target.version) {
+    throw new Error('Không xác minh được khiếm khuyết đích hoặc phiên bản đích từ máy chủ.')
+  }
   if (!active()) throw new Error('Phiên liên kết phản ánh đã thay đổi.')
   return surveyService.decideCandidate(projectId, {
     sourceKind: 'REPORT',
