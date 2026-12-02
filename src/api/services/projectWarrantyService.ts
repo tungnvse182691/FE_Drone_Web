@@ -12,12 +12,25 @@ const key=(p:string)=>`rg_warranty:${identity(p)}`
 const day=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v
 export const projectWarrantyService={
   pending(p:string):Intent|null {const raw=localStorage.getItem(key(p));if(!raw)return null;const c=JSON.parse(raw);if(!c.body?.operationId || c.body.status!=='ACTIVE')throw new Error('Journal bảo hành chưa đúng contract; giữ nguyên để đối chiếu.');return c},
+  async readWorkPackage(p: string, signal?: AbortSignal): Promise<Pick<WarrantySources, 'warranties' | 'roads'>> {
+    const { data } = await apiClient.get(`/projects/${p}/work-package`, { signal })
+    if (data?.projectId !== p || !Array.isArray(data.roadSections) || !Array.isArray(data.warranties)) {
+      throw new Error('Nguồn bảo hành sai dự án hoặc cấu trúc.')
+    }
+    return { warranties: data.warranties, roads: data.roadSections }
+  },
+  async readCoverage(p: string, signal?: AbortSignal): Promise<RoadCoverageReadFact> {
+    const { data, headers } = await apiClient.get<RoadCoverageReadFact>(`/projects/${p}/road-coverage`, { signal })
+    if (data?.projectId !== p || !Array.isArray(data.sources) || headers.etag !== `"${data.version}"`) {
+      throw new Error('Nguồn độ phủ sai dự án, cấu trúc hoặc ETag.')
+    }
+    return data
+  },
   async read(p:string,signal?:AbortSignal):Promise<WarrantySources>{
     const scope=identity(p),epoch=useAuthStore.getState().authEpoch
-    const [work,coverage]=await Promise.all([apiClient.get(`/projects/${p}/work-package`,{signal}),apiClient.get<RoadCoverageReadFact>(`/projects/${p}/road-coverage`,{signal})])
+    const [work,coverage]=await Promise.all([this.readWorkPackage(p,signal),this.readCoverage(p,signal)])
     if(signal?.aborted || epoch!==useAuthStore.getState().authEpoch || identity(p)!==scope)throw new Error('Phiên hồ sơ bảo hành đã đổi.')
-    if(work.data.projectId!==p || !Array.isArray(work.data.roadSections) || !Array.isArray(work.data.warranties) || coverage.data.projectId!==p || !Array.isArray(coverage.data.sources) || coverage.headers.etag!==`"${coverage.data.version}"`)throw new Error('Nguồn bảo hành sai dự án/cấu trúc/ETag.')
-    return {warranties:work.data.warranties,roads:work.data.roadSections,coverage:coverage.data}
+    return {...work,coverage}
   },
   async create(p:string,input:WarrantyInput){
     const s=useAuthStore.getState(),epoch=s.authEpoch,storage=key(p)

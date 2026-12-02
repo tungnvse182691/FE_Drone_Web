@@ -116,11 +116,6 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
                 </strong>
               </span>
             </div>
-            <span className="text-slate-300">•</span>
-            <div className="flex items-center gap-1">
-              <Icon name="verified_user" size={16} className="text-slate-400" />
-              <span>PM Chính: {project.pm_name}</span>
-            </div>
           </div>
         </div>
 

@@ -484,11 +484,47 @@ export const personnelService = {
         (status === 403 && code === 'access_forbidden') ||
         (status === 404 && ['project_not_found', 'identity_user_not_found'].includes(code)) ||
         (status === 409 && ['duplicate_request', 'idempotency_key_reused'].includes(code))
+      if (!command.receipt && command.uncertain && status === 409 && code === 'duplicate_request') {
+        // The API also uses this code when the project closes. Confirm the current membership before releasing the journal.
+        const members = await projectService.fetchProjectMembers(projectId).catch(() => null)
+        current()
+        if (members?.some(member => member.userId === userId && member.status === 'ACTIVE')) {
+          sessionStorage.removeItem(journalKey)
+        }
+      }
       if(!status || status>=500 || status===408){command.uncertain=true;sessionStorage.setItem(journalKey,JSON.stringify(command))}
       if (!command.receipt && !command.uncertain && knownRejection) sessionStorage.removeItem(journalKey)
       throw error
     } finally { memberWrites.delete(journalKey) }
 
+  },
+
+  async addProjectMembers(projectId: string, userIds: string[], signal?: AbortSignal) {
+    const epoch = useAuthStore.getState().authEpoch
+    const held = this.pendingProjectMember(projectId)
+    const ids = [...new Set(held ? [held.userId, ...userIds] : userIds)]
+    const added: string[] = []
+    const failed: { userId: string; message: string }[] = []
+    let pending: { userId: string; message: string } | null = null
+    let attempted = 0
+
+    for (const userId of ids) {
+      if (signal?.aborted || useAuthStore.getState().authEpoch !== epoch) break
+      attempted++
+      try {
+        await this.addProjectMember(projectId, userId)
+        added.push(userId)
+      } catch (error) {
+        const failure = { userId, message: projectMemberErrorMessage(error) }
+        if (this.pendingProjectMember(projectId)) {
+          pending = failure
+          break
+        }
+        failed.push(failure)
+      }
+    }
+
+    return { added, failed, pending, unsent: ids.length - attempted }
   },
 
   /**

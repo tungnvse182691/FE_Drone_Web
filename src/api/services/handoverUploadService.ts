@@ -137,6 +137,21 @@ export async function listHandoverDocuments(projectId: string, signal?: AbortSig
   return data.items
 }
 
+export async function readHandoverFile(fileId: string, signal: AbortSignal) {
+  const { data } = await apiClient.get<{ id: string; mediaType?: string | null; sizeBytes?: number }>(
+    `/files/${encodeURIComponent(fileId)}`, { signal },
+  )
+  if (data?.id !== fileId) throw new Error('Metadata trả về sai mã tệp bàn giao.')
+  return data
+}
+
+export async function readHandoverContent(fileId: string, signal: AbortSignal) {
+  const { data } = await apiClient.get<Blob>(`/files/${encodeURIComponent(fileId)}/content`, {
+    responseType: 'blob', signal,
+  })
+  return data
+}
+
 /**
  * Bổ sung biên bản bàn giao cho dự án ĐÃ tồn tại (Supervisor): upload DOCUMENT gắn dự án → GET road-coverage lấy ETag tổng hợp →
  * POST /projects/{p}/handover-documents (If-Match + Idempotency-Key). Hai nhánh:

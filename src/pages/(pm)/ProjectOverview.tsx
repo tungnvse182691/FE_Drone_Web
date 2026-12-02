@@ -12,7 +12,6 @@ import { ProjectOverviewHeader } from './project-overview/ProjectOverviewHeader'
 import { ProjectHighlightsGrid } from './project-overview/ProjectHighlightsGrid'
 import { ProjectTimelineStepper } from './project-overview/ProjectTimelineStepper'
 import { ProjectPersonnelCard } from './project-overview/ProjectPersonnelCard'
-import { ProjectCrsProfileCard } from './project-overview/ProjectCrsProfileCard'
 import { CloseProjectModal } from './projects/CloseProjectModal'
 import { ProjectRenewScopeCard } from './project-overview/ProjectRenewScopeCard'
 import { ProjectConstructionCard } from './project-overview/ProjectConstructionCard'
@@ -86,7 +85,30 @@ export const ProjectOverview: React.FC = () => {
     }
   }
 
-  // Fetch Project Data bất đồng bộ qua Mock API
+  const loadMembers = useCallback(async (id: string, current: () => boolean) => {
+    const [memberResult, primaryResult] = await Promise.allSettled([
+      projectService.fetchProjectMembers(id, includeHistory),
+      personnelService.getPrimaryProjectManager(id),
+    ])
+    if (!current()) return false
+    setMemberError(memberResult.status === 'rejected' ? 'Chưa tải được thành viên dự án. Vui lòng thử lại.' : null)
+    setPrimaryError(primaryResult.status === 'rejected' ? 'Chưa tải được phân công PM chính. Vui lòng thử lại.' : null)
+    if (primaryResult.status === 'fulfilled') setPrimaryPm(primaryResult.value)
+    if (memberResult.status === 'fulfilled') setMembers(memberResult.value.map((m: any) => ({
+      id: m.membershipId, user_id:m.userId, name: m.displayName || 'Chưa cập nhật tên', role_code: m.role,
+      role_title: m.role === 'PM' ? 'Chỉ huy trưởng dự án' : m.role === 'OPERATOR' ? 'Phi công Drone' : m.role === 'CREW' ? 'Đội thi công' : m.role || 'Chưa cập nhật vai trò',
+      role_badge: primaryResult.status === 'fulfilled' && primaryResult.value?.userId === m.userId ? 'PM CHÍNH' : m.role || 'Chưa cập nhật',
+      avatar: '', authority: '', contact: '', unit: '',
+      valid_from: m.validFrom, valid_to: m.validTo, membership_status: m.status
+    })))
+    return memberResult.status === 'fulfilled'
+  }, [includeHistory])
+
+  const refreshMembers = () => {
+    const request = requestId.current
+    return loadMembers(projectId, () => request === requestId.current && useAuthStore.getState().authEpoch === authEpoch)
+  }
+
   const loadProjectData = useCallback(async () => {
     const request = ++requestId.current
     const current = () => request === requestId.current && useAuthStore.getState().authEpoch === authEpoch
@@ -105,22 +127,7 @@ export const ProjectOverview: React.FC = () => {
           branchesCount: facts?.branchesCount ?? Number.NaN,
           branches: facts?.routes.filter(route => route.routeKind === 'BRANCH').map(route => ({id: route.routeVersionId, name: route.name, lengthKm: route.lengthMeters / 1000})) || []
         })
-        // Directory, effective members and primary designation are separate read models.
-        const [memberResult, primaryResult] = await Promise.allSettled([
-          projectService.fetchProjectMembers(data.id, includeHistory),
-          personnelService.getPrimaryProjectManager(data.id),
-        ])
-        if (!current()) return
-        setMemberError(memberResult.status === 'rejected' ? 'Chưa tải được thành viên dự án. Vui lòng thử lại.' : null)
-        setPrimaryError(primaryResult.status === 'rejected' ? 'Chưa tải được phân công PM chính. Vui lòng thử lại.' : null)
-        if (primaryResult.status === 'fulfilled') setPrimaryPm(primaryResult.value)
-        if (memberResult.status === 'fulfilled') setMembers(memberResult.value.map((m: any) => ({
-          id: m.membershipId, user_id:m.userId, name: m.displayName || 'Chưa cập nhật tên', role_code: m.role,
-          role_title: m.role === 'PM' ? 'Chỉ huy trưởng dự án' : m.role === 'OPERATOR' ? 'Phi công Drone' : m.role === 'CREW' ? 'Đội thi công' : m.role || 'Chưa cập nhật vai trò',
-          role_badge: primaryResult.status==='fulfilled'&&primaryResult.value?.userId===m.userId ? 'PM CHÍNH' : m.role || 'Chưa cập nhật',
-          avatar: '', authority: '', contact: '', unit: '',
-          valid_from: m.validFrom, valid_to: m.validTo, membership_status: m.status
-        })))
+        await loadMembers(data.id, current)
       } else {
         // Fallback an toàn nếu không tìm thấy ID
         setProject(null)
@@ -131,7 +138,7 @@ export const ProjectOverview: React.FC = () => {
     } finally {
       if (current()) setIsLoading(false)
     }
-  }, [projectId, authEpoch, includeHistory])
+  }, [projectId, authEpoch, loadMembers])
 
   useEffect(() => {
     setProject(null)
@@ -145,7 +152,7 @@ export const ProjectOverview: React.FC = () => {
   }, [loadProjectData])
 
   if (projectError && !project) return <div role="alert" className="p-6 border rounded-xl text-sm text-rose-700">{projectError}<button type="button" className="ml-3 underline" onClick={() => { void loadProjectData() }}>Thử lại</button></div>
-  if (isLoading || !project) {
+  if (isLoading || !project || project.id !== projectId) {
     return (
       <div className="p-16 text-center bg-white rounded-[20px] border-[1.5px] border-[#E2E5E9] text-slate-500 text-xs flex flex-col items-center justify-center gap-2 shadow-2xs">
         <Icon name="sync" size={24} className="animate-spin text-[#C9A227]" />
@@ -197,38 +204,40 @@ export const ProjectOverview: React.FC = () => {
         branchesCount={alignmentDetail.branchesCount}
       />
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,8fr)_minmax(0,5fr)] xl:items-start">
-        <div className="min-w-0 space-y-4">
-          <ProjectTimelineStepper
-            geometryStatus={project.geometry_read_error ? null : project.server_facts?.geometryState === 'CONFIRMED' ? 'CONFIRMED' : submission.data?.status === 'CONFIRMED' ? null : submission.data?.status ?? null}
-            project={project}
-            basePath={basePath}
-            isSupervisor={isSupervisor}
-            onNavigate={navigate}
-          />
+      <ProjectPersonnelCard
+        key={submissionScope}
+        members={members}
+        project={project}
+        memberError={memberError}
+        primaryError={primaryError}
+        primaryPm={primaryPm}
+        includeHistory={includeHistory}
+        onChangeHistory={setIncludeHistory}
+        onReloadMembers={refreshMembers}
+        showToast={showToast}
+      />
 
-          {project.id === projectId && (user?.role === RoleCode.SUPERVISOR || user?.role === RoleCode.PROJECT_MANAGER) && (
-            <ProjectConstructionCard key={`${authEpoch}:${user.id}:${project.id}`} projectId={project.id} actorId={user.id} isSupervisor={isSupervisor} />
-          )}
-          {isSupervisor && <ProjectRenewScopeCard projectId={project.id} />}
-          {isSupervisor && <ProjectLocalityCard projectId={project.id} onSaved={() => { void loadProjectData() }} />}
-          <ProjectPersonnelCard
-            members={members}
-            project={project}
-            memberError={memberError}
-            primaryError={primaryError}
-            primaryPm={primaryPm}
-            includeHistory={includeHistory}
-            onChangeHistory={setIncludeHistory}
-            onReloadMembers={loadProjectData}
-            showToast={showToast}
-          />
-        </div>
-
-        <aside aria-label="Hồ sơ bảo hành và hệ tọa độ" className="min-w-0 space-y-4">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] xl:items-start">
+        <ProjectTimelineStepper
+          geometryStatus={project.geometry_read_error ? null : project.server_facts?.geometryState === 'CONFIRMED' ? 'CONFIRMED' : submission.data?.status === 'CONFIRMED' ? null : submission.data?.status ?? null}
+          project={project}
+          basePath={basePath}
+          isSupervisor={isSupervisor}
+          onNavigate={navigate}
+        />
+        <aside aria-label="Tài liệu, bàn giao và bảo hành" className="min-w-0">
           <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
-          <ProjectCrsProfileCard key={projectId} projectId={projectId} />
         </aside>
+      </div>
+
+      <div className={`grid min-w-0 gap-4 ${isSupervisor ? 'xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] xl:items-start' : ''}`}>
+        {(user?.role === RoleCode.SUPERVISOR || user?.role === RoleCode.PROJECT_MANAGER) && (
+          <ProjectConstructionCard key={`${authEpoch}:${user.id}:${project.id}`} projectId={project.id} actorId={user.id} isSupervisor={isSupervisor} />
+        )}
+        {isSupervisor && <div className="min-w-0 space-y-4">
+          <ProjectRenewScopeCard projectId={project.id} />
+          <ProjectLocalityCard projectId={project.id} onSaved={() => { void loadProjectData() }} />
+        </div>}
       </div>
 
       {/* MODAL ĐÓNG DỰ ÁN KHI HẾT HẠN BẢO HÀNH (DA12, QT13, BC10 - Duy nhất Supervisor) */}
