@@ -251,7 +251,6 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
       {(current?.error || sourceStale || packageMismatch) && <button type="button" disabled={!allowed || !report || commandBusy} onClick={() => { if (sourceStale) setCommand(old => ({...old, error: ''})); setReload(n => n + 1) }} className="text-xs underline">Thử tải lại dữ liệu ghi nhận</button>}
     </div>
     {reportSelector}
-    <p className="text-slate-600">Chưa khôi phục được kết quả xử lý trước đó từ máy chủ.</p>
     {allowed && report && selectedCase.project_id && <ReportMatchingPanel key={`${scope}:${selectedCase.version}`}
       projectId={selectedCase.project_id} report={report}
       disabled={commandBusy} onConfirming={setMatchingBusy}
