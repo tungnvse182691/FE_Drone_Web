@@ -1,18 +1,15 @@
 import { useToastStore } from '../../../store/toastStore'
 import React, { useEffect, useRef, useState } from 'react'
 import { reportMatchingService, matchingError, type MatchingLocationView } from '../../../api/services/reportMatchingService'
-import { triageGeometryService, type TriageSegment } from '../../../api/services/triageGeometryService'
 import type { CaseReportDetail } from '../../../api/services/caseReportService'
 import { useAuthStore } from '../../../store/authStore'
-import type { TriageCase } from './types'
 import { useCaseReportMedia } from './useCaseReportMedia'
 
 const STATUS_LABEL: Record<string, string> = { GPS_MISSING: 'Ảnh thiếu GPS', GPS_UNCONFIRMED: 'Có GPS nhưng PM chưa xác nhận', GPS_CONFIRMED: 'PM đã xác nhận GPS ảnh', SCOPE_CONFIRMED: 'PM đã xác nhận phạm vi segment', MATCHING_LOCATION_STALE: 'Cần xác nhận lại vị trí' }
 
-export function ReportMatchingPanel({ projectId, report, geometryPin, disabled, onConfirming, onChanged }: {
+export function ReportMatchingPanel({ projectId, report, disabled, onConfirming, onChanged }: {
   projectId: string
   report: CaseReportDetail
-  geometryPin?: NonNullable<TriageCase['routingSource']>['source']
   disabled: boolean
   onConfirming: (busy: boolean) => void
   onChanged: () => void
@@ -25,40 +22,16 @@ export function ReportMatchingPanel({ projectId, report, geometryPin, disabled, 
   const sending = useRef(false)
   const [view, setView] = useState<{ data?: MatchingLocationView; error?: string } | null>(null), [reload, setReload] = useState(0)
   const [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [ok, setOk] = useState('')
-  const [usePhoto, setUsePhoto] = useState(true)
-  const [showSegments, setShowSegments] = useState(false)
-  const [segmentRead, setSegmentRead] = useState<{ segments?: TriageSegment[]; error?: string }>()
-  const [segmentReload, setSegmentReload] = useState(0)
-  const [segmentChoice, setSegmentChoice] = useState<{ geometryVersion: string; ids: string[] }>()
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   useEffect(() => {
     const controller = new AbortController()
-    setView(null); setReason(''); setErr(''); setOk(''); setUsePhoto(true); setSegmentChoice(undefined)
+    setView(null); setReason(''); setErr(''); setOk('')
     reportMatchingService.read(projectId, reportId, controller.signal)
       .then(data => { if (!controller.signal.aborted) setView({ data }) })
       .catch(error => { if (!controller.signal.aborted) setView({ error: matchingError(error) }) })
     return () => controller.abort()
   }, [epoch, projectId, reportId, reload])
   const data = view?.data
-  const geometryVersion = data?.geometryVersion
-  const { roadSectionId, routeVersionId, segmentSetId } = geometryPin ?? {}
-  const pinMatches = !!(geometryVersion && roadSectionId && routeVersionId && segmentSetId && geometryPin?.geometryVersion === geometryVersion)
-  useEffect(() => {
-    setSegmentRead(undefined)
-    if (!showSegments || !pinMatches || !roadSectionId || !routeVersionId || !segmentSetId) return
-    const controller = new AbortController()
-    triageGeometryService.package(projectId, { roadSectionId, currentVersionId: routeVersionId }, segmentSetId, controller.signal)
-      .then(result => {
-        if (controller.signal.aborted) return
-        if (result.geometryVersion !== geometryVersion || !Array.isArray(result.segments) ||
-          result.segments.some(segment => !segment?.id || !Number.isInteger(segment.sequence))) {
-          throw new Error('Danh sách phân đoạn không khớp phạm vi đã lưu của hồ sơ.')
-        }
-        setSegmentRead({ segments: [...result.segments].sort((a, b) => a.sequence - b.sequence) })
-      })
-      .catch(error => { if (!controller.signal.aborted) setSegmentRead({ error: matchingError(error) }) })
-    return () => controller.abort()
-  }, [showSegments, pinMatches, projectId, roadSectionId, routeVersionId, segmentSetId, geometryVersion, segmentReload])
 
   let pending: ReturnType<typeof reportMatchingService.pending> = null, journalError = ''
   try { pending = reportMatchingService.pending(projectId, reportId) } catch (e) { journalError = (e as Error).message }
@@ -73,14 +46,9 @@ export function ReportMatchingPanel({ projectId, report, geometryPin, disabled, 
   const target = gpsPhotos.find(({ photo }) => photo.evidenceId === viewedEvidenceId)
     ?? gpsPhotos.find(({ photo }) => photo.evidenceId === confirmation?.evidenceId)
     ?? gpsPhotos[0]
-  const evidenceId = usePhoto ? target?.photo.evidenceId ?? null : null
-  const savedSegmentIds = confirmation?.segmentIds ?? []
-  const segmentIds = pinMatches && segmentChoice && segmentChoice.geometryVersion === geometryVersion
-    ? segmentChoice.ids : savedSegmentIds
-  const unchanged = confirmation && confirmation.evidenceId === evidenceId &&
-    savedSegmentIds.length === segmentIds.length && savedSegmentIds.every(id => segmentIds.includes(id))
-  const canConfirm = !!data && !disabled && !busy && !pending && !journalError && !unchanged && (!!evidenceId || segmentIds.length > 0)
-  const segments = pinMatches ? segmentRead?.segments : undefined
+  const evidenceId = target?.photo.evidenceId ?? null
+  const showConfirmationForm = !!evidenceId && evidenceId !== confirmation?.evidenceId && !pending
+  const canConfirm = !!data && showConfirmationForm && !disabled && !busy && !journalError
 
   const confirm = async (replay = false) => {
     if (disabled || sending.current || !data || (replay ? !pending : !canConfirm || !reason.trim())) return
@@ -88,10 +56,13 @@ export function ReportMatchingPanel({ projectId, report, geometryPin, disabled, 
     sending.current = true
     setBusy(true); onConfirming(true); setErr(''); setOk('')
     try {
-      const input = replay && pending ? pending.body : { sourceVersion: data.sourceVersion, geometryVersion: data.geometryVersion, evidenceId, segmentIds, reason }
+      const input = replay && pending ? pending.body : {
+        sourceVersion: data.sourceVersion, geometryVersion: data.geometryVersion,
+        evidenceId, segmentIds: confirmation?.segmentIds ?? [], reason,
+      }
       const fresh = await reportMatchingService.confirm(projectId, reportId, input)
       if (!active()) return
-      setView({ data: fresh }); setSegmentChoice(undefined); setReason('')
+      setView({ data: fresh }); setReason('')
       setOk('Đã xác nhận vị trí phản ánh.'); showToast('success', 'Đã xác nhận vị trí phản ánh.', 'amber'); onChanged()
     } catch (e) {
       if (active()) {
@@ -114,10 +85,8 @@ export function ReportMatchingPanel({ projectId, report, geometryPin, disabled, 
         <label className="grid min-w-0 gap-1">Ảnh có GPS
           <select className="rg-field w-full min-w-0" value={evidenceId ?? ''} disabled={disabled || busy || !!pending} onChange={event => {
             const selected = gpsPhotos.find(({ photo }) => photo.evidenceId === event.target.value)
-            setUsePhoto(!!selected)
             if (selected) media?.select(reportId, selected.photo)
           }}>
-            <option value="">Chỉ dùng phạm vi phân đoạn</option>
             {gpsPhotos.map(({ photo, index, gps }) => <option key={photo.evidenceId} value={photo.evidenceId}>
               {photo.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'} {index + 1} · {gps.latitude}, {gps.longitude}
             </option>)}
@@ -125,21 +94,7 @@ export function ReportMatchingPanel({ projectId, report, geometryPin, disabled, 
         </label>
         {target && evidenceId && evidenceId !== viewedEvidenceId && <button type="button" className="underline" onClick={() => media?.select(reportId, target.photo)}>Xem ảnh đã chọn</button>}
       </div>}
-      <details onToggle={event => { if (event.currentTarget.open) setShowSegments(true) }}>
-        <summary className="cursor-pointer py-1 font-medium">Phạm vi phân đoạn{segmentIds.length > 0 && ` (${segmentIds.length})`}</summary>
-        {!pinMatches && <p className="text-slate-600">Chưa có bộ phân đoạn đã lưu khớp với phiên bản hình học của phản ánh.</p>}
-        {pinMatches && !segmentRead && <p role="status">Đang tải phân đoạn…</p>}
-        {pinMatches && segmentRead?.error && <p role="alert" className="text-rose-700">{segmentRead.error} <button type="button" className="underline" onClick={() => setSegmentReload(n => n + 1)}>Thử lại</button></p>}
-        {segments?.length === 0 && <p className="text-slate-600">Bộ phân đoạn chưa có dữ liệu.</p>}
-        {!!segments?.length && <fieldset aria-label="Chọn phạm vi phân đoạn" className="max-h-32 space-y-1 overflow-y-auto rounded border border-slate-200 p-2" disabled={disabled || busy || !!pending}>
-          {segments.map(segment => <label key={segment.id} className="flex items-center gap-2">
-            <input type="checkbox" checked={segmentIds.includes(segment.id)} disabled={segmentIds.length >= 200 && !segmentIds.includes(segment.id)}
-              onChange={event => setSegmentChoice({ geometryVersion: data.geometryVersion, ids: event.target.checked ? [...segmentIds, segment.id] : segmentIds.filter(id => id !== segment.id) })} />
-            Phân đoạn {segment.sequence}{segment.startStationMeters != null && segment.endStationMeters != null && ` · ${segment.startStationMeters}–${segment.endStationMeters} m`}
-          </label>)}
-        </fieldset>}
-      </details>
-      {!pending && !unchanged && (!!evidenceId || segmentIds.length > 0) && <div className="space-y-1">
+      {showConfirmationForm && <div className="space-y-1">
         <input aria-label="Lý do xác nhận vị trí" value={reason} maxLength={1000} disabled={busy} onChange={e => setReason(e.target.value)} placeholder="Lý do xác nhận vị trí" className="rg-field w-full" />
         <button type="button" disabled={!canConfirm || !reason.trim()} onClick={() => void confirm()} className="rg-btn text-xs">{busy ? 'Đang gửi…' : 'Xác nhận vị trí'}</button>
       </div>}

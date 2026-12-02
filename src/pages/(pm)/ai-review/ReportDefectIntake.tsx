@@ -253,7 +253,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
     {reportSelector}
     <p className="text-slate-600">Chưa khôi phục được kết quả xử lý trước đó từ máy chủ.</p>
     {allowed && report && selectedCase.project_id && <ReportMatchingPanel key={`${scope}:${selectedCase.version}`}
-      projectId={selectedCase.project_id} report={report} geometryPin={selectedCase.routingSource?.source}
+      projectId={selectedCase.project_id} report={report}
       disabled={commandBusy} onConfirming={setMatchingBusy}
       onChanged={() => { changeKind({targetId: ''}); setReload(n => n + 1) }} />}
     <label className="grid min-w-0 gap-1">Hướng xử lý
