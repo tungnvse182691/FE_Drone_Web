@@ -4,7 +4,10 @@ import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import {ReuseSavedResult} from './ReuseSavedResult'
 import {fieldTaskStatusLabel,fieldTaskStatuses,fieldTaskCodeLabel,mapBackendTaskStatus} from '../../../api/services/fieldTaskService'
 import {fieldCreateCommands,fieldDueError,FieldInputError,type FieldDefectOption} from '../../../api/services/fieldCreateCommands'
-import { DefectRepairProfiles, useDefectRepairProfiles } from '../repair-proposals/DefectRepairProfiles'
+import { surveyService } from '../../../api/services/surveyService'
+import { severityLabel } from '../../../utils/severity'
+import { drawerStatus } from '../ai-review/drawerPresentation'
+import { defectGpsPoint } from '../drone-review/detectionLocation'
 import {TriageGeometryScope} from '../ai-review/TriageGeometryScope'
 import type {TriageGeometryPins} from '../../../api/services/triageGeometryService'
 import { FieldTaskReadDetails } from './FieldTaskReadDetails'
@@ -12,17 +15,64 @@ import { FieldEvidenceList, fieldChainage, fieldMeasurementName, fieldMeasuremen
 import { fieldSubmissionQuery, fieldReadError } from '../../../api/services/fieldTaskReadService'
 import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
-import { useQueries } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { FIELD_MEASUREMENT_TYPES } from '../../../api/services/fieldMeasurementTypes'
 import React, { useState, useMemo } from 'react'
 import { Card } from '../../../components/ui/Card'
 import { Icon } from '../../../components/ui/Icon'
+import { Feedback, KV, PanelButton } from '../../../components/ui/PanelKit'
 import { FieldTask, FieldTaskStatus, Project, HubProject } from '../../../types/domain'
 import { SafeImage } from '../../../components/common/SafeImage'
 import {
   fieldTaskService,
 } from '../../../api/services/fieldTaskService'
 import { PhotoLightboxModal } from '../../../components/common/PhotoLightboxModal'
+
+function MeasurementDefectDialog({ option, names, onClose }: {
+  option: FieldDefectOption
+  names: Record<string, string>
+  onClose: () => void
+}) {
+  const dialog = React.useRef<HTMLDialogElement>(null)
+  const titleId = React.useId()
+  const epoch = useAuthStore(state => state.authEpoch)
+  const detail = useQuery({
+    queryKey: ['measurement-defect-detail', epoch, option.project_id, option.id],
+    queryFn: async ({ signal }) => {
+      const { defect } = await surveyService.getDefectById(option.project_id, option.id, signal)
+      if (defect.id !== option.id || defect.projectId !== option.project_id) {
+        throw new Error('Chi tiết trả về không khớp khiếm khuyết đã chọn.')
+      }
+      return defect
+    },
+    retry: false,
+  })
+  React.useEffect(() => {
+    const element = dialog.current
+    if (element && !element.open) element.showModal()
+  }, [])
+
+  const defect = detail.data
+  const gps = defectGpsPoint(defect?.geometry)
+  return (
+    <dialog ref={dialog} onClose={onClose} aria-labelledby={titleId}
+      className="m-auto max-h-[90dvh] w-[min(32rem,92vw)] space-y-3 overflow-auto rounded-xl border border-brand-border bg-white p-4 text-sm text-brand-dark backdrop:bg-slate-950/60">
+      <div className="flex items-center justify-between gap-3">
+        <h3 id={titleId} className="font-semibold">Chi tiết khiếm khuyết</h3>
+        <PanelButton onClick={() => dialog.current?.close()}>Đóng</PanelButton>
+      </div>
+      {detail.isPending && <p role="status">Đang tải chi tiết khiếm khuyết…</p>}
+      {detail.isError && <Feedback error={`Không tải được chi tiết khiếm khuyết · ${fieldReadError(detail.error)}`} />}
+      {defect && <KV items={[
+        { k: 'Mã khiếm khuyết', v: option.code, mono: true },
+        { k: 'Loại lỗi', v: fastTrackTypeName(defect.defectTypeCode, names) },
+        { k: 'Mức độ nghiêm trọng', v: severityLabel(defect.severity) },
+        { k: 'Trạng thái', v: drawerStatus(defect.status) },
+        { k: 'GPS khiếm khuyết', v: gps ? `${gps.lat}, ${gps.lng}` : 'Chưa xác định' },
+      ]} />}
+    </dialog>
+  )
+}
 
 export interface MeasurementsTabProps {
   linkedDefectId?:string
@@ -91,6 +141,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
   // Modal Tạo nhiệm vụ mới
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [isDefectDetailOpen, setIsDefectDetailOpen] = useState(false)
   const [createModalError, setCreateModalError] = useState<{ kind: 'input' | 'server' | 'check'; message: string } | null>(null)
   const [isSubmittingCreate, setIsSubmittingCreate] = useState(false)
 
@@ -104,13 +155,12 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   let heldCreate:ReturnType<typeof fieldCreateCommands.pending>=null,createJournalError=''
   try{if(!isSupervisor&&selectedProjectId!=='ALL')heldCreate=fieldCreateCommands.pending(selectedProjectId)}catch(e){createJournalError=(e as Error).message}
   const selectedDefect=availableDefects.find(d=>d.id===selectedDefectId)
-  const profileQuery = useDefectRepairProfiles(isCreateModalOpen && !isSupervisor && selectedProjectId !== 'ALL' ? selectedProjectId : undefined)
   const isSelectedDefectEligible=!!selectedDefect&&selectedDefect.status.toUpperCase()==='OPEN'
   const selectedDefectStatusReason=selectedDefect&&!isSelectedDefectEligible?'Chỉ khiếm khuyết đang mở mới được tạo nhiệm vụ đo đạc.':null
   const handleSelectDefect=(id:string)=>{setCreateScope({project:selectedProjectId});setNewMeasurementType(0);setSelectedDefectId(id)}
   const handleOpenCreateModal=()=>{
     if(isSupervisor||selectedProjectId==='ALL'){notify('Chọn một dự án thật trước khi tạo FIELD.','error');return}
-    setCreateModalError(null);setCreateScope({project:selectedProjectId})
+    setCreateModalError(null);setCreateScope({project:selectedProjectId});setIsDefectDetailOpen(false)
     const intended=heldCreate?.input.defectId || (availableDefects.some(d=>d.id===linkedDefectId)?linkedDefectId:'')
     setSelectedDefectId(intended);setNewNotes(heldCreate?.input.instructions||'');setSelectedCrewId(heldCreate?.input.assignedToUserId||'');setNewMeasurementType(heldCreate?.input.requiredMeasurementType||0);setNewDueAt(heldCreate?.input.dueAt||'');setIsCreateModalOpen(true)
   }
@@ -639,26 +689,22 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
                       return (
                         <option key={d.id} value={d.id} disabled={notOpen}>
-                          {label}{note}
+                          {d.code} · {label} · {severityLabel(d.severity)}{note}
                         </option>
                       )
                     })
                   )}
                 </select>
 
-                {selectedDefectId ? (
-                  <div className="mt-2.5 p-3 bg-white rounded-lg border border-slate-200 flex items-center justify-between gap-3 text-xs shadow-2xs">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="min-w-0">
-                        <p className="text-slate-700 font-semibold break-words">{fastTrackTypeName(selectedDefect?.defect_type, defectNames)}</p>
-                        {selectedDefect && <div className="text-[11px] text-slate-600 mt-1">
-                          <DefectRepairProfiles projectId={selectedProjectId} loading={profileQuery.isPending}
-                            profiles={profileQuery.isSuccess ? profileQuery.data.get(selectedDefect.id.toLowerCase()) || [] : undefined} />
-                        </div>}
-                      </div>
+                {!catalogPending && selectedDefect && (
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-2xs">
+                    <div className="min-w-0 space-y-1">
+                      <p className="break-words font-semibold text-slate-700">{selectedDefect.code} · {fastTrackTypeName(selectedDefect.defect_type, defectNames)}</p>
+                      <p className="text-slate-600">Mức độ: {severityLabel(selectedDefect.severity)} · Trạng thái: {drawerStatus(selectedDefect.status)}</p>
                     </div>
+                    <PanelButton onClick={() => setIsDefectDetailOpen(true)}>Xem chi tiết khiếm khuyết</PanelButton>
                   </div>
-                ) : null}
+                )}
 
                 {selectedDefectStatusReason && (
                   <div className="mt-2 p-2.5 bg-amber-50 rounded-lg border border-amber-300 text-amber-900 text-xs flex items-center gap-2 animate-in fade-in">
@@ -746,6 +792,9 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 </button>
               </div>
             </form>
+            {isDefectDetailOpen && !catalogPending && selectedDefect && (
+              <MeasurementDefectDialog option={selectedDefect} names={defectNames} onClose={() => setIsDefectDetailOpen(false)} />
+            )}
           </div>
         </div>
       )}
