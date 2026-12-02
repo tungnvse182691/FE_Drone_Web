@@ -119,7 +119,8 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
   const dueWarrantyErr = usesSelectedWarranty ? '' : warrantyDueError(warranty, dueAt, 'Hạn hoàn thành nhiệm vụ')
   return (
     <form onSubmit={onSubmit} className="space-y-5 font-body">
-      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div className="min-w-0 space-y-4">
       <fieldset disabled={commandBusy || !!recoveryLabel} className="relative z-30 flex min-w-0 flex-col gap-4 rounded-xl border border-brand-border bg-white p-4">
         <div className="flex items-center gap-2 pb-2 border-b border-[#EDEFF2]">
           <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
@@ -230,9 +231,6 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           </div>
         </div>
       </fieldset>
-      <aside aria-label="Bản đồ phạm vi khảo sát" className="min-w-0">{corridorMap}</aside>
-      </div>
-
       <section className="flex flex-col gap-4 rounded-xl border border-brand-border bg-white p-4">
         <div className="flex items-center gap-2 pb-2 border-b border-[#EDEFF2]">
           <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
@@ -240,7 +238,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           </h2>
         </div>
 
-        <fieldset disabled={commandBusy || !!recoveryLabel} className="m-0 grid min-w-0 items-start gap-4 border-0 p-0 sm:grid-cols-2 lg:grid-cols-3">
+        <fieldset disabled={commandBusy || !!recoveryLabel} className="m-0 grid min-w-0 items-start gap-4 border-0 p-0 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-semibold text-[#2D3748] uppercase tracking-wider mb-1.5 break-words">
               Loại Hình Khảo Sát
@@ -314,9 +312,12 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
             </span>}
           </div>
           {scheduleControls}
-          <label className="block min-w-0 text-xs font-semibold text-slate-700 sm:col-span-3">Hạn hoàn thành nhiệm vụ (tùy chọn)<input type="datetime-local" aria-label="Hạn hoàn thành nhiệm vụ" value={dueAt} aria-invalid={scheduleField === 'dueAt'} aria-describedby={scheduleField === 'dueAt' ? 'survey-create-due-error' : undefined} max={usesSelectedWarranty ? undefined : warrantyMaxDateTime(warranty)} onChange={e=>setDueAt?.(e.target.value)} className="mt-1 w-full h-10 px-3 border border-[#E2E5E9] rounded-[10px]" />{(warranty.status === 'loading' || warranty.status === 'unknown') && <span className="block mt-1 text-[11px] font-normal text-slate-500">{warrantyHint({ ...warranty, note: undefined })}</span>}{scheduleField === 'dueAt' && <span role="alert" className="block text-rose-700" id="survey-create-due-error">{scheduleFieldError}</span>}{dueWarrantyErr&&<span role="alert" data-testid="survey-due-warranty-error" className="block mt-1 text-[11px] font-normal text-rose-700">{dueWarrantyErr}</span>}</label>
+          <label className="block min-w-0 text-xs font-semibold text-slate-700 sm:col-span-2">Hạn hoàn thành nhiệm vụ (tùy chọn)<input type="datetime-local" aria-label="Hạn hoàn thành nhiệm vụ" value={dueAt} aria-invalid={scheduleField === 'dueAt'} aria-describedby={scheduleField === 'dueAt' ? 'survey-create-due-error' : undefined} max={usesSelectedWarranty ? undefined : warrantyMaxDateTime(warranty)} onChange={e=>setDueAt?.(e.target.value)} className="mt-1 w-full h-10 px-3 border border-[#E2E5E9] rounded-[10px]" />{(warranty.status === 'loading' || warranty.status === 'unknown') && <span className="block mt-1 text-[11px] font-normal text-slate-500">{warrantyHint({ ...warranty, note: undefined })}</span>}{scheduleField === 'dueAt' && <span role="alert" className="block text-rose-700" id="survey-create-due-error">{scheduleFieldError}</span>}{dueWarrantyErr&&<span role="alert" data-testid="survey-due-warranty-error" className="block mt-1 text-[11px] font-normal text-rose-700">{dueWarrantyErr}</span>}</label>
         </fieldset>
       </section>
+      </div>
+      <aside aria-label="Bản đồ phạm vi khảo sát" className="min-w-0 lg:sticky lg:top-4">{corridorMap}</aside>
+      </div>
 
       <div className="space-y-3">
         {!recoveryLabel && conflictReason && <p role="alert" className="text-xs text-rose-700">{conflictReason}</p>}

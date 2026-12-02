@@ -45,15 +45,21 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
   const order: string[] = [], listIds = new Set<string>(), rows = new Map<string, AIDetectionItem>()
   const pending = new Map<string, Promise<void>>(), visible = new Set<string>()
   let visibleBusy = false, initialLoading = true
+  let publishing = false
   let waitingForBuffer = false
   const live = () => !signal.aborted
   const publish = () => {
-    if (!live()) return
-    const selectedItem = rows.get(selectedId)
-    onChange({ items: order.map(id => rows.get(id)!), selectedId, selectedItem, videoSourceItem,
-      initialLoading, loadingNextBatch: pageBusy && !initialLoading, listComplete,
-      error: pageError, videoError, selectionError,
-      candidateLoadingId: pending.has(selectedId) ? selectedId : '' })
+    if (publishing || !live()) return
+    publishing = true
+    queueMicrotask(() => {
+      publishing = false
+      if (!live()) return
+      const selectedItem = rows.get(selectedId)
+      onChange({ items: order.map(id => rows.get(id)!), selectedId, selectedItem, videoSourceItem,
+        initialLoading, loadingNextBatch: pageBusy && !initialLoading, listComplete,
+        error: pageError, videoError, selectionError,
+        candidateLoadingId: pending.has(selectedId) ? selectedId : '' })
+    })
   }
   const hydrate = (id: string, retry = false): Promise<void> => {
     if (!live() || !work || !id) return Promise.resolve()

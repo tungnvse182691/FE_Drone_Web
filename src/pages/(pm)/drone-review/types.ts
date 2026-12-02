@@ -50,6 +50,8 @@ export interface AIDetectionItem {
   frameSizeBytes?: number
   frameMediaType?: string
   timestampMs?: number
+  reviewedTypeCode?: string | null
+  defectGeometry?: { srid: number; wkt: string | null } | null
   rawTypeCode?: 'CRACK' | 'POTHOLE' | string
   rawBbox?: { x: number; y: number; width: number; height: number }
   routeVersionId?: string

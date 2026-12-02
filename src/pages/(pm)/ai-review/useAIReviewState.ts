@@ -93,11 +93,15 @@ export const useAIReviewState = () => {
     cases,
     setCases,
     selectedCaseId,
+    listScope: `${intake.projectFilter}:${intake.statusFilter}`,
     applyCaseReadback: intake.applyReadback,
-    setSelectedCaseId,
-    setExpandedMasterIds,
+    onReportsLinked: master => {
+      intake.openLinkedMaster(master)
+      intake.retry()
+      setIsDetailModalOpen(true)
+    },
     showToast,
-    filteredCases: filters.filteredCases
+    filteredCases: collapseMergedRows ? filters.filteredCases.filter(c => !c.master_case_id) : filters.filteredCases,
   })
 
   // Sub-hook: Actions (Triage decisions, survey, publish, modals)
@@ -118,8 +122,6 @@ export const useAIReviewState = () => {
   })
 
   // Chưa tích hợp các lệnh này; không mô phỏng thay đổi Case trên FE.
-  const handleBulkVerify = () => {}
-  const handleBulkNeedSurvey = () => {}
 
   return {
     intake,
@@ -243,7 +245,5 @@ export const useAIReviewState = () => {
     handleOpenPublishModal: actions.handleOpenPublishModal,
     handleConfirmPublishResult: actions.handleConfirmPublishResult,
     handleExecuteMerge: actions.handleExecuteMerge,
-    handleBulkVerify,
-    handleBulkNeedSurvey
   }
 }

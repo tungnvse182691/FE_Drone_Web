@@ -54,6 +54,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
 
   const isSelected = item.id === selectedCaseId
   const isUnassigned = !item.project_id || item.project_id === ''
+  const isLinkedCase = item.case_status === 'LINKED'
 
   const isCritical = item.severity === 'CRITICAL' || item.urgency === 'EMERGENCY'
   const isMerged = item.status === 'MERGED'
@@ -341,7 +342,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center gap-2">
-            {!isSupervisor && (
+            {!isSupervisor && !isLinkedCase && (
               <input
                 type="checkbox"
                 checked={isChecked}
@@ -353,6 +354,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
             <span className="font-mono text-xs font-bold text-slate-800 tracking-wider">
               {item.code}
             </span>
+            {(item.report_ids?.length ?? 0) > 1 && <span className="text-xs text-slate-500">{item.report_ids!.length} phản ánh</span>}
             {isUnassigned && isSupervisor && (!item.case_status || item.case_status === 'UNASSIGNED') && (
               <button
                 type="button"
@@ -371,7 +373,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5">
-            {!isSupervisor && item.cluster_duplicates &&
+            {!isSupervisor && !isLinkedCase && item.cluster_duplicates &&
               item.cluster_duplicates.length > 0 &&
               !item.cluster_duplicates.every((d) => d.is_merged) && (
                 <button
@@ -392,7 +394,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
               }}
               className="px-3.5 py-1.5 rounded-xl bg-brand-gold hover:bg-brand-goldDark text-white text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
             >
-              <span>{isSupervisor || item.conclusion || linkedReport || (item.report_ids?.length===1&&item.decision_recorded&&item.decision_kind==='LINK_EXISTING') ? 'Xem chi tiết' : 'Thẩm định'}</span>
+              <span>{isLinkedCase ? 'Xem lịch sử' : isSupervisor || item.conclusion || linkedReport || (item.report_ids?.length===1&&item.decision_recorded&&item.decision_kind==='LINK_EXISTING') ? 'Xem chi tiết' : 'Thẩm định'}</span>
               <Icon name="arrow_forward" size={13} />
             </button>
           </div>

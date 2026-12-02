@@ -15,6 +15,7 @@ export const DrawerHeader: React.FC<DrawerHeaderProps> = ({
   onOpenPhotoZoomModal,
   handleClose,
 }) => {
+  const isLinkedCase = selectedCase.case_status === 'LINKED'
   const formattedSourceDetail = (selectedCase.source_detail || 'Phản ánh sự cố mặt đường')
     .replace('EXISTING_EVIDENCE', 'Bằng chứng hiện trường')
     .replace('FIELD', 'Đo đạc thực địa')
@@ -28,8 +29,8 @@ export const DrawerHeader: React.FC<DrawerHeaderProps> = ({
         </div>
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-bold text-base text-brand-dark">Hồ Sơ Thẩm Định</span>
-            {selectedCase.master_case_id && (
+            <span className="font-bold text-base text-brand-dark">{isLinkedCase ? `Lịch sử hồ sơ ${selectedCase.code}` : 'Hồ Sơ Thẩm Định'}</span>
+            {(isLinkedCase || selectedCase.master_case_id) && (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-900 border border-purple-200">
                 Đã gộp trùng
               </span>
@@ -41,12 +42,13 @@ export const DrawerHeader: React.FC<DrawerHeaderProps> = ({
             )}
           </div>
           <p className="text-xs text-brand-dark mt-0.5">
-            Tạo hồ sơ lúc {selectedCase.created_at && Number.isFinite(Date.parse(selectedCase.created_at)) ? new Date(selectedCase.created_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'chưa có thời gian'} • {sourceLabel} • {formattedSourceDetail}
+            Tạo hồ sơ lúc {selectedCase.created_at && Number.isFinite(Date.parse(selectedCase.created_at)) ? new Date(selectedCase.created_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'chưa có thời gian'}
+            {!isLinkedCase && ` • ${sourceLabel} • ${formattedSourceDetail}`}
           </p>
         </div>
       </div>
       <div className="flex items-center gap-2 text-slate-400">
-        <button
+        {!isLinkedCase && <button
           onClick={onOpenPhotoZoomModal}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-semibold transition-colors cursor-pointer"
           title="Mở rộng chi tiết"
@@ -54,7 +56,7 @@ export const DrawerHeader: React.FC<DrawerHeaderProps> = ({
         >
           <Icon name="fullscreen" size={16} />
           <span>Phóng to ảnh</span>
-        </button>
+        </button>}
         {handleClose && (
           <button
             onClick={handleClose}

@@ -4,7 +4,6 @@ import { SEVERITY_OPTIONS } from '../../../utils/severity'
 import type { TriageCase, ActiveTabFilter } from './types'
 
 export interface ReviewFilterBarProps {
-  citizenOnly?: boolean
   cases: TriageCase[]
   projectsList?: Array<{ id: string; code: string; name: string }>
   activeTab: ActiveTabFilter
@@ -13,7 +12,6 @@ export interface ReviewFilterBarProps {
   mergedCount: number
   surveyCount: number
   criticalCount: number
-  sourceFilter: string
   setSourceFilter: (val: string) => void
   lineTypeFilter: string
   setLineTypeFilter: (val: string) => void
@@ -26,7 +24,6 @@ export interface ReviewFilterBarProps {
 }
 
 export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
-  citizenOnly = false,
   cases,
   projectsList,
   activeTab,
@@ -35,7 +32,6 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
   mergedCount,
   surveyCount,
   criticalCount,
-  sourceFilter,
   setSourceFilter,
   lineTypeFilter,
   setLineTypeFilter,
@@ -49,11 +45,11 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
   return (
     <div className="bg-white rounded-xl border border-brand-border shadow-2xs p-4 space-y-3.5">
       {/* 1. Horizontal Status Tabs (Spec: bo tròn 999px, padding 10px 18px, viền #E2E5E9, tab active nền đen #1A1D20 chữ trắng) */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 xl:grid xl:items-stretch">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => setActiveTab('ALL')}
           type="button"
-          className={`px-[18px] py-[10px] rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
+          className={`h-9 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'ALL'
               ? 'bg-[#FEE9D5] text-[#A94109] border-[#E9A77E] shadow-xs font-bold'
               : 'bg-white text-slate-700 hover:bg-[#FFF3E9] border-brand-border'
@@ -64,7 +60,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
         <button
           onClick={() => setActiveTab('PENDING')}
           type="button"
-          className={`px-[18px] py-[10px] rounded-full text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer border ${
+          className={`flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'PENDING'
               ? 'bg-brand-gold text-white border-brand-gold shadow-xs font-bold'
               : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
@@ -80,7 +76,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
         <button
           onClick={() => setActiveTab('MERGED')}
           type="button"
-          className={`px-[18px] py-[10px] rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
+          className={`h-9 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'MERGED'
               ? 'bg-brand-gold text-white border-brand-gold shadow-xs font-bold'
               : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
@@ -91,7 +87,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
         <button
           onClick={() => setActiveTab('NEED_SURVEY')}
           type="button"
-          className={`px-[18px] py-[10px] rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
+          className={`h-9 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'NEED_SURVEY'
               ? 'bg-brand-gold text-white border-brand-gold shadow-xs font-bold'
               : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
@@ -102,7 +98,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
         <button
           onClick={() => setActiveTab('CRITICAL')}
           type="button"
-          className={`px-[18px] py-[10px] rounded-full text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer border ${
+          className={`flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'CRITICAL'
               ? 'bg-brand-gold text-white border-brand-gold shadow-xs font-bold'
               : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
@@ -116,28 +112,15 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
       </div>
 
       {/* 2. Filter Selectors Grid */}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 ${citizenOnly ? 'md:grid-cols-4' : 'md:grid-cols-5'} gap-3 pt-3 border-t border-brand-border xl:grid-cols-1`}>
-        {/* Cột 1: Nguồn tiếp nhận */}
-        {!citizenOnly && <div className="flex flex-col">
-          <label className="text-[11px] font-semibold text-slate-500 mb-1">Nguồn tiếp nhận</label>
-          <select
-            value={sourceFilter}
-            onChange={(e) => setSourceFilter(e.target.value)}
-            className="w-full bg-slate-50 text-slate-800 text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold font-medium"
-          >
-            <option value="ALL">Tất cả nguồn tiếp nhận</option>
-            <option value="CITIZEN">Người dân phản ánh</option>
-            <option value="PATROL">Đội tuần tra hiện trường</option>
-          </select>
-        </div>}
-
+      <div className="grid grid-cols-1 gap-2 border-t border-brand-border pt-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto]">
         {/* Cột 2: Phạm vi tuyến đường (Trục chính vs Tuyến nhánh) */}
         <div className="flex flex-col">
           <label className="text-[11px] font-semibold text-slate-500 mb-1">Phạm vi tuyến</label>
           <select
+            aria-label="Phạm vi tuyến"
             value={lineTypeFilter}
             onChange={(e) => setLineTypeFilter(e.target.value)}
-            className="w-full bg-slate-50 text-slate-800 text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold font-medium"
+            className="h-9 w-full bg-slate-50 text-slate-800 text-xs px-3 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold font-medium"
           >
             <option value="ALL">Tất cả phạm vi</option>
             <option value="MAIN_LINE">Tuyến trục chính</option>
@@ -149,9 +132,10 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
         <div className="flex flex-col">
           <label className="text-[11px] font-semibold text-slate-500 mb-1">Mức độ ưu tiên</label>
           <select
+            aria-label="Mức độ ưu tiên"
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="w-full bg-slate-50 text-slate-800 text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold font-medium"
+            className="h-9 w-full bg-slate-50 text-slate-800 text-xs px-3 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold font-medium"
           >
             <option value="ALL">Mọi cấp độ</option>
             {SEVERITY_OPTIONS.slice().reverse().map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -162,9 +146,10 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
         <div className="flex flex-col">
           <label className="text-[11px] font-semibold text-slate-500 mb-1">Dự án bảo hành</label>
           <select
+            aria-label="Dự án bảo hành"
             value={projectFilter}
             onChange={(e) => setProjectFilter(e.target.value)}
-            className="w-full bg-slate-50 text-slate-800 text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold font-medium"
+            className="h-9 w-full bg-slate-50 text-slate-800 text-xs px-3 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold font-medium"
           >
             <option value="ALL">Tất cả dự án</option>
             {/* 1. Danh sách dự án thực tế từ CSDL */}
@@ -200,7 +185,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
               setActiveTab('ALL')
               showToast('Đã đặt lại toàn bộ bộ lọc')
             }}
-            className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 border border-slate-200 cursor-pointer"
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 cursor-pointer"
             title="Đặt lại bộ lọc"
             type="button"
           >

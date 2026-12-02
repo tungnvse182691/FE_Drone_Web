@@ -62,7 +62,7 @@ export const reportKeepNewCommands={
     try{
       if(!this.pending(project,body.sourceId)){
         if(!(await defectTypeCatalog.read()).some(t=>t.code===body.classification.defectTypeCode))throw new Error('Loại lỗi không còn hiệu lực; tải lại danh mục và chọn lại.')
-        const source=(await apiClient.get(`/projects/${project}/candidates`,{params:{sourceKind:'REPORT',sourceId:body.sourceId,pageSize:50}})).data;active();
+        const source=(await apiClient.get(`/projects/${project}/candidates`,{params:{sourceKind:'REPORT',sourceId:body.sourceId,expand:false,pageSize:50}})).data;active();
         if(source?.source?.kind!=='REPORT'||source.source.id!==body.sourceId||source.source.version!==body.sourceVersion||source.geometryVersion!==body.geometryVersion)throw new Error('Phiên bản nguồn/hình học thay đổi; cần đọc lại trước quyết định mới.')
       }
       active();save();if(!c.received){const {data}=await apiClient.post(`/projects/${project}/candidate-decisions`,c.body,{headers:{'Idempotency-Key':c.key}});active();c.received=true;c.receipt=data;save()}

@@ -2,6 +2,7 @@ import { apiClient } from '../client'
 export interface TriageRouteReference { roadSectionId: string; currentVersionId: string; code: string; name?: string | null }
 export interface TriagePublishedSet { id: string; routeVersionId: string; status: string }
 export interface TriageGeometryPins { routeVersionId: string; segmentSetId: string; geometryVersion: string }
+export interface TriageSegment { id: string; sequence: number; startStationMeters: number | null; endStationMeters: number | null }
 export const triageGeometryService = {
   async routes(projectId: string, signal?: AbortSignal): Promise<TriageRouteReference[]> {
     const {data} = await apiClient.get(`/projects/${projectId}/work-package`, {signal})
@@ -25,7 +26,7 @@ export const triageGeometryService = {
     } while (cursor)
     return rows.filter(r => r.status === 'PUBLISHED')
   },
-  async package(projectId: string, road: TriageRouteReference, setId: string, signal?: AbortSignal) {
+  async package(projectId: string, road: Pick<TriageRouteReference, 'roadSectionId' | 'currentVersionId'>, setId: string, signal?: AbortSignal) {
     const response = await apiClient.get(`/projects/${projectId}/geometry-package`, {params: {routeVersionId: road.currentVersionId, segmentSetId: setId}, signal})
     const p = response.data
     if (p?.projectId !== projectId || p.route?.projectId !== projectId || p.route.roadSectionId !== road.roadSectionId || p.route.routeVersionId !== road.currentVersionId || p.route.isCurrent !== true || p.segmentSet?.id !== setId || p.segmentSet.routeVersionId !== road.currentVersionId || p.segmentSet.status !== 'PUBLISHED') throw new Error('Geometry-package sai project/tuyến/phiên bản hoặc bộ chưa công bố.')
@@ -33,6 +34,10 @@ export const triageGeometryService = {
     const packageEtag = response.headers?.etag
     if (typeof packageEtag !== 'string' || !/^"[a-f0-9]{64}"$/i.test(packageEtag)) throw new Error('Geometry-package thiếu ETag content-hash hợp lệ.')
     // Handoff BE 4b46a6a: package ETag wraps result.Version; producer expects the raw value.
-    return {packageEtag, routeVersionId: road.currentVersionId, segmentSetId: setId, geometryVersion: packageEtag.slice(1, -1)}
+    return {
+      packageEtag, routeVersionId: road.currentVersionId, segmentSetId: setId,
+      geometryVersion: packageEtag.slice(1, -1),
+      segments: p.segmentSet.segments as TriageSegment[] | undefined,
+    }
   }
 }

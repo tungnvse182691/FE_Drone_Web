@@ -45,6 +45,10 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
       <div className="relative w-full rounded-xl overflow-hidden bg-slate-900 shadow-inner group h-80 lg:h-[380px]">
         <CaseReportImage caseId={selectedCase.id} alt={selectedCase.defect_title}
           className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300" />
+        {media?.caseId === selectedCase.id && media.url && (
+          <button type="button" aria-label="Mở ảnh gốc" onClick={onOpenPhotoZoomModal}
+            className="absolute inset-0 cursor-zoom-in focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-gold" />
+        )}
         {/* Top-left GPS ảnh/bằng chứng đang xem */}
         {gps.located && <div data-testid="evidence-gps-overlay" className="absolute top-2.5 left-2.5 max-w-[calc(100%-1.25rem)] bg-slate-950/80 backdrop-blur-md px-3 py-1 rounded-full text-white font-mono text-[10px] flex items-center gap-2 shadow-md border border-white/10">
           <div className="flex items-center gap-1 font-bold text-brand-gold">

@@ -35,9 +35,9 @@ export function DrawerReportDetails({ caseId, caseStatus, onSplit }: { caseId: s
   const reports = media?.caseId === caseId ? media.reports.filter(report => report.caseId === caseId) : []
   useEffect(() => { setError(''); setSelectedReport(''); setSplitting(false) }, [caseId, epoch])
   useEffect(() => {
-    try { setRecoveryReport(triageService.pendingD2(caseId, 'report-splits')?.body.reportIds?.[0] || '') }
+    try { setRecoveryReport(onSplit ? triageService.pendingD2(caseId, 'report-splits')?.body.reportIds?.[0] || '' : '') }
     catch (e) { setError((e as Error).message) }
-  }, [caseId, epoch, splitting])
+  }, [caseId, epoch, splitting, !!onSplit])
   const split = async () => {
     if (!onSplit || !selectedReport || splitting) return
     const actorEpoch = epoch, selectedCase = caseId
@@ -50,7 +50,7 @@ export function DrawerReportDetails({ caseId, caseStatus, onSplit }: { caseId: s
     finally { if (alive.current && active.current.caseId === selectedCase && useAuthStore.getState().authEpoch === actorEpoch) setSplitting(false) }
   }
   return <section className="bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-3">
-    <header className="flex flex-wrap justify-between gap-2"><h3 className="text-xs font-bold text-brand-dark">Chi tiết từng phản ánh</h3><button type="button" disabled={loading || splitting} onClick={() => media?.retry()} className="rg-btn text-xs">Tải lại phản ánh</button></header>
+    <header className="flex flex-wrap justify-between gap-2"><h3 className="text-xs font-bold text-brand-dark">Chi tiết từng phản ánh{!loading && !readError && ` (${reports.length})`}</h3><button type="button" disabled={loading || splitting} onClick={() => media?.retry()} className="rg-btn text-xs">Tải lại phản ánh</button></header>
     {loading && <p role="status" className="text-xs">Đang tải chi tiết phản ánh...</p>}
     {(error || readError) && <p role="alert" className="text-xs text-rose-700">{error || readError}</p>}
     {!loading && !error && !readError && reports.length === 0 && <p className="text-xs text-slate-500">{caseStatus === 'LINKED' ? 'Hồ sơ nguồn đã chuyển hết phản ánh. Hồ sơ này lưu lịch sử chuyển phản ánh.' : 'Không có phản ánh trong hồ sơ.'}</p>}

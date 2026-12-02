@@ -715,6 +715,7 @@ export interface TriageCase {
   source: 'DRONE_AI' | 'CITIZEN' | 'PATROL' | 'UNKNOWN'
   case_status?: string
   routingDisposition?: { decisionId: string; outcome: string | null; state: string; decidedAt: string } | null
+  routingSource?: { source: { roadSectionId: string; routeVersionId?: string | null; segmentSetId?: string | null; geometryVersion?: string | null } } | null
   verification_method?: string
   source_label: string
   source_detail: string

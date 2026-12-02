@@ -8,9 +8,7 @@ export interface ReviewHeaderProps {
   isSupervisor: boolean
   cases: TriageCase[]
   pendingCount: number
-  selectedReportIds: string[]
   selectedCase: TriageCase
-  onOpenLinkReportsModal: () => void
   onNavigateFastTrack: (c: TriageCase) => void
   showToast: (msg: string) => void
 }
@@ -20,9 +18,7 @@ export const ReviewHeader: React.FC<ReviewHeaderProps> = ({
   isSupervisor,
   cases,
   pendingCount,
-  selectedReportIds,
   selectedCase,
-  onOpenLinkReportsModal,
   onNavigateFastTrack,
   showToast,
 }) => {
@@ -40,7 +36,7 @@ export const ReviewHeader: React.FC<ReviewHeaderProps> = ({
           <span className="font-semibold text-brand-gold">Hộp thư tiếp nhận &amp; Sàng lọc lỗi</span>
         </nav>
         <div className="flex items-center gap-2 text-slate-500 text-xs font-medium bg-white px-3 py-1 rounded-full border border-slate-200 shadow-2xs">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
           <span>Đồng bộ CSDL: Trực tuyến</span>
         </div>
       </div>
@@ -65,17 +61,6 @@ export const ReviewHeader: React.FC<ReviewHeaderProps> = ({
 
         {/* Right Quick Actions */}
         <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-          {selectedReportIds.length >= 2 && !isSupervisor && (
-            <button
-              onClick={onOpenLinkReportsModal}
-              title="Liên kết các Case cùng dự án"
-              type="button"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 border border-amber-400 shadow-sm animate-pulse cursor-pointer"
-            >
-              <Icon name="link" size={16} />
-              <span>Liên kết báo trùng ({selectedReportIds.length})</span>
-            </button>
-          )}
           <button
             onClick={() => onNavigateFastTrack(selectedCase)}
             type="button"

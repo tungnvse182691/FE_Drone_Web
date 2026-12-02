@@ -5,8 +5,24 @@ import { useAuthStore } from '../../../store/authStore'
 import { detectionBoxStyle } from './droneTelemetry'
 import type { AIDetectionItem } from './types'
 
-export function DetectionFrame({ item, thumbnail = false }: { item: AIDetectionItem; thumbnail?: boolean }) {
+export function useDetectionFrame(item: AIDetectionItem | null | undefined, enabled: boolean) {
   const epoch = useAuthStore(state => state.authEpoch)
+  const fileId = item?.frameFileId
+  return useQuery({
+    queryKey: ['ai-detection-frame', epoch, item?.projectId, fileId, item?.frameFileVersion],
+    enabled: !!fileId && enabled,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    queryFn: async () => {
+      const url = await surveyService.getFileContentUrl(fileId!)
+      if (!url) throw new Error(surveyService.fileContentError(fileId!) || 'Không tải được ảnh khung hình.')
+      return url
+    },
+  })
+}
+
+export function DetectionFrame({ item, thumbnail = false }: { item: AIDetectionItem; thumbnail?: boolean }) {
   const container = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
   const [broken, setBroken] = useState(false)
@@ -22,18 +38,7 @@ export function DetectionFrame({ item, thumbnail = false }: { item: AIDetectionI
   }, [thumbnail, visible])
 
   const fileId = item.frameFileId
-  const frame = useQuery({
-    queryKey: ['ai-detection-frame', epoch, item.projectId, fileId, item.frameFileVersion],
-    enabled: !!fileId && (!thumbnail || visible),
-    retry: false,
-    staleTime: Infinity,
-    gcTime: 0,
-    queryFn: async () => {
-      const url = await surveyService.getFileContentUrl(fileId!)
-      if (!url) throw new Error('Không tải được ảnh khung hình.')
-      return url
-    },
-  })
+  const frame = useDetectionFrame(item, !thumbnail || visible)
   const style = detectionBoxStyle(item.rawBbox)
   return <div ref={container} className={thumbnail ? 'w-32 max-w-full' : 'flex justify-center'}>
     {frame.data && !broken ? (

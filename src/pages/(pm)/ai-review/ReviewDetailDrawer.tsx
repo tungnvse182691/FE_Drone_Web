@@ -96,7 +96,10 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
 
       {/* Modal Body - Scrollable */}
       <div className="p-6 overflow-y-auto max-h-[calc(95vh-120px)]">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {selectedCase.case_status === 'LINKED' ? <>
+          {selectedCase.master_case_id && <button type="button" className="rg-btn mb-3" onClick={() => setSelectedCaseId(selectedCase.master_case_id!)}>Xem hồ sơ chính</button>}
+          <DrawerReportDetails key={selectedCase.id} caseId={selectedCase.id} caseStatus={selectedCase.case_status} />
+        </> : <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT COLUMN: Ảnh, Bản đồ, Người phản ánh, Nhóm gộp trùng */}
           <div className="lg:col-span-7 space-y-4">
             <DrawerDecisionBanners
@@ -163,7 +166,7 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
               onNavigateFastTrack={onNavigateFastTrack}
             />
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Modal Footer */}

@@ -12,11 +12,8 @@ export interface MissionViewerProps {
   setViewerMode: (mode: 'ORTHO' | 'GIS_MAP') => void
   isAiOverlayVisible: boolean
   setIsAiOverlayVisible: React.Dispatch<React.SetStateAction<boolean>>
-  currentFrame: number
-  setCurrentFrame: React.Dispatch<React.SetStateAction<number>>
-  detectionSeek: number
-  setTotalFrames: React.Dispatch<React.SetStateAction<number>>
-  totalFrames: number
+  detectionSeek: { id: string } | null
+  onPlaybackDetection: (id: string | null) => void
   isPlaying: boolean
   setIsPlaying: React.Dispatch<React.SetStateAction<boolean>>
   playbackSpeed: number
@@ -39,11 +36,8 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
   setViewerMode,
   isAiOverlayVisible,
   setIsAiOverlayVisible,
-  currentFrame,
-  setCurrentFrame,
   detectionSeek,
-  totalFrames,
-  setTotalFrames,
+  onPlaybackDetection,
   isPlaying,
   setIsPlaying,
   playbackSpeed,
@@ -58,6 +52,8 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
   corridorMapContainerRef,
   showToast
 }) => {
+  const [currentFrame, setCurrentFrame] = useState(0)
+  const [totalFrames, setTotalFrames] = useState(1)
   const [scrubSeek, setScrubSeek] = useState<{ ms: number } | null>(null)
   const [pauseAtDetection, setPauseAtDetection] = useState(false)
   const location = detectionLocation(selectedItem)
@@ -163,7 +159,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
         onBufferingChange={onBufferingChange}
         isPlaying={isPlaying} setIsPlaying={setIsPlaying} playbackSpeed={playbackSpeed}
         pauseAtDetection={pauseAtDetection}
-        detectionSeek={detectionSeek} scrubSeek={scrubSeek} onTimeChange={setCurrentFrame} onDuration={setTotalFrames}
+        detectionSeek={detectionSeek} onPlaybackDetection={onPlaybackDetection} scrubSeek={scrubSeek} onTimeChange={setCurrentFrame} onDuration={setTotalFrames}
         viewerMode={viewerMode}
         corridorMapContainerRef={corridorMapContainerRef}
         isAiOverlayVisible={isAiOverlayVisible}

@@ -214,7 +214,8 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
       ) : (
         /* Khi hồ sơ chưa thẩm định: Hiển thị bộ nút thao tác thẩm định chuẩn nghiệp vụ */
         <div className="space-y-2.5 pt-1">
-          <ReportDefectIntake selectedCase={selectedCase} onRecorded={message => { setClassificationRead(n => n + 1); onDefectRecorded?.(message) }} />
+          <ReportDefectIntake selectedCase={selectedCase} onRecorded={onDefectRecorded}
+            onClassificationChanged={() => setClassificationRead(n => n + 1)} />
           <details className="rounded-xl border border-slate-200 p-3 space-y-2">
             <summary className="cursor-pointer text-xs font-bold text-slate-800">Yêu cầu bổ sung bằng chứng</summary>
             <label className="block text-xs font-semibold text-slate-700">

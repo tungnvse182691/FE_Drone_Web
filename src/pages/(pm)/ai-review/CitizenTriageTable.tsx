@@ -37,20 +37,21 @@ export const CitizenTriageTable: React.FC<CitizenTriageTableProps> = ({
   onUnlinkReport
 }) => {
   const displayCases = filteredCases.filter((c) => !collapseMergedRows || !c.master_case_id)
+  const selectableCases = displayCases.filter(item => item.case_status !== 'LINKED')
 
   return (
     <div className="space-y-4">
       {/* Checkbox chọn tất cả cho PM */}
-      {!isSupervisor && displayCases.length > 0 && (
+      {!isSupervisor && selectableCases.length > 0 && (
         <div className="flex items-center justify-between pb-1 px-1">
           <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
             <input
               type="checkbox"
-              checked={displayCases.length > 0 && selectedReportIds.length === displayCases.length}
+              checked={selectableCases.every(item => selectedReportIds.includes(item.id))}
               onChange={onSelectAllReports}
               className="w-4 h-4 rounded text-brand-gold focus:ring-brand-gold accent-brand-gold cursor-pointer"
             />
-            <span>Chọn tất cả ({displayCases.length} hồ sơ hiển thị)</span>
+            <span>Chọn tất cả ({selectableCases.length} hồ sơ)</span>
           </label>
           {selectedReportIds.length > 0 && (
             <span className="text-xs text-amber-800 font-semibold bg-amber-50 px-3 py-1 rounded-full border border-amber-200">

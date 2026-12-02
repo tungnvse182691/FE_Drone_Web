@@ -31,7 +31,7 @@ export const MissionQualitySection: React.FC<MissionQualitySectionProps> = ({
 }) => {
   return (
     <section className="bg-white border border-[#E2E5E9] rounded-xl p-3 shadow-2xs">
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 items-center divide-y md:divide-y-0 md:divide-x divide-slate-100">
+      <div className={`grid grid-cols-2 ${baseline ? 'md:grid-cols-3' : ''} gap-3 items-center md:divide-x divide-slate-100`}>
         {/* Chỉ số 2: Tiến độ thẩm định AI */}
         <div className="flex flex-col gap-1 pt-2 md:pt-0 pl-0 md:pl-3 pr-0 md:pr-3">
           <div className="flex items-center justify-between">

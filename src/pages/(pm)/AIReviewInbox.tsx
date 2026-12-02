@@ -46,7 +46,7 @@ export const AIReviewInbox: React.FC = () => {
     handleConfirmLinkReports, handleUnlinkReport, handleOpenTriageProject, handleConfirmTriageProject,
     handleOpenNoDefectModal, handleConfirmNoDefect, handleConclusionOutOfScope,
     handleResetConclusion, handleOpenPublishModal, handleConfirmPublishResult,
-    handleExecuteMerge, handleBulkVerify, handleBulkNeedSurvey
+    handleExecuteMerge
   } = state
 
   return (
@@ -69,17 +69,14 @@ export const AIReviewInbox: React.FC = () => {
         isSupervisor={isSupervisor}
         cases={cases}
         pendingCount={pendingCount}
-        selectedReportIds={selectedReportIds}
         selectedCase={selectedCase}
-        onOpenLinkReportsModal={handleOpenLinkReportsModal}
         onNavigateFastTrack={handleNavigateFastTrack}
         showToast={showToast}
       />
 
-      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[16rem_minmax(0,1fr)]">
-        <aside aria-label="Bộ lọc hồ sơ" className="min-w-0">
+      <div className="min-w-0 space-y-4">
+        <section aria-label="Bộ lọc hồ sơ" className="min-w-0">
           <ReviewFilterBar
-            citizenOnly={state.intake.isProjectManager}
             cases={cases}
             projectsList={activeProjects}
             activeTab={activeTab}
@@ -88,7 +85,6 @@ export const AIReviewInbox: React.FC = () => {
             mergedCount={mergedCount}
             surveyCount={surveyCount}
             criticalCount={criticalCount}
-            sourceFilter={sourceFilter}
             setSourceFilter={setSourceFilter}
             lineTypeFilter={lineTypeFilter}
             setLineTypeFilter={setLineTypeFilter}
@@ -99,7 +95,7 @@ export const AIReviewInbox: React.FC = () => {
             setSearchQuery={setSearchQuery}
             showToast={showToast}
           />
-        </aside>
+        </section>
         <section aria-label="Danh sách hồ sơ tiếp nhận" className="min-w-0">
           {state.isLoading && <p role="status" className="text-sm text-slate-500">Đang tải hồ sơ...</p>}
           {state.loadError && <div role="alert" className="text-sm text-rose-700">{state.loadError} <button type="button" onClick={state.retryLoad} className="underline">Thử lại</button></div>}
@@ -122,6 +118,8 @@ export const AIReviewInbox: React.FC = () => {
               onToggleExpandMaster={handleToggleExpandMaster}
               searchQuery={searchQuery}
               setSearchQuery={setSearchQuery}
+              sourceFilter={sourceFilter}
+              setSourceFilter={setSourceFilter}
               onOpenTriageProject={handleOpenTriageProject}
               onOpenLinkReportsModal={handleOpenLinkReportsModal}
               onUnlinkReport={handleUnlinkReport}
@@ -130,8 +128,6 @@ export const AIReviewInbox: React.FC = () => {
                 setIsMergeModalOpen(true)
               }}
               onClearSelectedReports={() => setSelectedReportIds([])}
-              onBulkVerify={handleBulkVerify}
-              onBulkNeedSurvey={handleBulkNeedSurvey}
             />
           </div>}
         </section>

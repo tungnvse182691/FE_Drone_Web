@@ -19,6 +19,7 @@ export interface InternalCaseDto {
   verificationMethod?: string | null
   warrantyRouting?: string | null
   routingDisposition?: TriageCase['routingDisposition']
+  routingSource?: TriageCase['routingSource']
   conclusion?: {
     id?: string
     outcome?: string | null
@@ -57,6 +58,8 @@ export interface CaseConclusionInput {
   evidenceIds?: string[] | null
   version?: string
 }
+
+export interface ReportLinkSelection { caseId: string; reportId: string }
 
 export interface CasePublicationInput {
   summary?: string | null
@@ -115,7 +118,10 @@ function mapBackendCaseToDomain(
   // Xử lý Candidate3 conclusion (safe navigation vì conclusion có thể bị omit theo AGENTS.md)
   // BE mở lại Case (CONCLUDED/AWAITING_EVIDENCE → OPEN) khi Reporter bổ sung nhưng vẫn trả kết luận cũ: đó là LỊCH SỬ, không phải kết luận hiện tại.
   const reopened = item.status === 'OPEN' && !!item.conclusion?.outcome
-  if (reopened) {
+  if (item.status === 'LINKED') {
+    status = 'MERGED'
+    status_label = 'Hồ sơ nguồn đã chuyển phản ánh'
+  } else if (reopened) {
     status = 'PENDING'
     status_label = 'Đã mở lại do có bổ sung'
     conclusion = null
@@ -143,9 +149,6 @@ function mapBackendCaseToDomain(
   } else if (item.status === 'AWAITING_EVIDENCE') {
     status = 'AWAITING_EVIDENCE'
     status_label = 'Chờ bổ sung bằng chứng'
-  } else if (item.status === 'LINKED') {
-    status = 'MERGED'
-    status_label = 'Hồ sơ nguồn đã chuyển phản ánh'
   } else if (item.status === 'CONCLUDED') {
     status = 'VERIFIED'
     status_label = 'Đã kết luận'
@@ -167,6 +170,7 @@ function mapBackendCaseToDomain(
     source: 'UNKNOWN',
     case_status: item.status || undefined,
     routingDisposition: item.routingDisposition,
+    routingSource: item.routingSource,
     source_label: 'Chưa xác định nguồn tiếp nhận',
     source_detail: item.verificationMethod ? `Phương thức xác minh: ${item.verificationMethod}` : 'Chưa chọn phương thức xác minh',
     verification_method: item.verificationMethod || undefined,
@@ -365,7 +369,7 @@ export const triageService = {
     const actor = useAuthStore.getState().user
     if (actor?.role !== RoleCode.PROJECT_MANAGER) return null
     const raw = sessionStorage.getItem(`rg_case_d2_${actor.id}_${caseId}_${action}`)
-    return raw ? JSON.parse(raw) as { body: any; version: string; received?: boolean } : null
+    return raw ? JSON.parse(raw) as { body: any; version: string; intent: string; received?: boolean } : null
   },
   /**
    * API-018: GET /api/v1/cases
@@ -764,17 +768,32 @@ export const triageService = {
    */
   async linkDuplicateReports(
     masterId: string,
-    secondaryIds: string[],
+    selectedReports: readonly ReportLinkSelection[],
     auditNotes: string
   ): Promise<{ success: boolean; master: TriageCase }> {
     const session = getCaseSessionKey()
-    const receipt = await caseD2Command(masterId, 'report-links', { secondaryIds: [...secondaryIds].sort(), auditNotes: auditNotes.trim() }, async () => {
-      if (!secondaryIds.length || secondaryIds.includes(masterId) || new Set(secondaryIds).size !== secondaryIds.length || !auditNotes.trim() || auditNotes.trim().length > 1000) throw new Error('Chọn Case chính/nguồn khác nhau và lý do liên kết hợp lệ.')
+    const reason = auditNotes.trim()
+    const pending = this.pendingD2(masterId, 'report-links')
+    const selection = selectedReports.map(({ caseId, reportId }) => ({ caseId, reportId }))
+      .sort((a, b) => a.reportId.localeCompare(b.reportId))
+    const intent = pending && !selection.length ? JSON.parse(pending.intent) : { selection, reason }
+    const receipt = await caseD2Command(masterId, 'report-links', intent, async () => {
+      const secondaryIds = [...new Set(selection.map(report => report.caseId))]
+      const reportIds = selection.map(report => report.reportId)
+      if (!reportIds.length || new Set(reportIds).size !== reportIds.length || secondaryIds.includes(masterId) || !reason || reason.length > 1000) {
+        throw new Error('Chọn phản ánh từ hồ sơ khác và nhập lý do liên kết hợp lệ.')
+      }
       const master = await apiClient.get<InternalCaseDto>(`/cases/${masterId}`)
       const sources = await Promise.all(secondaryIds.map(id => apiClient.get<InternalCaseDto>(`/cases/${id}`)))
-      const reportIds = sources.flatMap(response => response.data.reportIds || [])
-      if (!master.data.projectId || sources.some((response, i) => response.data.id !== secondaryIds[i] || response.data.projectId !== master.data.projectId || !response.data.version || !response.data.reportIds?.length) || !reportIds.length) throw new Error('Thiếu Report/version nguồn hoặc các Case khác dự án; chưa liên kết.')
-      return { body: { reportIds: [...new Set(reportIds)], sourceCaseVersions: Object.fromEntries(sources.map(source => [source.data.id, source.data.version])), reason: auditNotes.trim() }, version: normalizeETag(master.headers?.etag || master.data.version || undefined) }
+      const byCase = new Map(sources.map(response => [response.data.id, response.data]))
+      if (master.data.id !== masterId || !master.data.projectId || selection.some(({ caseId, reportId }) => {
+        const source = byCase.get(caseId)
+        return !source || source.projectId !== master.data.projectId || !source.version || !source.reportIds?.includes(reportId)
+      })) throw new Error('Phản ánh không còn thuộc hồ sơ đã chọn, thiếu phiên bản hoặc khác dự án.')
+      return {
+        body: { reportIds, sourceCaseVersions: Object.fromEntries(sources.map(({ data }) => [data.id, data.version])), reason },
+        version: normalizeETag(master.headers?.etag || master.data.version || undefined)
+      }
     })
     if (receipt.data?.id !== masterId || !/^"[A-Za-z0-9+/]{11}="$/.test(normalizeETag(receipt.data.version)) || receipt.etag && receipt.etag !== normalizeETag(receipt.data.version)) throw new Error('Receipt liên kết sai Case; giữ identity để đối chiếu.')
     const current = await this.getCaseById(masterId)

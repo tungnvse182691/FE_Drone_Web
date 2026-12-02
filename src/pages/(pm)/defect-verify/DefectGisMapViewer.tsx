@@ -3,19 +3,22 @@ import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { getMapLibreStyle } from '../../../utils/maplibre'
 import { fetchProjectGeo, geoErrorMessage, type ProjectGeo } from '../../../api/services/defectGeoService'
+import { formatDefectTypeLabel } from '../../../api/services/surveyService'
 import { Icon } from '../../../components/ui/Icon'
 import { Defect } from '../../../types/domain'
 import { Severity } from '../../../types/enums'
+import { severityLabel } from '../../../utils/severity'
+import type { DroneGps } from '../drone-review/droneTelemetry'
 
 interface DefectGisMapViewerProps {
   defect: Defect
   severity: Severity
-  /** Định danh hình học do BE cấp cho khiếm khuyết/phát hiện (nếu có) */
   segmentSetId?: string | null
-  segmentId?: string | null
+  droneGps?: DroneGps
+  loadingGps?: boolean
 }
 
-export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, severity, segmentSetId, segmentId }) => {
+export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, severity, segmentSetId, droneGps, loadingGps }) => {
   const [mapType, setMapType] = useState<'SATELLITE' | 'VECTOR'>('SATELLITE')
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<maplibregl.Map | null>(null)
@@ -37,39 +40,58 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
   }, [defect.project_id, defect.route_version_id, segmentSetId])
 
   const corridorCoords = geo.data?.corridor
-  const segGeo = segmentId ? geo.data?.segments[segmentId] : undefined
-  const point = segGeo?.mid
-  const lng = point?.[0]
-  const lat = point?.[1]
+  const hasDefectGps = Number.isFinite(defect.gps_lng) && Math.abs(defect.gps_lng) <= 180 &&
+    Number.isFinite(defect.gps_lat) && Math.abs(defect.gps_lat) <= 90
+  const lng = hasDefectGps ? defect.gps_lng : droneGps?.point?.lng
+  const lat = hasDefectGps ? defect.gps_lat : droneGps?.point?.lat
+  const gpsLabel = hasDefectGps ? 'GPS khiếm khuyết' : 'GPS Drone'
+  const hasPoint = lng !== undefined && lat !== undefined
+  const canShowMap = hasPoint || !!corridorCoords
+  const locationText = hasPoint
+    ? `${gpsLabel} · ${hasDefectGps ? `${lat.toFixed(6)}, ${lng.toFixed(6)}` : droneGps?.text}`
+    : loadingGps ? 'Đang tải GPS Drone…' : 'Chưa xác định vị trí'
+  const initialCenter = useRef<maplibregl.LngLatLike | undefined>(undefined)
+  initialCenter.current = corridorCoords?.[Math.floor(corridorCoords.length / 2)] ?? (hasPoint ? [lng, lat] : undefined)
 
   useEffect(() => {
-    if (!mapContainerRef.current || !corridorCoords) return
-
-    if (mapInstanceRef.current) {
-      mapInstanceRef.current.remove()
-      mapInstanceRef.current = null
-    }
+    if (!mapContainerRef.current || !canShowMap || !initialCenter.current) return
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: getMapLibreStyle(mapType === 'SATELLITE' ? 'SATELLITE' : 'STREETS'),
-      center: point || corridorCoords[Math.floor(corridorCoords.length / 2)],
-      zoom: 17.5,
+      center: initialCenter.current,
+      zoom: 15,
       minZoom: 11,
       maxZoom: 22,
       pitch: 35
     })
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
+    mapInstanceRef.current = map
+    const resize = new ResizeObserver(() => map.resize())
+    resize.observe(map.getContainer())
+    return () => {
+      resize.disconnect()
+      map.remove()
+      mapInstanceRef.current = null
+    }
+  }, [canShowMap, mapType])
 
-    map.on('load', () => {
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (!map || !corridorCoords) return
+    const drawCorridor = () => {
+      const data: GeoJSON.Feature<GeoJSON.LineString> = {
+        type: 'Feature', geometry: { type: 'LineString', coordinates: corridorCoords }, properties: {},
+      }
+      const source = map.getSource<maplibregl.GeoJSONSource>('highway-route')
+      if (source) {
+        source.setData(data)
+        return
+      }
       map.addSource('highway-route', {
         type: 'geojson',
-        data: {
-          type: 'Feature',
-          geometry: { type: 'LineString', coordinates: corridorCoords },
-          properties: {}
-        }
+        data,
       })
 
       map.addLayer({
@@ -95,49 +117,52 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
         }
       })
 
-      if (!point) {
-        setTimeout(() => map.resize(), 100)
-        return
-      }
-      const el = document.createElement('div')
-      el.innerHTML = `
-        <div style="position:relative; display:flex; align-items:center; justify-content:center;">
-          <div style="position:absolute; width:36px; height:36px; background:rgba(239,68,68,0.3); border:2px solid #EF4444; border-radius:50%; animation:ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
-          <div style="position:relative; width:20px; height:20px; background:#DC2626; border:2.5px solid #FFFFFF; border-radius:50%; box-shadow:0 0 10px rgba(220,38,38,0.8);"></div>
-        </div>
-      `
-      new maplibregl.Marker({ element: el, anchor: 'center' })
-        .setLngLat(point)
-        .setPopup(
-          new maplibregl.Popup({ offset: 25 }).setHTML(`
-            <div style="font-family:sans-serif; font-size:12px; padding:6px; color:#1E293B;">
-              <strong style="color:#DC2626; font-size:13px;">${defect.code}</strong><br/>
-              <span style="font-weight:600;">${defect.defect_type}</span><br/>
-              <span>Lý trình: ${Number.isFinite(defect.chainage_km) ? 'Km ' + defect.chainage_km.toFixed(3).replace('.', '+') : 'Chưa có lý trình từ server'}</span><br/>
-              <span style="color:#B45309; font-weight:600;">Mức độ: ${severity}</span><br/>
-              <span style="color:#64748B;">Vị trí: tâm phân đoạn #${segGeo?.sequence}</span>
-            </div>
-          `)
-        )
-        .addTo(map)
-
-      setTimeout(() => map.resize(), 100)
-    })
-
-    mapInstanceRef.current = map
-
+    }
+    if (map.isStyleLoaded()) drawCorridor()
+    else map.once('load', drawCorridor)
     return () => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove()
-        mapInstanceRef.current = null
+      map.off('load', drawCorridor)
+      if (mapInstanceRef.current === map && map.getSource('highway-route')) {
+        map.removeLayer('highway-line')
+        map.removeLayer('highway-glow')
+        map.removeSource('highway-route')
       }
     }
-  }, [corridorCoords, point, segGeo, mapType, severity, defect])
+  }, [canShowMap, mapType, corridorCoords])
 
-  const kmDisplay =
-    Number.isFinite(defect.chainage_km)
-      ? defect.chainage_km.toFixed(3).replace('.', '+')
-      : String(defect.chainage_km || '')
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (!map || lng === undefined || lat === undefined) return
+    map.flyTo({ center: [lng, lat], zoom: 17.5, duration: 1100 })
+  }, [canShowMap, mapType, defect.id, lng, lat])
+
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (!map || lng === undefined || lat === undefined) return
+    const el = document.createElement('div')
+    el.setAttribute('aria-label', gpsLabel)
+    el.innerHTML = `
+      <div style="position:relative; display:flex; align-items:center; justify-content:center;">
+        <div style="position:absolute; width:36px; height:36px; background:rgba(239,68,68,0.3); border:2px solid #EF4444; border-radius:50%; animation:ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
+        <div style="position:relative; width:20px; height:20px; background:#DC2626; border:2.5px solid #FFFFFF; border-radius:50%; box-shadow:0 0 10px rgba(220,38,38,0.8);"></div>
+      </div>
+    `
+    const popup = document.createElement('div')
+    popup.className = 'p-1.5 text-xs text-slate-700'
+    const title = document.createElement('strong')
+    title.className = 'block text-red-600'
+    title.textContent = defect.code
+    const details = document.createElement('div')
+    details.textContent = `${formatDefectTypeLabel(defect.defect_type)} · ${severityLabel(severity)}`
+    const location = document.createElement('div')
+    location.textContent = locationText
+    popup.append(title, details, location)
+    const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+      .setLngLat([lng, lat])
+      .setPopup(new maplibregl.Popup({ offset: 25 }).setDOMContent(popup))
+      .addTo(map)
+    return () => { marker.remove() }
+  }, [canShowMap, mapType, lng, lat, gpsLabel, locationText, defect.code, defect.defect_type, severity])
 
   return (
     <div className="space-y-3">
@@ -171,20 +196,13 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
       </div>
 
       <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-950 aspect-video">
-        {geo.status === 'ready' ? (
+        {canShowMap ? (
           <>
             <div ref={mapContainerRef} className="w-full h-full" />
             <div className="absolute top-3 left-3 bg-black/80 backdrop-blur-md px-3.5 py-2 rounded-xl text-white font-mono text-[11px] border border-white/10 pointer-events-none z-10 shadow-lg">
               <div className="flex items-center gap-1.5 font-bold text-[#C9A227]">
                 <Icon name="location_on" size={14} />
-                <span>
-                  {point && lat !== undefined && lng !== undefined
-                    ? `${lat.toFixed(5)}° N, ${lng.toFixed(5)}° E`
-                    : 'Máy chủ chưa cung cấp tọa độ khiếm khuyết'}
-                </span>
-              </div>
-              <div className="text-[10px] text-slate-300 mt-0.5">
-                Lý trình: Km {kmDisplay} • Tuyến: {defect.project_name || 'Tuyến khảo sát'}
+                <span>{locationText}</span>
               </div>
             </div>
           </>
@@ -192,11 +210,11 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
           <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-slate-300 text-xs px-6 text-center">
             <Icon name="location_off" size={28} />
             <p>
-              {geo.status === 'loading'
-                ? 'Đang tải hình học tuyến từ máy chủ...'
+              {geo.status === 'loading' && !loadingGps
+                ? 'Đang tải hình học tuyến…'
                 : geo.status === 'error'
                 ? `Lỗi máy chủ: ${geo.error}`
-                : 'Máy chủ chưa cung cấp tọa độ'}
+                : locationText}
             </p>
           </div>
         )}

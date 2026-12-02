@@ -53,7 +53,7 @@ export const caseReportService = {
   async image(caseId: string, reportId: string, evidence: CaseReportEvidence, signal?: AbortSignal): Promise<Blob> {
     const epoch = useAuthStore.getState().authEpoch
     try {
-      const response = await apiClient.get(this.contentUrl(caseId, reportId, evidence), { responseType: 'blob', signal })
+      const response = await apiClient.get(this.contentUrl(caseId, reportId, evidence), { responseType: 'blob', signal, timeout: 30_000 })
       if (signal?.aborted || useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đọc ảnh đã thay đổi.')
       if (response.headers?.etag && response.headers.etag !== `"${evidence.fileVersion}"`) throw new Error('Ảnh không khớp fileVersion đã đọc.')
       if (!['image/jpeg', 'image/png'].includes(response.data.type.split(';')[0])) throw new Error('Ảnh trả về không đúng JPEG/PNG.')

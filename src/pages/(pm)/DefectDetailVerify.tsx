@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { DefectPublicationPanel } from './defect-verify/DefectPublicationPanel'
 import { DefectRecurrenceHistory } from './defect-verify/DefectRecurrenceHistory'
 import { DefectRecurrenceForm } from './defect-verify/DefectRecurrenceForm'
 import type { RecurrenceInput } from '../../api/services/defectRecurrenceService'
@@ -8,7 +8,6 @@ import { Card } from '../../components/ui/Card'
 import {
   surveyService,
   BackendDefectDto,
-  CandidateMatchItemDto,
   formatDefectTypeLabel
 } from '../../api/services/surveyService'
 import { apiClient } from '../../api/client'
@@ -20,6 +19,8 @@ import { isSeverity, severityFromLabel } from '../../utils/severity'
 import { DefectStatus, Severity, DefectType, RoleCode } from '../../types/enums'
 import { Defect } from '../../types/domain'
 import { useAuthStore } from '../../store/authStore'
+import { gpsAtDetection } from './drone-review/droneTelemetry'
+import { defectGpsPoint } from './drone-review/detectionLocation'
 import { AIDetectionItem } from './drone-review/types'
 import { Icon } from '../../components/ui/Icon'
 import { DefectVerifyHeader } from './defect-verify/DefectVerifyHeader'
@@ -75,7 +76,8 @@ function mapDetectionToDefect(
     severity = Severity.MEDIUM
   }
 
-  const defectType = resolveDomainDefectType(item.rawTypeCode)
+  const defectType = resolveDomainDefectType(item.reviewedTypeCode || item.rawTypeCode)
+  const gps = defectGpsPoint(item.defectGeometry)
   const kmVal = typeof item.kmValue === 'number' ? item.kmValue : Number.NaN
 
   let prevBbox = undefined
@@ -95,12 +97,11 @@ function mapDetectionToDefect(
     project_id: projectId,
     project_name: projectName,
     chainage_km: kmVal,
-    // BE không cung cấp GPS cho phát hiện; vị trí lấy từ hình học phân đoạn (xem DefectGisMapViewer)
-    gps_lat: NaN,
-    gps_lng: NaN,
+    gps_lat: gps?.lat ?? NaN,
+    gps_lng: gps?.lng ?? NaN,
     defect_type: defectType,
     severity,
-    confidence_score: (item.confidence || 80) / 100,
+    confidence_score: item.confidence / 100,
     status,
     image_url: '',
     previous_epoch_image_url: undefined,
@@ -137,6 +138,7 @@ function mapBackendDefectDtoToDomain(
   projectId: string,
   projectName: string
 ): Defect {
+  const gps = defectGpsPoint(dto.geometry)
   const sevMap: Record<string, Severity> = {
     CRITICAL: Severity.CRITICAL,
     HIGH: Severity.HIGH,
@@ -158,9 +160,8 @@ function mapBackendDefectDtoToDomain(
     project_name: projectName,
     // BE không trả lý trình cho khiếm khuyết (DefectViewDto không có trường này)
     chainage_km: Number.NaN,
-    // BE không cung cấp GPS cho khiếm khuyết; vị trí lấy từ hình học phân đoạn (xem DefectGisMapViewer)
-    gps_lat: NaN,
-    gps_lng: NaN,
+    gps_lat: gps?.lat ?? NaN,
+    gps_lng: gps?.lng ?? NaN,
     defect_type: resolveDomainDefectType(dto.defectTypeCode),
     severity: sevMap[dto.severity || 'HIGH'] || Severity.HIGH,
     confidence_score: 1.0,
@@ -200,14 +201,13 @@ export const DefectDetailVerify: React.FC = () => {
   const [allDefects, setAllDefects] = useState<
     Array<{ dto: BackendDefectDto; projectId: string; projectName: string }>
   >([])
-  const [candidateMatches, setCandidateMatches] = useState<CandidateMatchItemDto[]>([])
 
   const [customDefectType, setCustomDefectType] = useState<DefectType | string | null>(null)
   // Mức độ: không mặc định; chỉ lấy khi máy chủ có giá trị hợp lệ, còn lại PM phải tự chọn.
   const [severity, setSeverity] = useState<Severity | ''>('')
   const [typeCatalog, setTypeCatalog] = useState<{ status: 'loading' | 'error' | 'ready'; items: DefectTypeOption[]; error: string }>({ status: 'loading', items: [], error: '' })
   const [typeCatalogReload, setTypeCatalogReload] = useState(0)
-  const [notes, setNotes] = useState('Đã kiểm tra đối chiếu khung nhận diện AI và tọa độ trên CSDL.')
+  const [notes, setNotes] = useState('')
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [isRecurrent, setIsRecurrent] = useState(false)
   const [linkedPriorCode, setLinkedPriorCode] = useState<string | null>(null)
@@ -364,7 +364,7 @@ export const DefectDetailVerify: React.FC = () => {
         kind: 'AI_DETECTION' as const,
         segmentSetId: matchedDet.item.segmentSetId,
         segmentId: matchedDet.item.segmentId,
-        rawTypeCode: matchedDet.item.rawTypeCode,
+        rawTypeCode: matchedDet.item.reviewedTypeCode || matchedDet.item.rawTypeCode,
         rawSeverity: severityFromLabel(matchedDet.item.severityLevel),
         defect: mapDetectionToDefect(
           matchedDet.item,
@@ -414,7 +414,7 @@ export const DefectDetailVerify: React.FC = () => {
       .catch(e => { if (!controller.signal.aborted) setTypeCatalog({ status: 'error', items: [], error: `Không tải được danh mục loại khiếm khuyết: HTTP ${e?.response?.status || ''} ${e?.response?.data?.code || e?.message || ''}`.trim() }) })
     return () => controller.abort()
   }, [user?.id, user?.role, authEpoch, typeCatalogReload])
-  const typeCatalogName = typeCatalog.items.find(t => t.code === effectiveTypeCode)?.name
+  const typeCatalogName = effectiveTypeCode ? formatDefectTypeLabel(effectiveTypeCode) : undefined
 
   const [resolvedImageUrl, setResolvedImageUrl] = useState<string>('')
   const [resolvedPrevImageUrl, setResolvedPrevImageUrl] = useState<string>('')
@@ -425,6 +425,15 @@ export const DefectDetailVerify: React.FC = () => {
   const detectionItem = activeRecord?.kind === 'AI_DETECTION' && defect
     ? allDetections.find((d) => d.item.id.toLowerCase() === defect.id.toLowerCase())?.item
     : undefined
+  const droneTelemetry = useQuery({
+    queryKey: ['verify-drone-telemetry', authEpoch, detectionItem?.projectId, detectionItem?.workId, detectionItem?.attemptId],
+    enabled: user?.role === RoleCode.PROJECT_MANAGER && !!detectionItem?.projectId && !!detectionItem.workId &&
+      !!detectionItem.attemptId && !Number.isFinite(defect?.gps_lat),
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) => surveyService.getDroneTelemetry(detectionItem!.projectId!, detectionItem!.workId!, signal),
+  })
+  const droneGps = detectionItem && droneTelemetry.data ? gpsAtDetection(droneTelemetry.data, detectionItem) : undefined
   const writeLocked = !!detectionItem?.stateUnknown
   const retryDetectionState = async () => {
     if (!detectionItem) return
@@ -479,26 +488,18 @@ export const DefectDetailVerify: React.FC = () => {
     }
   }, [defect, resolvedImageUrl, resolvedPrevImageUrl])
 
-  useEffect(() => {
-    if (!defect || defect.source_kind !== 'AI_DETECTION') {
-      setCandidateMatches([])
-      return
-    }
-    let isMounted = true
-    surveyService
-      .getCandidateMatches(defect.project_id, 'AI_DETECTION', defect.id)
-      .then((page) => {
-        if (isMounted) {
-          setCandidateMatches(page.items || [])
-        }
-      })
-      .catch((err) => {
-        console.warn('Không thể tải candidate matches:', err)
-      })
-    return () => {
-      isMounted = false
-    }
-  }, [defect?.id, defect?.project_id, defect?.source_kind])
+  const matchScope = JSON.stringify([authEpoch, id, detailProjectId, detailDatasetId, defect?.project_id, defect?.id])
+  const candidates = useQuery({
+    queryKey: ['ai-defect-matches', matchScope, detectionItem?.sourceVersion],
+    enabled: user?.role === RoleCode.PROJECT_MANAGER && defect?.source_kind === 'AI_DETECTION' &&
+      !defect.decision_kind && !writeLocked && !!defect.project_id,
+    queryFn: ({ signal }) => surveyService.listCandidateMatches(defect!.project_id, 'AI_DETECTION', defect!.id, signal),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  })
+
+  useEffect(() => { setNotes('') }, [id, detailProjectId, detailDatasetId, authEpoch])
 
   useEffect(() => {
     if (defect) {
@@ -514,11 +515,6 @@ export const DefectDetailVerify: React.FC = () => {
       )
     }
   }, [defect?.id, defect?.decision_kind, defect?.disposition_id, defect?.linked_defect_id])
-
-  const projectExistingDefects = useMemo(() => {
-    if (!defect) return []
-    return allDefects.filter((d) => d.projectId === defect.project_id).map((d) => d.dto)
-  }, [allDefects, defect])
 
   const availableItems = useMemo(() => {
     const decisionViMap: Record<string, string> = {
@@ -672,12 +668,14 @@ export const DefectDetailVerify: React.FC = () => {
 
   const handleLinkRecurrence = async (
     targetDefectId: string,
-    targetVersion: string,
     notesText: string
-  ) => {
-    if (!defect) return
-    if (writeLocked) { showToast('Chưa xác định được trạng thái thẩm định (không đọc được từ máy chủ). Bấm Thử lại trước khi ghi quyết định để tránh tạo trùng.'); return }
-    if (!decisionGuard.acquire()) return
+  ): Promise<boolean> => {
+    if (!defect) return false
+    const snapshot = candidates.isSuccess && !candidates.isFetching ? candidates.data : undefined
+    const target = snapshot?.items.find(item => item.defectId === targetDefectId)
+    if (!snapshot || !target?.version) return false
+    if (writeLocked) { showToast('Chưa xác định được trạng thái thẩm định (không đọc được từ máy chủ). Bấm Thử lại trước khi ghi quyết định để tránh tạo trùng.'); return false }
+    if (!decisionGuard.acquire()) return false
     setIsSubmitting(true)
     setApiError(null)
 
@@ -687,11 +685,14 @@ export const DefectDetailVerify: React.FC = () => {
         sourceId: defect.id,
         decision: 'LINK_EXISTING',
         targetDefectId,
-        targetVersion,
-        reason: notesText.trim() || `Gom ứng viên AI vào hồ sơ khiếm khuyết hiện hữu ${targetDefectId}`
+        targetVersion: target.version,
+        sourceVersion: snapshot.source.version,
+        geometryVersion: snapshot.geometryVersion,
+        reason: notesText.trim()
       })
       showToast(`✅ Đã lưu và đọc lại quyết định gom [${defect.code}] vào [#DEF-${targetDefectId.slice(0, 8).toUpperCase()}].`)
       await loadBackendData(true)
+      return true
     } catch (err: any) {
       const errMsg =
         err?.response?.data?.message ||
@@ -700,6 +701,8 @@ export const DefectDetailVerify: React.FC = () => {
         'Lỗi khi gom vào khiếm khuyết hiện hữu trên CSDL Backend.'
       setApiError(errMsg)
       showToast(`❌ Lỗi Backend: ${errMsg}`)
+      void candidates.refetch()
+      return false
     } finally {
       decisionGuard.release()
       setIsSubmitting(false)
@@ -802,7 +805,8 @@ export const DefectDetailVerify: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
           <Card>
-            {viewMode === 'GIS_MAP' && <DefectGisMapViewer defect={defectWithAuthImage || defect} severity={severity || defect.severity} segmentSetId={activeRecord?.segmentSetId} segmentId={activeRecord?.segmentId} />}
+            {viewMode === 'GIS_MAP' && <DefectGisMapViewer defect={defect} severity={severity || defect.severity}
+              segmentSetId={activeRecord?.segmentSetId} droneGps={droneGps} loadingGps={droneTelemetry.isFetching} />}
 
             {viewMode === 'SINGLE' && (
               <DefectBoundingBoxViewer
@@ -818,10 +822,14 @@ export const DefectDetailVerify: React.FC = () => {
 
         <div className="space-y-4">
           <DefectVerifyForm
+            key={matchScope}
             defect={defect}
             currentType={effectiveTypeCode}
             onTypeChange={(newType) => setCustomDefectType(newType)}
-            originalTypeCode={activeRecord?.rawTypeCode || ''}
+            aiTypeCode={detectionItem?.rawTypeCode}
+            droneGps={droneGps?.source ? droneGps.text : undefined}
+            droneGpsError={droneTelemetry.isError ? aiApiErrorText(droneTelemetry.error, 'Không tải được GPS Drone') : undefined}
+            onRetryGps={() => void droneTelemetry.refetch()}
             typeCatalog={{ ...typeCatalog, retry: () => setTypeCatalogReload(n => n + 1) }}
             liveBbox={defect.bounding_box}
             severity={severity}
@@ -830,15 +838,18 @@ export const DefectDetailVerify: React.FC = () => {
             setNotes={setNotes}
             onVerify={handleVerify}
             onLinkRecurrence={handleLinkRecurrence}
-            existingDefects={projectExistingDefects}
-            candidateMatches={candidateMatches}
+            sourcePhotoUrl={resolvedImageUrl || undefined}
+            sourcePhotoError={imageError || undefined}
+            candidateMatches={candidates.isSuccess && !candidates.isFetching ? candidates.data.items : []}
+            matchesLoading={candidates.isFetching}
+            matchesError={candidates.isError ? aiApiErrorText(candidates.error, 'Không tải được đề xuất') : undefined}
+            onRetryMatches={() => void candidates.refetch()}
             isSubmitting={isSubmitting || writeLocked}
             isSupervisor={isSupervisor}
+            recurrenceAction={user?.role === RoleCode.PROJECT_MANAGER && defect.source_kind === 'AI_DETECTION' && defect.project_id && !defect.decision_kind && (
+              <DefectRecurrenceForm key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} busy={isSubmitting || writeLocked} onSubmit={input => { void handleVerify(DefectStatus.VERIFIED, input) }} />
+            )}
           />
-          {user?.role === RoleCode.PROJECT_MANAGER && defect.source_kind === 'AI_DETECTION' && defect.project_id && !defect.decision_kind && (
-            <DefectRecurrenceForm key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} busy={isSubmitting || writeLocked}onSubmit={input => { void handleVerify(DefectStatus.VERIFIED, input) }} />
-          )}
-          {!isSupervisor && defect.status === DefectStatus.VERIFIED && defect.project_id && <DefectPublicationPanel projectId={defect.project_id} defectId={defect.id} />}
           {user?.role === RoleCode.PROJECT_MANAGER && activeRecord?.kind === 'DEFECT' && defect.id.toLowerCase() === targetId && defect.project_id && (
             <DefectRecurrenceHistory key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} defectId={defect.id} />
           )}

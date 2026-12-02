@@ -35,10 +35,9 @@ export function useDroneMissionReview(
 
   const [isAiOverlayVisible, setIsAiOverlayVisible] = useState<boolean>(true)
   const [isPlaying, setIsPlaying] = useState<boolean>(false)
-  const [currentFrame, setCurrentFrame] = useState<number>(1)
-  const [detectionSeek, setDetectionSeek] = useState(0)
+  const [detectionSeek, setDetectionSeek] = useState<{ id: string } | null>(null)
+  const [playbackDetectionId, setPlaybackDetectionId] = useState<string | null>(null)
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0)
-  const [totalFrames, setTotalFrames] = useState<number>(1)
   const detectionGuard = useSubmitGuard()
   const reFlightGuard = useSubmitGuard()
   const baselineGuard = useSubmitGuard()
@@ -67,7 +66,7 @@ export function useDroneMissionReview(
   }, [currentSurvey, isPersistentLocked])
 
   const notify = useToastStore(state => state.show)
-  const showToast = (message: string) => notify('info', message, 'amber')
+  const showToast = useCallback((message: string) => notify('info', message, 'amber'), [notify])
 
   const [detections, setDetections] = useState<AIDetectionItem[]>([])
   const [review, setReview] = useState<ProgressiveReviewState | null>(null)
@@ -87,7 +86,7 @@ export function useDroneMissionReview(
   useLayoutEffect(() => {
     const controller = new AbortController()
     setDetections([]); setReview(null); setSelectedDetectionId(''); setSelectionError('')
-    setCurrentFrame(0); setIsPlaying(false)
+    setDetectionSeek(null); setPlaybackDetectionId(null); setIsPlaying(false)
     if (!surveyId || !currentSurvey || !runScope?.workId || !runScope.jobId || !scopeDatasetId) {
       reviewSession.current = null
       return () => controller.abort()
@@ -117,13 +116,14 @@ export function useDroneMissionReview(
 
 const isBaselineLocked = isLockedSuccess
 
-const handleSelectDetection = (item: AIDetectionItem) => {
-  reviewSession.current?.select(item.id)
+  const handleSelectDetection = useCallback((item: AIDetectionItem) => {
+    reviewSession.current?.select(item.id)
     setSelectedDetectionId(item.id)
     setSelectionError('')
+    setIsPlaying(false)
     runScope?.onSelect?.(item.id)
-    setDetectionSeek(value => value + 1)
-  }
+    setDetectionSeek({ id: item.id })
+  }, [runScope?.onSelect])
 
   // Hình học hành lang lấy từ BE (geometry-package theo routeVersionId/segmentSetId của phát hiện)
   const effProjectId = currentSurvey?.project_id || detections[0]?.projectId
@@ -413,13 +413,9 @@ const handleSelectDetection = (item: AIDetectionItem) => {
     setIsAiOverlayVisible,
     isPlaying,
     setIsPlaying,
-    currentFrame,
-    setCurrentFrame,
-    detectionSeek,
+    detectionSeek, playbackDetectionId, setPlaybackDetectionId,
     playbackSpeed,
     setPlaybackSpeed,
-    totalFrames,
-    setTotalFrames,
     isCanvasFullscreen,
     setIsCanvasFullscreen,
     statusFilter,

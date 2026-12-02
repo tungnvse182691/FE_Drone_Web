@@ -460,7 +460,9 @@ export function useAlignmentState() {
       return (fileDraft.stationOriginMeters + offset) / 1000
     }) || []
     setCurrentCoords(filePreviewCoords); setCurrentKmPoints(filePreviewCoords.length ? kmPoints : [])
-    mapState.handleFitBounds(filePreviewCoords)
+    if (!segmentsState.selectedSegmentId || segmentsState.selectedSegmentId === 'ALL') {
+      mapState.handleFitBounds(filePreviewCoords)
+    }
   }, [filePreviewCoords, fileDraft, scopeKey])
 
   // Reset this hook before children can render the new draft with the previous draft's edits.

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../../api/client'
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useAuthStore } from '../../store/authStore'
@@ -23,9 +23,17 @@ export const DroneMissionAIReview: React.FC = () => {
   const jobId = searchParams.get('job') || ''
   const datasetId = searchParams.get('dataset') || ''
   const detParam = searchParams.get('det') || ''
-  const { user } = useAuthStore()
+  const user = useAuthStore(state => state.user)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
+
+  const setDetectionParam = useCallback((detectionId: string) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.set('det', detectionId)
+      return next
+    }, { replace: true })
+  }, [setSearchParams])
 
   const [currentSurvey, setCurrentSurvey] = useState<SurveyMissionItem | null>(null)
   const [surveyError, setSurveyError] = useState('')
@@ -36,13 +44,9 @@ export const DroneMissionAIReview: React.FC = () => {
     setIsAiOverlayVisible,
     isPlaying,
     setIsPlaying,
-    currentFrame,
-    setCurrentFrame,
-    detectionSeek,
+    detectionSeek, playbackDetectionId, setPlaybackDetectionId,
     playbackSpeed,
     setPlaybackSpeed,
-    totalFrames,
-    setTotalFrames,
     isCanvasFullscreen,
     setIsCanvasFullscreen,
     statusFilter,
@@ -80,14 +84,14 @@ export const DroneMissionAIReview: React.FC = () => {
     datasetId: datasetId || undefined,
     detectionId: detParam || undefined,
     // Giữ detectionId (cùng run/dataset) trên URL để F5/điều hướng lại đúng phát hiện đang xem.
-    onSelect: (detectionId) => setSearchParams((prev) => { const n = new URLSearchParams(prev); n.set('det', detectionId); return n }, { replace: true })
+    onSelect: setDetectionParam
   })
 
   const projectId = currentSurvey?.project_id
   const authEpoch = useAuthStore(state => state.authEpoch)
   const baseline = useQuery({
     queryKey: ['ai-review-baseline', authEpoch, projectId, id, datasetId],
-    enabled: !!(projectId && id && datasetId && workId && jobId),
+    enabled: !!(projectId && id && datasetId && currentSurvey?.reviewDataset?.id === datasetId),
     retry: false,
     queryFn: async ({ signal }) => {
       const dataset = currentSurvey?.reviewDataset
@@ -110,17 +114,17 @@ export const DroneMissionAIReview: React.FC = () => {
         if (chosen.has(id)) throw new Error('Nguồn trả nhiều mốc cho cùng phân đoạn và dải.')
         chosen.set(id, row.datasetId)
       }
-      return { total: scopeKeys.size, current: [...chosen.values()].filter(dataset => dataset === datasetId).length, selected: chosen.size }
+      return { total: scopeKeys.size, current: [...chosen.values()].filter(dataset => dataset === datasetId).length }
     },
   })
-  const baselineLabel = !(projectId && id && datasetId && workId && jobId) ? undefined
+  const reviewDataset = currentSurvey?.reviewDataset
+  const baselineLabel = !reviewDataset ? undefined
     : baseline.isError ? 'Không đọc được mốc tham chiếu.'
       : baseline.isPending ? 'Đang đọc mốc tham chiếu…'
-        : !baseline.data ? 'Bản nộp chưa có thông tin phạm vi để đối chiếu mốc.'
-          : baseline.data.current > 0 ? baseline.data.current + '/' + baseline.data.total + ' phân đoạn và dải dùng bản nộp này làm mốc.'
-            : baseline.data.selected ? 'Mốc hiện có thuộc bản nộp khác.' : 'Chưa có mốc cho phạm vi bản nộp.'
+        : baseline.data ? `${baseline.data.current}/${baseline.data.total}`
+          : 'Bản nộp thiếu phạm vi để đối chiếu Baseline.'
 
-  // Tải dữ liệu đợt bay từ Mock API Service
+  // Đọc nhiệm vụ và bản nộp theo phạm vi của màn thẩm định.
   useEffect(() => {
     let isMounted = true
     const controller = new AbortController()
@@ -256,7 +260,6 @@ export const DroneMissionAIReview: React.FC = () => {
           <p className="flex-1 min-w-0 text-xs">
             {datasetId ? 'Kết quả nhận diện từ bản nộp khảo sát' : 'Kết quả nhận diện khảo sát'}{workId ? ' · AI thực' : ''}.
           </p>
-          <button type="button" onClick={() => setSearchParams({}, { replace: true })} className="text-xs font-semibold underline cursor-pointer whitespace-nowrap">Xem tất cả lần chạy của nhiệm vụ</button>
         </div>
       )}
       {detectionsError && <div role="alert" className="rg-alert rg-alert-error">
@@ -270,7 +273,7 @@ export const DroneMissionAIReview: React.FC = () => {
         basePath={basePath}
         missionTitle={currentSurvey?.title || 'Nhiệm vụ bay khảo sát trắc địa'}
         missionStatus={currentSurvey?.status}
-        setCurrentFrame={setCurrentFrame}
+        taskCode={reviewDataset?.surveyTaskId.slice(0, 8)}
         showToast={showToast}
         baseline={baselineLabel}
         statisticsComplete={statisticsComplete}
@@ -286,21 +289,6 @@ export const DroneMissionAIReview: React.FC = () => {
         reviewProgressPercent={reviewProgressPercent}
       />
 
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-3" aria-label="Phạm vi thẩm định AI">
-        <div className="rounded-xl border border-brand-border bg-white p-3 shadow-2xs">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#756A62]">Bản nộp đang xem</p>
-          <p className="mt-1 truncate text-sm font-semibold text-[#241D19]">{datasetId ? 'Bản nộp khảo sát đang xem' : 'Chưa chọn bản nộp'}</p>
-        </div>
-        <div className="rounded-xl border border-brand-border bg-white p-3 shadow-2xs">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#756A62]">Lần chạy AI</p>
-          <p className="mt-1 truncate text-sm font-semibold text-[#241D19]">{workId ? 'AI thực · Đang đối chiếu theo lần chạy' : 'Chưa chọn lần chạy'}</p>
-        </div>
-        <div className="rounded-xl border border-brand-border bg-white p-3 shadow-2xs">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#756A62]">Nguồn vị trí</p>
-          <p className="mt-1 text-sm font-semibold text-[#241D19]">GPS drone tách khỏi vị trí hư hỏng</p>
-        </div>
-      </section>
-
       {/* Interactive AI Review Workspace (60/40 Split) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Main review canvas */}
@@ -311,11 +299,8 @@ export const DroneMissionAIReview: React.FC = () => {
           setViewerMode={setViewerMode}
           isAiOverlayVisible={isAiOverlayVisible}
           setIsAiOverlayVisible={setIsAiOverlayVisible}
-          currentFrame={currentFrame}
-          setCurrentFrame={setCurrentFrame}
           detectionSeek={detectionSeek}
-          totalFrames={totalFrames}
-          setTotalFrames={setTotalFrames}
+          onPlaybackDetection={setPlaybackDetectionId}
           isPlaying={isPlaying}
           setIsPlaying={setIsPlaying}
           playbackSpeed={playbackSpeed}
@@ -334,6 +319,7 @@ export const DroneMissionAIReview: React.FC = () => {
         {/* Detection rail */}
         <MissionTriageList
           prioritySelectedItem={selectedItem}
+          playbackDetectionId={isPlaying ? playbackDetectionId : null}
           listComplete={listComplete}
           isLoadingDetections={isLoadingDetections}
           loadingNextBatch={loadingNextBatch}

@@ -1,4 +1,4 @@
-import { surveyService } from '../../../api/services'
+import { formatDefectTypeLabel, surveyService } from '../../../api/services'
 import { detectionLocation } from './detectionLocation'
 import React from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -11,6 +11,7 @@ import { DetectionFrame } from './DetectionFrame'
 import { DetectionFrameDialog } from './DetectionFrameDialog'
 
 export interface MissionTriageListProps {
+  playbackDetectionId?: string | null
   prioritySelectedItem?: AIDetectionItem | null
   listComplete?: boolean
   isLoadingDetections?: boolean
@@ -47,6 +48,7 @@ export interface MissionTriageListProps {
 }
 
 export const MissionTriageList: React.FC<MissionTriageListProps> = ({
+  playbackDetectionId,
   detections,
   prioritySelectedItem,
   listComplete = true, isLoadingDetections = false, loadingNextBatch = false,
@@ -204,15 +206,16 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
             const detailReady = !item.detailState || item.detailState === 'ready'
             const viTypeLabel = item.type || 'Chưa có loại khiếm khuyết'
             const severityLabel =
-              item.severityLevel || 'Chưa có dữ liệu'
+              item.severityLevel || 'Chưa xác định mức độ'
             const gps = detailReady ? droneGps?.(item) : undefined
 
             return (
               <div
                 key={item.id}
                 data-detection-id={item.id}
+                data-playing-detection={playbackDetectionId === item.id || undefined}
                 onClick={() => onSelectDetection(item)}
-                className={`rounded-xl border transition-all flex flex-col relative cursor-pointer ${
+                className={`rounded-xl border transition-all flex flex-col relative cursor-pointer ${playbackDetectionId === item.id ? 'outline outline-2 outline-brand-gold' : ''} ${
                   isSelected
                     ? 'bg-amber-50/50 border-brand-gold ring-2 ring-brand-gold/50 shadow-xs p-3.5 gap-2.5'
                     : isApproved
@@ -293,18 +296,17 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                       </>
                     ) : (
                       <>
-                        <Icon
-                          name="auto_awesome"
-                          size={12}
-                          className={item.confidence >= 90 ? 'text-red-600' : 'text-amber-600'}
-                        />
-                        <span>
-                          {viTypeLabel} • {item.confidence}%
-                        </span>
+                        <Icon name="pending" size={12} />
+                        <span>{isPending ? 'Chưa xác nhận' : 'Chưa đối chiếu'}</span>
                       </>
                     )}
                   </span>
                 </div>
+
+                <p className="pl-2 text-xs font-semibold text-slate-700">AI nhận diện · {viTypeLabel} · {item.confidence}%</p>
+                {item.reviewedTypeCode && <p className="pl-2 text-xs text-slate-600">
+                  {item.decisionKind === 'LINK_EXISTING' ? 'Loại khiếm khuyết liên kết' : 'PM phân loại'} · {formatDefectTypeLabel(item.reviewedTypeCode)}
+                </p>}
 
                 {!detailReady && <div role={item.detailState === 'error' ? 'alert' : 'status'} className="pl-2 text-xs text-slate-600">
                   {item.detailState === 'error' ? (item.stateError || 'Không tải được chi tiết phát hiện.') : candidateLoadingId === item.id || item.detailState === 'loading' ? 'Đang tải chi tiết phát hiện…' : 'Chưa đọc chi tiết và trạng thái thẩm định.'}
@@ -335,11 +337,9 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                     <DetectionFrame key={`${item.frameFileId}:${item.frameFileVersion}`} item={item} thumbnail />
                   </button>
                   <div className="min-w-32 flex-1 space-y-1 break-words">
-                    <p className="font-semibold">{viTypeLabel} · {item.confidence}%</p>
                     <p><strong>GPS drone</strong> · {gps.text}</p>
                     {gps.retry && isSelected && <button type="button" className="underline"
                       onClick={event => { event.stopPropagation(); onRetryGps() }}>Tải lại GPS</button>}
-                    {item.positionStatus === 'UNKNOWN' && <p>Chưa xác định vị trí hư hỏng trên mặt đường</p>}
                   </div>
                 </div>}
                 <div className="pl-2">
@@ -372,7 +372,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                             <strong className="text-slate-900">{viTypeLabel}</strong>
                           </div>
                           <div className="flex items-center justify-between bg-slate-50 p-1.5 rounded">
-                            <span className="text-slate-500">Mức độ ghi nhận:</span>
+                            <span className="text-slate-500">Mức độ PM:</span>
                             <strong className="text-slate-900">{severityLabel}</strong>
                           </div>
                           <div className="flex items-center justify-between bg-slate-50 p-1.5 rounded">
@@ -439,7 +439,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                             ? 'Xem Chi Tiết Khiếm Khuyết & Ảnh Đa Kỳ'
                             : isPending
                             ? 'Xem Chi Tiết & Thẩm Định Lỗi'
-                            : 'Xem Chi Tiết & Thay Đổi Thẩm Định'}
+                            : 'Xem chi tiết'}
                         </span>
                       </Link>
                     </div>

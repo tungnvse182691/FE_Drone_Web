@@ -25,7 +25,6 @@ export function DetectionFrameDialog({ item, gps, onRetry, onClose }: {
       {item.timestampMs != null && <p>Thời điểm trong video · {item.timestampMs} ms</p>}
       <p><strong>GPS drone</strong> · {gps.text}{gps.source && ` · ${gps.source}`}</p>
       {gps.retry && <button type="button" className="rg-btn" onClick={onRetry}>Tải lại GPS</button>}
-      {item.positionStatus === 'UNKNOWN' && <p>Chưa xác định vị trí hư hỏng trên mặt đường</p>}
     </div>
   </dialog>
 }

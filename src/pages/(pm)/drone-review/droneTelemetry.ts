@@ -18,7 +18,7 @@ export interface DroneTelemetry {
   intervals: { startMs: number; endMs: number; latitude: number; longitude: number }[]
 }
 
-export type DroneGps = { text: string; source?: string; retry?: boolean }
+export type DroneGps = { text: string; source?: string; point?: { lng: number; lat: number }; retry?: boolean }
 
 export function gpsAtDetection(telemetry: DroneTelemetry, item: AIDetectionItem): DroneGps {
   if (!telemetry || !item.workId || !item.attemptId || !item.sourceVideoFileId ||
@@ -49,6 +49,7 @@ export function gpsAtDetection(telemetry: DroneTelemetry, item: AIDetectionItem)
   return {
     text: `${point.latitude.toFixed(6)}, ${point.longitude.toFixed(6)}${estimate ? ' (ước lượng)' : ''}`,
     source: estimate ? 'Ước lượng của người điều khiển' : measuredSources[measured as MeasuredSource],
+    point: { lng: point.longitude, lat: point.latitude },
   }
 }
 

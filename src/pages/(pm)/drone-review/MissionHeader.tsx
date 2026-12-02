@@ -9,8 +9,8 @@ export interface MissionHeaderProps {
   aiDetectionsCount?: number
   basePath: string
   missionTitle?: string
+  taskCode?: string
   missionStatus?: 'PENDING_AI_REVIEW' | 'BASELINE_LOCKED' | 'SCHEDULED' | 'PROCESSING_AI'
-  setCurrentFrame: (f: number) => void
   showToast: (msg: string) => void
   coveragePercentage?: number
   hasBlindspot?: boolean
@@ -28,8 +28,8 @@ export interface MissionHeaderProps {
 export const MissionHeader: React.FC<MissionHeaderProps> = ({
   basePath,
   missionTitle = 'Nhiệm vụ bay khảo sát trắc địa',
+  taskCode,
   missionStatus = 'PENDING_AI_REVIEW',
-  setCurrentFrame,
   showToast,
   coveragePercentage,
   hasBlindspot,
@@ -86,6 +86,7 @@ export const MissionHeader: React.FC<MissionHeaderProps> = ({
                 </span>
               )}
             </div>
+            {taskCode && <p className="text-xs text-slate-600">Mã nhiệm vụ <code className="font-semibold text-[#241D19]">{taskCode}</code></p>}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -113,7 +114,6 @@ export const MissionHeader: React.FC<MissionHeaderProps> = ({
       <MissionQualitySection
         coveragePercentage={coveragePercentage}
         hasBlindspot={hasBlindspot}
-        setCurrentFrame={setCurrentFrame}
         showToast={showToast}
         aiDetectionsCount={totalCount}
         reviewedCount={reviewedCount}

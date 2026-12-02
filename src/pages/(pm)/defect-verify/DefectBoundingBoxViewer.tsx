@@ -28,7 +28,7 @@ export const DefectBoundingBoxViewer: React.FC<DefectBoundingBoxViewerProps> = (
 
   const displayType = currentType || defect.defect_type
   const displayTypeLabel = formatDefectTypeLabel(displayType, customTypeLabel)
-  const stationingLabel = !Number.isFinite(defect.chainage_km) ? 'Chưa có lý trình từ server' : `Km ${Math.floor(defect.chainage_km)}+${String(Math.round((defect.chainage_km % 1) * 1000)).padStart(3, '0')}`
+  const stationingLabel = Number.isFinite(defect.chainage_km) ? `Km ${Math.floor(defect.chainage_km)}+${String(Math.round((defect.chainage_km % 1) * 1000)).padStart(3, '0')}` : ''
 
   return (
     <div className="space-y-3">
@@ -68,11 +68,11 @@ export const DefectBoundingBoxViewer: React.FC<DefectBoundingBoxViewerProps> = (
               <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 border-l-2 border-dashed border-amber-400/50" />
             </div>
             <div className="relative z-10 flex items-center justify-between text-[11px] font-mono text-slate-300">
-              <span className="bg-slate-900/80 px-2.5 py-1 rounded border border-slate-700">
-                Vị trí: {stationingLabel}
-                {defect.timestamp_ms != null ? ` • Trích xuất tại mốc ${defect.timestamp_ms}ms (${(defect.timestamp_ms / 1000).toFixed(2)}s)` : ''}
-              </span>
-              <span className="bg-slate-900/80 px-2.5 py-1 rounded border border-slate-700">
+              {(stationingLabel || defect.timestamp_ms != null) && <span className="bg-slate-900/80 px-2.5 py-1 rounded border border-slate-700">
+                {stationingLabel && `Vị trí: ${stationingLabel}`}
+                {defect.timestamp_ms != null && `${stationingLabel ? ' • ' : ''}Trích xuất tại mốc ${defect.timestamp_ms}ms (${(defect.timestamp_ms / 1000).toFixed(2)}s)`}
+              </span>}
+              <span className="ml-auto bg-slate-900/80 px-2.5 py-1 rounded border border-slate-700">
                 Mô hình AI: {defect.fixture_version || 'Road-YOLOv9'}
               </span>
             </div>

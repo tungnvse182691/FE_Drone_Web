@@ -1,9 +1,14 @@
-import React from 'react'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Icon } from '../../../components/ui/Icon'
+import { caseReportService } from '../../../api/services/caseReportService'
+import { triageService, type ReportLinkSelection } from '../../../api/services/triageService'
+import { useAuthStore } from '../../../store/authStore'
+import { PossibleReportMatches } from './PossibleReportMatches'
+import { evidenceGps, reportError } from './useCaseReportMedia'
 import type { TriageCase } from './types'
 
 export interface LinkReportsModalProps {
-  isOpen: boolean
   onClose: () => void
   cases: TriageCase[]
   selectedReportIds: string[]
@@ -11,126 +16,101 @@ export interface LinkReportsModalProps {
   setLinkMasterCaseId: (id: string) => void
   linkAuditNotes: string
   setLinkAuditNotes: (notes: string) => void
-  onConfirmLinkReports: () => void
+  onConfirmLinkReports: (reports: readonly ReportLinkSelection[]) => Promise<void>
 }
 
-export const LinkReportsModal: React.FC<LinkReportsModalProps> = ({
-  isOpen,
-  onClose,
-  cases,
-  selectedReportIds,
-  linkMasterCaseId,
-  setLinkMasterCaseId,
-  linkAuditNotes,
-  setLinkAuditNotes,
-  onConfirmLinkReports,
-}) => {
-  if (!isOpen) return null
+export function LinkReportsModal({
+  onClose, cases, selectedReportIds, linkMasterCaseId, setLinkMasterCaseId,
+  linkAuditNotes, setLinkAuditNotes, onConfirmLinkReports,
+}: LinkReportsModalProps) {
+  const epoch = useAuthStore(state => state.authEpoch)
+  const master = cases.find(row => row.id === linkMasterCaseId)
+  const [photoChoice, setPhotoChoice] = useState('')
+  const [selected, setSelected] = useState<ReportLinkSelection[]>([])
+  const [busy, setBusy] = useState(false)
+  const pending = triageService.pendingD2(linkMasterCaseId, 'report-links')
+  const source = useQuery({
+    queryKey: ['link-case-reports', epoch, linkMasterCaseId],
+    queryFn: ({ signal }) => caseReportService.read(linkMasterCaseId, signal),
+    enabled: !!master?.project_id && !pending,
+    retry: false,
+  })
+  const photos = source.data?.flatMap((report, index) =>
+    [...report.originalEvidence, ...report.supplements.flatMap(item => item.evidence)].map((evidence, photoIndex) => ({
+      reportId: report.reportId,
+      evidenceId: evidence.evidenceId,
+      hasGps: evidenceGps(evidence).located,
+      label: `Phản ánh ${index + 1} · Ảnh ${photoIndex + 1}`,
+    }))
+  ) ?? []
+  const photo = photos.find(row => row.evidenceId === photoChoice) ?? photos.find(row => row.hasGps) ?? photos[0]
+  const toggleReport = ({ caseId, reportId }: ReportLinkSelection) => {
+    if (caseId === linkMasterCaseId) return
+    setSelected(previous => previous.some(row => row.reportId === reportId)
+      ? previous.filter(row => row.reportId !== reportId) : [...previous, { caseId, reportId }])
+  }
+  const submit = async () => {
+    if (busy) return
+    setBusy(true)
+    try { await onConfirmLinkReports(pending ? [] : selected) }
+    finally { setBusy(false) }
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-brand-border space-y-4 animate-in fade-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-amber-50 text-brand-gold border border-amber-200">
-              <Icon name="link" size={20} />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-brand-dark">Liên Kết Báo Trùng Phản Ánh</h3>
-              <p className="text-xs text-slate-500">
-                Hợp nhất các báo cáo trùng lặp thành một hồ sơ chính
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
-          >
-            <Icon name="close" size={20} />
-          </button>
-        </div>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/60 p-4 backdrop-blur-xs">
+      <div role="dialog" aria-modal="true" aria-labelledby="link-reports-title" className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-brand-border bg-white p-5 shadow-2xl">
+        <header className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <h3 id="link-reports-title" className="flex items-center gap-2 text-base font-bold text-brand-dark">
+            <Icon name="link" size={20} className="text-brand-gold" /> Liên kết báo trùng
+          </h3>
+          <button type="button" aria-label="Đóng" disabled={busy} onClick={onClose} className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><Icon name="close" size={18} /></button>
+        </header>
 
-        <div className="space-y-3.5 text-xs">
-          {/* Pick Master Case */}
-          <div className="space-y-1.5">
-            <label className="font-bold text-slate-700 block">
-              1. Chọn Hồ Sơ Tiếp Nhận Chính (Hồ sơ gốc):
+        <div className="min-h-0 space-y-4 overflow-y-auto py-3 text-xs">
+          <label className="block space-y-1">
+            <span className="font-semibold">Hồ sơ chính</span>
+            <select value={linkMasterCaseId} disabled={busy || selectedReportIds.length === 1} className="rg-field w-full" onChange={event => {
+              setLinkMasterCaseId(event.target.value)
+              setSelected([])
+              setPhotoChoice('')
+              setLinkAuditNotes('')
+            }}>
+              {cases.filter(row => selectedReportIds.includes(row.id) && !!row.project_id).map(row =>
+                <option key={row.id} value={row.id}>{row.code} · {row.defect_title}</option>
+              )}
+            </select>
+          </label>
+          {pending ? <p role="status" className="text-amber-800">Có yêu cầu liên kết đang chờ đối soát.</p> : <>
+            <section aria-label="Tìm theo GPS ảnh" className="space-y-2">
+              {source.isFetching && <p role="status">Đang tải ảnh hồ sơ chính…</p>}
+              {source.error && <p role="alert" className="text-rose-700">{reportError(source.error)} <button type="button" className="underline" onClick={() => void source.refetch()}>Thử lại</button></p>}
+              {source.isSuccess && !photos.length && <p>Hồ sơ chính chưa có ảnh để đối chiếu GPS.</p>}
+              {photo && master?.project_id && <>
+                <label className="block space-y-1">
+                  <span className="font-semibold">Ảnh dùng để tìm phản ánh gần</span>
+                  <select className="rg-field w-full" disabled={busy} value={photo.evidenceId} onChange={event => { setPhotoChoice(event.target.value); setSelected([]) }}>
+                    {photos.map(row => <option key={row.evidenceId} value={row.evidenceId}>{row.label}</option>)}
+                  </select>
+                </label>
+                <PossibleReportMatches key={`${master.id}:${photo.evidenceId}`} epoch={epoch} projectId={master.project_id}
+                  caseId={master.id} report={source.data!.find(row => row.reportId === photo.reportId)!} evidenceId={photo.evidenceId}
+                  selected={selected} onToggle={toggleReport} disabled={busy} />
+              </>}
+            </section>
+            <label className="block space-y-1 border-t border-slate-100 pt-3">
+              <span className="font-semibold">Lý do liên kết</span>
+              <textarea rows={2} maxLength={1000} disabled={busy} value={linkAuditNotes} onChange={event => setLinkAuditNotes(event.target.value)} className="rg-field w-full" />
             </label>
-            <div className="space-y-1.5 max-h-40 overflow-y-auto">
-              {cases
-                .filter((c) => selectedReportIds.includes(c.id))
-                .map((c) => (
-                  <label
-                    key={c.id}
-                    className={`flex items-center justify-between p-2.5 rounded-lg border cursor-pointer transition-colors ${
-                      linkMasterCaseId === c.id
-                        ? 'bg-amber-50 border-brand-gold text-brand-dark'
-                        : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <input
-                        type="radio"
-                        name="masterCaseSelect"
-                        checked={linkMasterCaseId === c.id}
-                        onChange={() => setLinkMasterCaseId(c.id)}
-                        className="text-brand-gold focus:ring-brand-gold accent-brand-gold"
-                      />
-                      <div>
-                        <span className="font-mono font-bold">{c.code}</span>
-                        <span className="text-slate-500 ml-2">
-                          ({c.stationing} - {c.defect_title})
-                        </span>
-                      </div>
-                    </div>
-                    <span className="text-[10px] text-slate-500">{c.reporter_name || c.source_label}</span>
-                  </label>
-                ))}
-            </div>
-          </div>
-
-          {/* Audit justification */}
-          <div className="space-y-1">
-            <label className="font-bold text-slate-700 block">
-              2. Lý do liên kết &amp; đối chiếu không gian (Audit Log):
-            </label>
-            <textarea
-              rows={2}
-              value={linkAuditNotes}
-              onChange={(e) => setLinkAuditNotes(e.target.value)}
-              placeholder="Nhập lý do liên kết (ví dụ: các phản ánh cách nhau dưới 2m, cùng phản ánh ổ gà Km 1025+390)..."
-              className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs p-2.5 rounded-lg focus:outline-none focus:ring-1 focus:ring-brand-gold"
-            />
-          </div>
-
-          <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-[11px] text-amber-800 flex items-start gap-2">
-            <Icon name="warning" size={16} className="text-amber-600 shrink-0 mt-0.5" />
-            <span>
-              Liên kết các Report thuộc Case nguồn vào Case chính; không công bố kết quả.
-            </span>
-          </div>
+          </>}
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-          >
-            Hủy bỏ
+        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3 text-xs">
+          <button type="button" disabled={busy} onClick={onClose} className="rg-btn">Hủy</button>
+          <button type="button" disabled={busy || (!pending && (!selected.length || !linkAuditNotes.trim()))}
+            onClick={() => void submit()} className="rounded-lg bg-brand-gold px-4 py-2 font-bold text-white disabled:opacity-40">
+            {busy ? 'Đang xác nhận…' : pending ? 'Đối soát yêu cầu liên kết' : `Xác nhận liên kết ${selected.length} phản ánh`}
           </button>
-          <button
-            type="button"
-            onClick={onConfirmLinkReports}
-            disabled={!linkMasterCaseId || !linkAuditNotes.trim() || selectedReportIds.length < 2}
-            title="Liên kết các Report thuộc Case nguồn vào Case chính; không công bố kết quả."
-            className="px-4 py-2 text-xs font-bold bg-brand-gold hover:bg-[#B38E1F] text-white rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
-          >
-            <Icon name="link" size={16} />
-            <span>Xác Nhận Liên Kết {selectedReportIds.length} Báo Cáo</span>
-          </button>
-        </div>
+        </footer>
       </div>
     </div>
   )

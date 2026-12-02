@@ -68,13 +68,14 @@ export interface CandidateDecisionDto {
 
 export interface CandidateMatchItemDto {
   defectId: string
-  version: string
+  version: string | null
   segmentId: string | null
   priorityGroup: number
   distanceMeters: number | null
   accuracyMeters: number | null
-  reasonCodes: string[]
-  evidenceRefs?: string[]
+  reasonCodes: string[] | null
+  distanceStatus?: string | null
+  evidenceRefs?: string[] | null
   historySummary?: {
     sourceLinkCount: number
   }
@@ -101,7 +102,7 @@ export interface BackendDefectDto {
   causeCategoryCode: string | null
   severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
   status: 'OPEN' | 'VERIFIED' | 'REJECTED' | 'CLOSED' | string
-  geometry?: unknown
+  geometry?: { srid: number; wkt: string | null } | null
   version: string
 }
 
@@ -135,6 +136,7 @@ export const DEFECT_TYPE_LABELS: Record<string, string> = {
   REPAIR_PATCH: 'Dấu đã vá',
   LONGITUDINAL_CRACK: 'Nứt dọc mặt đường',
   TRANSVERSE_CRACK: 'Nứt ngang mặt đường',
+  OBLIQUE_CRACK: 'Nứt xiên',
   ALLIGATOR_CRACK: 'Nứt mạng lưới (da cá sấu)',
   RUTTING: 'Lún vệt bánh xe',
   RAVELING: 'Bong bật cốt liệu'
@@ -269,12 +271,16 @@ function assertReviewScope(mission: SurveyMissionItem, scope: ReviewDetectionSco
   return ds
 }
 
+function confidencePercent(confidence: number): number {
+  return Math.round(confidence * (confidence > 1 ? 100 : 10000)) / 100
+}
+
 function reviewProjection(projectId: string, scope: ReviewDetectionScope, work: ReviewVideoWork,
   item: RealAiDetectionPage['items'][number]): AIDetectionItem {
   return {
     id: item.detectionId, code: detectionDisplayCode(item.detectionId), stationing: '', lane: '',
     type: item.typeCode ? formatDefectTypeLabel(item.typeCode) : '', severityLevel: '',
-    confidence: Math.round(item.confidence > 1 ? item.confidence : item.confidence * 100),
+    confidence: confidencePercent(item.confidence),
     description: 'Chưa đọc dữ kiện khung hình và trạng thái thẩm định.', metrics: {},
     status: 'UNKNOWN', stateUnknown: true, detailState: 'unloaded', kmValue: Number.NaN,
     bbox: { top: '', left: '', width: '', height: '', label: '', dims: '', borderColor: '' },
@@ -347,19 +353,19 @@ async function buildDetectionItem(
   const leftPct = (bboxX * 100).toFixed(1) + '%'
   const widthPct = (bboxW * 100).toFixed(1) + '%'
   const heightPct = (bboxH * 100).toFixed(1) + '%'
-  const typeCode = linkedDbDefect?.defectTypeCode || candFacts.typeCode || d.typeCode
-  const typeLabel = formatDefectTypeLabel(typeCode)
+  const typeCode = candFacts.typeCode || d.typeCode
+  const typeLabel = typeCode ? formatDefectTypeLabel(typeCode) : 'Chưa có loại khiếm khuyết'
   const confVal = candFacts.confidence ?? d.confidence
-  const confPct = confVal > 1 ? Math.round(confVal) : Math.round(confVal * 100)
+  const confPct = confidencePercent(confVal)
   const tsMs = candFacts.timestampMs ?? d.timestampMs
-  const severityLabel = (linkedDbDefect?.severity && SEVERITY_VI[linkedDbDefect.severity]) || (decisionRestricted ? 'Không thuộc phạm vi Giám sát được đọc' : 'Chưa được PM phân loại')
+  const severityLabel = (linkedDbDefect?.severity && SEVERITY_VI[linkedDbDefect.severity]) || (decisionRestricted ? 'Không thuộc phạm vi Giám sát được đọc' : 'Chưa xác định mức độ')
 
   return {
     id: d.detectionId,
     code: detectionDisplayCode(d.detectionId),
     defectCode: defectId ? `#DEF-${defectId.slice(0, 8).toUpperCase()}` : undefined,
     defectId,
-    stationing: 'Chưa có lý trình từ server',
+    stationing: '',
     lane: '',
     type: typeLabel,
     severityLevel: severityLabel,
@@ -397,6 +403,8 @@ async function buildDetectionItem(
     frameMediaType: candFacts.frameMediaType,
     timestampMs: tsMs,
     rawTypeCode: typeCode,
+    reviewedTypeCode: linkedDbDefect?.defectTypeCode,
+    defectGeometry: linkedDbDefect?.geometry,
     rawBbox: { x: bboxX, y: bboxY, width: bboxW, height: bboxH },
     routeVersionId: candFacts.routeVersionId,
     segmentSetId: candFacts.segmentSetId,
@@ -489,7 +497,7 @@ async refreshDetection(item: AIDetectionItem): Promise<AIDetectionItem> {
     if (!item.projectId || !item.runId) throw new Error('Phát hiện thiếu projectId/runId để đọc lại.')
     const defectMap = new Map<string, BackendDefectDto>()
     const b = item.rawBbox || { x: 0, y: 0, width: 0, height: 0 }
-    const raw = { detectionId: item.id, typeCode: item.rawTypeCode || '', confidence: item.confidence, bbox: [b.x, b.y, b.width, b.height], frameFileId: item.frameFileId, timestampMs: item.timestampMs } as unknown as RunDetection
+    const raw = { detectionId: item.id, typeCode: item.rawTypeCode || '', confidence: item.confidence / 100, bbox: [b.x, b.y, b.width, b.height], frameFileId: item.frameFileId, timestampMs: item.timestampMs } as unknown as RunDetection
     return buildDetectionItem(item.projectId, item.runId, raw, defectMap)
   },
 
@@ -754,7 +762,8 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
   async getCandidateMatches(
     projectId: string,
     sourceKind: 'AI_DETECTION' | 'REPORT',
-    sourceId: string
+    sourceId: string,
+    { cursor, signal }: { cursor?: string; signal?: AbortSignal } = {}
   ): Promise<CandidateMatchPageDto> {
     await ensureBearerToken()
 
@@ -762,10 +771,45 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
       params: {
         sourceKind,
         sourceId,
-        expand: true
-      }
+        expand: false,
+        pageSize: 50,
+        cursor
+      },
+      signal
     })
-    return res.data
+    const page = res.data
+    if (page?.source?.kind !== sourceKind || page.source.id !== sourceId ||
+        !page.source.version || !page.geometryVersion || !Array.isArray(page.items) ||
+        page.items.some(item => !item?.defectId) ||
+        page.nextCursor != null && (typeof page.nextCursor !== 'string' || !page.nextCursor)) {
+      throw new Error('Máy chủ trả dữ liệu đối chiếu thiếu hoặc sai nguồn.')
+    }
+    return page
+  },
+
+  async listCandidateMatches(projectId: string, sourceKind: 'AI_DETECTION' | 'REPORT', sourceId: string, signal: AbortSignal) {
+    const first = await this.getCandidateMatches(projectId, sourceKind, sourceId, { signal })
+    const items = [...first.items]
+    const cursors = new Set<string>()
+    let cursor = first.nextCursor
+    while (cursor) {
+      if (cursors.has(cursor)) throw new Error('Máy chủ trả lặp trang đề xuất.')
+      cursors.add(cursor)
+      const page = await this.getCandidateMatches(projectId, sourceKind, sourceId, { cursor, signal })
+      if (page.source.version !== first.source.version || page.geometryVersion !== first.geometryVersion ||
+          page.algorithmVersion !== first.algorithmVersion) {
+        throw new Error('Phiên bản đề xuất thay đổi giữa các trang. Hãy tải lại.')
+      }
+      items.push(...page.items)
+      cursor = page.nextCursor
+    }
+    const unique = new Map<string, CandidateMatchItemDto>()
+    for (const item of items) {
+      const previous = unique.get(item.defectId)
+      if (previous && previous.version !== item.version) throw new Error('Phiên bản khiếm khuyết đích đã thay đổi. Hãy tải lại.')
+      if (!previous) unique.set(item.defectId, item)
+    }
+    return { ...first, items: [...unique.values()], nextCursor: null }
   },
 
   /**
@@ -777,8 +821,11 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
     return actor?.role === 'PROJECT_MANAGER' && sessionStorage.getItem(`rg_candidate_command_${actor.id}_${projectId}_${sourceId}`) !== null
   },
 
-  async resumeCandidate(projectId: string, sourceKind: 'AI_DETECTION' | 'REPORT', sourceId: string) {
-    return this.decideCandidate(projectId, { sourceKind, sourceId, decision: 'REJECT', reason: '' }, true)
+  async resumeCandidate(projectId: string, sourceKind: 'AI_DETECTION' | 'REPORT', sourceId: string,
+    expectedLink?: { targetDefectId: string; reason: string }) {
+    return this.decideCandidate(projectId, {
+      sourceKind, sourceId, decision: expectedLink ? 'LINK_EXISTING' : 'REJECT', reason: '', ...expectedLink,
+    }, true)
   },
 
   async decideCandidate(projectId: string, payload: {
@@ -827,7 +874,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
     if (!command.key || command.fingerprint !== JSON.stringify(body) || body.sourceId !== payload.sourceId || body.sourceKind !== payload.sourceKind) {
       throw new Error('Không xác minh được quyết định đang chờ.')
     }
-    if (saved && !resume && (body.decision !== payload.decision || body.reason !== payload.reason.trim() ||
+    if (saved && (!resume || payload.decision === 'LINK_EXISTING') && (body.decision !== payload.decision || body.reason !== payload.reason.trim() ||
       body.decision === 'KEEP_NEW' && (body.classification?.defectTypeCode !== payload.defectTypeCode || body.classification?.severity !== payload.severity) ||
       body.decision === 'LINK_EXISTING' && (body.targetDefectId || null) !== (payload.targetDefectId || null) ||
       JSON.stringify(body.recurrence ?? null) !== JSON.stringify(payload.recurrence ?? null))) {
@@ -846,7 +893,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
           command.receipt = response.data; sessionStorage.setItem(journalKey, JSON.stringify(command)); current()
         } catch (error: any) {
           if (body.sourceKind === 'REPORT' && body.decision === 'LINK_EXISTING' && !command.receipt &&
-              error?.response?.status === 409 && error.response.data?.code === 'repaired_defect_requires_recurrence_review') {
+              error?.response?.status === 409 && ['repaired_defect_requires_recurrence_review', 'candidate_stale', 'concurrency_conflict'].includes(error.response.data?.code)) {
             current()
             sessionStorage.removeItem(journalKey)
           }
@@ -1041,7 +1088,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
    * [SWG-243] GET /api/v1/files/{fileId}/content
    * Tải nội dung nhị phân của tệp ảnh AI / hiện trường qua Bearer Token và tạo Object URL
    */
-  async getFileContentUrl(fileId: string): Promise<string | null> {
+  async getFileContentUrl(fileId: string, signal?: AbortSignal): Promise<string | null> {
     if (!fileId || !/^[0-9a-fA-F-]{36}$/.test(fileId)) return null
     const epoch = currentFrameCacheEpoch()
     if (fileBlobUrlCache.has(fileId)) {
@@ -1050,9 +1097,9 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
     await ensureBearerToken()
     try {
       const res = await apiClient.get<Blob>(`/files/${fileId}/content`, {
-        responseType: 'blob'
+        responseType: 'blob', signal
       })
-      if (epoch !== currentFrameCacheEpoch()) return null
+      if (signal?.aborted || epoch !== currentFrameCacheEpoch()) return null
       if (res.data instanceof Blob && res.data.size && ['image/jpeg', 'image/png', 'image/webp'].includes(res.data.type.split(';')[0])) {
         const url = URL.createObjectURL(res.data)
         fileBlobUrlCache.set(fileId, url)
@@ -1064,7 +1111,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
       // responseType blob: thân lỗi cũng là Blob — đọc lại thành ProblemDetails để có code/correlationId.
       if (err?.response?.data instanceof Blob) { try { err.response.data = JSON.parse(await err.response.data.text()) } catch { /* không phải JSON */ } }
       // Lỗi không bị nuốt: lưu status/code/correlationId thật để màn hình hiển thị; không cache lỗi nên bấm thử lại là gọi lại thật.
-      if (epoch === currentFrameCacheEpoch()) fileContentErrors.set(fileId, aiApiErrorText(err, 'Không tải được ảnh khung hình'))
+      if (!signal?.aborted && epoch === currentFrameCacheEpoch()) fileContentErrors.set(fileId, aiApiErrorText(err, 'Không tải được ảnh khung hình'))
     }
     return null
   },
