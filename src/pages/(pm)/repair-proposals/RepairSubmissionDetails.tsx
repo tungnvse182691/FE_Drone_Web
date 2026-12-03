@@ -103,8 +103,7 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
   const projection = submission.data?.currentRepair
   const effectiveProjection = version?.effective && projection?.isEffectiveSubmission && projection.effectiveSubmissionId === version.submissionId
     ? projection : null
-  const attemptId = effectiveProjection?.attemptId ?? version?.attemptId
-  const selectedAttempt = data.attempts.find(attempt => attempt.taskId === taskId && attempt.id === attemptId)
+  const selectedAttempt = data.attempts.find(attempt => attempt.taskId === taskId && attempt.id === version?.attemptId)
   const currentBinding = data.currentBinding?.taskId === taskId ? data.currentBinding : null
   const currentAssignment = data.assignments.find(row => row.taskId === taskId && row.id === currentBinding?.assignmentId)
   const currentAssignee = assignees.data?.find(row =>

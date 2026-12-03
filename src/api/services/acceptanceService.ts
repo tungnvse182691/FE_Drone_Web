@@ -306,14 +306,14 @@ export interface SubmissionVersion {
 
 type RepairDecision = { id: string; itemId: string; result?: string | null; reason?: string | null; at?: string | null; actorId?: string | null; role?: string | null }
 type RepairAttempt = {
-  id: string; taskId: string; assignmentId?: string | null; crewId?: string | null; performed?: boolean
+  id: string; taskId: string; itemId: string; assignmentId?: string | null; crewId?: string | null; performed?: boolean
   startedAt?: string | null; finishedAt?: string | null; unperformedReason?: string | null
 }
 type RepairLineageHistory = {
   item: { id: string; projectId: string; currentBinding?: { taskId: string; assignmentId: string } | null }
   attempts?: RepairAttempt[] | null
   taskBindings?: Array<{ taskId: string }> | null
-  intakeSubmissions?: Array<{ submissionId: string; taskId?: string | null; effective: boolean }> | null
+  intakeSubmissions?: Array<{ submissionId: string; taskId?: string | null; attemptId?: string | null; effective: boolean }> | null
   attemptReviews?: Array<RepairTaskReview & { role?: string | null }> | null
   decisions?: RepairDecision[] | null
 }
@@ -766,6 +766,14 @@ export const acceptanceService = {
       ])]
       const sources = fromIntake.length ? fromIntake : fromHistory
       const taskId = sources.length === 1 ? sources[0] : null
+      const intakeAttemptIds = links.flatMap(link => link.attemptId ? [link.attemptId] : [])
+      const attemptIds = new Set([...intakeAttemptIds, ...reviews.map(review => review.attemptId).filter(Boolean)])
+      const candidateAttemptId = attemptIds.size === 1 ? [...attemptIds][0] : null
+      const candidateAttempts = (attempts ?? []).filter(attempt => attempt.id === candidateAttemptId)
+      const attemptId = taskId && fromHistory.every(sourceTaskId => sourceTaskId === taskId)
+        && (!intakeAttemptIds.length || links.some(link => link.taskId === taskId && link.attemptId === candidateAttemptId))
+        && candidateAttempts.length > 0 && candidateAttempts.every(attempt => attempt.itemId === itemId && attempt.taskId === taskId)
+        ? candidateAttemptId : null
       const effective = !!taskId && links.some(link => link.effective && (!link.taskId || link.taskId === taskId))
       const field = fieldSubmissions.find(submission => submission.id === id && submission.taskId === taskId)
       const matchingReviews = taskId ? reviews.filter(review =>
@@ -786,7 +794,7 @@ export const acceptanceService = {
       return {
         submissionId: id,
         taskId,
-        attemptId: repairReview?.attemptId ?? null,
+        attemptId,
         revision: field?.revision ?? detail?.revision ?? null,
         receivedAt: field?.serverReceivedAt ?? detail?.serverReceivedAt ?? null,
         parentSubmissionId: field?.parentSubmissionId ?? detail?.parentId ?? null,
