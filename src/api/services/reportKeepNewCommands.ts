@@ -24,22 +24,20 @@ export const reportKeepNewCommands={
     return r
   },
   /** Đọc KEEP_NEW/LINK_EXISTING (có Defect). REJECT không có Defect nên ném lỗi rõ ràng cho các màn cần Defect. */
-  async read(project:string,report:string,decisionId?:string,signal?:AbortSignal):Promise<KeepNewResult|null> {
-    const r=await this.readDecision(project,report,decisionId,signal);if(!r)return null
+  async read(project:string,report:string,signal?:AbortSignal):Promise<KeepNewResult|null> {
+    const r=await this.readDecision(project,report,signal);if(!r)return null
     if(!r.defect||!r.decision.defectId)throw new Error('Quyết định nguồn Report là REJECT: không có Defect.')
     return r as KeepNewResult
   },
-  async readDecision(project:string,report:string,decisionId?:string,signal?:AbortSignal):Promise<ReportDecisionResult|null> {
+  async readDecision(project:string,report:string,signal?:AbortSignal):Promise<ReportDecisionResult|null> {
     const a=useAuthStore.getState(),epoch=a.authEpoch
     if(a.user?.role!==RoleCode.PROJECT_MANAGER)throw new Error('Chỉ PM được đọc kết quả ghi nhận Report.')
     const active=()=>{if(signal?.aborted||useAuthStore.getState().authEpoch!==epoch||useAuthStore.getState().user?.id!==a.user?.id)throw new Error('Phiên đọc kết quả đã thay đổi.')}
-    const decision = decisionId
-      ? await surveyService.getCandidateDecision(project, decisionId, signal)
-      : await surveyService.getCurrentCandidateDecision(project, 'REPORT', report, signal)
+    const decision = await surveyService.getCurrentCandidateDecision(project, 'REPORT', report, signal)
     active()
     if (!decision) return null
     const kind=decision?.decision as 'KEEP_NEW'|'LINK_EXISTING'|'REJECT'
-    if ((decisionId && decision.id !== decisionId) || decision.sourceKind !== 'REPORT' || decision.sourceId !== report ||
+    if (decision.sourceKind !== 'REPORT' || decision.sourceId !== report ||
         !['KEEP_NEW','LINK_EXISTING','REJECT'].includes(kind) || (kind === 'REJECT' ? decision.defectId != null : !decision.defectId) || !decision.version) {
       throw new Error('GET quyết định không khớp phản ánh nguồn.')
     }

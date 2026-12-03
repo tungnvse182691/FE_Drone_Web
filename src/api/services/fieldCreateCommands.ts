@@ -32,7 +32,7 @@ export const fieldCreateCommands={
  /** Resolve the accepted source from server facts; never assume every Defect came from a Report. */
  async source(project:string,defectId:string):Promise<{sourceKind:'REPORTER'|'SURVEY';surveyId?:string}>{
   const s=actor(),ref=reportKeepNewCommands.references(project).find(r=>r.defectId===defectId)
-  if(ref){const accepted=await reportKeepNewCommands.read(project,ref.sourceId,ref.decisionId);active(s);if(!accepted||accepted.defect.id!==defectId||accepted.decision.sourceKind!=='REPORT')throw new Error('Nguồn Report không khớp Defect được chọn.');return {sourceKind:'REPORTER'}}
+  if(ref){const accepted=await reportKeepNewCommands.read(project,ref.sourceId);active(s);if(!accepted||accepted.defect.id!==defectId||accepted.decision.sourceKind!=='REPORT')throw new Error('Nguồn Report không khớp Defect được chọn.');return {sourceKind:'REPORTER'}}
   const tasks=await workflowCollection<{id:string;projectId:string}>(`/projects/${project}/survey-tasks`,project);active(s)
   for(const task of tasks){
    const datasets=await surveyService.readSurveyPage(`/survey-tasks/${task.id}/datasets`);active(s)

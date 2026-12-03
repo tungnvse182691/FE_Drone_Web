@@ -35,9 +35,27 @@ export const FieldTasks: React.FC = () => {
   // Danh mục tuyến đường / dự án lấy thật 100% từ CSDL Backend
   const [availableProjects, setAvailableProjects] = useState<HubProject[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string>(requestedProject)
-  const [projectsLoaded,setProjectsLoaded]=useState(false),[linkedSourceError,setLinkedSourceError]=useState('')
+  const [projectsLoaded,setProjectsLoaded]=useState(false)
+  const linkedReport = searchParams.get('reportId')
+  const linkedSourceScope = isPM && requestedProject !== 'ALL' && linkedDefect && linkedReport
+    ? JSON.stringify([actorScope, requestedProject, linkedDefect, linkedReport]) : ''
+  const [linkedSource, setLinkedSource] = useState<{ scope: string; error: string }>()
+  const linkedSourceError = linkedSource?.scope === linkedSourceScope ? linkedSource.error : ''
+  const linkedSourceReady = !linkedSourceScope || linkedSource?.scope === linkedSourceScope && !linkedSourceError
   useEffect(()=>{setSelectedProjectId(requestedProject)},[requestedProject,actorScope])
-  useEffect(()=>{const c=new AbortController();setLinkedSourceError('');const report=searchParams.get('reportId'),decision=searchParams.get('decisionId');if(isPM && requestedProject!=='ALL' && linkedDefect && report && decision)reportKeepNewCommands.read(requestedProject,report,decision,c.signal).then(r=>{if(!c.signal.aborted && r?.defect.id!==linkedDefect)setLinkedSourceError('Khiếm khuyết trong liên kết không khớp quyết định nguồn. Chưa lập FIELD.')}).catch(e=>{if(!c.signal.aborted)setLinkedSourceError(e.message)});return()=>c.abort()},[actorScope,requestedProject,linkedDefect,searchParams.get('reportId'),searchParams.get('decisionId')])
+  useEffect(() => {
+    if (!linkedSourceScope || !linkedReport) return
+    const controller = new AbortController()
+    reportKeepNewCommands.read(requestedProject, linkedReport, controller.signal).then(result => {
+      if (!controller.signal.aborted) setLinkedSource({
+        scope: linkedSourceScope,
+        error: result?.defect.id === linkedDefect ? '' : 'Khiếm khuyết trong liên kết không khớp quyết định nguồn. Chưa lập FIELD.',
+      })
+    }).catch(error => {
+      if (!controller.signal.aborted) setLinkedSource({ scope: linkedSourceScope, error: error.message })
+    })
+    return () => controller.abort()
+  }, [linkedSourceScope, requestedProject, linkedReport, linkedDefect])
 
   // Dữ liệu danh sách nhiệm vụ đo đạc hiện trường từ CSDL Backend
   const [statusFilter, setStatusFilter] = useState<FieldTaskStatus | 'ALL'>('ALL')
@@ -211,7 +229,7 @@ export const FieldTasks: React.FC = () => {
         isSupervisor={isSupervisor}
         selectedProjectId={selectedProjectId}
         projects={availableProjects}
-        linkedDefectId={linkedSourceError?'':linkedDefect}
+        linkedDefectId={linkedSourceReady ? linkedDefect : ''}
         onOpenFastTrack={defectId=>navigate(`${isSupervisor?'/sup':'/pm'}/fast-track?${new URLSearchParams({projectId:selectedProjectId,...(defectId?{defectId,open:'prepare'}:{})})}`)}
       />
       {project && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">

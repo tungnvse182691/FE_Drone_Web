@@ -306,7 +306,7 @@ async function enrichDecisionState(cases: TriageCase[], signal?: AbortSignal): P
       // Không gán một Defect đại diện tùy tiện khi nhiều Report có quyết định riêng.
       if (refs.length !== 1) return c
       const ref = refs[0]!
-      const result = await reportKeepNewCommands.readDecision(c.project_id, ref.sourceId, undefined, signal)
+      const result = await reportKeepNewCommands.readDecision(c.project_id, ref.sourceId, signal)
       if (!result) return c
       // Quyết định mới (KEEP_NEW/LINK_EXISTING/REJECT nguồn Report) là trạng thái chính; 'Đã mở lại do có bổ sung' chỉ là nhãn phụ (reopened_after_conclusion).
       const kind = result.decision.decision as 'KEEP_NEW' | 'LINK_EXISTING' | 'REJECT'

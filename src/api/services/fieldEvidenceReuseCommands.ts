@@ -16,7 +16,7 @@ export const fieldEvidenceReuseCommands={
   const s=actor(),task=await fieldTaskReadService.detail(project,taskId,signal);active(s,signal)
   const refs=reportKeepNewCommands.references(project).filter(r=>r.defectId===task.defectId)
   if(!refs.length)throw new Error('Chưa có reference Report đã ghi nhận cho Defect này. Mở lại kết quả ghi nhận để đối chiếu nguồn; không dùng ảnh mẫu.')
-  for(const ref of refs){const r=await reportKeepNewCommands.read(project,ref.sourceId,ref.decisionId,signal);active(s,signal);if(!r||r.defect.id!==task.defectId)throw new Error('Quyết định nguồn không khớp Defect của FIELD.')}
+  for(const ref of refs){const r=await reportKeepNewCommands.read(project,ref.sourceId,signal);active(s,signal);if(!r||r.defect.id!==task.defectId)throw new Error('Quyết định nguồn không khớp Defect của FIELD.')}
   const cases:Array<{id:string;reportIds:string[]}> = [],seen=new Set<string>();let cursor:string|undefined
   do{const {data}=await apiClient.get(`/cases`,{params:{projectId:project,pageSize:100,cursor},signal});active(s,signal)
    if(!Array.isArray(data?.items)||data.nextCursor!=null&&(typeof data.nextCursor!=='string'||!data.nextCursor))throw new Error('Danh mục Case sai contract.')
