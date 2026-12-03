@@ -9,6 +9,7 @@ import { severityLabel } from '../../../utils/severity'
 import { drawerStatus } from '../ai-review/drawerPresentation'
 import { defectGpsPoint } from '../drone-review/detectionLocation'
 import { DefectRepairProfiles, useDefectRepairProfiles } from '../repair-proposals/DefectRepairProfiles'
+import { DefectSourcesPanel } from '../defect-verify/DefectSourcesPanel'
 import {TriageGeometryScope} from '../ai-review/TriageGeometryScope'
 import type {TriageGeometryPins} from '../../../api/services/triageGeometryService'
 import { FieldTaskReadDetails } from './FieldTaskReadDetails'
@@ -76,6 +77,9 @@ function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
           ]} />
         </div>
       )}
+      <div className="border-t border-slate-200 pt-4">
+        <DefectSourcesPanel projectId={option.project_id} defectId={option.id} />
+      </div>
       <div className="border-t border-slate-200 pt-4">{repairProfiles}</div>
     </dialog>
   )

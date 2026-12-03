@@ -221,6 +221,10 @@ export function wgs84ToUtm48N(lng: number, lat: number): { x: number; y: number 
 }
 
 export function utm48NToWgs84(x: number, y: number): [number, number] {
+  return utmNorthToWgs84(x, y, 48)
+}
+
+export function utmNorthToWgs84(x: number, y: number, zone: 48 | 49): [number, number] {
   const a = 6378137.0
   const f = 1 / 298.257223563
   const k0 = 0.9996
@@ -260,7 +264,7 @@ export function utm48NToWgs84(x: number, y: number): [number, number] {
         ((61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ePrime2 - 3 * C1 * C1) * Math.pow(D, 6)) /
           720)
 
-  const lng0 = (105.0 * Math.PI) / 180.0
+  const lng0 = ((zone * 6 - 183) * Math.PI) / 180.0
   const lng =
     lng0 +
     (D -

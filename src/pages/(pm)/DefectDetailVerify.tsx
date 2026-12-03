@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { DefectRecurrenceHistory } from './defect-verify/DefectRecurrenceHistory'
+import { DefectSourcesPanel } from './defect-verify/DefectSourcesPanel'
 import { DefectRecurrenceForm } from './defect-verify/DefectRecurrenceForm'
 import type { RecurrenceInput } from '../../api/services/defectRecurrenceService'
 import { Card } from '../../components/ui/Card'
@@ -851,7 +852,10 @@ export const DefectDetailVerify: React.FC = () => {
             )}
           />
           {user?.role === RoleCode.PROJECT_MANAGER && activeRecord?.kind === 'DEFECT' && defect.id.toLowerCase() === targetId && defect.project_id && (
-            <DefectRecurrenceHistory key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} defectId={defect.id} />
+            <>
+              <Card className="p-4"><DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} /></Card>
+              <DefectRecurrenceHistory key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} defectId={defect.id} />
+            </>
           )}
         </div>
       </div>

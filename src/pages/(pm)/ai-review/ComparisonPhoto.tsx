@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { PhotoLightboxModal } from '../../../components/common/PhotoLightboxModal'
@@ -34,6 +34,7 @@ export function ComparisonPhoto({ title, url, loading, error }: {
 }) {
   const [zoom, setZoom] = useState(false)
   const [failedUrl, setFailedUrl] = useState('')
+  const trigger = useRef<HTMLButtonElement>(null)
   if (!url || failedUrl === url) {
     const message = error || (failedUrl && failedUrl === url ? 'Không hiển thị được ảnh.' : '')
     return <p className="text-slate-500" role={message ? 'alert' : undefined}>
@@ -41,9 +42,12 @@ export function ComparisonPhoto({ title, url, loading, error }: {
     </p>
   }
   return <>
-    <button type="button" aria-label={`Phóng to ${title.toLowerCase()}`} className="block w-full cursor-zoom-in rounded border border-slate-200 bg-slate-50" onClick={() => setZoom(true)}>
+    <button ref={trigger} type="button" aria-label={`Phóng to ${title.toLowerCase()}`} className="block w-full cursor-zoom-in rounded border border-slate-200 bg-slate-50" onClick={() => setZoom(true)}>
       <img src={url} alt={title} className="mx-auto h-32 max-w-full object-contain" onError={() => setFailedUrl(url)} />
     </button>
-    {zoom && createPortal(<PhotoLightboxModal isOpen title={title} primaryPhotoUrl={url} primaryPhotoLabel={title} onClose={() => setZoom(false)} />, document.body)}
+    {zoom && createPortal(<div onKeyDown={event => {
+      if (event.key === 'Escape') { event.preventDefault(); setZoom(false) }
+    }}><PhotoLightboxModal isOpen title={title} primaryPhotoUrl={url} primaryPhotoLabel={title} onClose={() => setZoom(false)} /></div>,
+      trigger.current?.closest('dialog[open]') ?? document.body)}
   </>
 }

@@ -157,7 +157,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
 
           </div>
 
-          <details open><summary className="text-xs font-semibold cursor-pointer">Nguồn khiếm khuyết và đo hiện trường</summary><ProposalSourcePanel key={`${detailDefect.originProjectId || detailDefect.projectId}:${detailDefect.defectId || detailDefect.id}`} projectId={detailDefect.originProjectId || detailDefect.projectId} defectId={detailDefect.defectId || detailDefect.id} defectCode={detailDefect.code} hidePmRange fastTrackUi /></details>
+          <details open><summary className="text-xs font-semibold cursor-pointer">Nguồn khiếm khuyết và đo hiện trường</summary><ProposalSourcePanel key={`${detailDefect.originProjectId || detailDefect.projectId}:${detailDefect.defectId || detailDefect.id}`} projectId={detailDefect.originProjectId || detailDefect.projectId} defectId={detailDefect.defectId || detailDefect.id} defectCode={detailDefect.code} transferred={!!detailDefect.originProjectId && detailDefect.originProjectId !== detailDefect.projectId} hidePmRange fastTrackUi /></details>
 
           {!isEligible && (
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl space-y-1">
