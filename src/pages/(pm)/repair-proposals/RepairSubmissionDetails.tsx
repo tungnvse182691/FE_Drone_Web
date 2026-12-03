@@ -32,15 +32,15 @@ function Account({ id, name }: { id: string; name?: string | null }) {
 function Measurements({ values }: { values: FieldMeasurement[] }) {
   if (!values.length) return <p className="text-slate-500">Bản nộp không có số đo.</p>
   return <div className="overflow-x-auto">
-    <table className="w-full text-left">
-      <thead className="text-slate-500"><tr><th>Loại đo</th><th>Giá trị</th><th>Đơn vị</th><th>Dụng cụ / phương pháp</th><th>GPS / ghi chú</th></tr></thead>
+    <table className="w-full min-w-[34rem] text-left">
+      <thead className="text-slate-500 [&_th]:pb-2 [&_th:not(:last-child)]:pr-3"><tr><th>Loại đo</th><th>Giá trị</th><th>Đơn vị</th><th>Dụng cụ / phương pháp</th><th>GPS / ghi chú</th></tr></thead>
       <tbody>{values.map((value, index) => (
-        <tr key={value.sampleId || index} className="border-t border-slate-100 align-top">
-          <td className="py-1 pr-2">{fieldMeasurementName(undefined, value.type)}</td>
-          <td className="py-1 pr-2">{value.value ?? '—'}</td>
-          <td className="py-1 pr-2">{value.unit || '—'}</td>
-          <td className="py-1 pr-2">{[value.instrument, value.method].filter(Boolean).join(' · ') || '—'}</td>
-          <td className="py-1">
+        <tr key={value.sampleId || index} className="border-t border-slate-100 align-top [&_td]:py-2 [&_td:not(:last-child)]:pr-3">
+          <td>{fieldMeasurementName(undefined, value.type)}</td>
+          <td>{value.value ?? '—'}</td>
+          <td>{value.unit || '—'}</td>
+          <td>{[value.instrument, value.method].filter(Boolean).join(' · ') || '—'}</td>
+          <td>
             {gpsText(value)}
             {value.notes && <p className="whitespace-pre-wrap text-slate-600">{value.notes}</p>}
             {value.locationReason && <p className="text-slate-500">{value.locationReason}</p>}
@@ -127,8 +127,8 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
   }
   const selectedPerson = selectedAttempt ? renderAttemptPerson(selectedAttempt) : null
 
-  return <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4" data-testid="repair-submission-details">
-    <header className="space-y-1 text-[11px] text-slate-600">
+  return <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-3 text-xs sm:p-4" data-testid="repair-submission-details">
+    <header className="space-y-1 text-slate-600">
       <h5 className="text-sm font-bold text-brand-dark">Hồ sơ kết quả sửa chữa</h5>
       <p>Mã khiếm khuyết <strong className="break-all font-mono text-slate-800">{item.defectId}</strong> · Hạng mục <strong>{shortId(item.id)}</strong></p>
       <p>Trạng thái hạng mục · <strong>{proposalStateLabel(item.state)}</strong></p>
@@ -141,8 +141,8 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
     </header>
 
     {lineage.isError && <p role="alert" className="text-rose-700">Không cập nhật được lịch sử · {fieldReadError(lineage.error)}</p>}
-    {data.notes.map(note => <p key={note} role="alert" className="text-[11px] text-rose-700">{note}</p>)}
-    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+    {data.notes.map(note => <p key={note} role="alert" className="text-rose-700">{note}</p>)}
+    <div className="space-y-3">
       <div className="min-w-0 space-y-3">
         {version ? <>
           <label className="block text-xs font-semibold text-slate-700">Bản nộp đang xem
@@ -152,7 +152,7 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
               </option>)}
             </select>
           </label>
-          <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px]">
+          <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3">
             <p>Nhận lúc <strong>{fieldTime(submission.data?.serverReceivedAt ?? version.receivedAt)}</strong></p>
             {parent && <p>Bản trước · {versionLabel(parent)}</p>}
             {review ? <>
@@ -167,8 +167,30 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
             {!review && effectiveProjection?.reviewReason && <p className="whitespace-pre-wrap">{effectiveProjection.reviewReason}</p>}
           </div>
         </> : !data.notes.length && <p className="text-slate-500">Chưa có bản nộp sửa chữa cho hạng mục này.</p>}
+      </div>
 
-        {data.attempts.length > 0 && <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-[11px]">
+      <div className="min-w-0 space-y-3">
+        {version && !taskId && <p className="text-slate-600">Chưa xác định được nhiệm vụ của bản nộp đang xem.</p>}
+        {submission.data && <>
+          <div className="rounded-lg border border-slate-200 p-3 [&_[data-evidence-purpose]_button[aria-expanded=false]>img]:h-[min(42dvh,24rem)]">
+            <h6 className="mb-2 text-xs font-semibold text-slate-800">Ảnh minh chứng</h6>
+            <FieldEvidenceList key={submission.data.id} projectId={projectId} taskId={submission.data.taskId} submission={submission.data} repair={repair} />
+          </div>
+          {(submission.data.repaired != null || submission.data.unrepairedReason || effectiveProjection) &&
+            <div className="space-y-1 rounded-lg border border-slate-200 p-3">
+              <h6 className="text-xs font-semibold text-slate-800">Kết quả đội hiện trường báo cáo</h6>
+              {submission.data.repaired != null && <p>{submission.data.repaired ? 'Đã sửa chữa' : 'Chưa sửa chữa'}</p>}
+              {submission.data.unrepairedReason && <p className="whitespace-pre-wrap">{submission.data.unrepairedReason}</p>}
+              {effectiveProjection && <FieldRepairProjection submission={submission.data} />}
+            </div>}
+        </>}
+        {version && taskId && <div className="rounded-lg border border-slate-200 p-3">
+          <h6 className="mb-2 text-xs font-semibold text-slate-800">Số đo đã nộp</h6>
+          {submission.isError ? <p role="alert" className="text-rose-700">Không đọc được dữ liệu bản nộp · {fieldReadError(submission.error)}</p>
+            : submission.data ? <Measurements values={submission.data.measurements ?? []} />
+              : <p role="status" className="text-slate-500">Đang tải số đo và ảnh của bản nộp…</p>}
+        </div>}
+        {data.attempts.length > 0 && <div className="space-y-2 rounded-lg border border-slate-200 p-3">
           <h6 className="font-semibold text-slate-800">Lượt thi công thực tế</h6>
           {data.attempts.map(attempt => <div key={attempt.id} className="space-y-0.5">
             <p className="font-semibold">Lượt {attempt.number}{attempt.id === selectedAttempt?.id && ' · Bản nộp đang xem'}</p>
@@ -177,30 +199,7 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
             {attempt.unperformedReason && <p className="whitespace-pre-wrap">{attempt.unperformedReason}</p>}
           </div>)}
         </div>}
-      </div>
-
-      <div className="min-w-0 space-y-3">
-        {version && !taskId && <p className="text-slate-600">Chưa xác định được nhiệm vụ của bản nộp đang xem.</p>}
-        {submission.data && <>
-          <div className="rounded-lg border border-slate-200 p-3">
-            <h6 className="mb-2 text-xs font-semibold text-slate-800">Ảnh minh chứng</h6>
-            <FieldEvidenceList key={submission.data.id} projectId={projectId} taskId={submission.data.taskId} submission={submission.data} repair={repair} />
-          </div>
-          {(submission.data.repaired != null || submission.data.unrepairedReason || effectiveProjection) &&
-            <div className="space-y-1 rounded-lg border border-slate-200 p-3 text-[11px]">
-              <h6 className="text-xs font-semibold text-slate-800">Kết quả đội hiện trường báo cáo</h6>
-              {submission.data.repaired != null && <p>{submission.data.repaired ? 'Đã sửa chữa' : 'Chưa sửa chữa'}</p>}
-              {submission.data.unrepairedReason && <p className="whitespace-pre-wrap">{submission.data.unrepairedReason}</p>}
-              {effectiveProjection && <FieldRepairProjection submission={submission.data} />}
-            </div>}
-        </>}
-        {version && taskId && <div className="rounded-lg border border-slate-200 p-3 text-[11px]">
-          <h6 className="mb-2 text-xs font-semibold text-slate-800">Số đo đã nộp</h6>
-          {submission.isError ? <p role="alert" className="text-rose-700">Không đọc được dữ liệu bản nộp · {fieldReadError(submission.error)}</p>
-            : submission.data ? <Measurements values={submission.data.measurements ?? []} />
-              : <p role="status" className="text-slate-500">Đang tải số đo và ảnh của bản nộp…</p>}
-        </div>}
-        {data.decisions.length > 0 && <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-[11px]">
+        {data.decisions.length > 0 && <div className="space-y-2 rounded-lg border border-slate-200 p-3">
           <h6 className="text-xs font-semibold text-slate-800">Lịch sử quyết định của hạng mục</h6>
           {data.decisions.map(decision => <div key={decision.id} className="space-y-0.5 border-t border-slate-100 pt-1.5">
             <p className="font-semibold">{proposalResultLabel(decision.result)}

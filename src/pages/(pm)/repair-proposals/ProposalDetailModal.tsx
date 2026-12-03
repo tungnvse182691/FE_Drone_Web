@@ -8,8 +8,6 @@ import {useNavigate} from 'react-router-dom'
 import {exportError} from '../../../api/services/projectExportService'
 import {RepairItemActions} from './RepairItemActions'
 import {NotificationSupervisorPanel} from './NotificationSupervisorPanel'
-import {RepairSafetyPanel} from './RepairSafetyPanel'
-import {RepairExportPanel} from './RepairExportPanel'
 import {RepairSubmissionDetails} from './RepairSubmissionDetails'
 import {useToastStore} from '../../../store/toastStore'
 
@@ -111,7 +109,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
         </div>
 
         <div className="min-h-0 overflow-y-auto p-4 text-xs sm:p-5">
-          <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className="min-w-0 space-y-4">
           <section aria-label="Hồ sơ và hạng mục sửa chữa" className="min-w-0 space-y-4">
           <div className={`grid grid-cols-1 gap-3 ${selectedPackageForDetail.date_range ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
@@ -166,7 +164,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
               ) : items.map((item,i) => {
                 const d=detailOf(item.id)
                 return (
-                  <div key={item.id} className="p-3 hover:bg-slate-50/80 transition-colors space-y-1.5">
+                  <div key={item.id} className="space-y-2 p-3 transition-colors hover:bg-slate-50/80 sm:p-4">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="font-mono font-bold text-slate-900">Hạng mục {i+1}</span>
                       <span className="flex items-center gap-2 flex-wrap">
@@ -175,7 +173,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                         {isPM&&item.mode==='Normal'&&item.state==='ReadyToAssign'&&<button type="button" onClick={()=>dispatchTo(item.id)} className="rg-btn text-xs font-semibold text-[#8C6D1F]"><Icon name="local_shipping" size={13} className="mr-1 inline"/>Giao việc</button>}
                       </span>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-slate-600">
+                    <div className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs text-slate-600 md:grid-cols-2">
                       <div><span className="text-slate-500">Phạm vi: </span><span className="font-mono">{selectedPackageForDetail.chainage_display}</span></div>
                       <div><span className="text-slate-500">Danh sách kiểm tra: </span>{!d?<span>Đang đọc chi tiết…</span>:d.error?<span className="text-rose-700">Không đọc được chi tiết hạng mục</span>:<strong className="text-slate-800">{d.item?.checklistVersion||'Chưa có'}</strong>}</div>
                       <div className="md:col-span-2"><span className="text-slate-500">Phương án: </span>{!d?<span>Đang đọc chi tiết…</span>:d.error?<span role="alert" className="text-rose-700">{d.error}</span>:<span className="text-slate-800 whitespace-pre-wrap">{d.item?.repairPlan?.trim()||'Chi tiết hạng mục không có nội dung phương án.'}</span>}</div>
@@ -188,7 +186,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
           </div>
 
           </section>
-          <aside aria-label="Xử lý hồ sơ và tài liệu" className="min-w-0 space-y-4">
+          <aside aria-label="Xử lý hồ sơ" className="min-w-0 space-y-4">
           {isSupervisor && items.some(i=>i.mode==='Normal') && (
             <div className="rg-subcard space-y-2 text-xs">
               <h4 className="font-bold text-sm text-brand-dark flex items-center gap-1.5"><Icon name="fact_check" size={16} className="text-emerald-700"/>Phê duyệt hạng mục thông thường</h4>
@@ -199,15 +197,13 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
               {items.filter(i=>i.mode==='Normal'&&i.state!=='AwaitingApproval').map(i=>{const d=detailOf(i.id);return <div key={i.id} data-testid="approval-readonly" className="text-[11px] text-slate-600 border-t border-slate-100 pt-1">Hạng mục {items.indexOf(i)+1}: <strong className="text-slate-800">{proposalStateLabel(i.state)}</strong> · Kết quả: <strong className="text-slate-800">{proposalResultLabel(d?.item?.result||i.result)}</strong>{i.effectiveDecisionId?' · đã có quyết định hiệu lực':''} <span className="text-slate-400">(chỉ đọc)</span></div>})}
             </div>
           )}
-          <RepairItemActions projectId={selectedPackageForDetail.route_id} packageId={selectedPackageForDetail.id} items={items} isPM={isPM} isSupervisor={isSupervisor} onDone={()=>setReload(n=>n+1)} />
           {isPM && <NotificationSupervisorPanel key={scope} projectId={selectedPackageForDetail.route_id} packageId={selectedPackageForDetail.id} items={items} />}
-          {isPM && <RepairExportPanel key={`export:${selectedPackageForDetail.id}`} projectId={selectedPackageForDetail.route_id} items={items.filter(i=>i.state!=='Cancelled')} packageDetail itemLabel={item => `Hạng mục ${items.indexOf(item) + 1}`} />}
-          {isPM && <RepairSafetyPanel projectId={selectedPackageForDetail.route_id} packageId={selectedPackageForDetail.id} items={items} />}
           {items.some(i=>i.mode==='FastTrack') && (
             <div className="flex flex-wrap gap-2">
               {items.filter(i=>i.mode==='FastTrack').map((item)=><button key={item.id} type="button" onClick={()=>navigate(`${isSupervisor?'/sup':'/pm'}/fast-track?${new URLSearchParams({projectId:selectedPackageForDetail.route_id,defectId:selectedPackageForDetail.defect_id||'',itemId:item.id,open:'prepare'})}`)} className="rg-btn text-xs font-semibold text-[#8C6D1F]">{isPM?'Điều phối xử lý nhanh có điều kiện':'Đọc độ phủ & điều phối xử lý nhanh'} · Hạng mục {items.findIndex(row => row.id === item.id) + 1}</button>)}
             </div>
           )}
+          <RepairItemActions projectId={selectedPackageForDetail.route_id} packageId={selectedPackageForDetail.id} items={items} isPM={isPM} isSupervisor={isSupervisor} onDone={()=>setReload(n=>n+1)} />
           </aside>
           </div>
         </div>
