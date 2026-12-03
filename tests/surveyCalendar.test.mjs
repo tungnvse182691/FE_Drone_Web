@@ -5,18 +5,27 @@ import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/pages/(pm)/surveys/surveyCalendarDates.ts', import.meta.url), 'utf8')
 const { code } = await transform(source, { loader: 'ts', format: 'esm' })
-const { wallTime, calendarDays, moveCalendar, splitScheduledWindow, layoutDay } =
+const { wallTime, calendarDays, moveCalendar, surveyCalendarPlacement, layoutDay } =
   await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 
 test('scheduled times cross midnight in Vietnam independently of the client timezone', () => {
   const day = Date.UTC(2026, 11, 1)
   assert.equal(wallTime(Date.parse('2026-11-30T17:00:00Z')), day)
-  assert.deepEqual(splitScheduledWindow('2026-11-30T16:30:00Z', '2026-11-30T17:15:00Z'), [
+  assert.deepEqual(surveyCalendarPlacement('2026-11-30T16:30:00Z', '2026-11-30T17:15:00Z').slots, [
     { day: day - 86_400_000, start: 1410, end: 1440 },
     { day, start: 0, end: 15 },
   ])
-  assert.deepEqual(splitScheduledWindow('2026-11-30T16:30:00Z', undefined), [])
-  assert.deepEqual(splitScheduledWindow('2026-11-30T16:30:00Z', '2026-11-30T16:30:00Z'), [])
+  assert.deepEqual(surveyCalendarPlacement('2026-11-30T16:30:00Z', '2026-11-30T17:00:00Z', [day]), { kind: 'TIMED', slots: [] })
+})
+
+test('incomplete schedules use their known Vietnam date without making a time slot', () => {
+  const day = Date.UTC(2026, 11, 1)
+  const start = '2026-11-30T17:15:00Z'
+  assert.deepEqual(surveyCalendarPlacement(start), { kind: 'DATE_ONLY', day })
+  assert.deepEqual(surveyCalendarPlacement(null, start), { kind: 'DATE_ONLY', day })
+  assert.deepEqual(surveyCalendarPlacement(start, '2026-11-30T16:30:00Z'), { kind: 'DATE_ONLY', day })
+  assert.deepEqual(surveyCalendarPlacement(start, start), { kind: 'DATE_ONLY', day })
+  assert.deepEqual(surveyCalendarPlacement(undefined, 'invalid'), { kind: 'UNDATED' })
 })
 
 test('month starts on Monday, includes the last day, and navigates by calendar months', () => {

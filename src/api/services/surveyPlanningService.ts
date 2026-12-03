@@ -138,7 +138,7 @@ export const surveyPlanningService = {
   },
   async records(projectId: string, kind: SurveyRecord['recordKind'], signal?: AbortSignal): Promise<SurveyRecord[]> {
     const rows = await this.page<SurveyRecord>(`/projects/${projectId}/${kind === 'PLAN' ? 'survey-plans' : 'survey-tasks'}`, signal)
-    if (rows.some(r => !r.id || r.projectId !== projectId || !r.status || !r.version || kind === 'PLAN' && !Number.isFinite(Date.parse(r.plannedAt || '')) || kind === 'TASK' && !r.operatorId) || new Set(rows.map(r => r.id)).size !== rows.length) throw new Error('Danh sách khảo sát sai ID/project/status/version.')
+    if (rows.some(r => !r.id || r.projectId !== projectId || !r.status || !r.version || kind === 'TASK' && !r.operatorId) || new Set(rows.map(r => r.id)).size !== rows.length) throw new Error('Danh sách khảo sát sai ID/project/status/version.')
     return rows.map(r => ({...r,recordKind:kind}))
   },
   async detail(projectId: string, id: string, kind: SurveyRecord['recordKind'], signal?: AbortSignal): Promise<SurveyRecord> {
@@ -199,12 +199,14 @@ export const surveyPlanningService = {
         current(); if (signal?.aborted) throw new Error('Đã hủy đọc khảo sát.')
         const summary: Array<{ targetBand: string; segmentCount: number }> = Array.isArray(record.scopeSummary) ? record.scopeSummary : []
         const scopeText = record.scopeAvailability === 'MISSING' || !summary.length ? 'Chưa lưu phạm vi trong bản ghi' : summary.map(x => `${BAND[x.targetBand] || x.targetBand} · ${x.segmentCount} phân đoạn`).join(' / ')
+        const startLabel = Number.isFinite(Date.parse(record.plannedAt ?? '')) ? when(record.plannedAt) : ''
+        const endLabel = Date.parse(record.plannedEndAt ?? '') > Date.parse(record.plannedAt ?? '') ? when(record.plannedEndAt) : ''
         built.push({ id: record.id, code: record.id, short_code: shortCode(record.recordKind, record.id), title: record.recordKind === 'PLAN' ? 'Kế hoạch khảo sát' : parentOf.has(record.id) ? 'Nhiệm vụ khảo sát bổ sung' : 'Nhiệm vụ khảo sát', serverRecordKind: record.recordKind,
           plan_id: record.recordKind === 'TASK' ? record.planId ?? null : null, supplement_task_id: record.supplementTaskId ?? null, parent_task_id: parentOf.get(record.id) ?? null,
           due_label: record.recordKind === 'TASK' ? when(record.dueAt) : '',
           survey_type: surveyTypeOf(record.surveyType), survey_type_label: surveyTypeLabel(record.surveyType), project_id: project.projectId, projectDisplayName: project.name, project_name: `${project.projectCode} · ${project.name}`,
           plannedStartAt: record.plannedAt, plannedEndAt: record.plannedEndAt,
-          start_km: '', end_km: '', flight_date: record.plannedAt ? `${surveyPlannedAtLabel(record.plannedAt)}${record.plannedEndAt ? ` → ${surveyPlannedAtLabel(record.plannedEndAt)}` : ''}` : '', pilot_name: record.recordKind === 'TASK' ? (record.operatorDisplayName || 'Chưa có tên người được giao') : [...(operatorsOfPlan.get(record.id) || [])].join(', '), drone_model: '', scope_summary: scopeText, read_error: '',
+          start_km: '', end_km: '', flight_date: endLabel ? `${startLabel} → ${endLabel}` : startLabel, pilot_name: record.recordKind === 'TASK' ? (record.operatorDisplayName || 'Chưa có tên người được giao') : [...(operatorsOfPlan.get(record.id) || [])].join(', '), drone_model: '', scope_summary: scopeText, read_error: '',
           total_photos: Number.NaN, gsd_resolution: '', ai_defects_count: Number.NaN, ai_pending_count: Number.NaN, coverage_percent: Number.NaN, serverStatus: record.status, status_label: surveyStatusLabel(record.status) } as SurveyMissionItem)
       }
       return built
