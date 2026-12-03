@@ -12,11 +12,11 @@ import { DefectRepairProfiles, useDefectRepairProfiles } from '../repair-proposa
 import {TriageGeometryScope} from '../ai-review/TriageGeometryScope'
 import type {TriageGeometryPins} from '../../../api/services/triageGeometryService'
 import { FieldTaskReadDetails } from './FieldTaskReadDetails'
-import { FieldEvidenceList, fieldChainage, fieldMeasurementName, fieldMeasurementPhase, fieldTaskKindLabel, fieldTime } from './FieldSubmissionBlock'
-import { fieldSubmissionQuery, fieldReadError } from '../../../api/services/fieldTaskReadService'
+import { fieldTaskKindLabel, fieldTime } from './FieldSubmissionBlock'
+import { fieldReadError } from '../../../api/services/fieldTaskReadService'
 import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { FIELD_MEASUREMENT_TYPES } from '../../../api/services/fieldMeasurementTypes'
 import React, { useState, useMemo } from 'react'
 import { Card } from '../../../components/ui/Card'
@@ -224,17 +224,6 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
   const filteredTasks = fieldTasks
 
-  const authEpoch = useAuthStore(state => state.authEpoch)
-  const submittedTasks = filteredTasks.flatMap(task => task.project_id && task.latest_submission_id
-    ? [{ projectId: task.project_id, taskId: task.id, submissionId: task.latest_submission_id }]
-    : [])
-  const submissions = useQueries({
-    queries: submittedTasks.map(task => fieldSubmissionQuery(authEpoch, task.projectId, task.taskId, task.submissionId)),
-  })
-  const submissionByTask = new Map(submittedTasks.map((task, index) => [
-    task.projectId + ':' + task.taskId, submissions[index],
-  ] as const))
-
   // Xử lý tạo nhiệm vụ mới qua API
   const handleCreateTask = async (e:React.FormEvent)=>{
     e.preventDefault();if(isSubmittingCreate||isSupervisor)return
@@ -411,11 +400,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               <th className="sticky left-0 bg-[#FEFDFC] z-10 py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 shadow-[1px_0_0_#EDEFF2] whitespace-nowrap">
                 Mã Nhiệm Vụ
               </th>
-              <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 whitespace-nowrap">Khiếm Khuyết & Vị Trí</th>
-              <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 whitespace-nowrap">Loại Đo Yêu Cầu</th>
-              <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 whitespace-nowrap">Số Đo Thực Tế</th>
               <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 whitespace-nowrap">Kỹ Sư Phụ Trách</th>
-              <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 whitespace-nowrap">Ảnh Đối Chứng</th>
               <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 text-center whitespace-nowrap">Trạng Thái</th>
               <th className="sticky right-0 z-10 bg-[#FEFDFC] py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 text-right whitespace-nowrap shadow-[-1px_0_0_#EDEFF2]">Thao Tác</th>
             </tr>
@@ -423,7 +408,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
           <tbody className="divide-y divide-[#EDEFF2]">
             {isLoading ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-slate-500">
+                <td colSpan={4} className="py-8 text-center text-slate-500">
                   <div className="flex items-center justify-center gap-2">
                     <Icon name="sync" size={16} className="animate-spin text-[#C9A227]" />
                     <span>Đang tải dữ liệu từ máy chủ...</span>
@@ -432,7 +417,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               </tr>
             ) : filteredTasks.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-12 text-center text-slate-500">
+                <td colSpan={4} className="py-12 text-center text-slate-500">
                     <div className="flex flex-col items-center justify-center gap-2 max-w-md mx-auto">
                       <div className="w-10 h-10 rounded-full bg-amber-50 text-[#C9A227] flex items-center justify-center border border-amber-200">
                         <Icon name="straighten" size={22} />
@@ -451,17 +436,6 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   (task.id===highlightCode || task.defect_code.toLowerCase().includes(highlightCode!.toLowerCase()) ||
                     task.code.toLowerCase().includes(highlightCode!.toLowerCase()))
                 const isProcessing = actionLoadingId === task.id
-                const query = submissionByTask.get(task.project_id + ':' + task.id)
-                const submission = query?.data || null
-                const measurements = submission?.measurements || []
-                const phase = fieldMeasurementPhase(task.purpose)
-                const chainage = fieldChainage(submission)
-                const status = (task.server_status || '').toUpperCase().replace(/_/g, '')
-                const emptyMeasurement = submission ? 'Chưa có giá trị đo trong bản nộp'
-                  : status === 'INPROGRESS' ? 'Đang đo · Chưa nộp'
-                  : ['NEWASSIGNED', 'ACCEPTED', 'ASSIGNED'].includes(status) ? 'Chưa bắt đầu'
-                  : task.latest_submission_id === undefined ? 'Chưa xác định bản nộp hiện hành' : 'Chưa có bản nộp'
-
 
                 return (
                   <tr
@@ -488,46 +462,9 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                       </button>
                     </td>
 
-                    {/* Khiếm khuyết & Vị trí */}
-                    <td className="py-3.5 px-3">
-                      <div className="text-xs text-slate-700">Khiếm khuyết liên quan</div>
-                      {chainage && <div className="text-[10px] text-slate-500 mt-0.5 font-mono">Lý trình bản nộp · {chainage}</div>}
-                    </td>
-
-                    {/* Loại đo yêu cầu (requiredMeasurementType) */}
-                    <td className="py-3.5 px-3 text-slate-700 max-w-[110px]">
-                      <div className="line-clamp-2 leading-relaxed text-xs">{fieldMeasurementName(task.measurement_type_num)}</div>
-                      <div className="text-[11px] text-slate-500">{fieldTaskKindLabel(task.task_mode)}</div>
-                    </td>
-
-                    {/* Số đo thực tế */}
-                    <td className="py-3.5 px-3 font-mono">
-                      {query?.isError && !submission ? <span role="alert" className="text-rose-700 text-[11px]">Không tải được số đo · {fieldReadError(query.error)}</span>
-                        : query?.isPending ? <span className="text-slate-500 text-[11px]">Đang đọc số đo…</span>
-                        : measurements.length ? <ul className="space-y-1 text-xs">
-                          {phase && <li className="text-slate-500 font-sans">{phase}</li>}
-                          {measurements.map((measurement, index) => <li key={(measurement.sampleId || 'sample') + ':' + index}>
-                            <span className="font-sans">{fieldMeasurementName(undefined, measurement.type)} · </span>
-                            {typeof measurement.value === 'number' && Number.isFinite(measurement.value)
-                              ? <strong>{measurement.value}{measurement.unit ? ' ' + measurement.unit : ' · Chưa có đơn vị'}</strong>
-                              : 'Chưa có giá trị'}
-                          </li>)}
-                        </ul> : <span className="text-slate-500 text-[11px]">{emptyMeasurement}</span>}
-                    </td>
-
                     {/* Kỹ sư phụ trách */}
                     <td className="py-3.5 px-3 text-slate-700 text-xs max-w-[120px]">
                       <span className="block truncate" title={task.technician_name}>{task.technician_name}</span>
-                    </td>
-
-                    {/* Ảnh của đúng bản nộp hiện hành. */}
-                    <td className="py-3.5 px-3 text-[11px]">
-                      {query?.isError && !submission ? <span role="alert" className="text-rose-700">Không tải được hồ sơ ảnh · {fieldReadError(query.error)}</span>
-                        : query?.isPending ? <span className="text-slate-500">Đang đọc hồ sơ ảnh…</span>
-                        : submission && task.project_id ? <FieldEvidenceList key={submission.id} projectId={task.project_id} taskId={task.id} submission={submission} />
-                        : <span className="text-slate-500">{task.latest_submission_id === undefined ? 'Chưa xác định bản nộp hiện hành' : 'Chưa có bản nộp'}</span>}
-                      {task.reused_evidence && <button type="button" className="mt-1 block underline text-amber-900" onClick={() => handleOpenReuseModal(task)}>Ảnh phản ánh đã tái sử dụng</button>}
-                      {(task.defect_photo_url || task.evidence_photo_url) && <button type="button" className="mt-1 block underline text-slate-600" onClick={() => setSelectedDetailTask(task)}>Ảnh đối chứng bổ sung</button>}
                     </td>
 
                     {/* Trạng thái (Pill 999px chuẩn spec) */}

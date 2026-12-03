@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
-import { Icon } from '../ui/Icon'
 import {
   LayoutDashboard,
   FolderKanban,
@@ -41,22 +40,11 @@ interface NavGroup {
   directPath?: string // Dành cho các mục cấp 1 độc lập như Dashboard
 }
 
-export const Sidebar: React.FC = () => {
+export const Sidebar: React.FC<{ open: boolean }> = ({ open }) => {
   const { user } = useAuthStore()
   const location = useLocation()
   const navigate = useNavigate()
   const isPM = user?.role === RoleCode.PROJECT_MANAGER
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const mobileToggle = useRef<HTMLButtonElement>(null)
-  const closeAfterNavigation = useRef(false)
-
-  useEffect(() => {
-    if (closeAfterNavigation.current) {
-      closeAfterNavigation.current = false
-      mobileToggle.current?.focus()
-    }
-    setMobileOpen(false)
-  }, [location.pathname, location.search])
 
   // Danh mục nhóm điều hướng PM (Chỉ huy trưởng)
   const pmNavGroups: NavGroup[] = [
@@ -222,32 +210,11 @@ export const Sidebar: React.FC = () => {
   }
 
   return (
-    <>
-    <div className="md:hidden border-b border-brand-border bg-[#FEF5EF] px-4 py-2">
-      <button ref={mobileToggle} type="button" aria-expanded={mobileOpen} aria-controls="roadguard-navigation"
-        className="rg-btn" onClick={() => setMobileOpen(open => !open)}>
-        <Icon name="menu" size={18} /> Menu điều hướng
-      </button>
-    </div>
-    <aside id="roadguard-navigation" aria-label="Điều hướng chính"
-      onClick={event => {
-        if (mobileOpen && event.target instanceof Element && event.target.closest('a[href]')) {
-          closeAfterNavigation.current = true
-          setMobileOpen(false)
-          mobileToggle.current?.focus()
-        }
-      }}
-      onKeyDown={event => {
-        if (mobileOpen && event.key === 'Escape') {
-          event.stopPropagation()
-          setMobileOpen(false)
-          mobileToggle.current?.focus()
-        }
-      }}
-      className={`${mobileOpen ? 'flex' : 'hidden'} w-full max-h-[55dvh] md:flex md:w-56 md:max-h-none bg-[#FEF5EF] border-b md:border-b-0 md:border-r border-brand-border flex-col justify-between md:h-[calc(100vh-5rem)] md:sticky md:top-20 select-none shrink-0 shadow-2xs`}>
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5 custom-scrollbar">
+    <aside id="roadguard-navigation" aria-label="Điều hướng chính" inert={!open}
+      className="rg-layout-sidebar flex flex-col justify-between overflow-hidden shrink-0 select-none bg-[#FEF5EF] border-b md:border-b-0 md:border-r border-brand-border shadow-2xs">
+      <div className="md:w-[calc(14rem-1px)] flex-1 overflow-y-auto px-3 py-4 space-y-1.5 custom-scrollbar">
         {/* Tiêu đề phân hệ */}
-        <div className="px-3 py-1.5 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 flex items-center justify-between">
+        <div className="pl-5 pr-3 py-1.5 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 flex items-center justify-between">
           <span>{isPM ? 'Chỉ huy trưởng dự án' : 'Giám sát / Chủ đầu tư'}</span>
           <span className="w-2 h-2 rounded-full bg-emerald-500" title="Hệ thống trực tuyến" />
         </div>
@@ -424,11 +391,10 @@ export const Sidebar: React.FC = () => {
       </div>
 
       {/* Footer bản quyền & phiên bản */}
-      <div className="p-3.5 border-t border-[#E2E5E9] bg-slate-50/60 text-[11px] text-slate-500">
+      <div className="md:w-[calc(14rem-1px)] p-3.5 border-t border-[#E2E5E9] bg-slate-50/60 text-[11px] text-slate-500">
         <div className="font-bold text-slate-700">Dự án Nhà thầu Hoàng Hải</div>
         <div className="text-[10px] text-slate-400 font-mono">Hạ tầng đường bộ</div>
       </div>
     </aside>
-    </>
   )
 }
