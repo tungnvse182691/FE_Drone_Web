@@ -144,7 +144,10 @@ export const surveyPlanningService = {
   async detail(projectId: string, id: string, kind: SurveyRecord['recordKind'], signal?: AbortSignal): Promise<SurveyRecord> {
     const current = session(), {data,headers} = await apiClient.get(`/survey-${kind === 'PLAN' ? 'plans' : 'tasks'}/${id}`, {signal})
     current()
-    if (data?.id !== id || data.projectId !== projectId || !data.status || !data.version || headers.etag !== `"${data.version}"`) throw new Error('Chi tiết khảo sát sai reference/version/ETag.')
+    const versionTag = `"${data?.version}"`
+    const etag = headers.etag
+    if (data?.id !== id || data.projectId !== projectId || !data.status || !data.version ||
+        (etag !== versionTag && etag !== `W/${versionTag}`)) throw new Error('Chi tiết khảo sát sai reference/version/ETag.')
     validateScope(data.scope)
     if (kind === 'PLAN' && !Number.isFinite(Date.parse(data.plannedAt || ''))) throw new Error('Plan thiếu plannedAt server.')
     if (kind === 'TASK' && !data.operatorId) throw new Error('Task thiếu Operator ID server.')
