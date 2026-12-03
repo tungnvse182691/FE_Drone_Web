@@ -6,7 +6,7 @@ import { projectService } from './projectService'
 import { triageGeometryService } from './triageGeometryService'
 import { fieldEvidenceReference, fieldTaskReadService } from './fieldTaskReadService'
 import { workflowCollection } from './workflowCollection'
-import type { FieldSubmission } from './fieldTaskReadService'
+import type { FieldHistory, FieldSubmission } from './fieldTaskReadService'
 import type { CaseItem, PendingStep, PhotoRef, SubmissionMeasurement } from '../../pages/(sup)/evidence-closeout/types'
 import { STEP_LABEL, repairStateLabel, beErrorText } from '../../pages/(sup)/evidence-closeout/acceptanceLabels'
 
@@ -291,8 +291,42 @@ async function postReview(h: Head, decision: 'ACCEPT' | 'SUPPLEMENT', reason?: s
   })
 }
 
-export interface SubmissionVersion { submissionId: string; revision: number | null; receivedAt: string | null; parentSubmissionId: string | null; effective: boolean; contentHash: string | null; review: { decision: string; reason: string | null; at: string | null; role: string | null; actorId?: string | null; current: boolean } | null; evidence: PhotoRef[]; measurements: SubmissionMeasurement[] }
-export interface SubmissionLineage { taskId: string | null; versions: SubmissionVersion[]; attempts: Array<{ number: number; id: string; startedAt: string | null; finishedAt: string | null; serverReceivedAt: string | null; timeProvenance: string | null }>; notes: string[] }
+export interface SubmissionVersion {
+  submissionId: string
+  taskId: string | null
+  attemptId: string | null
+  revision: number | null
+  receivedAt: string | null
+  parentSubmissionId: string | null
+  effective: boolean
+  review: { decision: string; reason?: string | null; at?: string | null; role?: string | null; actorId?: string | null; current: boolean } | null
+  evidence: PhotoRef[]
+  measurements: SubmissionMeasurement[]
+}
+
+type RepairDecision = { id: string; itemId: string; result?: string | null; reason?: string | null; at?: string | null; actorId?: string | null; role?: string | null }
+type RepairAttempt = {
+  id: string; taskId: string; assignmentId?: string | null; crewId?: string | null; performed?: boolean
+  startedAt?: string | null; finishedAt?: string | null; unperformedReason?: string | null
+}
+type RepairLineageHistory = {
+  item: { id: string; projectId: string; currentBinding?: { taskId: string; assignmentId: string } | null }
+  attempts?: RepairAttempt[] | null
+  taskBindings?: Array<{ taskId: string }> | null
+  intakeSubmissions?: Array<{ submissionId: string; taskId?: string | null; effective: boolean }> | null
+  attemptReviews?: Array<RepairTaskReview & { role?: string | null }> | null
+  decisions?: RepairDecision[] | null
+}
+
+export interface SubmissionLineage {
+  originProjectId: string
+  currentBinding: NonNullable<RepairLineageHistory['item']['currentBinding']> | null
+  assignments: Array<FieldHistory['assignments'][number] & { taskId: string }>
+  versions: SubmissionVersion[]
+  attempts: Array<RepairAttempt & { number: number }>
+  decisions: RepairDecision[]
+  notes: string[]
+}
 
 /** Liên kết task FIELD sửa chữa với hạng mục (binding hiện hành) để dùng review sửa chữa thay review FIELD. */
 interface RepairTaskReview {
@@ -694,46 +728,96 @@ export const acceptanceService = {
    */
   async getSubmissionLineage(projectId: string, packageId: string, itemId: string, signal?: AbortSignal, includeSubmissionDetails = true): Promise<SubmissionLineage> {
     const notes: string[] = []
-    const hist = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}/history`, { signal })
-    const h = hist.data || {}
-    const attempts: any[] = h.attempts || []
-    const taskId: string | null = h.item?.currentBinding?.taskId ?? attempts[attempts.length - 1]?.taskId ?? null
-    const links: any[] = h.intakeSubmissions || []
-    const reviews: any[] = h.attemptReviews || []
-    let fieldHist: any = null
-    if (taskId) {
-      try { fieldHist = (await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}/source-tasks/${taskId}/history`, { signal })).data } catch (e) { if (!signal?.aborted) notes.push(`Không đọc được lịch sử FIELD của nhiệm vụ: ${beErrorText(e)}`) }
-    }
-    const fsubs: any[] = fieldHist?.details?.submissions || []
-    const freviews: any[] = fieldHist?.details?.reviews || []
-    const ids = [...new Set<string>([...links.map((l) => l.submissionId), ...fsubs.map((x) => x.id)].filter(Boolean))]
-    const effectiveId: string | null = links.find((l) => l.effective)?.submissionId ?? null
-    const versions: SubmissionVersion[] = []
-    for (const id of ids) {
-      const fs_ = fsubs.find((x) => x.id === id)
-      const link = links.find((l) => l.submissionId === id)
-      const rv = reviews.find((r) => r.submissionId === id) ?? null
-      const fr = freviews.find((r) => r.submissionId === id) ?? null
+    const { data } = await apiClient.get<RepairLineageHistory>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}/history`, { signal })
+    if (data?.item?.id !== itemId || !data.item.projectId) throw new Error('Lịch sử sửa chữa không khớp hạng mục.')
+    const { item, attempts = [], intakeSubmissions = [], taskBindings = [], attemptReviews = [] } = data
+    const currentBinding = item.currentBinding ?? null
+    const taskIds = [...new Set([
+      currentBinding?.taskId,
+      ...(taskBindings ?? []).map(binding => binding.taskId),
+      ...(attempts ?? []).map(attempt => attempt.taskId),
+      ...(intakeSubmissions ?? []).map(link => link.taskId),
+    ].filter((id): id is string => !!id))]
+    const repair = { packageId, itemId }
+    const histories = new Map(await mapConcurrent(taskIds, 4, async taskId => {
+      try {
+        return [taskId, await fieldTaskReadService.history(projectId, taskId, signal, repair)] as const
+      } catch (error) {
+        signal?.throwIfAborted()
+        notes.push(`Không đọc được lịch sử nhiệm vụ ${short(taskId)}: ${beErrorText(error)}`)
+        return [taskId, null] as const
+      }
+    }, signal))
+    const fieldSubmissions = [...histories].flatMap(([taskId, history]) =>
+      (history?.details?.submissions ?? []).map(submission => ({ ...submission, taskId })))
+    const ids = new Set([
+      ...(intakeSubmissions ?? []).map(link => link.submissionId),
+      ...fieldSubmissions.map(submission => submission.id),
+      ...(attemptReviews ?? []).map(review => review.submissionId),
+    ].filter(Boolean))
+    const versions = await mapConcurrent([...ids], includeSubmissionDetails ? 3 : 1, async (id): Promise<SubmissionVersion> => {
+      const links = (intakeSubmissions ?? []).filter(link => link.submissionId === id)
+      const reviews = (attemptReviews ?? []).filter(review => review.submissionId === id)
+      const reviewAttempts = (attempts ?? []).filter(attempt => reviews.some(review => review.attemptId === attempt.id))
+      const fromIntake = [...new Set(links.flatMap(link => link.taskId ? [link.taskId] : []))]
+      const fromHistory = [...new Set([
+        ...fieldSubmissions.filter(submission => submission.id === id).map(submission => submission.taskId),
+        ...reviewAttempts.map(attempt => attempt.taskId),
+      ])]
+      const sources = fromIntake.length ? fromIntake : fromHistory
+      const taskId = sources.length === 1 ? sources[0] : null
+      const effective = !!taskId && links.some(link => link.effective && (!link.taskId || link.taskId === taskId))
+      const field = fieldSubmissions.find(submission => submission.id === id && submission.taskId === taskId)
+      const matchingReviews = taskId ? reviews.filter(review =>
+        !reviewAttempts.some(attempt => attempt.id === review.attemptId && attempt.taskId !== taskId)) : []
+      const repairReview = matchingReviews.find(review => review.current)
+        ?? matchingReviews.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0]
+      const fieldReview = taskId ? histories.get(taskId)?.details?.reviews?.filter(review => review.submissionId === id)
+        .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))[0] : undefined
       let detail: FieldSubmission | null = null
-      if (taskId && includeSubmissionDetails) { try { detail = await fieldTaskReadService.submission(projectId, taskId, id, signal, { packageId, itemId }) } catch (e) { if (!signal?.aborted) notes.push(`Không đọc được bản nộp ${id.slice(0, 8)}: ${beErrorText(e)}`) } }
-      const toRef = (e: any): PhotoRef => ({ fileId: e.fileId, purpose: String(e.purpose || ''), taskId: taskId as string, checksum: fieldEvidenceReference(detail, e)?.checksumSha256 ?? e.checksumSha256, capturedAt: e.capturedAt ?? null, coordinates: e.coordinates, source: 'SUBMISSION', repair: { packageId, itemId } })
-      versions.push({
+      if (taskId && includeSubmissionDetails) {
+        try { detail = await fieldTaskReadService.submission(projectId, taskId, id, signal, repair) }
+        catch (error) {
+          signal?.throwIfAborted()
+          notes.push(`Không đọc được bản nộp ${short(id)}: ${beErrorText(error)}`)
+        }
+      }
+      if (!taskId) notes.push(`Chưa xác định được nhiệm vụ của bản nộp ${short(id)}.`)
+      return {
         submissionId: id,
-        revision: fs_?.revision ?? detail?.revision ?? null,
-        receivedAt: fs_?.serverReceivedAt ?? detail?.serverReceivedAt ?? null,
-        parentSubmissionId: fs_?.parentSubmissionId ?? detail?.parentId ?? null,
-        effective: effectiveId ? id === effectiveId : false,
-        contentHash: link?.contentHash ?? fs_?.contentHash ?? null,
-        review: rv ? { decision: rv.decision, reason: rv.reason ?? null, at: rv.at ?? null, role: rv.role ?? null, actorId: rv.actorId ?? null, current: detail?.currentRepair === undefined ? !!rv.current : detail.currentRepair?.isEffectiveSubmission === true && detail.currentRepair.effectiveSubmissionId === id && detail.currentRepair.reviewId === rv.id } : fr ? { decision: fr.decision, reason: fr.reason ?? null, at: fr.occurredAt ?? null, role: null, actorId: fr.actorId ?? null, current: false } : null,
-        evidence: ((detail?.evidence || []) as any[]).filter((e) => e.fileId).map(toRef),
-        measurements: ((detail?.measurements || []) as any[]).map((m) => ({ sampleId: m.sampleId, type: m.type, value: m.value, state: m.state, unit: m.unit, unknownReason: m.unknownReason, instrument: m.instrument ?? null, method: m.method ?? null, notes: m.notes ?? null, locationReason: m.locationReason ?? null, longitude: m.longitude ?? null, latitude: m.latitude ?? null })),
-      })
-    }
-    versions.sort((x, y) => (x.revision ?? 0) - (y.revision ?? 0))
+        taskId,
+        attemptId: repairReview?.attemptId ?? null,
+        revision: field?.revision ?? detail?.revision ?? null,
+        receivedAt: field?.serverReceivedAt ?? detail?.serverReceivedAt ?? null,
+        parentSubmissionId: field?.parentSubmissionId ?? detail?.parentId ?? null,
+        effective,
+        review: repairReview ? {
+          decision: repairReview.decision, reason: repairReview.reason, at: repairReview.at,
+          role: repairReview.role, actorId: repairReview.actorId,
+          current: effective && (detail?.currentRepair === undefined ? !!repairReview.current
+            : detail.currentRepair?.isEffectiveSubmission === true && detail.currentRepair.effectiveSubmissionId === id && detail.currentRepair.reviewId === repairReview.id),
+        } : fieldReview ? {
+          decision: fieldReview.decision, reason: fieldReview.reason, at: fieldReview.occurredAt,
+          actorId: fieldReview.actorId, current: false,
+        } : null,
+        evidence: taskId ? (detail?.evidence ?? []).flatMap((photo): PhotoRef[] => photo.fileId ? [{
+          fileId: photo.fileId, purpose: photo.purpose ?? '', taskId,
+          checksum: fieldEvidenceReference(detail, photo)?.checksumSha256 ?? photo.checksumSha256 ?? undefined,
+          capturedAt: photo.capturedAt, coordinates: photo.coordinates, source: 'SUBMISSION', repair,
+        }] : []) : [],
+        measurements: detail?.measurements ?? [],
+      }
+    }, signal)
+    const timestamp = (value: string | null) => (value ? Date.parse(value) || 0 : 0)
+    versions.sort((a, b) => timestamp(a.receivedAt) - timestamp(b.receivedAt) || (a.revision ?? 0) - (b.revision ?? 0))
     return {
-      taskId,
+      originProjectId: item.projectId,
+      currentBinding,
+      assignments: [...histories].flatMap(([taskId, history]) =>
+        (history?.assignments ?? []).map(assignment => ({ ...assignment, taskId }))),
       versions,
-      attempts: attempts.map((a, i) => ({ number: i + 1, id: a.id, startedAt: a.startedAt ?? null, finishedAt: a.finishedAt ?? null, serverReceivedAt: a.serverReceivedAt ?? null, timeProvenance: a.timeProvenance ?? null })),
+      attempts: (attempts ?? []).map((attempt, index) => ({ ...attempt, number: index + 1 })),
+      decisions: (data.decisions ?? []).filter(decision => decision.itemId === itemId),
       notes,
     }
   },

@@ -22,11 +22,14 @@ export interface FieldHistory {assignments:Array<{id:string;assignedToUserId:str
 function scope(){const s=useAuthStore.getState();if(!s.user||![RoleCode.PROJECT_MANAGER,RoleCode.SUPERVISOR].includes(s.user.role))throw new Error('Chưa có quyền PM/Giám sát đọc FIELD.');return `${s.authEpoch}:${s.user.id}:${s.user.role}`}
 function active(s:string,signal?:AbortSignal){if(signal?.aborted||s!==scope())throw new Error('Phiên đọc nhiệm vụ đã thay đổi.')}
 const etag=(v:string)=>v.startsWith('"')?v:`"${v}"`
+function sourceTaskPath(projectId: string, taskId: string, repair?: RepairEvidenceScope) {
+ return repair
+  ? `/projects/${projectId}/repair-packages/${repair.packageId}/items/${repair.itemId}/source-tasks/${taskId}`
+  : `/projects/${projectId}/field-inspection-tasks/${taskId}`
+}
 export const fieldTaskReadService={
  async evidenceImage(projectId:string,taskId:string,fileId:string,checksum?:string|null,signal?:AbortSignal,repair?:RepairEvidenceScope){
-  const taskPath = repair
-    ? `/projects/${projectId}/repair-packages/${repair.packageId}/items/${repair.itemId}/source-tasks/${taskId}`
-    : `/projects/${projectId}/field-inspection-tasks/${taskId}`
+  const taskPath = sourceTaskPath(projectId, taskId, repair)
   const s=scope(),root=`${taskPath}/evidence/${fileId}`
   const {data:file}=await apiClient.get(root,{signal});active(s,signal)
   if(file?.fileId!==fileId||file.state!=='VERIFIED'||!file.checksum||checksum&&file.checksum!==checksum)throw new Error('Ảnh FIELD chưa VERIFIED hoặc checksum/reference đã thay đổi.')
@@ -38,12 +41,17 @@ export const fieldTaskReadService={
   return{blob:r.data,checksum:file.checksum as string}
  },
  async detail(projectId:string,taskId:string,signal?:AbortSignal):Promise<FieldTaskDetail>{const s=scope(),r=await apiClient.get<FieldTaskDetail>(`/projects/${projectId}/field-inspection-tasks/${taskId}`,{signal});active(s,signal);if(r.data?.id!==taskId||r.data.projectId!==projectId||!r.data.version||r.headers?.etag!==etag(r.data.version))throw new Error('GET nhiệm vụ sai task/project/version/ETag.');return r.data},
- async history(projectId:string,taskId:string,signal?:AbortSignal):Promise<FieldHistory>{const s=scope(),{data}=await apiClient.get<FieldHistory>(`/projects/${projectId}/field-inspection-tasks/${taskId}/history`,{signal});active(s,signal);if(!Array.isArray(data?.assignments)||!Array.isArray(data?.events))throw new Error('Lịch sử FIELD thiếu assignments/events.');return data},
+ async history(projectId: string, taskId: string, signal?: AbortSignal, repair?: RepairEvidenceScope): Promise<FieldHistory> {
+  const session = scope()
+  const { data } = await apiClient.get<FieldHistory>(sourceTaskPath(projectId, taskId, repair) + '/history', { signal })
+  active(session, signal)
+  if (repair && data?.details) return { ...data, assignments: data.assignments ?? [], events: data.events ?? [] }
+  if (!Array.isArray(data?.assignments) || !Array.isArray(data?.events)) throw new Error('Lịch sử nhiệm vụ thiếu thông tin phân công hoặc sự kiện.')
+  return data
+ },
  async submission(projectId:string,taskId:string,submissionId:string,signal?:AbortSignal,repair?:RepairEvidenceScope):Promise<FieldSubmission>{
   const session=scope()
-  const path=repair
-   ? '/projects/'+projectId+'/repair-packages/'+repair.packageId+'/items/'+repair.itemId+'/source-tasks/'+taskId
-   : '/projects/'+projectId+'/field-inspection-tasks/'+taskId
+  const path=sourceTaskPath(projectId,taskId,repair)
   const {data}=await apiClient.get<FieldSubmission>(path+'/submissions/'+submissionId,{signal})
   active(session,signal)
   if(data?.id!==submissionId||data.taskId!==taskId||data.measurements!=null&&!Array.isArray(data.measurements)||data.evidence!=null&&!Array.isArray(data.evidence)||data.evidenceReferences!=null&&!Array.isArray(data.evidenceReferences)||repair&&data.currentRepair&&data.currentRepair.itemId!==repair.itemId)throw new Error('Submission sai nhiệm vụ, hạng mục hoặc tham chiếu.')

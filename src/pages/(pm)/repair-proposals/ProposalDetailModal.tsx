@@ -1,4 +1,4 @@
-import { proposalModeLabel, proposalStateLabel, proposalStatusLabel } from './proposalLabels'
+import { proposalModeLabel, proposalResultLabel, proposalStateLabel, proposalStatusLabel } from './proposalLabels'
 import React,{useState,useEffect,useRef} from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import type { ProposalWorkPackage } from './types'
@@ -196,7 +196,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
               <textarea aria-label="Lý do phê duyệt hạng mục thông thường" placeholder={held?'Lý do đang được giữ trong journal':'Nhập căn cứ phê duyệt'} value={held?.body.reason||reason} disabled={busy||!!held} onChange={e=>setReason(e.target.value)} maxLength={2000} className="rg-field block w-full"/>
               <button type="button" disabled={busy||!!journalError||!itemId||(!held&&!reason.trim())||(!held&&items.find(i=>i.id===itemId)?.state!=='AwaitingApproval')} onClick={approve} className="rg-btn text-emerald-800">{busy?'Đang gửi…':held?'Đối chiếu quyết định đã gửi':'Phê duyệt hạng mục thông thường'}</button>
               {items.some(i=>i.mode==='Normal'&&i.state==='AwaitingApproval')&&<p data-testid="sup-reject-limit" className="rg-hint">Hiện hồ sơ đang chờ Giám sát phê duyệt. Chức năng yêu cầu sửa hoặc từ chối chưa khả dụng cho trạng thái này.</p>}
-              {items.filter(i=>i.mode==='Normal'&&i.state!=='AwaitingApproval').map((i,n)=>{const d=detailOf(i.id);return <div key={i.id} data-testid="approval-readonly" className="text-[11px] text-slate-600 border-t border-slate-100 pt-1">Hạng mục {items.indexOf(i)+1}: <strong className="text-slate-800">{proposalStateLabel(i.state)}</strong> · Kết quả: <strong className="text-slate-800">{(d?.item?.result||i.result)||'Chưa có'}</strong>{i.effectiveDecisionId?' · đã có quyết định hiệu lực':''} <span className="text-slate-400">(chỉ đọc)</span></div>})}
+              {items.filter(i=>i.mode==='Normal'&&i.state!=='AwaitingApproval').map(i=>{const d=detailOf(i.id);return <div key={i.id} data-testid="approval-readonly" className="text-[11px] text-slate-600 border-t border-slate-100 pt-1">Hạng mục {items.indexOf(i)+1}: <strong className="text-slate-800">{proposalStateLabel(i.state)}</strong> · Kết quả: <strong className="text-slate-800">{proposalResultLabel(d?.item?.result||i.result)}</strong>{i.effectiveDecisionId?' · đã có quyết định hiệu lực':''} <span className="text-slate-400">(chỉ đọc)</span></div>})}
             </div>
           )}
           <RepairItemActions projectId={selectedPackageForDetail.route_id} packageId={selectedPackageForDetail.id} items={items} isPM={isPM} isSupervisor={isSupervisor} onDone={()=>setReload(n=>n+1)} />

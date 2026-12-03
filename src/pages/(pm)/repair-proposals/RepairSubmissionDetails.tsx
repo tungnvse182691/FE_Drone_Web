@@ -1,132 +1,219 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { acceptanceService, type SubmissionLineage, type SubmissionVersion } from '../../../api/services/acceptanceService'
-import { fieldTaskReadService, fieldReadError, type FieldSubmission, type FieldTaskDetail } from '../../../api/services/fieldTaskReadService'
-import { taskAssigneeDisplayName, taskAssigneeService } from '../../../api/services/taskAssigneeService'
-import { FieldEvidenceList, FieldRepairProjection, fieldMeasurementName, fieldTime, gpsText } from '../field-tasks/FieldSubmissionBlock'
+import { fieldTaskReadService, fieldReadError, type FieldMeasurement } from '../../../api/services/fieldTaskReadService'
+import { taskAssigneeService } from '../../../api/services/taskAssigneeService'
 import type { RepairItem } from '../../../api/services/repairWorkflowService'
+import { useAuthStore } from '../../../store/authStore'
+import { FieldEvidenceList, FieldRepairProjection, fieldMeasurementName, fieldTime, gpsText } from '../field-tasks/FieldSubmissionBlock'
+import { proposalResultLabel, proposalStateLabel } from './proposalLabels'
 
-const decisionLabels: Record<string, string> = { ACCEPT: 'PM đã chấp nhận hồ sơ', SUPPLEMENT: 'PM yêu cầu bổ sung' }
-const shortId = (value?: string | null) => value ? value.slice(0, 8).toUpperCase() : 'Chưa có'
-const versionLabel = (version: SubmissionVersion) => `Bản nộp #${version.revision ?? '?'}${version.effective ? ' · hiện hành' : ''}`
-const measurementsOf = (submission: FieldSubmission | null, version: SubmissionVersion) => submission?.measurements?.length ? submission.measurements : version.measurements
+const reviewLabels: Record<string, string> = {
+  ACCEPT: 'PM đã chấp nhận hồ sơ',
+  SUPPLEMENT: 'PM yêu cầu bổ sung',
+  CONFIRM: 'Đã xác nhận kết quả đo',
+  NO_DEFECT: 'Không ghi nhận khiếm khuyết',
+}
+const roleLabels: Record<string, string> = {
+  PROJECTMANAGER: 'Chỉ huy trưởng',
+  SUPERVISOR: 'Giám sát',
+  CREW: 'Đội hiện trường',
+}
+const shortId = (id: string) => id.slice(0, 8).toUpperCase()
+const roleLabel = (role?: string | null) => roleLabels[role?.replace(/_/g, '').toUpperCase() ?? '']
+const versionLabel = (version: SubmissionVersion) =>
+  `Bản nộp ${version.revision ?? shortId(version.submissionId)} · ${version.effective ? 'hiện hành' : 'lịch sử'}`
+type SubmissionAttempt = SubmissionLineage['attempts'][number]
+
+function Account({ id, name }: { id: string; name?: string | null }) {
+  return name?.trim() ? <>{name}</> : <span title={id}>Tài khoản {shortId(id)}</span>
+}
+
+function Measurements({ values }: { values: FieldMeasurement[] }) {
+  if (!values.length) return <p className="text-slate-500">Bản nộp không có số đo.</p>
+  return <div className="overflow-x-auto">
+    <table className="w-full text-left">
+      <thead className="text-slate-500"><tr><th>Loại đo</th><th>Giá trị</th><th>Đơn vị</th><th>Dụng cụ / phương pháp</th><th>GPS / ghi chú</th></tr></thead>
+      <tbody>{values.map((value, index) => (
+        <tr key={value.sampleId || index} className="border-t border-slate-100 align-top">
+          <td className="py-1 pr-2">{fieldMeasurementName(undefined, value.type)}</td>
+          <td className="py-1 pr-2">{value.value ?? '—'}</td>
+          <td className="py-1 pr-2">{value.unit || '—'}</td>
+          <td className="py-1 pr-2">{[value.instrument, value.method].filter(Boolean).join(' · ') || '—'}</td>
+          <td className="py-1">
+            {gpsText(value)}
+            {value.notes && <p className="whitespace-pre-wrap text-slate-600">{value.notes}</p>}
+            {value.locationReason && <p className="text-slate-500">{value.locationReason}</p>}
+          </td>
+        </tr>
+      ))}</tbody>
+    </table>
+  </div>
+}
 
 export function RepairSubmissionDetails({ projectId, packageId, item }: { projectId: string; packageId: string; item: RepairItem }) {
-  const [lineage, setLineage] = useState<{ scope: string; value: SubmissionLineage } | null>(null)
-  const [lineageError, setLineageError] = useState('')
-  const [selectedSubmissionId, setSelectedSubmissionId] = useState('')
-  const [submission, setSubmission] = useState<{ scope: string; value: FieldSubmission | null } | null>(null)
-  const [submissionError, setSubmissionError] = useState('')
-  const [task, setTask] = useState<FieldTaskDetail | null>(null)
-  const [taskError, setTaskError] = useState('')
-  const [assignee, setAssignee] = useState('')
-  const [assigneeError, setAssigneeError] = useState('')
-  const scope = `${projectId}:${packageId}:${item.id}`
+  const epoch = useAuthStore(state => state.authEpoch)
+  const [selectedId, setSelectedId] = useState('')
+  const repair = { packageId, itemId: item.id }
+  const scope = [epoch, projectId, packageId, item.id, item.version] as const
+  const lineage = useQuery({
+    queryKey: ['repair-submission-lineage', ...scope],
+    queryFn: ({ signal }) => acceptanceService.getSubmissionLineage(projectId, packageId, item.id, signal, false),
+    retry: false,
+  })
+  const data = lineage.data
+  const version = data?.versions.find(entry => entry.submissionId === selectedId)
+    ?? data?.versions.find(entry => entry.effective)
+    ?? data?.versions.at(-1)
+  const taskId = version?.taskId ?? (version ? null : data?.currentBinding?.taskId)
+  const isLocalTask = !!taskId && data?.originProjectId === projectId
+  const task = useQuery({
+    queryKey: ['repair-submission-task', ...scope, taskId],
+    queryFn: ({ signal }) => fieldTaskReadService.detail(projectId, taskId!, signal),
+    enabled: isLocalTask,
+    staleTime: 60_000,
+    retry: false,
+  })
+  const localTaskIds = data?.originProjectId === projectId
+    ? [...new Set([
+      data.currentBinding?.taskId,
+      ...data.attempts.map(attempt => attempt.taskId),
+      ...data.versions.map(entry => entry.taskId),
+    ].filter((id): id is string => !!id))].sort()
+    : []
+  const assignees = useQuery({
+    queryKey: ['repair-submission-assignees', ...scope, localTaskIds],
+    queryFn: ({ signal }) => taskAssigneeService.list(projectId, localTaskIds, signal),
+    enabled: localTaskIds.length > 0,
+    staleTime: 60_000,
+    retry: false,
+  })
+  const submission = useQuery({
+    queryKey: ['repair-submission-detail', ...scope, taskId, version?.submissionId],
+    queryFn: ({ signal }) => fieldTaskReadService.submission(projectId, taskId!, version!.submissionId, signal, repair),
+    enabled: !!taskId && !!version,
+    staleTime: 60_000,
+    retry: false,
+  })
 
-  useEffect(() => {
-    const controller = new AbortController()
-    setLineage(null); setLineageError(''); setSelectedSubmissionId(''); setSubmission(null); setSubmissionError(''); setTask(null); setAssignee('')
-    acceptanceService.getSubmissionLineage(projectId, packageId, item.id, controller.signal, false)
-      .then(value => {
-        if (controller.signal.aborted) return
-        setLineage({ scope, value })
-        const current = value.versions.find(version => version.effective) || value.versions[value.versions.length - 1]
-        setSelectedSubmissionId(current?.submissionId || '')
-      })
-      .catch(error => { if (!controller.signal.aborted) setLineageError(fieldReadError(error)) })
-    return () => controller.abort()
-  }, [projectId, packageId, item.id, scope])
+  if (!data) return lineage.isError
+    ? <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs text-rose-800">Không đọc được hồ sơ kết quả sửa chữa · {fieldReadError(lineage.error)}</p>
+    : <p role="status" className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Đang đọc hồ sơ kết quả sửa chữa…</p>
 
-  const data = lineage?.scope === scope ? lineage.value : null
-  const selectedVersion = useMemo(() => data?.versions.find(version => version.submissionId === selectedSubmissionId) || null, [data, selectedSubmissionId])
+  const projection = submission.data?.currentRepair
+  const effectiveProjection = version?.effective && projection?.isEffectiveSubmission && projection.effectiveSubmissionId === version.submissionId
+    ? projection : null
+  const attemptId = effectiveProjection?.attemptId ?? version?.attemptId
+  const selectedAttempt = data.attempts.find(attempt => attempt.taskId === taskId && attempt.id === attemptId)
+  const currentBinding = data.currentBinding?.taskId === taskId ? data.currentBinding : null
+  const currentAssignment = data.assignments.find(row => row.taskId === taskId && row.id === currentBinding?.assignmentId)
+  const currentAssignee = assignees.data?.find(row =>
+    row.taskId === taskId && row.current && row.assignmentId === currentBinding?.assignmentId)
+  const currentAssigneeId = currentAssignment?.assignedToUserId ?? currentAssignee?.userId
+    ?? (currentBinding ? task.data?.assignedToUserId : null)
+  const review = version?.review
+  const parentId = submission.data?.parentId ?? version?.parentSubmissionId
+  const parent = data.versions.find(entry => entry.taskId === taskId && entry.submissionId === parentId)
 
-  useEffect(() => {
-    const controller = new AbortController()
-    setTask(null); setTaskError(''); setAssignee(''); setAssigneeError('')
-    if (!data?.taskId) return () => controller.abort()
-    fieldTaskReadService.detail(projectId, data.taskId, controller.signal).then(value => { if (!controller.signal.aborted) setTask(value) }).catch(error => { if (!controller.signal.aborted) setTaskError(fieldReadError(error)) })
-    taskAssigneeService.list(projectId, [data.taskId], controller.signal).then(rows => {
-      if (controller.signal.aborted) return
-      const current = rows.find(row => row.taskId === data.taskId && row.current)
-      setAssignee(taskAssigneeDisplayName(current?.displayName))
-    }).catch(error => { if (!controller.signal.aborted) setAssigneeError(fieldReadError(error)) })
-    return () => controller.abort()
-  }, [projectId, data?.taskId])
+  const renderAttemptPerson = (attempt: SubmissionAttempt) => {
+    const assigned = data.assignments.find(row => row.taskId === attempt.taskId && row.id === attempt.assignmentId)
+    const userId = attempt.crewId ?? assigned?.assignedToUserId
+    if (!userId) return null
+    const name = assignees.data?.find(row => row.taskId === attempt.taskId &&
+      row.assignmentId === attempt.assignmentId && row.userId === userId)?.displayName
+    const label = attempt.crewId
+      ? (attempt.performed === false ? 'Nhân sự của lượt' : 'Người thực hiện')
+      : 'Người được giao trong lượt'
+    return <>{label} · <Account id={userId} name={name} /></>
+  }
+  const selectedPerson = selectedAttempt ? renderAttemptPerson(selectedAttempt) : null
 
-  useEffect(() => {
-    const controller = new AbortController()
-    setSubmission(null); setSubmissionError('')
-    if (!selectedVersion || !data?.taskId) return () => controller.abort()
-    fieldTaskReadService.submission(projectId, data.taskId, selectedVersion.submissionId, controller.signal, { packageId, itemId: item.id })
-      .then(value => { if (!controller.signal.aborted) setSubmission({ scope: `${scope}:${selectedVersion.submissionId}`, value }) })
-      .catch(error => { if (!controller.signal.aborted) setSubmissionError(fieldReadError(error)) })
-    return () => controller.abort()
-  }, [projectId, packageId, item.id, scope, data?.taskId, selectedVersion?.submissionId])
+  return <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4" data-testid="repair-submission-details">
+    <header className="space-y-1 text-[11px] text-slate-600">
+      <h5 className="text-sm font-bold text-brand-dark">Hồ sơ kết quả sửa chữa</h5>
+      <p>Mã khiếm khuyết <strong className="break-all font-mono text-slate-800">{item.defectId}</strong> · Hạng mục <strong>{shortId(item.id)}</strong></p>
+      <p>Trạng thái hạng mục · <strong>{proposalStateLabel(item.state)}</strong></p>
+      {taskId && <p>Nhiệm vụ liên kết · <strong>{task.data?.taskCode || shortId(taskId)}</strong></p>}
+      {selectedPerson && <p>{selectedPerson}</p>}
+      {currentAssigneeId && !selectedPerson && <p>Người đang được giao nhiệm vụ · <Account id={currentAssigneeId}
+        name={currentAssignee?.userId === currentAssigneeId ? currentAssignee.displayName : undefined} /></p>}
+      {task.isError && <p role="alert" className="text-rose-700">Không đọc được thông tin nhiệm vụ · {fieldReadError(task.error)}</p>}
+      {assignees.isError && <p role="alert" className="text-rose-700">Không đọc được tên người được giao · {fieldReadError(assignees.error)}</p>}
+    </header>
 
-  const currentSubmission = submission?.scope === `${scope}:${selectedVersion?.submissionId}` ? submission.value : null
-  const measurements = selectedVersion ? measurementsOf(currentSubmission, selectedVersion) : []
-  if (lineageError) return <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800" role="alert">Không đọc được hồ sơ kết quả sửa chữa: {lineageError}</div>
-  if (!data) return <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500" role="status">Đang đọc hồ sơ kết quả sửa chữa…</div>
-  if (!data.versions.length) return <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">Chưa có bản nộp sửa chữa cho hạng mục này.</div>
-
-  return <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-4" data-testid="repair-submission-details">
-    <div className="flex flex-wrap items-start justify-between gap-2">
-      <div>
-        <h5 className="text-sm font-bold text-brand-dark">Hồ sơ kết quả sửa chữa</h5>
-        <p className="mt-1 text-[11px] text-slate-600">Mã khiếm khuyết: <strong className="font-mono text-slate-800">{item.defectId || 'Chưa có'}</strong> · Hạng mục: <strong className="font-mono text-slate-800">{shortId(item.id)}</strong></p>
-        <p className="text-[11px] text-slate-600">Nhiệm vụ liên kết: <strong className="font-mono text-slate-800">{task?.taskCode || data.taskId || 'Chưa có'}</strong> · Người thực hiện: <strong className="text-slate-800">{assignee || (assigneeError ? 'Không đọc được' : 'Đang đọc…')}</strong></p>
-        {assigneeError && <p role="alert" className="text-[11px] text-rose-700">Không đọc được người được giao: {assigneeError}</p>}
-        <p className="text-[11px] text-slate-600">Trạng thái hạng mục: <strong className="text-slate-800">{item.state}</strong> · Kết quả: <strong className="text-slate-800">{item.result || 'Chưa có'}</strong></p>
-      </div>
-      <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-700">{data.versions.length} bản nộp</span>
-    </div>
-
+    {lineage.isError && <p role="alert" className="text-rose-700">Không cập nhật được lịch sử · {fieldReadError(lineage.error)}</p>}
+    {data.notes.map(note => <p key={note} role="alert" className="text-[11px] text-rose-700">{note}</p>)}
     <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <div className="space-y-3">
-        <label className="block text-xs font-semibold text-slate-700">Bản nộp đang xem
-          <select value={selectedSubmissionId} onChange={event => setSelectedSubmissionId(event.target.value)} className="rg-field mt-1 w-full text-xs">
-            {data.versions.map(version => <option key={version.submissionId} value={version.submissionId}>{versionLabel(version)} · {version.submissionId.slice(0, 8)}</option>)}
-          </select>
-        </label>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] space-y-1">
-          <p>Nhận lúc: <strong>{fieldTime(selectedVersion?.receivedAt)}</strong></p>
-          <p>Phiên bản trước: <strong className="font-mono">{shortId(selectedVersion?.parentSubmissionId)}</strong></p>
-          {selectedVersion?.contentHash && <p className="break-all">Mã nội dung: <strong className="font-mono">{selectedVersion.contentHash}</strong></p>}
-          {selectedVersion?.review ? <div className="border-t border-slate-200 pt-1 mt-1">
-            <p className="font-semibold text-slate-800">{decisionLabels[selectedVersion.review.decision] || selectedVersion.review.decision}{selectedVersion.review.current ? ' · hiện hành' : ''}</p>
-            {selectedVersion.review.reason && <p className="whitespace-pre-wrap">Lý do: {selectedVersion.review.reason}</p>}
-            {selectedVersion.review.at && <p>Thời điểm: {fieldTime(selectedVersion.review.at)}</p>}
-            {selectedVersion.review.role && <p>Vai trò: {selectedVersion.review.role}</p>}
-            {selectedVersion.review.actorId && <p>Người thực hiện: <span className="font-mono">{selectedVersion.review.actorId}</span></p>}
-          </div> : <p className="text-slate-500">Bản nộp này chưa có đánh giá.</p>}
-        </div>
-        <div className="rounded-lg border border-slate-200 p-3 text-[11px] space-y-1">
+      <div className="min-w-0 space-y-3">
+        {version ? <>
+          <label className="block text-xs font-semibold text-slate-700">Bản nộp đang xem
+            <select value={version.submissionId} onChange={event => setSelectedId(event.target.value)} className="rg-field mt-1 w-full text-xs">
+              {data.versions.map(entry => <option key={entry.submissionId} value={entry.submissionId}>
+                {versionLabel(entry)}{entry.receivedAt ? ` · ${fieldTime(entry.receivedAt)}` : ''}
+              </option>)}
+            </select>
+          </label>
+          <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px]">
+            <p>Nhận lúc <strong>{fieldTime(submission.data?.serverReceivedAt ?? version.receivedAt)}</strong></p>
+            {parent && <p>Bản trước · {versionLabel(parent)}</p>}
+            {review ? <>
+              <p className="font-semibold text-slate-800">{reviewLabels[review.decision] ?? 'Đã có đánh giá'}{review.current ? ' · hiện hành' : ''}</p>
+              {review.reason && <p className="whitespace-pre-wrap">{review.reason}</p>}
+              {review.at && <p>{fieldTime(review.at)}</p>}
+              {(roleLabel(review.role) || review.actorId) && <p>
+                {roleLabel(review.role)}{review.actorId && <> <Account id={review.actorId} /></>}
+              </p>}
+            </> : effectiveProjection?.reviewDecision ? <p>{reviewLabels[effectiveProjection.reviewDecision] ?? 'Đã có đánh giá'}</p>
+              : !data.notes.length && <p className="text-slate-500">Bản nộp này chưa có đánh giá trong lịch sử.</p>}
+            {!review && effectiveProjection?.reviewReason && <p className="whitespace-pre-wrap">{effectiveProjection.reviewReason}</p>}
+          </div>
+        </> : !data.notes.length && <p className="text-slate-500">Chưa có bản nộp sửa chữa cho hạng mục này.</p>}
+
+        {data.attempts.length > 0 && <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-[11px]">
           <h6 className="font-semibold text-slate-800">Lượt thi công thực tế</h6>
-          {data.attempts.length ? data.attempts.map(attempt => <p key={attempt.id}>Lượt {attempt.number}: bắt đầu {fieldTime(attempt.startedAt)} · kết thúc {fieldTime(attempt.finishedAt)}{attempt.timeProvenance ? ` · ${attempt.timeProvenance}` : ''}</p>) : <p className="text-slate-500">Chưa có thông tin lượt thi công.</p>}
-        </div>
-        {data.notes.map(note => <p key={note} role="alert" className="text-[11px] text-rose-700">{note}</p>)}
+          {data.attempts.map(attempt => <div key={attempt.id} className="space-y-0.5">
+            <p className="font-semibold">Lượt {attempt.number}{attempt.id === selectedAttempt?.id && ' · Bản nộp đang xem'}</p>
+            <p>Bắt đầu {fieldTime(attempt.startedAt)} · Kết thúc {fieldTime(attempt.finishedAt)}</p>
+            <p>{renderAttemptPerson(attempt)}</p>
+            {attempt.unperformedReason && <p className="whitespace-pre-wrap">{attempt.unperformedReason}</p>}
+          </div>)}
+        </div>}
       </div>
 
       <div className="min-w-0 space-y-3">
-        {taskError && <p role="alert" className="text-xs text-rose-700">Không đọc được thông tin nhiệm vụ: {taskError}</p>}
-        {submissionError && <p role="alert" className="text-xs text-rose-700">Không đọc được bản nộp đang xem: {submissionError}</p>}
-        {!data.taskId && <p className="text-xs text-slate-600">Bản nộp chưa có nhiệm vụ liên kết để đọc ảnh và dữ liệu chi tiết.</p>}
-        {data.taskId && !currentSubmission && !submissionError && <p role="status" className="text-xs text-slate-500">Đang đọc ảnh và dữ liệu bản nộp…</p>}
-        {currentSubmission && <>
+        {version && !taskId && <p className="text-slate-600">Chưa xác định được nhiệm vụ của bản nộp đang xem.</p>}
+        {submission.data && <>
           <div className="rounded-lg border border-slate-200 p-3">
             <h6 className="mb-2 text-xs font-semibold text-slate-800">Ảnh minh chứng</h6>
-            <FieldEvidenceList projectId={projectId} taskId={currentSubmission.taskId} submission={currentSubmission} repair={{ packageId, itemId: item.id }} />
+            <FieldEvidenceList key={submission.data.id} projectId={projectId} taskId={submission.data.taskId} submission={submission.data} repair={repair} />
           </div>
-          <div className="rounded-lg border border-slate-200 p-3 text-[11px] space-y-2">
-            <h6 className="text-xs font-semibold text-slate-800">Kết quả và nội dung Crew</h6>
-            <FieldRepairProjection submission={currentSubmission} />
-            {currentSubmission.unrepairedReason && <p className="whitespace-pre-wrap"><span className="text-slate-500">Lý do chưa sửa: </span>{currentSubmission.unrepairedReason}</p>}
-            {!currentSubmission.unrepairedReason && <p className="text-slate-500">Không có lý do chưa sửa trong bản nộp.</p>}
-          </div>
+          {(submission.data.repaired != null || submission.data.unrepairedReason || effectiveProjection) &&
+            <div className="space-y-1 rounded-lg border border-slate-200 p-3 text-[11px]">
+              <h6 className="text-xs font-semibold text-slate-800">Kết quả đội hiện trường báo cáo</h6>
+              {submission.data.repaired != null && <p>{submission.data.repaired ? 'Đã sửa chữa' : 'Chưa sửa chữa'}</p>}
+              {submission.data.unrepairedReason && <p className="whitespace-pre-wrap">{submission.data.unrepairedReason}</p>}
+              {effectiveProjection && <FieldRepairProjection submission={submission.data} />}
+            </div>}
         </>}
-        <div className="rounded-lg border border-slate-200 p-3 text-[11px]">
+        {version && taskId && <div className="rounded-lg border border-slate-200 p-3 text-[11px]">
           <h6 className="mb-2 text-xs font-semibold text-slate-800">Số đo đã nộp</h6>
-          {!measurements.length ? <p className="text-slate-500">Bản nộp không có số đo.</p> : <div className="overflow-x-auto"><table className="w-full text-left"><thead><tr className="text-slate-500"><th className="pr-2">Loại đo</th><th className="pr-2">Giá trị</th><th className="pr-2">Đơn vị</th><th className="pr-2">Dụng cụ / phương pháp</th><th>GPS / ghi chú</th></tr></thead><tbody>{measurements.map((measurement, index) => <tr key={measurement.sampleId || index} className="border-t border-slate-100 align-top"><td className="py-1 pr-2">{fieldMeasurementName(undefined, measurement.type)}</td><td className="py-1 pr-2">{measurement.value ?? '—'}</td><td className="py-1 pr-2">{measurement.unit || '—'}</td><td className="py-1 pr-2">{[measurement.instrument, measurement.method].filter(Boolean).join(' · ') || '—'}</td><td className="py-1">{gpsText(measurement)}{measurement.notes && <p className="whitespace-pre-wrap text-slate-600">{measurement.notes}</p>}{measurement.locationReason && <p className="text-slate-500">{measurement.locationReason}</p>}</td></tr>)}</tbody></table></div>}
-        </div>
+          {submission.isError ? <p role="alert" className="text-rose-700">Không đọc được dữ liệu bản nộp · {fieldReadError(submission.error)}</p>
+            : submission.data ? <Measurements values={submission.data.measurements ?? []} />
+              : <p role="status" className="text-slate-500">Đang tải số đo và ảnh của bản nộp…</p>}
+        </div>}
+        {data.decisions.length > 0 && <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-[11px]">
+          <h6 className="text-xs font-semibold text-slate-800">Lịch sử quyết định của hạng mục</h6>
+          {data.decisions.map(decision => <div key={decision.id} className="space-y-0.5 border-t border-slate-100 pt-1.5">
+            <p className="font-semibold">{proposalResultLabel(decision.result)}
+              {decision.id === effectiveProjection?.finalDecisionId && ' · Nghiệm thu bản nộp đang xem'}
+            </p>
+            {decision.reason && <p className="whitespace-pre-wrap">{decision.reason}</p>}
+            {decision.at && <p>{fieldTime(decision.at)}</p>}
+            {(roleLabel(decision.role) || decision.actorId) && <p>
+              {roleLabel(decision.role)}{decision.actorId && <> <Account id={decision.actorId} /></>}
+            </p>}
+          </div>)}
+        </div>}
       </div>
     </div>
   </section>
