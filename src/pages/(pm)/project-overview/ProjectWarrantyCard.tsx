@@ -3,10 +3,10 @@ import {isAxiosError} from 'axios'
 import {useQuery} from '@tanstack/react-query'
 import {useAuthStore} from '../../../store/authStore'
 import {listHandoverDocuments,readHandoverFile,readHandoverContent,type HandoverDocumentRow} from '../../../api/services/handoverUploadService'
-import {projectWarrantyService,warrantyReceiptUnavailable,warrantySourceUnavailable,type WarrantyInput,type WarrantySources} from '../../../api/services/projectWarrantyService'
+import {projectWarrantyService,warrantyHandovers,type WarrantyInput,type WarrantySources} from '../../../api/services/projectWarrantyService'
 import {exportError} from '../../../api/services/projectExportService'
 import {CoverageDocumentUpload} from '../fast-track/CoverageDocumentUpload'
-const empty={scope:'PROJECT' as WarrantyInput['scope'],roadSectionId:'',handoverDocumentId:'',sourceDocumentId:'',handoverDate:'',warrantyStartDate:'',warrantyEndDate:'',terms:''}
+const empty={scope:'PROJECT' as WarrantyInput['scope'],roadSectionId:'',handoverDocumentId:'',warrantyStartDate:'',warrantyEndDate:'',terms:''}
 
 type HandoverRow = Pick<HandoverDocumentRow, 'id' | 'documentNo' | 'handoverDate' | 'fileId'>
 type HandoverFile = Awaited<ReturnType<typeof readHandoverFile>>
@@ -120,13 +120,14 @@ function HandoverPdf({ fileId, documentNo, documentId, onRetry }: { fileId: stri
   </>
 }
 
-function OriginalHandover({ projectId, reload, supervisor, coverage, coverageError, onRetry }: {
+function OriginalHandover({ projectId, reload, supervisor, coverage, coverageError, onRetry, warrantyHandover }: {
   projectId: string
   reload: number
   supervisor: boolean
   coverage: WarrantySources['coverage'] | undefined
   coverageError: string
   onRetry: () => void
+  warrantyHandover?: ReturnType<typeof warrantyHandovers>[number]
 }) {
   const [inventory, setInventory] = useState<HandoverDocumentRow[] | null>(null)
   const [selectedId, setSelectedId] = useState('')
@@ -150,7 +151,10 @@ function OriginalHandover({ projectId, reload, supervisor, coverage, coverageErr
     .filter(row => row.kind === 'HANDOVER')
     .map(row => ({ id: row.id, handoverDate: row.from, fileId: row.fileId ?? null })) ?? null
   const listError = supervisor ? inventoryError : coverageError
-  const selected = rows?.find(row => row.id === selectedId) ?? rows?.[0]
+  const selected = warrantyHandover
+    ? rows?.find(row => row.id === warrantyHandover.id && row.fileId === warrantyHandover.fileId) ??
+      { id: warrantyHandover.id, fileId: warrantyHandover.fileId, handoverDate: warrantyHandover.date }
+    : rows?.find(row => row.id === selectedId) ?? rows?.[0]
   const label = (row: HandoverRow) => `${row.documentNo || row.id} · ${row.handoverDate || 'Chưa có ngày bàn giao'}`
 
   return <div aria-label="Biên bản bàn giao gốc" className="space-y-2 text-xs">
@@ -161,6 +165,7 @@ function OriginalHandover({ projectId, reload, supervisor, coverage, coverageErr
     </div>
       : rows === null ? <p role="status">Đang đọc hồ sơ bàn giao…</p>
       : !rows.length ? <p>{supervisor ? 'Chưa có hồ sơ bàn giao' : 'Chưa có nguồn bàn giao đủ điều kiện'}</p>
+      : warrantyHandover && selected ? <p className="break-words">{label(selected)}</p>
       : rows.length === 1 ? <p className="break-words">{label(rows[0])}</p>
       : <select aria-label="Chọn hồ sơ bàn giao" className="rg-field w-full" value={selected?.id}
         onChange={event => setSelectedId(event.target.value)}>
@@ -175,6 +180,7 @@ function OriginalHandover({ projectId, reload, supervisor, coverage, coverageErr
 export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string;onOpenCoverage:()=>void}){
   const auth=useAuthStore(),scope=`${auth.authEpoch}:${auth.user?.id}:${auth.user?.role}:${projectId}`,latest=useRef(scope);latest.current=scope
   const [reload,setReload]=useState(0),[error,setError]=useState(''),[loading,setLoading]=useState(false),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[form,setForm]=useState(empty)
+  const [reviewedSource, setReviewedSource] = useState('')
   const [work, setWork] = useState<Pick<WarrantySources, 'warranties' | 'roads'> | null>(null)
   const [coverage, setCoverage] = useState<WarrantySources['coverage']>()
   const [workError, setWorkError] = useState('')
@@ -184,7 +190,7 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
   const retrySources = () => setReload(n => n + 1)
   let held:ReturnType<typeof projectWarrantyService.pending>=null,journalError=''
   try{held=projectWarrantyService.pending(projectId)}catch(e){journalError=exportError(e)}
-  useEffect(()=>{setOpen(false);setForm(empty);setNotice('');setError('');setBusy(false);let pending:typeof held=null;try{pending=projectWarrantyService.pending(projectId)}catch(e){setError(exportError(e))}if(pending){const b=pending.body;setForm({scope:b.scope,roadSectionId:b.roadSectionId||'',handoverDocumentId:b.handoverDocumentId||'NONE',sourceDocumentId:b.sourceDocumentId,handoverDate:b.handoverDate,warrantyStartDate:b.warrantyStartDate,warrantyEndDate:b.warrantyEndDate,terms:b.terms||''});setOpen(true)}},[scope])
+  useEffect(()=>{setOpen(false);setForm(empty);setReviewedSource('');setNotice('');setError('');setBusy(false);try{if(projectWarrantyService.pending(projectId))setOpen(true)}catch(e){setError(exportError(e))}},[scope])
   useLayoutEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
@@ -212,7 +218,13 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
     })
     return () => controller.abort()
   }, [scope, projectId, reload])
-  const maintenanceCount=coverage?.sources.filter(r=>r.kind==='MAINTENANCE_BASIS').length ?? 0,handovers=[...new Set([...(work?.warranties.map(w=>w.handoverDocumentId)||[]),...(coverage?.sources.filter(r=>r.kind==='HANDOVER').map(r=>r.id)||[])].filter(Boolean))]
+  const maintenanceCount=coverage?.sources.filter(r=>r.kind==='MAINTENANCE_BASIS').length ?? 0
+  const handovers = warrantyHandovers(coverage)
+  const selectedHandover = handovers.find(row => row.id === form.handoverDocumentId)
+  const sourceKey = selectedHandover ? `${selectedHandover.id}:${selectedHandover.fileId}:${selectedHandover.date}` : ''
+  const sourceReviewed = !!sourceKey && reviewedSource === sourceKey
+  const display = held?.body ?? form
+  const handoverDate = held ? held.body.handoverDate : selectedHandover?.date ?? ''
   const sourceFileId = held?.body.sourceDocumentId
   const sourceFile = useQuery({
     queryKey: ['file-metadata', auth.authEpoch, sourceFileId],
@@ -221,15 +233,51 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
     staleTime: 30_000,
     retry: false,
   })
-  const change=(field:keyof typeof empty,value:string)=>{setError('');setForm(old=>({...old,[field]:value,...(field==='scope'?{roadSectionId:''}:{})}))}
-  const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy || !held?.receipt)return;const start=scope;setBusy(true);setError('');try{await projectWarrantyService.reconcile(projectId);if(latest.current!==start)return;setNotice('Đã xác nhận hồ sơ bảo hành hiệu lực theo đúng tệp và ngày.');setOpen(false);setReload(n=>n+1)}catch(e){if(latest.current===start)setError(exportError(e))}finally{if(latest.current===start)setBusy(false)}}
+  const change = (field: keyof typeof empty, value: string) => {
+    setError('')
+    setReviewedSource('')
+    setForm(old => ({ ...old, [field]: value, ...(field === 'scope' ? { roadSectionId: '' } : {}) }))
+  }
+  const startBeforeHandover = !!(handoverDate && display.warrantyStartDate && display.warrantyStartDate < handoverDate)
+  const endBeforeStart = !!(display.warrantyStartDate && display.warrantyEndDate && display.warrantyEndDate < display.warrantyStartDate)
+  const ready = !!held || !!(sourceReviewed && work && !loading &&
+    form.warrantyStartDate && form.warrantyEndDate && !startBeforeHandover && !endBeforeStart &&
+    (form.scope === 'PROJECT' || work.roads.some(road => road.roadSectionId === form.roadSectionId)))
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!supervisor || busy || !ready || journalError) return
+    const input = !held && selectedHandover ? {
+      scope: form.scope, roadSectionId: form.scope === 'PROJECT' ? null : form.roadSectionId,
+      handoverDocumentId: selectedHandover.id, sourceDocumentId: selectedHandover.fileId, handoverDate,
+      warrantyStartDate: form.warrantyStartDate, warrantyEndDate: form.warrantyEndDate, terms: form.terms.trim() || null,
+    } : undefined
+    if (!held && !input) return
+    const start = scope
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await projectWarrantyService.submit(projectId, input)
+      if (latest.current !== start) return
+      setNotice('Đã đọc lại hồ sơ bảo hành hiệu lực theo đúng tệp và ngày.')
+      setOpen(false)
+      setForm(empty)
+      setReviewedSource('')
+      setReload(n => n + 1)
+    } catch (error) {
+      if (latest.current === start) setError(exportError(error))
+    } finally {
+      if (latest.current === start) setBusy(false)
+    }
+  }
   const control='mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs'
   return <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 font-body"><h2 className="font-bold text-base text-slate-900">Tài liệu, bàn giao &amp; bảo hành</h2>
     {loading && <p role="status" className="text-xs text-slate-600">Đang đọc hồ sơ nguồn…</p>}
     {coverage && <p className="text-xs text-slate-600">{`Có ${maintenanceCount} tệp căn cứ bảo trì, ${coverage.sources.filter(r=>r.kind==='HANDOVER').length} hồ sơ bàn giao đủ nguồn, ${coverage.sources.filter(r=>r.kind==='WARRANTY').length} nguồn bảo hành hiệu lực.`}</p>}
     {work?.warranties.map((w,i)=><p key={w.warrantyId} className="text-xs text-slate-600">Hồ sơ bảo hành {i+1} · {w.scope==='ROAD_SECTION'?'Theo tuyến':'Theo hồ sơ'} · {w.status||'Chưa có trạng thái'} · Bàn giao {w.handoverDate||'Chưa có ngày'} · {w.warrantyStartDate||'Chưa quy định'} đến {w.warrantyEndDate||'Chưa quy định'}</p>)}
     {(supervisor || auth.user?.role === 'PROJECT_MANAGER') && <OriginalHandover key={scope} projectId={projectId}
-      reload={reload} supervisor={supervisor} coverage={coverage} coverageError={coverageError} onRetry={retrySources} />}
+      reload={reload} supervisor={supervisor} coverage={coverage} coverageError={coverageError} onRetry={retrySources}
+      warrantyHandover={open && supervisor && !held ? selectedHandover : undefined} />}
     {supervisor && <CoverageDocumentUpload key={scope} projectId={projectId} onUploaded={({ coverage }) => {
       if (latest.current !== scope) return
       coverageGeneration.current++
@@ -241,16 +289,36 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
     {supervisor && coverageError && <p role="alert" className="text-xs text-rose-700 break-words">Không đọc được hồ sơ độ phủ. {coverageError}</p>}
     {(workError || (supervisor && coverageError)) && <button type="button" className="rg-btn" onClick={retrySources}>Thử lại nguồn hồ sơ</button>}
     {notice && <p role="status" className="text-xs text-emerald-800">{notice}</p>}{(error||journalError) && <p role="alert" className="text-xs text-rose-700">{error||journalError}</p>}
-    {open && supervisor && !held && !journalError && <p role="status" className="text-xs text-slate-600">{warrantySourceUnavailable}</p>}
-    {open && supervisor && held && <form onSubmit={submit} className="space-y-3 border-t pt-3 text-xs"><fieldset disabled className="space-y-3">
-      <label className="block">Phạm vi bảo hành<select aria-label="Phạm vi bảo hành" value={form.scope} onChange={e=>change('scope',e.target.value)} className={control}><option value="PROJECT">Dự án</option><option value="ROAD_SECTION">Một tuyến</option></select></label>
-      {form.scope==='ROAD_SECTION' && <label className="block">Tuyến bảo hành<select aria-label="Tuyến bảo hành" required value={form.roadSectionId} onChange={e=>change('roadSectionId',e.target.value)} className={control}><option value="">Chọn tuyến từ hồ sơ</option>{work?.roads.map(r=><option key={r.roadSectionId} value={r.roadSectionId}>{r.code}{r.name?` — ${r.name}`:''}</option>)}</select></label>}
-      <label className="block">Hồ sơ bàn giao<select aria-label="Bàn giao của bảo hành" required value={form.handoverDocumentId} onChange={e=>change('handoverDocumentId',e.target.value)} className={control}><option value="">Chọn tham chiếu hồ sơ</option><option value="NONE">Chưa gắn hồ sơ bàn giao — chưa đủ độ phủ</option>{handovers.map((id,i)=><option key={id} value={id!}>Bàn giao đã đọc {i+1}</option>)}</select></label>
+    {open && supervisor && !held && coverage && handovers.length === 0 &&
+      <p role="status" className="text-xs text-slate-600">Chưa có hồ sơ bàn giao được chấp nhận với tệp đủ điều kiện.</p>}
+    {open && supervisor && !journalError && (held || handovers.length > 0) && <form onSubmit={submit} className="space-y-3 border-t pt-3 text-xs">
+      <fieldset disabled={busy || !!held} className="space-y-3">
+      <label className="block">Phạm vi bảo hành<select aria-label="Phạm vi bảo hành" value={display.scope} onChange={e=>change('scope',e.target.value)} className={control}><option value="PROJECT">Dự án</option><option value="ROAD_SECTION">Một tuyến</option></select></label>
+      {display.scope==='ROAD_SECTION' && <label className="block">Tuyến bảo hành<select aria-label="Tuyến bảo hành" required value={display.roadSectionId ?? ''} onChange={e=>change('roadSectionId',e.target.value)} className={control}><option value="">Chọn tuyến từ hồ sơ</option>{work?.roads.map(r=><option key={r.roadSectionId} value={r.roadSectionId}>{r.code}{r.name?` — ${r.name}`:''}</option>)}</select></label>}
+      <label className="block">Hồ sơ bàn giao<select aria-label="Bàn giao của bảo hành" required value={display.handoverDocumentId ?? ''} onChange={e=>change('handoverDocumentId',e.target.value)} className={control}>
+        <option value="">{held ? 'Yêu cầu không gắn hồ sơ bàn giao' : 'Chọn hồ sơ bàn giao'}</option>
+        {held?.body.handoverDocumentId && !handovers.some(row => row.id === held.body.handoverDocumentId) &&
+          <option value={held.body.handoverDocumentId}>Hồ sơ bàn giao của yêu cầu đã lưu</option>}
+        {handovers.map((row,i)=><option key={row.id} value={row.id}>Bàn giao {i+1} · {row.date}</option>)}
+      </select></label>
       {sourceFileId && <p className="break-all">Tệp nguồn của yêu cầu{sourceFile.data?.originalName && ` · ${sourceFile.data.originalName}`}</p>}
       {sourceFile.error && <p role="alert" className="text-rose-700">{exportError(sourceFile.error)}</p>}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">{(['handoverDate','warrantyStartDate','warrantyEndDate'] as const).map((field,i)=><label key={field}>{['Ngày bàn giao','Bắt đầu bảo hành','Kết thúc bảo hành'][i]}<input aria-label={['Ngày bàn giao bảo hành','Ngày bắt đầu bảo hành','Ngày kết thúc bảo hành'][i]} required type="date" value={form[field]} onChange={e=>change(field,e.target.value)} className={control}/></label>)}</div>
-      {form.warrantyStartDate&&form.handoverDate&&form.warrantyStartDate<form.handoverDate && <p role="alert" className="text-rose-700">Bắt đầu bảo hành không được trước bàn giao.</p>}{form.warrantyEndDate&&form.warrantyStartDate&&form.warrantyEndDate<form.warrantyStartDate && <p role="alert" className="text-rose-700">Kết thúc không được trước bắt đầu bảo hành.</p>}
-      <label className="block">Điều khoản (tùy chọn)<textarea aria-label="Điều khoản bảo hành" value={form.terms} maxLength={2000} onChange={e=>change('terms',e.target.value)} className={control}/></label>
-    </fieldset>{held.receipt ? <button disabled={busy||!!journalError} className="rg-btn font-semibold text-[#8C6D1F] disabled:opacity-40">{busy?'Đang đối chiếu…':'Đối chiếu bảo hành đã gửi'}</button> : <p role="status">{warrantyReceiptUnavailable}</p>}</form>}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <label>Ngày bàn giao<input aria-label="Ngày bàn giao bảo hành" type="date" readOnly value={handoverDate} className={control} /></label>
+        {(['warrantyStartDate','warrantyEndDate'] as const).map((field,i)=><label key={field}>{['Bắt đầu bảo hành','Kết thúc bảo hành'][i]}<input aria-label={['Ngày bắt đầu bảo hành','Ngày kết thúc bảo hành'][i]} required type="date" value={display[field]} onChange={e=>change(field,e.target.value)} className={control}/></label>)}
+      </div>
+      {startBeforeHandover && <p role="alert" className="text-rose-700">Bắt đầu bảo hành không được trước bàn giao.</p>}
+      {endBeforeStart && <p role="alert" className="text-rose-700">Kết thúc không được trước bắt đầu bảo hành.</p>}
+      <label className="block">Điều khoản (tùy chọn)<textarea aria-label="Điều khoản bảo hành" value={display.terms ?? ''} maxLength={2000} onChange={e=>change('terms',e.target.value)} className={control}/></label>
+      {!held && <label className="flex items-start gap-2">
+        <input type="checkbox" checked={sourceReviewed} disabled={!sourceKey}
+          onChange={event => setReviewedSource(event.target.checked ? sourceKey : '')} />
+        Hồ sơ bàn giao đã được đối chiếu và có điều khoản bảo hành phù hợp với phạm vi, thời hạn đã nhập.
+      </label>}
+    </fieldset>
+      <button type="submit" disabled={busy || !ready} className="rg-btn font-semibold text-[#8C6D1F] disabled:opacity-40">
+        {busy ? 'Đang xử lý…' : !held ? 'Lập bảo hành hiệu lực' : held.receipt !== undefined ? 'Đối chiếu bảo hành đã gửi' : 'Tiếp tục yêu cầu đang chờ'}
+      </button>
+    </form>}
   </section>
 }
