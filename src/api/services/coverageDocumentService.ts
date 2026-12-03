@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios'
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { readUploadPartUrl } from './uploadPartUrl'
 import { fastTrackStorage } from './fastTrackJournal'
 import { useAuthStore } from '../../store/authStore'
@@ -37,7 +38,7 @@ export const coverageDocumentService={
         })
         active()
         if (r.data?.id !== held!.receipt!.id || r.data.fileId !== held!.receipt!.fileId ||
-            !r.data.version || r.headers.etag !== `"${r.data.version}"`) throw new Error('Không xác minh được phiên tải tài liệu.')
+            !verifiedVersionEtag(r.headers.etag, r.data.version)) throw new Error('Không xác minh được phiên tải tài liệu.')
         if (r.data.status === 'FAILED') {
           localStorage.removeItem(key)
           throw new Error(`Tệp tài liệu chưa được xác minh (${r.data.status}).`)
@@ -96,16 +97,17 @@ export const coverageDocumentService={
       if(session.status!=='VERIFIED')throw new Error(`Phiên tải đang ${session.status}; chưa công bố thành nguồn. Chọn lại cùng tệp để GET đối chiếu.`)
       const {data,headers}=await apiClient.get(`/files/${session.fileId}`);active()
       if(data.id!==session.fileId || data.status!=='VERIFIED' || data.checksumSha256!==sha || data.sizeBytes!==file.size ||
-        headers.etag!==`"${data.version}"`)throw new Error('Không xác minh được thông tin tệp đã tải.')
+        !verifiedVersionEtag(headers.etag, data.version))throw new Error('Không xác minh được thông tin tệp đã tải.')
       const coverage = await apiClient.get<RoadCoverageReadFact>(`/projects/${project}/road-coverage`)
       active()
-      if (coverage.data?.projectId !== project || coverage.headers.etag !== `"${coverage.data.version}"` ||
+      const etag = verifiedVersionEtag(coverage.headers.etag, coverage.data?.version)
+      if (coverage.data?.projectId !== project || !etag ||
           !coverage.data.sources?.some(source => source.kind === 'MAINTENANCE_BASIS' && source.id === data.id &&
             source.fileId === data.id && source.provenance === 'SOURCE_NOT_EXTERNALLY_VERIFIED' && source.version)) {
         throw new Error('Chưa đọc được tài liệu vừa tải trong nguồn căn cứ bảo trì.')
       }
       localStorage.removeItem(key)
-      return { id: session.fileId, coverage: coverage.data, etag: coverage.headers.etag as string }
+      return { id: session.fileId, coverage: coverage.data, etag }
     }finally{running.delete(key)}
   }
 }

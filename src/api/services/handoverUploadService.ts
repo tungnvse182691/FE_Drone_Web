@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { readUploadPartUrl } from './uploadPartUrl'
 import { useAuthStore } from '../../store/authStore'
 
@@ -66,9 +67,9 @@ export const handoverUploadService = {
           fetchOptions: { cache: 'no-store' },
         })
         active()
-        if (r.data?.id !== created.id || r.data.fileId !== created.fileId || !r.data.version ||
-            r.headers.etag !== '"' + r.data.version + '"') throw new Error('Chưa xác minh được phiên tải biên bản.')
-        return r
+        const etag = verifiedVersionEtag(r.headers.etag, r.data?.version)
+        if (r.data?.id !== created.id || r.data.fileId !== created.fileId || !etag) throw new Error('Chưa xác minh được phiên tải biên bản.')
+        return { data: r.data, etag }
       }
       const unsuccessful = (status: string) => ['FAILED', 'REJECTED', 'EXPIRED', 'CANCELLED'].includes(status)
       let session = (await read()).data
@@ -118,7 +119,7 @@ export const handoverUploadService = {
         const r = await read()
         if (r.data.status === 'VERIFIED') {
           sessionStorage.removeItem(storageKey)
-          return { fileId: created.fileId, etag: r.headers.etag as string, sha256: sha, sizeBytes: file.size, fileName: file.name }
+          return { fileId: created.fileId, etag: r.etag, sha256: sha, sizeBytes: file.size, fileName: file.name }
         }
         if (unsuccessful(r.data.status)) throw new Error('Tệp biên bản chưa qua xác minh.')
         await sleep(1500)
@@ -167,8 +168,8 @@ export async function attachHandoverDocument(projectId: string, file: File, inpu
   const staged = await handoverUploadService.stage(file, onStep, { projectId })
   onStep?.('Đang gắn biên bản vào hồ sơ bàn giao…')
   const cov = await apiClient.get(`/projects/${projectId}/road-coverage`)
-  const etag = (cov.headers.etag as string | undefined) || (cov.data?.version ? `"${cov.data.version}"` : '')
-  if (!etag) throw new Error('BE không trả ETag của hồ sơ độ phủ.')
+  const etag = verifiedVersionEtag(cov.headers.etag, cov.data?.version)
+  if (!etag || cov.data?.projectId !== projectId) throw new Error('Nguồn độ phủ sai dự án hoặc ETag không khớp.')
   const body: Record<string, string> = { fileId: staged.fileId }
   if (existingDocumentId) body.handoverDocumentId = existingDocumentId
   else { body.documentNo = input.documentNo!.trim(); body.handoverDate = input.handoverDate! }

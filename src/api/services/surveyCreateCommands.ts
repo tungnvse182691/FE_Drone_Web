@@ -2,6 +2,7 @@ import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { surveyPlanningService, type SurveyScope } from './surveyPlanningService'
+import { readAssignedSurveyPlanId } from './surveyActions'
 export interface SurveyCreateInput {scope: SurveyScope[]; plannedAt: string; surveyType: 'BASELINE'|'PERIODIC'|'AD_HOC'; operatorId: string; dueAt?: string; warrantyId?: string; recurrence?: {frequency: 'WEEKLY'|'MONTHLY'; untilWarrantyEnd: true}}
 interface Command {actor: string; projectId: string; input: SurveyCreateInput; planKey: string; taskKey: string; planId?: string; taskId?: string; occurrenceId?: string; planAttempted?:boolean; taskAttempted?:boolean; taskRejected?:boolean; planReceived?:boolean; taskReceived?:boolean; phase:'PLAN'|'TASK'|'READBACK'|'DONE'; lastError?: {status?: number; code?: string; correlationId?: string}}
 // A fresh POST can be released only for a documented domain rejection of that step.
@@ -107,7 +108,11 @@ export const surveyCreateCommands = {
       const task=await detail(c.taskId!,'TASK'),freshPlan=await detail(c.planId!,'PLAN')
       if(c.occurrenceId) {
         const actual=freshPlan.occurrences?.find(row=>row.id===c!.occurrenceId)
-        if(!actual?.surveyPlanId||actual.status.replace(/_/g,'').toUpperCase()!=='INPROGRESS')throw new Error('GET chưa xác nhận lượt khảo sát đã kích hoạt.')
+        if (!actual?.surveyPlanId || actual.status.replace(/_/g, '').toUpperCase() !== 'INPROGRESS' ||
+          await readAssignedSurveyPlanId(projectId, task) !== actual.surveyPlanId) {
+          throw new Error('GET chưa xác nhận lượt khảo sát đã kích hoạt với đúng nhiệm vụ.')
+        }
+        active()
       }else if(freshPlan.status!=='IN_PROGRESS')throw new Error('GET kế hoạch chưa IN_PROGRESS sau giao nhiệm vụ.')
       c.phase='DONE';save();return {plan:freshPlan,task}
     }catch(e:any){

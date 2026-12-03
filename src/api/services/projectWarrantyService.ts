@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import type { RoadCoverageReadFact } from './fastTrackService'
 export interface WarrantyInput {scope:'PROJECT'|'ROAD_SECTION';roadSectionId:string|null;handoverDocumentId:string|null;sourceDocumentId:string;handoverDate:string;warrantyStartDate:string;warrantyEndDate:string;terms:string|null}
@@ -22,7 +23,7 @@ export const projectWarrantyService={
   },
   async readCoverage(p: string, signal?: AbortSignal): Promise<RoadCoverageReadFact> {
     const { data, headers } = await apiClient.get<RoadCoverageReadFact>(`/projects/${p}/road-coverage`, { signal })
-    if (data?.projectId !== p || !Array.isArray(data.sources) || headers.etag !== `"${data.version}"`) {
+    if (data?.projectId !== p || !Array.isArray(data.sources) || !verifiedVersionEtag(headers.etag, data.version)) {
       throw new Error('Nguồn độ phủ sai dự án, cấu trúc hoặc ETag.')
     }
     return data

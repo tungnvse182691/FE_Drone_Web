@@ -77,8 +77,7 @@ const NotificationInbox: React.FC = () => {
       title: notificationTitle(identity),
       message: n.message ?? 'Chưa có nội dung thông báo.',
       sender: identity?.senderKind === 'SYSTEM' && identity.eventCode ? 'Hệ thống' : '',
-      code: detail?.scope && (n.metadata?.taskId !== detail.scope.taskId || n.metadata?.taskProjectId !== detail.scope.taskProjectId)
-        ? detail.code : n.metadata?.taskCode?.trim() ? n.metadata.taskCode : detail?.code,
+      code: detail?.scope ? detail.code : n.metadata?.taskCode?.trim() ? n.metadata.taskCode : undefined,
       projectName: projectName?.trim() ? projectName : detail?.projectName,
       priority: n.priority === 'HIGH' || n.priority === 'NORMAL' ? n.priority : 'UNKNOWN',
       read: n.read,
@@ -126,16 +125,20 @@ const NotificationInbox: React.FC = () => {
     setDetailLoading(item.id)
     const current = () => !controller.signal.aborted && currentSession()
     try {
-      const scope = await notificationService.scope(item.id, controller.signal)
+      const signal = controller.signal
+      const [notification, scope] = await Promise.all([
+        notificationService.detail(item.id, signal),
+        notificationService.scope(item.id, signal),
+      ])
       if (!current()) return
-      const metadata = items.find(row => row.id === item.id)?.metadata
-      const hasTaskCode = !!metadata?.taskCode?.trim() && metadata.taskId === scope.taskId && metadata.taskProjectId === scope.taskProjectId
+      const metadata = notification.metadata
+      const taskCode = metadata?.taskId && metadata.taskId === scope.taskId && metadata.taskProjectId === scope.taskProjectId
+        && metadata.taskCode?.trim() ? metadata.taskCode : undefined
       const hasAssessment = scope.sourceKind === 'SurveyTask' && scope.eventCode === 'survey.dataset.assessed.v1' &&
         !!scope.datasetId && !!scope.assessmentId
-      const signal = controller.signal
       const actionUrl = notificationLink(scope, basePath)
       const detail: typeof details[string] = {
-        scope, actionUrl,
+        scope, actionUrl, code: taskCode,
         actionLabel: actionUrl && scope.sourceKind === 'SurveyTask'
           ? hasAssessment && role === RoleCode.PROJECT_MANAGER ? 'Mở đánh giá bộ dữ liệu' : scope.datasetId ? 'Mở bộ dữ liệu khảo sát' : 'Mở nhiệm vụ khảo sát'
           : actionUrl && ['FieldTask', 'FieldInspectionTask', 'RepairWork'].includes(scope.sourceKind || '')
@@ -147,7 +150,7 @@ const NotificationInbox: React.FC = () => {
           queryKey: ['notification-projects', sessionScope], staleTime: 30_000, retry: false,
           queryFn: ({ signal: querySignal }) => reportingMenuService.projects(querySignal, { requireName: false }),
         }) : undefined,
-        !hasTaskCode && scope.taskId && scope.taskProjectId && ['FieldTask','FieldInspectionTask','RepairWork'].includes(scope.sourceKind || '')
+        !metadata && scope.taskId && scope.taskProjectId && ['FieldTask','FieldInspectionTask','RepairWork'].includes(scope.sourceKind || '')
           ? fieldTaskReadService.detail(scope.taskProjectId, scope.taskId, signal) : undefined,
         scope.sourceKind === 'TemporarySafetyMeasure' && scope.projectId
           ? (async (projectId: string) => {

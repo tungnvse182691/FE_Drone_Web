@@ -4,6 +4,7 @@ import { assertPolicyRules } from './fastTrackPolicyRules'
 import { fastTrackFormSources, type DerivedRowRef } from './fastTrackFormSources'
 import { defectTypeCatalog } from './defectTypeCatalog'
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { parseFieldDueAt } from '../../utils/fieldDueAt'
 import { type FieldTaskDetail } from './fieldTaskReadService'
 import { workflowCollection } from './workflowCollection'
@@ -37,8 +38,9 @@ export interface RoadCoverageReadFact { projectId: string; scopes: NonNullable<R
 const requireProject = (p: string) => { if (!p) throw new Error('Chọn dự án trước khi thao tác.') }
 async function versioned<T extends {version: string}>(path: string) {
   const response = await apiClient.get<T>(path)
-  if (!response.data?.version || response.headers.etag !== `"${response.data.version}"`) throw new Error('Thiếu phiên bản hoặc ETag không khớp hồ sơ.')
-  return response
+  const etag = verifiedVersionEtag(response.headers.etag, response.data?.version)
+  if (!etag) throw new Error('Thiếu phiên bản hoặc ETag không khớp hồ sơ.')
+  return { data: response.data, headers: response.headers, etag }
 }
 function refs(project: string): Array<{id: string; kind: 'drafts' | 'revisions'}> {
   return JSON.parse(localStorage.getItem(fastTrackStorage(project, 'policy-refs')) || '[]')
@@ -85,9 +87,9 @@ export const fastTrackService = {
   },
   async getRoadCoverage(projectId: string): Promise<RoadCoverageFact> {
     requireProject(projectId)
-    const {data, headers} = await versioned<RoadCoverageReadFact>(`/projects/${projectId}/road-coverage`)
+    const {data, headers, etag} = await versioned<RoadCoverageReadFact>(`/projects/${projectId}/road-coverage`)
     if (data.projectId !== projectId || !Array.isArray(data.scopes) || !Array.isArray(data.sources) || !Array.isArray(data.history)) throw new Error('Hồ sơ độ phủ sai phạm vi/cấu trúc.')
-    return coverageScopeView(data,headers.etag,localStorage.getItem(fastTrackStorage(projectId,'coverage-scope')) || undefined,Number.isFinite(Date.parse(headers.date))?Date.parse(headers.date):Date.now())
+    return coverageScopeView(data,etag,localStorage.getItem(fastTrackStorage(projectId,'coverage-scope')) || undefined,Number.isFinite(Date.parse(headers.date))?Date.parse(headers.date):Date.now())
   },
   async confirmRoadCoverage(p: string, requested: RoadCoverageInputDto, ifMatch: string): Promise<RoadCoverageReadFact> {
     const input=(fastTrackPending(p,'coverage')?.body as RoadCoverageInputDto | undefined) || requested
@@ -424,7 +426,7 @@ export const fastTrackService = {
           if (!current.data.obligationId || current.data.obligationId !== ref.obligationId) throw new Error('Nghĩa vụ của hạng mục đã thay đổi. Đọc lại trước khi giao việc.')
           await fastTrackFormSources.assertDispatchFieldFrame(ref, commandBody.task)
         }
-        return current.headers.etag
+        return current.etag
       },receipt=>this.readAssignment(p,row,receipt,commandBody))
     }
     return {success:true,count:payload.items.length,message:`Đã đối chiếu ${payload.items.length} nhiệm vụ đã giao. Crew vẫn phải kiểm tra điều kiện thi công.`}

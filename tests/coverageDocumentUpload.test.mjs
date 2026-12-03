@@ -5,7 +5,8 @@ import { readFile } from 'node:fs/promises'
 import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/api/services/coverageDocumentService.ts', import.meta.url), 'utf8')
-const { code } = await transform(source.replace(/^import .+$/gm, ''), { loader: 'ts', format: 'esm' })
+const etagSource = await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')
+const { code } = await transform(etagSource + '\n' + source.replace(/^import .+$/gm, ''), { loader: 'ts', format: 'esm' })
 const dependencies = `
 const apiClient = {
   get: (...args) => globalThis.coverageClient.get(...args),
@@ -23,7 +24,7 @@ const conflict = Object.assign(new Error('Concurrency conflict'), {
   isAxiosError: true, response: { status: 412, data: { code: 'auth_concurrency_conflict' } },
 })
 
-function setup(firstError, afterConflict = 'PENDING') {
+function setup(firstError, afterConflict = 'PENDING', prefix = '') {
   let status = 'PENDING'
   const session = () => ({ id: 'session', fileId: 'file', partSizeBytes: 100, status, version: 'fresh' })
   const journal = {
@@ -44,14 +45,14 @@ function setup(firstError, afterConflict = 'PENDING') {
   const sent = []
   globalThis.coverageClient = {
     async get(path) {
-      if (path === '/uploads/session') return { data: session(), headers: { etag: '"fresh"' } }
+      if (path === '/uploads/session') return { data: session(), headers: { etag: `${prefix}"fresh"` } }
       if (path === '/files/file') return { data: {
         id: 'file', status, checksumSha256: sha, sizeBytes: file.size, version: 'file-v',
-      }, headers: { etag: '"file-v"' } }
+      }, headers: { etag: `${prefix}"file-v"` } }
       if (path === '/projects/project/road-coverage') return { data: {
         projectId: 'project', version: 'coverage-v',
         sources: [{ kind: 'MAINTENANCE_BASIS', provenance: 'SOURCE_NOT_EXTERNALLY_VERIFIED', id: 'file', fileId: 'file', version: 'file-v' }],
-      }, headers: { etag: '"coverage-v"' } }
+      }, headers: { etag: `${prefix}"coverage-v"` } }
       throw new Error('Unexpected GET ' + path)
     },
     async post(path, body, { headers }) {
@@ -82,6 +83,12 @@ test('a session already verified after a conflict does not get another completio
   const { sent } = setup(conflict, 'VERIFIED')
   assert.equal((await coverageDocumentService.upload('project', file)).id, 'file')
   assert.equal(sent.length, 1)
+})
+
+test('weak response ETags preserve strong If-Match and the returned coverage version', async () => {
+  const { sent } = setup(conflict, 'PENDING', 'W/')
+  assert.equal((await coverageDocumentService.upload('project', file)).etag, '"coverage-v"')
+  assert.deepEqual(sent.map(command => command.headers['If-Match']), ['"old"', '"fresh"'])
 })
 
 test('a network failure preserves the original idempotency key, version and body', async () => {
