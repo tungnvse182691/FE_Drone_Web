@@ -50,10 +50,54 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
     return()=>c.abort()
   },[read])
   const detailOf=(id:string):DetailRead|undefined=>details.scope===scope?details.rows[id]:undefined
-  let held:ReturnType<typeof repairWorkflowService.pending>=null,journalError=''
-  try{if(isSupervisor&&selectedPackageForDetail&&itemId)held=repairWorkflowService.pending(selectedPackageForDetail.route_id,selectedPackageForDetail.id,itemId,'approve')}catch(e){journalError=exportError(e)}
-  const approve=async()=>{if(!selectedPackageForDetail||!itemId||!isSupervisor||busy||journalError)return;const start=scope;setBusy(true);setError('');try{await repairWorkflowService.decide(selectedPackageForDetail.route_id,selectedPackageForDetail.id,itemId,'approve',held?.body.reason||reason);if(latest.current!==start)return;const fresh=await repairWorkflowService.items(selectedPackageForDetail.route_id,selectedPackageForDetail.id);if(latest.current!==start)return;setRead({scope,items:fresh});setItemId('');setReason('');const ok='Đã phê duyệt hạng mục sửa chữa.';setMessage(ok);toast.show('success',ok,'amber');window.dispatchEvent(new Event('repair-workflow-refresh'))}catch(e){if(latest.current===start){let msg=exportError(e);try{if(repairWorkflowService.pending(selectedPackageForDetail.route_id,selectedPackageForDetail.id,itemId,'approve')?.received)msg=`Lệnh phê duyệt đã gửi nhưng chưa đối chiếu được kết quả từ máy chủ (${msg}). Cần đối chiếu; không gửi lệnh mới, chỉ bấm "Đối chiếu quyết định đã gửi".`}catch{/* journal lỗi đã hiển thị riêng */}setError(msg)}}finally{if(latest.current===start)setBusy(false)}}
   if (!selectedPackageForDetail) return null
+
+  const { route_id: projectId, id: packageId } = selectedPackageForDetail
+  const pendingApprovals = new Map<string, NonNullable<ReturnType<typeof repairWorkflowService.pending>>>()
+  const approvalErrors = new Map<string, string>()
+  const normalItems = isSupervisor ? items.filter(item => item.mode === 'Normal') : []
+  for (const item of normalItems) {
+    try {
+      const pending = repairWorkflowService.pending(projectId, packageId, item.id, 'approve')
+      if (pending) pendingApprovals.set(item.id, pending)
+    } catch (error) {
+      approvalErrors.set(item.id, exportError(error))
+    }
+  }
+  const newApprovalItems = normalItems.filter(item =>
+    item.state === 'AwaitingApproval' && !pendingApprovals.has(item.id) && !approvalErrors.has(item.id))
+  const selectedApproval = newApprovalItems.find(item => item.id === itemId)
+  const approve = async (approvalItem: RepairItem) => {
+    if (!isSupervisor || busy || approvalErrors.has(approvalItem.id)) return
+    const pending = pendingApprovals.get(approvalItem.id)
+    if (!pending && (approvalItem.state !== 'AwaitingApproval' || !reason.trim())) return
+    setBusy(true)
+    setError('')
+    try {
+      const confirmed = await repairWorkflowService.decide(projectId, packageId, approvalItem.id, 'approve', pending?.body.reason ?? reason)
+      if (latest.current !== scope) return
+      setRead(current => current?.scope === scope
+        ? { scope, items: current.items.map(item => item.id === confirmed.id ? confirmed : item) }
+        : current)
+      setItemId('')
+      setReason('')
+      const ok = 'Đã phê duyệt hạng mục sửa chữa.'
+      setMessage(ok)
+      toast.show('success', ok, 'amber')
+      window.dispatchEvent(new Event('repair-workflow-refresh'))
+    } catch (error) {
+      if (latest.current !== scope) return
+      let message = exportError(error)
+      try {
+        if (repairWorkflowService.pending(projectId, packageId, approvalItem.id, 'approve')?.received) {
+          message = `Lệnh phê duyệt đã gửi nhưng chưa đọc lại được kết quả từ máy chủ (${message}). Hãy chọn “Đối chiếu quyết định đã gửi” ở hạng mục.`
+        }
+      } catch { /* Lỗi đọc yêu cầu đã lưu được hiển thị tại hạng mục. */ }
+      setError(message)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   // Phương án chung của gói: lấy từ GET chi tiết hạng mục; không khẳng định "API thiếu" khi chưa đọc xong hoặc đang lỗi.
   const detailRows=items.map(i=>detailOf(i.id))
@@ -66,7 +110,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
       <div role="dialog" aria-modal="true" aria-labelledby="repair-package-detail-title" className="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-brand-border bg-white shadow-2xl">
-        {(error||journalError)&&<p role="alert" className="p-3 text-xs text-rose-700">{error||journalError}</p>}{message&&<p role="status" className="p-3 text-xs text-emerald-800">{message}</p>}
+        {error&&<p role="alert" className="p-3 text-xs text-rose-700">{error}</p>}{message&&<p role="status" className="p-3 text-xs text-emerald-800">{message}</p>}
         {/* Header chi tiết */}
         <div className="p-5 bg-slate-50 border-b border-slate-200 flex items-start justify-between gap-4">
           <div className="flex items-start gap-3.5">
@@ -163,6 +207,8 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                 </div>
               ) : items.map((item,i) => {
                 const d=detailOf(item.id)
+                const pending = pendingApprovals.get(item.id)
+                const approvalError = approvalErrors.get(item.id)
                 return (
                   <div key={item.id} className="space-y-2 p-3 transition-colors hover:bg-slate-50/80 sm:p-4">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -177,7 +223,16 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                       <div><span className="text-slate-500">Phạm vi: </span><span className="font-mono">{selectedPackageForDetail.chainage_display}</span></div>
                       <div><span className="text-slate-500">Danh sách kiểm tra: </span>{!d?<span>Đang đọc chi tiết…</span>:d.error?<span className="text-rose-700">Không đọc được chi tiết hạng mục</span>:<strong className="text-slate-800">{d.item?.checklistVersion||'Chưa có'}</strong>}</div>
                       <div className="md:col-span-2"><span className="text-slate-500">Phương án: </span>{!d?<span>Đang đọc chi tiết…</span>:d.error?<span role="alert" className="text-rose-700">{d.error}</span>:<span className="text-slate-800 whitespace-pre-wrap">{d.item?.repairPlan?.trim()||'Chi tiết hạng mục không có nội dung phương án.'}</span>}</div>
+                      {isSupervisor && item.mode === 'Normal' && item.state !== 'AwaitingApproval' && <div data-testid="approval-readonly">
+                        <span className="text-slate-500">Kết quả: </span><strong className="text-slate-800">{proposalResultLabel(d?.item?.result || item.result)}</strong>
+                        {item.effectiveDecisionId && ' · Đã có quyết định hiệu lực'}
+                      </div>}
                     </div>
+                    {approvalError && <p role="alert" className="text-xs text-rose-700">{approvalError}</p>}
+                    {pending && <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <p className="whitespace-pre-wrap text-xs text-slate-600">Căn cứ phê duyệt: {pending.body.reason}</p>
+                      <button type="button" disabled={busy} onClick={() => void approve(item)} className="rg-btn text-emerald-800">Đối chiếu quyết định đã gửi</button>
+                    </div>}
                     {submissionItemId===item.id && <RepairSubmissionDetails projectId={selectedPackageForDetail.route_id} packageId={selectedPackageForDetail.id} item={item} />}
                   </div>
                 )
@@ -187,14 +242,26 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
 
           </section>
           <aside aria-label="Xử lý hồ sơ" className="min-w-0 space-y-4">
-          {isSupervisor && items.some(i=>i.mode==='Normal') && (
+          {newApprovalItems.length > 0 && (
             <div className="rg-subcard space-y-2 text-xs">
               <h4 className="font-bold text-sm text-brand-dark flex items-center gap-1.5"><Icon name="fact_check" size={16} className="text-emerald-700"/>Phê duyệt hạng mục thông thường</h4>
-              <label className="block">Hạng mục thông thường cần duyệt<select aria-label="Hạng mục thông thường cần phê duyệt" value={itemId} disabled={busy} onChange={e=>{setItemId(e.target.value);setReason('')}} className="rg-field block w-full"><option value="">Chọn hạng mục từ hồ sơ</option>{items.filter(i=>i.mode==='Normal'&&i.state==='AwaitingApproval').map((i,n)=><option key={i.id} value={i.id}>Hạng mục {items.indexOf(i)+1} · {proposalStateLabel(i.state)}</option>)}</select></label>
-              <textarea aria-label="Lý do phê duyệt hạng mục thông thường" placeholder={held?'Lý do đang được giữ trong journal':'Nhập căn cứ phê duyệt'} value={held?.body.reason||reason} disabled={busy||!!held} onChange={e=>setReason(e.target.value)} maxLength={2000} className="rg-field block w-full"/>
-              <button type="button" disabled={busy||!!journalError||!itemId||(!held&&!reason.trim())||(!held&&items.find(i=>i.id===itemId)?.state!=='AwaitingApproval')} onClick={approve} className="rg-btn text-emerald-800">{busy?'Đang gửi…':held?'Đối chiếu quyết định đã gửi':'Phê duyệt hạng mục thông thường'}</button>
-              {items.some(i=>i.mode==='Normal'&&i.state==='AwaitingApproval')&&<p data-testid="sup-reject-limit" className="rg-hint">Hiện hồ sơ đang chờ Giám sát phê duyệt. Chức năng yêu cầu sửa hoặc từ chối chưa khả dụng cho trạng thái này.</p>}
-              {items.filter(i=>i.mode==='Normal'&&i.state!=='AwaitingApproval').map(i=>{const d=detailOf(i.id);return <div key={i.id} data-testid="approval-readonly" className="text-[11px] text-slate-600 border-t border-slate-100 pt-1">Hạng mục {items.indexOf(i)+1}: <strong className="text-slate-800">{proposalStateLabel(i.state)}</strong> · Kết quả: <strong className="text-slate-800">{proposalResultLabel(d?.item?.result||i.result)}</strong>{i.effectiveDecisionId?' · đã có quyết định hiệu lực':''} <span className="text-slate-400">(chỉ đọc)</span></div>})}
+              <label className="block">Hạng mục thông thường cần duyệt
+                <select aria-label="Hạng mục thông thường cần phê duyệt" value={selectedApproval?.id ?? ''} disabled={busy}
+                  onChange={event => { setItemId(event.target.value); setReason('') }} className="rg-field block w-full">
+                  <option value="">Chọn hạng mục từ hồ sơ</option>
+                  {newApprovalItems.map(item => <option key={item.id} value={item.id}>
+                    Hạng mục {items.indexOf(item) + 1} · {proposalStateLabel(item.state)}
+                  </option>)}
+                </select>
+              </label>
+              <textarea aria-label="Lý do phê duyệt hạng mục thông thường" placeholder="Nhập căn cứ phê duyệt"
+                value={reason} disabled={busy} onChange={event => setReason(event.target.value)}
+                maxLength={2000} className="rg-field block w-full" />
+              <button type="button" disabled={busy || !selectedApproval || !reason.trim()}
+                onClick={() => selectedApproval && void approve(selectedApproval)} className="rg-btn text-emerald-800">
+                {busy ? 'Đang gửi…' : 'Phê duyệt hạng mục thông thường'}
+              </button>
+              <p data-testid="sup-reject-limit" className="rg-hint">Hiện hồ sơ đang chờ Giám sát phê duyệt. Chức năng yêu cầu sửa hoặc từ chối chưa khả dụng cho trạng thái này.</p>
             </div>
           )}
           {isPM && <NotificationSupervisorPanel key={scope} projectId={selectedPackageForDetail.route_id} packageId={selectedPackageForDetail.id} items={items} />}

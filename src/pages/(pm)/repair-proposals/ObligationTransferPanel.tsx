@@ -33,8 +33,7 @@ function TransferWorkspace({ projects, initialProjectId, actorId, supervisor }: 
   const projectId = projects.some(project => project.id === chosenProject) ? chosenProject : ''
   const [locked, setLocked] = useState(false)
   return (
-    <section className="space-y-3 rounded-xl border border-[#E2E5E9] bg-white p-4 text-slate-700">
-      <h2 className="text-sm font-bold text-[#2D3748]">Chuyển giao nghĩa vụ sửa chữa</h2>
+    <div className="space-y-3 text-slate-700">
       <label className="block max-w-lg space-y-1 text-sm">
         <span>Dự án tra cứu</span>
         <select className={field} value={projectId} disabled={locked || !projects.length} onChange={event => setChosenProject(event.target.value)}>
@@ -45,7 +44,7 @@ function TransferWorkspace({ projects, initialProjectId, actorId, supervisor }: 
       {!supervisor && <p className="text-sm text-slate-600">Chỉ Giám sát được phát hành và tiếp nhận chuyển giao. PM có thể tra cứu dự án được phân quyền.</p>}
       {projectId && <TransferProject key={projectId} projectId={projectId} actorId={actorId}
         supervisor={supervisor} projects={projects} onLock={setLocked} />}
-    </section>
+    </div>
   )
 }
 
