@@ -5,7 +5,10 @@ import { randomUUID, webcrypto } from 'node:crypto'
 import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/api/services/constructionLifecycleService.ts', import.meta.url), 'utf8')
-const { code } = await transform(source.replace("import { apiClient } from '../client'", 'const apiClient = globalThis.constructionTestClient'), { loader: 'ts', format: 'esm' })
+const etagSource = await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')
+const boundSource = source.replace("import { apiClient } from '../client'", 'const apiClient = globalThis.constructionTestClient')
+  .replace("import { verifiedVersionEtag } from '../versionEtag'", etagSource)
+const { code } = await transform(boundSource, { loader: 'ts', format: 'esm' })
 if (!globalThis.crypto) globalThis.crypto = webcrypto
 const project = randomUUID(), actor = randomUUID(), evidence = randomUUID(), declaration = randomUUID(), confirmation = randomUUID()
 const path = `/projects/${project}/lifecycle`
@@ -23,7 +26,9 @@ globalThis.constructionTestClient = {
 const { constructionLifecycleService: service } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 
 test('PM sends verified project file IDs and exact lifecycle headers, then reads the new declaration', async () => {
-  reset(view([]), view([declare], 'b'))
+  const initial = view([])
+  initial.headers.etag = `W/${initial.headers.etag}`
+  reset(initial, view([declare], 'b'))
   const current = await service.read(project)
   const attempt = service.prepare(current, actor, { reason: 'Finished', evidenceFileIds: [evidence] }, [{ id: evidence }])
   getResponse = view([declare], 'c')

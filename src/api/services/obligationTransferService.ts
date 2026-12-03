@@ -1,4 +1,5 @@
 import type { AxiosInstance } from 'axios'
+import { verifiedVersionEtag } from '../versionEtag'
 
 const guid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value) && value !== '00000000-0000-0000-0000-000000000000'
 const hash = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
@@ -76,7 +77,7 @@ export function createObligationTransferService(client: Pick<AxiosInstance, 'get
   async function read(projectId: string, signal?: AbortSignal) {
     if (!guid(projectId)) throw new Error('Dự án không hợp lệ.')
     const { data, headers } = await client.get<LifecycleView>(path(projectId), { signal })
-    return snapshot(projectId, data, headers.etag)
+    return snapshot(projectId, data, verifiedVersionEtag(headers.etag, data?.version))
   }
   return {
     read,

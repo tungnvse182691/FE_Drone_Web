@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 
 type Kind = 'DeclareConstruction' | 'ConfirmConstruction'
 interface Action { id: string; projectId: string; kind: Kind; actorId: string; at: string; sourceActionId: string | null; factsJson: string }
@@ -43,7 +44,7 @@ function matches(attempt: ConstructionAttempt, action: Action) {
 
 async function read(projectId: string, signal?: AbortSignal) {
   const { data, headers } = await apiClient.get<ViewDto>(lifecycle(projectId), { signal })
-  return parseView(projectId, data, headers.etag)
+  return parseView(projectId, data, verifiedVersionEtag(headers.etag, data?.version))
 }
 
 export const constructionLifecycleService = {
