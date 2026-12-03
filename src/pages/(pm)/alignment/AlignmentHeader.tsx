@@ -66,7 +66,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   const showMainlineLength = displayedMeters(displayTotalKm) !== displayedMeters(importedLengthKm)
 
   return (
-    <section className="bg-white rounded-xl px-5 py-3.5 shadow-2xs border border-brand-border flex flex-col gap-3">
+    <section className="bg-white rounded-xl px-4 py-2.5 shadow-2xs border border-brand-border flex flex-col gap-2">
       <div className="flex flex-col gap-1 min-w-0 w-full">
         {/* Breadcrumb & Status */}
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -121,25 +121,20 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           )}
         </div>
 
-        {loading && <p role="status" className="text-xs text-slate-500">Đang tải hồ sơ tuyến...</p>}
-        {[...new Set(notices)].map(notice => notice && (
-          <p key={notice} role="status" className="text-xs text-slate-600 break-words">{notice}</p>
-        ))}
-        {/* Project Title & Project Switcher */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-600">
-          <h1 className="w-full min-w-0 text-lg font-bold text-brand-dark tracking-tight">
-            Quản Lý Hình Học Tuyến &amp; Phân Đoạn Lý Trình
-          </h1>
-          <span className="hidden lg:inline text-slate-300">|</span>
+        <h1 className="min-w-0 text-lg font-bold text-brand-dark tracking-tight">
+          Quản Lý Hình Học Tuyến &amp; Phân Đoạn Lý Trình
+        </h1>
+      </div>
 
+      <div role="group" aria-label="Thao tác tim tuyến" className={actionGroup}>
           {/* Dropdown chọn dự án PM phụ trách */}
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 bg-[#FFF3E9] border border-[#E9A77E] px-2.5 py-1 rounded-xl shadow-2xs">
+          <label className="flex h-9 min-w-0 max-w-full items-center gap-1.5 bg-[#FFF3E9] px-2.5 rounded-xl shadow-2xs ring-1 ring-inset ring-[#E9A77E]">
             <Icon name="domain" size={14} className="text-brand-gold shrink-0" />
-            <span className="text-[11px] font-semibold text-slate-600">Dự án phụ trách:</span>
+            <span className="shrink-0 text-[11px] font-semibold text-slate-600">Dự án phụ trách:</span>
             <select
               value={selectedProjectId}
               onChange={(e) => onSwitchProject(e.target.value)}
-              className="min-w-0 max-w-full flex-1 text-xs font-bold text-slate-900 bg-transparent outline-none cursor-pointer hover:text-[#8F7212] transition-colors"
+              className="h-full min-w-0 max-w-56 flex-1 text-xs font-bold text-slate-900 bg-transparent outline-none cursor-pointer hover:text-[#8F7212] transition-colors"
             >
               {assignedProjects.length === 0 ? (
                 <option value="">Đang tải dự án...</option>
@@ -151,7 +146,8 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
                 ))
               )}
             </select>
-          </div>
+          </label>
+          {routeAction}
 
           {displayTotalKm > 0 ? (
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -168,12 +164,6 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
               {serverDraftStatus ? 'Chưa có chiều dài đã xác nhận' : 'Chưa có dữ liệu chiều dài'}
             </span>
           )}
-        </div>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-2.5 border-t border-brand-border pt-3">
-        {routeAction && <div role="group" aria-label="Chọn tuyến" className={actionGroup}>{routeAction}</div>}
-        <div role="group" aria-label="Thao tác tim tuyến" className={actionGroup}>
         {/* PM: Import Coordinates Button (Only allowed when in DRAFT) */}
         {!isSupervisor && ['DRAFT','REJECTED'].includes(alignmentStatus) && (
           <button
@@ -239,7 +229,6 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
 
         {/* Supervisor: Lock Baseline */}
         {isSupervisor && (
-          <>
           <button
             onClick={onLockAlignment}
             disabled={commandBusy || !!confirmDisabledReason}
@@ -254,14 +243,16 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
             <Icon name="lock" size={14} />
             <span>{alignmentStatus === 'CONFIRMED' ? 'Đã khóa tim tuyến' : 'Xác nhận & Khóa tim tuyến'}</span>
           </button>
-          {confirmDisabledReason && alignmentStatus !== 'CONFIRMED' && <p role="status" className="order-last basis-full text-xs text-slate-600 break-words">{confirmDisabledReason}</p>}
-          </>
         )}
           {alignmentActions}
-        </div>
-        {segmentActions && <div role="group" aria-label="Thao tác phân đoạn" className={actionGroup}>{segmentActions}</div>}
-        <div role="group" aria-label="Tải lại và đối chiếu" className={actionGroup}>{recoveryActions}</div>
       </div>
+      {segmentActions && <div role="group" aria-label="Thao tác phân đoạn" className={actionGroup}>{segmentActions}</div>}
+      <div role="group" aria-label="Tải lại và đối chiếu" className={actionGroup}>{recoveryActions}</div>
+      {loading && <p role="status" className="text-xs text-slate-500">Đang tải hồ sơ tuyến...</p>}
+      {isSupervisor && confirmDisabledReason && alignmentStatus !== 'CONFIRMED' && <p role="status" className="text-xs text-slate-600 break-words">{confirmDisabledReason}</p>}
+      {[...new Set(notices)].map(notice => notice && (
+        <p key={notice} role="status" className="text-xs text-slate-600 break-words">{notice}</p>
+      ))}
     </section>
   )
 }

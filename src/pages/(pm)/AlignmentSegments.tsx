@@ -10,7 +10,7 @@ import { Icon } from '../../components/ui/Icon'
 import { AlignmentHeader, alignmentControl, alignmentPrimary } from './alignment/AlignmentHeader'
 import { RouteSystemsRead } from './alignment/RouteSystemsRead'
 import { AlignmentMap } from './alignment/AlignmentMap'
-import { confirmedRouteCoordinates } from './alignment/alignmentSelection'
+import { confirmedRouteCoordinates, fitServerCoordinates } from './alignment/alignmentSelection'
 import { segmentSetLabel } from './alignment/alignmentLabels'
 import { AlignmentSidebar } from './alignment/AlignmentSidebar'
 import { AlignmentModals } from './alignment/AlignmentModals'
@@ -96,13 +96,6 @@ export const AlignmentSegments: React.FC = () => {
   const contentLocked = !!geometryRead.geometry || submissionWorkflow.busy || !!submissionWorkflow.held || submitted || !!geometryRead.submission && geometryRead.submission.status !== 'REJECTED' || geometryRead.submissionLoading || !!geometryRead.submissionError || !geometryRead.submissionReady
   const viewingPublishedSet = !segmentWorkflow.preview && segmentWorkflow.snapshot?.data.status === 'PUBLISHED'
   const missingSegmentCoordinates = segmentRows?.some(row => row.serverCoordinates && row.serverCoordinates.length < 2)
-  const confirmedWgs84 = geometryRead.geometry?.wgs84Centerline?.coordinates
-  React.useEffect(() => {
-    if (isMainline && (!segmentsState.selectedSegmentId || segmentsState.selectedSegmentId === 'ALL') &&
-      confirmedWgs84 === currentCoords && currentCoords.length >= 2 && !currentKmPoints.length) {
-      mapState.handleFitBounds(currentCoords)
-    }
-  }, [confirmedWgs84, currentCoords, currentKmPoints, isMainline])
   const displayedSegments = segmentRows || (draftContentSaved && isMainline ? activeSegments.map(segment => ({ ...segment, statusText: 'BẢN NHÁP ĐÃ LƯU' })) : activeSegments)
   const segmentCount = !isMainline ? activeSegments.length : segmentWorkflow.loading || segmentWorkflow.error ? null
     : segmentWorkflow.preview?.value.segments.length ?? segmentWorkflow.snapshot?.data.segments.length ?? null
@@ -149,7 +142,6 @@ export const AlignmentSegments: React.FC = () => {
         <option value="">{segmentWorkflow.sets.length ? 'Chọn bộ phân đoạn / bản mới' : 'Chưa có bộ phân đoạn trong cơ sở dữ liệu'}</option>
         {segmentWorkflow.sets.map((set, index) => <option key={set.id} value={set.id} >{segmentSetLabel(set, index)}</option>)}
       </select>
-      {missingSegmentCoordinates && <p role="status" className="text-xs text-amber-700">Một số phân đoạn chưa có tọa độ phù hợp để vẽ trên bản đồ.</p>}
       <details hidden><summary>Chi tiết kỹ thuật</summary><pre className="max-h-48 overflow-auto whitespace-pre-wrap">{JSON.stringify({segmentSetId:segmentWorkflow.setId,sets:segmentWorkflow.sets},null,2)}</pre></details>
       {!isSupervisor && <>
         <button type="button" disabled={segmentWorkflow.busy || !!segmentWorkflow.held} onClick={() => segmentWorkflow.openSet('')} className={alignmentControl}>Bản phân đoạn mới</button>
@@ -175,7 +167,7 @@ export const AlignmentSegments: React.FC = () => {
     } else if (currentBranch) {
       segmentsState.setSelectedSegmentId('ALL')
       if (currentBranch.coords && currentBranch.coords.length > 0) {
-        mapState.handleFitBounds(currentBranch.coords)
+        fitServerCoordinates(mapState.mapRef.current, currentBranch.coords)
       }
       showToast(`Đang chọn Toàn tuyến nhánh: [${currentBranch.code}] ${currentBranch.name}`)
     }
@@ -337,6 +329,7 @@ export const AlignmentSegments: React.FC = () => {
         saveDisabledReason={(submissionWorkflow.held ? 'Yêu cầu trước đang chờ đối chiếu. Nếu máy chủ đã từ chối rõ ràng, hãy chủ động đọc lại/sửa yêu cầu trước khi sửa tiếp.' : contentLocked ? 'Hồ sơ đã khóa hoặc chưa đọc được lookup; không được sửa.' : '') || draftWorkflow.saveDisabledReason || (draftWorkflow.pending || draftWorkflow.conflict ? 'Cần đối chiếu yêu cầu/phiên bản cũ.' : '')}
         confirmDisabledReason={draftWorkflow.confirmReason || (draftWorkflow.pending || draftWorkflow.conflict ? 'Cần đối chiếu yêu cầu/phiên bản cũ.' : '')}
       />
+      {segmentWorkflow.enabled && missingSegmentCoordinates && <p role="status" className="text-xs text-amber-700">Một số phân đoạn chưa có tọa độ phù hợp để vẽ trên bản đồ.</p>}
       {geometryRead.newDraftAllowed && geometryRead.geometry?.isCurrent && !draftWorkflow.pending && !submissionWorkflow.held && <button type="button" disabled={geometryRead.newDraftBusy||draftWorkflow.busy} onClick={()=>{void geometryRead.openNewSectionDraft(geometryRead.roadReference)}} className="px-3 py-2 border border-brand-gold rounded-lg text-xs font-semibold">Lập bản nháp mới</button>}
       {geometryRead.newDraftError&&<p role="alert" className="text-xs text-rose-700">{geometryRead.newDraftError}</p>}
       {geometryRead.newSectionDraft&&<p role="status" className="text-xs text-slate-600">Bản nhập riêng cho đoạn đường {geometryRead.context?.roadSections.find(r=>r.roadSectionId===geometryRead.newSectionDraft)?.code||'đang kiểm tra'}. Tuyến hiện hành vẫn chỉ đọc, chưa thay đổi. Nhập dữ liệu nguồn rồi bấm Lưu bản nháp.{!geometryRead.newDraftTargetValid?' Reference tuyến đã thay đổi; hãy đọc lại trước khi lưu.':''}</p>}

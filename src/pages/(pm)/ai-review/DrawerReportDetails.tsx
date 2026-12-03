@@ -10,12 +10,12 @@ export function ReportEvidence({ reportId, evidence }: { caseId: string; reportI
   const selected = media?.selected?.reportId === reportId && media.selected.evidence.evidenceId === evidence.evidenceId
   const location = evidence.location
   const located = (evidence.locationSource || 'UNKNOWN') !== 'UNKNOWN' && typeof location?.latitude === 'number' && typeof location.longitude === 'number' && Number.isFinite(location.latitude) && Number.isFinite(location.longitude)
-  return <section className="border border-slate-200 rounded-lg p-3 space-y-2 text-xs">
+  return <section className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 p-2 text-xs">
     <p>{evidence.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'}{evidence.capturedAt && Number.isFinite(Date.parse(evidence.capturedAt)) ? ` · Chụp: ${new Date(evidence.capturedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : ''}</p>
     {located && <p data-testid="evidence-gps-detail">GPS ảnh/bằng chứng: {location.latitude}, {location.longitude}</p>}
     {!located && <p className="text-slate-500">Ảnh chưa có tọa độ.</p>}
     {located && <a href={`https://www.openstreetmap.org/?mlat=${location.latitude}&mlon=${location.longitude}`} target="_blank" rel="noreferrer">Xem vị trí ảnh</a>}
-    <button type="button" onClick={() => media?.select(reportId, evidence)} className="rg-btn text-[#8C6D1F]">{selected ? 'Đang xem ảnh' : 'Xem ảnh'}</button>
+    <button type="button" onClick={() => media?.select(reportId, evidence)} className="rg-btn ml-auto text-[#8C6D1F]">{selected ? 'Đang xem ảnh' : 'Xem ảnh'}</button>
   </section>
 }
 
@@ -49,15 +49,19 @@ export function DrawerReportDetails({ caseId, caseStatus, onSplit }: { caseId: s
     } catch (error) { if (alive.current && active.current.caseId === selectedCase && useAuthStore.getState().authEpoch === actorEpoch) setError(reportError(error)) }
     finally { if (alive.current && active.current.caseId === selectedCase && useAuthStore.getState().authEpoch === actorEpoch) setSplitting(false) }
   }
-  return <section className="bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-3">
-    <header className="flex flex-wrap justify-between gap-2"><h3 className="text-xs font-bold text-brand-dark">Chi tiết từng phản ánh{!loading && !readError && ` (${reports.length})`}</h3><button type="button" disabled={loading || splitting} onClick={() => media?.retry()} className="rg-btn text-xs">Tải lại phản ánh</button></header>
+  return <section className="bg-slate-50 rounded-xl border border-slate-200 p-3 space-y-2">
+    <header className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xs font-bold text-brand-dark">Chi tiết từng phản ánh{!loading && !readError && ` (${reports.length})`}</h3><button type="button" disabled={loading || splitting} onClick={() => media?.retry()} className="rg-btn text-xs">Tải lại phản ánh</button></header>
     {loading && <p role="status" className="text-xs">Đang tải chi tiết phản ánh...</p>}
     {(error || readError) && <p role="alert" className="text-xs text-rose-700">{error || readError}</p>}
     {!loading && !error && !readError && reports.length === 0 && <p className="text-xs text-slate-500">{caseStatus === 'LINKED' ? 'Hồ sơ nguồn đã chuyển hết phản ánh. Hồ sơ này lưu lịch sử chuyển phản ánh.' : 'Không có phản ánh trong hồ sơ.'}</p>}
-    {reports.map(report => <article key={report.reportId} data-report-id={report.reportId} className="bg-white rounded-xl border border-slate-200 p-3 space-y-3 text-xs">
+    {reports.map(report => <article key={report.reportId} data-report-id={report.reportId} className="min-w-0 break-words border-t border-slate-200 pt-3 space-y-2 text-xs">
       <p className="font-mono text-slate-500 break-all">{drawerReportLabel(reports, report.reportId)}</p>
-      <div className="grid grid-cols-2 gap-2"><div><p className="text-slate-400">Người phản ánh</p><p className="font-semibold">{drawerName(report.reporterDisplayName)}</p></div><div><p className="text-slate-400">Liên hệ</p><p>{report.reporterPhoneNumber || 'Chưa có thông tin'} · {report.reporterPhoneNumberConfirmed === true ? 'Đã xác minh' : report.reporterPhoneNumberConfirmed === false ? 'Chưa xác minh' : 'Chưa có dữ liệu xác minh'}</p></div></div>
-      <p className="text-slate-500">Tiếp nhận: {report.receivedAt && Number.isFinite(Date.parse(report.receivedAt)) ? new Date(report.receivedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa có thời gian tiếp nhận'}</p><p className="whitespace-pre-wrap">{report.description || 'Chưa có nội dung phản ánh .'}</p>
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <div><p className="text-slate-400">Người phản ánh</p><p className="font-semibold">{drawerName(report.reporterDisplayName)}</p></div>
+        <div><p className="text-slate-400">Liên hệ</p><p>{report.reporterPhoneNumber || 'Chưa có thông tin'} · {report.reporterPhoneNumberConfirmed === true ? 'Đã xác minh' : report.reporterPhoneNumberConfirmed === false ? 'Chưa xác minh' : 'Chưa có dữ liệu xác minh'}</p></div>
+        <div><p className="text-slate-400">Tiếp nhận</p><p>{report.receivedAt && Number.isFinite(Date.parse(report.receivedAt)) ? new Date(report.receivedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa có thời gian tiếp nhận'}</p></div>
+      </div>
+      <p className="whitespace-pre-wrap">{report.description || 'Chưa có nội dung phản ánh .'}</p>
       {!report.originalEvidence.length && <p className="text-slate-500">Chưa có bằng chứng gốc trong dữ liệu đã đọc.</p>}
       {report.originalEvidence.map(evidence => <ReportEvidence key={evidence.evidenceId} caseId={caseId} reportId={report.reportId} evidence={evidence} />)}
       {report.supplements.map(supplement => <section key={supplement.id} className="border-t pt-3 space-y-2"><h4 className="font-semibold">Bổ sung phản ánh · {supplement.receivedAt}</h4><p className="whitespace-pre-wrap">{supplement.description || 'Chưa có nội dung bổ sung .'}</p>{supplement.evidence.map(evidence => <ReportEvidence key={evidence.evidenceId} caseId={caseId} reportId={report.reportId} evidence={evidence} />)}</section>)}

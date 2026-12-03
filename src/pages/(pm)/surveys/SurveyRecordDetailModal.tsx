@@ -8,10 +8,11 @@ import { SurveyDatasetPanel } from './SurveyDatasetPanel'
 import { SurveyCompleteCard } from './SurveyCompleteCard'
 import { SurveyPlanCompleteCard } from './SurveyPlanCompleteCard'
 import { SupSourceVideo } from './SupSourceVideo'
-import { surveyStatusLabel, surveyPlannedAtLabel, surveyTypeLabel, type SurveyRecord, type SurveyPresentation } from '../../../api/services/surveyPlanningService'
+import { surveyStatusLabel, surveyFlightScheduleLabel, surveyPlannedAtLabel, surveyTypeLabel, type SurveyRecord, type SurveyPresentation } from '../../../api/services/surveyPlanningService'
 import type { SurveyMissionItem } from '../../../api/services/surveyService'
 import { useToastStore } from '../../../store/toastStore'
 import { surveyPlanPrimaryClass } from './surveyPlanAppearance'
+import { surveyCalendarPlacement } from './surveyCalendarDates'
 
 // Mobile operatorTaskDisplayCode uses the first eight characters of SurveyTask.id.
 function TaskCode({ id }: { id: string }) {
@@ -31,10 +32,11 @@ function TaskCode({ id }: { id: string }) {
   </span>
 }
 
-export function SurveyRecordDetailModal({projectName,record,description,loading,error,onRetry,onClose,onChanged,target,onOpenRelated,planTasks,inline=false}: {
+export function SurveyRecordDetailModal({projectName,record,description,loading,error,onRetry,onClose,onChanged,target,onOpenRelated,planTasks,linkedPlan,inline=false}: {
   projectName:string; record:SurveyRecord|null; description:SurveyPresentation|null; loading:boolean; error:string; onRetry:()=>void; onClose:()=>void; onChanged?:()=>void
   /** Dòng danh sách đã mở (mã rút gọn, quan hệ từ summary BE). */
   target?:SurveyMissionItem|null; onOpenRelated?:(id:string)=>void; planTasks?:{id:string;status:string}[]
+  linkedPlan?: SurveyMissionItem
   inline?: boolean
 }) {
   const isPM=useAuthStore(s=>s.user?.role)===RoleCode.PROJECT_MANAGER
@@ -42,6 +44,9 @@ export function SurveyRecordDetailModal({projectName,record,description,loading,
   const isPlan = (record?.recordKind ?? target?.serverRecordKind) === 'PLAN'
   const showToast = useToastStore(s => s.show)
   const isTask = (record?.recordKind ?? target?.serverRecordKind) === 'TASK'
+  const ownSchedule = surveyFlightScheduleLabel(record?.plannedAt, record?.plannedEndAt)
+  const planSchedule = isTask && linkedPlan && surveyFlightScheduleLabel(linkedPlan.plannedStartAt, linkedPlan.plannedEndAt)
+  const showPlanSchedule = planSchedule && (!ownSchedule || surveyCalendarPlacement(linkedPlan?.plannedStartAt, linkedPlan?.plannedEndAt, []).kind === 'TIMED')
   const goldHeader = isPlan || isTask
   const displayProjectName = isTask ? target?.projectDisplayName?.trim() || 'Chưa có thông tin tên' : projectName
   const readError = goldHeader && error ? (isPlan ? 'Không đọc được chi tiết kế hoạch khảo sát.' : 'Không đọc được chi tiết nhiệm vụ khảo sát.') : error
@@ -88,7 +93,11 @@ export function SurveyRecordDetailModal({projectName,record,description,loading,
               </ul>
             </section>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {record.recordKind==='PLAN'&&record.plannedAt&&<div className="rounded-xl border border-[#E2E5E9] p-4"><p className="text-[11px] text-slate-500 flex gap-2 items-center"><Icon name="calendar_month" size={16} className="text-[#C9A227]" />Lịch bay dự kiến</p><p className="mt-2 text-sm font-bold text-[#1A1D20]">{target?.flight_date||surveyPlannedAtLabel(record.plannedAt)}</p><p className="mt-1 text-[10px] text-slate-400">Giờ Việt Nam</p></div>}
+            {(isTask || ownSchedule) && <div className="rounded-xl border border-[#E2E5E9] p-4">
+              <p className="text-[11px] text-slate-500 flex gap-2 items-center"><Icon name="calendar_month" size={16} className="text-[#C9A227]" />{showPlanSchedule ? 'Lịch bay dự kiến theo kế hoạch' : 'Lịch bay dự kiến'}</p>
+              <p className="mt-2 text-sm font-bold text-[#1A1D20]">{showPlanSchedule ? planSchedule : ownSchedule || 'Chưa xác định lịch bay'}</p>
+              <p className="mt-1 text-[10px] text-slate-400">Giờ Việt Nam</p>
+            </div>}
             {record.recordKind==='PLAN'&&<div className="rounded-xl border border-[#E2E5E9] p-4"><p className="text-[11px] text-slate-500 flex gap-2 items-center"><Icon name="person" size={16} className="text-[#C9A227]" />Operator theo các nhiệm vụ của kế hoạch</p><p className="mt-2 text-sm font-bold text-[#1A1D20]">{target?.pilot_name||'Chưa có nhiệm vụ nào được giao'}</p></div>}
             {record.recordKind==='TASK'&&<div className="rounded-xl border border-[#E2E5E9] p-4"><p className="text-[11px] text-slate-500 flex gap-2 items-center"><Icon name="event" size={16} className="text-[#C9A227]" />Hạn hoàn thành</p><p className="mt-2 text-sm font-bold text-[#1A1D20]">{record.dueAt?surveyPlannedAtLabel(record.dueAt):'Không đặt hạn'}</p><p className="mt-1 text-[10px] text-slate-400">Giờ Việt Nam</p></div>}
             <div className="rounded-xl border border-[#E2E5E9] p-4"><p className="text-[11px] text-slate-500 flex gap-2 items-center"><Icon name="category" size={16} className="text-[#C9A227]" />Loại khảo sát</p><p className="mt-2 text-sm font-bold text-[#1A1D20]">{surveyTypeLabel(record.surveyType)}{(record.parentTaskId||target?.parent_task_id)?' · Bổ sung (theo nhiệm vụ gốc)':''}</p></div>
@@ -97,7 +106,8 @@ export function SurveyRecordDetailModal({projectName,record,description,loading,
           {onOpenRelated&&(()=>{
             const links:{label:string;id:string}[]=[]
             if(record.recordKind==='TASK'){
-              if(target?.plan_id)links.push({label:'Kế hoạch khảo sát',id:target.plan_id})
+              const plan = record.planId || linkedPlan?.id || target?.plan_id
+              if(plan)links.push({label:'Kế hoạch khảo sát',id:plan})
               const parent=record.parentTaskId||target?.parent_task_id;if(parent)links.push({label:'Nhiệm vụ gốc',id:parent})
               const child=record.supplementTaskId||target?.supplement_task_id;if(child)links.push({label:'Nhiệm vụ bổ sung',id:child})
             }

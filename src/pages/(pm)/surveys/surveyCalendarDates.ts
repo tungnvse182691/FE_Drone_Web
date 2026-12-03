@@ -1,3 +1,5 @@
+import type { SurveyMissionItem } from '../../../api/services/surveyService'
+
 export type SurveyCalendarView = 'DAY' | 'WEEK' | 'MONTH'
 
 export const DAY_MS = 86_400_000
@@ -55,6 +57,52 @@ export function surveyCalendarPlacement(startValue?: string | null, endValue?: s
     return from < to ? [{ day, start: (from - day) / MINUTE_MS, end: (to - day) / MINUTE_MS }] : []
   })
   return { kind: 'TIMED', slots } as const
+}
+
+export function surveyPlanRelations(missions: readonly SurveyMissionItem[]) {
+  const key = (projectId: string, id: string) => `${projectId}:${id}`
+  const plans = new Map(missions.filter(row => row.serverRecordKind === 'PLAN').map(row => [key(row.project_id, row.id), row]))
+  const tasks = new Map(missions.filter(row => row.serverRecordKind === 'TASK').map(row => [key(row.project_id, row.id), row]))
+  const planByTask = new Map<SurveyMissionItem, SurveyMissionItem>()
+  const tasksByPlan = new Map<SurveyMissionItem, SurveyMissionItem[]>()
+
+  for (const task of tasks.values()) {
+    // For recurring flights, planId already points to the plan materialized for that occurrence.
+    let source = task
+    const visited = new Set([source.id])
+    while (!source.plan_id && source.parent_task_id && !visited.has(source.parent_task_id)) {
+      const parent = tasks.get(key(task.project_id, source.parent_task_id))
+      if (!parent) break
+      visited.add(parent.id)
+      source = parent
+    }
+    const plan = source.plan_id ? plans.get(key(task.project_id, source.plan_id)) : undefined
+    if (!plan) continue
+    planByTask.set(task, plan)
+    const related = tasksByPlan.get(plan) ?? []
+    related.push(task)
+    tasksByPlan.set(plan, related)
+  }
+  return { planByTask, tasksByPlan }
+}
+
+export function surveyCalendarEntries(
+  missions: readonly SurveyMissionItem[],
+  { planByTask }: ReturnType<typeof surveyPlanRelations>,
+  days?: readonly number[],
+) {
+  const entries = new Map<SurveyMissionItem, { mission: SurveyMissionItem; placement: ReturnType<typeof surveyCalendarPlacement>; hasTask: boolean }>()
+  for (const mission of missions) {
+    const placement = surveyCalendarPlacement(mission.plannedStartAt, mission.plannedEndAt, days)
+    const plan = planByTask.get(mission)
+    const planPlacement = plan && surveyCalendarPlacement(plan.plannedStartAt, plan.plannedEndAt, days)
+    if (plan && planPlacement && (planPlacement.kind === 'TIMED' || planPlacement.kind === 'DATE_ONLY' && placement.kind === 'UNDATED')) {
+      entries.set(plan, { mission: plan, placement: planPlacement, hasTask: true })
+    } else if (!entries.has(mission)) {
+      entries.set(mission, { mission, placement, hasTask: mission.serverRecordKind === 'TASK' })
+    }
+  }
+  return [...entries.values()]
 }
 
 export function layoutDay<T extends { start: number; end: number }>(slots: readonly T[]) {

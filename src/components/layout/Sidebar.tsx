@@ -140,6 +140,7 @@ export const Sidebar: React.FC<{ open: boolean }> = ({ open }) => {
         { label: 'Kiểm định mô hình', path: '/sup/research-validation', icon: Sparkles },
         { label: 'Nhật ký hoạt động', path: '/sup/audit-trail', icon: History },
         { label: 'Nhân sự & Phân quyền', path: '/sup/personnel', icon: Users },
+        { label: 'Quản lý thiết bị Drone', path: '/sup/drones', icon: PlaneTakeoff },
         { label: 'Cấu hình hệ thống', path: '/sup/system-control', icon: Sliders }
       ]
     }

@@ -1,9 +1,9 @@
 import { slabPopupValues } from './alignmentSlabPopup'
 import * as maplibregl from 'maplibre-gl'
+import { ALIGNMENT_FLIGHT_DURATION, flyToAlignmentBounds } from './alignmentSelection'
 
 // Biến lưu trữ marker ghim vị trí toàn cục trong tương tác bản đồ
 let activePinMarker: maplibregl.Marker | null = null
-let lastHandledClickTimestamp = 0
 
 export function setupAlignmentMapInteractions(
   map: maplibregl.Map,
@@ -12,7 +12,7 @@ export function setupAlignmentMapInteractions(
   isPickingRef?: React.RefObject<boolean>,
   onSelectSegmentRef?: React.RefObject<((id: string, branchId?: string, feature?: any) => void) | null>
 ) {
-  let lastPavementEvent: Event | undefined
+  let lastHandledClick: Event | undefined
   const triggerSelectSegment = (id: string, branchId?: string, feature?: any) => {
     if (onSelectSegmentRef?.current) {
       onSelectSegmentRef.current(id, branchId, feature)
@@ -75,30 +75,24 @@ export function setupAlignmentMapInteractions(
         extractCoords(geom.coordinates)
       }
 
-      const sw = bounds.getSouthWest()
-      const ne = bounds.getNorthEast()
       const isSinglePointOrTiny =
         bounds.isEmpty() ||
-        (Math.abs(sw.lng - ne.lng) < 0.0003 && Math.abs(sw.lat - ne.lat) < 0.0003)
+        (bounds.getEast() - bounds.getWest() < 0.0003 && bounds.getNorth() - bounds.getSouth() < 0.0003)
 
-      if (!bounds.isEmpty() && !isSinglePointOrTiny) {
-        map.fitBounds(bounds, {
+      if (!isSinglePointOrTiny && flyToAlignmentBounds(map, bounds, {
           padding: { top: 70, bottom: 70, left: 80, right: 80 },
-          maxZoom: targetMaxZoom || 15.2,
-          duration: 700
-        })
-      } else {
-        map.flyTo({
-          center: lngLat,
-          zoom: targetMaxZoom || (isSinglePointOrTiny ? 16.5 : 14.8),
-          duration: 650
-        })
-      }
+          maxZoom: targetMaxZoom || 15.2
+      })) return
+      map.flyTo({
+        center: lngLat,
+        zoom: targetMaxZoom || (isSinglePointOrTiny ? 16.5 : 14.8),
+        duration: ALIGNMENT_FLIGHT_DURATION
+      })
     } catch {
       map.flyTo({
         center: lngLat,
         zoom: targetMaxZoom || 14.8,
-        duration: 650
+        duration: ALIGNMENT_FLIGHT_DURATION
       })
     }
   }
@@ -107,9 +101,7 @@ export function setupAlignmentMapInteractions(
   const handleFeatureClick = (e: maplibregl.MapLayerMouseEvent) => {
     if (isPickingRef?.current) return
     if (!e.features || e.features.length === 0) return
-    if (e.originalEvent && e.originalEvent === lastPavementEvent) return
-
-    lastHandledClickTimestamp = Date.now()
+    if (e.originalEvent && e.originalEvent === lastHandledClick) return
 
     const f = e.features[0]
     const p = f.properties || {}
@@ -125,6 +117,7 @@ export function setupAlignmentMapInteractions(
     const branchTitle = p.branchCode ? `[${p.branchCode}] ` : ''
 
     if (segId) {
+      lastHandledClick = e.originalEvent
       triggerSelectSegment(segId, branchId, f)
 
       // Cắm ghim và phóng to tới đoạn đường vừa click với maxZoom 15.2 hợp lý
@@ -192,15 +185,11 @@ export function setupAlignmentMapInteractions(
   }
 
   // Click vào tấm bê tông để kích hoạt chọn phân đoạn & xem popup kỹ thuật
-  let lastSlabEvent: Event | undefined
   const openSlabPopup = (e: maplibregl.MapLayerMouseEvent) => {
     if (isPickingRef?.current) return
     if (!e.features || e.features.length === 0) return
-    if (e.originalEvent && e.originalEvent === lastSlabEvent) return
-    lastSlabEvent = e.originalEvent
-    lastPavementEvent = e.originalEvent
-
-    lastHandledClickTimestamp = Date.now()
+    if (e.originalEvent && e.originalEvent === lastHandledClick) return
+    lastHandledClick = e.originalEvent
 
     const f = e.features[0]
     const p = f.properties || {}
@@ -240,18 +229,13 @@ export function setupAlignmentMapInteractions(
       `)
       .addTo(map)
   }
-  for (const layer of ['slabs-fill-layer', 'slabs-outline-layer', 'slabs-label-layer']) map.on('click', layer, openSlabPopup)
 
   // Popup cho feature khe co/khe giãn thực và nhãn tương ứng.
-  let lastJointEvent: Event | undefined
   const openJointPopup = (e: maplibregl.MapLayerMouseEvent) => {
     if (isPickingRef?.current) return
     if (!e.features || e.features.length === 0) return
-    if (e.originalEvent && e.originalEvent === lastJointEvent) return
-    lastJointEvent = e.originalEvent
-    lastPavementEvent = e.originalEvent
-
-    lastHandledClickTimestamp = Date.now()
+    if (e.originalEvent && e.originalEvent === lastHandledClick) return
+    lastHandledClick = e.originalEvent
 
     const f = e.features[0]
     const p = f.properties || {}
@@ -282,12 +266,10 @@ export function setupAlignmentMapInteractions(
       .addTo(map)
   }
   for (const layer of ['joints-contraction-layer', 'joints-expansion-layer', 'joints-contraction-label-layer', 'joints-expansion-label-layer']) map.on('click', layer, openJointPopup)
+  for (const layer of ['slabs-fill-layer', 'slabs-outline-layer', 'slabs-label-layer']) map.on('click', layer, openSlabPopup)
 
   // Đăng ký sự kiện click cho Trục chính & Tuyến nhánh
-  map.on('click', 'segments-surface-layer', handleFeatureClick)
-  map.on('click', 'segments-dash-layer', handleFeatureClick)
-  map.on('click', 'branches-surface-layer', handleFeatureClick)
-  map.on('click', 'branches-line-layer', handleFeatureClick)
+  map.on('click', ['segments-surface-layer', 'segments-dash-layer', 'branches-surface-layer', 'branches-line-layer'], handleFeatureClick)
 
   // Cursor pointers
   map.on('mouseenter', 'segments-surface-layer', () => { map.getCanvas().style.cursor = 'pointer' })
@@ -307,7 +289,7 @@ export function setupAlignmentMapInteractions(
   map.on('click', (e) => {
     if (isPickingRef?.current) return
     // Nếu sự kiện click đã được xử lý bởi layer handler thì bỏ qua
-    if (Date.now() - lastHandledClickTimestamp < 150) return
+    if (e.originalEvent && e.originalEvent === lastHandledClick) return
 
     const bbox: [maplibregl.PointLike, maplibregl.PointLike] = [
       [e.point.x - 8, e.point.y - 8],

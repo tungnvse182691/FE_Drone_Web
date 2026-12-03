@@ -375,7 +375,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
       <p>Chưa tìm thấy khiếm khuyết trong phạm vi đối chiếu.</p>}
     {kind === 'LINK_EXISTING' && target && selectedCase.project_id && <CandidateComparison
       key={target.defectId} projectId={selectedCase.project_id} match={target} sourcePhoto={sourcePhoto} />}
-    {kind==='KEEP_NEW'&&<div className="grid min-w-0 grid-cols-1 gap-2">
+    {kind==='KEEP_NEW'&&<div className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2">
       <label className="grid min-w-0 gap-1">
         Loại lỗi
         <select aria-label="Loại lỗi" value={defectTypeCode} disabled={commandBusy||!activeCatalog||!!activeCatalog.error||!activeCatalog.items.length} onChange={e=>changeForm('defectTypeCode',e.target.value)} className="rg-field w-full min-w-0 max-w-full">
@@ -400,8 +400,10 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
       <textarea aria-label="Lý do ghi nhận khiếm khuyết" aria-invalid={showErrors&&!!fieldErrors.reason} value={decisionReason} onChange={event => changeForm('reason', event.target.value)} disabled={!allowed} rows={2} className="rg-field w-full min-w-0 max-w-full" />
       {err('reason')}
     </label>
-    {kind==='KEEP_NEW'&&<><label className="grid min-w-0 gap-1">Tuyến của khiếm khuyết<select aria-label="Tuyến ghi nhận khiếm khuyết" value={roadId} disabled={!allowed||commandBusy} onChange={e=>changeForm('roadId',e.target.value)} className="rg-field w-full min-w-0"><option value="">Chọn tuyến theo hồ sơ nguồn</option>{roads.map(r=><option key={r.roadSectionId} value={r.roadSectionId}>{drawerName(r.name)}</option>)}</select>{err('road')}</label>
-    <label className="grid min-w-0 gap-1">Bộ phân đoạn đã công bố<select aria-label="Bộ phân đoạn ghi nhận khiếm khuyết" value={setId} disabled={!allowed||commandBusy||!sets.length} onChange={e=>changeForm('setId',e.target.value)} className="rg-field w-full min-w-0"><option value="">{roadId?'Chọn bộ phân đoạn từ server':'Chọn tuyến trước'}</option>{sets.map((s,i)=><option key={s.id} value={s.id}>Bộ đã công bố {i+1}</option>)}</select>{setError&&<span role="alert">{setError}</span>}{err('set')}</label></>}
+    {kind==='KEEP_NEW'&&<div className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2">
+      <label className="grid min-w-0 gap-1">Tuyến của khiếm khuyết<select aria-label="Tuyến ghi nhận khiếm khuyết" value={roadId} disabled={!allowed||commandBusy} onChange={e=>changeForm('roadId',e.target.value)} className="rg-field w-full min-w-0"><option value="">Chọn tuyến theo hồ sơ nguồn</option>{roads.map(r=><option key={r.roadSectionId} value={r.roadSectionId}>{drawerName(r.name)}</option>)}</select>{err('road')}</label>
+      <label className="grid min-w-0 gap-1">Bộ phân đoạn đã công bố<select aria-label="Bộ phân đoạn ghi nhận khiếm khuyết" value={setId} disabled={!allowed||commandBusy||!sets.length} onChange={e=>changeForm('setId',e.target.value)} className="rg-field w-full min-w-0"><option value="">{roadId?'Chọn bộ phân đoạn từ server':'Chọn tuyến trước'}</option>{sets.map((s,i)=><option key={s.id} value={s.id}>Bộ đã công bố {i+1}</option>)}</select>{setError&&<span role="alert">{setError}</span>}{err('set')}</label>
+    </div>}
     {allowed && !!report && reports.length > 1 && kind !== 'REJECT' && <fieldset disabled={commandBusy || !!heldDecision || heldCandidate} className="space-y-2 rounded-lg border border-slate-200 p-2.5">
       <label className="flex items-start gap-2 font-semibold">
         <input type="checkbox" className="accent-brand-gold" checked={groupEnabled || false} onChange={e => setGroupChoice({ scope, enabled: e.target.checked, ids: groupIds })} />

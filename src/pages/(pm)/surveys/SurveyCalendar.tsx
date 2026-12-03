@@ -1,15 +1,16 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { SurveyMissionItem } from '../../../api/services/surveyService'
 import { surveyStatusLabel } from '../../../api/services/surveyPlanningService'
-import { calendarDays, layoutDay, moveCalendar, startOfDay, surveyCalendarPlacement, wallTime, type SurveyCalendarView } from './surveyCalendarDates'
+import { calendarDays, layoutDay, moveCalendar, startOfDay, surveyCalendarEntries, wallTime, type surveyPlanRelations, type SurveyCalendarView } from './surveyCalendarDates'
 
 export type { SurveyCalendarView } from './surveyCalendarDates'
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour)
 const hourHeight = 52
-const fullDate = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', dateStyle: 'short' })
+const fullDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' })
 const monthDate = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', month: 'long', year: 'numeric' })
-const dayDate = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'numeric' })
+const weekday = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', weekday: 'short' })
+const dayLabel = (day: number) => `${weekday.format(day)} ${fullDate.format(day)}`
 
 const clockLabel = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(Math.floor(minutes % 60)).padStart(2, '0')}`
 const missionKey = (mission: SurveyMissionItem) => `${mission.project_id}:${mission.serverRecordKind}:${mission.id}`
@@ -17,6 +18,7 @@ const missionKind = (mission: SurveyMissionItem) => mission.serverRecordKind ===
 
 interface SurveyCalendarProps {
   missions: SurveyMissionItem[]
+  relations: ReturnType<typeof surveyPlanRelations>
   view: SurveyCalendarView
   selectedId?: string
   selectedKind?: string
@@ -24,7 +26,7 @@ interface SurveyCalendarProps {
   onList: () => void
 }
 
-export function SurveyCalendar({ missions, view, selectedId, selectedKind, onOpen, onList }: SurveyCalendarProps) {
+export function SurveyCalendar({ missions, relations, view, selectedId, selectedKind, onOpen, onList }: SurveyCalendarProps) {
   const today = startOfDay(wallTime(Date.now()))
   const [anchor, setAnchor] = useState(today)
   const hoursScroller = useRef<HTMLDivElement>(null)
@@ -33,27 +35,27 @@ export function SurveyCalendar({ missions, view, selectedId, selectedKind, onOpe
   const year = new Date(anchor).getUTCFullYear()
   const monthDays = useMemo(() => calendarDays(Date.UTC(year, month, 1), 'MONTH'), [year, month])
   const { byDay, dateOnlyByDay, undated } = useMemo(() => {
-    const byDay = new Map<number, { mission: SurveyMissionItem; start: number; end: number }[]>()
-    const dateOnlyByDay = new Map<number, SurveyMissionItem[]>()
+    type DayEntry = { mission: SurveyMissionItem; hasTask: boolean }
+    const byDay = new Map<number, (DayEntry & { start: number; end: number })[]>()
+    const dateOnlyByDay = new Map<number, DayEntry[]>()
     const undated: SurveyMissionItem[] = []
-    for (const mission of missions) {
-      const placement = surveyCalendarPlacement(mission.plannedStartAt, mission.plannedEndAt, monthDays)
+    for (const { mission, placement, hasTask } of surveyCalendarEntries(missions, relations, monthDays)) {
       if (placement.kind === 'UNDATED') {
         undated.push(mission)
       } else if (placement.kind === 'DATE_ONLY') {
         const records = dateOnlyByDay.get(placement.day) ?? []
-        records.push(mission)
+        records.push({ mission, hasTask })
         dateOnlyByDay.set(placement.day, records)
       } else {
         for (const { day, start, end } of placement.slots) {
           const slots = byDay.get(day) ?? []
-          slots.push({ mission, start, end })
+          slots.push({ mission, hasTask, start, end })
           byDay.set(day, slots)
         }
       }
     }
     return { byDay, dateOnlyByDay, undated }
-  }, [missions, monthDays])
+  }, [missions, relations, monthDays])
   const earliest = days.reduce((first, day) => (byDay.get(day) ?? []).reduce((min, slot) => Math.min(min, slot.start), first), 480)
   const hasDateOnly = days.some(day => dateOnlyByDay.has(day))
 
@@ -65,13 +67,16 @@ export function SurveyCalendar({ missions, view, selectedId, selectedKind, onOpe
     : `${fullDate.format(days[0])} – ${fullDate.format(days[6])}`
   const columns = `3.75rem repeat(${days.length}, minmax(6.25rem, 1fr))`
   const buttonClass = (mission: SurveyMissionItem) => {
-    const selected = mission.id === selectedId && mission.serverRecordKind === selectedKind
+    const selected = (mission.id === selectedId && mission.serverRecordKind === selectedKind) ||
+      (selectedKind === 'TASK' && relations.tasksByPlan.get(mission)?.some(task => task.id === selectedId))
     return `w-full overflow-hidden rounded-md border-l-2 px-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#A94109] ${selected ? 'border-[#A94109] bg-[#F6D5BA] text-[#763006]' : 'border-[#F47C20] bg-[#FEE9D5] text-[#9B3D0A] hover:bg-[#F6D5BA]'}`
   }
+  const taskCount = (mission: SurveyMissionItem) => mission.serverRecordKind === 'PLAN'
+    ? `${relations.tasksByPlan.get(mission)?.length ?? 0} nhiệm vụ` : null
   const eventLabel = (mission: SurveyMissionItem, start: number, end: number) =>
-    `${clockLabel(start)}–${clockLabel(end)} · ${missionKind(mission)} · ${mission.title} · ${mission.status_label || surveyStatusLabel(mission.serverStatus || '')}`
+    [`${clockLabel(start)}–${clockLabel(end)}`, missionKind(mission), mission.title, taskCount(mission), mission.status_label || surveyStatusLabel(mission.serverStatus || '')].filter(Boolean).join(' · ')
   const recordWithoutSlot = (mission: SurveyMissionItem, showStatus = false) => {
-    const recordLabel = [missionKind(mission), mission.short_code].filter(Boolean).join(' · ')
+    const recordLabel = [missionKind(mission), mission.short_code, taskCount(mission)].filter(Boolean).join(' · ')
     return (
       <button key={missionKey(mission)} type="button" onClick={() => onOpen(mission)} className={`${buttonClass(mission)} py-1.5`} title={`${recordLabel} · ${mission.title}`}>
         <span className="block truncate text-[11px]">{recordLabel}</span>
@@ -97,9 +102,9 @@ export function SurveyCalendar({ missions, view, selectedId, selectedKind, onOpe
           <div className="grid grid-cols-7 place-items-center gap-y-1">
             {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(label => <span key={label} className="text-[10px] font-bold text-[#645B55]">{label}</span>)}
             {monthDays.map(day => {
-              const records = [...(byDay.get(day) ?? []).map(({ mission }) => mission), ...(dateOnlyByDay.get(day) ?? [])]
-              const hasPlan = records.some(record => record.serverRecordKind === 'PLAN')
-              const hasTask = records.some(record => record.serverRecordKind === 'TASK')
+              const records = [...(byDay.get(day) ?? []), ...(dateOnlyByDay.get(day) ?? [])]
+              const hasPlan = records.some(({ mission }) => mission.serverRecordKind === 'PLAN')
+              const hasTask = records.some(record => record.hasTask)
               const label = [fullDate.format(day), hasPlan && 'Có kế hoạch bay', hasTask && 'Có nhiệm vụ bay'].filter(Boolean).join(' · ')
               return (
                 <button
@@ -123,14 +128,15 @@ export function SurveyCalendar({ missions, view, selectedId, selectedKind, onOpe
             <div className="grid min-w-[40rem] grid-cols-7 gap-px bg-brand-border">
               {days.map(day => (
                 <section key={day} className={`min-h-28 space-y-1 bg-white p-2 ${new Date(day).getUTCMonth() !== month ? 'bg-[#FAF5F1]' : ''}`}>
-                  <h3 className={`rounded px-1 text-xs font-bold ${day === today ? 'bg-[#FEE9D5] text-[#9B3D0A]' : 'text-[#645B55]'}`}>{dayDate.format(day)}</h3>
+                  <h3 className={`rounded px-1 text-xs font-bold ${day === today ? 'bg-[#FEE9D5] text-[#9B3D0A]' : 'text-[#645B55]'}`}>{dayLabel(day)}</h3>
                   {layoutDay(byDay.get(day) ?? []).map(({ mission, start, end }) => (
                     <button key={missionKey(mission)} type="button" onClick={() => onOpen(mission)} className={`${buttonClass(mission)} py-1.5`} title={eventLabel(mission, start, end)}>
                       <span className="block text-[11px]">{clockLabel(start)} · {missionKind(mission)}</span>
                       <span className="block truncate text-xs font-semibold">{mission.title}</span>
+                      {taskCount(mission) && <span className="block text-[11px]">{taskCount(mission)}</span>}
                     </button>
                   ))}
-                  {(dateOnlyByDay.get(day) ?? []).map(mission => recordWithoutSlot(mission, true))}
+                  {(dateOnlyByDay.get(day) ?? []).map(({ mission }) => recordWithoutSlot(mission, true))}
                 </section>
               ))}
             </div>
@@ -141,13 +147,13 @@ export function SurveyCalendar({ missions, view, selectedId, selectedKind, onOpe
               <div className="sticky top-0 z-10 col-span-full grid grid-cols-subgrid">
                 <div className="border-b border-brand-border bg-[#FFFBF7] p-2 text-center text-xs text-[#645B55]">Giờ</div>
                 {days.map(day => (
-                  <h3 key={day} className={`border-b border-l border-brand-border p-2 text-center text-xs font-bold ${day === today ? 'bg-[#FEE9D5] text-[#9B3D0A]' : 'bg-[#FFFBF7] text-[#645B55]'}`}>{dayDate.format(day)}</h3>
+                  <h3 key={day} className={`border-b border-l border-brand-border p-2 text-center text-xs font-bold ${day === today ? 'bg-[#FEE9D5] text-[#9B3D0A]' : 'bg-[#FFFBF7] text-[#645B55]'}`}>{dayLabel(day)}</h3>
                 ))}
                 {hasDateOnly && <>
                   <div className="border-b border-brand-border bg-[#FFFBF7] p-1.5 text-center text-[11px] font-semibold leading-tight text-[#645B55]">Chưa đủ khung giờ</div>
                   {days.map(day => (
                     <div key={day} className="max-h-32 min-w-0 space-y-1 overflow-y-auto border-b border-l border-brand-border bg-white p-1">
-                      {(dateOnlyByDay.get(day) ?? []).map(mission => recordWithoutSlot(mission))}
+                      {(dateOnlyByDay.get(day) ?? []).map(({ mission }) => recordWithoutSlot(mission))}
                     </div>
                   ))}
                 </>}
@@ -167,7 +173,7 @@ export function SurveyCalendar({ missions, view, selectedId, selectedKind, onOpe
                     >
                       <span className="block truncate text-[11px] tabular-nums">{clockLabel(start)}–{clockLabel(end)} · {missionKind(mission)}</span>
                       <span className="block truncate text-xs font-semibold">{mission.title}</span>
-                      <span className="block truncate text-[11px]">{mission.status_label || surveyStatusLabel(mission.serverStatus || '')}</span>
+                      <span className="block truncate text-[11px]">{[taskCount(mission), mission.status_label || surveyStatusLabel(mission.serverStatus || '')].filter(Boolean).join(' · ')}</span>
                     </button>
                   ))}
                 </div>

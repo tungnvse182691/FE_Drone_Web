@@ -95,13 +95,18 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
       />
 
       {/* Modal Body - Scrollable */}
-      <div className="p-6 overflow-y-auto max-h-[calc(95vh-120px)]">
+      <div className="min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-4">
         {selectedCase.case_status === 'LINKED' ? <>
           {selectedCase.master_case_id && <button type="button" className="rg-btn mb-3" onClick={() => setSelectedCaseId(selectedCase.master_case_id!)}>Xem hồ sơ chính</button>}
           <DrawerReportDetails key={selectedCase.id} caseId={selectedCase.id} caseStatus={selectedCase.case_status} />
-        </> : <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* LEFT COLUMN: Ảnh, Bản đồ, Người phản ánh, Nhóm gộp trùng */}
-          <div className="lg:col-span-7 space-y-4">
+        </> : <div className="space-y-3">
+            <DrawerReporterInfo
+              sourceLabel={sourceLabel}
+              selectedCase={selectedCase}
+              onOpenTriageProject={onOpenTriageProject}
+              isSupervisor={isSupervisor}
+            />
+
             <DrawerDecisionBanners
               selectedCase={selectedCase}
               setSelectedCaseId={setSelectedCaseId}
@@ -110,62 +115,63 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
               isSupervisor={isSupervisor}
             />
 
-            <DrawerReportDetails key={selectedCase.id} caseId={selectedCase.id} caseStatus={selectedCase.case_status} onSplit={isSupervisor ? undefined : async reportId => { await onUnlinkReport(reportId) }} />
-            <ReportRoutingPanel key={selectedCase.id} caseId={selectedCase.id} caseVersion={selectedCase.etag || selectedCase.version} caseStatus={selectedCase.case_status} routingDisposition={selectedCase.routingDisposition} onCaseChanged={onCaseChanged} onNotify={onDefectRecorded} />
-            <DrawerMediaViewer
-              sourceLabel={sourceLabel}
-              selectedCase={selectedCase}
-              onOpenPhotoZoomModal={onOpenPhotoZoomModal}
-            />
+            <ReportRoutingPanel key={selectedCase.id} caseId={selectedCase.id} caseVersion={selectedCase.etag || selectedCase.version} caseStatus={selectedCase.case_status} routingDisposition={selectedCase.routingDisposition} onCaseChanged={onCaseChanged} onNotify={onDefectRecorded}>
+              {(map, routingDecision) => <>
+                <div className="grid gap-3 lg:grid-cols-2 items-start">
+                  <DrawerMediaViewer
+                    sourceLabel={sourceLabel}
+                    selectedCase={selectedCase}
+                    onOpenPhotoZoomModal={onOpenPhotoZoomModal}
+                  />
+                  {map}
+                </div>
 
-            <DrawerClusterDeduplication
-              selectedCase={selectedCase}
-              onToggleClusterItem={onToggleClusterItem}
-              onOpenMergeModal={onOpenMergeModal}
-              isSupervisor={isSupervisor}
-            />
+                <DrawerReportDetails caseId={selectedCase.id} caseStatus={selectedCase.case_status} onSplit={isSupervisor ? undefined : async reportId => { await onUnlinkReport(reportId) }} />
 
-            <DrawerReporterInfo
-              sourceLabel={sourceLabel}
-              selectedCase={selectedCase}
-              onOpenTriageProject={onOpenTriageProject}
-              isSupervisor={isSupervisor}
-            />
+                <DrawerClusterDeduplication
+                  selectedCase={selectedCase}
+                  onToggleClusterItem={onToggleClusterItem}
+                  onOpenMergeModal={onOpenMergeModal}
+                  isSupervisor={isSupervisor}
+                />
 
-            <DrawerMergedReportsList
-              selectedCase={selectedCase}
-              cases={cases}
-              isSupervisor={isSupervisor}
-              onUnlinkReport={onUnlinkReport}
-            />
-          </div>
+                <DrawerMergedReportsList
+                  selectedCase={selectedCase}
+                  cases={cases}
+                  isSupervisor={isSupervisor}
+                  onUnlinkReport={onUnlinkReport}
+                />
 
-          {/* RIGHT COLUMN: Biểu mẫu quyết định kỹ thuật & hành động thẩm định */}
-          <div className="lg:col-span-5 space-y-4 bg-slate-50/80 p-5 rounded-2xl border border-slate-200/80">
-            <DrawerDecisionForm
-              onDefectRecorded={onDefectRecorded}
-              sourceLabel={sourceLabel}
-              evidenceRequest={evidenceRequest}
-              selectedCase={selectedCase}
-              currentSeverity={currentSeverity}
-              setCurrentSeverity={setCurrentSeverity}
-              currentUrgency={currentUrgency}
-              setCurrentUrgency={setCurrentUrgency}
-              currentArea={currentArea}
-              setCurrentArea={setCurrentArea}
-              currentDepth={currentDepth}
-              setCurrentDepth={setCurrentDepth}
-              currentNotes={currentNotes}
-              setCurrentNotes={setCurrentNotes}
-              isSupervisor={isSupervisor}
-              onVerifyDefect={onVerifyDefect}
-              onOpenNoDefectModal={onOpenNoDefectModal}
-              onConclusionOutOfScope={onConclusionOutOfScope}
-              onOpenRequestSurveyModal={onOpenRequestSurveyModal}
-              onOpenPublishModal={onOpenPublishModal}
-              onNavigateFastTrack={onNavigateFastTrack}
-            />
-          </div>
+                <div className={routingDecision ? 'grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}>
+                  {routingDecision}
+                  <div className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
+                    <DrawerDecisionForm
+                      onDefectRecorded={onDefectRecorded}
+                      sourceLabel={sourceLabel}
+                      evidenceRequest={evidenceRequest}
+                      selectedCase={selectedCase}
+                      currentSeverity={currentSeverity}
+                      setCurrentSeverity={setCurrentSeverity}
+                      currentUrgency={currentUrgency}
+                      setCurrentUrgency={setCurrentUrgency}
+                      currentArea={currentArea}
+                      setCurrentArea={setCurrentArea}
+                      currentDepth={currentDepth}
+                      setCurrentDepth={setCurrentDepth}
+                      currentNotes={currentNotes}
+                      setCurrentNotes={setCurrentNotes}
+                      isSupervisor={isSupervisor}
+                      onVerifyDefect={onVerifyDefect}
+                      onOpenNoDefectModal={onOpenNoDefectModal}
+                      onConclusionOutOfScope={onConclusionOutOfScope}
+                      onOpenRequestSurveyModal={onOpenRequestSurveyModal}
+                      onOpenPublishModal={onOpenPublishModal}
+                      onNavigateFastTrack={onNavigateFastTrack}
+                    />
+                  </div>
+                </div>
+              </>}
+            </ReportRoutingPanel>
         </div>}
       </div>
 
