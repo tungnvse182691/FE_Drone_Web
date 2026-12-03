@@ -44,14 +44,6 @@ export interface AlignmentSidebarProps {
   onSetSlabLengthM: (val: number | string) => void
   slabThicknessCm: number | string
   onSetSlabThicknessCm: (val: number | string) => void
-  syncJointWithSlab: boolean
-  onSetSyncJointWithSlab: (val: boolean) => void
-  contractionSpacingM: number | string
-  onSetContractionSpacingM: (val: number | string) => void
-  expansionSpacingM: number | string
-  onSetExpansionSpacingM: (val: number | string) => void
-  expansionGapMm: number | string
-  onSetExpansionGapMm: (val: number | string) => void
   onOpenSplitModal: (seg: SegmentItem) => void
   onEditSegment: (seg: SegmentItem) => void
   onDeleteSegment: (id: string) => void
@@ -102,14 +94,6 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
   onSetSlabLengthM,
   slabThicknessCm,
   onSetSlabThicknessCm,
-  syncJointWithSlab,
-  onSetSyncJointWithSlab,
-  contractionSpacingM,
-  onSetContractionSpacingM,
-  expansionSpacingM,
-  onSetExpansionSpacingM,
-  expansionGapMm,
-  onSetExpansionGapMm,
   onOpenSplitModal,
   onEditSegment,
   onDeleteSegment,
@@ -132,8 +116,8 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
   editingDisabled = false
 }) => {
   return (
-    <div className="xl:col-span-4 flex flex-col gap-3">
-      <div className="bg-white rounded-xl p-4 shadow-2xs border border-brand-border flex flex-col gap-3">
+    <aside aria-label="Thiết lập tuyến và phân đoạn" className="flex min-h-0 min-w-0 flex-col gap-3 xl:overflow-y-auto xl:overscroll-y-contain xl:[scrollbar-gutter:stable]">
+      <div className="bg-white rounded-xl p-4 shadow-2xs border border-brand-border flex shrink-0 flex-col gap-3">
         {/* Tabs: Segments vs Road Width Profile vs Slabs */}
         <div className="flex items-center bg-[#FEFDFC] border border-brand-border p-1 rounded-lg gap-1">
           <button
@@ -173,7 +157,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
             }`}
           >
             <Grid className="w-3.5 h-3.5 text-[#F47C20]" />
-            <span className="truncate">Tấm & Khe</span>
+            <span className="truncate">Tấm BTXM</span>
           </button>
         </div>
 
@@ -227,10 +211,9 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
           />
         )}
 
-        {/* TAB CONTENT: SLABS & JOINTS CONFIG */}
+        {/* TAB CONTENT: SLABS CONFIG */}
         {rightTab === 'SLABS' && (
           <>
-          {pavementWorkflow && <AsBuiltPanel workflow={pavementWorkflow} readOnly={!!isSupervisor} />}
           <fieldset disabled={isSupervisor || editingDisabled || pavementWorkflow?.asBuilt.active || pavementWorkflow?.snapshot?.kind === 'AS_BUILT'} className="min-w-0 border-0 p-0 m-0">
           <SidebarSlabsTab
             asBuiltDraft={!!pavementWorkflow?.asBuilt.preview}
@@ -244,14 +227,6 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
             onSetSlabLengthM={onSetSlabLengthM}
             slabThicknessCm={slabThicknessCm}
             onSetSlabThicknessCm={onSetSlabThicknessCm}
-            syncJointWithSlab={syncJointWithSlab}
-            onSetSyncJointWithSlab={onSetSyncJointWithSlab}
-            contractionSpacingM={contractionSpacingM}
-            onSetContractionSpacingM={onSetContractionSpacingM}
-            expansionSpacingM={expansionSpacingM}
-            onSetExpansionSpacingM={onSetExpansionSpacingM}
-            expansionGapMm={expansionGapMm}
-            onSetExpansionGapMm={onSetExpansionGapMm}
             slabs={slabs}
             showToast={showToast}
           />
@@ -266,9 +241,10 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
           {pavementWorkflow.layouts?.length > 0 && <label className="block text-xs text-slate-600">Cấu hình đang xem<select aria-label="Cấu hình đang xem" value={pavementWorkflow.layoutId} disabled={pavementWorkflow.busy || pavementWorkflow.asBuilt.active || !!pavementWorkflow.asBuilt.pending} onChange={event => pavementWorkflow.openLayout(event.target.value)} className="rg-field max-w-full"><option value="">Chọn cấu hình theo loại và thời gian lưu</option>{pavementWorkflow.layouts.map((row, index) => <option key={row.layoutId} value={row.layoutId}>{displayStatus(row.kind)} {index + 1} · {pavementWorkflow.layoutDescriptions[row.layoutId] || 'Đang đọc kích thước…'} · {readableTime(row.createdAt)}</option>)}</select></label>}
 
           {pavementWorkflow.layoutDescriptionError && <p role="alert" className="text-xs text-slate-600">{pavementWorkflow.layoutDescriptionError}</p>}
-          <MapPublicationPanel workflow={pavementWorkflow} readOnly={!!isSupervisor} />
           {!isSupervisor && !pavementWorkflow.asBuilt.active && !pavementWorkflow.asBuilt.pending && pavementWorkflow.snapshot?.kind !== 'AS_BUILT' && <button type="button" disabled={pavementWorkflow.busy || (!pavementWorkflow.pending && !!pavementWorkflow.disabledReason)} title={pavementWorkflow.disabledReason} onClick={() => { void pavementWorkflow.save() }} className="px-3 py-2 rounded-lg border border-brand-gold text-brand-dark text-xs font-semibold disabled:opacity-50">{pavementWorkflow.busy ? 'Đang lưu/đọc lại…' : pavementWorkflow.actionLabel}</button>}
           {(pavementWorkflow.message || pavementWorkflow.disabledReason || pavementWorkflow.scopeMessage) && <p role="status" className="text-xs text-slate-600">{[pavementWorkflow.message, !isSupervisor && (pavementWorkflow.disabledReason || pavementWorkflow.scopeMessage)].filter(Boolean).join(' ')}</p>}
+          <MapPublicationPanel workflow={pavementWorkflow} readOnly={!!isSupervisor} />
+          <AsBuiltPanel workflow={pavementWorkflow} readOnly={!!isSupervisor} />
         </>}
       </div>
 
@@ -280,6 +256,6 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
         importedLengthKm={importedLengthKm}
         alignmentStatus={selectedTargetType === 'MAINLINE' ? alignmentStatus : 'DRAFT'}
       />
-    </div>
+    </aside>
   )
 }

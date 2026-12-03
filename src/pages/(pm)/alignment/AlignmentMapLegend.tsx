@@ -42,14 +42,6 @@ export const AlignmentMapLegend: React.FC = () => {
             <span className="text-rose-300 text-[11px]">Mép phải (W/2)</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-4 h-1 border-b-2 border-dashed border-[#EF4444] inline-block"></span>
-            <span className="text-red-300 text-[11px]">Khe co — KC1, KC2…</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-4 h-1.5 rounded bg-[#F59E0B] inline-block"></span>
-            <span className="text-orange-300 text-[11px]">Khe giãn — KG1, KG2…</span>
-          </div>
-          <div className="flex items-center gap-2">
             <span className="w-3.5 h-3 rounded border border-white/80 bg-slate-300/[0.14] inline-block"></span>
             <span className="text-slate-200 text-[11px]">Tấm BTXM — T1, T2… (preview)</span>
           </div>

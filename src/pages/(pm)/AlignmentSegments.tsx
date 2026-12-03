@@ -42,7 +42,7 @@ export const AlignmentSegments: React.FC = () => {
     stripWidthHint,
     draftWorkflow,
     markLocalDraft, markWidthDraft,
-    fileDraft, draftContentSaved,
+    draftContentSaved,
     alignmentStatus,
     handleSwitchProject,
     handleSubmitAlignment,
@@ -58,14 +58,6 @@ export const AlignmentSegments: React.FC = () => {
     setSlabLengthM,
     slabThicknessCm,
     setSlabThicknessCm,
-    contractionSpacingM,
-    setContractionSpacingM,
-    expansionSpacingM,
-    setExpansionSpacingM,
-    expansionGapMm,
-    setExpansionGapMm,
-    syncJointWithSlab,
-    setSyncJointWithSlab,
     branches,
     branchesTotalLengthKm,
     totalProjectLengthKm,
@@ -312,7 +304,20 @@ export const AlignmentSegments: React.FC = () => {
         segmentActions={segmentActions}
         recoveryActions={recoveryActions}
         loading={geometryRead.loading || geometryRead.draftLoading || geometryRead.geometryLoading}
-        statusMessage={[geometryRead.contextLoading ? 'Đang đọc tuyến hiện hành…' : geometryRead.contextError || (geometryRead.context && !(geometryRead.currentRoutes || []).length ? 'Chưa có tuyến hiện hành trong work-package.' : !geometryRead.roadReference && (geometryRead.currentRoutes || []).length > 1 ? 'Có nhiều tuyến hiện hành; chọn rõ tuyến cần xem.' : ''), geometryRead.submission?.status === 'REJECTED' ? `Đã từ chối — lượt ${geometryRead.submission.currentReview?.number}: ${geometryRead.submission.currentReview?.rejectionReason}` : '', geometryRead.submission?.previousRejection ? `Quyết định trước — lượt ${geometryRead.submission.previousRejection.number}: ${geometryRead.submission.previousRejection.rejectionReason}` : '', submitted ? 'Đã trình — chờ Giám sát xác nhận' : geometryRead.submissionReady && !geometryRead.submission ? 'Chưa có hồ sơ trình' : '', geometryRead.submissionError, submissionWorkflow.error, geometryRead.geometry && !Number.isFinite(geometryRead.geometry.stationOriginMeters) ? 'Thiếu lý trình gốc từ server để dựng phân đoạn; không tự gán bằng 0.' : '', geometryRead.context && geometryRead.context.engineeringUtmSrid == null ? 'Dự án chưa cấu hình CRS kỹ thuật; bản nhập được giữ. Chưa hỗ trợ cập nhật CRS dự án cũ tại đây.' : '', !isSupervisor && fileDraft ? draftWorkflow.saveDisabledReason : '', segmentWorkflow.enabled && (segmentWorkflow.loading ? 'Đang đọc segment set…' : segmentWorkflow.error || [!viewingPublishedSet && segmentWorkflow.selectionLabel, !viewingPublishedSet && segmentWorkflow.publicationLabel, segmentWorkflow.message].filter(Boolean).join(' ')), draftWorkflow.message, draftWorkflow.preview ? `Bản đã lưu xem trước: ${draftWorkflow.preview.lengthMeters.toLocaleString()} m; ${geometryRead.readiness?.ready ? 'máy chủ cho phép xác nhận' : 'máy chủ chưa cho phép xác nhận'}.` : '', geometryRead.error || geometryRead.geometryError || geometryRead.draftError || geometryRead.profileError, draftContentSaved ? 'Tọa độ và thông số khớp bản nháp đã GET từ máy chủ; chưa xác nhận tuyến.' : ''].filter(Boolean).join(' ')}
+        notices={[
+          geometryRead.contextError,
+          !geometryRead.roadReference && (geometryRead.currentRoutes || []).length > 1 ? 'Có nhiều tuyến hiện hành; chọn rõ tuyến cần xem.' : '',
+          geometryRead.submission?.status === 'REJECTED' ? `Đã từ chối — lượt ${geometryRead.submission.currentReview?.number}: ${geometryRead.submission.currentReview?.rejectionReason}` : '',
+          geometryRead.submission?.previousRejection ? `Quyết định trước — lượt ${geometryRead.submission.previousRejection.number}: ${geometryRead.submission.previousRejection.rejectionReason}` : '',
+          geometryRead.submissionError, submissionWorkflow.error,
+          geometryRead.geometry && !Number.isFinite(geometryRead.geometry.stationOriginMeters) ? 'Thiếu lý trình gốc từ server để dựng phân đoạn; không tự gán bằng 0.' : '',
+          geometryRead.context && geometryRead.context.engineeringUtmSrid == null ? 'Dự án chưa cấu hình CRS kỹ thuật; bản nhập được giữ.' : '',
+          segmentWorkflow.enabled && (segmentWorkflow.loading ? 'Đang đọc bộ phân đoạn…' : segmentWorkflow.error || segmentWorkflow.message),
+          segmentWorkflow.enabled && !segmentWorkflow.loading && !segmentWorkflow.error && !viewingPublishedSet && segmentWorkflow.selectionLabel,
+          segmentWorkflow.enabled && !segmentWorkflow.loading && !segmentWorkflow.error && !viewingPublishedSet && segmentWorkflow.publicationLabel,
+          draftWorkflow.message, draftWorkflow.previewError,
+          geometryRead.error, geometryRead.geometryError, geometryRead.draftError, geometryRead.profileError,
+        ]}
         serverDraftStatus={geometryRead.draft?.data.status}
         alignmentStatus={submitted ? 'SUBMITTED' : alignmentStatus}
         selectedProjectId={selectedProjectId}
@@ -338,7 +343,7 @@ export const AlignmentSegments: React.FC = () => {
       <RouteSystemsRead projectId={selectedProjectId} />
 
       {/* WORKSPACE GRID: MAP + SIDEBAR */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      <section className="grid grid-cols-1 gap-4 xl:h-[max(28rem,calc(100dvh_-_var(--rg-header-offset,0px)_-_4rem))] xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]">
         <AlignmentMap
           mapContainerRef={mapState.mapContainerRef}
           mapRef={mapState.mapRef}
@@ -365,9 +370,6 @@ export const AlignmentSegments: React.FC = () => {
           slabThicknessCm={slabThicknessCm}
           pavementPreview={mapState.pavementPreview}
           pavementStatus={pavementWorkflow.display?.label}
-          contractionSpacingM={contractionSpacingM}
-          expansionSpacingM={expansionSpacingM}
-          expansionGapMm={expansionGapMm}
           branches={branches}
           selectedTargetType={selectedTargetType}
           currentBranch={currentBranch}
@@ -408,14 +410,6 @@ export const AlignmentSegments: React.FC = () => {
           onSetSlabLengthM={value => { setSlabLengthM(value); markLocalDraft() }}
           slabThicknessCm={slabThicknessCm}
           onSetSlabThicknessCm={value => { setSlabThicknessCm(value); markLocalDraft() }}
-          syncJointWithSlab={syncJointWithSlab}
-          onSetSyncJointWithSlab={setSyncJointWithSlab}
-          contractionSpacingM={contractionSpacingM}
-          onSetContractionSpacingM={value => { setContractionSpacingM(value); markLocalDraft() }}
-          expansionSpacingM={expansionSpacingM}
-          onSetExpansionSpacingM={value => { setExpansionSpacingM(value); markLocalDraft() }}
-          expansionGapMm={expansionGapMm}
-          onSetExpansionGapMm={value => { setExpansionGapMm(value); markLocalDraft() }}
           onOpenSplitModal={(seg) => {
             segmentsState.setSplitModalSegment(seg)
             segmentsState.setCustomSplitKm((seg.startKm + seg.endKm) / 2)

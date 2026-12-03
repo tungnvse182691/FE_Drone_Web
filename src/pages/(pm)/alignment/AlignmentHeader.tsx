@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useId } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Icon } from '../../../components/ui/Icon'
 import { AssignedProjectOption } from './types'
@@ -13,7 +13,7 @@ export interface AlignmentHeaderProps {
   alignmentActions?: React.ReactNode
   segmentActions?: React.ReactNode
   recoveryActions?: React.ReactNode
-  statusMessage?: string
+  notices?: (string | false | null | undefined)[]
   serverDraftStatus?: string | null
   loading?: boolean
   commandBusy?: boolean
@@ -39,7 +39,7 @@ export interface AlignmentHeaderProps {
 export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   basePath,
   routeAction, alignmentActions, segmentActions, recoveryActions,
-  statusMessage = '', serverDraftStatus, loading = false,
+  notices = [], serverDraftStatus, loading = false,
   commandBusy = false,
   saveDisabledReason = '',
   confirmDisabledReason = 'Chưa đọc điều kiện xác nhận.',
@@ -59,6 +59,8 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   onLockAlignment,
 }) => {
   const navigate = useNavigate()
+  const saveReasonId = useId()
+  const saveBlocker = saveDisabledReason || (commandBusy ? 'Đang lưu hoặc đọc lại hồ sơ; vui lòng chờ.' : '')
   const displayTotalKm = totalProjectLengthKm !== undefined ? totalProjectLengthKm : importedLengthKm
   const displayedMeters = (km: number) => Math.round((km >= 1 ? Number(km.toFixed(2)) : km) * 1000)
   const showMainlineLength = displayedMeters(displayTotalKm) !== displayedMeters(importedLengthKm)
@@ -120,7 +122,9 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
         </div>
 
         {loading && <p role="status" className="text-xs text-slate-500">Đang tải hồ sơ tuyến...</p>}
-        {statusMessage && <p role="status" className="text-xs text-slate-600 break-words">{statusMessage}</p>}
+        {[...new Set(notices)].map(notice => notice && (
+          <p key={notice} role="status" className="text-xs text-slate-600 break-words">{notice}</p>
+        ))}
         {/* Project Title & Project Switcher */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-600">
           <h1 className="w-full min-w-0 text-lg font-bold text-brand-dark tracking-tight">
@@ -201,36 +205,36 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
 
         {/* PM: Submit Approval */}
         {!isSupervisor && (
-          <>
-          <button
-            onClick={onSubmitAlignment}
-            disabled={commandBusy || !!saveDisabledReason}
-            title={saveDisabledReason}
-            aria-describedby={commandBusy || saveDisabledReason ? 'alignment-draft-save-reason' : undefined}
-            className={`${
-              alignmentStatus === 'CONFIRMED'
-                ? `${controlSize} border-slate-200 bg-slate-100 text-slate-400`
-                : alignmentStatus === 'PENDING_APPROVAL'
-                ? `${controlSize} border-blue-200 bg-blue-50 text-blue-700`
-                : commandBusy || saveDisabledReason ? alignmentControl : alignmentPrimary
-            }`}
-            type="button"
+          <span
+            className={saveBlocker ? 'inline-flex min-w-0 cursor-not-allowed [&>button:disabled]:pointer-events-none' : 'inline-flex min-w-0'}
+            title={saveBlocker || undefined}
+            tabIndex={saveBlocker ? 0 : undefined}
+            aria-describedby={saveBlocker ? saveReasonId : undefined}
           >
-            <Icon name="send" size={14} />
-            <span>
-              {alignmentStatus === 'SUBMITTED' ? 'Đã trình Giám sát' : alignmentStatus === 'PENDING_APPROVAL'
-                ? 'Đã trình duyệt tim tuyến'
-                : alignmentStatus === 'CONFIRMED'
-                ? 'Đã khóa tim tuyến'
-                : 'Lưu bản nháp'}
-            </span>
-          </button>
-          {(commandBusy || saveDisabledReason) && (
-            <p id="alignment-draft-save-reason" role="status" className="order-last basis-full text-xs text-slate-600 break-words">
-              {saveDisabledReason || 'Đang lưu hoặc đọc lại hồ sơ; vui lòng chờ.'}
-            </p>
-          )}
-          </>
+            <button
+              onClick={onSubmitAlignment}
+              disabled={commandBusy || !!saveDisabledReason}
+              aria-describedby={saveBlocker ? saveReasonId : undefined}
+              className={`${
+                alignmentStatus === 'CONFIRMED'
+                  ? `${controlSize} border-slate-200 bg-slate-100 text-slate-400`
+                  : alignmentStatus === 'PENDING_APPROVAL'
+                  ? `${controlSize} border-blue-200 bg-blue-50 text-blue-700`
+                  : commandBusy || saveDisabledReason ? alignmentControl : alignmentPrimary
+              }`}
+              type="button"
+            >
+              <Icon name="send" size={14} />
+              <span>
+                {alignmentStatus === 'SUBMITTED' ? 'Đã trình Giám sát' : alignmentStatus === 'PENDING_APPROVAL'
+                  ? 'Đã trình duyệt tim tuyến'
+                  : alignmentStatus === 'CONFIRMED'
+                  ? 'Đã khóa tim tuyến'
+                  : 'Lưu bản nháp'}
+              </span>
+            </button>
+            {saveBlocker && <span id={saveReasonId} className="sr-only">{saveBlocker}</span>}
+          </span>
         )}
 
         {/* Supervisor: Lock Baseline */}

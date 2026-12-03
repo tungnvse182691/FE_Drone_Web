@@ -37,9 +37,6 @@ export interface AlignmentMapProps {
   slabThicknessCm: number | string
   pavementStatus?: string
   pavementPreview?: PavementPreview
-  contractionSpacingM: number | string
-  expansionSpacingM: number | string
-  expansionGapMm: number | string
   // Props cho tuyến nhánh và phân đoạn kích hoạt
   branches?: any[]
   selectedTargetType?: string
@@ -70,9 +67,6 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
   importedLengthKm,
   pavementPreview,
   pavementStatus,
-  contractionSpacingM,
-  expansionSpacingM,
-  expansionGapMm,
   branches = [],
   selectedTargetType = 'MAINLINE',
   currentBranch = null,
@@ -89,8 +83,8 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
   const pickedLenKm = calculateCoordsLengthKm(pickedCoords)
 
   return (
-    <div className="xl:col-span-8 flex min-w-0 flex-col overflow-hidden rounded-xl border border-brand-border bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border bg-[#FFFBF7] p-2.5">
+    <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-brand-border bg-white">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-brand-border bg-[#FFFBF7] p-2.5">
           {/* Layer Switchers */}
           <div className="pointer-events-auto flex items-center gap-1 bg-slate-900/90 backdrop-blur-md p-1 rounded-lg shadow-lg border border-slate-700/60">
             <button
@@ -162,7 +156,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
           </div>
         </div>
 
-      <div className="relative isolate flex h-[clamp(420px,65dvh,660px)] flex-col justify-end overflow-hidden bg-slate-950 select-none">
+      <div className="relative isolate flex h-[clamp(22rem,65dvh,41.25rem)] flex-col justify-end overflow-hidden bg-slate-950 select-none xl:h-auto xl:min-h-0 xl:flex-1">
         {/* FLOATING ACTION BAR: CHẾ ĐỘ CHẤM ĐIỂM TIM TUYẾN TRÊN BẢN ĐỒ */}
         {isPickingOnMap && (
           <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-auto flex items-center gap-3 bg-slate-900/95 backdrop-blur-md px-4 py-2.5 rounded-2xl text-white shadow-2xl border border-amber-500/70 animate-in fade-in zoom-in-95 max-w-2xl w-[94%] sm:w-full">
@@ -376,20 +370,6 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
                           </span>
                         </div>
 
-                        <div className="bg-slate-900/80 p-2 rounded-lg border border-slate-800 flex flex-col gap-0.5">
-                          <span className="text-[10px] text-slate-400 font-semibold flex items-center gap-1">
-                            <span className="text-red-400">Khe co (KC) — nét đứt đỏ</span>
-                          </span>
-                          <span className="font-mono text-red-300">
-                            Cự ly: {metric(contractionSpacingM, 'm')}
-                          </span>
-                          <strong className="text-slate-200">{countText(summary.contractionCount, summary.contractionMissing, 'khe co')}</strong>
-                        </div>
-                        <div className="bg-slate-900/80 p-2 rounded-lg border border-slate-800 flex flex-col gap-0.5">
-                          <span className="text-[10px] text-orange-400 font-semibold">Khe giãn (KG) — dải cam</span>
-                          <span className="font-mono text-orange-300">Cự ly: {metric(expansionSpacingM, 'm')} · Độ hở: {metric(expansionGapMm, 'mm')}</span>
-                          <strong className="text-slate-200">{countText(summary.expansionCount, summary.expansionMissing, 'khe giãn')}</strong>
-                        </div>
                       </div>
                     </div>
                   )}

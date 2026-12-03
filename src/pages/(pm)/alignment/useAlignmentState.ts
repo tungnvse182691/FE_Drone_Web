@@ -300,11 +300,16 @@ export function useAlignmentState() {
       fromOffsetMeters: Number.isFinite(pavementOrigin) ? segment.startKm * 1000 - pavementOrigin! : Number.NaN,
       toOffsetMeters: Number.isFinite(pavementOrigin) ? segment.endKm * 1000 - pavementOrigin! : Number.NaN, widthMeters: segment.roadWidthM
     })), localWidthsDirty, selectedTargetType === 'MAINLINE',
-    layout => {
-      pendingConfirmedPavement.current = null
-      setStripWidthMeters(layout?.stripWidthMeters ?? Number.NaN); setSlabLengthM(layout?.slabLengthMeters ?? Number.NaN)
-      setSlabThicknessCm(layout?.slabThicknessCentimeters ?? Number.NaN); setContractionSpacingM(layout?.contractionJointSpacingMeters ?? Number.NaN)
-      setExpansionSpacingM(layout?.expansionJointSpacingMeters ?? Number.NaN); setExpansionGapMm(layout?.expansionJointGapMillimeters ?? Number.NaN)
+    (layout, keepSlabEdits) => {
+      if (!keepSlabEdits) {
+        pendingConfirmedPavement.current = null
+        setStripWidthMeters(layout?.stripWidthMeters ?? Number.NaN)
+        setSlabLengthM(layout?.slabLengthMeters ?? Number.NaN)
+        setSlabThicknessCm(layout?.slabThicknessCentimeters ?? Number.NaN)
+      }
+      setContractionSpacingM(layout?.contractionJointSpacingMeters ?? Number.NaN)
+      setExpansionSpacingM(layout?.expansionJointSpacingMeters ?? Number.NaN)
+      setExpansionGapMm(layout?.expansionJointGapMillimeters ?? Number.NaN)
     }, showToast, pavementEditRevision, pavementWidthRevision)
   const initialStripWidth = !isSupervisor && selectedTargetType === 'MAINLINE' && !localWidthsDirty &&
     pavementWorkflow.newLayoutReady && pavementGeometry?.metadataStatus === 'COMPLETE' &&
@@ -731,14 +736,6 @@ export function useAlignmentState() {
     setSlabLengthM: (value: number | string) => setPavementConfig(setSlabLengthM, value),
     slabThicknessCm,
     setSlabThicknessCm: (value: number | string) => setPavementConfig(setSlabThicknessCm, value),
-    contractionSpacingM,
-    setContractionSpacingM: (value: number | string) => setPavementConfig(setContractionSpacingM, value),
-    expansionSpacingM,
-    setExpansionSpacingM: (value: number | string) => setPavementConfig(setExpansionSpacingM, value),
-    expansionGapMm,
-    setExpansionGapMm: (value: number | string) => setPavementConfig(setExpansionGapMm, value),
-    syncJointWithSlab,
-    setSyncJointWithSlab: (value: boolean) => setPavementConfig(setSyncJointWithSlab, value),
     // Branch Alignment
     branches,
     branchesTotalLengthKm,

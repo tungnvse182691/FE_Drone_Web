@@ -235,7 +235,6 @@ export function setupAlignmentMapInteractions(
             ${p.layoutKind === 'AS_BUILT' ? `<div><strong>Nguồn ghi nhận:</strong> ${content.captureSource}</div><div><strong>Trạng thái nguồn từ máy chủ:</strong> ${content.provenance}</div>` : ''}
             ${p.layoutKind === 'AS_BUILT' && p.dimensionUnknownReason ? `<div><strong>Lý do chưa biết kích thước:</strong> ${content.dimensionReason}</div>` : ''}
             <div>🛣️ <strong>${content.lateralLabel}:</strong> <span class="font-mono text-sky-400 font-semibold">${content.edgeOffset}</span></div>
-            <div class="text-[11px] text-slate-400 pt-1 border-t border-slate-800">⚡ <strong>Khe co kề bên:</strong> Cự ly ${content.contraction}</div>
           </div>
         </div>
       `)
@@ -260,8 +259,9 @@ export function setupAlignmentMapInteractions(
 
     const targetSegId = p.segmentId || p.id
     const targetBranchId = p.branchId
+    const jointName = p.isExpansion ? 'Khe giãn' : 'Khe co'
     triggerSelectSegment(targetSegId, targetBranchId, f)
-    pinAndFocusFeature(e.lngLat, f, p.label || p.name || p.id, Math.max(map.getZoom(), 18.5))
+    pinAndFocusFeature(e.lngLat, f, p.code || p.id, Math.max(map.getZoom(), 18.5))
 
     if (popupRef.current) popupRef.current.remove()
     popupRef.current = new maplibregl.Popup({ offset: 14, closeButton: true, className: 'roadguard-maplibre-popup' })
@@ -270,13 +270,11 @@ export function setupAlignmentMapInteractions(
         <div class="bg-slate-900 text-slate-100 p-3 text-xs font-sans min-w-[240px]">
           <div class="font-bold ${p.isExpansion ? 'text-orange-400' : 'text-red-400'} flex items-center gap-1.5 border-b border-slate-700/80 pb-2 mb-2 text-sm">
             <span>⚡</span>
-            <span>${p.name} — ${p.code || p.id}</span>
+            <span>${jointName} — ${p.code || p.id}</span>
           </div>
           <div class="space-y-1.5 text-slate-300">
             <div class="text-sky-300">Preview — chưa lưu/chưa xác nhận</div>
             <div>📍 <strong>Vị trí:</strong> <span class="font-mono font-bold text-white">${p.station}</span></div>
-            <div>📏 <strong>Cự ly ${p.isExpansion ? 'khe giãn' : 'khe co'}:</strong> <span class="font-mono font-bold">${Number.isFinite(p.spacingMeters) ? p.spacingMeters + 'm' : 'Chưa có dữ liệu'}</span></div>
-            ${p.isExpansion ? `<div><strong>Độ hở:</strong> ${Number.isFinite(p.gapMm) ? p.gapMm + 'mm' : 'Chưa có dữ liệu'}</div>` : ''}
             <div class="text-[11px] text-slate-400 pt-1 border-t border-slate-800">🛣️ <strong>Bề rộng mặt đường tại khe:</strong> <span class="font-mono font-semibold text-sky-400">${p.roadWidthM}m</span></div>
           </div>
         </div>

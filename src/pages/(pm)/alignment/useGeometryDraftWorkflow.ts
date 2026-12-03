@@ -148,7 +148,7 @@ export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, co
             setConflict(true); setFreshVersion(false); setPreview(null); setPreviewVersion('')
             const text = 'Đã lưu; bản nháp vừa đọc có phiên bản khác. Bản nhập được giữ để đối chiếu.'
             setMessage(text); showToast(text)
-          } else setMessage(acceptedVersion.current === 'CONFIRMED' ? 'Đã đọc lại hồ sơ đã xác nhận từ máy chủ.' : 'Đã đọc lại bản nháp đã lưu. Bản nhập được giữ.')
+          } else setMessage(acceptedVersion.current === 'CONFIRMED' ? 'Đã đọc lại hồ sơ đã xác nhận từ máy chủ.' : '')
         }
         return
       }

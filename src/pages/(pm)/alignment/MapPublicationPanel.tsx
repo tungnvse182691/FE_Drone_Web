@@ -72,7 +72,9 @@ export function MapPublicationPanel({ workflow, readOnly }: { workflow: ReturnTy
   const blocked = workflow.loading || workflow.busy || !!workflow.error || !!workflow.pending || !!workflow.asBuilt.active || !!workflow.asBuilt.pending || !source || source.id !== pins.layoutRevisionId || source.projectId !== projectId || source.routeVersionId !== pins.routeVersionId || source.segmentSetId !== pins.segmentSetId
   const metadata = manifest?.layers.find(l=>l.key===layer)
   return <section className="rg-panel" aria-label="Công bố bản đồ xem thử">
-    <h4 className="rg-panel-title pb-2 border-b border-brand-border">Bản đồ xem thử</h4>
+    <details>
+      <summary className="cursor-pointer text-xs font-bold text-brand-dark">Bản đồ xem thử{error ? ' · Có lỗi' : busy ? ' · Đang xử lý' : ''}</summary>
+      <div className="mt-3 space-y-3 border-t border-brand-border pt-3">
     {source && !blocked && (!manifest || manifest.layoutRevisionId === source.id) && <p>Cấu hình nguồn: {displayStatus(source.kind)} · {pavementSizeLabel(source)}{workflow.layouts.find(row=>row.layoutId===source.id)?.createdAt ? ` · ${readableTime(workflow.layouts.find(row=>row.layoutId===source.id)!.createdAt)}` : ''}</p>}
     {!readOnly && actor.user?.role === RoleCode.PROJECT_MANAGER && !id && <>
       <label className="block">Lý do công bố<input aria-label="Lý do công bố bản đồ" value={reason} onChange={e=>setReason(e.target.value)} disabled={busy} className="rg-field block w-full" /></label>
@@ -91,5 +93,7 @@ export function MapPublicationPanel({ workflow, readOnly }: { workflow: ReturnTy
     </>}
     {busy&&<p role="status">Đang gửi/đọc kết quả…</p>}
     {error&&<><p role="alert">Không thể hoàn tất yêu cầu. Kết quả được giữ để đối chiếu; xem chi tiết kỹ thuật.</p><details><summary>Chi tiết kỹ thuật</summary><p>{error}</p></details></>}
+      </div>
+    </details>
   </section>
 }

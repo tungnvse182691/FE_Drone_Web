@@ -6,8 +6,9 @@ export function AsBuiltPanel({ workflow, readOnly }: { workflow: ReturnType<type
   if (readOnly) return workflow.snapshot?.kind === 'AS_BUILT' ? <p className="text-xs text-slate-600">Tấm thực tế từ hồ sơ hoàn công — chỉ đọc.</p> : null
   const inputClass = 'w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-xs text-slate-900'
   const field = (key: keyof AsBuiltForm, title: string) => <label className="min-w-0 text-xs text-slate-600">{title}<input aria-label={title} value={w.form[key]} onChange={e => w.setField(key, e.target.value)} className={inputClass} /></label>
-  return <section className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50/40 p-3">
-    <h4 className="text-xs font-bold text-brand-dark">Hoàn công tấm thực tế</h4>
+  return <details className="rounded-xl border border-amber-200 bg-amber-50/40 p-3">
+    <summary className="cursor-pointer text-xs font-bold text-brand-dark">Hoàn công tấm thực tế{w.error ? ' · Có lỗi' : w.pending ? ' · Chờ đối chiếu' : w.active ? ' · Đang nhập' : ''}</summary>
+    <div className="mt-2 flex flex-col gap-2">
     {!w.active ? <>
       <button type="button" disabled={!w.canStart} onClick={w.start} className="rounded-lg border border-brand-gold p-2 text-xs font-semibold disabled:opacity-50">Tạo bản hoàn công</button>
       {!w.canStart && <p className="text-xs text-slate-600">Chọn thiết kế nguồn đã lưu, đúng tuyến và bộ phân đoạn đã công bố; hoàn tất các lệnh đang chờ trước.</p>}
@@ -51,5 +52,6 @@ export function AsBuiltPanel({ workflow, readOnly }: { workflow: ReturnType<type
       <button type="button" disabled={w.busy || !!w.pending} onClick={w.cancel} className="rounded-lg border bg-white p-2 text-xs disabled:opacity-50">Đóng bản nhập hoàn công</button>
     </>}
     {(w.error || w.active && !w.pending && w.disabledReason) && <p role="status" className="break-words text-xs text-amber-800">{w.error || w.disabledReason}</p>}
-  </section>
+    </div>
+  </details>
 }

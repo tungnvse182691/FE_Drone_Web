@@ -11,7 +11,7 @@ import { useAsBuiltWorkflow } from './useAsBuiltWorkflow'
 
 export function usePavementWorkflow(projectId: string, sectionId: string, editor: PavementEditor,
   widthProfile: PavementLayoutInput['widthProfile'], widthsDirty: boolean, mainline: boolean,
-  restore: (layout: PavementLayoutInput | null) => void, notify: (message: string) => void, editRevision = 0, widthRevision = 0) {
+  restore: (layout: PavementLayoutInput | null, keepSlabEdits: boolean) => void, notify: (message: string) => void, editRevision = 0, widthRevision = 0) {
   const [params, setParams] = useSearchParams()
   const actor = useAuthStore(), epoch = actor.authEpoch, layoutId = params.get('layoutId') || ''
   const scope = `${epoch}:${actor.user?.id}:${projectId}:${sectionId}:${params.get('routeVersionId') || ''}:${params.get('segmentSetId') || ''}:${layoutId}`, selection = useRef(scope); selection.current = `${scope}:${sectionId}:${params.get('routeVersionId') || ''}:${params.get('segmentSetId') || ''}`
@@ -104,13 +104,15 @@ export function usePavementWorkflow(projectId: string, sectionId: string, editor
         if (hydrated.current !== scope) {
           hydrated.current = scope
           const layout = configuration?.layout || null
-          if (revision.current === initialRevision) { refs.current.restore(layout); setSavedRevision(initialRevision) }
-          else refs.current.notify('Đã đọc layout; bản chỉnh mới hơn được giữ, chưa nạp đè form.')
+          const keepSlabEdits = revision.current !== initialRevision
+          refs.current.restore(layout, keepSlabEdits)
+          if (keepSlabEdits) refs.current.notify('Đã đọc layout; bản chỉnh mới hơn được giữ, chưa nạp đè form.')
+          else setSavedRevision(initialRevision)
         }
         setSavedProfile(configuration?.layout?.widthProfile || null); setSavedWidthRevision(initialWidthRevision)
-        setMessage(`Đã đọc ${value.geometry.slabs.length} tấm ${value.kind === 'AS_BUILT' ? 'hoàn công' : 'thiết kế'} từ máy chủ. Khe co, khe giãn chưa được xác nhận hình học.`)
+        setMessage(`Đã đọc ${value.geometry.slabs.length} tấm ${value.kind === 'AS_BUILT' ? 'hoàn công' : 'thiết kế'} từ máy chủ.`)
       }).catch(error => { if (active) { setError(`Không đọc được layout: ${error?.response?.status || ''} ${error?.response?.data?.code || error.message}`) } }).finally(() => { if (active) setLoading(false) })
-    }
+    } else if (!layoutId) refs.current.restore(null, true)
     return () => { active = false }
   }, [projectId, layoutId, epoch, sectionId, pinnedRoute, pinnedSet, reload])
 
@@ -146,6 +148,7 @@ export function usePavementWorkflow(projectId: string, sectionId: string, editor
       if (!current()) return
       const rendered = buildSavedPavement(result, result.layout!, route.engineeringSrid, route.stationOriginMeters, route)
       completePavement(projectId, result)
+      refs.current.restore(result.layout!, true)
       setDisplay(rendered); setSavedRevision(revision.current)
       setPending(null); setSnapshot(result); setSavedProfile(result.layout!.widthProfile); setSavedWidthRevision(widthRevision)
       const next = new URLSearchParams(params)
@@ -153,7 +156,7 @@ export function usePavementWorkflow(projectId: string, sectionId: string, editor
       if (pins) next.set('roadSectionId', pins.roadSectionId)
       hydrated.current = `${epoch}:${actor.user?.id}:${projectId}:${pins?.roadSectionId || sectionId}:${result.routeVersionId}:${result.segmentSetId}:${result.id}`
       setParams(next)
-      const text = `Đã lưu và đọc lại ${result.geometry.slabs.length} tấm thiết kế. Khe co, khe giãn chưa được xác nhận hình học.`
+      const text = `Đã lưu và đọc lại ${result.geometry.slabs.length} tấm thiết kế.`
       setMessage(text); refs.current.notify(text)
     } catch (error: any) {
       if (!current()) return
