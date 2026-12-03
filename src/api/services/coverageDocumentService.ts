@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { apiClient } from '../client'
 import { readUploadPartUrl } from './uploadPartUrl'
 import { fastTrackStorage } from './fastTrackJournal'
@@ -63,8 +64,28 @@ export const coverageDocumentService={
         }
         session=await read();held.complete={key:crypto.randomUUID(),etag:`"${session.version}"`,body:{parts:held.parts,checksumSha256:sha}};save()
       }
-      if(held.complete && !held.complete.receipt && !['VERIFYING','VERIFIED'].includes(session.status)){
-        const r=await apiClient.post<Session>(`/uploads/${session.id}/complete`,held.complete.body,{headers:{'Idempotency-Key':held.complete.key,'If-Match':held.complete.etag}});held.complete.receipt=r.data;save();active()
+      for (let attempt = 0; held.complete && !held.complete.receipt &&
+           ['PENDING', 'UPLOADING'].includes(session.status); attempt++) {
+        const command = held.complete
+        try {
+          const { data } = await apiClient.post<Session>(`/uploads/${session.id}/complete`, command.body, {
+            headers: { 'Idempotency-Key': command.key, 'If-Match': command.etag },
+          })
+          command.receipt = data
+          save()
+          active()
+          break
+        } catch (error) {
+          if (attempt || !isAxiosError<{ code?: string }>(error) || error.response?.status !== 412 ||
+              error.response.data?.code !== 'auth_concurrency_conflict') throw error
+          session = await read()
+          if (['VERIFYING', 'VERIFIED'].includes(session.status)) break
+          const etag = `"${session.version}"`
+          if (!['PENDING', 'UPLOADING'].includes(session.status) || etag === command.etag) throw error
+          // Backend fingerprints If-Match. Replace a rejected command only after the scoped GET verifies the new version.
+          held.complete = { key: crypto.randomUUID(), etag, body: command.body }
+          save()
+        }
       }
       if(held.complete?.receipt && (held.complete.receipt.id!==held.receipt.id || held.complete.receipt.fileId!==held.receipt.fileId))throw new Error('Receipt hoàn tất không khớp phiên/tệp; giữ journal, chưa báo thành công.')
       for (let attempt = 0; attempt < 40 && session.status !== 'VERIFIED'; attempt++) {
