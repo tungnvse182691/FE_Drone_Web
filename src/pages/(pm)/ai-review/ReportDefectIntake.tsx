@@ -3,7 +3,7 @@ import { drawerDefectType, drawerGoldButton, drawerName, drawerReportLabel, draw
 import { defectTypeCatalog, type DefectTypeOption } from '../../../api/services/defectTypeCatalog'
 import { triageGeometryService, type TriageRouteReference, type TriagePublishedSet } from '../../../api/services/triageGeometryService'
 import { Link } from 'react-router-dom'
-import { reportKeepNewCommands, type KeepNewResult, type ReportDecisionResult, type ReportKeepNewInput } from '../../../api/services/reportKeepNewCommands'
+import { reportKeepNewCommands, type ReportDecisionResult, type ReportKeepNewInput } from '../../../api/services/reportKeepNewCommands'
 import { linkReportSources, readReportDefectGroup, reportDefectGroupKey, saveReportDefectGroup } from '../../../api/services/reportDefectGroup'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import React, { useEffect, useRef, useState } from 'react'
@@ -17,10 +17,11 @@ import { useComparisonReportPhoto } from './ComparisonPhoto'
 import { SEVERITY_OPTIONS } from '../../../utils/severity'
 import type { TriageCase } from './types'
 
-export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationChanged }: {
+export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationChanged, onSourceDecision }: {
   selectedCase: TriageCase
   onRecorded?: (message: string) => void
   onClassificationChanged: () => void
+  onSourceDecision: (reportId: string, result: ReportDecisionResult | null | undefined, error?: string) => void
 }) {
   const media = useCaseReportMedia(), auth = useAuthStore()
   const caseScope = `${auth.authEpoch}:${auth.user?.id}:${selectedCase.id}:${selectedCase.project_id}`
@@ -42,18 +43,38 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
   const severity = form.scope === scope ? form.severity : ''
   const decisionReason = form.scope === scope ? form.reason : ''
   const changeForm = (key: 'severity' | 'reason' | 'defectTypeCode' | 'roadId'|'setId', value: string) => setForm(old => ({scope, severity: old.scope === scope ? old.severity : '', reason: old.scope === scope ? old.reason : '', defectTypeCode: old.scope===scope?old.defectTypeCode:'', roadId:old.scope===scope?old.roadId:'',setId:key==='roadId'?'':old.scope===scope?old.setId:'', [key]: value}))
-  const allowed = auth.user?.role === RoleCode.PROJECT_MANAGER && selectedCase.case_status === 'OPEN' && !!selectedCase.project_id
+  const allowed = auth.user?.role === RoleCode.PROJECT_MANAGER && selectedCase.case_status === 'OPEN' &&
+    !selectedCase.conclusion && !!selectedCase.project_id
   const readScope = JSON.stringify([scope, selectedCase.version, reload])
-  const current = allowed && report && !media?.reportsError && !media?.reportsLoading && read?.scope === readScope ? read : null
+  const canReadDecision = auth.user?.role === RoleCode.PROJECT_MANAGER && !!selectedCase.project_id &&
+    !!report && !media?.reportsError && !media?.reportsLoading
+  const [recorded, setRecorded] = useState<{ scope: string; result: ReportDecisionResult | null } | { scope: string; error: string }>()
+  const currentRecorded = canReadDecision && recorded?.scope === readScope ? recorded : undefined
+  const recordedResult = currentRecorded && 'result' in currentRecorded ? currentRecorded.result : undefined
+  const recordedError = currentRecorded && 'error' in currentRecorded ? currentRecorded.error : undefined
+  const undecided = recordedResult === null
+  const current = allowed && undecided && read?.scope === readScope ? read : null
+  useEffect(() => {
+    if (!canReadDecision) return
+    const controller = new AbortController()
+    reportKeepNewCommands.readDecision(selectedCase.project_id!, reportId, undefined, controller.signal)
+      .then(result => {
+        if (!controller.signal.aborted) setRecorded({ scope: readScope, result })
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setRecorded({ scope: readScope, error: aiApiErrorText(error, 'Không đọc được kết quả phản ánh') })
+      })
+    return () => controller.abort()
+  }, [canReadDecision, readScope, reportId, selectedCase.project_id])
   useEffect(() => {
     const controller = new AbortController(); setRead(null)
-    if (!allowed || !report || media?.reportsError || media?.reportsLoading) return () => controller.abort()
+    if (!allowed || !undecided) return () => controller.abort()
     ;(async () => {
-      const page = await surveyService.listCandidateMatches(selectedCase.project_id!, 'REPORT', report.reportId, controller.signal)
+      const page = await surveyService.listCandidateMatches(selectedCase.project_id!, 'REPORT', reportId, controller.signal)
       if (!controller.signal.aborted) setRead({scope: readScope, sourceVersion: page.source.version, geometryVersion: page.geometryVersion, matches: page.items})
     })().catch(e => { if (!controller.signal.aborted && useAuthStore.getState().authEpoch === auth.authEpoch) setRead({scope: readScope, error: e?.response ? `Không tải được đề xuất: HTTP ${e.response.status} ${e.response.data?.code || ''}${e.response.data?.correlationId ? ` · Mã đối chiếu ${e.response.data.correlationId}` : ''}` : e.message || 'Không tải được đề xuất.'}) })
     return () => controller.abort()
-  }, [readScope, allowed, !!report, media?.reportsError, media?.reportsLoading])
+  }, [readScope, allowed, undecided, reportId, selectedCase.project_id])
   const [catalog, setCatalog] = useState<{scope:string; items:DefectTypeOption[]; error:string}|null>(null)
   const [roads, setRoads] = useState<TriageRouteReference[]>([]), [roadError,setRoadError]=useState('')
   const [packageRead,setPackageRead]=useState<{scope:string;version:string;error:string}|null>(null)
@@ -61,6 +82,11 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
   const [groupChoice, setGroupChoice] = useState<{ scope: string; enabled: boolean; ids: string[] }>()
   const groupCommand = useRef(false)
   const canceled=useRef(scope);canceled.current=scope
+  useEffect(() => {
+    canceled.current = scope
+    return () => { canceled.current = '' }
+  }, [scope])
+  const isActive = () => canceled.current === scope && useAuthStore.getState().authEpoch === auth.authEpoch
   const catalogScope=`${auth.authEpoch}:${auth.user?.id}`
   useEffect(()=>{const c=new AbortController();setCatalog(null);defectTypeCatalog.read(c.signal).then(items=>{if(!c.signal.aborted)setCatalog({scope:catalogScope,items,error:''})}).catch(e=>{if(!c.signal.aborted)setCatalog({scope:catalogScope,items:[],error:`Không đọc được loại lỗi: HTTP ${e?.response?.status||''} ${e?.response?.data?.code||e.message}`})});return()=>c.abort()},[catalogScope,reload])
   useEffect(()=>{const c=new AbortController();setRoads([]);setRoadError('');if(allowed)triageGeometryService.routes(selectedCase.project_id!,c.signal).then(rows=>{if(!c.signal.aborted)setRoads(rows)}).catch(e=>{if(!c.signal.aborted)setRoadError(e.message)});return()=>c.abort()},[caseScope,allowed,reload])
@@ -78,25 +104,11 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
   const groupIds = groupChoice?.scope === scope ? groupChoice.ids : []
   let heldDecision:ReturnType<typeof reportKeepNewCommands.pending>=null, journalError=''
   try{if(selectedCase.project_id&&report)heldDecision=reportKeepNewCommands.pending(selectedCase.project_id,report.reportId)}catch(e){journalError=(e as Error).message}
-  const suppliedReference=query?.get('reportId')===reportId?query.get('decisionId')||'':''
-  let savedReference:ReturnType<typeof reportKeepNewCommands.reference>=null
-  try{if(selectedCase.project_id&&report)savedReference=reportKeepNewCommands.reference?.(selectedCase.project_id,report.reportId)||null}catch(e){journalError=(e as Error).message}
-  const referenceId=suppliedReference||savedReference?.decisionId||heldDecision?.receipt?.id||''
-  const [recorded,setRecorded]=useState<{scope:string;result?:ReportDecisionResult;error?:string;loading?:boolean}|null>(null)
   useEffect(()=>{
-    const c=new AbortController();setRecorded(null)
-    if(!selectedCase.project_id||!report||!referenceId)return()=>c.abort()
-    setRecorded({scope,loading:true})
-    reportKeepNewCommands.readDecision(selectedCase.project_id,report.reportId,referenceId,c.signal).then(result=>{if(!c.signal.aborted&&result)setRecorded({scope,result})})
-      .catch(e=>{if(!c.signal.aborted)setRecorded({scope,error:`Không đọc được kết quả: HTTP ${e?.response?.status||''} ${e?.response?.data?.code||e.message}`})})
-    return()=>c.abort()
-  },[scope,referenceId,reload])
-  const currentRecorded=recorded?.scope===scope?recorded:null
-  const linked = media?.caseId===selectedCase.id ? media.confirmedLinks?.[reportId] : undefined
-  useEffect(()=>{
-    const r=currentRecorded?.result
+    const r=recordedResult
+    onSourceDecision(reportId, r, recordedError)
     if(r?.decision.decision==='LINK_EXISTING'&&r.defect&&r.decision.sourceId===reportId)media?.confirmLink(reportId,r.defect.id,r.decision.id)
-  },[currentRecorded?.result,reportId,media?.confirmLink])
+  },[recordedResult,recordedError,reportId,media?.confirmLink,onSourceDecision])
   const kindNow=kindState.scope===scope?kindState:{scope,kind:'KEEP_NEW' as const,targetId:'',shown:false}
   const kind=kindNow.kind,targetId=kindNow.targetId,showErrors=kindNow.shown
   const changeKind=(patch:Partial<{kind:'KEEP_NEW'|'LINK_EXISTING'|'REJECT';targetId:string;shown:boolean}>)=>setKindState({...kindNow,scope,...patch})
@@ -135,17 +147,18 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
           break
         }
       }
-      if (group) {
-        const primary = reportKeepNewCommands.reference(selectedCase.project_id, groupPrimaryId)
-        if (primary?.defectId && (!primary.decision || primary.decision === group.kind) &&
-            (!group.targetId || group.targetId === primary.defectId)) confirmedGroupTarget = primary.defectId
+      if (group && groupPrimaryId === reportId && recordedResult?.decision.decision === group.kind &&
+          (!group.targetId || group.targetId === recordedResult.defect?.id)) {
+        confirmedGroupTarget = recordedResult.defect?.id
+      } else if (group?.targetId && group.linked.includes(reportId) && recordedResult?.defect?.id === group.targetId) {
+        confirmedGroupTarget = group.targetId
       }
     }
   }
   catch (error) { journalError = aiApiErrorText(error, 'Không đọc được lượt liên kết') }
   const isGroupMember = groupPrimaryId !== reportId
-  const canSave=!isGroupMember&&!referenceId&&!linked&&!currentRecorded?.loading&&!currentRecorded?.result&&!heldDecision&&!journalError&&allowed&&!!report&&!!current?.sourceVersion&&!!current.geometryVersion&&!current.error&&!commandBusy&&!matchingBusy&&!Object.keys(fieldErrors).length&&(kind!=='KEEP_NEW'||!currentPackage?.error)
   const heldCandidate = !!selectedCase.project_id && !!report && surveyService.hasPendingCandidate(selectedCase.project_id, report.reportId)
+  const canSave=!isGroupMember&&undecided&&!heldDecision&&!heldCandidate&&!journalError&&allowed&&!!report&&!!current?.sourceVersion&&!!current.geometryVersion&&!current.error&&!commandBusy&&!matchingBusy&&!Object.keys(fieldErrors).length&&(kind!=='KEEP_NEW'||!currentPackage?.error)
   const finishGroup = async (primaryId: string, result: ReportDecisionResult) => {
     const projectId = selectedCase.project_id!
     const plan = readReportDefectGroup(reportDefectGroupKey(projectId, selectedCase.id, primaryId))
@@ -166,25 +179,25 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
     groupCommand.current = true
     setCommand({ scope, busy: true, error: '' })
     try {
-      const result = isGroupMember
-        ? await reportKeepNewCommands.readDecision(selectedCase.project_id, groupPrimaryId)
-        : currentRecorded?.result
+      const result = await reportKeepNewCommands.readDecision(selectedCase.project_id, groupPrimaryId)
       if (!result) throw new Error('Chưa có kết quả nguồn chính. Chọn nguồn chính để đối chiếu yêu cầu đang chờ.')
-      if (canceled.current !== scope) return
+      if (!isActive()) return
       const completed = await finishGroup(groupPrimaryId, result)
-      if (completed && canceled.current === scope) {
+      if (completed && isActive()) {
+        if (isGroupMember) setReload(n => n + 1)
         if (completed.linked.length > group.linked.length) onClassificationChanged()
         notifyGroupComplete(completed)
       }
     }
-    catch (error) { if (canceled.current === scope) setCommand({ scope, busy: false, error: aiApiErrorText(error) }) }
+    catch (error) { if (isActive()) setCommand({ scope, busy: false, error: aiApiErrorText(error) }) }
     finally {
       groupCommand.current = false
-      if (canceled.current === scope) setCommand(previous => ({ ...previous, busy: false }))
+      if (isActive()) setCommand(previous => ({ ...previous, busy: false }))
     }
   }
   const execute=async(resumeCandidate=false)=>{
-    if(!allowed||!selectedCase.project_id||!report||isGroupMember||commandBusy||matchingBusy||groupCommand.current||referenceId||linked||currentRecorded?.loading||currentRecorded?.result||journalError)return
+    if(!allowed||!selectedCase.project_id||!report||isGroupMember||commandBusy||matchingBusy||groupCommand.current||journalError)return
+    if (resumeCandidate ? !heldCandidate : !heldDecision && !canSave) return
     const project=selectedCase.project_id,reportId=report.reportId,start=scope
     groupCommand.current = true
     setCommand({scope:start,busy:true,error:''})
@@ -202,16 +215,17 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
         if(!resumeCandidate&&!canSave)throw new Error('Chưa đủ nguồn hoặc dữ liệu form.')
         const expectedLink = group?.kind === 'LINK_EXISTING' && group.targetId ? { targetDefectId: group.targetId, reason: group.reason } : undefined
         const dec=resumeCandidate ? await surveyService.resumeCandidate(project,'REPORT',reportId,expectedLink) : await surveyService.decideCandidate(project,{sourceKind:'REPORT',sourceId:reportId,decision:kind,reason:decisionReason.trim(),sourceVersion:current!.sourceVersion!,geometryVersion:current!.geometryVersion!,...(kind==='LINK_EXISTING'?{targetDefectId:targetId,targetVersion:target!.version!}:{})})
+        if (useAuthStore.getState().authEpoch !== auth.authEpoch) return
         if(dec.sourceKind!=='REPORT'||dec.sourceId!==reportId||(!resumeCandidate&&(dec.decision!==kind||(kind==='LINK_EXISTING'&&dec.defectId!==targetId)))||(dec.decision!=='LINK_EXISTING'&&dec.decision!=='REJECT'))throw new Error('Kết quả máy chủ không khớp phản ánh và khiếm khuyết đã chọn.')
+        const result = await reportKeepNewCommands.readDecisionDefect(project, dec)
+        if (useAuthStore.getState().authEpoch !== auth.authEpoch) return
         reportKeepNewCommands.recordReference(project,reportId,dec.id,dec.decision,dec.defectId)
-        const result=await reportKeepNewCommands.readDecision(project,reportId,dec.id)
-        if(!result||(dec.decision==='LINK_EXISTING'&&(result.decision.decision!=='LINK_EXISTING'||result.defect?.id!==dec.defectId)))throw new Error('Chưa đọc lại được đúng liên kết đã lưu; không gửi quyết định mới.')
-        if(canceled.current===start) {
-          setRecorded({scope:start,result})
+        if (isActive()) {
+          setRecorded({scope:readScope,result})
           if (result.defect) onClassificationChanged()
         }
         const completed = await finishGroup(reportId, result)
-        if (canceled.current === start) {
+        if (isActive()) {
           setCommand({scope:start,busy:false,error:''})
           if (completed) notifyGroupComplete(completed)
           else onRecorded?.(dec.decision === 'REJECT' ? 'Đã từ chối phản ánh nguồn' : 'Đã liên kết khiếm khuyết.')
@@ -221,17 +235,26 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
       if(!held&&!canSave)throw new Error('Chưa đủ nguồn, phân loại hoặc tuyến.');
       const body:ReportKeepNewInput=held?.body||{sourceKind:'REPORT',sourceId:reportId,sourceVersion:current!.sourceVersion!,geometryVersion:current!.geometryVersion!,decision:'KEEP_NEW',classification:{defectTypeCode,severity,roadSectionVersionId:road!.currentVersionId},reason:decisionReason.trim()}
       const result=await reportKeepNewCommands.run(project,body)
-      if(canceled.current===start) {
-        setRecorded({scope:start,result})
+      if (isActive()) {
+        setRecorded({scope:readScope,result})
         onClassificationChanged()
       }
       const completed = await finishGroup(reportId, result)
-      if (canceled.current === start) {
+      if (isActive()) {
         setCommand({scope:start,busy:false,error:''})
         if (completed) notifyGroupComplete(completed)
         else onRecorded?.('Đã ghi nhận khiếm khuyết')
       }
-    }catch(e:any){if(canceled.current===start){if(e?.response?.status===409 && e.response.data?.code==='repaired_defect_requires_recurrence_review'){const message='Khiếm khuyết đã sửa. Cần xác minh đây là sự việc cũ hay tái phát.';setCommand({scope:start,busy:false,error:message});useToastStore.getState().show('error', message, 'amber');return}useToastStore.getState().show('error', 'Chưa xác nhận được kết quả ghi nhận.', 'amber');setCommand({scope:start,busy:false,error:`${e?.response?.status?`HTTP ${e.response.status} ${e.response.data?.code||''}${e.response.data?.correlationId?` · Mã đối chiếu ${e.response.data.correlationId}`:''}`:`Không gửi được quyết định: ${e.message}`}${e?.response?.data?.code==='invalid_state_transition'?' — phản ánh nguồn này đã có quyết định chấp nhận trên máy chủ (không ghi nhận lại). Máy chủ chưa có API tra quyết định theo nguồn nên nhãn "Đã ghi nhận" chỉ hiện khi còn tham chiếu của phiên làm việc.':''}`})}}
+    } catch (error: any) {
+      if (isActive()) {
+        const message = error?.response?.data?.code === 'repaired_defect_requires_recurrence_review'
+          ? 'Khiếm khuyết đã sửa. Cần xác minh đây là sự việc cũ hay tái phát.'
+          : aiApiErrorText(error, 'Chưa xác nhận được kết quả ghi nhận')
+        useToastStore.getState().show('error', message, 'amber')
+        setCommand({ scope: start, busy: false, error: message })
+        setReload(n => n + 1)
+      }
+    }
     finally { groupCommand.current = false }
   }
   const sourceStale = command.scope === scope && command.error.includes('Phiên bản nguồn/hình học thay đổi; cần đọc lại trước quyết định mới.')
@@ -240,7 +263,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
     : media?.reportsError ? `Không đọc được phản ánh: ${media.reportsError}` : !report ? 'Cần đọc và chọn phản ánh thuộc đúng hồ sơ.'
     : !current ? 'Đang kiểm tra phản ánh nguồn…' : current.error || (sourceStale || packageMismatch ? 'Phiên bản nguồn hoặc hình học không còn khớp; hãy tải lại dữ liệu ghi nhận.' : 'Đã đọc phiên bản phản ánh nguồn và hình học từ máy chủ.')
   const err=(key:string)=>showErrors&&fieldErrors[key]?<span role="alert" data-testid={`err-${key}`} className="text-rose-700 font-semibold">{fieldErrors[key]}</span>:null
-  const kindLabel=currentRecorded?.result?.decision.decision||'KEEP_NEW'
+  const kindLabel=recordedResult?.decision.decision
 
   const reportSelector=<label className="grid min-w-0 gap-1">
     Phản ánh nguồn
@@ -267,14 +290,12 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
     {allowed && group.linked.length < group.reportIds.length && <button type="button" className="rg-btn"
       disabled={commandBusy || matchingBusy} onClick={() => void retryGroup()}>Thử lại phản ánh chưa hoàn thành</button>}
   </section>
-  if (isGroupMember && group) return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-    {reportSelector}
-    {groupProgress}
-    {confirmedGroupTarget && <Link className="inline-block underline" to={`/pm/defects/${confirmedGroupTarget}/verify`}>Xem khiếm khuyết đích</Link>}
-    {!group.linked.includes(reportId) && matchingPanel}
-  </div>
-  if(linked&&!currentRecorded?.result)return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">{reportSelector}<p>Đã liên kết khiếm khuyết</p>{currentRecorded?.error&&<p role="alert">{currentRecorded.error}</p>}<Link className="underline" to={`/pm/defects/${linked.defectId}/verify`}>Xem khiếm khuyết đã liên kết</Link></div>
-  if(currentRecorded?.result)return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+  const pendingActions = allowed && !isGroupMember && <>
+    {heldCandidate && <button type="button" disabled={commandBusy || matchingBusy} onClick={() => void execute(true)} className="text-xs underline">Đối chiếu quyết định phản ánh đang chờ</button>}
+    {heldDecision && <button type="button" disabled={commandBusy || matchingBusy} onClick={() => void execute()} className="text-xs underline">Đối chiếu yêu cầu ghi nhận đang chờ</button>}
+  </>
+  const commandError = command.scope === scope && command.error && <p role="alert">{command.error}</p>
+  if(recordedResult)return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
     <p className="font-bold text-slate-800">Kết quả ghi nhận phản ánh</p>
     <ul data-testid="source-state" className="list-disc pl-4 text-slate-700">
       <li>{kindLabel==='LINK_EXISTING'?'Đã liên kết vào khiếm khuyết':kindLabel==='REJECT'?'Đã từ chối phản ánh nguồn':'Đã ghi nhận khiếm khuyết'}</li>
@@ -282,25 +303,34 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
       <li>Kết quả chưa tự công bố cho người dân từ thao tác liên kết.</li>
     </ul>
     {reportSelector}
-    {group && currentRecorded.result.defect && currentRecorded.result.decision.decision === group.kind && groupProgress}
-    {currentRecorded?.loading&&<p role="status">Đang đọc quyết định và khiếm khuyết từ máy chủ…</p>}
-    {currentRecorded?.error&&<p role="alert">{currentRecorded.error}</p>}
-    {currentRecorded?.result&&<>
-      {currentRecorded.result.defect?<p>Trạng thái khiếm khuyết: {drawerStatus(currentRecorded.result.defect.status)} · Mức độ: {drawerStatus(currentRecorded.result.defect.severity)}{currentRecorded.result.decision.decision==='LINK_EXISTING'?' · Phản ánh đã được gắn vào khiếm khuyết hiện có':''}</p>:<p>Đã từ chối phản ánh nguồn. Kết luận hồ sơ được ghi riêng.</p>}
-      <p>{kindLabel==='REJECT'?'Phản ánh nguồn đã bị từ chối; ':'Nguồn đã ghi nhận; không tạo quyết định mới. '}Ghi nhận không đồng nghĩa đã xác minh kỹ thuật.</p>
-      {currentRecorded.result.defect&&<Link className="inline-block underline" to={`/pm/defects/${currentRecorded.result.defect.id}/verify`}>Xem khiếm khuyết</Link>}
-      {currentRecorded.result.defect&&<div className="flex flex-wrap gap-2"><Link className="border rounded-lg px-3 py-2" to={`/pm/field-tasks?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:currentRecorded.result.defect.id,reportId,decisionId:currentRecorded.result.decision.id})}`}>Lập phiếu hiện trường cho khiếm khuyết này</Link><Link className="border rounded-lg px-3 py-2" to={`/pm/fast-track?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:currentRecorded.result.defect.id,open:'prepare'})}`}>Lập phương án Fast Track</Link></div>}
-      <Link className="inline-block underline" to={`/pm/ai-inbox?${new URLSearchParams({projectId:selectedCase.project_id!,caseId:selectedCase.id,reportId,decisionId:currentRecorded.result.decision.id})}`}>Liên kết đọc lại kết quả đã lưu</Link>
-    </>}
-    {heldDecision&&<p role="status" className="break-all">Có yêu cầu đang chờ đối chiếu.</p>}
-    <button type="button" disabled={!!currentRecorded?.loading} onClick={()=>setReload(n=>n+1)} className="text-xs underline">Đọc lại kết quả ghi nhận</button>
+    {group && (isGroupMember || confirmedGroupTarget) && groupProgress}
+    {recordedResult.defect && <p>Trạng thái khiếm khuyết: {drawerStatus(recordedResult.defect.status)} · Mức độ: {drawerStatus(recordedResult.defect.severity)}</p>}
+    {recordedResult.decision.reason && <p className="break-words">Lý do: {recordedResult.decision.reason}</p>}
+    {recordedResult.defect && <Link className="inline-block underline" to={`/pm/defects/${recordedResult.defect.id}/verify`}>Xem khiếm khuyết</Link>}
+    {recordedResult.defect && <div className="flex flex-wrap gap-2"><Link className="border rounded-lg px-3 py-2" to={`/pm/field-tasks?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,reportId,decisionId:recordedResult.decision.id})}`}>Lập phiếu hiện trường cho khiếm khuyết này</Link><Link className="border rounded-lg px-3 py-2" to={`/pm/fast-track?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,open:'prepare'})}`}>Lập phương án Fast Track</Link></div>}
+    <Link className="inline-block underline" to={`/pm/ai-inbox?${new URLSearchParams({projectId:selectedCase.project_id!,caseId:selectedCase.id,reportId,decisionId:recordedResult.decision.id})}`}>Liên kết đọc lại kết quả đã lưu</Link>
+    {pendingActions}
+    {!(group && (isGroupMember || confirmedGroupTarget)) && commandError}
+    <button type="button" disabled={commandBusy} onClick={()=>setReload(n=>n+1)} className="text-xs underline">Đọc lại kết quả ghi nhận</button>
   </div>
-  if (referenceId) return <div className="min-w-0 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+  if (canReadDecision && !undecided) return <div className="min-w-0 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
     {reportSelector}
-    {currentRecorded?.error ? <>
-      <p role="alert">{currentRecorded.error}</p>
-      <button type="button" onClick={() => setReload(n => n + 1)} className="text-xs underline">Đọc lại kết quả ghi nhận</button>
+    {isGroupMember && groupProgress}
+    {recordedError ? <>
+      <p role="alert">{recordedError}</p>
+      <button type="button" disabled={commandBusy} onClick={() => setReload(n => n + 1)} className="text-xs underline">Đọc lại kết quả ghi nhận</button>
     </> : <p role="status">Đang đọc quyết định và khiếm khuyết từ máy chủ…</p>}
+    {pendingActions}
+    {!isGroupMember && commandError}
+  </div>
+  if (isGroupMember && group && undecided) return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+    {reportSelector}
+    {groupProgress}
+    {!group.linked.includes(reportId) && matchingPanel}
+  </div>
+  if (!allowed && canReadDecision && undecided) return <div className="min-w-0 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+    {reportSelector}
+    <p>Phản ánh chưa có quyết định xử lý.</p>
   </div>
   return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
     <p className="font-bold text-slate-800">Xử lý phản ánh</p>
@@ -371,9 +401,8 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
     {(roadError||currentPackage?.error)&&<p role="alert">{roadError||currentPackage?.error}</p>}
     <button type="button" disabled={!allowed||!report||commandBusy||matchingBusy||!!journalError||!!heldDecision||heldCandidate} onClick={()=>{if(!canSave){changeKind({shown:true});return};void execute()}} className={`rg-btn text-xs font-semibold ${drawerGoldButton}`}>{commandBusy?'Đang ghi nhận…':kind==='REJECT'?'Xác nhận từ chối phản ánh nguồn':kind==='LINK_EXISTING'?'Xác nhận gắn vào khiếm khuyết đã có':'Xác nhận ghi nhận khiếm khuyết'}</button>
     {showErrors&&!canSave&&!Object.keys(fieldErrors).length&&<p role="alert" className="text-rose-700 font-semibold">{current?.error||media?.reportsError||(!current?'Đang kiểm tra phản ánh nguồn; chưa thể gửi.':'Dữ liệu nguồn chưa hợp lệ; đọc lại trước khi gửi.')}</p>}
-    {heldCandidate&&allowed&&<button type="button" disabled={commandBusy||matchingBusy} onClick={()=>{void execute(true)}} className="text-xs underline">Đối chiếu quyết định phản ánh đang chờ</button>}
-    {heldDecision&&<button type="button" disabled={commandBusy||matchingBusy} onClick={()=>{void execute()}} className="text-xs underline">Đối chiếu yêu cầu ghi nhận đang chờ</button>}
-    {command.scope===scope&&command.error&&<p role="alert">{command.error}</p>}
+    {pendingActions}
+    {commandError}
     {selectedCase.case_status === 'OPEN' && current?.error && <p className="text-slate-600">Nếu hồ sơ thiếu phạm vi, dùng “Cập nhật phạm vi” để chọn tuyến và bộ phân đoạn đã công bố.</p>}
   </div>
 }

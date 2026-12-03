@@ -7,8 +7,15 @@ import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { formatDefectTypeLabel } from '../../../api/services/surveyService'
 import { useAuthStore } from '../../../store/authStore'
 import { isSeverity, severityLabel } from '../../../utils/severity'
+import type { ReportDecisionResult } from '../../../api/services/reportKeepNewCommands'
 
-export function CaseClassification({ caseId, version }: { caseId: string; version?: string }) {
+export function CaseClassification({ caseId, version, sourceDecisions, sourceDecisionError, classificationResolved }: {
+  caseId: string
+  version?: string
+  sourceDecisions?: Record<string, ReportDecisionResult | null | undefined>
+  sourceDecisionError?: string
+  classificationResolved: boolean
+}) {
   const epoch = useAuthStore(s => s.authEpoch), { names, error: catalogError } = useDefectTypeNames()
   const media = useCaseReportMedia()
   const scope = `${epoch}:${caseId}:${version}`
@@ -20,12 +27,20 @@ export function CaseClassification({ caseId, version }: { caseId: string; versio
     return () => controller.abort()
   }, [scope])
   const current = state?.scope === scope ? state : undefined
-  const rows = current?.value?.rows.filter(row => row.type || isSeverity(row.severity))
+  const byDefect = new Map(current?.value?.rows.map(row => [row.id, row]))
+  for (const [reportId, result] of Object.entries(sourceDecisions || {})) {
+    const defect = result?.defect
+    if (defect && !byDefect.has(defect.id)) {
+      byDefect.set(defect.id, { id: defect.id, reportId, type: defect.defectTypeCode, severity: defect.severity, status: defect.status })
+    }
+  }
+  const rows = [...byDefect.values()].filter(row => row.type || isSeverity(row.severity))
   return <section className="col-span-2 space-y-2" data-testid="case-classification">
     <h4 className="font-semibold">Phân loại kỹ thuật</h4>
     {!current && <p role="status">Đang tải kết quả phân loại…</p>}
     {current?.error && <p role="alert" className="text-rose-700">Không tải được kết quả phân loại · {current.error}</p>}
-    {rows?.length === 0 && <p className="text-slate-600">Chưa được đánh giá</p>}
+    {current?.value && rows.length === 0 && classificationResolved && <p className="text-slate-600">Chưa được đánh giá</p>}
+    {sourceDecisionError && <p role="alert" className="text-rose-700">Không tải được kết quả phân loại · {sourceDecisionError}</p>}
     {!!rows?.length && catalogError && <p role="alert" className="text-rose-700">Không đọc được danh mục loại khiếm khuyết · {catalogError}</p>}
     {rows?.map(d => <div key={d.id} className="border rounded-lg p-2 space-y-1">
       <p>{d.reportId && media?.caseId === caseId ? drawerReportLabel(media.reports, d.reportId) : "Liên kết hồ sơ"}</p>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { DefectRecurrenceHistory } from './defect-verify/DefectRecurrenceHistory'
@@ -189,6 +189,13 @@ export const DefectDetailVerify: React.FC = () => {
   const detailParams = new URLSearchParams(location.search)
   const detailDatasetId = detailParams.get('dataset') || ''
   const detailProjectId = detailParams.get('project') || ''
+  const detailScope = JSON.stringify([authEpoch, id, detailDatasetId, detailProjectId])
+  const latestDetailScope = useRef(detailScope)
+  latestDetailScope.current = detailScope
+  const isDetailCurrent = useCallback(
+    () => latestDetailScope.current === detailScope && useAuthStore.getState().authEpoch === authEpoch,
+    [detailScope, authEpoch],
+  )
   const returnUrl = (location.state as any)?.from || fallbackReturnUrl
 
   const [isLoading, setIsLoading] = useState<boolean>(true)
@@ -219,6 +226,7 @@ export const DefectDetailVerify: React.FC = () => {
   }
 
   const loadBackendData = useCallback(async (silent: boolean = false) => {
+    if (!isDetailCurrent()) return
     if (!silent) setIsLoading(true)
     setApiError(null)
     setAllDetections([]); setAllDefects([])
@@ -232,7 +240,7 @@ export const DefectDetailVerify: React.FC = () => {
         }
         if (!id) throw new Error('Thiếu ID ứng viên AI cần đọc.')
         const item = await surveyService.getDetectionDetail(projectId, id)
-        setAllDetections([{ item, projectId, projectName: '' }])
+        if (isDetailCurrent()) setAllDetections([{ item, projectId, projectName: '' }])
         return
       }
       let projects = projectService.getProjects()
@@ -332,14 +340,19 @@ export const DefectDetailVerify: React.FC = () => {
         } catch {}
       }
 
-      setAllDetections(detEntries)
-      setAllDefects(defEntries)
+      const selected = detEntries.find(({ item }) => item.id.toLowerCase() === rawTargetId ||
+        (item as any).legacyId?.toLowerCase() === rawTargetId || item.code.toLowerCase() === rawTargetId)
+      if (selected && !isSupervisor && isDetailCurrent()) selected.item = await surveyService.refreshDetection(selected.item)
+      if (isDetailCurrent()) {
+        setAllDetections(detEntries)
+        setAllDefects(defEntries)
+      }
     } catch (err: any) {
-      setApiError(aiApiErrorText(err, 'Không tải được chi tiết từ máy chủ'))
+      if (isDetailCurrent()) setApiError(aiApiErrorText(err, 'Không tải được chi tiết từ máy chủ'))
     } finally {
-      setIsLoading(false)
+      if (isDetailCurrent()) setIsLoading(false)
     }
-  }, [id, isSupervisor, user, detailDatasetId, detailProjectId])
+  }, [id, isSupervisor, user, detailDatasetId, detailProjectId, isDetailCurrent])
 
   useEffect(() => {
     loadBackendData()
@@ -435,16 +448,26 @@ export const DefectDetailVerify: React.FC = () => {
     queryFn: ({ signal }) => surveyService.getDroneTelemetry(detectionItem!.projectId!, detectionItem!.workId!, signal),
   })
   const droneGps = detectionItem && droneTelemetry.data ? gpsAtDetection(droneTelemetry.data, detectionItem) : undefined
-  const writeLocked = !!detectionItem?.stateUnknown
+  const hasPendingDecision = user?.role === RoleCode.PROJECT_MANAGER && !!detectionItem?.projectId &&
+    surveyService.hasPendingCandidate(detectionItem.projectId, detectionItem.id)
+  const writeLocked = defect?.source_kind === 'AI_DETECTION' &&
+    (!detectionItem || !!detectionItem.stateUnknown || !!detectionItem.decisionRestricted || hasPendingDecision)
   const retryDetectionState = async () => {
-    if (!detectionItem) return
+    if (!detectionItem || !decisionGuard.acquire()) return
     setRetrying(true)
+    setApiError(null)
     try {
+      if (hasPendingDecision) await surveyService.resumeCandidate(detectionItem.projectId!, 'AI_DETECTION', detectionItem.id)
+      if (!isDetailCurrent()) return
       const fresh = await surveyService.refreshDetection(detectionItem)
-      setAllDetections((prev) => prev.map((e) => (e.item.id === fresh.id ? { ...e, item: fresh } : e)))
+      if (isDetailCurrent()) setAllDetections((prev) => prev.map((e) =>
+        e.projectId === fresh.projectId && e.item.id === fresh.id ? { ...e, item: fresh } : e))
     } catch (err) {
-      setApiError(err instanceof Error ? err.message : 'Không đọc lại được trạng thái phát hiện AI.')
-    } finally { setRetrying(false) }
+      if (isDetailCurrent()) setApiError(aiApiErrorText(err, 'Không đọc lại được trạng thái phát hiện AI'))
+    } finally {
+      decisionGuard.release()
+      setRetrying(false)
+    }
   }
 
   // Tải nội dung ảnh bằng phiên Web cookie (GET /files/{id}/content) rồi tạo Blob URL; lỗi hiển thị thật, không im lặng.
@@ -555,7 +578,7 @@ export const DefectDetailVerify: React.FC = () => {
   }, [location.pathname])
 
   const handleVerify = async (newStatus: DefectStatus, recurrence?: RecurrenceInput) => {
-    if (!defect) return
+    if (!defect || user?.role !== RoleCode.PROJECT_MANAGER || (defect.source_kind === 'AI_DETECTION' && defect.decision_kind)) return
     if (writeLocked) { showToast('Chưa xác định được trạng thái thẩm định (không đọc được từ máy chủ). Bấm Thử lại trước khi ghi quyết định để tránh tạo trùng.'); return }
     if (recurrence && (user?.role !== RoleCode.PROJECT_MANAGER || defect.source_kind !== 'AI_DETECTION' || newStatus !== DefectStatus.VERIFIED)) return
     if (!notes.trim()) {
@@ -620,6 +643,7 @@ export const DefectDetailVerify: React.FC = () => {
           reason: notes.trim(),
           recurrence
         })
+        if (!isDetailCurrent()) return
 
         const isVerify = newStatus === DefectStatus.VERIFIED
         const targetDecisionKind = isVerify ? 'KEEP_NEW' : 'REJECT'
@@ -634,7 +658,9 @@ export const DefectDetailVerify: React.FC = () => {
                   ...entry.item,
                   status: isVerify ? 'APPROVED' : 'REJECTED',
                   decisionKind: targetDecisionKind,
-                  defectId: decisionRes.defectId || null
+                  defectId: decisionRes.defectId,
+                  disposition: { decisionId: decisionRes.id, version: decisionRes.version },
+                  decisionReason: decisionRes.reason
                 }
               }
             }
@@ -671,7 +697,7 @@ export const DefectDetailVerify: React.FC = () => {
     targetDefectId: string,
     notesText: string
   ): Promise<boolean> => {
-    if (!defect) return false
+    if (!defect || user?.role !== RoleCode.PROJECT_MANAGER || defect.decision_kind) return false
     const snapshot = candidates.isSuccess && !candidates.isFetching ? candidates.data : undefined
     const target = snapshot?.items.find(item => item.defectId === targetDefectId)
     if (!snapshot || !target?.version) return false
@@ -691,6 +717,7 @@ export const DefectDetailVerify: React.FC = () => {
         geometryVersion: snapshot.geometryVersion,
         reason: notesText.trim()
       })
+      if (!isDetailCurrent()) return false
       showToast(`✅ Đã lưu và đọc lại quyết định gom [${defect.code}] vào [#DEF-${targetDefectId.slice(0, 8).toUpperCase()}].`)
       await loadBackendData(true)
       return true
@@ -775,14 +802,14 @@ export const DefectDetailVerify: React.FC = () => {
           <div className="mt-0.5">Máy chủ cho biết ứng viên {detectionItem.code} đã có quyết định, nhưng Giám sát chỉ được xem dữ kiện ứng viên. Nội dung/lý do/kết quả quyết định của PM không hiển thị ở đây (đây không phải "chưa có dữ liệu" và Giám sát không có quyền quyết định thay).</div>
         </div>
       )}
-      {writeLocked && detectionItem && (
+      {detectionItem && (detectionItem.stateUnknown || hasPendingDecision) && (
         <div role="alert" data-testid="ai-detection-state-unknown" className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start justify-between gap-3 text-xs">
           <div>
-            <div className="font-bold">Chưa xác định được trạng thái thẩm định của {detectionItem.code}</div>
+            <div className="font-bold">{hasPendingDecision ? 'Có yêu cầu thẩm định đang chờ đối soát' : `Chưa xác định được trạng thái thẩm định của ${detectionItem.code}`}</div>
             <div className="mt-0.5 break-words">{detectionItem.stateError}</div>
             <div className="mt-0.5">Các thao tác ghi quyết định đang bị khóa để tránh tạo quyết định trùng. Phát hiện khác không bị ảnh hưởng.</div>
           </div>
-          <button type="button" disabled={retrying} onClick={() => { void retryDetectionState() }} className="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-amber-300 font-bold cursor-pointer disabled:opacity-50">{retrying ? 'Đang đọc…' : 'Thử lại'}</button>
+          <button type="button" disabled={retrying || isSubmitting} onClick={() => { void retryDetectionState() }} className="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-amber-300 font-bold cursor-pointer disabled:opacity-50">{retrying ? 'Đang đối soát…' : hasPendingDecision ? 'Đối soát' : 'Thử lại'}</button>
         </div>
       )}
       {imageError && (
@@ -837,6 +864,8 @@ export const DefectDetailVerify: React.FC = () => {
             setSeverity={setSeverity}
             notes={notes}
             setNotes={setNotes}
+            decisionReason={detectionItem?.decisionReason}
+            canDecideCandidate={!writeLocked}
             onVerify={handleVerify}
             onLinkRecurrence={handleLinkRecurrence}
             sourcePhotoUrl={resolvedImageUrl || undefined}
@@ -847,7 +876,7 @@ export const DefectDetailVerify: React.FC = () => {
             onRetryMatches={() => void candidates.refetch()}
             isSubmitting={isSubmitting || writeLocked}
             isSupervisor={isSupervisor}
-            recurrenceAction={user?.role === RoleCode.PROJECT_MANAGER && defect.source_kind === 'AI_DETECTION' && defect.project_id && !defect.decision_kind && (
+            recurrenceAction={user?.role === RoleCode.PROJECT_MANAGER && defect.source_kind === 'AI_DETECTION' && defect.project_id && !defect.decision_kind && !writeLocked && (
               <DefectRecurrenceForm key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} busy={isSubmitting || writeLocked} onSubmit={input => { void handleVerify(DefectStatus.VERIFIED, input) }} />
             )}
           />

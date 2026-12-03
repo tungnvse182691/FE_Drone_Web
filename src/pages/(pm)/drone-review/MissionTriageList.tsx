@@ -307,6 +307,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                 {item.reviewedTypeCode && <p className="pl-2 text-xs text-slate-600">
                   {item.decisionKind === 'LINK_EXISTING' ? 'Loại khiếm khuyết liên kết' : 'PM phân loại'} · {formatDefectTypeLabel(item.reviewedTypeCode)}
                 </p>}
+                {item.decisionKind === 'REJECT' && item.decisionReason && <p className="pl-2 text-xs break-words">Lý do: {item.decisionReason}</p>}
 
                 {!detailReady && <div role={item.detailState === 'error' ? 'alert' : 'status'} className="pl-2 text-xs text-slate-600">
                   {item.detailState === 'error' ? (item.stateError || 'Không tải được chi tiết phát hiện.') : candidateLoadingId === item.id || item.detailState === 'loading' ? 'Đang tải chi tiết phát hiện…' : 'Chưa đọc chi tiết và trạng thái thẩm định.'}

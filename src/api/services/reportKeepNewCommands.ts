@@ -2,11 +2,12 @@ import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
 import { defectTypeCatalog } from './defectTypeCatalog'
 import { RoleCode } from '../../types/enums'
+import { surveyService } from './surveyService'
 export interface ReportKeepNewInput {sourceKind:'REPORT';sourceId:string;sourceVersion:string;geometryVersion:string;decision:'KEEP_NEW';classification:{defectTypeCode:string;severity:string;roadSectionVersionId:string;segmentId?:string|null};reason:string}
 interface Intent {projectId:string;body:ReportKeepNewInput;key:string;received?:boolean;receipt?:{id:string;sourceKind:string;sourceId:string;decision:string;defectId:string;version:string}}
 // REJECT không tạo/gắn Defect: defect = null. KEEP_NEW/LINK_EXISTING luôn có Defect do máy chủ trả.
 export interface KeepNewResult {decision:{id:string;sourceKind:string;sourceId:string;decision:string;defectId:string;version:string};defect:{id:string;projectId:string;roadSectionVersionId:string;defectTypeCode:string;severity:string;status:string;version:string}}
-export type ReportDecisionResult = Omit<KeepNewResult,'decision'|'defect'> & {decision:Omit<KeepNewResult['decision'],'defectId'>&{defectId:string|null};defect:KeepNewResult['defect']|null}
+export type ReportDecisionResult = {decision:Omit<KeepNewResult['decision'],'defectId'>&{defectId:string|null;reason?:string|null};defect:KeepNewResult['defect']|null}
 interface Reference {projectId:string;sourceId:string;decisionId:string;defectId?:string;commandKey?:string;decision?:'KEEP_NEW'|'LINK_EXISTING'|'REJECT'}
 const referenceKey=(project:string,report:string)=>`rg_keep_reference_${useAuthStore.getState().user?.id}_${project}_${report}`
 const running=new Set<string>(),key=(project:string,report:string)=>`rg_keep_report_${useAuthStore.getState().user?.id}_${project}_${report}`
@@ -31,22 +32,30 @@ export const reportKeepNewCommands={
   async readDecision(project:string,report:string,decisionId?:string,signal?:AbortSignal):Promise<ReportDecisionResult|null> {
     const a=useAuthStore.getState(),epoch=a.authEpoch
     if(a.user?.role!==RoleCode.PROJECT_MANAGER)throw new Error('Chỉ PM được đọc kết quả ghi nhận Report.')
-    const saved=this.reference(project,report),held=this.pending(project,report)
-    const id=decisionId||saved?.decisionId||held?.receipt?.id
-    if(!id)return null
     const active=()=>{if(signal?.aborted||useAuthStore.getState().authEpoch!==epoch||useAuthStore.getState().user?.id!==a.user?.id)throw new Error('Phiên đọc kết quả đã thay đổi.')}
-    const decision=(await apiClient.get(`/projects/${project}/candidate-decisions/${encodeURIComponent(id)}`,{signal})).data;active()
+    const decision = decisionId
+      ? await surveyService.getCandidateDecision(project, decisionId, signal)
+      : await surveyService.getCurrentCandidateDecision(project, 'REPORT', report, signal)
+    active()
+    if (!decision) return null
     const kind=decision?.decision as 'KEEP_NEW'|'LINK_EXISTING'|'REJECT'
-    if(decision?.id!==id||decision.sourceKind!=='REPORT'||decision.sourceId!==report||!['KEEP_NEW','LINK_EXISTING','REJECT'].includes(kind)||(kind!=='REJECT'&&!decision.defectId)||!decision.version)throw new Error('GET quyết định không khớp Report/reference quyết định đã ghi nhận.')
-    if(saved?.decision&&saved.decision!==kind)throw new Error('GET quyết định khác loại quyết định reference đã ghi nhận.')
-    if(saved?.decisionId===id&&saved.defectId&&saved.defectId!==decision.defectId)throw new Error('GET quyết định khác Defect reference đã ghi nhận.')
-    if(kind==='REJECT'){sessionStorage.setItem(referenceKey(project,report),JSON.stringify({projectId:project,sourceId:report,decisionId:id,decision:kind}));return {decision,defect:null}}
-    const defect=(await apiClient.get(`/projects/${project}/defects/${encodeURIComponent(decision.defectId)}`,{signal})).data;active()
-    if(defect?.id!==decision.defectId||defect.projectId!==project||!defect.version||typeof defect.status!=='string'||!defect.status)throw new Error('GET Defect không khớp project/reference hoặc thiếu trạng thái.')
-    // A read reference is not acknowledgement of a different pending command/key.
-    const reference:Reference={projectId:project,sourceId:report,decisionId:id,defectId:defect.id,decision:kind,...(saved?.decisionId===id?{commandKey:saved.commandKey}:{})}
-    sessionStorage.setItem(referenceKey(project,report),JSON.stringify(reference))
-    return {decision,defect}
+    if ((decisionId && decision.id !== decisionId) || decision.sourceKind !== 'REPORT' || decision.sourceId !== report ||
+        !['KEEP_NEW','LINK_EXISTING','REJECT'].includes(kind) || (kind === 'REJECT' ? decision.defectId != null : !decision.defectId) || !decision.version) {
+      throw new Error('GET quyết định không khớp phản ánh nguồn.')
+    }
+    const result = await this.readDecisionDefect(project, decision, signal)
+    active()
+    return result
+  },
+  async readDecisionDefect(project: string, decision: ReportDecisionResult['decision'], signal?: AbortSignal): Promise<ReportDecisionResult> {
+    if (decision.decision === 'REJECT') return { decision, defect: null }
+    const { authEpoch } = useAuthStore.getState()
+    const { data: defect } = await apiClient.get(`/projects/${project}/defects/${encodeURIComponent(decision.defectId!)}`, { signal })
+    if (signal?.aborted || useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc kết quả đã thay đổi.')
+    if (defect?.id !== decision.defectId || defect.projectId !== project || !defect.version || !defect.status) {
+      throw new Error('Khiếm khuyết không khớp với quyết định đã đọc.')
+    }
+    return { decision, defect }
   },
   /** Lưu reference quyết định LINK_EXISTING/REJECT đã được máy chủ biên nhận (đọc lại bằng read()). */
   recordReference(project:string,report:string,decisionId:string,decision:'KEEP_NEW'|'LINK_EXISTING'|'REJECT',defectId?:string|null){sessionStorage.setItem(referenceKey(project,report),JSON.stringify({projectId:project,sourceId:report,decisionId,decision,...(defectId?{defectId}:{})}))},
@@ -54,21 +63,37 @@ export const reportKeepNewCommands={
   async run(project:string,body:ReportKeepNewInput){
     const a=useAuthStore.getState(),epoch=a.authEpoch;if(a.user?.role!==RoleCode.PROJECT_MANAGER)throw new Error('Chỉ PM được ghi nhận khiếm khuyết.')
     const active=()=>{if(useAuthStore.getState().authEpoch!==epoch||useAuthStore.getState().user?.id!==a.user?.id)throw new Error('Phiên đã thay đổi.')},k=key(project,body.sourceId)
-    if(this.reference(project,body.sourceId)){const result=await this.read(project,body.sourceId);if(result)return result}
     let c=this.pending(project,body.sourceId);if(c&&JSON.stringify(c.body)!==JSON.stringify(body))throw new Error('Giữ nguyên quyết định đang chờ và key cũ.')
     let persisted=!!c
     if(!c){if(!body.reason.trim()||body.reason.trim().length>1000||!body.sourceVersion||!body.geometryVersion||!body.classification.defectTypeCode||!body.classification.roadSectionVersionId||!['LOW','MEDIUM','HIGH','CRITICAL'].includes(body.classification.severity))throw new Error('Thiếu nguồn, phân loại, tuyến hoặc lý do.');c={projectId:project,body:JSON.parse(JSON.stringify(body)),key:crypto.randomUUID()}}
     if(running.has(k))throw new Error('Đang ghi nhận quyết định.');running.add(k);const save=()=>{sessionStorage.setItem(k,JSON.stringify(c));persisted=true}
     try{
       if(!this.pending(project,body.sourceId)){
+        if (await surveyService.getCurrentCandidateDecision(project, 'REPORT', body.sourceId)) {
+          throw new Error('Phản ánh đã có quyết định. Hãy đọc lại kết quả.')
+        }
+        active()
         if(!(await defectTypeCatalog.read()).some(t=>t.code===body.classification.defectTypeCode))throw new Error('Loại lỗi không còn hiệu lực; tải lại danh mục và chọn lại.')
         const source=(await apiClient.get(`/projects/${project}/candidates`,{params:{sourceKind:'REPORT',sourceId:body.sourceId,expand:false,pageSize:50}})).data;active();
         if(source?.source?.kind!=='REPORT'||source.source.id!==body.sourceId||source.source.version!==body.sourceVersion||source.geometryVersion!==body.geometryVersion)throw new Error('Phiên bản nguồn/hình học thay đổi; cần đọc lại trước quyết định mới.')
       }
       active();save();if(!c.received){const {data}=await apiClient.post(`/projects/${project}/candidate-decisions`,c.body,{headers:{'Idempotency-Key':c.key}});active();c.received=true;c.receipt=data;save()}
       const r=c.receipt;if(!r?.id||!r.defectId||r.sourceKind!=='REPORT'||r.sourceId!==body.sourceId||r.decision!=='KEEP_NEW')throw new Error('Receipt KEEP_NEW sai reference; không ghi lần nữa.')
-      const d=(await apiClient.get(`/projects/${project}/candidate-decisions/${r.id}`)).data;active();if(d.id!==r.id||d.defectId!==r.defectId||d.sourceId!==body.sourceId||d.decision!=='KEEP_NEW'||d.version!==r.version)throw new Error('GET quyết định không khớp receipt.')
-      const defect=(await apiClient.get(`/projects/${project}/defects/${r.defectId}`)).data;active();if(defect.id!==r.defectId||defect.projectId!==project||defect.roadSectionVersionId!==body.classification.roadSectionVersionId||defect.defectTypeCode!==body.classification.defectTypeCode||defect.severity!==body.classification.severity||!defect.version)throw new Error('GET Defect không khớp quyết định.');sessionStorage.setItem(referenceKey(project,body.sourceId),JSON.stringify({projectId:project,sourceId:body.sourceId,decisionId:d.id,defectId:defect.id,commandKey:c.key}));sessionStorage.removeItem(k);return {decision:d,defect}
+      const decision = await surveyService.getCurrentCandidateDecision(project, 'REPORT', body.sourceId)
+      active()
+      if (decision?.id !== r.id || decision.defectId !== r.defectId || decision.decision !== 'KEEP_NEW' || decision.version !== r.version) {
+        throw new Error('Quyết định hiện hành không khớp biên nhận.')
+      }
+      const result = await this.readDecisionDefect(project, decision)
+      active()
+      const defect = result.defect!
+      if (defect.roadSectionVersionId !== body.classification.roadSectionVersionId ||
+          defect.defectTypeCode !== body.classification.defectTypeCode || defect.severity !== body.classification.severity) {
+        throw new Error('Khiếm khuyết không khớp phân loại của yêu cầu ghi nhận.')
+      }
+      sessionStorage.setItem(referenceKey(project,body.sourceId),JSON.stringify({projectId:project,sourceId:body.sourceId,decisionId:decision.id,defectId:defect.id,commandKey:c.key}))
+      sessionStorage.removeItem(k)
+      return { decision, defect }
     }catch(e){active();if(persisted)save();throw e}finally{running.delete(k)}
   }
 }

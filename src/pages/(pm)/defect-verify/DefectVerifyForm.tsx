@@ -28,6 +28,8 @@ interface DefectVerifyFormProps {
   severity: Severity | ''
   setSeverity: (val: Severity | '') => void
   notes: string
+  decisionReason?: string | null
+  canDecideCandidate?: boolean
   setNotes: (val: string) => void
   onVerify: (status: DefectStatus) => void
   onResetDecision?: () => void
@@ -59,6 +61,8 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
   severity,
   setSeverity,
   notes,
+  decisionReason,
+  canDecideCandidate = true,
   setNotes,
   onVerify,
   onResetDecision,
@@ -199,7 +203,6 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   </button>
                 )}
               </div>
-
               {defect.decision_kind === 'LINK_EXISTING' && defect.linked_defect_id && (
                 <div className="pt-2 border-t border-amber-200/60 flex items-center justify-between gap-2 text-[11px]">
                   <span className="text-amber-900">
@@ -357,23 +360,26 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
           </div>
 
           {/* 4. Ghi Chú / Ý Kiến Thẩm Định */}
-          <div>
+          {defect.decision_kind && !isSupervisor ? (decisionReason && <div>
+            <h4 className="mb-1.5 font-semibold text-slate-700 uppercase tracking-wider text-[11px]">Ý kiến thẩm định của PM</h4>
+            <p className="whitespace-pre-wrap break-words text-xs text-slate-700">{decisionReason}</p>
+          </div>) : <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block font-semibold text-slate-700 uppercase tracking-wider text-[11px]">
                 {isSupervisor ? 'Ghi Chú Thẩm Định Kỹ Thuật' : 'Ý Kiến Thẩm Định Của PM'}{' '}
-                {!isSupervisor && <span className="text-red-500">*</span>}
+                {!isSupervisor && canDecideCandidate && <span className="text-red-500">*</span>}
               </label>
-              {!isSupervisor && !notes.trim() && (
+              {!isSupervisor && canDecideCandidate && !notes.trim() && (
                 <span className="text-[10px] text-red-500 font-semibold">(Bắt buộc nhập lý do)</span>
               )}
             </div>
             <textarea
               value={notes}
-              disabled={isSupervisor}
+              disabled={isSupervisor || !canDecideCandidate}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
               className={`w-full px-3 py-2 bg-white border rounded-[10px] focus:outline-none focus:ring-1 font-medium disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed transition-colors ${
-                !isSupervisor && !notes.trim()
+                !isSupervisor && canDecideCandidate && !notes.trim()
                   ? 'border-red-300 focus:ring-red-400 bg-red-50/20'
                   : 'border-[#E2E5E9] focus:ring-[#C9A227]'
               }`}
@@ -383,7 +389,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   : 'Nhập lý do kết luận thẩm định (bắt buộc trước khi bấm Chấp nhận hoặc Báo sai)...'
               }
             />
-          </div>
+          </div>}
 
           {/* Action Buttons ngắn gọn, rõ ràng */}
           {isSupervisor ? (
@@ -399,7 +405,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 </p>
               </div>
             </div>
-          ) : !(defect.source_kind === 'AI_DETECTION' && defect.decision_kind) && (
+          ) : (defect.source_kind !== 'AI_DETECTION' || !defect.decision_kind && canDecideCandidate) && (
             <div className="pt-3 border-t border-slate-100 space-y-2.5">
               {defect.source_kind === 'AI_DETECTION' && <p className="text-xs text-slate-600">Chưa xác nhận</p>}
               <div className="grid grid-cols-2 gap-2.5">

@@ -294,7 +294,7 @@ async function enrichReporterInfo(cases: TriageCase[], signal?: AbortSignal): Pr
 
 /**
  * Case OPEN không nói PM đã quyết định hay chưa. Quyết định Report→Defect (KEEP_NEW) được đọc lại từ BE
- * (GET candidate-decisions/{id} + GET defects/{id}) theo reference PM đã ghi nhận, rồi gắn nhãn RIÊNG:
+ * Chỉ bổ sung nhãn cho hàng đã có tham chiếu trong phiên để tránh đọc từng phản ánh ở danh sách.
  * 'Đã ghi nhận' (quyết định) và defect_status (trạng thái Defect do BE trả). Lỗi đọc được hiện nguyên văn, không nuốt.
  */
 async function enrichDecisionState(cases: TriageCase[], signal?: AbortSignal): Promise<TriageCase[]> {
@@ -306,7 +306,7 @@ async function enrichDecisionState(cases: TriageCase[], signal?: AbortSignal): P
       // Không gán một Defect đại diện tùy tiện khi nhiều Report có quyết định riêng.
       if (refs.length !== 1) return c
       const ref = refs[0]!
-      const result = await reportKeepNewCommands.readDecision(c.project_id, ref.sourceId, ref.decisionId, signal)
+      const result = await reportKeepNewCommands.readDecision(c.project_id, ref.sourceId, undefined, signal)
       if (!result) return c
       // Quyết định mới (KEEP_NEW/LINK_EXISTING/REJECT nguồn Report) là trạng thái chính; 'Đã mở lại do có bổ sung' chỉ là nhãn phụ (reopened_after_conclusion).
       const kind = result.decision.decision as 'KEEP_NEW' | 'LINK_EXISTING' | 'REJECT'
@@ -533,18 +533,6 @@ export const triageService = {
       if (d.id !== id || d.projectId !== c.projectId || !d.version) throw new Error('Defect không khớp nguồn Case.')
       return { id, reportId: null as string | null, type: d.defectTypeCode as string | null, severity: d.severity as string | null, status: d.status as string | null }
     }))
-    if (c.projectId && useAuthStore.getState().user?.role === RoleCode.PROJECT_MANAGER) {
-      for (const reportId of c.reportIds || []) {
-        const ref = reportKeepNewCommands.reference(c.projectId, reportId)
-        if (!ref) continue
-        const result = await reportKeepNewCommands.readDecision(c.projectId, reportId, ref.decisionId, signal)
-        assertCaseReadActive(session, signal)
-        if (result?.defect && !rows.some(row => row.id === result.defect!.id)) {
-          const d = result.defect
-          rows.push({ id: d.id, reportId, type: d.defectTypeCode, severity: d.severity, status: d.status })
-        }
-      }
-    }
     return { rows, reportCount: c.reportIds?.length || 0 }
   },
 

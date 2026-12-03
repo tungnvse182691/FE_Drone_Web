@@ -1,10 +1,12 @@
 import { CaseClassification } from './CaseClassification'
 import { ReportDefectIntake } from './ReportDefectIntake'
+import type { ReportDecisionResult } from '../../../api/services/reportKeepNewCommands'
 import type { CaseEvidenceRequestState } from './useCaseEvidenceRequest'
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
+import { useAuthStore } from '../../../store/authStore'
 
 export interface DrawerDecisionFormProps {
   onDefectRecorded?: (message: string) => void
@@ -54,6 +56,26 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
   onNavigateFastTrack,
 }) => {
   const [classificationRead, setClassificationRead] = useState(0)
+  const epoch = useAuthStore(state => state.authEpoch)
+  const sourceScope = JSON.stringify([epoch, selectedCase.id, selectedCase.version, selectedCase.project_id])
+  const [sourceDecisions, setSourceDecisions] = useState<{
+    scope: string
+    results: Record<string, ReportDecisionResult | null | undefined>
+    result: ReportDecisionResult | null | undefined
+    error?: string
+  }>()
+  const onSourceDecision = useCallback((reportId: string, result: ReportDecisionResult | null | undefined, error?: string) => {
+    setSourceDecisions(previous => ({
+      scope: sourceScope,
+      results: { ...(previous?.scope === sourceScope ? previous.results : {}), [reportId]: result },
+      result,
+      error,
+    }))
+  }, [sourceScope])
+  const currentSource = sourceDecisions?.scope === sourceScope ? sourceDecisions : undefined
+  const hasReportSources = !isSupervisor && !!selectedCase.project_id && !!selectedCase.report_ids?.length
+  const reportIntake = <ReportDefectIntake selectedCase={selectedCase} onRecorded={onDefectRecorded}
+    onClassificationChanged={() => setClassificationRead(n => n + 1)} onSourceDecision={onSourceDecision} />
   const navigate = useNavigate()
   const basePath = isSupervisor ? '/sup' : '/pm'
 
@@ -78,7 +100,10 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
           <span className="text-slate-400 text-[11px] block font-medium">Nguồn tiếp nhận:</span>
           <span className="font-semibold text-slate-800 text-xs mt-0.5 block">{sourceLabel}</span>
         </div>
-        <CaseClassification key={`${selectedCase.id}:${classificationRead}`} caseId={selectedCase.id} version={selectedCase.version} />
+        <CaseClassification key={`${selectedCase.id}:${classificationRead}`} caseId={selectedCase.id} version={selectedCase.version}
+          sourceDecisions={currentSource?.results}
+          sourceDecisionError={currentSource?.error}
+          classificationResolved={!hasReportSources || currentSource?.result !== undefined} />
         {selectedCase.fixture_version && (
           <div>
             <span className="text-slate-400 text-[11px] block font-medium">Mô hình nhận diện AI:</span>
@@ -154,6 +179,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
       ) : selectedCase.conclusion ? (
         /* Khi hồ sơ đã có kết luận thẩm định: Hiển thị trạng thái rõ ràng */
         <div className="space-y-3 pt-1">
+          {!!selectedCase.report_ids?.length && reportIntake}
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">
               <span>Kết luận thẩm định kỹ thuật</span>
@@ -214,8 +240,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
       ) : (
         /* Khi hồ sơ chưa thẩm định: Hiển thị bộ nút thao tác thẩm định chuẩn nghiệp vụ */
         <div className="space-y-2.5 pt-1">
-          <ReportDefectIntake selectedCase={selectedCase} onRecorded={onDefectRecorded}
-            onClassificationChanged={() => setClassificationRead(n => n + 1)} />
+          {reportIntake}
           <details className="rounded-xl border border-slate-200 p-3 space-y-2">
             <summary className="cursor-pointer text-xs font-bold text-slate-800">Yêu cầu bổ sung bằng chứng</summary>
             <label className="block text-xs font-semibold text-slate-700">

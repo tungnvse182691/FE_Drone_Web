@@ -49,14 +49,14 @@ export async function linkReportSources(projectId: string, caseId: string, prima
       if (plan.linked.includes(reportId)) continue
       try {
         if (!members.has(reportId)) throw new Error('Phản ánh đã rời hồ sơ.')
-        const reference = await reportKeepNewCommands.readDecision(projectId, reportId)
+        const current = await surveyService.getCurrentCandidateDecision(projectId, 'REPORT', reportId)
         if (!active()) throw new Error('Phiên liên kết phản ánh đã thay đổi.')
-        if (reference) {
-          if (reference.defect?.id !== defectId) throw new Error('Phản ánh đã có quyết định khác.')
-        } else {
+        if (current && current.defectId !== defectId) throw new Error('Phản ánh đã có quyết định khác.')
+        const pending = surveyService.hasPendingCandidate(projectId, reportId)
+        if (pending || !current) {
           if (reportKeepNewCommands.pending(projectId, reportId)) throw new Error('Phản ánh có lệnh ghi nhận mới đang chờ đối chiếu.')
           const expected = { targetDefectId: defectId, reason: plan.reason }
-          const decision = surveyService.hasPendingCandidate(projectId, reportId)
+          const decision = pending
             ? await surveyService.resumeCandidate(projectId, 'REPORT', reportId, expected)
             : await linkToConfirmedDefect(projectId, reportId, expected, active)
           if (!active()) throw new Error('Phiên liên kết phản ánh đã thay đổi.')
@@ -64,6 +64,8 @@ export async function linkReportSources(projectId: string, caseId: string, prima
             throw new Error('Kết quả đọc lại không khớp phản ánh và khiếm khuyết.')
           }
           reportKeepNewCommands.recordReference(projectId, reportId, decision.id, decision.decision, defectId)
+        } else {
+          reportKeepNewCommands.recordReference(projectId, reportId, current.id, current.decision, defectId)
         }
         plan.linked.push(reportId)
         delete plan.errors[reportId]

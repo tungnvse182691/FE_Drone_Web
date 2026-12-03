@@ -10,6 +10,7 @@ import { fetchProjectGeo, geoErrorMessage, type ProjectGeo } from '../../../api/
 import { AIDetectionItem } from './types'
 import { surveyService } from '../../../api/services'
 import { AiDecisionSourceChanged } from '../../../api/services/surveyService'
+import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { gpsAtDetection, type DroneGps } from './droneTelemetry'
 import { RoleCode } from '../../../types/enums'
@@ -281,7 +282,9 @@ const isBaselineLocked = isLockedSuccess
     const projectId = det?.projectId || currentSurvey?.project_id
     if (!det || !projectId) throw new Error('Không xác định được dự án của phát hiện AI.')
     if (surveyService.hasPendingCandidate(projectId, det.id)) throw new Error('Hãy đối soát quyết định đang chờ trong danh sách.')
-    if (det.stateUnknown) throw new Error('Chưa xác định được trạng thái thẩm định của phát hiện này (không đọc được từ máy chủ). Bấm Thử lại trước khi ghi quyết định để tránh tạo trùng.')
+    if (det.stateUnknown || det.decisionRestricted || det.detailState !== 'ready' || det.status !== 'PENDING') {
+      throw new Error('Phát hiện chưa sẵn sàng để ghi quyết định mới. Hãy đối soát trạng thái thẩm định.')
+    }
     const payload: Parameters<typeof surveyService.decideCandidate>[1] = {
       sourceKind: 'AI_DETECTION', sourceId: det.id, decision, reason, segmentId: det.segmentId ?? null,
       sourceVersion: det.sourceVersion, geometryVersion: det.geometryVersion
@@ -302,7 +305,7 @@ const isBaselineLocked = isLockedSuccess
       const item = detections.find(row => row.id === detectionId) ?? review?.selectedItem
       if (item?.id === detectionId) reviewSession.current?.replace({ ...item, stateUnknown: true })
       notify('error', 'Nguồn phát hiện đã thay đổi. Bấm Thử lại để đọc dữ liệu mới.', 'amber')
-    } else notify('error', fallback, 'amber')
+    } else notify('error', aiApiErrorText(error, fallback), 'amber')
   }
 
   const handleApproveDetection = async (
@@ -315,6 +318,7 @@ const isBaselineLocked = isLockedSuccess
     try {
       const targetDet = detections.find((d) => d.id === detId) ?? (review?.selectedItem?.id === detId ? review.selectedItem : undefined)
       await decide(detId, 'KEEP_NEW', (reason || 'PM xác nhận phát hiện AI là khiếm khuyết').trim(), customTypeCode, customSeverityLevel || targetDet?.severityLevel)
+      if (!decisionCurrent()) return
       const refreshed = await surveyService.refreshDetection(targetDet!)
       if (!decisionCurrent()) return
       reviewSession.current?.replace(refreshed)
@@ -329,6 +333,7 @@ const isBaselineLocked = isLockedSuccess
     try {
       const target = detections.find(x => x.id === detId) ?? (review?.selectedItem?.id === detId ? review.selectedItem : undefined)
       await decide(detId, 'REJECT', (reason || 'PM từ chối phát hiện AI').trim())
+      if (!decisionCurrent()) return
       const refreshed = await surveyService.refreshDetection(target!)
       if (!decisionCurrent()) return
       reviewSession.current?.replace(refreshed)
