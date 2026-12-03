@@ -83,6 +83,7 @@ export const useFastTrackState = (isSupervisor = false) => {
     policyHistory: policy.policyHistory,
     auditLogs: policy.auditLogs,
     roadCoverage: policy.roadCoverage,
+    adoptCoverage: policy.adoptCoverage,
     selectCoverageScope: policy.selectCoverageScope,
     isRoadCoverageModalOpen: policy.isRoadCoverageModalOpen,
     setIsRoadCoverageModalOpen: policy.setIsRoadCoverageModalOpen,

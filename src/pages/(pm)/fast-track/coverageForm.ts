@@ -1,6 +1,5 @@
 import type { RoadCoverageFact, RoadCoverageInputDto } from './types'
 export interface CoverageChoice { scopeId:string; handoverId:string; sourceId:string; sourceKind:'WARRANTY'|'MAINTENANCE_BASIS'; from:string; through:string; reason:string; supersedesId?:string }
-export const maintenanceSourceBlocker = 'Backend chưa phân loại tệp căn cứ bảo trì.'
 // Runtime RoadCoverageRepository compares calendar dates in Asia/Ho_Chi_Minh and an exclusive end.
 export function coverageDate(utc:string, exclusiveEnd=false) {
   const time=Date.parse(utc)
@@ -10,8 +9,11 @@ export function coverageFormErrors(data:RoadCoverageFact,form:CoverageChoice):Pa
   const errors:Partial<Record<keyof CoverageChoice | 'provenance',string>>={},scope=data.scopes?.find(s=>s.obligationId===form.scopeId),handover=data.sources?.find(s=>s.kind==='HANDOVER' && s.id===form.handoverId),source=data.sources?.find(s=>s.kind===form.sourceKind && s.id===form.sourceId)
   if(!scope || !/^[a-f0-9]{64}$/i.test(scope.scopeHash))errors.scopeId=data.scopes?.length?'Chọn phạm vi nghĩa vụ có hash nguồn hợp lệ.':'Chưa có phạm vi nghĩa vụ trong nguồn đọc.'
   if(!handover?.fileId || !/^[a-f0-9]{64}$/i.test(handover.version))errors.handoverId=data.sources?.some(s=>s.kind==='HANDOVER')?'Chọn hồ sơ bàn giao đã chấp nhận, có tệp và phiên bản nguồn.':'Chưa có hồ sơ bàn giao đã được chấp nhận.'
-  if(form.sourceKind==='MAINTENANCE_BASIS')errors.sourceId=maintenanceSourceBlocker
-  else if(!source?.fileId || !/^[a-f0-9]{64}$/i.test(source.version))errors.sourceId=data.sources?.some(s=>s.kind===form.sourceKind)?'Chọn căn cứ có tệp và phiên bản nguồn.':'Chưa có nguồn căn cứ phù hợp trong dữ liệu đọc.'
+  if(!source?.fileId || !/^[a-f0-9]{64}$/i.test(source.version))errors.sourceId=data.sources?.some(s=>s.kind===form.sourceKind)?'Chọn căn cứ có tệp và phiên bản nguồn.':'Chưa có nguồn căn cứ phù hợp trong dữ liệu đọc.'
+  if (source?.warranty?.roadSectionId && scope && source.warranty.roadSectionId !== scope.roadSectionId ||
+      source?.warranty?.handoverDocumentId && form.handoverId && source.warranty.handoverDocumentId !== form.handoverId) {
+    errors.sourceId = 'Hồ sơ bảo hành không áp dụng cho tuyến hoặc hồ sơ bàn giao đã chọn.'
+  }
   const day=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value+'T00:00:00Z')) && new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value
   if(!day(form.from))errors.from='Nhập ngày bắt đầu hợp lệ theo giờ Việt Nam.'
   if(!day(form.through) || form.through<form.from)errors.through='Ngày kết thúc phải hợp lệ và không trước ngày bắt đầu.'

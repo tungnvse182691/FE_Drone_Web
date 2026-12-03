@@ -1,5 +1,6 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {isAxiosError} from 'axios'
+import {useQuery} from '@tanstack/react-query'
 import {useAuthStore} from '../../../store/authStore'
 import {listHandoverDocuments,readHandoverFile,readHandoverContent,type HandoverDocumentRow} from '../../../api/services/handoverUploadService'
 import {projectWarrantyService,type WarrantyInput,type WarrantySources} from '../../../api/services/projectWarrantyService'
@@ -77,10 +78,10 @@ function HandoverPdf({ fileId, documentNo, documentId, onRetry }: { fileId: stri
         const url = URL.createObjectURL(blob)
         const link = document.createElement('a')
         link.href = url
-        const name = documentNo?.trim().replace(/[<>:"/\\|?*]/g, '-') || documentId
+        const name = file.originalName?.trim() || documentNo?.trim().replace(/[<>:"/\\|?*]/g, '-') || documentId
         const extension = file.mediaType === 'application/pdf' ? '.pdf'
           : file.mediaType === 'image/png' ? '.png' : file.mediaType === 'image/jpeg' ? '.jpg' : ''
-        link.download = extension && !name.toLowerCase().endsWith(extension) ? name + extension : name
+        link.download = file.originalName?.trim() || (extension && !name.toLowerCase().endsWith(extension) ? name + extension : name)
         link.click()
         setTimeout(() => URL.revokeObjectURL(url), 0)
       }
@@ -102,7 +103,7 @@ function HandoverPdf({ fileId, documentNo, documentId, onRetry }: { fileId: stri
     </div>
       : !file ? <p role="status">Đang đọc thông tin tệp…</p>
       : <p className="text-slate-600 break-words">
-        {file.mediaType || 'Chưa có định dạng'}{typeof file.sizeBytes === 'number' && ` · ${file.sizeBytes.toLocaleString('vi-VN')} byte`}
+        {file.originalName && `${file.originalName} · `}{file.mediaType || 'Chưa có định dạng'}{typeof file.sizeBytes === 'number' && ` · ${file.sizeBytes.toLocaleString('vi-VN')} byte`}
       </p>}
     {file && <div className="flex flex-wrap gap-2">
       {pdfUrl
@@ -178,6 +179,7 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
   const [coverage, setCoverage] = useState<WarrantySources['coverage']>()
   const [workError, setWorkError] = useState('')
   const [coverageError, setCoverageError] = useState('')
+  const coverageGeneration = useRef(0)
   const supervisor = auth.user?.role === 'SUPERVISOR'
   const retrySources = () => setReload(n => n + 1)
   let held:ReturnType<typeof projectWarrantyService.pending>=null,journalError=''
@@ -186,6 +188,7 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
   useLayoutEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
+    const generation = coverageGeneration.current
     setWork(null)
     setCoverage(undefined)
     setWorkError('')
@@ -200,14 +203,24 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
         if (!signal.aborted) setWork(result)
       }).catch(error => report(error, setWorkError)),
       projectWarrantyService.readCoverage(projectId, signal).then(result => {
-        if (!signal.aborted) setCoverage(result)
-      }).catch(error => report(error, setCoverageError)),
+        if (!signal.aborted && generation === coverageGeneration.current) setCoverage(result)
+      }).catch(error => report(error, message => {
+        if (generation === coverageGeneration.current) setCoverageError(message)
+      })),
     ]).finally(() => {
       if (!signal.aborted) setLoading(false)
     })
     return () => controller.abort()
   }, [scope, projectId, reload])
   const files=coverage?.sources.filter(r=>r.kind==='MAINTENANCE_BASIS')||[],handovers=[...new Set([...(work?.warranties.map(w=>w.handoverDocumentId)||[]),...(coverage?.sources.filter(r=>r.kind==='HANDOVER').map(r=>r.id)||[])].filter(Boolean))]
+  const sourceFileId = files.find(row => row.fileId === form.sourceDocumentId)?.fileId
+  const sourceFile = useQuery({
+    queryKey: ['file-metadata', auth.authEpoch, sourceFileId],
+    enabled: open && supervisor && !!sourceFileId,
+    queryFn: ({ signal }) => readHandoverFile(sourceFileId!, signal),
+    staleTime: 30_000,
+    retry: false,
+  })
   const change=(field:keyof typeof empty,value:string)=>{setError('');setForm(old=>({...old,[field]:value,...(field==='scope'?{roadSectionId:''}:{})}))}
   const input=():WarrantyInput=>({scope:form.scope,roadSectionId:form.scope==='PROJECT'?null:form.roadSectionId,handoverDocumentId:form.handoverDocumentId==='NONE'?null:form.handoverDocumentId,sourceDocumentId:form.sourceDocumentId,handoverDate:form.handoverDate,warrantyStartDate:form.warrantyStartDate,warrantyEndDate:form.warrantyEndDate,terms:form.terms.trim()||null})
   const ready=!!held || !loading && !!work && !!coverage && !!form.handoverDocumentId && !!form.sourceDocumentId && !!form.handoverDate && !!form.warrantyStartDate && !!form.warrantyEndDate && form.handoverDate<=form.warrantyStartDate && form.warrantyStartDate<=form.warrantyEndDate && (form.scope==='PROJECT'||!!form.roadSectionId)
@@ -219,7 +232,12 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
     {work?.warranties.map((w,i)=><p key={w.warrantyId} className="text-xs text-slate-600">Hồ sơ bảo hành {i+1} · {w.scope==='ROAD_SECTION'?'Theo tuyến':'Theo hồ sơ'} · {w.status||'Chưa có trạng thái'} · Bàn giao {w.handoverDate||'Chưa có ngày'} · {w.warrantyStartDate||'Chưa quy định'} đến {w.warrantyEndDate||'Chưa quy định'}</p>)}
     {(supervisor || auth.user?.role === 'PROJECT_MANAGER') && <OriginalHandover key={scope} projectId={projectId}
       reload={reload} supervisor={supervisor} coverage={coverage} coverageError={coverageError} onRetry={retrySources} />}
-    <CoverageDocumentUpload projectId={projectId} showHint={false} onUploaded={()=>setReload(n=>n+1)}/>
+    {supervisor && <CoverageDocumentUpload key={scope} projectId={projectId} onUploaded={({ coverage }) => {
+      if (latest.current !== scope) return
+      coverageGeneration.current++
+      setCoverage(coverage)
+      setCoverageError('')
+    }} />}
     <div className="flex gap-2 flex-wrap text-xs"><button type="button" onClick={onOpenCoverage} className="rg-btn">Mở độ phủ &amp; Điều phối nhanh</button>{auth.user?.role==='SUPERVISOR' && <button type="button" onClick={()=>setOpen(v=>!v)} className="rg-btn text-[#8C6D1F] font-semibold">{held?'Đối chiếu bảo hành đang chờ':'Lập bảo hành hiệu lực'}</button>}</div>
     {workError && <p role="alert" className="text-xs text-rose-700 break-words">Không đọc được hồ sơ bảo hành. {workError}</p>}
     {supervisor && coverageError && <p role="alert" className="text-xs text-rose-700 break-words">Không đọc được hồ sơ độ phủ. {coverageError}</p>}
@@ -230,6 +248,8 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
       {form.scope==='ROAD_SECTION' && <label className="block">Tuyến bảo hành<select aria-label="Tuyến bảo hành" required value={form.roadSectionId} onChange={e=>change('roadSectionId',e.target.value)} className={control}><option value="">Chọn tuyến từ hồ sơ</option>{work?.roads.map(r=><option key={r.roadSectionId} value={r.roadSectionId}>{r.code}{r.name?` — ${r.name}`:''}</option>)}</select></label>}
       <label className="block">Hồ sơ bàn giao<select aria-label="Bàn giao của bảo hành" required value={form.handoverDocumentId} onChange={e=>change('handoverDocumentId',e.target.value)} className={control}><option value="">Chọn tham chiếu hồ sơ</option><option value="NONE">Chưa gắn hồ sơ bàn giao — chưa đủ độ phủ</option>{handovers.map((id,i)=><option key={id} value={id!}>Bàn giao đã đọc {i+1}</option>)}</select></label>
       <label className="block">Tệp căn cứ<select aria-label="Tệp nguồn bảo hành" required value={form.sourceDocumentId} onChange={e=>change('sourceDocumentId',e.target.value)} className={control}><option value="">{files.length?'Chọn tệp đã đọc':'Tải tệp căn cứ rồi đọc lại nguồn'}</option>{files.map((r,i)=><option key={r.id} value={r.fileId}>Tệp căn cứ {i+1} · {r.provenance==='TEST_ONLY'?'Thử nghiệm':'Chưa xác minh ngoài thực tế'}</option>)}</select></label>
+      {sourceFile.data?.originalName && <p className="break-all">{sourceFile.data.originalName}</p>}
+      {sourceFile.error && <p role="alert" className="text-rose-700">{exportError(sourceFile.error)}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">{(['handoverDate','warrantyStartDate','warrantyEndDate'] as const).map((field,i)=><label key={field}>{['Ngày bàn giao','Bắt đầu bảo hành','Kết thúc bảo hành'][i]}<input aria-label={['Ngày bàn giao bảo hành','Ngày bắt đầu bảo hành','Ngày kết thúc bảo hành'][i]} required type="date" value={form[field]} onChange={e=>change(field,e.target.value)} className={control}/></label>)}</div>
       {form.warrantyStartDate&&form.handoverDate&&form.warrantyStartDate<form.handoverDate && <p role="alert" className="text-rose-700">Bắt đầu bảo hành không được trước bàn giao.</p>}{form.warrantyEndDate&&form.warrantyStartDate&&form.warrantyEndDate<form.warrantyStartDate && <p role="alert" className="text-rose-700">Kết thúc không được trước bắt đầu bảo hành.</p>}
       <label className="block">Điều khoản (tùy chọn)<textarea aria-label="Điều khoản bảo hành" value={form.terms} maxLength={2000} onChange={e=>change('terms',e.target.value)} className={control}/></label>

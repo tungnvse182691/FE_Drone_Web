@@ -33,7 +33,6 @@ interface RepairLifecycle {
   responsibilities?: RepairResponsibility[]
   transferableObligations?: Array<{ id: string; defectId: string }>
 }
-interface CoverageScopeReference { packageId?: string; itemId?: string; defectId?: string; defectTypeCode?: string }
 export interface DefectRepairProfile {
   packageId: string
   items: Pick<RepairItem, 'id' | 'mode' | 'state'>[]
@@ -74,55 +73,6 @@ export const repairWorkflowService = {
   async responsibilities(p: string, signal?: AbortSignal): Promise<RepairResponsibility[]> {
     const data = await repairLifecycle(p, signal)
     return (data.responsibilities || []).filter(x => x.currentProjectId === p)
-  },
-  async coverageScopeReferences(p: string, obligationIds: string[], signal: AbortSignal) {
-    const session = identity()
-    const references = new Map<string, CoverageScopeReference>()
-    if (!obligationIds.length) return { references, defectErrors: [] }
-    const wanted = new Set(obligationIds)
-    const lifecycle = await repairLifecycle(p, signal)
-    if (!Array.isArray(lifecycle.transferableObligations)) throw new Error('Vòng đời dự án thiếu danh sách nghĩa vụ.')
-    for (const row of lifecycle.transferableObligations) {
-      if (wanted.has(row.id) && row.defectId) references.set(row.id, { defectId: row.defectId })
-    }
-    const responsibilities = (lifecycle.responsibilities || []).filter(row => row.currentProjectId === p && wanted.has(row.obligationId))
-    for (const row of responsibilities) {
-      if (row.packageId) references.set(row.obligationId, { ...references.get(row.obligationId), packageId: row.packageId, itemId: row.currentRepairItemId ?? undefined })
-    }
-    const unmapped = obligationIds.filter(id => !references.get(id)?.itemId)
-    if (unmapped.length) {
-      const unresolvedDefects = unmapped.map(id => references.get(id)?.defectId)
-      const packages = (await this.packages(p, signal)).filter(pkg => unresolvedDefects.includes(undefined) || unresolvedDefects.includes(pkg.defectId))
-      const packageItems = await Promise.all(packages.map(async pkg => ({ pkg, items: await this.items(p, pkg.id, signal) })))
-      const matches = new Map<string, Map<string, RepairItem>>()
-      const missing = new Set(unmapped)
-      for (const { pkg, items } of packageItems) {
-        for (const item of items) {
-          if (!missing.has(item.obligationId)) continue
-          const known = references.get(item.obligationId)
-          if (!item.defectId || item.defectId !== pkg.defectId || (known?.defectId && item.defectId !== known.defectId) || (known?.packageId && pkg.id !== known.packageId)) continue
-          const candidates = matches.get(item.obligationId) ?? new Map<string, RepairItem>()
-          candidates.set(pkg.id, item)
-          matches.set(item.obligationId, candidates)
-        }
-      }
-      for (const [id, candidates] of matches) {
-        if (candidates.size !== 1) continue
-        const [[packageId, item]] = candidates
-        references.set(id, { packageId, itemId: item.id, defectId: item.defectId })
-      }
-    }
-    const results = await Promise.allSettled([...references.values()].map(async reference => {
-      if (!reference.packageId || !reference.itemId) return
-      const { data } = await apiClient.get<{ defectId: string; defectTypeCode?: string }>(
-        `/projects/${p}/repair-packages/${reference.packageId}/items/${reference.itemId}/source-defect`, { signal },
-      )
-      if (!data?.defectId || (reference.defectId && reference.defectId !== data.defectId)) throw new Error('Khiếm khuyết gốc không khớp nghĩa vụ.')
-      reference.defectId = data.defectId
-      reference.defectTypeCode = data.defectTypeCode
-    }))
-    active(session, signal)
-    return { references, defectErrors: results.flatMap(result => result.status === 'rejected' ? [result.reason] : []) }
   },
   /** Nghĩa vụ dự án p đã tiếp nhận từ dự án khác và còn hạng mục hiện hành: dùng packageId/currentRepairItemId từ lifecycle. */
   async transferredIn(p: string, signal?: AbortSignal) {

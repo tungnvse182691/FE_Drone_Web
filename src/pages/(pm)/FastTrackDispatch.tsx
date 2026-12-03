@@ -29,7 +29,7 @@ export const FastTrackDispatch: React.FC = () => {
     currentPolicy,
     policyHistory,
     auditLogs,
-    roadCoverage, selectCoverageScope,
+    roadCoverage, selectCoverageScope, adoptCoverage,
     isRoadCoverageModalOpen,
     setIsRoadCoverageModalOpen,
     handleConfirmRoadCoverage,
@@ -174,6 +174,7 @@ export const FastTrackDispatch: React.FC = () => {
           onClose={() => setIsRoadCoverageModalOpen(false)}
           roadCoverage={roadCoverage}
           onConfirm={handleConfirmRoadCoverage}
+          onCoverageRead={adoptCoverage}
           errorMessage={coverageError}
           isSubmitting={isSubmittingCoverage}
         />

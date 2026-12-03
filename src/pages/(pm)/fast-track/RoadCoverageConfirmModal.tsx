@@ -4,25 +4,43 @@ import { HandoverAttachCard } from './HandoverAttachCard'
 import { Icon } from '../../../components/ui/Icon'
 import { fastTrackPending } from '../../../api/services/fastTrackJournal'
 import { listHandoverDocuments, readHandoverContent, readHandoverFile, type HandoverDocumentRow } from '../../../api/services/handoverUploadService'
-import { repairWorkflowService } from '../../../api/services/repairWorkflowService'
+import { useQuery } from '@tanstack/react-query'
+import { useAuthStore } from '../../../store/authStore'
+import { projectWarrantyService } from '../../../api/services/projectWarrantyService'
+import { CoverageDocumentUpload } from './CoverageDocumentUpload'
+import type { RoadCoverageReadFact } from '../../../api/services/fastTrackService'
 import { exportError } from '../../../api/services/projectExportService'
 import { formatDefectTypeLabel } from '../../../api/services/surveyService'
 import type { RoadCoverageFact, RoadCoverageInputDto } from './types'
+
+function useCoverageFile(fileId?: string) {
+  const epoch = useAuthStore(s => s.authEpoch)
+  return useQuery({
+    queryKey: ['file-metadata', epoch, fileId],
+    queryFn: ({ signal }) => readHandoverFile(fileId!, signal),
+    enabled: !!fileId,
+    staleTime: 60_000,
+  })
+}
 
 function CoverageFilePreview({ fileId, title, onClose }: { fileId: string; title: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [file, setFile] = useState<{ url: string; pdf: boolean } | null>(null)
   const [error, setError] = useState('')
+  const { data: metadata, error: metadataError } = useCoverageFile(fileId)
+  const name = metadata?.originalName || title
 
   useEffect(() => {
     const element = dialog.current!
     element.showModal()
+    return () => element.close()
+  }, [])
+  useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
     let url = ''
     const load = async () => {
-      const metadata = await readHandoverFile(fileId, signal)
-      const mime = metadata.mediaType?.split(';')[0].trim().toLowerCase()
+      const mime = metadata?.mediaType?.split(';')[0].trim().toLowerCase()
       if (!mime || !['application/pdf', 'image/jpeg', 'image/png'].includes(mime)) throw new Error('Định dạng tệp chưa hỗ trợ xem trước.')
       const content = await readHandoverContent(fileId, signal)
       if (mime === 'application/pdf' && !(await content.slice(0, 1024).text()).includes('%PDF-')) throw new Error('Tệp trả về không phải PDF hợp lệ.')
@@ -30,21 +48,20 @@ function CoverageFilePreview({ fileId, title, onClose }: { fileId: string; title
       url = URL.createObjectURL(new Blob([content], { type: mime }))
       setFile({ url, pdf: mime === 'application/pdf' })
     }
-    void load().catch(e => { if (!signal.aborted) setError(exportError(e)) })
+    if (metadata) void load().catch(e => { if (!signal.aborted) setError(exportError(e)) })
     return () => {
       controller.abort()
-      element.close()
       if (url) URL.revokeObjectURL(url)
     }
-  }, [fileId])
+  }, [fileId, metadata])
 
   return (
     <dialog ref={dialog} aria-label={title} onCancel={e => { e.preventDefault(); onClose() }} className="m-auto w-[min(92vw,960px)] max-h-[90vh] rounded-[14px] border border-slate-200 bg-white p-4 shadow-xl backdrop:bg-[#1A1D20]/60">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h4 className="min-w-0 break-words text-sm font-bold text-slate-800">{title}</h4>
+        <h4 className="min-w-0 break-words text-sm font-bold text-slate-800">{name}</h4>
         <button type="button" aria-label="Đóng tài liệu" onClick={onClose} className="shrink-0 rounded-lg p-1.5 hover:bg-slate-100"><Icon name="close" size={18} /></button>
       </div>
-      {error ? <p role="alert" className="text-xs text-red-700">{error}</p> : !file ? <p role="status" className="text-xs text-slate-600">Đang tải tài liệu…</p>
+      {error || metadataError ? <p role="alert" className="text-xs text-red-700">{error || exportError(metadataError)}</p> : !file ? <p role="status" className="text-xs text-slate-600">Đang tải tài liệu…</p>
         : file.pdf ? <iframe title={title} src={file.url} className="h-[72vh] w-full rounded-lg border border-slate-200" />
         : <img alt={title} src={file.url} className="mx-auto max-h-[72vh] max-w-full object-contain" />}
     </dialog>
@@ -59,6 +76,7 @@ export interface RoadCoverageConfirmModalProps {
     input: RoadCoverageInputDto,
     projectInfo: { projectId: string; projectName: string; fromKm: number; toKm: number }
   ) => void
+  onCoverageRead: (data: RoadCoverageReadFact, etag: string) => void
   errorMessage?: string | null
   isSubmitting?: boolean
 }
@@ -70,6 +88,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
   onClose,
   roadCoverage,
   onConfirm,
+  onCoverageRead,
   errorMessage,
   isSubmitting = false
 }) => {
@@ -85,28 +104,23 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
   const [reason, setReason] = useState(held?.reason ?? '')
   const [reviewedSources, setReviewedSources] = useState('')
   const [preview, setPreview] = useState<{ fileId: string; title: string } | null>(null)
-  const [references, setReferences] = useState<Awaited<ReturnType<typeof repairWorkflowService.coverageScopeReferences>>['references'] | null>(null)
   const [handoverDocs, setHandoverDocs] = useState<HandoverDocumentRow[]>([])
-  const [scopeError, setScopeError] = useState('')
   const [handoverError, setHandoverError] = useState('')
   const [reload, setReload] = useState(0)
-  const obligationKey = JSON.stringify(roadCoverage.scopes?.map(s => s.obligationId) ?? [])
   const handoverKey = JSON.stringify(roadCoverage.sources?.filter(s => s.kind === 'HANDOVER').map(s => [s.id, s.fileId, s.version]) ?? [])
   const projectId = roadCoverage.projectId
 
-  useEffect(() => {
-    const controller = new AbortController()
-    setReferences(null)
-    setScopeError('')
-    repairWorkflowService.coverageScopeReferences(projectId, JSON.parse(obligationKey), controller.signal)
-      .then(({ references, defectErrors }) => {
-        if (controller.signal.aborted) return
-        setReferences(references)
-        if (defectErrors.length) setScopeError([...new Set(defectErrors.map(exportError))].join(' · '))
-      })
-      .catch(e => { if (!controller.signal.aborted) setScopeError(exportError(e)) })
-    return () => controller.abort()
-  }, [projectId, obligationKey, reload])
+  const epoch = useAuthStore(s => s.authEpoch)
+  const roads = useQuery({
+    queryKey: ['coverage-roads', epoch, projectId],
+    queryFn: ({ signal }) => projectWarrantyService.readWorkPackage(projectId, signal),
+    enabled: !!roadCoverage.scopes?.length || !!roadCoverage.hasWarrantySource,
+    staleTime: 60_000,
+  })
+  const roadLabel = (id: string) => {
+    const road = roads.data?.roads.find(row => row.roadSectionId === id)
+    return road ? [road.code, road.name].filter(Boolean).join(' · ') : id.slice(0, 8)
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -123,8 +137,10 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
   const scope = roadCoverage.scopes?.find(s => s.obligationId === scopeId)
   const handovers = roadCoverage.sources?.filter(s => s.kind === 'HANDOVER') ?? []
   const handover = handovers.find(s => s.id === handoverId && (!held || s.version === held.handoverVersion))
-  const sources = roadCoverage.sources?.filter(s => s.kind === sourceKind && (sourceKind === 'WARRANTY' || (held && s.id === held.sourceId))) ?? []
+  const sources = roadCoverage.sources?.filter(s => s.kind === sourceKind && (held ? s.id === held.sourceId : s.fileId && s.provenance === 'SOURCE_NOT_EXTERNALLY_VERIFIED')) ?? []
   const source = sources.find(s => s.id === sourceId && (!held || s.version === held.sourceVersion))
+  const handoverFile = useCoverageFile(handover?.fileId)
+  const sourceFile = useCoverageFile(source?.fileId)
   const sourceReviewKey = scope && handover && source ? JSON.stringify([scope.obligationId, scope.scopeHash, handover.id, handover.version, sourceKind, source.id, source.version]) : ''
   const reviewed = !!sourceReviewKey && reviewedSources === sourceReviewKey
   const currentConfirmations = roadCoverage.history?.filter(h => h.scopeObligationId === scopeId && h.provenance === (held?.provenance ?? 'REAL_SOURCE') && !roadCoverage.history?.some(next => next.supersedesId === h.id)) ?? []
@@ -134,12 +150,12 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
   const errorAt=(field:keyof typeof fieldErrors)=>!pending && fieldErrors[field] ? <p role="alert" className="text-red-700 text-[11px] mt-1">{fieldErrors[field]}</p>:null
   const showFile = (fileId: string | undefined, title: string) => { if (fileId) setPreview({ fileId, title }) }
   const scopeLabel = (row: NonNullable<RoadCoverageFact['scopes']>[number]) => {
-    const reference = references?.get(row.obligationId)
-    return [reference?.packageId && `Gói ${reference.packageId.slice(0, 8)}`,
-      reference?.defectId && `DEF-${reference.defectId.slice(0, 8).toUpperCase()}`,
-      reference?.defectTypeCode && formatDefectTypeLabel(reference.defectTypeCode),
+    return [row.packageName || (row.packageId && `Gói ${row.packageId.slice(0, 8)}`),
+      row.defectId && `DEF-${row.defectId.slice(0, 8).toUpperCase()}`,
+      row.defectTypeCode && formatDefectTypeLabel(row.defectTypeCode),
+      roadLabel(row.roadSectionId),
       `Km ${row.from / 1000}–${row.to / 1000}, lệch ${row.offsetFrom}–${row.offsetTo} m`,
-      !reference?.packageId && `Nghĩa vụ ${row.obligationId.slice(0, 8)}`].filter(Boolean).join(' · ')
+      !row.packageId && `Nghĩa vụ ${row.obligationId.slice(0, 8)}`].filter(Boolean).join(' · ')
   }
   const handoverLabel = (row: NonNullable<RoadCoverageFact['sources']>[number]) => {
     const doc = handoverDocs.find(d => d.id === row.id && d.fileId === row.fileId)
@@ -147,7 +163,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
     return [doc?.documentNo || `Hồ sơ ${row.id.slice(0, 8)}`, date?.split('-').reverse().join('/')].filter(Boolean).join(' · ')
   }
   const sourceLabel = (row: NonNullable<RoadCoverageFact['sources']>[number]) =>
-    `${row.kind === 'WARRANTY' ? 'Hợp đồng bảo hành' : 'Căn cứ đã gửi'} · ${row.id.slice(0, 8)}`
+    `${row.kind === 'WARRANTY' ? 'Hồ sơ bảo hành' : 'Tài liệu bảo trì'} · ${row.id.slice(0, 8)}`
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -258,6 +274,12 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
 
           <div className="space-y-3">
             {!held && !handovers.length && <HandoverAttachCard projectId={projectId}/>}
+            {!held && sourceKind === 'MAINTENANCE_BASIS' && <CoverageDocumentUpload projectId={projectId}
+              onUploaded={({ id, coverage, etag }) => {
+                onCoverageRead(coverage, etag)
+                setSourceId(id)
+                setReviewedSources('')
+              }} />}
             <button type="button" disabled={isSubmitting} onClick={() => { setReload(value => value + 1); window.dispatchEvent(new Event('fasttrack-refresh')) }} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">Đọc lại nguồn hồ sơ</button>
             <div>
               <label className="block">Phạm vi nghĩa vụ
@@ -267,8 +289,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
                   {roadCoverage.scopes?.filter(s => !held || s.obligationId !== scopeId || s.scopeHash === held.expectedScopeHash).map(s => <option key={s.obligationId} value={s.obligationId}>{scopeLabel(s)}</option>)}
                 </select>
               </label>
-              {scopeError ? <p role="alert" className="mt-1 text-red-700">Không đọc được thông tin nghĩa vụ. {scopeError}</p>
-                : scope && references && !references.get(scopeId)?.packageId && <p className="mt-1 text-slate-500">Backend chưa trả liên kết gói cho nghĩa vụ này.</p>}
+              {roads.error && <p role="alert" className="mt-1 text-red-700">{exportError(roads.error)}</p>}
               {errorAt('scopeId')}
             </div>
             <div>
@@ -282,6 +303,8 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
               {handover?.fileId && <div className="mt-1 flex flex-wrap items-center gap-2">
                 <button type="button" className="rg-btn" onClick={() => showFile(handover.fileId, handoverLabel(handover))}>Xem hồ sơ</button>
                 <span className="text-slate-500">Đã xác minh lưu trữ</span>
+                {handoverFile.data?.originalName && <span className="break-all">{handoverFile.data.originalName}</span>}
+                {handoverFile.error && <p role="alert" className="text-red-700">{exportError(handoverFile.error)}</p>}
               </div>}
               {handoverError && <p role="alert" className="mt-1 text-red-700">Không đọc được danh mục bàn giao. {handoverError}</p>}
               {errorAt('handoverId')}
@@ -297,7 +320,16 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
               {source?.fileId && <div className="mt-1 flex flex-wrap items-center gap-2">
                 <button type="button" className="rg-btn" onClick={() => showFile(source.fileId, sourceLabel(source))}>Xem tài liệu</button>
                 <span className="text-slate-500">Đã xác minh lưu trữ</span>
+                {sourceFile.data?.originalName && <span className="break-all">{sourceFile.data.originalName}</span>}
+                {sourceFile.error && <p role="alert" className="text-red-700">{exportError(sourceFile.error)}</p>}
               </div>}
+              {source?.warranty && <dl className="mt-2 grid gap-1 rounded-lg bg-slate-50 p-2">
+                <div>Phạm vi bảo hành · {source.warranty.scope === 'PROJECT' ? 'Dự án' : source.warranty.scope === 'ROAD_SECTION' ? 'Một tuyến' : source.warranty.scope}</div>
+                {source.warranty.roadSectionId && <div>Tuyến · {roadLabel(source.warranty.roadSectionId)}</div>}
+                {source.warranty.handoverDocumentId && <div>Bàn giao · {handoverDocs.find(doc => doc.id === source.warranty?.handoverDocumentId)?.documentNo || source.warranty.handoverDocumentId.slice(0, 8)} · {source.warranty.handoverDate}</div>}
+                {source.from && source.to && <div>Thời hạn · {source.from} – {source.to}</div>}
+                <div>Trạng thái · {source.warranty.status === 'ACTIVE' ? 'Hiệu lực' : source.warranty.status}</div>
+              </dl>}
               {errorAt('sourceId')}
             </div>
             {errorAt('provenance')}

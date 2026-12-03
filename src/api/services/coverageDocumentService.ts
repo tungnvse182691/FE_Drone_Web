@@ -2,6 +2,7 @@ import { apiClient } from '../client'
 import { readUploadPartUrl } from './uploadPartUrl'
 import { fastTrackStorage } from './fastTrackJournal'
 import { useAuthStore } from '../../store/authStore'
+import type { RoadCoverageReadFact } from './fastTrackService'
 
 interface Session { id:string;fileId:string;status:string;partSizeBytes:number;version:string }
 interface UploadJournal {
@@ -10,25 +11,38 @@ interface UploadJournal {
   complete?:{key:string;etag:string;body:{parts:Array<{partNumber:number;eTag:string}>;checksumSha256:string};receipt?:Session}
 }
 const running=new Set<string>()
+const uploadSlot = 'maintenance-basis-upload'
 export const coverageDocumentService={
-  pending(project:string):UploadJournal|null {return JSON.parse(localStorage.getItem(fastTrackStorage(project,'document-upload')) || 'null')},
+  pending(project:string):UploadJournal|null {return JSON.parse(localStorage.getItem(fastTrackStorage(project,uploadSlot)) || 'null')},
   async upload(project:string,file:File) {
     const actor=useAuthStore.getState(),epoch=actor.authEpoch
-    if(!actor.user || !['PROJECT_MANAGER','SUPERVISOR'].includes(actor.user.role))throw new Error('Chưa có quyền tải tài liệu dự án.')
-    const key=fastTrackStorage(project,'document-upload'),active=()=>{if(useAuthStore.getState().authEpoch!==epoch)throw new Error('Phiên đã đổi; giữ tiến độ của tài khoản cũ.')}
+    if(actor.user?.role !== 'SUPERVISOR')throw new Error('Chỉ Giám sát được tải tài liệu bảo trì.')
+    const key=fastTrackStorage(project,uploadSlot),active=()=>{if(useAuthStore.getState().authEpoch!==epoch)throw new Error('Phiên đã đổi; giữ tiến độ của tài khoản cũ.')}
     if(running.has(key))throw new Error('Tệp đang được đối chiếu.')
     running.add(key)
     try {
-      if(!file.size || !['application/pdf','image/jpeg','image/png'].includes(file.type))throw new Error('Chọn PDF, JPEG hoặc PNG có nội dung.')
+      if(file.type !== 'application/pdf' || !file.size || file.size > 20 * 1024 * 1024)throw new Error('Chọn tệp PDF có nội dung, tối đa 20 MiB.')
       const bytes=new Uint8Array(await file.arrayBuffer()),sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');active()
-      const body={purpose:'DOCUMENT',projectId:project,targetId:project,fileName:file.name,mediaType:file.type,sizeBytes:file.size,checksumSha256:sha}
+      const body={purpose:'MAINTENANCE_BASIS',projectId:project,targetId:project,fileName:file.name,mediaType:file.type,sizeBytes:file.size,checksumSha256:sha}
       let held=this.pending(project)
       if(held && JSON.stringify(held.body)!==JSON.stringify(body))throw new Error('Chọn lại đúng tệp của phiên tải đang chờ; không đổi body/key.')
       if(!held){held={body,key:crypto.randomUUID(),parts:[],leases:{}};localStorage.setItem(key,JSON.stringify(held))}
       const save=()=>localStorage.setItem(key,JSON.stringify(held))
       if(!held.receipt){const r=await apiClient.post<Session>('/uploads',held.body,{headers:{'Idempotency-Key':held.key}});held.receipt=r.data;save();active()}
       if(!held.receipt?.id || !held.receipt.fileId)throw new Error('Receipt phiên tải thiếu định danh; giữ nguyên key/body để đối chiếu.')
-      const read=async()=>{const r=await apiClient.get<Session>(`/uploads/${held!.receipt!.id}`);active();if(r.data.id!==held!.receipt!.id || r.data.fileId!==held!.receipt!.fileId || r.headers.etag!==`"${r.data.version}"`)throw new Error('GET phiên tải không khớp receipt/ETag.');return r.data}
+      const read = async () => {
+        const r = await apiClient.get<Session>(`/uploads/${held!.receipt!.id}`, {
+          adapter: 'fetch', fetchOptions: { cache: 'no-store' },
+        })
+        active()
+        if (r.data?.id !== held!.receipt!.id || r.data.fileId !== held!.receipt!.fileId ||
+            !r.data.version || r.headers.etag !== `"${r.data.version}"`) throw new Error('Không xác minh được phiên tải tài liệu.')
+        if (r.data.status === 'FAILED') {
+          localStorage.removeItem(key)
+          throw new Error(`Tệp tài liệu chưa được xác minh (${r.data.status}).`)
+        }
+        return r.data
+      }
       let session=await read()
       if(!held.complete && !['VERIFIED','VERIFYING'].includes(session.status)){
         if(!(session.partSizeBytes>0))throw new Error('Thiếu kích thước phần tải từ server.')
@@ -53,14 +67,24 @@ export const coverageDocumentService={
         const r=await apiClient.post<Session>(`/uploads/${session.id}/complete`,held.complete.body,{headers:{'Idempotency-Key':held.complete.key,'If-Match':held.complete.etag}});held.complete.receipt=r.data;save();active()
       }
       if(held.complete?.receipt && (held.complete.receipt.id!==held.receipt.id || held.complete.receipt.fileId!==held.receipt.fileId))throw new Error('Receipt hoàn tất không khớp phiên/tệp; giữ journal, chưa báo thành công.')
-      session=await read()
+      for (let attempt = 0; attempt < 40 && session.status !== 'VERIFIED'; attempt++) {
+        if (attempt) await new Promise(resolve => setTimeout(resolve, 1500))
+        active()
+        session = await read()
+      }
       if(session.status!=='VERIFIED')throw new Error(`Phiên tải đang ${session.status}; chưa công bố thành nguồn. Chọn lại cùng tệp để GET đối chiếu.`)
       const {data,headers}=await apiClient.get(`/files/${session.fileId}`);active()
-      if(data.id!==session.fileId || data.status!=='VERIFIED' || data.checksumSha256!==sha || data.sizeBytes!==file.size || headers.etag!==`"${data.version}"`)throw new Error('GET tệp chưa khớp checksum/kích thước/ETag; giữ journal.')
-      const coverage=await apiClient.get(`/projects/${project}/road-coverage`);active()
-      if(coverage.data.projectId!==project || !coverage.data.sources?.some((s:any)=>s.kind==='MAINTENANCE_BASIS' && s.id===data.id))throw new Error('Tệp đã xác minh lưu trữ nhưng chưa đọc được trong nguồn căn cứ đúng dự án; giữ tiến độ để GET lại.')
+      if(data.id!==session.fileId || data.status!=='VERIFIED' || data.checksumSha256!==sha || data.sizeBytes!==file.size ||
+        headers.etag!==`"${data.version}"`)throw new Error('Không xác minh được thông tin tệp đã tải.')
+      const coverage = await apiClient.get<RoadCoverageReadFact>(`/projects/${project}/road-coverage`)
+      active()
+      if (coverage.data?.projectId !== project || coverage.headers.etag !== `"${coverage.data.version}"` ||
+          !coverage.data.sources?.some(source => source.kind === 'MAINTENANCE_BASIS' && source.id === data.id &&
+            source.fileId === data.id && source.provenance === 'SOURCE_NOT_EXTERNALLY_VERIFIED' && source.version)) {
+        throw new Error('Chưa đọc được tài liệu vừa tải trong nguồn căn cứ bảo trì.')
+      }
       localStorage.removeItem(key)
-      return data
+      return { id: session.fileId, coverage: coverage.data, etag: coverage.headers.etag as string }
     }finally{running.delete(key)}
   }
 }

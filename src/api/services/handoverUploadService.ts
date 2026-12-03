@@ -141,7 +141,7 @@ export async function listHandoverDocuments(projectId: string, signal?: AbortSig
 }
 
 export async function readHandoverFile(fileId: string, signal: AbortSignal) {
-  const { data } = await apiClient.get<{ id: string; mediaType?: string | null; sizeBytes?: number }>(
+  const { data } = await apiClient.get<{ id: string; mediaType?: string | null; sizeBytes?: number; originalName?: string | null }>(
     `/files/${encodeURIComponent(fileId)}`, { signal },
   )
   if (data?.id !== fileId) throw new Error('Metadata trả về sai mã tệp bàn giao.')

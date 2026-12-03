@@ -93,7 +93,6 @@ export const fastTrackService = {
     const input=(fastTrackPending(p,'coverage')?.body as RoadCoverageInputDto | undefined) || requested
     return fastTrackCommand(p, 'coverage', `/projects/${p}/road-coverage`, input, async () => {
       if (input.provenance !== 'REAL_SOURCE') throw new Error('Xác nhận mới phải sử dụng hồ sơ thực tế.')
-      if (input.sourceKind !== 'WARRANTY') throw new Error('Backend chưa phân loại tệp căn cứ bảo trì.')
       const current = await this.getRoadCoverage(p)
       const scope = current.scopes?.find(s=>s.obligationId===input.scopeObligationId)
       const handover = current.sources?.find(s=>s.kind==='HANDOVER' && s.id===input.handoverDocumentId && s.version===input.handoverVersion)
