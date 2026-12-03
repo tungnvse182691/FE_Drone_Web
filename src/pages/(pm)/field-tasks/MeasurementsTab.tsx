@@ -937,8 +937,6 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   </button>
                 ) : !isSupervisor &&
                   !selectedDetailTask.reused_evidence &&
-                  (selectedDetailTask.source_origin === 'CITIZEN_REPORT' ||
-                    Boolean(selectedDetailTask.linked_case_code)) &&
                   (selectedDetailTask.status === 'NewAssigned' || selectedDetailTask.status === 'Accepted' || selectedDetailTask.status === 'InProgress' || selectedDetailTask.status === 'SupplementRequired') ? (
                   <button
                     type="button"

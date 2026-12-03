@@ -2,10 +2,9 @@ import {apiClient} from '../client'
 import {useAuthStore} from '../../store/authStore'
 import {RoleCode} from '../../types/enums'
 import {projectService} from './projectService'
-import {reportKeepNewCommands} from './reportKeepNewCommands'
+import {defectSourcesService,type DefectSourceItem} from './defectSourcesService'
 import {triageGeometryService,type TriageGeometryPins} from './triageGeometryService'
 import {fieldTaskReadService,type FieldTaskDetail} from './fieldTaskReadService'
-import {workflowCollection} from './workflowCollection'
 import {surveyService} from './surveyService'
 import {isFieldMeasurementCode} from './fieldMeasurementTypes'
 import {taskAssigneeDisplayName} from './taskAssigneeService'
@@ -31,42 +30,39 @@ export const fieldCreateCommands={
  async crews(project:string){const s=actor(),rows=await projectService.fetchProjectMembers(project);active(s);return rows.filter(r=>r.role==='CREW'&&r.status==='ACTIVE').map(r=>({id:r.userId,name:taskAssigneeDisplayName(r.displayName)}))},
  /** Resolve the accepted source from server facts; never assume every Defect came from a Report. */
  async source(project:string,defectId:string):Promise<{sourceKind:'REPORTER'|'SURVEY';surveyId?:string}>{
-  const s=actor(),ref=reportKeepNewCommands.references(project).find(r=>r.defectId===defectId)
-  if(ref){const accepted=await reportKeepNewCommands.read(project,ref.sourceId);active(s);if(!accepted||accepted.defect.id!==defectId||accepted.decision.sourceKind!=='REPORT')throw new Error('Nguồn Report không khớp Defect được chọn.');return {sourceKind:'REPORTER'}}
-  const tasks=await workflowCollection<{id:string;projectId:string}>(`/projects/${project}/survey-tasks`,project);active(s)
-  for(const task of tasks){
-   const datasets=await surveyService.readSurveyPage(`/survey-tasks/${task.id}/datasets`);active(s)
-   for(const dataset of datasets){
-  for(let offset=0;;offset+=50){
-   const {data:works}=await apiClient.get(`/projects/${project}/ai-videos`,{params:{datasetId:dataset.id,offset,limit:50}});active(s)
-   if(!Array.isArray(works?.items)||typeof works.hasMore!=='boolean')throw new Error('Không đọc được danh sách nguồn AI theo contract.')
-   for(const work of works.items){
-    if(!work.workId||!work.jobId)throw new Error('Nguồn AI thiếu work/job.')
-    for(let detectionOffset=0;;detectionOffset+=50){
-     const {data:page}=await apiClient.get(`/projects/${project}/ai-jobs/${work.jobId}/detections`,{params:{offset:detectionOffset,limit:50}});active(s)
-     if(page?.jobId!==work.jobId||page.offset!==detectionOffset||page.limit!==50||!Array.isArray(page.items)||typeof page.hasMore!=='boolean')throw new Error('Không đọc được danh sách phát hiện của nguồn AI theo contract.')
-     const facts=await Promise.all(page.items.map((d:{detectionId:string})=>surveyService.getAiCandidateFacts(project,d.detectionId)));active(s)
-     for(const f of facts){
-      if(f.projectId!==project||f.jobId!==work.jobId||f.runId!==work.workId)throw new Error('Phát hiện AI sai dự án/work/job.')
-      if(!f.disposition?.decisionId)continue
-      const decision=await surveyService.getCandidateDecision(project,f.disposition.decisionId);active(s)
-      if(decision.defectId!==defectId)continue
-      if(decision.sourceKind!=='AI_DETECTION'||decision.sourceId!==f.detectionId||decision.decision!=='KEEP_NEW')throw new Error('Nguồn AI chưa có quyết định KEEP_NEW khớp Defect này.')
-      const {data:ds}=await apiClient.get(`/datasets/${f.datasetVersionId}`);active(s)
-      if(ds?.id!==f.datasetVersionId||ds.projectId!==project||ds.dataVersionId!==f.datasetVersionId)throw new Error('Dataset của nguồn AI không khớp dự án/phát hiện.')
-      if(!ds.surveyId)throw new Error('Dataset nguồn AI chưa có SurveyId mà contract FIELD yêu cầu; không dùng SurveyTaskId/datasetId/workId thay thế.')
-      return {sourceKind:'SURVEY',surveyId:ds.surveyId}
-     }
-     if(!page.hasMore)break
-     if(page.items.length!==50)throw new Error('Phân trang phát hiện AI không tiến triển.')
-    }
+  const s = actor()
+  const sources = await defectSourcesService.allSources(project, defectId)
+  active(s)
+  const creators: DefectSourceItem[] = []
+  for (const source of sources) {
+   const decision = await surveyService.getCurrentCandidateDecision(project, source.sourceKind, source.sourceId)
+   active(s)
+   // Nguồn AI cũ có thể được BE liệt kê theo SourceAIDetectionId dù chưa có quyết định.
+   if (!decision && source.sourceKind === 'AI_DETECTION') continue
+   if (!decision || decision.sourceKind !== source.sourceKind || decision.sourceId !== source.sourceId || decision.defectId !== defectId) {
+    throw new Error('Nguồn không còn liên kết với khiếm khuyết đã chọn. Hãy đọc lại trước khi tạo FIELD.')
    }
-   if(!works.hasMore)break
-   if(works.items.length!==50)throw new Error('Phân trang nguồn AI không tiến triển.')
+   if (decision.decision === 'KEEP_NEW') creators.push(source)
   }
-   }
+  if (!creators.length) throw new Error('Khiếm khuyết chưa có nguồn KEEP_NEW đang hiệu lực để tạo FIELD.')
+  if (creators.length > 1) throw new Error('Có nhiều nguồn KEEP_NEW. Máy chủ chưa xác định duy nhất nguồn tạo khiếm khuyết.')
+  const [creator] = creators
+  if (creator.sourceKind === 'REPORT') return { sourceKind: 'REPORTER' }
+  // KEEP_NEW in the backend creates the AI Defect with this detection as SourceAIDetectionId.
+  const facts = await surveyService.getAiCandidateFacts(project, creator.sourceId)
+  active(s)
+  if (facts?.projectId !== project || facts.detectionId !== creator.sourceId || !facts.datasetVersionId) {
+   throw new Error('Ứng viên AI sai dự án, sai phát hiện hoặc thiếu datasetVersionId.')
   }
-  throw new Error('Chưa đối chiếu được nguồn KEEP_NEW của Defect từ dữ liệu AI hoặc reference Report hiện có. Không tự gán nguồn hay tạo lại quyết định.')
+  const { data: dataset } = await apiClient.get<{ id: string; projectId: string; dataVersionId: string; surveyId?: string | null }>(
+   `/datasets/${encodeURIComponent(facts.datasetVersionId)}`
+  )
+  active(s)
+  if (dataset?.id !== facts.datasetVersionId || dataset.projectId !== project || dataset.dataVersionId !== facts.datasetVersionId) {
+   throw new Error('Dataset không khớp dự án hoặc phiên bản dữ liệu của phát hiện AI.')
+  }
+  if (!dataset.surveyId) throw new Error('Dataset của phát hiện AI thiếu surveyId để tạo FIELD.')
+  return { sourceKind: 'SURVEY', surveyId: dataset.surveyId }
  },
  async request(project:string,input:FieldCreateChoice){
   const s=actor(),k=journal(project),held=this.pending(project)

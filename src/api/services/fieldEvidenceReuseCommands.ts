@@ -1,7 +1,7 @@
 import {apiClient} from '../client'
 import {useAuthStore} from '../../store/authStore'
 import {caseReportService,type CaseReportDetail,type CaseReportEvidence} from './caseReportService'
-import {reportKeepNewCommands} from './reportKeepNewCommands'
+import {defectEvidencePath,defectSourcesService} from './defectSourcesService'
 import {fieldTaskReadService} from './fieldTaskReadService'
 export interface ReuseSource {caseId:string;report:CaseReportDetail;evidence:CaseReportEvidence}
 interface Body {fileId:string;sourceEvidenceId:string;sourceKind:'REPORTER';expectedChecksum:string;reason:string}
@@ -10,30 +10,47 @@ interface Intent {projectId:string;taskId:string;body:Body;proof:{caseId:string;
 const busy=new Set<string>(),journal=(p:string,t:string)=>`rg_field_reuse_${useAuthStore.getState().user?.id}_${p}_${t}`,reference=(p:string,t:string)=>`${journal(p,t)}_reference`
 function actor(){const s=useAuthStore.getState();if(s.user?.role!=='PROJECT_MANAGER')throw new Error('Chỉ PM được phê duyệt tái sử dụng bằng chứng.');return `${s.authEpoch}:${s.user.id}`}
 function active(s:string,signal?:AbortSignal){if(signal?.aborted||s!==actor())throw new Error('Phiên bằng chứng FIELD đã thay đổi.')}
+
+async function readReportPhotos(project: string, defectId: string, session: string, signal?: AbortSignal): Promise<ReuseSource[]> {
+ const sources = await defectSourcesService.allSources(project, defectId, signal)
+ active(session, signal)
+ const reportsByCase = new Map<string, CaseReportDetail[]>()
+ const evidenceIds = new Set<string>()
+ const rows: ReuseSource[] = []
+ for (const source of sources) {
+  if (source.sourceKind !== 'REPORT' || !source.caseId || !source.evidence?.length) continue
+  const caseId = source.caseId
+  let reports = reportsByCase.get(caseId)
+  if (!reports) {
+   reports = await caseReportService.read(caseId, signal)
+   active(session, signal)
+   reportsByCase.set(caseId, reports)
+  }
+  const report = reports.find(row => row.caseId === caseId && row.reportId === source.sourceId)
+  if (!report) throw new Error('Phản ánh nguồn không còn thuộc hồ sơ đã đọc.')
+  for (const photo of source.evidence) {
+   if (photo.kind !== 'REPORT_ORIGINAL' && photo.kind !== 'REPORT_SUPPLEMENT') continue
+   const list = photo.kind === 'REPORT_ORIGINAL'
+    ? report.originalEvidence
+    : report.supplements.find(row => row.id === photo.supplementId)?.evidence
+   const path = defectEvidencePath(project, photo, source)
+   const evidence = list?.find(row => row.evidenceId === photo.evidenceId && row.fileId === photo.fileId &&
+    row.supplementId === (photo.supplementId ?? null) && row.contentPath === '/api/v1' + path)
+   if (!evidence?.fileVersion || !evidence.fileId || evidenceIds.has(evidence.evidenceId)) {
+    throw new Error('Minh chứng không khớp phản ánh nguồn, tệp hoặc phiên bản.')
+   }
+   evidenceIds.add(evidence.evidenceId)
+   rows.push({ caseId, report, evidence })
+  }
+ }
+ return rows
+}
+
 export const fieldEvidenceReuseCommands={
  pending(project:string,task:string):Intent|null {const raw=sessionStorage.getItem(journal(project,task));if(!raw)return null;const c=JSON.parse(raw) as Intent;if(c.projectId!==project||c.taskId!==task||!c.key||!c.version||!c.body?.fileId||!c.proof?.reportId)throw new Error('Journal tái sử dụng sai phạm vi; giữ nguyên để đối chiếu.');return c},
  async sources(project:string,taskId:string,signal?:AbortSignal):Promise<ReuseSource[]> {
   const s=actor(),task=await fieldTaskReadService.detail(project,taskId,signal);active(s,signal)
-  const refs=reportKeepNewCommands.references(project).filter(r=>r.defectId===task.defectId)
-  if(!refs.length)throw new Error('Chưa có reference Report đã ghi nhận cho Defect này. Mở lại kết quả ghi nhận để đối chiếu nguồn; không dùng ảnh mẫu.')
-  for(const ref of refs){const r=await reportKeepNewCommands.read(project,ref.sourceId,signal);active(s,signal);if(!r||r.defect.id!==task.defectId)throw new Error('Quyết định nguồn không khớp Defect của FIELD.')}
-  const cases:Array<{id:string;reportIds:string[]}> = [],seen=new Set<string>();let cursor:string|undefined
-  do{const {data}=await apiClient.get(`/cases`,{params:{projectId:project,pageSize:100,cursor},signal});active(s,signal)
-   if(!Array.isArray(data?.items)||data.nextCursor!=null&&(typeof data.nextCursor!=='string'||!data.nextCursor))throw new Error('Danh mục Case sai contract.')
-   for(const row of data.items){if(!row.id||row.projectId!==project||!Array.isArray(row.reportIds)||cases.some(c=>c.id===row.id))throw new Error('Case sai dự án/reference.');cases.push(row)}
-   cursor=data.nextCursor||undefined;if(cursor&&seen.has(cursor))throw new Error('Cursor Case lặp.');if(cursor)seen.add(cursor)
-  }while(cursor)
-  const rows:ReuseSource[]=[]
-  for(const c of cases.filter(c=>c.reportIds.some(id=>refs.some(r=>r.sourceId===id)))){
-   const reports=await caseReportService.read(c.id,signal);active(s,signal)
-   for(const report of reports.filter(r=>refs.some(ref=>ref.sourceId===r.reportId))){
-    for(const evidence of [...report.originalEvidence,...report.supplements.flatMap(r=>r.evidence)]){
-     if(!evidence.evidenceId||!evidence.fileId||!evidence.fileVersion||rows.some(r=>r.evidence.evidenceId===evidence.evidenceId))throw new Error('Bằng chứng nguồn thiếu hoặc trùng reference/version.')
-     rows.push({caseId:c.id,report,evidence})
-    }
-   }
-  }
-  return rows
+  return readReportPhotos(project,task.defectId,s,signal)
  },
  async image(source:ReuseSource,signal?:AbortSignal){
   const s=actor(),blob=await caseReportService.image(source.caseId,source.report.reportId,source.evidence,signal);active(s,signal)
@@ -65,7 +82,7 @@ export const fieldEvidenceReuseCommands={
     if(!source||!reason.trim()||reason.trim().length>2000||!/^[a-f0-9]{64}$/.test(checksum)||!version)throw new Error('Chọn bằng chứng thật và nhập căn cứ tối đa 2000 ký tự.')
     const task=await fieldTaskReadService.detail(project,taskId);active(s)
     if(task.version!==version||['COMPLETED','CANCELLED'].includes(String(task.status).toUpperCase()))throw new Error('Task đã đổi version hoặc kết thúc; đọc lại trước khi phê duyệt.')
-    const rows=await this.sources(project,taskId);active(s)
+    const rows=await readReportPhotos(project,task.defectId,s);active(s)
     const row=rows.find(r=>r.caseId===source.caseId&&r.report.reportId===source.report.reportId&&r.evidence.evidenceId===source.evidence.evidenceId&&r.evidence.fileId===source.evidence.fileId&&r.evidence.fileVersion===source.evidence.fileVersion)
     if(!row)throw new Error('Nguồn Report/evidence/version đã thay đổi.')
     const image=await this.image(row);active(s);if(image.checksum!==checksum)throw new Error('Nội dung ảnh đã thay đổi; đọc lại trước khi phê duyệt.')

@@ -5,7 +5,6 @@ import { TriageCase } from '../../types/domain'
 import { saveToStorage, STORAGE_KEYS } from './storageHelper'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
-import { reportKeepNewCommands } from './reportKeepNewCommands'
 import { caseReportService } from './caseReportService'
 
 // DTO Interfaces theo OpenAPI Candidate3 (docs/contracts/openapi.json)
@@ -111,8 +110,8 @@ function mapBackendCaseToDomain(
   const isAssigned = !!projId && item.status !== 'UNASSIGNED'
 
   let status: TriageCase['status'] = 'PENDING'
-  // Case OPEN chỉ nói hồ sơ đã thuộc dự án; KHÔNG đồng nghĩa 'chờ thẩm định'. Quyết định Report→Defect được đọc riêng từ BE (enrichDecisionState).
-  let status_label = isAssigned ? 'Đã phân công — chưa có quyết định' : 'Chờ Giám sát điều phối'
+  // Case OPEN chỉ nói hồ sơ đã thuộc dự án. Màn thẩm định đọc quyết định hiện hành của phản ánh được chọn.
+  let status_label = isAssigned ? 'Đã phân công' : 'Chờ Giám sát điều phối'
   let conclusion: TriageCase['conclusion'] = null
 
   // Xử lý Candidate3 conclusion (safe navigation vì conclusion có thể bị omit theo AGENTS.md)
@@ -292,40 +291,6 @@ async function enrichReporterInfo(cases: TriageCase[], signal?: AbortSignal): Pr
   return out
 }
 
-/**
- * Case OPEN không nói PM đã quyết định hay chưa. Quyết định Report→Defect (KEEP_NEW) được đọc lại từ BE
- * Chỉ bổ sung nhãn cho hàng đã có tham chiếu trong phiên để tránh đọc từng phản ánh ở danh sách.
- * 'Đã ghi nhận' (quyết định) và defect_status (trạng thái Defect do BE trả). Lỗi đọc được hiện nguyên văn, không nuốt.
- */
-async function enrichDecisionState(cases: TriageCase[], signal?: AbortSignal): Promise<TriageCase[]> {
-  if (useAuthStore.getState().user?.role !== RoleCode.PROJECT_MANAGER) return cases
-  return Promise.all(cases.map(async (c) => {
-    if (!c.project_id || !c.report_ids?.length) return c
-    try {
-      const refs = c.report_ids.map((id) => reportKeepNewCommands.reference(c.project_id, id)).filter(Boolean)
-      // Không gán một Defect đại diện tùy tiện khi nhiều Report có quyết định riêng.
-      if (refs.length !== 1) return c
-      const ref = refs[0]!
-      const result = await reportKeepNewCommands.readDecision(c.project_id, ref.sourceId, signal)
-      if (!result) return c
-      // Quyết định mới (KEEP_NEW/LINK_EXISTING/REJECT nguồn Report) là trạng thái chính; 'Đã mở lại do có bổ sung' chỉ là nhãn phụ (reopened_after_conclusion).
-      const kind = result.decision.decision as 'KEEP_NEW' | 'LINK_EXISTING' | 'REJECT'
-      return {
-        ...c,
-        decision_recorded: true,
-        decision_kind: kind,
-        linked_defect_id: result.decision.defectId,
-        defect_status: result.defect?.status ?? null,
-        status_label: c.status === 'PENDING' ? (kind === 'REJECT' ? 'Đã từ chối nguồn Report' : 'Đã ghi nhận') : c.status_label
-      }
-    } catch (error: any) {
-      if (isCancel(error) || signal?.aborted) throw error
-      const code = error?.response?.data?.code
-      const http = error?.response?.status ? ' (HTTP ' + error.response.status + (code ? ' ' + code : '') + ')' : ''
-      return { ...c, decision_read_error: 'Không đọc được quyết định đã ghi nhận' + http + ': ' + (error?.message || 'lỗi không xác định') }
-    }
-  }))
-}
 const pendingCaseCommands = new Map<string, { key: string; body: unknown; version: string }>()
 
 // D2 preserves intent/key/version across F5. Repeating the same confirmation explicitly replays it.
@@ -449,7 +414,7 @@ export const triageService = {
       if (failures.length) {
         throw new CaseListReadError(mapped, failures)
       }
-      const enriched = await enrichReporterInfo(await enrichDecisionState(mapped, signal), signal)
+      const enriched = await enrichReporterInfo(mapped, signal)
       assertCaseReadActive(session, signal)
       return enriched
     } catch (error) {

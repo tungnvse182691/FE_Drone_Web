@@ -29,7 +29,6 @@ export interface DefectSourceItem {
   detectionId?: string | null
   description?: string | null
   receivedAt?: string | null
-  detectedAt?: string | null
   evidence?: DefectSourceEvidence[] | null
   supplements?: Array<{ id: string; description?: string | null; receivedAt: string }> | null
   evidenceStatus?: string | null
@@ -41,6 +40,7 @@ interface DefectLocation {
   wkt?: string | null
   axisOrder?: string | null
   unit?: string | null
+  profilePath?: string | null
   gps?: SourceGps | null
 }
 
@@ -61,7 +61,7 @@ export function sourceGpsText(gps?: SourceGps | null) {
 }
 
 export function defectSourceGps(location: DefectLocation) {
-  const direct = sourceGpsText(location.gps)
+  const direct = location.gps?.source === 'DEFECT_GEOMETRY' ? sourceGpsText(location.gps) : undefined
   if (direct) return direct
   const { srid, wkt, axisOrder, unit } = location
   if (location.status !== 'AVAILABLE' || (srid !== 32648 && srid !== 32649) ||
@@ -92,18 +92,37 @@ export function defectEvidencePath(projectId: string, evidence: DefectSourceEvid
 }
 
 export const defectSourcesService = {
-  async page(projectId: string, defectId: string, cursor: string | undefined, signal: AbortSignal) {
+  async page(projectId: string, defectId: string, cursor?: string, signal?: AbortSignal) {
     const { data } = await apiClient.get<DefectSourcesPage>(`/projects/${segment(projectId)}/defects/${segment(defectId)}/sources`, {
       params: { pageSize: 50, cursor }, signal,
     })
     if (data?.defectId !== defectId || !data.location || !Array.isArray(data.items) || !Array.isArray(data.measurementEvidence) ||
         (data.nextCursor != null && (typeof data.nextCursor !== 'string' || !data.nextCursor)) ||
         data.items.some(item => !item?.sourceId ||
-          (item.sourceKind === 'REPORT' ? item.reportId !== item.sourceId :
+          (item.sourceKind === 'REPORT' ? !item.caseId || item.reportId !== item.sourceId :
             item.sourceKind !== 'AI_DETECTION' || item.detectionId !== item.sourceId))) {
       throw new Error('Thông tin nguồn trả về không khớp khiếm khuyết.')
     }
     return data
+  },
+  async allSources(projectId: string, defectId: string, signal?: AbortSignal) {
+    const sources: DefectSourceItem[] = []
+    const ids = new Set<string>()
+    const cursors = new Set<string>()
+    let cursor: string | undefined
+    do {
+      const page = await this.page(projectId, defectId, cursor, signal)
+      for (const source of page.items) {
+        const key = source.sourceKind + ':' + source.sourceId
+        if (ids.has(key)) throw new Error('Nguồn khiếm khuyết bị lặp giữa các trang.')
+        ids.add(key)
+        sources.push(source)
+      }
+      cursor = page.nextCursor ?? undefined
+      if (cursor && cursors.has(cursor)) throw new Error('Cursor nguồn khiếm khuyết bị lặp.')
+      if (cursor) cursors.add(cursor)
+    } while (cursor)
+    return sources
   },
   async image(path: string, signal: AbortSignal) {
     const { data } = await apiClient.get<Blob>(path, { responseType: 'blob', signal })

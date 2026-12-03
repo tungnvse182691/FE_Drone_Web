@@ -16,9 +16,16 @@ function evidenceLabel(evidence: DefectSourceEvidence) {
     case 'REPORT_ORIGINAL': return 'Ảnh gốc'
     case 'REPORT_SUPPLEMENT': return 'Ảnh bổ sung'
     case 'AI_FRAME': return 'Ảnh phát hiện AI'
+    case 'MEASUREMENT_BEFORE': return 'Ảnh trước sửa chữa'
+    case 'MEASUREMENT_AFTER': return 'Ảnh sau sửa chữa'
+    case 'MEASUREMENT_MEASUREMENT': return 'Ảnh đo đạc'
     default: return 'Minh chứng đo đạc'
   }
 }
+
+const selectionKey = (evidence: DefectSourceEvidence, source?: DefectSourceItem) => source
+  ? JSON.stringify([source.sourceKind, source.sourceId, identity(evidence)])
+  : JSON.stringify([evidence.taskId, evidence.submissionId, evidence.kind, identity(evidence)])
 
 function SourcePhoto({ projectId, evidence, source }: {
   projectId: string; evidence: DefectSourceEvidence; source?: DefectSourceItem
@@ -77,18 +84,26 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false }: {
   const pages = result.data?.pages ?? []
   const sources = pages.flatMap(page => page.items)
   const first = pages[0]
+  // Backend returns the same full measurement list with each source page.
   const measurement = first?.measurementEvidence ?? []
+  const measurementGroups = new Map<string, DefectSourceEvidence[]>()
+  for (const evidence of measurement) {
+    const key = JSON.stringify([evidence.taskId, evidence.submissionId, evidence.kind])
+    const group = measurementGroups.get(key)
+    if (group) group.push(evidence)
+    else measurementGroups.set(key, [evidence])
+  }
   const defaultKey = compare ? sources.flatMap(source => (source.evidence ?? [])
-    .filter(evidence => evidence.contentPath).map(evidence => `${source.sourceId}:${identity(evidence)}`))[0]
-    ?? measurement.filter(evidence => evidence.contentPath).map(evidence => `measurement:${identity(evidence)}`)[0] : undefined
+    .filter(evidence => evidence.contentPath).map(evidence => selectionKey(evidence, source)))[0]
+    ?? measurement.filter(evidence => evidence.contentPath).map(evidence => selectionKey(evidence))[0] : undefined
   const activeKey = selection?.scope === scope ? selection.key : defaultKey
   const gps = first && defectSourceGps(first.location)
   const repeatedCursor = result.data && pages.at(-1)?.nextCursor && result.data.pageParams.includes(pages.at(-1)!.nextCursor!)
 
   const evidenceRow = (evidence: DefectSourceEvidence, index: number, source?: DefectSourceItem) => {
-    const key = `${source?.sourceId ?? 'measurement'}:${identity(evidence)}`
+    const key = selectionKey(evidence, source)
     const gps = sourceGpsText(evidence.gps)
-    const captured = formatTime(evidence.capturedAt)
+    const captured = evidence.kind === 'AI_FRAME' ? undefined : formatTime(evidence.capturedAt)
     const supplement = source?.supplements?.find(item => item.id === evidence.supplementId)
     return <li key={identity(evidence) ?? index} className="space-y-1 border-t border-slate-100 pt-1">
       <div className="flex flex-wrap items-center gap-2">
@@ -101,7 +116,8 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false }: {
       {supplement?.description && <p className="whitespace-pre-wrap break-words">{supplement.description}</p>}
       {supplement && formatTime(supplement.receivedAt) && <p>Bổ sung lúc {formatTime(supplement.receivedAt)}</p>}
       {captured && <p>Chụp lúc {captured}</p>}
-      {typeof evidence.timestampMs === 'number' && <p>Mốc video · {(evidence.timestampMs / 1000).toLocaleString('vi-VN')} giây</p>}
+      {evidence.kind === 'AI_FRAME' && typeof evidence.timestampMs === 'number' && Number.isFinite(evidence.timestampMs) && evidence.timestampMs >= 0 &&
+        <p>Mốc video · {(evidence.timestampMs / 1000).toLocaleString('vi-VN')} giây</p>}
       {gps && <p>{evidence.gps?.source.startsWith('DRONE_REFERENCE_') ? 'GPS Drone' : 'GPS ảnh'} · {gps}
         {typeof evidence.gps?.accuracyMeters === 'number' && ` (±${evidence.gps.accuracyMeters} m)`}</p>}
       {activeKey === key && <SourcePhoto projectId={projectId} evidence={evidence} source={source} />}
@@ -114,7 +130,7 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false }: {
       {aiApiErrorText(result.error, 'Không đọc được nguồn phát hiện')}{' '}
       <button type="button" className="underline" onClick={() => void (result.isFetchNextPageError ? result.fetchNextPage() : result.refetch())}>Thử lại</button>
     </p>}
-    {gps && <p>GPS khiếm khuyết · {gps}</p>}
+    {first && <p>GPS khiếm khuyết · {gps ?? 'Chưa xác định'}</p>}
     {!gps && first?.location.wkt && <p className="break-words">
       Hình học khiếm khuyết{first.location.srid ? ` (SRID ${first.location.srid})` : ''} · {first.location.wkt}
     </p>}
@@ -125,8 +141,7 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false }: {
         : `Drone AI · ${detectionDisplayCode(source.sourceId)}`}</h5>
       {source.description && <p className="whitespace-pre-wrap break-words">{source.sourceKind === 'REPORT'
         ? source.description : formatDefectTypeLabel(source.description)}</p>}
-      {formatTime(source.receivedAt) && <p>Tiếp nhận lúc {formatTime(source.receivedAt)}</p>}
-      {formatTime(source.detectedAt) && <p>Phát hiện lúc {formatTime(source.detectedAt)}</p>}
+      {source.sourceKind === 'REPORT' && formatTime(source.receivedAt) && <p>Tiếp nhận lúc {formatTime(source.receivedAt)}</p>}
       {source.evidenceStatus === 'SOURCE_NOT_READY' && <p>Ảnh phát hiện chưa sẵn sàng.</p>}
       {source.supplements?.filter(item => !source.evidence?.some(evidence => evidence.supplementId === item.id)).map(item =>
         <div key={item.id} className="border-t border-slate-100 pt-1">
@@ -137,7 +152,16 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false }: {
     </article>)}
     {!!measurement.length && <article className="space-y-1 rounded-lg border border-slate-200 p-2">
       <h5 className="font-semibold">Minh chứng đo đạc</h5>
-      <ul className="space-y-1">{measurement.map((evidence, index) => evidenceRow(evidence, index))}</ul>
+      {[...measurementGroups].map(([key, rows]) => <div key={key} className="space-y-1 border-t border-slate-100 pt-1">
+        <p className="font-medium">
+          {[
+            rows[0].taskId && `Nhiệm vụ ${rows[0].taskId.slice(0, 8).toUpperCase()}`,
+            rows[0].submissionId && `Bản nộp ${rows[0].submissionId.slice(0, 8).toUpperCase()}`,
+            evidenceLabel(rows[0]),
+          ].filter(Boolean).join(' · ')}
+        </p>
+        <ul className="space-y-1">{rows.map((evidence, index) => evidenceRow(evidence, index))}</ul>
+      </div>)}
     </article>}
     {result.hasNextPage && <button type="button" className="rg-btn" disabled={result.isFetching} onClick={() => void result.fetchNextPage()}>
       {result.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm nguồn'}
