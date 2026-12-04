@@ -147,33 +147,20 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           )}
         </div>
 
-        {loading && (
-          <p role="status" className="text-xs text-[var(--rg-text-muted)]">
-            Đang tải hồ sơ tuyến...
-          </p>
-        )}
-        {[...new Set(notices)].map(
-          (notice) =>
-            notice && (
-              <p key={notice} role="status" className="text-xs text-[var(--rg-text-secondary)] break-words">
-                {notice}
-              </p>
-            ),
-        )}
-
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-xl font-bold font-display text-[var(--rg-text)] tracking-tight">
             Quản lý hình học tuyến &amp; phân đoạn lý trình
           </h1>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex min-w-0 max-w-full items-center gap-2 bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] px-3 py-1.5 rounded-xl">
+            <label className="flex h-9 min-w-0 max-w-full items-center gap-2 bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] px-3 rounded-xl">
               <Building2 className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
+              <span className="sr-only">Dự án phụ trách</span>
               <select
                 aria-label="Chọn dự án phụ trách"
                 value={selectedProjectId}
                 onChange={(e) => onSwitchProject(e.target.value)}
-                className="min-w-0 max-w-[260px] text-xs font-bold text-[var(--rg-text)] bg-transparent outline-none cursor-pointer"
+                className="h-full min-w-0 max-w-[260px] text-xs font-bold text-[var(--rg-text)] bg-transparent outline-none cursor-pointer"
               >
                 {assignedProjects.length === 0 ? (
                   <option value="">Đang tải dự án...</option>
@@ -185,7 +172,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
                   ))
                 )}
               </select>
-            </div>
+            </label>
 
             {displayTotalKm > 0 ? (
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -287,31 +274,21 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           )}
 
           {isSupervisor && (
-            <>
-              <ArcButton
-                variant={alignmentStatus === 'CONFIRMED' ? 'secondary' : 'primary'}
-                size="sm"
-                loading={commandBusy}
-                disabled={commandBusy || !!confirmDisabledReason}
-                title={confirmDisabledReason || 'Xác nhận phiên bản bản nháp đã xem trước'}
-                onClick={onLockAlignment}
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>
-                  {alignmentStatus === 'CONFIRMED'
-                    ? 'Đã khóa tim tuyến'
-                    : 'Xác nhận & Khóa tim tuyến'}
-                </span>
-              </ArcButton>
-              {confirmDisabledReason && alignmentStatus !== 'CONFIRMED' && (
-                <p
-                  role="status"
-                  className="order-last basis-full text-xs text-[var(--rg-text-muted)] break-words"
-                >
-                  {confirmDisabledReason}
-                </p>
-              )}
-            </>
+            <ArcButton
+              variant={alignmentStatus === 'CONFIRMED' ? 'secondary' : 'primary'}
+              size="sm"
+              loading={commandBusy}
+              disabled={commandBusy || !!confirmDisabledReason}
+              title={confirmDisabledReason || 'Xác nhận phiên bản bản nháp đã xem trước'}
+              onClick={onLockAlignment}
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>
+                {alignmentStatus === 'CONFIRMED'
+                  ? 'Đã khóa tim tuyến'
+                  : 'Xác nhận & Khóa tim tuyến'}
+              </span>
+            </ArcButton>
           )}
           {alignmentActions}
         </div>
@@ -324,6 +301,17 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           {recoveryActions}
         </div>
       </div>
+      {loading && <p role="status" className="text-xs text-[var(--rg-text-muted)]">Đang tải hồ sơ tuyến...</p>}
+      {isSupervisor && confirmDisabledReason && alignmentStatus !== 'CONFIRMED' && (
+        <p role="status" className="text-xs text-[var(--rg-text-secondary)] break-words">{confirmDisabledReason}</p>
+      )}
+      {[...new Set(notices)].map((notice) =>
+        notice ? (
+          <p key={notice} role="status" className="text-xs text-[var(--rg-text-secondary)] break-words">
+            {notice}
+          </p>
+        ) : null,
+      )}
     </section>
   )
 }

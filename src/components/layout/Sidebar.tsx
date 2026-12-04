@@ -142,6 +142,7 @@ export const Sidebar: React.FC<{ open: boolean; onCloseMobile?: () => void }> = 
         { label: 'Kiểm định mô hình', path: '/sup/research-validation', matchPrefixes: ['/sup/research-validation', '/sup/rpt-09'], icon: Sparkles },
         { label: 'Nhật ký hoạt động', path: '/sup/audit-trail', matchPrefixes: ['/sup/audit-trail', '/sup/rpt-10'], icon: History },
         { label: 'Nhân sự & Phân quyền', path: '/sup/personnel', matchPrefixes: ['/sup/personnel', '/sup/team'], icon: Users },
+        { label: 'Quản lý thiết bị Drone', path: '/sup/drones', icon: PlaneTakeoff },
         { label: 'Cấu hình hệ thống', path: '/sup/system-control', matchPrefixes: ['/sup/system-control', '/sup/admin', '/sup/retention', '/sup/legal-hold'], icon: Sliders },
         { label: 'Thông báo bàn giao', path: '/sup/notifications', icon: Bell },
         { label: 'Hồ sơ cá nhân', path: '/sup/profile', icon: UserCircle },

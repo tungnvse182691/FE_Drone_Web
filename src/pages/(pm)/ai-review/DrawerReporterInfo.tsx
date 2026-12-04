@@ -19,7 +19,7 @@ export const DrawerReporterInfo: React.FC<DrawerReporterInfoProps> = ({
   const verificationMethod = selectedCase.verification_method ? drawerStatus(selectedCase.verification_method) : 'Chưa chọn phương thức xác minh'
 
   return (
-    <div className="bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-2.5">
+    <div className="bg-slate-50 rounded-xl border border-slate-200 p-3 space-y-2">
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold text-brand-dark flex items-center gap-1.5">
           <Icon name="description" size={16} className="text-brand-gold" />
@@ -30,21 +30,18 @@ export const DrawerReporterInfo: React.FC<DrawerReporterInfoProps> = ({
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 text-xs">
-        <div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+        <div className="min-w-0">
           <span className="text-[10px] text-slate-400 block">Trạng thái hồ sơ:</span>
           <span className="font-semibold text-slate-800">{drawerStatus(selectedCase.case_status)}</span>
         </div>
-      </div>
+        <div className="min-w-0">
+          <span className="text-[10px] text-slate-400 block">Phương thức xác minh của hồ sơ:</span>
+          <p className="text-slate-800 leading-relaxed">{verificationMethod}</p>
+        </div>
 
-      <div className="p-2.5 bg-white rounded-lg border border-slate-200 text-xs text-slate-700">
-        <span className="text-[10px] font-bold text-slate-400 block mb-0.5">Phương thức xác minh của hồ sơ:</span>
-        <p className="text-slate-800 leading-relaxed">{verificationMethod}</p>
-      </div>
-
-      {/* Triage Project Assignment Status (PA03) */}
-      <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between">
-        <div className="flex flex-col">
+        {/* Triage Project Assignment Status (PA03) */}
+        <div className="min-w-0 flex flex-1 flex-col break-words">
           <span className="text-[10px] text-slate-400">Dự án bảo hành phụ trách:</span>
           <span className="font-semibold text-xs text-brand-dark">
             {selectedCase.project_id
@@ -58,7 +55,7 @@ export const DrawerReporterInfo: React.FC<DrawerReporterInfoProps> = ({
           <button
             type="button"
             onClick={() => onOpenTriageProject(selectedCase)}
-            className="px-2.5 py-1 rounded-lg bg-brand-gold hover:bg-[#B38E1F] text-white text-xs font-bold transition-colors shadow-2xs flex items-center gap-1 cursor-pointer"
+            className="rg-btn bg-brand-gold hover:bg-[#B38E1F] text-white text-xs font-bold"
             title={isSupervisor ? 'Điều phối gán phản ánh vào dự án' : 'Cập nhật phương thức và phạm vi hồ sơ'}
           >
             <Icon name="arrow_forward" size={13} />

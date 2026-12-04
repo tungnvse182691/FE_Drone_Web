@@ -18,6 +18,8 @@ import { sameCoordinateDraftContent, restoreCoordinateDraft, type CoordinateDraf
 import { previewCenterlineCoordinates } from './alignmentImportHelpers'
 import { initialPavementStripWidth, planMainlinePavement } from './alignmentPavementHelpers'
 import { confirmedGeometryDisplay } from './confirmedGeometryDisplay'
+import { fitServerCoordinates } from './alignmentSelection'
+import { hasMapBaseStyle } from '../../../utils/maplibre'
 import { usePavementWorkflow } from './usePavementWorkflow'
 import { useAsBuiltMapEditing } from './useAsBuiltMapEditing'
 import { useSegmentSetWorkflow } from './useSegmentSetWorkflow'
@@ -67,6 +69,7 @@ export function useAlignmentState() {
   const branchGeneration = useRef(0), branchVersion = branchGeneration.current
   const editorDraft = useRef('')
   const confirmedGeometryScope = useRef('')
+  const lastFocusedRoute = useRef('')
   const pendingConfirmedPavement = useRef<{ key: string; value: { stripWidthMeters: number | string; slabLengthM: number | string; slabThicknessCm: number | string; contractionSpacingM: number | string; expansionSpacingM: number | string; expansionGapMm: number | string; syncJointWithSlab: boolean } } | null>(null)
   const [fileDraft, setFileDraft] = useState<CoordinateDraftSource | null>(null)
   const appliedFileDraft = useRef<CoordinateDraftSource | null>(null)
@@ -131,8 +134,21 @@ export function useAlignmentState() {
         })))
       }
       if (restored.warnings.length) showToast(restored.warnings.join(' '))
+      const routeKey = `${authEpoch}:${selectedProjectId}:${geometry.roadSectionId}:${geometry.routeVersionId}`
+      const map = mapState.mapRef.current
+      if (!localDraftDirty && map && restored.coordinates.length >= 2 && lastFocusedRoute.current !== routeKey) {
+        const focusRoute = () => {
+          if (fitServerCoordinates(map, restored.coordinates)) lastFocusedRoute.current = routeKey
+        }
+        if (hasMapBaseStyle(mapState.mapRef.current)) focusRoute()
+        else {
+          map.once('style.load', focusRoute)
+          return () => { map.off('style.load', focusRoute) }
+        }
+      }
     } else if (!geometryRead.roadReference || !geometryRead.versionReference) {
       confirmedGeometryScope.current = ''
+      lastFocusedRoute.current = ''
     }
   }, [geometryRead.geometry, geometryRead.draft?.data.status, geometryRead.draftId, geometryRead.roadReference, geometryRead.versionReference, selectedProjectId])
 
@@ -360,6 +376,7 @@ export function useAlignmentState() {
     expansionGapMm,
     initialCoords: activeProject.defaultCoords,
     initialStationText: activeProject.stationOriginText,
+    fitOnStyleLoad: !geometryRead.geometry,
     branches,
     onSelectSegmentRef
   })
@@ -683,7 +700,8 @@ export function useAlignmentState() {
     segmentsState.setEditingSegment(null); segmentsState.setSplitModalSegment(null); segmentsState.setIsAddSegmentModalOpen(false)
     segmentsState.setCustomSplitKm(Number.NaN)
     segmentsState.setNewSegForm(old => ({ ...old, code: '', startKm: Number.NaN, endKm: Number.NaN, roadWidthM: Number.NaN, laneCount: Number.NaN, surfaceMaterial: '' }))
-    mapState.handleFitBounds(branch?.coords || currentCoords)
+    const coordinates = branch?.coords || currentCoords
+    if (!fitServerCoordinates(mapState.mapRef.current, coordinates)) mapState.handleFitBounds(coordinates)
   }
   const handleCreateBranchSegment = (event: React.FormEvent) => {
     if (isMainline) { segmentsState.handleCreateNewSegment(event); return }

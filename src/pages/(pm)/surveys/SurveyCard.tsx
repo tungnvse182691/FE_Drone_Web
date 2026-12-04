@@ -187,7 +187,6 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
             </li>)}
           </ul>}
           {planTasks.length === 0 && <p className="text-slate-500">Chưa có nhiệm vụ liên kết trong kết quả đang xem.</p>}
-          {survey.survey_type === 'PERIODIC' && <p className="text-slate-500">Danh sách chưa có tham chiếu chuỗi và lượt khảo sát để gom lịch định kỳ.</p>}
           <details className="rounded-xl border border-slate-200 bg-white/80 px-3 py-2 text-slate-600">
             <summary className="cursor-pointer font-semibold text-brand-navy">Chi tiết kế hoạch và tham chiếu</summary>
             <p className="mt-2 break-all">Mã kế hoạch: {survey.id}</p>

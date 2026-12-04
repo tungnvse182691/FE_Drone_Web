@@ -37,6 +37,7 @@ const NotificationsHandoffHub = lazy(() => import('./pages/(pm)/NotificationsHan
 
 // Supervisor Pages
 const SupDashboard = lazy(() => import('./pages/(sup)/SupDashboard').then(module => ({ default: module.SupDashboard })))
+const DroneRegistry = lazy(() => import('./pages/(sup)/DroneRegistry').then(module => ({ default: module.DroneRegistry })))
 const ProposalApprovalDetail = lazy(() => import('./pages/(sup)/ProposalApprovalDetail').then(module => ({ default: module.ProposalApprovalDetail })))
 const EvidenceCloseoutDetail = lazy(() => import('./pages/(sup)/EvidenceCloseoutDetail').then(module => ({ default: module.EvidenceCloseoutDetail })))
 const AcceptanceList = lazy(() => import('./pages/(sup)/AcceptanceList').then(module => ({ default: module.AcceptanceList })))
@@ -143,6 +144,7 @@ export const App: React.FC = () => {
           <Route path="/sup" element={<SupLayout />}>
             <Route index element={<Navigate to="/sup/dashboard" replace />} />
             <Route path="dashboard" element={<SupDashboard />} />
+            <Route path="drones" element={<DroneRegistry />} />
             <Route path="projects" element={<ProjectList />} />
             <Route path="projects/:id" element={<ProjectOverview />} />
             <Route path="projects/:id/alignment" element={<AlignmentSegments />} />

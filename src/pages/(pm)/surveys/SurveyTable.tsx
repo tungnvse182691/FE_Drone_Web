@@ -5,9 +5,10 @@ import { Icon } from '../../../components/ui/Icon'
 import { type SurveyMissionItem as SurveyMission, type HubProject } from '../../../api/services'
 import { SurveyCard } from './SurveyCard'
 import { SurveyCalendar, type SurveyCalendarView } from './SurveyCalendar'
+import type { surveyPlanRelations } from './surveyCalendarDates'
 
 interface SurveyTableProps {
-  groupPlans?: boolean
+  relations: ReturnType<typeof surveyPlanRelations>
   serverReadOnly?: boolean
   projects?: HubProject[]
   missions: SurveyMission[]
@@ -22,7 +23,7 @@ interface SurveyTableProps {
   basePath: string
   onNavigate: (path: string) => void
   onOpenSimulator: (mission: SurveyMission) => void
-  onOpenRelated?: (id: string) => void
+  onOpenRelated?: (id: string, projectId: string) => void
   calendarView: SurveyCalendarView | null
   setCalendarView: (view: SurveyCalendarView | null) => void
   selectedRecord?: string
@@ -30,7 +31,7 @@ interface SurveyTableProps {
 }
 
 export const SurveyTable: React.FC<SurveyTableProps> = ({
-  groupPlans = false,
+  relations,
   serverReadOnly = false,
   projects = [],
   missions,
@@ -56,27 +57,11 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
   const completedCount = missions.filter((m) => m.status === 'BASELINE_LOCKED').length
   const matchesHighlight = (survey: SurveyMission) => !!highlightedCode &&
     (survey.code.includes(highlightedCode.replace('#', '')) || survey.id.includes(highlightedCode))
-  const planKey = (project: string, id: string) => `${project}:${id}`
-  const loadedPlans = new Set(groupPlans
-    ? missions.filter(row => row.serverRecordKind === 'PLAN').map(row => planKey(row.project_id, row.id))
-    : [])
-  const visiblePlanTasks = new Map<string, SurveyMission[]>()
-  const groupedTasks = new Set<SurveyMission>()
-  if (groupPlans) {
-    for (const row of filteredMissions) {
-      if (row.serverRecordKind === 'PLAN') visiblePlanTasks.set(planKey(row.project_id, row.id), [])
-    }
-    for (const row of filteredMissions) {
-      const tasks = row.serverRecordKind === 'TASK' && row.plan_id
-        ? visiblePlanTasks.get(planKey(row.project_id, row.plan_id)) : undefined
-      if (tasks) {
-        tasks.push(row)
-        groupedTasks.add(row)
-      }
-    }
-  }
-
-  const visibleCards = filteredMissions.filter(survey => !groupedTasks.has(survey))
+  const visible = new Set(filteredMissions)
+  const visibleCards = filteredMissions.filter(survey => {
+    const plan = relations.planByTask.get(survey)
+    return !plan || !visible.has(plan)
+  })
 
   // Danh mục Tuyến đường / Dự án trích xuất động theo BR-32 & DA05
   const routeOptions = React.useMemo(() => {
@@ -119,7 +104,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
                   : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
               }`}
             >
-              {groupPlans ? 'Hồ sơ kế hoạch và nhiệm vụ' : serverReadOnly ? 'Tất cả bản ghi' : 'Tất cả đợt bay'} ({missions.length})
+              {serverReadOnly ? 'Hồ sơ kế hoạch và nhiệm vụ' : 'Tất cả đợt bay'} ({missions.length})
             </button>
             <button
               type="button"
@@ -222,7 +207,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
               </ArcButton>
             ))}
           </div>
-          <SurveyCalendar missions={filteredMissions} view={calendarView} onOpen={onOpenSimulator} onList={() => setCalendarView(null)} selectedId={selectedRecord} selectedKind={selectedKind} />
+          <SurveyCalendar missions={filteredMissions} relations={relations} view={calendarView} onOpen={onOpenSimulator} onList={() => setCalendarView(null)} selectedId={selectedRecord} selectedKind={selectedKind} />
         </div>
       )}
 
@@ -235,23 +220,27 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {visibleCards.map((survey) => (
-            <SurveyCard
-              key={survey.id}
-              survey={survey}
-              isHighlighted={matchesHighlight(survey) || visiblePlanTasks.get(planKey(survey.project_id, survey.id))?.some(matchesHighlight)}
-              basePath={basePath}
-              onNavigate={onNavigate}
-              onOpenSimulator={onOpenSimulator}
-              onOpenRelated={onOpenRelated}
-              planTasks={survey.serverRecordKind === 'PLAN' ? visiblePlanTasks.get(planKey(survey.project_id, survey.id)) : undefined}
-              missingPlanLink={groupPlans && survey.serverRecordKind === 'TASK' && (!survey.plan_id ||
-                !loadedPlans.has(planKey(survey.project_id, survey.plan_id)))}
-            />
-          ))}
+          {visibleCards.map((survey) => {
+            const planTasks = survey.serverRecordKind === 'PLAN'
+              ? (relations.tasksByPlan.get(survey) ?? []).filter(task => visible.has(task)) : undefined
+            return (
+              <SurveyCard
+                key={`${survey.project_id}:${survey.serverRecordKind}:${survey.id}`}
+                survey={survey}
+                isHighlighted={matchesHighlight(survey) || planTasks?.some(matchesHighlight)}
+                basePath={basePath}
+                onNavigate={onNavigate}
+                onOpenSimulator={onOpenSimulator}
+                onOpenRelated={onOpenRelated && (id => onOpenRelated(id, survey.project_id))}
+                planTasks={planTasks}
+                missingPlanLink={survey.serverRecordKind === 'TASK' && !relations.planByTask.has(survey)}
+              />
+            )
+          })}
         </div>
       )}</>}
 
+      {/* Footer Info Note */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-[var(--rg-text-muted)] pt-2 px-1 gap-2">
         {!serverReadOnly && (
           <div className="flex items-center gap-1.5">
@@ -262,9 +251,9 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
           </div>
         )}
         <span className="font-mono text-[#f97316] shrink-0 font-semibold">
-          {groupPlans
-            ? `${visibleCards.length} mục sau gom nhóm · ${filteredMissions.length}/${missions.length} hồ sơ`
-            : `${filteredMissions.length}/${missions.length} ${serverReadOnly ? 'hồ sơ khảo sát' : 'nhiệm vụ'}`}
+          {calendarView
+            ? `Hiển thị ${filteredMissions.length}/${missions.length} hồ sơ kế hoạch và nhiệm vụ`
+            : `${visibleCards.length} mục sau gom nhóm · ${filteredMissions.length}/${missions.length} hồ sơ`}
         </span>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react'
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -13,6 +13,7 @@ import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { Icon } from '../../components/ui/Icon'
 import { SurveyRecordDetailModal } from './surveys/SurveyRecordDetailModal'
 import type { SurveyCalendarView } from './surveys/SurveyCalendar'
+import { surveyPlanRelations } from './surveys/surveyCalendarDates'
 
 export const SurveyRequests: React.FC = () => {
   const navigate = useNavigate()
@@ -28,6 +29,7 @@ export const SurveyRequests: React.FC = () => {
   const [selectedRouteFilter, setSelectedRouteFilter] = useState<string>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
   const [missions, setMissions] = useState<SurveyMission[]>([])
+  const relations = useMemo(() => surveyPlanRelations(missions), [missions])
   const [projects, setProjects] = useState<HubProject[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [toastMessage, setToastMessage] = useState<string | null>(location.state?.successMessage || null)
@@ -107,7 +109,7 @@ export const SurveyRequests: React.FC = () => {
   const sim = useDroneSimulator(fetchMissions)
 
   const projectMissions = missions.filter(m => selectedRouteFilter === 'ALL' || m.project_id === selectedRouteFilter)
-  const scopedMissions = isPM ? [...new Map(projectMissions.map(m => [`${m.serverRecordKind}:${m.id}`, m])).values()] : missions
+  const scopedMissions = isPM ? [...new Map(projectMissions.map(m => [`${m.project_id}:${m.serverRecordKind}:${m.id}`, m])).values()] : missions
   const filteredMissions = (isPM ? scopedMissions : projectMissions).filter((m) => {
     // 1. Lọc theo Tab trạng thái
     if (activeTab === 'PENDING' && m.serverRecordKind !== 'TASK') return false
@@ -132,23 +134,23 @@ export const SurveyRequests: React.FC = () => {
     return true
   })
 
-  const openRelated = (id: string) => {
-    const target = missions.find(mission => mission.id === id)
+  const openRelated = (id: string, projectId: string) => {
+    const target = missions.find(mission => mission.id === id && mission.project_id === projectId)
     if (target) void openDetail(target)
     else setToastMessage('Bản ghi liên quan không nằm trong danh sách được phép đọc.')
   }
-  const planTasks = detailTarget?.serverRecordKind === 'PLAN' ? (() => {
-    const own = missions.filter(mission => mission.plan_id === detailTarget.id)
-    const ids = new Set(own.map(mission => mission.id))
-    return [...own, ...missions.filter(mission => mission.parent_task_id && ids.has(mission.parent_task_id) && !ids.has(mission.id))]
-      .map(mission => ({ id: mission.id, status: mission.serverStatus || '' }))
-  })() : undefined
+  const planTasks = detailTarget ? relations.tasksByPlan.get(detailTarget)?.map(task => ({ id: task.id, status: task.serverStatus || '' })) : undefined
+  const linkedPlan = detail?.planId
+    ? missions.find(mission => mission.serverRecordKind === 'PLAN' && mission.project_id === detail.projectId && mission.id === detail.planId)
+    : detailTarget && (!detail?.parentTaskId || detail.parentTaskId === detailTarget.parent_task_id)
+      ? relations.planByTask.get(detailTarget) : undefined
   const detailPanel = detailTarget && detailTarget.id === selectedRecord && detailTarget.serverRecordKind === selectedKind && (
     <SurveyRecordDetailModal
       projectName={detailTarget.project_name}
       target={detailTarget}
       planTasks={planTasks}
-      onOpenRelated={openRelated}
+      linkedPlan={linkedPlan}
+      onOpenRelated={id => openRelated(id, detailTarget.project_id)}
       record={detail}
       description={description}
       loading={detailLoading}
@@ -190,7 +192,7 @@ export const SurveyRequests: React.FC = () => {
         <SkeletonLayout variant="grid" />
       ) : (
         <SurveyTable
-          groupPlans={isPM}
+          relations={relations}
           projects={projects}
           missions={scopedMissions}
           filteredMissions={filteredMissions}

@@ -32,17 +32,15 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
     ['Sai số GPS', typeof ev.location?.accuracyMeters === 'number' && Number.isFinite(ev.location.accuracyMeters) ? `${ev.location.accuracyMeters} m` : null]
   ] : []).filter((row): row is [string, string] => row[1] != null)
   return (
-    <>
-      <div className="flex items-center justify-between">
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+      <div className="flex min-h-7 items-center">
         <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg text-xs font-semibold">
           <span className="px-3 py-1 rounded-md bg-white text-brand-dark shadow-2xs font-bold">Ảnh chụp hiện trường</span>
         </div>
       </div>
 
-      <PhotoMapButton />
-
       {/* Photo Viewport with Telemetry HUD */}
-      <div className="relative w-full rounded-xl overflow-hidden bg-slate-900 shadow-inner group h-80 lg:h-[380px]">
+      <div className="relative h-64 w-full rounded-xl overflow-hidden bg-slate-900 shadow-inner group lg:h-72">
         <CaseReportImage caseId={selectedCase.id} alt={selectedCase.defect_title}
           className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300" />
         {media?.caseId === selectedCase.id && media.url && (
@@ -107,6 +105,7 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
           </div>
         )}
       </div>
-    </>
+      <PhotoMapButton />
+    </section>
   )
 }
