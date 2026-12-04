@@ -626,6 +626,58 @@
   animation: rg-bar-grow 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes rg-progress-sweep {
+  0% { transform: translateX(-100%) scaleX(0.45); }
+  50% { transform: translateX(35%) scaleX(0.65); }
+  100% { transform: translateX(130%) scaleX(0.45); }
+}
+
+.rg-progress-indeterminate {
+  position: relative;
+  height: 7px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.rg-progress-indeterminate::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 55%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent, #f97316), var(--accent-strong, #ea580c));
+  animation: rg-progress-sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+#nprogress .bar {
+  background: linear-gradient(90deg, #f97316, #ea580c) !important;
+  height: 3px !important;
+  z-index: 10060 !important;
+}
+
+#nprogress .peg {
+  box-shadow: 0 0 10px #f97316, 0 0 5px #ea580c !important;
+}
+
+:root[data-reduced-motion="true"] .rg-progress-indeterminate::after {
+  animation: none;
+  transform: translateX(0);
+  width: 100%;
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rg-progress-indeterminate::after {
+    animation: none;
+    transform: translateX(0);
+    width: 100%;
+    opacity: 0.7;
+  }
+}
+
 /* Accordion CSS Grid Dropdown for Sidebar */
 .rg-accordion-panel {
   display: grid;

@@ -1,7 +1,27 @@
 import React, { useEffect, useState } from 'react'
 import { AlertCircle, Inbox, RefreshCw, UserX, WifiOff } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
+import NProgress from 'nprogress'
+import { Ring, Waveform } from 'ldrs/react'
+import 'ldrs/react/Ring.css'
+import 'ldrs/react/Waveform.css'
 import { Button } from '@/components/arc/button/button'
+import { Skeleton as ArcSkeleton } from '@/components/arc/skeleton/skeleton'
+import { Progress as ArcProgress } from '@/components/arc/progress/progress'
+import { TextShimmer } from '@/components/arc/text-shimmer/text-shimmer'
+
+let nprogressConfigured = false
+function ensureNProgress() {
+  if (!nprogressConfigured && typeof window !== 'undefined') {
+    NProgress.configure({ showSpinner: false, trickleSpeed: 180, minimum: 0.12 })
+    nprogressConfigured = true
+  }
+}
+
+export function finishRouteProgress() {
+  ensureNProgress()
+  NProgress.done()
+}
 
 export interface EmptyStateProps {
   title: string
@@ -102,75 +122,264 @@ export const SkeletonLayout: React.FC<{ variant?: SkeletonVariant; className?: s
   variant = 'dashboard',
   className = '',
 }) => (
-  <div role="status" aria-label="Đang tải dữ liệu" className={`space-y-5 ${className}`}>
-    <div className="rg-holo-card p-5 space-y-3">
-      <SkeletonBlock className="h-3.5 w-40" />
-      <SkeletonBlock className="h-7 w-72 max-w-full" />
+  <div role="status" aria-label="Đang tải dữ liệu" data-skeleton-variant={variant} className={`space-y-5 ${className}`}>
+    <div className="rg-holo-card p-5">
+      <ArcSkeleton lines={2} label="Đang tải tiêu đề khu vực" />
     </div>
     {variant === 'dashboard' && (
       <>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="rg-holo-card p-5 space-y-3">
-              <SkeletonBlock className="h-3.5 w-28" />
-              <SkeletonBlock className="h-9 w-20" />
-              <SkeletonBlock className="h-3 w-36" />
+            <div key={i} className="rg-holo-card p-5">
+              <ArcSkeleton lines={3} label="Đang tải chỉ số KPI" />
             </div>
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="rg-holo-card p-5 space-y-3">
-            <SkeletonBlock className="h-5 w-48" />
-            <SkeletonBlock className="h-44 w-full" />
+          <div className="rg-holo-card p-5 space-y-4">
+            <ArcSkeleton lines={2} />
+            <SkeletonBlock className="h-36 w-full" />
           </div>
-          <div className="rg-holo-card p-5 space-y-3">
-            <SkeletonBlock className="h-5 w-48" />
-            <SkeletonBlock className="h-44 w-full" />
+          <div className="rg-holo-card p-5 space-y-4">
+            <ArcSkeleton lines={4} />
           </div>
         </div>
       </>
     )}
     {variant === 'table' && (
-      <div className="rg-holo-card p-5 space-y-3">
+      <div className="rg-holo-card p-5 space-y-4">
         <div className="flex flex-wrap gap-2">
           <SkeletonBlock className="h-9 w-64" />
           <SkeletonBlock className="h-9 w-28" />
           <SkeletonBlock className="h-9 w-28" />
         </div>
-        {[1, 2, 3, 4, 5].map((r) => (
-          <SkeletonBlock key={r} className="h-14 w-full" />
-        ))}
+        <div className="space-y-3">
+          {[1, 2, 3, 4, 5].map((r) => (
+            <div key={r} className="rounded-xl border border-[var(--border)] p-3.5">
+              <ArcSkeleton lines={2} label={`Đang tải dòng dữ liệu ${r}`} />
+            </div>
+          ))}
+        </div>
       </div>
     )}
     {variant === 'grid' && (
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {[1, 2, 3, 4, 5, 6].map((c) => (
           <div key={c} className="rg-holo-card p-5 space-y-3">
-            <SkeletonBlock className="h-4 w-3/4" />
-            <SkeletonBlock className="h-3 w-1/2" />
-            <SkeletonBlock className="h-24 w-full" />
+            <ArcSkeleton avatar lines={3} label={`Đang tải thẻ ${c}`} />
           </div>
         ))}
       </div>
     )}
     {(variant === 'split' || variant === 'detail') && (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 rg-holo-card p-5 space-y-3">
+        <div className="lg:col-span-2 rg-holo-card p-5 space-y-4">
           <SkeletonBlock className="h-64 w-full" />
-          <SkeletonBlock className="h-24 w-full" />
+          <ArcSkeleton lines={3} label="Đang tải chi tiết" />
         </div>
-        <div className="rg-holo-card p-5 space-y-3">
-          <SkeletonBlock className="h-10 w-full" />
-          <SkeletonBlock className="h-36 w-full" />
+        <div className="rg-holo-card p-5 space-y-4">
+          <ArcSkeleton avatar lines={4} label="Đang tải thanh thông tin" />
         </div>
       </div>
     )}
   </div>
 )
 
-export const RouteSuspenseFallback: React.FC = () => (
-  <div role="status" className="min-h-[620px]">
-    <SkeletonLayout variant="dashboard" />
+export const RouteSuspenseFallback: React.FC<{ variant?: SkeletonVariant }> = ({ variant = 'dashboard' }) => {
+  useEffect(() => {
+    ensureNProgress()
+    NProgress.start()
+    return () => {
+      NProgress.done()
+    }
+  }, [])
+
+  return (
+    <div role="status" aria-label="Đang tải màn hình" className="min-h-[620px]">
+      <SkeletonLayout variant={variant} />
+    </div>
+  )
+}
+
+export const SessionBootstrapSplash: React.FC<{
+  label?: string
+  subtitle?: string
+  className?: string
+}> = ({
+  label = 'Đang xác thực phiên đăng nhập...',
+  subtitle = 'Kiểm tra WebSession & phân quyền truy cập hệ thống Hoàng Hải',
+  className = '',
+}) => {
+  const [logoFailed, setLogoFailed] = useState(false)
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="session-bootstrap-splash"
+      className={`min-h-[55vh] flex items-center justify-center px-4 py-10 ${className}`}
+    >
+      <div className="rg-holo-card max-w-md w-full px-6 py-7 flex flex-col items-center text-center gap-4">
+        <div className="flex items-center gap-3">
+          {!logoFailed ? (
+            <img
+              src="/logo.png"
+              alt="Logo Hoàng Hải"
+              onError={() => setLogoFailed(true)}
+              className="w-12 h-12 rounded-full object-cover ring-2 ring-[#f97316]/60 bg-white shrink-0"
+            />
+          ) : (
+            <div className="w-12 h-12 rounded-full bg-[#f97316]/15 border border-[#f97316]/45 flex items-center justify-center text-[#f97316] font-extrabold text-sm">
+              HH
+            </div>
+          )}
+          <div className="text-left">
+            <p className="text-sm font-extrabold tracking-wide text-[#f97316]">HOÀNG HẢI · ROADGUARD</p>
+            <p className="text-xs text-[var(--rg-text-secondary)]">Hạ tầng giao thông thông minh</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 pt-1">
+          <span className="rg-ldrs-wrap inline-flex items-center justify-center shrink-0" aria-hidden="true">
+            <Ring size={26} stroke={2.8} speed={1.8} color="var(--accent, #f97316)" bgOpacity={0.2} />
+          </span>
+          <TextShimmer as="span" className="text-sm font-semibold text-[var(--rg-text)]">
+            {label}
+          </TextShimmer>
+        </div>
+
+        <p className="text-xs text-[var(--rg-text-muted)] leading-relaxed">{subtitle}</p>
+      </div>
+    </div>
+  )
+}
+
+export const BackgroundRefreshPill: React.FC<{
+  label?: string
+  className?: string
+}> = ({ label = 'Đang đồng bộ dữ liệu mới...', className = '' }) => (
+  <span
+    role="status"
+    aria-live="polite"
+    data-testid="background-refresh-pill"
+    className={`inline-flex items-center gap-2 rounded-full border border-[var(--rg-border-strong)] bg-[var(--rg-surface-strong)] px-3 py-1 text-xs font-medium text-[var(--rg-text-secondary)] shadow-xs ${className}`}
+  >
+    <span className="rg-ldrs-wrap inline-flex items-center justify-center shrink-0" aria-hidden="true">
+      <Ring size={14} stroke={2.2} speed={1.7} color="var(--accent, #f97316)" bgOpacity={0.22} />
+    </span>
+    <TextShimmer as="span" className="text-xs font-medium text-[var(--rg-text)]">
+      {label}
+    </TextShimmer>
+  </span>
+)
+
+export const AiProcessingIndicator: React.FC<{
+  title: string
+  description?: string
+  onCancel?: () => void
+  cancelLabel?: string
+  variant?: 'waveform' | 'ring'
+  className?: string
+}> = ({
+  title,
+  description,
+  onCancel,
+  cancelLabel = 'Hủy tiến trình',
+  variant = 'waveform',
+  className = '',
+}) => (
+  <div
+    role="status"
+    aria-live="polite"
+    data-testid="ai-processing-indicator"
+    className={`rg-holo-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${className}`}
+  >
+    <div className="flex items-start sm:items-center gap-3 min-w-0">
+      <span
+        className="rg-ldrs-wrap w-9 h-9 rounded-xl bg-[var(--rg-brand-soft)] border border-[var(--rg-border-strong)] flex items-center justify-center shrink-0"
+        aria-hidden="true"
+      >
+        {variant === 'ring' ? (
+          <Ring size={20} stroke={2.5} speed={1.8} color="var(--accent, #f97316)" bgOpacity={0.22} />
+        ) : (
+          <Waveform size={22} stroke={2.8} speed={1.05} color="var(--accent, #f97316)" />
+        )}
+      </span>
+      <div className="min-w-0 space-y-0.5">
+        <TextShimmer as="p" className="text-xs sm:text-sm font-semibold text-[var(--rg-text)]">
+          {title}
+        </TextShimmer>
+        {description && <p className="text-xs text-[var(--rg-text-secondary)] leading-relaxed">{description}</p>}
+      </div>
+    </div>
+    {onCancel && (
+      <Button variant="secondary" size="sm" onClick={onCancel} className="shrink-0">
+        {cancelLabel}
+      </Button>
+    )}
+  </div>
+)
+
+export const UploadProgressBar: React.FC<{
+  label: string
+  value?: number | null
+  max?: number | null
+  className?: string
+}> = ({ label, value, max, className = '' }) => {
+  const isDeterminate =
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    typeof max === 'number' &&
+    Number.isFinite(max) &&
+    max > 0
+
+  if (isDeterminate) {
+    return (
+      <div data-testid="upload-progress-determinate" className={className}>
+        <ArcProgress label={label} value={value} max={max} showValue />
+      </div>
+    )
+  }
+
+  return (
+    <div role="progressbar" aria-label={label} data-testid="upload-progress-indeterminate" className={`space-y-1.5 ${className}`}>
+      <TextShimmer as="p" className="text-xs font-medium text-[var(--rg-text-secondary)]">
+        {label}
+      </TextShimmer>
+      <div className="rg-progress-indeterminate" />
+    </div>
+  )
+}
+
+export const MediaLoadingOverlay: React.FC<{
+  label: string
+  hint?: string
+  onCancel?: () => void
+  cancelLabel?: string
+  className?: string
+}> = ({ label, hint, onCancel, cancelLabel = 'Hủy tải', className = '' }) => (
+  <div
+    role="status"
+    aria-live="polite"
+    data-testid="media-loading-overlay"
+    className={`rounded-xl border border-[var(--rg-border-strong)] bg-[var(--rg-surface-strong)]/92 backdrop-blur-md px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm ${className}`}
+  >
+    <div className="flex items-center gap-2.5 min-w-0">
+      <span className="rg-ldrs-wrap inline-flex items-center justify-center shrink-0" aria-hidden="true">
+        <Ring size={18} stroke={2.4} speed={1.75} color="var(--accent, #f97316)" bgOpacity={0.22} />
+      </span>
+      <div className="min-w-0">
+        <TextShimmer as="p" className="text-xs font-semibold text-[var(--rg-text)]">
+          {label}
+        </TextShimmer>
+        {hint && <p className="text-[11px] text-[var(--rg-text-muted)]">{hint}</p>}
+      </div>
+    </div>
+    {onCancel && (
+      <Button variant="secondary" size="sm" onClick={onCancel} className="shrink-0">
+        {cancelLabel}
+      </Button>
+    )}
   </div>
 )
 

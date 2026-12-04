@@ -1,6 +1,9 @@
 import React from 'react'
+import { Ring } from 'ldrs/react'
+import 'ldrs/react/Ring.css'
 import { Icon } from './Icon'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { Skeleton as ArcSkeleton } from '@/components/arc/skeleton/skeleton'
 
 interface PanelShellProps extends Omit<React.HTMLAttributes<HTMLElement>, 'title'> {
   icon: string
@@ -82,13 +85,16 @@ export const Empty: React.FC<{ icon?: string; children: React.ReactNode }> = ({ 
 
 export const Loading: React.FC<{ children?: React.ReactNode }> = ({ children }) => (
   <div className="space-y-2.5" role="status">
-    <div className="rg-skeleton-shimmer h-10 w-full" />
-    <div className="rg-skeleton-shimmer h-10 w-4/5" />
+    <ArcSkeleton lines={2} label="Đang tải dữ liệu" />
     {children && <p className="text-xs text-[var(--rg-text-secondary)]">{children}</p>}
   </div>
 )
 
-export const Spinner: React.FC = () => <span className="rg-spin" aria-hidden="true" />
+export const Spinner: React.FC = () => (
+  <span className="rg-ldrs-wrap inline-flex items-center justify-center shrink-0" aria-hidden="true">
+    <Ring size={14} stroke={2.2} speed={1.8} color="currentColor" bgOpacity={0.22} />
+  </span>
+)
 
 export const PanelButton: React.FC<
   Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onDrag' | 'onDragEnd' | 'onDragStart' | 'onAnimationStart'> & {
