@@ -5,6 +5,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useAuthStore } from './store/authStore'
 import { ToastContainer, ToastSystemProvider } from './components/ui/ToastContainer'
 import { NotFoundPage } from './components/ui/StateBlocks'
+import { useHoloSpotlight } from './hooks/useHoloSpotlight'
 import { RoleCode } from './types/enums'
 import {
   ProtectedRoute,
@@ -54,6 +55,7 @@ const ProfilePage = lazy(() => import('./pages/(pm)/ProfilePage').then(module =>
 export const App: React.FC = () => {
   const { user, isAuthenticated } = useAuthStore()
   const queryClient = useQueryClient()
+  useHoloSpotlight()
   useEffect(() => {
     const unsubscribe = useAuthStore.subscribe((state, previous) => {
       if (state.authEpoch !== previous.authEpoch) {

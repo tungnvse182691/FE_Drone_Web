@@ -10,40 +10,40 @@
     --brand-navy: #2d3748;
     --brand-dark: #1c1917;
     --brand-surface: #ffffff;
-    --brand-surface-alt: #faf8f5;
-    --brand-border: #e6ddd5;
+    --brand-surface-alt: #efece6;
+    --brand-border: #dcd4c9;
 
     --rg-font-sans: 'Be Vietnam Pro', 'Roboto', system-ui, -apple-system, sans-serif;
     --rg-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-    --rg-canvas: #faf8f5;
+    --rg-canvas: #efece6;
     --rg-orb-1: rgba(249, 115, 22, 0.16);
-    --rg-orb-2: rgba(69, 48, 39, 0.08);
-    --rg-orb-3: rgba(251, 146, 60, 0.14);
-    --rg-grid-line: rgba(69, 48, 39, 0.05);
+    --rg-orb-2: rgba(69, 48, 39, 0.07);
+    --rg-orb-3: rgba(251, 146, 60, 0.12);
+    --rg-grid-line: rgba(23, 19, 16, 0.05);
 
-    --rg-surface: rgba(255, 255, 255, 0.88);
-    --rg-surface-strong: rgba(255, 255, 255, 0.96);
-    --rg-surface-subtle: #fff7ed;
-    --rg-surface-muted: #f5f0ea;
-    --rg-border: rgba(69, 48, 39, 0.14);
-    --rg-border-strong: rgba(249, 115, 22, 0.38);
-    --rg-shadow: 0 8px 24px -10px rgba(69, 48, 39, 0.12), 0 1px 3px rgba(22, 19, 22, 0.04);
+    --rg-surface: rgba(255, 255, 255, 0.94);
+    --rg-surface-strong: #ffffff;
+    --rg-surface-subtle: #f7f4ef;
+    --rg-surface-muted: #e6e0d7;
+    --rg-border: rgba(23, 19, 16, 0.12);
+    --rg-border-strong: rgba(249, 115, 22, 0.42);
+    --rg-shadow: 0 2px 6px rgba(23, 19, 16, 0.06), 0 14px 28px -14px rgba(34, 24, 16, 0.14);
 
     --rg-rail-bg: linear-gradient(180deg, rgba(255, 252, 248, 0.95) 0%, rgba(255, 247, 237, 0.92) 100%);
     --rg-rail-border: rgba(69, 48, 39, 0.14);
     --rg-rail-text: #453027;
-    --rg-rail-muted: #78716c;
+    --rg-rail-muted: #665d55;
     --rg-rail-active-bg: #fff7ed;
-    --rg-rail-active-text: #c2410c;
+    --rg-rail-active-text: #b53808;
     --rg-rail-hover-bg: rgba(249, 115, 22, 0.08);
 
-    --rg-text: #1c1917;
-    --rg-text-secondary: #57534e;
-    --rg-text-muted: #78716c;
+    --rg-text: #171310;
+    --rg-text-secondary: #4d453e;
+    --rg-text-muted: #665d55;
     --rg-brand: #f97316;
     --rg-brand-hover: #ea580c;
-    --rg-brand-soft: #fff7ed;
-    --rg-brand-text: #c2410c;
+    --rg-brand-soft: #fff0e3;
+    --rg-brand-text: #b53808;
 
     --rg-table-head: linear-gradient(180deg, #fff7ed 0%, #f9f3ec 100%);
     --rg-table-head-text: #453027;
@@ -63,35 +63,35 @@
     --brand-surface-alt: #161316;
     --brand-border: rgba(255, 255, 255, 0.13);
 
-    --rg-canvas: #161316;
-    --rg-orb-1: rgba(249, 115, 22, 0.24);
-    --rg-orb-2: rgba(69, 48, 39, 0.65);
-    --rg-orb-3: rgba(249, 115, 22, 0.12);
-    --rg-grid-line: rgba(255, 255, 255, 0.045);
+    --rg-canvas: #0e0c0d;
+    --rg-orb-1: rgba(249, 115, 22, 0.20);
+    --rg-orb-2: rgba(69, 48, 39, 0.56);
+    --rg-orb-3: rgba(249, 115, 22, 0.11);
+    --rg-grid-line: rgba(255, 255, 255, 0.04);
 
-    --rg-surface: rgba(42, 30, 24, 0.68);
-    --rg-surface-strong: rgba(26, 20, 18, 0.90);
-    --rg-surface-subtle: rgba(22, 19, 22, 0.64);
-    --rg-surface-muted: rgba(69, 48, 39, 0.48);
-    --rg-border: rgba(255, 255, 255, 0.13);
-    --rg-border-strong: rgba(249, 115, 22, 0.46);
-    --rg-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --rg-surface: rgba(28, 24, 25, 0.90);
+    --rg-surface-strong: rgba(28, 24, 25, 0.96);
+    --rg-surface-subtle: #141112;
+    --rg-surface-muted: #252021;
+    --rg-border: rgba(255, 255, 255, 0.11);
+    --rg-border-strong: rgba(249, 115, 22, 0.45);
+    --rg-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 
-    --rg-rail-bg: rgba(22, 19, 22, 0.90);
+    --rg-rail-bg: rgba(18, 16, 17, 0.92);
     --rg-rail-border: rgba(255, 255, 255, 0.11);
-    --rg-rail-text: #bababa;
-    --rg-rail-muted: rgba(186, 186, 186, 0.66);
+    --rg-rail-text: #bdb5ae;
+    --rg-rail-muted: #988f88;
     --rg-rail-active-bg: rgba(249, 115, 22, 0.16);
-    --rg-rail-active-text: #ffffff;
+    --rg-rail-active-text: #ff9447;
     --rg-rail-hover-bg: rgba(69, 48, 39, 0.48);
 
-    --rg-text: #ffffff;
-    --rg-text-secondary: #d4cbc4;
-    --rg-text-muted: #bababa;
+    --rg-text: #f5f2ee;
+    --rg-text-secondary: #bdb5ae;
+    --rg-text-muted: #988f88;
     --rg-brand: #f97316;
-    --rg-brand-hover: #ea580c;
+    --rg-brand-hover: #fb8a3c;
     --rg-brand-soft: rgba(249, 115, 22, 0.16);
-    --rg-brand-text: #fb923c;
+    --rg-brand-text: #ff9447;
 
     --rg-table-head: linear-gradient(180deg, rgba(69, 48, 39, 0.62) 0%, rgba(28, 21, 18, 0.88) 100%);
     --rg-table-head-text: #f5ebe3;
@@ -179,8 +179,10 @@
   -webkit-mask-image: radial-gradient(ellipse at 50% 30%, rgba(0, 0, 0, 0.68), transparent 82%);
 }
 
-/* Holographic Glass Card */
-.rg-holo-card {
+/* Holographic Glass Card & Selective Interactive Spotlight */
+.rg-holo-card,
+.rg-holo-interactive,
+.rg-holo-surface {
   position: relative;
   background: var(--rg-surface);
   backdrop-filter: blur(18px) saturate(135%);
@@ -190,7 +192,14 @@
   box-shadow: var(--rg-shadow);
   transition: border-color 180ms ease, box-shadow 180ms ease, background-color 200ms ease;
 }
-.rg-holo-card::before {
+.rg-holo-card:hover,
+.rg-holo-interactive:hover,
+.rg-holo-surface:hover {
+  border-color: var(--rg-border-strong);
+}
+.rg-holo-card::before,
+.rg-holo-interactive::before,
+.rg-holo-surface::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -198,19 +207,54 @@
   padding: 1px;
   background: radial-gradient(
     340px circle at var(--mx, 18%) var(--my, 12%),
-    rgba(255, 255, 255, calc(0.42 * var(--rg-holo-opacity))),
-    rgba(251, 146, 60, calc(0.38 * var(--rg-holo-opacity))) 36%,
-    rgba(249, 115, 22, calc(0.24 * var(--rg-holo-opacity))) 62%,
+    rgba(255, 255, 255, calc(0.55 * var(--rg-holo-opacity))),
+    rgba(251, 146, 60, calc(0.45 * var(--rg-holo-opacity))) 36%,
+    rgba(249, 115, 22, calc(0.28 * var(--rg-holo-opacity))) 62%,
     transparent 90%
   );
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
+  opacity: 0.85;
+  transition: opacity 160ms ease;
 }
-.rg-holo-card > * {
+.rg-holo-card::after,
+.rg-holo-interactive::after,
+.rg-holo-surface::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    360px circle at var(--mx, 20%) var(--my, 14%),
+    rgba(249, 115, 22, calc(0.11 * var(--rg-holo-opacity))),
+    rgba(255, 255, 255, calc(0.06 * var(--rg-holo-opacity))) 42%,
+    transparent 74%
+  );
+  opacity: 0.28;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+.rg-holo-card:hover::before,
+.rg-holo-interactive:hover::before,
+.rg-holo-surface:hover::before,
+.rg-holo-card:hover::after,
+.rg-holo-interactive:hover::after,
+.rg-holo-surface:hover::after {
+  opacity: 1;
+}
+.rg-holo-card > *,
+.rg-holo-interactive > *,
+.rg-holo-surface > * {
   position: relative;
   z-index: 1;
+}
+.rg-table-wrap .rg-holo-card::before,
+.rg-table-wrap .rg-holo-card::after,
+.rg-table-wrap::before,
+.rg-table-wrap::after {
+  display: none !important;
 }
 
 /* RoadGuard MapLibre Dark Popups */
@@ -762,12 +806,45 @@
   color: #ffffff;
 }
 
+:root[data-reduced-motion="true"] .rg-skeleton-shimmer::after,
+:root[data-reduced-motion="true"] .rg-holo-card::after,
+:root[data-reduced-motion="true"] .rg-holo-interactive::after,
+:root[data-reduced-motion="true"] .rg-holo-surface::after {
+  animation: none !important;
+  opacity: 0 !important;
+}
+:root[data-reduced-motion="true"] .rg-ldrs-wrap {
+  opacity: 0.72;
+}
+:root[data-reduced-motion="true"] .rg-ldrs-wrap * {
+  animation-duration: 0.01ms !important;
+}
+:root[data-reduced-motion="true"] .rg-reveal,
+:root[data-reduced-motion="true"] .rg-chart-draw,
+:root[data-reduced-motion="true"] .rg-bar-fill {
+  animation: none !important;
+  opacity: 1 !important;
+  filter: none !important;
+  transform: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rg-skeleton-shimmer::after {
     animation: none;
   }
   .rg-skeleton-shimmer {
     animation: rg-pulse 1.6s ease-in-out infinite;
+  }
+  .rg-holo-card::after,
+  .rg-holo-interactive::after,
+  .rg-holo-surface::after {
+    opacity: 0 !important;
+  }
+  .rg-ldrs-wrap {
+    opacity: 0.72;
+  }
+  .rg-ldrs-wrap * {
+    animation-duration: 0.01ms !important;
   }
   .rg-reveal,
   .rg-chart-draw,
