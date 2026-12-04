@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
 import { OfflineBanner, RouteSuspenseFallback, finishRouteProgress, type SkeletonVariant } from '../ui/StateBlocks'
+import { RouteErrorBoundary } from '../ui/ErrorBoundaries'
 import './officeLayout.css'
 
 const SIDEBAR_STORAGE_KEY = 'roadguard.sidebar.open'
@@ -101,9 +102,11 @@ export function OfficeLayout() {
             {!isOnline && <OfflineBanner />}
             <div id="rg-main-subview" className="min-w-0" />
             <div id="rg-main-content" key={pathname} className="min-w-0">
-              <Suspense fallback={<RouteSuspenseFallback variant={skeletonVariant} />}>
-                <Outlet />
-              </Suspense>
+              <RouteErrorBoundary resetKeys={[pathname]}>
+                <Suspense fallback={<RouteSuspenseFallback variant={skeletonVariant} />}>
+                  <Outlet />
+                </Suspense>
+              </RouteErrorBoundary>
             </div>
           </div>
         </main>

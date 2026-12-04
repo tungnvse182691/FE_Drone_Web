@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useAuthStore } from './store/authStore'
 import { ToastContainer } from './components/ui/ToastContainer'
+import { NotFoundPage } from './components/ui/StateBlocks'
 import { RoleCode } from './types/enums'
 import {
   ProtectedRoute,
@@ -226,8 +227,8 @@ export const App: React.FC = () => {
           }
         />
 
-        {/* Catch-all */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* Catch-all 404 */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
   )

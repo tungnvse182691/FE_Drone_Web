@@ -4,6 +4,7 @@ import 'ldrs/react/Ring.css'
 import { Icon } from './Icon'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { Skeleton as ArcSkeleton } from '@/components/arc/skeleton/skeleton'
+import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 
 interface PanelShellProps extends Omit<React.HTMLAttributes<HTMLElement>, 'title'> {
   icon: string
@@ -62,22 +63,20 @@ export const Field: React.FC<{ label: string; hint?: string; span?: string; chil
 export const Feedback: React.FC<{ error?: string; message?: string }> = ({ error, message }) => (
   <>
     {error && (
-      <div className="rg-alert rg-alert-error">
-        <Icon name="error" size={16} className="mt-px shrink-0" />
-        <p role="alert" className="min-w-0 break-words">{error}</p>
-      </div>
+      <ArcAlert tone="danger" title="Thông báo lỗi">
+        <span className="break-words">{error}</span>
+      </ArcAlert>
     )}
     {message && (
-      <div className="rg-alert rg-alert-ok">
-        <Icon name="check_circle" size={16} className="mt-px shrink-0" />
-        <p role="status" className="min-w-0 break-words">{message}</p>
-      </div>
+      <ArcAlert tone="success" title="Cập nhật thành công">
+        <span className="break-words">{message}</span>
+      </ArcAlert>
     )}
   </>
 )
 
 export const Empty: React.FC<{ icon?: string; children: React.ReactNode }> = ({ icon = 'inbox', children }) => (
-  <div className="rg-empty">
+  <div role="status" className="rg-empty">
     <Icon name={icon} size={18} className="text-[#f97316] shrink-0" />
     <p>{children}</p>
   </div>
