@@ -4,7 +4,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { useAuthStore } from './store/authStore'
 import { ToastContainer, ToastSystemProvider } from './components/ui/ToastContainer'
-import { NotFoundPage } from './components/ui/StateBlocks'
+import { NotFoundPage, RouteSuspenseFallback } from './components/ui/StateBlocks'
+import { RouteErrorBoundary } from './components/ui/ErrorBoundaries'
 import { useHoloSpotlight } from './hooks/useHoloSpotlight'
 import { RoleCode } from './types/enums'
 import {
@@ -51,6 +52,11 @@ const AuditTrail = lazy(() => import('./pages/(sup)/AuditTrail').then(module => 
 const SystemControl = lazy(() => import('./pages/(sup)/SystemControl').then(module => ({ default: module.SystemControl })))
 const PersonnelManagement = lazy(() => import('./pages/(sup)/PersonnelManagement').then(module => ({ default: module.PersonnelManagement })))
 const ProfilePage = lazy(() => import('./pages/(pm)/ProfilePage').then(module => ({ default: module.ProfilePage })))
+
+const SYSTEM_LAB_ENABLED = import.meta.env.DEV || import.meta.env.VITE_ENABLE_SYSTEM_LAB === 'true'
+const SystemExperienceLab = lazy(() =>
+  import('./pages/(dev)/SystemExperienceLab').then(module => ({ default: module.SystemExperienceLab })),
+)
 
 export const App: React.FC = () => {
   const { user, isAuthenticated } = useAuthStore()
@@ -229,6 +235,20 @@ export const App: React.FC = () => {
             )
           }
         />
+
+        {/* Dev/Preview System Experience Lab (excluded from normal production builds) */}
+        {SYSTEM_LAB_ENABLED && (
+          <Route
+            path="/system-lab"
+            element={
+              <React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}>
+                <RouteErrorBoundary>
+                  <SystemExperienceLab />
+                </RouteErrorBoundary>
+              </React.Suspense>
+            }
+          />
+        )}
 
         {/* Catch-all 404 */}
         <Route path="*" element={<NotFoundPage />} />
