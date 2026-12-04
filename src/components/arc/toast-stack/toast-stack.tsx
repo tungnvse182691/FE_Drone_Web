@@ -16,10 +16,13 @@ export interface ToastAction {
   onClick: (id: string) => void;
 }
 
+export type ToastPriority = "normal" | "critical" | "reconcile";
+
 export interface ToastOptions {
   /** Reuse an id to update a toast in place instead of stacking a new one. */
   id?: string;
   type?: ToastType;
+  priority?: ToastPriority;
   title: string;
   description?: string;
   action?: ToastAction;
@@ -40,8 +43,10 @@ export interface ToastStackProviderProps {
   children: ReactNode;
   /** Base lifetime in milliseconds. Warnings and errors stay 1.6 times longer. */
   duration?: number;
-  /** Oldest toasts beyond this count are dropped from the queue. */
+  /** Oldest non-critical toasts beyond this count are dropped from the queue. */
   limit?: number;
+  /** Optional listener invoked when a toast or the full stack is dismissed inside Arc ToastStack. */
+  onDismiss?: (id?: string) => void;
 }
 
 /**
@@ -62,7 +67,7 @@ export interface ToastStackProps {
   className?: string;
 }
 
-type ToastRecord = { id: string; type: ToastType; title: string; description?: string; action?: ToastAction; duration: number; seq: number; version: number };
+type ToastRecord = { id: string; type: ToastType; priority?: ToastPriority; title: string; description?: string; action?: ToastAction; duration: number; seq: number; version: number };
 type ToastStore = ToastStackApi & { subscribe: (listener: () => void) => () => void; getSnapshot: () => ToastRecord[]; runAction: (id: string) => void };
 type Target = { y: number; scale: number; height: number; opacity: number; content: number };
 
@@ -122,7 +127,18 @@ function layoutStack(toasts: ToastRecord[], heights: Record<string, number>, exp
   return { targets, listHeight };
 }
 
-function createToastStore(base: number, limit: number): ToastStore {
+function isPinnedToast(item: ToastRecord) {
+  return item.priority === "critical" || item.priority === "reconcile" || !Number.isFinite(item.duration) || item.type === "error";
+}
+
+function orderAndTrimWithPriority(next: ToastRecord[], limit: number): ToastRecord[] {
+  const pinned = next.filter(isPinnedToast);
+  const normal = next.filter(item => !isPinnedToast(item));
+  const keptNormal = normal.slice(0, Math.max(0, limit - pinned.length));
+  return [...pinned, ...keptNormal];
+}
+
+function createToastStore(base: number, limit: number, onDismissRef?: { current?: (id?: string) => void }): ToastStore {
   let toasts: ToastRecord[] = [];
   let seq = 0;
   const listeners = new Set<() => void>();
@@ -132,19 +148,28 @@ function createToastStore(base: number, limit: number): ToastStore {
     if (!found) return;
     const type = patch.type ?? found.type;
     const record: ToastRecord = { ...found, ...patch, type, duration: patch.duration ?? durationFor(type, base), version: found.version + 1 };
-    commit(toasts.map(item => item.id === id ? record : item));
+    commit(orderAndTrimWithPriority(toasts.map(item => item.id === id ? record : item), limit));
   };
   const toast: ToastStackApi["toast"] = ({ id, ...options }) => {
     if (id && toasts.some(item => item.id === id)) { update(id, options); return id; }
     const type = options.type ?? "info";
     seq += 1;
     const record: ToastRecord = { ...options, id: id ?? `toast-${seq}`, type, duration: options.duration ?? durationFor(type, base), seq, version: 0 };
-    commit([record, ...toasts].slice(0, limit));
+    commit(orderAndTrimWithPriority([record, ...toasts], limit));
     return record.id;
   };
   const dismiss: ToastStackApi["dismiss"] = id => {
-    if (id === undefined) { if (toasts.length) commit([]); return; }
-    if (toasts.some(item => item.id === id)) commit(toasts.filter(item => item.id !== id));
+    if (id === undefined) {
+      if (toasts.length) {
+        commit([]);
+        onDismissRef?.current?.(undefined);
+      }
+      return;
+    }
+    if (toasts.some(item => item.id === id)) {
+      commit(toasts.filter(item => item.id !== id));
+      onDismissRef?.current?.(id);
+    }
   };
   const runAction = (id: string) => {
     const found = toasts.find(item => item.id === id);
@@ -168,8 +193,10 @@ function useStore() {
 }
 
 /** Scopes a toast queue to its subtree, so two stacks on one page never share toasts. */
-export function ToastStackProvider({ children, duration = 5000, limit = 12 }: ToastStackProviderProps) {
-  const [store] = useState(() => createToastStore(duration, limit));
+export function ToastStackProvider({ children, duration = 5000, limit = 12, onDismiss }: ToastStackProviderProps) {
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
+  const [store] = useState(() => createToastStore(duration, limit, onDismissRef));
   return <ToastStackContext.Provider value={store}>{children}</ToastStackContext.Provider>;
 }
 
@@ -446,7 +473,9 @@ export function ToastStack({ label = "Notifications", position = "bottom-right",
     return () => document.removeEventListener("pointerdown", onDown);
   }, [tapped]);
 
-  const { targets, listHeight } = layoutStack(toasts, heights, expanded, visibleToasts);
+  const pinnedCount = toasts.filter(isPinnedToast).length;
+  const effectiveVisible = Math.max(visibleToasts, Math.min(pinnedCount, 5));
+  const { targets, listHeight } = layoutStack(toasts, heights, expanded, effectiveVisible);
 
   function onFocus(event: FocusEvent<HTMLElement>) {
     const from = event.relatedTarget;
@@ -462,7 +491,7 @@ export function ToastStack({ label = "Notifications", position = "bottom-right",
   return <section ref={regionRef} className={[styles.viewport, styles[position], contained && styles.contained, className].filter(Boolean).join(" ")} aria-label={hotkey ? `${label} (Alt+T)` : label} aria-live="polite" aria-relevant="additions text" aria-atomic="false" onFocus={onFocus} onBlur={onBlur}>
     <ol ref={listRef} className={styles.list} style={{ height: listHeight }} data-expanded={expanded} onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }} onPointerMove={event => { if (event.pointerType === "mouse" && !hovered) setHovered(true); }} onPointerLeave={event => { if (event.pointerType === "mouse") setHovered(false); }}>
       <AnimatePresence onExitComplete={prune}>
-        {toasts.map((item, index) => <ToastItem key={item.id} toast={item} target={targets[index]!} expanded={expanded} front={index === 0} hidden={index >= visibleToasts} paused={paused} reduce={reduce} store={store} onMeasure={measure} onDragChange={setDragging} onTap={toggleTap} onHandOff={handOff} />)}
+        {toasts.map((item, index) => <ToastItem key={item.id} toast={item} target={targets[index]!} expanded={expanded} front={index === 0} hidden={index >= effectiveVisible} paused={paused} reduce={reduce} store={store} onMeasure={measure} onDragChange={setDragging} onTap={toggleTap} onHandOff={handOff} />)}
       </AnimatePresence>
     </ol>
   </section>;
