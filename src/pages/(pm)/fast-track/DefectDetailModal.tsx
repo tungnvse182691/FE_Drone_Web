@@ -1,13 +1,15 @@
 import { fastTrackTypeName, fastTrackCrewLabel } from './defectPresentation'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
 import { fastTrackService, type RepairPolicyView } from '../../../api/services/fastTrackService'
 import { useAuthStore } from '../../../store/authStore'
 import { exportError } from '../../../api/services/projectExportService'
 import { fastTrackStorage } from '../../../api/services/fastTrackJournal'
 import { Icon } from '../../../components/ui/Icon'
 import { defectNotice, defectSeverity, defectStatus } from './defectPresentation'
-import { DefectItem } from './types'
+import { DefectItem, type RoadCoverageFact } from './types'
 import { ProposalSourcePanel } from '../repair-proposals/ProposalSourcePanel'
 import { useProposalChainage } from '../repair-proposals/useProposalChainage'
 import { dispatchPreparation } from './dispatchPreparation'
@@ -26,6 +28,7 @@ const preparationFieldKeys = Object.keys(preparationFields) as Array<keyof typeo
 
 export interface DefectDetailModalProps {
   detailDefect: DefectItem | null
+  roadCoverage: RoadCoverageFact | null
   onClose: () => void
   /** Phản hồi tại màn hình sau khi lập gói (toast của trang). */
   onPrepared?: (message: string) => void
@@ -35,6 +38,7 @@ export interface DefectDetailModalProps {
 
 export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
   detailDefect,
+  roadCoverage,
   onClose,
   onPrepared,
   onOpenPolicy
@@ -65,6 +69,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
   const [sourceError,setSourceError]=useState(''),[reading,setReading]=useState(false),[readRevision,setReadRevision]=useState(0)
   useEffect(()=>{let active=true;if(!detailDefect?.itemId || !detailDefect.packageId)return;setReading(true);setSourceError('');setSourceSummary(null);fastTrackService.readItemSources(detailDefect.projectId,detailDefect.packageId,detailDefect.itemId).then(source=>{if(active)setSourceSummary({hasChecklist: !!source.checklistVersion, decisions: source.history.decisions.length, attempts: source.history.attempts.length})}).catch(e=>{if(active)setSourceError(exportError(e))}).finally(()=>{if(active)setReading(false)});return()=>{active=false}},[detailDefect?.id,readRevision])
   const epoch = useAuthStore(s => s.authEpoch)
+  const queryClient = useQueryClient()
   const chainage = useProposalChainage({
     projectId: detailDefect?.projectId || '',
     formScope: `${epoch}:${detailDefect?.projectId || ''}`,
@@ -96,7 +101,11 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
         slabId:heldScope?.slabId ?? null,
         repairPlan:form.repairPlan,checklistVersion:form.checklistVersion,reason:pending?.original?.reason ?? form.reason,
       },check.signal)
-      window.dispatchEvent(new Event('fasttrack-refresh'))
+      const session = useAuthStore.getState()
+      if (session.authEpoch === epoch) {
+        invalidateRepairWorkflow(queryClient, epoch, session.user?.id, session.user?.role, detailDefect.projectId)
+        window.dispatchEvent(new CustomEvent('fasttrack-refresh', { detail: detailDefect.projectId }))
+      }
       if(check.signal.aborted)return
       onPrepared?.(`Đã đề xuất hạng mục Fast Track · ${defectStatus(result.state)}.`)
       onClose()
@@ -106,9 +115,15 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
 
   const isEligible = detailDefect.isFastTrackEligible === true
   const missingReasons = detailDefect.violationReason ? detailDefect.violationReason.split(';').filter((r) => r.trim()).map(r => defectNotice(r)) : []
+  const normalScopes = canPrepare && roadCoverage?.projectId === detailDefect.projectId
+    ? roadCoverage.scopes?.filter(scope =>
+      scope.defectId === detailDefect.defectId && detailDefect.repairProfiles?.some(profile =>
+        profile.packageId === scope.packageId && profile.items.some(item =>
+          item.mode === 'Normal' && item.obligationId === scope.obligationId)))
+    : undefined
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 !mt-0 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
       <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-brand-border space-y-4 animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div>
@@ -183,6 +198,14 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
         {canPrepare && <div className="space-y-3 border-t pt-4">
           <h4 className="font-bold text-sm">Lập nghĩa vụ và hạng mục xử lý nhanh</h4>
           <p className="text-xs text-slate-500">Tuyến lấy theo hồ sơ hiện hành của khiếm khuyết. Phạm vi dưới đây phải có căn cứ thực địa; không suy từ AI.</p>
+          {!!normalScopes?.length && <div className="space-y-1 text-xs text-slate-600">
+            <p className="font-semibold">Phạm vi nghĩa vụ Normal của khiếm khuyết</p>
+            <ul className="list-disc pl-4">
+              {normalScopes.map(scope => <li key={scope.obligationId}>
+                {scope.from} – {scope.to} m · Độ lệch {scope.offsetFrom} – {scope.offsetTo} m
+              </li>)}
+            </ul>
+          </div>}
           {!pending && <p className="text-xs text-slate-600" role="status">{chainage.bounds
             ? `Phạm vi lý trình hợp lệ: ${chainage.bounds.min} – ${chainage.bounds.max} m`
             : chainage.status}</p>}

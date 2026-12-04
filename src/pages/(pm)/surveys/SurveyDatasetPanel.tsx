@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useAuthStore } from '../../../store/authStore'
+import { surveyBaselineKey } from './surveyMissionQuery'
+import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
 import { surveyDatasetService, type AssessmentItem, type AssessmentView, type DatasetCoverage, type DatasetDetail, type DatasetListItem, type ProcessingJob, type Verdict } from '../../../api/services/surveyDatasetService'
-import type { SurveyRecord } from '../../../api/services/surveyPlanningService'
+import type { SurveyPresentation, SurveyRecord } from '../../../api/services/surveyPlanningService'
+import { surveySegmentLabel } from './surveySegmentLabel'
 import { useToastStore } from '../../../store/toastStore'
 import { surveyDetailLabel } from './surveyPlanAppearance'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
@@ -21,7 +26,9 @@ type Row = { routeVersionId: string; segmentSetId: string; segmentId: string; ta
  * PM-06/PM-07: bộ dữ liệu của nhiệm vụ khảo sát — độ phủ, đánh giá, khóa baseline, processing-jobs.
  * Danh sách bản nộp lấy theo nhiệm vụ: GET /survey-tasks/{taskId}/datasets (mới nhất trước, phân trang cursor); mặc định mở bản đầu.
  */
-export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord }> = ({ record }) => {
+export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: SurveyPresentation | null }> = ({ record, description }) => {
+  const queryClient = useQueryClient()
+  const authEpoch = useAuthStore(state => state.authEpoch)
   const [params] = useSearchParams()
   const linkedDatasetId = params.get('surveyRecordId') === record.id ? params.get('datasetId') : null
   const linkedAssessmentId = linkedDatasetId ? params.get('assessmentId') : null
@@ -62,6 +69,10 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord }> = ({ record 
   const [lastRunId, setLastRunId] = useState('') // lần chạy AI vừa tạo (runId), để làm nổi bật trong AiRunTracker
   const [trackKey, setTrackKey] = useState(0)
   const [busy, setBusy] = useState('')
+  const saving = ['assess', 'lock', 'create-job', 'retry', 'ai-run'].includes(busy)
+  const assessmentDraft = !assessment && (reason.trim() || fromMs !== '0' || toMs !== '5000' ||
+    fileId !== (sourceVideosOf(dataset?.sourceFiles ?? [])[0]?.fileId || '') ||
+    rows.some(row => row.positionStatus !== 'UNKNOWN' || row.qualityStatus !== 'UNKNOWN' || row.coverageStatus !== 'UNKNOWN'))
   const guard = useSubmitGuard()
   const showToast = useToastStore(state => state.show)
   const notify = (text: string) => { setMessage(text); showToast('success', text, 'amber') }
@@ -126,6 +137,9 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord }> = ({ record 
     return { ok: bad.length === 0, reason: bad.join(', ') }
   }
   const key = (a: { segmentId: string; targetBand: string }) => `${a.segmentId}:${a.targetBand}`
+  const lockDraft = assessment?.items.some(item => (lockPick[key(item)] ?? eligibility(item).ok) !== eligibility(item).ok)
+  const processingDraft = pre.trim() || cfg.trim() || modelVersionId.trim() || mode !== 'MOCK' || aiStage !== 'VIDEO_ANALYSIS' || aiFixture.trim()
+  useCaseNavigationState(!!dataset && !!(assessmentDraft || lockDraft || baselineReason.trim() || jobReason.trim() || processingDraft), saving)
   useEffect(() => {
     if (!assessment) { setLockPick({}); setCurrent({}); return }
     setLockPick(Object.fromEntries(assessment.items.map((a) => [key(a), eligibility(a).ok])))
@@ -139,6 +153,8 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord }> = ({ record 
   const lock = () => run('lock', async () => {
     if (!dataset || !assessment) return
     const locked = await surveyDatasetService.lockBaseline(record.projectId, dataset, assessment.id, baselineReason, pickedItems) as { id?: string }
+    if (useAuthStore.getState().authEpoch !== authEpoch) return
+    void queryClient.invalidateQueries({ queryKey: surveyBaselineKey(authEpoch, record.projectId) })
     if (locked?.id) setBaselineId(locked.id)
     notify('Đã cập nhật mốc tham chiếu.')
     setAssessment((x) => (x ? { ...x } : x)) // nạp lại baseline hiện hành sau khi khóa
@@ -228,7 +244,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord }> = ({ record 
                 {assessment.items.map((a, i) => { const el = eligibility(a); const cur = current[key(a)]; return (
                   <label key={i} className="rg-row flex flex-wrap items-start gap-2 cursor-pointer" data-testid="baseline-candidate">
                     <input type="checkbox" className="mt-0.5 accent-brand-navy" disabled={!!busy || !el.ok} checked={!!lockPick[key(a)] && el.ok} onChange={() => setLockPick((p) => ({ ...p, [key(a)]: !p[key(a)] }))} />
-                    <span className="min-w-0 flex-1">Chưa có thông tin tên · {BAND_LABEL[a.targetBand] || a.targetBand}: vị trí {VERDICT_LABEL[a.positionStatus]} · chất lượng {VERDICT_LABEL[a.qualityStatus]} · độ phủ {VERDICT_LABEL[a.coverageStatus]} — {a.reason}</span>
+                    <span className="min-w-0 flex-1 break-words">{surveySegmentLabel(description, a)} · {BAND_LABEL[a.targetBand] || a.targetBand}: vị trí {VERDICT_LABEL[a.positionStatus]} · chất lượng {VERDICT_LABEL[a.qualityStatus]} · độ phủ {VERDICT_LABEL[a.coverageStatus]} — {a.reason}</span>
                     {!el.ok && <span className="rg-pill rg-pill-bad whitespace-normal leading-snug">Không đủ điều kiện khóa: {el.reason}</span>}
                     {cur && <span className="rg-pill rg-pill-info whitespace-normal leading-snug">{cur.datasetId === dataset?.id ? 'Bản nộp này đang được chọn làm mốc' : 'Đã có mốc tham chiếu; thao tác này sẽ thay thế mốc hiện tại'}</span>}
                   </label>) })}
@@ -251,9 +267,9 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord }> = ({ record 
               </div>
               {rows.map((r, i) => (
                 <div key={i} className="grid grid-cols-12 gap-2 items-center rounded-lg bg-white border border-brand-border px-2 py-1.5 transition-colors hover:bg-brand-surfaceAlt/70">
-                  <span className="col-span-12 sm:col-span-3 truncate font-semibold text-brand-dark">Chưa có thông tin tên · {BAND_LABEL[r.targetBand] || r.targetBand}</span>
+                  <span className="col-span-12 sm:col-span-3 min-w-0 break-words font-semibold text-brand-dark">{surveySegmentLabel(description, r)} · {BAND_LABEL[r.targetBand] || r.targetBand}</span>
                   {(['positionStatus', 'qualityStatus', 'coverageStatus'] as const).map((k) => (
-                    <select key={k} aria-label={`${k === 'positionStatus' ? 'Vị trí' : k === 'qualityStatus' ? 'Chất lượng' : 'Độ phủ'} phân đoạn ${i + 1}`} disabled={!!busy} value={r[k]} onChange={(e) => setRow(i, { [k]: e.target.value as Verdict })} className="rg-field col-span-4 sm:col-span-3">
+                    <select key={k} aria-label={`${k === 'positionStatus' ? 'Vị trí' : k === 'qualityStatus' ? 'Chất lượng' : 'Độ phủ'} · ${surveySegmentLabel(description, r)} · ${BAND_LABEL[r.targetBand] || r.targetBand}`} disabled={!!busy} value={r[k]} onChange={(e) => setRow(i, { [k]: e.target.value as Verdict })} className="rg-field col-span-4 sm:col-span-3">
                       {(Object.keys(VERDICT_LABEL) as Verdict[]).map((v) => (<option key={v} value={v}>{VERDICT_LABEL[v]}</option>))}
                     </select>
                   ))}

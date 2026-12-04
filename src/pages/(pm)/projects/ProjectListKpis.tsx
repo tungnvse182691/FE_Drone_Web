@@ -4,6 +4,7 @@ import { ProjectKpiStats } from './types'
 
 interface ProjectListKpisProps {
   kpiStats: ProjectKpiStats
+  showClosureCounts: boolean
 }
 
 interface KpiCardProps {
@@ -33,7 +34,7 @@ const KpiCard: React.FC<KpiCardProps> = ({ label, icon, iconBox, valueClass, val
   </div>
 )
 
-export const ProjectListKpis: React.FC<ProjectListKpisProps> = ({ kpiStats }) => {
+export const ProjectListKpis: React.FC<ProjectListKpisProps> = ({ kpiStats, showClosureCounts }) => {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 font-body">
       <KpiCard
@@ -49,11 +50,11 @@ export const ProjectListKpis: React.FC<ProjectListKpisProps> = ({ kpiStats }) =>
         icon="check_circle"
         iconBox="bg-[#EDF7ED] text-[#1B5E20]"
         valueClass="text-slate-900"
-        value={kpiStats.activeCount}
-        unit="dự án"
+        value={showClosureCounts ? kpiStats.activeCount : '—'}
+        unit={showClosureCounts ? 'dự án' : undefined}
       />
       <KpiCard
-        label="Sắp hết hạn (<30d)"
+        label="Sắp hết hạn bảo hành"
         icon="warning"
         iconBox="bg-[#FEE2E2] text-rose-600"
         valueClass="text-rose-600"
@@ -71,12 +72,12 @@ export const ProjectListKpis: React.FC<ProjectListKpisProps> = ({ kpiStats }) =>
         note={kpiStats.missingSubmission ? `${kpiStats.missingSubmission} dự án chưa đọc được hồ sơ` : undefined}
       />
       <KpiCard
-        label="Đã đóng hồ sơ"
+        label="Đã đóng vận hành"
         icon="inventory_2"
         iconBox="bg-slate-100 text-slate-700"
         valueClass="text-slate-800"
-        value={kpiStats.closedCount}
-        unit="dự án"
+        value={showClosureCounts ? kpiStats.closedCount : '—'}
+        unit={showClosureCounts ? 'dự án' : undefined}
       />
     </div>
   )

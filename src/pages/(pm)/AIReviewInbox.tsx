@@ -1,7 +1,8 @@
 // @refresh reset
 // Custom hooks in .ts are not signature-instrumented; remount this boundary after edits.
 import { createPortal } from 'react-dom'
-import React from 'react'
+import React, { useLayoutEffect, useRef } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { useToastStore } from '../../store/toastStore'
 import { RoleCode } from '../../types/enums'
@@ -10,19 +11,41 @@ import { Icon } from '../../components/ui/Icon'
 import { ReviewHeader } from './ai-review/ReviewHeader'
 import { ReviewFilterBar } from './ai-review/ReviewFilterBar'
 import { ReviewCasesTable } from './ai-review/ReviewCasesTable'
-import { ReviewDetailModal } from './ai-review/ReviewDetailModal'
+import { ReviewDetailPage } from './ai-review/ReviewDetailPage'
+import { CaseNavigationGuard } from './ai-review/CaseNavigationGuard'
 import { ReviewModals } from './ai-review/ReviewModals'
 import { useAIReviewState } from './ai-review/useAIReviewState'
 import { CaseReportMediaProvider } from './ai-review/useCaseReportMedia'
 
 export type { TriageCase } from './ai-review/types'
 
-export const AIReviewInbox: React.FC = () => {
+export const AIReviewInbox: React.FC = () => (
+  <CaseNavigationGuard><InboxContent /></CaseNavigationGuard>
+)
+
+function InboxContent() {
   const { user } = useAuthStore()
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
 
   const state = useAIReviewState()
+  const { state: navigation } = useLocation()
+  const caseId = state.intake.caseId
+  const listScroll = useRef(navigation?.caseInboxScroll ?? 0)
+  const previousCase = useRef(caseId)
+  const openedCase = useRef<HTMLElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (caseId) {
+      if (!previousCase.current) listScroll.current = navigation?.caseInboxScroll ?? 0
+      openedCase.current?.focus({ preventScroll: true })
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    } else if (previousCase.current) {
+      list.current?.focus({ preventScroll: true })
+      window.scrollTo({ top: listScroll.current, behavior: 'instant' })
+    }
+    previousCase.current = caseId
+  }, [caseId, navigation?.caseInboxScroll])
   const activeProjects = state.projects
   const {
     cases, viewSourceMode, handleSetViewSourceMode, expandedMasterIds, handleToggleExpandMaster,
@@ -33,7 +56,7 @@ export const AIReviewInbox: React.FC = () => {
     noDefectReason, setNoDefectReason, isPublishModalOpen, setIsPublishModalOpen, publishPublicNote,
     setPublishPublicNote, isRequestSurveyModalOpen, setIsRequestSurveyModalOpen, surveyMode, setSurveyMode,
     surveyReason, setSurveyReason, surveyAssignedCrew, setSurveyAssignedCrew, surveySlaHours, setSurveySlaHours,
-    setSelectedCaseId, isDetailModalOpen, setIsDetailModalOpen, selectedCase, activeTab, setActiveTab,
+    setSelectedCaseId, selectedCase, activeTab, setActiveTab,
     sourceFilter, setSourceFilter, lineTypeFilter, setLineTypeFilter, projectFilter, setProjectFilter, priorityFilter, setPriorityFilter,
     searchQuery, setSearchQuery, toastMessage, setToastMessage, showToast,
     isMergeModalOpen, setIsMergeModalOpen,
@@ -63,7 +86,7 @@ export const AIReviewInbox: React.FC = () => {
         </div>, document.body
       )}
 
-      {/* 1. Header & Quick Actions */}
+      <div hidden={!!caseId} ref={list} tabIndex={-1} className={caseId ? undefined : 'space-y-5'}>
       <ReviewHeader
         basePath={basePath}
         isSupervisor={isSupervisor}
@@ -132,17 +155,18 @@ export const AIReviewInbox: React.FC = () => {
           </div>}
         </section>
       </div>
+      </div>
 
-      {/* 4. MODAL HỒ SƠ THẨM ĐỊNH */}
-      <ReviewDetailModal
+      {caseId && <ReviewDetailPage
+        key={caseId}
+        pageRef={openedCase}
         onDefectRecorded={message => useToastStore.getState().show('success', message, 'amber')}
-        isOpen={isDetailModalOpen}
         evidenceRequest={state.evidenceRequest}
         loading={state.intake.detailLoading}
         error={state.intake.detailError}
         onRetry={state.intake.retryDetail}
         onCaseChanged={state.intake.retryDetail}
-        onClose={() => setIsDetailModalOpen(false)}
+        onClose={() => setSelectedCaseId('')}
         selectedCase={selectedCase}
         isSupervisor={isSupervisor}
         setSelectedCaseId={setSelectedCaseId}
@@ -172,7 +196,7 @@ export const AIReviewInbox: React.FC = () => {
           setIsMergeModalOpen(true)
         }}
         onToggleClusterItem={handleToggleClusterItem}
-      />
+      />}
 
       {/* 5. MODALS HUB */}
       <ReviewModals

@@ -119,3 +119,39 @@ test('a correction with the current decision ID and version keeps its preconditi
   assert.equal(postedBody.previousDecisionVersion, receipt.version)
   assert.deepEqual(calls, [getHead, ['POST', base], getHead])
 })
+
+test('a confirmed rejection updates only its source without rereading the frame or a defect', async () => {
+  reset()
+  const item = { id: 'source', projectId: 'project', status: 'PENDING', frameFileId: 'frame', timestampMs: 126001 }
+  const decision = { ...receipt, decision: 'REJECT', defectId: null }
+  const updates = []
+  await surveyService.applyDetectionDecision(item, decision, update => updates.push(update))
+  assert.equal(updates.length, 1)
+  assert.equal(updates[0].status, 'REJECTED')
+  assert.equal(updates[0].frameFileId, item.frameFileId)
+  assert.equal(updates[0].timestampMs, item.timestampMs)
+  assert.deepEqual(calls, [])
+  await assert.rejects(surveyService.applyDetectionDecision(item, { ...decision, sourceId: 'other' }, () => {
+    assert.fail('unrelated decision must not change this detection')
+  }), /không khớp/)
+})
+
+test('a linked defect read failure preserves the confirmed acceptance', async () => {
+  const item = { id: 'source', projectId: 'project', status: 'PENDING', frameFileId: 'frame' }
+  const decision = { ...receipt, decision: 'KEEP_NEW' }
+  const read = surveyService.getDefectById
+  const updates = []
+  surveyService.getDefectById = async (projectId, defectId) => {
+    assert.deepEqual([projectId, defectId], ['project', 'target'])
+    assert.equal(updates[0].status, 'APPROVED')
+    throw new Error('detail unavailable')
+  }
+  try {
+    await assert.rejects(surveyService.applyDetectionDecision(item, decision, update => updates.push(update)), /detail unavailable/)
+    assert.equal(updates.length, 1)
+    assert.equal(updates[0].decisionKind, 'KEEP_NEW')
+    assert.equal(updates[0].frameFileId, item.frameFileId)
+  } finally {
+    surveyService.getDefectById = read
+  }
+})

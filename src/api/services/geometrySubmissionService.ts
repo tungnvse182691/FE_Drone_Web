@@ -29,14 +29,14 @@ export function verifySubmission(value: GeometrySubmission, projectId: string) {
 const READ_TTL_MS = 4000;
 const readCache = new Map<string, { at: number; p: Promise<GeometrySubmission | null> }>();
 export const geometrySubmissionService = {
-  async read(projectId: string, opts?: { fresh?: boolean }): Promise<GeometrySubmission | null> {
+  async read(projectId: string, opts?: { fresh?: boolean; signal?: AbortSignal }): Promise<GeometrySubmission | null> {
     const st = useAuthStore.getState();
     const ck = `${st.user?.id}:${st.authEpoch}:${projectId}`;
     const hit = readCache.get(ck);
-    if (!opts?.fresh && hit && Date.now() - hit.at < READ_TTL_MS) return hit.p;
+    if (!opts?.signal && !opts?.fresh && hit && Date.now() - hit.at < READ_TTL_MS) return hit.p;
     const p = (async () => {
       try {
-        return verifySubmission((await apiClient.get(`/projects/${projectId}/road-geometry-submission`)).data, projectId);
+        return verifySubmission((await apiClient.get(`/projects/${projectId}/road-geometry-submission`, { signal: opts?.signal })).data, projectId);
       }
       catch (e: any) {
         if (e?.response?.status === 404 && e.response.data?.code === 'road_geometry_submission_not_found')
@@ -44,7 +44,7 @@ export const geometrySubmissionService = {
         throw e;
       }
     })();
-    readCache.set(ck, { at: Date.now(), p });
+    if (!opts?.signal) readCache.set(ck, { at: Date.now(), p });
     p.catch(() => { if (readCache.get(ck)?.p === p) readCache.delete(ck); });
     return p;
   },

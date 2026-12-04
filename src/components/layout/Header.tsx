@@ -4,13 +4,11 @@ import { RoleCode } from '../../types/enums'
 import { useNavigate } from 'react-router-dom'
 import { Tooltip } from '../ui/Tooltip'
 import { UserProfileModal } from '../common/UserProfileModal'
-import { useNotificationInbox } from '../../hooks/useNotificationInbox'
+import { NotificationBell } from './NotificationBell'
 
 export const Header: React.FC<{ headerRef: React.Ref<HTMLElement> }> = ({ headerRef }) => {
-  const { user, logout, updateUser } = useAuthStore()
+  const { user, logout, updateUser, authEpoch } = useAuthStore()
   const navigate = useNavigate()
-  const { items } = useNotificationInbox()
-  const hasUnread = items.some(item => !item.read)
   const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false)
   const [avatarError, setAvatarError] = useState<boolean>(false)
 
@@ -34,7 +32,7 @@ export const Header: React.FC<{ headerRef: React.Ref<HTMLElement> }> = ({ header
 
   return (
     <>
-      <header ref={headerRef} className="rg-layout-header bg-white border-b border-brand-border px-6 flex items-center justify-between sticky top-0 z-20 shrink-0 shadow-xs">
+      <header ref={headerRef} className="rg-layout-header bg-white border-b border-brand-border px-6 flex items-center justify-between sticky top-0 z-30 shrink-0 shadow-xs">
         <div className="flex items-center gap-3.5">
           {/* Logo Xe Bồn Cơ Giới Hoàng Hải */}
           <img
@@ -53,22 +51,8 @@ export const Header: React.FC<{ headerRef: React.Ref<HTMLElement> }> = ({ header
         </div>
 
         <div className="flex items-center gap-4">
-          {/* Thông báo */}
-          <Tooltip content="Thông báo điều hành & Bàn giao hồ sơ">
-            <button
-              onClick={() =>
-                navigate(
-                  user?.role === RoleCode.SUPERVISOR
-                    ? '/sup/notifications'
-                    : '/pm/notifications'
-                )
-              }
-              className="relative p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[20px]">notifications</span>
-              {hasUnread && <span aria-label="Có thông báo chưa đọc trong danh sách đã tải" className="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-gold rounded-full ring-2 ring-white" />}
-            </button>
-          </Tooltip>
+          <NotificationBell key={JSON.stringify([authEpoch, user?.id, user?.role])}
+            inboxPath={user?.role === RoleCode.SUPERVISOR ? '/sup/notifications' : '/pm/notifications'} />
 
           {/* Thông tin người dùng - Bấm vào avatar hoặc tên để mở Profile */}
           <div className="flex items-center gap-3 pl-3 border-l border-slate-200">

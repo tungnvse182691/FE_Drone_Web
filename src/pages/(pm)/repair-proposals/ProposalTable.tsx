@@ -7,6 +7,10 @@ import { ProposalTableRow } from './ProposalTableRow'
 
 export interface ProposalTableProps {
   onReadPackage?:(pkg:ProposalWorkPackage)=>void
+  loading: boolean
+  hasList: boolean
+  readError: string
+  onRetry: () => void
   searchTerm: string
   onSearchChange: (val: string) => void
   activeFilterTab: 'ALL' | 'SUBMITTED' | 'DECIDED' | 'DISPATCHED' | 'DRAFT'
@@ -47,6 +51,10 @@ export interface ProposalTableProps {
 export const ProposalTable: React.FC<ProposalTableProps> = ({
   searchTerm,
   onReadPackage,
+  loading,
+  hasList,
+  readError,
+  onRetry,
   onSearchChange,
   activeFilterTab,
   onTabChange,
@@ -115,14 +123,14 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
   }
 
   return (
-    <div className="bg-white rounded-[20px] p-5 shadow-2xs border border-[#E2E5E9] space-y-4 font-body">
+    <div className="bg-white rounded-[20px] p-3 sm:p-4 shadow-2xs border border-[#E2E5E9] space-y-4 font-body">
       {/* Search & Filter Component */}
       <ProposalFilterBar
         searchTerm={searchTerm}
         onSearchChange={onSearchChange}
         activeFilterTab={activeFilterTab}
         onTabChange={onTabChange}
-        stats={stats}
+        stats={hasList ? stats : undefined}
         onSetPage={onSetPage}
         advRoute={advRoute}
         onRouteFilterChange={onRouteFilterChange}
@@ -134,18 +142,26 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
         projects={projects}
       />
 
-      {/* Responsive Table với Sticky Cột Đầu & Cột Cuối — Fit 1440px không tràn ngang */}
+      {readError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <p>{readError}</p>
+          <button type="button" className="rg-btn" onClick={onRetry}>Thử lại</button>
+        </div>
+      )}
+      {loading ? (
+        <p role="status" className="rounded-xl border border-brand-border px-4 py-5 text-sm text-slate-600">Đang tải gói sửa chữa…</p>
+      ) : hasList && <>
       <div className="overflow-x-auto w-full rounded-xl border border-[#EDEFF2] bg-white">
-        <table className="w-full text-left border-collapse text-xs">
+        <table className="w-full min-w-[720px] text-left border-collapse text-xs">
           <thead>
             <tr className="bg-[#F8F9FA] border-b border-[#EDEFF2] text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
-              <th className="py-3 px-3 min-w-[180px]">Tên gói công việc &amp; Phạm vi lý trình</th>
-              <th className="py-3 px-3 whitespace-nowrap w-[100px] min-w-[100px]">Hạng mục lỗi</th>
-              <th className="py-3 px-3 whitespace-nowrap w-[105px] min-w-[105px]">Thời gian thi công</th>
-              <th className="py-3 px-3 whitespace-nowrap w-[125px] min-w-[125px]">Người lập / Ngày trình</th>
-              <th className="py-3 px-3 whitespace-nowrap w-[105px] min-w-[105px]">Trạng thái</th>
-              <th className="py-3 px-3 whitespace-nowrap w-[130px] min-w-[130px]" title="Số hạng mục đã có quyết định phê duyệt; không phải tiến độ thi công">Quyết định phê duyệt</th>
-              <th className="py-3 px-3 text-right whitespace-nowrap sticky right-0 bg-[#F8F9FA] z-20 w-[215px] min-w-[215px] shadow-[-4px_0_12px_rgba(0,0,0,0.06)]">
+              <th className="py-3 px-3 min-w-[180px]">Gói sửa chữa</th>
+              <th className="py-3 px-3 ">Khiếm khuyết</th>
+              <th className="py-3 px-3 ">Lượt thi công</th>
+              <th className="py-3 px-3 ">Người lập / Ngày trình</th>
+              <th className="py-3 px-3 ">Trạng thái</th>
+              <th className="py-3 px-3 " title="Số hạng mục đã có quyết định phê duyệt; không phải tiến độ thi công">Phê duyệt</th>
+              <th className="py-3 px-3 text-right w-[12%]">
                 Thao tác
               </th>
             </tr>
@@ -154,7 +170,7 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
             {paginatedPackages.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-8 text-center text-slate-400">
-                  Không tìm thấy gói đề xuất kỹ thuật nào phù hợp với bộ lọc.
+                  {packages.length ? 'Không có gói sửa chữa phù hợp với bộ lọc.' : 'Chưa có gói sửa chữa trong phạm vi này.'}
                 </td>
               </tr>
             ) : (
@@ -180,7 +196,7 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
       </div>
 
       {/* Table Pagination / Footer */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-xs text-slate-500">
+      {filteredPackages.length > 0 && <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-xs text-slate-500">
         <span>
           Hiển thị{' '}
           <strong className="text-slate-800">
@@ -226,10 +242,11 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
             <Icon name="chevron_right" size={16} />
           </button>
         </div>
-      </div>
+      </div>}
+      </>}
 
       {/* Floating Menu Tùy Chọn */}
-      {activeMenu && (
+      {activeMenu && packages.some(pkg => pkg.id === activeMenu.pkg.id) && (
         <>
           <div
             className="fixed inset-0 z-40"

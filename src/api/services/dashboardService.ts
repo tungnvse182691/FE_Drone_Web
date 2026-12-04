@@ -4,6 +4,7 @@ import { surveyService } from './surveyService'
 import { repairService } from './repairService'
 import { triageService } from './triageService'
 import { hasCitizenIntake } from '../../utils/citizenIntake'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { useAuthStore } from '../../store/authStore'
 import { projectService, type HubProject } from './projectService'
 
@@ -69,10 +70,8 @@ interface ClockViewDto {
 interface ClockPageDto { items?: ClockViewDto[] | null; continuation?: unknown }
 
 const errorText = (e: unknown): string => {
-  const anyErr = e as { response?: { status?: number; data?: { detail?: string; title?: string } }; message?: string }
-  const status = anyErr?.response?.status
-  const detail = anyErr?.response?.data?.detail || anyErr?.response?.data?.title || anyErr?.message || 'Lỗi không xác định'
-  return status ? `HTTP ${status}: ${detail}` : detail
+  console.error('Lỗi khi tải tổng quan dự án', e)
+  return 'Vui lòng thử lại.'
 }
 
 const humanizeKind = (kind: string): string => kind.replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -109,7 +108,8 @@ export const dashboardService = {
     const readSurveySection = <T>(read: () => Promise<T>): Promise<T> =>
       projectsError ? Promise.reject(new Error(projectsError)) : read()
     const [surveysR, detectionsR, casesR, packagesR, clocksR] = await Promise.allSettled([
-      readSurveySection(() => surveyService.getSurveys(undefined, sourceProjects)),
+      readSurveySection(() => mapConcurrent(projectIds, 3, async projectId =>
+        (await surveyService.readSurveyPage(`/projects/${projectId}/survey-plans`)).length)),
       readSurveySection(() => surveyService.getAllProjectAiDetections(undefined, sourceProjects)),
       triageService.getCases(),
       (async () => {
@@ -132,12 +132,12 @@ export const dashboardService = {
     ])
 
     if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
-    const surveysCount = surveysR.status === 'fulfilled' ? surveysR.value.length : 0
-    if (surveysR.status === 'rejected') errors.surveys = errorText(surveysR.reason)
+    const surveysCount = surveysR.status === 'fulfilled' ? surveysR.value.reduce((total, count) => total + count, 0) : 0
+    if (surveysR.status === 'rejected') errors.surveys = projectsError ?? errorText(surveysR.reason)
 
     const pendingAIDefectsCount = detectionsR.status === 'fulfilled'
       ? detectionsR.value.filter((d) => d.status === 'PENDING').length : 0
-    if (detectionsR.status === 'rejected') errors.defects = errorText(detectionsR.reason)
+    if (detectionsR.status === 'rejected') errors.defects = projectsError ?? errorText(detectionsR.reason)
 
     const citizenCases = casesR.status === 'fulfilled' ? casesR.value.filter(hasCitizenIntake) : []
     if (casesR.status === 'rejected') errors.citizenCases = errorText(casesR.reason)
@@ -153,7 +153,7 @@ export const dashboardService = {
             item_count: p.total_items,
           }))
         : []
-    if (packagesR.status === 'rejected') errors.repairBatches = errorText(packagesR.reason)
+    if (packagesR.status === 'rejected') errors.repairBatches = projectsError ?? errorText(packagesR.reason)
 
     let clocks: H6ClockItem[] = []
     let clocksTruncated = false
@@ -173,7 +173,7 @@ export const dashboardService = {
         version: c.version || '',
       }))
     } else {
-      errors.clocks = errorText(clocksR.reason)
+      errors.clocks = projectsError ?? errorText(clocksR.reason)
     }
 
     return {

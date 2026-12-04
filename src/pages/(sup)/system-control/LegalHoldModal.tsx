@@ -1,23 +1,27 @@
 import React, { useState, useEffect } from 'react'
 import { Icon } from '../../../components/ui/Icon'
-import { LegalHoldProject } from '../../../types/domain'
+import type { LegalHoldProject, ProjectLegalHold } from '../../../types/domain'
+import { retentionService } from '../../../api/services/retentionService'
 import { useToastStore } from '../../../store/toastStore'
 
 export interface LegalHoldModalProps {
   isOpen: boolean
   project: LegalHoldProject | null
+  createHold: boolean
   onClose: () => void
-  onConfirm: (payload: {
+  onConfirm: (payload?: {
     enabled: boolean
     reason?: string
     authority?: string
     reference?: string
-  }) => Promise<void>
+    hold?: ProjectLegalHold
+  }) => Promise<boolean>
 }
 
 export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
   isOpen,
   project,
+  createHold,
   onClose,
   onConfirm
 }) => {
@@ -28,57 +32,70 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
   const [releaseReason, setReleaseReason] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const isEnabling = project ? !project.is_legal_hold : true
+  const [holdId, setHoldId] = useState('')
+  const [error, setError] = useState('')
+  const projectId = project?.project_id
 
   useEffect(() => {
-    if (project && project.is_legal_hold) {
-      // Nếu đang bật, điền sẵn thông tin hiện tại để xem trước khi gỡ
-      setReason(project.hold_reason || '')
-      setAuthority(project.hold_authority || '')
-      setReference(project.hold_reference || '')
-    } else {
-      setReason('')
-      setAuthority('')
-      setReference('')
-    }
+    setReason('')
+    setAuthority('')
+    setReference('')
     setReleaseReason('')
-  }, [project, isOpen])
+    setHoldId('')
+    setError('')
+  }, [projectId, isOpen])
 
   if (!isOpen || !project) return null
 
+  let pending
+  try {
+    pending = retentionService.pendingLegalHold(project.project_id)
+  } catch {
+    return <div className="fixed inset-0 z-50 grid place-items-center bg-[#151C27]/60 p-4">
+      <div role="alert" className="space-y-3 rounded-xl bg-white p-5 text-sm">
+        <p>Không đọc được yêu cầu phong tỏa đang chờ.</p>
+        <button type="button" onClick={onClose} className="font-semibold text-brand-navy">Đóng</button>
+      </div>
+    </div>
+  }
+  const holds = project.active_holds ?? []
+  const hold = holds.find(row => row.id === holdId) ?? (holds.length === 1 ? holds[0] : undefined)
+  const isEnabling = createHold
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-
-    if (isEnabling) {
-      if (!reason.trim() || !authority.trim() || !reference.trim()) {
-        toast.warning('Vui lòng nhập đầy đủ lý do, cơ quan yêu cầu và số hiệu công văn căn cứ.')
+    if (isSubmitting) return
+    if (!pending && !isEnabling && !hold) {
+      toast.warning('Vui lòng chọn lệnh cần giải tỏa.')
+      return
+    }
+    if (!pending && isEnabling) {
+      if (!reason.trim()) {
+        toast.warning('Vui lòng nhập lý do phong tỏa.')
         return
       }
-
-      try {
-        setIsSubmitting(true)
-        await onConfirm({
-          enabled: true,
-          reason: reason.trim(),
-          authority: authority.trim(),
-          reference: reference.trim()
-        })
-        onClose()
-      } finally {
-        setIsSubmitting(false)
-      }
-    } else {
-      if (!releaseReason.trim()) {
-        toast.warning('Vui lòng nhập lý do gỡ phong tỏa (BE bắt buộc).')
+      const fullReason = [reason.trim(), authority.trim() && `Cơ quan: ${authority.trim()}`,
+        reference.trim() && `Văn bản: ${reference.trim()}`].filter(Boolean).join(' | ')
+      if (fullReason.length > 2000) {
+        toast.warning('Tổng nội dung phong tỏa tối đa 2000 ký tự.')
         return
       }
-      try {
-        setIsSubmitting(true)
-        await onConfirm({ enabled: false, reason: releaseReason.trim() })
-        onClose()
-      } finally {
-        setIsSubmitting(false)
-      }
+    }
+    if (!pending && !isEnabling && !releaseReason.trim()) {
+      toast.warning('Vui lòng nhập lý do gỡ phong tỏa.')
+      return
+    }
+    try {
+      setIsSubmitting(true)
+      setError('')
+      const confirmed = await onConfirm(pending ? undefined : isEnabling
+        ? { enabled: true, reason, authority, reference }
+        : { enabled: false, reason: releaseReason, hold })
+      if (confirmed) onClose()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -102,13 +119,10 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 font-headline">
-                {isEnabling
+                {pending ? 'Đối chiếu yêu cầu phong tỏa' : isEnabling
                   ? 'Thiết lập Phong tỏa Pháp lý'
                   : 'Gỡ bỏ Phong tỏa Pháp lý'}
               </h3>
-              <p className="text-[11px] text-slate-500">
-                Quy trình QT14, BR-45
-              </p>
             </div>
           </div>
           <button
@@ -139,20 +153,26 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
                   : 'bg-slate-200 text-slate-700'
               }`}
             >
-              {project.is_legal_hold ? 'ĐANG PHONG TỎA' : project.hold_status_known ? 'ĐÃ GỠ PHONG TỎA' : 'CHƯA XÁC ĐỊNH'}
+              {project.is_legal_hold ? 'ĐANG PHONG TỎA' : 'CHƯA XÁC ĐỊNH'}
             </span>
           </div>
         </div>
 
         {/* FORM / BODY */}
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          {isEnabling ? (
+          {pending ? (
+            <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+              {pending.hasReceipt
+                ? 'Máy chủ đã nhận yêu cầu. Đọc lại để xác nhận kết quả.'
+                : 'Kết quả yêu cầu trước chưa rõ. Xác nhận để gửi lại đúng yêu cầu đã lưu.'}
+            </p>
+          ) : isEnabling ? (
             <>
               {/* CẢNH BÁO PHÁP LÝ */}
               <div className="p-3 bg-rose-50 rounded-lg border border-rose-200 text-[11px] text-rose-900 flex items-start gap-2.5 leading-relaxed">
                 <Icon name="warning" size={17} className="text-rose-600 shrink-0 mt-0.5" />
                 <div>
-                  <strong>Cơ chế bảo vệ dữ liệu (QT14 &amp; BR-45):</strong> Khi kích hoạt, hệ thống sẽ khóa cứng toàn bộ dữ liệu công trình. Mọi yêu cầu giải phóng/xóa dữ liệu sẽ bị <strong>từ chối tự động</strong> kể cả khi đã hết hạn bảo hành trên 5 năm.
+                  Hồ sơ thuộc phạm vi phong tỏa được bảo vệ khỏi việc giải phóng dữ liệu khi lệnh còn hiệu lực.
                 </div>
               </div>
 
@@ -160,11 +180,11 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-800 flex items-center justify-between">
                   <span>Lý do phong tỏa hồ sơ công trình: <span className="text-rose-500">*</span></span>
-                  <span className="text-[10px] text-slate-400 font-normal">Quy chuẩn thanh tra</span>
                 </label>
                 <textarea
                   required
                   rows={2}
+                  maxLength={2000}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Nhập chi tiết lý do (ví dụ: Thanh tra đột xuất hồ sơ hoàn công và kiểm tra chất lượng khe co giãn BTXM...)"
@@ -177,11 +197,10 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-800">
-                    Cơ quan có thẩm quyền: <span className="text-rose-500">*</span>
+                    Cơ quan có thẩm quyền
                   </label>
                   <input
                     type="text"
-                    required
                     value={authority}
                     onChange={(e) => setAuthority(e.target.value)}
                     placeholder="VD: Ban QLDA Thăng Long, Cục Đường Bộ..."
@@ -192,11 +211,10 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-800">
-                    Số hiệu công văn / Quyết định: <span className="text-rose-500">*</span>
+                    Số hiệu công văn / Quyết định
                   </label>
                   <input
                     type="text"
-                    required
                     value={reference}
                     onChange={(e) => setReference(e.target.value)}
                     placeholder="VD: Công văn số 8492/BGTVT-TTr..."
@@ -212,25 +230,21 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
               <div className="p-3 bg-amber-50 rounded-lg border border-amber-200 text-[11px] text-amber-950 flex items-start gap-2.5 leading-relaxed">
                 <Icon name="info" size={17} className="text-amber-600 shrink-0 mt-0.5" />
                 <div>
-                  <strong>Xác nhận gỡ bỏ phong tỏa:</strong> Bạn có chắc chắn muốn hủy cờ phong tỏa pháp lý cho dự án này không? Sau khi gỡ bỏ, hồ sơ hết hạn bảo hành trên 5 năm sẽ có thể được đề xuất giải phóng dữ liệu theo quy định lưu trữ.
+                  Thao tác này chỉ giải tỏa lệnh được chọn. Các lệnh khác vẫn giữ hiệu lực.
                 </div>
               </div>
 
-              {/* XEM LẠI LÝ DO ĐANG PHONG TỎA */}
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-1.5 text-slate-700">
-                <div className="font-semibold text-slate-900 flex items-center gap-1.5">
-                  <Icon name="lock" size={14} className="text-rose-600" />
-                  <span>Lý do phong tỏa hiện tại:</span>
-                </div>
-                <p className="text-[11px] text-slate-600 italic">
-                  "{project.hold_reason || 'Không có lý do chi tiết'}"
-                </p>
-                <div className="text-[10px] text-slate-500 font-mono pt-1 border-t border-slate-200">
-                  Cơ quan: {project.hold_authority || 'N/A'} • VB: {project.hold_reference || 'N/A'}
-                </div>
-              </div>
+              {holds.length > 1 && <label className="block space-y-1 text-xs font-semibold text-slate-800">
+                <span>Lệnh cần giải tỏa</span>
+                <select className="rg-field w-full truncate" value={holdId} onChange={e => setHoldId(e.target.value)} disabled={isSubmitting}>
+                  <option value="">Chọn lệnh phong tỏa</option>
+                  {holds.map(row => <option key={row.id} value={row.id}>
+                    {new Date(row.createdAt).toLocaleString('vi-VN')} · {row.reason}
+                  </option>)}
+                </select>
+              </label>}
+              {hold && <p className="break-words rounded-lg bg-slate-50 p-3 text-xs text-slate-700">{hold.reason}</p>}
 
-              {/* LÝ DO GỠ PHONG TỎA — BE: POST /retention/holds/{id}/release {reason} */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-800" htmlFor="legal-hold-release-reason">
                   Lý do gỡ phong tỏa: <span className="text-rose-500">*</span>
@@ -251,6 +265,8 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
             </>
           )}
 
+          {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
+
           {/* FOOTER ACTION */}
           <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
             <button
@@ -264,7 +280,7 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || (!pending && !isEnabling && !hold)}
               className={`px-4 py-2 text-xs font-semibold text-white rounded-lg transition flex items-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-50 ${
                 isEnabling
                   ? 'bg-rose-600 hover:bg-rose-700'
@@ -276,7 +292,7 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
                   <Icon name="sync" size={15} className="animate-spin text-white" />
                   <span>Đang xử lý...</span>
                 </>
-              ) : isEnabling ? (
+              ) : pending ? 'Đối chiếu yêu cầu' : isEnabling ? (
                 <>
                   <Icon name="gavel" size={15} />
                   <span>Kích hoạt Phong tỏa</span>

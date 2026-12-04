@@ -34,7 +34,7 @@ export const fieldTaskReadService={
   const {data:file}=await apiClient.get(root,{signal});active(s,signal)
   if(file?.fileId!==fileId||file.state!=='VERIFIED'||!file.checksum||checksum&&file.checksum!==checksum)throw new Error('Ảnh FIELD chưa VERIFIED hoặc checksum/reference đã thay đổi.')
   let r
-  try{r=await apiClient.get<Blob>(`${root}/content`,{signal,responseType:'blob'})}catch(e:any){if(e.response?.data?.type?.includes('json')){try{e.response.data=JSON.parse(await e.response.data.text())}catch{/* Preserve original binary ProblemDetails on decode failure. */}}throw e}
+  try{r=await apiClient.get<Blob>(`${root}/content`,{signal,responseType:'blob',timeout:30_000})}catch(e:any){if(e.response?.data?.type?.includes('json')){try{e.response.data=JSON.parse(await e.response.data.text())}catch{/* Preserve original binary ProblemDetails on decode failure. */}}throw e}
   active(s,signal)
   const type=r.data.type.split(';')[0],expected=String(file.mediaType||'').split(';')[0]
   if(!['image/jpeg','image/png','image/webp'].includes(type)||type!==expected||r.data.size!==file.sizeBytes)throw new Error('Nội dung FIELD không phải ảnh hợp lệ hoặc sai kích thước/mediaType.')

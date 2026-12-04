@@ -4,7 +4,7 @@ import { Icon } from '../../../components/ui/Icon'
 
 export interface ProposalHeaderProps {
   basePath: string
-  totalPackagesCount: number
+  totalPackagesCount?: number
   isPM: boolean
   onOpenCreateModal: () => void
   projectName?: string
@@ -24,12 +24,12 @@ export const ProposalHeader: React.FC<ProposalHeaderProps> = ({
   return (
     <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 font-body">
       <div className="space-y-1">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 font-medium">
           <button onClick={() => navigate(`${basePath}/projects`)} className="hover:text-brand-gold cursor-pointer transition-colors">
             Dự án
           </button>
           <Icon name="chevron_right" size={14} className="text-slate-400" />
-          <span className="hover:text-brand-gold cursor-pointer transition-colors">{projectName || 'Tất cả dự án'}</span>
+          <span title={projectCode}>{projectName || 'Tất cả dự án'}</span>
           <Icon name="chevron_right" size={14} className="text-slate-400" />
           <span className="hover:text-brand-gold cursor-pointer transition-colors">Sửa chữa</span>
           <Icon name="chevron_right" size={14} className="text-slate-400" />
@@ -40,9 +40,7 @@ export const ProposalHeader: React.FC<ProposalHeaderProps> = ({
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight font-headline">
             Danh mục gói đề xuất sửa chữa kỹ thuật
           </h1>
-          <span className="px-3.5 py-1.5 rounded-full bg-white border border-[#E2E5E9] text-slate-800 font-mono text-xs font-bold shadow-2xs">
-            {projectCode ? `${projectCode} • ` : ''}{totalPackagesCount} Gói công việc
-          </span>
+          {totalPackagesCount !== undefined && <span className="text-xs font-medium text-slate-600">{totalPackagesCount} gói sửa chữa</span>}
         </div>
       </div>
 

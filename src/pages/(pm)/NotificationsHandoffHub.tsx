@@ -9,7 +9,7 @@ import { notificationService, notificationError, type NotificationDto } from '..
 import { NotificationsFeed } from './notifications/NotificationsFeed'
 import { DutyPanel } from './notifications/DutyPanel'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNotificationInbox } from '../../hooks/useNotificationInbox'
+import { applyNotificationRead, useNotificationInbox } from '../../hooks/useNotificationInbox'
 import { fieldTaskReadService } from '../../api/services/fieldTaskReadService'
 import { repairWorkflowService } from '../../api/services/repairWorkflowService'
 import { PanelButton } from '../../components/ui/PanelKit'
@@ -46,9 +46,9 @@ const NotificationInbox: React.FC = () => {
     return mounted.current && latest.current === sessionScope &&
       state.authEpoch === epoch && state.user?.id === user?.id && state.user?.role === user?.role
   }
-  const { queryKey, query, items, repeatedCursor } = useNotificationInbox()
+  const { queryKey, head, page, history, items, repeatedCursor, hasNextPage, loadMore, refresh } = useNotificationInbox()
   const client = useQueryClient()
-  const loading = query.isPending
+  const loading = head.isPending
   const [apiError, setApiError] = useState('')
   const [busy, setBusy] = useState(false)
   const [details, setDetails] = useState<Record<string, Pick<NotificationItem, 'scope' | 'projectName' | 'code' | 'actionUrl' | 'actionLabel' | 'safetyMeasure' | 'sourceNotes'>>>({})
@@ -90,22 +90,24 @@ const NotificationInbox: React.FC = () => {
     return () => { mounted.current = false; pendingDetail.current?.abort() }
   }, [])
   const notifications = items.map(item => mapNotification(item, details[item.id]))
-  const refresh = () => client.invalidateQueries({ queryKey, exact: true })
   const handleMarkAsRead = async (id: string) => {
     const target = notifications.find(item => item.id === id)
     if (!target || busy) return
     setBusy(true); setApiError('')
-    try { await notificationService.markRead(id, target.version || '') }
-    catch (error) { if (currentSession()) setApiError(notificationError(error)) }
-    finally {
-      if (currentSession()) { await refresh(); if (currentSession()) setBusy(false) }
-    }
+    try {
+      const verified = await notificationService.markRead(id, target.version || '')
+      if (!currentSession()) return
+      await client.cancelQueries({ queryKey })
+      if (currentSession()) applyNotificationRead(client, queryKey, verified)
+    } catch (error) {
+      if (currentSession()) { setApiError(notificationError(error)); await refresh() }
+    } finally { if (currentSession()) setBusy(false) }
   }
   const handleMarkAllAsRead = async () => {
     if (busy) return
     setBusy(true); setApiError('')
     try {
-      const updated = await notificationService.markAllRead(query.data?.pages[0]?.serverTime)
+      const updated = await notificationService.markAllRead(page?.serverTime)
       if (currentSession()) show('success', 'Đã đánh dấu ' + updated + ' thông báo đã đọc.', 'amber')
     } catch (error) { if (currentSession()) setApiError(notificationError(error)) }
     finally { if (currentSession()) { await refresh(); if (currentSession()) setBusy(false) } }
@@ -233,11 +235,11 @@ const NotificationInbox: React.FC = () => {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[#241D19]">Trung tâm thông báo</h1>
-          {query.isSuccess && <p className="text-xs text-slate-500 mt-1">{unreadCount} chưa đọc / {notifications.length} thông báo đã tải</p>}
+          {head.isSuccess && <p className="text-xs text-slate-500 mt-1">{unreadCount} chưa đọc / {notifications.length} thông báo đã tải</p>}
         </div>
         <div className="flex flex-wrap gap-2">
-          <PanelButton disabled={query.isFetching || busy} onClick={() => { setApiError(''); void refresh() }}>Tải lại</PanelButton>
-          <PanelButton variant="primary" disabled={busy || (!notificationService.hasPendingBatch() && (!query.isSuccess || (unreadCount === 0 && !query.hasNextPage)))} onClick={() => { void handleMarkAllAsRead() }}>{notificationService.hasPendingBatch() ? 'Đối soát đọc tất cả' : 'Đánh dấu tất cả đã đọc'}</PanelButton>
+          <PanelButton disabled={head.isFetching || history.isFetching || busy} onClick={() => { setApiError(''); void refresh() }}>Tải lại</PanelButton>
+          <PanelButton variant="primary" disabled={busy || (!notificationService.hasPendingBatch() && (!head.isSuccess || (unreadCount === 0 && !hasNextPage)))} onClick={() => { void handleMarkAllAsRead() }}>{notificationService.hasPendingBatch() ? 'Đối soát đọc tất cả' : 'Đánh dấu tất cả đã đọc'}</PanelButton>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -251,8 +253,8 @@ const NotificationInbox: React.FC = () => {
       </div>
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section aria-label="Thông báo đã nhận" className="min-w-0 space-y-3">
-          <NotificationsFeed basePath={basePath} expanded={expanded} loading={loading} error={apiError || (query.error ? notificationError(query.error) : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} detailLoading={detailLoading} detailError={detailError} busy={busy} filteredNotifications={filtered} onMarkAsRead={handleMarkAsRead} onNavigateAction={handleNavigateAction} />
-          {query.hasNextPage && !repeatedCursor && <PanelButton disabled={query.isFetching || busy} onClick={() => void query.fetchNextPage()}>Tải thêm thông báo</PanelButton>}
+          <NotificationsFeed basePath={basePath} expanded={expanded} loading={loading} error={apiError || (head.error || history.error ? 'Không tải được thông báo. Vui lòng thử lại.' : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} detailLoading={detailLoading} detailError={detailError} busy={busy} filteredNotifications={filtered} onMarkAsRead={handleMarkAsRead} onNavigateAction={handleNavigateAction} />
+          {hasNextPage && !repeatedCursor && <PanelButton disabled={history.isFetching || busy} onClick={() => void loadMore()}>Tải thêm thông báo</PanelButton>}
         </section>
         <aside aria-label="Tiếp nhận và phân công" className="min-w-0">
           <DutyPanel key={sessionScope} projects={projectCatalog} projectError={projectQuery.isError ? lookupNote(projectQuery.error, 'danh sách dự án') : ''} onRetryProjects={() => { void projectQuery.refetch() }} />

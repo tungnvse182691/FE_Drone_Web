@@ -82,52 +82,51 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
       </td>
 
       {/* Cột 3: Hạng mục lỗi */}
-      <td className="py-3 px-3 whitespace-nowrap w-[100px] min-w-[100px]">
+      <td className="py-3 px-3 align-top">
         <div className="flex flex-col">
           <span className="font-semibold text-slate-800 text-xs">{pkg.defect_count} điểm lỗi</span>
-          <span className="text-[11px] text-slate-500">{pkg.defect_summary}</span>
         </div>
       </td>
 
-      <td className="py-3 px-3 w-[175px] min-w-[175px]">
+      <td className="py-3 px-3 align-top">
         <PackageExecutionTimes projectId={pkg.route_id} packageId={pkg.id} />
       </td>
 
       {/* Cột 6: Người lập / Ngày trình */}
-      <td className="py-3 px-3 whitespace-nowrap w-[125px] min-w-[125px]">
+      <td className="py-3 px-3 align-top">
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-[10px] shrink-0">
             {pkg.created_by_initials}
           </div>
           <div className="flex flex-col">
-            <span className="font-medium text-slate-800 text-[11px] truncate max-w-[90px]">{pkg.created_by_name}</span>
+            <span className="font-medium text-slate-800 text-[11px] break-words">{pkg.created_by_name}</span>
             <span className="text-[10px] text-slate-400 font-mono">{pkg.created_at}</span>
           </div>
         </div>
       </td>
 
       {/* Cột 7: Trạng thái (Pill 999px chuẩn spec) */}
-      <td className="py-3 px-3 whitespace-nowrap w-[105px] min-w-[105px]">
+      <td className="py-3 px-3 align-top">
         {pkg.status === 'SUBMITTED' && (
-          <span className="inline-flex items-center gap-1.5 px-[14px] py-[5px] rounded-full text-[11px] font-bold bg-[#FFFBEB] text-[#B45309] border border-[#E3D3AC]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-bold bg-[#FFFBEB] text-[#B45309] border border-[#E3D3AC]">
             <Icon name="schedule" size={13} />
             <span>{proposalStatusLabel(pkg.status_label)}</span>
           </span>
         )}
         {pkg.status === 'DECIDED' && (
-          <span className="inline-flex items-center gap-1.5 px-[14px] py-[5px] rounded-full text-[11px] font-bold bg-[#F0FDF7] text-[#047857] border border-[#A7C4B8]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-bold bg-[#F0FDF7] text-[#047857] border border-[#A7C4B8]">
             <Icon name="check_circle" size={13} />
             <span>{proposalStatusLabel(pkg.status_label)}</span>
           </span>
         )}
         {pkg.status === 'DISPATCHED' && (
-          <span className="inline-flex items-center gap-1.5 px-[14px] py-[5px] rounded-full text-[11px] font-bold bg-[#F0F9FF] text-[#1E40AF] border border-[#B8C5D9]">
+          <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-bold bg-[#F0F9FF] text-[#1E40AF] border border-[#B8C5D9]">
             <Icon name="local_shipping" size={13} />
             <span>{proposalStatusLabel(pkg.status_label)}</span>
           </span>
         )}
         {['READY_TO_ASSIGN','UNPROPOSED','DRAFT'].includes(pkg.status) && (
-          <span className="inline-flex items-center gap-1.5 px-[14px] py-[5px] rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+          <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
             <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
             <span>{proposalStatusLabel(pkg.status_label)}</span>
           </span>
@@ -135,8 +134,8 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
       </td>
 
       {/* Cột 8: Quyết định phê duyệt (khác với tiến độ thi công/nghiệm thu) */}
-      <td className="py-3 px-3 whitespace-nowrap w-[130px] min-w-[130px]">
-        <div className="flex flex-col gap-1 w-28">
+      <td className="py-3 px-3 align-top">
+        <div className="flex flex-col gap-1 min-w-[5.5rem]">
           <div className="flex items-center justify-between text-[11px]">
             <span className="font-medium text-slate-700" title="Số hạng mục đã có quyết định phê duyệt trên tổng số hạng mục">
               {pkg.approved_items}/{pkg.total_items} đã duyệt
@@ -155,9 +154,8 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
         </div>
       </td>
 
-      {/* Sticky Cột 9: Thao tác — luôn nhìn thấy ở 1440px */}
-      <td className="py-3 px-3 text-right whitespace-nowrap sticky right-0 bg-white group-hover:bg-slate-50/90 z-10 w-[215px] min-w-[215px] shadow-[-4px_0_12px_rgba(0,0,0,0.06)]">
-        <div className="flex items-center justify-end gap-1.5 relative whitespace-nowrap">
+      <td className="py-3 px-3 text-right align-top">
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
           {/* Vai trò Supervisor */}
           {isSupervisor && pkg.status === 'SUBMITTED' && (
             <Tooltip content="Kỹ sư Giám sát phê duyệt nhanh gói đề xuất này">

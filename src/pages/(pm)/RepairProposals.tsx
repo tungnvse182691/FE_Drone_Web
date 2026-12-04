@@ -1,10 +1,13 @@
-import React, { useEffect, useId, useState } from 'react'
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { PanelButton, PanelShell } from '../../components/ui/PanelKit'
 import { useAuthStore } from '../../store/authStore'
 import { ProposalHeader } from './repair-proposals/ProposalHeader'
 import { ProposalStats } from './repair-proposals/ProposalStats'
 import { ProposalTable } from './repair-proposals/ProposalTable'
 import { ProposalModals } from './repair-proposals/ProposalModals'
+import { ProposalDetailModal } from './repair-proposals/ProposalDetailModal'
+import { CaseNavigationGuard } from './ai-review/CaseNavigationGuard'
 import { ObligationTransferPanel } from './repair-proposals/ObligationTransferPanel'
 import { ResponsibilityItemPanel } from './repair-proposals/ResponsibilityItemPanel'
 import type { ProjectChoice } from './repair-proposals/ProjectSelect'
@@ -67,8 +70,18 @@ function RepairTransferSection({ projects, initialProjectId }: { projects: Proje
   </PanelShell>
 }
 
-export const RepairProposals: React.FC = () => {
+export const RepairProposals: React.FC = () => (
+  <CaseNavigationGuard recordParameter="repairPackageId"><RepairProposalsContent /></CaseNavigationGuard>
+)
+
+function RepairProposalsContent() {
   const authEpoch = useAuthStore(state => state.authEpoch)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [params, setParams] = useSearchParams()
+  const detailHeading = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const listScroll = useRef(0)
   const {
     isSupervisor,
     isPM,
@@ -90,8 +103,9 @@ export const RepairProposals: React.FC = () => {
     setAdvScale,
     advContractor,
     setAdvContractor,
-    selectedPackageForDetail,
-    setSelectedPackageForDetail,
+    packageId,
+    selectedPackage,
+    openPackage,
     showToast,
     isCreateModalOpen,
     setIsCreateModalOpen,
@@ -125,15 +139,38 @@ export const RepairProposals: React.FC = () => {
     currentProject,
     availableRoutes,
     projectMembers,
-    apiError,loading,createApi,
+    apiError, loading, searchLoading, hasList, reloadPackages, createApi,
   } = useRepairProposalsState()
+  const detailOpen = Boolean(packageId)
+  const wasDetailOpen = useRef(detailOpen)
+  useLayoutEffect(() => {
+    if (detailOpen) {
+      listScroll.current = location.state?.proposalListScroll ?? 0
+      detailHeading.current?.focus({ preventScroll: true })
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    } else if (wasDetailOpen.current) {
+      list.current?.focus({ preventScroll: true })
+      window.scrollTo({ top: listScroll.current, behavior: 'instant' })
+    }
+    wasDetailOpen.current = detailOpen
+  }, [detailOpen, location.state, packageId])
+  const closePackage = () => {
+    if (location.state?.proposalListEntry === true) {
+      navigate(-1)
+      return
+    }
+    const next = new URLSearchParams(params)
+    next.delete('repairPackageId')
+    setParams(next, { replace: true })
+  }
 
   return (
-    <div className="space-y-6">
+    <>
+    <div ref={list} tabIndex={-1} hidden={detailOpen} className="min-w-0 space-y-5">
       {/* 1. WORKSPACE HEADER & BREADCRUMB */}
       <ProposalHeader
         basePath={basePath}
-        totalPackagesCount={packages.length}
+        totalPackagesCount={loading || apiError ? undefined : packages.length}
         isPM={isPM}
         onOpenCreateModal={() => setIsCreateModalOpen(true)}
         projectName={currentProject?.name}
@@ -141,17 +178,19 @@ export const RepairProposals: React.FC = () => {
       />
 
       {/* 2. STATS SUMMARY CARDS */}
-      {apiError&&<p role="alert" className="text-sm text-rose-700 bg-rose-50 p-3 rounded-xl">{apiError}</p>}
-      {loading&&<p role="status" className="text-xs text-slate-500">Đang đọc gói và trạng thái hạng mục từ máy chủ…</p>}
-      <ProposalStats
+      {!loading && !apiError && <ProposalStats
         stats={stats}
         activeFilterTab={activeFilterTab}
         onTabChange={handleTabChange}
-      />
+      />}
 
       {/* 3. PACKAGES TABLE & ACTION HUB */}
       <ProposalTable
-        onReadPackage={setSelectedPackageForDetail}
+        loading={loading || searchLoading}
+        hasList={hasList}
+        readError={apiError}
+        onRetry={reloadPackages}
+        onReadPackage={openPackage}
         searchTerm={searchTerm}
         onSearchChange={(val) => {
           setSearchTerm(val)
@@ -224,13 +263,22 @@ export const RepairProposals: React.FC = () => {
         setIsPDFPreviewModalOpen={setIsPDFPreviewModalOpen}
         packages={packages}
         showToast={showToast}
-        selectedPackageForDetail={selectedPackageForDetail}
-        setSelectedPackageForDetail={setSelectedPackageForDetail}
-        isSupervisor={isSupervisor}
-        isPM={isPM}
-        handleQuickApprove={handleQuickApprove}
-        handleSubmitDraftPackage={handleSubmitDraftPackage}
       />
     </div>
+    {detailOpen && <div ref={detailHeading} tabIndex={-1} className="min-w-0 space-y-3">
+      <button type="button" className="rg-btn" onClick={closePackage}>← Gói sửa chữa</button>
+      {selectedPackage ? (
+        <ProposalDetailModal key={`${authEpoch}:${selectedPackage.view.route_id}:${selectedPackage.view.id}`}
+          selectedPackageForDetail={selectedPackage.view} initialItems={selectedPackage.items} isSupervisor={isSupervisor} isPM={isPM} />
+      ) : loading ? (
+        <p role="status" className="rg-panel">Đang tải hồ sơ gói sửa chữa…</p>
+      ) : (
+        <div role="alert" className="rg-panel flex flex-wrap items-center gap-3">
+          <p>{apiError || 'Không tìm thấy gói sửa chữa trong phạm vi được phép đọc.'}</p>
+          {apiError && <button type="button" className="rg-btn" onClick={reloadPackages}>Thử lại</button>}
+        </div>
+      )}
+    </div>}
+    </>
   )
 }

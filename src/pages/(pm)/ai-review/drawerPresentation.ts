@@ -7,7 +7,38 @@ const defectTypes = new Map([
   ['transverse crack', 'Nứt ngang'],
 ])
 
+export function drawerReportPhone({ reporterPhoneNumber, reporterPhoneNumberConfirmed }: {
+  reporterPhoneNumber?: string | null; reporterPhoneNumberConfirmed?: boolean | null
+}) {
+  const phone = reporterPhoneNumber?.trim()
+  if (!phone) return null
+  if (reporterPhoneNumberConfirmed === true) return `${phone} · Đã xác minh`
+  if (reporterPhoneNumberConfirmed === false) return `${phone} · Chưa xác minh`
+  return phone
+}
+
 export const drawerName = (name?: string | null) => name?.trim() || 'Chưa có thông tin tên'
+
+export function formatCaseDate(value?: string | null) {
+  if (!value || !Number.isFinite(Date.parse(value))) return null
+  return new Date(value).toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+}
+
+const gpsSources = new Map([
+  ['CAPTURE', 'Thiết bị ghi khi chụp'],
+  ['EXIF', 'Thông tin kèm ảnh'],
+  ['MANUAL', 'Nhập thủ công'],
+])
+
+export const drawerGpsSource = (value?: string | null) => gpsSources.get(value ?? '')
 
 export function drawerDefectType(name?: string, code?: string) {
   const label = defectTypes.get(name?.trim().toLowerCase() ?? '') ??

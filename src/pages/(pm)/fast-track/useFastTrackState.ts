@@ -1,52 +1,31 @@
 import { useToastStore } from '../../../store/toastStore'
 import { useAuthStore } from '../../../store/authStore'
 import { exportError } from '../../../api/services/projectExportService'
-import { useState, useEffect, useCallback } from 'react'
+import { useEffect, useCallback } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { projectCatalogQuery } from '../../../api/services/projectQueries'
 import { useSearchParams } from 'react-router-dom'
-import { ProjectOption } from './types'
-import { fastTrackService } from '../../../api/services/fastTrackService'
 import { useFastTrackPolicy } from './useFastTrackPolicy'
 import { useFastTrackDispatch } from './useFastTrackDispatch'
 
 export const useFastTrackState = (isSupervisor = false) => {
   const [params,setParams]=useSearchParams(),requestedProject=params.get('projectId') || ''
   const epoch=useAuthStore(s=>s.authEpoch)
-  const [projectError,setProjectError]=useState('')
+  const user = useAuthStore(s => s.user)
   const show = useToastStore(state => state.show)
   const showToast = useCallback((message: string) => show('info', message, 'amber'), [show])
 
-  const [projects, setProjects] = useState<ProjectOption[]>([])
-  const [selectedProjectId, setSelectedProjectId] = useState<string>('')
-  const [projectsEpoch, setProjectsEpoch] = useState(-1)
-
-  // Tải danh sách dự án thật từ GET /api/v1/projects
-  useEffect(() => {
-    let isMounted = true
-    setProjects([]);setSelectedProjectId('');setProjectError('')
-    fastTrackService.getProjects().then((projs) => {
-      if (!isMounted) return
-      setProjectsEpoch(epoch)
-      if (projs.length > 0) {
-        setProjects(projs)
-        const requested=requestedProject ? projs.find(p=>p.id===requestedProject):projs[0]
-        if(!requested){setProjectError('Dự án trong liên kết không thuộc danh sách được phép đọc.');return}
-        setSelectedProjectId(requested.id)
-      } else {
-        setProjects([])
-        setSelectedProjectId('')
-      }
-    }).catch(e=>{if(isMounted)setProjectError(exportError(e))})
-    return () => {
-      isMounted = false
-    }
-  }, [epoch,requestedProject])
-
-  const policyProjectId = projectsEpoch === epoch && projects.some(project => project.id === selectedProjectId) ? selectedProjectId : ''
-  const policy = useFastTrackPolicy(policyProjectId, showToast)
+  const projectList = useQuery(projectCatalogQuery(epoch, user?.id, user?.role))
+  const projects = projectList.data?.map(project => ({ id: project.id, name: project.name, projectCode: project.code })) ?? []
+  const selectedProjectId = (requestedProject ? projects.find(p => p.id === requestedProject) : projects[0])?.id || ''
+  const projectError = projectList.isError ? exportError(projectList.error)
+    : projectList.isSuccess && requestedProject && !selectedProjectId
+      ? 'Dự án trong liên kết không thuộc danh sách được phép đọc.' : ''
+  const policy = useFastTrackPolicy(selectedProjectId, showToast)
   const dispatch = useFastTrackDispatch(selectedProjectId, showToast)
 
   const handleProjectChange = (newProjectId: string) => {
-    setSelectedProjectId(newProjectId)
+    if (!projects.some(project => project.id === newProjectId)) return
     const next=new URLSearchParams(params);next.set('projectId',newProjectId);if(newProjectId!==selectedProjectId){next.delete('defectId');next.delete('itemId');next.delete('open')}setParams(next,{replace:true})
   }
   useEffect(() => {
@@ -69,7 +48,7 @@ export const useFastTrackState = (isSupervisor = false) => {
     policyReadStatus: policy.policyReadStatus,
     dispatchPolicies: policy.dispatchPolicies,
     dispatchError: dispatch.dispatchError,
-    dispatchLoading: dispatch.dispatchLoading,
+    dispatchLoading: projectList.isPending || dispatch.dispatchLoading,
     projects,
     selectedProjectId,
     handleProjectChange,

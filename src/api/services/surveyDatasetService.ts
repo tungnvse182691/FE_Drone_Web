@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { useAuthStore } from '../../store/authStore'
 
 // Dữ liệu thật từ BE (SurveyV2 / SurveyAssessments / ProcessingV2). Route chưa mở cookie đi qua Bearer tạm [TEMP-BEARER].
 export type Verdict = 'PASS' | 'FAIL' | 'UNKNOWN'
@@ -18,6 +19,7 @@ export interface ProcessingJob { id: string; status: string; resultId?: string |
 
 const quote = (v: string) => (v.startsWith('"') ? v : `"${v}"`)
 const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
+const datasetPageReads = new Map<string, Promise<DatasetListPage>>()
 
 async function readAiGeometryVersion(projectId: string, { routeVersionId, segmentSetId }: BandScope) {
   const { data, headers } = await apiClient.get(`/projects/${projectId}/geometry-package`, { params: { routeVersionId, segmentSetId } })
@@ -45,9 +47,22 @@ export const surveyDatasetService = {
   },
   /** GET /survey-tasks/{taskId}/datasets?limit=&cursor= — các bản nộp của nhiệm vụ, mới nhất trước; truyền nguyên nextCursor để tải tiếp. */
   async listDatasets(taskId: string, cursor?: string, limit = 25): Promise<DatasetListPage> {
-    const { data } = await apiClient.get<DatasetListPage>(`/survey-tasks/${taskId}/datasets`, { params: { limit, ...(cursor ? { cursor } : {}) } })
-    if (!Array.isArray(data?.items) || data.items.some((i) => !i.id || i.surveyTaskId !== taskId)) throw new Error('BE trả danh sách bản nộp sai contract/nhiệm vụ.')
-    return data
+    const { authEpoch, user } = useAuthStore.getState()
+    const key = JSON.stringify([authEpoch, user?.id, user?.role, taskId, cursor ?? '', limit])
+    const pending = datasetPageReads.get(key)
+    if (pending) return pending
+    const request = apiClient.get<DatasetListPage>(`/survey-tasks/${taskId}/datasets`, { params: { limit, ...(cursor ? { cursor } : {}) } })
+      .then(({ data }) => {
+        const current = useAuthStore.getState()
+        if (current.authEpoch !== authEpoch || current.user?.id !== user?.id || current.user?.role !== user?.role) {
+          throw new Error('Phiên khảo sát đã thay đổi; bỏ kết quả cũ.')
+        }
+        if (!Array.isArray(data?.items) || data.items.some((i) => !i.id || i.surveyTaskId !== taskId)) throw new Error('BE trả danh sách bản nộp sai contract/nhiệm vụ.')
+        return data
+      })
+      .finally(() => datasetPageReads.delete(key))
+    datasetPageReads.set(key, request)
+    return request
   },
   /** GET /survey-tasks/{taskId}/work-package — gói công việc của nhiệm vụ khảo sát (hạn, phạm vi, tham chiếu hình học). */
   async workPackage(taskId: string) {

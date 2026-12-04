@@ -43,10 +43,7 @@ export const AlignmentMapLegend: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             <span className="w-3.5 h-3 rounded border border-white/80 bg-slate-300/[0.14] inline-block"></span>
-            <span className="text-slate-200 text-[11px]">Tấm BTXM — T1, T2… (preview)</span>
-          </div>
-          <div className="flex items-center gap-2 pt-1 border-t border-slate-800">
-            <span className="w-4 h-1 border-b-2 border-dashed border-amber-400 inline-block"></span>
+            <span className="text-slate-200 text-[11px]">Tấm BTXM</span>
           </div>
         </div>
       )}

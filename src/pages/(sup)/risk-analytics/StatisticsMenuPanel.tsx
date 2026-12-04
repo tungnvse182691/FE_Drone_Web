@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { reportingMenuService, type StatisticsConfirmation, type StatisticsSource } from '../../../api/services/reportingMenuService'
 import type { ReportingFilters } from '../../../api/services/projectReportingService'
@@ -143,9 +143,8 @@ function ConfirmRelation({ projectId, view, active, segmentName, onConfirmed }: 
   </details>
 }
 
-export function StatisticsMenuPanel({ projectId, epoch, isPM, spatial, segmentName, segmentTable }: {
+export function StatisticsMenuPanel({ projectId, epoch, isPM, spatial, segmentName }: {
   projectId: string; epoch: number; isPM: boolean; spatial: Omit<ReportingFilters, 'from' | 'to'>; segmentName: (id: string) => string
-  segmentTable: ReactNode
 }) {
   const qc = useQueryClient()
   const filtered = !!(spatial.routeVersionId || spatial.segmentSetId || spatial.segmentIds?.length)
@@ -170,7 +169,6 @@ export function StatisticsMenuPanel({ projectId, epoch, isPM, spatial, segmentNa
       ]} /></div>
       {!!totals.missingReasons.length && <p className="text-xs text-amber-800">{explainReasons(totals.missingReasons)}</p>}
     </>}
-    {segmentTable}
     {view && totals && <>
       {totals.quantities.length ? <details className="rounded-xl border border-slate-200 p-3 text-xs">
         <summary className="cursor-pointer font-semibold">Khối lượng theo nguồn</summary>

@@ -1,5 +1,6 @@
 import { drawerGoldButton, drawerName, drawerReportLabel } from "./drawerPresentation"
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useCaseNavigationState } from './CaseNavigationGuard'
 import { routingMapService, routingError, type RoutingCandidatesResult, type RoutingDecision, type RoutingDecisionAttestation } from '../../../api/services/routingMapService'
 import { useAuthStore } from '../../../store/authStore'
 import type { TriageCase } from '../../../types/domain'
@@ -79,6 +80,7 @@ function RoutingDecisionBlock({ caseId, caseVersion, caseStatus, routingDisposit
   }, [scope])
   const h = history?.scope === scope ? history : null
   const pending = useMemo(() => { try { return routingMapService.pending(caseId) } catch (e) { return { error: (e as Error).message } as any } }, [caseId, pendingTick, busy])
+  useCaseNavigationState(!pending && Boolean(outcome || reason || scopeReason || conflict || Object.keys(per).length), busy)
   const evidenceOf = (r: (typeof reports)[number]) => [...r.originalEvidence, ...r.supplements.flatMap(s => s.evidence)]
   const outside = outcome === 'OUTSIDE_COMPANY_SCOPE'
   const evidenceFor = (r: (typeof reports)[number]) =>

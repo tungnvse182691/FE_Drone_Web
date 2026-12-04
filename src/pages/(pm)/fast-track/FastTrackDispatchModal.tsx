@@ -187,7 +187,24 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
             </option>)}</select></label>
             <label>Nguồn khiếm khuyết<select aria-label="Nguồn khiếm khuyết giao việc" value={source?.pins.sourceKind || ''} disabled className="block w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800 mt-1"><option value="">Chọn hồ sơ nguồn trước</option>{source && <option value={source.pins.sourceKind}>{source.pins.sourceKind==='REPORTER'?'Phản ánh đã xác nhận':'Đợt khảo sát Drone'}</option>}</select></label>
             <label>Loại đo yêu cầu{source?.derived ? ' *' : ''}<select aria-label="Loại số đo giao việc" value={source?.derived ? task.requiredMeasurementType : (source?.requiredMeasurementType || 0)} disabled={!source?.derived || !!pending} onChange={e=>update('requiredMeasurementType',Number(e.target.value))} className="block w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800 mt-1"><option value={0}>Chọn hồ sơ nguồn trước</option>{source && !source.derived && <option value={source.requiredMeasurementType}>{measurementTypeLabel(source.requiredMeasurementType)}</option>}{source?.derived && FIELD_MEASUREMENT_TYPES.map(t=><option key={t.code} value={t.code}>{t.label}</option>)}</select></label>
-            {(['surveyId','segmentSetId','layoutRevisionId','slabId','mapPublicationId','crsProfileRevisionId'] as const).map((key,i)=><label key={key}>{['Đợt khảo sát Drone','Bộ phân đoạn đã công bố','Bố trí mặt đường','Tấm','Bản đồ công bố','Hệ tọa độ'][i]}<select aria-label={`Nguồn ${key}`} value={source?.pins[key] || ''} disabled className="block w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800 mt-1">{source ? <option value={source.pins[key] || ''}>{source.pins[key] ? key==='slabId' ? `Tấm ${source.pins.slabId}` : 'Đã đối chiếu theo hồ sơ nguồn' : 'Không có trong hồ sơ nguồn'}</option> : <option value="">Chọn hồ sơ nguồn trước</option>}</select></label>)}
+            {([
+              ['surveyId', 'Đợt khảo sát Drone'],
+              ['segmentSetId', 'Bộ phân đoạn đã công bố'],
+              ['layoutRevisionId', 'Bố trí mặt đường'],
+              ['slabId', 'Tấm'],
+              ['mapPublicationId', 'Bản đồ công bố'],
+              ['crsProfileRevisionId', 'Hệ tọa độ'],
+            ] as const).map(([key, label]) => {
+              const value = source?.pins[key] || ''
+              if (!value && key !== 'surveyId' && key !== 'segmentSetId') return null
+              return <label key={key}>{label}
+                <select aria-label={`Nguồn ${key}`} value={value} disabled className="block w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800 mt-1">
+                  <option value={value}>{value
+                    ? key === 'slabId' ? `Tấm ${value}` : 'Đã đối chiếu theo hồ sơ nguồn'
+                    : source ? 'Không có trong hồ sơ nguồn' : 'Chọn hồ sơ nguồn trước'}</option>
+                </select>
+              </label>
+            })}
             <label className="col-span-2">Hạn hoàn thành (UTC+07:00) *<input aria-label="Hạn hoàn thành giao việc" required type="datetime-local" value={fieldTimeInput(task.dueAt)} onChange={e=>update('dueAt',e.target.value)} disabled={!!pending} className="block w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800 mt-1"/></label>
             <label className="col-span-2">Mô tả phạm vi đo *<textarea aria-label="Mô tả phạm vi giao việc" required value={task.measurementScope} onChange={e=>update('measurementScope',e.target.value)} disabled={!!pending} className="block w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800 mt-1"/></label>
             <p className="col-span-2 text-slate-500">Nhập mô tả bằng văn bản thường. Phạm vi và chỉ đạo được giữ trong chỉ dẫn nhiệm vụ; tổng tối đa 1000 ký tự. Việc chọn hồ sơ không chứng minh đã đủ điều kiện thi công.</p>

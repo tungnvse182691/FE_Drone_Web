@@ -3,7 +3,7 @@ import { CanceledError, isCancel } from 'axios'
 import { apiClient } from '../client'
 import { verifiedVersionEtag } from '../versionEtag'
 import { TriageCase } from '../../types/domain'
-import { saveToStorage, STORAGE_KEYS } from './storageHelper'
+import { STORAGE_KEYS } from './storageHelper'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { caseReportService } from './caseReportService'
@@ -79,10 +79,6 @@ export interface TriageFilterParams {
   pageSize?: number
 }
 
-// In-Memory Data Store đồng bộ qua STORAGE_KEYS.TRIAGE_CASES
-// KHÔNG nạp mock data mặc định khi đã tích hợp API Candidate3 Backend (Tuân thủ kỷ luật AGENTS.md)
-// Do not restore an unscoped cache belonging to a previous browser session.
-let inMemoryTriageCases: TriageCase[] = []
 
 /**
  * Chuẩn hóa chuỗi ETag theo quy định Candidate3:
@@ -211,17 +207,12 @@ function mapBackendCaseToDomain(
   }
 }
 
-// Request ownership belongs to each consumer (AbortSignal). This counter only
-// arbitrates the shared cache; a newer reader must not cancel another reader.
-let caseCacheRequest = 0
 let caseSessionEpoch = 0
 useAuthStore.subscribe((state, previous) => {
   if (state.user?.id !== previous.user?.id || state.user?.role !== previous.user?.role ||
       state.isAuthenticated !== previous.isAuthenticated || state.authEpoch !== previous.authEpoch || state.token !== previous.token) {
     caseSessionEpoch += 1
-    caseCacheRequest += 1
-    inMemoryTriageCases = []
-    saveToStorage(STORAGE_KEYS.TRIAGE_CASES, [])
+    localStorage.removeItem(STORAGE_KEYS.TRIAGE_CASES)
   }
 })
 
@@ -266,29 +257,34 @@ export const isCaseReadCanceled = isCancel
  * Thông tin người gửi/nội dung của danh sách Case lấy từ GET /cases/{id}/reports (tài khoản hiện tại của Reporter),
  * không dùng InternalCaseDto (không có trường này). Lỗi đọc báo riêng từng Case; không điền dữ liệu giả.
  */
+export function withCaseReporterInfo(item: TriageCase, reports: Awaited<ReturnType<typeof caseReportService.read>>): TriageCase {
+  if (!reports.length) return item
+  const ordered = [...reports].sort((a, b) => String(a.receivedAt).localeCompare(String(b.receivedAt)))
+  const first = ordered[0]
+  const names = [...new Set(reports.map(report => report.reporterDisplayName).filter(Boolean))]
+  const uuid = (value: string | undefined | null) => !!value && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value) && value !== '00000000-0000-0000-0000-000000000000'
+  const citizen = reports.every(report => uuid(report.reportId) && uuid(report.reporterUserId))
+  return {
+    ...item,
+    ...(citizen ? { source: 'CITIZEN' as const, source_label: 'Phản ánh từ người dân', reporter_channel: 'Ứng dụng Người dân' } : {}),
+    reporter_name: names.length > 1 ? `${names[0]} (+${names.length - 1} người)` : names[0] || undefined,
+    reporter_phone: first.reporterPhoneNumber || undefined,
+    description: first.description || undefined,
+  }
+}
+
 async function enrichReporterInfo(cases: TriageCase[], signal?: AbortSignal): Promise<TriageCase[]> {
   const role = useAuthStore.getState().user?.role
   if (role !== RoleCode.PROJECT_MANAGER && role !== RoleCode.SUPERVISOR) return cases
   const out = new Array<TriageCase>(cases.length)
   let next = 0
-  const uuid = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v) && !/^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(v)
   const worker = async () => {
     while (next < cases.length) {
       const i = next++, c = cases[i]
       if (!c.report_ids?.length) { out[i] = c; continue }
       try {
         const reports = await caseReportService.read(c.id, signal)
-        if (!reports.length) { out[i] = c; continue }
-        const ordered = [...reports].sort((a, b) => String(a.receivedAt).localeCompare(String(b.receivedAt)))
-        const first = ordered[0], names = [...new Set(reports.map(r => r.reporterDisplayName).filter(Boolean))]
-        const citizen = reports.every(r => uuid(r.reportId) && uuid(r.reporterUserId))
-        out[i] = {
-          ...c,
-          ...(citizen ? { source: 'CITIZEN' as const, source_label: 'Phản ánh từ người dân', reporter_channel: 'Ứng dụng Người dân' } : {}),
-          reporter_name: names.length > 1 ? `${names[0]} (+${names.length - 1} người)` : names[0] || undefined,
-          reporter_phone: first.reporterPhoneNumber || undefined,
-          description: first.description || undefined
-        }
+        out[i] = withCaseReporterInfo(c, reports)
       } catch (error: any) {
         if (isCancel(error) || signal?.aborted) throw error
         out[i] = { ...c, reporter_read_error: 'Không đọc được thông tin người gửi' + (error?.response?.status ? ` (HTTP ${error.response.status})` : '') }
@@ -353,7 +349,7 @@ export const triageService = {
     status?: string
     pageSize?: number
     cursor?: string
-  }, signal?: AbortSignal, catalog?: readonly CaseProjectOption[]): Promise<TriageCase[]> {
+  }, signal?: AbortSignal, catalog?: readonly CaseProjectOption[], includeReporters = true): Promise<TriageCase[]> {
     const session = getCaseSessionKey()
     assertCaseReadActive(session, signal)
     try {
@@ -422,7 +418,7 @@ export const triageService = {
       if (failures.length) {
         throw new CaseListReadError(mapped, failures)
       }
-      const enriched = await enrichReporterInfo(mapped, signal)
+      const enriched = includeReporters ? await enrichReporterInfo(mapped, signal) : mapped
       assertCaseReadActive(session, signal)
       return enriched
     } catch (error) {
@@ -435,8 +431,7 @@ export const triageService = {
    * Lấy danh sách hồ sơ tiếp nhận Triage (Hộp thư AI & Phản ánh người dân - PA03, W03/W04)
    * 100% dữ liệu từ Database Candidate3 BE - Tuân thủ kỷ luật CẤM mock data ngầm khi đã gắn API
    */
-  async getCases(params?: TriageFilterParams, signal?: AbortSignal, catalog?: readonly CaseProjectOption[]): Promise<TriageCase[]> {
-    const request = ++caseCacheRequest
+  async getCases(params?: TriageFilterParams, signal?: AbortSignal, catalog?: readonly CaseProjectOption[], includeReporters = true): Promise<TriageCase[]> {
     const session = getCaseSessionKey()
     assertCaseReadActive(session, signal)
     // 1. Nạp từ Backend Candidate3 (CSDL thật)
@@ -445,15 +440,9 @@ export const triageService = {
       status: params?.status,
       pageSize: params?.pageSize,
       cursor: params?.cursor
-    }, signal, catalog)
+    }, signal, catalog, includeReporters)
 
     assertCaseReadActive(session, signal)
-    // A valid independent consumer still receives its own result. Only the most
-    // recently started list may replace the shared cache (which has one scope).
-    if (request === caseCacheRequest) {
-      inMemoryTriageCases = backendCases
-      saveToStorage(STORAGE_KEYS.TRIAGE_CASES, inMemoryTriageCases)
-    }
 
     let list = [...backendCases]
 
@@ -499,19 +488,23 @@ export const triageService = {
     assertCaseReadActive(session, signal)
     if (c.id !== caseId) throw new Error('Nguồn phân loại không khớp Case.')
     const ids = [...new Set(c.defectIds || [])]
-    const rows = await Promise.all(ids.map(async id => {
+    const results = await Promise.allSettled(ids.map(async id => {
       if (!c.projectId) throw new Error('Case chưa có dự án để đọc Defect liên kết.')
       const { data: d } = await apiClient.get(`/projects/${c.projectId}/defects/${id}`, { signal })
       assertCaseReadActive(session, signal)
       if (d.id !== id || d.projectId !== c.projectId || !d.version) throw new Error('Defect không khớp nguồn Case.')
       return { id, reportId: null as string | null, type: d.defectTypeCode as string | null, severity: d.severity as string | null, status: d.status as string | null }
     }))
-    return { rows, reportCount: c.reportIds?.length || 0 }
+    assertCaseReadActive(session, signal)
+    return {
+      rows: results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []),
+      errors: results.flatMap((result, index) => result.status === 'rejected'
+        ? [{ defectId: ids[index], error: result.reason as unknown }] : []),
+    }
   },
 
   async getCaseById(id: string, signal?: AbortSignal): Promise<TriageCase | null> {
     const session = getCaseSessionKey()
-    const cacheRequest = caseCacheRequest
     assertCaseReadActive(session, signal)
     try {
       const res = await apiClient.get<InternalCaseDto>(`/cases/${id}`, { signal })
@@ -524,12 +517,6 @@ export const triageService = {
       const domainCase = mapBackendCaseToDomain(beItem, projectMap)
 
       assertCaseReadActive(session, signal)
-      // Cập nhật lại vào inMemoryStore
-      const idx = inMemoryTriageCases.findIndex((c) => c.id === id || c.code === id)
-      if (idx !== -1 && cacheRequest === caseCacheRequest) {
-        inMemoryTriageCases[idx] = { ...inMemoryTriageCases[idx], ...domainCase }
-        saveToStorage(STORAGE_KEYS.TRIAGE_CASES, inMemoryTriageCases)
-      }
 
       return domainCase
     } catch (err: any) {
@@ -725,7 +712,7 @@ export const triageService = {
     masterId: string,
     selectedReports: readonly ReportLinkSelection[],
     auditNotes: string
-  ): Promise<{ success: boolean; master: TriageCase }> {
+  ): Promise<{ success: boolean; master: TriageCase; sourceCaseIds: string[] }> {
     const session = getCaseSessionKey()
     const reason = auditNotes.trim()
     const pending = this.pendingD2(masterId, 'report-links')
@@ -760,7 +747,7 @@ export const triageService = {
       throw new Error('Danh sách phản ánh chưa khớp kết quả liên kết. Hãy đối chiếu lại.')
     }
     receipt.complete()
-    return { success: true, master: current }
+    return { success: true, master: current, sourceCaseIds: Object.keys(receipt.body.sourceCaseVersions) }
   },
 
   /**
@@ -768,7 +755,7 @@ export const triageService = {
    * Chỉ huy trưởng (PM) tách báo cáo đã gộp ra khỏi ca chính (Candidate3 Backend)
    * Header bắt buộc: Idempotency-Key, If-Match (Quoted ETag)
    */
-  async splitReport(caseId: string, reportId: string, reason = 'Tách báo cáo không trùng lặp'): Promise<void> {
+  async splitReport(caseId: string, reportId: string, reason = 'Tách báo cáo không trùng lặp'): Promise<{ current: TriageCase; created: TriageCase }> {
     const session = getCaseSessionKey()
     const receipt = await caseD2Command(caseId, 'report-splits', { reportId, reason: reason.trim() }, async () => {
       const current = await apiClient.get<InternalCaseDto>(`/cases/${caseId}`)
@@ -783,6 +770,7 @@ export const triageService = {
     assertCaseReadActive(session)
     if (!current || !created || created.project_id !== current.project_id || current.report_ids?.includes(reportId) || !created.report_ids?.includes(reportId)) throw new Error('Chưa GET xác nhận Case nguồn/Case mới; thử lại để chỉ đọc kết quả.')
     receipt.complete()
+    return { current, created }
   },
 
   async unlinkReport(reportIdentifier: string, masterCaseId?: string): Promise<{ success: boolean }> {

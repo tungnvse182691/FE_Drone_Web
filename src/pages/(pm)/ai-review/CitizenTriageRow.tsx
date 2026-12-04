@@ -1,4 +1,4 @@
-import { useConfirmedReportLink } from './useCaseReportMedia'
+import { useReportLinkProgress } from './useCaseReportMedia'
 import React from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Icon } from '../../../components/ui/Icon'
@@ -38,7 +38,8 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
   onOpenMergeModal,
   onUnlinkReport
 }) => {
-  const linkedReport = useConfirmedReportLink(item.id, item.report_ids)
+  const reportProgress = useReportLinkProgress(item.id, item.report_ids, item.version)
+  const linkedReport = reportProgress?.target
   const isSelected = item.id === selectedCaseId
   const isUnassigned = !item.project_id || item.project_id === ''
   const navigate = useNavigate()
@@ -242,6 +243,10 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
             defectStatus={item.defect_status}
             decisionReadError={item.decision_read_error}
           />
+          {linkedReport && <div className="mt-1 text-xs text-slate-600">Đã liên kết · DEF-{linkedReport.slice(0, 8).toUpperCase()}</div>}
+          {!linkedReport && reportProgress && reportProgress.total > 1 && <div className="mt-1 text-xs text-slate-600">
+            Đã xử lý {reportProgress.recorded}/{reportProgress.total} phản ánh
+          </div>}
         </td>
 
         {/* 7. Thao tác */}

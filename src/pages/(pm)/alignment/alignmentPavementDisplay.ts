@@ -1,4 +1,5 @@
 import type { buildSlabsAndJointsGeoJSON } from './data'
+import { formatQuantity } from '../../../utils/formatQuantity'
 
 export type PavementPreview = ReturnType<typeof buildSlabsAndJointsGeoJSON>
 
@@ -15,8 +16,9 @@ export function summarizePavementPreview(preview?: PavementPreview, segmentId?: 
     const values = slabs.map(feature => feature.properties?.[field]).filter(value => typeof value === 'number' && Number.isFinite(value))
     if (values.length !== slabs.length || !values.length) return 'Chưa có dữ liệu'
     const min = values.reduce((a, b) => Math.min(a, b), Infinity), max = values.reduce((a, b) => Math.max(a, b), -Infinity)
-    const format = (value: number) => value.toLocaleString('vi-VN', { maximumFractionDigits: 6 })
-    return format(min) === format(max) ? `${format(min)}${unit}` : `${format(min)}–${format(max)}${unit}`
+    const start = formatQuantity(min)
+    const end = formatQuantity(max)
+    return start === end ? `${start} ${unit}` : `${start}–${end} ${unit}`
   }
   const thickness = slabs.every(feature => Number.isFinite(feature.properties?.thicknessCm) && feature.properties!.thicknessCm > 0) ? range('thicknessCm', 'cm') : 'Chưa có chiều dày'
   const dimensions = new Set(slabs.map(feature => JSON.stringify([feature.properties?.lengthM, feature.properties?.widthM, feature.properties?.thicknessCm].map(value => typeof value === 'number' ? value.toFixed(6) : value))))

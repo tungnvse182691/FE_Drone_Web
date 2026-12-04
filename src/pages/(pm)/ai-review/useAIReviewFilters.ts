@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
+import { useAuthStore } from '../../../store/authStore'
 import { TriageCase, ViewSourceMode, ActiveTabFilter } from './types'
 
 export interface UseAIReviewFiltersProps {
@@ -9,18 +10,28 @@ export interface UseAIReviewFiltersProps {
 
 export const useAIReviewFilters = ({ cases, citizenOnly }: UseAIReviewFiltersProps) => {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { state } = useLocation()
+  const userId = useAuthStore(store => store.user?.id)
+  const saved = state?.caseInboxFilters?.userId === userId ? state?.caseInboxFilters : undefined
   const sourceParam = searchParams.get('source')
 
   // Chế độ xem: Hộp thư tiếp nhận tích hợp toàn diện
   const [viewSourceMode, setViewSourceMode] = useState<ViewSourceMode>('ALL')
 
   // Tabs & filters
-  const [activeTab, setActiveTab] = useState<ActiveTabFilter>('ALL')
-  const [sourceFilter, setSourceFilter] = useState<string>('ALL')
-  const [projectFilter, setProjectFilter] = useState<string>('ALL')
-  const [priorityFilter, setPriorityFilter] = useState<string>('ALL')
-  const [lineTypeFilter, setLineTypeFilter] = useState<string>('ALL') // 'ALL' | 'MAIN_LINE' | 'BRANCH_LINE'
-  const [searchQuery, setSearchQuery] = useState('')
+  const [activeTab, setActiveTab] = useState<ActiveTabFilter>(saved?.activeTab ?? 'ALL')
+  const [sourceFilter, setSourceFilter] = useState<string>(saved?.sourceFilter ?? 'ALL')
+  const [projectFilter, setProjectFilter] = useState<string>(saved?.projectFilter ?? 'ALL')
+  const [priorityFilter, setPriorityFilter] = useState<string>(saved?.priorityFilter ?? 'ALL')
+  const [lineTypeFilter, setLineTypeFilter] = useState<string>(saved?.lineTypeFilter ?? 'ALL')
+  const [searchQuery, setSearchQuery] = useState<string>(saved?.searchQuery ?? '')
+
+  useEffect(() => {
+    if (!userId || searchParams.has('caseId')) return
+    const filters = { userId, activeTab, sourceFilter, projectFilter, priorityFilter, lineTypeFilter, searchQuery }
+    if (Object.entries(filters).every(([key, value]) => saved?.[key] === value)) return
+    setSearchParams(searchParams, { replace: true, state: { ...state, caseInboxFilters: filters } })
+  }, [userId, activeTab, sourceFilter, projectFilter, priorityFilter, lineTypeFilter, searchQuery, searchParams, setSearchParams, saved, state])
 
   useEffect(() => {
     if (citizenOnly) return

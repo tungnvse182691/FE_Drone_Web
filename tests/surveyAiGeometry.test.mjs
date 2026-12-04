@@ -4,14 +4,18 @@ import { readFile } from 'node:fs/promises'
 import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/api/services/surveyDatasetService.ts', import.meta.url), 'utf8')
-const { code } = await transform(source.replace("import { apiClient } from '../client'", 'const apiClient = globalThis.surveyAiTestClient'), { loader: 'ts', format: 'esm' })
+const { code } = await transform(source
+  .replace("import { apiClient } from '../client'", 'const apiClient = globalThis.surveyAiTestClient')
+  .replace("import { useAuthStore } from '../../store/authStore'", 'const useAuthStore = { getState: () => globalThis.surveyDatasetTestSession }'),
+{ loader: 'ts', format: 'esm' })
 const scope = { routeVersionId: 'route', segmentSetId: 'set', segmentIds: ['segment'], targetBand: 'SURFACE' }
 const version = 'ab'.repeat(32)
 const geometry = { projectId: 'project', route: { routeVersionId: 'route', metadataStatus: 'COMPLETE' }, segmentSet: { id: 'set', routeVersionId: 'route', metadataStatus: 'COMPLETE' } }
 const calls = []
 let response = { data: geometry, headers: { etag: `"${version}"` } }
+let listResponse
 globalThis.surveyAiTestClient = {
-  async get(path, config) { calls.push(['GET', path, config?.params]); if (path.endsWith('/ai-mock-runs')) return { data: { items: [{ fixtureVersion: 'fixture' }] } }; if (path.endsWith('/geometry-package')) return response; throw new Error(`Unexpected API: ${path}`) },
+  async get(path, config) { calls.push(['GET', path, config?.params]); if (path.endsWith('/ai-mock-runs')) return { data: { items: [{ fixtureVersion: 'fixture' }] } }; if (path.endsWith('/geometry-package')) return response; if (path.endsWith('/datasets')) return listResponse; throw new Error(`Unexpected API: ${path}`) },
   async post(path, body) { calls.push(['POST', path, body]); return { data: { id: 'run' } } },
 }
 const { surveyDatasetService } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
@@ -32,4 +36,25 @@ test('missing ETag or mismatched geometry scope prevents AI run submission', asy
   response = { data: { ...geometry, projectId: 'other' }, headers: { etag: `"${version}"` } }
   await assert.rejects(surveyDatasetService.createAiRun('project', dataset, input), /phạm vi/)
   assert.equal(calls.some(x => x[0] === 'POST'), false)
+})
+
+test('concurrent dataset reads share only the matching scope and do not retain settled results', async () => {
+  calls.length = 0
+  const session = { user: { id: 'pm', role: 'PROJECT_MANAGER' }, authEpoch: 1 }
+  globalThis.surveyDatasetTestSession = session
+  const page = { items: [{ id: 'dataset', surveyTaskId: 'task' }], nextCursor: 'next' }
+  let complete
+  listResponse = new Promise(resolve => { complete = resolve })
+  const first = surveyDatasetService.listDatasets('task')
+  const shared = surveyDatasetService.listDatasets('task')
+  const next = surveyDatasetService.listDatasets('task', 'next')
+  assert.equal(calls.length, 2)
+  globalThis.surveyDatasetTestSession = { ...session, authEpoch: 2 }
+  const current = surveyDatasetService.listDatasets('task')
+  assert.equal(calls.length, 3)
+  complete({ data: page })
+  for (const read of [first, shared, next]) await assert.rejects(read, /Phiên khảo sát đã thay đổi/)
+  assert.equal(await current, page)
+  assert.equal(await surveyDatasetService.listDatasets('task'), page)
+  assert.equal(calls.length, 4)
 })

@@ -1,8 +1,9 @@
-import { useConfirmedReportLink } from './useCaseReportMedia'
+import { useReportLinkProgress } from './useCaseReportMedia'
 import React, { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Icon } from '../../../components/ui/Icon'
 import { severityLabel } from '../../../utils/severity'
+import { drawerStatus } from './drawerPresentation'
 import { TriageCase } from './types'
 
 export interface TriageCardProps {
@@ -36,7 +37,8 @@ export const TriageCard: React.FC<TriageCardProps> = ({
   onOpenMergeModal,
   onUnlinkReport
 }) => {
-  const linkedReport = useConfirmedReportLink(item.id, item.report_ids)
+  const reportProgress = useReportLinkProgress(item.id, item.report_ids, item.version)
+  const linkedReport = reportProgress?.target
   const [isHovered, setIsHovered] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
@@ -233,6 +235,12 @@ export const TriageCard: React.FC<TriageCardProps> = ({
             >
               {item.case_status ? item.status_label : statusBadge.label}
             </span>
+            {linkedReport && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+              Đã liên kết · DEF-{linkedReport.slice(0, 8).toUpperCase()}
+            </span>}
+            {!linkedReport && reportProgress && reportProgress.total > 1 && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+              Đã xử lý {reportProgress.recorded}/{reportProgress.total} phản ánh
+            </span>}
             {item.reopened_after_conclusion && item.decision_recorded && (
               <span className="rounded-full text-[11px] font-semibold px-[10px] py-[5px] max-w-full break-words bg-blue-50 text-blue-700" title="Máy chủ đã mở lại hồ sơ khi có bổ sung; kết luận cũ chỉ còn trong lịch sử">
                 Đã mở lại do có bổ sung
@@ -240,7 +248,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
             )}
             {item.decision_recorded && item.defect_status && (
               <span className="rounded-full text-[11px] font-semibold px-[10px] py-[5px] max-w-full break-words bg-slate-100 text-slate-600" title="Trạng thái Defect do máy chủ trả, tách khỏi trạng thái hồ sơ">
-                Defect: {item.defect_status}
+                Khiếm khuyết: {drawerStatus(item.defect_status)}
               </span>
             )}
             {item.decision_read_error && (
@@ -261,10 +269,10 @@ export const TriageCard: React.FC<TriageCardProps> = ({
         </div>
 
         {/* Hàng 3: Mô tả ngắn 1-2 dòng + Thumbnail GPS nhỏ gọn */}
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed flex-1">
-            {item.description || item.pm_notes || 'Chưa có nội dung; mở hồ sơ để xem từng phản ánh.'}
-          </p>
+        {(item.description?.trim() || item.pm_notes?.trim() || item.image_url) && <div className="flex items-start justify-between gap-3">
+          {(item.description?.trim() || item.pm_notes?.trim()) && <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed flex-1">
+            {item.description?.trim() || item.pm_notes}
+          </p>}
           {item.image_url && (
             <div className="relative w-12 h-10 rounded-lg overflow-hidden bg-slate-900 border border-slate-200 shrink-0">
               <img
@@ -278,7 +286,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
               </div>
             </div>
           )}
-        </div>
+        </div>}
 
         {/* Khối Nhóm gộp (nếu là master case) */}
         {isMaster && (

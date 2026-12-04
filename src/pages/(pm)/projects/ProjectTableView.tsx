@@ -1,7 +1,9 @@
+import { ProjectLegalHoldBadge } from './ProjectLegalHoldBadge'
 import { hasWarrantyData } from '../../../utils/projectWarranty'
 import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import { HubProject } from './types'
+import { projectClosureAction, projectClosureLabel } from './projectClosureQuery'
 
 interface ProjectTableViewProps {
   filteredProjects: HubProject[]
@@ -38,7 +40,10 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredProjects.map((prj) => (
+              {filteredProjects.map((prj) => {
+                const closureLabel = prj.operationalClosure !== 'UNKNOWN' ? projectClosureLabel(prj.operationalClosure) : undefined
+                const closeAction = isSupervisor && onOpenCloseModal && projectClosureAction(prj)
+                return (
                 <tr key={prj.id} className="hover:bg-slate-50/80 transition-colors">
                   <td className="py-3 px-4 font-mono font-bold text-brand-goldMuted">{prj.code}</td>
                   <td className="py-3 px-4 font-bold text-slate-900">{prj.name}</td>
@@ -79,9 +84,10 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
                     </span>
                   </td>
                   <td className="py-3 px-4">
+                    <div className="flex flex-wrap items-center gap-1">
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                        prj.status === 'CLOSED'
+                        prj.operationalClosure === 'CONFIRMED' || prj.status === 'CLOSED'
                           ? 'bg-slate-200 text-slate-800'
                           : prj.status === 'NEAR_EXPIRY'
                           ? 'bg-rose-100 text-rose-700'
@@ -90,8 +96,10 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
                           : 'bg-emerald-100 text-emerald-700'
                       }`}
                     >
-                      {prj.status_label}
+                      {closureLabel ?? prj.status_label}
                     </span>
+                      <ProjectLegalHoldBadge projectId={prj.id} />
+                    </div>
                   </td>
                   <td className="py-3 px-4 text-right">
                     <div className="flex items-center justify-end gap-1.5">
@@ -106,7 +114,6 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
                           <span>Tra cứu (BC10)</span>
                         </button>
                       ) : (
-                        <>
                           <button
                             type="button"
                             onClick={() => onNavigateDetail(prj.id)}
@@ -114,22 +121,23 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
                           >
                             Chi tiết
                           </button>
-                          {isSupervisor && onOpenCloseModal && (
+                      )}
+                      {closeAction && onOpenCloseModal && (
                             <button
                               type="button"
-                              title="Đóng dự án khi kết thúc bảo hành"
+                              title={closeAction}
+                              aria-label={closeAction}
                               onClick={() => onOpenCloseModal(prj)}
                               className="p-1.5 bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-600 rounded-lg text-xs font-semibold transition border border-slate-200 hover:border-rose-200 cursor-pointer"
                             >
                               <Icon name="lock" size={14} />
                             </button>
-                          )}
-                        </>
                       )}
                     </div>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>

@@ -100,12 +100,11 @@ if (STAGE === 'assign') {
     const w1 = log.writes.length
     const r = await page.evaluate(() => { const b = [...document.querySelectorAll('main button')].find((x) => /Ban Hành/.test(x.textContent)); if (!b || b.disabled) return 'no/disabled'; b.click(); return 'clicked' })
     check('Bấm "Ban Hành Lệnh Giao Việc"', r === 'clicked', r)
-    await sleep(12000)
+    const returned = await page.waitForFunction((id) => location.pathname === '/pm/proposals' && new URLSearchParams(location.search).get('projectId') === id, { timeout: 20000 }, PROJECT_A).then(() => true, () => false)
     check('POST assign 201', log.writes.slice(w1).some((x) => /\/assign 201/.test(x)), log.writes.slice(w1).join('; ') + ' | ' + log.failures.slice(-2).join('; '))
     const full = await page.evaluate(() => document.body.innerText)
-    check('Toast ngắn "Đã giao ITEM-… cho <tên Crew>." (không GUID)', /Đã giao ITEM-[0-9A-F]{8} cho .+\./.test(full) && !/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/.test(await page.evaluate(() => document.querySelector('[data-testid="assign-result"] p')?.innerText || '')), (await bodyText(page, '[data-testid="assign-result"]', 400)))
-    check('Có link "Xem nhiệm vụ" tới đúng nhiệm vụ', await page.evaluate(() => /field-tasks\?.*highlightCode=[0-9a-f-]{36}/.test(document.querySelector('[data-testid="assign-view-task"]')?.getAttribute('href') || '')))
-    check('Mã nhiệm vụ đầy đủ nằm trong "Chi tiết" + nút sao chép', await page.evaluate(() => /[0-9a-f-]{36}/.test(document.querySelector('[data-testid="assign-task-id"]')?.textContent || '')))
+    check('Tự về danh sách Gói sửa chữa của dự án sau xác nhận', returned)
+    check('Toast ngắn "Đã giao ITEM-… cho <tên Crew>." (không GUID)', /Đã giao ITEM-[0-9A-F]{8} cho .+\./.test(full) && !/Đã giao ITEM-[0-9A-F]{8} cho [^\n]*[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i.test(full))
     const now = (await itemsOf(page)).find((i) => i.id === target.id)
     check('GET: hạng mục Assigned', now?.state === 'Assigned', now?.state)
   }

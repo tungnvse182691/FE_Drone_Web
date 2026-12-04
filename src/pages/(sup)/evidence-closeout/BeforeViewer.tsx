@@ -9,6 +9,10 @@ export interface BeforeViewerProps {
 
 export const BeforeViewer: React.FC<BeforeViewerProps> = ({ currentItem }) => {
   const ref = currentItem.before_ref
+  const dimensions = [
+    currentItem.depth_cm != null ? `Sâu ${currentItem.depth_cm} cm` : null,
+    currentItem.area_m2 != null ? `S = ${currentItem.area_m2} m²` : null,
+  ].filter(Boolean).join(' • ')
   return (
     <section aria-label="Ảnh trước sửa chữa" data-evidence-purpose="BEFORE" className="flex flex-col bg-white rounded-xl overflow-hidden border border-slate-200 shadow-2xs">
       {/* Tiêu đề cột */}
@@ -57,12 +61,10 @@ export const BeforeViewer: React.FC<BeforeViewerProps> = ({ currentItem }) => {
               {currentItem.before_gps}
             </span>
           </div>}
-          <div>
+          {dimensions && <div>
             <span className="text-slate-400 block text-[11px] uppercase tracking-wider font-medium">Kích thước ban đầu</span>
-            <span className="font-medium text-slate-800 mt-0.5 block">
-              {currentItem.depth_cm == null && currentItem.area_m2 == null ? NO_DATA : `Sâu ${currentItem.depth_cm ?? '—'} cm • S = ${currentItem.area_m2 ?? '—'} m²`}
-            </span>
-          </div>
+            <span className="font-medium text-slate-800 mt-0.5 block">{dimensions}</span>
+          </div>}
         </div>
       </div>
     </section>

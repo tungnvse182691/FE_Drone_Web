@@ -46,6 +46,22 @@ test('rejects wrong case ID, unknown status, missing version and mismatched ETag
   }
 })
 
+test('case classification retains successful defect reads when another linked defect fails', async () => {
+  const defect = { id: 'readable', projectId, version, defectTypeCode: 'CRACK', severity: 'LOW', status: 'OPEN' }
+  const serverError = Object.assign(new Error('Internal server error'), { response: { status: 500 } })
+  get = async path => {
+    if (path === `/cases/${id}`) return { data: { ...assigned, defectIds: [defect.id, 'unavailable', 'wrong-project'] } }
+    if (path.endsWith('/unavailable')) throw serverError
+    if (path.endsWith('/wrong-project')) return { data: { ...defect, id: 'wrong-project', projectId: 'other' } }
+    return { data: defect }
+  }
+  const result = await triageService.readCaseClassifications(id)
+  assert.deepEqual(result.rows.map(row => row.id), [defect.id])
+  assert.equal(result.errors.length, 2)
+  assert.deepEqual(result.errors.map(failure => failure.defectId), ['unavailable', 'wrong-project'])
+  assert.equal(result.errors[0].error, serverError)
+})
+
 test('triage uses strong If-Match and confirms a matching weak GET after the command', async () => {
   let sent = false
   get = async () => sent

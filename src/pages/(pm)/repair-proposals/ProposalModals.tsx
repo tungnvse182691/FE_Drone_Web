@@ -1,7 +1,6 @@
 import React from 'react'
 import type { ProposalWorkPackage, UnassignedDefectItem, RouteSegmentOption,ProposalCreateApi } from './types'
 import { CreateProposalModal } from './CreateProposalModal'
-import { ProposalDetailModal } from './ProposalDetailModal'
 
 export interface ProposalModalsProps {
   createApi?:ProposalCreateApi
@@ -37,13 +36,6 @@ export interface ProposalModalsProps {
   packages?: ProposalWorkPackage[]
   showToast?: (msg: string) => void
 
-  // Detail Modal
-  selectedPackageForDetail: ProposalWorkPackage | null
-  setSelectedPackageForDetail: React.Dispatch<React.SetStateAction<ProposalWorkPackage | null>>
-  isSupervisor: boolean
-  isPM: boolean
-  handleQuickApprove: (id: string, code: string) => void
-  handleSubmitDraftPackage: (id: string, code: string) => void
 }
 
 export const ProposalModals: React.FC<ProposalModalsProps> = ({
@@ -72,12 +64,6 @@ export const ProposalModals: React.FC<ProposalModalsProps> = ({
   handleSaveDraft,
   projectMembers = [],
   createApi,
-  selectedPackageForDetail,
-  setSelectedPackageForDetail,
-  isSupervisor,
-  isPM,
-  handleQuickApprove,
-  handleSubmitDraftPackage,
 }) => {
   return (
     <>
@@ -109,14 +95,6 @@ export const ProposalModals: React.FC<ProposalModalsProps> = ({
         projectMembers={projectMembers}
       />
 
-      <ProposalDetailModal
-        selectedPackageForDetail={selectedPackageForDetail}
-        setSelectedPackageForDetail={setSelectedPackageForDetail}
-        isSupervisor={isSupervisor}
-        isPM={isPM}
-        handleQuickApprove={handleQuickApprove}
-        handleSubmitDraftPackage={handleSubmitDraftPackage}
-      />
     </>
   )
 }

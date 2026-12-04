@@ -1,51 +1,56 @@
-import React, { useState, useEffect, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useMemo } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
-import {
-  acceptanceService,
-  AcceptancePackage
-} from '../../api/services/acceptanceService'
+import { acceptanceService, type AcceptancePackage } from '../../api/services/acceptanceService'
 import { PackageThumbs } from './evidence-closeout/PackageThumbs'
+import { NO_DATA } from './evidence-closeout/acceptanceLabels'
 import { Icon } from '../../components/ui/Icon'
+
+const EMPTY_PACKAGES: AcceptancePackage[] = []
 
 export const AcceptanceList: React.FC = () => {
   const navigate = useNavigate()
-  const { user } = useAuthStore()
+  const user = useAuthStore(state => state.user)
+  const authEpoch = useAuthStore(state => state.authEpoch)
   const isSupervisorView = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisorView ? '/sup' : '/pm'
 
-  const [packages, setPackages] = useState<AcceptancePackage[]>([])
-  const [isLoading, setIsLoading] = useState<boolean>(true)
-  const [selectedStatus, setSelectedStatus] = useState<string>('ALL')
-  const [selectedProject, setSelectedProject] = useState<string>('ALL')
-  const [searchQuery, setSearchQuery] = useState<string>('')
-  const [loadError, setLoadError] = useState<string | null>(null)
-
-  // Tải danh sách gói thầu từ Mock API bất đồng bộ
-  useEffect(() => {
-    let isMounted = true
-    const fetchPackages = async () => {
-      try {
-        setIsLoading(true)
-        setLoadError(null)
-        const data = await acceptanceService.getAcceptancePackages()
-        if (isMounted) {
-          setPackages(data)
+  const [params, setParams] = useSearchParams()
+  const selectedStatus = params.get('status') || 'ALL'
+  const selectedProject = params.get('projectId') || 'ALL'
+  const searchQuery = params.get('q') || ''
+  const setFilter = (key: string, value: string) => {
+    const next = new URLSearchParams(params)
+    if (!value || (key !== 'q' && value === 'ALL')) next.delete(key)
+    else next.set(key, value)
+    setParams(next, { replace: true })
+  }
+  const list = useQuery({
+    queryKey: ['acceptance-packages', authEpoch, user?.id, user?.role],
+    queryFn: async () => {
+      const assertCurrent = () => {
+        const state = useAuthStore.getState()
+        if (!state.isAuthenticated || state.authEpoch !== authEpoch ||
+          state.user?.id !== user?.id || state.user?.role !== user?.role) {
+          throw new Error('Phiên đọc danh sách nghiệm thu đã thay đổi.')
         }
-      } catch (err) {
-        console.error('Lỗi khi tải danh sách nghiệm thu:', err)
-        const r = err as { response?: { status?: number; data?: { detail?: string; title?: string } }; message?: string }
-        if (isMounted) setLoadError((r.response?.status ? `HTTP ${r.response.status}: ` : '') + (r.response?.data?.detail || r.response?.data?.title || r.message || 'Lỗi không xác định'))
-      } finally {
-        if (isMounted) setIsLoading(false)
       }
-    }
-    fetchPackages()
-    return () => {
-      isMounted = false
-    }
-  }, [])
+      try {
+        assertCurrent()
+        return await acceptanceService.getAcceptancePackages(undefined, assertCurrent)
+      } catch (error) {
+        console.error('Lỗi khi tải danh sách nghiệm thu', error)
+        throw error
+      }
+    },
+    enabled: !!user,
+    networkMode: 'always',
+    retry: false,
+  })
+  const isLoading = list.isPending
+  const packages = list.data ?? EMPTY_PACKAGES
 
   // Danh sách dự án duy nhất để làm bộ lọc
   const projectsList = useMemo(() => {
@@ -90,9 +95,9 @@ export const AcceptanceList: React.FC = () => {
   }, [packages])
 
   return (
-    <div className="space-y-6 pb-16 text-[#241D19]">
+    <div className="min-w-0 space-y-4 pb-8 text-[#241D19]">
       {/* HEADER SECTION & BREADCRUMB */}
-      <section className="bg-white border border-brand-border rounded-xl p-6 shadow-2xs space-y-4">
+      <section className="bg-white border border-brand-border rounded-xl p-4 sm:p-5 shadow-2xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 font-medium mb-1">
@@ -103,10 +108,10 @@ export const AcceptanceList: React.FC = () => {
                 Trang chủ
               </button>
               <Icon name="chevron_right" size={14} className="text-slate-400" />
-              <span className="text-slate-900 font-medium">Nghiệm thu chất lượng công trình</span>
+              <span className="text-slate-900 font-medium">Nghiệm thu</span>
             </nav>
             <h1 className="text-2xl font-bold text-slate-900 font-headline">
-              Danh sách hồ sơ &amp; Gói thầu chờ nghiệm thu
+              Nghiệm thu gói sửa chữa
             </h1>
               </div>
 
@@ -122,8 +127,7 @@ export const AcceptanceList: React.FC = () => {
           </div>
         </div>
 
-        {/* KPI METRIC CARDS (4 thẻ có điểm nhấn) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+        {list.data && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {/* KPI 1: Tổng số */}
           <div
             className="rounded-[20px] overflow-hidden transition-shadow duration-150 relative bg-white  shadow-2xs"
@@ -209,7 +213,7 @@ export const AcceptanceList: React.FC = () => {
               </div>
             </div>
           </div>
-        </div>
+        </div>}
       </section>
 
       {/* FILTER & TOOLBAR */}
@@ -225,7 +229,8 @@ export const AcceptanceList: React.FC = () => {
             ].map((tab) => (
               <button
                 key={tab.id}
-                onClick={() => setSelectedStatus(tab.id)}
+                onClick={() => setFilter('status', tab.id)}
+                aria-pressed={selectedStatus === tab.id}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
                   selectedStatus === tab.id
                     ? 'bg-[#F47C20] text-white shadow-2xs'
@@ -243,18 +248,20 @@ export const AcceptanceList: React.FC = () => {
               <Icon name="search" size={16} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
+                aria-label="Tìm gói nghiệm thu"
                 placeholder="Tìm mã gói, mã vụ việc, lý trình..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 pr-3 py-1.5 bg-[#F8F9FA] border border-slate-300 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 w-full sm:w-64 focus:outline-none focus:border-[#F47C20]"
+                onChange={(e) => setFilter('q', e.target.value)}
+                className="h-9 pl-9 pr-3 bg-[#F8F9FA] border border-slate-300 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 w-full sm:w-56 focus:outline-none focus:border-[#F47C20]"
               />
             </div>
 
-            <div className="relative">
+            <div className="relative min-w-0">
               <select
+                aria-label="Dự án"
                 value={selectedProject}
-                onChange={(e) => setSelectedProject(e.target.value)}
-                className="w-full sm:w-auto px-3.5 py-1.5 bg-[#F8F9FA] border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#F47C20] cursor-pointer"
+                onChange={(e) => setFilter('projectId', e.target.value)}
+                className="w-full sm:max-w-52 h-9 px-3.5 bg-[#F8F9FA] border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#F47C20] cursor-pointer"
               >
                 <option value="ALL">Tất cả dự án bảo hành</option>
                 {projectsList.map((prj) => (
@@ -268,23 +275,27 @@ export const AcceptanceList: React.FC = () => {
         </div>
       </section>
 
-      {loadError && (
-        <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">
-          Không tải được danh sách nghiệm thu: {loadError}
+      {/* LƯỚI THẺ NGHIỆM THU (GRID 3 CỘT THAY CHO BẢNG) */}
+      {list.isError && list.data && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-xl">
+          <p>Không cập nhật được danh sách nghiệm thu. Đang hiển thị dữ liệu lần tải trước.</p>
+          <button type="button" onClick={() => void list.refetch()} className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold cursor-pointer">Thử lại</button>
         </div>
       )}
-
-      {/* LƯỚI THẺ NGHIỆM THU (GRID 3 CỘT THAY CHO BẢNG) */}
       {isLoading ? (
-        <div className="flex items-center justify-center p-16 bg-white rounded-[20px] border border-[#E2E5E9] text-slate-500 shadow-2xs">
+        <div role="status" className="flex items-center justify-center p-8 bg-white rounded-xl border border-brand-border text-slate-600 shadow-2xs">
           <Icon name="sync" size={20} className="animate-spin text-[#F47C20] mr-2" />
           <span className="text-xs font-semibold">Đang tải danh sách gói nghiệm thu...</span>
         </div>
+      ) : list.isError && !list.data ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-xl">
+          <p>Không thể tải danh sách nghiệm thu. Vui lòng thử lại.</p>
+          <button type="button" onClick={() => void list.refetch()} className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold cursor-pointer">Thử lại</button>
+        </div>
       ) : filteredPackages.length === 0 ? (
-        <div className="text-center p-16 bg-white rounded-[20px] border border-[#E2E5E9] text-slate-500 space-y-2 shadow-2xs">
-          <Icon name="inventory_2" size={36} className="text-slate-300 mx-auto" />
-          <p className="text-sm font-bold text-slate-700">Không tìm thấy gói nghiệm thu nào phù hợp</p>
-          <p className="text-xs text-slate-400">Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm</p>
+        <div className="text-center p-8 bg-white rounded-xl border border-brand-border space-y-2 shadow-2xs">
+          <p className="text-sm font-semibold text-slate-700">{packages.length === 0 ? 'Chưa có gói nghiệm thu' : 'Không tìm thấy gói nghiệm thu phù hợp'}</p>
+          {packages.length > 0 && <p className="text-xs text-slate-600">Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm.</p>}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -327,11 +338,13 @@ export const AcceptanceList: React.FC = () => {
             // Hạng mục đại diện cho thẻ: hạng mục đang chờ bước tiếp theo (nếu có), ngược lại hạng mục đầu
             const repItem = (pkg.items || []).find((it) => it.step !== 'ACCEPTED' && it.step !== 'CANCELLED') || (pkg.items || [])[0]
             const progressRatio = pkg.total_items > 0 ? Math.round((pkg.accepted_items / pkg.total_items) * 100) : 0
+            const detailPath = `${basePath}/acceptance/${pkg.id}?${new URLSearchParams({ projectId: pkg.project_id })}`
+            const openDetail = () => navigate(detailPath, { state: { acceptanceListSearch: params.toString() } })
 
             return (
               <div
                 key={pkg.id}
-                onClick={() => navigate(`${basePath}/acceptance/${pkg.id}`)}
+                onClick={openDetail}
                 style={{
                   border: `1.5px solid ${cfg.border}`,
                   background: cfg.bgTint,
@@ -352,7 +365,7 @@ export const AcceptanceList: React.FC = () => {
                           <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: cfg.dot }} />
                           <span className="absolute inset-0 rounded-full" style={{ backgroundColor: cfg.halo }} />
                         </div>
-                        <span className="font-mono font-bold text-sm text-slate-900">{pkg.code || 'Chưa có mã gói'}</span>
+                        {pkg.code && <span title={pkg.code} className="min-w-0 max-w-full truncate font-mono font-bold text-sm text-slate-900">{pkg.code}</span>}
                       </div>
 
                       {/* Badge trạng thái */}
@@ -387,9 +400,7 @@ export const AcceptanceList: React.FC = () => {
                   </div>
 
                   {/* Ảnh Đối Chứng Trước / Sau */}
-                  <div className="grid grid-cols-2 gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
-                    <PackageThumbs projectId={pkg.project_id} packageId={pkg.id} itemId={repItem?.id} />
-                  </div>
+                  <PackageThumbs projectId={pkg.project_id} packageId={pkg.id} itemId={repItem?.id} />
 
                   {/* Thông tin metadata */}
                   <div className="space-y-1.5 text-xs text-slate-600 pt-1 border-t border-slate-100">
@@ -401,21 +412,22 @@ export const AcceptanceList: React.FC = () => {
                       <div className="space-y-1" data-testid="card-items">
                         {(pkg.items || []).map((it) => (
                           <div key={it.id} className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                            <span className="font-mono font-semibold text-slate-800">{it.code}</span>
-                            <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600">{it.mode}</span>
+                            <span title={it.id} className="font-semibold text-slate-800">
+                              {it.mode === 'Normal' ? 'Hạng mục thông thường' : it.mode === 'FastTrack' ? 'Hạng mục điều phối nhanh' : 'Hạng mục'}
+                            </span>
                             <span className="font-medium text-slate-700 break-words min-w-0">{it.step_label}</span>
                           </div>
                         ))}
                       </div>
                     )}
-                    <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                    {pkg.chainage_display?.trim() && pkg.chainage_display !== NO_DATA && <div className="flex items-center gap-1.5 font-mono text-[11px]">
                       <Icon name="location_on" size={14} className="text-[#F47C20] shrink-0" />
                       <span className="text-slate-700">{pkg.chainage_display}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
+                    </div>}
+                    {pkg.contractor_name?.trim() && pkg.contractor_name !== NO_DATA && <div className="flex items-center gap-1.5">
                       <Icon name="engineering" size={14} className="text-slate-400 shrink-0" />
                       <span className="truncate">{pkg.contractor_name}</span>
-                    </div>
+                    </div>}
                   </div>
 
                   {/* Thanh tiến độ */}
@@ -445,7 +457,7 @@ export const AcceptanceList: React.FC = () => {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation()
-                          navigate(`${basePath}/acceptance/${pkg.id}`)
+                          openDetail()
                         }}
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-2xs transition-all cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-[#E2E5E9] whitespace-nowrap"
                       >
@@ -457,10 +469,10 @@ export const AcceptanceList: React.FC = () => {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation()
-                          navigate(`${basePath}/acceptance/${pkg.id}`)
+                          openDetail()
                         }}
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-2xs transition-all cursor-pointer bg-[#1A1D20] hover:bg-black text-[#F1E5C6] whitespace-nowrap"
-                        title="Tất cả hạng mục đã nghiệm thu; mở hồ sơ để xem kết quả (BE không có thao tác đóng gói riêng)"
+                        title="Tất cả hạng mục đã nghiệm thu"
                       >
                         <Icon name="inventory_2" size={14} className="text-[#F47C20]" />
                         <span>Xem kết quả nghiệm thu</span>
@@ -470,7 +482,7 @@ export const AcceptanceList: React.FC = () => {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation()
-                          navigate(`${basePath}/acceptance/${pkg.id}`)
+                          openDetail()
                         }}
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-2xs transition-all cursor-pointer bg-[#F47C20] hover:bg-[#B38E1F] text-white whitespace-nowrap"
                       >

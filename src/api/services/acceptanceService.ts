@@ -138,12 +138,12 @@ async function itemEtag(projectId: string, packageId: string, itemId: string): P
 }
 
 interface Head { itemId: string; projectId: string; packageId: string; taskId: string | null; submissionId: string | null; etag: string; state: string; mode: string; taskStatus: string | null }
-async function readEffectiveRepairSubmission(projectId: string, packageId: string, itemId: string, taskId: string, history: any) {
+async function readEffectiveRepairSubmission(projectId: string, packageId: string, itemId: string, taskId: string, history: any, signal?: AbortSignal) {
   const links = (Array.isArray(history?.intakeSubmissions) ? history.intakeSubmissions : [])
     .filter((link: { effective?: boolean; taskId?: string }) => link.effective === true && link.taskId === taskId)
   if (links.length === 0) return null
   if (links.length !== 1 || !links[0].submissionId) throw new AcceptanceStaleError('Chưa xác minh được bản nộp hiện hành của hạng mục.')
-  const submission = await fieldTaskReadService.submission(projectId, taskId, links[0].submissionId, undefined, { packageId, itemId })
+  const submission = await fieldTaskReadService.submission(projectId, taskId, links[0].submissionId, signal, { packageId, itemId })
   if (submission.currentRepair && (!submission.currentRepair.isEffectiveSubmission || submission.currentRepair.effectiveSubmissionId !== submission.id)) {
     throw new AcceptanceStaleError('Bản nộp hiện hành đã đổi. Hãy đọc lại hồ sơ.')
   }
@@ -592,13 +592,13 @@ export const acceptanceService = {
   async getCloseoutItems(pkg: AcceptancePackage, assertCurrent?: () => void): Promise<CaseItem[]> {
     const mapped: CaseItem[] = []
     {
-      const list = await apiClient.get<any>(`/projects/${pkg.project_id}/repair-packages/${pkg.id}/items`)
-      assertCurrent?.()
-      const crew = await crewNames(pkg.project_id)
-      assertCurrent?.()
-      const routes = await triageGeometryService.routes(pkg.project_id)
-        .then(rows => ({ rows, error: '' }))
-        .catch(e => ({ rows: [], error: e?.response?.status === 403 ? 'Bạn không có quyền đọc tên tuyến.' : 'Không tải được tên tuyến.' }))
+      const [list, crew, routes] = await Promise.all([
+        apiClient.get<any>(`/projects/${pkg.project_id}/repair-packages/${pkg.id}/items`),
+        crewNames(pkg.project_id),
+        triageGeometryService.routes(pkg.project_id)
+          .then(rows => ({ rows, error: '' }))
+          .catch(e => ({ rows: [], error: e?.response?.status === 403 ? 'Bạn không có quyền đọc tên tuyến.' : 'Không tải được tên tuyến.' })),
+      ])
       assertCurrent?.()
       let itemNumber = 0
       for (const it of list.data?.items || []) {
@@ -613,20 +613,19 @@ export const acceptanceService = {
         const notes: string[] = []
         if (crew.error) notes.push(crew.error)
         if (routes.error) notes.push(routes.error)
-        let task: any = null
-        let submission: FieldSubmission | null = null
         const links = Array.isArray(hist.data?.intakeSubmissions) ? hist.data.intakeSubmissions : []
         const activeIntake = links.find((link: any) => link.effective && link.taskId === taskId)
-        if (taskId && activeIntake) {
-          try { submission = await readEffectiveRepairSubmission(pkg.project_id, pkg.id, it.id, taskId, hist.data) }
-          catch (e) { notes.push('Không đọc được bản nộp hiện hành: ' + beErrorText(e)) }
-        }
-        assertCurrent?.()
-        if (taskId) {
-          // Task metadata is supplemental. Source-task authority governs the repair submission above.
-          try { task = await fieldTaskReadService.detail(pkg.project_id, taskId) }
-          catch (e) { notes.push('Không đọc được thông tin nhiệm vụ: ' + beErrorText(e)) }
-        }
+        const [submission, task] = await Promise.all([
+          taskId && activeIntake
+            ? readEffectiveRepairSubmission(pkg.project_id, pkg.id, it.id, taskId, hist.data)
+              .catch(e => { notes.push('Không đọc được bản nộp hiện hành: ' + beErrorText(e)); return null })
+            : null,
+          // Nguồn bản nộp có thể thuộc dự án gốc. Metadata nhiệm vụ là thông tin bổ sung.
+          taskId
+            ? fieldTaskReadService.detail(pkg.project_id, taskId)
+              .catch(e => { notes.push('Không đọc được thông tin nhiệm vụ: ' + beErrorText(e)); return null })
+            : null,
+        ])
         assertCurrent?.()
         const evidenceMatches = !!submission && submission.taskId === taskId &&
           activeIntake?.submissionId === submission.id
@@ -831,13 +830,13 @@ export const acceptanceService = {
   },
 
   /** Ảnh thu nhỏ lấy từ đúng bản nộp hiện hành của hạng mục. */
-  async getItemPhotoRefs(projectId: string, packageId: string, itemId: string): Promise<PhotoRef[]> {
+  async getItemPhotoRefs(projectId: string, packageId: string, itemId: string, signal?: AbortSignal): Promise<PhotoRef[]> {
     const base = `/projects/${projectId}/repair-packages/${packageId}/items/${itemId}`
-    const { data: history } = await apiClient.get<any>(`${base}/history`)
+    const { data: history } = await apiClient.get<any>(`${base}/history`, { signal })
     const attempts: any[] = history?.attempts || []
     const taskId: string | null = history?.item?.currentBinding?.taskId ?? attempts[attempts.length - 1]?.taskId ?? null
     if (!taskId) return []
-    const sub = await readEffectiveRepairSubmission(projectId, packageId, itemId, taskId, history)
+    const sub = await readEffectiveRepairSubmission(projectId, packageId, itemId, taskId, history, signal)
     if (!sub) return []
     return (sub.evidence || []).flatMap((e): PhotoRef[] => e.fileId ? [{
       fileId: e.fileId, purpose: e.purpose || '', taskId, checksum: fieldEvidenceReference(sub, e)?.checksumSha256 ?? e.checksumSha256 ?? undefined,

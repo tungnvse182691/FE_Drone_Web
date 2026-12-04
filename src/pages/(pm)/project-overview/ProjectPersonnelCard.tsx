@@ -9,6 +9,7 @@ import { PrimaryProjectManagerReadDto } from '../../../api/services/personnelSer
 import { AddProjectMemberModal } from './AddProjectMemberModal'
 
 interface ProjectPersonnelCardProps {
+  loading: boolean
   memberError?: string | null
   primaryError?: string | null
   primaryPm?: PrimaryProjectManagerReadDto | null
@@ -21,7 +22,7 @@ interface ProjectPersonnelCardProps {
 }
 
 export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
-  members,
+  members, loading,
   project,
   memberError, primaryError, primaryPm, includeHistory = false, onChangeHistory,
   onReloadMembers,
@@ -51,13 +52,14 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
           </div>
           
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+            {!loading && <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
               {memberError || currentMembers.some(m=>!m.user_id) ? 'Chưa tải đầy đủ số nhân sự' : `Số nhân sự: ${count}`}
-            </span>
+            </span>}
             {canAdd && <button
               type="button"
+              disabled={loading}
               onClick={() => setIsAddModalOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#C9A227] hover:bg-[#B38E1E] text-white text-xs font-bold transition shadow-2xs cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#C9A227] hover:bg-[#B38E1E] text-white text-xs font-bold transition shadow-2xs cursor-pointer disabled:cursor-wait disabled:opacity-60"
               title="Thêm Drone Operator hoặc Repair Crew vào dự án"
             >
               <UserPlus className="w-3.5 h-3.5" />
@@ -66,16 +68,16 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
           </div>
         </div>
 
-        <div className="text-xs text-slate-700 space-y-2">
+        {loading ? <p role="status" className="text-xs text-slate-600">Đang tải nhân sự dự án…</p> : <div className="text-xs text-slate-700 space-y-2">
           {primaryError ? <p role="alert" className="text-rose-700">{primaryError}</p> : primaryListed ? null : <p>PM chính: {primaryPm ? primaryPm.displayName || 'Chưa cập nhật tên' : 'Chưa có phân công PM chính'}</p>}
           {primaryPm && !primaryError && <p>Hiệu lực từ {primaryPm.validFrom}{primaryPm.validTo ? ` đến ${primaryPm.validTo}` : ''}</p>}
           {isSupervisor && <label className="flex gap-2"><input type="checkbox" checked={includeHistory} onChange={e => onChangeHistory?.(e.target.checked)} />Xem lịch sử thành viên</label>}
           {isSupervisor && <a href="/sup/personnel" className="inline-block underline text-brand-goldMuted">Đổi PM chính: Nhân sự → Điều chuyển &amp; Bàn giao dự án</a>}
           {memberError && <p role="alert" className="text-rose-700">{memberError}</p>}
           {(memberError || primaryError) && <button type="button" className="underline" onClick={() => { void onReloadMembers() }}>Thử lại phân công</button>}
-        </div>
+        </div>}
         {/* Personnel List */}
-        {members.length === 0 && !memberError ? (
+        {!loading && (members.length === 0 && !memberError ? (
           <div className="py-8 px-4 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50/50 flex flex-col items-center gap-2.5">
             <Users className="w-8 h-8 text-slate-300" />
             <div className="text-xs font-semibold text-slate-600">
@@ -124,7 +126,7 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
               </div>
             ))}
           </div>
-        )}
+        ))}
       </div>
 
       {/* Modal Thêm Nhân Sự Vào Dự Án */}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
 import { surveyActions } from '../../../api/services/surveyActions'
 import { surveyDatasetService, type DatasetCoverage, type DatasetListItem } from '../../../api/services/surveyDatasetService'
 import { surveyPlanningService, surveyStatusLabel, type SurveyRecord } from '../../../api/services/surveyPlanningService'
@@ -16,6 +17,7 @@ const METHOD = 'pm-evidence-review.v1'
  * "Đã nộp", "upload VERIFIED", "AI SUCCEEDED" đều KHÔNG phải hoàn thành: chỉ trạng thái COMPLETED đọc lại từ BE mới tính.
  */
 export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () => void }> = ({ record, onDone }) => {
+  const [open, setOpen] = useState(false)
   const [datasets, setDatasets] = useState<DatasetListItem[]>([])
   const [loaded, setLoaded] = useState(false)
   const [datasetId, setDatasetId] = useState('')
@@ -26,15 +28,17 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
   const [message, setMessage] = useState('')
   const guard = useSubmitGuard()
   const showToast = useToastStore(state => state.show)
+  useCaseNavigationState(record.status === 'SUBMITTED' && !!(datasetId || reason.trim()), busy)
 
   useEffect(() => {
-    if (record.status !== 'SUBMITTED') return
+    if (!open || record.status !== 'SUBMITTED') return
+    setLoaded(false)
     let alive = true
     surveyDatasetService.listDatasets(record.id)
       .then((page) => { if (alive) { setDatasets(page.items); setLoaded(true) } })
       .catch((e) => { if (alive) { setError('Không đọc được các bản nộp của nhiệm vụ.'); setLoaded(true) } })
     return () => { alive = false }
-  }, [record.id, record.status])
+  }, [open, record.id, record.status])
 
   useEffect(() => {
     setCoverage(null)
@@ -47,6 +51,7 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
   }, [datasetId])
 
   if (record.status !== 'SUBMITTED') return null
+  if (!open) return <PanelButton onClick={() => setOpen(true)}>Hoàn tất nhiệm vụ</PanelButton>
 
   const hasAssessment = !!coverage?.assessmentId && coverage.methodVersion === METHOD
   const summary = coverage?.items?.map((i, idx) => ({ idx, band: i.scope.targetBand, overall: i.overallCoverage || i.coverageStatus || 'UNKNOWN' })) || []
@@ -72,7 +77,7 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
   }
 
   return (
-    <PanelShell icon="task_alt" title="Xác nhận hoàn tất nhiệm vụ khảo sát" className="mt-4">
+    <PanelShell icon="task_alt" title="Xác nhận hoàn tất nhiệm vụ khảo sát">
       <div className="rg-grid">
         <Field label="Bản nộp bộ dữ liệu dùng để xác nhận" span="col-span-12 md:col-span-8">
           <select aria-label="Bản nộp xác nhận hoàn tất" className={cls} disabled={busy || !loaded} value={datasetId} onChange={(e) => setDatasetId(e.target.value)}>
@@ -96,6 +101,7 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
       </Field>
       <Feedback error={error} message={message} />
       <div className="rg-footer">
+        <PanelButton disabled={busy} onClick={() => setOpen(false)}>Thu gọn</PanelButton>
         <PanelButton variant="primary" loading={busy} disabled={busy || !datasetId || !hasAssessment || !reason.trim()} onClick={() => { void submit() }}>
           {busy ? 'Đang gửi…' : 'Xác nhận hoàn tất nhiệm vụ'}
         </PanelButton>

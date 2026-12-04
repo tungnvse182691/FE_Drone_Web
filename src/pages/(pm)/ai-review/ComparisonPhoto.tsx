@@ -1,30 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { PhotoLightboxModal } from '../../../components/common/PhotoLightboxModal'
-import { caseReportService, type CaseReportEvidence } from '../../../api/services/caseReportService'
+import type { CaseReportEvidence } from '../../../api/services/caseReportService'
+import { caseReportPhotoQuery } from '../../../api/services/caseReportQueries'
+import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { useAuthStore } from '../../../store/authStore'
 
 export function useComparisonReportPhoto(caseId: string, reportId: string, evidence?: CaseReportEvidence, enabled = true) {
   const epoch = useAuthStore(state => state.authEpoch)
   const photo = useQuery({
-    queryKey: ['comparison-report-photo', epoch, caseId, reportId, evidence?.evidenceId, evidence?.fileVersion],
-    queryFn: ({ signal }) => caseReportService.image(caseId, reportId, evidence!, signal),
+    ...caseReportPhotoQuery(epoch, caseId, reportId, evidence),
     enabled: enabled && !!evidence,
-    staleTime: 30_000,
-    gcTime: 30_000,
-    retry: false,
   })
-  const [image, setImage] = useState<{ data: Blob; url: string }>()
-  useEffect(() => {
-    if (!photo.data) return
-    const url = URL.createObjectURL(photo.data)
-    setImage({ data: photo.data, url })
-    return () => URL.revokeObjectURL(url)
-  }, [photo.data])
+  const url = useBlobUrl(enabled ? photo.data : undefined)
   return {
-    url: image?.data && image.data === photo.data ? image.url : undefined,
-    loading: photo.isFetching,
+    url,
+    loading: photo.isPending && photo.isFetching,
     error: photo.isError && 'Không tải được ảnh minh chứng.',
   }
 }

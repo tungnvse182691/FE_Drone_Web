@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { caseReportService, type CaseReportDetail } from '../../../api/services/caseReportService'
 import { apiClient } from '../../../api/client'
 import { useAuthStore } from '../../../store/authStore'
+import { useCaseNavigationState } from './CaseNavigationGuard'
 import { triageService } from '../../../api/services/triageService'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
@@ -32,6 +33,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   const [busy, setBusy] = useState(false)
   const [defectIds, setDefectIds] = useState<string[]>([]), [evidenceIds, setEvidenceIds] = useState<string[]>([])
   const [defects, setDefects] = useState<DefectLabel[]>([]), [showErrors, setShowErrors] = useState(false)
+  useCaseNavigationState(isOpen && Boolean(publishPublicNote || recipients.length || defectIds.length || evidenceIds.length), isOpen && busy)
   // Nhánh công bố (contract BE): NO_DEFECT không kèm Defect; còn lại phải chọn Defect thuộc Case.
   const noDefectBranch = targetTriageCase?.status === 'REJECTED'
   const caseDefectIds = targetTriageCase?.defect_ids || []
@@ -94,6 +96,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
           <button
             type="button"
             onClick={onClose}
+            disabled={busy}
             className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
           >
             <Icon name="close" size={20} />
@@ -159,6 +162,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
           <button
             type="button"
             onClick={onClose}
+            disabled={busy}
             className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
           >
             Đóng

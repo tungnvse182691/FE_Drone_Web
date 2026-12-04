@@ -166,13 +166,14 @@ export function getRoleLabel(role: RoleCode): string {
 
 export const personnelService = {
   // Directory only: choosing a PM must not depend on project/member/statistic reads.
-  async fetchStaffDirectory(filters: { role?: string; status?: string; search?: string } = {}): Promise<StaffUserDto[]> {
+  async fetchStaffDirectory(filters: { role?: string; status?: string; search?: string } = {}, signal?: AbortSignal): Promise<StaffUserDto[]> {
     const epoch = useAuthStore.getState().authEpoch
     const items: StaffUserDto[] = []
     const seen = new Set<string>()
     let cursor: string | undefined
     do {
-      const res = await apiClient.get<StaffPageResponseDto>('/users', { params: { ...filters, limit: 100, cursor } })
+      const res = await apiClient.get<StaffPageResponseDto>('/users', { params: { ...filters, limit: 100, cursor }, signal })
+      signal?.throwIfAborted()
       if (useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đã thay đổi; bỏ danh bạ cũ.')
       if (!Array.isArray(res.data?.items)) throw new Error('Danh bạ trả sai contract.')
       items.push(...res.data.items)
@@ -382,8 +383,8 @@ export const personnelService = {
   /**
    * Lấy thông tin Chỉ huy trưởng chính hiện tại của dự án (GET /api/v1/projects/{projectId}/primary-project-manager)
    */
-  async getPrimaryProjectManager(projectId: string): Promise<PrimaryProjectManagerReadDto | null> {
-    const res = await apiClient.get<{ primaryProjectManager?: PrimaryProjectManagerReadDto | null }>(`/projects/${projectId}/primary-project-manager`)
+  async getPrimaryProjectManager(projectId: string, signal?: AbortSignal): Promise<PrimaryProjectManagerReadDto | null> {
+    const res = await apiClient.get<{ primaryProjectManager?: PrimaryProjectManagerReadDto | null }>(`/projects/${projectId}/primary-project-manager`, { signal })
     if (!res.data || !Object.prototype.hasOwnProperty.call(res.data, 'primaryProjectManager')) {
       throw new Error('Phân công PM chính trả sai contract.')
     }

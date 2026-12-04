@@ -1,5 +1,7 @@
 import { comparePrimaryPm, pendingPrimaryPm, primaryPmInputIssue, readPrimaryPmSnapshot, resolvePrimaryPm, savePrimaryPm } from '../../../api/services/primaryPmCommands'
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { staffDirectoryKey, staffDirectoryQuery } from '../../../api/services/personnelQueries'
 import { RoleCode } from '../../../types/enums'
 import { SystemUserAccount } from '../../../types/domain'
 import { personnelService, getRoleLabel, invitationInput } from '../../../api/services/personnelService'
@@ -9,6 +11,7 @@ import { useAuthStore } from '../../../store/authStore'
 
 export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelNoticeKind) => void) {
   const { user, authEpoch } = useAuthStore()
+  const queryClient = useQueryClient()
   const triggerNoticeRef = useRef(triggerNotice)
   useEffect(() => {
     triggerNoticeRef.current = triggerNotice
@@ -158,28 +161,38 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
       return null
     }
   }, [authEpoch])
-  const loadUsers = useCallback(async () => {
+  const loadUsers = useCallback(async (refresh = true) => {
     const request = ++loadSequence.current, epoch = authEpoch
     const current = () => request === loadSequence.current && useAuthStore.getState().authEpoch === epoch
+    // StrictMode cleans up the first effect before the active load starts.
+    await Promise.resolve()
+    if (!current()) return false
     setIsLoading(true); setError(null)
     const errors: string[] = []
     try {
       const projectsRequest = loadProjects()
-      if (user?.role === RoleCode.SUPERVISOR) {
-        const loadGroup = async (group: 'staff' | 'reporter') => {
-          try {
-            const rows = await personnelService.fetchStaffDirectory(group === 'reporter' ? { role: 'REPORTER' } : {})
-            if (!current()) return
-            groups.current[group] = rows.map(accountRow)
-          } catch (error) { if (current()) errors.push(`${group === 'staff' ? 'Nhân sự' : 'Người phản ánh'}: ${personnelMessage(error)}`) }
-          if (current()) {
-            setUsersList([...new Map([...groups.current.staff, ...groups.current.reporter].map(row => [row.id, row])).values()])
-            setError(errors.length ? errors.join(' ') : null)
-          }
+      const loadGroup = async (group: 'staff' | 'reporter') => {
+        const options = staffDirectoryQuery(epoch, user?.id, user?.role, group === 'reporter' ? { role: 'REPORTER' } : {})
+        const publish = () => setUsersList([...new Map([...groups.current.staff, ...groups.current.reporter].map(row => [row.id, row])).values()])
+        const cached = queryClient.getQueryData(options.queryKey)
+        if (cached) { groups.current[group] = cached.map(accountRow); publish() }
+        try {
+          const rows = await queryClient.fetchQuery({ ...options, ...(refresh ? { staleTime: 0 } : {}) })
+          if (!current()) return
+          groups.current[group] = rows.map(accountRow)
+        } catch (error) {
+          if (!current()) return
+          if (!queryClient.getQueryData(options.queryKey)) groups.current[group] = []
+          errors.push(`${group === 'staff' ? 'Nhân sự' : 'Người phản ánh'}: ${personnelMessage(error)}`)
         }
-        await Promise.all([loadGroup('staff'), loadGroup('reporter')])
-        if (!current()) return
+        if (current()) {
+          publish()
+          setError(errors.length ? errors.join(' ') : null)
+        }
       }
+      const directoryRequest = user?.role === RoleCode.SUPERVISOR
+        ? Promise.all([loadGroup('staff'), loadGroup('reporter')])
+        : null
       const projects = await projectsRequest
       if (!current()) return false
       const contactsRequest = projects && user?.role !== RoleCode.SUPERVISOR
@@ -201,6 +214,8 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
         if (!current()) return false
         cs.forEach((r, i) => { if (r.status === 'fulfilled') r.value.forEach(c => { if (c.userId) contactByUser.set(c.userId, { email: c.email || '', phone: c.phoneNumber || '' }) }); else errors.push(`Chưa tải liên hệ thành viên dự án ${projects[i].name}.`) })
       }
+      await directoryRequest
+      if (!current()) return false
       let accounts: SystemUserAccount[]
       if (user?.role === RoleCode.SUPERVISOR) accounts = [...new Map([...groups.current.staff, ...groups.current.reporter].map(account => [account.id, account])).values()]
       else {
@@ -222,12 +237,12 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
       return errors.length === 0
     } catch (error) { if (current()) setError(personnelMessage(error)); return false }
     finally { if (current()) setIsLoading(false) }
-  }, [user?.id, user?.role, authEpoch, loadProjects])
+  }, [user?.id, user?.role, authEpoch, loadProjects, queryClient])
   useEffect(() => {
     groups.current = { staff: [], reporter: [] }; setUserRoleFilter('all'); setUserSearchTerm(''); setUsersList([]); setProjectsList([]); setProjectsError(null)
     setSelectedUserDetail(null); setUserToEdit(null); setShowSuspendModal(false); setShowAddPersonnelModal(false); setShowResetPasswordModal(false)
     setSnapshot(null); setFreshSnapshot(null); setPhonePending(null); setDetailLoading(false); setDetailError(''); setHistory([]); setHistoryError(''); setHistoryLoading(false); setHistoryLoaded(false); setCommandBusy(false); commandRunning.current = false
-    void loadUsers()
+    void loadUsers(false)
     return () => { loadSequence.current++; projectSequence.current++; detailAttempt.current++; historyAttempt.current++ }
   }, [loadUsers])
 
@@ -304,6 +319,9 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
     statusRunning.current = true; setStatusBusy(true); setStatusError('')
     try {
       const value = await savePersonnelStatus(target, statusAction, suspendReason, statusSnapshot, !!statusPending)
+      if (useAuthStore.getState().authEpoch === epoch) {
+        void queryClient.invalidateQueries({ queryKey: staffDirectoryKey(epoch, user?.id, user?.role) })
+      }
       if (!current()) return
       setUsersList(rows => rows.map(row => row.id === target ? { ...row, ...value.account, project_memberships: row.project_memberships, assigned_project_ids: row.assigned_project_ids, project_scope: row.project_scope } : row))
       setStatusPending(null); setShowSuspendModal(false)

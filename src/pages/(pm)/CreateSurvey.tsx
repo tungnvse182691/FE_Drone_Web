@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { projectWarrantyService } from '../../api/services/projectWarrantyService'
 import { surveyScheduleIssue, surveyTimeAtVietnam, surveyTimeInput, warrantyScheduleContains } from '../../api/services/surveyWarrantySchedule'
 import { surveyCreateCommands, type SurveyCreateInput } from '../../api/services/surveyCreateCommands'
@@ -13,6 +13,7 @@ import { FlightCorridorMap } from './create-survey/FlightCorridorMap'
 import { ProjectRouteConfig, AvailablePilot } from './create-survey/types'
 import { Icon } from '../../components/ui/Icon'
 import { useToastStore } from '../../store/toastStore'
+import { surveyMissionQuery, surveyWarrantyKey } from './surveys/surveyMissionQuery'
 
 const bandLabels: Record<SurveyScope['targetBand'], string> = {
   SURFACE: 'Mặt đường', LEFT_EDGE: 'Mép trái', RIGHT_EDGE: 'Mép phải',
@@ -37,6 +38,7 @@ function reportSurveyCreateError(step: string, error: unknown) {
 
 export const CreateSurvey: React.FC = () => {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [searchParams] = useSearchParams()
 
   const queryProject = searchParams.get('project') || searchParams.get('projectId')
@@ -85,7 +87,7 @@ export const CreateSurvey: React.FC = () => {
 
   // Ghi chú kỹ thuật
   const [notes, setNotes] = useState('')
-  const {authEpoch} = useAuthStore()
+  const {authEpoch, user} = useAuthStore()
   const [readError, setReadError] = useState(''), [operatorError, setOperatorError] = useState(''), [reload, setReload] = useState(0)
   const [targetBand, setTargetBand] = useState('')
   const [operatorReload,setOperatorReload]=useState(0),[operatorLoading,setOperatorLoading]=useState(false)
@@ -156,7 +158,7 @@ export const CreateSurvey: React.FC = () => {
 
   const scheduleProject = currentProject?.parentProjectId ?? ''
   const warrantyQuery = useQuery({
-    queryKey: ['survey-warranty', authEpoch, scheduleProject],
+    queryKey: surveyWarrantyKey(authEpoch, scheduleProject),
     queryFn: ({signal}) => projectWarrantyService.read(scheduleProject, signal),
     enabled: !!scheduleProject && surveyType === 'PERIODIC', retry:false,
   })
@@ -243,7 +245,18 @@ export const CreateSurvey: React.FC = () => {
       setSubmitError(message)
       toast.show('error', message, 'amber')
     }
-    finally{if(selected===submitSelection.current){setCommandBusy(false);setCommandReload(n=>n+1)}}
+    finally {
+      if (sentScope) {
+        // The plan may exist even when assignment or readback fails.
+        void queryClient.invalidateQueries({
+          queryKey: surveyMissionQuery({ authEpoch, userId: user?.id, role: user?.role }).queryKey,
+        })
+      }
+      if (selected === submitSelection.current) {
+        setCommandBusy(false)
+        setCommandReload(n => n + 1)
+      }
+    }
   }
   const handleCancel=async()=>{
     if(!currentProject||commandBusy){navigate('/pm/surveys');return}

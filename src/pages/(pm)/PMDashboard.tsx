@@ -4,17 +4,19 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Icon } from '../../components/ui/Icon'
 import { dashboardService, PMDashboardData } from '../../api/services/dashboardService'
 import { useNavigate } from 'react-router-dom'
+import { useAuthStore } from '../../store/authStore'
 import { useQuery } from '@tanstack/react-query'
 import { OperationalClocksWidget } from './dashboard/OperationalClocksWidget'
 
 export const PMDashboard: React.FC = () => {
   const navigate = useNavigate()
+  const { user, authEpoch } = useAuthStore()
   const [expandedInbox, setExpandedInbox] = useState(false)
   const [expandedRepairs, setExpandedRepairs] = useState(false)
 
-  // Sử dụng TanStack Query gọi qua Mock API Service bất đồng bộ
   const { data, isLoading, isError, refetch } = useQuery<PMDashboardData>({
-    queryKey: ['pm-dashboard'],
+    queryKey: ['pm-dashboard', authEpoch, user?.id, user?.role],
+    enabled: !!user,
     queryFn: () => dashboardService.getPMDashboard(),
   })
 
@@ -204,7 +206,7 @@ export const PMDashboard: React.FC = () => {
               Đợt Sửa Chữa Đang Chạy
             </span>
             <div className="text-[36px] leading-[42px] font-extrabold text-[#1A1D20] pm-kpi-value transition-transform duration-250 origin-left">
-              {stats.runningBatchesCount}
+              {errors.repairBatches ? '—' : stats.runningBatchesCount}
             </div>
             <div className="text-[11px] text-emerald-700 font-medium flex items-center gap-1 pt-0.5">
               <Icon name="build" size={13} className="text-emerald-600" />
@@ -218,7 +220,7 @@ export const PMDashboard: React.FC = () => {
       </div>
 
       {/* Main Content Grid: Hộp Thư Tiếp Nhận & Danh Sách Đợt Sửa Chữa (Bo góc 16px, viền #E2E5E9) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch min-w-0">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start min-w-0">
         {/* Panel 1: Hộp thư tiếp nhận & Thẩm định */}
         <div className="min-w-0 bg-white rounded-[16px] border border-[#E2E5E9] shadow-xs overflow-hidden">
           <div className="px-4 sm:px-5 py-4 border-b border-[#E2E5E9] flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3">
@@ -253,7 +255,7 @@ export const PMDashboard: React.FC = () => {
           <div className="p-4 sm:p-5">
             <div className="divide-y divide-slate-100">
               {errors.citizenCases && (
-                <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được ca người dân: {errors.citizenCases}</div>
+                <div role="alert" className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được phản ánh. {errors.citizenCases}</div>
               )}
               {!errors.citizenCases && citizenCases.length === 0 && (
                 <div className="p-4 text-center text-xs text-slate-500">Không có ca người dân trong CSDL.</div>
@@ -261,11 +263,12 @@ export const PMDashboard: React.FC = () => {
               {citizenCases.slice(0, expandedInbox ? undefined : 3).map((item) => (
                 <div key={item.id} className="py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/50 px-1 rounded-lg transition-colors">
                   <div className="flex items-center gap-3 min-w-0">
-                    <img
+                    {item.image_url && <img
                       src={item.image_url}
-                      alt={item.code}
+                      alt=""
+                      loading="lazy"
                       className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0"
-                    />
+                    />}
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-brand-dark flex items-center gap-2">
                         <span className="font-mono text-xs">{item.code}</span>
@@ -318,7 +321,7 @@ export const PMDashboard: React.FC = () => {
           <div className="p-4 sm:p-5">
             <div className="space-y-3">
               {errors.repairBatches && (
-                <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được đợt sửa chữa: {errors.repairBatches}</div>
+                <div role="alert" className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được đợt sửa chữa. {errors.repairBatches}</div>
               )}
               {!errors.repairBatches && repairBatches.length === 0 && (
                 <div className="p-4 text-center text-xs text-slate-500">Không có đợt sửa chữa trong CSDL.</div>

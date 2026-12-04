@@ -2,6 +2,7 @@ import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import { HubProject } from '../projects/types'
 import { hasWarrantyData } from '../../../utils/projectWarranty'
+import { projectClosureLabel } from '../projects/projectClosureQuery'
 
 interface ProjectTimelineStepperProps {
   geometryStatus?: 'SUBMITTED' | 'REJECTED' | 'CONFIRMED' | null
@@ -23,6 +24,7 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
   const isClosed = project.status === 'CLOSED'
   const isSuspended = project.status === 'RESTRICTED'
   const isOperating = isAlignmentDone && !isClosed && !isSuspended
+  const closureLabel = project.operationalClosure !== 'UNKNOWN' ? projectClosureLabel(project.operationalClosure) : undefined
 
   // Xác định giai đoạn hiện tại (1 - 4)
   const isEarlyClosedWithoutAlignment = isClosed && !isAlignmentDone
@@ -49,9 +51,16 @@ export const ProjectTimelineStepper: React.FC<ProjectTimelineStepperProps> = ({
             </h2>
           </div>
         </div>
-        <span className="font-mono text-xs px-3.5 py-1 rounded-full bg-slate-100 text-slate-700 font-bold border border-slate-200 shrink-0">
-          {currentStageLabel}
-        </span>
+        <div className="flex flex-wrap gap-2 sm:justify-end">
+          <span className="font-mono text-xs px-3.5 py-1 rounded-full bg-slate-100 text-slate-700 font-bold border border-slate-200">
+            {currentStageLabel}
+          </span>
+          {closureLabel && (
+            <span className="px-3.5 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-semibold border border-slate-300">
+              {closureLabel}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="relative grid gap-4 pl-6 pt-2 sm:pl-8 2xl:grid-cols-2 2xl:pl-0">

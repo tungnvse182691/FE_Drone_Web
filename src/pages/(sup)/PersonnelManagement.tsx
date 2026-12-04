@@ -24,12 +24,12 @@ export const PersonnelManagement: React.FC = () => {
   const p = usePersonnelState(triggerNotice)
 
   return (
-    <div className="flex flex-col gap-5 min-w-0 max-w-[1720px] mx-auto w-full pb-16 bg-slate-50/50">
+    <div className="flex flex-col gap-4 min-w-0 max-w-[1720px] mx-auto w-full pb-8">
       {/* Header trang Quản lý nhân sự */}
-      <div className="flex flex-col gap-3 bg-white border border-brand-border p-6 rounded-xl shadow-2xs relative overflow-hidden">
+      <div className="flex flex-col gap-2 bg-white border border-brand-border p-4 rounded-xl shadow-2xs relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1 bg-[#F47C20]" />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <nav className="flex items-center gap-2 text-xs text-slate-500 font-medium">
+          <nav className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-medium">
             <span className="hover:text-slate-800 transition-colors cursor-pointer">
               Trang chủ
             </span>
@@ -45,7 +45,7 @@ export const PersonnelManagement: React.FC = () => {
 
         </div>
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1 max-w-4xl">
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">
               Nhân sự &amp; Phân quyền
@@ -54,7 +54,7 @@ export const PersonnelManagement: React.FC = () => {
 
           {/* Nút hành động chuyên biệt cho nhân sự */}
           {isSupervisor && (
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => {

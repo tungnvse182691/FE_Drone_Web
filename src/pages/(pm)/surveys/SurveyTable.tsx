@@ -7,6 +7,7 @@ import type { surveyPlanRelations } from './surveyCalendarDates'
 
 interface SurveyTableProps {
   relations: ReturnType<typeof surveyPlanRelations>
+  taskCodes: ReadonlyMap<string, string>
   serverReadOnly?: boolean
   projects?: HubProject[]
   missions: SurveyMission[]
@@ -24,12 +25,15 @@ interface SurveyTableProps {
   onOpenRelated?: (id: string, projectId: string) => void
   calendarView: SurveyCalendarView | null
   setCalendarView: (view: SurveyCalendarView | null) => void
+  anchor?: number
+  onAnchorChange: (day: number) => void
   selectedRecord?: string
   selectedKind?: string
 }
 
 export const SurveyTable: React.FC<SurveyTableProps> = ({
   relations,
+  taskCodes,
   serverReadOnly = false,
   projects = [],
   missions,
@@ -47,6 +51,8 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
   onOpenRelated,
   calendarView,
   setCalendarView,
+  anchor,
+  onAnchorChange,
   selectedRecord,
   selectedKind
 }) => {
@@ -88,26 +94,26 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
     <div className="space-y-4">
       {/* TOOLBAR: Filter Tabs & Route / Search Controls */}
       <div className="bg-white border border-[#E2E5E9] rounded-2xl p-4 shadow-2xs space-y-3.5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           {/* 1. Filter Tabs (Spec: bo tròn 999px, padding 10px 18px, viền #E2E5E9, tab active nền đen #1A1D20 chữ trắng) */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            <button type="button" onClick={() => setCalendarView('WEEK')} className={`px-3 py-2 rounded-lg text-xs font-semibold border ${calendarView ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : 'bg-white border-brand-border text-slate-700'}`}>Lịch</button>
-            <button type="button" onClick={() => setCalendarView(null)} className={`px-3 py-2 rounded-lg text-xs font-semibold border ${!calendarView ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : 'bg-white border-brand-border text-slate-700'}`}>Danh sách</button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setCalendarView('WEEK')} className={`h-9 px-3 rounded-lg text-xs font-semibold border ${calendarView ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : 'bg-white border-brand-border text-slate-700'}`}>Lịch</button>
+            <button type="button" onClick={() => setCalendarView(null)} className={`h-9 px-3 rounded-lg text-xs font-semibold border ${!calendarView ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : 'bg-white border-brand-border text-slate-700'}`}>Danh sách</button>
             <button
               type="button"
               onClick={() => setActiveTab('ALL')}
-              className={`px-[18px] py-[10px] rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap border ${
+              className={`h-9 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
                 activeTab === 'ALL'
                   ? 'bg-[#1A1D20] text-white border-[#1A1D20] shadow-xs'
                   : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
               }`}
             >
-              {serverReadOnly ? 'Hồ sơ kế hoạch và nhiệm vụ' : 'Tất cả đợt bay'} ({missions.length})
+              Tất cả ({missions.length})
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('PENDING')}
-              className={`px-[18px] py-[10px] rounded-full text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap border ${
+              className={`h-9 px-3 rounded-full text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer border ${
                 activeTab === 'PENDING'
                   ? 'bg-[#1A1D20] text-white border-[#1A1D20] shadow-xs'
                   : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
@@ -127,7 +133,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('SCHEDULED')}
-              className={`px-[18px] py-[10px] rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap border ${
+              className={`h-9 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
                 activeTab === 'SCHEDULED'
                   ? 'bg-[#1A1D20] text-white border-[#1A1D20] shadow-xs'
                   : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
@@ -139,7 +145,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
               type="button"
               disabled={serverReadOnly}
               onClick={() => setActiveTab('COMPLETED')}
-              className={`px-[18px] py-[10px] rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap border ${
+              className={`h-9 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
                 activeTab === 'COMPLETED'
                   ? 'bg-[#1A1D20] text-white border-[#1A1D20] shadow-xs'
                   : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
@@ -150,16 +156,16 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
           </div>
 
           {/* 2. Filter Controls: Route Select Dropdown & Search Input */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             {/* Route Filter Dropdown (BR-32 & DA05) */}
-            <div className="relative min-w-[210px] sm:max-w-[240px]">
+            <div className="relative w-full sm:w-56">
               <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
                 <Icon name="alt_route" size={15} />
               </div>
               <select
                 value={selectedRouteFilter}
                 onChange={(e) => setSelectedRouteFilter(e.target.value)}
-                className="w-full pl-8 pr-7 py-2 text-xs bg-[#F8F9FA] border border-[#E2E5E9] rounded-xl text-[#1A1D20] font-medium appearance-none focus:outline-none focus:ring-1 focus:ring-[#C9A227] focus:border-[#C9A227] transition-all cursor-pointer truncate"
+                className="h-9 w-full pl-8 pr-7 text-xs bg-[#F8F9FA] border border-[#E2E5E9] rounded-xl text-[#1A1D20] font-medium appearance-none focus:outline-none focus:ring-1 focus:ring-[#C9A227] focus:border-[#C9A227] transition-all cursor-pointer truncate"
                 title="Lọc danh mục đợt bay theo tuyến đường"
               >
                 {routeOptions.map((opt) => (
@@ -183,7 +189,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
                 placeholder="Tìm dự án, tên tuyến, lý trình..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-2 text-xs bg-[#F8F9FA] border border-[#E2E5E9] rounded-xl text-[#1A1D20] placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#C9A227] focus:border-[#C9A227] transition-all"
+                className="h-9 w-full pl-8 pr-3 text-xs bg-[#F8F9FA] border border-[#E2E5E9] rounded-xl text-[#1A1D20] placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#C9A227] focus:border-[#C9A227] transition-all"
               />
             </div>
           </div>
@@ -194,7 +200,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
         <div className="flex items-center gap-2 mb-3">
           {(['DAY', 'WEEK', 'MONTH'] as const).map(view => <button key={view} type="button" onClick={() => setCalendarView(view)} className={`rg-btn ${calendarView === view ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : ''}`}>{view === 'DAY' ? 'Ngày' : view === 'WEEK' ? 'Tuần' : 'Tháng'}</button>)}
         </div>
-        <SurveyCalendar missions={filteredMissions} relations={relations} view={calendarView} onOpen={onOpenSimulator} onList={() => setCalendarView(null)} selectedId={selectedRecord} selectedKind={selectedKind} />
+        <SurveyCalendar missions={filteredMissions} relations={relations} view={calendarView} onOpen={onOpenSimulator} onList={() => setCalendarView(null)} selectedId={selectedRecord} selectedKind={selectedKind} anchor={anchor} onAnchorChange={onAnchorChange} />
       </div>}
 
       {!calendarView && <>{/* CARD GRID: Chuyển toàn bộ bảng dày đặc sang lưới thẻ viền màu trầm */}
@@ -221,6 +227,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
                 onOpenSimulator={onOpenSimulator}
                 onOpenRelated={onOpenRelated && (id => onOpenRelated(id, survey.project_id))}
                 planTasks={planTasks}
+                taskCodes={taskCodes}
                 missingPlanLink={survey.serverRecordKind === 'TASK' && !relations.planByTask.has(survey)}
               />
             )

@@ -28,14 +28,17 @@ export const DispatchFilters: React.FC<DispatchFiltersProps> = ({
     <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5 p-4 bg-white rounded-[20px] border border-[#E2E5E9] shadow-2xs">
       {/* Dự án bảo hành (100% CSDL thật qua GET /api/v1/projects) */}
       <div className="space-y-1.5">
-        <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+        <label htmlFor="fast-track-project" className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
           Dự án bảo hành áp dụng
         </label>
         <select
+          id="fast-track-project"
           value={selectedProjectId}
+          disabled={projects.length === 0}
           onChange={(e) => onProjectChange(e.target.value)}
           className="w-full px-3 py-2 bg-slate-50 hover:bg-white rounded-xl text-xs font-bold text-slate-800 border border-[#E2E5E9] focus:outline-none focus:ring-2 focus:ring-[#C9A227] cursor-pointer transition-colors"
         >
+          {!selectedProjectId && <option value="" disabled>{projects.length ? 'Chọn dự án' : 'Chưa có dự án để chọn'}</option>}
           {projects.map((p, idx) => (
             <option key={p.id ? `prj-${p.id}` : `prj-idx-${idx}`} value={p.id}>
               {p.name || 'Chưa có thông tin tên'}

@@ -1,8 +1,10 @@
+import { ProjectLegalHoldBadge } from './ProjectLegalHoldBadge'
 import { displayKm } from '../../../utils/projectDistanceDisplay'
 import { hasWarrantyData } from '../../../utils/projectWarranty'
 import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import { HubProject } from './types'
+import { projectClosureAction, projectClosureLabel } from './projectClosureQuery'
 
 interface ProjectGridViewProps {
   filteredProjects: HubProject[]
@@ -28,6 +30,8 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
       {filteredProjects.map((prj) => {
         // Kiểm tra trạng thái 403 Restricted khi xem ở góc nhìn PM
         const isRestrictedForCurrentPM = !isSupervisor && prj.is_restricted_for_pm
+        const closureLabel = prj.operationalClosure !== 'UNKNOWN' ? projectClosureLabel(prj.operationalClosure) : undefined
+        const closeAction = isSupervisor && onOpenCloseModal && projectClosureAction(prj)
 
         return (
           <div
@@ -42,10 +46,7 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
                 </div>
                 <div className="flex flex-col gap-1 max-w-xs">
                   <div className="flex items-center justify-center gap-1.5">
-                    <span className="font-mono px-2 py-0.5 rounded-full bg-rose-600 text-white font-bold text-[10px]">
-                      403 RESTRICTED
-                    </span>
-                    <span className="text-xs text-rose-300 font-semibold">Chính sách Scope &amp; IDOR</span>
+                    <span className="text-xs text-rose-300 font-semibold">Hạn chế truy cập</span>
                   </div>
                   <span className="text-sm text-white font-bold mt-1">Dự án ngoài phạm vi phụ trách</span>
                   <p className="text-[11px] text-slate-300 leading-relaxed">
@@ -56,23 +57,21 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
             )}
 
             {/* Card Banner / Spatial Reference */}
-            <div className="h-32 relative bg-slate-100 overflow-hidden">
-              <div
-                className="w-full h-full bg-cover bg-center"
-                style={{ backgroundImage: `url('${prj.image_url}')` }}
-              ></div>
-              <div className="absolute inset-0 bg-[rgba(36,29,25,0.38)]"></div>
+            <div className={`relative flex flex-col gap-2 px-3 py-2.5 border-b border-brand-border ${prj.image_url ? 'min-h-32 justify-between' : 'bg-[#FFF3E9]'}`}>
+              {prj.image_url && <>
+                <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url('${prj.image_url}')` }} />
+                <div className="absolute inset-0 bg-[rgba(36,29,25,0.38)]" />
+              </>}
 
-              <div className="absolute top-3 left-3">
-                <span className="font-mono px-2 py-0.5 bg-white/95 rounded-md text-[11px] text-slate-900 font-bold shadow-2xs">
+              <div className="relative flex flex-wrap items-start justify-between gap-1.5">
+                <span className="font-mono px-2 py-0.5 max-w-full break-all bg-white/95 rounded-md text-[11px] text-slate-900 font-bold shadow-2xs">
                   {prj.code}
                 </span>
-              </div>
 
-              <div className="absolute top-3 right-3">
+                <div className="flex flex-wrap items-center gap-1">
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-xs font-semibold shadow-2xs flex items-center gap-1 ${
-                    prj.status === 'CLOSED'
+                    prj.operationalClosure === 'CONFIRMED' || prj.status === 'CLOSED'
                       ? 'bg-slate-200 text-slate-800'
                       : prj.status === 'NEAR_EXPIRY'
                       ? 'bg-[#FEE2E2] text-rose-700 font-bold'
@@ -85,7 +84,7 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
                 >
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
-                      prj.status === 'CLOSED'
+                      prj.operationalClosure === 'CONFIRMED' || prj.status === 'CLOSED'
                         ? 'bg-slate-600'
                         : prj.status === 'NEAR_EXPIRY'
                         ? 'bg-rose-600 animate-ping'
@@ -96,15 +95,15 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
                         : 'bg-[#1B5E20]'
                     }`}
                   ></span>
-                  {prj.status_label === 'Chưa thiết lập tim tuyến' ? 'Chưa có tim tuyến' : prj.status_label}
+                  {closureLabel ?? (prj.status_label === 'Chưa thiết lập tim tuyến' ? 'Chưa có tim tuyến' : prj.status_label)}
                 </span>
+                <ProjectLegalHoldBadge projectId={prj.id} />
+                </div>
               </div>
 
-              <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between text-white/95">
-                <span className="font-mono text-xs flex items-center gap-1.5 truncate">
-                  <Icon name="alt_route" size={14} className="text-brand-gold shrink-0" />
-                  <span className="truncate">{prj.server_data_loaded ? prj.kml_status === prj.stationing_text ? prj.stationing_text : `${prj.kml_status} • ${prj.stationing_text}` : prj.stationing_text}</span>
-                </span>
+              <div className={`relative flex items-start gap-1.5 text-xs ${prj.image_url ? 'text-white/95' : 'text-[#645B55]'}`}>
+                <Icon name="alt_route" size={14} className="text-brand-gold shrink-0" />
+                <span className="min-w-0 break-words">{prj.server_data_loaded && prj.kml_status !== prj.stationing_text ? `${prj.kml_status} • ${prj.stationing_text}` : prj.stationing_text}</span>
               </div>
             </div>
 
@@ -198,12 +197,12 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
                 </div>
 
                 {/* 3-Col Mini Technical Spec Grid */}
-                <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-                  <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
+                <div className="grid grid-cols-3 gap-2 border-t border-brand-border pt-2">
+                  <div className="min-w-0 break-words">
                     <span className="text-[10px] text-slate-500 block">Chiều dài</span>
                     <span className="font-mono text-xs font-bold text-slate-800">{Number.isFinite(prj.length_km) ? displayKm(prj.length_km!) : prj.geometry_read_error ? 'Không tải được' : 'Chưa có dữ liệu'}</span>
                   </div>
-                  <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
+                  <div className="min-w-0 break-words">
                     <span className="text-[10px] text-slate-500 block">Lỗi mở</span>
                     <span
                       className={`font-mono text-xs font-bold ${
@@ -213,15 +212,15 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
                       {Number.isFinite(prj.open_defects) ? `${prj.open_defects} điểm` : 'Chưa có số liệu'}
                     </span>
                   </div>
-                  <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
+                  <div className="min-w-0 break-words">
                     <span className="text-[10px] text-slate-500 block">Gói sửa</span>
-                    <span className="font-mono text-xs font-bold text-slate-800">{Number.isFinite(prj.repair_packages) ? prj.repair_packages : 'Chưa tải được'} gói</span>
+                    <span className="font-mono text-xs font-bold text-slate-800">{Number.isFinite(prj.repair_packages) ? `${prj.repair_packages} gói` : 'Chưa tải được'}</span>
                   </div>
                 </div>
               </div>
 
               {/* Card Footer Action */}
-              <div className="pt-2 border-t border-slate-100">
+              <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
                 {prj.status === 'CLOSED' ? (
                   <button
                     type="button"
@@ -232,7 +231,7 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
                     <span>Tra cứu hồ sơ lưu trữ</span>
                   </button>
                 ) : (
-                  <div className="flex items-center gap-2">
+                  <>
                     {prj.status === 'PENDING_ALIGNMENT' ? (
                       <button
                         type="button"
@@ -253,10 +252,13 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
                       </button>
                     )}
 
-                    {isSupervisor && onOpenCloseModal && (
+                  </>
+                )}
+                {closeAction && onOpenCloseModal && (
                       <button
                         type="button"
-                        title="Đóng dự án khi hết hạn bảo hành"
+                        title={closeAction}
+                        aria-label={closeAction}
                         onClick={(e) => {
                           e.stopPropagation()
                           onOpenCloseModal(prj)
@@ -265,8 +267,6 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
                       >
                         <Icon name="lock" size={16} />
                       </button>
-                    )}
-                  </div>
                 )}
               </div>
             </div>

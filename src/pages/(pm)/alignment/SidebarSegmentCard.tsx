@@ -8,6 +8,8 @@ import {
   Trash2
 } from 'lucide-react'
 import { SegmentItem } from './types'
+import { formatQuantity } from '../../../utils/formatQuantity'
+import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
 
 export interface SidebarSegmentCardProps {
   segment: SegmentItem
@@ -71,10 +73,10 @@ export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
 
       <div className="flex flex-wrap items-center gap-1.5 text-slate-500 text-[11px]">
         <span className="bg-slate-100 px-2 py-0.5 rounded-full font-mono font-semibold text-slate-700">
-          Dài: {segment.lengthKm >= 1 ? `${segment.lengthKm.toFixed(2)} km` : `${Math.round(segment.lengthKm * 1000)} mét`}
+          Dài: {displayRouteDistance(segment.lengthKm)}
         </span>
         <span className="bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded-full font-mono font-bold">
-          Rộng: {Number.isFinite(segment.roadWidthM) && segment.roadWidthM > 0 ? `${segment.roadWidthM}m (±${(segment.roadWidthM / 2).toFixed(1)}m)` : 'Chưa có dữ liệu'}
+          Rộng: {Number.isFinite(segment.roadWidthM) && segment.roadWidthM > 0 ? `${formatQuantity(segment.roadWidthM)} m (±${formatQuantity(segment.roadWidthM / 2)} m)` : 'Chưa có dữ liệu'}
         </span>
       </div>
 

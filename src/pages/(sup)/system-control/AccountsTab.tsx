@@ -47,7 +47,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   setShowResetPasswordModal
 }) => {
   return (
-    <div className="bg-white border border-brand-border rounded-xl shadow-2xs p-5 flex flex-col gap-4 w-full relative overflow-hidden">
+    <div className="bg-white border border-brand-border rounded-xl shadow-2xs p-3 sm:p-4 flex flex-col gap-3 w-full relative overflow-hidden">
       <div className="absolute top-0 left-0 right-0 h-1 bg-[#F47C20]" />
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[#F0E7E0]">
         <div className="flex items-center gap-2.5">
@@ -62,7 +62,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-64">
+          <div className="relative w-full sm:w-56">
             <span className="material-symbols-outlined text-[18px] absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
               search
             </span>
@@ -114,24 +114,25 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
       {isLoading && filteredUsers.length > 0 && <p role="status" className="text-xs text-slate-500">Đang tải thêm dữ liệu; danh sách có thể chưa đầy đủ.</p>}
       {/* Trạng thái đang tải dữ liệu từ CSDL Docker */}
       {isLoading && filteredUsers.length === 0 ? (
-        <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500">
+        <div role="status" className="py-8 flex flex-col items-center justify-center gap-3 text-slate-500">
           <div className="w-8 h-8 border-3 border-[#C9A227] border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs font-medium">Đang truy vấn danh sách nhân sự từ CSDL Backend Docker...</p>
+          <p className="text-xs font-medium">Đang tải danh sách nhân sự…</p>
         </div>
       ) : filteredUsers.length === 0 ? (
-        <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-400 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
+        <div className="py-8 flex flex-col items-center justify-center gap-2 text-slate-400 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
           <span className="material-symbols-outlined text-4xl text-slate-300">person_off</span>
           <p className="text-xs font-semibold text-slate-600">{error ? 'Chưa tải được danh sách đầy đủ' : 'Không có nhân sự phù hợp trong phạm vi và bộ lọc hiện tại'}</p>
-          <p className="text-[11px] text-slate-400">Vui lòng kiểm tra lại bộ lọc tìm kiếm hoặc thêm nhân sự mới vào hệ thống.</p>
+          {!error && (userSearchTerm.trim() || userRoleFilter !== 'all') && (
+            <p className="text-xs text-slate-500">Vui lòng kiểm tra bộ lọc tìm kiếm.</p>
+          )}
         </div>
       ) : (
         <div className="min-w-0 max-w-full overflow-x-auto rounded-[14px] border border-brand-border">
-          <table className="w-full min-w-[780px] text-left border-collapse text-xs">
+          <table className="w-full min-w-[540px] text-left border-collapse text-xs">
             <thead>
               <tr className="bg-[#FEFDFC] text-slate-700 font-semibold uppercase tracking-wider border-b border-[#F0E7E0] text-[12px]">
                 <th className="py-3 px-4">Thành viên</th>
-                <th className="py-3 px-3">Email</th>
-                <th className="py-3 px-3">Số điện thoại</th>
+                <th className="py-3 px-3">Liên hệ</th>
                 <th className="py-3 px-3">Vai trò &amp; Dự án phụ trách</th>
                 <th className="py-3 px-3">Trạng thái tài khoản</th>
                 <th className="py-3 px-2 text-right">Hành động</th>
@@ -189,19 +190,19 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                       </div>
                     </td>
 
-                    {/* Email */}
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 text-slate-700 font-mono text-[11.5px]">
-                        <span className="material-symbols-outlined text-[15px] text-slate-400 shrink-0">mail</span>
-                        <span className="min-w-0 max-w-[220px] whitespace-normal [overflow-wrap:anywhere] hover:text-slate-900 transition-colors select-all">{u.email || 'Chưa có thông tin'}</span>
+                    {/* Liên hệ */}
+                    <td className="py-3 px-3">
+                      <div className="flex items-start gap-1.5 text-slate-700 text-xs">
+                        <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-slate-400 shrink-0">mail</span>
+                        <span className="min-w-0 max-w-[260px] [overflow-wrap:anywhere] select-all">
+                          <span className="sr-only">Email: </span>{u.email || 'Chưa có thông tin'}
+                        </span>
                       </div>
-                    </td>
-
-                    {/* Số điện thoại */}
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 text-slate-700 font-mono text-[11.5px]">
-                        <span className="material-symbols-outlined text-[15px] text-slate-400 shrink-0">call</span>
-                        <span>{u.phone || 'Chưa có thông tin'}</span>
+                      <div className="mt-1 flex items-start gap-1.5 text-slate-700 text-xs">
+                        <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-slate-400 shrink-0">call</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          <span className="sr-only">Số điện thoại: </span>{u.phone || 'Chưa có thông tin'}
+                        </span>
                       </div>
                     </td>
 
@@ -241,7 +242,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     </td>
 
                     {/* Trạng thái */}
-                    <td className="py-3 px-3 whitespace-nowrap">
+                    <td className="py-3 px-3">
                       {isSuspended ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
                           <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
@@ -261,8 +262,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     </td>
 
                     {/* Hành động */}
-                    <td className="py-3 px-2 whitespace-nowrap text-right">
-                      <div className="flex items-center justify-end gap-1">
+                    <td className="py-3 px-2 text-right">
+                      <div className="flex flex-wrap items-center justify-end gap-1">
                         {/* Nút Xem chi tiết */}
                         <button
                           type="button"

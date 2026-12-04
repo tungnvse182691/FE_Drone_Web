@@ -1,8 +1,10 @@
+import { ProjectLegalHoldBadge } from '../projects/ProjectLegalHoldBadge'
 import { displayKm } from '../../../utils/projectDistanceDisplay'
 import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import { HubProject } from '../projects/types'
 import type { GeometrySubmission } from '../../../api/services/geometrySubmissionService'
+import { projectClosureAction, projectClosureLabel } from '../projects/projectClosureQuery'
 
 interface ProjectOverviewHeaderProps {
   submission?: GeometrySubmission | null
@@ -32,6 +34,8 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
   branchesCount = 0
 }) => {
   const hasPendingProposals = project.repair_packages > 0
+  const closureLabel = project.operationalClosure !== 'UNKNOWN' ? projectClosureLabel(project.operationalClosure) : undefined
+  const closeAction = isSupervisor && onCloseProject && projectClosureAction(project)
   const submissionManaged = submissionReady || submissionLoading || !!submissionError || !!submission
   const dossierPath = `${basePath}/projects/${project.id}/alignment` + (submission?.status === 'CONFIRMED' ? `?${new URLSearchParams({draftId: submission.draftId, roadSectionId: submission.roadSectionId!, routeVersionId: submission.confirmedRouteVersionId!})}` : '')
 
@@ -72,7 +76,7 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
             </span>
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
-                project.status === 'CLOSED'
+                project.operationalClosure === 'CONFIRMED' || project.status === 'CLOSED'
                   ? 'bg-slate-100 text-slate-800 border border-slate-300'
                   : project.status === 'RESTRICTED'
                   ? 'bg-amber-100/90 text-amber-900 border border-amber-300'
@@ -85,7 +89,7 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
             >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  project.status === 'CLOSED'
+                  project.operationalClosure === 'CONFIRMED' || project.status === 'CLOSED'
                     ? 'bg-slate-600'
                     : project.status === 'RESTRICTED'
                     ? 'bg-amber-600'
@@ -96,8 +100,9 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
                     : 'bg-emerald-600'
                 }`}
               ></span>
-              {project.status === 'RESTRICTED' ? 'Tạm dừng vận hành' : project.status_label}
+              {closureLabel ?? (project.status === 'RESTRICTED' ? 'Tạm dừng vận hành' : project.status_label)}
             </span>
+              <ProjectLegalHoldBadge projectId={project.id} />
           </div>
 
           <div className="flex flex-wrap items-center gap-y-1.5 gap-x-3 text-xs text-slate-500 font-medium">
@@ -119,16 +124,16 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
           </div>
         </div>
 
-        {/* Action Buttons: Đóng dự án (Duy nhất Supervisor) */}
+        {/* Đóng vận hành (Supervisor) */}
         <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-          {isSupervisor && project.status !== 'CLOSED' && onCloseProject && (
+          {closeAction && (
             <button
               onClick={onCloseProject}
               type="button"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-colors cursor-pointer shadow-2xs"
             >
               <Icon name="lock" size={16} />
-              <span>Đóng dự án</span>
+              <span>{closeAction}</span>
             </button>
           )}
         </div>

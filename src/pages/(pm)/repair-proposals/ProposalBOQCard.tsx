@@ -1,7 +1,6 @@
 import { isSeverity, severityLabel } from '../../../utils/severity'
-import React from 'react'
+import React, { useState } from 'react'
 import { DefectRepairProfiles, useDefectRepairProfiles } from './DefectRepairProfiles'
-import { Icon } from '../../../components/ui/Icon'
 import type { UnassignedDefectItem } from './types'
 
 export interface ProposalBOQCardProps {
@@ -9,23 +8,21 @@ export interface ProposalBOQCardProps {
   handleToggleDefect: (id: string) => void
   modalCalculations: { count: number; description: string }
   projectId?: string
+  readStatus?: 'loading' | 'ready' | 'error'
+  onRetry?: () => void
 }
-
-const COMMON_SOLUTIONS = [
-  'Cào bóc 5cm & thảm lại BTN C12.5 (TCVN 8819)',
-  'Trám vá nhựa nguội khẩn cấp (TCVN 8819)',
-  'Cắt rãnh & rót mastic chèn khe (AASHTO)',
-  'Xử lý móng CPĐD + thảm 2 lớp (TCVN 8859)',
-  'Bù vênh lu lèn thảm nhựa polime'
-]
 
 export const ProposalBOQCard: React.FC<ProposalBOQCardProps> = ({
   unassignedDefects,
   handleToggleDefect,
   modalCalculations,
   projectId,
+  readStatus,
+  onRetry,
 }) => {
-  const profileQuery = useDefectRepairProfiles(projectId)
+  const [profileProject, setProfileProject] = useState<string>()
+  const profilesOpen = !!projectId && profileProject === projectId && unassignedDefects.length > 0
+  const profileQuery = useDefectRepairProfiles(profilesOpen ? projectId : undefined)
   return (
     <div className="space-y-4">
       {/* Tiêu đề danh sách khiếm khuyết */}
@@ -34,15 +31,25 @@ export const ProposalBOQCard: React.FC<ProposalBOQCardProps> = ({
           <label className="font-bold text-slate-700 uppercase text-[11px] flex items-center gap-1.5">
             <span>Chọn khiếm khuyết</span>
           </label>
-          <span className="text-[11px] text-brand-gold font-semibold">
-            Đã chọn {modalCalculations.count} khiếm khuyết
-          </span>
+          {modalCalculations.count > 0 && <span className="text-[11px] text-brand-gold font-semibold">
+            Đã chọn {modalCalculations.count}
+          </span>}
+          {projectId && unassignedDefects.length > 0 && <button type="button" aria-expanded={profilesOpen}
+            className="text-[#8F7212] underline" onClick={() => setProfileProject(profilesOpen ? undefined : projectId)}>
+            {profilesOpen ? 'Ẩn hồ sơ sửa chữa' : 'Xem hồ sơ sửa chữa'}
+          </button>}
         </div>
 
       {/* Danh sách các khiếm khuyết */}
-      {unassignedDefects.length === 0 ? (
+      {profilesOpen && profileQuery.isError && <p role="alert" className="text-rose-700">
+        Không thể tải hồ sơ sửa chữa. <button type="button" className="underline" onClick={() => void profileQuery.refetch()}>Thử lại</button>
+      </p>}
+      {readStatus === 'loading' ? <p role="status">Đang tải khiếm khuyết…</p>
+        : readStatus === 'error' ? <p role="alert" className="text-rose-700">
+          Không thể tải khiếm khuyết. <button type="button" className="underline" onClick={onRetry}>Thử lại</button>
+        </p> : unassignedDefects.length === 0 ? (
         <div className="p-4 bg-slate-50 border border-dashed border-slate-200 rounded-xl text-center text-slate-400 text-xs">
-          Chưa có khiếm khuyết đang mở trong danh mục dự án.
+          {projectId ? 'Chưa có khiếm khuyết đang mở trong dự án.' : 'Chọn dự án để xem khiếm khuyết.'}
         </div>
       ) : (
           <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-72 overflow-y-auto bg-white custom-scrollbar">
@@ -79,8 +86,8 @@ export const ProposalBOQCard: React.FC<ProposalBOQCardProps> = ({
                             </>
                           )}
                           <span>Trạng thái: <strong className="text-slate-700">{(def.status_label || def.status)?.toUpperCase() === 'OPEN' ? 'Đang mở' : def.status_label || def.status || 'Chưa xử lý'}</strong></span>
-                          {projectId && <DefectRepairProfiles projectId={projectId} loading={profileQuery.isPending}
-                            profiles={profileQuery.isSuccess ? profileQuery.data.get(def.id.toLowerCase()) || [] : undefined} />}
+                          {projectId && profilesOpen && !profileQuery.isError && <DefectRepairProfiles projectId={projectId} loading={profileQuery.isPending}
+                            profiles={profileQuery.data?.get(def.id.toLowerCase()) ?? []} />}
                         </div>
                       </div>
                     </div>

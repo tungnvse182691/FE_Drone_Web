@@ -1,11 +1,14 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {isAxiosError} from 'axios'
-import {useQuery} from '@tanstack/react-query'
+import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {useAuthStore} from '../../../store/authStore'
 import {listHandoverDocuments,readHandoverFile,readHandoverContent,type HandoverDocumentRow} from '../../../api/services/handoverUploadService'
 import {projectWarrantyService,warrantyHandovers,type WarrantyInput,type WarrantySources} from '../../../api/services/projectWarrantyService'
+import {refreshProjectFacts} from '../../../api/services/projectQueries'
+import {projectClosureQuery} from '../projects/projectClosureQuery'
 import {exportError} from '../../../api/services/projectExportService'
 import {CoverageDocumentUpload} from '../fast-track/CoverageDocumentUpload'
+import {surveyWarrantyKey} from '../surveys/surveyMissionQuery'
 const empty={scope:'PROJECT' as WarrantyInput['scope'],roadSectionId:'',handoverDocumentId:'',warrantyStartDate:'',warrantyEndDate:'',terms:''}
 
 type HandoverRow = Pick<HandoverDocumentRow, 'id' | 'documentNo' | 'handoverDate' | 'fileId'>
@@ -179,6 +182,7 @@ function OriginalHandover({ projectId, reload, supervisor, coverage, coverageErr
 
 export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string;onOpenCoverage:()=>void}){
   const auth=useAuthStore(),scope=`${auth.authEpoch}:${auth.user?.id}:${auth.user?.role}:${projectId}`,latest=useRef(scope);latest.current=scope
+  const queryClient = useQueryClient()
   const [reload,setReload]=useState(0),[error,setError]=useState(''),[loading,setLoading]=useState(false),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[form,setForm]=useState(empty)
   const [reviewedSource, setReviewedSource] = useState('')
   const [work, setWork] = useState<Pick<WarrantySources, 'warranties' | 'roads'> | null>(null)
@@ -257,7 +261,17 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
     setError('')
     setNotice('')
     try {
-      await projectWarrantyService.submit(projectId, input)
+      const { sources } = await projectWarrantyService.submit(projectId, input)
+      const queryKey = surveyWarrantyKey(auth.authEpoch, projectId)
+      await queryClient.cancelQueries({ queryKey, exact: true })
+      const current = useAuthStore.getState()
+      if (current.isAuthenticated && current.authEpoch === auth.authEpoch && current.user?.id === auth.user?.id && current.user?.role === auth.user?.role) {
+        queryClient.setQueryData(queryKey, sources)
+        refreshProjectFacts(queryClient, auth.authEpoch, auth.user?.id, auth.user?.role, projectId)
+        const closureKey = projectClosureQuery(auth.authEpoch, projectId).queryKey
+        void queryClient.cancelQueries({ queryKey: closureKey, exact: true })
+        void queryClient.invalidateQueries({ queryKey: closureKey, exact: true })
+      }
       if (latest.current !== start) return
       setNotice('Đã đọc lại hồ sơ bảo hành hiệu lực theo đúng tệp và ngày.')
       setOpen(false)

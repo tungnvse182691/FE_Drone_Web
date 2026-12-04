@@ -185,7 +185,7 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
       <div className="divide-y divide-slate-100 p-2 sm:p-3">
         {error && (
           <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">
-            Không tải được đồng hồ thời hạn: {error}
+            Không tải được thời hạn xử lý. {error}
           </div>
         )}
         {!error && evaluatedClocks.length === 0 && (

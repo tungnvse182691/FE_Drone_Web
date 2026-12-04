@@ -1,4 +1,6 @@
 import { displayStatus } from './alignmentLabels'
+import { formatQuantity } from '../../../utils/formatQuantity'
+import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
 import React from 'react'
 import {
   SplitSquareVertical,
@@ -87,7 +89,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
   const isMain = selectedTargetType === 'MAINLINE'
   const totalLen = segments.reduce((sum, s) => sum + (s.lengthKm || 0), 0) || (importedLengthKm || 0.0)
   const displayMainlineKm = mainlineLengthKm || importedLengthKm || 0.0
-  const mainlineLenText = displayMainlineKm >= 1 ? `${displayMainlineKm.toFixed(1)} km` : `${(displayMainlineKm * 1000).toFixed(0)}m`
+  const mainlineLenText = displayRouteDistance(displayMainlineKm)
 
   const isConfirmed = alignmentStatus === 'CONFIRMED'
   const isPending = alignmentStatus === 'PENDING_APPROVAL'
@@ -160,7 +162,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
           </option>
           {branches.map((b) => (
             <option key={b.id} value={b.id}>
-              {b.name} ({Number.isFinite(b.lengthKm) ? b.lengthKm.toFixed(2) : 'Chưa có dữ liệu'} km - rẽ tại {b.branchStationText})
+              {b.name} ({displayRouteDistance(b.lengthKm)} · rẽ tại {b.branchStationText})
             </option>
           ))}
         </select>
@@ -174,7 +176,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
             <span>Chia đoạn theo cự ly Km</span>
           </span>
           <span className="text-[11px] font-mono text-slate-500 font-semibold">
-            Chiều dài: {importedLengthKm >= 1 ? `${importedLengthKm.toFixed(2)} km` : `${(importedLengthKm * 1000).toFixed(0)} m`}
+            Chiều dài: {displayRouteDistance(importedLengthKm)}
           </span>
         </div>
 
@@ -183,8 +185,8 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
             <Lock className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>
               {isConfirmed
-                ? 'Hình học đã xác nhận; segment set có trạng thái riêng từ máy chủ.'
-                : alignmentStatus === 'SUBMITTED' ? 'Đã trình — chờ Giám sát xác nhận; nội dung tuyến chỉ đọc.' : 'Hồ sơ tim tuyến đang chờ Giám sát phê duyệt (PENDING_APPROVAL).'}
+                ? 'Hình học tuyến đã được xác nhận.'
+                : 'Hồ sơ tim tuyến đang chờ Giám sát xác nhận.'}
             </span>
           </div>
         ) : isSupervisor ? (
@@ -242,7 +244,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                       : 'bg-white border border-slate-200 text-slate-600 hover:border-brand-gold'
                   }`}
                 >
-                  {kmVal >= 1 ? `${kmVal}km` : `${kmVal * 1000}m`}
+                  {displayRouteDistance(kmVal)}
                 </button>
               ))}
             </div>
@@ -278,7 +280,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
             ? !hasCoords
               ? `Chưa có dữ liệu tim đường • Bấm "Nhập Tuyến / Tọa độ" để nạp`
               : segmentSetStatus
-              ? segmentSetStatus === 'PREVIEW' ? 'Xem trước • Chưa lưu phân đoạn' : `Bộ phân đoạn ${displayStatus(segmentSetStatus)} • Thứ tự và phạm vi từ máy chủ`
+              ? segmentSetStatus === 'PREVIEW' ? 'Chưa lưu bản xem trước phân đoạn' : isConfirmed ? '' : `Bộ phân đoạn ${displayStatus(segmentSetStatus)}`
               : isConfirmed
               ? 'Hình học đã xác nhận • Các khoảng bề rộng chỉ là dữ liệu kỹ thuật'
               : alignmentStatus === 'SUBMITTED'
@@ -288,7 +290,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
               : segments.length > 0
               ? `Bản chỉnh ${segments.length} phân đoạn • Chờ xác minh máy chủ`
               : `Chưa phân đoạn • Vui lòng chọn cự ly và bấm "Áp dụng chia đoạn tự động"`
-            : `Tổng chiều dài ${(curBranch?.lengthKm || 0).toFixed(2)} km • ${segments.length} phân đoạn • Rẽ tại ${curBranch?.branchStationText || ''}`
+            : `Tổng chiều dài ${displayRouteDistance(curBranch?.lengthKm ?? NaN)} • ${formatQuantity(segments.length)} phân đoạn • Rẽ tại ${curBranch?.branchStationText || ''}`
 
           return (
             <div
@@ -346,12 +348,9 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                 </div>
               </div>
 
-              <div className="text-[11px] text-slate-500 leading-tight">
-                {subTitle}
-              </div>
+              {subTitle && <div className="text-[11px] text-slate-500 leading-tight">{subTitle}</div>}
 
-              <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[10px] text-slate-400">
-                <span>Nhấn để chọn và xem toàn bộ tuyến trên bản đồ</span>
+              <div className="flex items-center pt-1 border-t border-slate-100 text-[11px]">
                 <span className="font-mono font-bold text-brand-gold">
                   {isAllSelected ? '● Đang chọn toàn tuyến' : 'Xem toàn tuyến'}
                 </span>

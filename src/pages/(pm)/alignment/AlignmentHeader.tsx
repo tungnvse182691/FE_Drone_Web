@@ -1,6 +1,7 @@
 import React, { useId } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Icon } from '../../../components/ui/Icon'
+import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
 import { AssignedProjectOption } from './types'
 
 const controlSize = 'inline-flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60'
@@ -62,8 +63,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   const saveReasonId = useId()
   const saveBlocker = saveDisabledReason || (commandBusy ? 'Đang lưu hoặc đọc lại hồ sơ; vui lòng chờ.' : '')
   const displayTotalKm = totalProjectLengthKm !== undefined ? totalProjectLengthKm : importedLengthKm
-  const displayedMeters = (km: number) => Math.round((km >= 1 ? Number(km.toFixed(2)) : km) * 1000)
-  const showMainlineLength = displayedMeters(displayTotalKm) !== displayedMeters(importedLengthKm)
+  const showMainlineLength = displayRouteDistance(displayTotalKm) !== displayRouteDistance(importedLengthKm)
 
   return (
     <section className="bg-white rounded-xl px-4 py-2.5 shadow-2xs border border-brand-border flex flex-col gap-2">
@@ -152,11 +152,11 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           {displayTotalKm > 0 ? (
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="flex items-center gap-1 text-[11px] font-mono font-bold text-amber-900 bg-amber-100/80 border border-amber-300/80 px-2 py-0.5 rounded shadow-2xs">
-                Tổng L = {displayTotalKm >= 1 ? `${displayTotalKm.toFixed(2)} km` : `${Math.round(displayTotalKm * 1000)} mét`}
+                Tổng chiều dài {displayRouteDistance(displayTotalKm)}
               </span>
               {showMainlineLength && <span className="flex items-center gap-1 text-[11px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
-                Trục chính: {importedLengthKm >= 1 ? `${importedLengthKm.toFixed(2)} km` : `${Math.round(importedLengthKm * 1000)} m`}
-                {branchesCount > 0 ? ` • ${branchesCount} nhánh phụ: ${branchesTotalLengthKm >= 1 ? `${branchesTotalLengthKm.toFixed(2)} km` : `${Math.round(branchesTotalLengthKm * 1000)} m`}` : ''}
+                Trục chính: {displayRouteDistance(importedLengthKm)}
+                {branchesCount > 0 ? ` • ${branchesCount} nhánh phụ: ${displayRouteDistance(branchesTotalLengthKm)}` : ''}
               </span>}
             </div>
           ) : (

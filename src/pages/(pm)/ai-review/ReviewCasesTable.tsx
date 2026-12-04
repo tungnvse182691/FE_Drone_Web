@@ -138,7 +138,7 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
       {/* Pagination */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 mt-4 border-t border-slate-100 text-xs">
         <span className="text-slate-500">
-          Tổng số {filteredCases.length} hồ sơ khiếm khuyết từ CSDL
+          Tổng số {filteredCases.length} hồ sơ tiếp nhận
         </span>
         <div className="flex items-center gap-1">
           <button

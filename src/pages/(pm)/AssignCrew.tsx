@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { invalidateRepairWorkflow } from '../../api/services/repairQueryInvalidation'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { InputField } from '../../components/ui/InputField'
@@ -8,12 +10,20 @@ import { fastTrackService } from '../../api/services/fastTrackService'
 import { fastTrackFormSources, type FastTrackSource } from '../../api/services/fastTrackFormSources'
 import { Users2, Calendar, ShieldAlert, ClipboardCheck, Smartphone, CheckCircle2 } from 'lucide-react'
 import { useToastStore } from '../../store/toastStore'
+import { useAuthStore } from '../../store/authStore'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
 import { fieldTimeInput, parseFieldDueAt } from '../../utils/fieldDueAt'
 
+type PendingAssignment = ReturnType<typeof repairService.pendingNormalAssignments>[number]
+
+const assignmentKey = ({ projectId, packageId, itemId }: PendingAssignment) => `${projectId}:${packageId}:${itemId}`
+
 export const AssignCrew: React.FC = () => {
   const toast = useToastStore()
+  const navigate = useNavigate()
   const submitGuard = useSubmitGuard()
+  const authEpoch = useAuthStore(s => s.authEpoch)
+  const queryClient = useQueryClient()
   const [items, setItems] = useState<AssignableRepairItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -25,19 +35,35 @@ export const AssignCrew: React.FC = () => {
   const [src, setSrc] = useState<{ status: 'idle' | 'loading' | 'ready' | 'error'; sources: FastTrackSource[]; issues: string[] }>({ status: 'idle', sources: [], issues: [] })
   const [srcId, setSrcId] = useState('')
   const srcSeq = useRef(0)
-  const [result, setResult] = useState<null | { itemCode: string; crewName: string; taskId: string; projectId: string; state: 'confirmed' | 'pending'; note?: string; itemId: string; packageId: string }>(null)
-  const [copied, setCopied] = useState(false)
+  const [results, setResults] = useState<PendingAssignment[]>([])
+  const [copied, setCopied] = useState('')
   const [safetyNotes, setSafetyNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
   // Điều hướng từ danh sách/modal gói: ?projectId=&packageId=&itemId= → chọn sẵn hạng mục, không bắt nhập tay.
   const [params] = useSearchParams()
   const preselected = useRef(false)
+  const mounted = useRef(true)
   const [navNote, setNavNote] = useState('')
 
   const errText = (err: unknown): string => {
     const e = err as { response?: { status?: number; data?: { detail?: string; title?: string; code?: string } }; message?: string }
     const detail = e?.response?.data?.detail || e?.response?.data?.title || e?.response?.data?.code || e?.message || 'Lỗi không xác định'
     return e?.response?.status ? `HTTP ${e.response.status}: ${detail}` : detail
+  }
+
+  useEffect(() => {
+    try { setResults(repairService.pendingNormalAssignments()) } catch (err) { toast.error('Không đọc được lệnh giao việc đang chờ: ' + errText(err)) }
+  }, [authEpoch])
+
+  const refreshPending = () => {
+    try {
+      const pending = repairService.pendingNormalAssignments()
+      setResults(pending)
+      return pending
+    } catch (err) {
+      toast.error('Không đọc được lệnh giao việc đang chờ: ' + errText(err))
+      return []
+    }
   }
 
   const loadItems = async () => {
@@ -53,7 +79,9 @@ export const AssignCrew: React.FC = () => {
   }
 
   useEffect(() => {
+    mounted.current = true
     loadItems()
+    return () => { mounted.current = false }
   }, [])
 
   useEffect(() => {
@@ -69,6 +97,8 @@ export const AssignCrew: React.FC = () => {
   }, [isLoading, items, params, loadError])
 
   const selected = items.find((it) => `${it.projectId}:${it.itemId}` === selectedItemKey) || null
+  const selectedPending = results.some(result =>
+    result.projectId === selected?.projectId && result.packageId === selected?.packageId && result.itemId === selected?.itemId)
   const due = parseFieldDueAt(deadline + 'T23:59:59')
   const deadlineError = !Number.isFinite(due) ? 'Chọn ngày hoàn thành hợp lệ (UTC+07:00).' : ''
 
@@ -99,6 +129,15 @@ export const AssignCrew: React.FC = () => {
   }, [selectedItemKey])
   const chosenSource = src.sources.find((x) => x.id === srcId) || null
 
+  const confirmAssignment = ({ projectId, itemCode, crewName }: Pick<PendingAssignment, 'projectId' | 'itemCode' | 'crewName'>) => {
+    const session = useAuthStore.getState()
+    if (session.authEpoch !== authEpoch) return
+    invalidateRepairWorkflow(queryClient, authEpoch, session.user?.id, session.user?.role, projectId)
+    if (!mounted.current) return
+    toast.success(`Đã giao ${itemCode} cho ${crewName}.`)
+    navigate(`/pm/proposals?${new URLSearchParams({ projectId })}`, { replace: true })
+  }
+
   const handleAssign = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selected) return toast.error('Chọn hạng mục cần giao việc.')
@@ -107,34 +146,47 @@ export const AssignCrew: React.FC = () => {
     if (!safetyNotes.trim()) return toast.error('Nhập chỉ dẫn và biện pháp an toàn giao thông.')
     if (deadlineError) return toast.error(deadlineError)
     if (!chosenSource) return toast.error(src.status === 'ready' ? 'Chọn nguồn khuyết tật hợp lệ do máy chủ xác định.' : 'Chưa xác định được nguồn khuyết tật của hạng mục; không thể giao việc.')
-    if (result?.state === 'pending' && result.itemId === selected.itemId) return toast.error('Lệnh giao trước đó chưa đối chiếu xong; bấm "Đối chiếu lại" thay vì gửi lệnh mới.')
+    if (selectedPending) return toast.error('Lệnh giao trước đó chưa đối chiếu xong; bấm "Đối chiếu lại" thay vì gửi lệnh mới.')
     if (!submitGuard.acquire()) return
     try {
       setSubmitting(true)
       const crewName = crews.find((c) => c.id === crewId)?.name || 'Crew đã chọn'
-      const out = await repairService.assignNormalItem({
+      await repairService.assignNormalItem({
         projectId: selected.projectId,
         packageId: selected.packageId,
         itemId: selected.itemId,
         defectId: selected.defectId,
         crewId,
+        crewName,
         dueAt: new Date(due).toISOString(),
         instructions: safetyNotes.trim(),
         sourceKind: chosenSource.pins.sourceKind as 'REPORTER' | 'SURVEY',
         surveyId: chosenSource.pins.surveyId || undefined,
         pins: { segmentSetId: chosenSource.pins.segmentSetId ?? null, layoutRevisionId: chosenSource.pins.layoutRevisionId ?? null, slabId: chosenSource.pins.slabId ?? null, mapPublicationId: chosenSource.pins.mapPublicationId ?? null, crsProfileRevisionId: chosenSource.pins.crsProfileRevisionId ?? null },
       })
-      setResult({ itemCode: selected.itemCode, crewName, taskId: out.taskId, projectId: selected.projectId, state: 'confirmed', itemId: selected.itemId, packageId: selected.packageId })
-      toast.success(`Đã giao ${selected.itemCode} cho ${crewName}.`)
-      setSelectedItemKey('')
-      setSafetyNotes('')
-      await loadItems()
+      confirmAssignment({ itemCode: selected.itemCode, crewName, projectId: selected.projectId })
     } catch (err) {
-      const pend = err as { taskId?: string; pendingReconcile?: boolean; message?: string }
-      if (pend.pendingReconcile && pend.taskId) {
-        setResult({ itemCode: selected.itemCode, crewName: crews.find((c) => c.id === crewId)?.name || 'Crew đã chọn', taskId: pend.taskId, projectId: selected.projectId, state: 'pending', note: pend.message, itemId: selected.itemId, packageId: selected.packageId })
-        toast.warning(`Đã gửi giao ${selected.itemCode}; chờ đối chiếu kết quả.`)
+      if (useAuthStore.getState().authEpoch !== authEpoch) return
+      const pending = refreshPending()
+      if (pending.some(entry => entry.projectId === selected.projectId && entry.packageId === selected.packageId && entry.itemId === selected.itemId)) {
+        toast.warning(`Chưa xác nhận được kết quả giao ${selected.itemCode}. Vui lòng đối chiếu lại.`)
       } else toast.error('Không giao được việc: ' + errText(err))
+    } finally {
+      submitGuard.release()
+      setSubmitting(false)
+    }
+  }
+
+  const reconcileAssignment = async (result: PendingAssignment) => {
+    if (!submitGuard.acquire()) return
+    setSubmitting(true)
+    try {
+      await repairService.reconcileNormalAssignment(result)
+      confirmAssignment(result)
+    } catch (err) {
+      if (useAuthStore.getState().authEpoch !== authEpoch) return
+      refreshPending()
+      toast.error('Chưa đối chiếu được: ' + errText(err))
     } finally {
       submitGuard.release()
       setSubmitting(false)
@@ -152,18 +204,15 @@ export const AssignCrew: React.FC = () => {
         </p>
       </div>
 
-      {result && (
-        <div data-testid="assign-result" className={`p-4 rounded-xl border text-xs ${result.state === 'confirmed' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
-          <p role="status" className="font-semibold">{result.state === 'confirmed' ? `Đã giao ${result.itemCode} cho ${result.crewName}.` : `Đã gửi lệnh giao ${result.itemCode} cho ${result.crewName} nhưng chưa xác nhận được kết quả — cần đối chiếu.`}</p>
-          {result.note && <p className="mt-1 break-words">{result.note}</p>}
+      {results.map(result => (
+        <div key={assignmentKey(result)} data-testid="assign-result" className="p-4 rounded-xl border text-xs bg-amber-50 border-amber-200 text-amber-900">
+          <p role="status" className="font-semibold">Chưa xác nhận được kết quả giao {result.itemCode} cho {result.crewName}.</p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            {result.state === 'confirmed' && <Link data-testid="assign-view-task" to={`/pm/field-tasks?tab=MEASUREMENTS&projectId=${result.projectId}&highlightCode=${result.taskId}`} className="font-semibold underline">Xem nhiệm vụ</Link>}
-            {result.state === 'pending' && <button type="button" className="font-semibold underline" onClick={async () => { try { await repairService.readAssignment(result.projectId, result.packageId, result.itemId, result.taskId); setResult({ ...result, state: 'confirmed', note: undefined }); toast.success(`Đã giao ${result.itemCode} cho ${result.crewName}.`); await loadItems() } catch (err) { toast.error('Chưa đối chiếu được: ' + errText(err)) } }}>Đối chiếu lại</button>}
-            <button type="button" className="underline" onClick={() => setResult(null)}>Ẩn</button>
+            <button type="button" className="font-semibold underline" disabled={submitting} onClick={() => void reconcileAssignment(result)}>Đối chiếu lại</button>
           </div>
-          <details className="mt-2"><summary className="cursor-pointer">Chi tiết</summary><div className="mt-1 flex flex-wrap items-center gap-2 font-mono break-all"><span data-testid="assign-task-id">Mã nhiệm vụ: {result.taskId}</span><button type="button" className="rounded border border-current px-2 py-0.5 font-sans" onClick={() => { void navigator.clipboard?.writeText(result.taskId).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) }).catch(() => toast.error('Không sao chép được; chọn và sao chép thủ công.')) }}>{copied ? 'Đã sao chép' : 'Sao chép mã'}</button></div></details>
+          {result.taskId && <details className="mt-2"><summary className="cursor-pointer">Chi tiết</summary><div className="mt-1 flex flex-wrap items-center gap-2 font-mono break-all"><span data-testid="assign-task-id">Mã nhiệm vụ: {result.taskId}</span><button type="button" className="rounded border border-current px-2 py-0.5 font-sans" onClick={() => { const taskId = result.taskId; if (!taskId) return; void navigator.clipboard?.writeText(taskId).then(() => { setCopied(taskId); setTimeout(() => setCopied(current => current === taskId ? '' : current), 2000) }).catch(() => toast.error('Không sao chép được; chọn và sao chép thủ công.')) }}>{copied === result.taskId ? 'Đã sao chép' : 'Sao chép mã'}</button></div></details>}
         </div>
-      )}
+      ))}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Cột trái: Card Form phân công */}
@@ -183,12 +232,13 @@ export const AssignCrew: React.FC = () => {
                   aria-label="Hạng mục cần giao việc"
                   value={selectedItemKey}
                   onChange={(e) => setSelectedItemKey(e.target.value)}
+                  disabled={submitting}
                   className="w-full px-3.5 py-2 text-sm bg-white border border-brand-border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-gold cursor-pointer"
                 >
                   <option value="">{isLoading ? 'Đang tải...' : '— Chọn hạng mục chờ giao việc —'}</option>
                   {items.map((it) => (
                     <option key={`${it.projectId}:${it.itemId}`} value={`${it.projectId}:${it.itemId}`}>
-                      {it.projectName} • {it.packageCode} • {it.itemCode} ({it.mode})
+                      {it.projectName} • {it.itemCode} ({it.mode})
                     </option>
                   ))}
                 </select>
@@ -273,9 +323,9 @@ export const AssignCrew: React.FC = () => {
                 />
               </div>
 
-              <Button type="submit" disabled={submitting || !selected || !chosenSource || !!deadlineError} className="w-full sm:col-span-2 sm:w-auto sm:justify-self-end" size="lg" icon={<Users2 className="w-4 h-4" />}>
+              {selected?.mode === 'Normal' && <Button type="submit" disabled={submitting || selectedPending || !chosenSource || !!deadlineError} className="w-full sm:col-span-2 sm:w-auto sm:justify-self-end" size="lg" icon={<Users2 className="w-4 h-4" />}>
                 Ban Hành Lệnh Giao Việc
-              </Button>
+              </Button>}
             </form>
           </Card>
         </div>

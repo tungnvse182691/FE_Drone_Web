@@ -2,6 +2,8 @@ import { PhotoMapButton } from './PhotoMapButton'
 import React, { useState } from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
+import { formatQuantity } from '../../../utils/formatQuantity'
+import { drawerGpsSource, drawerReportPhone, formatCaseDate } from './drawerPresentation'
 import { CaseReportImage, evidenceGps, useCaseReportMedia } from './useCaseReportMedia'
 
 export interface DrawerMediaViewerProps {
@@ -21,15 +23,14 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
   const sel = media?.caseId === selectedCase.id ? media.selected : null
   const report = sel ? media?.reports.find(r => r.reportId === sel.reportId) : undefined
   const ev = sel?.evidence
-  const date = (value?: string | null) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : null
   const received = ev?.supplementId ? report?.supplements.find(x => x.id === ev.supplementId)?.receivedAt : report?.receivedAt
   const rows = (sel && report && ev ? [
-    ['Người gửi', report.reporterDisplayName || null], ['SĐT người gửi', report.reporterPhoneNumber || null],
+    ['Người gửi', report.reporterDisplayName || null], ['SĐT người gửi', drawerReportPhone(report)],
     ['Loại ảnh', ev.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'],
-    ['Thời điểm chụp (thiết bị khai)', date(ev.capturedAt)],
-    [ev.supplementId ? 'Tiếp nhận bổ sung' : 'Tiếp nhận phản ánh', date(received)],
-    ['Nguồn GPS', ev.locationSource && ev.locationSource !== 'UNKNOWN' ? ev.locationSource : null],
-    ['Sai số GPS', typeof ev.location?.accuracyMeters === 'number' && Number.isFinite(ev.location.accuracyMeters) ? `${ev.location.accuracyMeters} m` : null]
+    ['Thời điểm chụp (thiết bị khai)', formatCaseDate(ev.capturedAt)],
+    [ev.supplementId ? 'Tiếp nhận bổ sung' : 'Tiếp nhận phản ánh', formatCaseDate(received)],
+    ['Nguồn GPS', drawerGpsSource(ev.locationSource)],
+    ['Sai số GPS', typeof ev.location?.accuracyMeters === 'number' && Number.isFinite(ev.location.accuracyMeters) ? `${formatQuantity(ev.location.accuracyMeters)} m` : null]
   ] : []).filter((row): row is [string, string] => row[1] != null)
   return (
     <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 space-y-2">
@@ -51,7 +52,7 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
         {gps.located && <div data-testid="evidence-gps-overlay" className="absolute top-2.5 left-2.5 max-w-[calc(100%-1.25rem)] bg-slate-950/80 backdrop-blur-md px-3 py-1 rounded-full text-white font-mono text-[10px] flex items-center gap-2 shadow-md border border-white/10">
           <div className="flex items-center gap-1 font-bold text-brand-gold">
             <Icon name="location_on" size={12} className="text-brand-gold" />
-            <span>GPS ảnh/bằng chứng: {gps.located ? `${gps.text} (${gps.source})` : gps.text}</span>
+            <span>GPS ảnh/bằng chứng: {gps.text}</span>
           </div>
           {selectedCase.source === 'DRONE_AI' && selectedCase.gps.altitude_m > 0 && (
             <>

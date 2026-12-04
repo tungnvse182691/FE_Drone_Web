@@ -21,13 +21,13 @@ interface NotificationsFeedProps {
 export const NotificationsFeed: React.FC<NotificationsFeedProps> = ({
   loading, error, detailLoading, detailError, busy, basePath, expanded, filteredNotifications, onMarkAsRead, onNavigateAction,
 }) => (
-  <div className="min-w-0 space-y-3">
-    {(loading || error) && <p className="rounded-xl border border-brand-border bg-white p-4 text-sm" role={error ? 'alert' : 'status'}>
+  <div className="min-w-0 divide-y divide-brand-border rounded-xl border border-brand-border bg-brand-surface">
+    {(loading || error) && <p className="px-4 py-3 text-sm" role={error ? 'alert' : 'status'}>
       {error || 'Đang tải thông báo…'}
     </p>}
-    {!loading && !error && !filteredNotifications.length && <p className="rounded-xl border border-brand-border bg-white p-4 text-sm">Chưa có thông báo phù hợp.</p>}
+    {!loading && !error && !filteredNotifications.length && <p className="px-4 py-3 text-sm">Chưa có thông báo phù hợp.</p>}
     {filteredNotifications.map(item => (
-      <article key={item.id} className="min-w-0 space-y-2 rounded-[20px] border border-brand-border bg-white p-4">
+      <article key={item.id} className={`min-w-0 space-y-2 px-4 py-3 first:rounded-t-xl last:rounded-b-xl ${!item.read ? 'bg-brand-surfaceAlt/70' : ''}`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h2 className="min-w-0 break-words text-sm font-bold text-brand-dark">{item.title}</h2>
           <span className="text-xs text-slate-500">{item.timeAgo}</span>

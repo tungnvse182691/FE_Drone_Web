@@ -107,7 +107,7 @@ export const FastTrackDispatch: React.FC = () => {
       {/* 3. SECTION B: ĐIỀU PHỐI & THEO DÕI KHIẾM KHUYẾT THỰC TẾ TRONG CSDL */}
       <DispatchSection
         loading={dispatchLoading}
-        readError={dispatchError}
+        readError={projectError || dispatchError}
         projects={projects}
         selectedProjectId={selectedProjectId}
         onProjectChange={handleProjectChange}
@@ -131,6 +131,7 @@ export const FastTrackDispatch: React.FC = () => {
       {/* MODALS */}
       <FastTrackModals
         policyEditor={policyEditor}
+        roadCoverage={roadCoverage}
         ruleSelection={ruleSelection}
         setRuleSelection={setRuleSelection}
         key={selectedProjectId}

@@ -8,11 +8,13 @@ import {
   CandidateMatchItemDto,
   formatDefectTypeLabel
 } from '../../../api/services/surveyService'
-import { BoundingBoxCoords } from './DefectBoundingBoxViewer'
+import { detectionBoxStyle } from '../drone-review/droneTelemetry'
 import { CandidateComparison } from '../ai-review/CandidateComparison'
 
 interface DefectVerifyFormProps {
   defect: Defect
+  compact?: boolean
+  onComparisonOpen?: (open: boolean) => void
   currentType?: DefectType | string
   onTypeChange?: (val: DefectType | string) => void
   aiTypeCode?: string
@@ -21,7 +23,7 @@ interface DefectVerifyFormProps {
   onRetryGps?: () => void
   recurrenceAction?: React.ReactNode
   typeCatalog?: { status: 'loading' | 'error' | 'ready'; items: Array<{ code: string; name: string }>; error: string; retry: () => void }
-  liveBbox?: BoundingBoxCoords
+  liveBbox?: Defect['bounding_box']
   isBboxModified?: boolean
   onSaveBbox?: () => Promise<void> | void
   isSavingBbox?: boolean
@@ -46,6 +48,8 @@ interface DefectVerifyFormProps {
 
 export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
   defect,
+  compact = false,
+  onComparisonOpen,
   currentType,
   onTypeChange,
   typeCatalog,
@@ -77,6 +81,10 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
   isSupervisor = false
 }) => {
   const [modalMode, setModalMode] = useState<'NONE' | 'LINK_EXISTING'>('NONE')
+  const setComparisonOpen = (open: boolean) => {
+    setModalMode(open ? 'LINK_EXISTING' : 'NONE')
+    onComparisonOpen?.(open)
+  }
 
   // State cho Gom / Liên kết với khiếm khuyết hiện hữu trong CSDL
   const [selectedTargetDefectId, setSelectedTargetDefectId] = useState<string>('')
@@ -89,7 +97,9 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
   const actionClass = 'w-full min-h-10 rounded-[10px] font-bold'
   const isTypeAdjusted = Boolean(currentType && origCode && currentType !== origCode)
 
-  const displayBbox = liveBbox || defect.bounding_box
+  const bounds = liveBbox ?? defect.bounding_box
+  const displayBbox = detectionBoxStyle(bounds) ? bounds : undefined
+  const InfoGroup = compact ? 'details' : 'div'
   const defectGps = Number.isFinite(defect.gps_lat) && Number.isFinite(defect.gps_lng)
     ? `${defect.gps_lat.toFixed(6)}, ${defect.gps_lng.toFixed(6)}` : undefined
 
@@ -112,25 +122,25 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
 
   const handleConfirmLinkExisting = async () => {
     if (!selectedRecommendation?.version || !onLinkRecurrence) return
-    if (await onLinkRecurrence(selectedTargetDefectId, linkNotes)) setModalMode('NONE')
+    if (await onLinkRecurrence(selectedTargetDefectId, linkNotes)) setComparisonOpen(false)
   }
 
   return (
     <>
-      <div className="rounded-[20px] border-[1.5px] border-[#E2E5E9] bg-white p-5 shadow-2xs overflow-hidden relative">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#C9A227] via-[#1E40AF] to-slate-200" />
-        <div className="flex items-center gap-2.5 pb-4 mb-4 border-b border-[#E2E5E9]">
+      <div className={compact ? 'min-w-0 rounded-xl border border-brand-border bg-brand-surface p-3' : 'rounded-[20px] border-[1.5px] border-[#E2E5E9] bg-white p-5 shadow-2xs overflow-hidden relative'}>
+        {!compact && <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#C9A227] via-[#1E40AF] to-slate-200" />}
+        <div className="flex items-center gap-2.5 pb-3 mb-3 border-b border-brand-border">
           <div className="w-8 h-8 rounded-[10px] bg-amber-50 border border-amber-200/60 flex items-center justify-center text-[#C9A227] shrink-0">
             <Icon name={isSupervisor ? 'verified_user' : 'rate_review'} size={18} />
           </div>
           <div>
             <h2 className="text-sm font-bold text-[#1A1D20]">
-              {isSupervisor ? 'Thẩm Tra Kỹ Thuật Khiếm Khuyết' : 'Xác Minh & Quyết Định Thẩm Định'}
+              {isSupervisor ? 'Thẩm tra kỹ thuật khiếm khuyết' : 'Quyết định thẩm định'}
             </h2>
           </div>
         </div>
 
-        <div className="space-y-4 text-xs">
+        <div className="space-y-3 text-xs">
           {/* Supervisor Read-only Banner */}
           {isSupervisor && (
             <div className="bg-slate-50 border border-slate-200 rounded-[12px] p-3 flex items-start gap-2.5 text-slate-800 text-xs">
@@ -280,11 +290,12 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
           </div>
 
           {/* 3. Thông Số Nhận Diện AI (Đã lược bỏ các mã UUID kỹ thuật nội bộ) */}
-          <div className="p-3 bg-[#F8F9FA] rounded-[14px] border border-[#E2E5E9] space-y-2.5">
+          <InfoGroup className="rounded-lg border border-brand-border bg-brand-surfaceAlt p-2.5 space-y-2">
+            {compact && <summary className="cursor-pointer font-semibold text-brand-navy">Thông số AI {droneGpsError && '· Cần đọc lại GPS'}</summary>}
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+              {!compact && <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
                 Thông Số Nhận Diện AI
-              </span>
+              </span>}
               {isBboxModified && !isSupervisor && onSaveBbox ? (
                 <button
                   type="button"
@@ -295,10 +306,10 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   <Icon name="save" size={12} />
                   <span>{isSavingBbox ? 'Đang lưu...' : 'Lưu tọa độ khung bao'}</span>
                 </button>
-              ) : (
+              ) : defect.fixture_version && (
                 <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border text-emerald-800 bg-emerald-50 border-emerald-200 flex items-center gap-1">
                   <Icon name="verified" size={12} className="text-emerald-700" />
-                  <span>Mô hình {defect.fixture_version || 'Road-YOLOv9'}</span>
+                  <span>Mô hình {defect.fixture_version}</span>
                 </span>
               )}
             </div>
@@ -308,7 +319,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 <span className="text-slate-500 block">Loại AI nhận diện</span>
                 <strong>{aiTypeCode ? formatDefectTypeLabel(aiTypeCode) : 'Chưa có loại khiếm khuyết'}</strong>
               </div>}
-              <div
+              {displayBbox && <div
                 className={`p-2 rounded-[10px] border transition-colors ${
                   isBboxModified ? 'bg-amber-50/60 border-amber-300' : 'bg-white border-slate-200'
                 }`}
@@ -325,7 +336,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                     Đã chỉnh trên khung ảnh
                   </span>
                 )}
-              </div>
+              </div>}
 
               <div className="bg-white p-2 rounded-[10px] border border-slate-200">
                 <span className="text-slate-400 text-[10px] block">Độ tin cậy AI:</span>
@@ -338,14 +349,12 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 </span>
               </div>
 
-              <div className="bg-white p-2 rounded-[10px] border border-slate-200">
-                <span className="text-slate-400 text-[10px] block">Thời điểm trích xuất:</span>
+              {defect.timestamp_ms != null && <div className="bg-white p-2 rounded-[10px] border border-slate-200">
+                <span className="text-slate-400 text-[10px] block">Mốc trong video</span>
                 <div className="font-semibold text-slate-700 mt-0.5">
-                  {defect.timestamp_ms != null
-                    ? `${(defect.timestamp_ms / 1000).toFixed(2)} giây (Mốc ${defect.timestamp_ms}ms)`
-                    : 'Ảnh tĩnh khảo sát'}
+                  {(defect.timestamp_ms / 1000).toFixed(2)} giây
                 </div>
-              </div>
+              </div>}
 
               <div className="bg-white p-2 rounded-[10px] border border-slate-200">
                 <span className="text-slate-500 block">{!defectGps && droneGps ? 'GPS Drone' : 'GPS khiếm khuyết'}</span>
@@ -357,7 +366,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 </p>}
               </div>
             </div>
-          </div>
+          </InfoGroup>
 
           {/* 4. Ghi Chú / Ý Kiến Thẩm Định */}
           {defect.decision_kind && !isSupervisor ? (decisionReason && <div>
@@ -374,6 +383,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
               )}
             </div>
             <textarea
+              aria-label="Ý kiến thẩm định"
               value={notes}
               disabled={isSupervisor || !canDecideCandidate}
               onChange={(e) => setNotes(e.target.value)}
@@ -438,11 +448,15 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 <button
                   type="button"
                   disabled={isSubmitting}
-                  onClick={() => { setSelectedTargetDefectId(''); setModalMode('LINK_EXISTING') }}
+                  aria-expanded={compact ? modalMode === 'LINK_EXISTING' : undefined}
+                  onClick={() => {
+                    if (!compact) setSelectedTargetDefectId('')
+                    setComparisonOpen(modalMode !== 'LINK_EXISTING')
+                  }}
                   className="w-full py-2 px-3 bg-white hover:bg-amber-50 text-[#8C6D1F] border border-amber-300 font-bold rounded-[10px] text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   <Icon name="link" size={15} className="text-[#C9A227]" />
-                  <span>Gom vào lỗi hiện hữu</span>
+                  <span>{compact ? 'Đối chiếu khiếm khuyết' : 'Gom vào lỗi hiện hữu'}</span>
                 </button>
               )}
             </div>
@@ -453,10 +467,9 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
       {/* ========================================================================= */}
       {/* MODAL: GOM / LIÊN KẾT VỚI KHIẾM KHUYẾT HIỆN HỮU TRONG CSDL                 */}
       {/* ========================================================================= */}
-      {modalMode === 'LINK_EXISTING' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-[20px] max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl border-[1.5px] border-[#E2E5E9] space-y-4 animate-in fade-in zoom-in-95 relative">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#C9A227] via-amber-500 to-amber-200" />
+      {modalMode === 'LINK_EXISTING' && (canDecideCandidate || !compact) && (
+        <div className={compact ? 'min-w-0' : 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs'}>
+          <div className={compact ? 'min-w-0 rounded-xl border border-brand-border bg-brand-surface p-3 space-y-3' : 'bg-white rounded-[20px] max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl border-[1.5px] border-[#E2E5E9] space-y-4 relative'}>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-[10px] bg-amber-50 text-[#C9A227] border border-amber-200">
@@ -473,7 +486,8 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => setModalMode('NONE')}
+                aria-label="Đóng đối chiếu"
+                onClick={() => setComparisonOpen(false)}
                 className="p-1.5 text-slate-400 hover:text-slate-600 rounded-[8px] cursor-pointer"
               >
                 <Icon name="close" size={18} />
@@ -527,7 +541,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
-                onClick={() => setModalMode('NONE')}
+                onClick={() => setComparisonOpen(false)}
                 className="px-3.5 py-2 rounded-[10px] text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
               >
                 Hủy

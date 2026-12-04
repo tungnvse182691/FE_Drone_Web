@@ -140,16 +140,11 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
                 </span>
                 <span>ĐANG CÓ LỆNH PHONG TỎA PHÁP LÝ</span>
               </div>
-              <p className="text-[11px] text-rose-700 leading-relaxed">
-                Hồ sơ công trình đang chịu sự thanh tra, kiểm tra đột xuất. Toàn bộ chức năng đề xuất xóa hoặc tiêu hủy dữ liệu đối với dự án này bị khóa cứng trên toàn hệ thống.
-              </p>
-              {project.hold_reason && (
-                <div className="mt-2 pt-2 border-t border-rose-200 text-[11px] space-y-0.5 text-slate-700">
-                  <div><strong>Nội dung thanh tra:</strong> {project.hold_reason}</div>
-                  <div><strong>Cơ quan yêu cầu:</strong> {project.hold_authority}</div>
-                  <div><strong>Số văn bản:</strong> <span className="font-mono font-semibold">{project.hold_reference}</span> (từ {project.hold_since})</div>
-                </div>
-              )}
+              <p className="text-[11px] text-rose-700">Các lệnh dưới đây đang bảo vệ hồ sơ khỏi việc giải phóng dữ liệu.</p>
+              {(project.active_holds ?? []).map(hold => <div key={hold.id} className="border-t border-rose-200 pt-2 text-[11px]">
+                <p className="break-words">{hold.reason}</p>
+                <time dateTime={hold.createdAt}>{new Date(hold.createdAt).toLocaleString('vi-VN')}</time>
+              </div>)}
             </div>
           ) : isEligible ? (
             <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center gap-2 text-xs">
@@ -157,9 +152,9 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
                 check_circle
               </span>
               <div>
-                <span className="font-bold block">ĐỦ ĐIỀU KIỆN ĐỀ XUẤT HỦY DỮ LIỆU</span>
+                <span className="font-bold block">CẦN ĐÁNH GIÁ ĐIỀU KIỆN LƯU TRỮ</span>
                 <span className="text-[11px] text-emerald-700">
-                  Công trình đã kết thúc bảo hành trên 5 năm và không có tranh chấp pháp lý.
+                  Bảo hành đã kết thúc trên 5 năm. Cần đánh giá căn cứ lưu trữ và phong tỏa theo từng tệp.
                 </span>
               </div>
             </div>

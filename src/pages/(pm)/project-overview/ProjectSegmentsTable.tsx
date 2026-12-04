@@ -1,4 +1,5 @@
-import { displayKm, displayMeters } from '../../../utils/projectDistanceDisplay'
+import { displayKm } from '../../../utils/projectDistanceDisplay'
+import { formatQuantity } from '../../../utils/formatQuantity'
 import React, { useState } from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import { Segment } from './types'
@@ -245,7 +246,7 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
                   {branches.map((b: any) => {
                     const bLen = b.lengthKm
                     const divergeKmText = b.divergeStationKm !== undefined
-                      ? displayKm(b.divergeStationKm)
+                      ? `${b.divergeStationKm.toLocaleString('vi-VN', { minimumFractionDigits: 5, maximumFractionDigits: 5, useGrouping: false })} km`
                       : 'Chưa có lý trình nút giao'
                     const sideText = b.divergeSide === 'LEFT' ? 'Bên Trái' : b.divergeSide === 'RIGHT' ? 'Bên Phải' : 'Chưa có hướng nhánh'
 
@@ -262,7 +263,7 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
                           <span className="ml-1 text-[11px] text-slate-500">({sideText})</span>
                         </td>
                         <td className="py-3 px-3 font-mono font-bold text-slate-900">
-                          {Number.isFinite(bLen) ? bLen >= 1 ? displayKm(bLen) : displayMeters(bLen * 1000) : 'Chưa có dữ liệu'}
+                          {Number.isFinite(bLen) ? bLen >= 1 ? displayKm(bLen) : `${formatQuantity(bLen * 1000)} m` : 'Chưa có dữ liệu'}
                         </td>
                         <td className="py-3 px-3 text-slate-700">
                           <div className="font-semibold">Rộng {Number.isFinite(b.roadWidthM) ? `${b.roadWidthM} m` : 'chưa có dữ liệu'} • {Number.isFinite(b.laneCount) ? `${b.laneCount} làn` : 'chưa có dữ liệu làn'}</div>

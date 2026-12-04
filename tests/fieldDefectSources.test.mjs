@@ -7,6 +7,8 @@ const requests = []
 const responses = new Map()
 const decisions = new Map()
 const caseReports = new Map()
+const journal = new Map()
+const writes = []
 const report = (id, caseId, evidence = []) => ({
   sourceKind: 'REPORT', sourceId: id, reportId: id, caseId, evidence,
 })
@@ -24,10 +26,14 @@ globalThis.fieldSourceFixture = {
       if (data instanceof Error) throw data
       return { data }
     },
+    async post(path, body, config) {
+      writes.push({ path, body, headers: config.headers })
+      return { data: { id: 'receipt', taskId: 'task', fileId: body.fileId, sourceKind: body.sourceKind, fileChecksum: body.expectedChecksum, reason: body.reason, occurredAt: '2026-12-04T00:00:00Z' } }
+    },
   },
   useAuthStore: { getState: () => ({ authEpoch: 1, user: { id: 'pm', role: 'PROJECT_MANAGER' } }) },
   RoleCode: { PROJECT_MANAGER: 'PROJECT_MANAGER' },
-  sessionStorage: { length: 0, getItem: () => null },
+  sessionStorage: { length: 0, getItem: key => journal.get(key) ?? null, setItem: (key, value) => journal.set(key, value), removeItem: key => journal.delete(key) },
   reportKeepNewCommands: { references: () => [], read: async () => assert.fail('Read a stored reference') },
   workflowCollection: async () => assert.fail('Scanned project survey tasks'),
   surveyService: {
@@ -49,6 +55,7 @@ globalThis.fieldSourceFixture = {
     },
   },
   caseReportService: {
+    async image() { return new Blob(['report image']) },
     async read(caseId) {
       requests.push('case:' + caseId)
       assert.ok(caseReports.has(caseId), 'Unexpected Case ' + caseId)
@@ -77,6 +84,8 @@ function reset() {
   decisions.clear()
   responses.clear()
   caseReports.clear()
+  journal.clear()
+  writes.length = 0
 }
 
 test('resolves REPORT KEEP_NEW after signing in with empty storage, across source pages', async () => {
@@ -151,6 +160,17 @@ test('reuse reads each scoped Case once and matches original and supplemental ev
     ['case', 'creator', 'original', 'v-original'], ['case', 'linked', 'supplement', 'v-supplement'],
   ])
   assert.deepEqual(requests, [path, path + '?next', 'case:case'])
+  const choice = rows[1]
+  const { checksum } = await fieldEvidenceReuseCommands.image(choice)
+  responses.set('/projects/project/field-inspection-tasks/task/evidence/file-supplement', { fileId: 'file-supplement', state: 'VERIFIED', checksum })
+  const saved = await fieldEvidenceReuseCommands.request('project', 'task', choice, checksum, 'Bổ sung ảnh đối chứng', choice.taskVersion)
+  assert.equal(saved.receipt.id, 'receipt')
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0].path, '/projects/project/field-inspection-tasks/task/evidence-reuse')
+  assert.equal(writes[0].headers['If-Match'], '"task-version"')
+  assert.ok(writes[0].headers['Idempotency-Key'])
+  assert.deepEqual(writes[0].body, { fileId: 'file-supplement', sourceEvidenceId: 'supplement', sourceKind: 'REPORTER', expectedChecksum: checksum, reason: 'Bổ sung ảnh đối chứng' })
+  assert.equal(fieldEvidenceReuseCommands.pending('project', 'task'), null)
   supplement.fileId = 'changed'
   caseReports.get('case')[1].supplements[0].evidence = [{ ...supplement, fileId: 'file-supplement' }]
   await assert.rejects(reuseSources(), /không khớp/)

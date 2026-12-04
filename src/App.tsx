@@ -1,7 +1,7 @@
 import React, { lazy, useEffect } from 'react'
 import { STORAGE_KEYS, removeFromStorage } from './api/services/storageHelper'
 import { useQueryClient } from '@tanstack/react-query'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate } from 'react-router-dom'
 import { useAuthStore } from './store/authStore'
 import { ToastContainer } from './components/ui/ToastContainer'
 import { RoleCode } from './types/enums'
@@ -50,24 +50,14 @@ const SystemControl = lazy(() => import('./pages/(sup)/SystemControl').then(modu
 const PersonnelManagement = lazy(() => import('./pages/(sup)/PersonnelManagement').then(module => ({ default: module.PersonnelManagement })))
 const ProfilePage = lazy(() => import('./pages/(pm)/ProfilePage').then(module => ({ default: module.ProfilePage })))
 
-export const App: React.FC = () => {
+function OfficeRedirect({ destination }: { destination: 'dashboard' | 'notifications' }) {
   const { user, isAuthenticated } = useAuthStore()
-  const queryClient = useQueryClient()
-  useEffect(() => {
-    const unsubscribe = useAuthStore.subscribe((state, previous) => {
-      if (state.authEpoch !== previous.authEpoch) {
-        queryClient.clear()
-        Object.values(STORAGE_KEYS).forEach(removeFromStorage)
-      }
-    })
-    void useAuthStore.getState().checkSession()
-    return unsubscribe
-  }, [queryClient])
+  const basePath = user?.role === RoleCode.SUPERVISOR ? '/sup' : '/pm'
+  return <Navigate to={isAuthenticated ? `${basePath}/${destination}` : '/login'} replace />
+}
 
-  return (
-    <BrowserRouter>
-      <ToastContainer />
-      <Routes>
+const router = createBrowserRouter(createRoutesFromElements(
+      <>
         {/* Auth routes guarded against already logged in users */}
         <Route element={<PublicAuthRoute />}>
           <Route path="/login" element={<Login />} />
@@ -107,7 +97,7 @@ export const App: React.FC = () => {
             <Route path="field-tasks" element={<FieldTasks />} />
             <Route path="offline" element={<OfflineCoordination />} />
             <Route path="conflicts" element={<Navigate to="/pm/offline" replace />} />
-            <Route path="conflict-center" element={<Navigate to="/pm/offline" replace />} />
+            <Route path="conflict-center" element={<OfflineCoordination key="pm-offline-results" initialSync />} />
             <Route path="fast-track" element={<FastTrackDispatch />} />
             <Route path="dispatch" element={<FastTrackDispatch />} />
             <Route path="proposals" element={<RepairProposals />} />
@@ -161,7 +151,7 @@ export const App: React.FC = () => {
             <Route path="field-tasks" element={<FieldTasks />} />
             <Route path="offline" element={<OfflineCoordination />} />
             <Route path="conflicts" element={<Navigate to="/sup/offline" replace />} />
-            <Route path="conflict-center" element={<Navigate to="/sup/offline" replace />} />
+            <Route path="conflict-center" element={<OfflineCoordination key="sup-offline-results" initialSync />} />
             <Route path="proposals" element={<RepairProposals />} />
             <Route path="proposals/:id" element={<ProposalApprovalDetail />} />
             <Route path="work-packages" element={<RepairProposals />} />
@@ -195,41 +185,35 @@ export const App: React.FC = () => {
         </Route>
 
         {/* Default route */}
-        <Route
-          path="/"
-          element={
-            isAuthenticated ? (
-              user?.role === RoleCode.SUPERVISOR ? (
-                <Navigate to="/sup/dashboard" replace />
-              ) : (
-                <Navigate to="/pm/dashboard" replace />
-              )
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          }
-        />
+        <Route path="/" element={<OfficeRedirect destination="dashboard" />} />
 
         {/* Top-level Notifications route */}
-        <Route
-          path="/notifications"
-          element={
-            isAuthenticated ? (
-              user?.role === RoleCode.SUPERVISOR ? (
-                <Navigate to="/sup/notifications" replace />
-              ) : (
-                <Navigate to="/pm/notifications" replace />
-              )
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          }
-        />
+        <Route path="/notifications" element={<OfficeRedirect destination="notifications" />} />
 
         {/* Catch-all */}
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
+      </>
+))
+
+export const App: React.FC = () => {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    const unsubscribe = useAuthStore.subscribe((state, previous) => {
+      if (state.authEpoch !== previous.authEpoch || state.user?.id !== previous.user?.id ||
+        state.user?.role !== previous.user?.role || (previous.isAuthenticated && !state.isAuthenticated)) {
+        queryClient.clear()
+        Object.values(STORAGE_KEYS).forEach(removeFromStorage)
+      }
+    })
+    void useAuthStore.getState().checkSession()
+    return unsubscribe
+  }, [queryClient])
+
+  return (
+    <>
+      <ToastContainer />
+      <RouterProvider router={router} />
+    </>
   )
 }
 

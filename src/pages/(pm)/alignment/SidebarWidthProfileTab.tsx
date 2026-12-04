@@ -1,6 +1,8 @@
 import React from 'react'
 import { Sliders } from 'lucide-react'
 import { SegmentItem } from './types'
+import { formatQuantity } from '../../../utils/formatQuantity'
+import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
 
 export interface SidebarWidthProfileTabProps {
   segments: SegmentItem[]
@@ -34,13 +36,13 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
           <div className="bg-white/80 p-2 rounded-lg border border-amber-100 flex flex-col">
             <span className="text-[10px] text-slate-500 font-semibold">Tổng diện tích mặt đường</span>
             <span className="text-xs font-mono font-bold text-brand-dark">
-              {area === null ? 'Chưa có dữ liệu' : `${Math.round(area).toLocaleString()} m²`}
+              {area === null ? 'Chưa có dữ liệu' : `${formatQuantity(area)} m²`}
             </span>
           </div>
           <div className="bg-white/80 p-2 rounded-lg border border-amber-100 flex flex-col">
             <span className="text-[10px] text-slate-500 font-semibold">Bề rộng bình quân</span>
             <span className="text-xs font-mono font-bold text-[#8F7212]">
-              {average === null ? 'Chưa có dữ liệu' : `${average.toFixed(1)} m`}
+              {average === null ? 'Chưa có dữ liệu' : `${formatQuantity(average)} m`}
             </span>
           </div>
         </div>
@@ -49,8 +51,8 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
       <div className="flex flex-col gap-2 max-h-[380px] overflow-y-auto pr-0.5">
         {segments.map((seg) => {
           const width = seg.roadWidthM
-          const halfWidth = Number.isFinite(width) && width > 0 ? (width / 2).toFixed(1) : null
-          const areaM2 = Math.round(seg.lengthKm * 1000 * width)
+          const halfWidth = Number.isFinite(width) && width > 0 ? formatQuantity(width / 2) : null
+          const areaM2 = seg.lengthKm * 1000 * width
 
           return (
             <div
@@ -75,7 +77,7 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
                   </div>
                 </div>
                 <span className="text-[11px] font-mono font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                  Dài: {seg.lengthKm >= 1 ? `${seg.lengthKm.toFixed(2)} km` : `${Math.round(seg.lengthKm * 1000)}m`}
+                  Dài: {displayRouteDistance(seg.lengthKm)}
                 </span>
               </div>
 
@@ -85,7 +87,7 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
                     <span>Bề rộng mặt đường (W):</span>
                   </label>
                   <span className="text-[11px] font-mono font-bold text-brand-dark bg-white px-2 py-0.5 rounded border border-slate-200">
-                    {halfWidth === null ? 'Chưa có dữ liệu' : `Trái ±${halfWidth}m | Phải ±${halfWidth}m`}
+                    {halfWidth === null ? 'Chưa có dữ liệu' : `Trái ±${halfWidth} m | Phải ±${halfWidth} m`}
                   </span>
                 </div>
 
@@ -132,7 +134,7 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
 
                 <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-200/60">
                   <span>Diện tích bề mặt bảo hành:</span>
-                  <span className="font-mono font-bold text-slate-700">{Number.isFinite(areaM2) && width > 0 ? `${areaM2.toLocaleString()} m²` : 'Chưa có dữ liệu'}</span>
+                  <span className="font-mono font-bold text-slate-700">{Number.isFinite(areaM2) && width > 0 ? `${formatQuantity(areaM2)} m²` : 'Chưa có dữ liệu'}</span>
                 </div>
               </div>
             </div>

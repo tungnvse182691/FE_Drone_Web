@@ -1,35 +1,29 @@
 import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
+import { formatCaseDate } from './drawerPresentation'
 import type { TriageCase } from './types'
 
 export interface DrawerHeaderProps {
-  sourceLabel?: string
   selectedCase: TriageCase
   onOpenPhotoZoomModal: () => void
-  handleClose?: () => void
 }
 
 export const DrawerHeader: React.FC<DrawerHeaderProps> = ({
   selectedCase,
-  sourceLabel = selectedCase.source_label,
   onOpenPhotoZoomModal,
-  handleClose,
 }) => {
   const isLinkedCase = selectedCase.case_status === 'LINKED'
-  const formattedSourceDetail = (selectedCase.source_detail || 'Phản ánh sự cố mặt đường')
-    .replace('EXISTING_EVIDENCE', 'Bằng chứng hiện trường')
-    .replace('FIELD', 'Đo đạc thực địa')
-    .replace('DRONE', 'Khảo sát bay Drone')
 
   return (
-    <div className="flex items-center justify-between p-5 border-b border-brand-goldMuted bg-brand-gold sticky top-0 z-10 shrink-0">
-      <div className="flex items-center gap-3.5">
+    <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-border bg-white p-4 sm:px-5">
+      <div className="flex min-w-0 items-center gap-3">
         <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200/90 flex items-center justify-center text-brand-gold shadow-2xs shrink-0">
           <Icon name="description" size={20} className="text-brand-gold" />
         </div>
-        <div>
+        <div className="min-w-0 break-words">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-bold text-base text-brand-dark">{isLinkedCase ? `Lịch sử hồ sơ ${selectedCase.code}` : 'Hồ Sơ Thẩm Định'}</span>
+            <h1 id="case-workspace-title" className="text-xl font-bold text-brand-dark">{isLinkedCase ? 'Lịch sử hồ sơ' : 'Hồ sơ thẩm định'}</h1>
+            {selectedCase.code && <span className="text-xs font-semibold text-slate-600" title={selectedCase.id}>{selectedCase.code}</span>}
             {(isLinkedCase || selectedCase.master_case_id) && (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-900 border border-purple-200">
                 Đã gộp trùng
@@ -42,8 +36,7 @@ export const DrawerHeader: React.FC<DrawerHeaderProps> = ({
             )}
           </div>
           <p className="text-xs text-brand-dark mt-0.5">
-            Tạo hồ sơ lúc {selectedCase.created_at && Number.isFinite(Date.parse(selectedCase.created_at)) ? new Date(selectedCase.created_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'chưa có thời gian'}
-            {!isLinkedCase && ` • ${sourceLabel} • ${formattedSourceDetail}`}
+            Tạo hồ sơ lúc {formatCaseDate(selectedCase.created_at) ?? 'chưa có thời gian'}
           </p>
         </div>
       </div>
@@ -57,17 +50,7 @@ export const DrawerHeader: React.FC<DrawerHeaderProps> = ({
           <Icon name="fullscreen" size={16} />
           <span>Phóng to ảnh</span>
         </button>}
-        {handleClose && (
-          <button
-            onClick={handleClose}
-            className="p-1.5 rounded-xl hover:bg-white/40 text-brand-dark focus-visible:ring-2 focus-visible:ring-brand-dark transition-colors cursor-pointer"
-            title="Đóng hồ sơ thẩm định"
-            type="button"
-          >
-            <Icon name="close" size={20} />
-          </button>
-        )}
       </div>
-    </div>
+    </header>
   )
 }

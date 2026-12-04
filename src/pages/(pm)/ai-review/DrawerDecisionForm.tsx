@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
 import { useAuthStore } from '../../../store/authStore'
+import { useCaseReportMedia } from './useCaseReportMedia'
 
 export interface DrawerDecisionFormProps {
   onDefectRecorded?: (message: string) => void
@@ -55,27 +56,28 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
   onOpenPublishModal,
   onNavigateFastTrack,
 }) => {
-  const [classificationRead, setClassificationRead] = useState(0)
   const epoch = useAuthStore(state => state.authEpoch)
+  const media = useCaseReportMedia()
+  const activeReportId = media?.caseId === selectedCase.id ? media.activeReportId : undefined
   const sourceScope = JSON.stringify([epoch, selectedCase.id, selectedCase.version, selectedCase.project_id])
   const [sourceDecisions, setSourceDecisions] = useState<{
     scope: string
     results: Record<string, ReportDecisionResult | null | undefined>
-    result: ReportDecisionResult | null | undefined
+    reportId: string
     error?: string
   }>()
   const onSourceDecision = useCallback((reportId: string, result: ReportDecisionResult | null | undefined, error?: string) => {
     setSourceDecisions(previous => ({
       scope: sourceScope,
       results: { ...(previous?.scope === sourceScope ? previous.results : {}), [reportId]: result },
-      result,
+      reportId,
       error,
     }))
   }, [sourceScope])
   const currentSource = sourceDecisions?.scope === sourceScope ? sourceDecisions : undefined
+  const activeSource = currentSource?.reportId === activeReportId ? currentSource : undefined
   const hasReportSources = !isSupervisor && !!selectedCase.project_id && !!selectedCase.report_ids?.length
-  const reportIntake = <ReportDefectIntake selectedCase={selectedCase} onRecorded={onDefectRecorded}
-    onClassificationChanged={() => setClassificationRead(n => n + 1)} onSourceDecision={onSourceDecision} />
+  const reportIntake = <ReportDefectIntake selectedCase={selectedCase} onRecorded={onDefectRecorded} onSourceDecision={onSourceDecision} />
   const navigate = useNavigate()
   const basePath = isSupervisor ? '/sup' : '/pm'
 
@@ -100,10 +102,10 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
           <span className="text-slate-400 text-[11px] block font-medium">Nguồn tiếp nhận:</span>
           <span className="font-semibold text-slate-800 text-xs mt-0.5 block">{sourceLabel}</span>
         </div>
-        <CaseClassification key={`${selectedCase.id}:${classificationRead}`} caseId={selectedCase.id} version={selectedCase.version}
+        <CaseClassification key={selectedCase.id} caseId={selectedCase.id} version={selectedCase.version}
           sourceDecisions={currentSource?.results}
-          sourceDecisionError={currentSource?.error}
-          classificationResolved={!hasReportSources || currentSource?.result !== undefined} />
+          sourceDecisionError={activeSource?.error}
+          classificationResolved={!hasReportSources || !!activeReportId && activeSource?.results[activeReportId] !== undefined} />
         {selectedCase.fixture_version && (
           <div>
             <span className="text-slate-400 text-[11px] block font-medium">Mô hình nhận diện AI:</span>

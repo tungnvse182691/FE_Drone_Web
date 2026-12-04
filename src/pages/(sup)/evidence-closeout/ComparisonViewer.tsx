@@ -82,9 +82,12 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
         </div>}
       </div>
 
-      {currentItem.submission_id && <div className="text-xs">
+      {currentItem.submission_id && (currentItem.chainage !== NO_DATA || currentItem.current_repair) && <div className="text-xs">
         {currentItem.chainage !== NO_DATA && <p>Lý trình quan sát · {currentItem.chainage}</p>}
-        <FieldRepairProjection submission={{ id: currentItem.submission_id, currentRepair: currentItem.current_repair }} />
+        {currentItem.current_repair && <FieldRepairProjection
+          submission={{ id: currentItem.submission_id, currentRepair: currentItem.current_repair }}
+          showMissingDecisions={false}
+        />}
       </div>}
       {/* CHẾ ĐỘ 1: XEM SONG SONG */}
       {displayedMode === 'side' && (

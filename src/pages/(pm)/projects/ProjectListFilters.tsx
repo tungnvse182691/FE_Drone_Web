@@ -5,11 +5,11 @@ import { ProjectFilterTab, ProjectViewMode } from './types'
 interface ProjectListFiltersProps {
   filterTab: ProjectFilterTab
   onSelectFilterTab: (tab: ProjectFilterTab) => void
-  scopedCount: number
-  activeCount: number
-  nearExpiryCount: number
-  pendingAlignmentCount: number
-  closedCount: number
+  scopedCount?: number
+  activeCount?: number
+  nearExpiryCount?: number
+  pendingAlignmentCount?: number
+  closedCount?: number
   searchQuery: string
   onChangeSearchQuery: (query: string) => void
   viewMode: ProjectViewMode
@@ -30,9 +30,9 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
   onChangeViewMode
 }) => {
   return (
-    <div className="bg-white p-3.5 rounded-xl border border-brand-border shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div className="bg-white p-3.5 rounded-xl border border-brand-border shadow-2xs flex flex-wrap items-center justify-between gap-3">
       {/* State Pills / Filter Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+      <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={() => onSelectFilterTab('ALL')}
@@ -43,7 +43,7 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
           }`}
         >
           <span>Tất cả</span>
-          <span className="px-1.5 py-0.2 rounded bg-black/10 text-[10px] font-mono">{scopedCount}</span>
+          {scopedCount !== undefined && <span className="px-1.5 rounded bg-black/10 text-[10px] font-mono">{scopedCount}</span>}
         </button>
 
         <button
@@ -57,7 +57,7 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
         >
           <span className="w-2 h-2 rounded-full bg-[#1B5E20]"></span>
           <span>Đang hoạt động</span>
-          <span className="text-[11px] font-mono text-slate-500">{activeCount}</span>
+          <span className="text-[11px] font-mono opacity-90">{activeCount}</span>
         </button>
 
         <button
@@ -71,7 +71,7 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
         >
           <span className="w-2 h-2 rounded-full bg-rose-500"></span>
           <span>Sắp hết hạn</span>
-          <span className="text-[11px] font-mono text-slate-500">{nearExpiryCount}</span>
+          <span className="text-[11px] font-mono opacity-90">{nearExpiryCount}</span>
         </button>
 
         <button
@@ -85,7 +85,7 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
         >
           <span className="w-2 h-2 rounded-full bg-[#D97706]"></span>
           <span>Chờ duyệt tuyến</span>
-          <span className="text-[11px] font-mono text-slate-500">{pendingAlignmentCount}</span>
+          <span className="text-[11px] font-mono opacity-90">{pendingAlignmentCount}</span>
         </button>
 
         <button
@@ -98,19 +98,20 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
           }`}
         >
           <span className="w-2 h-2 rounded-full bg-slate-500"></span>
-          <span>Đã đóng hồ sơ</span>
-          <span className="text-[11px] font-mono text-slate-500">{closedCount}</span>
+          <span>Đã đóng vận hành</span>
+          <span className="text-[11px] font-mono opacity-90">{closedCount}</span>
         </button>
       </div>
 
       {/* Quick Search & View Toggle */}
-      <div className="flex items-center gap-2 flex-1 md:max-w-md justify-end">
+      <div className="flex flex-[1_1_16rem] min-w-0 items-center gap-2 justify-end">
         <div className="relative w-full">
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none flex items-center">
             <Icon name="search" size={16} />
           </span>
           <input
             type="text"
+            aria-label="Tìm dự án"
             value={searchQuery}
             onChange={(e) => onChangeSearchQuery(e.target.value)}
             placeholder="Tìm theo tên dự án, mã PRJ, hoặc PM phụ trách..."

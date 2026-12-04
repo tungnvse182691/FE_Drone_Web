@@ -119,11 +119,11 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
     <aside aria-label="Thiết lập tuyến và phân đoạn" className="flex min-h-0 min-w-0 flex-col gap-3 xl:overflow-y-auto xl:overscroll-y-contain xl:[scrollbar-gutter:stable]">
       <div className="bg-white rounded-xl p-4 shadow-2xs border border-brand-border flex shrink-0 flex-col gap-3">
         {/* Tabs: Segments vs Road Width Profile vs Slabs */}
-        <div className="flex items-center bg-[#FEFDFC] border border-brand-border p-1 rounded-lg gap-1">
+        <div className="flex flex-wrap items-center bg-[#FEFDFC] border border-brand-border p-1 rounded-lg gap-1">
           <button
             type="button"
             onClick={() => onSetRightTab('SEGMENTS')}
-            className={`flex-1 py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               rightTab === 'SEGMENTS'
                 ? 'bg-white text-brand-dark shadow-2xs'
                 : 'text-slate-500 hover:text-brand-dark'
@@ -138,7 +138,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
           <button
             type="button"
             onClick={() => onSetRightTab('WIDTH_PROFILE')}
-            className={`flex-1 py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               rightTab === 'WIDTH_PROFILE'
                 ? 'bg-white text-brand-dark shadow-2xs'
                 : 'text-slate-500 hover:text-brand-dark'
@@ -150,7 +150,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
           <button
             type="button"
             onClick={() => onSetRightTab('SLABS')}
-            className={`flex-1 py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               rightTab === 'SLABS'
                 ? 'bg-white text-brand-dark shadow-2xs'
                 : 'text-slate-500 hover:text-brand-dark'

@@ -7,7 +7,7 @@ export interface ProposalFilterBarProps {
   onSearchChange: (val: string) => void
   activeFilterTab: 'ALL' | 'SUBMITTED' | 'DECIDED' | 'DISPATCHED' | 'DRAFT'
   onTabChange: (tab: 'ALL' | 'SUBMITTED' | 'DECIDED' | 'DISPATCHED' | 'DRAFT') => void
-  stats: {
+  stats?: {
     total: number
     draft: number
     submitted: number
@@ -44,9 +44,9 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
   return (
     <div className="space-y-3 font-body">
       {/* Search & Filter Tab Row */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         {/* Search Input */}
-        <div className="relative w-full md:w-96">
+        <div className="relative w-full sm:max-w-sm">
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 flex items-center">
             <Icon name="search" size={16} />
           </span>
@@ -63,7 +63,7 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
         </div>
 
         {/* Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             onClick={() => onTabChange('ALL')}
             type="button"
@@ -73,7 +73,7 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
                 : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
           >
-            Tất cả ({stats.total})
+            Tất cả{stats && ` (${stats.total})`}
           </button>
           <button
             onClick={() => onTabChange('SUBMITTED')}
@@ -84,7 +84,7 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
                 : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
           >
-            Chờ duyệt ({stats.submitted})
+            Chờ duyệt{stats && ` (${stats.submitted})`}
           </button>
           <button
             onClick={() => onTabChange('DECIDED')}
@@ -95,7 +95,7 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
                 : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
           >
-            Đã duyệt ({stats.decided})
+            Có kết quả xử lý{stats && ` (${stats.decided})`}
           </button>
           <button
             onClick={() => onTabChange('DISPATCHED')}
@@ -106,7 +106,7 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
                 : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
           >
-            Đã giao việc ({stats.dispatched})
+            Đã giao việc{stats && ` (${stats.dispatched})`}
           </button>
           <button
             onClick={() => onTabChange('DRAFT')}
@@ -117,7 +117,7 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
                 : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
           >
-            Chờ chuẩn bị / giao ({stats.draft})
+            Chờ chuẩn bị / giao{stats && ` (${stats.draft})`}
           </button>
         </div>
       </div>
@@ -130,7 +130,7 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
         </span>
 
         {/* Tuyến đường / Dự án lấy từ CSDL thật */}
-        <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+        <div className="flex max-w-full items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
           <span className="text-slate-400 text-[11px]">Dự án:</span>
           <select
             value={advRoute}
@@ -138,7 +138,8 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
               onRouteFilterChange(e.target.value)
               onSetPage(1)
             }}
-            className="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer text-xs"
+            aria-label="Dự án"
+            className="min-w-0 bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer text-xs"
           >
             <option value="ALL">Tất cả dự án</option>
             {projects && projects.length > 0 ? (

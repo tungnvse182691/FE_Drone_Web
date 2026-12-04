@@ -1,5 +1,7 @@
 import { geometrySubmissionService } from '../../../api/services/geometrySubmissionService'
 import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { refreshProjectFacts } from '../../../api/services/projectQueries'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { alignmentService, type GeometryDraftInput } from '../../../api/services/alignmentService'
@@ -85,6 +87,7 @@ export function coordinateDraftInput(form: GeometryDraftForm, text: string, mode
 
 export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, coordinatesText: string, setCoordinatesText: (text: string) => void, showToast: (message: string) => void, sourceUnverified = false, fileDraft?: CoordinateDraftSource | null) {
   const { user, authEpoch } = useAuthStore()
+  const queryClient = useQueryClient()
   const [form, setForm] = useState<GeometryDraftForm>(emptyForm)
   const [reasonModalOpen, setReasonModalOpen] = useState(false)
   const [reasonError, setReasonError] = useState('')
@@ -231,6 +234,9 @@ export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, co
     } else notify(text)
   }
   const complete = async (result: Awaited<ReturnType<typeof runDraftCommand>>, current: () => boolean) => {
+    if (result.kind === 'confirm' && useAuthStore.getState().authEpoch === authEpoch) {
+      refreshProjectFacts(queryClient, authEpoch, user?.id, user?.role, projectId)
+    }
     if (!current()) return
     setReasonModalOpen(false); setReasonError(''); setConfirmModalOpen(false); setConfirmInputError('')
     setPending(null); setPreview(null); setPreviewVersion(''); setHydrateReadError(false); awaitingAcknowledgement.current = true

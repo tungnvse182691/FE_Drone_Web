@@ -121,7 +121,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
             <div>
               <h3 className="text-base font-bold text-slate-900 leading-tight">
                 {addPersonnelTab === 'NEW'
-                  ? 'Gửi Thư Mời Kích Hoạt Nhân Sự Mới (API-032)'
+                  ? 'Gửi lời mời nhân sự'
                   : 'Đổi PM chính'}
               </h3>
               <p className="text-xs text-slate-500">
@@ -134,6 +134,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
           <button
             type="button"
             onClick={() => setShowAddPersonnelModal(false)}
+            aria-label="Đóng"
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -142,7 +143,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
 
         {/* Tab Switcher */}
         <div className="px-6 pt-4 pb-1 border-b border-slate-100 bg-white">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setAddPersonnelTab('NEW')}
@@ -179,7 +180,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="font-semibold text-slate-700">
-                    Họ và tên nhân sự: <span className="text-rose-600">*</span>
+                    Họ và tên nhân sự
                   </label>
                   <input
                     type="text"
@@ -212,7 +213,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                   <input
                     type="text"
                     disabled
-                    title="Điện thoại được cập nhật qua luồng riêng sau khi kích hoạt; DTO nhận lời mời không có điện thoại."
+                    title="Có thể cập nhật số điện thoại sau khi kích hoạt tài khoản."
                     placeholder="Cập nhật sau khi kích hoạt tài khoản"
                     value={newPersonnelPhone}
                     onChange={(e) => setNewPersonnelPhone(e.target.value)}
@@ -228,9 +229,9 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                     onChange={(e) => setNewPersonnelRole(e.target.value as RoleCode)}
                     className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C9A227] cursor-pointer"
                   >
-                    <option value={RoleCode.PROJECT_MANAGER}>PROJECT_MANAGER (Chỉ huy trưởng PM)</option>
-                    <option value={RoleCode.DRONE_OPERATOR}>DRONE_OPERATOR (Phi công UAV / Kỹ sư Drone)</option>
-                    <option value={RoleCode.REPAIR_CREW}>REPAIR_CREW (Đội thi công hiện trường)</option>
+                    <option value={RoleCode.PROJECT_MANAGER}>Chỉ huy trưởng</option>
+                    <option value={RoleCode.DRONE_OPERATOR}>Kỹ sư Drone</option>
+                    <option value={RoleCode.REPAIR_CREW}>Đội thi công hiện trường</option>
                   </select>
                 </div>
               </div>

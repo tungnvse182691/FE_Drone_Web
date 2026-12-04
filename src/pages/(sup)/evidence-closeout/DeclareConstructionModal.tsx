@@ -55,6 +55,7 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
   if (!isOpen) return null
 
   const refs = [currentItem.before_ref, currentItem.after_ref, ...(currentItem.other_refs || [])].filter(Boolean) as NonNullable<CaseItem['before_ref']>[]
+  const warnings = currentItem.missing_reasons?.filter(reason => reason !== 'AFTER_ATTEMPT_BINDING_UNAVAILABLE')
   const alreadyAccepted = variant === 'fast-track' && currentItem.be_state === 'Reviewed'
   // BE bắt buộc lý do cho final-confirmation; chấp nhận hồ sơ thì ghi chú là tùy chọn.
   const noteRequired = variant !== 'normal'
@@ -90,7 +91,7 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
         {/* Thông tin gói, hạng mục, bản nộp hiện hành */}
         <div className="bg-[#F8F9FA] p-3 rounded-xl border border-slate-200 text-xs space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1 text-slate-600 font-medium">
-            <span>Gói: <strong className="text-slate-900">{currentPackage?.code || NO_DATA}</strong></span>
+            {currentPackage?.code?.trim() && currentPackage.code !== NO_DATA && <span>Gói: <strong className="text-slate-900">{currentPackage.code}</strong></span>}
             <span>Hạng mục: <strong className="text-slate-900 font-mono">{currentItem.title}</strong></span>
           </div>
           <div className="pt-1 border-t border-slate-200/80 text-[11px] text-slate-600 space-y-0.5">
@@ -99,8 +100,8 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
               Bản nộp hiện hành: <strong className="text-slate-900">#{currentItem.submission_revision ?? '—'}</strong>{' '}
             </div>
             <div>Đội hiện trường nộp lúc: <strong className="text-slate-900">{fmtTime(currentItem.submitted_at)}</strong> • Kết thúc thi công: <strong className="text-slate-900">{fmtTime(currentItem.construction_end)}</strong></div>
-            {currentItem.missing_reasons && currentItem.missing_reasons.length > 0 && (
-              <div className="text-amber-800">Cảnh báo lúc tiếp nhận: {currentItem.missing_reasons.map(missingReasonText).join('; ')}</div>
+            {!!warnings?.length && (
+              <div className="text-amber-800">Cảnh báo lúc tiếp nhận: {warnings.map(missingReasonText).join('; ')}</div>
             )}
           </div>
         </div>
@@ -127,7 +128,6 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
               ))}
             </ul>
           )}
-          <p className="text-[10px] text-slate-500">Contract review chỉ nhận bản nộp hiện hành (fieldSubmissionId), quyết định và lý do; không gửi từng mã bằng chứng riêng.</p>
         </div>
 
         {/* Ghi chú của người thao tác */}

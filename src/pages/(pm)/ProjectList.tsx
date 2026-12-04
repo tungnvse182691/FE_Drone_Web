@@ -1,6 +1,8 @@
 import {projectListMetrics,nearWarrantyEnd,pendingRouteReview} from '../../utils/projectListMetrics'
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import { projectListKey } from '../../api/services/projectQueries'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
@@ -18,6 +20,7 @@ import { ProjectGridView } from './projects/ProjectGridView'
 import { ProjectTableView } from './projects/ProjectTableView'
 import { CreateProjectModal, PmOption } from './projects/CreateProjectModal'
 import { CloseProjectModal } from './projects/CloseProjectModal'
+import { projectClosureQuery } from './projects/projectClosureQuery'
 import { EditProjectModal } from './projects/EditProjectModal'
 
 export type { HubProject }
@@ -29,38 +32,25 @@ export const ProjectList: React.FC = () => {
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
 
-  // Projects state & Async Mock API fetch
-  const [projects, setProjects] = useState<HubProject[]>([])
-  const [isLoading, setIsLoading] = useState<boolean>(true)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const projectKey = projectListKey(authEpoch, user?.id, user?.role)
+  const list = useQuery({
+    queryKey: projectKey,
+    queryFn: ({ signal }) => projectService.fetchProjectsUncached(undefined, signal),
+    enabled: !!user,
+  })
+  const projects = list.data ?? []
+  const isLoading = list.isPending
+  const loadError = list.isError ? 'Không thể tải danh sách dự án. Vui lòng thử lại.' : null
+  const loadProjects = list.refetch
+  const refreshCatalog = () => {
+    const queryKey = ['project-catalog', authEpoch, user?.id, user?.role]
+    void queryClient.cancelQueries({ queryKey })
+    void queryClient.invalidateQueries({ queryKey })
+  }
 
   const mounted = useRef(true)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
-  const listRequest = useRef(0)
-  const loadProjects = useCallback(async () => {
-    const request = ++listRequest.current
-    const current = () => request === listRequest.current && useAuthStore.getState().authEpoch === authEpoch
-    try {
-      setIsLoading(true)
-      setLoadError(null)
-      const data = await projectService.fetchProjects()
-      if (current()) setProjects(data)
-    } catch (err: any) {
-      if (!current()) return
-      console.error('[ProjectList] Lỗi tải danh sách dự án:', err)
-      const msg = err?.message || 'Không thể tải danh sách dự án từ máy chủ Backend.'
-      setLoadError(msg)
-
-    } finally {
-      if (current()) setIsLoading(false)
-    }
-  }, [authEpoch])
-
-  useEffect(() => {
-    setProjects([])
-    void loadProjects()
-    return () => { listRequest.current++ }
-  }, [loadProjects])
 
   // Đồng bộ reactive qua Event Bus
   useEffect(() => {
@@ -87,7 +77,8 @@ export const ProjectList: React.FC = () => {
   // Danh mục PM thật lấy trực tiếp từ CSDL Backend Candidate3
   const [dbPms, setDbPms] = useState<PmOption[]>([])
 
-  const [pmLoading, setPmLoading] = useState(false)
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [pmLoading, setPmLoading] = useState(true)
   const [pmError, setPmError] = useState<string | null>(null)
   const pmRequest = useRef(0)
   const loadPms = useCallback(async () => {
@@ -107,13 +98,13 @@ export const ProjectList: React.FC = () => {
   }, [authEpoch, isSupervisor])
   useEffect(() => {
     setDbPms([])
+    if (!isModalOpen || !isSupervisor) return
     void loadPms()
     return () => { pmRequest.current++ }
-  }, [loadPms])
+  }, [isModalOpen, isSupervisor, loadPms])
   const availablePms = dbPms
 
   // Modal Khởi tạo dự án mới (Bước SUP-01: DA01, BR-01, FR-04)
-  const [isModalOpen, setIsModalOpen] = useState(false)
   const [newProjectName, setNewProjectName] = useState('')
   const [newProjectCode, setNewProjectCode] = useState('')
   const [newProjectRegion, setNewProjectRegion] = useState('')
@@ -193,7 +184,9 @@ export const ProjectList: React.FC = () => {
       if (!current()) return
       setPendingCreate(false)
       setReceivedCreate(false)
-      setProjects(previous => [...previous.filter(p => p.id !== created.id), created])
+      void queryClient.cancelQueries({ queryKey: projectKey, exact: true })
+      queryClient.setQueryData<HubProject[]>(projectKey, previous => previous && [...previous.filter(p => p.id !== created.id), created])
+      refreshCatalog()
       setIsModalOpen(false)
       showToast(`Đã tạo dự án [${created.code}]. Phân công PM được đọc từ máy chủ.`)
       await loadProjects()
@@ -213,35 +206,28 @@ export const ProjectList: React.FC = () => {
     }
   }
 
-  // Modal Đóng dự án khi hết hạn bảo hành
   const [closingProject, setClosingProject] = useState<HubProject | null>(null)
   const [editingProjectId,setEditingProjectId]=useState('')
 
-  const handleCloseProjectSubmit = async (reason: string) => {
-    if (!closingProject) return
-    try {
-      const closed = await projectService.closeProject(closingProject.id, { reason })
-      const refreshed = await projectService.fetchProjects()
-      setProjects(refreshed)
-      showToast(`Đã đóng thành công dự án [${(closed as any)?.code || closingProject.code}] và chuyển sang lưu trữ hồ sơ 5 năm!`)
-    } catch (err: any) {
-      showToast(err.message || 'Lỗi khi đóng dự án')
-      throw err
-    }
-  }
-
   // Lọc danh sách dự án dựa theo vai trò (Role-based Project Scope - BR-02)
   // GET /projects is scoped by server effective membership, not primary PM/name.
-  const scopedProjects = projects
+  const currentProjects = projects
+  const closures = useQueries({ queries: currentProjects.map(project => projectClosureQuery(authEpoch, project.id)) })
+  const scopedProjects = currentProjects.map((project, index) => ({
+    ...project, operationalClosure: closures[index].data?.data.operationalClosure,
+  }))
+  const closureErrors = closures.filter(query => query.isError)
+  const loadingClosures = closures.some(query => query.isPending)
+  const statusFilterLoading = (filterTab === 'ACTIVE' || filterTab === 'CLOSED') && closures.some(query => query.isPending)
 
   // Filter projects logic
   const filteredProjects = useMemo(() => {
     return scopedProjects.filter((prj) => {
       // Filter tab
-      if (filterTab === 'ACTIVE' && prj.status !== 'ACTIVE') return false
+      if (filterTab === 'ACTIVE' && (prj.status !== 'ACTIVE' || prj.operationalClosure === 'CONFIRMED')) return false
       if (filterTab === 'NEAR_EXPIRY' && nearWarrantyEnd(prj)!==true) return false
       if (filterTab === 'PENDING_ALIGNMENT' && pendingRouteReview(prj)!==true) return false
-      if (filterTab === 'CLOSED' && prj.status !== 'CLOSED') return false
+      if (filterTab === 'CLOSED' && prj.operationalClosure !== 'CONFIRMED') return false
 
       // Search query
       if (searchQuery.trim()) {
@@ -260,6 +246,8 @@ export const ProjectList: React.FC = () => {
   // KPI Metrics Calculation
   const kpiStats=useMemo(()=>projectListMetrics(scopedProjects),[scopedProjects])
   const {activeCount,nearExpiryCount,pendingAlignmentCount,closedCount}=kpiStats
+  const showCounts = list.data !== undefined
+  const showClosureCounts = showCounts && !loadingClosures && closureErrors.length === 0
 
   const handleNavigateHome = () => {
     navigate(`${basePath}/dashboard`)
@@ -281,16 +269,16 @@ export const ProjectList: React.FC = () => {
         onOpenCreateModal={handleOpenCreateModal}
       />
 
-      <ProjectListKpis kpiStats={kpiStats} />
+      {showCounts && <ProjectListKpis kpiStats={kpiStats} showClosureCounts={showClosureCounts} />}
 
       <ProjectListFilters
         filterTab={filterTab}
         onSelectFilterTab={setFilterTab}
-        scopedCount={scopedProjects.length}
-        activeCount={activeCount}
-        nearExpiryCount={nearExpiryCount}
-        pendingAlignmentCount={pendingAlignmentCount}
-        closedCount={closedCount}
+        scopedCount={showCounts ? scopedProjects.length : undefined}
+        activeCount={showClosureCounts ? activeCount : undefined}
+        nearExpiryCount={showCounts ? nearExpiryCount : undefined}
+        pendingAlignmentCount={showCounts ? pendingAlignmentCount : undefined}
+        closedCount={showClosureCounts ? closedCount : undefined}
         searchQuery={searchQuery}
         onChangeSearchQuery={setSearchQuery}
         viewMode={viewMode}
@@ -298,42 +286,30 @@ export const ProjectList: React.FC = () => {
       />
 
       {loadError && (
-        <div className="p-4 rounded-xl border border-red-200 bg-red-50 text-red-800 flex items-start justify-between gap-3 shadow-sm animate-fade-in">
-          <div className="flex items-start gap-3">
-            <div className="p-2 rounded-lg bg-red-100 text-red-600 mt-0.5">
-              <Icon name="error" size={20} />
-            </div>
-            <div>
-              <h4 className="font-semibold text-sm text-red-900">Lỗi kết nối máy chủ API Backend</h4>
-              <p className="text-xs text-red-700 mt-0.5 font-mono">{loadError}</p>
-              <p className="text-[11px] text-red-500 mt-1">
-                RoadGuard áp dụng kỷ luật chống bịa: Khi máy chủ báo lỗi, hệ thống hiển thị trực tiếp lỗi và dứt khoát không trả về dữ liệu giả (mock data).
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => loadProjects()}
-            className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-lg shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <Icon name="sync" size={14} />
-            <span>Thử lại</span>
-          </button>
+        <div role="alert" className="rg-alert rg-alert-warn">
+          <Icon name="warning" size={16} className="shrink-0 mt-px" />
+          <p className="flex-1 min-w-0">{loadError}</p>
+          <button type="button" className="shrink-0 font-semibold underline cursor-pointer" onClick={() => { void loadProjects() }}>Thử lại</button>
         </div>
       )}
 
-      {projects.some(p => p.stats_error) && <div role="alert" className="rg-alert rg-alert-warn">
+      {!loadError && currentProjects.some(p => p.stats_error) && <div role="alert" className="rg-alert rg-alert-warn">
         <Icon name="warning" size={16} className="shrink-0 mt-px" />
         <p className="flex-1 min-w-0">Một phần thông tin nhân sự hoặc thống kê chưa tải được. Dữ liệu dự án đã tải vẫn được giữ.</p>
         <button type="button" className="shrink-0 font-semibold underline cursor-pointer" onClick={() => { void loadProjects() }}>Thử lại</button>
       </div>}
-      {!isLoading && !loadError && filteredProjects.length === 0 && <div role="status" className="rg-empty">
+      {closureErrors.length > 0 && <div role="alert" className="rg-alert rg-alert-warn">
+        <p className="flex-1">Chưa tải được trạng thái đóng vận hành của một số dự án.</p>
+        <button type="button" className="shrink-0 font-semibold underline" onClick={() => closureErrors.forEach(query => { void query.refetch() })}>Thử lại</button>
+      </div>}
+      {!isLoading && !loadError && !statusFilterLoading && filteredProjects.length === 0 && <div role="status" className="rg-empty">
         <Icon name="inbox" size={18} className="text-slate-400" />
         <p>{projects.length === 0 ? 'Không có dự án trong phạm vi được cấp từ CSDL.' : 'Không có dự án phù hợp bộ lọc.'}</p>
       </div>}
-      {isLoading ? (
+      {isLoading || statusFilterLoading ? (
         <div className="p-12 text-center bg-white rounded-xl border border-slate-200 text-slate-500 text-xs flex flex-col items-center justify-center gap-2">
           <Icon name="sync" size={24} className="animate-spin text-brand-gold" />
-          <span>Đang tải danh mục dự án từ máy chủ API...</span>
+          <span>{isLoading ? 'Đang tải danh sách dự án…' : 'Đang đọc trạng thái đóng vận hành…'}</span>
         </div>
       ) : viewMode === 'grid' ? (
         <ProjectGridView
@@ -357,7 +333,17 @@ export const ProjectList: React.FC = () => {
       )}
 
       {/* MODAL KHỞI TẠO DỰ ÁN (BƯỚC SUP-01: DA01, BR-01, FR-04) */}
-      {isSupervisor&&editingProjectId&&<EditProjectModal key={`${authEpoch}:${editingProjectId}`} projectId={editingProjectId} onClose={()=>setEditingProjectId('')} onSaved={read=>{setProjects(rows=>rows.map(p=>p.id===read.projectId?{...p,name:read.name,region:read.description??'',location_detail:''}:p));setEditingProjectId('');showToast('Đã cập nhật dự án');void loadProjects()}} />}
+      {isSupervisor && editingProjectId && <EditProjectModal key={`${authEpoch}:${editingProjectId}`} projectId={editingProjectId} onClose={() => setEditingProjectId('')} onSaved={read => {
+        void queryClient.cancelQueries({ queryKey: projectKey, exact: true })
+        queryClient.setQueryData<HubProject[]>(projectKey, rows => rows?.map(p => p.id === read.projectId ? { ...p, name: read.name, region: read.description ?? '', location_detail: '' } : p))
+        setEditingProjectId('')
+        showToast('Đã cập nhật dự án')
+        const queryKey = ['project-detail', authEpoch, user?.id, user?.role, read.projectId]
+        void queryClient.cancelQueries({ queryKey, exact: true })
+        void queryClient.invalidateQueries({ queryKey, exact: true })
+        refreshCatalog()
+        void loadProjects()
+      }} />}
       <CreateProjectModal
         isOpen={isModalOpen}
         onClose={() => {
@@ -398,13 +384,14 @@ export const ProjectList: React.FC = () => {
         onSubmit={handleCreateProjectSubmit}
       />
 
-      {/* MODAL ĐÓNG DỰ ÁN KHI HẾT HẠN BẢO HÀNH (BƯỚC SUP-07: DA12, QT13, BC10) */}
-      <CloseProjectModal
-        isOpen={!!closingProject}
-        project={closingProject}
-        onClose={() => setClosingProject(null)}
-        onConfirm={handleCloseProjectSubmit}
-      />
+      {isSupervisor && closingProject && (
+        <CloseProjectModal
+          key={`${authEpoch}:${closingProject.id}`}
+          project={closingProject}
+          onClose={() => setClosingProject(null)}
+          onConfirmed={() => showToast(`Đã xác nhận đóng vận hành dự án [${closingProject.code}].`)}
+        />
+      )}
 
       {/* TOAST FEEDBACK FLOATING NOTIFICATION */}
       {toastMessage && (

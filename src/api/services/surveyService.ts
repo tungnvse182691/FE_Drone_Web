@@ -123,20 +123,7 @@ export interface FileMetadataDto {
   version: string
 }
 
-const fileBlobUrlCache = new Map<string, string>()
-const fileContentErrors = new Map<string, string>()
-let frameCacheEpoch: number | undefined
 
-function currentFrameCacheEpoch() {
-  const epoch = useAuthStore.getState().authEpoch
-  if (frameCacheEpoch !== epoch) {
-    for (const url of fileBlobUrlCache.values()) URL.revokeObjectURL(url)
-    fileBlobUrlCache.clear()
-    fileContentErrors.clear()
-    frameCacheEpoch = epoch
-  }
-  return epoch
-}
 
 export const DEFECT_TYPE_LABELS: Record<string, string> = {
   CRACK: 'Vết nứt mặt đường',
@@ -241,7 +228,19 @@ async function ensureBearerToken(): Promise<null> {
 
 const candidateWrites = new Set<string>()
 export class AiDecisionSourceChanged extends Error {
-  constructor() { super('Nguồn AI đã thay đổi. Đọc lại trước khi quyết định.') }
+  constructor(message = 'Nguồn AI đã thay đổi. Đọc lại trước khi quyết định.') { super(message) }
+}
+
+export function candidateDecisionErrorText(error: unknown, pending: boolean): string {
+  if (error instanceof AiDecisionSourceChanged) return 'Dữ liệu thẩm định đã thay đổi. Bấm Thử lại để đọc dữ liệu mới.'
+  const status = (error as { response?: { status?: number } } | null)?.response?.status
+  if (status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+  if (status === 403) return 'Bạn không có quyền lưu quyết định thẩm định.'
+  if (status === 409) return 'Hồ sơ đang có xung đột. Vui lòng đối soát dữ liệu trước khi tiếp tục.'
+  if (status === 400 || status === 422) return 'Yêu cầu thẩm định không hợp lệ. Vui lòng kiểm tra lại thông tin đã nhập.'
+  return pending
+    ? 'Chưa xác định được kết quả lưu thẩm định. Bấm Đối soát để tiếp tục.'
+    : 'Không thể hoàn tất thẩm định. Vui lòng thử lại.'
 }
 
 interface RealAiDetectionPage {
@@ -865,10 +864,47 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
   },
 
   async resumeCandidate(projectId: string, sourceKind: 'AI_DETECTION' | 'REPORT', sourceId: string,
-    expectedLink?: { targetDefectId: string; reason: string }) {
+    expectedLink?: { targetDefectId: string; reason: string }, beforeWrite?: () => Promise<void>) {
     return this.decideCandidate(projectId, {
       sourceKind, sourceId, decision: expectedLink ? 'LINK_EXISTING' : 'REJECT', reason: '', ...expectedLink,
-    }, true)
+    }, true, beforeWrite)
+  },
+
+  async applyDetectionDecision(
+    item: AIDetectionItem,
+    decision: CurrentCandidateDecision,
+    replace: (updated: AIDetectionItem) => void,
+  ) {
+    if (!item.projectId || decision.sourceKind !== 'AI_DETECTION' || decision.sourceId !== item.id) {
+      throw new Error('Quyết định đã đối soát không khớp phát hiện AI.')
+    }
+    const defectId = decision.defectId
+    const updated: AIDetectionItem = {
+      ...item,
+      status: decision.decision === 'REJECT' ? 'REJECTED' : 'APPROVED',
+      decisionKind: decision.decision,
+      decisionReason: decision.reason,
+      disposition: { decisionId: decision.id, version: decision.version },
+      defectId,
+      defectCode: defectId ? `#DEF-${defectId.slice(0, 8).toUpperCase()}` : undefined,
+      reviewedTypeCode: undefined,
+      defectGeometry: undefined,
+      severityLevel: 'Chưa xác định mức độ',
+      stateUnknown: false,
+      stateError: undefined,
+    }
+    replace(updated)
+    if (!defectId) return
+    const { defect } = await this.getDefectById(item.projectId, defectId)
+    if (defect.id !== defectId || defect.projectId !== item.projectId) {
+      throw new Error('Chi tiết khiếm khuyết không khớp quyết định đã đối soát.')
+    }
+    replace({
+      ...updated,
+      reviewedTypeCode: defect.defectTypeCode,
+      defectGeometry: defect.geometry,
+      severityLevel: SEVERITY_VI[defect.severity] || updated.severityLevel,
+    })
   },
 
   async decideCandidate(projectId: string, payload: {
@@ -880,7 +916,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
     defectTypeCode?: string; customTypeLabel?: string; severity?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
     roadSectionVersionId?: string; segmentId?: string | null; runId?: string | null
     recurrence?: RecurrenceInput
-  }, resume = false): Promise<CurrentCandidateDecision> {
+  }, resume = false, beforeWrite?: () => Promise<void>): Promise<CurrentCandidateDecision> {
     const actor = useAuthStore.getState().user
     const epoch = useAuthStore.getState().authEpoch
     if (!actor || actor.role !== 'PROJECT_MANAGER') throw new Error('Chỉ PM được quyết định Candidate.')
@@ -893,7 +929,8 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
       const head = await this.getCurrentCandidateDecision(projectId, payload.sourceKind, payload.sourceId)
       if (head ? head.id !== payload.supersedesDecisionId || head.version !== payload.previousDecisionVersion
         : payload.supersedesDecisionId || payload.previousDecisionVersion) {
-        throw new Error('Quyết định hiện hành đã thay đổi. Hãy đọc lại kết quả trước khi gửi.')
+        const message = 'Quyết định hiện hành đã thay đổi. Hãy đọc lại kết quả trước khi gửi.'
+        throw payload.sourceKind === 'AI_DETECTION' ? new AiDecisionSourceChanged(message) : new Error(message)
       }
       // sourceVersion/geometryVersion: đọc lại từ BE (GET /candidates) ngay trước khi quyết định.
       if (!payload.sourceVersion || !payload.geometryVersion) {
@@ -933,6 +970,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
     if (sessionStorage.getItem(journalKey) !== saved) throw new Error('Quyết định đang chờ đã thay đổi. Hãy đối soát lại.')
     candidateWrites.add(journalKey)
     try {
+      if (!command.receipt && beforeWrite) await beforeWrite()
       current(); sessionStorage.setItem(journalKey, JSON.stringify(command))
       if (!command.receipt) {
         try {
@@ -1131,41 +1169,15 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
     return res.data
   },
 
-  /**
-   * [SWG-243] GET /api/v1/files/{fileId}/content
-   * Tải nội dung nhị phân của tệp ảnh AI / hiện trường qua Bearer Token và tạo Object URL
-   */
-  async getFileContentUrl(fileId: string, signal?: AbortSignal): Promise<string | null> {
-    if (!fileId || !/^[0-9a-fA-F-]{36}$/.test(fileId)) return null
-    const epoch = currentFrameCacheEpoch()
-    if (fileBlobUrlCache.has(fileId)) {
-      return fileBlobUrlCache.get(fileId)!
-    }
+  /** GET /api/v1/files/{fileId}/content for an AI frame. */
+  async readFrameImage(fileId: string, signal?: AbortSignal): Promise<Blob> {
+    if (!/^[0-9a-fA-F-]{36}$/.test(fileId)) throw new Error('Tệp ảnh khung hình không hợp lệ.')
     await ensureBearerToken()
-    try {
-      const res = await apiClient.get<Blob>(`/files/${fileId}/content`, {
-        responseType: 'blob', signal
-      })
-      if (signal?.aborted || epoch !== currentFrameCacheEpoch()) return null
-      if (res.data instanceof Blob && res.data.size && ['image/jpeg', 'image/png', 'image/webp'].includes(res.data.type.split(';')[0])) {
-        const url = URL.createObjectURL(res.data)
-        fileBlobUrlCache.set(fileId, url)
-        fileContentErrors.delete(fileId)
-        return url
-      }
+    const { data } = await apiClient.get<Blob>(`/files/${fileId}/content`, { responseType: 'blob', signal })
+    if (!(data instanceof Blob) || !data.size || !['image/jpeg', 'image/png', 'image/webp'].includes(data.type.split(';')[0])) {
       throw new Error('Nội dung nhận được không phải ảnh khung hình hợp lệ.')
-    } catch (err: any) {
-      // responseType blob: thân lỗi cũng là Blob — đọc lại thành ProblemDetails để có code/correlationId.
-      if (err?.response?.data instanceof Blob) { try { err.response.data = JSON.parse(await err.response.data.text()) } catch { /* không phải JSON */ } }
-      // Lỗi không bị nuốt: lưu status/code/correlationId thật để màn hình hiển thị; không cache lỗi nên bấm thử lại là gọi lại thật.
-      if (!signal?.aborted && epoch === currentFrameCacheEpoch()) fileContentErrors.set(fileId, aiApiErrorText(err, 'Không tải được ảnh khung hình'))
     }
-    return null
-  },
-  /** Lỗi tải ảnh gần nhất của một tệp (undefined nếu chưa lỗi / đã tải được). */
-  fileContentError(fileId: string): string | undefined {
-    currentFrameCacheEpoch()
-    return fileContentErrors.get(fileId)
+    return data
   },
 
   /**
