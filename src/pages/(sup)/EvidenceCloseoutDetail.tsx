@@ -14,7 +14,7 @@ import { SubmissionHistoryPanel } from './evidence-closeout/SubmissionHistoryPan
 import { acceptanceService, AcceptancePackage, AcceptanceStaleError, AcceptanceStepError } from '../../api/services/acceptanceService'
 import { ReviewModalVariant } from './evidence-closeout/DeclareConstructionModal'
 import { beErrorText } from './evidence-closeout/acceptanceLabels'
-import { SkeletonLayout } from '../../components/ui/StateBlocks'
+import { ConflictRecoveryBanner, EmptyState, ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
 
 export type { RepairTrackType, ItemReviewStatus, CaseItem }
@@ -270,24 +270,22 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
 
   if (loadError) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="p-4 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg max-w-xl">
-          Không tải được hồ sơ nghiệm thu: {loadError}
-        </div>
+      <div className="flex items-center justify-center min-h-[360px]">
+        <ErrorState
+          title="Không tải được hồ sơ nghiệm thu"
+          message={loadError}
+          onRetry={() => { void reload(false) }}
+        />
       </div>
     )
   }
   if (!isLoading && !currentItem) {
     return (
-      <div className="flex items-center justify-center min-h-[400px] text-xs text-slate-500">
-        Không có hạng mục nghiệm thu trong CSDL cho gói này.
-      </div>
-    )
-  }
-  if (!isLoading && !currentItem) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <p className="rg-empty" role="status">Không có hồ sơ nghiệm thu để hiển thị. Chọn một hạng mục từ danh sách nghiệm thu hoặc kiểm tra quyền truy cập dự án.</p>
+      <div className="flex items-center justify-center min-h-[360px]">
+        <EmptyState
+          title="Không có hạng mục nghiệm thu"
+          description="Không có hạng mục nghiệm thu trong CSDL cho gói này. Chọn một hạng mục từ danh sách hoặc kiểm tra quyền truy cập dự án."
+        />
       </div>
     )
   }
@@ -298,9 +296,12 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
   return (
     <div className="space-y-5 pb-16">
       {acceptanceService.hasPendingCloseout(currentItem.id) && (
-        <div role="status" className="p-3 text-xs bg-amber-50 border border-amber-300 rounded-lg flex items-center gap-2">
-          <span>Có lệnh nghiệm thu đang chờ đối soát.</span>
-          <button type="button" disabled={busy} className="rg-btn" onClick={async () => {
+        <ConflictRecoveryBanner
+          title="Lệnh nghiệm thu đang chờ đối soát"
+          message="Hệ thống đang giữ khóa bảo vệ để tránh gửi trùng lệnh nghiệm thu."
+          reloadLabel="Đối soát lệnh"
+          reloading={busy}
+          onReload={async () => {
             if (!writeGuard.acquire()) return
             setBusy(true)
             try {
@@ -313,13 +314,28 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
               writeGuard.release()
               setBusy(false)
             }
-          }}>Đối soát lệnh</button>
-        </div>
+          }}
+        />
       )}
       {reconcileNote && (
-        <div role="alert" data-testid="reconcile-note" className="p-3 text-xs text-amber-900 bg-amber-50 border border-amber-300 rounded-lg flex flex-wrap items-center justify-between gap-2">
-          <span className="break-words min-w-0">{reconcileNote}</span>
-          <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await reload(true); setReconcileNote('') } catch (e) { setReconcileNote(`Không tải lại được từ BE: ${beErrorText(e)}`) } finally { setBusy(false) } }} className="px-3 h-7 rounded-md bg-white border border-amber-400 text-amber-900 font-semibold cursor-pointer disabled:opacity-50">Tải lại để đối soát</button>
+        <div data-testid="reconcile-note">
+          <ConflictRecoveryBanner
+            title="Cần đọc lại trạng thái nghiệm thu"
+            message={reconcileNote}
+            reloadLabel="Tải lại để đối soát"
+            reloading={busy}
+            onReload={async () => {
+              setBusy(true)
+              try {
+                await reload(true)
+                setReconcileNote('')
+              } catch (e) {
+                setReconcileNote(`Không tải lại được từ BE: ${beErrorText(e)}`)
+              } finally {
+                setBusy(false)
+              }
+            }}
+          />
         </div>
       )}
 

@@ -22,6 +22,7 @@ import { isSeverity, severityFromLabel } from '../../utils/severity'
 import { DefectStatus, Severity, DefectType, RoleCode } from '../../types/enums'
 import { Defect } from '../../types/domain'
 import { useAuthStore } from '../../store/authStore'
+import { useToastStore } from '../../store/toastStore'
 import { gpsAtDetection } from './drone-review/droneTelemetry'
 import { defectGpsPoint } from './drone-review/detectionLocation'
 import { AIDetectionItem } from './drone-review/types'
@@ -218,13 +219,11 @@ export const DefectDetailVerify: React.FC = () => {
   const [typeCatalog, setTypeCatalog] = useState<{ status: 'loading' | 'error' | 'ready'; items: DefectTypeOption[]; error: string }>({ status: 'loading', items: [], error: '' })
   const [typeCatalogReload, setTypeCatalogReload] = useState(0)
   const [notes, setNotes] = useState('')
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [isRecurrent, setIsRecurrent] = useState(false)
   const [linkedPriorCode, setLinkedPriorCode] = useState<string | null>(null)
 
   const showToast = (msg: string) => {
-    setToastMessage(msg)
-    setTimeout(() => setToastMessage(null), 4000)
+    useToastStore.getState().success(msg)
   }
 
   const loadBackendData = useCallback(async (silent: boolean = false) => {
@@ -882,21 +881,6 @@ export const DefectDetailVerify: React.FC = () => {
           )}
         </div>
       </div>
-
-      {/* In-app Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-700 animate-in fade-in slide-in-from-bottom-2">
-          <Icon name="check_circle" size={18} className="text-emerald-400 shrink-0" />
-          <span role="status" className="text-xs font-medium">{toastMessage}</span>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            className="text-slate-400 hover:text-white cursor-pointer ml-2"
-          >
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      )}
     </div>
   )
 }

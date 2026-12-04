@@ -20,6 +20,7 @@ import { Button as ArcButton } from '@/components/arc/button/button'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { PageHeader } from '../../components/ui/PageHeader'
 import {
+  BackgroundRefreshPill,
   CountUpNumber,
   EmptyState,
   ErrorState,
@@ -34,7 +35,7 @@ export const PMDashboard: React.FC = () => {
   const [expandedInbox, setExpandedInbox] = useState(false)
   const [expandedRepairs, setExpandedRepairs] = useState(false)
 
-  const { data, isLoading, isError, refetch } = useQuery<PMDashboardData>({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery<PMDashboardData>({
     queryKey: ['pm-dashboard'],
     queryFn: () => dashboardService.getPMDashboard(),
   })
@@ -177,6 +178,9 @@ export const PMDashboard: React.FC = () => {
         subtitle="Điều hành bay khảo sát, thẩm định AI và điều phối đợt sửa chữa."
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
+            {isFetching && !isLoading && (
+              <BackgroundRefreshPill label="Đang cập nhật dữ liệu..." />
+            )}
             <ArcButton variant="secondary" size="sm" onClick={() => navigate('/pm/surveys/create')}>
               <PlaneTakeoff className="w-4 h-4" />
               <span>Lập kế hoạch bay</span>

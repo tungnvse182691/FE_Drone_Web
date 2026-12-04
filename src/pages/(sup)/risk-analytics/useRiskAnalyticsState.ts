@@ -4,6 +4,7 @@ import * as maplibregl from 'maplibre-gl'
 import { getMapLibreStyle } from '../../../utils/maplibre'
 import { ExportRecord, AsyncExportJob, Rpt06RiskSegment, ProjectConfig } from './types'
 import {useAuthStore} from '../../../store/authStore'
+import { useToastStore } from '../../../store/toastStore'
 import {projectExportService,exportError,exportPeriod,type ExportJob,type ExportManifest} from '../../../api/services/projectExportService'
 import { filterAndSortRecords } from './riskAnalyticsCalculations'
 import { projectService, HubProject } from '../../../api/services/projectService'
@@ -22,7 +23,6 @@ export function useRiskAnalyticsState() {
   const [sortAsc, setSortAsc] = useState(false)
 
   const [isRefreshing, setIsRefreshing] = useState(false)
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
 
   const epoch=useAuthStore(s=>s.authEpoch),userId=useAuthStore(s=>s.user?.id),role=useAuthStore(s=>s.user?.role),actorScope=`${epoch}:${userId}:${role}`
   const currentScope=useRef(`${actorScope}:${selectedProject}`);currentScope.current=`${actorScope}:${selectedProject}`
@@ -65,8 +65,7 @@ export function useRiskAnalyticsState() {
   })
 
   const showToast = useCallback((msg: string) => {
-    setToastMessage(msg)
-    setTimeout(() => setToastMessage(null), 3500)
+    useToastStore.getState().success(msg)
   }, [])
 
   useEffect(()=>{let live=true;setProjects([]);setProjectsConfig({});projectService.fetchProjects().then(rows=>{if(!live)return;setProjects(rows);setProjectsConfig(Object.fromEntries(rows.map(p=>[p.id,{...emptyProject,id:p.id,code:p.code,name:p.name,shortName:p.name,chainage:p.stationing_text||'Chưa có lý trình'}])))}).catch(e=>{if(live)setApiError(exportError(e))});return()=>{live=false}},[actorScope])
@@ -465,7 +464,7 @@ export function useRiskAnalyticsState() {
     sortAsc,
     setSortAsc,
     isRefreshing,
-    toastMessage,
+    toastMessage: null as string | null,
     currentProject,
     activeJob,
     exportRecords,

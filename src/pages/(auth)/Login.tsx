@@ -9,6 +9,7 @@ import { LoginForm } from './login/LoginForm'
 import { ForcePasswordSection } from './login/ForcePasswordSection'
 import { LoginHeader, LoginFooter } from './login/LoginHeader'
 import { useToastStore } from '../../store/toastStore'
+import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import './auth-light-aurora.css'
 
 export const Login: React.FC = () => {
@@ -100,14 +101,20 @@ export const Login: React.FC = () => {
   return (
     <div className="min-h-screen bg-[var(--rg-canvas)] text-[var(--rg-text)] flex flex-col justify-between relative overflow-x-hidden">
       {authError && (
-        <p role="alert" className="relative z-20 p-3 text-sm bg-rose-500/15 border-b border-rose-500/35 text-[var(--rg-text)]">
-          {authError}
-          {authError.includes('chưa xác nhận thu hồi') && (
-            <button type="button" className="ml-2 underline" onClick={() => useAuthStore.getState().logout()}>
-              Thử đăng xuất lại
-            </button>
-          )}
-        </p>
+        <div className="relative z-20 max-w-5xl mx-auto w-full px-4 pt-3">
+          <ArcAlert tone="danger" title="Trạng thái phiên đăng nhập">
+            <span>{authError}</span>
+            {authError.includes('chưa xác nhận thu hồi') && (
+              <button
+                type="button"
+                className="ml-2 font-semibold underline cursor-pointer"
+                onClick={() => useAuthStore.getState().logout()}
+              >
+                Thử đăng xuất lại
+              </button>
+            )}
+          </ArcAlert>
+        </div>
       )}
       <div className="rg-ambient-stage" aria-hidden="true">
         <div className="rg-orb rg-orb-1" />

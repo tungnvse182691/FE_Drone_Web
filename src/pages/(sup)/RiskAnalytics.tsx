@@ -11,7 +11,7 @@ import { RiskDeteriorationSection } from './risk-analytics/RiskDeteriorationSect
 import { RiskModals } from './risk-analytics/RiskModals'
 import { DefectStatisticsPanel } from './risk-analytics/DefectStatisticsPanel'
 import { SortableTh, TablePagination } from '../../components/ui/DataTable'
-import { EmptyState } from '../../components/ui/StateBlocks'
+import { BackgroundRefreshPill, EmptyState, ErrorState } from '../../components/ui/StateBlocks'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -35,7 +35,6 @@ export const RiskAnalytics: React.FC = () => {
     sortAsc,
     setSortAsc,
     isRefreshing,
-    toastMessage,
     currentProject,
     activeJob,
     exportRecords,
@@ -81,16 +80,20 @@ export const RiskAnalytics: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-16">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 animate-in fade-in slide-in-from-bottom-4 duration-200">
-          <span className="material-symbols-outlined text-[18px] text-[#C9A227] shrink-0">check_circle</span>
-          <span className="text-xs font-medium">{toastMessage}</span>
+      {isRefreshing && (
+        <div className="flex justify-end">
+          <BackgroundRefreshPill label="Đang đồng bộ hồ sơ xuất & phân tích rủi ro..." />
         </div>
       )}
 
       {/* Header & Filter Controls */}
-      {(apiError||journalError)&&<p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{apiError||journalError}</p>}
+      {(apiError || journalError) && (
+        <ErrorState
+          title="Không tải được dữ liệu phân tích rủi ro"
+          message={apiError || journalError}
+          onRetry={handleRefresh}
+        />
+      )}
       <RiskHeader
         currentProject={currentProject}
         isRefreshing={isRefreshing}

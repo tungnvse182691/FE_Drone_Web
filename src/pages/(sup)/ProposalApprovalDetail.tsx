@@ -1,6 +1,5 @@
 import React from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { CheckCircle2, X } from 'lucide-react'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { projectExportService, exportError } from '../../api/services/projectExportService'
 import { useAuthStore } from '../../store/authStore'
@@ -47,8 +46,6 @@ export const ProposalApprovalDetail: React.FC = () => {
     setViewingPhotoItem,
     isBatchApproveConfirmOpen,
     setIsBatchApproveConfirmOpen,
-    toastMessage,
-    setToastMessage,
     showToast,
     handleQuickApproveItem,
     handleBatchApproveAll,
@@ -103,24 +100,6 @@ export const ProposalApprovalDetail: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-20">
-      {toastMessage && (
-        <div
-          role="status"
-          className="fixed bottom-6 right-6 z-40 rg-holo-card border-[#f97316]/50 px-4 py-3 flex items-center gap-3 text-xs text-[var(--rg-text)]"
-        >
-          <CheckCircle2 className="w-4 h-4 text-[#f97316] shrink-0" />
-          <span className="font-medium">{toastMessage}</span>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            aria-label="Đóng thông báo"
-            className="text-[var(--rg-text-muted)] hover:text-[var(--rg-text)] ml-1 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
       {loadError && <ErrorState title="Không đọc được gói sửa chữa" message={loadError} />}
 
       <ApprovalDetailHeader

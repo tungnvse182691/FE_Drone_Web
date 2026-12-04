@@ -1,7 +1,8 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import * as maplibregl from 'maplibre-gl'
 import { useAuthStore } from '../../../store/authStore'
+import { useToastStore } from '../../../store/toastStore'
 import { RoleCode } from '../../../types/enums'
 import { SegmentItem, AssignedProjectOption } from './types'
 import {
@@ -182,11 +183,13 @@ export function useAlignmentState() {
   const roadWidthM = Number.NaN
 
   // Toast feedback
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
-  const showToast = (msg: string) => {
-    setToastMessage(msg)
-    setTimeout(() => setToastMessage(null), 3500)
-  }
+  const showToast = useCallback((msg: string) => {
+    useToastStore.getState().info(msg)
+  }, [])
+  const setToastMessage = useCallback((msg: string | null) => {
+    if (msg) useToastStore.getState().info(msg)
+    else useToastStore.getState().dismiss()
+  }, [])
 
   // State tọa độ tim tuyến và mốc lý trình đồng bộ toàn cục
   const [currentCoords, setCurrentCoords] = useState<[number, number][]>([])
@@ -743,7 +746,7 @@ export function useAlignmentState() {
     handleSubmitAlignment,
     handleLockAlignment,
     handleClearMainline,
-    toastMessage,
+    toastMessage: null as string | null,
     setToastMessage,
     showToast,
     rightTab,

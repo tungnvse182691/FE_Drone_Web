@@ -1,6 +1,6 @@
 import React from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { SkeletonLayout } from '../../components/ui/StateBlocks'
+import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { DefectCatalogTab } from './system-control/DefectCatalogTab'
@@ -68,12 +68,11 @@ const SystemControlWorkspace: React.FC = () => {
       <div className="w-full">
         {s.activeTab === 'retention-legal-hold' && s.isLoading && <SkeletonLayout variant="table" />}
         {s.activeTab === 'retention-legal-hold' && s.readError && (
-          <div role="alert" className="rg-holo-card p-4 text-xs text-rose-400 flex items-center justify-between">
-            <span>{s.readError}</span>
-            <ArcButton type="button" variant="secondary" size="sm" onClick={() => void s.reloadData()}>
-              Thử lại
-            </ArcButton>
-          </div>
+          <ErrorState
+            title="Không tải được dữ liệu kiểm soát hệ thống"
+            message={s.readError}
+            onRetry={() => { void s.reloadData() }}
+          />
         )}
         {s.activeTab === 'retention-legal-hold' && !s.readError && !s.isLoading && (
           <RetentionLegalHoldTab

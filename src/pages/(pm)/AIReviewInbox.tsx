@@ -1,11 +1,9 @@
 // @refresh reset
 // Custom hooks in .ts are not signature-instrumented; remount this boundary after edits.
-import { createPortal } from 'react-dom'
 import React from 'react'
 import { useAuthStore } from '../../store/authStore'
 import { useToastStore } from '../../store/toastStore'
 import { RoleCode } from '../../types/enums'
-import { Icon } from '../../components/ui/Icon'
 
 import { ReviewHeader } from './ai-review/ReviewHeader'
 import { ReviewFilterBar } from './ai-review/ReviewFilterBar'
@@ -35,7 +33,7 @@ export const AIReviewInbox: React.FC = () => {
     surveyReason, setSurveyReason, surveyAssignedCrew, setSurveyAssignedCrew, surveySlaHours, setSurveySlaHours,
     setSelectedCaseId, isDetailModalOpen, setIsDetailModalOpen, selectedCase, activeTab, setActiveTab,
     sourceFilter, setSourceFilter, lineTypeFilter, setLineTypeFilter, projectFilter, setProjectFilter, priorityFilter, setPriorityFilter,
-    searchQuery, setSearchQuery, toastMessage, setToastMessage, showToast,
+    searchQuery, setSearchQuery, showToast,
     isMergeModalOpen, setIsMergeModalOpen,
     isPhotoZoomModalOpen, setIsPhotoZoomModalOpen,
     currentSeverity, setCurrentSeverity, currentUrgency, setCurrentUrgency, currentArea, setCurrentArea,
@@ -52,17 +50,6 @@ export const AIReviewInbox: React.FC = () => {
   return (
     <CaseReportMediaProvider caseId={state.intake.selected?.id || ''} caseVersion={state.intake.selected?.version}>
     <div className="space-y-5">
-      {/* Toast Notification */}
-      {toastMessage && createPortal(
-        <div role="status" className="fixed bottom-6 right-6 z-[9999] max-w-[calc(100vw-3rem)] bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-700 animate-in fade-in slide-in-from-bottom-2">
-          <Icon name="check_circle" size={18} className="text-emerald-400 shrink-0" />
-          <span className="text-xs font-medium break-words min-w-0">{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-white cursor-pointer ml-2">
-            <Icon name="close" size={16} />
-          </button>
-        </div>, document.body
-      )}
-
       {/* 1. Header & Quick Actions */}
       <ReviewHeader
         basePath={basePath}

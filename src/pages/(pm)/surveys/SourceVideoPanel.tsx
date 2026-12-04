@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sourceVideoService, sourceVideosOf, SourceVideoError, type SourceVideoPreview, type SourceVideoStream, type SourceVideoRef } from '../../../api/services/sourceVideoService'
 import { Empty, Feedback, PanelButton, Pill, SectionTitle } from '../../../components/ui/PanelKit'
+import { BackgroundRefreshPill, MediaLoadingOverlay } from '../../../components/ui/StateBlocks'
 import { Icon } from '../../../components/ui/Icon'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
@@ -166,12 +167,15 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                 {active && (
                   <div className="mt-3 space-y-2">
                     {loading && (
-                      <div role="status" className="space-y-1">
-                        <p className="text-[11px] text-slate-500">Đang mở video…</p>
-                      </div>
+                      <MediaLoadingOverlay
+                        label="Đang kiểm tra quyền và mở luồng phát (HTTP Range)..."
+                        hint="Đang nạp siêu dữ liệu video nguồn"
+                        onCancel={close}
+                        cancelLabel="Hủy tải"
+                      />
                     )}
                     {error && <Feedback error={error} />}
-                    {preparing && <p role="status" className="text-xs text-slate-500">Đang chuẩn bị bản xem trước video…</p>}
+                    {preparing && <BackgroundRefreshPill label="Đang chuẩn bị bản xem trước video..." />}
                     {preview?.status === 'ABSENT' && <p className="text-xs text-slate-500">Chưa có bản xem trước cho video này.</p>}
                     {!loading && !error && preview?.status === 'FAILED' && <Feedback error="Không tạo được bản xem trước." />}
                     {!loading && (player || preview?.status === 'ABSENT' || preview?.status === 'FAILED' || error) && (

@@ -3,6 +3,7 @@ import { LegalHoldProject } from '../../../types/domain'
 import { retentionService } from '../../../api/services/retentionService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useAuthStore } from '../../../store/authStore'
+import { useToastStore } from '../../../store/toastStore'
 
 export function useLegalHoldState(
   currentUser: { id?: string; full_name?: string } | null,
@@ -57,7 +58,7 @@ export function useLegalHoldState(
 
   const handleOpenLegalHoldModal = (project: LegalHoldProject) => {
     if (!isSupervisor) {
-      alert('Chỉ tài khoản Giám sát / Chủ đầu tư mới có thẩm quyền bật/tắt Phong tỏa pháp lý.')
+      useToastStore.getState().warning('Chỉ tài khoản Giám sát / Chủ đầu tư mới có thẩm quyền bật/tắt Phong tỏa pháp lý.')
       return
     }
     setProjectToSetLegalHold(project)
@@ -85,7 +86,7 @@ export function useLegalHoldState(
       )
     } catch (err: unknown) {
       if (useAuthStore.getState().authEpoch === authEpoch) {
-        alert((err as Error).message || 'Có lỗi xảy ra khi cập nhật phong tỏa pháp lý')
+        useToastStore.getState().error((err as Error).message || 'Có lỗi xảy ra khi cập nhật phong tỏa pháp lý')
       }
     } finally { writeGuard.release() }
   }

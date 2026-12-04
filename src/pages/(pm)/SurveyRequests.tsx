@@ -10,7 +10,7 @@ import { SurveyTable } from './surveys/SurveyTable'
 import { DroneSimulatorModal } from './surveys/DroneSimulatorModal'
 import { useDroneSimulator } from './surveys/useDroneSimulator'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
-import { Icon } from '../../components/ui/Icon'
+import { useToastStore } from '../../store/toastStore'
 import { SurveyRecordDetailModal } from './surveys/SurveyRecordDetailModal'
 import type { SurveyCalendarView } from './surveys/SurveyCalendar'
 import { surveyPlanRelations } from './surveys/surveyCalendarDates'
@@ -32,16 +32,16 @@ export const SurveyRequests: React.FC = () => {
   const relations = useMemo(() => surveyPlanRelations(missions), [missions])
   const [projects, setProjects] = useState<HubProject[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [toastMessage, setToastMessage] = useState<string | null>(location.state?.successMessage || null)
+  const shownSuccessToastRef = useRef<string | null>(null)
   const [calendarView, setCalendarView] = useState<SurveyCalendarView | null>('WEEK')
 
   const [highlightedCode, setHighlightedCode] = useState<string | null>(null)
 
   useEffect(() => {
-    if (location.state?.successMessage) {
-      setToastMessage(location.state.successMessage)
-      const timer = setTimeout(() => setToastMessage(null), 4500)
-      return () => clearTimeout(timer)
+    const msg = location.state?.successMessage
+    if (msg && shownSuccessToastRef.current !== msg) {
+      shownSuccessToastRef.current = msg
+      useToastStore.getState().success(msg)
     }
   }, [location.state])
 
@@ -137,7 +137,7 @@ export const SurveyRequests: React.FC = () => {
   const openRelated = (id: string, projectId: string) => {
     const target = missions.find(mission => mission.id === id && mission.project_id === projectId)
     if (target) void openDetail(target)
-    else setToastMessage('Bản ghi liên quan không nằm trong danh sách được phép đọc.')
+    else useToastStore.getState().warning('Bản ghi liên quan không nằm trong danh sách được phép đọc.')
   }
   const planTasks = detailTarget ? relations.tasksByPlan.get(detailTarget)?.map(task => ({ id: task.id, status: task.serverStatus || '' })) : undefined
   const linkedPlan = detail?.planId
@@ -197,7 +197,7 @@ export const SurveyRequests: React.FC = () => {
           missions={scopedMissions}
           filteredMissions={filteredMissions}
           activeTab={activeTab}
-          setActiveTab={tab=>{if(tab!=='COMPLETED')setActiveTab(tab);else setToastMessage('API plan/task chưa cung cấp trạng thái AI/Baseline; chỉ đọc trạng thái server trên từng bản ghi.')}}
+          setActiveTab={tab=>{if(tab!=='COMPLETED')setActiveTab(tab);else useToastStore.getState().info('API plan/task chưa cung cấp trạng thái AI/Baseline; chỉ đọc trạng thái server trên từng bản ghi.')}}
           selectedRouteFilter={selectedRouteFilter}
           setSelectedRouteFilter={setSelectedRouteFilter}
           searchQuery={searchQuery}
@@ -232,22 +232,6 @@ export const SurveyRequests: React.FC = () => {
         onRunSimulation={sim.handleRunSimulation}
         onNavigate={navigate}
       />
-
-      {/* 5. Floating Toast Notification (Style chuẩn Tim tuyến) */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-xl border border-slate-700 animate-in fade-in slide-in-from-bottom-4 duration-200">
-          <div className="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-500/50 flex items-center justify-center shrink-0">
-            <Icon name="check" size={16} className="text-emerald-400" />
-          </div>
-          <span className="text-xs font-semibold">{toastMessage}</span>
-          <button
-            onClick={() => setToastMessage(null)}
-            className="text-slate-400 hover:text-white cursor-pointer ml-3"
-          >
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      )}
     </div>
   )
 }

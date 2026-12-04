@@ -7,7 +7,7 @@ import { RoleCode } from '../../types/enums'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill } from '../../components/ui/PanelKit'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { PageSubView } from '../../components/ui/PageSubView'
-import { SkeletonLayout } from '../../components/ui/StateBlocks'
+import { ConflictRecoveryBanner, ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { OfflineSupervisorActions } from './OfflineSupervisorActions'
@@ -217,31 +217,35 @@ export const OfflineCoordination: React.FC = () => {
           >
             {selected.loading && <SkeletonLayout variant="detail" />}
             {selected.error && (
-              <div className="rg-alert rg-alert-error">
-                <p role="alert" className="min-w-0 break-words">
-                  {selected.error}
-                </p>
-                <PanelButton onClick={() => { void open(selected.id) }}>Thử lại</PanelButton>
-              </div>
+              <ErrorState
+                title="Không tải được chi tiết hồ sơ ngoại tuyến"
+                message={selected.error}
+                onRetry={() => { void open(selected.id) }}
+              />
             )}
             {detail && (
               <div className="space-y-4">
                 <KV items={[...scalars, ...extra]} />
                 {pending && (
-                  <div className="rg-alert rg-alert-warn" data-testid="revoke-pending">
-                    <p className="min-w-0 break-words">
-                      Lệnh thu hồi chưa được xác nhận kết quả (lý do đã gửi: “{pending.reason}”;{' '}
-                      {pending.phase === 'received' ? `máy chủ đã nhận, HTTP ${pending.status}` : 'chưa nhận được phản hồi'}).
-                      Khóa yêu cầu được giữ nguyên.
-                    </p>
-                    <PanelButton loading={busy} disabled={busy} onClick={() => { void reconcile() }}>
-                      Đối soát (đọc lại)
-                    </PanelButton>
-                    {pending.phase === 'sent' && (
-                      <PanelButton variant="danger" disabled={busy} onClick={() => { void send(true) }}>
-                        Gửi lại đúng yêu cầu
-                      </PanelButton>
-                    )}
+                  <div data-testid="revoke-pending">
+                    <ConflictRecoveryBanner
+                      title="Lệnh thu hồi chưa xác nhận kết quả"
+                      message={`Lý do đã gửi: “${pending.reason}” (${
+                        pending.phase === 'received'
+                          ? `máy chủ đã nhận, HTTP ${pending.status}`
+                          : 'chưa nhận được phản hồi'
+                      }). Khóa yêu cầu được giữ nguyên.`}
+                      onReload={() => { void reconcile() }}
+                      reloadLabel="Đối soát (đọc lại)"
+                      reloading={busy}
+                      secondaryAction={
+                        pending.phase === 'sent' ? (
+                          <PanelButton variant="danger" disabled={busy} onClick={() => { void send(true) }}>
+                            Gửi lại đúng yêu cầu
+                          </PanelButton>
+                        ) : undefined
+                      }
+                    />
                   </div>
                 )}
                 {canRevoke && !pending && (

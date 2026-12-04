@@ -4,7 +4,15 @@ import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
-import { EmptyState, ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { useToastStore } from '../../store/toastStore'
+import {
+  BackgroundRefreshPill,
+  EmptyState,
+  ErrorState,
+  NoSearchResultsState,
+  PartialFailureBanner,
+  SkeletonLayout,
+} from '../../components/ui/StateBlocks'
 import {
   HubProject,
   ProjectFilterTab,
@@ -76,13 +84,9 @@ export const ProjectList: React.FC = () => {
   const [viewMode, setViewMode] = useState<ProjectViewMode>('grid')
 
   // Toast feedback
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
-  const showToast = (msg: string) => {
-    setToastMessage(msg)
-    setTimeout(() => {
-      setToastMessage(null)
-    }, 4000)
-  }
+  const showToast = useCallback((msg: string) => {
+    useToastStore.getState().success(msg)
+  }, [])
 
   // Danh mục PM thật lấy trực tiếp từ CSDL Backend Candidate3
   const [dbPms, setDbPms] = useState<PmOption[]>([])
@@ -305,8 +309,14 @@ export const ProjectList: React.FC = () => {
         />
       )}
 
+      {isLoading && projects.length > 0 && (
+        <div className="flex justify-end">
+          <BackgroundRefreshPill label="Đang cập nhật danh sách dự án..." />
+        </div>
+      )}
+
       {projects.some((p) => p.stats_error) && (
-        <ErrorState
+        <PartialFailureBanner
           title="Thiếu một phần dữ liệu thống kê"
           message="Một số chỉ số nhân sự hoặc thống kê dự án chưa phản hồi. Dữ liệu dự án đã tải vẫn được giữ."
           onRetry={() => {
@@ -316,21 +326,23 @@ export const ProjectList: React.FC = () => {
       )}
 
       {!isLoading && !loadError && filteredProjects.length === 0 && (
-        <EmptyState
-          title={
-            projects.length === 0
-              ? 'Không có dự án trong phạm vi được cấp'
-              : 'Không có dự án phù hợp bộ lọc'
-          }
-          description={
-            projects.length === 0
-              ? 'Liên hệ Giám sát viên nếu bạn cần được cấp quyền truy cập dự án.'
-              : 'Thử thay đổi từ khóa tìm kiếm hoặc trạng thái lọc.'
-          }
-        />
+        projects.length === 0 ? (
+          <EmptyState
+            title="Không có dự án trong phạm vi được cấp"
+            description="Liên hệ Giám sát viên nếu bạn cần được cấp quyền truy cập dự án."
+          />
+        ) : (
+          <NoSearchResultsState
+            query={searchQuery}
+            onReset={() => {
+              setFilterTab('ALL')
+              setSearchQuery('')
+            }}
+          />
+        )
       )}
 
-      {isLoading ? (
+      {isLoading && projects.length === 0 ? (
         <SkeletonLayout variant={viewMode === 'table' ? 'table' : 'grid'} />
       ) : viewMode === 'grid' ? (
         <ProjectGridView
@@ -402,16 +414,6 @@ export const ProjectList: React.FC = () => {
         onClose={() => setClosingProject(null)}
         onConfirm={handleCloseProjectSubmit}
       />
-
-      {/* TOAST FEEDBACK FLOATING NOTIFICATION */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 animate-in slide-in-from-bottom-5 duration-300">
-          <div className="px-4 py-3 bg-slate-900 text-white rounded-lg shadow-xl flex items-center gap-2.5 border border-slate-800 text-xs">
-            <span className="w-2 h-2 rounded-full bg-brand-gold shrink-0"></span>
-            <span className="font-medium">{toastMessage}</span>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

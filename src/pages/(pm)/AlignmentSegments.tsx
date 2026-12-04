@@ -49,8 +49,6 @@ export const AlignmentSegments: React.FC = () => {
     handleSwitchProject,
     handleSubmitAlignment,
     handleClearMainline,
-    toastMessage,
-    setToastMessage,
     showToast,
     rightTab,
     setRightTab,
@@ -177,19 +175,6 @@ export const AlignmentSegments: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-700 animate-in fade-in slide-in-from-bottom-2">
-          <span className="text-xs font-medium">{toastMessage}</span>
-          <button
-            onClick={() => setToastMessage(null)}
-            className="text-slate-400 hover:text-white cursor-pointer ml-2"
-          >
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      )}
-
       <PageModalSlot
         isOpen={draftWorkflow.reasonModalOpen}
         onClose={draftWorkflow.cancelReason}

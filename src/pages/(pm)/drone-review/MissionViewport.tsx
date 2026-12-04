@@ -3,6 +3,7 @@ import { useDetectionFrame } from './DetectionFrame'
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { Icon } from '../../../components/ui/Icon'
+import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import { AIDetectionItem } from './types'
 import { detectionLocation } from './detectionLocation'
 
@@ -386,13 +387,19 @@ export const MissionViewport = React.memo(function MissionViewport({
             />
           )}
 
-          {videoError && <p role="alert" className="absolute bottom-10 left-3 text-xs text-white bg-slate-900">{videoError}</p>}
+          {videoError && (
+            <div className="absolute bottom-3 left-3 right-3 z-20 max-w-md">
+              <ArcAlert tone="danger" title="Lỗi phát video nguồn">
+                <span>{videoError}</span>
+              </ArcAlert>
+            </div>
+          )}
           {/* Vignette Shadow Overlay trắc địa */}
           <div className="absolute inset-0 z-[2] bg-gradient-to-t from-black/80 via-transparent to-black/40 pointer-events-none"></div>
 
           {/* Huy hiệu thông tin trích xuất góc trên bên trái */}
           <div className="absolute top-3 left-3 z-[3] bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-lg px-3 py-1.5 text-white flex items-center gap-2 shadow-lg">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
             <span className="font-mono text-xs font-bold text-[#FEF08A]">{activeItem.code}</span>
             {location && <span className="text-xs font-semibold">{location}</span>}
             {isCurrentImgError && (

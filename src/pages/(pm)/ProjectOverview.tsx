@@ -4,8 +4,8 @@ import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
 import { geometrySubmissionService, type GeometrySubmission } from '../../api/services/geometrySubmissionService'
-import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
-import { CheckCircle2, X } from 'lucide-react'
+import { useToastStore } from '../../store/toastStore'
+import { ErrorState, PartialFailureBanner, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { HubProject } from './projects/types'
 import { Segment, ProjectMember } from './project-overview/types'
 import { PrimaryProjectManagerReadDto } from '../../api/services/personnelService'
@@ -53,7 +53,6 @@ export const ProjectOverview: React.FC = () => {
   const [primaryPm, setPrimaryPm] = useState<PrimaryProjectManagerReadDto | null>(null)
   const [includeHistory, setIncludeHistory] = useState(false)
   const requestId = useRef(0)
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [isCloseModalOpen, setIsCloseModalOpen] = useState(false)
 
   const [alignmentDetail, setAlignmentDetail] = useState<{
@@ -68,10 +67,9 @@ export const ProjectOverview: React.FC = () => {
     branches: []
   })
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg)
-    setTimeout(() => setToastMessage(null), 3800)
-  }
+  const showToast = useCallback((msg: string) => {
+    useToastStore.getState().success(msg)
+  }, [])
 
   // Đóng dự án khi hết hạn bảo hành (BƯỚC SUP-07: DA12, QT13, BC10 - Duy nhất Supervisor có quyền)
   const handleCloseProjectConfirm = async (reason: string) => {
@@ -178,30 +176,13 @@ export const ProjectOverview: React.FC = () => {
         />
       )}
       {project.stats_error && (
-        <ErrorState
+        <PartialFailureBanner
           title="Thiếu một phần dữ liệu thống kê"
           message="Một phần thông tin nhân sự hoặc thống kê chưa tải được. Các số liệu đã tải vẫn được giữ."
           onRetry={() => {
             void loadProjectData()
           }}
         />
-      )}
-      {toastMessage && (
-        <div
-          role="status"
-          className="fixed bottom-6 right-6 z-40 rg-holo-card border-[#f97316]/50 px-4 py-3 flex items-center gap-3 text-xs text-[var(--rg-text)]"
-        >
-          <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-          <span className="font-medium">{toastMessage}</span>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            aria-label="Đóng thông báo"
-            className="text-[var(--rg-text-muted)] hover:text-[var(--rg-text)] cursor-pointer ml-1"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
       )}
 
       {/* 1. TOP BAR & BREADCRUMB CONTEXT */}

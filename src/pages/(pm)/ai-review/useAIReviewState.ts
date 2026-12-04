@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useEffect } from 'react'
+import React, { useState, useMemo, useEffect, useCallback } from 'react'
 import { TriageCase } from './types'
+import { useToastStore } from '../../../store/toastStore'
 import { useCaseIntake } from './useCaseIntake'
 import { useCaseEvidenceRequest } from './useCaseEvidenceRequest'
 import { useAIReviewFilters } from './useAIReviewFilters'
@@ -11,7 +12,6 @@ export const useAIReviewState = () => {
   const intake = useCaseIntake('ALL')
   const { cases, setCases } = intake
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
   const selectedCaseId = intake.caseId
   const setSelectedCaseId = (id: string) => intake.openCase(id)
   const selectedCase = useMemo(() => {
@@ -19,12 +19,15 @@ export const useAIReviewState = () => {
     const project = intake.projects.find(p => p.id === intake.selected!.project_id)
     return project ? {...intake.selected, project_name: project.name, project_code: project.code} : intake.selected
   }, [intake.selected, intake.projects])
-  const showToast = (msg: string) => {
-    setToastMessage(msg)
-    setTimeout(() => setToastMessage(null), 3800)
-  }
+  const showToast = useCallback((msg: string) => {
+    useToastStore.getState().info(msg)
+  }, [])
+  const setToastMessage = useCallback((msg: string | null) => {
+    if (msg) useToastStore.getState().info(msg)
+    else useToastStore.getState().dismiss()
+  }, [])
   useEffect(() => { setIsDetailModalOpen(!!intake.caseId) }, [intake.caseId])
-  useEffect(() => { if (intake.message) showToast(intake.message) }, [intake.message])
+  useEffect(() => { if (intake.message) showToast(intake.message) }, [intake.message, showToast])
 
   // Thu gọn / Mở rộng nhóm báo cáo trùng (Accordion)
   const [expandedMasterIds, setExpandedMasterIds] = useState<string[]>([])
@@ -142,7 +145,7 @@ export const useAIReviewState = () => {
     isDetailModalOpen,
     setIsDetailModalOpen: (open: boolean) => { setIsDetailModalOpen(open); if (!open) intake.openCase('') },
     selectedCase,
-    toastMessage,
+    toastMessage: null as string | null,
     setToastMessage,
     showToast,
     currentSeverity,

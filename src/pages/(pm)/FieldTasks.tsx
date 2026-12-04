@@ -5,7 +5,8 @@ import { RoleCode } from '../../types/enums'
 import { FieldTaskFilterResponseError, fieldTaskService } from '../../api/services/fieldTaskService'
 import { projectService } from '../../api/services/projectService'
 import { FieldTask, FieldTaskStatus, HubProject } from '../../types/domain'
-import { Icon } from '../../components/ui/Icon'
+import { Alert as ArcAlert } from '@/components/arc/alert/alert'
+import { useToastStore } from '../../store/toastStore'
 import { ButtonGroup } from '@/components/arc/button-group/button-group'
 import { FieldTasksHeader } from './field-tasks/FieldTasksHeader'
 import { MeasurementsTab } from './field-tasks/MeasurementsTab'
@@ -67,15 +68,9 @@ export const FieldTasks: React.FC = () => {
   const [isLoadingTasks, setIsLoadingTasks] = useState<boolean>(true)
   const [apiError, setApiError] = useState<string | null>(null)
 
-  // Toast Notification State
-  const [toast, setToast] = useState<{ message: string; type?: 'success' | 'info' | 'error' } | null>(null)
-
-  const showToast = (message: string, type: 'success' | 'info' | 'error' = 'success') => {
-    setToast({ message, type })
-    setTimeout(() => {
-      setToast(null)
-    }, 4000)
-  }
+  const showToast = useCallback((message: string, type: 'success' | 'info' | 'error' = 'success') => {
+    useToastStore.getState().show(type, message)
+  }, [])
 
   const loadProjects = useCallback(async () => {
     setAvailableProjects([]);setProjectsLoaded(false)
@@ -165,43 +160,16 @@ export const FieldTasks: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className={`fixed top-4 right-4 z-[10000] max-w-[calc(100vw-2rem)] p-4 rounded-xl shadow-lg border text-sm font-semibold flex items-center gap-2 ${
-            toast.type === 'error'
-              ? 'bg-rose-50 text-rose-800 border-rose-300'
-              : toast.type === 'info'
-              ? 'bg-amber-50 text-amber-900 border-amber-300'
-              : 'bg-emerald-50 text-emerald-800 border-emerald-300'
-          }`}
-        >
-          <Icon
-            name={toast.type === 'error' ? 'error' : toast.type === 'info' ? 'info' : 'check_circle'}
-            size={18}
-          />
-          <span>{toast.message}</span>
-        </div>
-      )}
-
       {/* Thông báo lỗi nếu có */}
-      {linkedSourceError && <p role="alert" className="text-xs text-rose-700">{linkedSourceError}</p>}
+      {linkedSourceError && (
+        <ArcAlert tone="danger" title="Không đọc được nguồn liên kết">
+          <span>{linkedSourceError}</span>
+        </ArcAlert>
+      )}
       {apiError && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between shadow-2xs">
-          <div className="flex items-center gap-2">
-            <Icon name="error" size={16} className="text-rose-600 shrink-0" />
-            <span>{apiError}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setApiError(null)}
-            className="text-rose-500 hover:text-rose-800 cursor-pointer"
-          >
-            <Icon name="close" size={16} />
-          </button>
-        </div>
+        <ArcAlert tone="danger" title="Lỗi tải dữ liệu đo đạc" onDismiss={() => setApiError(null)}>
+          <span>{apiError}</span>
+        </ArcAlert>
       )}
 
       {/* Header & 4 Thẻ KPI Đo Đạc Hiện Trường */}

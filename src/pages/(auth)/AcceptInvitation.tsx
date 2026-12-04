@@ -8,6 +8,8 @@ import { InvitationCard } from './accept-invitation/InvitationCard'
 import { AcceptForm } from './accept-invitation/AcceptForm'
 import { LoginHeader, LoginFooter } from './login/LoginHeader'
 import { ExpiredInvitationView } from './accept-invitation/ExpiredInvitationView'
+import { useToastStore } from '../../store/toastStore'
+import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 
 export const AcceptInvitation: React.FC = () => {
   const navigate = useNavigate()
@@ -88,7 +90,9 @@ export const AcceptInvitation: React.FC = () => {
     if (!isFormValid || isSubmitting) return
 
     if (!activeToken) {
-      alert('Không tìm thấy token kích hoạt trong đường dẫn thư mời.')
+      const msg = 'Không tìm thấy token kích hoạt trong đường dẫn thư mời.'
+      setStatusMessage(msg)
+      useToastStore.getState().warning(msg)
       return
     }
 
@@ -100,7 +104,7 @@ export const AcceptInvitation: React.FC = () => {
       await invitationAcceptService.accept({invitationToken:activeToken,displayName:fullName,password})
       if(currentToken.current!==startedToken)return
       setPassword('');setConfirmPassword('')
-      alert('Đã chấp nhận lời mời. Vui lòng đăng nhập bằng tài khoản được mời để xác minh vai trò và phân công.')
+      useToastStore.getState().success('Đã chấp nhận lời mời. Vui lòng đăng nhập bằng tài khoản được mời để xác minh vai trò và phân công.')
       navigate('/login')
     } catch (err: any) {
       if(currentToken.current!==startedToken)return
@@ -130,10 +134,18 @@ export const AcceptInvitation: React.FC = () => {
             <div className="w-full max-w-[580px] rg-holo-card overflow-hidden">
               <div className="h-1.5 w-full bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
               <div className="p-6 sm:p-8 flex flex-col">
-                {previewError && demoState === 'valid' && <div className="rg-alert rg-alert-warn mb-4 font-semibold" role="alert">{previewError}</div>}
+                {previewError && demoState === 'valid' && (
+                  <div className="mb-4">
+                    <ArcAlert tone="warning" title="Lưu ý mã lời mời">
+                      <span>{previewError}</span>
+                    </ArcAlert>
+                  </div>
+                )}
                 {statusMessage && (
-                  <div className="rg-alert rg-alert-error mb-4 font-semibold">
-                    {statusMessage}
+                  <div className="mb-4">
+                    <ArcAlert tone="danger" title="Không thể chấp nhận lời mời">
+                      <span>{statusMessage}</span>
+                    </ArcAlert>
                   </div>
                 )}
                 <InvitationCard projectName={projectName} preview={preview} previewLoading={previewLoading} />

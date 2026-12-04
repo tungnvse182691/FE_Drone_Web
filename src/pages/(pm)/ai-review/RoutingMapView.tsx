@@ -5,6 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { getMapLibreStyle } from '../../../utils/maplibre'
 import { routingMapService, routingError, type RoutingMapSnapshot, type RoutingMapFeature, type RoutingRouteInfo } from '../../../api/services/routingMapService'
 import { alignmentService, utm48NToWgs84 } from '../../../api/services/alignmentService'
+import { ErrorState, MediaLoadingOverlay } from '../../../components/ui/StateBlocks'
 import { useAuthStore } from '../../../store/authStore'
 
 type DisplayRoute = Omit<RoutingMapFeature, 'properties'> & { properties: RoutingRouteInfo }
@@ -221,17 +222,32 @@ export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { l
   return <div className="space-y-2" data-testid="routing-map">
     <div className="relative">
       <div ref={box} className="h-64 w-full rounded-lg border border-slate-200 bg-slate-100 lg:h-72" />
-      {renderError ? <p role="alert" className="pointer-events-none absolute left-2 top-2 z-10 max-w-[75%] rounded bg-white px-2 py-1 text-xs text-rose-700 shadow-sm">{renderError}</p>
-        : baseStatus === 'loading' && <p role="status" className="pointer-events-none absolute left-2 top-2 z-10 rounded bg-white px-2 py-1 text-xs text-slate-600 shadow-sm">Đang tải bản đồ nền…</p>}
+      {renderError ? (
+        <div className="pointer-events-none absolute left-2 top-2 z-10 max-w-[85%] rounded-lg border border-rose-300 bg-rose-50/95 px-2.5 py-1.5 text-xs font-medium text-rose-800 shadow-sm" role="alert">
+          {renderError}
+        </div>
+      ) : (
+        baseStatus === 'loading' && (
+          <div className="pointer-events-none absolute left-2 top-2 z-10 max-w-[85%]">
+            <MediaLoadingOverlay label="Đang tải bản đồ nền..." className="!px-3 !py-1.5" />
+          </div>
+        )
+      )}
     </div>
     {company && <div className="flex flex-wrap items-center justify-between gap-2">
       <label className="flex gap-1.5 text-[11px] text-slate-600"><input type="checkbox" checked={historical} onChange={e => setHistorical(e.target.checked)} />Gồm mọi phiên bản tuyến đã lưu (lịch sử)</label>
       <button type="button" disabled={loading && !renderError} onClick={reloadMap} className="rg-btn text-xs">Tải lại bản đồ</button>
     </div>}
     {!company && renderError && <button type="button" onClick={reloadMap} className="rg-btn text-xs">Tải lại bản đồ</button>}
-    {routeError && <p role="alert" className="text-xs text-rose-700">{routeError}</p>}
-    {loading && <p role="status" className="text-xs text-slate-500">{progress}</p>}
-    {snap?.scope === scope && snap.error && <p role="alert" className="text-xs text-rose-700">{snap.error} <button type="button" className="underline" onClick={() => setReload(n => n + 1)}>Thử lại</button></p>}
+    {routeError && <ErrorState title="Không dựng được hình học tuyến" message={routeError} />}
+    {loading && <MediaLoadingOverlay label={progress || 'Đang tải danh sách tuyến hành lang...'} />}
+    {snap?.scope === scope && snap.error && (
+      <ErrorState
+        title="Không tải được bản đồ tuyến hành lang"
+        message={snap.error}
+        onRetry={() => setReload((n) => n + 1)}
+      />
+    )}
     {data && <div className="text-[11px] text-slate-600 space-y-1">
       <p data-testid="map-summary">{data.features.length} tuyến hiển thị · {projects.length} dự án · đọc đủ {data.pages} trang{data.unavailable.length ? ` · ${data.unavailable.length} tuyến không có hình học hiển thị được (không phải ngoài phạm vi)` : ''}</p>
       {data.features.length === 0 && <p>Chưa có tuyến nào trong phạm vi đọc được (đã đọc hết các trang).</p>}

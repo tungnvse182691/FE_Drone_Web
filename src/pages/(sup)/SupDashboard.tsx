@@ -1,13 +1,12 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CheckCircle2, X } from 'lucide-react'
 
 import type { SupDashboardData } from '../../api/services/supDashboardService'
 import { useSupDashboardState } from './dashboard/useSupDashboardState'
 import { DashboardHeader } from './dashboard/DashboardHeader'
 import { DashboardTopMetrics } from './dashboard/DashboardTopMetrics'
 import { DashboardRightCards } from './dashboard/DashboardRightCards'
-import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { BackgroundRefreshPill, ErrorState, PartialFailureBanner, SkeletonLayout } from '../../components/ui/StateBlocks'
 
 export const SupDashboard: React.FC = () => {
   const navigate = useNavigate()
@@ -19,8 +18,6 @@ export const SupDashboard: React.FC = () => {
     selectedProject,
     setSelectedProject,
     isRefreshing,
-    toastMessage,
-    setToastMessage,
     handleRefresh,
     resetFilters,
   } = useSupDashboardState()
@@ -93,30 +90,26 @@ export const SupDashboard: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-12 text-[var(--rg-text)]">
-      {toastMessage && (
-        <div
-          role="status"
-          className="fixed bottom-6 right-6 z-40 flex items-center gap-3 rg-holo-card px-4 py-3 border-[#f97316]/50"
-        >
-          <CheckCircle2 className="w-4 h-4 text-[#f97316] shrink-0" />
-          <span className="text-sm font-medium text-[var(--rg-text)]">{toastMessage}</span>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            aria-label="Đóng thông báo"
-            className="text-[var(--rg-text-muted)] hover:text-[var(--rg-text)] ml-1 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+      {isRefreshing && (
+        <div className="flex justify-end">
+          <BackgroundRefreshPill label="Đang cập nhật dữ liệu tổng quan..." />
         </div>
       )}
 
       {dashboardErrors.length > 0 && (
-        <ErrorState
-          title="Một số nguồn dữ liệu Dashboard chưa phản hồi"
-          message={dashboardErrors.join(' · ')}
-          onRetry={handleRefresh}
-        />
+        dashboardData ? (
+          <PartialFailureBanner
+            title="Một số nguồn dữ liệu Dashboard chưa phản hồi"
+            message={dashboardErrors.join(' · ')}
+            onRetry={handleRefresh}
+          />
+        ) : (
+          <ErrorState
+            title="Một số nguồn dữ liệu Dashboard chưa phản hồi"
+            message={dashboardErrors.join(' · ')}
+            onRetry={handleRefresh}
+          />
+        )
       )}
 
       <DashboardHeader

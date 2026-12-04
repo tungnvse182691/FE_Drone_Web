@@ -16,6 +16,8 @@ import { AiRunDetailPanel } from './research/AiRunDetailPanel'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
+import { useToastStore } from '../../store/toastStore'
+import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 
 const beErrorText = (err: unknown): string => {
   const e = err as { response?: { status?: number; data?: { detail?: string; title?: string; code?: string } }; message?: string }
@@ -43,13 +45,9 @@ export const ResearchValidation: React.FC = () => {
   const [isRunningVal, setIsRunningVal] = useState<boolean>(false)
   const writeGuard = useSubmitGuard()
   const [isExporting, setIsExporting] = useState<boolean>(false)
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
 
   const showToast = useCallback((msg: string) => {
-    setToastMessage(msg)
-    setTimeout(() => {
-      setToastMessage(null)
-    }, 3200)
+    useToastStore.getState().success(msg)
   }, [])
 
   // Tải dữ liệu bất đồng bộ từ validationService (In-Memory Mock API)
@@ -136,22 +134,22 @@ export const ResearchValidation: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="space-y-6 max-w-7xl mx-auto pb-16 animate-pulse">
-        <div className="h-20 bg-slate-100 rounded-xl" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="h-28 bg-slate-100 rounded-xl" />
-          <div className="h-28 bg-slate-100 rounded-xl" />
-          <div className="h-28 bg-slate-100 rounded-xl" />
-          <div className="h-28 bg-slate-100 rounded-xl" />
-        </div>
-        <div className="h-96 bg-slate-100 rounded-xl" />
+      <div className="max-w-7xl mx-auto pb-16">
+        <SkeletonLayout variant="dashboard" />
       </div>
     )
   }
-  if (readError) return <div role="alert" className="rg-alert rg-alert-error">
-    <p>Không tải được danh mục dự án kiểm định.</p>
-    <button type="button" className="rg-btn" onClick={() => setReloadKey(value => value + 1)}>Thử lại</button>
-  </div>
+  if (readError) {
+    return (
+      <div className="max-w-7xl mx-auto py-8">
+        <ErrorState
+          title="Không tải được danh mục dự án kiểm định"
+          message="Không tải được danh mục dự án kiểm định từ máy chủ."
+          onRetry={() => setReloadKey((value) => value + 1)}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16 text-[#1E293B]">
@@ -526,13 +524,6 @@ export const ResearchValidation: React.FC = () => {
       {selectedProject && <AiRunDetailPanel projectId={selectedProject} />}
 
       {isPM && selectedProject && <TrainingLabelsPanel projectId={selectedProject} />}
-
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900/95 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs flex items-center gap-2 border border-slate-700 pointer-events-auto transition">
-          <span className="material-symbols-outlined text-[16px] text-[#C9A227]">check_circle</span>
-          <span>{toastMessage}</span>
-        </div>
-      )}
     </div>
   )
 }

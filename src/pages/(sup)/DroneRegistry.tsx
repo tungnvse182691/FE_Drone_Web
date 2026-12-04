@@ -4,6 +4,7 @@ import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { droneError, droneErrorCode, droneEtagError, droneRegistryService, droneStatusLabels, logDroneError } from '../../api/services/droneRegistryService'
 import type { DroneFields, DroneRegistryRow, DroneStatus } from '../../api/services/droneRegistryService'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill } from '../../components/ui/PanelKit'
+import { BackgroundRefreshPill, ConflictRecoveryBanner } from '../../components/ui/StateBlocks'
 import { useAuthStore } from '../../store/authStore'
 
 const statuses = Object.entries(droneStatusLabels)
@@ -175,23 +176,35 @@ export function DroneRegistry() {
         actions={<PanelButton variant="primary" onClick={() => open({ mode: 'create' })} disabled={busy || !!pending}>Đăng ký Drone</PanelButton>}>
         {!isOpen && <Feedback {...feedback} />}
         {pending && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-border p-3">
-            <p className="text-sm">{pending.receipt ? 'Đã nhận biên nhận. Cần đọc lại thông tin Drone.' : 'Có yêu cầu Drone chưa xác định kết quả.'}</p>
-            <PanelButton disabled={busy} onClick={() => open({ mode: 'pending' })}>Đối chiếu yêu cầu</PanelButton>
-          </div>
+          <ConflictRecoveryBanner
+            title="Cần đối soát yêu cầu đăng ký/cập nhật Drone"
+            message={
+              pending.receipt
+                ? 'Đã nhận biên nhận từ máy chủ. Cần đọc lại thông tin Drone để đồng bộ.'
+                : 'Có yêu cầu Drone chưa xác định kết quả cuối cùng từ máy chủ.'
+            }
+            reloadLabel="Đối chiếu yêu cầu"
+            reloading={busy}
+            onReload={() => open({ mode: 'pending' })}
+          />
         )}
-        <div className="flex flex-wrap items-end gap-2">
-          <label>
-            <span className="rg-label">Trạng thái</span>
-            <select className="rg-field" value={filter} onChange={e => {
-              setFilter(e.target.value as DroneStatus | '')
-              setListRead(value => value + 1)
-            }}>
-              <option value="">Tất cả</option>
-              {statuses.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-            </select>
-          </label>
-          <PanelButton disabled={list.isFetching} onClick={() => setListRead(value => value + 1)}>Tải lại danh sách</PanelButton>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="flex flex-wrap items-end gap-2">
+            <label>
+              <span className="rg-label">Trạng thái</span>
+              <select className="rg-field" value={filter} onChange={e => {
+                setFilter(e.target.value as DroneStatus | '')
+                setListRead(value => value + 1)
+              }}>
+                <option value="">Tất cả</option>
+                {statuses.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+              </select>
+            </label>
+            <PanelButton disabled={list.isFetching} onClick={() => setListRead(value => value + 1)}>Tải lại danh sách</PanelButton>
+          </div>
+          {list.isFetching && !list.isPending && !list.isFetchingNextPage && (
+            <BackgroundRefreshPill label="Đang đồng bộ danh sách Drone..." />
+          )}
         </div>
         {list.isPending && <Loading>Đang tải danh sách Drone…</Loading>}
         {list.isError && <Feedback error="Không thể tải danh sách thiết bị. Vui lòng thử lại." />}

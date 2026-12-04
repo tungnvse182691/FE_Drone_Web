@@ -2,7 +2,8 @@ import React from 'react'
 import { useToastStore } from '../../../store/toastStore'
 import { requestPasswordRecoveryApi } from '../../../api/auth'
 import { Button } from '@/components/arc/button/button'
-import { ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail, AlertCircle, X } from 'lucide-react'
+import { Alert as ArcAlert } from '@/components/arc/alert/alert'
+import { ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react'
 
 export interface LoginFormProps {
   email: string
@@ -66,26 +67,14 @@ export const LoginForm: React.FC<LoginFormProps> = ({
         </p>
       </div>
 
-      {loginError && (
-        <div
-          role="alert"
-          className="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-[var(--rg-text)] text-xs leading-relaxed flex items-start gap-2.5"
-        >
-          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-          <div className="flex-1 min-w-0">
-            <span className="font-semibold">Đăng nhập không thành công:</span>{' '}
-            {errorMessage || 'Email hoặc mật khẩu không đúng. Vui lòng kiểm tra lại.'}
-          </div>
-          <button
-            type="button"
-            onClick={() => setLoginError(false)}
-            className="text-[var(--rg-text-muted)] hover:text-[var(--rg-text)] cursor-pointer p-0.5"
-            aria-label="Đóng thông báo lỗi"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
+      <ArcAlert
+        open={loginError}
+        tone="danger"
+        title="Đăng nhập không thành công"
+        onDismiss={() => setLoginError(false)}
+      >
+        <span>{errorMessage || 'Email hoặc mật khẩu không đúng. Vui lòng kiểm tra lại.'}</span>
+      </ArcAlert>
 
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-1.5">

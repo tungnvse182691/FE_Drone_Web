@@ -11,6 +11,7 @@ import { AddPersonnelModal } from './system-control/AddPersonnelModal'
 import { ResetPasswordModal } from './system-control/ResetPasswordModal'
 import { personnelBlocks, type PersonnelNoticeKind } from '../../api/services/personnelScreen'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { PartialFailureBanner } from '../../components/ui/StateBlocks'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { usePersonnelState } from './system-control/usePersonnelState'
 
@@ -68,7 +69,14 @@ export const PersonnelManagement: React.FC = () => {
         }
       />
 
-      {p.projectsError && <div role="alert" className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700">{p.projectsError}<button type="button" className="ml-3 underline" onClick={() => { void p.loadUsers() }}>Tải lại dự án và phân công</button></div>}
+      {p.projectsError && (
+        <PartialFailureBanner
+          title="Không tải được danh mục dự án và phân công"
+          message={p.projectsError}
+          onRetry={() => { void p.loadUsers() }}
+          retryLabel="Tải lại dự án và phân công"
+        />
+      )}
       {/* Nội dung danh sách nhân sự */}
       <div className="w-full">
         <AccountsTab
