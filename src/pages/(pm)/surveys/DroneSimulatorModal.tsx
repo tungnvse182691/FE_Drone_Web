@@ -1,4 +1,6 @@
 import React from 'react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Icon } from '../../../components/ui/Icon'
 import { type SurveyMissionItem as SurveyMission } from '../../../api/services'
 import { SimulatorTelemetryGrid } from './SimulatorTelemetryGrid'
@@ -37,39 +39,26 @@ export const DroneSimulatorModal: React.FC<DroneSimulatorModalProps> = ({
   if (!isOpen || !mission) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl shadow-xl border border-[#E2E5E9] w-full max-w-3xl overflow-hidden animate-in zoom-in-95 duration-200">
-        {/* Header */}
-        <div className="bg-[#1A1D20] text-white px-6 py-4 flex items-center justify-between border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-amber-500/20 text-[#C9A227] border border-amber-500/30 flex items-center justify-center">
-              <Icon name="sensors" size={20} className="text-[#C9A227]" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white tracking-tight font-sansation">
-                  Mô Phỏng Chuyến Bay Drone (Flight Simulator)
-                </h3>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-900/60 text-amber-300 border border-amber-700/50">
-                  RTK FIX • {mission.code}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Mô phỏng quá trình cất cánh, thu nạp 1,920 không ảnh 4K và kích hoạt pipeline AI Road-YOLOv9
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-          >
-            <Icon name="close" size={20} />
-          </button>
-        </div>
-
-        {/* Modal Body */}
-        <div className="p-6 space-y-5">
+    <PageModalSlot
+      isOpen={isOpen && Boolean(mission)}
+      onClose={onClose}
+      breadcrumbs={[
+        { label: 'Khảo sát Drone', onClick: onClose },
+        { label: `Mô phỏng ${mission?.code || ''}` },
+      ]}
+      title="Mô phỏng chuyến bay Drone"
+      subtitle="Mô phỏng quá trình cất cánh, thu nạp không ảnh 4K và kích hoạt pipeline AI."
+      badge={
+        mission ? (
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-[#f97316]/15 text-[#f97316] border border-[#f97316]/35">
+            RTK FIX · {mission.code}
+          </span>
+        ) : undefined
+      }
+      backLabel="Quay lại danh sách"
+    >
+      {mission && (
+        <div className="max-w-3xl rg-holo-card p-6 space-y-5">
           {/* Mission Summary Banner */}
           <div className="bg-[#F8F9FA] border border-[#E2E5E9] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -229,59 +218,51 @@ export const DroneSimulatorModal: React.FC<DroneSimulatorModalProps> = ({
               </div>
             </div>
           )}
-        </div>
 
-        {/* Footer Buttons */}
-        <div className="bg-[#F8F9FA] border-t border-[#E2E5E9] px-6 py-4 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-white border border-[#E2E5E9] text-[#1A1D20] text-xs font-semibold hover:bg-slate-100 transition-colors cursor-pointer"
-          >
+        <div className="border-t border-[var(--rg-border)] pt-4 flex items-center justify-between gap-3">
+          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
             Đóng
-          </button>
+          </ArcButton>
 
           <div className="flex items-center gap-2">
             {simStep === 'IDLE' && (
-              <button
+              <ArcButton
                 type="button"
+                variant="primary"
+                size="sm"
                 disabled
-              title="Tiến độ chuyến bay phải được xác nhận bởi dữ liệu máy chủ; chưa tích hợp nhận tiến độ tại đây."
-              onClick={onRunSimulation}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#C9A227] hover:bg-[#8C6D1F] text-white text-xs font-semibold shadow-xs transition-all cursor-pointer active:scale-95"
+                title="Tiến độ chuyến bay phải được xác nhận bởi dữ liệu máy chủ."
+                onClick={onRunSimulation}
               >
-                <Icon name="play_arrow" size={16} className="text-white" />
-                <span>Bắt Đầu Mô Phỏng Bay Ngay</span>
-              </button>
+                <Icon name="play_arrow" size={16} />
+                <span>Bắt đầu mô phỏng bay</span>
+              </ArcButton>
             )}
 
             {(simStep === 'FLYING' || simStep === 'INGESTING' || simStep === 'AI_SCANNING') && (
-              <button
-                disabled
-                type="button"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-200 text-slate-500 text-xs font-semibold cursor-not-allowed"
-              >
-                <Icon name="sync" size={16} className="animate-spin text-slate-500" />
-                <span>Đang Mô Phỏng & Xử Lý Pipeline...</span>
-              </button>
+              <ArcButton disabled loading variant="secondary" size="sm" type="button">
+                <span>Đang mô phỏng &amp; xử lý Pipeline...</span>
+              </ArcButton>
             )}
 
             {simStep === 'COMPLETED' && (
-              <button
+              <ArcButton
                 type="button"
+                variant="primary"
+                size="sm"
                 onClick={() => {
                   onClose()
                   onNavigate(`${basePath}/surveys/${mission.id}/review`)
                 }}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#C9A227] hover:bg-[#8C6D1F] text-white text-xs font-bold shadow-xs transition-all cursor-pointer active:scale-95"
               >
-                <Icon name="auto_awesome" size={16} className="text-white" />
-                <span>Mở Canvas Thẩm Định AI</span>
-              </button>
+                <Icon name="auto_awesome" size={16} />
+                <span>Mở Canvas thẩm định AI</span>
+              </ArcButton>
             )}
           </div>
         </div>
       </div>
-    </div>
+      )}
+    </PageModalSlot>
   )
 }

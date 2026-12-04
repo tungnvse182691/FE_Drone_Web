@@ -2,6 +2,8 @@ import type { TriageGeometryPins } from '../../../api/services/triageGeometrySer
 import { useAuthStore } from '../../../store/authStore'
 import { TriageGeometryScope } from './TriageGeometryScope'
 import React, { useState, useEffect } from 'react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
 import { useCaseReportMedia, evidenceGps } from './useCaseReportMedia'
@@ -93,29 +95,19 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95 duration-200">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200">
-              <Icon name="domain" size={20} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-slate-900">{assignedCase ? 'Cập nhật phương thức và phạm vi hồ sơ' : 'Điều Phối Phản Ánh Vào Dự Án'}</h3>
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            disabled={busy}
-              onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
-          >
-            <Icon name="close" size={20} />
-          </button>
-        </div>
+    <PageModalSlot
+      isOpen={isOpen && Boolean(targetTriageCase)}
+      onClose={busy ? () => {} : onClose}
+      breadcrumbs={[
+        { label: 'Hộp thư tiếp nhận', onClick: busy ? undefined : onClose },
+        { label: assignedCase ? 'Cập nhật phạm vi hồ sơ' : 'Điều phối vào dự án' },
+      ]}
+      title={assignedCase ? 'Cập nhật phương thức và phạm vi hồ sơ' : 'Điều phối phản ánh vào dự án'}
+      subtitle={targetTriageCase ? `${targetTriageCase.code} · ${targetTriageCase.defect_title}` : undefined}
+      backLabel="Quay lại"
+    >
+      {targetTriageCase && (
+      <div className="max-w-2xl rg-holo-card p-6 space-y-4">
 
         {/* Form Body */}
         <fieldset disabled={busy || held} className="space-y-3.5 text-xs border-0 p-0 m-0 min-w-0">
@@ -272,29 +264,42 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
         {comparison && <p role="status" className="text-xs text-slate-600">{comparison}</p>}
         <div className="flex flex-wrap gap-2 text-xs">{onRetry && <button type="button" disabled={busy} onClick={onRetry} className="rg-btn">{retryLabel || 'Đối chiếu yêu cầu đang chờ'}</button>}{onReview && <button type="button" disabled={busy} onClick={onReview} className="rg-btn">Đọc lại hồ sơ để đối chiếu</button>}{onAcceptReviewed && <button type="button" disabled={busy} onClick={onAcceptReviewed} className="rg-btn">Tiếp tục với hồ sơ vừa đọc</button>}</div>
         {/* Modal Footer */}
-        <div className="flex items-center justify-end pt-3 border-t border-slate-100 gap-2">
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onClose}
-              className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Hủy bỏ
-            </button>
-            <button
-              type="button"
-              disabled={requiresDefectScope && !geometryPins || evalBlocking || projectsLoading || !!projectsError || busy || held || !selectedProj || !verificationMethod || !reason.trim() || reason.trim().length > 1000}
-              onClick={handleConfirm}
-              className="px-3.5 py-1.5 text-xs font-bold bg-[#C9A227] hover:bg-[#b08d20] text-white rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
-            >
-              <Icon name="domain" size={15} />
-              <span>{busy ? 'Đang gửi/đọc lại…' : assignedCase ? 'Xác nhận cập nhật phạm vi' : 'Xác nhận điều phối'}</span>
-            </button>
-          </div>
+        <div className="flex items-center justify-end pt-3 border-t border-[var(--rg-border)] gap-2.5">
+          <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={onClose}>
+            Hủy bỏ
+          </ArcButton>
+          <ArcButton
+            type="button"
+            variant="primary"
+            size="sm"
+            loading={busy}
+            disabled={
+              (requiresDefectScope && !geometryPins) ||
+              evalBlocking ||
+              projectsLoading ||
+              !!projectsError ||
+              busy ||
+              held ||
+              !selectedProj ||
+              !verificationMethod ||
+              !reason.trim() ||
+              reason.trim().length > 1000
+            }
+            onClick={handleConfirm}
+          >
+            <Icon name="domain" size={15} />
+            <span>
+              {busy
+                ? 'Đang gửi/đọc lại…'
+                : assignedCase
+                ? 'Xác nhận cập nhật phạm vi'
+                : 'Xác nhận điều phối'}
+            </span>
+          </ArcButton>
         </div>
       </div>
-    </div>
+      )}
+    </PageModalSlot>
   )
 }
 

@@ -1,17 +1,19 @@
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
+import { OfflineBanner, RouteSuspenseFallback } from '../ui/StateBlocks'
 import './officeLayout.css'
 
 const SIDEBAR_STORAGE_KEY = 'roadguard.sidebar.open'
-const HEADER_SCROLL_THRESHOLD = 16
 
 function initialSidebarOpen() {
   try {
     const stored = window.localStorage.getItem(SIDEBAR_STORAGE_KEY)
-    if (stored === 'true' || stored === 'false') return stored === 'true'
+    if (stored === 'true' || stored === 'false') {
+      if (window.matchMedia('(min-width: 768px)').matches) return stored === 'true'
+      return false
+    }
   } catch {
     // Storage can be unavailable in a restricted browser session.
   }
@@ -20,54 +22,26 @@ function initialSidebarOpen() {
 
 export function OfficeLayout() {
   const { pathname } = useLocation()
-  const rootRef = useRef<HTMLDivElement>(null)
-  const headerRef = useRef<HTMLElement>(null)
   const [sidebarOpen, setSidebarOpen] = useState(initialSidebarOpen)
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true))
 
   useEffect(() => {
-    const root = rootRef.current
-    const header = headerRef.current
-    if (!root || !header) return
-
-    const headerHeight = header.offsetHeight
-    let previousY = Math.max(0, window.scrollY)
-    let distance = 0
-    let frame: number | null = null
-    let hidden = false
-
-    const updateHeader = (nextHidden: boolean) => {
-      if (hidden === nextHidden) return
-      hidden = nextHidden
-      root.toggleAttribute('data-header-hidden', hidden)
-      header.inert = hidden
-    }
-
-    const onScroll = () => {
-      if (frame !== null) return
-      frame = window.requestAnimationFrame(() => {
-        frame = null
-        const y = Math.max(0, window.scrollY)
-        const delta = y - previousY
-        previousY = y
-
-        // Keep the header in flow so hiding it cannot shift the document scroll position.
-        if (y < headerHeight) {
-          distance = 0
-          updateHeader(false)
-        } else if (delta !== 0) {
-          distance = Math.sign(distance) === Math.sign(delta) ? distance + delta : delta
-          if (distance >= HEADER_SCROLL_THRESHOLD) updateHeader(true)
-          else if (distance <= -HEADER_SCROLL_THRESHOLD) updateHeader(false)
-        }
-      })
-    }
-
-    window.addEventListener('scroll', onScroll, { passive: true })
+    const onOnline = () => setIsOnline(true)
+    const onOffline = () => setIsOnline(false)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
     return () => {
-      window.removeEventListener('scroll', onScroll)
-      if (frame !== null) window.cancelAnimationFrame(frame)
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
     }
   }, [])
+
+  // Auto-close mobile drawer when changing routes
+  useEffect(() => {
+    if (!window.matchMedia('(min-width: 768px)').matches) {
+      setSidebarOpen(false)
+    }
+  }, [pathname])
 
   const toggleSidebar = () => {
     const nextOpen = !sidebarOpen
@@ -75,27 +49,44 @@ export function OfficeLayout() {
     try {
       window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(nextOpen))
     } catch {
-      // The menu still works for the current session.
+      // Ignore restricted storage
     }
   }
 
-  const sidebarLabel = sidebarOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'
-
   return (
-    <div ref={rootRef} className="rg-office-layout min-h-screen bg-brand-surfaceAlt flex flex-col">
-      <Header headerRef={headerRef} />
-      <button type="button" aria-label={sidebarLabel} title={sidebarLabel}
-        aria-expanded={sidebarOpen} aria-controls="roadguard-navigation" onClick={toggleSidebar}
-        className="rg-layout-menu-toggle fixed left-0 z-30 flex h-9 w-6 items-center justify-center rounded-r-lg border border-l-0 border-brand-border bg-white text-slate-600 shadow-sm hover:text-slate-900 cursor-pointer">
-        {sidebarOpen ? <PanelLeftClose size={16} aria-hidden="true" /> : <PanelLeftOpen size={16} aria-hidden="true" />}
-      </button>
-      <div className="flex flex-1 min-w-0 flex-col md:flex-row">
-        <Sidebar open={sidebarOpen} />
-        <main className="flex-1 min-w-0 px-6 py-4 sm:p-6 xl:p-8 mx-auto w-full">
-          <div key={pathname} className="rg-page-enter">
-            <Suspense fallback={<p role="status" className="p-4 text-xs text-slate-600">Đang tải trang…</p>}>
-              <Outlet />
-            </Suspense>
+    <div className="rg-office-layout min-h-screen flex flex-col relative">
+      {/* Ambient Holographic Stage */}
+      <div className="rg-ambient-stage" aria-hidden="true">
+        <div className="rg-orb rg-orb-1" />
+        <div className="rg-orb rg-orb-2" />
+        <div className="rg-orb rg-orb-3" />
+        <div className="rg-ambient-grid" />
+      </div>
+
+      <Header sidebarOpen={sidebarOpen} onToggleSidebar={toggleSidebar} />
+
+      <div className="flex flex-1 min-w-0 relative z-10">
+        {sidebarOpen && (
+          <div
+            className="fixed inset-0 z-20 bg-black/45 md:hidden"
+            aria-hidden="true"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+
+        <Sidebar open={sidebarOpen} onCloseMobile={() => {
+          if (!window.matchMedia('(min-width: 768px)').matches) setSidebarOpen(false)
+        }} />
+
+        <main id="main-content" className="flex-1 min-w-0 px-4 py-4 sm:px-6 sm:py-6 xl:px-8 mx-auto w-full max-w-[1640px]">
+          <div id="rg-main-stage" className="min-w-0 space-y-4">
+            {!isOnline && <OfflineBanner />}
+            <div id="rg-main-subview" className="min-w-0" />
+            <div id="rg-main-content" key={pathname} className="min-w-0">
+              <Suspense fallback={<RouteSuspenseFallback />}>
+                <Outlet />
+              </Suspense>
+            </div>
           </div>
         </main>
       </div>

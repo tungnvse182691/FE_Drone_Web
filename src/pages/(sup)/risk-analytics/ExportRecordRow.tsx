@@ -2,6 +2,7 @@ import React from 'react'
 import { ExportRecord } from './types'
 
 export interface ExportRecordRowProps {
+  index?: number
   record: ExportRecord
   onDownloadFile: (fileName: string) => void
   onSelectDetail: (record: ExportRecord) => void
@@ -10,6 +11,7 @@ export interface ExportRecordRowProps {
 }
 
 export const ExportRecordRow: React.FC<ExportRecordRowProps> = ({
+  index,
   record,
   onDownloadFile,
   onSelectDetail,
@@ -17,51 +19,54 @@ export const ExportRecordRow: React.FC<ExportRecordRowProps> = ({
   onDelete
 }) => {
   return (
-    <tr className="hover:bg-slate-50 transition-colors">
-      <td className="py-3 px-4 font-mono font-semibold text-[#8C6D1F]">
+    <tr className="transition-colors">
+      {typeof index === 'number' && (
+        <td className="text-center font-mono text-xs opacity-70">{index + 1}</td>
+      )}
+      <td className="font-mono font-semibold text-orange-400">
         {record.code}
       </td>
 
-      <td className="py-3 px-4">
+      <td>
         <div className="flex flex-col">
-          <span className="font-medium text-slate-800 text-xs">
+          <span className="font-semibold text-xs">
             {record.type}
           </span>
-          <span className="font-mono text-[11px] text-slate-500 mt-0.5">
+          <span className="font-mono text-[11px] opacity-75 mt-0.5">
             Mã DA: {record.project_code} • {record.dossier_no}
           </span>
         </div>
       </td>
 
-      <td className="py-3 px-4 font-mono text-xs text-slate-800">
+      <td className="font-mono text-xs">
         {record.scope_display}
       </td>
 
-      <td className="py-3 px-4 text-slate-500 font-mono text-[11px]">
+      <td className="opacity-75 font-mono text-[11px]">
         {record.as_of_time}
       </td>
 
-      <td className="py-3 px-4">
+      <td>
         <div className="flex items-center gap-1.5">
-          <span className="font-mono font-semibold text-slate-800">{record.file_size}</span>
-          <span className="text-slate-500 text-[11px]">({record.format_display})</span>
+          <span className="font-mono font-semibold">{record.file_size}</span>
+          <span className="opacity-70 text-[11px]">({record.format_display})</span>
         </div>
       </td>
 
-      <td className="py-3 px-4">
+      <td>
         {record.status === 'COMPLETED' ? (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-            <span className="material-symbols-outlined text-[13px] text-emerald-600">check_circle</span>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            <span className="material-symbols-outlined text-[13px]">check_circle</span>
             <span>Đã hoàn thành</span>
           </span>
         ) : record.status === 'PROCESSING' ? (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
-            <span className="material-symbols-outlined text-[13px] text-amber-600 animate-spin">sync</span>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-500/15 text-amber-400 border border-amber-500/30">
+            <span className="material-symbols-outlined text-[13px] animate-spin">sync</span>
             <span>Đang xử lý</span>
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200">
-            <span className="material-symbols-outlined text-[13px] text-rose-600">error</span>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-500/15 text-rose-400 border border-rose-500/30">
+            <span className="material-symbols-outlined text-[13px]">error</span>
             <span>Thất bại</span>
           </span>
         )}

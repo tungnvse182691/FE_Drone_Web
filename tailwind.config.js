@@ -18,31 +18,33 @@ export default {
     extend: {
       colors: {
         brand: {
-          gold: '#F47C20',
-          goldDark: '#A83E08',
-          goldMuted: '#A94109',
+          gold: '#F97316',
+          goldDark: '#EA580C',
+          goldMuted: '#C2410C',
+          soft: '#FFF7ED',
           navy: '#2D3748',
-          dark: '#241D19',
+          dark: '#1C1917',
           surface: '#FFFFFF',
-          surfaceAlt: '#FEFAF7',
-          border: '#EADFD7',
-          success: '#25663A',
-          warning: '#82510C',
-          error: '#9B292A',
-          info: '#325A83',
+          surfaceAlt: '#FAF8F5',
+          border: '#E6DDD5',
+          success: '#15803D',
+          warning: '#B45309',
+          error: '#B91C1C',
+          info: '#1D4ED8',
         }
       },
       fontFamily: {
-        sans: ['Roboto', 'sans-serif'],
-        headline: ['Roboto', 'Arial', 'sans-serif'],
-        sansation: ['Roboto', 'Arial', 'sans-serif'],
+        sans: ['"Be Vietnam Pro"', 'Roboto', 'sans-serif'],
+        headline: ['"Be Vietnam Pro"', 'Roboto', 'Arial', 'sans-serif'],
+        sansation: ['"Be Vietnam Pro"', 'Roboto', 'Arial', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       backdropBlur: {
         xs: '2px',
       },
       boxShadow: {
-        '2xs': '0 1px 2px 0 rgba(0, 0, 0, 0.03)',
-        'xs': '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+        '2xs': '0 1px 2px 0 rgba(22, 19, 22, 0.04)',
+        'xs': '0 1px 3px 0 rgba(22, 19, 22, 0.06)',
       },
       borderWidth: {
         '3': '3px',

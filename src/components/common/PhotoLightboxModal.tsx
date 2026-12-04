@@ -1,5 +1,23 @@
 import React, { useState, useEffect } from 'react'
-import { Icon } from '../ui/Icon'
+import {
+  CheckCircle2,
+  Clock,
+  Columns2,
+  Compass,
+  Info,
+  MapPin,
+  RotateCcw,
+  RotateCw,
+  SlidersHorizontal,
+  Smartphone,
+  UserCheck,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { ButtonGroup } from '@/components/arc/button-group/button-group'
+import { FloatingButtonGroup } from '@/components/arc/floating-button-group/floating-button-group'
+import { PageModalSlot } from '../ui/PageSubView'
 import { ImageComparisonSlider } from './ImageComparisonSlider'
 
 export interface PhotoLightboxModalProps {
@@ -49,44 +67,25 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
   notes,
   statusBadge,
   onVerifyAction,
-  verifyButtonText = 'Xác minh số liệu này'
+  verifyButtonText = 'Xác minh số liệu này',
 }) => {
-  // Trạng thái chọn ảnh đang xem: 'PRIMARY' | 'SECONDARY' | 'SPLIT' (So sánh song song)
   const [viewMode, setViewMode] = useState<'PRIMARY' | 'SECONDARY' | 'SPLIT'>(
-    initialViewMode || 'PRIMARY'
+    initialViewMode || 'PRIMARY',
   )
   const [zoomLevel, setZoomLevel] = useState<number>(1)
   const [rotation, setRotation] = useState<number>(0)
   const [showMetadataPanel, setShowMetadataPanel] = useState<boolean>(true)
   const [splitDisplayType, setSplitDisplayType] = useState<'SLIDER' | 'SIDE_BY_SIDE'>('SLIDER')
 
-  // Reset zoom và rotation khi đổi ảnh hoặc mở modal
   useEffect(() => {
     if (isOpen) {
       setZoomLevel(1)
       setRotation(0)
-      if (initialViewMode) {
-        setViewMode(initialViewMode)
-      } else if (primaryPhotoUrl) {
-        setViewMode('PRIMARY')
-      } else if (secondaryPhotoUrl) {
-        setViewMode('SECONDARY')
-      }
+      if (initialViewMode) setViewMode(initialViewMode)
+      else if (primaryPhotoUrl) setViewMode('PRIMARY')
+      else if (secondaryPhotoUrl) setViewMode('SECONDARY')
     }
   }, [isOpen, initialViewMode, primaryPhotoUrl, secondaryPhotoUrl])
-
-  // Lắng nghe phím ESC để đóng
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
-
-  if (!isOpen) return null
 
   const handleZoomIn = () => setZoomLevel((prev) => Math.min(prev + 0.25, 3))
   const handleZoomOut = () => setZoomLevel((prev) => Math.max(prev - 0.25, 0.5))
@@ -100,138 +99,98 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
     viewMode === 'SECONDARY' && secondaryPhotoUrl ? secondaryPhotoUrl : primaryPhotoUrl
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="lightbox-modal-title"
-      className="fixed inset-0 z-[9999] flex flex-col bg-slate-950/95 backdrop-blur-md text-white select-none animate-in fade-in duration-150"
-    >
-      {/* 1. TOP HEADER TOOLBAR */}
-      <header className="h-14 px-4 sm:px-6 border-b border-slate-800/80 bg-slate-900/60 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="p-1.5 rounded-lg bg-[#C9A227]/20 text-[#C9A227] border border-[#C9A227]/30 shrink-0">
-            <Icon name="photo_camera" size={18} />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 id="lightbox-modal-title" className="text-sm font-bold text-white truncate tracking-wide">
-                {title}
-              </h2>
-              {statusBadge}
-            </div>
-            {subtitle && (
-              <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                {subtitle}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Chuyển đổi tab xem ảnh */}
-        <div className="flex items-center gap-2">
+    <PageModalSlot
+      isOpen={isOpen}
+      onClose={onClose}
+      breadcrumbs={[
+        { label: 'Danh sách', onClick: onClose },
+        { label: title || 'Chi tiết ảnh hiện trường' },
+      ]}
+      title={title}
+      subtitle={subtitle}
+      badge={statusBadge}
+      backLabel="Đóng ảnh"
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
           {secondaryPhotoUrl && (
-            <div className="hidden sm:flex items-center bg-slate-800/90 rounded-lg p-0.5 border border-slate-700/60 text-xs">
-              <button
-                type="button"
-                onClick={() => setViewMode('PRIMARY')}
-                className={`px-2.5 py-1 rounded-md font-medium transition-all cursor-pointer ${
-                  viewMode === 'PRIMARY'
-                    ? 'bg-[#C9A227] text-white shadow-xs'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                {primaryPhotoLabel}
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('SECONDARY')}
-                className={`px-2.5 py-1 rounded-md font-medium transition-all cursor-pointer ${
-                  viewMode === 'SECONDARY'
-                    ? 'bg-[#C9A227] text-white shadow-xs'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                {secondaryPhotoLabel}
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('SPLIT')}
-                className={`px-2.5 py-1 rounded-md font-medium transition-all cursor-pointer flex items-center gap-1 ${
-                  viewMode === 'SPLIT'
-                    ? 'bg-[#C9A227] text-white shadow-xs'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Icon name="compare" size={14} />
-                <span>So sánh Split-screen</span>
-              </button>
-            </div>
+            <ButtonGroup
+              label="Chọn chế độ xem ảnh"
+              size="sm"
+              collapseLabels={false}
+              items={[
+                {
+                  id: 'primary',
+                  label: primaryPhotoLabel,
+                  content: (
+                    <span className={viewMode === 'PRIMARY' ? 'font-bold text-[#f97316]' : ''}>
+                      {primaryPhotoLabel}
+                    </span>
+                  ),
+                  onSelect: () => setViewMode('PRIMARY'),
+                },
+                {
+                  id: 'secondary',
+                  label: secondaryPhotoLabel,
+                  content: (
+                    <span className={viewMode === 'SECONDARY' ? 'font-bold text-[#f97316]' : ''}>
+                      {secondaryPhotoLabel}
+                    </span>
+                  ),
+                  onSelect: () => setViewMode('SECONDARY'),
+                },
+                {
+                  id: 'split',
+                  label: 'So sánh',
+                  content: (
+                    <span className={viewMode === 'SPLIT' ? 'font-bold text-[#f97316]' : ''}>
+                      So sánh
+                    </span>
+                  ),
+                  onSelect: () => setViewMode('SPLIT'),
+                },
+              ]}
+            />
           )}
 
-          {/* Chuyển đổi kiểu so sánh khi đang ở SPLIT mode */}
           {viewMode === 'SPLIT' && secondaryPhotoUrl && (
-            <div className="hidden md:flex items-center bg-slate-900 rounded-lg p-0.5 border border-slate-700/80 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setSplitDisplayType('SLIDER')}
-                className={`px-2 py-1 rounded font-medium transition-all flex items-center gap-1 cursor-pointer ${
-                  splitDisplayType === 'SLIDER'
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <Icon name="splitscreen" size={13} />
-                <span>Thanh trượt</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSplitDisplayType('SIDE_BY_SIDE')}
-                className={`px-2 py-1 rounded font-medium transition-all flex items-center gap-1 cursor-pointer ${
-                  splitDisplayType === 'SIDE_BY_SIDE'
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <Icon name="view_column" size={13} />
-                <span>Song song 2 cột</span>
-              </button>
-            </div>
+            <ButtonGroup
+              label="Kiểu so sánh ảnh"
+              size="sm"
+              collapseLabels={false}
+              items={[
+                {
+                  id: 'slider',
+                  label: 'Thanh trượt',
+                  icon: <SlidersHorizontal className={splitDisplayType === 'SLIDER' ? 'text-[#f97316]' : ''} />,
+                  onSelect: () => setSplitDisplayType('SLIDER'),
+                },
+                {
+                  id: 'side',
+                  label: 'Song song',
+                  icon: <Columns2 className={splitDisplayType === 'SIDE_BY_SIDE' ? 'text-[#f97316]' : ''} />,
+                  onSelect: () => setSplitDisplayType('SIDE_BY_SIDE'),
+                },
+              ]}
+            />
           )}
 
-          {/* Toggle Metadata Panel */}
-          <button
-            type="button"
+          <ArcButton
+            variant={showMetadataPanel ? 'primary' : 'secondary'}
+            size="sm"
             onClick={() => setShowMetadataPanel((prev) => !prev)}
-            className={`p-2 rounded-lg border transition-colors cursor-pointer ${
-              showMetadataPanel
-                ? 'bg-slate-800 border-slate-600 text-amber-400'
-                : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
-            }`}
-            title="Bật/tắt thông tin kỹ thuật & EXIF"
+            title="Bật/tắt thông số kỹ thuật"
           >
-            <Icon name="info" size={18} />
-          </button>
-
-          {/* Nút Đóng ESC */}
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
-            title="Đóng xem ảnh (ESC)"
-          >
-            <Icon name="close" size={18} />
-          </button>
+            <Info className="w-3.5 h-3.5" />
+            <span>EXIF ({Math.round(zoomLevel * 100)}%)</span>
+          </ArcButton>
         </div>
-      </header>
-
-      {/* 2. MAIN BODY AREA */}
-      <div className="flex-1 flex overflow-hidden relative">
-        {/* VIEWPORT ẢNH */}
-        <div className="flex-1 relative flex items-center justify-center p-4 overflow-hidden bg-slate-950/70">
+      }
+    >
+      <div className="rg-holo-card overflow-hidden grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="relative flex items-center justify-center p-4 min-h-[460px] bg-black/85 overflow-hidden">
           {viewMode === 'SPLIT' && secondaryPhotoUrl ? (
             splitDisplayType === 'SLIDER' ? (
-              /* CHẾ ĐỘ 1: KÉO THANH TRƯỢT SPLIT-SCREEN SWIPE SLIDER */
-              <div className="w-full h-full max-w-5xl flex flex-col justify-center">
+              <div className="w-full max-w-4xl">
                 <ImageComparisonSlider
                   leftImageUrl={secondaryPhotoUrl}
                   leftLabel={secondaryPhotoLabel}
@@ -239,222 +198,187 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
                   rightImageUrl={primaryPhotoUrl}
                   rightLabel={primaryPhotoLabel}
                   rightSubLabel="Thực địa / Mobile"
-                  aspectRatioClass="h-[70vh]"
+                  aspectRatioClass="h-[62vh]"
                   zoomLevel={zoomLevel}
                   rotation={rotation}
                 />
               </div>
             ) : (
-              /* CHẾ ĐỘ 2: SO SÁNH SONG SONG 2 CỘT */
-              <div className="w-full h-full grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-                {/* Ảnh 1: Drone Triage */}
-                <div className="h-full flex flex-col items-center justify-center bg-slate-900/60 rounded-xl p-3 border border-slate-800/80 relative overflow-hidden">
-                  <span className="absolute top-3 left-3 bg-slate-950/80 text-amber-300 px-2.5 py-1 rounded-md text-[11px] font-medium border border-amber-500/30 z-10 flex items-center gap-1.5">
-                    <Icon name="flight" size={13} />
-                    <span>{secondaryPhotoLabel}</span>
+              <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                <div className="flex flex-col items-center justify-center bg-black/50 rounded-xl p-3 border border-white/10 relative overflow-hidden">
+                  <span className="mb-2 text-amber-400 text-[11px] font-semibold">
+                    {secondaryPhotoLabel}
                   </span>
                   <img
                     src={secondaryPhotoUrl}
                     alt={secondaryPhotoLabel}
-                    className="max-h-full max-w-full object-contain rounded-lg shadow-2xl transition-transform"
-                    style={{
-                      transform: `scale(${zoomLevel}) rotate(${rotation}deg)`
-                    }}
+                    className="max-h-[56vh] max-w-full object-contain rounded-lg transition-transform"
+                    style={{ transform: `scale(${zoomLevel}) rotate(${rotation}deg)` }}
                   />
                 </div>
-
-                {/* Ảnh 2: Thước đo thực địa */}
-                <div className="h-full flex flex-col items-center justify-center bg-slate-900/60 rounded-xl p-3 border border-slate-800/80 relative overflow-hidden">
-                  <span className="absolute top-3 left-3 bg-slate-950/80 text-emerald-300 px-2.5 py-1 rounded-md text-[11px] font-medium border border-emerald-500/30 z-10 flex items-center gap-1.5">
-                    <Icon name="straighten" size={13} />
-                    <span>{primaryPhotoLabel}</span>
+                <div className="flex flex-col items-center justify-center bg-black/50 rounded-xl p-3 border border-white/10 relative overflow-hidden">
+                  <span className="mb-2 text-emerald-400 text-[11px] font-semibold">
+                    {primaryPhotoLabel}
                   </span>
                   <img
                     src={primaryPhotoUrl}
                     alt={primaryPhotoLabel}
-                    className="max-h-full max-w-full object-contain rounded-lg shadow-2xl transition-transform"
-                    style={{
-                      transform: `scale(${zoomLevel}) rotate(${rotation}deg)`
-                    }}
+                    className="max-h-[56vh] max-w-full object-contain rounded-lg transition-transform"
+                    style={{ transform: `scale(${zoomLevel}) rotate(${rotation}deg)` }}
                   />
                 </div>
               </div>
             )
           ) : (
-            /* XEM ĐƠN LẺ PHÓNG TO */
-            <div className="w-full h-full flex items-center justify-center overflow-auto">
+            <div className="w-full flex items-center justify-center overflow-auto">
               <img
                 src={activePhoto}
                 alt={viewMode === 'SECONDARY' ? secondaryPhotoLabel : primaryPhotoLabel}
-                className="max-h-[85vh] max-w-[85vw] object-contain rounded-lg shadow-2xl transition-transform duration-200 cursor-grab active:cursor-grabbing"
-                style={{
-                  transform: `scale(${zoomLevel}) rotate(${rotation}deg)`
-                }}
+                className="max-h-[70vh] max-w-full object-contain rounded-lg transition-transform duration-200"
+                style={{ transform: `scale(${zoomLevel}) rotate(${rotation}deg)` }}
               />
             </div>
           )}
 
-          {/* FLOATING ZOOM CONTROLS (Thanh công cụ thu phóng ở đáy) */}
-          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 bg-slate-900/90 backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-700/80 flex items-center gap-2 shadow-2xl z-20">
-            <button
-              type="button"
-              onClick={handleZoomOut}
-              className="p-1.5 rounded-full hover:bg-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
-              title="Thu nhỏ"
-            >
-              <Icon name="zoom_out" size={16} />
-            </button>
-            <span className="text-xs font-mono font-semibold px-1 text-slate-200 min-w-[48px] text-center">
-              {Math.round(zoomLevel * 100)}%
-            </span>
-            <button
-              type="button"
-              onClick={handleZoomIn}
-              className="p-1.5 rounded-full hover:bg-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
-              title="Phóng to"
-            >
-              <Icon name="zoom_in" size={16} />
-            </button>
-            <div className="w-px h-4 bg-slate-700 mx-0.5" />
-            <button
-              type="button"
-              onClick={handleResetZoom}
-              className="p-1.5 rounded-full hover:bg-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
-              title="Đặt lại kích thước chuẩn"
-            >
-              <Icon name="restart_alt" size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={handleRotate}
-              className="p-1.5 rounded-full hover:bg-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
-              title="Xoay ảnh 90 độ"
-            >
-              <Icon name="rotate_right" size={16} />
-            </button>
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20">
+            <FloatingButtonGroup
+              label="Điều khiển thu phóng ảnh"
+              size="sm"
+              variant="floating"
+              iconOnly
+              items={[
+                { id: 'zoom-out', label: 'Thu nhỏ', icon: <ZoomOut />, onSelect: handleZoomOut },
+                { id: 'zoom-in', label: 'Phóng to', icon: <ZoomIn />, onSelect: handleZoomIn },
+                { id: 'reset', label: 'Mặc định', icon: <RotateCcw />, onSelect: handleResetZoom },
+                { id: 'rotate', label: 'Xoay 90°', icon: <RotateCw />, onSelect: handleRotate },
+              ]}
+            />
           </div>
         </div>
 
-        {/* 3. SIDEBAR THÔNG TIN KỸ THUẬT & EXIF (Cột bên phải) */}
         {showMetadataPanel && (
-          <aside aria-label="Thông số kỹ thuật" className="w-80 sm:w-96 border-l border-slate-800/80 bg-slate-900/80 backdrop-blur-md p-5 overflow-y-auto flex flex-col justify-between shrink-0 space-y-4">
+          <aside
+            aria-label="Thông số kỹ thuật"
+            className="border-t lg:border-t-0 lg:border-l border-[var(--rg-border)] p-5 flex flex-col justify-between gap-4 text-xs"
+          >
             <div className="space-y-4">
               <div>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#C9A227] block mb-1">
-                  Thông Số Kỹ Thuật Hiện Trường
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#f97316] block mb-1">
+                  Thông số kỹ thuật hiện trường
                 </span>
-                <h3 className="text-base font-bold text-white tracking-tight">{title}</h3>
-                {subtitle && <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>}
+                <h3 className="text-sm font-display font-bold text-[var(--rg-text)]">{title}</h3>
+                {subtitle && (
+                  <p className="text-xs text-[var(--rg-text-muted)] mt-0.5">{subtitle}</p>
+                )}
               </div>
 
-              {/* THÔNG SỐ ĐO THỰC TẾ NỔI BẬT */}
               {measuredValue !== undefined ? (
-                <div className="p-3.5 rounded-xl bg-slate-800/90 border border-slate-700/80 space-y-1">
-                  <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span>Kết quả đo thực tế ({unit}):</span>
-                  </div>
+                <div className="p-3.5 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] space-y-1">
+                  <span className="text-xs text-[var(--rg-text-muted)] block">
+                    Kết quả đo thực tế ({unit}):
+                  </span>
                   <div className="flex items-baseline gap-2">
                     <span className="text-3xl font-extrabold font-mono text-rose-500">
                       {measuredValue}
                     </span>
-                    <span className="text-sm font-semibold text-slate-300">{unit}</span>
+                    <span className="text-sm font-semibold text-[var(--rg-text-secondary)]">
+                      {unit}
+                    </span>
                   </div>
                 </div>
               ) : (
-                <div className="p-3 rounded-xl bg-slate-800/50 border border-slate-700/50 text-xs text-slate-400 italic">
+                <div className="p-3 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-xs text-[var(--rg-text-muted)] italic">
                   Chưa có số đo nộp về từ hiện trường
                 </div>
               )}
 
-              {/* BẢNG EXIF VỊ TRÍ & THIẾT BỊ */}
-              <div className="space-y-2.5 text-xs bg-slate-950/50 p-3.5 rounded-xl border border-slate-800">
+              <div className="space-y-2.5 bg-[var(--rg-surface-subtle)] p-3.5 rounded-xl border border-[var(--rg-border)]">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-slate-400 flex items-center gap-1.5">
-                    <Icon name="location_on" size={14} className="text-[#C9A227]" />
+                  <span className="text-[var(--rg-text-muted)] flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-[#f97316]" />
                     <span>Lý trình:</span>
                   </span>
-                  <span className="font-semibold text-slate-200 text-right">
-                    {chainage !== undefined && chainage !== null && chainage !== '' ? `Km ${chainage}` : 'Chưa có dữ liệu'} {lane ? `• ${lane}` : ''}
+                  <span className="font-semibold text-[var(--rg-text)] text-right">
+                    {chainage !== undefined && chainage !== null && chainage !== ''
+                      ? `Km ${chainage}`
+                      : 'Chưa có dữ liệu'}{' '}
+                    {lane ? `· ${lane}` : ''}
                   </span>
                 </div>
 
-                {(
-                  <div className="flex items-start justify-between gap-2" data-testid="lightbox-gps">
-                    <span className="text-slate-400 flex items-center gap-1.5">
-                      <Icon name="gps_fixed" size={14} className="text-emerald-400" />
-                      <span>Tọa độ GPS:</span>
-                    </span>
-                    <span className="font-mono text-slate-200 text-right">
-                      {Number.isFinite(gpsLat) && Number.isFinite(gpsLng) ? `${gpsLat!.toFixed(6)}, ${gpsLng!.toFixed(6)} (WGS84)` : 'Chưa có dữ liệu'}
-                    </span>
-                  </div>
-                )}
+                <div className="flex items-start justify-between gap-2" data-testid="lightbox-gps">
+                  <span className="text-[var(--rg-text-muted)] flex items-center gap-1.5">
+                    <Compass className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Tọa độ GPS:</span>
+                  </span>
+                  <span className="font-mono text-[var(--rg-text)] text-right">
+                    {Number.isFinite(gpsLat) && Number.isFinite(gpsLng)
+                      ? `${gpsLat!.toFixed(6)}, ${gpsLng!.toFixed(6)}`
+                      : 'Chưa có dữ liệu'}
+                  </span>
+                </div>
 
                 {deviceInfo && (
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-slate-400 flex items-center gap-1.5">
-                      <Icon name="devices" size={14} className="text-blue-400" />
-                      <span>Thiết bị chụp:</span>
+                    <span className="text-[var(--rg-text-muted)] flex items-center gap-1.5">
+                      <Smartphone className="w-3.5 h-3.5 text-sky-400" />
+                      <span>Thiết bị:</span>
                     </span>
-                    <span className="text-slate-200 text-right font-medium">{deviceInfo}</span>
+                    <span className="text-[var(--rg-text)] text-right font-medium">
+                      {deviceInfo}
+                    </span>
                   </div>
                 )}
 
                 {capturedAt && (
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-slate-400 flex items-center gap-1.5">
-                      <Icon name="schedule" size={14} className="text-purple-400" />
+                    <span className="text-[var(--rg-text-muted)] flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-[#f97316]" />
                       <span>Thời điểm:</span>
                     </span>
-                    <span className="font-mono text-slate-200 text-right">{capturedAt}</span>
+                    <span className="font-mono text-[var(--rg-text)] text-right">{capturedAt}</span>
                   </div>
                 )}
 
                 {technicianName && (
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-slate-400 flex items-center gap-1.5">
-                      <Icon name="badge" size={14} className="text-amber-400" />
+                    <span className="text-[var(--rg-text-muted)] flex items-center gap-1.5">
+                      <UserCheck className="w-3.5 h-3.5 text-amber-400" />
                       <span>Kỹ sư / Đội:</span>
                     </span>
-                    <span className="text-slate-200 text-right font-medium">{technicianName}</span>
+                    <span className="text-[var(--rg-text)] text-right font-medium">
+                      {technicianName}
+                    </span>
                   </div>
                 )}
               </div>
 
-              {/* GHI CHÚ */}
               {notes && (
                 <div className="space-y-1">
-                  <span className="text-[11px] font-semibold text-slate-400">Ghi chú hiện trường:</span>
-                  <p className="text-xs text-slate-300 italic bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/60">
-                    "{notes}"
+                  <span className="text-[11px] font-semibold text-[var(--rg-text-muted)]">
+                    Ghi chú hiện trường:
+                  </span>
+                  <p className="text-xs text-[var(--rg-text-secondary)] italic bg-[var(--rg-surface-subtle)] p-2.5 rounded-xl border border-[var(--rg-border)]">
+                    &ldquo;{notes}&rdquo;
                   </p>
                 </div>
               )}
             </div>
 
-            {/* ACTION BUTTON (NẾU CÓ) */}
-            <div className="pt-3 border-t border-slate-800 space-y-2">
+            <div className="pt-3 border-t border-[var(--rg-border)] space-y-2">
               {onVerifyAction && (
-                <button
-                  type="button"
-                  onClick={onVerifyAction}
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-emerald-950/40"
-                >
-                  <Icon name="verified" size={16} />
+                <ArcButton variant="primary" size="sm" onClick={onVerifyAction} className="w-full">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>{verifyButtonText}</span>
-                </button>
+                </ArcButton>
               )}
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors cursor-pointer text-center"
-              >
+              <ArcButton variant="secondary" size="sm" onClick={onClose} className="w-full">
                 Đóng xem chi tiết
-              </button>
+              </ArcButton>
             </div>
           </aside>
         )}
       </div>
-    </div>
+    </PageModalSlot>
   )
 }

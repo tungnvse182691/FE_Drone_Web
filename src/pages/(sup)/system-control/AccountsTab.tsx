@@ -1,4 +1,7 @@
 import React from 'react'
+import { Ban, Eye, KeyRound, Mail, Pencil, Phone, RotateCcw, Search, Users } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { RoleCode } from '../../../types/enums'
 import { SystemUserAccount } from '../../../types/domain'
 import { mapBackendRoleToRoleCode } from '../../../api/services/personnelService'
@@ -36,8 +39,6 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   setUserSearchTerm,
   userRoleFilter,
   setUserRoleFilter,
-  setAddPersonnelTab,
-  setShowAddPersonnelModal,
   setSelectedUserDetail,
   handleOpenEdit,
   handleRestoreUser,
@@ -47,15 +48,15 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   setShowResetPasswordModal
 }) => {
   return (
-    <div className="bg-white border border-brand-border rounded-xl shadow-2xs p-5 flex flex-col gap-4 w-full relative overflow-hidden">
-      <div className="absolute top-0 left-0 right-0 h-1 bg-[#F47C20]" />
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[#F0E7E0]">
+    <div className="rg-holo-card rounded-xl p-5 flex flex-col gap-4 w-full relative overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-white/10">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-[10px] bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 shrink-0">
-            <span className="material-symbols-outlined text-[18px]">group</span>
+          <div className="w-8 h-8 rounded-[10px] bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400 shrink-0">
+            <Users className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-900">
+            <h2 className="text-sm font-bold">
               Danh sách nhân sự hệ thống
             </h2>
           </div>
@@ -63,22 +64,20 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative w-64">
-            <span className="material-symbols-outlined text-[18px] absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-              search
-            </span>
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-60 pointer-events-none" />
             <input
               type="text"
               value={userSearchTerm}
               onChange={(e) => setUserSearchTerm(e.target.value)}
               placeholder="Tìm tên, email, dự án..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-[10px] border border-brand-border bg-white text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#A94109] transition-all"
+              className="rg-input w-full pl-9 pr-3 py-1.5 rounded-[10px] text-xs"
             />
           </div>
 
           <select
             value={userRoleFilter}
             onChange={(e) => setUserRoleFilter(e.target.value)}
-            className="px-3 py-1.5 rounded-[10px] border border-brand-border bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#A94109] cursor-pointer transition-all"
+            className="rg-input px-3 py-1.5 rounded-[10px] text-xs font-semibold cursor-pointer"
           >
             <option value="all">Tất cả vai trò</option>
             <option value={RoleCode.SUPERVISOR}>Giám sát (Supervisor)</option>
@@ -90,59 +89,47 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
         </div>
       </div>
 
-      {/* Thông báo lỗi nếu API thất bại (Tuân thủ kỷ luật báo lỗi minh bạch, cấm fallback mock) */}
+      {/* Thông báo lỗi */}
       {error && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center justify-between gap-3 text-xs animate-in fade-in">
-          <div className="flex items-center gap-2.5">
-            <div>
-              <p className="font-bold">Danh sách nhân sự chưa tải đầy đủ:</p>
-              <p className="text-rose-700 font-mono text-[11px] mt-0.5">{error}</p>
-            </div>
+        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 flex items-center justify-between gap-3 text-xs">
+          <div>
+            <p className="font-bold text-rose-400">Danh sách nhân sự chưa tải đầy đủ:</p>
+            <p className="font-mono text-[11px] mt-0.5">{error}</p>
           </div>
           {onRetry && (
-            <button
-              onClick={onRetry}
-              type="button"
-              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 cursor-pointer transition shadow-2xs"
-            >
+            <ArcButton onClick={onRetry} type="button" variant="danger" size="sm">
               Thử lại
-            </button>
+            </ArcButton>
           )}
         </div>
       )}
 
-      {isLoading && filteredUsers.length > 0 && <p role="status" className="text-xs text-slate-500">Đang tải thêm dữ liệu; danh sách có thể chưa đầy đủ.</p>}
-      {/* Trạng thái đang tải dữ liệu từ CSDL Docker */}
+      {isLoading && filteredUsers.length > 0 && <p role="status" className="text-xs opacity-70">Đang tải thêm dữ liệu; danh sách có thể chưa đầy đủ.</p>}
       {isLoading && filteredUsers.length === 0 ? (
-        <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500">
-          <div className="w-8 h-8 border-3 border-[#C9A227] border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs font-medium">Đang truy vấn danh sách nhân sự từ CSDL Backend Docker...</p>
-        </div>
+        <SkeletonLayout variant="table" />
       ) : filteredUsers.length === 0 ? (
-        <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-400 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
-          <span className="material-symbols-outlined text-4xl text-slate-300">person_off</span>
-          <p className="text-xs font-semibold text-slate-600">{error ? 'Chưa tải được danh sách đầy đủ' : 'Không có nhân sự phù hợp trong phạm vi và bộ lọc hiện tại'}</p>
-          <p className="text-[11px] text-slate-400">Vui lòng kiểm tra lại bộ lọc tìm kiếm hoặc thêm nhân sự mới vào hệ thống.</p>
-        </div>
+        <EmptyState
+          title={error ? 'Chưa tải được danh sách đầy đủ' : 'Không có nhân sự phù hợp trong phạm vi và bộ lọc hiện tại'}
+          description="Vui lòng kiểm tra lại bộ lọc tìm kiếm hoặc thêm nhân sự mới vào hệ thống."
+          icon="person_off"
+        />
       ) : (
-        <div className="min-w-0 max-w-full overflow-x-auto rounded-[14px] border border-brand-border">
-          <table className="w-full min-w-[780px] text-left border-collapse text-xs">
+        <div className="rg-table-wrap min-w-0 max-w-full overflow-x-auto rounded-[14px]">
+          <table className="rg-table w-full min-w-[820px] text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-[#FEFDFC] text-slate-700 font-semibold uppercase tracking-wider border-b border-[#F0E7E0] text-[12px]">
-                <th className="py-3 px-4">Thành viên</th>
-                <th className="py-3 px-3">Email</th>
-                <th className="py-3 px-3">Số điện thoại</th>
-                <th className="py-3 px-3">Vai trò &amp; Dự án phụ trách</th>
-                <th className="py-3 px-3">Trạng thái tài khoản</th>
-                <th className="py-3 px-2 text-right">Hành động</th>
+              <tr>
+                <th className="w-12 text-center">STT</th>
+                <th>Thành viên</th>
+                <th>Email</th>
+                <th>Số điện thoại</th>
+                <th>Vai trò &amp; Dự án phụ trách</th>
+                <th>Trạng thái tài khoản</th>
+                <th className="text-right">Hành động</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EDEFF2] text-slate-800">
+            <tbody>
               {filteredUsers.map((u, idx) => {
-                const isCurrent = Boolean(
-                  currentUser?.id && u.id === currentUser.id
-                )
-
+                const isCurrent = Boolean(currentUser?.id && u.id === currentUser.id)
                 const isSuspended = u.status === 'SUSPENDED'
                 const isInvited = u.status === 'INVITED'
                 const normalizedRole = mapBackendRoleToRoleCode(u.role)
@@ -150,21 +137,20 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 return (
                   <tr
                     key={u.id ? `${u.id}-${idx}` : `user-${idx}`}
-                    className={`hover:bg-slate-50/80 transition-colors ${
-                      isSuspended ? 'bg-slate-50/50 opacity-70' : ''
-                    }`}
+                    className={`transition-colors ${isSuspended ? 'opacity-65' : ''}`}
                   >
+                    <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
                     {/* Thành viên */}
-                    <td className="py-3 px-4 min-w-[140px] max-w-[240px]">
+                    <td className="min-w-[140px] max-w-[240px]">
                       <div className="flex items-center gap-2.5">
                         <div
-                          className={`w-8 h-8 rounded-full font-bold flex items-center justify-center text-[11px] shadow-2xs text-white shrink-0 ${
+                          className={`w-8 h-8 rounded-full font-bold flex items-center justify-center text-[11px] text-white shrink-0 ${
                             isSuspended
-                              ? 'bg-slate-400'
+                              ? 'bg-slate-600'
                               : normalizedRole === RoleCode.SUPERVISOR
-                              ? 'bg-[#F47C20]'
+                              ? 'bg-[#f97316]'
                               : normalizedRole === RoleCode.PROJECT_MANAGER
-                              ? 'bg-[#1E40AF]'
+                              ? 'bg-sky-600'
                               : normalizedRole === RoleCode.DRONE_OPERATOR
                               ? 'bg-amber-600'
                               : normalizedRole === RoleCode.REPAIR_CREW
@@ -175,12 +161,12 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           {u.full_name.substring(0, 2).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-semibold text-slate-900 flex flex-wrap items-center gap-1.5 leading-tight [overflow-wrap:anywhere]">
-                            <span className={isSuspended ? 'line-through text-slate-400' : ''}>
+                          <div className="font-semibold flex flex-wrap items-center gap-1.5 leading-tight [overflow-wrap:anywhere]">
+                            <span className={isSuspended ? 'line-through opacity-55' : ''}>
                               {u.full_name}
                             </span>
                             {isCurrent && (
-                              <span className="text-[10px] text-[#8C6D1F] font-bold font-mono shrink-0">
+                              <span className="text-[10px] text-orange-400 font-bold font-mono shrink-0">
                                 (Chính bạn)
                               </span>
                             )}
@@ -190,35 +176,35 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     </td>
 
                     {/* Email */}
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 text-slate-700 font-mono text-[11.5px]">
-                        <span className="material-symbols-outlined text-[15px] text-slate-400 shrink-0">mail</span>
-                        <span className="min-w-0 max-w-[220px] whitespace-normal [overflow-wrap:anywhere] hover:text-slate-900 transition-colors select-all">{u.email || 'Chưa có thông tin'}</span>
+                    <td className="whitespace-nowrap">
+                      <div className="flex items-center gap-1.5 font-mono text-[11.5px] opacity-85">
+                        <Mail className="w-3.5 h-3.5 opacity-60 shrink-0" />
+                        <span className="min-w-0 max-w-[220px] whitespace-normal [overflow-wrap:anywhere] select-all">{u.email || 'Chưa có thông tin'}</span>
                       </div>
                     </td>
 
                     {/* Số điện thoại */}
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 text-slate-700 font-mono text-[11.5px]">
-                        <span className="material-symbols-outlined text-[15px] text-slate-400 shrink-0">call</span>
+                    <td className="whitespace-nowrap">
+                      <div className="flex items-center gap-1.5 font-mono text-[11.5px] opacity-85">
+                        <Phone className="w-3.5 h-3.5 opacity-60 shrink-0" />
                         <span>{u.phone || 'Chưa có thông tin'}</span>
                       </div>
                     </td>
 
-                    {/* Vai trò & Dự án phụ trách (Gộp tinh gọn) */}
-                    <td className="py-3 px-3">
+                    {/* Vai trò & Dự án phụ trách */}
+                    <td>
                       <div className="flex flex-col gap-1 items-start">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold border ${
                             normalizedRole === RoleCode.SUPERVISOR
-                              ? 'bg-purple-100 text-purple-900 border border-purple-200'
+                              ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
                               : normalizedRole === RoleCode.PROJECT_MANAGER
-                              ? 'bg-blue-100 text-blue-900 border border-blue-200'
+                              ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
                               : normalizedRole === RoleCode.DRONE_OPERATOR
-                              ? 'bg-amber-100 text-amber-900 border border-amber-200'
+                              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                               : normalizedRole === RoleCode.REPAIR_CREW
-                              ? 'bg-emerald-100 text-emerald-900 border border-emerald-200'
-                              : 'bg-teal-100 text-teal-900 border border-teal-200'
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              : 'bg-teal-500/15 text-teal-300 border-teal-500/30'
                           }`}
                         >
                           {normalizedRole === RoleCode.SUPERVISOR
@@ -232,7 +218,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                             : 'Người phản ánh'}
                         </span>
                         <span
-                          className="text-[11px] text-slate-600 font-medium min-w-0 max-w-[240px] break-words [overflow-wrap:anywhere] block"
+                          className="text-[11px] text-orange-400/90 font-medium min-w-0 max-w-[240px] break-words [overflow-wrap:anywhere] block"
                           title={u.project_scope}
                         >
                           {u.project_scope}
@@ -241,96 +227,96 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     </td>
 
                     {/* Trạng thái */}
-                    <td className="py-3 px-3 whitespace-nowrap">
+                    <td className="whitespace-nowrap">
                       {isSuspended ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">
                           <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                           ĐÃ ĐÌNH CHỈ
                         </span>
                       ) : isInvited ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                           CHỜ KÍCH HOẠT
                         </span>
                       ) : u.status === 'ACTIVE' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                           ĐANG HOẠT ĐỘNG
                         </span>
-                      ) : <span className="text-slate-500">Chưa có thông tin</span>}
+                      ) : <span className="opacity-65">Chưa có thông tin</span>}
                     </td>
 
                     {/* Hành động */}
-                    <td className="py-3 px-2 whitespace-nowrap text-right">
+                    <td className="whitespace-nowrap text-right">
                       <div className="flex items-center justify-end gap-1">
-                        {/* Nút Xem chi tiết */}
-                        <button
+                        <ArcButton
                           type="button"
+                          variant="secondary"
+                          size="sm"
                           onClick={() => setSelectedUserDetail(u)}
-                          className="p-1.5 rounded-[8px] border border-brand-border bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-all cursor-pointer shadow-2xs shrink-0"
-                          title="Xem hồ sơ nhân sự" aria-label="Xem hồ sơ nhân sự"
+                          className="h-8 w-8 p-0"
+                          title="Xem hồ sơ nhân sự"
+                          aria-label="Xem hồ sơ nhân sự"
                         >
-                          <span className="material-symbols-outlined text-[17px] block">
-                            visibility
-                          </span>
-                        </button>
+                          <Eye className="w-4 h-4" />
+                        </ArcButton>
 
-                        {/* Các nút hành động đặc quyền cho Giám sát */}
                         {isSupervisor && (
                           <>
-                            {/* Nút Chỉnh sửa */}
-                            <button
+                            <ArcButton
                               type="button"
+                              variant="secondary"
+                              size="sm"
                               onClick={() => handleOpenEdit(u)}
-                              className="p-1.5 rounded-[8px] border border-brand-border bg-white hover:bg-amber-50 text-slate-600 hover:text-[#C9A227] hover:border-amber-300 transition-all cursor-pointer shadow-2xs shrink-0"
-                              title="Chỉnh sửa phân quyền và tuyến phụ trách" aria-label="Chỉnh sửa phân quyền và tuyến phụ trách"
+                              className="h-8 w-8 p-0"
+                              title="Chỉnh sửa phân quyền và tuyến phụ trách"
+                              aria-label="Chỉnh sửa phân quyền và tuyến phụ trách"
                             >
-                              <span className="material-symbols-outlined text-[17px] block">
-                                edit
-                              </span>
-                            </button>
+                              <Pencil className="w-4 h-4" />
+                            </ArcButton>
 
-                            {/* Nút Đặt lại mật khẩu tạm thời */}
-                            <button
+                            <ArcButton
                               type="button"
+                              variant="secondary"
+                              size="sm"
                               onClick={() => {
                                 setUserToResetPassword(u)
                                 setShowResetPasswordModal(true)
                               }}
-                              className="p-1.5 rounded-[8px] border border-blue-200 bg-blue-50/60 hover:bg-blue-100 text-blue-700 transition-all cursor-pointer shadow-2xs shrink-0"
-                              title="Đặt lại mật khẩu tạm thời" aria-label="Đặt lại mật khẩu tạm thời"
+                              className="h-8 w-8 p-0"
+                              title="Đặt lại mật khẩu tạm thời"
+                              aria-label="Đặt lại mật khẩu tạm thời"
                             >
-                              <span className="material-symbols-outlined text-[17px] block">
-                                lock_reset
-                              </span>
-                            </button>
+                              <KeyRound className="w-4 h-4" />
+                            </ArcButton>
 
-                            {/* Nút Đình chỉ / Khôi phục */}
                             {isSuspended ? (
-                              <button
+                              <ArcButton
                                 type="button"
+                                variant="secondary"
+                                size="sm"
                                 onClick={() => handleRestoreUser(u.id)}
-                                className="p-1.5 rounded-[8px] border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-all cursor-pointer shadow-2xs shrink-0"
-                                title="Khôi phục tài khoản" aria-label="Khôi phục tài khoản"
+                                className="h-8 w-8 p-0 text-emerald-400"
+                                title="Khôi phục tài khoản"
+                                aria-label="Khôi phục tài khoản"
                               >
-                                <span className="material-symbols-outlined text-[17px] block">
-                                  restore
-                                </span>
-                              </button>
+                                <RotateCcw className="w-4 h-4" />
+                              </ArcButton>
                             ) : (
-                              <button
+                              <ArcButton
                                 type="button"
+                                variant="danger"
+                                size="sm"
                                 onClick={() => {
                                   setUserToSuspend(u)
                                   setShowSuspendModal(true)
                                 }}
-                                className="p-1.5 rounded-[8px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition-all cursor-pointer shadow-2xs shrink-0"
-                                title="Đình chỉ tài khoản" aria-label="Đình chỉ tài khoản"
+                                className="h-8 w-8 p-0"
+                                title="Đình chỉ tài khoản"
+                                aria-label="Đình chỉ tài khoản"
                               >
-                                <span className="material-symbols-outlined text-[17px] block">
-                                  block
-                                </span>
-                              </button>
+                                <Ban className="w-4 h-4" />
+                              </ArcButton>
                             )}
                           </>
                         )}

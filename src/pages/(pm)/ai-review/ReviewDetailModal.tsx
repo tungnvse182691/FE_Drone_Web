@@ -1,5 +1,8 @@
-import type { CaseEvidenceRequestState } from './useCaseEvidenceRequest'
 import React from 'react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
+import type { CaseEvidenceRequestState } from './useCaseEvidenceRequest'
 import { ReviewDetailDrawer } from './ReviewDetailDrawer'
 import { TriageCase } from './types'
 
@@ -42,27 +45,48 @@ export interface ReviewDetailModalProps {
 
 export const ReviewDetailModal: React.FC<ReviewDetailModalProps> = ({
   isOpen,
-  loading = false, error = '', onRetry,
+  loading = false,
+  error = '',
+  onRetry,
   onClose,
   ...drawerProps
 }) => {
-  if (!isOpen) return null
-
   return (
-    <div
-      className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200"
-      onClick={onClose}
+    <PageModalSlot
+      isOpen={isOpen}
+      onClose={onClose}
+      breadcrumbs={[
+        { label: 'Hộp thư tiếp nhận', onClick: onClose },
+        { label: drawerProps.selectedCase?.code || 'Chi tiết hồ sơ' },
+      ]}
+      title={drawerProps.selectedCase?.defect_title || 'Chi tiết hồ sơ tiếp nhận'}
+      subtitle={
+        drawerProps.selectedCase?.code
+          ? `${drawerProps.selectedCase.code} · ${drawerProps.selectedCase.stationing}`
+          : undefined
+      }
+      backLabel="Quay lại danh sách"
     >
-      <div
-        className="bg-white rounded-2xl max-w-7xl w-full max-h-[95vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {loading || error || !drawerProps.selectedCase.id ? <div className="p-6 space-y-3">
-          {error ? <p role="alert" className="text-sm text-rose-700">{error}</p> : <p role="status" className="text-sm text-slate-500">Đang tải chi tiết hồ sơ...</p>}
-          {error && <button type="button" onClick={onRetry} className="text-xs underline">Thử lại</button>}
-          <button type="button" onClick={onClose} className="rg-btn text-xs">Đóng lại</button>
-        </div> : <ReviewDetailDrawer {...drawerProps} onClose={onClose} />}
+      <div className="rg-holo-card overflow-hidden">
+        {loading || error || !drawerProps.selectedCase.id ? (
+          <div className="p-6 space-y-4">
+            {error ? (
+              <ErrorState
+                title="Không tải được chi tiết hồ sơ"
+                message={error}
+                onRetry={onRetry}
+              />
+            ) : (
+              <SkeletonLayout variant="detail" />
+            )}
+            <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
+              Đóng lại
+            </ArcButton>
+          </div>
+        ) : (
+          <ReviewDetailDrawer {...drawerProps} onClose={onClose} />
+        )}
       </div>
-    </div>
+    </PageModalSlot>
   )
 }

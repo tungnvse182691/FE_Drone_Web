@@ -1,6 +1,8 @@
-import { hasWarrantyData } from '../../../utils/projectWarranty'
 import React from 'react'
-import { Icon } from '../../../components/ui/Icon'
+import { Archive, ExternalLink, Lock, MapPin, Pencil } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { TableCellTitle, TablePagination } from '../../../components/ui/DataTable'
+import { hasWarrantyData } from '../../../utils/projectWarranty'
 import { HubProject } from './types'
 
 interface ProjectTableViewProps {
@@ -14,115 +16,139 @@ interface ProjectTableViewProps {
 
 export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
   filteredProjects,
-  totalProjectsCount,
   isSupervisor,
   onNavigateDetail,
   onOpenCloseModal,
-  onOpenEditModal
+  onOpenEditModal,
 }) => {
   return (
-    <>
-      <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden font-body">
+    <div className="space-y-4">
+      <div className="rg-holo-card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+          <table className="rg-table text-left">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
-                <th className="py-3 px-4">Mã Dự Án</th>
-                <th className="py-3 px-4">Tên Tuyến Đường</th>
-                <th className="py-3 px-4">Khu Vực &amp; Lý Trình</th>
-                <th className="py-3 px-4">PM Phụ Trách</th>
-                <th className="py-3 px-4 text-center">Tiến Độ Bảo Hành</th>
-                <th className="py-3 px-4 text-center">Lỗi Mở</th>
-                <th className="py-3 px-4">Trạng Thái</th>
-                <th className="py-3 px-4 text-right">Thao Tác</th>
+              <tr>
+                <th className="w-14 text-center">STT</th>
+                <th>Dự án &amp; phạm vi lý trình</th>
+                <th>PM phụ trách</th>
+                <th className="text-center">Tiến độ bảo hành</th>
+                <th className="text-center">Lỗi mở</th>
+                <th>Trạng thái</th>
+                <th className="text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredProjects.map((prj) => (
-                <tr key={prj.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="py-3 px-4 font-mono font-bold text-brand-goldMuted">{prj.code}</td>
-                  <td className="py-3 px-4 font-bold text-slate-900">{prj.name}</td>
-                  <td className="py-3 px-4 text-slate-700">
-                    <div className="flex items-center gap-1 font-medium">
-                      <Icon name="location_on" size={14} className="text-brand-gold shrink-0" />
-                      <span className={prj.region || prj.location_detail ? 'font-bold text-slate-900' : 'text-slate-400 italic'}>
-                        {prj.region || prj.location_detail || 'Chưa thiết lập địa bàn'}
-                      </span>
-                    </div>
-                    <div className="font-mono text-[11px] text-slate-400 mt-0.5">{prj.stationing_text}</div>
+            <tbody>
+              {filteredProjects.map((prj, idx) => (
+                <tr key={prj.id}>
+                  <td className="rg-stt-cell">{idx + 1}</td>
+                  <td>
+                    <TableCellTitle
+                      title={prj.name}
+                      onClick={() => onNavigateDetail(prj.id)}
+                      meta={
+                        <span className="inline-flex flex-wrap items-center gap-1.5">
+                          <span>{prj.code}</span>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="w-3 h-3 inline" />
+                            {prj.region || prj.location_detail || 'Chưa thiết lập địa bàn'}
+                          </span>
+                          <span>·</span>
+                          <span>{prj.stationing_text}</span>
+                        </span>
+                      }
+                    />
                   </td>
-                  <td className="py-3 px-4">
+                  <td>
                     {prj.is_assigned ? (
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-slate-800">{prj.pm_name}</span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-mono">
+                      <div className="space-y-0.5">
+                        <div className="font-semibold text-xs text-[var(--rg-text)]">
+                          {prj.pm_name}
+                        </div>
+                        <span className="inline-block text-[10px] px-1.5 py-0.5 rounded bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text-muted)] font-mono">
                           {prj.pm_role_badge}
                         </span>
                       </div>
                     ) : (
-                      <span className="text-amber-600 font-semibold italic">Chưa phân công</span>
+                      <span className="text-amber-500 text-xs font-semibold italic">
+                        Chưa phân công
+                      </span>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-center">
-                    <div className="font-mono font-semibold text-slate-800">{hasWarrantyData(prj) ? `${prj.warranty_passed_percent}%` : 'Chưa cập nhật'}</div>
-                    <div className="text-[10px] text-slate-500 font-mono">
-                      {hasWarrantyData(prj) ? `Còn ${prj.days_remaining} ngày` : 'Chưa cập nhật'}
+                  <td className="text-center">
+                    <div className="font-mono font-bold text-xs text-[var(--rg-text)]">
+                      {hasWarrantyData(prj) ? `${prj.warranty_passed_percent}%` : 'Chưa cập nhật'}
+                    </div>
+                    <div className="text-[11px] text-[var(--rg-text-muted)] font-mono mt-0.5">
+                      {hasWarrantyData(prj) ? `Còn ${prj.days_remaining} ngày` : '—'}
                     </div>
                   </td>
-                  <td className="py-3 px-4 text-center">
+                  <td className="text-center">
                     <span
-                      className={`font-mono font-bold px-2 py-0.5 rounded-full ${
-                        prj.open_defects > 0 ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'
+                      className={`font-mono font-bold text-xs px-2.5 py-1 rounded-full border ${
+                        prj.open_defects > 0
+                          ? 'bg-rose-500/15 text-rose-500 border-rose-500/35'
+                          : 'bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] border-[var(--rg-border)]'
                       }`}
                     >
-                      {Number.isFinite(prj.open_defects) ? prj.open_defects : 'Chưa có số liệu'}
+                      {Number.isFinite(prj.open_defects) ? prj.open_defects : '—'}
                     </span>
                   </td>
-                  <td className="py-3 px-4">
+                  <td>
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
                         prj.status === 'CLOSED'
-                          ? 'bg-slate-200 text-slate-800'
+                          ? 'bg-slate-500/15 text-[var(--rg-text-secondary)] border-slate-500/30'
                           : prj.status === 'NEAR_EXPIRY'
-                          ? 'bg-rose-100 text-rose-700'
+                          ? 'bg-rose-500/15 text-rose-500 border-rose-500/35'
                           : prj.status === 'PENDING_ALIGNMENT'
-                          ? 'bg-amber-100 text-amber-700'
-                          : 'bg-emerald-100 text-emerald-700'
+                          ? 'bg-amber-500/15 text-amber-500 border-amber-500/35'
+                          : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/35'
                       }`}
                     >
                       {prj.status_label}
                     </span>
                   </td>
-                  <td className="py-3 px-4 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      {isSupervisor&&onOpenEditModal&&<button type="button" onClick={()=>onOpenEditModal(prj)} className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-brand-gold hover:text-white text-slate-700 font-semibold transition cursor-pointer text-xs">Sửa dự án</button>}
-                      {prj.status === 'CLOSED' ? (
-                        <button
-                          type="button"
-                          onClick={() => onNavigateDetail(prj.id)}
-                          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-semibold transition cursor-pointer text-xs flex items-center gap-1 shadow-2xs"
+                  <td className="text-right">
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      {isSupervisor && onOpenEditModal && (
+                        <ArcButton
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => onOpenEditModal(prj)}
+                          aria-label={`Sửa ${prj.code}`}
                         >
-                          <Icon name="inventory_2" size={14} />
+                          <Pencil className="w-3.5 h-3.5" />
+                        </ArcButton>
+                      )}
+                      {prj.status === 'CLOSED' ? (
+                        <ArcButton
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => onNavigateDetail(prj.id)}
+                        >
+                          <Archive className="w-3.5 h-3.5" />
                           <span>Tra cứu (BC10)</span>
-                        </button>
+                        </ArcButton>
                       ) : (
                         <>
-                          <button
-                            type="button"
+                          <ArcButton
+                            variant="primary"
+                            size="sm"
                             onClick={() => onNavigateDetail(prj.id)}
-                            className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-brand-gold hover:text-white text-slate-700 font-semibold transition cursor-pointer text-xs"
                           >
-                            Chi tiết
-                          </button>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Chi tiết</span>
+                          </ArcButton>
                           {isSupervisor && onOpenCloseModal && (
-                            <button
-                              type="button"
-                              title="Đóng dự án khi kết thúc bảo hành"
+                            <ArcButton
+                              variant="danger"
+                              size="sm"
+                              aria-label={`Đóng dự án ${prj.code}`}
                               onClick={() => onOpenCloseModal(prj)}
-                              className="p-1.5 bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-600 rounded-lg text-xs font-semibold transition border border-slate-200 hover:border-rose-200 cursor-pointer"
                             >
-                              <Icon name="lock" size={14} />
-                            </button>
+                              <Lock className="w-3.5 h-3.5" />
+                            </ArcButton>
                           )}
                         </>
                       )}
@@ -135,37 +161,13 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
         </div>
       </div>
 
-      {/* PAGINATION & FOOTER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 text-slate-500 text-xs font-body">
-        <div className="flex items-center gap-2">
-          <span>
-            Hiển thị <strong className="text-slate-900 font-mono">{filteredProjects.length ? 1 : 0} - {filteredProjects.length}</strong> trong tổng số{' '}
-            <strong className="text-slate-900 font-mono">{totalProjectsCount}</strong> dự án bảo hành
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1 shadow-2xs">
-          <button
-            type="button"
-            disabled
-            className="w-7 h-7 rounded flex items-center justify-center text-slate-400 cursor-not-allowed"
-          >
-            <Icon name="chevron_left" size={16} />
-          </button>
-          <button
-            type="button"
-            className="w-7 h-7 rounded bg-brand-gold text-white font-bold text-xs"
-          >
-            1
-          </button>
-          <button
-            type="button"
-            className="w-7 h-7 rounded flex items-center justify-center text-slate-600 hover:bg-slate-100 cursor-pointer"
-          >
-            <Icon name="chevron_right" size={16} />
-          </button>
-        </div>
-      </div>
-    </>
+      <TablePagination
+        currentPage={1}
+        totalPages={1}
+        totalItems={filteredProjects.length}
+        onPageChange={() => {}}
+        unitLabel="dự án"
+      />
+    </div>
   )
 }

@@ -1,5 +1,9 @@
 import { SurveyOccurrenceSchedule } from './SurveyOccurrenceSchedule'
 import React from 'react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { CopyButton } from '@/components/arc/copy-button/copy-button'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { Icon } from '../../../components/ui/Icon'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
@@ -13,61 +17,96 @@ import type { SurveyMissionItem } from '../../../api/services/surveyService'
 import { useToastStore } from '../../../store/toastStore'
 import { surveyPlanPrimaryClass } from './surveyPlanAppearance'
 
-// Mobile operatorTaskDisplayCode uses the first eight characters of SurveyTask.id.
 function TaskCode({ id }: { id: string }) {
-  const showToast = useToastStore(state => state.show)
   const code = id.slice(0, 8)
-  return <span className="inline-flex items-center gap-2">
-    <code className="font-semibold text-[#1A1D20]">{code}</code>
-    <button type="button" className="rg-btn rg-btn-secondary text-xs" aria-label={`Sao chép mã nhiệm vụ ${code}`}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(code)
-          showToast('success', 'Đã sao chép mã nhiệm vụ.', 'amber')
-        } catch {
-          showToast('error', 'Không sao chép được mã nhiệm vụ.', 'amber')
-        }
-      }}>Sao chép</button>
-  </span>
+  return (
+    <span className="inline-flex items-center gap-2">
+      <code className="font-mono font-semibold text-[#f97316]">{code}</code>
+      <CopyButton value={code} label={`Sao chép mã nhiệm vụ ${code}`} variant="outline" />
+    </span>
+  )
 }
 
-export function SurveyRecordDetailModal({projectName,record,description,loading,error,onRetry,onClose,onChanged,target,onOpenRelated,planTasks,inline=false}: {
-  projectName:string; record:SurveyRecord|null; description:SurveyPresentation|null; loading:boolean; error:string; onRetry:()=>void; onClose:()=>void; onChanged?:()=>void
-  /** Dòng danh sách đã mở (mã rút gọn, quan hệ từ summary BE). */
-  target?:SurveyMissionItem|null; onOpenRelated?:(id:string)=>void; planTasks?:{id:string;status:string}[]
+export function SurveyRecordDetailModal({
+  projectName,
+  record,
+  description,
+  loading,
+  error,
+  onRetry,
+  onClose,
+  onChanged,
+  target,
+  onOpenRelated,
+  planTasks,
+}: {
+  projectName: string
+  record: SurveyRecord | null
+  description: SurveyPresentation | null
+  loading: boolean
+  error: string
+  onRetry: () => void
+  onClose: () => void
+  onChanged?: () => void
+  target?: SurveyMissionItem | null
+  onOpenRelated?: (id: string) => void
+  planTasks?: { id: string; status: string }[]
   inline?: boolean
 }) {
-  const isPM=useAuthStore(s=>s.user?.role)===RoleCode.PROJECT_MANAGER
-  const isSup=useAuthStore(s=>s.user?.role)===RoleCode.SUPERVISOR
+  const isPM = useAuthStore((s) => s.user?.role) === RoleCode.PROJECT_MANAGER
+  const isSup = useAuthStore((s) => s.user?.role) === RoleCode.SUPERVISOR
   const isPlan = (record?.recordKind ?? target?.serverRecordKind) === 'PLAN'
-  const showToast = useToastStore(s => s.show)
+  const showToast = useToastStore((s) => s.show)
   const isTask = (record?.recordKind ?? target?.serverRecordKind) === 'TASK'
   const goldHeader = isPlan || isTask
-  const displayProjectName = isTask ? target?.projectDisplayName?.trim() || 'Chưa có thông tin tên' : projectName
-  const readError = goldHeader && error ? (isPlan ? 'Không đọc được chi tiết kế hoạch khảo sát.' : 'Không đọc được chi tiết nhiệm vụ khảo sát.') : error
+  const displayProjectName = isTask
+    ? target?.projectDisplayName?.trim() || 'Chưa có thông tin tên'
+    : projectName
+  const readError =
+    goldHeader && error
+      ? isPlan
+        ? 'Không đọc được chi tiết kế hoạch khảo sát.'
+        : 'Không đọc được chi tiết nhiệm vụ khảo sát.'
+      : error
   React.useEffect(() => {
     if (goldHeader && readError) showToast('error', readError, 'amber')
   }, [goldHeader, readError, showToast])
-  const panel = React.useRef<HTMLDivElement>(null)
-  React.useEffect(() => {
-    if (inline) {
-      panel.current?.focus({ preventScroll: true })
-      panel.current?.scrollIntoView({ block: 'nearest' })
-    }
-  }, [inline, target?.id])
-  return <div ref={panel} role={inline ? 'region' : 'dialog'} tabIndex={inline ? -1 : undefined} aria-modal={inline ? undefined : true} aria-label="Chi tiết khảo sát" className={inline ? 'min-w-0 self-start' : 'fixed inset-0 z-50 flex items-center justify-center bg-[rgba(36,29,25,0.36)] p-4 animate-in fade-in duration-180'}>
-    <div className={`bg-white rounded-xl border border-brand-border w-full overflow-auto ${inline ? 'max-h-[70vh]' : 'shadow-xl max-w-3xl max-h-[90vh] animate-in zoom-in-95 duration-180'}`}>
-      <div className={`px-6 py-4 flex items-center justify-between border-b ${goldHeader ? 'bg-[#FEE9D5] text-[#241D19] border-[#E9A77E]' : 'bg-[#FEF5EF] text-[#241D19] border-brand-border'}`}>
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-lg border border-[#E9A77E] bg-white/50 text-[#A94109] flex items-center justify-center shrink-0"><Icon name="flight_takeoff" size={20} /></div>
-          <div className="min-w-0"><h3 className="text-base font-bold tracking-tight font-headline">{record?.recordKind==='PLAN'?'Chi tiết kế hoạch khảo sát':record?.recordKind==='TASK'?'Chi tiết nhiệm vụ khảo sát':'Chi tiết khảo sát'}</h3><p className="text-xs mt-0.5 break-words text-[#645B55]">{displayProjectName}</p></div>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Đóng chi tiết" className="p-1.5 rounded-lg text-[#645B55] hover:bg-white/60 focus-visible:ring-2 focus-visible:ring-[#A94109] transition-colors cursor-pointer"><Icon name="close" size={20} /></button>
-      </div>
-      <div className="p-6 space-y-5">
-        {loading&&<p role="status" className="text-xs text-slate-500 flex items-center gap-2"><Icon name="sync" size={16} className="animate-spin" />Đang tải chi tiết khảo sát…</p>}
-        {readError&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{readError}<button type="button" onClick={onRetry} className="ml-3 underline">Thử lại</button></p>}
-        {record&&<>
+
+  return (
+    <PageModalSlot
+      isOpen
+      onClose={onClose}
+      breadcrumbs={[
+        { label: 'Khảo sát Drone', onClick: onClose },
+        {
+          label:
+            record?.recordKind === 'PLAN'
+              ? 'Chi tiết kế hoạch khảo sát'
+              : record?.recordKind === 'TASK'
+              ? 'Chi tiết nhiệm vụ khảo sát'
+              : 'Chi tiết khảo sát',
+        },
+      ]}
+      title={
+        record?.recordKind === 'PLAN'
+          ? 'Chi tiết kế hoạch khảo sát'
+          : record?.recordKind === 'TASK'
+          ? 'Chi tiết nhiệm vụ khảo sát'
+          : 'Chi tiết khảo sát'
+      }
+      subtitle={displayProjectName}
+      backLabel="Quay lại danh sách"
+    >
+      <div className="rg-holo-card p-6 space-y-5">
+        {loading && !record && <SkeletonLayout variant="detail" />}
+        {readError && (
+          <ErrorState
+            title="Không đọc được chi tiết khảo sát"
+            message={readError}
+            onRetry={onRetry}
+          />
+        )}
+        {record && <>
           <div className="bg-[#F8F9FA] border border-[#E2E5E9] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div><p className="text-xs font-bold text-[#1A1D20]">{displayProjectName}</p><p className="text-[11px] text-slate-500 mt-1 flex flex-wrap items-center gap-2"><span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${record.recordKind==='PLAN'?'bg-sky-50 text-sky-800 border-sky-200':'bg-teal-50 text-teal-800 border-teal-200'}`}>{record.recordKind==='PLAN'?'KẾ HOẠCH':'NHIỆM VỤ'}</span>{(record.parentTaskId||target?.parent_task_id)&&<span className="px-2 py-0.5 rounded-md text-[10px] font-bold border bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200">Bổ sung</span>}{isPlan && <span className="font-mono">{`KH-${record.id.slice(0, 8).toUpperCase()}`}</span>}</p></div>
             <span className="px-2.5 py-1 rounded-full text-xs font-bold border bg-slate-100 text-[#2D3748] border-[#E2E5E9]">{surveyStatusLabel(record.status)}</span>
@@ -111,8 +150,12 @@ export function SurveyRecordDetailModal({projectName,record,description,loading,
           {isPM&&record.recordKind==='TASK'&&<SurveyDatasetPanel record={record} />}
           {isSup&&record.recordKind==='TASK'&&<SupSourceVideo record={record} />}
         </>}
+        <div className="border-t border-white/10 pt-4 flex justify-end">
+          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
+            Đóng lại
+          </ArcButton>
+        </div>
       </div>
-      <div className="border-t border-[#E2E5E9] px-6 py-4 flex justify-end"><button type="button" onClick={onClose} className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${isPlan ? surveyPlanPrimaryClass : 'bg-[#C9A227] hover:bg-[#8C6D1F] text-white'}`}>Đóng lại</button></div>
-    </div>
-  </div>
+    </PageModalSlot>
+  )
 }

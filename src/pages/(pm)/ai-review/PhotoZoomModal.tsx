@@ -1,23 +1,17 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useRef, useState, type PointerEvent } from 'react'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { ButtonGroup } from '@/components/arc/button-group/button-group'
 import { Icon } from '../../../components/ui/Icon'
 import { CaseReportImage, useCaseReportMedia } from './useCaseReportMedia'
 
-const buttonClass = 'flex size-9 items-center justify-center rounded-lg text-slate-200 hover:bg-slate-800 disabled:opacity-35 enabled:cursor-pointer'
-
 export function PhotoZoomModal({ caseId, onClose }: { caseId: string; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const image = useRef<HTMLImageElement>(null)
   const drag = useRef<{ x: number; y: number; limitX: number; limitY: number } | null>(null)
   const [zoom, setZoom] = useState(1)
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const media = useCaseReportMedia()
   const url = media?.caseId === caseId ? media.url : ''
-
-  useEffect(() => {
-    const element = dialog.current
-    element?.showModal()
-    return () => element?.close()
-  }, [])
 
   const changeZoom = (step: number) => {
     setZoom(current => Math.min(4, Math.max(1, current + step)))
@@ -48,25 +42,53 @@ export function PhotoZoomModal({ caseId, onClose }: { caseId: string; onClose: (
   }
 
   return (
-    <dialog ref={dialog} aria-label="Ảnh gốc phản ánh"
-      onCancel={event => { event.preventDefault(); onClose() }}
-      className="m-0 h-dvh max-h-none w-full max-w-none overflow-hidden border-0 bg-slate-950 p-0 text-white">
-      <div className="flex h-full flex-col">
-        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 px-3 py-1">
-          <div className="flex items-center gap-1">
-            <button type="button" aria-label="Thu nhỏ" title="Thu nhỏ" className={buttonClass} disabled={!url || zoom === 1} onClick={() => changeZoom(-0.25)}>
-              <Icon name="zoom_out" size={18} />
-            </button>
-            <span className="w-12 text-center font-mono text-xs">{Math.round(zoom * 100)}%</span>
-            <button type="button" aria-label="Phóng to" title="Phóng to" className={buttonClass} disabled={!url || zoom === 4} onClick={() => changeZoom(0.25)}>
-              <Icon name="zoom_in" size={18} />
-            </button>
-          </div>
-          <button type="button" autoFocus aria-label="Đóng ảnh" title="Đóng ảnh (Esc)" className={buttonClass} onClick={onClose}>
-            <Icon name="close" size={20} />
-          </button>
-        </header>
-        <div className={`min-h-0 flex-1 touch-none overflow-hidden select-none ${url && zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
+    <PageModalSlot
+      isOpen
+      onClose={onClose}
+      breadcrumbs={[
+        { label: 'Thẩm định AI' },
+        { label: 'Ảnh gốc phản ánh' }
+      ]}
+      title="Ảnh gốc phản ánh"
+      backLabel="Quay lại hồ sơ"
+      actions={
+        <div className="flex items-center gap-2">
+          <ButtonGroup
+            label="Thu phóng ảnh"
+            variant="outline"
+            size="sm"
+            items={[
+              {
+                id: 'zoom-out',
+                label: 'Thu nhỏ',
+                iconOnly: true,
+                icon: <Icon name="zoom_out" size={16} />,
+                disabled: !url || zoom === 1,
+                onSelect: () => changeZoom(-0.25),
+              },
+              {
+                id: 'zoom-pct',
+                label: `${Math.round(zoom * 100)}%`,
+                disabled: true,
+              },
+              {
+                id: 'zoom-in',
+                label: 'Phóng to',
+                iconOnly: true,
+                icon: <Icon name="zoom_in" size={16} />,
+                disabled: !url || zoom === 4,
+                onSelect: () => changeZoom(0.25),
+              },
+            ]}
+          />
+          <ArcButton type="button" variant="secondary" size="sm" aria-label="Đóng ảnh" onClick={onClose}>
+            Đóng ảnh
+          </ArcButton>
+        </div>
+      }
+    >
+      <div className="rg-holo-card overflow-hidden">
+        <div className={`h-[72dvh] min-h-[380px] touch-none overflow-hidden select-none bg-black/50 ${url && zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
           onPointerDown={startPan} onPointerMove={pan} onLostPointerCapture={() => { drag.current = null }}>
           {url ? (
             <img ref={image} src={url} alt="Ảnh gốc phản ánh" draggable={false} onError={media?.decodeError}
@@ -75,6 +97,6 @@ export function PhotoZoomModal({ caseId, onClose }: { caseId: string; onClose: (
           ) : <CaseReportImage caseId={caseId} alt="Ảnh gốc phản ánh" className="size-full object-contain" />}
         </div>
       </div>
-    </dialog>
+    </PageModalSlot>
   )
 }

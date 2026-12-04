@@ -8,6 +8,12 @@ import { NotificationItem, NotificationPriorityFilter } from './notifications/ty
 import { notificationService, notificationError, type NotificationDto } from '../../api/services/notificationService'
 import { NotificationsFeed } from './notifications/NotificationsFeed'
 import { DutyPanel } from './notifications/DutyPanel'
+import { notificationClockLink, notificationSourceLabel } from './notifications/notificationLabels'
+import { Link } from 'react-router-dom'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { PageSubView } from '../../components/ui/PageSubView'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { ActionButton } from '@/components/arc/action-button/action-button'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNotificationInbox } from '../../hooks/useNotificationInbox'
 import { fieldTaskReadService } from '../../api/services/fieldTaskReadService'
@@ -227,37 +233,147 @@ const NotificationInbox: React.FC = () => {
     return !q || [n.message, n.title, n.code, n.projectName].some(value => value?.toLowerCase().includes(q))
   }), [notifications, priorityFilter, unreadOnly, searchQuery])
   const unreadCount = notifications.filter((n) => !n.read).length
+  const selectedItem = expanded ? filtered.find((n) => n.id === expanded) || notifications.find((n) => n.id === expanded) : undefined
 
   return (
     <div className="space-y-5" data-testid="notifications-hub">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#241D19]">Trung tâm thông báo</h1>
-          {query.isSuccess && <p className="text-xs text-slate-500 mt-1">{unreadCount} chưa đọc / {notifications.length} thông báo đã tải</p>}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <PanelButton disabled={query.isFetching || busy} onClick={() => { setApiError(''); void refresh() }}>Tải lại</PanelButton>
-          <PanelButton variant="primary" disabled={busy || (!notificationService.hasPendingBatch() && (!query.isSuccess || (unreadCount === 0 && !query.hasNextPage)))} onClick={() => { void handleMarkAllAsRead() }}>{notificationService.hasPendingBatch() ? 'Đối soát đọc tất cả' : 'Đánh dấu tất cả đã đọc'}</PanelButton>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <input aria-label="Tìm trong thông báo đã tải" className="rg-field !w-64 max-w-full" placeholder="Tìm trong thông báo đã tải" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-        <select aria-label="Lọc theo ưu tiên" className="rg-field !w-auto" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as NotificationPriorityFilter)}>
-          <option value="ALL">Mọi mức ưu tiên</option><option value="HIGH">Cao</option><option value="NORMAL">Thường</option><option value="UNKNOWN">Chưa xác định</option>
-        </select>
-        <label className="flex items-center gap-1.5"><input type="checkbox" checked={unreadOnly} onChange={() => setUnreadOnly(!unreadOnly)} />Chỉ chưa đọc</label>
-        <span className="text-slate-500">Tìm theo nội dung, tên dự án và mã hiện có</span>
-        {projectQuery.isError && <span className="text-rose-700" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</span>}
-      </div>
-      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section aria-label="Thông báo đã nhận" className="min-w-0 space-y-3">
-          <NotificationsFeed basePath={basePath} expanded={expanded} loading={loading} error={apiError || (query.error ? notificationError(query.error) : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} detailLoading={detailLoading} detailError={detailError} busy={busy} filteredNotifications={filtered} onMarkAsRead={handleMarkAsRead} onNavigateAction={handleNavigateAction} />
-          {query.hasNextPage && !repeatedCursor && <PanelButton disabled={query.isFetching || busy} onClick={() => void query.fetchNextPage()}>Tải thêm thông báo</PanelButton>}
-        </section>
-        <aside aria-label="Tiếp nhận và phân công" className="min-w-0">
-          <DutyPanel key={sessionScope} projects={projectCatalog} projectError={projectQuery.isError ? lookupNote(projectQuery.error, 'danh sách dự án') : ''} onRetryProjects={() => { void projectQuery.refetch() }} />
-        </aside>
-      </div>
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Trang chủ', to: `${basePath}/dashboard` },
+          { label: 'Trung tâm thông báo' }
+        ]}
+        title="Trung tâm thông báo"
+        subtitle={
+          query.isSuccess
+            ? `${unreadCount} chưa đọc / ${notifications.length} thông báo đã tải`
+            : undefined
+        }
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <ArcButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={query.isFetching || busy}
+              onClick={() => { setApiError(''); void refresh() }}
+            >
+              Tải lại
+            </ArcButton>
+            <ActionButton
+              label={notificationService.hasPendingBatch() ? 'Đối soát đọc tất cả' : 'Đánh dấu tất cả đã đọc'}
+              pendingLabel="Đang đánh dấu..."
+              successLabel="Đã đọc tất cả"
+              onAction={async () => { await handleMarkAllAsRead() }}
+              disabled={busy || (!notificationService.hasPendingBatch() && (!query.isSuccess || (unreadCount === 0 && !query.hasNextPage)))}
+            />
+          </div>
+        }
+      />
+
+      {selectedItem ? (
+        <PageSubView
+          breadcrumbs={[
+            { label: 'Trung tâm thông báo', onClick: () => setExpanded(null) },
+            { label: selectedItem.code || selectedItem.title }
+          ]}
+          title={selectedItem.title}
+          subtitle={`${selectedItem.projectName ? `${selectedItem.projectName} · ` : ''}${selectedItem.timeAgo}`}
+          backLabel="Quay lại hộp thư thông báo"
+          onBack={() => setExpanded(null)}
+          actions={
+            (!selectedItem.read || notificationService.hasPendingRead(selectedItem.id)) ? (
+              <ActionButton
+                label={notificationService.hasPendingRead(selectedItem.id) ? 'Đối soát trạng thái đọc' : 'Đánh dấu đã đọc'}
+                pendingLabel="Đang lưu..."
+                successLabel="Đã đọc"
+                onAction={async () => { await handleMarkAsRead(selectedItem.id) }}
+                disabled={busy}
+              />
+            ) : undefined
+          }
+        >
+          <div className="rg-holo-card p-6 space-y-4 text-xs">
+            <div className="flex flex-wrap gap-2">
+              <span className={`px-2.5 py-0.5 rounded-full font-semibold border ${
+                selectedItem.priority === 'HIGH'
+                  ? 'bg-orange-500/15 text-orange-400 border-orange-500/30'
+                  : 'bg-white/10 border-white/15'
+              }`}>
+                {selectedItem.priority === 'HIGH' ? 'Ưu tiên cao' : selectedItem.priority === 'NORMAL' ? 'Ưu tiên thường' : 'Chưa xác định ưu tiên'}
+              </span>
+              {selectedItem.code && <span className="font-mono font-semibold px-2.5 py-0.5 rounded-full bg-white/10">{selectedItem.code}</span>}
+            </div>
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{selectedItem.message}</p>
+            <div className="space-y-2 border-t border-white/10 pt-3">
+              {detailLoading === selectedItem.id && <p role="status">Đang tải hồ sơ nguồn…</p>}
+              {detailError && <p role="alert" className="text-rose-400">{detailError}</p>}
+              {selectedItem.sourceNotes?.map(note => <p key={note} className="opacity-80">{note}</p>)}
+              {notificationSourceLabel(selectedItem.scope) && <p className="opacity-85">{notificationSourceLabel(selectedItem.scope)}</p>}
+              {selectedItem.safetyMeasure && (
+                <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5 space-y-1.5">
+                  <p className="font-semibold text-orange-400">Biện pháp an toàn</p>
+                  {selectedItem.safetyMeasure.installedAt && <p>Lắp đặt · {notificationTime(selectedItem.safetyMeasure.installedAt)}</p>}
+                  {selectedItem.safetyMeasure.firstCheckDueAt && <p>Hạn kiểm tra đầu · {notificationTime(selectedItem.safetyMeasure.firstCheckDueAt)}</p>}
+                  {selectedItem.safetyMeasure.checks?.map(check => (
+                    <p key={check.id} className="whitespace-pre-wrap break-words">
+                      Kiểm tra · {notificationTime(check.at)}{check.findings ? ` · ${check.findings}` : ''}
+                    </p>
+                  ))}
+                  {selectedItem.safetyMeasure.warnings?.map(warning => (
+                    <p key={warning.id} className="whitespace-pre-wrap break-words">
+                      Cảnh báo{warning.originalDueAt ? ` · Hạn gốc ${notificationTime(warning.originalDueAt)}` : ''}{warning.reason ? ` · ${warning.reason}` : ''}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {selectedItem.scope?.deadlines?.map((deadline, index) => (
+                <p key={deadline.clockId || index}>
+                  {deadline.completedAt ? 'Hoàn tất' : 'Hạn xử lý'} · {notificationTime(deadline.completedAt || deadline.dueAt)}
+                  {selectedItem.scope?.sourceKind === 'TemporarySafetyMeasure' && selectedItem.scope.projectId && deadline.clockId && (
+                    <> · <Link className="font-semibold text-orange-400 underline" to={notificationClockLink(basePath, selectedItem.scope.projectId, deadline.clockId)}>Xem thời hạn</Link></>
+                  )}
+                </p>
+              ))}
+              {selectedItem.actionUrl && detailLoading !== selectedItem.id ? (
+                <div className="pt-2">
+                  <Link to={selectedItem.actionUrl}>
+                    <ArcButton type="button" size="sm">
+                      {selectedItem.actionLabel || 'Mở hồ sơ nguồn'}
+                    </ArcButton>
+                  </Link>
+                </div>
+              ) : !detailError && !selectedItem.safetyMeasure && !selectedItem.sourceNotes?.length && detailLoading !== selectedItem.id && (
+                <p className="opacity-70">Chưa có liên kết hồ sơ nguồn.</p>
+              )}
+            </div>
+          </div>
+        </PageSubView>
+      ) : (
+        <>
+          <div className="rg-holo-card p-4 flex flex-wrap items-center gap-2.5 text-xs">
+            <input aria-label="Tìm trong thông báo đã tải" className="rg-input !w-64 max-w-full" placeholder="Tìm trong thông báo đã tải" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+            <select aria-label="Lọc theo ưu tiên" className="rg-input !w-auto" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as NotificationPriorityFilter)}>
+              <option value="ALL">Mọi mức ưu tiên</option><option value="HIGH">Cao</option><option value="NORMAL">Thường</option><option value="UNKNOWN">Chưa xác định</option>
+            </select>
+            <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={unreadOnly} onChange={() => setUnreadOnly(!unreadOnly)} className="accent-orange-500" />Chỉ chưa đọc</label>
+            <span className="opacity-70">Tìm theo nội dung, tên dự án và mã hiện có</span>
+            {projectQuery.isError && <span className="text-rose-400" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</span>}
+          </div>
+          <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <section aria-label="Thông báo đã nhận" className="min-w-0 space-y-3">
+              <NotificationsFeed basePath={basePath} expanded={expanded} loading={loading} error={apiError || (query.error ? notificationError(query.error) : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} detailLoading={detailLoading} detailError={detailError} busy={busy} filteredNotifications={filtered} onMarkAsRead={handleMarkAsRead} onNavigateAction={handleNavigateAction} />
+              {query.hasNextPage && !repeatedCursor && (
+                <ArcButton type="button" variant="secondary" size="sm" disabled={query.isFetching || busy} onClick={() => void query.fetchNextPage()}>
+                  Tải thêm thông báo
+                </ArcButton>
+              )}
+            </section>
+            <aside aria-label="Tiếp nhận và phân công" className="min-w-0">
+              <DutyPanel key={sessionScope} projects={projectCatalog} projectError={projectQuery.isError ? lookupNote(projectQuery.error, 'danh sách dự án') : ''} onRetryProjects={() => { void projectQuery.refetch() }} />
+            </aside>
+          </div>
+        </>
+      )}
     </div>
   )
 }

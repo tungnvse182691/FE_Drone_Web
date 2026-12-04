@@ -6,6 +6,8 @@ import { DefectSourcesPanel } from './defect-verify/DefectSourcesPanel'
 import { DefectRecurrenceForm } from './defect-verify/DefectRecurrenceForm'
 import type { RecurrenceInput } from '../../api/services/defectRecurrenceService'
 import { Card } from '../../components/ui/Card'
+import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import {
   surveyService,
   BackendDefectDto,
@@ -739,36 +741,28 @@ export const DefectDetailVerify: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="p-12 bg-white rounded-2xl border border-slate-200 text-center space-y-3">
-        <div className="w-10 h-10 rounded-full border-2 border-[#C9A227] border-t-transparent animate-spin mx-auto" />
-        <p className="text-sm font-bold text-slate-800">
-          Đang tải dữ liệu ứng viên AI &amp; khiếm khuyết từ CSDL...
-        </p>
+      <div className="space-y-4">
+        <SkeletonLayout variant="detail" />
       </div>
     )
   }
 
   if (!defect) {
     return (
-      <div className="p-10 bg-white rounded-2xl border border-slate-200 text-center space-y-4">
-        <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
-          <Icon name="error" size={24} />
+      <div className="space-y-4">
+        <ErrorState
+          title={apiError ? 'Không tải được hồ sơ thẩm định' : 'Không có dữ liệu khiếm khuyết trong CSDL'}
+          message={
+            apiError ||
+            `Không tìm thấy phát hiện AI hoặc Defect có ID "${id || ''}" trong dữ liệu đã đọc. Không hiển thị bản ghi khác thay thế.`
+          }
+          onRetry={() => navigate(returnUrl)}
+        />
+        <div className="flex justify-center">
+          <ArcButton type="button" variant="secondary" onClick={() => navigate(returnUrl)}>
+            Quay lại
+          </ArcButton>
         </div>
-        <div className="space-y-1">
-          <h2 className="text-base font-bold text-slate-900">
-            {apiError ? 'Không tải được hồ sơ thẩm định' : 'Không có dữ liệu khiếm khuyết trong CSDL'}
-          </h2>
-          <p className="text-xs text-slate-600 max-w-md mx-auto">
-            {apiError || `Không tìm thấy phát hiện AI hoặc Defect có ID "${id || ''}" trong dữ liệu đã đọc. Không hiển thị bản ghi khác thay thế.`}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate(returnUrl)}
-          className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
-        >
-          Quay lại
-        </button>
       </div>
     )
   }

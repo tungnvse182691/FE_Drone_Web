@@ -3,6 +3,8 @@ import { fastTrackTime, fastTrackTrialLabel, fastTrackPolicyVersion } from './de
 import { fastTrackTypeName } from './defectPresentation'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import React, { useState } from 'react'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { Icon } from '../../../components/ui/Icon'
 import { policyRuleRange, policyRuleText, policyRuleSupported, policyRuleHasBounds } from '../../../api/services/fastTrackPolicyRules'
 import type { PolicyThresholdConfig, PolicyHistoryItem, RoadCoverageFact, AuditLogItem } from './types'
@@ -236,128 +238,141 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
         )}
       </div>
 
-      {/* MODAL TÍCH HỢP: NHẬT KÝ KIỂM TOÁN & LỊCH SỬ CHÍNH SÁCH */}
-      {isActivityModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 border border-slate-200 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-[#C9A227]">
-                  <Icon name="history_edu" size={18} />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 text-base">Nhật Ký Hoạt Động &amp; Lịch Sử Chính Sách</h3>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsActivityModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 cursor-pointer"
-              >
-                <Icon name="close" size={18} />
-              </button>
-            </div>
+      {/* MÀN HÌNH CHI TIẾT: NHẬT KÝ KIỂM TOÁN & LỊCH SỬ CHÍNH SÁCH */}
+      <PageModalSlot
+        isOpen={isActivityModalOpen}
+        onClose={() => setIsActivityModalOpen(false)}
+        breadcrumbs={[
+          { label: 'Xử lý nhanh' },
+          { label: 'Nhật ký hoạt động & lịch sử chính sách' }
+        ]}
+        title="Nhật ký hoạt động & Lịch sử chính sách"
+        subtitle="Theo dõi xác nhận độ phủ tuyến và các phiên bản quy chuẩn đã ban hành"
+        backLabel="Quay lại xử lý nhanh"
+      >
+        <div className="rg-holo-card p-6 space-y-4">
+          <div className="inline-flex items-center gap-1.5 flex-wrap">
+            <ArcButton
+              type="button"
+              size="sm"
+              variant={activeTab === 'audit' ? 'primary' : 'secondary'}
+              onClick={() => setActiveTab('audit')}
+              className="gap-1.5"
+            >
+              <Icon name="fact_check" size={14} />
+              <span>Nhật ký xác nhận độ phủ ({auditLogs.length})</span>
+            </ArcButton>
+            <ArcButton
+              type="button"
+              size="sm"
+              variant={activeTab === 'history' ? 'primary' : 'secondary'}
+              onClick={() => setActiveTab('history')}
+              className="gap-1.5"
+            >
+              <Icon name="history" size={14} />
+              <span>Lịch sử các phiên bản quy chuẩn ({policyHistory.length})</span>
+            </ArcButton>
+          </div>
 
-            {/* TAB CHUYỂN ĐỔI: NHẬT KÝ KIỂM TOÁN vs LỊCH SỬ PHIÊN BẢN */}
-            <div className="flex border-b border-slate-200 gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab('audit')}
-                className={`pb-2.5 px-3 text-xs font-bold cursor-pointer transition-colors border-b-2 flex items-center gap-1.5 ${
-                  activeTab === 'audit'
-                    ? 'border-[#C9A227] text-[#C9A227]'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                <Icon name="fact_check" size={14} />
-                <span>Nhật ký xác nhận độ phủ ({auditLogs.length})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('history')}
-                className={`pb-2.5 px-3 text-xs font-bold cursor-pointer transition-colors border-b-2 flex items-center gap-1.5 ${
-                  activeTab === 'history'
-                    ? 'border-[#C9A227] text-[#C9A227]'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                <Icon name="history" size={14} />
-                <span>Lịch sử các phiên bản quy chuẩn ({policyHistory.length})</span>
-              </button>
+          {/* NỘI DUNG TAB 1: NHẬT KÝ THAO TÁC (AUDIT TRAIL) */}
+          {activeTab === 'audit' && (
+            <div className="space-y-3">
+              {auditLogs.length > 0 ? (
+                auditLogs.map((log, idx) => (
+                  <div key={idx} className="p-3.5 bg-white/[0.04] rounded-xl border border-white/10 space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-sm">{log.title}</span>
+                      <span className="font-mono text-orange-400/90 text-[11px]">{fastTrackTime(log.time)}</span>
+                    </div>
+                    <p className="opacity-85">
+                      Người thực hiện:{' '}
+                      <strong>
+                        {log.actorDisplay?.trim() ||
+                          (log.actorUnavailableReason === 'ACCOUNT_UNAVAILABLE'
+                            ? 'Không xác định được tài khoản'
+                            : log.actorUnavailableReason === 'DISPLAY_NAME_UNAVAILABLE'
+                            ? 'Tài khoản chưa có tên hiển thị'
+                            : 'Chưa có thông tin người thực hiện')}
+                        {log.actorDisplay?.trim() && log.actorDisplaySemantics === 'CURRENT_ACCOUNT' && (
+                          <small className="ml-1 opacity-70">(tên hiện tại)</small>
+                        )}
+                      </strong>
+                    </p>
+                    <div className="text-[11px] opacity-75 pt-0.5">
+                      {fastTrackTrialLabel(log.provenance) && (
+                        <span className="mr-2 font-semibold">{fastTrackTrialLabel(log.provenance)}</span>
+                      )}{' '}
+                      {log.note}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="py-8 text-center text-xs opacity-70">
+                  Chưa có sự kiện xác nhận độ phủ để hiển thị.
+                </div>
+              )}
             </div>
+          )}
 
-            {/* NỘI DUNG TAB 1: NHẬT KÝ THAO TÁC (AUDIT TRAIL) */}
-            {activeTab === 'audit' && (
-              <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
-                {auditLogs.length > 0 ? (
-                  auditLogs.map((log, idx) => (
-                    <div key={idx} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-slate-900">{log.title}</span>
-                        <span className="font-mono text-slate-400 text-[10px]">{fastTrackTime(log.time)}</span>
+          {/* NỘI DUNG TAB 2: LỊCH SỬ PHIÊN BẢN (POLICY HISTORY) */}
+          {activeTab === 'history' && (
+            <div className="space-y-3">
+              {policyHistory.length > 0 ? (
+                policyHistory.map((h, idx) => {
+                  const issue = h.revision == null ? '' : `Lần ban hành ${h.revision}`
+                  const name = h.version?.trim()
+                  const title = (name || '')
+                    .split(' · ')
+                    .filter((part: string) => part.trim() && part.trim().toLocaleLowerCase('vi') !== issue.toLocaleLowerCase('vi'))
+                  if (issue) title.push(issue)
+                  if (h.status === 'DRAFT') title.push('Dự thảo')
+                  if (h.status === 'REVOKED') title.push('Đã thu hồi')
+                  return (
+                    <div key={idx} className="p-3.5 bg-white/[0.04] rounded-xl border border-white/10 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-sm">{[...new Set(title)].join(' · ') || 'Phiên bản chính sách'}</span>
+                        <span className="text-[11px] opacity-75">{fastTrackTime(h.activatedAt)}</span>
                       </div>
-                      <p className="text-slate-600">
-                        Người thực hiện: <strong className="text-slate-800">{log.actorDisplay?.trim() || (log.actorUnavailableReason === 'ACCOUNT_UNAVAILABLE' ? 'Không xác định được tài khoản' : log.actorUnavailableReason === 'DISPLAY_NAME_UNAVAILABLE' ? 'Tài khoản chưa có tên hiển thị' : 'Chưa có thông tin người thực hiện')}{log.actorDisplay?.trim() && log.actorDisplaySemantics === 'CURRENT_ACCOUNT' && <small className="ml-1 text-slate-500">(tên hiện tại)</small>}</strong>
+                      {h.id && onReadPolicy && (
+                        <ArcButton
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            onReadPolicy(h.id!)
+                            setIsActivityModalOpen(false)
+                          }}
+                        >
+                          {h.status === 'DRAFT' ? 'Đọc / Tiếp tục dự thảo' : 'Chi tiết / Thu hồi'}
+                        </ArcButton>
+                      )}
+                      <p className="opacity-85">
+                        Người thực hiện: <strong>{people.name(projectId, h.activatedBy) || 'Chưa có thông tin người thực hiện'}</strong>
                       </p>
-                      <div className="text-[11px] text-slate-500 pt-0.5">
-                        {fastTrackTrialLabel(log.provenance) && <span className="mr-2 font-semibold">{fastTrackTrialLabel(log.provenance)}</span>}{' '}{log.note}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="py-8 text-center text-xs text-slate-500">
-                    Chưa có sự kiện xác nhận độ phủ để hiển thị.
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* NỘI DUNG TAB 2: LỊCH SỬ PHIÊN BẢN (POLICY HISTORY) */}
-            {activeTab === 'history' && (
-              <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
-                {policyHistory.length > 0 ? (
-                  policyHistory.map((h, idx) => {
-                    const issue = h.revision == null ? '' : `Lần ban hành ${h.revision}`
-                    const name = h.version?.trim()
-                    const title = (name || '').split(' · ').filter((part: string) => part.trim() && part.trim().toLocaleLowerCase('vi') !== issue.toLocaleLowerCase('vi'))
-                    if (issue) title.push(issue)
-                    if (h.status === 'DRAFT') title.push('Dự thảo')
-                    if (h.status === 'REVOKED') title.push('Đã thu hồi')
-                    return (
-                    <div key={idx} className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-slate-900">{[...new Set(title)].join(' · ') || 'Phiên bản chính sách'}</span>
-                        <span className="text-[11px] text-slate-500">{fastTrackTime(h.activatedAt)}</span>
-                      </div>
-                      {h.id && onReadPolicy && <button type="button" onClick={()=>{onReadPolicy(h.id!);setIsActivityModalOpen(false)}} className="px-3 py-1.5 border rounded-lg bg-white text-slate-700">{h.status==='DRAFT'?'Đọc / Tiếp tục dự thảo':'Chi tiết / Thu hồi'}</button>}
-                      <p className="text-slate-600">Người thực hiện: <strong>{people.name(projectId,h.activatedBy) || 'Chưa có thông tin người thực hiện'}</strong></p>
-                      <p className="text-slate-600">{h.route}</p>
-                      <div className="text-slate-600 flex items-center gap-3">
-                        <span>Diện tích: {policyRuleText(h.rules?.find((r: any)=>r.code==='Area'))}</span>
+                      <p className="opacity-80">{h.route}</p>
+                      <div className="opacity-80 flex flex-wrap items-center gap-3">
+                        <span>Diện tích: {policyRuleText(h.rules?.find((r: any) => r.code === 'Area'))}</span>
                         <span>•</span>
-                        <span>Độ sâu: {policyRuleText(h.rules?.find((r: any)=>r.code==='DepressionDepth'))}</span>
+                        <span>Độ sâu: {policyRuleText(h.rules?.find((r: any) => r.code === 'DepressionDepth'))}</span>
                       </div>
                     </div>
-                    )
-                  })
-                ) : (
-                  <div className="py-8 text-center text-xs text-slate-500">
-                    {isSupervisor ? 'Lịch sử chính sách dành cho Quản lý dự án.' : emptyPolicyMessage}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="flex justify-end pt-2 border-t border-slate-100">
-              <button
-                onClick={() => setIsActivityModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
-              >
-                Đóng
-              </button>
+                  )
+                })
+              ) : (
+                <div className="py-8 text-center text-xs opacity-70">
+                  {isSupervisor ? 'Lịch sử chính sách dành cho Quản lý dự án.' : emptyPolicyMessage}
+                </div>
+              )}
             </div>
+          )}
+
+          <div className="flex justify-end pt-3 border-t border-white/10">
+            <ArcButton type="button" variant="secondary" size="sm" onClick={() => setIsActivityModalOpen(false)}>
+              Đóng
+            </ArcButton>
           </div>
         </div>
-      )}
+      </PageModalSlot>
     </>
   )
 }

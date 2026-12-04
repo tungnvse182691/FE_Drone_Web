@@ -281,32 +281,32 @@ export const ResearchValidation: React.FC = () => {
         </div>
       </div>
 
-      {/* 4. BẢNG 1: ĐỐI SOÁT CẶP MẪU THỰC ĐỊA & AI (BỌC THẺ BO 20PX, THEAD #F8F9FA, HÀNG HOVER) */}
-      <div className="relative rounded-[20px] border border-[#E2E5E9] bg-white shadow-2xs overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1E40AF] to-slate-200" />
-        
+      {/* 4. BẢNG 1: ĐỐI SOÁT CẶP MẪU THỰC ĐỊA & AI */}
+      <div className="relative rg-holo-card rounded-[20px] overflow-hidden">
+        <div className="h-[3px] w-full bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
+
         {/* Header bảng & Bộ lọc */}
-        <div className="p-5 border-b border-[#EDEFF2] flex flex-col gap-4">
+        <div className="p-5 border-b border-white/10 flex flex-col gap-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#1E40AF] ring-4 ring-[#1E40AF]/20" />
-                <h2 className="text-base font-bold text-slate-900">
-                  Bảng Đối Soát Cặp Mẫu: Số Đo Thực Địa &amp; Số Đo Mô Hình AI
+                <span className="w-2.5 h-2.5 rounded-full bg-orange-500 ring-4 ring-orange-500/20" />
+                <h2 className="text-base font-bold">
+                  Bảng đối soát cặp mẫu: Thực địa &amp; AI
                 </h2>
               </div>
-              <p className="text-xs text-slate-500 mt-1">
-                Căn cứ quy chuẩn RS01–RS06: Mỗi mẫu có mã định danh duy nhất, ghi rõ dụng cụ đo cơ học và kỹ sư thực hiện
+              <p className="text-xs opacity-70 mt-1">
+                Quy chuẩn RS01–RS06 · Ghi nhận dụng cụ đo cơ học và kỹ sư thực hiện
               </p>
             </div>
-            <div className="text-xs text-slate-500 font-medium">
-              Hiển thị <strong className="text-slate-900">{filteredSamples.length}</strong> / {samples.length} mẫu kiểm định
+            <div className="text-xs font-mono text-orange-400 font-semibold">
+              {filteredSamples.length} / {samples.length} mẫu
             </div>
           </div>
 
           {/* Bộ lọc trạng thái mẫu dạng Pill */}
           <div className="flex items-center gap-2 flex-wrap pt-1">
-            <span className="text-xs font-bold text-slate-600 mr-1">Lọc trạng thái:</span>
+            <span className="text-xs font-bold opacity-75 mr-1">Lọc trạng thái:</span>
             {(['ALL', 'INCLUDED', 'EXCLUDED', 'OUTLIER'] as const).map((st) => (
               <button
                 key={st}
@@ -314,8 +314,8 @@ export const ResearchValidation: React.FC = () => {
                 type="button"
                 className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
                   sampleFilter === st
-                    ? 'bg-slate-900 text-white shadow-2xs ring-2 ring-slate-900/10'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-orange-500 text-white shadow-2xs'
+                    : 'bg-white/10 opacity-80 hover:bg-white/15'
                 }`}
               >
                 {st === 'ALL' && `Tất cả (${samples.length})`}
@@ -328,41 +328,43 @@ export const ResearchValidation: React.FC = () => {
         </div>
 
         {/* Table Content */}
-        <div className="overflow-x-auto w-full">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-[#F8F9FA] text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-[#EDEFF2] select-none">
+        <div className="rg-table-wrap overflow-x-auto w-full">
+          <table className="rg-table w-full text-xs text-left">
+            <thead>
               <tr>
-                <th className="py-3 px-4">MÃ MẪU</th>
-                <th className="py-3 px-4">LOẠI HƯ HỎNG</th>
-                <th className="py-3 px-4">LÝ TRÌNH</th>
-                <th className="py-3 px-4 text-right">THỰC ĐỊA (MM)</th>
-                <th className="py-3 px-4 text-right">TRÍCH XUẤT AI (MM)</th>
-                <th className="py-3 px-4 text-right">SAI SỐ (MM)</th>
-                <th className="py-3 px-4 text-center">TRẠNG THÁI</th>
-                <th className="py-3 px-4">DỤNG CỤ ĐO &amp; KỸ SƯ THỰC HIỆN</th>
+                <th className="w-12 text-center">STT</th>
+                <th>MÃ MẪU</th>
+                <th>LOẠI HƯ HỎNG</th>
+                <th>LÝ TRÌNH</th>
+                <th className="text-right">THỰC ĐỊA (MM)</th>
+                <th className="text-right">TRÍCH XUẤT AI (MM)</th>
+                <th className="text-right">SAI SỐ (MM)</th>
+                <th className="text-center">TRẠNG THÁI</th>
+                <th>DỤNG CỤ ĐO &amp; KỸ SƯ THỰC HIỆN</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EDEFF2]">
-              {filteredSamples.map((s) => (
-                <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="py-3 px-4 font-mono font-bold text-slate-900">
+            <tbody>
+              {filteredSamples.map((s, idx) => (
+                <tr key={s.id} className="transition-colors">
+                  <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
+                  <td className="font-mono font-bold text-orange-400">
                     {s.sample_id}
                   </td>
-                  <td className="py-3 px-4 font-semibold text-slate-800">
+                  <td className="font-semibold">
                     {s.defect_name_vi}
                   </td>
-                  <td className="py-3 px-4 text-slate-600 font-mono">
+                  <td className="opacity-75 font-mono">
                     Km{s.chainage_km.toFixed(3)}
                   </td>
-                  <td className="py-3 px-4 text-right font-bold text-[#047857] font-mono">
+                  <td className="text-right font-bold text-emerald-400 font-mono">
                     {s.ground_truth_value.toFixed(1)}
                   </td>
-                  <td className="py-3 px-4 text-right font-bold text-[#1E40AF] font-mono">
+                  <td className="text-right font-bold text-sky-400 font-mono">
                     {s.derived_value.toFixed(1)}
                   </td>
                   <td
-                    className={`py-3 px-4 text-right font-mono font-bold ${
-                      Math.abs(s.signed_error) > 5 ? 'text-[#B91C1C]' : 'text-slate-700'
+                    className={`text-right font-mono font-bold ${
+                      Math.abs(s.signed_error) > 5 ? 'text-rose-400' : ''
                     }`}
                   >
                     {s.signed_error > 0 ? `+${s.signed_error.toFixed(1)}` : s.signed_error.toFixed(1)} mm

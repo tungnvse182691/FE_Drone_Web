@@ -9,6 +9,7 @@ import { SurveyKpiCards } from './surveys/SurveyKpiCards'
 import { SurveyTable } from './surveys/SurveyTable'
 import { DroneSimulatorModal } from './surveys/DroneSimulatorModal'
 import { useDroneSimulator } from './surveys/useDroneSimulator'
+import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { Icon } from '../../components/ui/Icon'
 import { SurveyRecordDetailModal } from './surveys/SurveyRecordDetailModal'
 import type { SurveyCalendarView } from './surveys/SurveyCalendar'
@@ -144,7 +145,6 @@ export const SurveyRequests: React.FC = () => {
   })() : undefined
   const detailPanel = detailTarget && detailTarget.id === selectedRecord && detailTarget.serverRecordKind === selectedKind && (
     <SurveyRecordDetailModal
-      inline={!!calendarView}
       projectName={detailTarget.project_name}
       target={detailTarget}
       planTasks={planTasks}
@@ -177,13 +177,17 @@ export const SurveyRequests: React.FC = () => {
       {/* 2. KPI Metrics Summary Cards */}
       <SurveyKpiCards missions={scopedMissions} projectScoped={isPM} serverReadOnly loading={isLoading} readError={readError} />
 
-      <div className={`grid min-w-0 gap-3 ${calendarView && detailPanel ? '2xl:grid-cols-[minmax(0,1fr)_22rem]' : ''}`}>
       <div className="min-w-0">
-      {readError ? <div role="alert" className="bg-white border rounded-xl p-6 text-sm">{readError}<button type="button" onClick={()=>{void fetchMissions()}} className="ml-3 underline">Thử lại</button></div> : isLoading ? (
-        <div className="bg-white border border-[#E2E5E9] rounded-xl p-8 flex flex-col items-center justify-center space-y-3 min-h-[300px]">
-          <Icon name="sync" size={28} className="text-[#C9A227] animate-spin" />
-          <p className="text-xs text-slate-500 font-medium">Đang tải danh sách nhiệm vụ bay từ máy chủ...</p>
-        </div>
+      {readError ? (
+        <ErrorState
+          title="Không đọc được danh sách khảo sát"
+          message={readError}
+          onRetry={() => {
+            void fetchMissions()
+          }}
+        />
+      ) : isLoading ? (
+        <SkeletonLayout variant="grid" />
       ) : (
         <SurveyTable
           groupPlans={isPM}
@@ -208,10 +212,8 @@ export const SurveyRequests: React.FC = () => {
           selectedKind={selectedKind}
         />
       )}
-
       </div>
       {detailPanel}
-      </div>
       {/* 4. Drone Simulator Modal */}
       <DroneSimulatorModal
         isOpen={sim.isSimulatorOpen}

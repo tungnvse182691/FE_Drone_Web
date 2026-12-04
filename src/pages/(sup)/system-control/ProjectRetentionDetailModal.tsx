@@ -1,5 +1,7 @@
 import { warrantyStatus } from './warrantyStatus'
 import React, { useEffect, useState } from 'react'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { LegalHoldProject } from '../../../types/domain'
 import { describeRetentionReason } from './retentionReasonLabels'
 import { retentionService } from '../../../api/services/retentionService'
@@ -92,45 +94,24 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
     }
   }
 
-  if (!isOpen || !project) return null
-
-  const isEligible = project.is_warranty_expired && project.years_since_warranty_end >= 5 && !project.is_legal_hold
+  const isEligible = !!project && project.is_warranty_expired && project.years_since_warranty_end >= 5 && !project.is_legal_hold
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="retention-detail-title"
+    <PageModalSlot
+      isOpen={isOpen && !!project}
+      onClose={onClose}
+      breadcrumbs={[
+        { label: 'Lưu trữ & Pháp lý' },
+        { label: project?.project_name || 'Chi tiết lưu trữ' }
+      ]}
+      title="Chi tiết hồ sơ & Tình trạng lưu trữ"
+      subtitle={project?.project_name}
+      backLabel="Quay lại lưu trữ & phong tỏa"
     >
-      <div className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-brand-border bg-white shadow-2xl">
-        {/* Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-brand-border bg-[#FFFBF7] p-4">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[20px] text-brand-gold">
-              folder_managed
-            </span>
-            <div>
-              <h3 id="retention-detail-title" className="font-bold text-slate-900 text-sm">
-                Chi Tiết Hồ Sơ &amp; Tình Trạng Lưu Trữ
-              </h3>
-              <p className="text-[11px] text-slate-500 font-mono">
-                {project.project_name}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition cursor-pointer"
-            title="Đóng"
-          >
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
-
-        <div className="min-h-0 overflow-y-auto">
-        <div className="grid items-start gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      {project && (
+      <div className="rg-holo-card flex flex-col overflow-hidden">
+        <div className="min-h-0">
+        <div className="grid items-start gap-4 p-5 sm:p-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="min-w-0 space-y-4">
           {project.is_legal_hold ? (
             <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 space-y-1.5 text-xs">
@@ -229,30 +210,28 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
         </div>
 
         {/* Footer actions */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-brand-border bg-[#FFFBF7] p-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer"
-          >
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/10 p-4 sm:px-6">
+          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
             Đóng
-          </button>
+          </ArcButton>
 
           {isEligible && onOpenCreateDeletionForProject && (
-            <button
+            <ArcButton
               type="button"
+              size="sm"
               onClick={() => {
                 onOpenCreateDeletionForProject(project.project_id)
                 onClose()
               }}
-              className="px-4 py-2 rounded-lg bg-brand-gold hover:bg-brand-goldDark text-white text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5"
+              className="gap-1.5"
             >
               <span className="material-symbols-outlined text-[15px]">delete_sweep</span>
               <span>Lập đề xuất hủy hồ sơ này</span>
-            </button>
+            </ArcButton>
           )}
         </div>
       </div>
-    </div>
+      )}
+    </PageModalSlot>
   )
 }

@@ -1,4 +1,8 @@
 import React from 'react'
+import { Info, Send } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { ErrorState } from '../../../components/ui/StateBlocks'
 import { CaseItem } from './types'
 
 export interface ReworkModalProps {
@@ -12,13 +16,15 @@ export interface ReworkModalProps {
     compaction_k98: boolean
     other_defect: boolean
   }
-  setReworkChecklist: React.Dispatch<React.SetStateAction<{
-    bond_coat: boolean
-    flatness_3m: boolean
-    temperature_slip: boolean
-    compaction_k98: boolean
-    other_defect: boolean
-  }>>
+  setReworkChecklist: React.Dispatch<
+    React.SetStateAction<{
+      bond_coat: boolean
+      flatness_3m: boolean
+      temperature_slip: boolean
+      compaction_k98: boolean
+      other_defect: boolean
+    }>
+  >
   otherDefectText: string
   setOtherDefectText: (s: string) => void
   reworkNotes: string
@@ -40,147 +46,112 @@ export const ReworkModal: React.FC<ReworkModalProps> = ({
   setReworkNotes,
   onSubmitRework,
   busy = false,
-  error = ''
+  error = '',
 }) => {
-  if (!isOpen) return null
-  const noneSelected = !reworkChecklist.bond_coat && !reworkChecklist.flatness_3m && !reworkChecklist.temperature_slip && !reworkChecklist.compaction_k98 && !reworkChecklist.other_defect
-  const blocked = busy || (reworkChecklist.other_defect && !otherDefectText.trim()) || (noneSelected && !reworkNotes.trim())
+  const noneSelected =
+    !reworkChecklist.bond_coat &&
+    !reworkChecklist.flatness_3m &&
+    !reworkChecklist.temperature_slip &&
+    !reworkChecklist.compaction_k98 &&
+    !reworkChecklist.other_defect
+  const blocked =
+    busy ||
+    (reworkChecklist.other_defect && !otherDefectText.trim()) ||
+    (noneSelected && !reworkNotes.trim())
+
+  const checklistOptions: { key: keyof typeof reworkChecklist; label: string }[] = [
+    { key: 'bond_coat', label: 'Mép nối chưa tưới đủ nhũ tương dính bám CRS-1' },
+    { key: 'flatness_3m', label: 'Độ bằng phẳng thước 3m vượt dung sai (> 3mm)' },
+    { key: 'temperature_slip', label: 'Thiếu phiếu cân hoặc biên bản đo nhiệt độ thảm rải' },
+    { key: 'compaction_k98', label: 'Độ chặt lu lèn móng K98 chưa đạt kiểm định' },
+    { key: 'other_defect', label: 'Lý do kỹ thuật khác...' },
+  ]
 
   return (
-    <div aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog">
-      <div
-        onClick={onClose}
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"
-      ></div>
-
-      <div className="relative bg-white border border-slate-200 rounded-xl w-full max-w-lg shadow-xl overflow-hidden z-10 flex flex-col">
-        <div className="p-4 bg-rose-50 border-b border-rose-200 text-rose-900 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[20px] text-rose-600">warning</span>
-            <h3 className="font-bold text-sm font-sansation">Yêu cầu bổ sung hồ sơ (PM yêu cầu bổ sung)</h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
-
-        <div className="p-4 space-y-3 text-xs">
-          <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 flex justify-between items-center">
-            <span className="text-slate-600">Hạng mục: <strong>{currentItem.title}</strong></span>
-            <span className="text-slate-600">Lý trình: <strong>{currentItem.chainage}</strong></span>
-          </div>
-
+    <PageModalSlot
+      isOpen={isOpen}
+      onClose={busy ? () => {} : onClose}
+      breadcrumbs={[
+        { label: 'Hồ sơ nghiệm thu', onClick: busy ? undefined : onClose },
+        { label: 'Yêu cầu bổ sung hồ sơ' },
+      ]}
+      title="Yêu cầu bổ sung hồ sơ"
+      subtitle={`${currentItem.title} · Lý trình ${currentItem.chainage}`}
+      backLabel="Quay lại hồ sơ"
+    >
+      <div className="max-w-xl rg-holo-card p-6 space-y-4 text-xs">
+        <div className="space-y-2">
+          <label className="rg-label">
+            Nội dung cần đội hiện trường bổ sung (chọn hoặc ghi ở ô bên dưới)
+          </label>
           <div className="space-y-1.5">
-            <label className="font-semibold text-slate-800 block">Nội dung cần đội hiện trường bổ sung (chọn nếu phù hợp, hoặc ghi ở ô bên dưới):</label>
-            <div className="space-y-1.5">
-              <label className="flex items-center gap-2 p-2 bg-slate-50 hover:bg-slate-100 rounded-md border border-slate-200 cursor-pointer">
+            {checklistOptions.map((opt) => (
+              <label
+                key={opt.key}
+                className="flex items-center gap-2.5 p-2.5 bg-[var(--rg-surface-subtle)] hover:border-[#f97316]/45 rounded-xl border border-[var(--rg-border)] cursor-pointer transition-colors"
+              >
                 <input
                   type="checkbox"
-                  checked={reworkChecklist.bond_coat}
-                  onChange={(e) => setReworkChecklist((prev) => ({ ...prev, bond_coat: e.target.checked }))}
-                  className="rounded text-rose-600 accent-rose-600"
+                  checked={reworkChecklist[opt.key]}
+                  onChange={(e) =>
+                    setReworkChecklist((prev) => ({ ...prev, [opt.key]: e.target.checked }))
+                  }
+                  className="accent-[#f97316]"
                 />
-                <span className="text-slate-800">Mép nối chưa tưới đủ nhũ tương dính bám CRS-1</span>
+                <span className="text-[var(--rg-text)]">{opt.label}</span>
               </label>
+            ))}
 
-              <label className="flex items-center gap-2 p-2 bg-slate-50 hover:bg-slate-100 rounded-md border border-slate-200 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={reworkChecklist.flatness_3m}
-                  onChange={(e) => setReworkChecklist((prev) => ({ ...prev, flatness_3m: e.target.checked }))}
-                  className="rounded text-rose-600 accent-rose-600"
-                />
-                <span className="text-slate-800">Độ bằng phẳng thước 3m vượt dung sai (&gt; 3mm)</span>
-              </label>
-
-              <label className="flex items-center gap-2 p-2 bg-slate-50 hover:bg-slate-100 rounded-md border border-slate-200 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={reworkChecklist.temperature_slip}
-                  onChange={(e) => setReworkChecklist((prev) => ({ ...prev, temperature_slip: e.target.checked }))}
-                  className="rounded text-rose-600 accent-rose-600"
-                />
-                <span className="text-slate-800">Thiếu phiếu cân hoặc biên bản đo nhiệt độ thảm rải</span>
-              </label>
-
-              <label className="flex items-center gap-2 p-2 bg-slate-50 hover:bg-slate-100 rounded-md border border-slate-200 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={reworkChecklist.compaction_k98}
-                  onChange={(e) => setReworkChecklist((prev) => ({ ...prev, compaction_k98: e.target.checked }))}
-                  className="rounded text-rose-600 accent-rose-600"
-                />
-                <span className="text-slate-800">Độ chặt lu lèn móng K98 chưa đạt kiểm định</span>
-              </label>
-
-              <label className="flex items-center gap-2 p-2 bg-slate-50 hover:bg-slate-100 rounded-md border border-slate-200 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={reworkChecklist.other_defect}
-                  onChange={(e) => setReworkChecklist((prev) => ({ ...prev, other_defect: e.target.checked }))}
-                  className="rounded text-rose-600 accent-rose-600"
-                />
-                <span className="text-slate-800">Lý do kỹ thuật khác...</span>
-              </label>
-
-              {reworkChecklist.other_defect && (
-                <input
-                  type="text"
-                  placeholder="Nhập nội dung sai sót phát sinh..."
-                  value={otherDefectText}
-                  onChange={(e) => setOtherDefectText(e.target.value)}
-                  className="w-full p-2 bg-white rounded-md border border-slate-300 text-xs focus:outline-none focus:border-rose-500"
-                />
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="font-semibold text-slate-800 block">Ghi chú yêu cầu bổ sung của PM:</label>
-            <textarea
-              rows={3}
-              placeholder="Nhập nội dung PM yêu cầu đội hiện trường bổ sung…"
-              value={reworkNotes}
-              onChange={(e) => setReworkNotes(e.target.value)}
-              className="w-full p-2 bg-white rounded-md border border-slate-300 text-slate-800 text-xs focus:outline-none focus:border-rose-500 resize-none"
-            />
-          </div>
-
-          {error && (
-            <div role="alert" className="p-2.5 text-[11px] text-rose-800 bg-rose-50 border border-rose-200 rounded-md break-words">{error}</div>
-          )}
-
-          <div className="p-2.5 bg-amber-50 rounded-md border border-amber-200 text-amber-900 text-[11px] flex items-start gap-1.5 leading-relaxed">
-            <span className="material-symbols-outlined text-[15px] text-amber-700 shrink-0 mt-0.5">info</span>
-            <span>
-              PM gửi yêu cầu bổ sung cho bản nộp hiện hành; đội hiện trường nhận trạng thái Cần bổ sung và nộp bản bổ sung. Đây không phải lệnh sửa chữa lại (hiệu chỉnh).
-            </span>
+            {reworkChecklist.other_defect && (
+              <input
+                type="text"
+                placeholder="Nhập nội dung sai sót phát sinh..."
+                value={otherDefectText}
+                onChange={(e) => setOtherDefectText(e.target.value)}
+                className="rg-field w-full"
+              />
+            )}
           </div>
         </div>
 
-        <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
-          <button
-            onClick={onClose}
-            type="button"
-            className="px-3.5 h-8 bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition rounded-md font-medium text-xs cursor-pointer"
-          >
+        <div className="space-y-1.5">
+          <label className="rg-label">Ghi chú yêu cầu bổ sung của PM</label>
+          <textarea
+            rows={3}
+            placeholder="Nhập nội dung PM yêu cầu đội hiện trường bổ sung…"
+            value={reworkNotes}
+            onChange={(e) => setReworkNotes(e.target.value)}
+            className="rg-field w-full resize-none"
+          />
+        </div>
+
+        {error && <ErrorState title="Không gửi được yêu cầu" message={error} />}
+
+        <div className="p-3 bg-amber-500/12 rounded-xl border border-amber-500/35 text-amber-400 text-[11px] flex items-start gap-2 leading-relaxed">
+          <Info className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>
+            PM gửi yêu cầu bổ sung cho bản nộp hiện hành; đội hiện trường nhận trạng thái Cần bổ sung và nộp bản bổ sung.
+          </span>
+        </div>
+
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--rg-border)]">
+          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose} disabled={busy}>
             Hủy bỏ
-          </button>
-          <button
-            onClick={onSubmitRework}
-            disabled={blocked}
+          </ArcButton>
+          <ArcButton
             type="button"
-            className={`px-4 h-8 transition rounded-md font-medium text-xs shadow-xs flex items-center gap-1.5 ${blocked ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none' : 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer'}`}
+            variant="danger"
+            size="sm"
+            loading={busy}
+            disabled={blocked}
+            onClick={onSubmitRework}
           >
-            <span className="material-symbols-outlined text-[15px]">send</span>
-            <span>{busy ? 'Đang gửi…' : 'Gửi yêu cầu bổ sung'}</span>
-          </button>
+            <Send className="w-3.5 h-3.5" />
+            <span>Gửi yêu cầu bổ sung</span>
+          </ArcButton>
         </div>
       </div>
-    </div>
+    </PageModalSlot>
   )
 }
 export default ReworkModal

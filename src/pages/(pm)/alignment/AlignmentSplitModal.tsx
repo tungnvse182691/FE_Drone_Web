@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react'
-import { X, SplitSquareVertical } from 'lucide-react'
+import { SplitSquareVertical } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { SegmentItem } from './types'
 
 export interface AlignmentSplitModalProps {
@@ -15,7 +17,7 @@ export const AlignmentSplitModal: React.FC<AlignmentSplitModalProps> = ({
   customSplitKm,
   onClose,
   onChangeCustomSplitKm,
-  onSubmit
+  onSubmit,
 }) => {
   const [splitText, setSplitText] = useState<string>(customSplitKm.toString())
 
@@ -36,75 +38,60 @@ export const AlignmentSplitModal: React.FC<AlignmentSplitModalProps> = ({
   const currentSplitNum = parseFloat(splitText) || customSplitKm
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 flex flex-col gap-4 animate-in zoom-in-95">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2">
-            <SplitSquareVertical className="w-5 h-5 text-brand-gold" />
-            <h3 className="font-bold text-slate-900 text-base">
-              Tách phân đoạn: {segment.code}
-            </h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <PageModalSlot
+      isOpen={Boolean(segment)}
+      onClose={onClose}
+      breadcrumbs={[
+        { label: 'Hình học tuyến', onClick: onClose },
+        { label: `Tách phân đoạn ${segment.code}` },
+      ]}
+      title={`Tách phân đoạn: ${segment.code}`}
+      subtitle={`Từ Km ${segment.startKm.toFixed(3)} đến Km ${segment.endKm.toFixed(3)} (dài ${segment.lengthKm.toFixed(3)} km)`}
+      backLabel="Quay lại"
+    >
+      <form onSubmit={onSubmit} className="max-w-lg rg-holo-card p-6 space-y-4 text-xs">
+        <div>
+          <label className="rg-label">Nhập mốc lý trình cần tách (Km) *</label>
+          <input
+            type="number"
+            step="0.001"
+            min={segment.startKm + 0.001}
+            max={segment.endKm - 0.001}
+            value={splitText}
+            onChange={(e) => handleInputChange(e.target.value)}
+            className="rg-field w-full font-mono text-sm font-bold"
+            required
+          />
         </div>
 
-        <p className="text-xs text-slate-600">
-          Phân đoạn hiện tại từ <strong className="text-slate-900 font-mono">Km {segment.startKm.toFixed(3)}</strong> đến <strong className="text-slate-900 font-mono">Km {segment.endKm.toFixed(3)}</strong> (dài {segment.lengthKm.toFixed(3)} km).
-        </p>
-
-        <form onSubmit={onSubmit} className="flex flex-col gap-3">
-          <div>
-            <label className="text-[11px] font-semibold text-slate-700 block mb-1">
-              Nhập mốc lý trình cần tách (Km) *
-            </label>
-            <input
-              type="number"
-              step="0.001"
-              min={segment.startKm + 0.001}
-              max={segment.endKm - 0.001}
-              value={splitText}
-              onChange={(e) => handleInputChange(e.target.value)}
-              className="w-full h-9 px-3 rounded-lg border border-slate-300 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-gold"
-              required
-            />
+        <div className="p-3.5 rounded-xl bg-[#f97316]/10 border border-[#f97316]/35 space-y-1.5">
+          <div className="font-bold text-[#f97316] text-[11px] uppercase tracking-wider">
+            Kết quả sau khi tách
           </div>
-
-          <div className="bg-amber-50/60 p-3 rounded-xl border border-amber-200 flex flex-col gap-1.5 text-xs text-slate-700">
-            <div className="font-bold text-[#8F7212] text-[11px] uppercase tracking-wider">
-              Kết quả sau khi tách:
-            </div>
-            <div className="flex justify-between">
-              <span>• {segment.code}A:</span>
-              <span className="font-mono font-semibold">Km {segment.startKm.toFixed(3)} - Km {currentSplitNum.toFixed(3)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>• {segment.code}B:</span>
-              <span className="font-mono font-semibold">Km {currentSplitNum.toFixed(3)} - Km {segment.endKm.toFixed(3)}</span>
-            </div>
+          <div className="flex justify-between text-[var(--rg-text)]">
+            <span>{segment.code}A:</span>
+            <span className="font-mono font-semibold">
+              Km {segment.startKm.toFixed(3)} – Km {currentSplitNum.toFixed(3)}
+            </span>
           </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-            >
-              Hủy bỏ
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-brand-gold hover:bg-[#B38E1F] transition-colors shadow-xs cursor-pointer"
-            >
-              Xác nhận tách đoạn
-            </button>
+          <div className="flex justify-between text-[var(--rg-text)]">
+            <span>{segment.code}B:</span>
+            <span className="font-mono font-semibold">
+              Km {currentSplitNum.toFixed(3)} – Km {segment.endKm.toFixed(3)}
+            </span>
           </div>
-        </form>
-      </div>
-    </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--rg-border)]">
+          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
+            Hủy bỏ
+          </ArcButton>
+          <ArcButton type="submit" variant="primary" size="sm">
+            <SplitSquareVertical className="w-3.5 h-3.5" />
+            <span>Xác nhận tách phân đoạn</span>
+          </ArcButton>
+        </div>
+      </form>
+    </PageModalSlot>
   )
 }

@@ -1,6 +1,7 @@
 import { drawerName } from "./drawerPresentation"
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
 import { getMapLibreStyle } from '../../../utils/maplibre'
 import { routingMapService, routingError, type RoutingMapSnapshot, type RoutingMapFeature, type RoutingRouteInfo } from '../../../api/services/routingMapService'
 import { alignmentService, utm48NToWgs84 } from '../../../api/services/alignmentService'

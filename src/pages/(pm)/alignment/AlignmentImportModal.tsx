@@ -1,5 +1,6 @@
 import React from 'react'
-import { X, FileUp } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { AssignedProjectOption } from './types'
 import { ImportPanel } from './ImportPanel'
 
@@ -30,40 +31,44 @@ export const AlignmentImportModal: React.FC<AlignmentImportModalProps> = ({
   manualCoordsText,
   onSetManualCoordsText,
   onProcessManualCoordinates,
-  activeProject
+  activeProject,
 }) => {
-  if (!isOpen) return null
-
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 flex flex-col gap-4 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2">
-            <FileUp className="w-5 h-5 text-brand-gold" />
-            <h3 className="font-bold text-slate-900 text-base">Thiết Lập Tim Tuyến</h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
+    <PageModalSlot
+      isOpen={isOpen}
+      onClose={onClose}
+      breadcrumbs={[
+        { label: 'Hình học tuyến', onClick: onClose },
+        { label: 'Thiết lập tim tuyến' },
+      ]}
+      title="Thiết lập tim tuyến & tọa độ"
+      subtitle={`Dự án: ${activeProject?.name || 'Đang chọn'}`}
+      backLabel="Quay lại bản đồ"
+      actions={
+        <ArcButton variant="secondary" size="sm" onClick={onClose}>
+          Đóng
+        </ArcButton>
+      }
+    >
+      <div className="max-w-2xl rg-holo-card p-6 space-y-4">
         <fieldset disabled={importDisabled} className="border-0 p-0 m-0 min-w-0">
-        <ImportPanel
-          importTab={importTab}
-          onSetImportTab={onSetImportTab}
-          onLoadPreset={onLoadPreset}
-          onProcessGeoJsonFile={onProcessGeoJsonFile}
-          manualCoordsText={manualCoordsText}
-          onSetManualCoordsText={onSetManualCoordsText}
-          onProcessManualCoordinates={onProcessManualCoordinates}
-          activeProject={activeProject}
-        />
+          <ImportPanel
+            importTab={importTab}
+            onSetImportTab={onSetImportTab}
+            onLoadPreset={onLoadPreset}
+            onProcessGeoJsonFile={onProcessGeoJsonFile}
+            manualCoordsText={manualCoordsText}
+            onSetManualCoordsText={onSetManualCoordsText}
+            onProcessManualCoordinates={onProcessManualCoordinates}
+            activeProject={activeProject}
+          />
         </fieldset>
-        {importStatus && <p role="status" className="text-xs text-slate-600">{importStatus}</p>}
+        {importStatus && (
+          <p role="status" className="text-xs font-medium text-[#f97316]">
+            {importStatus}
+          </p>
+        )}
       </div>
-    </div>
+    </PageModalSlot>
   )
 }

@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { Icon } from '../../../components/ui/Icon'
 import { LegalHoldProject } from '../../../types/domain'
 import { useToastStore } from '../../../store/toastStore'
@@ -83,60 +85,34 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#151C27]/60 backdrop-blur-xs flex items-center justify-center p-4 font-body animate-in fade-in duration-150">
-      <div
-        className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* HEADER */}
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-          <div className="flex items-center gap-2.5">
-            <div
-              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                isEnabling
-                  ? 'bg-rose-50 text-rose-600 border border-rose-200'
-                  : 'bg-emerald-50 text-emerald-600 border border-emerald-200'
-              }`}
-            >
-              <Icon name={isEnabling ? 'gavel' : 'lock_open'} size={18} />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 font-headline">
-                {isEnabling
-                  ? 'Thiết lập Phong tỏa Pháp lý'
-                  : 'Gỡ bỏ Phong tỏa Pháp lý'}
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                Quy trình QT14, BR-45
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-md hover:bg-slate-100 cursor-pointer disabled:opacity-50"
-          >
-            <Icon name="close" size={18} />
-          </button>
-        </div>
-
+    <PageModalSlot
+      isOpen={isOpen && !!project}
+      onClose={onClose}
+      breadcrumbs={[
+        { label: 'Lưu trữ & Pháp lý' },
+        { label: isEnabling ? 'Thiết lập phong tỏa pháp lý' : 'Gỡ bỏ phong tỏa pháp lý' }
+      ]}
+      title={isEnabling ? 'Thiết lập phong tỏa pháp lý' : 'Gỡ bỏ phong tỏa pháp lý'}
+      subtitle="Quy trình QT14, BR-45"
+      backLabel="Quay lại lưu trữ & phong tỏa"
+    >
+      <div className="rg-holo-card max-w-xl w-full overflow-hidden flex flex-col">
         {/* THÔNG TIN DỰ ÁN */}
-        <div className="px-5 pt-4">
-          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs flex items-center justify-between gap-3">
+        <div className="px-6 pt-5">
+          <div className="p-3.5 bg-white/[0.04] rounded-xl border border-white/10 text-xs flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <span className="font-bold text-slate-900 block truncate">
+              <span className="font-bold text-sm block truncate">
                 {project.project_name}
               </span>
-              <span className="text-[11px] text-slate-500 font-mono">
+              <span className="text-[11px] opacity-70 font-mono">
                 Hạn bảo hành: {project.warranty_end_date}
               </span>
             </div>
             <span
-              className={`shrink-0 px-2 py-0.5 rounded font-mono text-[10px] font-bold ${
+              className={`shrink-0 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold border ${
                 project.is_legal_hold
-                  ? 'bg-rose-100 text-rose-800'
-                  : 'bg-slate-200 text-slate-700'
+                  ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                  : 'bg-white/10 border-white/15'
               }`}
             >
               {project.is_legal_hold ? 'ĐANG PHONG TỎA' : project.hold_status_known ? 'ĐÃ GỠ PHONG TỎA' : 'CHƯA XÁC ĐỊNH'}
@@ -145,7 +121,7 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
         </div>
 
         {/* FORM / BODY */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {isEnabling ? (
             <>
               {/* CẢNH BÁO PHÁP LÝ */}
@@ -252,31 +228,26 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
           )}
 
           {/* FOOTER ACTION */}
-          <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
-            <button
+          <div className="pt-3 flex items-center justify-end gap-2 border-t border-white/10">
+            <ArcButton
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-lg transition cursor-pointer disabled:opacity-50"
             >
               Hủy bỏ
-            </button>
+            </ArcButton>
 
-            <button
+            <ArcButton
               type="submit"
+              size="sm"
+              variant={isEnabling ? 'danger' : 'primary'}
+              loading={isSubmitting}
               disabled={isSubmitting}
-              className={`px-4 py-2 text-xs font-semibold text-white rounded-lg transition flex items-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-50 ${
-                isEnabling
-                  ? 'bg-rose-600 hover:bg-rose-700'
-                  : 'bg-emerald-600 hover:bg-emerald-700'
-              }`}
+              className="gap-1.5"
             >
-              {isSubmitting ? (
-                <>
-                  <Icon name="sync" size={15} className="animate-spin text-white" />
-                  <span>Đang xử lý...</span>
-                </>
-              ) : isEnabling ? (
+              {isEnabling ? (
                 <>
                   <Icon name="gavel" size={15} />
                   <span>Kích hoạt Phong tỏa</span>
@@ -287,10 +258,10 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
                   <span>Xác nhận Gỡ phong tỏa</span>
                 </>
               )}
-            </button>
+            </ArcButton>
           </div>
         </form>
       </div>
-    </div>
+    </PageModalSlot>
   )
 }

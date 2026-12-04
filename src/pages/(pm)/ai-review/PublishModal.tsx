@@ -3,6 +3,7 @@ import { caseReportService, type CaseReportDetail } from '../../../api/services/
 import { apiClient } from '../../../api/client'
 import { useAuthStore } from '../../../store/authStore'
 import { triageService } from '../../../api/services/triageService'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
 
@@ -79,26 +80,18 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   const fieldError = (k: string) => showErrors && problems[k] ? <p role="alert" data-testid={`publish-err-${k}`} className="text-rose-700 font-semibold">{problems[k]}</p> : null
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl border border-brand-border space-y-4 animate-in fade-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-200">
-              <Icon name="send" size={20} />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-brand-dark">Công Bố Tiến Độ Xử Lý Cho Người Dân</h3>
-              <p className="text-xs text-slate-500">Đồng bộ thông báo công khai xuống ứng dụng di động người dân</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
-          >
-            <Icon name="close" size={20} />
-          </button>
-        </div>
+    <PageModalSlot
+      isOpen={isOpen && Boolean(targetTriageCase)}
+      onClose={busy ? () => {} : onClose}
+      breadcrumbs={[
+        { label: 'Hộp thư tiếp nhận', onClick: busy ? undefined : onClose },
+        { label: 'Công bố tiến độ' },
+      ]}
+      title="Công bố tiến độ xử lý cho người dân"
+      subtitle="Đồng bộ thông báo công khai xuống ứng dụng người dân."
+      backLabel="Quay lại"
+    >
+      <div className="max-w-2xl rg-holo-card p-6 space-y-4">
 
         <div className="space-y-3.5 text-xs">
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
@@ -155,11 +148,11 @@ export const PublishModal: React.FC<PublishModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--rg-border)]">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            className="px-4 py-2 text-xs font-semibold text-[var(--rg-text-secondary)] hover:bg-[var(--rg-surface-subtle)] rounded-xl transition-colors cursor-pointer"
           >
             Đóng
           </button>
@@ -167,13 +160,13 @@ export const PublishModal: React.FC<PublishModalProps> = ({
             type="button"
             onClick={confirm}
             disabled={busy || loading || !!error}
-            className="px-4 py-2 text-xs font-bold bg-brand-gold hover:bg-[#B38E1F] text-white rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-4 py-2 text-xs font-bold bg-[#f97316] hover:bg-[#ea580c] text-white rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
           >
             <Icon name="send" size={16} />
-            <span>Công Bố Cho Người Dân</span>
+            <span>Công bố cho người dân</span>
           </button>
         </div>
       </div>
-    </div>
+    </PageModalSlot>
   )
 }

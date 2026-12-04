@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useState } from 'react'
 import { PanelButton, PanelShell } from '../../components/ui/PanelKit'
 import { useAuthStore } from '../../store/authStore'
+import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { ProposalHeader } from './repair-proposals/ProposalHeader'
 import { ProposalStats } from './repair-proposals/ProposalStats'
 import { ProposalTable } from './repair-proposals/ProposalTable'
@@ -140,14 +141,16 @@ export const RepairProposals: React.FC = () => {
         projectCode={currentProject?.code}
       />
 
-      {/* 2. STATS SUMMARY CARDS */}
-      {apiError&&<p role="alert" className="text-sm text-rose-700 bg-rose-50 p-3 rounded-xl">{apiError}</p>}
-      {loading&&<p role="status" className="text-xs text-slate-500">Đang đọc gói và trạng thái hạng mục từ máy chủ…</p>}
-      <ProposalStats
-        stats={stats}
-        activeFilterTab={activeFilterTab}
-        onTabChange={handleTabChange}
-      />
+      {apiError && <ErrorState title="Không tải được gói đề xuất" message={apiError} />}
+      {loading && packages.length === 0 ? (
+        <SkeletonLayout variant="table" />
+      ) : (
+        <>
+          <ProposalStats
+            stats={stats}
+            activeFilterTab={activeFilterTab}
+            onTabChange={handleTabChange}
+          />
 
       {/* 3. PACKAGES TABLE & ACTION HUB */}
       <ProposalTable
@@ -189,6 +192,8 @@ export const RepairProposals: React.FC = () => {
           showToast('Đã đặt lại tất cả bộ lọc.')
         }}
       />
+        </>
+      )}
 
       {(isPM || isSupervisor) && <RepairTransferSection key={`${authEpoch}:${advRoute}`}
         projects={projects} initialProjectId={advRoute === 'ALL' ? undefined : advRoute} />}

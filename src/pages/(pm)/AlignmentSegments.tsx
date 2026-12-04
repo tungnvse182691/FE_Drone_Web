@@ -6,6 +6,8 @@ import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { alignmentService } from '../../api/services'
 import { Icon } from '../../components/ui/Icon'
+import { PageModalSlot } from '../../components/ui/PageSubView'
+import { Button as ArcButton } from '@/components/arc/button/button'
 
 import { AlignmentHeader, alignmentControl, alignmentPrimary } from './alignment/AlignmentHeader'
 import { RouteSystemsRead } from './alignment/RouteSystemsRead'
@@ -196,59 +198,104 @@ export const AlignmentSegments: React.FC = () => {
         </div>
       )}
 
-      {draftWorkflow.reasonModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form role="dialog" aria-modal="true" aria-labelledby="draft-reason-title" onSubmit={event => { event.preventDefault(); void (draftWorkflow.pending ? draftWorkflow.retryCommand() : draftWorkflow.save(true)) }} className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 flex flex-col gap-4">
-            <h3 id="draft-reason-title" className="font-bold text-slate-900 text-base">Lý do cập nhật</h3>
-            <label className="text-sm text-slate-700 flex flex-col gap-2">
-              Lý do cập nhật
-              <textarea autoFocus rows={3} disabled={draftWorkflow.busy || !!draftWorkflow.pending} value={draftWorkflow.form.reason} onChange={event => draftWorkflow.setForm(old => ({ ...old, reason: event.target.value }))} className="w-full border border-slate-200 rounded-lg p-3 outline-none focus:border-brand-gold" />
-            </label>
-            {draftWorkflow.reasonError && <p role="alert" className="text-xs text-rose-700">{draftWorkflow.reasonError}</p>}
-            {draftWorkflow.message && <p role="status" className="text-xs text-slate-600">{draftWorkflow.message}</p>}
-            <div className="flex justify-end gap-2">
-              <button type="button" disabled={draftWorkflow.busy} onClick={draftWorkflow.cancelReason} className="px-4 py-2 rounded-lg border border-slate-200 text-sm">Hủy</button>
-              <button type="submit" disabled={draftWorkflow.busy || draftWorkflow.conflict || !!draftWorkflow.pending?.rejected} className="px-4 py-2 rounded-lg bg-brand-gold text-white text-sm font-semibold disabled:opacity-50">{draftWorkflow.busy ? 'Đang lưu…' : draftWorkflow.pending ? draftWorkflow.pending.receipt ? 'Đọc lại kết quả' : 'Gửi lại đúng yêu cầu' : 'Lưu'}</button>
-            </div>
-          </form>
-        </div>
-      )}
-      {isSupervisor && draftWorkflow.confirmModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form role="dialog" aria-modal="true" aria-labelledby="confirm-geometry-title" onSubmit={event => { event.preventDefault(); void draftWorkflow.confirm() }} className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 flex flex-col gap-4">
-            <h3 id="confirm-geometry-title" className="font-bold text-slate-900 text-base">Xác nhận tim tuyến</h3>
-            <label className="text-sm text-slate-700 flex flex-col gap-2">
-              Ngày giờ hiệu lực <span className="text-xs text-slate-500">Múi giờ Asia/Ho_Chi_Minh (+07:00)</span>
-              <input autoFocus type="datetime-local" disabled={draftWorkflow.busy || !!draftWorkflow.pending} value={draftWorkflow.effectiveFrom} onChange={event => { draftWorkflow.setEffectiveFrom(event.target.value); draftWorkflow.setConfirmInputError('') }} className="w-full border border-slate-200 rounded-lg p-2.5 outline-none focus:border-brand-gold" />
-            </label>
-            <label className="text-sm text-slate-700 flex flex-col gap-2">
-              Lý do xác nhận
-              <textarea rows={3} disabled={draftWorkflow.busy || !!draftWorkflow.pending} value={draftWorkflow.reason} onChange={event => { draftWorkflow.setReason(event.target.value); draftWorkflow.setConfirmInputError('') }} className="w-full border border-slate-200 rounded-lg p-3 outline-none focus:border-brand-gold" />
-            </label>
-            {draftWorkflow.confirmInputError && <p role="alert" className="text-xs text-rose-700">{draftWorkflow.confirmInputError}</p>}
-            <div className="flex justify-end gap-2">
-              <button type="button" disabled={draftWorkflow.busy} onClick={draftWorkflow.cancelConfirm} className="px-4 py-2 rounded-lg border border-slate-200 text-sm">Hủy</button>
-              <button type="submit" disabled={draftWorkflow.busy || !!draftWorkflow.pending || !!draftWorkflow.conflict} className="px-4 py-2 rounded-lg bg-brand-gold text-white text-sm font-semibold disabled:opacity-50">{draftWorkflow.busy ? 'Đang xác nhận…' : 'Xác nhận'}</button>
-            </div>
-          </form>
-        </div>
-      )}
-      {segmentWorkflow.reasonOpen && !isSupervisor && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form role="dialog" aria-modal="true" aria-labelledby="publish-segments-title" onSubmit={event => { event.preventDefault(); void segmentWorkflow.publish() }} className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 flex flex-col gap-4">
-            <h3 id="publish-segments-title" className="font-bold text-slate-900 text-base">Công bố bộ phân đoạn</h3>
-            <label className="text-sm text-slate-700 flex flex-col gap-2">Lý do publish
-              <textarea autoFocus rows={3} disabled={segmentWorkflow.busy} value={segmentWorkflow.reason} onChange={event => segmentWorkflow.setReason(event.target.value)} className="w-full border border-slate-200 rounded-lg p-3 outline-none focus:border-brand-gold" />
-            </label>
-            {segmentWorkflow.message && <p role="status" className="text-xs text-slate-600">{segmentWorkflow.message}</p>}
-            <div className="flex justify-end gap-2">
-              <button type="button" disabled={segmentWorkflow.busy} onClick={segmentWorkflow.closeReason} className="px-4 py-2 rounded-lg border border-slate-200 text-sm">Hủy</button>
-              <button type="submit" disabled={segmentWorkflow.busy || !!segmentWorkflow.held} className="px-4 py-2 rounded-lg bg-brand-gold text-white text-sm font-semibold disabled:opacity-50">Công bố</button>
-            </div>
-          </form>
-        </div>
-      )}
-      {submissionWorkflow.rejectOpen && <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4"><form role="dialog" aria-modal="true" aria-label="Từ chối hồ sơ tuyến" onSubmit={event => { event.preventDefault(); void submissionWorkflow.reject() }} className="bg-white rounded-2xl p-6 max-w-md w-full flex flex-col gap-4"><h2 className="font-bold">Từ chối hồ sơ tuyến</h2><label className="text-xs">Lý do từ chối (bắt buộc, tối đa 2.000 ký tự)<textarea required maxLength={2000} value={submissionWorkflow.rejectReason} disabled={submissionWorkflow.busy || !!submissionWorkflow.held} onChange={event => submissionWorkflow.setRejectReason(event.target.value)} className="rg-field mt-1 w-full" /></label>{(submissionWorkflow.rejectError || submissionWorkflow.error) && <p role="alert" className="text-xs text-rose-700">{submissionWorkflow.rejectError || submissionWorkflow.error}</p>}<div className="flex justify-end gap-2"><button type="button" disabled={submissionWorkflow.busy} onClick={submissionWorkflow.closeReject} className="rg-btn text-xs">Đóng</button><button type="submit" disabled={submissionWorkflow.busy || !!submissionWorkflow.held || !submissionWorkflow.canReject} className="rg-btn text-xs">Từ chối</button></div></form></div>}
+      <PageModalSlot
+        isOpen={draftWorkflow.reasonModalOpen}
+        onClose={draftWorkflow.cancelReason}
+        breadcrumbs={[
+          { label: 'Tim tuyến & Phân đoạn' },
+          { label: 'Lý do cập nhật' }
+        ]}
+        title="Lý do cập nhật"
+        backLabel="Quay lại tim tuyến"
+      >
+        <form onSubmit={event => { event.preventDefault(); void (draftWorkflow.pending ? draftWorkflow.retryCommand() : draftWorkflow.save(true)) }} className="rg-holo-card max-w-lg w-full p-6 flex flex-col gap-4">
+          <label className="text-xs font-semibold flex flex-col gap-2">
+            Lý do cập nhật
+            <textarea autoFocus rows={3} disabled={draftWorkflow.busy || !!draftWorkflow.pending} value={draftWorkflow.form.reason} onChange={event => draftWorkflow.setForm(old => ({ ...old, reason: event.target.value }))} className="rg-input w-full rounded-lg p-3" />
+          </label>
+          {draftWorkflow.reasonError && <p role="alert" className="text-xs text-rose-400">{draftWorkflow.reasonError}</p>}
+          {draftWorkflow.message && <p role="status" className="text-xs opacity-75">{draftWorkflow.message}</p>}
+          <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
+            <ArcButton type="button" variant="secondary" size="sm" disabled={draftWorkflow.busy} onClick={draftWorkflow.cancelReason}>Hủy</ArcButton>
+            <ArcButton type="submit" size="sm" loading={draftWorkflow.busy} disabled={draftWorkflow.busy || draftWorkflow.conflict || !!draftWorkflow.pending?.rejected}>
+              {draftWorkflow.busy ? 'Đang lưu…' : draftWorkflow.pending ? draftWorkflow.pending.receipt ? 'Đọc lại kết quả' : 'Gửi lại đúng yêu cầu' : 'Lưu'}
+            </ArcButton>
+          </div>
+        </form>
+      </PageModalSlot>
+
+      <PageModalSlot
+        isOpen={isSupervisor && draftWorkflow.confirmModalOpen}
+        onClose={draftWorkflow.cancelConfirm}
+        breadcrumbs={[
+          { label: 'Tim tuyến & Phân đoạn' },
+          { label: 'Xác nhận tim tuyến' }
+        ]}
+        title="Xác nhận tim tuyến"
+        backLabel="Quay lại tim tuyến"
+      >
+        <form onSubmit={event => { event.preventDefault(); void draftWorkflow.confirm() }} className="rg-holo-card max-w-lg w-full p-6 flex flex-col gap-4">
+          <label className="text-xs font-semibold flex flex-col gap-2">
+            Ngày giờ hiệu lực <span className="opacity-70 font-normal">Múi giờ Asia/Ho_Chi_Minh (+07:00)</span>
+            <input autoFocus type="datetime-local" disabled={draftWorkflow.busy || !!draftWorkflow.pending} value={draftWorkflow.effectiveFrom} onChange={event => { draftWorkflow.setEffectiveFrom(event.target.value); draftWorkflow.setConfirmInputError('') }} className="rg-input w-full rounded-lg p-2.5" />
+          </label>
+          <label className="text-xs font-semibold flex flex-col gap-2">
+            Lý do xác nhận
+            <textarea rows={3} disabled={draftWorkflow.busy || !!draftWorkflow.pending} value={draftWorkflow.reason} onChange={event => { draftWorkflow.setReason(event.target.value); draftWorkflow.setConfirmInputError('') }} className="rg-input w-full rounded-lg p-3" />
+          </label>
+          {draftWorkflow.confirmInputError && <p role="alert" className="text-xs text-rose-400">{draftWorkflow.confirmInputError}</p>}
+          <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
+            <ArcButton type="button" variant="secondary" size="sm" disabled={draftWorkflow.busy} onClick={draftWorkflow.cancelConfirm}>Hủy</ArcButton>
+            <ArcButton type="submit" size="sm" loading={draftWorkflow.busy} disabled={draftWorkflow.busy || !!draftWorkflow.pending || !!draftWorkflow.conflict}>
+              {draftWorkflow.busy ? 'Đang xác nhận…' : 'Xác nhận'}
+            </ArcButton>
+          </div>
+        </form>
+      </PageModalSlot>
+
+      <PageModalSlot
+        isOpen={segmentWorkflow.reasonOpen && !isSupervisor}
+        onClose={segmentWorkflow.closeReason}
+        breadcrumbs={[
+          { label: 'Tim tuyến & Phân đoạn' },
+          { label: 'Công bố bộ phân đoạn' }
+        ]}
+        title="Công bố bộ phân đoạn"
+        backLabel="Quay lại tim tuyến"
+      >
+        <form onSubmit={event => { event.preventDefault(); void segmentWorkflow.publish() }} className="rg-holo-card max-w-lg w-full p-6 flex flex-col gap-4">
+          <label className="text-xs font-semibold flex flex-col gap-2">Lý do publish
+            <textarea autoFocus rows={3} disabled={segmentWorkflow.busy} value={segmentWorkflow.reason} onChange={event => segmentWorkflow.setReason(event.target.value)} className="rg-input w-full rounded-lg p-3" />
+          </label>
+          {segmentWorkflow.message && <p role="status" className="text-xs opacity-75">{segmentWorkflow.message}</p>}
+          <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
+            <ArcButton type="button" variant="secondary" size="sm" disabled={segmentWorkflow.busy} onClick={segmentWorkflow.closeReason}>Hủy</ArcButton>
+            <ArcButton type="submit" size="sm" loading={segmentWorkflow.busy} disabled={segmentWorkflow.busy || !!segmentWorkflow.held}>Công bố</ArcButton>
+          </div>
+        </form>
+      </PageModalSlot>
+
+      <PageModalSlot
+        isOpen={submissionWorkflow.rejectOpen}
+        onClose={submissionWorkflow.closeReject}
+        breadcrumbs={[
+          { label: 'Tim tuyến & Phân đoạn' },
+          { label: 'Từ chối hồ sơ tuyến' }
+        ]}
+        title="Từ chối hồ sơ tuyến"
+        backLabel="Quay lại tim tuyến"
+      >
+        <form onSubmit={event => { event.preventDefault(); void submissionWorkflow.reject() }} className="rg-holo-card max-w-lg w-full p-6 flex flex-col gap-4">
+          <label className="text-xs font-semibold">Lý do từ chối (bắt buộc, tối đa 2.000 ký tự)
+            <textarea required maxLength={2000} value={submissionWorkflow.rejectReason} disabled={submissionWorkflow.busy || !!submissionWorkflow.held} onChange={event => submissionWorkflow.setRejectReason(event.target.value)} className="rg-input mt-1.5 w-full" />
+          </label>
+          {(submissionWorkflow.rejectError || submissionWorkflow.error) && <p role="alert" className="text-xs text-rose-400">{submissionWorkflow.rejectError || submissionWorkflow.error}</p>}
+          <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
+            <ArcButton type="button" variant="secondary" size="sm" disabled={submissionWorkflow.busy} onClick={submissionWorkflow.closeReject}>Đóng</ArcButton>
+            <ArcButton type="submit" variant="danger" size="sm" loading={submissionWorkflow.busy} disabled={submissionWorkflow.busy || !!submissionWorkflow.held || !submissionWorkflow.canReject}>Từ chối</ArcButton>
+          </div>
+        </form>
+      </PageModalSlot>
       {/* MODALS */}
       <fieldset disabled={contentLocked && alignmentStatus !== 'CONFIRMED'} className="border-0 p-0 m-0 min-w-0">
       <AlignmentModals

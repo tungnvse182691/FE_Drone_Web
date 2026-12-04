@@ -10,6 +10,8 @@ import {
   ArrowRight
 } from 'lucide-react'
 import { PasswordRules, PasswordStrength } from './types'
+import { Button } from '@/components/arc/button/button'
+import { ConfirmMorph } from '@/components/arc/confirm-morph/confirm-morph'
 
 export interface AcceptFormProps {
   fullName?: string
@@ -208,36 +210,27 @@ export const AcceptForm: React.FC<AcceptFormProps> = ({
 
         {/* Action Buttons Row */}
         <div className="pt-4 flex flex-col sm:flex-row items-center gap-3">
-          <button
+          <Button
             type="submit"
-            disabled={!isFormValid || isSubmitting}
-            className={`w-full sm:flex-1 py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer shadow-md ${
-              isFormValid && !isSubmitting
-                ? 'bg-[#C9A227] hover:bg-[#B38E1F] text-white'
-                : 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
-            }`}
+            variant="primary"
+            size="lg"
+            loading={isSubmitting}
+            disabled={!isFormValid}
+            className="w-full sm:flex-1"
           >
-            {isSubmitting ? (
-              <>
-                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                <span>Đang kích hoạt tài khoản...</span>
-              </>
-            ) : (
-              <>
-                <span>Kích hoạt tài khoản &amp; Đăng nhập</span>
-                <ArrowRight className="w-4 h-4" />
-              </>
-            )}
-          </button>
+            <span>{isSubmitting ? 'Đang kích hoạt tài khoản...' : 'Kích hoạt tài khoản & Đăng nhập'}</span>
+            {!isSubmitting && <ArrowRight className="w-4 h-4" />}
+          </Button>
 
-          <button
-            type="button"
-            onClick={onReject}
+          <ConfirmMorph
+            label="Từ chối lời mời"
+            prompt="Từ chối lời mời này?"
+            confirmLabel="Từ chối"
+            cancelLabel="Hủy"
+            doneLabel="Đã từ chối"
             disabled={isSubmitting}
-            className="w-full sm:w-auto py-3 px-5 text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition cursor-pointer"
-          >
-            Từ chối lời mời
-          </button>
+            onConfirm={onReject}
+          />
         </div>
       </form>
     </>

@@ -1,4 +1,6 @@
 import React from 'react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { EmptyState } from '../../../components/ui/StateBlocks'
 import { Icon } from '../../../components/ui/Icon'
 import { type SurveyMissionItem as SurveyMission, type HubProject } from '../../../api/services'
 import { SurveyCard } from './SurveyCard'
@@ -205,22 +207,32 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
         </div>
       </div>
 
-      {calendarView && <div className="bg-white border border-brand-border rounded-2xl p-4 shadow-2xs">
-        <div className="flex items-center gap-2 mb-3">
-          {(['DAY', 'WEEK', 'MONTH'] as const).map(view => <button key={view} type="button" onClick={() => setCalendarView(view)} className={`rg-btn ${calendarView === view ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : ''}`}>{view === 'DAY' ? 'Ngày' : view === 'WEEK' ? 'Tuần' : 'Tháng'}</button>)}
+      {calendarView && (
+        <div className="rg-holo-card rounded-2xl p-4 space-y-3">
+          <div className="inline-flex items-center gap-1.5 flex-wrap">
+            {(['DAY', 'WEEK', 'MONTH'] as const).map(view => (
+              <ArcButton
+                key={view}
+                type="button"
+                size="sm"
+                variant={calendarView === view ? 'primary' : 'secondary'}
+                onClick={() => setCalendarView(view)}
+              >
+                {view === 'DAY' ? 'Ngày' : view === 'WEEK' ? 'Tuần' : 'Tháng'}
+              </ArcButton>
+            ))}
+          </div>
+          <SurveyCalendar missions={filteredMissions} view={calendarView} onOpen={onOpenSimulator} onList={() => setCalendarView(null)} selectedId={selectedRecord} selectedKind={selectedKind} />
         </div>
-        <SurveyCalendar missions={filteredMissions} view={calendarView} onOpen={onOpenSimulator} onList={() => setCalendarView(null)} selectedId={selectedRecord} selectedKind={selectedKind} />
-      </div>}
+      )}
 
-      {!calendarView && <>{/* CARD GRID: Chuyển toàn bộ bảng dày đặc sang lưới thẻ viền màu trầm */}
+      {!calendarView && <>{/* CARD GRID */}
       {filteredMissions.length === 0 ? (
-        <div className="bg-white border border-[#E2E5E9] rounded-[20px] p-12 text-center flex flex-col items-center justify-center space-y-2">
-          <Icon name="flight_takeoff" size={36} className="text-slate-300" />
-          <h4 className="text-sm font-bold text-slate-700">Không tìm thấy đợt bay nào</h4>
-          <p className="text-xs text-slate-400">
-            Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm để xem kết quả khác
-          </p>
-        </div>
+        <EmptyState
+          title="Không tìm thấy đợt bay nào"
+          description="Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm để xem kết quả khác."
+          icon="flight_takeoff"
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {visibleCards.map((survey) => (
@@ -240,18 +252,19 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
         </div>
       )}</>}
 
-      {/* Footer Info Note */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-slate-500 pt-2 px-1 gap-2">
-        {!serverReadOnly && <div className="flex items-center gap-1.5">
-          <Icon name="info" size={15} className="text-slate-400" />
-          <span>
-            {serverReadOnly ? 'Trạng thái và chi tiết đọc từ server; không ghép task với plan chỉ vì cùng project. Không mở simulator hoặc AI trong luồng này.' : 'Mỗi đợt bay sau khi nạp ảnh sẽ tự động chạy pipeline Road-YOLOv9. Sau khi thẩm định xong 100% hộp bao và độ phủ ≥ 95%, PM có thể ký số khóa Baseline đoạn đường.'}
-          </span>
-        </div>}
-        <span className="font-mono text-slate-500 shrink-0 font-medium">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-[var(--rg-text-muted)] pt-2 px-1 gap-2">
+        {!serverReadOnly && (
+          <div className="flex items-center gap-1.5">
+            <Icon name="info" size={15} className="text-[var(--rg-text-muted)]" />
+            <span>
+              Mỗi đợt bay sau khi nạp ảnh sẽ tự động chạy pipeline Road-YOLOv9.
+            </span>
+          </div>
+        )}
+        <span className="font-mono text-[#f97316] shrink-0 font-semibold">
           {groupPlans
-            ? `Hiển thị ${visibleCards.length} mục sau gom nhóm · ${filteredMissions.length} / ${missions.length} hồ sơ kế hoạch và nhiệm vụ`
-            : `Hiển thị ${filteredMissions.length} / ${missions.length} ${serverReadOnly ? 'hồ sơ khảo sát' : 'nhiệm vụ'}`}
+            ? `${visibleCards.length} mục sau gom nhóm · ${filteredMissions.length}/${missions.length} hồ sơ`
+            : `${filteredMissions.length}/${missions.length} ${serverReadOnly ? 'hồ sơ khảo sát' : 'nhiệm vụ'}`}
         </span>
       </div>
     </div>

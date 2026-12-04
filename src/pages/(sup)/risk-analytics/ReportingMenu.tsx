@@ -5,6 +5,7 @@ import { reportingMenuService } from '../../../api/services/reportingMenuService
 import { exportPeriod } from '../../../api/services/projectExportService'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { Empty, Feedback, Loading, PanelButton, PanelShell, Pill } from '../../../components/ui/PanelKit'
+import { ButtonGroup } from '@/components/arc/button-group/button-group'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { StatisticsMenuPanel } from './StatisticsMenuPanel'
@@ -13,13 +14,13 @@ import { ReportingGeometryMap } from './ReportingGeometryMap'
 import { availabilityLabel, availabilityTone, dateLabel, explainReasons, label, matchedDefectsLabel, numberLabel, sourceTypeLabel, unitLabel } from './reportMenuLabels'
 
 const card = '!p-4 !rounded-xl'
-const listClass = 'divide-y divide-slate-100 rounded-xl border border-slate-200 bg-[#F8F9FA]'
+const listClass = 'divide-y divide-white/10 rounded-xl border border-white/10 bg-white/[0.03]'
 const auditOnly = new Set(['validationMetrics'])
 const overviewCodes = ['reportsReceived', 'projectDistinctDefects', 'matchedDistinctDefects']
 const caseCodes = ['casesByStatus', 'defectsByStatus', 'repairItemsByStatus', 'repairAcceptanceRate']
 const surveyCodes = ['surveyTasksByStatus', 'legacyUnclassified', 'baselineCoverageByBand', 'verifiedSourceBytes']
 const reportTabs = { sources: 'Nguồn & lịch sử', export: 'Xuất hồ sơ' } as const
-const headerClass = 'flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-border bg-white p-4'
+const headerClass = 'rg-holo-card flex flex-wrap items-center justify-between gap-3 rounded-xl p-4'
 
 function Availability({ value }: { value: Pick<Metric, 'availability' | 'reasonCodes'> }) {
   if (value.availability === 'AVAILABLE' && !value.reasonCodes.length) return null
@@ -90,11 +91,34 @@ function ReportPages<T>({ title, children, queryKey, load }: {
       {query.data.items.length ? <ul className={listClass}>{query.data.items.map(children)}</ul> : <Empty>Chưa có bản ghi trong phạm vi đã chọn.</Empty>}
     </>}
     {repeated && <Feedback error="Máy chủ trả lặp trang dữ liệu." />}
-    {(current || next) && <div className="flex flex-wrap items-center gap-2">
-      <PanelButton disabled={!current || query.isFetching} onClick={() => setCursors(rows => rows.slice(0, -1))}>Trang trước</PanelButton>
-      <span className="text-xs text-slate-600">Trang {cursors.length + 1}</span>
-      <PanelButton disabled={!next || repeated || query.isFetching} onClick={() => { if (next) setCursors(rows => [...rows, next]) }}>Trang sau</PanelButton>
-    </div>}
+    {(current || next) && (
+      <div className="flex flex-wrap items-center gap-2 pt-2">
+        <ButtonGroup
+          label="Phân trang danh sách"
+          variant="outline"
+          size="sm"
+          items={[
+            {
+              id: 'prev',
+              label: 'Trang trước',
+              disabled: !current || query.isFetching,
+              onSelect: () => setCursors(rows => rows.slice(0, -1)),
+            },
+            {
+              id: 'current',
+              label: `Trang ${cursors.length + 1}`,
+              disabled: true,
+            },
+            {
+              id: 'next',
+              label: 'Trang sau',
+              disabled: !next || repeated || query.isFetching,
+              onSelect: () => { if (next) setCursors(rows => [...rows, next]) },
+            },
+          ]}
+        />
+      </div>
+    )}
   </PanelShell>
 }
 

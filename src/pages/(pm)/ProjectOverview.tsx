@@ -4,7 +4,8 @@ import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
 import { geometrySubmissionService, type GeometrySubmission } from '../../api/services/geometrySubmissionService'
-import { Icon } from '../../components/ui/Icon'
+import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { CheckCircle2, X } from 'lucide-react'
 import { HubProject } from './projects/types'
 import { Segment, ProjectMember } from './project-overview/types'
 import { PrimaryProjectManagerReadDto } from '../../api/services/personnelService'
@@ -151,30 +152,54 @@ export const ProjectOverview: React.FC = () => {
     return () => { requestId.current++; window.removeEventListener('roadguard_state_change', loadProjectData) }
   }, [loadProjectData])
 
-  if (projectError && !project) return <div role="alert" className="p-6 border rounded-xl text-sm text-rose-700">{projectError}<button type="button" className="ml-3 underline" onClick={() => { void loadProjectData() }}>Thử lại</button></div>
-  if (isLoading || !project || project.id !== projectId) {
+  if (projectError && !project) {
     return (
-      <div className="p-16 text-center bg-white rounded-[20px] border-[1.5px] border-[#E2E5E9] text-slate-500 text-xs flex flex-col items-center justify-center gap-2 shadow-2xs">
-        <Icon name="sync" size={24} className="animate-spin text-[#C9A227]" />
-        <span>Đang nạp dữ liệu hồ sơ dự án [{projectId}] từ máy chủ...</span>
-      </div>
+      <ErrorState
+        title="Không thể tải hồ sơ dự án"
+        message={projectError}
+        onRetry={() => {
+          void loadProjectData()
+        }}
+      />
     )
+  }
+  if (isLoading || !project || project.id !== projectId) {
+    return <SkeletonLayout variant="detail" />
   }
 
   return (
-    <div className="space-y-4 font-body">
-      {projectError && <div role="alert" className="text-sm text-rose-700">{projectError}<button type="button" onClick={() => { void loadProjectData() }}>Thử lại</button></div>}
-      {project.stats_error && <div role="alert" className="text-sm text-rose-700">
-        Một phần thông tin nhân sự hoặc thống kê chưa tải được. Các số liệu đã tải vẫn được giữ.
-        <button type="button" className="ml-3 underline" onClick={() => { void loadProjectData() }}>Thử lại</button>
-      </div>}
-      {/* Toast Notification */}
+    <div className="space-y-4">
+      {projectError && (
+        <ErrorState
+          message={projectError}
+          onRetry={() => {
+            void loadProjectData()
+          }}
+        />
+      )}
+      {project.stats_error && (
+        <ErrorState
+          title="Thiếu một phần dữ liệu thống kê"
+          message="Một phần thông tin nhân sự hoặc thống kê chưa tải được. Các số liệu đã tải vẫn được giữ."
+          onRetry={() => {
+            void loadProjectData()
+          }}
+        />
+      )}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-slate-700 animate-in fade-in duration-200 text-xs">
-          <Icon name="check_circle" size={18} className="text-emerald-400 shrink-0" />
+        <div
+          role="status"
+          className="fixed bottom-6 right-6 z-40 rg-holo-card border-[#f97316]/50 px-4 py-3 flex items-center gap-3 text-xs text-[var(--rg-text)]"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
           <span className="font-medium">{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-white cursor-pointer ml-1">
-            <Icon name="close" size={16} />
+          <button
+            type="button"
+            onClick={() => setToastMessage(null)}
+            aria-label="Đóng thông báo"
+            className="text-[var(--rg-text-muted)] hover:text-[var(--rg-text)] cursor-pointer ml-1"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
       )}

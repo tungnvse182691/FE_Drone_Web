@@ -1,5 +1,7 @@
 import React from 'react'
 import { PasswordRules } from './types'
+import { Button } from '@/components/arc/button/button'
+import { ArrowRight, CheckCircle2, Circle, Eye, EyeOff, KeyRound, Lock, ShieldCheck, AlertCircle } from 'lucide-react'
 
 export interface ForcePasswordFormProps {
   tempPassword: string
@@ -44,207 +46,143 @@ export const ForcePasswordForm: React.FC<ForcePasswordFormProps> = ({
   isConfirmMismatched,
   isForceSuccess,
   isSubmitting = false,
-  onSubmit
+  onSubmit,
 }) => {
   return (
     <section className="space-y-5">
       <div>
-        <h3 className="text-2xl font-bold tracking-tight text-[#1A1D20]">
-          Thiết lập mật khẩu mới
-        </h3>
-        <p className="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed">
-          Bảo vệ tài khoản quản trị trước khi truy cập cơ sở dữ liệu đường bộ
+        <h2 className="text-2xl font-bold tracking-tight text-[var(--rg-text)]">Thiết lập mật khẩu mới</h2>
+        <p className="text-xs sm:text-sm text-[var(--rg-text-secondary)] mt-1 leading-relaxed">
+          Bảo vệ tài khoản trước khi truy cập dữ liệu đường bộ
         </p>
       </div>
 
-      {/* Thông báo bắt buộc đổi mật khẩu */}
-      <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-900 text-xs leading-relaxed flex items-start gap-2.5">
-        <span className="material-symbols-outlined text-[18px] text-[#8C6D1F] shrink-0 mt-0.5">
-          shield
-        </span>
+      <div className="p-3.5 rounded-xl bg-[var(--rg-brand-soft)] border border-[var(--rg-border-strong)] text-[var(--rg-text)] text-xs leading-relaxed flex items-start gap-2.5">
+        <ShieldCheck className="w-4 h-4 text-[#f97316] shrink-0 mt-0.5" />
         <div>
-          <span className="font-semibold text-amber-950">Yêu cầu bảo mật:</span> Đây là lần đầu bạn đăng nhập bằng mật khẩu tạm. Vui lòng thiết lập mật khẩu mới trước khi tiếp tục.
+          <span className="font-semibold">Yêu cầu bảo mật:</span> Đây là lần đầu bạn đăng nhập bằng mật khẩu tạm. Vui lòng thiết lập mật khẩu mới trước khi tiếp tục.
         </div>
       </div>
 
-      {/* Form */}
       <form onSubmit={onSubmit} className="space-y-4">
-        {/* Mật khẩu tạm thời */}
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-slate-700">
-            Mật khẩu hiện tại (Mật khẩu tạm)
-          </label>
+          <label className="block text-xs font-semibold text-[var(--rg-text-secondary)]">Mật khẩu hiện tại (Mật khẩu tạm)</label>
           <div className="relative">
-            <span className="material-symbols-outlined absolute left-[14px] top-1/2 -translate-y-1/2 text-[20px] text-[#C9A227] pointer-events-none">
-              key
-            </span>
+            <KeyRound className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#f97316] pointer-events-none" />
             <input
               type={showTempPassword ? 'text' : 'password'}
               value={tempPassword}
               onChange={(e) => setTempPassword(e.target.value)}
               placeholder="Nhập mật khẩu tạm đã được cấp"
               required
-              className="aurora-input-light pr-10 font-mono"
+              className="aurora-input-field pr-10 font-mono"
             />
             <button
               type="button"
               onClick={() => setShowTempPassword(!showTempPassword)}
-              className="absolute right-[14px] top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--rg-text-muted)] hover:text-[var(--rg-text)] cursor-pointer"
               aria-label={showTempPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
-              <span className="material-symbols-outlined text-[20px]">
-                {showTempPassword ? 'visibility_off' : 'visibility'}
-              </span>
+              {showTempPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
         </div>
 
-        {/* Mật khẩu mới */}
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-slate-700">
-            Mật khẩu mới
-          </label>
+          <label className="block text-xs font-semibold text-[var(--rg-text-secondary)]">Mật khẩu mới</label>
           <div className="relative">
-            <span className="material-symbols-outlined absolute left-[14px] top-1/2 -translate-y-1/2 text-[20px] text-[#C9A227] pointer-events-none">
-              lock
-            </span>
+            <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#f97316] pointer-events-none" />
             <input
               type={showNewPassword ? 'text' : 'password'}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Tối thiểu 8 ký tự, có chữ hoa, số & ký tự đặc biệt"
+              placeholder="Tối thiểu 8 ký tự, chữ hoa, số & ký tự đặc biệt"
               required
-              className="aurora-input-light pr-10 font-mono"
+              className="aurora-input-field pr-10 font-mono"
             />
             <button
               type="button"
               onClick={() => setShowNewPassword(!showNewPassword)}
-              className="absolute right-[14px] top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--rg-text-muted)] hover:text-[var(--rg-text)] cursor-pointer"
               aria-label={showNewPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
-              <span className="material-symbols-outlined text-[20px]">
-                {showNewPassword ? 'visibility_off' : 'visibility'}
-              </span>
+              {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
         </div>
 
-        {/* Xác nhận mật khẩu mới */}
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-slate-700">
-            Xác nhận mật khẩu mới
-          </label>
+          <label className="block text-xs font-semibold text-[var(--rg-text-secondary)]">Xác nhận mật khẩu mới</label>
           <div className="relative">
-            <span className="material-symbols-outlined absolute left-[14px] top-1/2 -translate-y-1/2 text-[20px] text-[#C9A227] pointer-events-none">
-              lock_reset
-            </span>
+            <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#f97316] pointer-events-none" />
             <input
               type={showConfirmPassword ? 'text' : 'password'}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Nhập lại mật khẩu mới vừa đặt"
               required
-              className="aurora-input-light pr-10 font-mono"
+              className="aurora-input-field pr-10 font-mono"
             />
             <button
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="absolute right-[14px] top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--rg-text-muted)] hover:text-[var(--rg-text)] cursor-pointer"
               aria-label={showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
-              <span className="material-symbols-outlined text-[20px]">
-                {showConfirmPassword ? 'visibility_off' : 'visibility'}
-              </span>
+              {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
           {isConfirmMismatched && (
-            <p className="text-xs font-medium text-[#E5484D] flex items-center gap-1 mt-1">
-              <span className="material-symbols-outlined text-[14px]">error</span>
+            <p className="text-xs font-medium text-rose-400 flex items-center gap-1 mt-1">
+              <AlertCircle className="w-3.5 h-3.5" />
               <span>Mật khẩu xác nhận không trùng khớp</span>
             </p>
           )}
         </div>
 
-        {/* Bảng quy tắc an toàn mật khẩu */}
-        <div className="bg-[#F8F9FA] border border-[#E2E5E9] rounded-xl p-3.5 space-y-2.5">
+        <div className="bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] rounded-xl p-3.5 space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-700">
-              Tiêu chuẩn độ an toàn
-            </span>
-            <span
-              className={`text-[11px] font-mono font-medium ${
-                allRulesPassed ? 'text-emerald-700 font-semibold' : 'text-slate-500'
-              }`}
-            >
+            <span className="text-xs font-semibold text-[var(--rg-text-secondary)]">Tiêu chuẩn độ an toàn</span>
+            <span className={`text-[11px] font-mono font-semibold ${allRulesPassed ? 'text-emerald-400' : 'text-[var(--rg-text-muted)]'}`}>
               {rulesPassedCount}/4 điều kiện
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div
-              className={`flex items-center gap-1.5 ${
-                rules.length ? 'text-emerald-700 font-medium' : 'text-slate-400'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">
-                {rules.length ? 'check_circle' : 'radio_button_unchecked'}
-              </span>
-              <span>Ít nhất 8 ký tự</span>
-            </div>
-
-            <div
-              className={`flex items-center gap-1.5 ${
-                rules.case ? 'text-emerald-700 font-medium' : 'text-slate-400'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">
-                {rules.case ? 'check_circle' : 'radio_button_unchecked'}
-              </span>
-              <span>Chữ hoa &amp; chữ thường</span>
-            </div>
-
-            <div
-              className={`flex items-center gap-1.5 ${
-                rules.number ? 'text-emerald-700 font-medium' : 'text-slate-400'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">
-                {rules.number ? 'check_circle' : 'radio_button_unchecked'}
-              </span>
-              <span>Ít nhất 1 chữ số</span>
-            </div>
-
-            <div
-              className={`flex items-center gap-1.5 ${
-                rules.special ? 'text-emerald-700 font-medium' : 'text-slate-400'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">
-                {rules.special ? 'check_circle' : 'radio_button_unchecked'}
-              </span>
-              <span>Ký tự đặc biệt (!@#$)</span>
-            </div>
+            {[
+              { ok: rules.length, label: 'Ít nhất 8 ký tự' },
+              { ok: rules.case, label: 'Chữ hoa & chữ thường' },
+              { ok: rules.number, label: 'Ít nhất 1 chữ số' },
+              { ok: rules.special, label: 'Ký tự đặc biệt (!@#$)' },
+            ].map((item) => (
+              <div key={item.label} className={`flex items-center gap-1.5 ${item.ok ? 'text-emerald-400 font-semibold' : 'text-[var(--rg-text-muted)]'}`}>
+                {item.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <Circle className="w-3.5 h-3.5 shrink-0" />}
+                <span>{item.label}</span>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Nút gửi */}
         <div className="pt-2">
-          <button
+          <Button
             type="submit"
-            disabled={!allRulesPassed || !isConfirmMatched || isSubmitting || isForceSuccess}
-            className="aurora-btn-gold flex items-center justify-center gap-2 cursor-pointer"
+            variant="primary"
+            size="lg"
+            loading={isSubmitting}
+            disabled={!allRulesPassed || !isConfirmMatched || isForceSuccess}
+            className="w-full"
           >
             {isForceSuccess ? (
               <>
-                <span className="material-symbols-outlined text-[20px] text-[#0B0E14]">check_circle</span>
+                <CheckCircle2 className="w-4 h-4" />
                 <span>Đã đổi thành công! Đang chuyển hướng...</span>
               </>
             ) : (
               <>
                 <span>Cập nhật &amp; Vào hệ thống</span>
-                <span className="material-symbols-outlined text-[20px] text-[#0B0E14]">arrow_forward</span>
+                <ArrowRight className="w-4 h-4" />
               </>
             )}
-          </button>
+          </Button>
         </div>
       </form>
     </section>

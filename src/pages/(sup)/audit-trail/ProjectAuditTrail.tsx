@@ -3,7 +3,12 @@ import { isAxiosError } from 'axios'
 import { useQuery } from '@tanstack/react-query'
 import { projectReportingService, type TimelineItem } from '../../../api/services/projectReportingService'
 import { reportingMenuService } from '../../../api/services/reportingMenuService'
-import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../../components/ui/PanelKit'
+import { Empty, Feedback, KV, PanelButton, PanelShell, Pill } from '../../../components/ui/PanelKit'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import { PageSubView } from '../../../components/ui/PageSubView'
+import { SkeletonLayout } from '../../../components/ui/StateBlocks'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 
@@ -139,12 +144,12 @@ function ProjectHistory({ projectId, projectName, session }: { projectId: string
   const eventTypes = [...new Set(data?.items.map(row => row.action))]
     .filter(action => Object.prototype.hasOwnProperty.call(actions, action))
   const rows = data?.items.filter(row => !eventType || row.action === eventType) ?? []
-  const selected = rows.find(row => eventKey(row) === selectedId) ?? rows[0]
+  const selected = rows.find(row => eventKey(row) === selectedId) ?? null
 
   return <>
     <div className="flex flex-wrap items-end gap-3">
-      <label className="grid min-w-0 gap-1">Khoảng thời gian
-        <select aria-label="Khoảng thời gian" className="rg-field" value={period} onChange={event => {
+      <label className="grid min-w-0 gap-1 text-xs font-medium">Khoảng thời gian
+        <select aria-label="Khoảng thời gian" className="rg-input" value={period} onChange={event => {
           setPeriod(event.target.value as Period); setSelectedId(''); setEventType('')
         }}>
           <option value="24h">24 giờ qua</option>
@@ -153,17 +158,18 @@ function ProjectHistory({ projectId, projectName, session }: { projectId: string
           <option value="all">Toàn bộ thời gian</option>
         </select>
       </label>
-      <label className="grid min-w-0 gap-1">Loại sự kiện
-        <select className="rg-field" value={eventType} onChange={event => { setEventType(event.target.value); setSelectedId('') }}>
+      <label className="grid min-w-0 gap-1 text-xs font-medium">Loại sự kiện
+        <select className="rg-input" value={eventType} onChange={event => { setEventType(event.target.value); setSelectedId('') }}>
           <option value="">Tất cả sự kiện</option>
           {eventType && !eventTypes.includes(eventType) && <option value={eventType}>{actions[eventType]}</option>}
           {eventTypes.map(action => <option key={action} value={action}>{actions[action]}</option>)}
         </select>
-        <span className="text-xs text-slate-500">Lọc trong sự kiện đã tải</span>
       </label>
-      <PanelButton disabled={query.isFetching} onClick={() => { void query.refetch() }}>Tải lại lịch sử</PanelButton>
+      <ArcButton type="button" variant="secondary" size="sm" disabled={query.isFetching} onClick={() => { void query.refetch() }}>
+        Tải lại lịch sử
+      </ArcButton>
     </div>
-    {query.isFetching && <Loading>Đang tải lịch sử dự án…</Loading>}
+    {query.isFetching && <SkeletonLayout variant="table" />}
     {query.error && <Feedback error={readError(query.error, 'lịch sử dự án')} />}
     {data && data.availability.availability !== 'AVAILABLE' && <div role="status" className="rg-alert rg-alert-warn">
       <div className="min-w-0">
@@ -176,42 +182,63 @@ function ProjectHistory({ projectId, projectName, session }: { projectId: string
       {eventType && data.items.length ? 'Không có kết quả khớp trong các sự kiện đã tải.'
         : 'Máy chủ chưa trả sự kiện nào trong nguồn lịch sử và khoảng thời gian đã chọn.'}
     </Empty>}
-    {selected && <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-      <div className="min-w-0 overflow-x-auto xl:col-span-2">
-        <table className="w-full text-xs">
-          <thead className="border-b border-brand-border text-left text-slate-500">
-            <tr><th scope="col" className="py-2 pr-3">Thời điểm (UTC+7)</th><th scope="col" className="pr-3">Người thực hiện</th><th scope="col" className="pr-3">Hành động</th><th scope="col">Mô tả</th></tr>
+    {selected ? (
+      <PageSubView
+        breadcrumbs={[
+          { label: 'Nhật ký hoạt động', onClick: () => setSelectedId('') },
+          { label: actions[selected.action] ?? selected.action }
+        ]}
+        title={`Chi tiết sự kiện · ${actions[selected.action] ?? 'Sự kiện từ máy chủ'}`}
+        subtitle={projectName}
+        backLabel="Quay lại danh sách sự kiện"
+        onBack={() => setSelectedId('')}
+        actions={<CopyButton value={selected.eventId} label="Sao chép mã sự kiện" />}
+      >
+        <div className="rg-holo-card p-5 space-y-3 text-xs">
+          <KV items={[
+            { k: 'Dự án', v: projectName },
+            { k: 'Thời điểm (UTC+7)', v: formatTime(selected.occurredAt) },
+            { k: 'Người thực hiện', v: actorName(selected) },
+            { k: 'Nguồn', v: sourceTypes[selected.source.type] ?? 'Nguồn từ máy chủ' },
+          ]} />
+          {selected.actorKind === 'USER' && selected.actorDisplay?.trim() && selected.actorDisplaySemantics === 'CURRENT_ACCOUNT'
+            && <p className="opacity-75">Tên người thực hiện là tên hiện tại của tài khoản.</p>}
+          <p className="whitespace-pre-wrap break-words pt-2 border-t border-white/10">{describeEvent(selected.summary, selected.action)}</p>
+        </div>
+      </PageSubView>
+    ) : rows.length > 0 && (
+      <div className="rg-table-wrap overflow-x-auto">
+        <table className="rg-table w-full text-xs text-left">
+          <thead>
+            <tr>
+              <th scope="col" className="w-12 text-center">STT</th>
+              <th scope="col">Thời điểm (UTC+7)</th>
+              <th scope="col">Người thực hiện</th>
+              <th scope="col">Hành động</th>
+              <th scope="col">Mô tả</th>
+              <th scope="col" className="text-right">Thao tác</th>
+            </tr>
           </thead>
           <tbody>
-            {rows.map(row => <tr key={eventKey(row)} onClick={() => setSelectedId(eventKey(row))}
-              className={`cursor-pointer border-b border-brand-border hover:bg-slate-50 ${eventKey(selected) === eventKey(row) ? 'bg-brand-surfaceAlt' : ''}`}>
-              <td className="whitespace-nowrap py-2 pr-3 font-mono">{formatTime(row.occurredAt)}</td>
-              <td className="pr-3">{actorName(row)}</td>
-              <td className="py-2 pr-3">
-                <button type="button" aria-pressed={eventKey(selected) === eventKey(row)} onClick={event => {
-                  event.stopPropagation(); setSelectedId(eventKey(row))
-                }} className="cursor-pointer rounded focus:outline-none focus:ring-2 focus:ring-brand-gold">
-                  <Pill tone="neutral">{actions[row.action] ?? 'Sự kiện từ máy chủ'}</Pill>
-                </button>
+            {rows.map((row, idx) => <tr key={eventKey(row)} onClick={() => setSelectedId(eventKey(row))}
+              className="cursor-pointer transition-colors">
+              <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
+              <td className="whitespace-nowrap font-mono">{formatTime(row.occurredAt)}</td>
+              <td>{actorName(row)}</td>
+              <td>
+                <Pill tone="neutral">{actions[row.action] ?? 'Sự kiện từ máy chủ'}</Pill>
               </td>
               <td className="max-w-xs truncate" title={describeEvent(row.summary, row.action)}>{describeEvent(row.summary, row.action)}</td>
+              <td className="text-right">
+                <ArcButton type="button" variant="secondary" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedId(eventKey(row)) }}>
+                  Chi tiết
+                </ArcButton>
+              </td>
             </tr>)}
           </tbody>
         </table>
       </div>
-      <section className="min-w-0 space-y-2 rounded-xl border border-brand-border bg-brand-surfaceAlt p-3">
-        <SectionTitle icon="info">Chi tiết sự kiện</SectionTitle>
-        <KV items={[
-          { k: 'Dự án', v: projectName },
-          { k: 'Thời điểm (UTC+7)', v: formatTime(selected.occurredAt) },
-          { k: 'Người thực hiện', v: actorName(selected) },
-          { k: 'Nguồn', v: sourceTypes[selected.source.type] ?? 'Nguồn từ máy chủ' },
-        ]} />
-        {selected.actorKind === 'USER' && selected.actorDisplay?.trim() && selected.actorDisplaySemantics === 'CURRENT_ACCOUNT'
-          && <p>Tên người thực hiện là tên hiện tại của tài khoản.</p>}
-        <p className="whitespace-pre-wrap break-words">{describeEvent(selected.summary, selected.action)}</p>
-      </section>
-    </div>}
+    )}
   </>
 }
 
@@ -227,12 +254,12 @@ function ProjectPicker({ session }: { session: string }) {
 
   return <PanelShell icon="history" title="Lịch sử dự án"
     actions={projects.isError ? <PanelButton onClick={() => { void projects.refetch() }}>Tải lại danh mục</PanelButton> : undefined}>
-    {projects.isPending && <Loading>Đang tải danh mục dự án…</Loading>}
+    {projects.isPending && <SkeletonLayout variant="table" />}
     {projects.error && <Feedback error={readError(projects.error, 'danh mục dự án')} />}
     {projects.isSuccess && !catalog.length && <Empty>Chưa có dự án trong phạm vi tài khoản.</Empty>}
     {project && <>
-      <label className="grid max-w-md gap-1">Dự án
-        <select aria-label="Dự án" className="rg-field truncate" value={project.projectId} onChange={event => setSelectedProject(event.target.value)}>
+      <label className="grid max-w-md gap-1 text-xs font-medium">Dự án
+        <select aria-label="Dự án" className="rg-input truncate" value={project.projectId} onChange={event => setSelectedProject(event.target.value)}>
           {catalog.map(project => <option key={project.projectId} value={project.projectId}>
             {project.name}
           </option>)}
@@ -249,11 +276,16 @@ export function ProjectAuditTrail() {
   const authenticated = useAuthStore(state => state.isAuthenticated)
   const allowed = authenticated && user && (user.role === RoleCode.PROJECT_MANAGER || user.role === RoleCode.SUPERVISOR)
   const session = `${epoch}:${user?.id}:${user?.role}`
+  const basePath = user?.role === RoleCode.SUPERVISOR ? '/sup' : '/pm'
 
   return <div className="space-y-4 pb-10" data-testid="audit-trail">
-    <header>
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Nhật ký hoạt động</h1>
-    </header>
+    <PageHeader
+      breadcrumbs={[
+        { label: 'Trang chủ', to: `${basePath}/dashboard` },
+        { label: 'Nhật ký hoạt động' }
+      ]}
+      title="Nhật ký hoạt động"
+    />
     {allowed ? <ProjectPicker key={session} session={session} /> : <Feedback error="Bạn chưa có quyền đọc lịch sử dự án." />}
   </div>
 }

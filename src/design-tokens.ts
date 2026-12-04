@@ -1,26 +1,30 @@
 /**
- * Design Tokens — Single Source of Truth được cấu hình tại tailwind.config.js
- * File này re-export các giá trị để tương thích với tài liệu & hướng dẫn thiết kế.
+ * Design Tokens — Single Source of Truth (Warm Orange Holographic Glass UI)
  */
 
 export const colors = {
-  primary: '#C44D0A', // Warm Minimalism action
-  primaryDark: '#A83E08',
-  brandGold: '#F47C20',
-  secondary: '#2D3748', // Slate / Navy
-  neutral: '#241D19', // Chữ chính
+  primary: '#F97316',
+  primaryDark: '#EA580C',
+  primarySoft: '#FFF7ED',
+  brandGold: '#F97316',
+  secondary: '#453027',
+  neutral: '#1C1917',
   surface: '#FFFFFF',
-  surfaceAlt: '#FEFAF7', // Nền trang kem sáng
+  surfaceAlt: '#FAF8F5',
   onPrimary: '#FFFFFF',
-  onSurface: '#241D19',
-  border: '#EADFD7',
-  success: '#25663A',
-  warning: '#82510C',
-  error: '#9B292A',
-  info: '#325A83',
+  onSurface: '#1C1917',
+  border: '#E6DDD5',
+  darkCanvas: '#161316',
+  darkBronze: '#453027',
+  darkSilver: '#BABABA',
+  success: '#15803D',
+  warning: '#B45309',
+  error: '#B91C1C',
+  info: '#1D4ED8',
 } as const
 
 export const typography = {
-  fontSans: 'Roboto, sans-serif',
-  fontHeadline: 'Sansation, Roboto, sans-serif',
+  fontSans: "'Be Vietnam Pro', 'Roboto', system-ui, -apple-system, sans-serif",
+  fontHeadline: "'Be Vietnam Pro', 'Roboto', system-ui, sans-serif",
+  fontMono: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",
 } as const

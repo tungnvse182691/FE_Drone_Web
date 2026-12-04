@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
-import { UserPlus, X, Mail, UserCheck, Send, CheckSquare, Square, FolderKanban, Lock } from 'lucide-react'
+import { UserPlus, Mail, UserCheck, Send, CheckSquare, Square, FolderKanban, Lock } from 'lucide-react'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { RoleCode } from '../../../types/enums'
 import { SystemUserAccount } from '../../../types/domain'
 
@@ -110,63 +112,51 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
   const selectedTargetProject = projectsList.find((p) => p.id === assignExistingProjectIds[0])
 
 
-  return (
-    <div className="fixed inset-0 z-50 bg-[#151C27]/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-brand-border max-w-xl w-full flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#C9A227]/15 text-[#8C6D15] flex items-center justify-center font-bold">
-              <UserPlus className="w-5 h-5 text-[#C9A227]" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 leading-tight">
-                {addPersonnelTab === 'NEW'
-                  ? 'Gửi Thư Mời Kích Hoạt Nhân Sự Mới (API-032)'
-                  : 'Đổi PM chính'}
-              </h3>
-              <p className="text-xs text-slate-500">
-                {addPersonnelTab === 'NEW'
-                  ? 'Cấp quyền truy cập hệ thống bảo hành & sửa chữa đường bộ'
-                  : 'Cập nhật phân công PM chính của dự án'}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowAddPersonnelModal(false)}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+  const modalTitle =
+    addPersonnelTab === 'NEW'
+      ? 'Gửi thư mời kích hoạt nhân sự mới (API-032)'
+      : 'Đổi PM chính'
+  const modalSub =
+    addPersonnelTab === 'NEW'
+      ? 'Cấp quyền truy cập hệ thống bảo hành & sửa chữa đường bộ'
+      : 'Cập nhật phân công PM chính của dự án'
 
+  return (
+    <PageModalSlot
+      isOpen={showAddPersonnelModal}
+      onClose={onCancel || (() => setShowAddPersonnelModal(false))}
+      breadcrumbs={[
+        { label: 'Nhân sự & Phân quyền' },
+        { label: modalTitle }
+      ]}
+      title={modalTitle}
+      subtitle={modalSub}
+      backLabel="Quay lại danh sách nhân sự"
+    >
+      <div className="rg-holo-card flex flex-col overflow-hidden">
         {/* Tab Switcher */}
-        <div className="px-6 pt-4 pb-1 border-b border-slate-100 bg-white">
-          <div className="flex gap-2">
-            <button
+        <div className="px-6 pt-5 pb-3 border-b border-white/10">
+          <div className="inline-flex items-center gap-1.5 flex-wrap">
+            <ArcButton
               type="button"
+              size="sm"
+              variant={addPersonnelTab === 'NEW' ? 'primary' : 'secondary'}
               onClick={() => setAddPersonnelTab('NEW')}
-              className={`pb-2 text-xs font-bold border-b-2 flex items-center gap-1.5 transition cursor-pointer ${
-                addPersonnelTab === 'NEW'
-                  ? 'border-[#C9A227] text-[#8C6D15]'
-                  : 'border-transparent text-slate-400 hover:text-slate-600'
-              }`}
+              className="gap-1.5"
             >
               <Mail className="w-3.5 h-3.5" />
               <span>Gửi thư mời nhân sự mới</span>
-            </button>
-            <button
+            </ArcButton>
+            <ArcButton
               type="button"
+              size="sm"
+              variant={addPersonnelTab === 'ASSIGN' ? 'primary' : 'secondary'}
               onClick={() => setAddPersonnelTab('ASSIGN')}
-              className={`pb-2 text-xs font-bold border-b-2 flex items-center gap-1.5 transition cursor-pointer ${
-                addPersonnelTab === 'ASSIGN'
-                  ? 'border-[#C9A227] text-[#8C6D15]'
-                  : 'border-transparent text-slate-400 hover:text-slate-600'
-              }`}
+              className="gap-1.5"
             >
               <UserCheck className="w-3.5 h-3.5" />
               <span>Điều chuyển nhân sự hiện có</span>
-            </button>
+            </ArcButton>
           </div>
         </div>
 
@@ -440,30 +430,26 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
           </fieldset>
           {addPersonnelTab==='ASSIGN'&&assignmentBlockedReason&&!assignmentDateError&&!assignmentReasonError&&<p role="alert" className="text-xs text-rose-700">{assignmentBlockedReason}</p>}
           </div>
-          <div className="shrink-0 px-6 py-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100">
-            <button
+          <div className="shrink-0 px-6 py-4 flex flex-wrap items-center justify-end gap-2 border-t border-white/10">
+            <ArcButton
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={onCancel || (() => setShowAddPersonnelModal(false))}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold transition cursor-pointer"
             >
               {assignmentCompared ? 'Bỏ ý định cũ và đóng' : 'Hủy'}
-            </button>
-            <button
+            </ArcButton>
+            <ArcButton
               type="submit"
+              size="sm"
+              loading={addPersonnelTab === 'NEW' ? invitationBusy : assignmentBusy}
               disabled={!!blockedReason || assignmentBusy || addPersonnelTab === 'ASSIGN' && !!assignmentBlockedReason || addPersonnelTab === 'NEW' && invitationBusy ||
                 addPersonnelTab === 'ASSIGN' &&
                 (!assignExistingUserId ||
                   (selectedExistingUser?.role === RoleCode.PROJECT_MANAGER &&
                     assignExistingProjectIds.length === 0))
               }
-              className={`px-4 py-2 text-white rounded-lg font-bold shadow-xs transition flex items-center gap-1.5 ${
-                addPersonnelTab === 'ASSIGN' &&
-                (!assignExistingUserId ||
-                  (selectedExistingUser?.role === RoleCode.PROJECT_MANAGER &&
-                    assignExistingProjectIds.length === 0))
-                  ? 'bg-slate-300 cursor-not-allowed opacity-60'
-                  : 'bg-[#C9A227] hover:bg-[#B38E1F] cursor-pointer'
-              }`}
+              className="gap-1.5"
             >
               {addPersonnelTab === 'NEW' ? (
                 <>
@@ -476,10 +462,10 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                   <span>{assignmentLabel}</span>
                 </>
               )}
-            </button>
+            </ArcButton>
           </div>
         </form>
       </div>
-    </div>
+    </PageModalSlot>
   )
 }

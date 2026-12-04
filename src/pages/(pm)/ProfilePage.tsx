@@ -6,6 +6,9 @@ import { profileService, UserProfileFact } from '../../api/services/profileServi
 import { userDirectory } from '../../api/services/userDirectory'
 import { apiClient } from '../../api/client'
 import { projectService } from '../../api/services/projectService'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { SkeletonLayout } from '../../components/ui/StateBlocks'
 
 export const ProfilePage: React.FC = () => {
   const { user, updateUser, authEpoch } = useAuthStore()
@@ -167,17 +170,27 @@ export const ProfilePage: React.FC = () => {
       .map((w) => w[0]?.toUpperCase())
       .join('') || 'HH'
 
+  const basePath = isSupervisor ? '/sup' : '/pm'
+
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Trang chủ', to: `${basePath}/dashboard` },
+          { label: 'Hồ sơ cá nhân' }
+        ]}
+        title="Hồ sơ cá nhân & Bảo mật"
+      />
+
       {/* Banner hồ sơ */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="h-32 bg-[#FEF5EF] border-b border-[#EADFD7] relative p-6 flex items-end">
+      <div className="rg-holo-card rounded-xl overflow-hidden">
+        <div className="h-24 bg-gradient-to-r from-[#f97316]/25 via-[#fb923c]/10 to-transparent border-b border-white/10 relative p-6 flex items-end">
           <div className="absolute top-4 right-4">
             <span
-              className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
+              className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${
                 isSupervisor
-                  ? 'bg-purple-500/20 text-purple-200 border border-purple-400/40 backdrop-blur-xs'
-                  : 'bg-amber-500/20 text-amber-200 border border-amber-400/40 backdrop-blur-xs'
+                  ? 'bg-purple-500/20 text-purple-300 border-purple-400/40'
+                  : 'bg-orange-500/20 text-orange-300 border-orange-400/40'
               }`}
             >
               {profile?.roleTitle || (isSupervisor ? 'Kỹ sư Giám sát (SUP)' : 'Chỉ huy trưởng (PM)')}
@@ -185,22 +198,22 @@ export const ProfilePage: React.FC = () => {
           </div>
         </div>
 
-        <div className="px-6 pb-6 pt-0 relative flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 -mt-12">
+        <div className="px-6 pb-6 pt-0 relative flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 -mt-10">
           <div className="flex items-end gap-4">
-            <div className="w-24 h-24 rounded-full bg-[#FEE9D5] border-4 border-white text-[#A94109] font-bold text-2xl flex items-center justify-center ring-2 ring-brand-gold/40 shadow-md font-mono shrink-0">
+            <div className="w-20 h-20 rounded-full bg-orange-500/20 border-2 border-orange-500 text-orange-400 font-bold text-2xl flex items-center justify-center shadow-md font-mono shrink-0">
               {initials}
             </div>
             <div className="mb-1">
-              <h1 className="text-xl font-bold text-slate-900 font-headline">
+              <h2 className="text-xl font-bold font-headline">
                 {profile?.displayName || user?.full_name || 'Nhân sự Hoàng Hải'}
-              </h1>
-              <p className="text-xs text-slate-500 font-mono">{profile?.email || user?.email}</p>
-              <p className="text-xs text-slate-500 mt-0.5">{organizationText}</p>
+              </h2>
+              <p className="text-xs opacity-75 font-mono">{profile?.email || user?.email}</p>
+              <p className="text-xs opacity-70 mt-0.5">{organizationText}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
               <span className={`w-2 h-2 rounded-full ${profile?.status === 'ACTIVE' ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
               <span>{!profile ? 'Chưa đọc trạng thái tài khoản' : profile.status === 'ACTIVE' ? 'Đang hoạt động (Bình thường)' : 'Đã bị khóa / Đình chỉ'}</span>
             </span>
@@ -208,41 +221,39 @@ export const ProfilePage: React.FC = () => {
         </div>
 
         {/* Tab Bar */}
-        <div className="flex border-t border-slate-200 px-6 bg-slate-50/50">
-          <button
-            type="button"
-            onClick={() => setActiveTab('profile')}
-            className={`py-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'profile'
-                ? 'border-[#F47C20] text-[#A94109]'
-                : 'border-transparent text-slate-500 hover:text-slate-900'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[18px]">badge</span>
-            <span>Thông tin cá nhân &amp; Dự án</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('security')}
-            className={`py-3 px-4 text-xs font-bold transition-colors border-b-2 flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'security'
-                ? 'border-[#F47C20] text-[#A94109]'
-                : 'border-transparent text-slate-500 hover:text-slate-900'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[18px]">lock_reset</span>
-            <span>Đổi mật khẩu tài khoản</span>
-          </button>
+        <div className="flex border-t border-white/10 px-6 py-3">
+          <div className="inline-flex items-center gap-1.5 flex-wrap">
+            <ArcButton
+              type="button"
+              size="sm"
+              variant={activeTab === 'profile' ? 'primary' : 'secondary'}
+              onClick={() => setActiveTab('profile')}
+              className="gap-1.5"
+            >
+              <span className="material-symbols-outlined text-[16px]">badge</span>
+              <span>Thông tin cá nhân &amp; Dự án</span>
+            </ArcButton>
+            <ArcButton
+              type="button"
+              size="sm"
+              variant={activeTab === 'security' ? 'primary' : 'secondary'}
+              onClick={() => setActiveTab('security')}
+              className="gap-1.5"
+            >
+              <span className="material-symbols-outlined text-[16px]">lock_reset</span>
+              <span>Đổi mật khẩu tài khoản</span>
+            </ArcButton>
+          </div>
         </div>
       </div>
 
       {/* Thông báo Alert */}
       {notice && (
         <div
-          className={`p-4 rounded-xl text-xs flex items-center gap-2.5 border animate-in fade-in duration-150 ${
+          className={`p-4 rounded-xl text-xs flex items-center gap-2.5 border ${
             notice.type === 'success'
-              ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
-              : 'bg-rose-50 text-rose-900 border-rose-200'
+              ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+              : 'bg-rose-500/10 text-rose-300 border-rose-500/30'
           }`}
         >
           <span className="material-symbols-outlined text-[18px] shrink-0">
@@ -253,14 +264,9 @@ export const ProfilePage: React.FC = () => {
       )}
 
       {/* Nội dung theo Tab */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-6">
+      <div className="rg-holo-card rounded-xl p-6">
         {loading ? (
-          <div className="py-16 flex flex-col items-center justify-center text-slate-400 gap-2">
-            <span className="material-symbols-outlined text-[36px] animate-spin text-brand-gold">
-              progress_activity
-            </span>
-            <span className="text-xs">Đang tải thông tin hồ sơ từ CSDL Backend...</span>
-          </div>
+          <SkeletonLayout variant="detail" />
         ) : activeTab === 'profile' ? (
           <form onSubmit={handleSaveProfile} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -371,15 +377,17 @@ export const ProfilePage: React.FC = () => {
             </div>
 
             {/* Nút lưu thay đổi */}
-            <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
-              <button
+            <div className="pt-4 flex items-center justify-end gap-3 border-t border-white/10">
+              <ArcButton
                 type="submit"
+                size="sm"
+                loading={saving}
                 disabled={saving}
-                className="px-5 py-2.5 rounded-lg bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-bold flex items-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-60"
+                className="gap-2"
               >
                 <span className="material-symbols-outlined text-[18px]">save</span>
                 <span>{saving ? 'Đang lưu...' : 'Lưu Họ và Tên'}</span>
-              </button>
+              </ArcButton>
             </div>
           </form>
         ) : (
@@ -461,14 +469,16 @@ export const ProfilePage: React.FC = () => {
 
               <ProfilePasswordRecovery onResult={(success,message)=>{triggerNotice(success?'success':'error',message);if(success){setCurrentPassword('');setNewPassword('');setConfirmPassword('')}}} />
             <div className="pt-3">
-              <button
+              <ArcButton
                 type="submit"
+                size="sm"
+                loading={saving}
                 disabled={saving || passwordState.locked}
-                className="px-5 py-2.5 rounded-lg bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-bold flex items-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-60"
+                className="gap-2"
               >
                 <span className="material-symbols-outlined text-[18px]">key</span>
                 <span>{saving ? 'Đang cập nhật...' : 'Cập nhật mật khẩu mới'}</span>
-              </button>
+              </ArcButton>
             </div>
           </form>
         )}

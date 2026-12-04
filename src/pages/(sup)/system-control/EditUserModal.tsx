@@ -1,5 +1,7 @@
 import React from 'react'
-import { Edit3, X, CheckCircle2, XCircle, Check, FolderKanban, Lock, Phone } from 'lucide-react'
+import { CheckCircle2, XCircle, Check, FolderKanban, Lock, Phone } from 'lucide-react'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { personnelBlocks } from '../../../api/services/personnelScreen'
 import { RoleCode } from '../../../types/enums'
 import { SystemUserAccount } from '../../../types/domain'
@@ -102,38 +104,27 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-50 bg-[#151C27]/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-brand-border max-w-xl w-full flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        {/* Modal Header */}
-        <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#C9A227]/15 text-[#8C6D15] flex items-center justify-center font-bold">
-              <Edit3 className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 leading-tight">
-                {isReporter
-                  ? 'Quản lý tài khoản Người dân'
-                  : 'Chỉnh sửa nhân sự trong CSDL Backend'}
-              </h3>
-              <p className="text-xs text-slate-500">
-                {isReporter
-                  ? 'Kiểm soát trạng thái hoạt động và đình chỉ tài khoản người phản ánh'
-                  : 'Cập nhật vai trò chuyên môn, phân công dự án và trạng thái hoạt động'}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setUserToEdit(null)}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+  const editTitle = isReporter
+    ? 'Quản lý tài khoản Người dân'
+    : `Chỉnh sửa nhân sự: ${userToEdit.full_name}`
+  const editSub = isReporter
+    ? 'Kiểm soát trạng thái hoạt động và đình chỉ tài khoản người phản ánh'
+    : 'Cập nhật vai trò chuyên môn, phân công dự án và trạng thái hoạt động'
 
-        {/* Modal Form */}
+  return (
+    <PageModalSlot
+      isOpen
+      onClose={() => setUserToEdit(null)}
+      breadcrumbs={[
+        { label: 'Nhân sự & Phân quyền' },
+        { label: editTitle }
+      ]}
+      title={editTitle}
+      subtitle={editSub}
+      backLabel="Quay lại danh sách nhân sự"
+    >
+      <div className="rg-holo-card flex flex-col overflow-hidden">
+        {/* Form */}
         <form onSubmit={handleSaveEdit} className="min-h-0 min-w-0 flex-1 flex flex-col text-xs"><div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4 text-xs">
           <p className="text-xs text-slate-600">{personnelBlocks.account} Họ tên/email và phân công dự án là thông tin chỉ đọc ở form này.</p>
           {detailLoading && <p role="status">Đang đọc hồ sơ và phiên bản...</p>}
@@ -309,25 +300,23 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
           </div>
 
           </div>
-          <div className="shrink-0 px-6 py-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setUserToEdit(null)}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold transition cursor-pointer"
-            >
+          <div className="shrink-0 px-6 py-4 flex flex-wrap items-center justify-end gap-2 border-t border-white/10">
+            <ArcButton type="button" variant="secondary" size="sm" onClick={() => setUserToEdit(null)}>
               Hủy
-            </button>
-            <button
+            </ArcButton>
+            <ArcButton
               type="submit"
+              size="sm"
+              loading={commandBusy}
               disabled={!phoneEligible || !snapshotReady || detailLoading || commandBusy || !!phonePending?.conflict || !!phonePending?.keyConflict}
-              className="px-4 py-2 bg-[#C9A227] hover:bg-[#B38E1F] text-white rounded-lg font-bold shadow-xs transition cursor-pointer flex items-center gap-1.5"
+              className="gap-1.5"
             >
               <Check className="w-4 h-4" />
               <span>{commandBusy ? 'Đang đối chiếu...' : phonePending?.receipt ? 'Đọc lại kết quả' : phonePending ? 'Gửi lại đúng yêu cầu' : 'Lưu số điện thoại'}</span>
-            </button>
+            </ArcButton>
           </div>
         </form>
       </div>
-    </div>
+    </PageModalSlot>
   )
 }

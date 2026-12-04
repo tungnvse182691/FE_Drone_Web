@@ -1,23 +1,31 @@
 import React, { useState } from 'react'
 import { useAuthStore } from '../../store/authStore'
+import { useThemeStore } from '../../store/themeStore'
 import { RoleCode } from '../../types/enums'
 import { useNavigate } from 'react-router-dom'
 import { Tooltip } from '../ui/Tooltip'
-import { UserProfileModal } from '../common/UserProfileModal'
 import { useNotificationInbox } from '../../hooks/useNotificationInbox'
+import { Button } from '@/components/arc/button/button'
+import { BellIcon, MenuIcon, SunMoonIcon } from '@/components/arc/icon-morph/icon-morph'
+import { LogOut } from 'lucide-react'
 
-export const Header: React.FC<{ headerRef: React.Ref<HTMLElement> }> = ({ headerRef }) => {
-  const { user, logout, updateUser } = useAuthStore()
+interface HeaderProps {
+  headerRef?: React.Ref<HTMLElement>
+  sidebarOpen?: boolean
+  onToggleSidebar?: () => void
+}
+
+export const Header: React.FC<HeaderProps> = ({ headerRef, sidebarOpen = true, onToggleSidebar }) => {
+  const { user, logout } = useAuthStore()
+  const { theme, toggleTheme } = useThemeStore()
   const navigate = useNavigate()
   const { items } = useNotificationInbox()
-  const hasUnread = items.some(item => !item.read)
-  const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false)
-  const [avatarError, setAvatarError] = useState<boolean>(false)
+  const hasUnread = items.some((item) => !item.read)
+  const [avatarError, setAvatarError] = useState(false)
 
-  const roleTitle =
-    user?.role === RoleCode.PROJECT_MANAGER
-      ? 'Chỉ huy trưởng dự án (PM)'
-      : 'Kỹ sư Giám sát / Chủ đầu tư (SUP)'
+  const isSupervisor = user?.role === RoleCode.SUPERVISOR
+  const basePath = isSupervisor ? '/sup' : '/pm'
+  const roleTitle = isSupervisor ? 'Kỹ sư Giám sát (SUP)' : 'Chỉ huy trưởng (PM)'
 
   const displayName =
     user?.full_name ||
@@ -33,98 +41,129 @@ export const Header: React.FC<{ headerRef: React.Ref<HTMLElement> }> = ({ header
       .join('') || 'HH'
 
   return (
-    <>
-      <header ref={headerRef} className="rg-layout-header bg-white border-b border-brand-border px-6 flex items-center justify-between sticky top-0 z-20 shrink-0 shadow-xs">
-        <div className="flex items-center gap-3.5">
-          {/* Logo Xe Bồn Cơ Giới Hoàng Hải */}
+    <header
+      ref={headerRef}
+      className="rg-layout-header px-3 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-40 shrink-0"
+    >
+      <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+        {onToggleSidebar && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onToggleSidebar}
+            aria-label={sidebarOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
+            aria-expanded={sidebarOpen}
+            aria-controls="roadguard-navigation"
+            className="!px-2 shrink-0"
+          >
+            <MenuIcon state={sidebarOpen} size={18} />
+          </Button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => navigate(`${basePath}/dashboard`)}
+          className="flex items-center gap-2.5 sm:gap-3 min-w-0 text-left cursor-pointer group"
+        >
           <img
             src="/logo.png"
             alt="Logo Hoàng Hải"
-            className="w-10 h-10 rounded-full object-cover shadow-xs ring-2 ring-brand-gold/40 shrink-0"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover ring-2 ring-[#f97316]/50 shrink-0"
           />
-          <div className="flex flex-col">
-            <span className="font-headline font-black text-xl tracking-tight text-brand-gold leading-tight">
+          <div className="flex flex-col min-w-0">
+            <span className="font-extrabold text-base sm:text-lg tracking-tight text-[#f97316] leading-tight truncate">
               HOÀNG HẢI
             </span>
-            <span className="text-[11px] text-slate-500 font-medium tracking-wide hidden sm:inline-block">
-              Hệ thống Quản lý Bảo hành &amp; Sửa chữa Hạ tầng Đường bộ
+            <span className="text-[11px] text-[var(--rg-text-secondary)] font-medium tracking-wide hidden md:inline-block truncate">
+              Quản lý bảo hành &amp; sửa chữa hạ tầng đường bộ
             </span>
           </div>
-        </div>
+        </button>
+      </div>
 
-        <div className="flex items-center gap-4">
-          {/* Thông báo */}
-          <Tooltip content="Thông báo điều hành & Bàn giao hồ sơ">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        {/* Đổi giao diện Sáng / Tối Hologram */}
+        <Tooltip content={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối Cam'}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối Cam'}
+            className="!px-2.5"
+          >
+            <SunMoonIcon state={theme === 'dark'} size={16} />
+            <span className="hidden xl:inline text-xs">{theme === 'dark' ? 'Tối' : 'Sáng'}</span>
+          </Button>
+        </Tooltip>
+
+        {/* Thông báo */}
+        <Tooltip content="Thông báo điều hành & Bàn giao hồ sơ">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate(`${basePath}/notifications`)}
+            aria-label="Thông báo"
+            className="relative !px-2.5"
+          >
+            <BellIcon state={hasUnread} size={18} />
+            {hasUnread && (
+              <span
+                aria-label="Có thông báo chưa đọc"
+                className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#f97316] rounded-full ring-2 ring-[var(--rg-canvas)]"
+              />
+            )}
+          </Button>
+        </Tooltip>
+
+        {/* Hồ sơ cá nhân cấp trang (không mở modal) */}
+        <div className="flex items-center gap-2 pl-2 border-l border-[var(--rg-border)]">
+          <Tooltip content="Mở hồ sơ cá nhân">
             <button
-              onClick={() =>
-                navigate(
-                  user?.role === RoleCode.SUPERVISOR
-                    ? '/sup/notifications'
-                    : '/pm/notifications'
-                )
-              }
-              className="relative p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+              type="button"
+              onClick={() => navigate(`${basePath}/profile`)}
+              className="flex items-center gap-2.5 text-left px-2 py-1 rounded-xl hover:bg-[var(--rg-surface-muted)] transition-colors cursor-pointer group"
             >
-              <span className="material-symbols-outlined text-[20px]">notifications</span>
-              {hasUnread && <span aria-label="Có thông báo chưa đọc trong danh sách đã tải" className="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-gold rounded-full ring-2 ring-white" />}
+              <div className="relative shrink-0">
+                {!avatarError && user?.avatar_url ? (
+                  <img
+                    src={user.avatar_url}
+                    alt={displayName}
+                    onError={() => setAvatarError(true)}
+                    className="w-8 h-8 rounded-full object-cover ring-2 ring-[#f97316]/40 group-hover:ring-[#f97316] transition-all"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-[var(--rg-brand-soft)] border border-[var(--rg-border-strong)] text-[var(--rg-brand-text)] font-bold text-xs flex items-center justify-center font-mono">
+                    {initials}
+                  </div>
+                )}
+                <span className="absolute bottom-0 right-0 w-2 h-2 bg-emerald-500 border-2 border-[var(--rg-canvas)] rounded-full" />
+              </div>
+              <div className="hidden lg:block min-w-0">
+                <div className="text-xs font-bold text-[var(--rg-text)] leading-tight group-hover:text-[#f97316] transition-colors truncate max-w-[140px]">
+                  {displayName}
+                </div>
+                <div className="text-[11px] text-[var(--rg-text-muted)] font-medium truncate">{roleTitle}</div>
+              </div>
             </button>
           </Tooltip>
 
-          {/* Thông tin người dùng - Bấm vào avatar hoặc tên để mở Profile */}
-          <div className="flex items-center gap-3 pl-3 border-l border-slate-200">
-            <Tooltip content="Xem & Chỉnh sửa hồ sơ cá nhân">
-              <button
-                type="button"
-                onClick={() => setIsProfileOpen(true)}
-                className="flex items-center gap-3 text-left p-1 -m-1 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer group"
-              >
-                <div className="relative">
-                  {!avatarError && user?.avatar_url ? (
-                    <img
-                      src={user.avatar_url}
-                      alt={displayName}
-                      onError={() => setAvatarError(true)}
-                      className="w-9 h-9 rounded-full object-cover ring-2 ring-brand-gold/30 group-hover:ring-brand-gold transition-all"
-                    />
-                  ) : (
-                    <div className="w-9 h-9 rounded-full bg-[#FEE9D5] border border-[#E9A77E] text-[#A94109] font-bold text-xs flex items-center justify-center ring-2 ring-brand-gold/30 group-hover:ring-brand-gold transition-all font-mono">
-                      {initials}
-                    </div>
-                  )}
-                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full" />
-                </div>
-                <div className="hidden lg:block">
-                  <div className="text-sm font-semibold text-slate-900 leading-tight group-hover:text-brand-goldDark transition-colors">
-                    {displayName}
-                  </div>
-                  <div className="text-xs text-slate-500 font-medium">{roleTitle}</div>
-                </div>
-              </button>
-            </Tooltip>
-
-            {/* Đăng xuất */}
-            <Tooltip content="Đăng xuất khỏi hệ thống">
-              <button
-                onClick={() => {
-                  logout()
-                  navigate('/login')
-                }}
-                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[18px]">logout</span>
-              </button>
-            </Tooltip>
-          </div>
+          {/* Đăng xuất */}
+          <Tooltip content="Đăng xuất khỏi hệ thống">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="Đăng xuất"
+              onClick={() => {
+                logout()
+                navigate('/login')
+              }}
+              className="!px-2 text-[var(--rg-text-muted)] hover:!text-rose-400"
+            >
+              <LogOut className="w-4 h-4" />
+            </Button>
+          </Tooltip>
         </div>
-      </header>
-
-      {/* Modal Profile Cá Nhân */}
-      <UserProfileModal
-        isOpen={isProfileOpen}
-        onClose={() => setIsProfileOpen(false)}
-        currentUser={user}
-        onUpdateCurrentUser={updateUser}
-      />
-    </>
+      </div>
+    </header>
   )
 }

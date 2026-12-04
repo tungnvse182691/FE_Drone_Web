@@ -1,5 +1,7 @@
 import { ProfilePasswordRecovery, useProfilePasswordState } from './ProfilePasswordRecovery'
 import React, { useState, useEffect } from 'react'
+import { PageModalSlot } from '../ui/PageSubView'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { RoleCode } from '../../types/enums'
 import { User } from '../../types/domain'
 import { profileService, selfPhoneService, UserProfileFact } from '../../api/services/profileService'
@@ -178,87 +180,54 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       .join('') || 'HH'
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200"
+    <PageModalSlot
+      isOpen={isOpen}
+      onClose={onClose}
+      breadcrumbs={[
+        { label: 'Trang chủ' },
+        { label: 'Hồ sơ cá nhân' }
+      ]}
+      title={profile?.displayName || fullName || 'Nhân sự Hoàng Hải'}
+      subtitle={`${profile?.email || currentUser?.email || ''} · Công ty TNHH Xây dựng Bê tông Hoàng Hải`}
+      badge={
+        <span
+          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
+            isSupervisor
+              ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
+              : 'bg-orange-500/15 text-orange-300 border-orange-500/30'
+          }`}
+        >
+          {isSupervisor ? 'Giám sát (SUP)' : 'Chỉ huy trưởng (PM)'}
+        </span>
+      }
+      backLabel="Đóng hồ sơ"
     >
-      <div className="bg-white rounded-xl border border-slate-200 shadow-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-        {/* Banner & Header Modal */}
-        <div className="p-5 border-b border-slate-100 flex items-start justify-between gap-4 bg-slate-50/70">
-          <div className="flex items-center gap-3.5">
-            <div className="relative">
-              <div className="w-13 h-13 rounded-full bg-[#C9A227]/20 border-2 border-[#C9A227] text-[#8C6D15] font-bold text-base flex items-center justify-center ring-2 ring-brand-gold/30 shadow-xs font-mono">
-                {initials}
-              </div>
-              <span
-                className={`absolute bottom-0 right-0 w-3.5 h-3.5 border-2 border-white rounded-full ${
-                  profile?.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-rose-500'
-                }`}
-                title={profile?.status === 'ACTIVE' ? 'Tài khoản đang hoạt động' : 'Tài khoản đã bị đình chỉ'}
-              />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-slate-900 font-headline">
-                  {profile?.displayName || fullName || 'Nhân sự Hoàng Hải'}
-                </h2>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                    isSupervisor
-                      ? 'bg-purple-100 text-purple-900 border border-purple-200'
-                      : 'bg-blue-100 text-blue-900 border border-blue-200'
-                  }`}
-                >
-                  {isSupervisor ? 'Giám sát (SUP)' : 'Chỉ huy trưởng (PM)'}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 font-mono mt-0.5">
-                {profile?.email || currentUser?.email}
-              </p>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Công ty TNHH Xây dựng Bê tông Hoàng Hải
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer"
-            title="Đóng"
-          >
-            <span className="material-symbols-outlined text-[20px]">close</span>
-          </button>
-        </div>
-
+      <div className="rg-holo-card max-w-2xl w-full flex flex-col overflow-hidden">
         {/* Tab chuyển đổi: Hồ sơ & Bảo mật */}
-        <div className="flex border-b border-slate-200 bg-white px-5 pt-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('profile')}
-            className={`pb-2.5 px-3 text-xs font-bold transition-colors border-b-2 flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'profile'
-                ? 'border-brand-gold text-brand-goldDark'
-                : 'border-transparent text-slate-500 hover:text-slate-900'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[16px]">badge</span>
-            <span>Hồ sơ cá nhân</span>
-          </button>
+        <div className="flex border-b border-white/10 px-6 py-3">
+          <div className="inline-flex items-center gap-1.5 flex-wrap">
+            <ArcButton
+              type="button"
+              size="sm"
+              variant={activeTab === 'profile' ? 'primary' : 'secondary'}
+              onClick={() => setActiveTab('profile')}
+              className="gap-1.5"
+            >
+              <span className="material-symbols-outlined text-[16px]">badge</span>
+              <span>Hồ sơ cá nhân</span>
+            </ArcButton>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('security')}
-            className={`pb-2.5 px-3 text-xs font-bold transition-colors border-b-2 flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'security'
-                ? 'border-brand-gold text-brand-goldDark'
-                : 'border-transparent text-slate-500 hover:text-slate-900'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[16px]">lock_reset</span>
-            <span>Đổi mật khẩu</span>
-          </button>
+            <ArcButton
+              type="button"
+              size="sm"
+              variant={activeTab === 'security' ? 'primary' : 'secondary'}
+              onClick={() => setActiveTab('security')}
+              className="gap-1.5"
+            >
+              <span className="material-symbols-outlined text-[16px]">lock_reset</span>
+              <span>Đổi mật khẩu</span>
+            </ArcButton>
+          </div>
         </div>
 
         {/* Thông báo Alert */}
@@ -407,22 +376,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
               {/* Footer nút hành động */}
               <ProfilePasswordRecovery onResult={(success,message)=>{triggerNotice(success?'success':'error',message);if(success){setCurrentPassword('');setNewPassword('');setConfirmPassword('')}}} />
-              <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
-                >
+              <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-white/10">
+                <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
                   Đóng
-                </button>
-                <button
+                </ArcButton>
+                <ArcButton
                   type="submit"
+                  size="sm"
+                  loading={saving}
                   disabled={saving}
-                  className="px-4 py-2 rounded-lg bg-brand-gold hover:bg-brand-goldDark text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer disabled:opacity-60"
+                  className="gap-1.5"
                 >
                   <span className="material-symbols-outlined text-[16px]">save</span>
                   <span>{saving ? 'Đang lưu...' : 'Lưu Họ và Tên'}</span>
-                </button>
+                </ArcButton>
               </div>
             </form>
           ) : (
@@ -503,27 +470,25 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
               </div>
 
-              <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
-                >
+              <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-white/10">
+                <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
                   Đóng
-                </button>
-                <button
+                </ArcButton>
+                <ArcButton
                   type="submit"
+                  size="sm"
+                  loading={saving}
                   disabled={saving || passwordState.locked}
-                  className="px-4 py-2 rounded-lg bg-brand-gold hover:bg-brand-goldDark text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer disabled:opacity-60"
+                  className="gap-1.5"
                 >
                   <span className="material-symbols-outlined text-[16px]">key</span>
                   <span>{saving ? 'Đang cập nhật...' : 'Đổi mật khẩu'}</span>
-                </button>
+                </ArcButton>
               </div>
             </form>
           )}
         </div>
       </div>
-    </div>
+    </PageModalSlot>
   )
 }

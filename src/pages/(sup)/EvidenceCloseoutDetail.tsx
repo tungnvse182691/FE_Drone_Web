@@ -14,6 +14,7 @@ import { SubmissionHistoryPanel } from './evidence-closeout/SubmissionHistoryPan
 import { acceptanceService, AcceptancePackage, AcceptanceStaleError, AcceptanceStepError } from '../../api/services/acceptanceService'
 import { ReviewModalVariant } from './evidence-closeout/DeclareConstructionModal'
 import { beErrorText } from './evidence-closeout/acceptanceLabels'
+import { SkeletonLayout } from '../../components/ui/StateBlocks'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
 
 export type { RepairTrackType, ItemReviewStatus, CaseItem }
@@ -291,18 +292,11 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
     )
   }
   if (isLoading || !currentItem) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="flex flex-col items-center gap-2 text-slate-500">
-          <span className="w-6 h-6 border-2 border-[#C9A227] border-t-transparent rounded-full animate-spin"></span>
-          <span className="text-xs font-medium">Đang tải hồ sơ nghiệm thu...</span>
-        </div>
-      </div>
-    )
+    return <SkeletonLayout variant="detail" />
   }
 
   return (
-    <div className="space-y-5 pb-16 text-[#1A1D20]">
+    <div className="space-y-5 pb-16">
       {acceptanceService.hasPendingCloseout(currentItem.id) && (
         <div role="status" className="p-3 text-xs bg-amber-50 border border-amber-300 rounded-lg flex items-center gap-2">
           <span>Có lệnh nghiệm thu đang chờ đối soát.</span>

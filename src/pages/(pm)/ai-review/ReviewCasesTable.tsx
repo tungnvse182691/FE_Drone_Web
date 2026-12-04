@@ -54,9 +54,8 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
   onClearSelectedReports
 }) => {
   return (
-    <div className="flex-1 w-full bg-white rounded-2xl border border-[#E2E5E9] shadow-2xs p-4 flex flex-col justify-between">
+    <div className="flex-1 w-full rg-holo-card p-5 flex flex-col justify-between">
       <div className="space-y-4">
-        {/* Floating Batch Action Bar when items selected */}
         <BatchActionBar
           selectedReportIds={selectedReportIds}
           cases={cases}
@@ -66,26 +65,26 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
           onClearSelectedReports={onClearSelectedReports}
         />
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--rg-border)]">
           <div>
-            <h2 className="font-bold text-base text-brand-dark">
+            <h2 className="font-display font-bold text-base text-[var(--rg-text)]">
               {isSupervisor
-                ? 'Danh Sách Khiếm Khuyết Giám Sát'
-                : 'Danh Sách Khiếm Khuyết Tiếp Nhận & Thẩm Định'}
+                ? 'Danh sách khiếm khuyết giám sát'
+                : 'Danh sách khiếm khuyết tiếp nhận & thẩm định'}
             </h2>
-            <div className="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
-              <span>
-                Hiển thị {filteredCases.length} / {cases.length} hồ sơ
+            <div className="flex items-center gap-3 text-xs text-[var(--rg-text-muted)] mt-1">
+              <span className="font-mono font-semibold text-[#f97316]">
+                {filteredCases.length}/{cases.length} hồ sơ
               </span>
               {!isSupervisor && (
                 <>
-                  <span>•</span>
-                  <label className="flex items-center gap-1.5 cursor-pointer select-none text-slate-700 font-medium">
+                  <span>·</span>
+                  <label className="flex items-center gap-1.5 cursor-pointer select-none text-[var(--rg-text-secondary)] font-medium">
                     <input
                       type="checkbox"
                       checked={collapseMergedRows}
                       onChange={(e) => setCollapseMergedRows(e.target.checked)}
-                      className="w-3.5 h-3.5 rounded text-brand-gold focus:ring-brand-gold accent-brand-gold"
+                      className="w-3.5 h-3.5 rounded accent-[#f97316]"
                     />
                     <span>Gộp báo cáo trùng theo cây</span>
                   </label>

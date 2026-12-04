@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f97316'/%3E%3C/svg%3E" />
+  <title>RoadGuard V2 — Holographic Infrastructure OS Preview Hub</title>
+  <link rel="stylesheet" href="./tokens.css" />
+  <script src="./holo-spotlight.js" defer></script>
+  <style>
+    .hub-wrap { max-width: 1120px; margin: 0 auto; padding: 48px 24px 80px; display: flex; flex-direction: column; gap: 32px; }
+    .hub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .hub-card { padding: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; text-decoration: none; color: inherit; transition: border-color var(--duration-fast) var(--ease-standard), transform var(--duration-spring) var(--ease-smooth); }
+    .hub-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .hub-tag { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--accent-ink); }
+    :root[data-theme="dark"] .hub-tag { color: #fb923c; }
+    @media (max-width: 760px) { .hub-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body class="rg-ambient-canvas">
+  <div class="hub-wrap">
+    <header class="rg-page-header">
+      <div>
+        <div class="rg-breadcrumb">
+          <span>RoadGuard FE_web</span>
+          <span>/</span>
+          <span class="rg-breadcrumb-current">Cổng phê duyệt thiết kế V2</span>
+        </div>
+        <h1 class="rg-page-title">RoadGuard V2 — Holographic Infrastructure OS</h1>
+        <p class="rg-page-subtitle">Hệ thiết kế thống nhất, Component Lab (Arc UI MIT) và 3 màn hình Pilot (Light &amp; Dark) trước khi triển khai hàng loạt.</p>
+      </div>
+      <div class="rg-header-actions">
+        <button id="themeToggle" class="arc-btn arc-btn-secondary" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-15.07 7.07 1.41-1.41m11.32-11.32 1.41-1.41"/></svg>
+          <span id="themeLabel">Chuyển giao diện Tối</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="hub-grid">
+      <a class="rg-solar-focal rg-holo-interactive hub-card" href="./component-lab.html">
+        <div>
+          <div class="hub-tag rg-solar-ink">Deliverable 8 · Component Lab + System Experience Lab</div>
+          <h2 style="margin: 8px 0 6px; font-size: 20px; font-weight: 500; color: #faf6f0;">Component Lab &amp; Trải nghiệm Hệ thống (Light / Dark)</h2>
+          <p class="rg-solar-muted" style="margin: 0; font-size: 14px;">Kiểm tra tương tác trực tiếp 4 tầng vật liệu V2.1, tương phản WCAG, Loading, Empty/Null, Lỗi 401/403/404/500/409, Toast ghim ưu tiên &amp; Holographic Spotlight.</p>
+        </div>
+        <div class="rg-solar-ink" style="display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; font-weight: 500;">
+          <span>Mở Component &amp; System Lab</span>
+          <span>&rarr;</span>
+        </div>
+      </a>
+
+      <a class="rg-holo-interactive hub-card" href="./pilot-a-supervisor-dashboard.html">
+        <div>
+          <div class="hub-tag">Pilot A · Supervisor Dashboard</div>
+          <h2 style="margin: 8px 0 6px; font-size: 20px; font-weight: 500;">Dashboard Giám sát &amp; Danh mục bảo hành</h2>
+          <p style="margin: 0; font-size: 14px; color: var(--text-secondary);">Sidebar Obsidian đối lập mạnh, Solar Obsidian KPI dẫn đầu + kính Holographic chọn lọc, phân biệt trung thực <span class="mono">null = —</span> và bảng duyệt phẳng sắc nét.</p>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; color: var(--accent-ink); font-weight: 500;">
+          <span>Mở Pilot A</span>
+          <span>&rarr;</span>
+        </div>
+      </a>
+
+      <a class="rg-holo-interactive hub-card" href="./pilot-b-projects-workspace.html">
+        <div>
+          <div class="hub-tag">Pilot B · Projects Workspace</div>
+          <h2 style="margin: 8px 0 6px; font-size: 20px; font-weight: 500;">Quản lý Dự án, Bộ lọc, Bảng &amp; Drawer chi tiết</h2>
+          <p style="margin: 0; font-size: 14px; color: var(--text-secondary);">Ô tổng chiều dài Solar Tint, thanh lọc kính mờ Holographic, cột STT/sắp xếp thật và Slide-over Drawer đầu mục Solar Obsidian kèm Hold-to-Confirm.</p>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; color: var(--accent-ink); font-weight: 500;">
+          <span>Mở Pilot B</span>
+          <span>&rarr;</span>
+        </div>
+      </a>
+
+      <a class="rg-solar-tint rg-holo-interactive hub-card" href="./pilot-c-drone-ai-review.html">
+        <div>
+          <div class="hub-tag">Pilot C · Drone Mission &amp; AI Review</div>
+          <h2 style="margin: 8px 0 6px; font-size: 20px; font-weight: 500;">Không gian thẩm định Video AI, BBox &amp; Bản đồ hành lang</h2>
+          <p style="margin: 0; font-size: 14px; color: var(--text-secondary);">Sân khấu hình ảnh/bản đồ 65/35, HUD điều khiển kính mờ nổi chọn lọc, danh sách phát hiện lũy tiến và tách biệt hoàn toàn GPS Drone với tọa độ mặt đường.</p>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; color: var(--accent-ink); font-weight: 500;">
+          <span>Mở Pilot C</span>
+          <span>&rarr;</span>
+        </div>
+      </a>
+    </section>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const saved = localStorage.getItem('roadguard.v2.theme');
+    if (saved === 'dark' || saved === 'light') root.setAttribute('data-theme', saved);
+    const updateBtn = () => {
+      const dark = root.getAttribute('data-theme') === 'dark';
+      document.getElementById('themeLabel').textContent = dark ? 'Chuyển giao diện Sáng' : 'Chuyển giao diện Tối';
+    };
+    updateBtn();
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      localStorage.setItem('roadguard.v2.theme', next);
+      updateBtn();
+    });
+  </script>
+</body>
+</html>

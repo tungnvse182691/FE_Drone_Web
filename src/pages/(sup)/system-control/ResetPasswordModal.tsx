@@ -1,5 +1,7 @@
-import { personnelBlocks } from '../../../api/services/personnelScreen'
 import React, { useState } from 'react'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { Icon } from '../../../components/ui/Icon'
 import { SystemUserAccount } from '../../../types/domain'
 
@@ -20,17 +22,8 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
   onConfirm
 }) => {
   const [tempPassword, setTempPassword] = useState('')
-  const [copied, setCopied] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSuccess, setIsSuccess] = useState(false)
-
-  if (!isOpen || !user) return null
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(tempPassword)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
 
   const handleGenerateRandom = () => {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789@#$%'
@@ -43,7 +36,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (blockedReason || !tempPassword.trim()) return
+    if (!user || blockedReason || !tempPassword.trim()) return
 
     try {
       setIsSubmitting(true)
@@ -57,101 +50,75 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
   const handleClose = () => {
     if (isSubmitting) return
     setIsSuccess(false)
-    setCopied(false)
     setTempPassword('')
     onClose()
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#151C27]/60 backdrop-blur-xs flex items-center justify-center p-4 font-body animate-in fade-in duration-150">
-      <div
-        className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* MODAL HEADER */}
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-[#C9A227] flex items-center justify-center shrink-0">
-              <Icon name="lock_reset" size={18} />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 font-headline">
-                Đặt lại mật khẩu nhân sự
-              </h3>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleClose}
-            disabled={isSubmitting}
-            className="text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-md hover:bg-slate-100 cursor-pointer disabled:opacity-50"
-          >
-            <Icon name="close" size={18} />
-          </button>
-        </div>
-
-        {/* MODAL BODY */}
+    <PageModalSlot
+      isOpen={isOpen && !!user}
+      onClose={handleClose}
+      breadcrumbs={[
+        { label: 'Nhân sự & Phân quyền' },
+        { label: 'Đặt lại mật khẩu' }
+      ]}
+      title="Đặt lại mật khẩu nhân sự"
+      subtitle={user ? `${user.full_name} · ${user.email}` : undefined}
+      backLabel="Quay lại danh sách nhân sự"
+    >
+      {user && (
+      <div className="rg-holo-card max-w-xl w-full overflow-hidden flex flex-col">
+        {/* BODY */}
         {isSuccess ? (
           <div className="p-6 text-center space-y-4">
-            <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center mx-auto">
               <Icon name="check_circle" size={28} />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-slate-900">
+              <h4 className="text-sm font-bold">
                 Đặt lại mật khẩu thành công!
               </h4>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+              <p className="text-xs opacity-80 mt-1 leading-relaxed">
                 Đã cấp mật khẩu tạm và kích hoạt cờ buộc đổi mật khẩu{' '}
-                <code className="text-amber-800 font-mono bg-amber-50 px-1 rounded font-bold">
+                <code className="text-orange-400 font-mono bg-orange-500/10 px-1.5 py-0.5 rounded font-bold">
                   must_change_password: true
                 </code>{' '}
                 cho nhân sự <strong>{user.full_name}</strong>.
               </p>
             </div>
 
-            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-left space-y-2">
-              <span className="text-[11px] font-semibold text-slate-600 block">
+            <div className="p-3.5 bg-white/[0.04] border border-white/10 rounded-xl text-left space-y-2">
+              <span className="text-[11px] font-semibold opacity-75 block">
                 Mật khẩu tạm thời cấp cho nhân sự:
               </span>
-              <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded border border-slate-300 font-mono text-sm font-bold text-slate-900">
+              <div className="flex items-center justify-between gap-2 bg-black/30 px-3 py-2 rounded-lg border border-white/10 font-mono text-sm font-bold">
                 <span>{tempPassword}</span>
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="text-xs text-brand-gold hover:text-brand-goldDark font-sans font-semibold flex items-center gap-1 cursor-pointer"
-                >
-                  <Icon name={copied ? 'done' : 'content_copy'} size={15} />
-                  <span>{copied ? 'Đã chép' : 'Sao chép'}</span>
-                </button>
+                <CopyButton value={tempPassword} label="Sao chép" />
               </div>
-              <p className="text-[10px] text-slate-400 italic">
+              <p className="text-[10px] opacity-65 italic">
                 Hãy gửi mật khẩu này qua kênh nội bộ an toàn. Người dùng bắt buộc phải đổi mật khẩu ngay ở lần đăng nhập tiếp theo.
               </p>
             </div>
 
             <div className="pt-2">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition cursor-pointer"
-              >
+              <ArcButton type="button" onClick={handleClose} className="w-full">
                 Đã hoàn tất
-              </button>
+              </ArcButton>
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="p-5 space-y-4">
-            <p role="status" className="text-xs text-rose-700">{blockedReason}</p>
+          <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            {blockedReason && <p role="status" className="text-xs text-rose-400">{blockedReason}</p>}
             {/* THÔNG TIN NHÂN SỰ */}
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-1.5">
+            <div className="p-3.5 bg-white/[0.04] rounded-xl border border-white/10 text-xs space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-900">{user.full_name}</span>
-                <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-medium">
+                <span className="font-bold text-sm">{user.full_name}</span>
+                <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-white/10 font-medium">
                   {user.role_label}
                 </span>
               </div>
-              <div className="text-slate-500 text-[11px] flex items-center gap-1 font-mono">
-                <Icon name="mail" size={14} className="text-slate-400" />
+              <div className="opacity-75 text-[11px] flex items-center gap-1 font-mono">
+                <Icon name="mail" size={14} />
                 <span>{user.email}</span>
               </div>
             </div>
@@ -159,72 +126,62 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
             {/* NHẬP / TẠO MẬT KHẨU TẠM THỜI */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-slate-700">
-                  Mật khẩu tạm thời an toàn: <span className="text-rose-500">*</span>
+                <label className="text-xs font-semibold">
+                  Mật khẩu tạm thời an toàn: <span className="text-rose-400">*</span>
                 </label>
-                <button
+                <ArcButton
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={handleGenerateRandom}
-                  className="text-[11px] text-brand-gold hover:text-brand-goldDark font-semibold flex items-center gap-1 cursor-pointer"
+                  className="text-[11px] h-7 gap-1 text-orange-400"
                 >
                   <Icon name="autorenew" size={13} />
                   <span>Tạo ngẫu nhiên</span>
-                </button>
+                </ArcButton>
               </div>
-              <div className="relative">
+              <div className="flex items-center gap-2">
                 <input
                   type="text"
                   required
                   value={tempPassword}
                   onChange={(e) => setTempPassword(e.target.value)}
-                  className="w-full h-9 px-3 pr-20 rounded-lg border border-slate-300 font-mono text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-gold focus:border-brand-gold"
+                  className="rg-input flex-1 h-9 px-3 rounded-lg font-mono text-xs"
                   disabled={isSubmitting}
                 />
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded text-[10px] font-semibold flex items-center gap-1 cursor-pointer"
-                >
-                  <Icon name={copied ? 'done' : 'content_copy'} size={12} />
-                  <span>{copied ? 'Đã chép' : 'Chép'}</span>
-                </button>
+                {tempPassword && <CopyButton value={tempPassword} label="Chép" />}
               </div>
-              <p className="text-[10px] text-slate-400">
+              <p className="text-[10px] opacity-65">
                 Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và ký tự đặc biệt.
               </p>
             </div>
 
             {/* FOOTER */}
-            <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
-              <button
+            <div className="pt-3 flex items-center justify-end gap-2 border-t border-white/10">
+              <ArcButton
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={handleClose}
                 disabled={isSubmitting}
-                className="px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
               >
                 Hủy bỏ
-              </button>
-              <button
+              </ArcButton>
+              <ArcButton
                 type="submit"
+                size="sm"
+                loading={isSubmitting}
                 disabled={!!blockedReason || isSubmitting || !tempPassword.trim()}
-                className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs disabled:cursor-not-allowed"
+                className="gap-1.5"
               >
-                {isSubmitting ? (
-                  <>
-                    <Icon name="sync" size={16} className="animate-spin text-white" />
-                    <span>Đang cấp mật khẩu...</span>
-                  </>
-                ) : (
-                  <>
-                    <Icon name="lock_reset" size={16} />
-                    <span>Xác nhận đặt lại (CN10)</span>
-                  </>
-                )}
-              </button>
+                <Icon name="lock_reset" size={16} />
+                <span>{isSubmitting ? 'Đang cấp mật khẩu...' : 'Xác nhận đặt lại (CN10)'}</span>
+              </ArcButton>
             </div>
           </form>
         )}
       </div>
-    </div>
+      )}
+    </PageModalSlot>
   )
 }

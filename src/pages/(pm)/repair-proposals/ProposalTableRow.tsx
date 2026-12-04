@@ -1,14 +1,27 @@
-import { PackageExecutionTimes } from './PackageExecutionTimes'
-import { proposalStatusLabel } from './proposalLabels'
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Icon } from '../../../components/ui/Icon'
+import {
+  CheckCircle2,
+  Clock3,
+  Eye,
+  Send,
+  ShieldCheck,
+  Trash2,
+  Truck,
+  UserCheck,
+} from 'lucide-react'
+import { ActionButton } from '@/components/arc/action-button/action-button'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { ConfirmMorph } from '@/components/arc/confirm-morph/confirm-morph'
+import { CopyButton } from '@/components/arc/copy-button/copy-button'
+import { TableCellTitle } from '../../../components/ui/DataTable'
+import { PackageExecutionTimes } from './PackageExecutionTimes'
+import { proposalStatusLabel } from './proposalLabels'
 import { ProposalWorkPackage } from './types'
-import { Tooltip } from '../../../components/ui/Tooltip'
-import { TruncatedText } from '../../../components/ui/TruncatedText'
 
 export interface ProposalTableRowProps {
-  onReadPackage?:(pkg:ProposalWorkPackage)=>void
+  index: number
+  onReadPackage?: (pkg: ProposalWorkPackage) => void
   pkg: ProposalWorkPackage
   basePath: string
   isSupervisor: boolean
@@ -17,11 +30,10 @@ export interface ProposalTableRowProps {
   onDeleteDraft: (id: string, code: string) => void
   onQuickApprove: (id: string, code: string) => void
   showToast: (msg: string) => void
-  isMenuActive: boolean
-  onToggleMenu: (pkg: ProposalWorkPackage, e: React.MouseEvent<HTMLButtonElement>) => void
 }
 
 export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
+  index,
   pkg,
   onReadPackage,
   basePath,
@@ -31,227 +43,185 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
   onDeleteDraft,
   onQuickApprove,
   showToast,
-  isMenuActive,
-  onToggleMenu,
 }) => {
   const navigate = useNavigate()
   const approvalRatio = pkg.total_items > 0 ? (pkg.approved_items / pkg.total_items) * 100 : 0
-  // Quyết định phê duyệt ≠ tiến độ thi công/nghiệm thu: chỉ nói "đã giao Crew" khi BE đã sinh việc giao.
-  const executionText = pkg.status === 'DISPATCHED'
-    ? 'Đã giao đội hiện trường — thi công/nghiệm thu đang theo dõi'
-    : pkg.status_label.startsWith('Đã giải quyết')
-    ? 'Nghĩa vụ đã được giải quyết'
-    : 'Chưa giao đội hiện trường — chưa thi công'
-
-  const hoverBorderClass = (() => {
-    switch (pkg.status) {
-      case 'SUBMITTED':
-        return 'hover:border-l-[#B45309]'
-      case 'DECIDED':
-        return 'hover:border-l-[#047857]'
-      case 'DISPATCHED':
-        return 'hover:border-l-[#1E40AF]'
-      case 'DRAFT':
-      default:
-        return 'hover:border-l-[#C9A227]'
-    }
-  })()
+  const openDetail = () => {
+    if (onReadPackage) onReadPackage(pkg)
+    else navigate(`${basePath}/proposals/${pkg.id}`)
+  }
 
   return (
-    <tr
-      key={pkg.id}
-      className={`hover:bg-slate-50/80 transition-all group border-b border-[#EDEFF2] border-l-[3px] border-l-transparent ${hoverBorderClass} font-body`}
-    >
-      {/* Cột 2: Tên gói công việc & Lý trình — Xuống dòng tự nhiên, co giãn linh hoạt */}
-      <td className="py-3 px-3 min-w-[180px]">
-        <div className="flex flex-col gap-1">
-          <div
-            onClick={() => onReadPackage?onReadPackage(pkg):navigate(`${basePath}/proposals/${pkg.id}`)}
-            className="font-bold text-slate-900 hover:text-[#C9A227] cursor-pointer transition-colors text-xs leading-snug line-clamp-2"
-            title={pkg.title}
-          >
-            {pkg.title}{pkg.code && <span className="ml-1 text-slate-500">· {pkg.code}</span>}
-          </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 flex-wrap">
-            <span className="font-medium text-slate-700">{pkg.route_name}</span>
-            <span>•</span>
-            <span className="font-mono text-[#C9A227] font-semibold">{pkg.chainage_display}</span>
-            {Number.isFinite(pkg.segments_count) && <><span>•</span><span>{pkg.segments_count} phân đoạn</span></>}
-          </div>
-        </div>
+    <tr>
+      <td className="rg-stt-cell">{index}</td>
+
+      {/* Cột tên công việc & metadata lý trình có không gian thở */}
+      <td>
+        <TableCellTitle
+          title={pkg.title}
+          onClick={openDetail}
+          titleAttr={pkg.title}
+          meta={
+            <span>
+              {pkg.code || 'CHƯA CÓ MÃ'} · {pkg.chainage_display}
+              {Number.isFinite(pkg.segments_count) ? ` · ${pkg.segments_count} phân đoạn` : ''}
+              {pkg.route_name ? ` · ${pkg.route_name}` : ''}
+            </span>
+          }
+        />
       </td>
 
-      {/* Cột 3: Hạng mục lỗi */}
-      <td className="py-3 px-3 whitespace-nowrap w-[100px] min-w-[100px]">
-        <div className="flex flex-col">
-          <span className="font-semibold text-slate-800 text-xs">{pkg.defect_count} điểm lỗi</span>
-          <span className="text-[11px] text-slate-500">{pkg.defect_summary}</span>
-        </div>
+      {/* Hạng mục lỗi */}
+      <td className="whitespace-nowrap">
+        <div className="font-semibold text-xs text-[var(--rg-text)]">{pkg.defect_count} mục</div>
+        <div className="text-[11px] text-[var(--rg-text-muted)] mt-0.5">{pkg.defect_summary}</div>
       </td>
 
-      <td className="py-3 px-3 w-[175px] min-w-[175px]">
+      {/* Thời gian thi công */}
+      <td>
         <PackageExecutionTimes projectId={pkg.route_id} packageId={pkg.id} />
       </td>
 
-      {/* Cột 6: Người lập / Ngày trình */}
-      <td className="py-3 px-3 whitespace-nowrap w-[125px] min-w-[125px]">
+      {/* Người lập / Ngày trình */}
+      <td className="whitespace-nowrap">
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-[10px] shrink-0">
+          <div className="w-7 h-7 rounded-full bg-[#f97316]/15 border border-[#f97316]/35 text-[#f97316] flex items-center justify-center font-bold text-[10px] shrink-0">
             {pkg.created_by_initials}
           </div>
-          <div className="flex flex-col">
-            <span className="font-medium text-slate-800 text-[11px] truncate max-w-[90px]">{pkg.created_by_name}</span>
-            <span className="text-[10px] text-slate-400 font-mono">{pkg.created_at}</span>
+          <div className="min-w-0">
+            <div className="font-medium text-[var(--rg-text)] text-xs truncate max-w-[120px]">
+              {pkg.created_by_name}
+            </div>
+            <div className="text-[11px] text-[var(--rg-text-muted)] font-mono">
+              {pkg.created_at}
+            </div>
           </div>
         </div>
       </td>
 
-      {/* Cột 7: Trạng thái (Pill 999px chuẩn spec) */}
-      <td className="py-3 px-3 whitespace-nowrap w-[105px] min-w-[105px]">
+      {/* Trạng thái */}
+      <td className="whitespace-nowrap">
         {pkg.status === 'SUBMITTED' && (
-          <span className="inline-flex items-center gap-1.5 px-[14px] py-[5px] rounded-full text-[11px] font-bold bg-[#FFFBEB] text-[#B45309] border border-[#E3D3AC]">
-            <Icon name="schedule" size={13} />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/35">
+            <Clock3 className="w-3 h-3" />
             <span>{proposalStatusLabel(pkg.status_label)}</span>
           </span>
         )}
         {pkg.status === 'DECIDED' && (
-          <span className="inline-flex items-center gap-1.5 px-[14px] py-[5px] rounded-full text-[11px] font-bold bg-[#F0FDF7] text-[#047857] border border-[#A7C4B8]">
-            <Icon name="check_circle" size={13} />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/35">
+            <CheckCircle2 className="w-3 h-3" />
             <span>{proposalStatusLabel(pkg.status_label)}</span>
           </span>
         )}
         {pkg.status === 'DISPATCHED' && (
-          <span className="inline-flex items-center gap-1.5 px-[14px] py-[5px] rounded-full text-[11px] font-bold bg-[#F0F9FF] text-[#1E40AF] border border-[#B8C5D9]">
-            <Icon name="local_shipping" size={13} />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-[#f97316]/15 text-[#fb923c] border border-[#f97316]/35">
+            <Truck className="w-3 h-3" />
             <span>{proposalStatusLabel(pkg.status_label)}</span>
           </span>
         )}
-        {['READY_TO_ASSIGN','UNPROPOSED','DRAFT'].includes(pkg.status) && (
-          <span className="inline-flex items-center gap-1.5 px-[14px] py-[5px] rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+        {['READY_TO_ASSIGN', 'UNPROPOSED', 'DRAFT'].includes(pkg.status) && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] border border-[var(--rg-border)]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--rg-text-muted)]" />
             <span>{proposalStatusLabel(pkg.status_label)}</span>
           </span>
         )}
       </td>
 
-      {/* Cột 8: Quyết định phê duyệt (khác với tiến độ thi công/nghiệm thu) */}
-      <td className="py-3 px-3 whitespace-nowrap w-[130px] min-w-[130px]">
-        <div className="flex flex-col gap-1 w-28">
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="font-medium text-slate-700" title="Số hạng mục đã có quyết định phê duyệt trên tổng số hạng mục">
+      {/* Quyết định phê duyệt */}
+      <td>
+        <div className="flex flex-col gap-1.5 min-w-[130px]">
+          <div className="flex items-center justify-between text-xs gap-2">
+            <span className="font-mono font-semibold text-[var(--rg-text)]">
               {pkg.approved_items}/{pkg.total_items} đã duyệt
             </span>
-            <span className="font-mono text-slate-500 font-bold">{Math.round(approvalRatio)}%</span>
+            <span className="font-mono text-[11px] text-[#f97316] font-bold">
+              {Math.round(approvalRatio)}%
+            </span>
           </div>
-          <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+          <div className="w-full h-1.5 bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] rounded-full overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                approvalRatio > 0 ? 'bg-[#C9A227]' : 'bg-slate-300'
-              }`}
+              className="h-full rounded-full bg-gradient-to-r from-[#f97316] to-[#fb923c] rg-bar-fill"
               style={{ width: `${approvalRatio}%` }}
             />
           </div>
-          <span className="text-[10px] text-slate-500 whitespace-normal leading-snug">{executionText}</span>
         </div>
       </td>
 
-      {/* Sticky Cột 9: Thao tác — luôn nhìn thấy ở 1440px */}
-      <td className="py-3 px-3 text-right whitespace-nowrap sticky right-0 bg-white group-hover:bg-slate-50/90 z-10 w-[215px] min-w-[215px] shadow-[-4px_0_12px_rgba(0,0,0,0.06)]">
-        <div className="flex items-center justify-end gap-1.5 relative whitespace-nowrap">
-          {/* Vai trò Supervisor */}
+      {/* Thao tác (UIArc buttons) */}
+      <td className="text-right whitespace-nowrap">
+        <div className="inline-flex items-center justify-end gap-1.5">
+          {pkg.code && (
+            <CopyButton
+              value={pkg.code}
+              label={`Sao chép mã ${pkg.code}`}
+              iconOnly
+              variant="plain"
+              onCopied={() => showToast(`Đã sao chép mã gói ${pkg.code}`)}
+            />
+          )}
+
           {isSupervisor && pkg.status === 'SUBMITTED' && (
-            <Tooltip content="Kỹ sư Giám sát phê duyệt nhanh gói đề xuất này">
-              <button
-                onClick={() => onQuickApprove(pkg.id, pkg.code)}
-                type="button"
-                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#2F9E44] hover:bg-emerald-700 text-white font-medium text-[12px] whitespace-nowrap shadow-2xs transition-colors cursor-pointer shrink-0"
-              >
-                <Icon name="shield" size={13} className="shrink-0" />
-                <span>Phê duyệt</span>
-              </button>
-            </Tooltip>
+            <ActionButton
+              label="Duyệt"
+              pendingLabel="Đang duyệt"
+              successLabel="Đã duyệt"
+              onAction={async () => {
+                await Promise.resolve(onQuickApprove(pkg.id, pkg.code))
+              }}
+            />
           )}
 
           {isSupervisor && pkg.status === 'DECIDED' && (
-            <Tooltip content="Theo dõi tiến độ tổ thi công ngoài hiện trường">
-              <button
-                onClick={() => {
-                  if(onReadPackage)onReadPackage(pkg);else navigate(`${basePath}/proposals/${pkg.id}`)
-                }}
-                type="button"
-                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-[12px] whitespace-nowrap shadow-2xs transition-colors cursor-pointer shrink-0"
-              >
-                <Icon name="person" size={13} className="shrink-0" />
-                <span>Theo dõi</span>
-              </button>
-            </Tooltip>
+            <ArcButton variant="secondary" size="sm" onClick={openDetail}>
+              <UserCheck className="w-3.5 h-3.5" />
+              <span>Theo dõi</span>
+            </ArcButton>
           )}
 
-          {/* Vai trò PM */}
           {isPM && pkg.status === 'DRAFT' && (
             <>
-              <Tooltip content="Khóa và trình nộp hồ sơ lên Giám sát">
-                <button
-                  onClick={() => onSubmitDraft(pkg.id, pkg.code)}
-                  type="button"
-                  className="flex items-center gap-1 px-2 py-1 rounded-lg bg-brand-gold hover:bg-brand-goldMuted text-white font-medium text-[12px] whitespace-nowrap shadow-2xs transition-colors cursor-pointer shrink-0"
-                >
-                  <Icon name="send" size={13} className="shrink-0" />
-                  <span>Trình duyệt</span>
-                </button>
-              </Tooltip>
-              <Tooltip content="Xóa bản nháp này">
-                <button
-                  onClick={() => onDeleteDraft(pkg.id, pkg.code)}
-                  type="button"
-                  className="p-1 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 transition-colors cursor-pointer shrink-0"
-                >
-                  <Icon name="delete" size={15} />
-                </button>
-              </Tooltip>
+              <ActionButton
+                label="Trình duyệt"
+                pendingLabel="Đang gửi"
+                successLabel="Đã gửi"
+                onAction={async () => {
+                  await Promise.resolve(onSubmitDraft(pkg.id, pkg.code))
+                }}
+              />
+              <ConfirmMorph
+                label="Xóa"
+                icon={<Trash2 className="w-3.5 h-3.5" />}
+                prompt="Xác nhận xóa?"
+                confirmLabel="Xóa"
+                cancelLabel="Hủy"
+                tone="danger"
+                onConfirm={() => onDeleteDraft(pkg.id, pkg.code)}
+              />
             </>
           )}
 
-          {/* PM: hạng mục Normal đã được Giám sát duyệt (ReadyToAssign) → sang màn giao việc với đúng dự án/gói */}
           {isPM && pkg.status_label.startsWith('Normal: đã duyệt') && (
-            <Tooltip content="Giao hạng mục thông thường đã duyệt cho đội hiện trường">
-              <button
-                onClick={() => navigate(`/pm/repair-batches/assign?${new URLSearchParams({ projectId: pkg.route_id, packageId: pkg.id })}`)}
-                type="button"
-                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-brand-gold hover:bg-brand-goldMuted text-white font-medium text-[12px] whitespace-nowrap shadow-2xs transition-colors cursor-pointer shrink-0"
-              >
-                <Icon name="local_shipping" size={13} className="shrink-0" />
-                <span>Giao việc</span>
-              </button>
-            </Tooltip>
+            <ArcButton
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                navigate(
+                  `/pm/repair-batches/assign?${new URLSearchParams({
+                    projectId: pkg.route_id,
+                    packageId: pkg.id,
+                  })}`,
+                )
+              }
+            >
+              <Send className="w-3.5 h-3.5 text-[#f97316]" />
+              <span>Giao việc</span>
+            </ArcButton>
           )}
 
-          {/* Nút xem chi tiết / thẩm định */}
-          <Tooltip content={isSupervisor ? 'Thẩm định kỹ thuật chi tiết' : 'Xem chi tiết hồ sơ gói'}>
-            <button
-              onClick={() => onReadPackage?onReadPackage(pkg):navigate(`${basePath}/proposals/${pkg.id}`)}
-              type="button"
-              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-[12px] whitespace-nowrap transition-colors cursor-pointer shrink-0"
-            >
-              <Icon name="visibility" size={14} className="text-slate-600 shrink-0" />
-              <span className="whitespace-nowrap">{isSupervisor ? 'Thẩm định' : 'Xem hồ sơ'}</span>
-            </button>
-          </Tooltip>
-
-          {/* Nút Menu tùy chọn */}
-          <Tooltip content="Tùy chọn khác">
-            <button
-              onClick={(e) => onToggleMenu(pkg, e)}
-              type="button"
-              className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-                isMenuActive
-                  ? 'bg-slate-200 text-slate-800'
-                  : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <Icon name="more_vert" size={16} />
-            </button>
-          </Tooltip>
+          <ArcButton variant="primary" size="sm" onClick={openDetail}>
+            {isSupervisor ? <ShieldCheck className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            <span>{isSupervisor ? 'Thẩm định' : 'Xem hồ sơ'}</span>
+          </ArcButton>
         </div>
       </td>
     </tr>

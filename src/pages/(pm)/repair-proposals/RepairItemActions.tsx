@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { repairItemActions, type CorrectionResult } from '../../../api/services/repairItemActions'
 import { repairWorkflowService, type RepairItem } from '../../../api/services/repairWorkflowService'
 import { Feedback, Field, KV, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Icon } from '../../../components/ui/Icon'
 import { exportError } from '../../../api/services/projectExportService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
@@ -155,25 +156,48 @@ export const RepairItemActions: React.FC<RepairItemActionsProps> = ({ projectId,
         <div className="rg-footer">
           <PanelButton variant={action === 'cancel' ? 'danger' : 'primary'} loading={busy} disabled={busy || !ready} onClick={() => { if (action === 'correct') setConfirming(true); else void submit() }}>{busy ? 'Đang gửi…' : 'Gửi thao tác'}</PanelButton>
         </div>
-        {confirming && chosen && live && result && (
-          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-label="Xác nhận hiệu chỉnh" data-testid="correction-confirm">
-            <div className="w-full max-w-md space-y-3 rounded-2xl border border-brand-border bg-white p-5 text-xs shadow-2xl">
-              <h4 className="text-sm font-bold text-brand-dark">Xác nhận hiệu chỉnh quyết định</h4>
-              <KV items={[
-                { k: 'Hạng mục', v: `${chosen.mode} · ${chosen.id.slice(0, 8).toUpperCase()}`, mono: true },
-                { k: 'Kết quả hiện hành', v: resultText(live.result) },
-                { k: 'Kết quả sau hiệu chỉnh', v: resultText(result) },
-                { k: 'Căn cứ', v: basis.trim() },
-                { k: 'Lý do', v: reason.trim() },
-              ]} />
-              <p className="rg-hint">Hiệu chỉnh thay thế quyết định hiệu lực hiện hành và ghi vào lịch sử; không thể hoàn tác.</p>
+        <PageModalSlot
+          isOpen={Boolean(confirming && chosen && live && result)}
+          onClose={() => !busy && setConfirming(false)}
+          breadcrumbs={[
+            { label: 'Chi tiết gói đề xuất', onClick: () => !busy && setConfirming(false) },
+            { label: 'Xác nhận hiệu chỉnh quyết định' },
+          ]}
+          title="Xác nhận hiệu chỉnh quyết định"
+          backLabel="Quay lại"
+        >
+          {chosen && live && result && (
+            <div data-testid="correction-confirm" className="max-w-lg rg-holo-card p-6 space-y-4 text-xs">
+              <KV
+                items={[
+                  { k: 'Hạng mục', v: `${chosen.mode} · ${chosen.id.slice(0, 8).toUpperCase()}`, mono: true },
+                  { k: 'Kết quả hiện hành', v: resultText(live.result) },
+                  { k: 'Kết quả sau hiệu chỉnh', v: resultText(result) },
+                  { k: 'Căn cứ', v: basis.trim() },
+                  { k: 'Lý do', v: reason.trim() },
+                ]}
+              />
+              <p className="text-[11px] text-amber-500">
+                Hiệu chỉnh thay thế quyết định hiệu lực hiện hành và ghi vào lịch sử; không thể hoàn tác.
+              </p>
               <div className="rg-footer">
-                <PanelButton disabled={busy} onClick={() => setConfirming(false)}>Quay lại</PanelButton>
-                <PanelButton variant="primary" loading={busy} disabled={busy} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận hiệu chỉnh'}</PanelButton>
+                <PanelButton disabled={busy} onClick={() => setConfirming(false)}>
+                  Quay lại
+                </PanelButton>
+                <PanelButton
+                  variant="primary"
+                  loading={busy}
+                  disabled={busy}
+                  onClick={() => {
+                    void submit()
+                  }}
+                >
+                  {busy ? 'Đang gửi…' : 'Xác nhận hiệu chỉnh'}
+                </PanelButton>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </PageModalSlot>
       </>)}
     </PanelShell>
   )

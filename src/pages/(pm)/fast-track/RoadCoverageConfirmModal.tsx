@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect } from 'react'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { buildCoverageInput, coverageDate, coverageFormErrors } from './coverageForm'
 import { HandoverAttachCard } from './HandoverAttachCard'
 import { Icon } from '../../../components/ui/Icon'
@@ -24,17 +26,11 @@ function useCoverageFile(fileId?: string) {
 }
 
 function CoverageFilePreview({ fileId, title, onClose }: { fileId: string; title: string; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const [file, setFile] = useState<{ url: string; pdf: boolean } | null>(null)
   const [error, setError] = useState('')
   const { data: metadata, error: metadataError } = useCoverageFile(fileId)
   const name = metadata?.originalName || title
 
-  useEffect(() => {
-    const element = dialog.current!
-    element.showModal()
-    return () => element.close()
-  }, [])
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
@@ -56,15 +52,27 @@ function CoverageFilePreview({ fileId, title, onClose }: { fileId: string; title
   }, [fileId, metadata])
 
   return (
-    <dialog ref={dialog} aria-label={title} onCancel={e => { e.preventDefault(); onClose() }} className="m-auto w-[min(92vw,960px)] max-h-[90vh] rounded-[14px] border border-slate-200 bg-white p-4 shadow-xl backdrop:bg-[#1A1D20]/60">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h4 className="min-w-0 break-words text-sm font-bold text-slate-800">{name}</h4>
-        <button type="button" aria-label="Đóng tài liệu" onClick={onClose} className="shrink-0 rounded-lg p-1.5 hover:bg-slate-100"><Icon name="close" size={18} /></button>
+    <div className="rg-holo-card p-5 space-y-4">
+      <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/10">
+        <h4 className="min-w-0 break-words text-sm font-bold">{name}</h4>
+        <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
+          Đóng tài liệu
+        </ArcButton>
       </div>
-      {error || metadataError ? <p role="alert" className="text-xs text-red-700">{error || exportError(metadataError)}</p> : !file ? <p role="status" className="text-xs text-slate-600">Đang tải tài liệu…</p>
-        : file.pdf ? <iframe title={title} src={file.url} className="h-[72vh] w-full rounded-lg border border-slate-200" />
-        : <img alt={title} src={file.url} className="mx-auto max-h-[72vh] max-w-full object-contain" />}
-    </dialog>
+      {error || metadataError ? (
+        <p role="alert" className="text-xs text-rose-400">
+          {error || exportError(metadataError)}
+        </p>
+      ) : !file ? (
+        <p role="status" className="text-xs opacity-75">
+          Đang tải tài liệu…
+        </p>
+      ) : file.pdf ? (
+        <iframe title={title} src={file.url} className="h-[72vh] w-full rounded-lg border border-white/10" />
+      ) : (
+        <img alt={title} src={file.url} className="mx-auto max-h-[72vh] max-w-full object-contain rounded-lg" />
+      )}
+    </div>
   )
 }
 
@@ -174,36 +182,33 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1D20]/60">
-      <div className="bg-white rounded-[14px] max-w-lg w-full max-h-[90vh] overflow-y-auto border border-[#E2E5E9] shadow-xl overflow-hidden">
-        <div className="h-[3px] w-full bg-[#C9A227]" />
+    <PageModalSlot
+      isOpen
+      onClose={onClose}
+      breadcrumbs={[
+        { label: 'Xử lý nhanh' },
+        { label: 'Phê duyệt độ phủ tuyến bảo hành' }
+      ]}
+      title="Phê duyệt độ phủ tuyến bảo hành"
+      subtitle="Kỹ sư Giám sát / Chủ đầu tư thẩm duyệt hồ sơ bàn giao tuyến"
+      backLabel="Quay lại xử lý nhanh"
+    >
+      {preview && <CoverageFilePreview key={preview.fileId} {...preview} onClose={() => setPreview(null)} />}
+      <div className={`rg-holo-card overflow-hidden ${preview ? 'mt-4' : ''}`}>
+        <div className="h-[3px] w-full bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
         <div className="p-6 space-y-5">
-        <div className="flex items-center justify-between pb-3 border-b border-[#E2E5E9]">
-          <div>
-            <h3 className="font-headline text-base font-bold text-[#1A1D20]">Phê Duyệt Độ Phủ Tuyến Bảo Hành</h3>
-            <span className="text-[11px] text-[#64748B] block mt-0.5">Kỹ sư Giám sát / Chủ đầu tư thẩm duyệt hồ sơ bàn giao tuyến</span>
-          </div>
-          <button
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="text-[#64748B] hover:text-[#1A1D20] cursor-pointer p-1.5 rounded-lg hover:bg-[#F6F7F9] transition-colors"
-          >
-            <Icon name="close" size={18} />
-          </button>
-        </div>
-
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           {/* Thông tin dự án và lý trình */}
-          <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+          <div className="bg-white/[0.04] p-3.5 rounded-xl border border-white/10 space-y-2">
             <div className="flex justify-between items-center">
-              <span className="text-slate-500">Phạm vi nghĩa vụ cần xác nhận:</span>
-              <span className="font-bold text-slate-900">
+              <span className="opacity-70">Phạm vi nghĩa vụ cần xác nhận:</span>
+              <span className="font-bold text-orange-400">
                 {scope && (!held || scope.scopeHash === held.expectedScopeHash) ? `Km ${scope.from / 1000}–${scope.to / 1000}` : '—'}
               </span>
             </div>
             <div className="flex justify-between items-center text-[11px]">
-              <span className="text-slate-500">Phạm vi nguồn:</span>
-              <span className="font-mono text-slate-700 font-semibold truncate max-w-[200px]">
+              <span className="opacity-70">Phạm vi nguồn:</span>
+              <span className="font-mono font-semibold truncate max-w-[200px]">
                 {scope && (!held || scope.scopeHash === held.expectedScopeHash) ? `${scope.from}–${scope.to} m, lệch ${scope.offsetFrom}–${scope.offsetTo} m` : '—'}
               </span>
             </div>
@@ -212,17 +217,17 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
           {/* Căn cứ pháp lý */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="font-bold text-slate-700">Căn cứ pháp lý áp dụng</label>
-              <span className="text-[10px] text-slate-500">
+              <label className="font-bold">Căn cứ pháp lý áp dụng</label>
+              <span className="text-[10px] opacity-70">
                 {roadCoverage.hasWarrantySource ? 'Hồ sơ có hợp đồng bảo hành' : 'Chưa có nguồn bảo hành'}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <label
                 className={`flex flex-col gap-1 p-2.5 rounded-xl border cursor-pointer transition-all ${
                   sourceKind === 'MAINTENANCE_BASIS'
-                    ? 'border-[#C9A227] bg-amber-50/50 text-[#C9A227] font-bold'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    ? 'border-orange-500/60 bg-orange-500/10 text-orange-400 font-bold'
+                    : 'border-white/10 opacity-80 hover:bg-white/[0.04]'
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -237,7 +242,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
                   <Icon name="handyman" size={16} />
                   <span className="text-xs">Bảo dưỡng thường xuyên</span>
                 </div>
-                <span className="text-[10px] text-slate-500 font-normal pl-6">
+                <span className="text-[10px] opacity-75 font-normal pl-6">
                   Biên bản bàn giao &amp; quy chuẩn bảo trì tuyến
                 </span>
               </label>
@@ -245,10 +250,10 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
               <label
                 className={`flex flex-col gap-1 p-2.5 rounded-xl border transition-all ${
                   !roadCoverage.hasWarrantySource
-                    ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed opacity-80'
+                    ? 'border-white/10 opacity-45 cursor-not-allowed'
                     : sourceKind === 'WARRANTY'
-                    ? 'border-[#C9A227] bg-amber-50/50 text-[#C9A227] font-bold cursor-pointer'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer'
+                    ? 'border-orange-500/60 bg-orange-500/10 text-orange-400 font-bold cursor-pointer'
+                    : 'border-white/10 opacity-80 hover:bg-white/[0.04] cursor-pointer'
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -403,28 +408,28 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E5E9]">
-            <button
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+            <ArcButton
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 text-xs font-semibold text-[#1A1D20] rounded-lg bg-white border border-[#CBD5E1] hover:bg-[#F6F7F9] cursor-pointer disabled:opacity-50 transition-colors"
             >
               Hủy
-            </button>
-            <button
+            </ArcButton>
+            <ArcButton
               type="submit"
+              size="sm"
+              loading={isSubmitting}
               disabled={isSubmitting || (!held && (!!validation || !reviewed))}
-              className="px-5 py-2 text-xs font-semibold text-white bg-[#C9A227] hover:bg-[#B38D1D] rounded-lg cursor-pointer flex items-center gap-1.5 disabled:opacity-50 transition-colors"
             >
-              {isSubmitting && <Icon name="sync" size={14} className="animate-spin" />}
-              <span>{isSubmitting ? 'Đang đối chiếu...' : pending ? 'Đối chiếu xác nhận đã gửi' : 'Xác nhận phê duyệt độ phủ'}</span>
-            </button>
+              {isSubmitting ? 'Đang đối chiếu...' : pending ? 'Đối chiếu xác nhận đã gửi' : 'Xác nhận phê duyệt độ phủ'}
+            </ArcButton>
           </div>
         </form>
-        {preview && <CoverageFilePreview key={preview.fileId} {...preview} onClose={() => setPreview(null)} />}
         </div>
       </div>
-    </div>
+    </PageModalSlot>
   )
 }

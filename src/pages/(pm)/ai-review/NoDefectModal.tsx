@@ -3,6 +3,8 @@ import { useCaseReportMedia } from './useCaseReportMedia'
 import { caseNoDefectService } from '../../../api/services/caseNoDefectService'
 import { reportError } from './useCaseReportMedia'
 import { useAuthStore } from '../../../store/authStore'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
 
@@ -66,29 +68,18 @@ export const NoDefectModal: React.FC<NoDefectModalProps> = ({
   if (!isOpen || !targetTriageCase) return null
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-brand-border space-y-4 animate-in fade-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-red-50 text-red-600 border border-red-200">
-              <Icon name="cancel" size={20} />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-brand-dark">Kết Luận: Không Có Khiếm Khuyết</h3>
-              <p className="text-xs text-red-600 font-semibold">
-                Yêu cầu bắt buộc giải trình kỹ thuật rõ ràng
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
-          >
-            <Icon name="close" size={20} />
-          </button>
-        </div>
+    <PageModalSlot
+      isOpen={isOpen && Boolean(targetTriageCase)}
+      onClose={busy ? () => {} : onClose}
+      breadcrumbs={[
+        { label: 'Hộp thư tiếp nhận', onClick: busy ? undefined : onClose },
+        { label: 'Kết luận không có khiếm khuyết' },
+      ]}
+      title="Kết luận: Không có khiếm khuyết"
+      subtitle="Yêu cầu bắt buộc giải trình kỹ thuật và chọn bằng chứng."
+      backLabel="Quay lại"
+    >
+      <div className="max-w-xl rg-holo-card p-6 space-y-4">
 
         <div className="space-y-3.5 text-xs">
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
@@ -140,26 +131,33 @@ export const NoDefectModal: React.FC<NoDefectModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-          >
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--rg-border)]">
+          <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={onClose}>
             Hủy bỏ
-          </button>
-          <button
+          </ArcButton>
+          <ArcButton
             type="button"
-            onClick={() => { void confirm() }}
+            variant="danger"
+            size="sm"
+            loading={busy}
+            onClick={() => {
+              void confirm()
+            }}
             disabled={busy || !!held?.rejected}
-            className="px-4 py-2 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
           >
             <Icon name="check" size={16} />
-            <span>{busy ? 'Đang xử lý…' : held?.received ? 'Đọc lại kết quả kết luận' : held ? 'Thử lại đúng yêu cầu' : 'Xác Nhận Kết Luận NO_DEFECT'}</span>
-          </button>
+            <span>
+              {busy
+                ? 'Đang xử lý…'
+                : held?.received
+                ? 'Đọc lại kết quả kết luận'
+                : held
+                ? 'Thử lại đúng yêu cầu'
+                : 'Xác nhận kết luận NO_DEFECT'}
+            </span>
+          </ArcButton>
         </div>
       </div>
-    </div>
+    </PageModalSlot>
   )
 }

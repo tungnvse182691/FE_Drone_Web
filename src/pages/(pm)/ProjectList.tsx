@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
-import { Icon } from '../../components/ui/Icon'
+import { EmptyState, ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import {
   HubProject,
   ProjectFilterTab,
@@ -298,43 +298,40 @@ export const ProjectList: React.FC = () => {
       />
 
       {loadError && (
-        <div className="p-4 rounded-xl border border-red-200 bg-red-50 text-red-800 flex items-start justify-between gap-3 shadow-sm animate-fade-in">
-          <div className="flex items-start gap-3">
-            <div className="p-2 rounded-lg bg-red-100 text-red-600 mt-0.5">
-              <Icon name="error" size={20} />
-            </div>
-            <div>
-              <h4 className="font-semibold text-sm text-red-900">Lỗi kết nối máy chủ API Backend</h4>
-              <p className="text-xs text-red-700 mt-0.5 font-mono">{loadError}</p>
-              <p className="text-[11px] text-red-500 mt-1">
-                RoadGuard áp dụng kỷ luật chống bịa: Khi máy chủ báo lỗi, hệ thống hiển thị trực tiếp lỗi và dứt khoát không trả về dữ liệu giả (mock data).
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => loadProjects()}
-            className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-lg shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <Icon name="sync" size={14} />
-            <span>Thử lại</span>
-          </button>
-        </div>
+        <ErrorState
+          title="Không tải được danh sách dự án"
+          message={loadError}
+          onRetry={() => loadProjects()}
+        />
       )}
 
-      {projects.some(p => p.stats_error) && <div role="alert" className="rg-alert rg-alert-warn">
-        <Icon name="warning" size={16} className="shrink-0 mt-px" />
-        <p className="flex-1 min-w-0">Một phần thông tin nhân sự hoặc thống kê chưa tải được. Dữ liệu dự án đã tải vẫn được giữ.</p>
-        <button type="button" className="shrink-0 font-semibold underline cursor-pointer" onClick={() => { void loadProjects() }}>Thử lại</button>
-      </div>}
-      {!isLoading && !loadError && filteredProjects.length === 0 && <div role="status" className="rg-empty">
-        <Icon name="inbox" size={18} className="text-slate-400" />
-        <p>{projects.length === 0 ? 'Không có dự án trong phạm vi được cấp từ CSDL.' : 'Không có dự án phù hợp bộ lọc.'}</p>
-      </div>}
+      {projects.some((p) => p.stats_error) && (
+        <ErrorState
+          title="Thiếu một phần dữ liệu thống kê"
+          message="Một số chỉ số nhân sự hoặc thống kê dự án chưa phản hồi. Dữ liệu dự án đã tải vẫn được giữ."
+          onRetry={() => {
+            void loadProjects()
+          }}
+        />
+      )}
+
+      {!isLoading && !loadError && filteredProjects.length === 0 && (
+        <EmptyState
+          title={
+            projects.length === 0
+              ? 'Không có dự án trong phạm vi được cấp'
+              : 'Không có dự án phù hợp bộ lọc'
+          }
+          description={
+            projects.length === 0
+              ? 'Liên hệ Giám sát viên nếu bạn cần được cấp quyền truy cập dự án.'
+              : 'Thử thay đổi từ khóa tìm kiếm hoặc trạng thái lọc.'
+          }
+        />
+      )}
+
       {isLoading ? (
-        <div className="p-12 text-center bg-white rounded-xl border border-slate-200 text-slate-500 text-xs flex flex-col items-center justify-center gap-2">
-          <Icon name="sync" size={24} className="animate-spin text-brand-gold" />
-          <span>Đang tải danh mục dự án từ máy chủ API...</span>
-        </div>
+        <SkeletonLayout variant={viewMode === 'table' ? 'table' : 'grid'} />
       ) : viewMode === 'grid' ? (
         <ProjectGridView
           filteredProjects={filteredProjects}

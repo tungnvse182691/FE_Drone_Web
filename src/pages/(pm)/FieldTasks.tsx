@@ -6,6 +6,7 @@ import { FieldTaskFilterResponseError, fieldTaskService } from '../../api/servic
 import { projectService } from '../../api/services/projectService'
 import { FieldTask, FieldTaskStatus, HubProject } from '../../types/domain'
 import { Icon } from '../../components/ui/Icon'
+import { ButtonGroup } from '@/components/arc/button-group/button-group'
 import { FieldTasksHeader } from './field-tasks/FieldTasksHeader'
 import { MeasurementsTab } from './field-tasks/MeasurementsTab'
 import { reportKeepNewCommands } from '../../api/services/reportKeepNewCommands'
@@ -232,13 +233,32 @@ export const FieldTasks: React.FC = () => {
         linkedDefectId={linkedSourceReady ? linkedDefect : ''}
         onOpenFastTrack={defectId=>navigate(`${isSupervisor?'/sup':'/pm'}/fast-track?${new URLSearchParams({projectId:selectedProjectId,...(defectId?{defectId,open:'prepare'}:{})})}`)}
       />
-      {project && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span>{selectedProjectId === 'ALL' ? project.name + ' · ' : ''}{fieldTasks.length} nhiệm vụ trên trang</span>
-        <div className="flex gap-2">
-          <button type="button" className="rg-btn" onClick={loadTasks}>Trang đầu</button>
-          <button type="button" className="rg-btn" disabled={isLoadingTasks || loaded?.key !== pageKey || (!nextCursor && page.index + 1 >= pageProjects.length)} onClick={nextPage}>Trang tiếp</button>
+      {project && (
+        <div className="rg-holo-card px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-mono opacity-80">
+            {selectedProjectId === 'ALL' ? `${project.name} · ` : ''}
+            {fieldTasks.length} bản ghi trên trang
+          </span>
+          <ButtonGroup
+            label="Điều hướng trang nhiệm vụ"
+            variant="outline"
+            size="sm"
+            items={[
+              {
+                id: 'first',
+                label: 'Trang đầu',
+                onSelect: () => { void loadTasks() },
+              },
+              {
+                id: 'next',
+                label: 'Trang tiếp',
+                disabled: isLoadingTasks || loaded?.key !== pageKey || (!nextCursor && page.index + 1 >= pageProjects.length),
+                onSelect: nextPage,
+              },
+            ]}
+          />
         </div>
-      </div>}
+      )}
     </div>
   )
 }

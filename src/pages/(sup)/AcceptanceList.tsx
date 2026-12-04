@@ -1,13 +1,30 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import {
+  Archive,
+  ArrowRight,
+  CheckCircle2,
+  Clock3,
+  HardHat,
+  MapPin,
+  Navigation,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+} from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { PageHeader } from '../../components/ui/PageHeader'
+import {
+  CountUpNumber,
+  EmptyState,
+  ErrorState,
+  SkeletonLayout,
+  StaggerReveal,
+} from '../../components/ui/StateBlocks'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
-import {
-  acceptanceService,
-  AcceptancePackage
-} from '../../api/services/acceptanceService'
+import { acceptanceService, AcceptancePackage } from '../../api/services/acceptanceService'
 import { PackageThumbs } from './evidence-closeout/PackageThumbs'
-import { Icon } from '../../components/ui/Icon'
 
 export const AcceptanceList: React.FC = () => {
   const navigate = useNavigate()
@@ -22,7 +39,6 @@ export const AcceptanceList: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [loadError, setLoadError] = useState<string | null>(null)
 
-  // Tải danh sách gói thầu từ Mock API bất đồng bộ
   useEffect(() => {
     let isMounted = true
     const fetchPackages = async () => {
@@ -30,13 +46,22 @@ export const AcceptanceList: React.FC = () => {
         setIsLoading(true)
         setLoadError(null)
         const data = await acceptanceService.getAcceptancePackages()
-        if (isMounted) {
-          setPackages(data)
-        }
+        if (isMounted) setPackages(data)
       } catch (err) {
         console.error('Lỗi khi tải danh sách nghiệm thu:', err)
-        const r = err as { response?: { status?: number; data?: { detail?: string; title?: string } }; message?: string }
-        if (isMounted) setLoadError((r.response?.status ? `HTTP ${r.response.status}: ` : '') + (r.response?.data?.detail || r.response?.data?.title || r.message || 'Lỗi không xác định'))
+        const r = err as {
+          response?: { status?: number; data?: { detail?: string; title?: string } }
+          message?: string
+        }
+        if (isMounted) {
+          setLoadError(
+            (r.response?.status ? `HTTP ${r.response.status}: ` : '') +
+              (r.response?.data?.detail ||
+                r.response?.data?.title ||
+                r.message ||
+                'Lỗi không xác định'),
+          )
+        }
       } finally {
         if (isMounted) setIsLoading(false)
       }
@@ -47,14 +72,12 @@ export const AcceptanceList: React.FC = () => {
     }
   }, [])
 
-  // Danh sách dự án duy nhất để làm bộ lọc
   const projectsList = useMemo(() => {
     const map = new Map<string, string>()
     packages.forEach((p) => map.set(p.project_id, p.project_name))
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }))
   }, [packages])
 
-  // Lọc dữ liệu theo điều kiện
   const filteredPackages = useMemo(() => {
     return packages.filter((pkg) => {
       let matchStatus = selectedStatus === 'ALL'
@@ -79,7 +102,6 @@ export const AcceptanceList: React.FC = () => {
     })
   }, [packages, selectedStatus, selectedProject, searchQuery])
 
-  // Thống kê nhanh KPI
   const stats = useMemo(() => {
     const total = packages.length
     const pending = packages.filter((p) => p.status === 'PENDING_INSPECTION').length
@@ -90,397 +112,271 @@ export const AcceptanceList: React.FC = () => {
   }, [packages])
 
   return (
-    <div className="space-y-6 pb-16 text-[#241D19]">
-      {/* HEADER SECTION & BREADCRUMB */}
-      <section className="bg-white border border-brand-border rounded-xl p-6 shadow-2xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 font-medium mb-1">
-              <button
-                onClick={() => navigate(`${basePath}/dashboard`)}
-                className="hover:text-slate-900 transition-colors cursor-pointer"
-              >
-                Trang chủ
-              </button>
-              <Icon name="chevron_right" size={14} className="text-slate-400" />
-              <span className="text-slate-900 font-medium">Nghiệm thu chất lượng công trình</span>
-            </nav>
-            <h1 className="text-2xl font-bold text-slate-900 font-headline">
-              Danh sách hồ sơ &amp; Gói thầu chờ nghiệm thu
-            </h1>
-              </div>
+    <div className="space-y-6 pb-16">
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Tổng quan', to: `${basePath}/dashboard` },
+          { label: 'Nghiệm thu chất lượng' },
+        ]}
+        title="Hồ sơ nghiệm thu & đối chứng"
+        subtitle="Kiểm tra ảnh trước/sau thi công và xác nhận hoàn thành hạng mục."
+        badge={
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#f97316]/15 border border-[#f97316]/35 text-[#f97316]">
+            {isSupervisorView ? (
+              <ShieldCheck className="w-3.5 h-3.5" />
+            ) : (
+              <HardHat className="w-3.5 h-3.5" />
+            )}
+            <span>{isSupervisorView ? 'Kỹ sư Giám sát' : 'Chỉ huy trưởng (PM)'}</span>
+          </span>
+        }
+      />
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#F8F9FA] border border-slate-200 text-slate-700 shadow-2xs">
-              <Icon
-                name={isSupervisorView ? 'verified_user' : 'engineering'}
-                size={16}
-                className="text-[#F47C20]"
-              />
-              <span>{isSupervisorView ? 'Kỹ sư Giám sát' : 'Chỉ huy trưởng (PM)'}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* KPI METRIC CARDS (4 thẻ có điểm nhấn) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-          {/* KPI 1: Tổng số */}
-          <div
-            className="rounded-[20px] overflow-hidden transition-shadow duration-150 relative bg-white  shadow-2xs"
-            style={{
-              border: '1.5px solid #E5D8B4',
-              background: '#FFFFFF'
-            }}
-          >
-            <div className="h-1 w-full" style={{ background: '#F47C20' }} />
-            <div className="p-4 space-y-1">
+      {/* 4 KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: 'Tổng số gói thi công', value: stats.total, dot: 'bg-[#f97316]', text: 'text-[var(--rg-text)]' },
+          { label: 'Chờ nghiệm thu', value: stats.pending, dot: 'bg-amber-500', text: 'text-amber-400' },
+          { label: 'Yêu cầu sửa lại', value: stats.rework, dot: 'bg-rose-500', text: 'text-rose-400' },
+          {
+            label: 'Đã nghiệm thu xong',
+            value: stats.passed + stats.closed,
+            dot: 'bg-emerald-500',
+            text: 'text-emerald-400',
+          },
+        ].map((kpi, idx) => (
+          <StaggerReveal key={kpi.label} index={idx}>
+            <div className="rg-holo-card p-5 space-y-2">
               <div className="flex items-center gap-2">
-                <div className="relative flex items-center justify-center w-4 h-4 shrink-0">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#F47C20]" />
-                  <span className="absolute inset-0 rounded-full bg-[#F47C20]/20" />
-                </div>
-                <span className="text-[11px] text-slate-600 font-bold uppercase tracking-wider">Tổng số gói thi công</span>
+                <span className={`w-2.5 h-2.5 rounded-full ${kpi.dot}`} />
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--rg-text-muted)]">
+                  {kpi.label}
+                </span>
               </div>
-              <div className="text-2xl font-bold text-slate-900 font-sansation pt-1">{stats.total}</div>
-            </div>
-          </div>
-
-          {/* KPI 2: Chờ nghiệm thu */}
-          <div
-            className="rounded-[20px] overflow-hidden transition-shadow duration-150 relative bg-white  shadow-2xs"
-            style={{
-              border: '1.5px solid #E3D3AC',
-              background: '#FFF8EF'
-            }}
-          >
-            <div className="h-1 w-full" style={{ background: '#D8A344' }} />
-            <div className="p-4 space-y-1">
-              <div className="flex items-center gap-2">
-                <div className="relative flex items-center justify-center w-4 h-4 shrink-0">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#B45309]" />
-                  <span className="absolute inset-0 rounded-full bg-[#B45309]/20" />
-                </div>
-                <span className="text-[11px] text-[#B45309] font-bold uppercase tracking-wider">Chờ nghiệm thu</span>
-              </div>
-              <div className="text-2xl font-bold text-[#B45309] font-sansation pt-1">{stats.pending}</div>
-            </div>
-          </div>
-
-          {/* KPI 3: Yêu cầu sửa lại */}
-          <div
-            className="rounded-[20px] overflow-hidden transition-shadow duration-150 relative bg-white  shadow-2xs"
-            style={{
-              border: '1.5px solid #E6A8A8',
-              background: '#FFF7F5'
-            }}
-          >
-            <div className="h-1 w-full" style={{ background: '#C85B59' }} />
-            <div className="p-4 space-y-1">
-              <div className="flex items-center gap-2">
-                <div className="relative flex items-center justify-center w-4 h-4 shrink-0">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#B91C1C]" />
-                  <span className="absolute inset-0 rounded-full bg-[#B91C1C]/20" />
-                </div>
-                <span className="text-[11px] text-[#B91C1C] font-bold uppercase tracking-wider">Yêu cầu sửa lại</span>
-              </div>
-              <div className="text-2xl font-bold text-[#B91C1C] font-sansation pt-1">{stats.rework}</div>
-            </div>
-          </div>
-
-          {/* KPI 4: Đã đóng gói / Đạt chuẩn */}
-          <div
-            className="rounded-[20px] overflow-hidden transition-shadow duration-150 relative bg-white  shadow-2xs"
-            style={{
-              border: '1.5px solid #A7C4B8',
-              background: 'linear-gradient(180deg, #F0FDF7 0%, #ffffff 45%)'
-            }}
-          >
-            <div className="h-1 w-full" style={{ background: 'linear-gradient(90deg, #047857 0%, #065F46 100%)' }} />
-            <div className="p-4 space-y-1">
-              <div className="flex items-center gap-2">
-                <div className="relative flex items-center justify-center w-4 h-4 shrink-0">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#047857]" />
-                  <span className="absolute inset-0 rounded-full bg-[#047857]/20" />
-                </div>
-                <span className="text-[11px] text-[#047857] font-bold uppercase tracking-wider">Đã nghiệm thu xong</span>
-              </div>
-              <div className="flex items-baseline gap-2 pt-1">
-                <span className="text-2xl font-bold text-[#047857] font-sansation">{stats.passed + stats.closed}</span>
+              <div className={`font-display text-3xl font-extrabold ${kpi.text}`}>
+                <CountUpNumber value={kpi.value} />
               </div>
             </div>
-          </div>
-        </div>
-      </section>
+          </StaggerReveal>
+        ))}
+      </div>
 
-      {/* FILTER & TOOLBAR */}
-      <section className="bg-white border border-brand-border rounded-xl p-4 shadow-2xs space-y-3">
+      {/* Filters */}
+      <section className="rg-holo-card p-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Status Pills */}
-          <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             {[
               { id: 'ALL', label: 'Tất cả' },
               { id: 'PENDING_INSPECTION', label: 'Chờ nghiệm thu' },
               { id: 'REWORK_REQUIRED', label: 'Cần sửa lại' },
-              { id: 'PASSED', label: 'Đã nghiệm thu xong' }
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setSelectedStatus(tab.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
-                  selectedStatus === tab.id
-                    ? 'bg-[#F47C20] text-white shadow-2xs'
-                    : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+              { id: 'PASSED', label: 'Đã nghiệm thu xong' },
+            ].map((tab) => {
+              const active = selectedStatus === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSelectedStatus(tab.id)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer border ${
+                    active
+                      ? 'bg-[#f97316] text-white border-[#ea580c] shadow-xs'
+                      : 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)] hover:border-[#f97316]/50'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
           </div>
 
-          {/* Search & Project Filter */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <div className="relative">
-              <Icon name="search" size={16} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[var(--rg-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Tìm mã gói, mã vụ việc, lý trình..."
+                aria-label="Tìm kiếm gói nghiệm thu"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 pr-3 py-1.5 bg-[#F8F9FA] border border-slate-300 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 w-full sm:w-64 focus:outline-none focus:border-[#F47C20]"
+                className="rg-field !pl-9 w-full sm:w-64"
               />
             </div>
 
-            <div className="relative">
-              <select
-                value={selectedProject}
-                onChange={(e) => setSelectedProject(e.target.value)}
-                className="w-full sm:w-auto px-3.5 py-1.5 bg-[#F8F9FA] border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#F47C20] cursor-pointer"
-              >
-                <option value="ALL">Tất cả dự án bảo hành</option>
-                {projectsList.map((prj) => (
-                  <option key={prj.id} value={prj.id}>
-                    {prj.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              aria-label="Lọc theo dự án"
+              value={selectedProject}
+              onChange={(e) => setSelectedProject(e.target.value)}
+              className="rg-field w-full sm:w-auto font-semibold"
+            >
+              <option value="ALL">Tất cả dự án bảo hành</option>
+              {projectsList.map((prj) => (
+                <option key={prj.id} value={prj.id}>
+                  {prj.name}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </section>
 
       {loadError && (
-        <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">
-          Không tải được danh sách nghiệm thu: {loadError}
-        </div>
+        <ErrorState
+          title="Không tải được danh sách nghiệm thu"
+          message={loadError}
+        />
       )}
 
-      {/* LƯỚI THẺ NGHIỆM THU (GRID 3 CỘT THAY CHO BẢNG) */}
       {isLoading ? (
-        <div className="flex items-center justify-center p-16 bg-white rounded-[20px] border border-[#E2E5E9] text-slate-500 shadow-2xs">
-          <Icon name="sync" size={20} className="animate-spin text-[#F47C20] mr-2" />
-          <span className="text-xs font-semibold">Đang tải danh sách gói nghiệm thu...</span>
-        </div>
+        <SkeletonLayout variant="grid" />
       ) : filteredPackages.length === 0 ? (
-        <div className="text-center p-16 bg-white rounded-[20px] border border-[#E2E5E9] text-slate-500 space-y-2 shadow-2xs">
-          <Icon name="inventory_2" size={36} className="text-slate-300 mx-auto" />
-          <p className="text-sm font-bold text-slate-700">Không tìm thấy gói nghiệm thu nào phù hợp</p>
-          <p className="text-xs text-slate-400">Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm</p>
-        </div>
+        <EmptyState
+          title="Không tìm thấy gói nghiệm thu phù hợp"
+          description="Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm."
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {filteredPackages.map((pkg) => {
+          {filteredPackages.map((pkg, idx) => {
             const isClosed = Boolean(pkg.is_closed)
             const isPassed = pkg.status === 'PASSED' && !isClosed
             const isRework = pkg.status === 'REWORK_REQUIRED'
-
-            const cfg = (() => {
-              if (isClosed || isPassed) {
-                return {
-                  border: '#A7C4B8',
-                  gradient: 'linear-gradient(90deg, #047857 0%, #065F46 100%)',
-                  dot: '#047857',
-                  halo: 'rgba(4, 120, 87, 0.15)',
-                  bgTint: 'linear-gradient(180deg, #F0FDF7 0%, #ffffff 45%)',
-                  hoverShadow: '0 12px 28px rgba(4, 120, 87, 0.15)'
-                }
-              }
-              if (isRework) {
-                return {
-                  border: '#E6A8A8',
-                  gradient: '#C85B59',
-                  dot: '#B91C1C',
-                  halo: 'rgba(185, 28, 28, 0.15)',
-                  bgTint: '#FFF7F5',
-                  hoverShadow: '0 12px 28px rgba(185, 28, 28, 0.15)'
-                }
-              }
-              return {
-                border: '#E3D3AC',
-                gradient: '#D8A344',
-                dot: '#B45309',
-                halo: 'rgba(180, 83, 9, 0.15)',
-                bgTint: '#FFF8EF',
-                hoverShadow: '0 12px 28px rgba(180, 83, 9, 0.15)'
-              }
-            })()
-
-            // Hạng mục đại diện cho thẻ: hạng mục đang chờ bước tiếp theo (nếu có), ngược lại hạng mục đầu
-            const repItem = (pkg.items || []).find((it) => it.step !== 'ACCEPTED' && it.step !== 'CANCELLED') || (pkg.items || [])[0]
-            const progressRatio = pkg.total_items > 0 ? Math.round((pkg.accepted_items / pkg.total_items) * 100) : 0
+            const repItem =
+              (pkg.items || []).find((it) => it.step !== 'ACCEPTED' && it.step !== 'CANCELLED') ||
+              (pkg.items || [])[0]
+            const progressRatio =
+              pkg.total_items > 0 ? Math.round((pkg.accepted_items / pkg.total_items) * 100) : 0
 
             return (
-              <div
-                key={pkg.id}
-                onClick={() => navigate(`${basePath}/acceptance/${pkg.id}`)}
-                style={{
-                  border: `1.5px solid ${cfg.border}`,
-                  background: cfg.bgTint,
-                  transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
-                }}
-                className="rounded-[20px] overflow-hidden cursor-pointer flex flex-col justify-between  hover:shadow-lg relative group"
-              >
-                {/* 4px top gradient line */}
-                <div className="h-1 w-full" style={{ background: cfg.gradient }} />
-
-                <div className="p-5 flex flex-col justify-between flex-1 gap-4">
-                  {/* Hàng 1: Mã gói & Badges */}
-                  <div className="space-y-2">
+              <StaggerReveal key={pkg.id} index={idx}>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => navigate(`${basePath}/acceptance/${pkg.id}`)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      navigate(`${basePath}/acceptance/${pkg.id}`)
+                    }
+                  }}
+                  className="rg-holo-card p-5 cursor-pointer flex flex-col justify-between gap-4 h-full hover:border-[#f97316]/60 transition-all group text-left"
+                >
+                  <div className="space-y-2.5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        {/* Dot 10px + Halo 4px */}
-                        <div className="relative flex items-center justify-center w-4 h-4 shrink-0 mt-0.5">
-                          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: cfg.dot }} />
-                          <span className="absolute inset-0 rounded-full" style={{ backgroundColor: cfg.halo }} />
-                        </div>
-                        <span className="font-mono font-bold text-sm text-slate-900">{pkg.code || 'Chưa có mã gói'}</span>
-                      </div>
+                      <span className="font-mono font-bold text-xs text-[#f97316] bg-[#f97316]/12 border border-[#f97316]/30 px-2.5 py-0.5 rounded-lg">
+                        {pkg.code || 'Chưa có mã gói'}
+                      </span>
 
-                      {/* Badge trạng thái */}
-                      <div className="max-w-full min-w-0">
-                        {isClosed ? (
-                          <span className="inline-flex max-w-full items-center gap-1.5 px-[14px] py-[5px] rounded-full text-[11px] font-bold bg-[#1A1D20] text-white border border-[#2D3748]">
-                            <Icon name="lock" size={13} className="text-[#F47C20]" />
-                            <span>ĐÃ ĐÓNG GÓI</span>
-                          </span>
-                        ) : isPassed ? (
-                          <span className="inline-flex max-w-full items-center gap-1.5 px-[14px] py-[5px] rounded-full text-[11px] font-bold bg-[#F0FDF7] text-[#047857] border border-[#A7C4B8]">
-                            <Icon name="check_circle" size={13} />
-                            <span>{pkg.status_label}</span>
-                          </span>
-                        ) : isRework ? (
-                          <span className="inline-flex max-w-full items-center gap-1.5 px-[14px] py-[5px] rounded-full text-[11px] font-bold bg-[#FEF2F2] text-[#B91C1C] border border-[#E6A8A8]">
-                            <Icon name="replay" size={13} />
-                            <span>{pkg.status_label}</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex max-w-full items-center gap-1.5 px-[14px] py-[5px] rounded-full text-[11px] font-bold bg-[#FFFBEB] text-[#B45309] border border-[#E3D3AC]">
-                            <Icon name="schedule" size={13} />
-                            <span>{pkg.status_label}</span>
-                          </span>
-                        )}
-                      </div>
+                      {isClosed ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text-secondary)]">
+                          ĐÃ ĐÓNG GÓI
+                        </span>
+                      ) : isPassed ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 border border-emerald-500/35 text-emerald-400">
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>{pkg.status_label}</span>
+                        </span>
+                      ) : isRework ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 border border-rose-500/35 text-rose-400">
+                          <RefreshCw className="w-3 h-3" />
+                          <span>{pkg.status_label}</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 border border-amber-500/35 text-amber-400">
+                          <Clock3 className="w-3 h-3" />
+                          <span>{pkg.status_label}</span>
+                        </span>
+                      )}
                     </div>
 
-                    <h3 className="font-bold text-sm text-slate-900 line-clamp-1 group-hover:text-[#F47C20] transition-colors">
+                    <h3 className="font-display font-bold text-sm text-[var(--rg-text)] group-hover:text-[#f97316] transition-colors line-clamp-2">
                       {pkg.title}
                     </h3>
                   </div>
 
-                  {/* Ảnh Đối Chứng Trước / Sau */}
-                  <div className="grid grid-cols-2 gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
-                    <PackageThumbs projectId={pkg.project_id} packageId={pkg.id} itemId={repItem?.id} />
+                  <div className="grid grid-cols-2 gap-2" onClick={(e) => e.stopPropagation()}>
+                    <PackageThumbs
+                      projectId={pkg.project_id}
+                      packageId={pkg.id}
+                      itemId={repItem?.id}
+                    />
                   </div>
 
-                  {/* Thông tin metadata */}
-                  <div className="space-y-1.5 text-xs text-slate-600 pt-1 border-t border-slate-100">
+                  <div className="space-y-1.5 text-xs text-[var(--rg-text-secondary)] pt-2 border-t border-[var(--rg-border)]">
                     <div className="flex items-center gap-1.5">
-                      <Icon name="near_me" size={14} className="text-slate-400 shrink-0" />
-                      <span className="font-medium text-slate-800 truncate">{pkg.project_name}</span>
+                      <Navigation className="w-3.5 h-3.5 text-[var(--rg-text-muted)] shrink-0" />
+                      <span className="font-medium text-[var(--rg-text)] truncate">
+                        {pkg.project_name}
+                      </span>
                     </div>
                     {(pkg.items || []).length > 0 && (
                       <div className="space-y-1" data-testid="card-items">
                         {(pkg.items || []).map((it) => (
                           <div key={it.id} className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                            <span className="font-mono font-semibold text-slate-800">{it.code}</span>
-                            <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600">{it.mode}</span>
-                            <span className="font-medium text-slate-700 break-words min-w-0">{it.step_label}</span>
+                            <span className="font-mono font-semibold text-[#f97316]">
+                              {it.code}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text-muted)]">
+                              {it.mode}
+                            </span>
+                            <span className="text-[var(--rg-text-secondary)] break-words">
+                              {it.step_label}
+                            </span>
                           </div>
                         ))}
                       </div>
                     )}
                     <div className="flex items-center gap-1.5 font-mono text-[11px]">
-                      <Icon name="location_on" size={14} className="text-[#F47C20] shrink-0" />
-                      <span className="text-slate-700">{pkg.chainage_display}</span>
+                      <MapPin className="w-3.5 h-3.5 text-[#f97316] shrink-0" />
+                      <span>{pkg.chainage_display}</span>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <Icon name="engineering" size={14} className="text-slate-400 shrink-0" />
+                    <div className="flex items-center gap-1.5 text-[11px]">
+                      <HardHat className="w-3.5 h-3.5 text-[var(--rg-text-muted)] shrink-0" />
                       <span className="truncate">{pkg.contractor_name}</span>
                     </div>
                   </div>
 
-                  {/* Thanh tiến độ */}
-                  <div className="space-y-1 pt-1">
-                    <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
-                      <span>Đã nghiệm thu: {pkg.accepted_items}/{pkg.total_items} hạng mục</span>
-                      <span className="font-mono font-bold text-slate-700">{progressRatio}%</span>
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex items-center justify-between text-[11px] font-medium text-[var(--rg-text-muted)]">
+                      <span>
+                        Đã nghiệm thu: {pkg.accepted_items}/{pkg.total_items} hạng mục
+                      </span>
+                      <span className="font-mono font-bold text-[#f97316]">{progressRatio}%</span>
                     </div>
-                    <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden border border-slate-200/80">
+                    <div className="w-full bg-[var(--rg-surface-subtle)] h-1.5 rounded-full overflow-hidden border border-[var(--rg-border)]">
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${
+                        className={`h-full rounded-full rg-bar-fill ${
                           isClosed || isPassed
-                            ? 'bg-[#047857]'
+                            ? 'bg-emerald-500'
                             : isRework
-                            ? 'bg-[#B91C1C]'
-                            : 'bg-[#F47C20]'
+                            ? 'bg-rose-500'
+                            : 'bg-gradient-to-r from-[#f97316] to-[#fb923c]'
                         }`}
                         style={{ width: `${progressRatio}%` }}
                       />
                     </div>
                   </div>
 
-                  {/* Hàng nút hành động (whitespace-nowrap không bị rớt dòng) */}
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-end">
-                    {isClosed ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          navigate(`${basePath}/acceptance/${pkg.id}`)
-                        }}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-2xs transition-all cursor-pointer bg-white hover:bg-slate-50 text-slate-700 border border-[#E2E5E9] whitespace-nowrap"
-                      >
-                        <Icon name="inventory_2" size={14} className="text-slate-500" />
-                        <span>Xem hồ sơ</span>
-                      </button>
-                    ) : isPassed ? (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          navigate(`${basePath}/acceptance/${pkg.id}`)
-                        }}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-2xs transition-all cursor-pointer bg-[#1A1D20] hover:bg-black text-[#F1E5C6] whitespace-nowrap"
-                        title="Tất cả hạng mục đã nghiệm thu; mở hồ sơ để xem kết quả (BE không có thao tác đóng gói riêng)"
-                      >
-                        <Icon name="inventory_2" size={14} className="text-[#F47C20]" />
-                        <span>Xem kết quả nghiệm thu</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          navigate(`${basePath}/acceptance/${pkg.id}`)
-                        }}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-2xs transition-all cursor-pointer bg-[#F47C20] hover:bg-[#B38E1F] text-white whitespace-nowrap"
-                      >
-                        <span>Vào nghiệm thu</span>
-                        <Icon name="arrow_forward" size={14} />
-                      </button>
-                    )}
+                  <div
+                    className="pt-2 border-t border-[var(--rg-border)] flex justify-end"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <ArcButton
+                      variant={isClosed || isPassed ? 'secondary' : 'primary'}
+                      size="sm"
+                      onClick={() => navigate(`${basePath}/acceptance/${pkg.id}`)}
+                    >
+                      {isClosed || isPassed ? <Archive className="w-3.5 h-3.5" /> : null}
+                      <span>
+                        {isClosed
+                          ? 'Xem hồ sơ'
+                          : isPassed
+                          ? 'Xem kết quả'
+                          : 'Vào nghiệm thu'}
+                      </span>
+                      {!isClosed && !isPassed && <ArrowRight className="w-3.5 h-3.5" />}
+                    </ArcButton>
                   </div>
                 </div>
-              </div>
+              </StaggerReveal>
             )
           })}
         </div>

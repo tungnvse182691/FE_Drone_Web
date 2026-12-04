@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
 
@@ -257,39 +258,26 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
         })}
       </div>
 
-      {/* Modal phóng to ảnh lỗi khi người dùng bấm xem chi tiết */}
-      {zoomedImage && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-slate-900 rounded-2xl max-w-2xl w-full p-4 shadow-2xl border border-slate-700 space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-800 text-white">
-              <span className="font-bold text-sm text-brand-gold">{zoomedImage.title}</span>
-              <button
-                type="button"
-                onClick={() => setZoomedImage(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
-              >
-                <Icon name="close" size={20} />
-              </button>
-            </div>
-            <div className="w-full h-80 rounded-xl overflow-hidden bg-black flex items-center justify-center">
-              <img
-                src={zoomedImage.url}
-                alt={zoomedImage.title}
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <div className="flex justify-end pt-1">
-              <button
-                type="button"
-                onClick={() => setZoomedImage(null)}
-                className="px-4 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer"
-              >
-                Đóng
-              </button>
-            </div>
+      <PageModalSlot
+        isOpen={Boolean(zoomedImage)}
+        onClose={() => setZoomedImage(null)}
+        breadcrumbs={[
+          { label: 'Hồ sơ phản ánh', onClick: () => setZoomedImage(null) },
+          { label: zoomedImage?.title || 'Ảnh chi tiết' },
+        ]}
+        title={zoomedImage?.title || 'Ảnh hiện trường'}
+        backLabel="Đóng ảnh"
+      >
+        {zoomedImage && (
+          <div className="rg-holo-card p-4 bg-black/85 flex items-center justify-center min-h-[380px]">
+            <img
+              src={zoomedImage.url}
+              alt={zoomedImage.title}
+              className="max-h-[75vh] max-w-full object-contain rounded-xl"
+            />
           </div>
-        </div>
-      )}
+        )}
+      </PageModalSlot>
     </div>
   )
 }

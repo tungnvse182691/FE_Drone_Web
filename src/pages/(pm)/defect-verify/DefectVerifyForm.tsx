@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
 import { Button } from '../../../components/ui/Button'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Icon } from '../../../components/ui/Icon'
 import { Defect } from '../../../types/domain'
 import { DefectStatus, Severity, DefectType } from '../../../types/enums'
@@ -421,7 +423,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
 
                 {/* 2. Báo sai */}
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   disabled={!notes.trim() || isSubmitting}
                   onClick={() => onVerify(DefectStatus.REJECTED)}
                   className={`${actionClass} text-[#E5484D] border-rose-200 hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed`}
@@ -451,49 +453,52 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
       </div>
 
       {/* ========================================================================= */}
-      {/* MODAL: GOM / LIÊN KẾT VỚI KHIẾM KHUYẾT HIỆN HỮU TRONG CSDL                 */}
+      {/* MÀN HÌNH CHI TIẾT: GOM / LIÊN KẾT VỚI KHIẾM KHUYẾT HIỆN HỮU TRONG CSDL    */}
       {/* ========================================================================= */}
-      {modalMode === 'LINK_EXISTING' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-[20px] max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl border-[1.5px] border-[#E2E5E9] space-y-4 animate-in fade-in zoom-in-95 relative">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#C9A227] via-amber-500 to-amber-200" />
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-[10px] bg-amber-50 text-[#C9A227] border border-amber-200">
-                  <Icon name="link" size={20} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-[#1A1D20]">
-                    Gom vào khiếm khuyết hiện hữu
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Liên kết ứng viên AI {defect.code} vào hồ sơ khiếm khuyết đã có trong dự án
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setModalMode('NONE')}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-[8px] cursor-pointer"
-              >
-                <Icon name="close" size={18} />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Khiếm khuyết được đề xuất
-                </label>
-                {matchesLoading && <p role="status">Đang tìm khiếm khuyết…</p>}
-                {matchesError && <p role="alert" className="text-rose-700">{matchesError} <button type="button" className="underline" onClick={() => { setSelectedTargetDefectId(''); onRetryMatches?.() }}>Thử lại</button></p>}
-                {!matchesLoading && !matchesError && !candidateMatches.length && <p>Chưa tìm thấy khiếm khuyết trong phạm vi đã tìm.</p>}
-                {!!candidateMatches.length && <select
+      <PageModalSlot
+        isOpen={modalMode === 'LINK_EXISTING'}
+        onClose={() => setModalMode('NONE')}
+        breadcrumbs={[
+          { label: 'Thẩm định khiếm khuyết' },
+          { label: defect.code },
+          { label: 'Gom vào khiếm khuyết hiện hữu' }
+        ]}
+        title="Gom vào khiếm khuyết hiện hữu"
+        subtitle={`Liên kết ứng viên AI ${defect.code} vào hồ sơ khiếm khuyết đã có trong dự án`}
+        backLabel="Quay lại hồ sơ thẩm định"
+      >
+        <div className="rg-holo-card p-5 space-y-4">
+          <div className="space-y-3 text-xs">
+            <div>
+              <label className="block font-semibold mb-1.5">
+                Khiếm khuyết được đề xuất
+              </label>
+              {matchesLoading && <p role="status">Đang tìm khiếm khuyết…</p>}
+              {matchesError && (
+                <p role="alert" className="text-rose-400">
+                  {matchesError}{' '}
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => {
+                      setSelectedTargetDefectId('')
+                      onRetryMatches?.()
+                    }}
+                  >
+                    Thử lại
+                  </button>
+                </p>
+              )}
+              {!matchesLoading && !matchesError && !candidateMatches.length && (
+                <p className="text-slate-400">Chưa tìm thấy khiếm khuyết trong phạm vi đã tìm.</p>
+              )}
+              {!!candidateMatches.length && (
+                <select
                   aria-label="Khiếm khuyết được đề xuất"
                   disabled={isSubmitting}
                   value={selectedTargetDefectId}
                   onChange={(e) => setSelectedTargetDefectId(e.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-[#E2E5E9] rounded-[10px] focus:outline-none focus:ring-1 focus:ring-[#C9A227] font-medium"
+                  className="rg-input w-full px-3 py-2 rounded-[10px] font-medium"
                 >
                   <option value="">Chọn khiếm khuyết</option>
                   {candidateMatches.map(match => (
@@ -501,50 +506,52 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                       DEF-{match.defectId.slice(0, 8).toUpperCase()} · Nhóm ưu tiên {match.priorityGroup}
                     </option>
                   ))}
-                </select>}
-              </div>
-
-              {selectedRecommendation && (
-                <CandidateComparison key={selectedRecommendation.defectId} projectId={defect.project_id}
-                  match={selectedRecommendation} sourcePhoto={{ url: sourcePhotoUrl, error: sourcePhotoError }} />
+                </select>
               )}
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Ghi chú thẩm định khi gom lỗi:
-                </label>
-                <textarea
-                  value={linkNotes}
-                  maxLength={1000}
-                  onChange={(e) => setLinkNotes(e.target.value)}
-                  rows={2}
-                  className="w-full px-3 py-2 bg-white border border-[#E2E5E9] rounded-[10px] focus:outline-none focus:ring-1 focus:ring-[#C9A227]"
-                  placeholder="Ghi chú căn cứ liên kết với khiếm khuyết hiện hữu..."
-                />
-              </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setModalMode('NONE')}
-                className="px-3.5 py-2 rounded-[10px] text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                disabled={!selectedRecommendation?.version || !linkNotes.trim() || isSubmitting}
-                onClick={handleConfirmLinkExisting}
-                className="px-4 py-2 bg-[#C9A227] hover:bg-[#8C6D1F] text-white rounded-[10px] text-xs font-bold cursor-pointer flex items-center gap-1.5 shadow-2xs disabled:opacity-40"
-              >
-                <Icon name="link" size={16} />
-                <span>Xác nhận gom</span>
-              </button>
+            {selectedRecommendation && (
+              <CandidateComparison
+                key={selectedRecommendation.defectId}
+                projectId={defect.project_id}
+                match={selectedRecommendation}
+                sourcePhoto={{ url: sourcePhotoUrl, error: sourcePhotoError }}
+              />
+            )}
+
+            <div>
+              <label className="block font-semibold mb-1.5">
+                Ghi chú thẩm định khi gom lỗi:
+              </label>
+              <textarea
+                value={linkNotes}
+                maxLength={1000}
+                onChange={(e) => setLinkNotes(e.target.value)}
+                rows={2}
+                className="rg-input w-full px-3 py-2 rounded-[10px]"
+                placeholder="Ghi chú căn cứ liên kết với khiếm khuyết hiện hữu..."
+              />
             </div>
           </div>
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+            <ArcButton type="button" variant="secondary" size="sm" onClick={() => setModalMode('NONE')}>
+              Hủy
+            </ArcButton>
+            <ArcButton
+              type="button"
+              size="sm"
+              loading={isSubmitting}
+              disabled={!selectedRecommendation?.version || !linkNotes.trim() || isSubmitting}
+              onClick={handleConfirmLinkExisting}
+              className="gap-1.5"
+            >
+              <Icon name="link" size={16} />
+              <span>Xác nhận gom</span>
+            </ArcButton>
+          </div>
         </div>
-      )}
+      </PageModalSlot>
     </>
   )
 }

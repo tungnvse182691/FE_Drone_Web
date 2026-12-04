@@ -1,4 +1,6 @@
 import React, { useState } from 'react'
+import { Camera, Columns2, SlidersHorizontal } from 'lucide-react'
+import { ButtonGroup } from '@/components/arc/button-group/button-group'
 import { CaseItem, PhotoRef } from './types'
 import { BeforeViewer } from './BeforeViewer'
 import { AfterViewer } from './AfterViewer'
@@ -42,44 +44,36 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
   const canCompare = before.length > 0 && after.length > 0
   const displayedMode = canCompare ? viewMode : 'side'
   return (
-    <section className="bg-white rounded-xl p-5 border border-slate-200 shadow-2xs space-y-4">
-      {/* Section Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+    <section className="rg-holo-card p-5 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--rg-border)]">
         <div>
-          <h2 className="font-bold text-base text-slate-900 flex items-center gap-2 font-sansation">
-            <span className="material-symbols-outlined text-[20px] text-[#C9A227]">photo_camera</span>
+          <h2 className="font-bold text-base text-[var(--rg-text)] flex items-center gap-2 font-display">
+            <Camera className="w-4 h-4 text-[#f97316]" />
             <span>Hình ảnh đối chứng trước và sau thi công</span>
           </h2>
         </div>
 
-        {/* Chế độ xem: Song song hoặc Vuốt trượt */}
-        {canCompare && <div className="inline-flex items-center p-0.5 rounded-lg bg-[#F8F9FA] border border-slate-200 gap-1 self-start sm:self-auto">
-          <button
-            onClick={() => setViewMode('side')}
-            type="button"
-            className={`px-3 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
-              viewMode === 'side'
-                ? 'bg-white text-slate-900 shadow-2xs font-semibold border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900 border border-transparent'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[15px]">view_column</span>
-            <span>Song song</span>
-          </button>
-
-          <button
-            onClick={() => setViewMode('slider')}
-            type="button"
-            className={`px-3 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
-              viewMode === 'slider'
-                ? 'bg-white text-slate-900 shadow-2xs font-semibold border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900 border border-transparent'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[15px] text-[#C9A227]">tune</span>
-            <span>Vuốt trượt</span>
-          </button>
-        </div>}
+        {canCompare && (
+          <ButtonGroup
+            label="Chế độ đối chứng ảnh"
+            size="sm"
+            collapseLabels={false}
+            items={[
+              {
+                id: 'side',
+                label: 'Song song',
+                icon: <Columns2 className={viewMode === 'side' ? 'text-[#f97316]' : ''} />,
+                onSelect: () => setViewMode('side'),
+              },
+              {
+                id: 'slider',
+                label: 'Vuốt trượt',
+                icon: <SlidersHorizontal className={viewMode === 'slider' ? 'text-[#f97316]' : ''} />,
+                onSelect: () => setViewMode('slider'),
+              },
+            ]}
+          />
+        )}
       </div>
 
       {currentItem.submission_id && <div className="text-xs">

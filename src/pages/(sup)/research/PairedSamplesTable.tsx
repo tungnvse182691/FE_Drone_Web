@@ -43,52 +43,54 @@ export const PairedSamplesTable: React.FC<PairedSamplesTableProps> = ({
           ))}
         </div>
 
-        <div className="text-xs text-slate-500">
-          Hiển thị <strong>{filteredSamples.length}</strong> / {samples.length} mẫu kiểm định
+        <div className="text-xs font-mono text-orange-400">
+          {filteredSamples.length} / {samples.length} mẫu kiểm định
         </div>
       </div>
 
-      {/* Table (100% Tiếng Việt, Header viết hoa theo DESIGN.md) */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs text-left">
-          <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200">
+      {/* Table */}
+      <div className="rg-table-wrap overflow-x-auto">
+        <table className="rg-table w-full text-xs text-left">
+          <thead>
             <tr>
-              <th className="py-2.5 px-3">MÃ MẪU</th>
-              <th className="py-2.5 px-3">LOẠI HƯ HỎNG</th>
-              <th className="py-2.5 px-3">LÝ TRÌNH</th>
-              <th className="py-2.5 px-3 text-right">THỰC ĐỊA (MM)</th>
-              <th className="py-2.5 px-3 text-right">TRÍCH XUẤT AI (MM)</th>
-              <th className="py-2.5 px-3 text-right">SAI SỐ (MM)</th>
-              <th className="py-2.5 px-3 text-center">TRẠNG THÁI</th>
-              <th className="py-2.5 px-3">DỤNG CỤ ĐO &amp; KỸ SƯ THỰC HIỆN</th>
+              <th className="w-12 text-center">STT</th>
+              <th>MÃ MẪU</th>
+              <th>LOẠI HƯ HỎNG</th>
+              <th>LÝ TRÌNH</th>
+              <th className="text-right">THỰC ĐỊA (MM)</th>
+              <th className="text-right">TRÍCH XUẤT AI (MM)</th>
+              <th className="text-right">SAI SỐ (MM)</th>
+              <th className="text-center">TRẠNG THÁI</th>
+              <th>DỤNG CỤ ĐO &amp; KỸ SƯ THỰC HIỆN</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
-            {filteredSamples.map((s) => (
-              <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
-                <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
+          <tbody>
+            {filteredSamples.map((s, idx) => (
+              <tr key={s.id} className="transition-colors">
+                <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
+                <td className="font-mono font-bold text-orange-400">
                   {s.sample_id}
                 </td>
-                <td className="py-2.5 px-3 font-medium text-slate-800">
+                <td className="font-semibold">
                   {s.defect_name_vi}
                 </td>
-                <td className="py-2.5 px-3 text-slate-500 font-mono">
+                <td className="opacity-75 font-mono">
                   Km{s.chainage_km.toFixed(3)}
                 </td>
-                <td className="py-2.5 px-3 text-right font-bold text-emerald-700 font-mono">
+                <td className="text-right font-bold text-emerald-400 font-mono">
                   {s.ground_truth_value.toFixed(1)}
                 </td>
-                <td className="py-2.5 px-3 text-right font-bold text-blue-700 font-mono">
+                <td className="text-right font-bold text-sky-400 font-mono">
                   {s.derived_value.toFixed(1)}
                 </td>
                 <td
-                  className={`py-2.5 px-3 text-right font-mono font-bold ${
-                    Math.abs(s.signed_error) > 5 ? 'text-rose-600' : 'text-slate-700'
+                  className={`text-right font-mono font-bold ${
+                    Math.abs(s.signed_error) > 5 ? 'text-rose-400' : ''
                   }`}
                 >
                   {s.signed_error > 0 ? `+${s.signed_error.toFixed(1)}` : s.signed_error.toFixed(1)} mm
                 </td>
-                <td className="py-2.5 px-3 text-center">
+                <td className="text-center">
                   {s.inclusion_status === 'INCLUDED' && (
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                       HỢP LỆ

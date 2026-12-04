@@ -1,6 +1,8 @@
 import { fastTrackTypeName, fastTrackCrewLabel } from './defectPresentation'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { fastTrackService, type RepairPolicyView } from '../../../api/services/fastTrackService'
 import { useAuthStore } from '../../../store/authStore'
 import { exportError } from '../../../api/services/projectExportService'
@@ -102,91 +104,85 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
       onClose()
     } catch(e){if(!check.signal.aborted)setPrepareError(exportError(e))}finally{setPreparing(false)}
   }
-  if (!detailDefect) return null
-
-  const isEligible = detailDefect.isFastTrackEligible === true
-  const missingReasons = detailDefect.violationReason ? detailDefect.violationReason.split(';').filter((r) => r.trim()).map(r => defectNotice(r)) : []
+  const isEligible = detailDefect?.isFastTrackEligible === true
+  const missingReasons = detailDefect?.violationReason ? detailDefect.violationReason.split(';').filter((r) => r.trim()).map(r => defectNotice(r)) : []
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-brand-border space-y-4 animate-in fade-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-base text-brand-dark font-mono">Chi tiết khiếm khuyết</span>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                  isEligible
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-rose-100 text-rose-800'
-                }`}
-              >
-                {isEligible ? 'Đạt chuẩn xử lý nhanh' : 'Chưa đủ căn cứ thi công'}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Loại khiếm khuyết: <strong className="text-slate-800">{detailDefect.defectTypeCode ? fastTrackTypeName(detailDefect.defectTypeCode, typeNames) : 'Chưa có thông tin'}</strong>
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-lg hover:bg-slate-100 transition-colors"
+    <PageModalSlot
+      isOpen={!!detailDefect}
+      onClose={onClose}
+      breadcrumbs={[
+        { label: 'Xử lý nhanh' },
+        { label: detailDefect?.code || 'Chi tiết khiếm khuyết' }
+      ]}
+      title="Chi tiết khiếm khuyết"
+      subtitle={`Loại khiếm khuyết: ${detailDefect?.defectTypeCode ? fastTrackTypeName(detailDefect.defectTypeCode, typeNames) : 'Chưa có thông tin'}`}
+      badge={
+        detailDefect ? (
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+              isEligible
+                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+            }`}
           >
-            <Icon name="close" size={20} />
-          </button>
-        </div>
-
+            {isEligible ? 'Đạt chuẩn xử lý nhanh' : 'Chưa đủ căn cứ thi công'}
+          </span>
+        ) : undefined
+      }
+      backLabel="Quay lại xử lý nhanh"
+    >
+      {detailDefect && (
+      <div className="rg-holo-card p-6 space-y-4">
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-              <span className="text-slate-500 block mb-0.5">Mức độ nghiêm trọng:</span>
-              <div className="font-bold text-sm text-brand-dark">
+            <div className="p-3 bg-white/[0.04] rounded-xl border border-white/10">
+              <span className="opacity-70 block mb-0.5">Mức độ nghiêm trọng:</span>
+              <div className="font-bold text-sm">
                 {defectSeverity(detailDefect.severity)}
               </div>
             </div>
-            <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-              <span className="text-slate-500 block mb-0.5">Trạng thái hiện tại:</span>
-              <div className="font-bold text-sm text-brand-dark">
+            <div className="p-3 bg-white/[0.04] rounded-xl border border-white/10">
+              <span className="opacity-70 block mb-0.5">Trạng thái hiện tại:</span>
+              <div className="font-bold text-sm">
                 {defectStatus(detailDefect.status)}
               </div>
             </div>
           </div>
 
-          <div className="text-xs space-y-1.5 text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200">
+          <div className="text-xs space-y-1.5 bg-white/[0.04] p-3 rounded-xl border border-white/10">
             <div>Đội hiện trường phụ trách: <strong>{fastTrackCrewLabel(detailDefect)}</strong></div>
-
           </div>
 
           <details open><summary className="text-xs font-semibold cursor-pointer">Nguồn khiếm khuyết và đo hiện trường</summary><ProposalSourcePanel key={`${detailDefect.originProjectId || detailDefect.projectId}:${detailDefect.defectId || detailDefect.id}`} projectId={detailDefect.originProjectId || detailDefect.projectId} defectId={detailDefect.defectId || detailDefect.id} defectCode={detailDefect.code} transferred={!!detailDefect.originProjectId && detailDefect.originProjectId !== detailDefect.projectId} hidePmRange fastTrackUi /></details>
 
           {!isEligible && (
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-rose-800">
-                <Icon name="report" size={14} className="text-rose-600 shrink-0" />
+            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl space-y-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-rose-400">
+                <Icon name="report" size={14} className="shrink-0" />
                 <span>Lý do không đủ điều kiện xử lý nhanh:</span>
               </div>
-              <ul className="list-disc list-inside text-[11px] text-rose-700 space-y-0.5 font-medium">
+              <ul className="list-disc list-inside text-[11px] text-rose-300 space-y-0.5 font-medium">
                 {missingReasons.map((r, i) => (
                   <li key={i}>{r}</li>
                 ))}
               </ul>
-
             </div>
           )}
         </div>
 
-        {detailDefect.itemId && <div className="space-y-2 border-t pt-3 text-xs">{reading && <p role="status">Đang đọc hồ sơ phương án…</p>}{sourceError && <p role="alert">{defectNotice(sourceError, 'read')}</p>}{sourceSummary && <div className="space-y-1">
+        {detailDefect.itemId && <div className="space-y-2 border-t border-white/10 pt-3 text-xs">{reading && <p role="status">Đang đọc hồ sơ phương án…</p>}{sourceError && <p role="alert">{defectNotice(sourceError, 'read')}</p>}{sourceSummary && <div className="space-y-1">
           <p>Danh sách kiểm tra của phương án: {sourceSummary.hasChecklist ? 'Đã có' : 'Chưa đọc được'}</p>
           <p>Số quyết định: {sourceSummary.decisions} · Số lượt thi công: {sourceSummary.attempts}</p>
-        </div>}<button type="button" disabled={reading} onClick={()=>setReadRevision(n=>n+1)} className="rg-btn">Đọc lại hồ sơ phương án</button></div>}
-        {preparation?.reason && <p className="text-xs text-amber-800">{preparation.reason}</p>}
-        {canPrepare && <div className="space-y-3 border-t pt-4">
+        </div>}<ArcButton type="button" variant="secondary" size="sm" disabled={reading} onClick={()=>setReadRevision(n=>n+1)}>Đọc lại hồ sơ phương án</ArcButton></div>}
+        {preparation?.reason && <p className="text-xs text-amber-400">{preparation.reason}</p>}
+        {canPrepare && <div className="space-y-3 border-t border-white/10 pt-4">
           <h4 className="font-bold text-sm">Lập nghĩa vụ và hạng mục xử lý nhanh</h4>
-          <p className="text-xs text-slate-500">Tuyến lấy theo hồ sơ hiện hành của khiếm khuyết. Phạm vi dưới đây phải có căn cứ thực địa; không suy từ AI.</p>
-          {!pending && <p className="text-xs text-slate-600" role="status">{chainage.bounds
+          <p className="text-xs opacity-75">Tuyến lấy theo hồ sơ hiện hành của khiếm khuyết. Phạm vi dưới đây phải có căn cứ thực địa; không suy từ AI.</p>
+          {!pending && <p className="text-xs opacity-80" role="status">{chainage.bounds
             ? `Phạm vi lý trình hợp lệ: ${chainage.bounds.min} – ${chainage.bounds.max} m`
             : chainage.status}</p>}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {preparationFieldKeys.map(key=>{
               const station = key==='fromMeters' || key==='toMeters'
               const numeric = station || key==='offsetFromMeters' || key==='offsetToMeters'
@@ -205,7 +201,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
               return <label key={key} className="text-xs">
                 {preparationFields[key]}
                 {key==='segmentSetId' ? (
-                  <select aria-label="Phân đoạn phương án" value={value} disabled={disabled} onChange={e=>change(e.target.value)} className="rg-field block w-full mt-1">
+                  <select aria-label="Phân đoạn phương án" value={value} disabled={disabled} onChange={e=>change(e.target.value)} className="rg-input block w-full mt-1">
                     <option value="">Không chọn — phạm vi theo lý trình</option>
                     {heldScope?.segmentSetId && !preparationSources?.sets.some(r=>r.id===heldScope.segmentSetId) && <option value={heldScope.segmentSetId}>Bộ phân đoạn đã lưu</option>}
                     {preparationSources?.sets.map((r,i)=><option key={r.id} value={r.id}>Bộ phân đoạn đã công bố {i+1}</option>)}
@@ -214,42 +210,40 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
                   <>
                     <select aria-label="Checklist áp dụng" value={chosenPolicy?.id || (heldInput ? value : '')}
                       onChange={e=>change(matchingPolicies.find(r=>r.id===e.target.value)?.checklistVersion || '')}
-                      disabled={disabled || policies.status!=='ready' || !matchingPolicies.length} className="rg-field block w-full mt-1">
+                      disabled={disabled || policies.status!=='ready' || !matchingPolicies.length} className="rg-input block w-full mt-1">
                       <option value="">{policies.status==='loading'?'Đang đọc chính sách…':matchingPolicies.length?'Chọn checklist từ chính sách':'Chưa có chính sách phù hợp'}</option>
                       {heldInput && !chosenPolicy && <option value={value}>{value}</option>}
                       {matchingPolicies.map(r=><option key={r.id} value={r.id}>{`Chính sách lần ban hành ${r.revision}`}{r.checklistVersion.includes('DEMO') ? ' · DEMO' : ''}</option>)}
                     </select>
-                    {chosenPolicy && <span className="block text-[10px] text-slate-500 mt-1">Chính sách · lần ban hành {chosenPolicy.revision} · loại {fastTrackTypeName(chosenPolicy.defectTypeCode,typeNames)}{chosenPolicy.checklistVersion.includes('DEMO') ? ' · DEMO' : ''}</span>}
+                    {chosenPolicy && <span className="block text-[10px] opacity-75 mt-1">Chính sách · lần ban hành {chosenPolicy.revision} · loại {fastTrackTypeName(chosenPolicy.defectTypeCode,typeNames)}{chosenPolicy.checklistVersion.includes('DEMO') ? ' · DEMO' : ''}</span>}
                   </>
                 ) : (
                   <>
                     <input aria-label={key} value={value} disabled={disabled} maxLength={2000} type={numeric?'number':'text'} step="any"
                       min={station ? chainage.bounds?.min : undefined} max={station ? chainage.bounds?.max : undefined}
                       aria-invalid={!!error} aria-describedby={error ? `fast-track-${key}-error` : undefined}
-                      onChange={e=>change(e.target.value)} className="rg-field block w-full mt-1"/>
-                    {error && <span id={`fast-track-${key}-error`} className="mt-1 block text-xs text-red-800">{error}</span>}
+                      onChange={e=>change(e.target.value)} className="rg-input block w-full mt-1"/>
+                    {error && <span id={`fast-track-${key}-error`} className="mt-1 block text-xs text-rose-400">{error}</span>}
                   </>
                 )}
               </label>
             })}
           </div>
-          {policies.error && <p role="alert" className="text-xs text-red-800">Không đọc đủ chính sách đã ban hành: {defectNotice(policies.error, 'read')}</p>}
-          {!heldInput && !policies.error && policies.status==='ready' && !matchingPolicies.length && <div role="alert" className="text-xs p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">Chưa có chính sách đã ban hành cho loại {fastTrackTypeName(detailDefect.defectTypeCode,typeNames)} của dự án này nên chưa chọn được checklist. Dữ liệu form đang nhập được giữ lại.{onOpenPolicy && <button type="button" onClick={onOpenPolicy} className="block mt-1 underline font-semibold">Mở cấu hình chính sách</button>}</div>}
-          {prepareError && <p role="alert" className="text-xs text-red-800">{defectNotice(prepareError, 'read')}</p>}
-          <button disabled={preparing || (!heldInput && !chosenPolicy) || (!pending && !chainage.canSubmit)}
-            onClick={prepare} className="rg-btn text-xs font-bold text-[#8C6D1F]">
+          {policies.error && <p role="alert" className="text-xs text-rose-400">Không đọc đủ chính sách đã ban hành: {defectNotice(policies.error, 'read')}</p>}
+          {!heldInput && !policies.error && policies.status==='ready' && !matchingPolicies.length && <div role="alert" className="text-xs p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300">Chưa có chính sách đã ban hành cho loại {fastTrackTypeName(detailDefect.defectTypeCode,typeNames)} của dự án này nên chưa chọn được checklist. Dữ liệu form đang nhập được giữ lại.{onOpenPolicy && <button type="button" onClick={onOpenPolicy} className="block mt-1 underline font-semibold">Mở cấu hình chính sách</button>}</div>}
+          {prepareError && <p role="alert" className="text-xs text-rose-400">{defectNotice(prepareError, 'read')}</p>}
+          <ArcButton type="button" size="sm" loading={preparing} disabled={preparing || (!heldInput && !chosenPolicy) || (!pending && !chainage.canSubmit)}
+            onClick={prepare}>
             {preparing?'Đang đối chiếu…':pending?'Tiếp tục phương án xử lý nhanh':'Lập gói và đề xuất hạng mục'}
-          </button>
+          </ArcButton>
         </div>}
-        <div className="pt-2 flex justify-end border-t border-slate-100">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
-          >
+        <div className="pt-3 flex justify-end border-t border-white/10">
+          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
             Đóng
-          </button>
+          </ArcButton>
         </div>
       </div>
-    </div>
+      )}
+    </PageModalSlot>
   )
 }

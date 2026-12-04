@@ -22,6 +22,10 @@ import { FIELD_MEASUREMENT_TYPES } from '../../../api/services/fieldMeasurementT
 import React, { useState, useMemo } from 'react'
 import { Card } from '../../../components/ui/Card'
 import { Icon } from '../../../components/ui/Icon'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
+import { TableCellTitle } from '../../../components/ui/DataTable'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { Feedback, KV, PanelButton } from '../../../components/ui/PanelKit'
 import { FieldTask, FieldTaskStatus, Project, HubProject } from '../../../types/domain'
 import { SafeImage } from '../../../components/common/SafeImage'
@@ -36,8 +40,6 @@ function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
   repairProfiles: React.ReactNode
   onClose: () => void
 }) {
-  const dialog = React.useRef<HTMLDialogElement>(null)
-  const titleId = React.useId()
   const epoch = useAuthStore(state => state.authEpoch)
   const detail = useQuery({
     queryKey: ['measurement-defect-detail', epoch, option.project_id, option.id],
@@ -50,24 +52,21 @@ function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
     },
     retry: false,
   })
-  React.useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
 
   const defect = detail.data
   const gps = defectGpsPoint(defect?.geometry)
   return (
-    <dialog ref={dialog} onClose={onClose} aria-labelledby={titleId}
-      className="m-auto max-h-[90dvh] w-[min(36rem,92vw)] space-y-4 overflow-auto rounded-xl border border-brand-border bg-white p-5 text-sm text-brand-dark backdrop:bg-slate-950/60 sm:p-6">
-      <div className="flex items-center justify-between gap-3">
-        <h3 id={titleId} className="text-base font-semibold">Chi tiết khiếm khuyết</h3>
-        <PanelButton onClick={() => dialog.current?.close()}>Đóng</PanelButton>
+    <div className="rg-holo-card p-5 space-y-4 text-sm border border-orange-500/30">
+      <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/10">
+        <h4 className="text-base font-semibold">Chi tiết khiếm khuyết · {option.code}</h4>
+        <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
+          Đóng
+        </ArcButton>
       </div>
-      {detail.isPending && <p role="status">Đang tải chi tiết khiếm khuyết…</p>}
+      {detail.isPending && <SkeletonLayout variant="detail" />}
       {detail.isError && <Feedback error={`Không tải được chi tiết khiếm khuyết · ${fieldReadError(detail.error)}`} />}
       {defect && (
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 [&_.rg-kv]:grid-cols-2 [&_.rg-kv]:gap-y-4 [&_.rg-kv-k]:text-xs [&_.rg-kv-v]:mt-1 [&_.rg-kv-v]:text-sm">
+        <div className="rounded-lg border border-white/10 bg-white/[0.04] p-4 [&_.rg-kv]:grid-cols-2 [&_.rg-kv]:gap-y-4 [&_.rg-kv-k]:text-xs [&_.rg-kv-v]:mt-1 [&_.rg-kv-v]:text-sm">
           <KV items={[
             { k: 'Mã khiếm khuyết', v: option.code, mono: true },
             { k: 'Loại lỗi', v: fastTrackTypeName(defect.defectTypeCode, names) },
@@ -77,11 +76,11 @@ function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
           ]} />
         </div>
       )}
-      <div className="border-t border-slate-200 pt-4">
+      <div className="border-t border-white/10 pt-4">
         <DefectSourcesPanel projectId={option.project_id} defectId={option.id} />
       </div>
-      <div className="border-t border-slate-200 pt-4">{repairProfiles}</div>
-    </dialog>
+      <div className="border-t border-white/10 pt-4">{repairProfiles}</div>
+    </div>
   )
 }
 
@@ -397,44 +396,36 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
       </div>
 
       {/* TABLE */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse text-xs">
+      <div className="rg-table-wrap overflow-x-auto">
+        <table className="rg-table w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-[#F0E7E0] bg-[#FEFDFC] text-slate-600">
-              <th className="sticky left-0 bg-[#FEFDFC] z-10 py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 shadow-[1px_0_0_#EDEFF2] whitespace-nowrap">
-                Mã Nhiệm Vụ
-              </th>
-              <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 whitespace-nowrap">Kỹ Sư Phụ Trách</th>
-              <th className="py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 text-center whitespace-nowrap">Trạng Thái</th>
-              <th className="sticky right-0 z-10 bg-[#FEFDFC] py-3.5 px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 text-right whitespace-nowrap shadow-[-1px_0_0_#EDEFF2]">Thao Tác</th>
+            <tr>
+              <th className="w-12 text-center whitespace-nowrap">STT</th>
+              <th className="sticky left-0 z-10 whitespace-nowrap">Mã Nhiệm Vụ</th>
+              <th className="whitespace-nowrap">Kỹ Sư Phụ Trách</th>
+              <th className="text-center whitespace-nowrap">Trạng Thái</th>
+              <th className="sticky right-0 z-10 text-right whitespace-nowrap">Thao Tác</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#EDEFF2]">
+          <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={4} className="py-8 text-center text-slate-500">
-                  <div className="flex items-center justify-center gap-2">
-                    <Icon name="sync" size={16} className="animate-spin text-[#C9A227]" />
-                    <span>Đang tải dữ liệu từ máy chủ...</span>
-                  </div>
+                <td colSpan={5} className="p-4">
+                  <SkeletonLayout variant="table" />
                 </td>
               </tr>
             ) : filteredTasks.length === 0 ? (
               <tr>
-                <td colSpan={4} className="py-12 text-center text-slate-500">
-                    <div className="flex flex-col items-center justify-center gap-2 max-w-md mx-auto">
-                      <div className="w-10 h-10 rounded-full bg-amber-50 text-[#C9A227] flex items-center justify-center border border-amber-200">
-                        <Icon name="straighten" size={22} />
-                      </div>
-                      <div className="font-bold text-sm text-slate-800">Chưa có nhiệm vụ đo đạc nào trong CSDL</div>
-                      <p className="text-xs text-slate-500 leading-relaxed">
-                        Tuyến đường này chưa phát sinh lệnh đo đạc hiện trường. PM có thể bấm "+ Tạo Nhiệm Vụ Đo Đạc" để chỉ định kỹ sư thực địa đo đạc bổ sung.
-                      </p>
-                    </div>
-                  </td>
+                <td colSpan={5} className="py-6">
+                  <EmptyState
+                    title="Chưa có nhiệm vụ đo đạc nào trong CSDL"
+                    description='Tuyến đường này chưa phát sinh lệnh đo đạc hiện trường. PM có thể bấm "Tạo nhiệm vụ" để chỉ định kỹ sư thực địa.'
+                    icon="straighten"
+                  />
+                </td>
               </tr>
             ) : (
-              filteredTasks.map((task) => {
+              filteredTasks.map((task, idx) => {
                 const isHighlighted =
                   Boolean(highlightCode) &&
                   (task.id===highlightCode || task.defect_code.toLowerCase().includes(highlightCode!.toLowerCase()) ||
@@ -444,49 +435,47 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 return (
                   <tr
                     key={task.id}
-                    className={`group transition-colors hover:bg-slate-50/80 border-b border-[#F0E7E0] ${
-                      isHighlighted ? 'bg-amber-50/80 border-l-4 border-l-[#C9A227]' : ''
+                    className={`group transition-colors ${
+                      isHighlighted ? 'bg-orange-500/10 border-l-4 border-l-orange-500' : ''
                     }`}
                   >
+                    <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
                     {/* Mã nhiệm vụ (Sticky trái) */}
-                    <td className={`sticky left-0 z-10 max-w-[14rem] break-all py-3.5 px-3 font-mono font-medium text-slate-800 shadow-[1px_0_0_#EDEFF2] transition-colors ${
-                      isHighlighted ? 'bg-amber-50/90' : 'bg-white group-hover:bg-slate-50/90'
-                    }`}>
+                    <td className="sticky left-0 z-10 max-w-[16rem] break-words">
                       <button
                         type="button"
                         onClick={() => setSelectedDetailTask(task)}
-                        className="flex items-center gap-1.5 hover:text-[#C9A227] text-left transition-colors cursor-pointer group/btn"
+                        className="text-left cursor-pointer group/btn"
                         title="Bấm để xem chi tiết & ảnh phóng to"
                       >
-                        {isHighlighted && <Icon name="bolt" size={13} className="text-[#C9A227]" />}
-                        <span className="font-semibold underline decoration-slate-300 group-hover/btn:decoration-[#C9A227] underline-offset-2">
-                          {fieldTaskCodeLabel(task.taskCode)}
-                          <span className="block font-normal text-slate-500">{fieldTaskKindLabel(task.task_mode)}</span>
-                        </span>
+                        <TableCellTitle
+                          title={fieldTaskCodeLabel(task.taskCode)}
+                          meta={`${fieldTaskKindLabel(task.task_mode)}${isHighlighted ? ' · Nổi bật' : ''}`}
+                        />
                       </button>
                     </td>
 
                     {/* Kỹ sư phụ trách */}
-                    <td className="py-3.5 px-3 text-slate-700 text-xs max-w-[120px]">
+                    <td className="text-xs max-w-[150px]">
                       <span className="block truncate" title={task.technician_name}>{task.technician_name}</span>
                     </td>
 
                     {/* Trạng thái (Pill 999px chuẩn spec) */}
-                    <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                    <td className="text-center whitespace-nowrap">
                       {task.status === 'NewAssigned' || task.status === 'Accepted' ? (
-                        <span className="inline-block px-[10px] py-[5px] rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-300">
+                        <span className="inline-block px-[10px] py-[5px] rounded-full text-[11px] font-bold bg-white/10 border border-white/15">
                           {fieldTaskStatusLabel(task.status)}
                         </span>
                       ) : task.status === 'InProgress' ? (
-                        <span className="inline-block px-[10px] py-[5px] rounded-full text-[11px] font-bold bg-[#F0F9FF] text-[#1E40AF] border border-[#B8C5D9]">
+                        <span className="inline-block px-[10px] py-[5px] rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30">
                           {fieldTaskStatusLabel(task.status)}
                         </span>
                       ) : task.status === 'Submitted' ? (
-                        <span className="inline-block px-[10px] py-[5px] rounded-full text-[11px] font-bold bg-[#FFFBEB] text-[#B45309] border border-[#E3D3AC]">
+                        <span className="inline-block px-[10px] py-[5px] rounded-full text-[11px] font-bold bg-orange-500/15 text-orange-400 border border-orange-500/30">
                           {fieldTaskStatusLabel(task.status)}
                         </span>
                       ) : (
-                        <span className={`inline-block px-[10px] py-[5px] rounded-full text-[11px] font-bold border ${task.status==='Cancelled'||task.status==='Rejected'?'bg-slate-100 text-slate-700 border-slate-300':'bg-[#F0FDF7] text-[#047857] border-[#A7C4B8]'}`}>
+                        <span className={`inline-block px-[10px] py-[5px] rounded-full text-[11px] font-bold border ${task.status==='Cancelled'||task.status==='Rejected'?'bg-white/10 border-white/15':'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'}`}>
                           {task.status === 'Completed' ? 'Đã hoàn thành' : fieldTaskStatusLabel(task.status)}
                         </span>
                       )}
@@ -571,30 +560,21 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
         </table>
       </div>
 
-      {/* MODAL 1: TẠO NHIỆM VỤ ĐO ĐẠC MỚI */}
-      {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden p-4 sm:p-6 border border-slate-200 shadow-2xl gap-3">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-amber-50 text-[#C9A227] border border-amber-200">
-                  <Icon name="straighten" size={18} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Tạo Nhiệm Vụ Đo Đạc Hiện Trường</h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsCreateModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
-              >
-                <Icon name="close" size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateTask} className="flex min-h-0 min-w-0 flex-col text-xs">
-              <div className="min-h-0 overflow-y-auto space-y-3.5 pr-1">
+      {/* MÀN HÌNH CHI TIẾT: TẠO NHIỆM VỤ ĐO ĐẠC MỚI */}
+      <PageModalSlot
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        breadcrumbs={[
+          { label: 'Nhiệm vụ đo đạc' },
+          { label: 'Tạo nhiệm vụ mới' }
+        ]}
+        title="Tạo nhiệm vụ đo đạc hiện trường"
+        subtitle="Chọn khiếm khuyết, phạm vi hình học và phân công kỹ sư thực địa"
+        backLabel="Quay lại danh sách nhiệm vụ"
+      >
+        <div className="rg-holo-card p-5 sm:p-6">
+          <form onSubmit={handleCreateTask} className="flex min-h-0 min-w-0 flex-col text-xs space-y-4">
+            <div className="min-h-0 space-y-3.5">
               {heldCreate&&<p role="status" className="break-all">Có yêu cầu tạo nhiệm vụ đang chờ đối chiếu.</p>}
               {(catalogError||createJournalError)&&<p role="alert" className="text-rose-700">{catalogError||createJournalError}</p>}
               {crewError&&<p role="alert" className="text-rose-700">{crewError}</p>}
@@ -728,85 +708,77 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               )}
 
               </div>
-              <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
-                  className="px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
-                >
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+                <ArcButton type="button" variant="secondary" size="sm" onClick={() => setIsCreateModalOpen(false)}>
                   Hủy
-                </button>
-                <button
+                </ArcButton>
+                <ArcButton
                   type="submit"
+                  size="sm"
+                  loading={isSubmittingCreate}
                   disabled={isSubmittingCreate||!!createJournalError||!heldCreate&&(catalogPending||defectsLoading||crewLoading||!selectedDefectId||!isSelectedDefectEligible||!newMeasurementType||!newDueAt||!selectedCrewId||!!fieldDueError(newDueAt)||createScope.enabled&&!createScope.pins)}
-                  className="px-3.5 py-1.5 text-xs font-medium bg-[#C44D0A] hover:bg-[#A83E08] text-white rounded-lg flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="gap-1.5"
                 >
                   <Icon name="check" size={15} />
                   <span>{heldCreate?.received?'Đọc lại phiếu đã tạo':heldCreate?'Đối chiếu đúng yêu cầu đang chờ':'Khởi tạo phiếu'}</span>
-                </button>
+                </ArcButton>
               </div>
             </form>
             {isDefectDetailOpen && !catalogPending && selectedDefect && (
-              <MeasurementDefectDialog option={selectedDefect} names={defectNames} repairProfiles={repairProfiles}
-                onClose={() => setIsDefectDetailOpen(false)} />
+              <div className="mt-4">
+                <MeasurementDefectDialog option={selectedDefect} names={defectNames} repairProfiles={repairProfiles}
+                  onClose={() => setIsDefectDetailOpen(false)} />
+              </div>
             )}
           </div>
-        </div>
-      )}
+      </PageModalSlot>
 
-      {/* MODAL 2: GHI NHẬN SỐ ĐO THỰC ĐỊA */}
-      {isSubmitValueModalOpen && selectedTaskToSubmit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-xl max-w-md w-full p-5 border border-slate-200 shadow-xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600 border border-blue-200">
-                  <Icon name="straighten" size={18} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">[Mô Phỏng Mobile] Đồng Bộ Số Đo Hiện Trường</h3>
-                  <p className="text-[11px] text-slate-500 font-mono">
-                    Giả lập App Mobile của Crew nộp số đo cho {fieldTaskKindLabel(selectedTaskToSubmit.task_mode)}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsSubmitValueModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
-              >
-                <Icon name="close" size={18} />
-              </button>
-            </div>
-
+      {/* MÀN HÌNH CHI TIẾT: GHI NHẬN SỐ ĐO THỰC ĐỊA */}
+      <PageModalSlot
+        isOpen={isSubmitValueModalOpen && !!selectedTaskToSubmit}
+        onClose={() => setIsSubmitValueModalOpen(false)}
+        breadcrumbs={[
+          { label: 'Nhiệm vụ đo đạc' },
+          { label: 'Đồng bộ số đo thực địa' }
+        ]}
+        title="[Mô Phỏng Mobile] Đồng bộ số đo hiện trường"
+        subtitle={
+          selectedTaskToSubmit
+            ? `Giả lập App Mobile nộp số đo cho ${fieldTaskKindLabel(selectedTaskToSubmit.task_mode)}`
+            : undefined
+        }
+        backLabel="Quay lại danh sách nhiệm vụ"
+      >
+        {selectedTaskToSubmit && (
+          <div className="rg-holo-card p-6 space-y-4">
             <form onSubmit={handleConfirmSubmitValue} className="space-y-3.5 text-xs">
-              <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-slate-600">
-                <div className="font-medium text-slate-800">{selectedTaskToSubmit.measurement_type}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
+              <div className="p-3 bg-white/[0.04] rounded-xl border border-white/10">
+                <div className="font-semibold text-sm">{selectedTaskToSubmit.measurement_type}</div>
+                <div className="text-[11px] opacity-75 mt-0.5">
                   Người đo: <strong>{selectedTaskToSubmit.technician_name}</strong>
                 </div>
               </div>
 
               <div className="flex flex-col">
-                <label className="font-medium text-slate-700 mb-1">
-                  Giá trị đo thực tế (mm) <span className="text-rose-500">*</span>
+                <label className="font-medium mb-1">
+                  Giá trị đo thực tế (mm) <span className="text-rose-400">*</span>
                 </label>
-                <div className="flex items-center bg-white border border-slate-300 px-3 py-2 rounded-lg focus-within:border-[#C9A227]">
+                <div className="rg-input flex items-center px-3 py-2 rounded-lg">
                   <input
                     type="number"
                     step="0.1"
                     value={inputMeasuredValue}
                     onChange={(e) => setInputMeasuredValue(parseFloat(e.target.value) || 0)}
-                    className="w-full bg-transparent font-mono text-sm font-bold text-slate-900 focus:outline-none"
+                    className="w-full bg-transparent font-mono text-sm font-bold focus:outline-none"
                     required
                     autoFocus
                   />
-                  <span className="text-xs font-bold text-slate-500 ml-2">mm</span>
+                  <span className="text-xs font-bold opacity-70 ml-2">mm</span>
                 </div>
               </div>
 
               <div className="flex flex-col">
-                <label className="font-medium text-slate-700 mb-1">Ghi chú hiện trường</label>
+                <label className="font-medium mb-1">Ghi chú hiện trường</label>
                 <input
                   type="text"
                   value={submitNotes}
@@ -816,58 +788,42 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 />
               </div>
 
-<div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsSubmitValueModalOpen(false)}
-                  className="px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
-                >
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+                <ArcButton type="button" variant="secondary" size="sm" onClick={() => setIsSubmitValueModalOpen(false)}>
                   Hủy
-                </button>
-                <button
-                  type="submit"
-                  className="px-3.5 py-1.5 text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-1 cursor-pointer"
-                >
+                </ArcButton>
+                <ArcButton type="submit" size="sm" className="gap-1.5">
                   <Icon name="check" size={15} />
                   <span>Xác nhận nộp số liệu</span>
-                </button>
+                </ArcButton>
               </div>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </PageModalSlot>
 
-      {/* MODAL 3: XEM CHI TIẾT NHIỆM VỤ & ẢNH THƯỚC ĐO */}
-      {selectedDetailTask && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div role="dialog" aria-modal="true" aria-labelledby="field-task-detail-title" className="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-brand-border bg-white shadow-2xl">
-            {/* Header */}
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-brand-border bg-[#FFFBF7] px-4 py-3 sm:px-5">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-amber-50 text-[#C9A227] border border-amber-200">
-                  <Icon name="straighten" size={18} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 id="field-task-detail-title" className="text-sm font-bold text-slate-900">Chi Tiết Phiếu Đo Đạc Hiện Trường</h3>
-                    <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                      {fieldTaskCodeLabel(selectedDetailTask.taskCode)} · {fieldTaskKindLabel(selectedDetailTask.task_mode)}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500">Đối chiếu ảnh chụp thực địa và số đo do Repair Crew nộp về</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedDetailTask(null)}
-                aria-label="Đóng chi tiết phiếu đo đạc"
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
-              >
-                <Icon name="close" size={18} />
-              </button>
-            </div>
-
-            <div className="min-h-0 overflow-y-auto p-4 sm:p-5">
+      {/* MÀN HÌNH CHI TIẾT: XEM CHI TIẾT NHIỆM VỤ & ẢNH THƯỚC ĐO */}
+      <PageModalSlot
+        isOpen={!!selectedDetailTask}
+        onClose={() => setSelectedDetailTask(null)}
+        breadcrumbs={[
+          { label: 'Nhiệm vụ đo đạc' },
+          { label: selectedDetailTask ? fieldTaskCodeLabel(selectedDetailTask.taskCode) : 'Chi tiết phiếu đo' }
+        ]}
+        title="Chi tiết phiếu đo đạc hiện trường"
+        subtitle="Đối chiếu ảnh chụp thực địa và số đo do Repair Crew nộp về"
+        badge={
+          selectedDetailTask ? (
+            <span className="font-mono text-xs font-semibold px-2.5 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30">
+              {fieldTaskCodeLabel(selectedDetailTask.taskCode)} · {fieldTaskKindLabel(selectedDetailTask.task_mode)}
+            </span>
+          ) : undefined
+        }
+        backLabel="Quay lại danh sách nhiệm vụ"
+      >
+        {selectedDetailTask && (
+          <div className="rg-holo-card p-5 sm:p-6 space-y-4">
+            <div className="min-h-0">
             {selectedDetailTask.project_id ? (
               <FieldTaskReadDetails
                 key={`${selectedDetailTask.project_id}:${selectedDetailTask.id}`}
@@ -951,59 +907,50 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   </button>
                 ) : null}
 
-                <button
+                <ArcButton
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setSelectedDetailTask(null)}
-                  className="px-3.5 py-1.5 text-xs text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
                 >
                   Đóng
-                </button>
+                </ArcButton>
 
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </PageModalSlot>
 
-      {/* MODAL 5: TÁI SỬ DỤNG ẢNH PHẢN ÁNH (API-084 Evidence Reuse) */}
-      {isReuseModalOpen && taskForReuse && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-5 border border-slate-200 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200">
-                  <Icon name="history_edu" size={20} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-slate-900">
-                      Tái Sử Dụng Ảnh Phản Ánh Hiện Trường
-                    </h3>
-                    <span className="font-mono text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">
-                      API-084
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500">
-                    Phê duyệt dùng ảnh phản ánh chất lượng cao làm bằng chứng "Trước thi công" cho nhiệm vụ {fieldTaskKindLabel(taskForReuse.task_mode)}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsReuseModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
-              >
-                <Icon name="close" size={18} />
-              </button>
-            </div>
-
+      {/* MÀN HÌNH CHI TIẾT: TÁI SỬ DỤNG ẢNH PHẢN ÁNH (API-084 Evidence Reuse) */}
+      <PageModalSlot
+        isOpen={isReuseModalOpen && !!taskForReuse}
+        onClose={() => setIsReuseModalOpen(false)}
+        breadcrumbs={[
+          { label: 'Nhiệm vụ đo đạc' },
+          { label: 'Tái sử dụng ảnh phản ánh' }
+        ]}
+        title="Tái sử dụng ảnh phản ánh hiện trường"
+        subtitle={
+          taskForReuse
+            ? `Dùng ảnh phản ánh làm bằng chứng Trước thi công cho ${fieldTaskKindLabel(taskForReuse.task_mode)}`
+            : undefined
+        }
+        badge={
+          <span className="font-mono text-[11px] bg-orange-500/15 text-orange-400 border border-orange-500/30 px-2.5 py-0.5 rounded-full font-bold">
+            API-084
+          </span>
+        }
+        backLabel="Quay lại danh sách nhiệm vụ"
+      >
+        {taskForReuse && (
+          <div className="rg-holo-card p-6 space-y-4">
             {reuseLoading&&<p role="status">Đang đọc bằng chứng nguồn…</p>}
-            {(reuseError||reuseJournalError)&&<p role="alert" data-testid="reuse-error" className="text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 text-xs break-words">{reuseError||reuseJournalError}</p>}
+            {(reuseError||reuseJournalError)&&<p role="alert" data-testid="reuse-error" className="text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2 text-xs break-words">{reuseError||reuseJournalError}</p>}
             {reuseHeld&&<p role="status" className="text-xs break-all">Giữ yêu cầu {reuseHeld.key} cho file {reuseHeld.body.fileId}; không thay body/key/version.</p>}
             {reuseResult&&taskForReuse.project_id&&<ReuseSavedResult projectId={taskForReuse.project_id} taskId={taskForReuse.id} receipt={reuseResult.receipt} file={reuseResult.file} />}
             {!reuseResult&&(<>
-            <select aria-label="Bằng chứng Report tái sử dụng" disabled={isSubmittingReuse||!!reuseHeld||!!reuseResult} value={reuseChoice} onChange={e=>{setReuseChoice(e.target.value);setReuseError('')}} className="w-full border border-slate-200 rounded-lg p-2 text-xs"><option value="">{reuseLoading?'Đang tải bằng chứng':reuseError?'Chưa tải được bằng chứng':'Chọn bằng chứng Report'}</option>{reuseSources.map(r=><option key={r.evidence.evidenceId} value={r.evidence.evidenceId}>{r.report.reportId} • {r.evidence.evidenceId}{r.evidence.supplementId?' • Bổ sung':' • Gốc'}</option>)}</select>
+            <select aria-label="Bằng chứng Report tái sử dụng" disabled={isSubmittingReuse||!!reuseHeld||!!reuseResult} value={reuseChoice} onChange={e=>{setReuseChoice(e.target.value);setReuseError('')}} className="rg-input w-full rounded-lg p-2 text-xs"><option value="">{reuseLoading?'Đang tải bằng chứng':reuseError?'Chưa tải được bằng chứng':'Chọn bằng chứng Report'}</option>{reuseSources.map(r=><option key={r.evidence.evidenceId} value={r.evidence.evidenceId}>{r.report.reportId} • {r.evidence.evidenceId}{r.evidence.supplementId?' • Bổ sung':' • Gốc'}</option>)}</select>
             {!reuseLoading&&!reuseError&&!reuseSources.length&&<p className="text-xs">Không có bằng chứng của Report trong dữ liệu nguồn.</p>}
             {/* Modal Body */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
@@ -1143,48 +1090,50 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
 </>)}
             {/* Modal Footer */}
-            <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-              <span className="text-[11px] text-slate-400 font-medium">
+            <div className="flex flex-wrap items-center justify-between pt-3 border-t border-white/10 gap-2">
+              <span className="text-[11px] opacity-70 font-medium">
                 Người thực hiện: Chỉ huy trưởng dự án
               </span>
               <div className="flex items-center gap-2">
-                <button
+                <ArcButton
                   type="button"
+                  variant={reuseResult ? 'primary' : 'secondary'}
+                  size="sm"
                   onClick={() => setIsReuseModalOpen(false)}
                   disabled={isSubmittingReuse}
-                  className={reuseResult?"px-4 py-1.5 text-xs font-semibold bg-[#C9A227] hover:bg-[#b08d20] text-white rounded-lg cursor-pointer":"px-3.5 py-1.5 text-xs text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"}
                 >
-                  {reuseResult?'Đóng':'Hủy bỏ'}
-                </button>
+                  {reuseResult ? 'Đóng' : 'Hủy bỏ'}
+                </ArcButton>
                 {reuseResult ? null : !isSupervisor ? (
-                  <button
+                  <ArcButton
                     type="button"
+                    size="sm"
+                    loading={isSubmittingReuse}
                     onClick={handleConfirmReuseEvidence}
                     disabled={isSubmittingReuse||!!reuseResult||!!reuseJournalError||!reuseHeld&&(!reuseReason.trim()||!reusePhoto||!reuseSource)}
-                    className="px-4 py-1.5 text-xs font-semibold bg-[#C9A227] hover:bg-[#b08d20] disabled:bg-slate-300 text-white rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                    className="gap-1.5"
                   >
-                    {isSubmittingReuse ? (
-                      <>
-                        <Icon name="sync" size={14} className="animate-spin" />
-                        <span>Đang lưu phê duyệt...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Icon name="check" size={14} />
-                        <span>{reuseHeld?.received?'Đọc lại bằng chứng đã phê duyệt':reuseHeld?'Đối chiếu đúng yêu cầu đang chờ':'Xác nhận tái sử dụng ảnh'}</span>
-                      </>
-                    )}
-                  </button>
+                    <Icon name="check" size={14} />
+                    <span>
+                      {isSubmittingReuse
+                        ? 'Đang lưu phê duyệt...'
+                        : reuseHeld?.received
+                        ? 'Đọc lại bằng chứng đã phê duyệt'
+                        : reuseHeld
+                        ? 'Đối chiếu đúng yêu cầu đang chờ'
+                        : 'Xác nhận tái sử dụng ảnh'}
+                    </span>
+                  </ArcButton>
                 ) : (
-                  <span className="text-[11px] text-slate-500 italic px-2 py-1">
+                  <span className="text-[11px] opacity-75 italic px-2 py-1">
                     (Giám sát xem bằng chứng đối soát • Quyền duyệt: Chỉ huy trưởng)
                   </span>
                 )}
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </PageModalSlot>
 
       {/* MODAL 4: LIGHTBOX PHÓNG TO ẢNH FULLSCREEN VỚI ZOOM & EXIF */}
       {lightboxTask && (
