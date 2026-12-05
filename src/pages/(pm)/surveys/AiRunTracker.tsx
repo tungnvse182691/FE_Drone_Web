@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { aiRunDetailService, isAiRunTerminal, type AiRunDetail } from '../../../api/services/aiRunDetailService'
 import { surveyDetailLabel } from './surveyPlanAppearance'
 import { Empty, Loading, PanelButton, Pill, SectionTitle } from '../../../components/ui/PanelKit'
 import { surveyListSearch } from './surveyListNavigation'
-import { aiReviewMissionQuery } from '../drone-review/aiReviewMissionQuery'
+import { aiReviewMissionQuery, aiReviewPageQuery, aiReviewWorkQuery } from '../drone-review/aiReviewMissionQuery'
 import { useAuthStore } from '../../../store/authStore'
 
 const POLL_MS = 3000
@@ -31,6 +31,7 @@ export const AiRunTracker: React.FC<{
   const [error, setError] = useState('')
   const [stalled, setStalled] = useState(false)
   const [manual, setManual] = useState(0)
+  const preparing = useRef(false)
 
   useEffect(() => {
     let alive = true
@@ -60,11 +61,23 @@ export const AiRunTracker: React.FC<{
     { state: { surveyListSearch: surveyListSearch(searchParams).toString(), surveyListY: window.scrollY } },
   )
 
-  const prepareReview = (run: AiRunDetail) => {
-    if (!run.workId || !run.processingJobId) return
+  const prepareReview = async (run: AiRunDetail) => {
+    if (preparing.current || !run.workId || !run.processingJobId) return
     const { authEpoch, user, isAuthenticated, mustChangePassword } = useAuthStore.getState()
     if (!isAuthenticated || !user || mustChangePassword) return
-    void queryClient.prefetchQuery(aiReviewMissionQuery({ authEpoch, userId: user.id, role: user.role }, taskId, datasetId))
+    const actor = { authEpoch, userId: user.id, role: user.role }
+    const scope = { authEpoch, datasetId, workId: run.workId, jobId: run.processingJobId }
+    preparing.current = true
+    try {
+      const mission = await queryClient.fetchQuery(aiReviewMissionQuery(actor, taskId, datasetId))
+      if (mission.project_id !== projectId) return
+      const work = await queryClient.fetchQuery(aiReviewWorkQuery(actor, mission, scope))
+      await queryClient.prefetchQuery(aiReviewPageQuery(actor, mission, scope, work, 0))
+    } catch {
+      // Opening the review runs the foreground readers and displays any error.
+    } finally {
+      preparing.current = false
+    }
   }
 
   return (
@@ -86,7 +99,7 @@ export const AiRunTracker: React.FC<{
           <div className="rg-footer">
             {r.processingJobId && <PanelButton onClick={() => onViewJob(r.processingJobId!)}>Xem xử lý</PanelButton>}
             {/^SUCCE/i.test(String(r.status)) && <PanelButton variant="primary"
-              onPointerEnter={() => prepareReview(r)} onFocus={() => prepareReview(r)}
+              onPointerEnter={() => void prepareReview(r)} onFocus={() => void prepareReview(r)}
               onClick={() => open(r)}>Mở kết quả thẩm định</PanelButton>}
           </div>
         </div>

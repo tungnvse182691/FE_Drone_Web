@@ -16,7 +16,51 @@ globalThis.aiReviewQueryDeps = {
 const { code } = await transform(source.replace(/^import .*$/gm, '').replace(
   /^/, 'const {queryOptions, surveyService, useAuthStore} = globalThis.aiReviewQueryDeps;\n',
 ), { loader: 'ts', format: 'esm' })
-const { aiReviewMissionQuery } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const { aiReviewMissionQuery, aiReviewPageQuery, aiReviewWorkQuery } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+
+test('detection page reuse is scoped to the verified attempt, source and dataset version', async () => {
+  const client = new QueryClient()
+  const mission = { project_id: 'project', reviewDataset: { dataVersionId: 'dataset-v1' } }
+  const scope = { datasetId: 'dataset', workId: 'work', jobId: 'job', authEpoch: 1 }
+  const work = { currentAttemptId: 'attempt', sourceVideoFileId: 'video' }
+  auth = { authEpoch: 1, user: { id: 'pm', role: 'PROJECT_MANAGER' }, isAuthenticated: true }
+  let reads = 0
+  globalThis.aiReviewQueryDeps.surveyService.getReviewDetectionPage = async () => ({ items: [++reads], hasMore: false })
+  try {
+    const page = aiReviewPageQuery(session, mission, scope, work, 0)
+    assert.equal(await client.fetchQuery(page), await client.fetchQuery(page))
+    assert.equal(reads, 1)
+    for (const change of [{ currentAttemptId: 'retry' }, { sourceVideoFileId: 'other-video' }]) {
+      await client.fetchQuery(aiReviewPageQuery(session, mission, scope, { ...work, ...change }, 0))
+    }
+    await client.fetchQuery(aiReviewPageQuery(session, { ...mission, reviewDataset: { dataVersionId: 'dataset-v2' } }, scope, work, 0))
+    assert.equal(reads, 4)
+  } finally { client.clear() }
+})
+
+test('work shares an active read but rechecks the attempt after the read completes', async () => {
+  const client = new QueryClient()
+  const scope = { datasetId: 'dataset', workId: 'work', jobId: 'job', authEpoch: 1 }
+  let resolve
+  let reads = 0
+  globalThis.aiReviewQueryDeps.surveyService.getReviewWork = () => {
+    reads++
+    return new Promise(done => { resolve = done })
+  }
+  try {
+    const options = aiReviewWorkQuery(session, { project_id: 'project' }, scope)
+    const prepared = client.fetchQuery(options)
+    const opened = client.fetchQuery(options)
+    resolve({ currentAttemptId: 'attempt-1' })
+    assert.equal((await prepared).currentAttemptId, 'attempt-1')
+    assert.equal((await opened).currentAttemptId, 'attempt-1')
+    assert.equal(reads, 1)
+    const reopened = client.fetchQuery(options)
+    resolve({ currentAttemptId: 'attempt-2' })
+    assert.equal((await reopened).currentAttemptId, 'attempt-2')
+    assert.equal(reads, 2)
+  } finally { client.clear() }
+})
 
 test('survey intent and review share one verified in-flight read', async () => {
   const client = new QueryClient()

@@ -25,9 +25,11 @@ const errorText = (error: unknown) => {
 
 const candidateConcurrency = 4
 
+type ReviewListReads = Pick<typeof surveyService, 'getReviewWork' | 'getReviewDetectionPage'>
+
 /** One cancellable review scope; background pages never own selection or native player state. */
 export function startMissionDetectionReview(mission: SurveyMissionItem, scope: ReviewDetectionScope,
-  signal: AbortSignal, onChange: (state: ProgressiveReviewState) => void, wantedId = '') {
+  signal: AbortSignal, onChange: (state: ProgressiveReviewState) => void, wantedId = '', reads: ReviewListReads = surveyService) {
   let work: ReviewVideoWork | undefined
   let offset = 0, pageBusy = false, blocked = false, selectedId = wantedId
   let listComplete = false, pageError = '', videoError = '', selectionError = '', videoSourceItem: AIDetectionItem | null = null
@@ -102,7 +104,7 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
     publish()
     try {
       do {
-        const page = await surveyService.getReviewDetectionPage(mission, scope, work, offset, signal)
+        const page = await reads.getReviewDetectionPage(mission, scope, work, offset, signal)
         if (!live()) return
         if (page.items.some(item => listIds.has(item.id))) {
           throw new Error('Phân trang AI có ID trùng với trang trước.')
@@ -138,7 +140,7 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
   const initialize = async () => {
     initialLoading = true; pageError = ''; publish()
     try {
-      work = await surveyService.getReviewWork(mission, scope, signal)
+      work = await reads.getReviewWork(mission, scope, signal)
       if (!live()) return
       // Independently verified file metadata and first page both start immediately.
       void surveyService.getReviewVideoSource(mission, scope, work, signal)

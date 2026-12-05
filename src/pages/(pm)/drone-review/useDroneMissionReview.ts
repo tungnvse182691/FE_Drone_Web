@@ -2,7 +2,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
 import { detectionLocation } from './detectionLocation'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { fetchProjectGeo, geoErrorMessage, type ProjectGeo } from '../../../api/services/defectGeoService'
@@ -14,6 +14,7 @@ import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { gpsAtDetection, type DroneGps } from './droneTelemetry'
 import { RoleCode } from '../../../types/enums'
 import { startMissionDetectionReview, type ProgressiveReviewState } from './progressiveDetectionReview'
+import { aiReviewPageQuery, aiReviewWorkQuery } from './aiReviewMissionQuery'
 
 import type { SurveyMissionItem } from '../../../api/services'
 
@@ -27,6 +28,7 @@ export function useDroneMissionReview(
   const scopeDatasetId = runScope?.datasetId || ''
   const epoch = useAuthStore(state => state.authEpoch)
   const actor = useAuthStore(state => state.user)
+  const queryClient = useQueryClient()
   const decisionScope = `${epoch}:${currentSurvey?.project_id}:${surveyId}:${scopeRunId}:${scopeDatasetId}:${runScope?.workId}:${runScope?.jobId}`
   const latestDecisionScope = useRef(decisionScope)
   latestDecisionScope.current = decisionScope
@@ -92,16 +94,21 @@ export function useDroneMissionReview(
       reviewSession.current = null
       return () => controller.abort()
     }
+    const reviewActor = { authEpoch: epoch, userId: actor?.id, role: actor?.role }
     const session = startMissionDetectionReview(currentSurvey, {
       datasetId: scopeDatasetId, workId: runScope.workId, jobId: runScope.jobId, authEpoch: epoch,
     }, controller.signal, state => {
       if (!decisionCurrent()) return
       setReview(state); setDetections(state.items); setSelectedDetectionId(state.selectedId)
       setSelectionError(state.selectionError)
-    }, runScope.detectionId)
+    }, runScope.detectionId, {
+      getReviewWork: (mission, scope) => queryClient.fetchQuery(aiReviewWorkQuery(reviewActor, mission, scope)),
+      getReviewDetectionPage: (mission, scope, work, offset) =>
+        queryClient.fetchQuery(aiReviewPageQuery(reviewActor, mission, scope, work, offset)),
+    })
     reviewSession.current = session
     return () => { controller.abort(); if (reviewSession.current === session) reviewSession.current = null }
-  }, [decisionScope, currentSurvey])
+  }, [decisionScope, currentSurvey, actor?.id, actor?.role, queryClient])
 
   // URL selection can change without restarting the list, source video or completed pages.
   useEffect(() => {
