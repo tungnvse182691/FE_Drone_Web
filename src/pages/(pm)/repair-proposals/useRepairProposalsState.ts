@@ -7,7 +7,7 @@ import {projectCatalogQuery} from '../../../api/services/projectQueries'
 import {warmOfficeQuery} from '../../../api/officeWarmup'
 import {repairWorkflowService} from '../../../api/services/repairWorkflowService'
 import {invalidateRepairWorkflow} from '../../../api/services/repairQueryInvalidation'
-import {presentProposalPackage,readProposalCoverage,readProposalPlanning,repairPackageRowsQuery} from '../../../api/services/proposalReadModel'
+import {presentProposalPackage,readProposalCoverage,readProposalPlanning,repairPackageRowsQuery,type PackageRow} from '../../../api/services/proposalReadModel'
 import {triageGeometryService} from '../../../api/services/triageGeometryService'
 import {useProposalChainage} from './useProposalChainage'
 import {fastTrackPending,fastTrackStorage} from '../../../api/services/fastTrackJournal'
@@ -16,11 +16,34 @@ import {exportError} from '../../../api/services/projectExportService'
 import type {ProposalCreateApi,ProposalWorkPackage,UnassignedDefectItem} from './types'
 const uiKey=(id:string,role:string,p:string)=>`rg_proposal_ui:${id}:${role}:${p}`
 const blank={mode:'NORMAL' as 'NORMAL'|'FAST_TRACK',fromMeters:'',toMeters:'',offsetFromMeters:'',offsetToMeters:'',checklistVersion:''}
+
+function proposalSupplementQueries(actor: string, requested: string, projects: { id: string; name: string }[], rows: PackageRow[]) {
+  const ids = projects.map(project => project.id).sort()
+  const populated = projects.filter(project => rows.some(row => row.project.id === project.id))
+  return {
+    planning: {
+      queryKey: ['repair-package-planning', actor, requested, ids, rows.map(row => [row.project.id, row.pkg.id])] as const,
+      queryFn: ({ signal }: { signal: AbortSignal }) => readProposalPlanning(rows, signal),
+      enabled: !!rows.length,
+    },
+    coverage: {
+      queryKey: ['repair-package-coverage', actor, requested, ids, populated.map(project => project.id)] as const,
+      queryFn: ({ signal }: { signal: AbortSignal }) => readProposalCoverage(populated, signal),
+      enabled: !!populated.length,
+    },
+  }
+}
+
 export async function warmProposalPackages(signal: AbortSignal) {
   const { authEpoch, user } = useAuthStore.getState()
   const catalog = projectCatalogQuery(authEpoch, user?.id, user?.role)
   const projects = catalog.select!(await warmOfficeQuery(catalog, signal))
-  await warmOfficeQuery(repairPackageRowsQuery(`${authEpoch}:${user?.id}:${user?.role}`, 'ALL', projects), signal)
+  const actor = `${authEpoch}:${user?.id}:${user?.role}`
+  const rows = await warmOfficeQuery(repairPackageRowsQuery(actor, 'ALL', projects), signal)
+  if (!rows.length) return
+  const options = proposalSupplementQueries(actor, 'ALL', projects, rows)
+  const [plans, scopes] = await Promise.all([warmOfficeQuery(options.planning, signal), warmOfficeQuery(options.coverage, signal)])
+  if (plans.some(plan => plan.planningError) || scopes.some(scope => scope.error)) throw new Error('Chưa đọc đủ hồ sơ gói sửa chữa.')
 }
 
 export function useRepairProposalsState(){
@@ -32,7 +55,6 @@ export function useRepairProposalsState(){
   const projects = catalog.data ?? []
   const selection = requested === 'ALL' ? projects : projects.filter(p => p.id === requested)
   const invalidProject = !!catalog.data && requested !== 'ALL' && !selection.length
-  const projectIds = selection.map(p => p.id).sort()
   const canReadList = !!catalog.data && !invalidProject
   const list = useQuery({
     ...repairPackageRowsQuery(actor, requested, selection),
@@ -40,17 +62,9 @@ export function useRepairProposalsState(){
   })
   const hasList = canReadList && list.data !== undefined
   const sourceRows = hasList ? list.data ?? [] : []
-  const populatedProjects = selection.filter(project => sourceRows.some(row => row.project.id === project.id))
-  const planning = useQuery({
-    queryKey: ['repair-package-planning', actor, requested, projectIds, sourceRows.map(row => [row.project.id, row.pkg.id])],
-    queryFn: ({ signal }) => readProposalPlanning(sourceRows, signal),
-    enabled: !!sourceRows.length,
-  })
-  const coverage = useQuery({
-    queryKey: ['repair-package-coverage', actor, requested, projectIds, populatedProjects.map(project => project.id)],
-    queryFn: ({ signal }) => readProposalCoverage(populatedProjects, signal),
-    enabled: !!populatedProjects.length,
-  })
+  const supplemental = proposalSupplementQueries(actor, requested, selection, sourceRows)
+  const planning = useQuery(supplemental.planning)
+  const coverage = useQuery(supplemental.coverage)
   const currentProjects = new Map(selection.map(project => [project.id, project]))
   const rows = sourceRows.map(row => presentProposalPackage({ ...row, project: currentProjects.get(row.project.id) ?? row.project }, true,
     planning.data?.find(plan => plan.projectId === row.project.id && plan.packageId === row.pkg.id),

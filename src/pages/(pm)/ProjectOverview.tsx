@@ -21,9 +21,20 @@ import { ProjectWarrantyCard } from './project-overview/ProjectWarrantyCard'
 
 export type { Segment, ProjectMember }
 
+const projectDetailQuery = (actor: readonly [number, string | undefined, string | undefined], projectId: string) => ({
+  queryKey: ['project-detail', ...actor, projectId] as const,
+  queryFn: async ({ signal }: { signal: AbortSignal }) => (await projectService.fetchProjectById(projectId, signal)) ?? null,
+})
+
 export function warmOfficeMenu(signal: AbortSignal, projectId?: string) {
   const { authEpoch, user } = useAuthStore.getState()
-  if (user && projectId) return warmOfficeQuery(projectMembersQuery([authEpoch, user.id, user.role], projectId), signal)
+  if (user && projectId) {
+    const actor = [authEpoch, user.id, user.role] as const
+    return Promise.all([
+      warmOfficeQuery(projectDetailQuery(actor, projectId), signal),
+      warmOfficeQuery(projectMembersQuery(actor, projectId), signal),
+    ])
+  }
   return Promise.resolve()
 }
 
@@ -42,8 +53,7 @@ export const ProjectOverview: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [closureModalScope, setClosureModalScope] = useState('')
   const detail = useQuery({
-    queryKey: ['project-detail', ...actor, projectId],
-    queryFn: async ({ signal }) => (await projectService.fetchProjectById(projectId, signal)) ?? null,
+    ...projectDetailQuery(actor, projectId),
     enabled: !!user && !!projectId,
   })
   const project = detail.data

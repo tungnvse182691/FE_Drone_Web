@@ -1,7 +1,8 @@
 import { ProfilePasswordRecovery, useProfilePasswordState } from '../../components/common/ProfilePasswordRecovery'
 import React, { useState, useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { warmOfficeQuery } from '../../api/officeWarmup'
+import { isOfficeRead, warmOfficeQuery } from '../../api/officeWarmup'
+import { webQueryClient } from '../../api/queryClient'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { profileService, UserProfileFact } from '../../api/services/profileService'
@@ -14,9 +15,33 @@ const profileQuery = (epoch: number, id?: string, role?: string) => ({
   queryFn: ({ signal }: { signal: AbortSignal }) => profileService.getProfile(signal),
 })
 
-export function warmOfficeMenu(signal: AbortSignal) {
+const organizationQuery = (actor: readonly [number, string | undefined, string | undefined], profile?: UserProfileFact | null) => ({
+  queryKey: ['profile-organization', ...actor, profile?.assignedProjects.map(project => project.id)] as const,
+  queryFn: async ({ signal }: { signal: AbortSignal }) => {
+    if (!profile) throw new Error('Chưa đọc được hồ sơ tài khoản.')
+    const id = profile.userId
+    if (actor[2] === RoleCode.SUPERVISOR) {
+      const { data } = await apiClient.get<{ organization?: string | null }>(`/users/${id}/organization`, { signal })
+      return data.organization ?? null
+    }
+    // PM reads their organization through the projects they are assigned to.
+    for (const project of profile.assignedProjects) {
+      signal.throwIfAborted()
+      const contactsQuery = projectContactsQuery(actor, project.id)
+      const contacts = await (isOfficeRead(signal) ? warmOfficeQuery(contactsQuery, signal) : webQueryClient.fetchQuery(contactsQuery))
+      const own = contacts.find(contact => contact.userId?.toLowerCase() === id.toLowerCase())
+      if (own) return own.organization ?? null
+    }
+    return null
+  },
+  enabled: !!profile,
+})
+
+export async function warmOfficeMenu(signal: AbortSignal) {
   const { authEpoch, user } = useAuthStore.getState()
-  return warmOfficeQuery(profileQuery(authEpoch, user?.id, user?.role), signal)
+  const profile = await warmOfficeQuery(profileQuery(authEpoch, user?.id, user?.role), signal)
+  if (profile.userId !== user?.id) throw new Error('Hồ sơ trả về không khớp tài khoản.')
+  await warmOfficeQuery(organizationQuery([authEpoch, user.id, user.role], profile), signal)
 }
 
 export const ProfilePage: React.FC = () => {
@@ -32,30 +57,12 @@ export const ProfilePage: React.FC = () => {
   const [saving, setSaving] = useState<boolean>(false)
   const profile = profileRead.data?.userId === user?.id ? profileRead.data ?? null : null
   // Đơn vị công tác: GET /users/{id}/organization (BE; null = chưa nhập). Không dùng chuỗi cố định.
-  const [organizationRead, setOrganization] = useState<{ profile: UserProfileFact; value: string | null; error: string } | null>(null)
-  const organization = organizationRead?.profile === profile ? organizationRead : null
-  useEffect(() => {
-    if (!profile) { setOrganization(null); return }
-    const id = profile.userId
-    const controller = new AbortController()
-    setOrganization(null)
-    const read: Promise<string | null> = isSupervisor
-      ? apiClient.get<{ organization?: string | null }>(`/users/${id}/organization`, { signal: controller.signal }).then((r) => r.data.organization ?? null)
-      // PM không được đọc /users/{id}/organization (403): lấy đơn vị công tác hiện hành của chính mình từ member-contacts của các dự án đang tham gia.
-      : (async () => {
-          for (const project of profile.assignedProjects) {
-            controller.signal.throwIfAborted()
-            const contacts = await queryClient.fetchQuery(projectContactsQuery([authEpoch, user?.id, user?.role], project.id))
-            const own = contacts.find(contact => contact.userId?.toLowerCase() === id.toLowerCase())
-            if (own) return own.organization ?? null
-          }
-          return null
-        })()
-    read.then(value => { if (!controller.signal.aborted) setOrganization({ profile, value, error: '' }) })
-      .catch(error => { if (!controller.signal.aborted) setOrganization({ profile, value: null, error: error?.response?.status === 403 ? 'Không có quyền xem đơn vị công tác' : 'Không tải được đơn vị công tác' }) })
-    return () => controller.abort()
-  }, [profile, isSupervisor])
-  const organizationText = !profile ? 'Chưa có thông tin đơn vị công tác' : organization ? (organization.value || organization.error || 'Chưa nhập đơn vị công tác') : 'Đang đọc đơn vị công tác…'
+  const organization = useQuery(organizationQuery([authEpoch, user?.id, user?.role], profile))
+  const organizationText = !profile ? 'Chưa có thông tin đơn vị công tác'
+    : organization.isError ? (organization.error as { response?: { status?: number } })?.response?.status === 403
+      ? 'Không có quyền xem đơn vị công tác' : 'Không tải được đơn vị công tác'
+    : organization.isPending ? 'Đang đọc đơn vị công tác…'
+    : organization.data || 'Chưa nhập đơn vị công tác'
 
   // Chỉnh sửa hồ sơ
   const [nameEdit, setNameEdit] = useState<{ epoch: number; profile: UserProfileFact; name: string }>()

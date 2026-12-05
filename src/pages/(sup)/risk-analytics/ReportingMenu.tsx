@@ -161,10 +161,19 @@ const reportSummaryQuery = (epoch: number, projectId: string, filters: Reporting
   retry: false,
 })
 
+const reportGeometryQuery = (epoch: number, projectId: string) => ({
+  queryKey: ['report-menu', epoch, projectId, 'geometry'] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => projectReportingService.geometry(projectId, signal),
+  retry: false,
+})
+
 export async function warmOfficeMenu(signal: AbortSignal) {
   const { authEpoch, user } = useAuthStore.getState()
   const projects = await warmOfficeQuery(reportProjectsQuery(authEpoch, user?.role), signal)
-  if (projects[0]) await warmOfficeQuery(reportSummaryQuery(authEpoch, projects[0].projectId, {}), signal)
+  if (projects[0]) await Promise.all([
+    warmOfficeQuery(reportSummaryQuery(authEpoch, projects[0].projectId, {}), signal),
+    warmOfficeQuery(reportGeometryQuery(authEpoch, projects[0].projectId), signal),
+  ])
 }
 
 function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
@@ -180,7 +189,7 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
   const { from, to, ...spatial } = filters
   const key = ['report-menu', epoch, projectId]
   const summary = useQuery(reportSummaryQuery(epoch, projectId, filters))
-  const geometry = useQuery({ queryKey: [...key, 'geometry'], queryFn: ({ signal }) => projectReportingService.geometry(projectId, signal), retry: false })
+  const geometry = useQuery(reportGeometryQuery(epoch, projectId))
   const segmentName = (id: string) => geometry.data?.segments.find(row => row.id === id)?.name || 'Chưa có tên phân đoạn'
   const metrics = summary.isSuccess ? summary.data.metrics.filter(row => !auditOnly.has(row.code)) : []
   const metricCodes = [...new Set(metrics.map(row => row.code))].filter(code => code !== 'explicitSharedParts' && code !== 'segmentRelatedDefects')
