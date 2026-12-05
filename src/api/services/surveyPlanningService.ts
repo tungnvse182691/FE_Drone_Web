@@ -9,6 +9,8 @@ import { publishedSetForRoute, segmentSetService } from './segmentSetService'
 import type { ProjectRouteConfig, AvailablePilot } from '../../pages/(pm)/create-survey/types'
 import type { SurveyMissionItem } from './surveyService'
 import { readProjectCatalog } from './projectCatalog'
+import { webQueryClient } from '../queryClient'
+import { isOfficeRead, warmOfficeQuery } from '../officeWarmup'
 
 // Web mutations use the shared cookie/CSRF client, per BE b89a52f handoff.
 export interface SurveyScope { routeVersionId: string; segmentSetId: string; segmentIds: string[]; targetBand: 'SURFACE' | 'LEFT_EDGE' | 'RIGHT_EDGE' }
@@ -55,6 +57,16 @@ function session() {
     const now = useAuthStore.getState()
     if (!now.isAuthenticated || now.authEpoch !== epoch || now.user?.id !== actor) throw new Error('Phiên khảo sát đã thay đổi; bỏ kết quả cũ.')
   }
+}
+
+export function invalidateSurveyLists(projectId: string) {
+  const { authEpoch, user } = useAuthStore.getState()
+  const scope = [authEpoch, user?.id, user?.role] as const
+  const records = { queryKey: ['survey-records', ...scope, projectId] }
+  void webQueryClient.cancelQueries(records)
+  void webQueryClient.invalidateQueries({ ...records, refetchType: 'none' })
+  void webQueryClient.invalidateQueries({ queryKey: ['survey-missions', ...scope], refetchType: 'none' })
+  void webQueryClient.invalidateQueries({ queryKey: ['pm-dashboard', ...scope], exact: true, refetchType: 'none' })
 }
 
 export function scopeForStations(route: ProjectRouteConfig, startKm: string, endKm: string, targetBand: string): SurveyScope {
@@ -142,6 +154,21 @@ export const surveyPlanningService = {
     if (rows.some(r => !r.id || r.projectId !== projectId || !r.status || !r.version || kind === 'TASK' && !r.operatorId) || new Set(rows.map(r => r.id)).size !== rows.length) throw new Error('Danh sách khảo sát sai ID/project/status/version.')
     return rows.map(r => ({...r,recordKind:kind}))
   },
+  async readRecords(projectId: string, kind: SurveyRecord['recordKind'], signal?: AbortSignal) {
+    signal?.throwIfAborted()
+    const current = session()
+    const { authEpoch, user } = useAuthStore.getState()
+    const options = {
+      queryKey: ['survey-records', authEpoch, user?.id, user?.role, projectId, kind] as const,
+      queryFn: ({ signal: resourceSignal }: { signal: AbortSignal }) => this.records(projectId, kind, resourceSignal),
+    }
+    const rows = await (signal && isOfficeRead(signal)
+      ? warmOfficeQuery(options, signal)
+      : webQueryClient.fetchQuery(options))
+    signal?.throwIfAborted()
+    current()
+    return rows
+  },
   async detail(projectId: string, id: string, kind: SurveyRecord['recordKind'], signal?: AbortSignal): Promise<SurveyRecord> {
     const current = session(), {data,headers} = await apiClient.get(`/survey-${kind === 'PLAN' ? 'plans' : 'tasks'}/${id}`, {signal})
     current()
@@ -189,7 +216,7 @@ export const surveyPlanningService = {
   async missions(projects: SurveyProject[], signal?: AbortSignal): Promise<SurveyMissionItem[]> {
     const current = session()
     const projectRows = await mapConcurrent(projects, 3, async project => {
-      const [plans,tasks] = await Promise.all([this.records(project.projectId,'PLAN',signal),this.records(project.projectId,'TASK',signal)])
+      const [plans,tasks] = await Promise.all([this.readRecords(project.projectId,'PLAN',signal),this.readRecords(project.projectId,'TASK',signal)])
       const built: SurveyMissionItem[] = []
       // BE bản mới: list đã có summary (operatorDisplayName, scopeSummary[], datasetCount, plannedEndAt) → KHÔNG gọi detail từng bản ghi (hết N+1).
       // Phạm vi chi tiết (tên tuyến, lý trình) chỉ đọc khi mở chi tiết (describe trong SurveyRecordDetailModal).

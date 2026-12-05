@@ -1,6 +1,7 @@
 import { apiClient } from '../client'
 import { TriageCase } from '../../types/domain'
 import { surveyService } from './surveyService'
+import { surveyPlanningService } from './surveyPlanningService'
 import { repairService } from './repairService'
 import { triageService } from './triageService'
 import { hasCitizenIntake } from '../../utils/citizenIntake'
@@ -118,7 +119,7 @@ export const dashboardService = {
       projectsError ? Promise.reject(new Error(projectsError)) : read()
     const [surveysR, casesR, packagesR, clocksR] = await Promise.allSettled([
       readSurveySection(() => mapConcurrent(projectIds, 3, async projectId =>
-        (await surveyService.readSurveyPage(`/projects/${projectId}/survey-plans`)).length)),
+        (await surveyPlanningService.readRecords(projectId, 'PLAN')).length)),
       triageService.getCases(undefined, undefined, sourceProjects),
       (async () => {
         if (projectsError) throw new Error(projectsError)

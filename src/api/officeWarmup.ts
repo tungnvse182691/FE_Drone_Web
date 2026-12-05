@@ -84,6 +84,7 @@ async function warmQuery<T, K extends QueryKey, Page, Result>(
 ) {
   signal.throwIfAborted()
   const owner = active
+  const parentBackground = backgroundReads.get(signal)
   const findQuery = () => webQueryClient.getQueryCache().find({ queryKey: key, exact: true })
   const existing = findQuery()
   const joinExisting = !!existing && existing.state.fetchStatus !== 'idle'
@@ -97,7 +98,8 @@ async function warmQuery<T, K extends QueryKey, Page, Result>(
   try {
     const result = await fetch(async context => {
       const readSignal = context.signal
-      backgroundReads.set(readSignal, () => owner?.path !== currentPath && !findQuery()?.getObserversCount())
+      backgroundReads.set(readSignal, () =>
+        (parentBackground ? parentBackground() : owner?.path !== currentPath) && !findQuery()?.getObserversCount())
       try {
         return await queryFn(context)
       } finally {

@@ -5,7 +5,7 @@ import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/api/services/dashboardService.ts', import.meta.url), 'utf8')
 const { code } = await transform(source.replace(/^import .*$/gm, ''), { loader: 'ts', format: 'esm' })
-const bindings = 'const { apiClient, surveyService, repairService, triageService, hasCitizenIntake, useAuthStore, projectService, mapConcurrent } = globalThis.dashboardDependencies\n'
+const bindings = 'const { apiClient, surveyService, surveyPlanningService, repairService, triageService, hasCitizenIntake, useAuthStore, projectService, mapConcurrent } = globalThis.dashboardDependencies\n'
 const projects = [{ id: 'p1', name: 'Test road' }]
 let catalogReads = 0
 let authEpoch = 1
@@ -24,8 +24,10 @@ globalThis.dashboardDependencies = {
   mapConcurrent: (items, limit, read) => Promise.all(items.map(read)),
   surveyService: {
     async getSurveys() { assert.fail('Dashboard only needs the survey plan count') },
-    async readSurveyPage(path) { surveyPlanReads.push(path); return [{ id: 'survey' }] },
     async getAllProjectAiDetections(_, scope) { surveyScopes.push(scope); return [{ status: 'PENDING' }] },
+  },
+  surveyPlanningService: {
+    async readRecords(projectId, kind) { surveyPlanReads.push([projectId, kind]); return [{ id: 'survey' }] },
   },
   repairService: { async fetchPackagesFromApi() { return [] } },
   triageService: { async getCases() { return [] } },
@@ -37,7 +39,7 @@ const { dashboardService } = await import('data:text/javascript;base64,' + Buffe
 test('dashboard counts survey plans in the live catalog without loading enriched missions', async () => {
   const data = await dashboardService.getPMDashboard()
   assert.equal(catalogReads, 1)
-  assert.deepEqual(surveyPlanReads, ['/projects/p1/survey-plans'])
+  assert.deepEqual(surveyPlanReads, [['p1', 'PLAN']])
   assert.deepEqual(surveyScopes, [])
   assert.equal(data.stats.surveysCount, 1)
   assert.deepEqual(data.errors, {})

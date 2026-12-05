@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { type SurveyMissionItem as SurveyMission, type HubProject } from '../../api/services'
-import { surveyPlanningService, type SurveyRecord, type SurveyPresentation } from '../../api/services/surveyPlanningService'
+import { invalidateSurveyLists, surveyPlanningService, type SurveyRecord, type SurveyPresentation } from '../../api/services/surveyPlanningService'
 import { SurveyHeader } from './surveys/SurveyHeader'
 import { SurveyKpiCards } from './surveys/SurveyKpiCards'
 import { SurveyTable } from './surveys/SurveyTable'
@@ -242,6 +242,7 @@ const SurveyRequestsContent: React.FC = () => {
       refreshingAfterChange={refreshingAfterChange}
       onRetry={() => { void loadDetail(detailTarget, !!detail) }}
       onChanged={() => {
+        invalidateSurveyLists(detailTarget.project_id)
         void loadDetail(detailTarget, true)
         void fetchMissions()
       }}

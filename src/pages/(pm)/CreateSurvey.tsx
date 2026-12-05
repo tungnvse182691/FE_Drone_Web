@@ -1,11 +1,11 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { projectWarrantyService } from '../../api/services/projectWarrantyService'
 import { surveyScheduleIssue, surveyTimeAtVietnam, surveyTimeInput, warrantyScheduleContains } from '../../api/services/surveyWarrantySchedule'
 import { surveyCreateCommands, type SurveyCreateInput } from '../../api/services/surveyCreateCommands'
 import { utm48NToWgs84 } from '../../api/services/alignmentService'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { surveyPlanningService, scopeForStations, surveyStatusLabel, type SurveyProject, type SurveyScope } from '../../api/services/surveyPlanningService'
+import { invalidateSurveyLists, surveyPlanningService, scopeForStations, surveyStatusLabel, type SurveyProject, type SurveyScope } from '../../api/services/surveyPlanningService'
 import { useAuthStore } from '../../store/authStore'
 import { CreateSurveyHeader } from './create-survey/CreateSurveyHeader'
 import { CreateSurveyForm } from './create-survey/CreateSurveyForm'
@@ -13,7 +13,7 @@ import { FlightCorridorMap } from './create-survey/FlightCorridorMap'
 import { ProjectRouteConfig, AvailablePilot } from './create-survey/types'
 import { Icon } from '../../components/ui/Icon'
 import { useToastStore } from '../../store/toastStore'
-import { surveyMissionQuery, surveyWarrantyKey } from './surveys/surveyMissionQuery'
+import { surveyWarrantyKey } from './surveys/surveyMissionQuery'
 
 const bandLabels: Record<SurveyScope['targetBand'], string> = {
   SURFACE: 'Mặt đường', LEFT_EDGE: 'Mép trái', RIGHT_EDGE: 'Mép phải',
@@ -38,7 +38,6 @@ function reportSurveyCreateError(step: string, error: unknown) {
 
 export const CreateSurvey: React.FC = () => {
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const [searchParams] = useSearchParams()
 
   const queryProject = searchParams.get('project') || searchParams.get('projectId')
@@ -87,7 +86,7 @@ export const CreateSurvey: React.FC = () => {
 
   // Ghi chú kỹ thuật
   const [notes, setNotes] = useState('')
-  const {authEpoch, user} = useAuthStore()
+  const authEpoch = useAuthStore(state => state.authEpoch)
   const [readError, setReadError] = useState(''), [operatorError, setOperatorError] = useState(''), [reload, setReload] = useState(0)
   const [targetBand, setTargetBand] = useState('')
   const [operatorReload,setOperatorReload]=useState(0),[operatorLoading,setOperatorLoading]=useState(false)
@@ -246,11 +245,9 @@ export const CreateSurvey: React.FC = () => {
       toast.show('error', message, 'amber')
     }
     finally {
-      if (sentScope) {
+      if (sentScope && useAuthStore.getState().authEpoch === authEpoch) {
         // The plan may exist even when assignment or readback fails.
-        void queryClient.invalidateQueries({
-          queryKey: surveyMissionQuery({ authEpoch, userId: user?.id, role: user?.role }).queryKey,
-        })
+        invalidateSurveyLists(currentProject.parentProjectId)
       }
       if (selected === submitSelection.current) {
         setCommandBusy(false)
