@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { SurveyMissionItem } from '../../../api/services/surveyService'
 import { surveyStatusLabel } from '../../../api/services/surveyPlanningService'
 import { calendarDays, layoutDay, moveCalendar, startOfDay, surveyCalendarEntries, wallTime, type surveyPlanRelations, type SurveyCalendarView } from './surveyCalendarDates'
@@ -24,11 +24,13 @@ interface SurveyCalendarProps {
   selectedKind?: string
   onOpen: (mission: SurveyMissionItem) => void
   onList: () => void
+  anchor?: number
+  onAnchorChange: (day: number) => void
 }
 
-export function SurveyCalendar({ missions, relations, view, selectedId, selectedKind, onOpen, onList }: SurveyCalendarProps) {
+export function SurveyCalendar({ missions, relations, view, selectedId, selectedKind, onOpen, onList, anchor: selectedDay, onAnchorChange }: SurveyCalendarProps) {
   const today = startOfDay(wallTime(Date.now()))
-  const [anchor, setAnchor] = useState(today)
+  const anchor = selectedDay ?? today
   const hoursScroller = useRef<HTMLDivElement>(null)
   const days = useMemo(() => calendarDays(anchor, view), [anchor, view])
   const month = new Date(anchor).getUTCMonth()
@@ -76,7 +78,7 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
   const eventLabel = (mission: SurveyMissionItem, start: number, end: number) =>
     [`${clockLabel(start)}–${clockLabel(end)}`, missionKind(mission), mission.title, taskCount(mission), mission.status_label || surveyStatusLabel(mission.serverStatus || '')].filter(Boolean).join(' · ')
   const recordWithoutSlot = (mission: SurveyMissionItem, showStatus = false) => {
-    const recordLabel = [missionKind(mission), mission.short_code, taskCount(mission)].filter(Boolean).join(' · ')
+    const recordLabel = [missionKind(mission), taskCount(mission), mission.code].filter(Boolean).join(' · ')
     return (
       <button key={missionKey(mission)} type="button" onClick={() => onOpen(mission)} className={`${buttonClass(mission)} py-1.5`} title={`${recordLabel} · ${mission.title}`}>
         <span className="block truncate text-[11px]">{recordLabel}</span>
@@ -90,9 +92,9 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
     <div data-testid="survey-calendar" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <button type="button" className="rg-btn" onClick={() => setAnchor(today)}>Hôm nay</button>
-          <button type="button" className="rg-btn" aria-label="Khoảng trước" onClick={() => setAnchor(clock => moveCalendar(clock, view, -1))}>‹</button>
-          <button type="button" className="rg-btn" aria-label="Khoảng sau" onClick={() => setAnchor(clock => moveCalendar(clock, view, 1))}>›</button>
+          <button type="button" className="rg-btn" onClick={() => onAnchorChange(today)}>Hôm nay</button>
+          <button type="button" className="rg-btn" aria-label="Khoảng trước" onClick={() => onAnchorChange(moveCalendar(anchor, view, -1))}>‹</button>
+          <button type="button" className="rg-btn" aria-label="Khoảng sau" onClick={() => onAnchorChange(moveCalendar(anchor, view, 1))}>›</button>
         </div>
         <h2 aria-live="polite" className="text-sm font-bold text-[var(--foreground)]">{title}</h2>
       </div>
@@ -109,7 +111,7 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
               return (
                 <button
                   key={day} type="button" aria-label={label} aria-pressed={day === anchor}
-                  aria-current={day === today ? 'date' : undefined} onClick={() => setAnchor(day)}
+                  aria-current={day === today ? 'date' : undefined} onClick={() => onAnchorChange(day)}
                   className={`relative grid size-6 place-items-center rounded-lg pb-1 text-[11px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)] ${day === anchor ? '[background:var(--cta-bg)] text-[var(--cta-fg)] font-semibold' : day === today ? 'bg-[var(--accent-subtle)] font-bold text-[var(--accent-ink)] ring-1 ring-[var(--accent-border)]' : new Date(day).getUTCMonth() === month ? 'text-[var(--foreground)] hover:bg-[var(--hover-bg)]' : 'text-[var(--text-muted)] hover:bg-[var(--hover-bg)]'}`}
                 >
                   {new Date(day).getUTCDate()}

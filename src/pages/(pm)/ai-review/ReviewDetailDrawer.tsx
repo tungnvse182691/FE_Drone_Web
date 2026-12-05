@@ -11,7 +11,6 @@ import { DrawerClusterDeduplication } from './DrawerClusterDeduplication'
 import { DrawerReporterInfo } from './DrawerReporterInfo'
 import { DrawerMergedReportsList } from './DrawerMergedReportsList'
 import { DrawerDecisionForm } from './DrawerDecisionForm'
-import { DrawerFooter } from './DrawerFooter'
 
 export interface ReviewDetailDrawerProps {
   onCaseChanged?: () => void
@@ -43,8 +42,6 @@ export interface ReviewDetailDrawerProps {
   onOpenPhotoZoomModal: () => void
   onOpenMergeModal: (c: TriageCase) => void
   onToggleClusterItem: (code: string) => void
-  onClose?: () => void
-  onCloseTab?: () => void
 }
 
 export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
@@ -77,25 +74,18 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
   onOpenPhotoZoomModal,
   onOpenMergeModal,
   onToggleClusterItem,
-  onClose,
-  onCloseTab,
 }) => {
-  const handleClose = onClose || onCloseTab
   const media = useCaseReportMedia()
   const sourceLabel = reportSourceLabelForCase(selectedCase.id, media, selectedCase.source_label)
 
   return (
-    <div className="w-full bg-white flex flex-col h-full max-h-[95vh] overflow-hidden rounded-2xl">
-      {/* Modal Header */}
+    <div className="min-w-0 space-y-3">
       <DrawerHeader
-        sourceLabel={sourceLabel}
         selectedCase={selectedCase}
         onOpenPhotoZoomModal={onOpenPhotoZoomModal}
-        handleClose={handleClose}
       />
 
-      {/* Modal Body - Scrollable */}
-      <div className="min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-4">
+      <div className="min-w-0">
         {selectedCase.case_status === 'LINKED' ? <>
           {selectedCase.master_case_id && <button type="button" className="rg-btn mb-3" onClick={() => setSelectedCaseId(selectedCase.master_case_id!)}>Xem hồ sơ chính</button>}
           <DrawerReportDetails key={selectedCase.id} caseId={selectedCase.id} caseStatus={selectedCase.case_status} />
@@ -175,8 +165,6 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
         </div>}
       </div>
 
-      {/* Modal Footer */}
-      <DrawerFooter handleClose={handleClose} />
     </div>
   )
 }

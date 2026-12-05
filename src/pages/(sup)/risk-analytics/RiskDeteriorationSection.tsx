@@ -1,12 +1,14 @@
 import React from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
+import { formatQuantity } from '../../../utils/formatQuantity'
 import type { Rpt06RiskSegment } from './types'
 type SegmentRow = Pick<Rpt06RiskSegment, 'id' | 'section_name' | 'chainage_display' | 'start_km_num' | 'end_km_num' | 'coordinates'> & { length?: number }
 
 export interface RiskDeteriorationSectionProps<T extends SegmentRow = Rpt06RiskSegment> {
   loading?: boolean
   error?: string
+  mapError?: string
   warnings?: string[]
   hasMapGeometry?: boolean
   segments: T[]
@@ -27,6 +29,7 @@ export interface RiskDeteriorationSectionProps<T extends SegmentRow = Rpt06RiskS
 export const RiskDeteriorationSection = <T extends SegmentRow,>({
   loading,
   error,
+  mapError,
   warnings = [],
   hasMapGeometry,
   segments,
@@ -87,42 +90,44 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
       </div>
 
       {/* Error alert */}
-      {error && (
-        <div role="alert" className="flex items-start gap-3 p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-xs">
-          <span className="material-symbols-outlined text-[18px] text-rose-600 shrink-0 mt-0.5">error</span>
+      {(error || mapError) && (
+        <div role="alert" className="flex items-start gap-3 p-4 rounded-xl border border-rose-500/35 bg-rose-500/12 text-[var(--rg-text)] text-xs">
+          <span className="material-symbols-outlined text-[18px] text-rose-500 shrink-0 mt-0.5">error</span>
           <div>
-            <p className="font-bold">Không tải được tuyến và phân đoạn.</p>
-            <p className="mt-0.5 text-rose-700">{error}</p>
+            <p className="font-bold">{error ? 'Không tải được tuyến và phân đoạn.' : mapError}</p>
+            {error && <p className="mt-0.5 text-rose-500">{error}</p>}
           </div>
         </div>
       )}
 
       {/* Map Container */}
-      <div className="relative h-[420px] rounded-[20px] overflow-hidden border border-[#E2E5E9] shadow-2xs bg-slate-900">
+      <div className={`relative overflow-hidden rounded-[20px] border border-[var(--rg-border)] shadow-2xs ${renderLayout
+        ? hasMapGeometry ? 'h-[clamp(16rem,42vh,26rem)] bg-slate-900' : 'h-28 bg-[var(--rg-surface-subtle)]'
+        : 'h-[420px] bg-slate-900'}`}>
         <div ref={mapContainerRef} className={`w-full h-full ${hasMapGeometry ? '' : 'invisible'}`} />
 
         {!hasMapGeometry && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-slate-400 bg-slate-900/90 backdrop-blur-xs">
-            <span className="material-symbols-outlined text-[40px] text-slate-500 mb-2">
-              {loading ? 'hourglass_top' : error ? 'map_off' : 'explore_off'}
+          <div className={`absolute inset-0 flex flex-col items-center justify-center text-center p-4 ${renderLayout ? 'text-[var(--rg-text-secondary)]' : 'text-slate-300 bg-slate-900/90 backdrop-blur-xs'}`}>
+            <span className="material-symbols-outlined text-[40px] text-[var(--rg-text-muted)] mb-2">
+              {loading ? 'hourglass_top' : error || mapError ? 'map_off' : 'explore_off'}
             </span>
-            <p className="text-sm font-semibold text-slate-200">
+            <p className="text-sm font-semibold">
               {loading
                 ? 'Đang tải bản đồ tuyến…'
-                : error
+                : error || mapError
                 ? 'Chưa thể hiển thị bản đồ tuyến.'
                 : 'Chưa có hình học phù hợp để hiển thị bản đồ tuyến.'}
             </p>
-            <p className="text-xs text-slate-500 mt-1 max-w-md">
+            {!renderLayout && <p className="text-xs text-slate-400 mt-1 max-w-md">
               {loading
                 ? 'Đang đọc tọa độ tim tuyến WGS84 và các phân đoạn từ máy chủ...'
                 : 'Bản đồ yêu cầu tuyến đường có gói hình học hoặc phiên bản tuyến đã công bố.'}
-            </p>
+            </p>}
           </div>
         )}
 
         {/* Map Control Buttons */}
-        <div className="absolute bottom-5 right-5 flex flex-col gap-2 z-10">
+        {hasMapGeometry && <div className="absolute bottom-5 right-5 flex flex-col gap-2 z-10">
           <button
             type="button"
             disabled={!hasMapGeometry}
@@ -153,7 +158,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
           >
             <span className="material-symbols-outlined text-[18px]">filter_center_focus</span>
           </button>
-        </div>
+        </div>}
       </div>
 
       {/* Warnings / Coordinate Info */}
@@ -188,7 +193,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
           </span>}
         </div>
 
-        <div className="rg-table-wrap overflow-x-auto w-full">
+        <div className={`rg-table-wrap overflow-auto w-full ${renderLayout ? 'max-h-[420px]' : ''}`}>
           <table className="rg-table w-full text-left text-xs">
             <thead>
               <tr>
@@ -242,10 +247,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
                         {s.chainage_display}
                       </td>
                       <td className="opacity-85">
-                        {(s.length ?? (s.end_km_num - s.start_km_num) * 1000).toLocaleString('vi-VN', {
-                          maximumFractionDigits: 2
-                        })}{' '}
-                        m
+                        {formatQuantity(s.length ?? (s.end_km_num - s.start_km_num) * 1000)} m
                       </td>
                       <td className="text-center">
                         <ArcButton

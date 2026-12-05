@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { triageService, getCaseSessionKey, type InternalCaseDto } from './triageService'
@@ -61,7 +62,7 @@ export const caseEvidenceRequestService = {
         sessionStorage.setItem(key, JSON.stringify(command))
       }
       const receipt = command.receipt
-      if (command.receiptEtag && command.receiptEtag !== etag(receipt?.version || '')) throw new Error('Receipt trả ETag không khớp; chỉ đọc lại, không gửi lần nữa.')
+      if (command.receiptEtag && !verifiedVersionEtag(command.receiptEtag, etag(receipt?.version || '').slice(1, -1))) throw new Error('Receipt trả ETag không khớp; chỉ đọc lại, không gửi lần nữa.')
       if (!receipt || receipt.id !== caseId || receipt.projectId !== projectId || receipt.status !== 'AWAITING_EVIDENCE' || !/^"[A-Za-z0-9+/]{11}="$/.test(etag(receipt.version || '')) || receipt.conclusion?.outcome !== 'NEEDS_EVIDENCE' || receipt.conclusion.reason !== command.body.reason) throw new Error('Receipt yêu cầu bổ sung sai hồ sơ/trạng thái/nội dung; không gửi lại.')
       const fresh = await triageService.getCaseById(caseId); active()
       if (!fresh || fresh.id !== caseId || fresh.project_id !== projectId || !['OPEN', 'AWAITING_EVIDENCE', 'CONCLUDED', 'LINKED'].includes(fresh.case_status || '') || !fresh.version || !/^"[A-Za-z0-9+/]{11}="$/.test(etag(fresh.version)) || fresh.etag && fresh.etag !== etag(fresh.version) || fresh.version === command.version.replace(/"/g, '')) throw new Error('Chưa GET xác nhận đúng hồ sơ/phiên bản; chỉ đọc lại kết quả.')

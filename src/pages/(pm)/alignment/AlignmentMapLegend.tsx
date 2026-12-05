@@ -5,7 +5,7 @@ export const AlignmentMapLegend: React.FC = () => {
   const [isMinimized, setIsMinimized] = useState<boolean>(true)
 
   return (
-    <div className="pointer-events-auto bg-[var(--surface)]/92 backdrop-blur-md p-2.5 rounded-xl text-[var(--foreground)] shadow-lg flex flex-col gap-1.5 min-w-[11.5rem] max-w-[14.5rem] border border-[var(--border)] text-xs transition-all">
+    <div className="pointer-events-auto bg-[color-mix(in_oklab,var(--surface-raised)_94%,transparent)] backdrop-blur-md p-2.5 rounded-xl text-[var(--foreground)] shadow-lg flex flex-col gap-1.5 min-w-[11.5rem] max-w-[14.5rem] border border-[var(--border)] text-xs transition-all">
       <div className={`flex items-center justify-between gap-2 ${!isMinimized ? 'border-b border-[var(--border-subtle)] pb-1.5' : ''}`}>
         <div className="flex items-center gap-1.5">
           <MapPin className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
@@ -44,7 +44,7 @@ export const AlignmentMapLegend: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             <span className="w-3.5 h-3 rounded border border-[var(--border-strong)] bg-[var(--surface-muted)] inline-block"></span>
-            <span className="text-[var(--text-secondary)] text-[11px]">Tấm BTXM — T1, T2…</span>
+            <span className="text-[var(--text-secondary)] text-[11px]">Tấm BTXM</span>
           </div>
         </div>
       )}

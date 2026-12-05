@@ -4,7 +4,8 @@ import { Button as ArcButton } from '@/components/arc/button/button'
 import { ButtonGroup } from '@/components/arc/button-group/button-group'
 import { EmptyState, ErrorState } from '../../../components/ui/StateBlocks'
 import { TableCellTitle } from '../../../components/ui/DataTable'
-import { displayKm, displayMeters } from '../../../utils/projectDistanceDisplay'
+import { displayKm } from '../../../utils/projectDistanceDisplay'
+import { formatQuantity } from '../../../utils/formatQuantity'
 import { Segment } from './types'
 
 interface ProjectSegmentsTableProps {
@@ -302,7 +303,7 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
                         const bLen = b.lengthKm
                         const divergeKmText =
                           b.divergeStationKm !== undefined
-                            ? displayKm(b.divergeStationKm)
+                            ? `${b.divergeStationKm.toLocaleString('vi-VN', { minimumFractionDigits: 5, maximumFractionDigits: 5, useGrouping: false })} km`
                             : 'Chưa có lý trình nút giao'
                         const sideText =
                           b.divergeSide === 'LEFT'
@@ -327,7 +328,7 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
                               {Number.isFinite(bLen)
                                 ? bLen >= 1
                                   ? displayKm(bLen)
-                                  : displayMeters(bLen * 1000)
+                                  : `${formatQuantity(bLen * 1000)} m`
                                 : '—'}
                             </td>
                             <td className="text-xs text-[var(--rg-text-secondary)]">

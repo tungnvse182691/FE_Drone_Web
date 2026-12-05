@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { transform } from 'esbuild'
 
-const paths = ['surveyActions.ts', 'surveyCreateCommands.ts']
+const paths = ['../versionEtag.ts', 'surveyActions.ts', 'surveyCreateCommands.ts']
 const sources = await Promise.all(paths.map(path =>
   readFile(new URL('../src/api/services/' + path, import.meta.url), 'utf8')))
 const { code } = await transform(sources.map(source => source.replace(/^import .+$/gm, '')).join('\n'), {

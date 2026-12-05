@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { intentJournal } from './offlineCoordinationService'
@@ -76,8 +77,9 @@ function isDrone(row: DroneRegistryRow | undefined): row is DroneRegistryRow {
     typeof row.version === 'string' && versionPattern.test(row.version)
 }
 
-function strongEtag(header: unknown, version: string): string | null {
-  return typeof header === 'string' && etagPattern.test(header) && header.slice(1, -1) === version ? header : null
+function droneVersionEtag(header: unknown, version: string): string | null {
+  const etag = verifiedVersionEtag(header, version)
+  return etag && etagPattern.test(etag) ? etag : null
 }
 
 function validatedFields(fields: DroneFields) {
@@ -141,7 +143,7 @@ async function readDetail(id: string, signal?: AbortSignal): Promise<DroneDetail
     fetchOptions: { cache: 'no-store' },
   })
   if (!isDrone(data) || data.id !== id) throw new Error('Chi tiết Drone không khớp thiết bị đã chọn hoặc sai cấu trúc.')
-  return { drone: data, etag: strongEtag(headers.etag, data.version) }
+  return { drone: data, etag: droneVersionEtag(headers.etag, data.version) }
 }
 
 async function submit(command?: DroneCommand) {
@@ -174,7 +176,7 @@ async function submit(command?: DroneCommand) {
           : response.status !== 200 || response.data.id !== held.id)) {
           throw new Error('Biên nhận Drone sai cấu trúc. Yêu cầu đã được giữ để đối chiếu.')
         }
-        held.receipt = { id: response.data.id, strongEtag: !!strongEtag(response.headers.etag, response.data.version) }
+        held.receipt = { id: response.data.id, strongEtag: !!droneVersionEtag(response.headers.etag, response.data.version) }
         intentJournal.set(storage, held)
       } catch (error) {
         const status = (error as DroneProblem | undefined)?.response?.status
@@ -226,7 +228,7 @@ export const droneRegistryService = {
     return submit({ method: 'POST', body })
   },
   async update({ drone, etag }: DroneDetail, fields: DroneFields) {
-    if (!etag || !strongEtag(etag, drone.version)) throw new DroneInputError(droneEtagError)
+    if (!etag || droneVersionEtag(etag, drone.version) !== etag) throw new DroneInputError(droneEtagError)
     const { model, checklistVersion, status, reason } = validatedFields(fields)
     const body: PatchBody = { reason }
     if (model !== optionalText(drone.model ?? '')) body.model = model

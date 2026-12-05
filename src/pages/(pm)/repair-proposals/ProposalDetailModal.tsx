@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { CheckCircle2, ClipboardCheck, Hammer, Truck, Wrench } from 'lucide-react'
+import { CheckCircle2, ClipboardCheck, Hammer, Truck } from 'lucide-react'
+import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
 import { ActionButton } from '@/components/arc/action-button/action-button'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
 import { EmptyState, ErrorState } from '../../../components/ui/StateBlocks'
 import {
   proposalModeLabel,
@@ -22,12 +24,10 @@ import { RepairSubmissionDetails } from './RepairSubmissionDetails'
 import { useToastStore } from '../../../store/toastStore'
 
 export interface ProposalDetailModalProps {
-  selectedPackageForDetail: ProposalWorkPackage | null
-  setSelectedPackageForDetail: React.Dispatch<React.SetStateAction<ProposalWorkPackage | null>>
+  selectedPackageForDetail: ProposalWorkPackage
+  initialItems: RepairItem[]
   isSupervisor: boolean
   isPM: boolean
-  handleQuickApprove: (id: string, code: string) => void
-  handleSubmitDraftPackage: (id: string, code: string) => void
 }
 
 type DetailRead = { item?: RepairItem; error?: string }
@@ -43,7 +43,7 @@ const STATE_BADGE = (state: string) =>
 
 export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
   selectedPackageForDetail,
-  setSelectedPackageForDetail,
+  initialItems,
   isSupervisor,
   isPM,
 }) => {
@@ -62,42 +62,37 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
+  const [reloadFailed, setReloadFailed] = useState(false)
   const [details, setDetails] = useState<{ scope: string; rows: Record<string, DetailRead> }>({
     scope: '',
     rows: {},
   })
+  const queryClient = useQueryClient()
+  useCaseNavigationState(Boolean(reason.trim()), busy)
 
   useEffect(() => {
-    const c = new AbortController()
-    setRead(null)
-    setError('')
-    setMessage('')
-    setItemId('')
-    setSubmissionItemId('')
-    setReason('')
-    if (selectedPackageForDetail) {
-      repairWorkflowService
-        .items(selectedPackageForDetail.route_id, selectedPackageForDetail.id, c.signal)
-        .then((items) => {
-          if (!c.signal.aborted) setRead({ scope, items })
-        })
-        .catch((e) => {
-          if (!c.signal.aborted) setError(exportError(e))
-        })
-    }
-    return () => c.abort()
+    if (!reload) return
+    const controller = new AbortController()
+    setReloadFailed(false)
+    repairWorkflowService
+      .items(selectedPackageForDetail.route_id, selectedPackageForDetail.id, controller.signal)
+      .then((nextItems) => {
+        if (!controller.signal.aborted) setRead({ scope, items: nextItems })
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return
+        console.error('Không tải được hạng mục sửa chữa', err)
+        setReloadFailed(true)
+      })
+    return () => controller.abort()
   }, [scope, reload])
 
-  const items = read?.scope === scope ? read.items : []
+  const items = read?.scope === scope ? read.items : initialItems
 
   useEffect(() => {
     const c = new AbortController()
-    if (!selectedPackageForDetail || !read || read.scope !== scope) {
-      setDetails({ scope, rows: {} })
-      return
-    }
     setDetails({ scope, rows: {} })
-    for (const it of read.items) {
+    for (const it of items) {
       repairWorkflowService
         .detail(selectedPackageForDetail.route_id, selectedPackageForDetail.id, it.id, c.signal)
         .then((d) => {
@@ -118,14 +113,17 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
         })
     }
     return () => c.abort()
-  }, [read])
+  }, [items, scope])
 
   const detailOf = (id: string): DetailRead | undefined =>
     details.scope === scope ? details.rows[id] : undefined
 
-  if (!selectedPackageForDetail) return null
-
   const { route_id: projectId, id: packageId } = selectedPackageForDetail
+  const refreshWorkflowQueries = () => {
+    if (useAuthStore.getState().authEpoch === auth.authEpoch) {
+      invalidateRepairWorkflow(queryClient, auth.authEpoch, auth.user?.id, auth.user?.role, projectId)
+    }
+  }
   const pendingApprovals = new Map<
     string,
     NonNullable<ReturnType<typeof repairWorkflowService.pending>>
@@ -162,21 +160,17 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
         'approve',
         pending?.body.reason ?? reason,
       )
+      refreshWorkflowQueries()
       if (latest.current !== scope) return
-      setRead((current) =>
-        current?.scope === scope
-          ? {
-              scope,
-              items: current.items.map((item) => (item.id === confirmed.id ? confirmed : item)),
-            }
-          : current,
-      )
+      setRead({
+        scope,
+        items: items.map((item) => (item.id === confirmed.id ? confirmed : item)),
+      })
       setItemId('')
       setReason('')
       const ok = 'Đã phê duyệt hạng mục sửa chữa.'
       setMessage(ok)
       toast.show('success', ok, 'amber')
-      window.dispatchEvent(new Event('repair-workflow-refresh'))
     } catch (err) {
       if (latest.current !== scope) return
       let msg = exportError(err)
@@ -193,14 +187,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
     }
   }
 
-  const detailRows = items.map((i) => detailOf(i.id))
-  const planLoading = items.length > 0 && detailRows.some((d) => !d)
-  const planErrors = detailRows
-    .filter((d): d is DetailRead => !!d && !!d.error)
-    .map((d) => d.error as string)
-  const plans = [
-    ...new Set(detailRows.map((d) => d?.item?.repairPlan?.trim()).filter((p): p is string => !!p)),
-  ]
+
   const decided = items.filter(
     (i) =>
       i.state === 'Confirmed' ||
@@ -218,39 +205,46 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
   }
 
   return (
-    <PageModalSlot
-      isOpen={Boolean(selectedPackageForDetail)}
-      onClose={() => setSelectedPackageForDetail(null)}
-      breadcrumbs={[
-        { label: 'Gói đề xuất sửa chữa', onClick: () => setSelectedPackageForDetail(null) },
-        { label: selectedPackageForDetail.code || selectedPackageForDetail.title },
-      ]}
-      title={selectedPackageForDetail.title}
-      subtitle={`${selectedPackageForDetail.route_name} · ${selectedPackageForDetail.chainage_display}`}
-      badge={
-        <div className="flex flex-wrap items-center gap-2">
-          {selectedPackageForDetail.code && (
-            <CopyButton
-              value={selectedPackageForDetail.code}
-              label={selectedPackageForDetail.code}
-              variant="outline"
-            />
-          )}
-          <span className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#f97316]/15 text-[#fb923c] border border-[#f97316]/35">
-            {items.length
-              ? [
-                  ...new Set(
-                    items.map((i) => `${proposalModeLabel(i.mode)}: ${proposalStateLabel(i.state)}`),
-                  ),
-                ].join(' · ')
-              : proposalStatusLabel(selectedPackageForDetail.status_label)}
-          </span>
-        </div>
-      }
-      backLabel="Quay lại danh mục"
-    >
-      <div className="space-y-5 text-xs">
+    <article aria-labelledby="repair-package-detail-title" className="space-y-5 text-xs">
+      <div className="space-y-5">
+        <header className="rg-holo-card p-5 flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <h1 id="repair-package-detail-title" className="font-display text-lg sm:text-xl font-bold text-[var(--rg-text)]">
+              {selectedPackageForDetail.title}
+            </h1>
+            <p className="text-xs text-[var(--rg-text-secondary)]">
+              Dự án: <strong className="text-[var(--rg-text)]">{selectedPackageForDetail.route_name}</strong> ·{' '}
+              <span className="font-mono">{selectedPackageForDetail.chainage_display}</span>
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedPackageForDetail.code && (
+              <CopyButton
+                value={selectedPackageForDetail.code}
+                label={selectedPackageForDetail.code}
+                variant="outline"
+              />
+            )}
+            <span className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#f97316]/15 text-[#fb923c] border border-[#f97316]/35">
+              {items.length
+                ? [
+                    ...new Set(
+                      items.map((i) => `${proposalModeLabel(i.mode)}: ${proposalStateLabel(i.state)}`),
+                    ),
+                  ].join(' · ')
+                : proposalStatusLabel(selectedPackageForDetail.status_label)}
+            </span>
+          </div>
+        </header>
+
         {error && <ErrorState title="Lỗi xử lý gói đề xuất" message={error} />}
+        {reloadFailed && (
+          <ErrorState
+            title="Không thể cập nhật danh sách hạng mục sửa chữa"
+            message="Vui lòng thử tải lại danh sách hạng mục từ máy chủ."
+            onRetry={() => setReload((n) => n + 1)}
+          />
+        )}
         {message && (
           <div
             role="status"
@@ -292,31 +286,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
           )}
         </div>
 
-        <div className="rg-holo-card p-4 space-y-2 border-[#f97316]/35">
-          <div className="font-bold text-[var(--rg-text)] flex items-center gap-1.5">
-            <Wrench className="w-4 h-4 text-[#f97316]" />
-            <span>Phương án kỹ thuật sửa chữa (PM đề xuất)</span>
-          </div>
-          {planLoading && !plans.length && (
-            <p className="text-[var(--rg-text-muted)]">Đang đọc phương án từ chi tiết hạng mục…</p>
-          )}
-          {plans.map((p, i) => (
-            <p key={i} className="text-[var(--rg-text-secondary)] leading-relaxed whitespace-pre-wrap">
-              {p}
-            </p>
-          ))}
-          {!planLoading && !plans.length && !planErrors.length && items.length > 0 && (
-            <p className="text-[var(--rg-text-muted)]">
-              Chi tiết hạng mục đã đọc nhưng không có nội dung phương án.
-            </p>
-          )}
-          {planErrors.length > 0 && (
-            <ErrorState
-              title={`Không đọc được chi tiết hạng mục (${planErrors.length}/${items.length})`}
-              message={[...new Set(planErrors)].join(' · ')}
-            />
-          )}
-        </div>
+
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
           <section aria-label="Hồ sơ và hạng mục sửa chữa" className="xl:col-span-2 space-y-3">
@@ -543,14 +513,21 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
             <RepairItemActions
               projectId={selectedPackageForDetail.route_id}
               packageId={selectedPackageForDetail.id}
-              items={items}
+              items={isSupervisor && !isPM ? items.map((item) => detailOf(item.id)?.item ?? item) : items}
               isPM={isPM}
               isSupervisor={isSupervisor}
-              onDone={() => setReload((n) => n + 1)}
+              onDone={() => {
+                refreshWorkflowQueries()
+                setReload((n) => n + 1)
+              }}
             />
           </aside>
         </div>
+        <footer className="border-t border-[var(--rg-border)] pt-3 text-xs text-[var(--rg-text-muted)]">
+          Người lập: <strong className="text-[var(--rg-text)]">{selectedPackageForDetail.created_by_name}</strong> ·{' '}
+          {selectedPackageForDetail.created_at}
+        </footer>
       </div>
-    </PageModalSlot>
+    </article>
   )
 }

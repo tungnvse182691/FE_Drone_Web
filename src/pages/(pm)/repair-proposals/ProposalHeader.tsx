@@ -5,7 +5,7 @@ import { PageHeader } from '../../../components/ui/PageHeader'
 
 export interface ProposalHeaderProps {
   basePath: string
-  totalPackagesCount: number
+  totalPackagesCount?: number
   isPM: boolean
   onOpenCreateModal: () => void
   projectName?: string
@@ -30,10 +30,15 @@ export const ProposalHeader: React.FC<ProposalHeaderProps> = ({
       title="Danh mục gói đề xuất kỹ thuật"
       subtitle="Tổng hợp hồ sơ đề xuất sửa chữa, thẩm định và theo dõi trạng thái xử lý."
       badge={
-        <span className="px-3 py-1 rounded-full bg-[#f97316]/15 border border-[#f97316]/35 text-[#f97316] font-mono text-xs font-bold">
-          {projectCode ? `${projectCode} · ` : ''}
-          {totalPackagesCount} gói công việc
-        </span>
+        totalPackagesCount !== undefined ? (
+          <span
+            title={projectCode}
+            className="px-3 py-1 rounded-full bg-[#f97316]/15 border border-[#f97316]/35 text-[#f97316] font-mono text-xs font-bold"
+          >
+            {projectCode ? `${projectCode} · ` : ''}
+            {totalPackagesCount} gói sửa chữa
+          </span>
+        ) : undefined
       }
       actions={
         isPM ? (

@@ -27,7 +27,7 @@ export const fieldCreateCommands={
   do{const {data}=await apiClient.get(`/projects/${project}/defects`,{params:{pageSize:100,cursor},signal});active(s,signal);if(!Array.isArray(data?.items)||data.nextCursor!=null&&(typeof data.nextCursor!=='string'||!data.nextCursor))throw new Error('Danh mục Defect sai contract.');for(const d of data.items){if(!d.id||d.projectId!==project||!d.version||!d.roadSectionVersionId||rows.some(r=>r.id===d.id))throw new Error('Defect thiếu reference/version hoặc sai dự án.');rows.push({id:d.id,code:`#DEF-${d.id.slice(0,8).toUpperCase()}`,project_id:d.projectId,defect_type:d.defectTypeCode||'',severity:d.severity??null,status:d.status||'',version:d.version,route_version_id:d.roadSectionVersionId})}cursor=data.nextCursor||undefined;if(cursor&&seen.has(cursor))throw new Error('Cursor Defect lặp.');if(cursor)seen.add(cursor)}while(cursor)
   return rows
  },
- async crews(project:string){const s=actor(),rows=await projectService.fetchProjectMembers(project);active(s);return rows.filter(r=>r.role==='CREW'&&r.status==='ACTIVE').map(r=>({id:r.userId,name:taskAssigneeDisplayName(r.displayName)}))},
+ async crews(project:string,signal?:AbortSignal){const s=actor(),rows=await projectService.fetchProjectMembers(project,false,signal);active(s,signal);return rows.filter(r=>r.role==='CREW'&&r.status==='ACTIVE').map(r=>({id:r.userId,name:taskAssigneeDisplayName(r.displayName)}))},
  /** Resolve the accepted source from server facts; never assume every Defect came from a Report. */
  async source(project:string,defectId:string):Promise<{sourceKind:'REPORTER'|'SURVEY';surveyId?:string}>{
   const s = actor()

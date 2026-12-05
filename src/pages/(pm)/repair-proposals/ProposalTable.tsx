@@ -3,15 +3,19 @@ import { ProposalWorkPackage } from './types'
 import { ProposalFilterBar } from './ProposalFilterBar'
 import { ProposalTableRow } from './ProposalTableRow'
 import { TablePagination } from '../../../components/ui/DataTable'
-import { EmptyState } from '../../../components/ui/StateBlocks'
+import { EmptyState, ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 
 export interface ProposalTableProps {
   onReadPackage?: (pkg: ProposalWorkPackage) => void
+  loading: boolean
+  hasList: boolean
+  readError: string
+  onRetry: () => void
   searchTerm: string
   onSearchChange: (val: string) => void
   activeFilterTab: 'ALL' | 'SUBMITTED' | 'DECIDED' | 'DISPATCHED' | 'DRAFT'
   onTabChange: (tab: 'ALL' | 'SUBMITTED' | 'DECIDED' | 'DISPATCHED' | 'DRAFT') => void
-  stats: {
+  stats?: {
     total: number
     draft: number
     submitted: number
@@ -45,6 +49,10 @@ export interface ProposalTableProps {
 export const ProposalTable: React.FC<ProposalTableProps> = ({
   searchTerm,
   onReadPackage,
+  loading,
+  hasList,
+  readError,
+  onRetry,
   onSearchChange,
   activeFilterTab,
   onTabChange,
@@ -78,7 +86,7 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
         onSearchChange={onSearchChange}
         activeFilterTab={activeFilterTab}
         onTabChange={onTabChange}
-        stats={stats}
+        stats={hasList ? stats : undefined}
         onSetPage={onSetPage}
         advRoute={advRoute}
         onRouteFilterChange={onRouteFilterChange}
@@ -90,55 +98,73 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
         projects={projects}
       />
 
-      {paginatedPackages.length === 0 ? (
-        <EmptyState
-          embedded
-          title="Không tìm thấy gói đề xuất phù hợp"
-          description="Thử thay đổi bộ lọc trạng thái, dự án hoặc từ khóa tìm kiếm."
+      {readError && (
+        <ErrorState
+          title="Không tải được danh sách gói sửa chữa"
+          message={readError}
+          onRetry={onRetry}
         />
-      ) : (
-        <div className="overflow-x-auto w-full rounded-xl border border-[var(--rg-border)]">
-          <table className="rg-table text-left">
-            <thead>
-              <tr>
-                <th className="w-14 text-center">STT</th>
-                <th>Tên gói công việc &amp; phạm vi lý trình</th>
-                <th>Hạng mục lỗi</th>
-                <th>Thời gian thi công</th>
-                <th>Người lập / Ngày trình</th>
-                <th>Trạng thái</th>
-                <th title="Số hạng mục đã có quyết định phê duyệt">Quyết định phê duyệt</th>
-                <th className="text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginatedPackages.map((pkg, idx) => (
-                <ProposalTableRow
-                  key={pkg.id}
-                  index={(currentPage - 1) * pageSize + idx + 1}
-                  pkg={pkg}
-                  onReadPackage={onReadPackage}
-                  basePath={basePath}
-                  isSupervisor={isSupervisor}
-                  isPM={isPM}
-                  onSubmitDraft={onSubmitDraft}
-                  onDeleteDraft={onDeleteDraft}
-                  onQuickApprove={onQuickApprove}
-                  showToast={showToast}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
       )}
 
-      <TablePagination
-        currentPage={currentPage}
-        totalPages={totalPages}
-        totalItems={filteredPackages.length}
-        onPageChange={onSetPage}
-        unitLabel="gói đề xuất"
-      />
+      {loading ? (
+        <SkeletonLayout variant="table" />
+      ) : (
+        hasList && (
+          <>
+            {paginatedPackages.length === 0 ? (
+              <EmptyState
+                embedded
+                title="Không có gói sửa chữa phù hợp"
+                description="Thử thay đổi bộ lọc trạng thái, dự án hoặc từ khóa tìm kiếm."
+              />
+            ) : (
+              <div className="overflow-x-auto w-full rounded-xl border border-[var(--rg-border)]">
+                <table className="rg-table min-w-[720px] text-left">
+                  <thead>
+                    <tr>
+                      <th className="w-14 text-center">STT</th>
+                      <th>Gói sửa chữa</th>
+                      <th>Khiếm khuyết</th>
+                      <th>Lượt thi công</th>
+                      <th>Người lập / Ngày trình</th>
+                      <th>Trạng thái</th>
+                      <th title="Số hạng mục đã có quyết định phê duyệt; không phải tiến độ thi công">Phê duyệt</th>
+                      <th className="text-right">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginatedPackages.map((pkg, idx) => (
+                      <ProposalTableRow
+                        key={pkg.id}
+                        index={(currentPage - 1) * pageSize + idx + 1}
+                        pkg={pkg}
+                        onReadPackage={onReadPackage}
+                        basePath={basePath}
+                        isSupervisor={isSupervisor}
+                        isPM={isPM}
+                        onSubmitDraft={onSubmitDraft}
+                        onDeleteDraft={onDeleteDraft}
+                        onQuickApprove={onQuickApprove}
+                        showToast={showToast}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {filteredPackages.length > 0 && (
+              <TablePagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalItems={filteredPackages.length}
+                onPageChange={onSetPage}
+                unitLabel="gói đề xuất"
+              />
+            )}
+          </>
+        )
+      )}
     </div>
   )
 }

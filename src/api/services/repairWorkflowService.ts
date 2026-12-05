@@ -36,7 +36,7 @@ interface RepairLifecycle {
 }
 export interface DefectRepairProfile {
   packageId: string
-  items: Pick<RepairItem, 'id' | 'mode' | 'state'>[]
+  items: Pick<RepairItem, 'id' | 'mode' | 'state' | 'obligationId'>[]
   allMandatoryResolved?: boolean
 }
 interface Creation {

@@ -80,7 +80,18 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
     }
     setHistoryScope({project:selectedProjectId,epoch})
   },[selectedProjectId,epoch,role])
-  useEffect(()=>{void loadPolicyData();const refresh=()=>void loadPolicyData();window.addEventListener('fasttrack-refresh',refresh);return()=>{generation.current++;window.removeEventListener('fasttrack-refresh',refresh)}},[loadPolicyData])
+  useEffect(() => {
+    void loadPolicyData()
+    const refresh = (event: Event) => {
+      if (event instanceof CustomEvent && event.detail !== selectedProjectId) return
+      void loadPolicyData()
+    }
+    window.addEventListener('fasttrack-refresh', refresh)
+    return () => {
+      generation.current++
+      window.removeEventListener('fasttrack-refresh', refresh)
+    }
+  }, [loadPolicyData, selectedProjectId])
   const readPolicy=async(row:RepairPolicyView,discard=false)=>{
     if (busy.current) return false
     if (pending) {setPolicyError('Đối chiếu yêu cầu đang chờ trước khi đổi bản.');return false}

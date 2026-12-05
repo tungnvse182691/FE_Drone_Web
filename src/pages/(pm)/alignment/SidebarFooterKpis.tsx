@@ -1,5 +1,6 @@
 import React from 'react'
 import { SegmentItem } from './types'
+import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
 
 export interface SidebarFooterKpisProps {
   segmentCount?: number | null
@@ -24,11 +25,7 @@ export const SidebarFooterKpis: React.FC<SidebarFooterKpisProps> = ({
       <div className="grid grid-cols-3 gap-2 text-center">
         <div className="flex flex-col">
           <span className="text-sm font-bold text-[var(--foreground)] font-mono">
-            {displayLen >= 1
-              ? `${displayLen.toFixed(displayLen >= 10 ? 1 : 2)} km`
-              : displayLen > 0
-              ? `${Math.round(displayLen * 1000)} mét`
-              : 'Chưa có dữ liệu'}
+            {hasRoute ? displayRouteDistance(displayLen) : 'Chưa có dữ liệu'}
           </span>
           <span className="text-[10px] text-[var(--text-muted)]">Tổng chiều dài</span>
         </div>

@@ -31,7 +31,7 @@ export const NotificationsFeed: React.FC<NotificationsFeedProps> = ({
       <EmptyState title="Chưa có thông báo phù hợp" icon="notifications_off" />
     )}
     {filteredNotifications.map(item => (
-      <article key={item.id} className="rg-holo-card min-w-0 space-y-2.5 rounded-[20px] p-5 transition-all">
+      <article key={item.id} className={`rg-holo-card min-w-0 space-y-2.5 rounded-[20px] p-5 transition-all ${!item.read ? 'border-[#f97316]/35 bg-[var(--accent-subtle)]/35' : ''}`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h2 className="min-w-0 break-words text-sm font-bold">{item.title}</h2>
           <span className="text-xs opacity-65 font-mono">{item.timeAgo}</span>

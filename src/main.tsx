@@ -5,17 +5,11 @@ import '@/components/arc/foundation.css'
 import 'nprogress/nprogress.css'
 import './index.css'
 import './store/themeStore'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createWebQueryClient } from './api/queryClient'
 import { AppErrorBoundary } from './components/ui/ErrorBoundaries'
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      refetchOnWindowFocus: false,
-      staleTime: 1000 * 60 * 5,
-    },
-  },
-})
+const queryClient = createWebQueryClient()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

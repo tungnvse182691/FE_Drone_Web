@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react'
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { TriageCase } from './types'
 import { useToastStore } from '../../../store/toastStore'
 import { useCaseIntake } from './useCaseIntake'
@@ -7,18 +7,27 @@ import { useAIReviewFilters } from './useAIReviewFilters'
 import { useAIReviewDrawer } from './useAIReviewDrawer'
 import { useAIReviewActions } from './useAIReviewActions'
 import { useAIReviewLinkActions } from './useAIReviewLinkActions'
+import { useCaseNavigationState } from './CaseNavigationGuard'
 
 export const useAIReviewState = () => {
   const intake = useCaseIntake('ALL')
   const { cases, setCases } = intake
-  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
   const selectedCaseId = intake.caseId
   const setSelectedCaseId = (id: string) => intake.openCase(id)
+  const completedNavigation = useRef<{ action: () => void; caseId: string } | null>(null)
+  useEffect(() => {
+    const navigation = completedNavigation.current
+    if (!navigation) return
+    completedNavigation.current = null
+    if (navigation.caseId === selectedCaseId) navigation.action()
+  })
+
   const selectedCase = useMemo(() => {
     if (!intake.selected) return {} as TriageCase
     const project = intake.projects.find(p => p.id === intake.selected!.project_id)
-    return project ? {...intake.selected, project_name: project.name, project_code: project.code} : intake.selected
+    return project ? { ...intake.selected, project_name: project.name, project_code: project.code } : intake.selected
   }, [intake.selected, intake.projects])
+
   const showToast = useCallback((msg: string) => {
     useToastStore.getState().info(msg)
   }, [])
@@ -26,7 +35,7 @@ export const useAIReviewState = () => {
     if (msg) useToastStore.getState().info(msg)
     else useToastStore.getState().dismiss()
   }, [])
-  useEffect(() => { setIsDetailModalOpen(!!intake.caseId) }, [intake.caseId])
+
   useEffect(() => { if (intake.message) showToast(intake.message) }, [intake.message, showToast])
 
   // Thu gọn / Mở rộng nhóm báo cáo trùng (Accordion)
@@ -49,8 +58,20 @@ export const useAIReviewState = () => {
   )
   const [currentArea, setCurrentArea] = useState<number>(selectedCase?.area_sqm ?? Number.NaN)
   const [currentDepth, setCurrentDepth] = useState<number>(selectedCase?.max_depth_cm ?? Number.NaN)
-  const [currentNotes, setCurrentNotes] = useState<string>(selectedCase?.pm_notes || '')
+  const [notesDraft, setNotesDraft] = useState<{ caseId: string; text: string }>()
+  const currentNotes = notesDraft?.caseId === selectedCaseId ? notesDraft.text : selectedCase?.pm_notes || ''
+  const setCurrentNotes = (text: string) => setNotesDraft({ caseId: selectedCaseId, text })
+  useEffect(() => setNotesDraft(undefined), [selectedCaseId])
+
   const evidenceRequest = useCaseEvidenceRequest(intake.selected, currentNotes, intake.applyReadback)
+  useCaseNavigationState(
+    Boolean(
+      intake.selected?.case_status === 'OPEN' &&
+      !evidenceRequest.pending &&
+      currentNotes !== (intake.selected.pm_notes || ''),
+    ),
+    intake.busy || evidenceRequest.busy,
+  )
 
   useEffect(() => {
     if (!intake.selected) return
@@ -58,12 +79,10 @@ export const useAIReviewState = () => {
     setCurrentUrgency(intake.selected.urgency)
     setCurrentArea(intake.selected.area_sqm)
     setCurrentDepth(intake.selected.max_depth_cm)
-    setCurrentNotes(intake.selected.pm_notes)
   }, [intake.selected])
 
   const handleSelectCase = (c: TriageCase) => {
     intake.openCase(c.id)
-    setIsDetailModalOpen(true)
   }
   const handleOpenTriageProject = (c: TriageCase, e?: React.MouseEvent) => {
     e?.stopPropagation()
@@ -94,14 +113,16 @@ export const useAIReviewState = () => {
   // Sub-hook: Linking actions & citizen reports
   const linkActions = useAIReviewLinkActions({
     cases,
-    setCases,
     selectedCaseId,
     listScope: `${intake.projectFilter}:${intake.statusFilter}`,
     applyCaseReadback: intake.applyReadback,
     onReportsLinked: master => {
-      intake.openLinkedMaster(master)
-      intake.retry()
-      setIsDetailModalOpen(true)
+      completedNavigation.current = {
+        caseId: selectedCaseId,
+        action: () => {
+          intake.openLinkedMaster(master)
+        },
+      }
     },
     showToast,
     filteredCases: collapseMergedRows ? filters.filteredCases.filter(c => !c.master_case_id) : filters.filteredCases,
@@ -121,10 +142,10 @@ export const useAIReviewState = () => {
     currentArea,
     currentDepth,
     currentNotes,
-    setIsDetailModalOpen
+    onConclusionReadback: () => {
+      completedNavigation.current = { caseId: selectedCaseId, action: () => intake.openCase('') }
+    },
   })
-
-  // Chưa tích hợp các lệnh này; không mô phỏng thay đổi Case trên FE.
 
   return {
     intake,
@@ -142,8 +163,6 @@ export const useAIReviewState = () => {
     setCollapseMergedRows,
     selectedCaseId,
     setSelectedCaseId,
-    isDetailModalOpen,
-    setIsDetailModalOpen: (open: boolean) => { setIsDetailModalOpen(open); if (!open) intake.openCase('') },
     selectedCase,
     toastMessage: null as string | null,
     setToastMessage,
@@ -214,7 +233,7 @@ export const useAIReviewState = () => {
 
     // Spread triage decisions & actions
     targetTriageCase: intake.triageOpen ? intake.selected : actions.targetTriageCase,
-    setTargetTriageCase: (c: import('./types').TriageCase | null) => {
+    setTargetTriageCase: (c: TriageCase | null) => {
       actions.setTargetTriageCase(c)
     },
     isNoDefectModalOpen: actions.isNoDefectModalOpen,

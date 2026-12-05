@@ -60,10 +60,10 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
     enabled: !!picked && !!work && !!version && !!attempt, retry: false })
   const facts = candidate.isSuccess ? candidate.data : undefined
 
-  return <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(220px,280px)_minmax(0,1fr)]">
-    <PanelShell icon="video_library" title="Nguồn phát hiện AI" className="min-w-0 !p-4 lg:sticky lg:top-24">
-      <div className="grid min-w-0 gap-3">
-        <Field label="Bộ dữ liệu khảo sát">
+  return <div className="min-w-0 space-y-4">
+    <PanelShell icon="video_library" title="Nguồn phát hiện AI" className="min-w-0 !p-4">
+      <div className="grid min-w-0 gap-3 md:grid-flow-col md:auto-cols-fr">
+        <Field label="Bộ dữ liệu khảo sát" span="min-w-0">
           <RgSelect
             hideLabel
             label="Bộ dữ liệu khảo sát"
@@ -79,7 +79,7 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
             ]}
           />
         </Field>
-        {dataset && <Field label="Lượt xử lý AI thực">
+        {dataset && <Field label="Lượt xử lý AI thực" span="min-w-0">
           <RgSelect
             hideLabel
             label="Lượt xử lý AI thực"
@@ -92,7 +92,7 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
             ]}
           />
         </Field>}
-        {!!detections.data?.rows.length && <Field label="Phát hiện AI">
+        {!!detections.data?.rows.length && <Field label="Phát hiện AI" span="min-w-0">
           <RgSelect
             hideLabel
             label="Phát hiện AI"
@@ -110,7 +110,7 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
         </Field>}
       </div>
       {job.isSuccess && <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
-        <Pill tone="info">AI thực (REAL)</Pill><Pill>{jobState(job.data.status)}</Pill>
+        <Pill>{jobState(job.data.status)}</Pill>
         {job.data.attemptNumber != null && <span className="text-xs text-[var(--text-secondary)]">Lần xử lý {job.data.attemptNumber}</span>}
         {job.data.status.toUpperCase() === 'FAILED' && work?.errorCode && <Feedback error={work.errorCode} />}
       </div>}
@@ -126,7 +126,7 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
     </PanelShell>
     <div className="min-w-0 space-y-4">
       {facts && <PanelShell icon="image" title="Khung hình và thông tin phát hiện" className="min-w-0 !p-4">
-        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(200px,2fr)]">
+        <div className={`grid min-w-0 items-start gap-4 ${facts.frameFileId ? 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}`}>
           {facts.frameFileId ? <CandidateFrame key={facts.frameFileId} fileId={facts.frameFileId} /> : <Empty>Phát hiện chưa có khung hình.</Empty>}
           <KV items={[
             { k: 'Loại phát hiện', v: defectTypeLabel(facts.typeCode, names) },

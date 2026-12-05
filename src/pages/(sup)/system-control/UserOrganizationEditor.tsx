@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import { verifiedVersionEtag } from '../../../api/versionEtag'
 import { apiClient } from '../../../api/client'
 import { exportError } from '../../../api/services/projectExportService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
@@ -18,8 +19,9 @@ export const UserOrganizationEditor: React.FC<{ userId: string }> = ({ userId })
     setLoaded(null)
     try {
       const r = await apiClient.get<{ userId: string; organization?: string | null; version?: string }>(`/users/${userId}/organization`)
-      const version = (r.headers.etag as string | undefined) || (r.data.version ? `"${r.data.version}"` : '')
-      if (r.data.userId?.toLowerCase() !== userId.toLowerCase() || !version) throw new Error('BE trả đơn vị công tác sai tài khoản/thiếu phiên bản.')
+      const rowVersion = r.data.version
+      const version = r.headers.etag == null ? `"${rowVersion}"` : verifiedVersionEtag(r.headers.etag, rowVersion)
+      if (r.data.userId?.toLowerCase() !== userId.toLowerCase() || !version || !/^"[A-Za-z0-9+/]{11}="$/.test(version)) throw new Error('BE trả đơn vị công tác sai tài khoản/thiếu phiên bản.')
       setLoaded({ organization: r.data.organization ?? null, version }); setValue(r.data.organization ?? ''); setError('')
     } catch (e) { setError(`Không đọc được đơn vị công tác: ${exportError(e)}`) }
   }, [userId])

@@ -8,7 +8,7 @@ export interface ProposalFilterBarProps {
   onSearchChange: (val: string) => void
   activeFilterTab: 'ALL' | 'SUBMITTED' | 'DECIDED' | 'DISPATCHED' | 'DRAFT'
   onTabChange: (tab: 'ALL' | 'SUBMITTED' | 'DECIDED' | 'DISPATCHED' | 'DRAFT') => void
-  stats: {
+  stats?: {
     total: number
     draft: number
     submitted: number
@@ -43,13 +43,13 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
   const tabs: {
     key: ProposalFilterBarProps['activeFilterTab']
     label: string
-    count: number
+    count?: number
   }[] = [
-    { key: 'ALL', label: 'Tất cả', count: stats.total },
-    { key: 'SUBMITTED', label: 'Chờ duyệt', count: stats.submitted },
-    { key: 'DECIDED', label: 'Đã duyệt', count: stats.decided },
-    { key: 'DISPATCHED', label: 'Đã giao việc', count: stats.dispatched },
-    { key: 'DRAFT', label: 'Chờ chuẩn bị', count: stats.draft },
+    { key: 'ALL', label: 'Tất cả', count: stats?.total },
+    { key: 'SUBMITTED', label: 'Chờ duyệt', count: stats?.submitted },
+    { key: 'DECIDED', label: 'Có kết quả xử lý', count: stats?.decided },
+    { key: 'DISPATCHED', label: 'Đã giao việc', count: stats?.dispatched },
+    { key: 'DRAFT', label: 'Chờ chuẩn bị / giao', count: stats?.draft },
   ]
 
   return (
@@ -70,7 +70,7 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+        <div className="flex flex-wrap items-center gap-1.5">
           {tabs.map((t) => {
             const active = activeFilterTab === t.key
             return (
@@ -84,7 +84,7 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
                     : 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)] hover:border-[#f97316]/50'
                 }`}
               >
-                {t.label} ({t.count})
+                {t.label}{t.count !== undefined && ` (${t.count})`}
               </button>
             )
           })}
@@ -98,7 +98,7 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
         </span>
 
         <select
-          aria-label="Lọc theo dự án"
+          aria-label="Dự án"
           value={advRoute}
           onChange={(e) => {
             onRouteFilterChange(e.target.value)

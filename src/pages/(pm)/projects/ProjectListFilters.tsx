@@ -6,11 +6,11 @@ import { ProjectFilterTab, ProjectViewMode } from './types'
 interface ProjectListFiltersProps {
   filterTab: ProjectFilterTab
   onSelectFilterTab: (tab: ProjectFilterTab) => void
-  scopedCount: number
-  activeCount: number
-  nearExpiryCount: number
-  pendingAlignmentCount: number
-  closedCount: number
+  scopedCount?: number
+  activeCount?: number
+  nearExpiryCount?: number
+  pendingAlignmentCount?: number
+  closedCount?: number
   searchQuery: string
   onChangeSearchQuery: (query: string) => void
   viewMode: ProjectViewMode
@@ -33,19 +33,19 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
   const tabs: {
     key: ProjectFilterTab
     label: string
-    count: number
+    count?: number
     dot?: string
   }[] = [
     { key: 'ALL', label: 'Tất cả', count: scopedCount },
     { key: 'ACTIVE', label: 'Đang hoạt động', count: activeCount, dot: 'bg-emerald-500' },
     { key: 'NEAR_EXPIRY', label: 'Sắp hết hạn', count: nearExpiryCount, dot: 'bg-rose-500' },
     { key: 'PENDING_ALIGNMENT', label: 'Chờ duyệt tuyến', count: pendingAlignmentCount, dot: 'bg-amber-500' },
-    { key: 'CLOSED', label: 'Đã đóng hồ sơ', count: closedCount, dot: 'bg-slate-400' },
+    { key: 'CLOSED', label: 'Đã đóng vận hành', count: closedCount, dot: 'bg-slate-400' },
   ]
 
   return (
     <div className="rg-holo-card p-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 xl:pb-0">
+      <div className="flex flex-wrap items-center gap-1.5">
         {tabs.map((t) => {
           const active = filterTab === t.key
           return (
@@ -63,15 +63,17 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
                 <span className={`w-2 h-2 rounded-full ${active ? 'bg-white' : t.dot}`} />
               )}
               <span>{t.label}</span>
-              <span
-                className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono font-bold ${
-                  active
-                    ? 'bg-white/20 text-white'
-                    : 'bg-[var(--rg-surface)] text-[var(--rg-text-muted)]'
-                }`}
-              >
-                {t.count}
-              </span>
+              {t.count !== undefined && (
+                <span
+                  className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono font-bold ${
+                    active
+                      ? 'bg-white/20 text-white'
+                      : 'bg-[var(--rg-surface)] text-[var(--rg-text-muted)]'
+                  }`}
+                >
+                  {t.count}
+                </span>
+              )}
             </button>
           )
         })}

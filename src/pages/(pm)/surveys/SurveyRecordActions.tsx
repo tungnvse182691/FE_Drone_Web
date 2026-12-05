@@ -1,10 +1,12 @@
 import { surveyScheduleIssue } from '../../../api/services/surveyWarrantySchedule'
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
 import { useSearchParams } from 'react-router-dom'
 import { canRescheduleSurvey, pendingSurveyOccurrence, surveyActions, SurveyOccurrenceRefreshRequired } from '../../../api/services/surveyActions'
 import { useAuthStore } from '../../../store/authStore'
-import { surveyPlanningService, surveyStatusLabel, type SurveyRecord, type SurveyScope } from '../../../api/services/surveyPlanningService'
-import type { AvailablePilot } from '../create-survey/types'
+import { surveyPlanningService, surveyStatusLabel, type SurveyPresentation, type SurveyRecord, type SurveyScope } from '../../../api/services/surveyPlanningService'
+import { surveySegmentLabel } from './surveySegmentLabel'
 import { useToastStore } from '../../../store/toastStore'
 import { surveyPlanPrimaryClass } from './surveyPlanAppearance'
 import { Feedback, Field, PanelButton, PanelShell, SectionTitle } from '../../../components/ui/PanelKit'
@@ -17,8 +19,9 @@ const TASK_LABEL: Record<TaskAct, string> = { reassign: 'Giao lại cho người
 const BAND_LABEL: Record<string, string> = { SURFACE: 'Mặt đường', LEFT_EDGE: 'Lề trái', RIGHT_EDGE: 'Lề phải' }
 
 /** PM-06: hoãn kế hoạch khảo sát; giao lại, hủy hoặc tạo nhiệm vụ bổ sung cho nhiệm vụ khảo sát. Hiển thị sau khi đã đọc chi tiết từ BE. */
-export const SurveyRecordActions: React.FC<{ record: SurveyRecord; onDone: () => void }> = ({ record, onDone }) => {
+export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: SurveyPresentation | null; onDone: () => void }> = ({ record, description, onDone }) => {
   const [selectedAct, setAct] = useState<TaskAct>('reassign')
+  const [open, setOpen] = useState(false)
   const reschedule = record.recordKind === 'PLAN' && !!record.warrantyId
   const pending = reschedule ? pendingSurveyOccurrence(record.projectId,record.id,null,'postpone') : null
   const priorSchedule = pending && 'plannedAt' in pending ? pending : null
@@ -26,10 +29,8 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; onDone: () =>
   const [reason, setReason] = useState(priorSchedule?.reason ?? '')
   const [operatorId, setOperatorId] = useState('')
   const [dueAt, setDueAt] = useState('')
-  const [operators, setOperators] = useState<AvailablePilot[]>([])
-  const [operatorsLoaded, setOperatorsLoaded] = useState(false)
   const [picked, setPicked] = useState<Record<string, boolean>>({})
-  // Kết quả thao tác giữ trong sessionStorage vì chi tiết bản ghi được nạp lại (gỡ khung) ngay sau khi BE đổi trạng thái.
+  // Giữ kết quả thao tác khi người dùng quay lại hồ sơ.
   const memo = `rg_survey_action_${record.id}`
   const saved = (() => { try { return JSON.parse(sessionStorage.getItem(memo) || '{}') as { message?: string; childId?: string } } catch { return {} } })()
   const [childId, setChildId] = useState(saved.childId || '')
@@ -50,17 +51,21 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; onDone: () =>
   const allowed = isTask ? taskActions(record.status, record.supplementTaskId) : []
   const act = allowed.includes(selectedAct) ? selectedAct : allowed[0]
   const closed = isTask ? !act : reschedule ? !priorSchedule && !canRescheduleSurvey(record.status) : !canPostpone(record.status)
-  const operatorNeeded = allowed.some(action => action !== 'cancel')
+  const epoch = useAuthStore(state => state.authEpoch)
+  const needOperator = isTask && (act === 'reassign' || act === 'supplement')
+  const operators = useQuery({
+    queryKey: ['survey-occurrence-operators', epoch, record.projectId],
+    queryFn: ({ signal }) => surveyPlanningService.operators(record.projectId, signal),
+    enabled: open && !closed && needOperator,
+    retry: false,
+  })
+  useCaseNavigationState(!closed && !priorSchedule && !!(reason.trim() || operatorId || dueAt || plannedAt || Object.values(picked).some(Boolean)), busy)
 
-  useEffect(() => {
-    if (!operatorNeeded) return
-    let alive = true
-    surveyPlanningService.operators(record.projectId).then((rows) => { if (alive) { setOperators(rows); setOperatorsLoaded(true) } }).catch((e) => { if (alive) setError('Không đọc được danh sách người điều khiển thiết bị bay.') })
-    return () => { alive = false }
-  }, [operatorNeeded, record.projectId])
+  if (closed && message) return <div className="rg-alert rg-alert-ok"><Icon name="check_circle" size={16} className="mt-px" /><p role="status" className="min-w-0">{message}</p></div>
+  if (closed) return null
 
-  if (closed && message) return <div className="rg-alert rg-alert-ok mt-4"><Icon name="check_circle" size={16} className="mt-px" /><p role="status" className="min-w-0">{message}</p></div>
-  if (closed) return <div className="rg-empty mt-4 text-xs"><Icon name="lock" size={18} className="text-slate-400" /><p>Bản ghi ở trạng thái {surveyStatusLabel(record.status)}: không còn thao tác.</p></div>
+  const actionTitle = isTask ? 'Thao tác nhiệm vụ' : reschedule ? 'Dời lượt khảo sát' : 'Hoãn kế hoạch'
+  if (!open) return <PanelButton onClick={() => setOpen(true)}>{priorSchedule ? 'Mở yêu cầu đang chờ đối chiếu' : actionTitle}</PanelButton>
 
   const supplementScope = (): SurveyScope[] => (record.scope || [])
     .map((s, i) => ({ routeVersionId: s.routeVersionId, segmentSetId: s.segmentSetId, targetBand: s.targetBand, segmentIds: s.segmentIds.filter((id) => picked[`${i}:${id}`]) }))
@@ -87,6 +92,10 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; onDone: () =>
       showToast('success', done, 'amber')
       try { sessionStorage.setItem(memo, JSON.stringify({ message: done, childId: act === 'supplement' && isTask ? createdChild : '' })) } catch { /* không bắt buộc */ }
       setReason('')
+      setOperatorId('')
+      setDueAt('')
+      setPlannedAt('')
+      setPicked({})
       onDone()
     } catch (e) {
       if (useAuthStore.getState().authEpoch !== epoch) return
@@ -103,15 +112,21 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; onDone: () =>
       setBusy(false); guard.release()
     }
   }
-  const openChild = () => { const next = new URLSearchParams(params); next.set('surveyRecordId', childId); next.set('surveyRecordKind', 'TASK'); setParams(next) }
-  const needOperator = isTask && (act === 'reassign' || act === 'supplement')
+  const openChild = () => {
+    const next = new URLSearchParams(params)
+    next.set('surveyRecordId', childId)
+    next.set('surveyRecordKind', 'TASK')
+    next.delete('datasetId')
+    next.delete('assessmentId')
+    setParams(next)
+  }
   // Giao lại: không cho chọn lại Operator đang giữ nhiệm vụ (lịch sử Operator cũ vẫn do BE giữ).
-  const candidates = operators.filter((o) => !(isTask && act === 'reassign' && o.id === record.operatorId))
-  const noOtherOperator = isTask && act === 'reassign' && operatorsLoaded && candidates.length === 0
+  const candidates = (operators.data ?? []).filter((o) => !(isTask && act === 'reassign' && o.id === record.operatorId))
+  const noOtherOperator = isTask && act === 'reassign' && operators.isSuccess && candidates.length === 0
   const cls = 'rg-field w-full'
 
   return (
-    <PanelShell icon={isTask ? 'edit_note' : 'event_busy'} title={isTask ? 'PM giao lại, hủy hoặc bổ sung nhiệm vụ khảo sát' : reschedule ? 'PM dời lượt khảo sát' : 'PM hoãn kế hoạch khảo sát'} className="mt-4" data-testid="survey-record-actions">
+    <PanelShell icon={isTask ? 'edit_note' : 'event_busy'} title={actionTitle} data-testid="survey-record-actions">
       <div className="rg-grid">
         {isTask && (
           <Field label="Thao tác nhiệm vụ khảo sát" span="col-span-12 md:col-span-6">
@@ -132,12 +147,20 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; onDone: () =>
               aria-label="Người điều khiển thiết bị bay nhận nhiệm vụ"
               disabled={busy}
               {...fieldAttributes('operatorId')}
-              placeholder="Chọn người điều khiển thiết bị bay"
+              placeholder={operators.isPending ? 'Đang tải người điều khiển…' : 'Chọn người điều khiển thiết bị bay'}
               value={operatorId}
               onValueChange={setOperatorId}
               options={candidates.map((o) => ({ value: o.id, label: o.name }))}
             />
             {fieldFeedback('operatorId')}
+            {operators.isError && (
+              <p role="alert" className="text-[var(--danger)] text-xs mt-1">
+                Không đọc được danh sách người điều khiển thiết bị bay.{' '}
+                <button type="button" className="underline text-[var(--accent-ink)]" onClick={() => void operators.refetch()}>
+                  Thử lại
+                </button>
+              </p>
+            )}
           </Field>
         )}
         {reschedule && <Field label="Lịch mới (UTC+07:00)" span="col-span-12 md:col-span-6">
@@ -170,7 +193,7 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; onDone: () =>
                       disabled={busy}
                       checked={!!picked[`${i}:${id}`]}
                       onCheckedChange={() => setPicked((p) => ({ ...p, [`${i}:${id}`]: !p[`${i}:${id}`] }))}
-                      label="Chưa có thông tin tên"
+                      label={surveySegmentLabel(description, { ...s, segmentId: id })}
                     />
                   </div>
                 ))}
@@ -194,8 +217,9 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; onDone: () =>
       {noOtherOperator && <p role="alert" className="rg-alert rg-alert-warn text-xs">Không có người điều khiển thiết bị bay nào khác trong dự án để giao lại. Nhiệm vụ vẫn giữ người điều khiển hiện tại; không thể xác nhận giao lại.</p>}
       <Feedback error={errorField ? undefined : error} message={message} />
       <div className="rg-footer">
+        <PanelButton disabled={busy} onClick={() => setOpen(false)}>Thu gọn</PanelButton>
         {childId && <PanelButton onClick={openChild}>Mở nhiệm vụ bổ sung #{childId.slice(0, 8)}</PanelButton>}
-        <PanelButton variant={!isTask ? 'secondary' : act === 'cancel' ? 'danger' : 'primary'} className={isTask ? undefined : surveyPlanPrimaryClass} loading={busy} disabled={busy || !priorSchedule && (!reason.trim() || (reschedule && !plannedAt) || (needOperator && !operatorId) || noOtherOperator || (isTask && act === 'supplement' && !hasSupplementScope))} onClick={() => { void submit() }}>
+        <PanelButton variant={!isTask ? 'secondary' : act === 'cancel' ? 'danger' : 'primary'} className={isTask ? undefined : surveyPlanPrimaryClass} loading={busy} disabled={busy || !priorSchedule && (!reason.trim() || (reschedule && !plannedAt) || (needOperator && (!operatorId || operators.isFetching || operators.isError)) || noOtherOperator || (isTask && act === 'supplement' && !hasSupplementScope))} onClick={() => { void submit() }}>
           {busy ? 'Đang xử lý…' : priorSchedule ? 'Đối chiếu lệnh đã gửi' : reschedule ? 'Xác nhận dời lượt' : !isTask ? 'Xác nhận hoãn kế hoạch' : act === 'cancel' ? 'Xác nhận hủy nhiệm vụ' : act === 'supplement' ? 'Xác nhận tạo nhiệm vụ bổ sung' : 'Xác nhận giao lại'}
         </PanelButton>
       </div>

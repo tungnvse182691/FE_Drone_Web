@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../../api/client'
-import React, { useState, useEffect, useCallback } from 'react'
-import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
+import { useParams, Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useAuthStore } from '../../store/authStore'
+import { surveyBaselineKey } from './surveys/surveyMissionQuery'
 import { RoleCode } from '../../types/enums'
 import { surveyService, type SurveyMissionItem } from '../../api/services'
 import { Icon } from '../../components/ui/Icon'
@@ -11,11 +12,15 @@ import { Icon } from '../../components/ui/Icon'
 import { useDroneMissionReview } from './drone-review/useDroneMissionReview'
 import { MissionHeader } from './drone-review/MissionHeader'
 import { MissionViewer } from './drone-review/MissionViewer'
-import { MissionTriageList } from './drone-review/MissionTriageList'
+import { MissionTriageList, filterDetections } from './drone-review/MissionTriageList'
+import { DefectDetailVerify } from './DefectDetailVerify'
+import { surveyListSearch } from './surveys/surveyListNavigation'
+import './drone-review/reviewWorkspace.css'
 
 export const DroneMissionAIReview: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   // Ngữ cảnh khi mở từ "Mở kết quả" của lần chạy AI vừa tạo: ?run=<runId>&dataset=<datasetId>.
   const [searchParams, setSearchParams] = useSearchParams()
   const runId = searchParams.get('run') || ''
@@ -26,18 +31,46 @@ export const DroneMissionAIReview: React.FC = () => {
   const user = useAuthStore(state => state.user)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
+  const backSearch = surveyListSearch(new URLSearchParams(location.state?.surveyListSearch ?? ''))
+  const listHref = `${basePath}/surveys${backSearch.size ? `?${backSearch}` : ''}`
+  const listState = Number.isFinite(location.state?.surveyListY) ? { surveyListY: location.state.surveyListY as number } : undefined
 
   const setDetectionParam = useCallback((detectionId: string) => {
     setSearchParams(prev => {
       const next = new URLSearchParams(prev)
       next.set('det', detectionId)
       return next
-    }, { replace: true })
-  }, [setSearchParams])
+    }, { replace: true, state: location.state })
+  }, [setSearchParams, location.state])
 
   const [currentSurvey, setCurrentSurvey] = useState<SurveyMissionItem | null>(null)
   const [surveyError, setSurveyError] = useState('')
   const [isLoadingSurvey, setIsLoadingSurvey] = useState<boolean>(true)
+
+  const draft = useRef(false)
+  const decisionBusy = useRef(false)
+  const onDraftChange = useCallback((dirty: boolean) => { draft.current = dirty }, [])
+  const onBusyChange = useCallback((busy: boolean) => { decisionBusy.current = busy }, [])
+  const canLeave = useCallback(() => {
+    if (decisionBusy.current) return false
+    return !draft.current || window.confirm('Bạn có thay đổi chưa lưu. Bỏ thay đổi và tiếp tục?')
+  }, [])
+  const canSelect = useCallback((nextId: string, currentId: string) => {
+    if (nextId === currentId) return true
+    if (!canLeave()) return false
+    draft.current = false
+    return true
+  }, [canLeave])
+
+  useEffect(() => {
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (!draft.current && !decisionBusy.current) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', beforeUnload)
+    return () => window.removeEventListener('beforeunload', beforeUnload)
+  }, [])
 
   const {
     isAiOverlayVisible,
@@ -65,8 +98,7 @@ export const DroneMissionAIReview: React.FC = () => {
     corridorMapContainerRef,
     isBaselineLocked,
     handleSelectDetection,
-    handleApproveDetection,
-    handleRejectDetection,
+    updateDetection,
     selectedItem,
     detectionsError,
     reloadDetections,
@@ -84,13 +116,18 @@ export const DroneMissionAIReview: React.FC = () => {
     datasetId: datasetId || undefined,
     detectionId: detParam || undefined,
     // Giữ detectionId (cùng run/dataset) trên URL để F5/điều hướng lại đúng phát hiện đang xem.
-    onSelect: setDetectionParam
+    onSelect: setDetectionParam, canSelect
   })
 
+  const filtered = filterDetections(detections, statusFilter)
+  const selectedIndex = filtered.findIndex(item => item.id === selectedDetectionId)
   const projectId = currentSurvey?.project_id
+  const verifyParams = new URLSearchParams(searchParams)
+  verifyParams.delete('det')
+  if (selectedItem?.projectId) verifyParams.set('project', selectedItem.projectId)
   const authEpoch = useAuthStore(state => state.authEpoch)
   const baseline = useQuery({
-    queryKey: ['ai-review-baseline', authEpoch, projectId, id, datasetId],
+    queryKey: [...surveyBaselineKey(authEpoch, projectId), id, datasetId],
     enabled: !!(projectId && id && datasetId && currentSurvey?.reviewDataset?.id === datasetId),
     retry: false,
     queryFn: async ({ signal }) => {
@@ -179,7 +216,7 @@ export const DroneMissionAIReview: React.FC = () => {
               <span>Trang chủ</span>
             </Link>
             <Icon name="chevron_right" size={14} className="text-[var(--text-muted)]" />
-            <Link to={`${basePath}/surveys`} className="hover:text-[var(--accent-ink)] transition-colors">
+            <Link to={listHref} state={listState} className="hover:text-[var(--accent-ink)] transition-colors">
               Khảo sát & Đợt bay Drone
             </Link>
             <Icon name="chevron_right" size={14} className="text-[var(--text-muted)]" />
@@ -237,7 +274,7 @@ export const DroneMissionAIReview: React.FC = () => {
           <div className="flex items-center justify-between pt-4 border-t border-[var(--border)]">
             <button
               type="button"
-              onClick={() => navigate(`${basePath}/surveys`)}
+              onClick={() => navigate(listHref, { state: listState })}
               className="px-4 py-2 text-xs font-semibold rounded-lg border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <Icon name="arrow_back" size={16} />
@@ -250,9 +287,16 @@ export const DroneMissionAIReview: React.FC = () => {
     )
   }
 
+  const taskId = currentSurvey?.task_ids?.[0]
+  if (taskId) {
+    backSearch.set('surveyRecordId', taskId)
+    backSearch.set('surveyRecordKind', 'TASK')
+    if (datasetId) backSearch.set('datasetId', datasetId)
+  }
+
   // TRƯỜNG HỢP: ĐÃ BAY VÀ SẴN SÀNG THẨM ĐỊNH AI CANVAS
   return (
-    <div className="space-y-4">
+    <div className="ai-review space-y-3">
       {!id && <div role="alert" className="rg-alert rg-alert-warn"><p className="flex-1 min-w-0">Chưa chọn đợt khảo sát: đường dẫn thiếu mã nhiệm vụ. Mở từ danh sách khảo sát để xem phát hiện AI của đúng đợt.</p></div>}
       {(runId || workId) && (
         <div role="note" data-testid="ai-run-scope-banner" className="rg-alert bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--foreground)]">
@@ -273,15 +317,14 @@ export const DroneMissionAIReview: React.FC = () => {
         basePath={basePath}
         missionTitle={currentSurvey?.title || 'Nhiệm vụ bay khảo sát trắc địa'}
         missionStatus={currentSurvey?.status}
-        taskCode={reviewDataset?.surveyTaskId.slice(0, 8)}
-        showToast={showToast}
+        taskCode={currentSurvey?.code === currentSurvey?.id ? undefined : currentSurvey?.code}
+        canLeave={canLeave}
         baseline={baselineLabel}
         statisticsComplete={statisticsComplete}
         pendingCount={pendingCount}
-        detailHref={currentSurvey?.task_ids?.[0] ? `${basePath}/surveys?surveyRecordId=${currentSurvey.task_ids[0]}&surveyRecordKind=TASK` : undefined}
-        droneModel={currentSurvey?.drone_model}
-        totalPhotos={currentSurvey?.total_photos}
-        aiDetectionsCount={detections.length}
+        listHref={listHref}
+        listState={listState}
+        detailHref={taskId ? `${basePath}/surveys?${backSearch}` : undefined}
         reviewedCount={reviewedCount}
         totalCount={totalCount}
         approvedCount={approvedCount}
@@ -289,10 +332,16 @@ export const DroneMissionAIReview: React.FC = () => {
         reviewProgressPercent={reviewProgressPercent}
       />
 
-      {/* Interactive AI Review Workspace (60/40 Split) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <div className="ai-review-workspace grid items-start gap-3">
         {/* Main review canvas */}
         <MissionViewer
+          previousItem={selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined}
+          nextItem={selectedIndex >= 0 ? filtered[selectedIndex + 1] : undefined}
+          position={selectedIndex >= 0 ? selectedIndex + 1 : undefined}
+          filteredCount={filtered.length}
+          listComplete={listComplete && (statusFilter === 'ALL' || statisticsComplete)}
+          gps={selectedItem && droneGps ? droneGps(selectedItem) : undefined}
+          onRetryGps={reloadDroneGps}
           isCanvasFullscreen={isCanvasFullscreen}
           setIsCanvasFullscreen={setIsCanvasFullscreen}
           viewerMode={viewerMode}
@@ -328,26 +377,54 @@ export const DroneMissionAIReview: React.FC = () => {
           onVisibleDetection={onVisibleDetection}
           loadedCount={loadedCount}
           detections={detections}
-          droneGps={droneGps}
-          onRetryGps={reloadDroneGps}
           detectionScope={detectionScope}
           selectedDetectionId={selectedDetectionId}
           onSelectDetection={handleSelectDetection}
           onRetryDetection={retryDetection}
-          onApproveDetection={handleApproveDetection}
-          onRejectDetection={handleRejectDetection}
           statusFilter={statusFilter}
           setStatusFilter={setStatusFilter}
           totalCount={totalCount}
           approvedCount={approvedCount}
           rejectedCount={rejectedCount}
           pendingCount={pendingCount}
-          reviewedCount={reviewedCount}
-          reviewProgressPercent={reviewProgressPercent}
-          showToast={showToast}
-          surveyRange={currentSurvey ? `${currentSurvey.start_km} → ${currentSurvey.end_km}` : undefined}
-          isBaselineLocked={isBaselineLocked || currentSurvey?.status === 'BASELINE_LOCKED'}
         />
+        <aside className="ai-review-decision min-w-0 space-y-2" aria-label="Quyết định thẩm định">
+          {selectedItem?.detailState === 'ready' && selectedItem.projectId ? (
+            <DefectDetailVerify key={JSON.stringify([authEpoch, projectId, id, runId, datasetId, workId, jobId, selectedItem.id])}
+              workspace={{ item: selectedItem, update: updateDetection, gps: droneGps?.(selectedItem), retryGps: reloadDroneGps,
+                baselineLocked: isBaselineLocked || currentSurvey?.status === 'BASELINE_LOCKED', onDraftChange, onBusyChange }} />
+          ) : (
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-sm" role="status">
+              <h2 className="font-bold text-[var(--foreground)]">Quyết định thẩm định</h2>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                {selectedItem?.detailState === 'error'
+                  ? 'Không tải được chi tiết phát hiện.'
+                  : selectedDetectionId
+                    ? 'Đang đọc chi tiết phát hiện…'
+                    : 'Chọn phát hiện để thẩm định.'}
+              </p>
+              {selectedItem?.detailState === 'error' && (
+                <button
+                  type="button"
+                  className="mt-1 text-xs underline text-[var(--accent-ink)]"
+                  onClick={() => retryDetection(selectedItem)}
+                >
+                  Thử lại
+                </button>
+              )}
+            </div>
+          )}
+          {!isSupervisor && selectedItem?.detailState === 'ready' && selectedItem.projectId && (
+            <Link
+              to={basePath + '/defects/' + encodeURIComponent(selectedItem.id) + '/verify-a?' + verifyParams.toString()}
+              state={{ from: window.location.pathname + '?' + searchParams.toString() }}
+              onClick={event => { if (!canLeave()) event.preventDefault() }}
+              className="inline-block px-2 text-xs text-[var(--accent-ink)] underline"
+            >
+              Mở chi tiết và ảnh đa kỳ
+            </Link>
+          )}
+        </aside>
       </div>
     </div>
   )

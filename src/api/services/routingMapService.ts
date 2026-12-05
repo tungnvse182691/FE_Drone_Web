@@ -47,22 +47,24 @@ const MAX_PAGES = 500
 export function routingError(error: any): string {
   const status = error?.response?.status, data = error?.response?.data
   const code = data?.code, cid = data?.correlationId || error?.response?.headers?.['x-correlation-id']
-  const ref = cid ? ` Mã đối chiếu: ${cid}.` : ''
   const known: Record<string, string> = {
     routing_cursor_stale: 'Dữ liệu bản đồ đã đổi trong lúc đọc; bỏ kết quả cũ và tải lại từ đầu.',
     invalid_cursor: 'Con trỏ phân trang không hợp lệ; tải lại từ đầu.',
     routing_evaluation_stale: 'Kết quả đối chiếu tuyến đã cũ; đọc lại ứng viên rồi xác nhận lại.',
     routing_source_stale: 'Ảnh/Report nguồn đã đổi; đọc lại hồ sơ rồi xác nhận lại.',
     routing_attestation_incomplete: 'Cam kết ngoài phạm vi chưa đủ: cần mọi Report đang liên kết, lý do và nguồn tham chiếu.',
-    routing_responsibility_unresolved: 'Trách nhiệm tuyến chưa xác định (UNKNOWN); không suy ra ngoài phạm vi.',
+    routing_responsibility_unresolved: 'Chưa xác định trách nhiệm quản lý tuyến.',
     routing_location_unresolved: 'Vị trí ảnh chưa xác định; không suy ra ngoài phạm vi.',
     reference_scope_conflict: 'Nguồn tham chiếu không thuộc phạm vi ảnh/Report đã chọn.',
     case_already_assigned: 'Hồ sơ đã được phân dự án; Giám sát không còn quyền quyết định tiếp nhận.',
     idempotency_key_reused: 'Cùng khóa nhưng nội dung khác; không đổi nội dung của lệnh đang chờ.',
-    csrf_failed: 'Phiên Web thiếu CSRF hợp lệ; đăng nhập lại.',
+    csrf_failed: 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.',
     access_forbidden: 'Không có quyền thực hiện/đọc mục này.'
   }
-  if (status) return `${known[code] || `Yêu cầu thất bại (HTTP ${status}${code ? ' ' + code : ''}).`}${known[code] ? ` (HTTP ${status} ${code})` : ''}${ref}`
+  if (status) {
+    console.warn('[Report routing]', { status, code, correlationId: cid })
+    return known[code] || (status === 403 ? 'Bạn không có quyền thực hiện thao tác này.' : 'Không thể đối chiếu thông tin tuyến. Vui lòng thử lại.')
+  }
   return error?.message || 'Không kết nối được máy chủ.'
 }
 

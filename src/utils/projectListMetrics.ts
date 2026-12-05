@@ -13,6 +13,6 @@ export function projectListMetrics(projects:HubProject[]){
   const known=projects.filter(p=>Number.isFinite(p.length_km)),missing=projects.length-known.length
   const near=projects.map(p=>nearWarrantyEnd(p)),pending=projects.map(p=>pendingRouteReview(p))
   return{totalLength:known.length?displayKm(known.reduce((s,p)=>s+p.length_km!,0)):'Chưa có số liệu',missingLength:missing,
-    activeCount:projects.filter(p=>p.status==='ACTIVE').length,nearExpiryCount:near.filter(Boolean).length,pendingAlignmentCount:pending.filter(Boolean).length,
-    missingWarranty:near.filter(x=>x===null).length,missingSubmission:pending.filter(x=>x===null).length,closedCount:projects.filter(p=>p.status==='CLOSED').length}
+    activeCount:projects.filter(p=>p.status==='ACTIVE'&&p.operationalClosure!=='CONFIRMED').length,nearExpiryCount:near.filter(Boolean).length,pendingAlignmentCount:pending.filter(Boolean).length,
+    missingWarranty:near.filter(x=>x===null).length,missingSubmission:pending.filter(x=>x===null).length,closedCount:projects.filter(p=>p.operationalClosure==='CONFIRMED').length}
 }

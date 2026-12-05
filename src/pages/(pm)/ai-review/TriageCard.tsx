@@ -1,8 +1,10 @@
-import { useConfirmedReportLink } from './useCaseReportMedia'
+import { useReportLinkProgress } from './useCaseReportMedia'
 import React from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Icon } from '../../../components/ui/Icon'
+import { RgCheckbox } from '../../../components/ui/FormControls'
 import { severityLabel } from '../../../utils/severity'
+import { drawerStatus } from './drawerPresentation'
 import { TriageCase } from './types'
 
 export interface TriageCardProps {
@@ -36,7 +38,8 @@ export const TriageCard: React.FC<TriageCardProps> = ({
   onOpenMergeModal,
   onUnlinkReport
 }) => {
-  const linkedReport = useConfirmedReportLink(item.id, item.report_ids)
+  const reportProgress = useReportLinkProgress(item.id, item.report_ids, item.version)
+  const linkedReport = reportProgress?.target
   const navigate = useNavigate()
   const location = useLocation()
   const basePath = isSupervisor ? '/sup' : '/pm'
@@ -171,62 +174,74 @@ export const TriageCard: React.FC<TriageCardProps> = ({
             </h3>
           </div>
           <div data-testid="card-badges" className="flex items-center gap-1.5 min-w-0 max-w-full flex-wrap justify-end">
-            {priorityBadge && <span
-              className={`rounded-full text-[11px] font-bold px-3 py-1 border max-w-full break-words ${priorityBadge.cls}`}
-            >
-              {priorityBadge.label}
-            </span>}
-            <span
-              className={`rounded-full text-[11px] font-bold px-3 py-1 border max-w-full break-words ${statusBadge.cls}`}
-            >
+            {priorityBadge && (
+              <span className={`rounded-full text-[11px] font-bold px-3 py-1 border max-w-full break-words ${priorityBadge.cls}`}>
+                {priorityBadge.label}
+              </span>
+            )}
+            <span className={`rounded-full text-[11px] font-bold px-3 py-1 border max-w-full break-words ${statusBadge.cls}`}>
               {item.case_status ? item.status_label : statusBadge.label}
             </span>
+            {linkedReport && (
+              <span className="rg-badge-neutral rounded-full px-2.5 py-1 text-[11px] font-semibold">
+                Đã liên kết · DEF-{linkedReport.slice(0, 8).toUpperCase()}
+              </span>
+            )}
+            {!linkedReport && reportProgress && reportProgress.total > 1 && (
+              <span className="rg-badge-info rounded-full px-2.5 py-1 text-[11px] font-semibold">
+                Đã xử lý {reportProgress.recorded}/{reportProgress.total} phản ánh
+              </span>
+            )}
             {item.reopened_after_conclusion && item.decision_recorded && (
-              <span className="rounded-full text-[11px] font-semibold px-[10px] py-[5px] max-w-full break-words bg-blue-50 text-blue-700" title="Máy chủ đã mở lại hồ sơ khi có bổ sung; kết luận cũ chỉ còn trong lịch sử">
+              <span className="rg-badge-info rounded-full text-[11px] font-semibold px-[10px] py-[5px] max-w-full break-words" title="Máy chủ đã mở lại hồ sơ khi có bổ sung; kết luận cũ chỉ còn trong lịch sử">
                 Đã mở lại do có bổ sung
               </span>
             )}
             {item.decision_recorded && item.defect_status && (
-              <span className="rounded-full text-[11px] font-semibold px-[10px] py-[5px] max-w-full break-words bg-slate-100 text-slate-600" title="Trạng thái Defect do máy chủ trả, tách khỏi trạng thái hồ sơ">
-                Defect: {item.defect_status}
+              <span className="rg-badge-neutral rounded-full text-[11px] font-semibold px-[10px] py-[5px] max-w-full break-words" title="Trạng thái Defect do máy chủ trả, tách khỏi trạng thái hồ sơ">
+                Khiếm khuyết: {drawerStatus(item.defect_status)}
               </span>
             )}
             {item.decision_read_error && (
-              <span role="alert" className="rounded-full text-[11px] font-semibold px-[10px] py-[5px] bg-rose-50 text-rose-700" title={item.decision_read_error}>
+              <span role="alert" className="rg-badge-danger rounded-full text-[11px] font-semibold px-[10px] py-[5px]" title={item.decision_read_error}>
                 Không đọc được quyết định
               </span>
             )}
           </div>
         </div>
 
-        {/* Hàng 2: Meta (Nguồn tiếp nhận • Tuyến + Km • Thời gian) — Không icon trang trí */}
-        <div className="text-xs text-slate-500 font-medium flex items-center flex-wrap gap-x-2 gap-y-1">
-          <span className="text-slate-800 font-semibold">{sourceLabel}</span>
+        {/* Hàng 2: Meta (Nguồn tiếp nhận • Tuyến + Km • Thời gian) */}
+        <div className="text-xs text-[var(--text-muted)] font-medium flex items-center flex-wrap gap-x-2 gap-y-1">
+          <span className="text-[var(--foreground)] font-semibold">{sourceLabel}</span>
           <span>•</span>
-          <span className="text-slate-700">{item.project_name || 'Chưa gán dự án'}</span>
+          <span className="text-[var(--text-secondary)]">{item.project_name || 'Chưa gán dự án'}</span>
           <span>•</span>
           <span>{item.time_ago}</span>
         </div>
 
         {/* Hàng 3: Mô tả ngắn 1-2 dòng + Thumbnail GPS nhỏ gọn */}
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed flex-1">
-            {item.description || item.pm_notes || 'Chưa có nội dung; mở hồ sơ để xem từng phản ánh.'}
-          </p>
-          {item.image_url && (
-            <div className="relative w-12 h-10 rounded-lg overflow-hidden bg-slate-900 border border-slate-200 shrink-0">
-              <img
-                src={item.image_url}
-                alt={item.defect_title}
-                className="w-full h-full object-cover"
-                loading="lazy"
-              />
-              <div className="absolute bottom-0 inset-x-0 bg-slate-950/80 text-[7px] font-mono text-white text-center py-0.2">
-                GPS
+        {(item.description?.trim() || item.pm_notes?.trim() || item.image_url) && (
+          <div className="flex items-start justify-between gap-3">
+            {(item.description?.trim() || item.pm_notes?.trim()) && (
+              <p className="text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed flex-1">
+                {item.description?.trim() || item.pm_notes}
+              </p>
+            )}
+            {item.image_url && (
+              <div className="relative w-12 h-10 rounded-lg overflow-hidden bg-slate-900 border border-[var(--border)] shrink-0">
+                <img
+                  src={item.image_url}
+                  alt={item.defect_title}
+                  className="w-full h-full object-cover"
+                  loading="lazy"
+                />
+                <div className="absolute bottom-0 inset-x-0 bg-slate-950/80 text-[7px] font-mono text-white text-center py-0.2">
+                  GPS
+                </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         {/* Khối Nhóm gộp (nếu là master case) */}
         {isMaster && (
@@ -234,9 +249,9 @@ export const TriageCard: React.FC<TriageCardProps> = ({
             <button
               type="button"
               onClick={(e) => onToggleExpandMaster(item.id, e)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer transition-colors border border-slate-200"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)] text-[11px] font-semibold cursor-pointer transition-colors border border-[var(--border)]"
             >
-              <Icon name="link" size={13} className="text-slate-500" />
+              <Icon name="link" size={13} className="text-[var(--text-muted)]" />
               <span>
                 {isExpanded ? 'Ẩn' : 'Xem'} {item.linked_report_ids?.length} báo cáo trùng đã gộp
               </span>
@@ -258,10 +273,10 @@ export const TriageCard: React.FC<TriageCardProps> = ({
                     className="flex items-center justify-between p-2 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] gap-2"
                   >
                     <div className="min-w-0">
-                      <div className="font-mono font-bold text-[11px] text-slate-800">
+                      <div className="font-mono font-bold text-[11px] text-[var(--foreground)]">
                         {child.code}
                       </div>
-                      <div className="text-[10px] text-slate-500 truncate">
+                      <div className="text-[10px] text-[var(--text-muted)] truncate">
                         {child.reporter_name || 'Tổ tuần tra'} • {child.defect_title}
                       </div>
                     </div>
@@ -269,7 +284,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
                       <button
                         type="button"
                         onClick={(e) => onUnlinkReport(child.id, e)}
-                        className="text-[10px] text-rose-600 hover:text-rose-800 hover:underline font-semibold cursor-pointer shrink-0"
+                        className="text-[10px] text-[var(--danger)] hover:underline font-semibold cursor-pointer shrink-0"
                       >
                         Tách gộp
                       </button>
@@ -282,7 +297,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
         )}
 
         {/* Hàng 4: Phân cách nhẹ */}
-        <div className="border-t border-slate-200/60 my-0.5" />
+        <div className="border-t border-[var(--border-subtle)] my-0.5" />
 
         {/* Hàng 5: Mã code Monospace + Nút Hành Động */}
         <div
@@ -291,30 +306,30 @@ export const TriageCard: React.FC<TriageCardProps> = ({
         >
           <div className="flex items-center gap-2">
             {!isSupervisor && !isLinkedCase && (
-              <input
-                type="checkbox"
+              <RgCheckbox
+                aria-label={`Chọn hồ sơ ${item.code}`}
                 checked={isChecked}
-                onChange={(e) => onToggleSelectReport(item.id, e as any)}
-                className="w-4 h-4 rounded text-brand-gold focus:ring-brand-gold accent-brand-gold cursor-pointer"
-                title="Chọn hồ sơ để thao tác hàng loạt"
+                onCheckedChange={() => onToggleSelectReport(item.id, {} as React.MouseEvent)}
               />
             )}
-            <span className="font-mono text-xs font-bold text-slate-800 tracking-wider">
+            <span className="font-mono text-xs font-bold text-[var(--foreground)] tracking-wider">
               {item.code}
             </span>
-            {(item.report_ids?.length ?? 0) > 1 && <span className="text-xs text-slate-500">{item.report_ids!.length} phản ánh</span>}
+            {(item.report_ids?.length ?? 0) > 1 && (
+              <span className="text-xs text-[var(--text-muted)]">{item.report_ids!.length} phản ánh</span>
+            )}
             {isUnassigned && isSupervisor && (!item.case_status || item.case_status === 'UNASSIGNED') && (
               <button
                 type="button"
                 onClick={(e) => onOpenTriageProject(item, e)}
-                className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5 hover:bg-amber-200 transition-colors cursor-pointer"
+                className="rg-badge-warning text-[10px] font-bold rounded px-1.5 py-0.5 transition-colors cursor-pointer"
                 title="Điều phối gán phản ánh vào dự án"
               >
                 Điều phối dự án
               </button>
             )}
             {isUnassigned && !isSupervisor && (
-              <span className="text-[10px] font-medium text-slate-500 bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5 select-none">
+              <span className="rg-badge-neutral text-[10px] font-medium rounded px-1.5 py-0.5 select-none">
                 Chờ Giám sát điều phối
               </span>
             )}
@@ -327,22 +342,28 @@ export const TriageCard: React.FC<TriageCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenMergeModal(item)}
-                  className="p-1.5 rounded-xl text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-xl bg-[var(--warning-subtle)] text-[var(--warning)] border border-[var(--warning-border)] transition-colors cursor-pointer"
                   title={`Có ${item.cluster_duplicates.length} báo cáo trùng lân cận. Bấm để gộp.`}
                 >
                   <Icon name="call_merge" size={14} />
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  handleOpenDetail()
-                }}
-                className="px-3.5 py-1.5 rounded-xl [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
-              >
-              <span>{isLinkedCase ? 'Xem lịch sử' : isSupervisor || item.conclusion || linkedReport || (item.report_ids?.length===1&&item.decision_recorded&&item.decision_kind==='LINK_EXISTING') ? 'Xem chi tiết' : 'Thẩm định'}</span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                handleOpenDetail()
+              }}
+              className="px-3.5 py-1.5 rounded-xl [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
+            >
+              <span>
+                {isLinkedCase
+                  ? 'Xem lịch sử'
+                  : isSupervisor || item.conclusion || linkedReport || (item.report_ids?.length === 1 && item.decision_recorded && item.decision_kind === 'LINK_EXISTING')
+                    ? 'Xem chi tiết'
+                    : 'Thẩm định'}
+              </span>
               <Icon name="arrow_forward" size={13} />
             </button>
           </div>

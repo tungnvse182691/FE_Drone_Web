@@ -1,5 +1,6 @@
 import { drawerName } from "./drawerPresentation"
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { getMapLibreStyle } from '../../../utils/maplibre'
@@ -16,6 +17,9 @@ const BASE_SOURCE = 'streets-tiles'
 // Bản đồ tuyến của mọi dự án công ty (GET /company/road-map, chỉ Giám sát). Chỉ điều hướng tới GPS của ảnh/evidence đang chọn.
 export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { lat: number; lng: number } | null; company: boolean; selectionKey: string; focus: { serial: number; route?: RoutingRouteInfo } | null }) {
   const epoch = useAuthStore(s => s.authEpoch)
+  const actorId = useAuthStore(s => s.user?.id)
+  const role = useAuthStore(s => s.user?.role)
+  const queryClient = useQueryClient()
   const box = useRef<HTMLDivElement>(null), mapRef = useRef<maplibregl.Map | null>(null)
   const labels = useRef<maplibregl.Marker[]>([]), pin = useRef<maplibregl.Marker | null>(null), fitted = useRef(false)
   const [historical, setHistorical] = useState(false), [reload, setReload] = useState(0)
@@ -197,9 +201,17 @@ export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { l
     if (found) { fitRoute(found); return }
     let active = true
     setRouteState({ key: selectionKey })
-    alignmentService.readConfirmedGeometry(route.projectId, route.roadSectionId, route.routeVersionId).then(g => {
-      if (!active || generation !== focusGeneration.current) return
-      if (g.projectId !== route.projectId || g.roadSectionId !== route.roadSectionId || g.routeVersionId !== route.routeVersionId) throw new Error('Geometry không khớp phiên bản tuyến đã chọn.')
+    queryClient.fetchQuery({
+      queryKey: ['route-geometry-version', epoch, actorId, role, route.projectId, route.roadSectionId, route.routeVersionId],
+      queryFn: async ({ signal }) => {
+        const geometry = await alignmentService.readConfirmedGeometry(route.projectId, route.roadSectionId, route.routeVersionId, signal)
+        if (geometry.projectId !== route.projectId || geometry.roadSectionId !== route.roadSectionId || geometry.routeVersionId !== route.routeVersionId) {
+          throw new Error('Geometry không khớp phiên bản tuyến đã chọn.')
+        }
+        return geometry
+      },
+    }).then(g => {
+      if (!active || generation !== focusGeneration.current || useAuthStore.getState().authEpoch !== epoch) return
       const coordinates = g.wgs84Centerline?.type === 'LineString' ? g.wgs84Centerline.coordinates
         : g.engineeringSrid === 32648 && g.metricCenterline?.type === 'LineString' ? g.metricCenterline.coordinates?.map(([x,y]) => utm48NToWgs84(x,y)) : undefined
       if (!coordinates || coordinates.length < 2 || !coordinates.every(p => p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90)) throw new Error('Tuyến này chưa có hình học hiển thị được.')
@@ -207,7 +219,7 @@ export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { l
       setRouteState({ key: selectionKey, feature }); fitRoute(feature)
     }).catch(e => { if (active && generation === focusGeneration.current) setRouteState({ key: selectionKey, error: routingError(e) }) })
     return () => { active = false }
-  }, [focus, ready, selectionKey])
+  }, [focus, ready, selectionKey, epoch, actorId, role, queryClient])
 
   const projects = useMemo(() => {
     const m = new Map<string, { name: string; status: string; routes: string[] }>()

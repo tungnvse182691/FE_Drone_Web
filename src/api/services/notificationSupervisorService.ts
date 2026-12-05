@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 
@@ -44,7 +45,7 @@ function assertSession(expected: ReturnType<typeof session>) {
 const journalKey = (owner: string, scope: NotificationScope) => 'rg_notification_supervisor:' + owner + ':' + path(scope)
 
 function validateRead(data: NotificationSupervisor, version: unknown) {
-  if (!data?.assignmentId || !data.supervisorId || !data.version || !etag.test(quote(data.version)) || version !== quote(data.version)) {
+  if (!data?.assignmentId || !data.supervisorId || !data.version || !etag.test(quote(data.version)) || !verifiedVersionEtag(version, quote(data.version).slice(1, -1))) {
     throw new Error('Chưa xác minh được phiên bản chỉ định.')
   }
   return data
@@ -108,10 +109,11 @@ export const notificationSupervisorService = {
           }
           command.receipt = { assignmentId: result.assignmentId, etag: quote(result.version) }
         } else {
-          if (response.status !== 204 || typeof version !== 'string' || !etag.test(version)) {
+          const receiptTag = typeof version === 'string' ? /^(?:W\/)?("[A-Za-z0-9+/]{11}=")$/.exec(version)?.[1] : undefined
+          if (response.status !== 204 || !receiptTag) {
             throw new Error('Chưa xác minh được kết quả thu hồi.')
           }
-          command.receipt = { assignmentId: command.assignmentId, etag: version }
+          command.receipt = { assignmentId: command.assignmentId, etag: receiptTag }
         }
         // Store the reply for the original owner even if the view changed while it was in flight.
         sessionStorage.setItem(key, JSON.stringify(command))

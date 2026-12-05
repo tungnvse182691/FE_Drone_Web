@@ -1,7 +1,13 @@
 import React, { lazy, useEffect } from 'react'
 import { STORAGE_KEYS, removeFromStorage } from './api/services/storageHelper'
 import { useQueryClient } from '@tanstack/react-query'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  RouterProvider,
+  Route,
+  Navigate,
+} from 'react-router-dom'
 import { useAuthStore } from './store/authStore'
 import { ToastContainer, ToastSystemProvider } from './components/ui/ToastContainer'
 import { NotFoundPage, RouteSuspenseFallback } from './components/ui/StateBlocks'
@@ -54,21 +60,196 @@ const PersonnelManagement = lazy(() => import('./pages/(sup)/PersonnelManagement
 const ProfilePage = lazy(() => import('./pages/(pm)/ProfilePage').then(module => ({ default: module.ProfilePage })))
 
 const SYSTEM_LAB_ENABLED = import.meta.env.DEV || import.meta.env.VITE_ENABLE_SYSTEM_LAB === 'true'
-const SystemExperienceLab = lazy(() =>
-  import('./pages/(dev)/SystemExperienceLab').then(module => ({ default: module.SystemExperienceLab })),
-)
-const FormsControlsLab = lazy(() =>
-  import('./pages/(dev)/FormsControlsLab').then(module => ({ default: module.FormsControlsLab })),
-)
+const SystemExperienceLab = SYSTEM_LAB_ENABLED
+  ? lazy(() => import('./pages/(dev)/SystemExperienceLab').then(module => ({ default: module.SystemExperienceLab })))
+  : null
+const FormsControlsLab = SYSTEM_LAB_ENABLED
+  ? lazy(() => import('./pages/(dev)/FormsControlsLab').then(module => ({ default: module.FormsControlsLab })))
+  : null
 
-export const App: React.FC = () => {
+function OfficeRedirect({ destination }: { destination: 'dashboard' | 'notifications' }) {
   const user = useAuthStore((s) => s.user)
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const basePath = user?.role === RoleCode.SUPERVISOR ? '/sup' : '/pm'
+  return <Navigate to={isAuthenticated ? `${basePath}/${destination}` : '/login'} replace />
+}
+
+const router = createBrowserRouter(createRoutesFromElements(
+  <>
+    {/* Auth routes guarded against already logged in users */}
+    <Route element={<PublicAuthRoute />}>
+      <Route path="/login" element={<Login />} />
+      <Route path="/accept-invitation" element={<AcceptInvitation />} />
+      <Route path="/invite/:token" element={<AcceptInvitation />} />
+      <Route path="/auth/setup-password" element={<AcceptInvitation />} />
+      <Route path="/setup-password" element={<AcceptInvitation />} />
+    </Route>
+
+    {/* Force password change route */}
+    <Route element={<ForcePasswordRoute />}>
+      <Route path="/force-change-password" element={<ForceChangePassword />} />
+    </Route>
+
+    {/* Project Manager routes */}
+    <Route element={<ProtectedRoute allowedRole={RoleCode.PROJECT_MANAGER} />}>
+      <Route path="/pm" element={<PMLayout />}>
+        <Route index element={<Navigate to="/pm/dashboard" replace />} />
+        <Route path="dashboard" element={<PMDashboard />} />
+        <Route path="projects" element={<ProjectList />} />
+        <Route path="projects/:id" element={<ProjectOverview />} />
+        <Route path="projects/:id/alignment" element={<AlignmentSegments />} />
+        <Route path="alignment" element={<AlignmentSegments />} />
+        <Route path="surveys" element={<SurveyRequests />} />
+        <Route path="surveys/create" element={<CreateSurvey />} />
+        <Route path="surveys/:id" element={<DroneMissionAIReview />} />
+        <Route path="surveys/:id/review" element={<DroneMissionAIReview />} />
+        <Route path="drone-mission" element={<DroneMissionAIReview />} />
+        <Route path="drone-mission/:id" element={<DroneMissionAIReview />} />
+        <Route path="ai-inbox" element={<AIReviewInbox />} />
+        <Route path="defects/:id/verify" element={<DefectDetailVerify />} />
+        <Route path="defects/:id/verify-a" element={<DefectDetailVerify />} />
+        <Route path="defects/:id/verify-b" element={<DefectDetailVerify />} />
+        <Route path="repair-batches/create" element={<Navigate to="/pm/proposals" replace />} />
+        <Route path="repair-batches/:id/submit" element={<Navigate to="/pm/proposals" replace />} />
+        <Route path="repair-batches/assign" element={<AssignCrew />} />
+        <Route path="field-tasks" element={<FieldTasks />} />
+        <Route path="offline" element={<OfflineCoordination />} />
+        <Route path="conflicts" element={<Navigate to="/pm/offline" replace />} />
+        <Route path="conflict-center" element={<OfflineCoordination key="pm-offline-results" initialSync />} />
+        <Route path="fast-track" element={<FastTrackDispatch />} />
+        <Route path="dispatch" element={<FastTrackDispatch />} />
+        <Route path="proposals" element={<RepairProposals />} />
+        <Route path="proposals/:id" element={<ProposalApprovalDetail />} />
+        <Route path="work-packages" element={<RepairProposals />} />
+        <Route path="work-packages/:id" element={<ProposalApprovalDetail />} />
+        <Route path="repair-batches" element={<RepairProposals />} />
+        <Route path="repair-batches/:id" element={<ProposalApprovalDetail />} />
+        <Route path="work-orders/confirm" element={<EvidenceCloseoutDetail />} />
+        <Route path="work-orders/:id/confirm" element={<EvidenceCloseoutDetail />} />
+        <Route path="evidence-closeout" element={<EvidenceCloseoutDetail />} />
+        <Route path="evidence-closeout/:id" element={<EvidenceCloseoutDetail />} />
+        <Route path="acceptance" element={<AcceptanceList />} />
+        <Route path="acceptance/:batchId" element={<EvidenceCloseoutDetail />} />
+        <Route path="research-validation" element={<ResearchWorkspace />} />
+        <Route path="rpt-09" element={<ResearchValidation />} />
+        <Route path="audit-trail" element={<AuditTrail />} />
+        <Route path="rpt-10" element={<AuditTrail />} />
+        <Route path="reports" element={<ReportingMenu />} />
+        <Route path="risk-analytics" element={<RiskAnalytics />} />
+        <Route path="retention" element={<SystemControl />} />
+        <Route path="system-control" element={<SystemControl />} />
+        <Route path="wf-12" element={<SystemControl />} />
+        <Route path="legal-hold" element={<SystemControl />} />
+        <Route path="personnel" element={<PersonnelManagement />} />
+        <Route path="team" element={<PersonnelManagement />} />
+        <Route path="profile" element={<ProfilePage />} />
+        <Route path="notifications" element={<NotificationsHandoffHub />} />
+      </Route>
+    </Route>
+
+    {/* Supervisor routes */}
+    <Route element={<ProtectedRoute allowedRole={RoleCode.SUPERVISOR} />}>
+      <Route path="/sup" element={<SupLayout />}>
+        <Route index element={<Navigate to="/sup/dashboard" replace />} />
+        <Route path="dashboard" element={<SupDashboard />} />
+        <Route path="drones" element={<DroneRegistry />} />
+        <Route path="projects" element={<ProjectList />} />
+        <Route path="projects/:id" element={<ProjectOverview />} />
+        <Route path="projects/:id/alignment" element={<AlignmentSegments />} />
+        <Route path="alignment" element={<AlignmentSegments />} />
+        <Route path="surveys" element={<SurveyRequests />} />
+        <Route path="surveys/:id" element={<DroneMissionAIReview />} />
+        <Route path="surveys/:id/review" element={<DroneMissionAIReview />} />
+        <Route path="drone-mission" element={<DroneMissionAIReview />} />
+        <Route path="drone-mission/:id" element={<DroneMissionAIReview />} />
+        <Route path="cases" element={<AIReviewInbox />} />
+        <Route path="ai-inbox" element={<AIReviewInbox />} />
+        <Route path="fast-track" element={<FastTrackDispatch />} />
+        <Route path="dispatch" element={<FastTrackDispatch />} />
+        <Route path="field-tasks" element={<FieldTasks />} />
+        <Route path="offline" element={<OfflineCoordination />} />
+        <Route path="conflicts" element={<Navigate to="/sup/offline" replace />} />
+        <Route path="conflict-center" element={<OfflineCoordination key="sup-offline-results" initialSync />} />
+        <Route path="proposals" element={<RepairProposals />} />
+        <Route path="proposals/:id" element={<ProposalApprovalDetail />} />
+        <Route path="work-packages" element={<RepairProposals />} />
+        <Route path="work-packages/:id" element={<ProposalApprovalDetail />} />
+        <Route path="repair-batches" element={<RepairProposals />} />
+        <Route path="approvals" element={<Navigate to="/sup/proposals" replace />} />
+        <Route path="approvals/:id" element={<ProposalApprovalDetail />} />
+        <Route path="approvals/:id/reject" element={<Navigate to="/sup/proposals" replace />} />
+        <Route path="acceptance" element={<AcceptanceList />} />
+        <Route path="acceptance/:batchId" element={<EvidenceCloseoutDetail />} />
+        <Route path="field-acceptance" element={<Navigate to="/sup/acceptance" replace />} />
+        <Route path="research-validation" element={<ResearchWorkspace />} />
+        <Route path="rpt-09" element={<ResearchValidation />} />
+        <Route path="audit-trail" element={<AuditTrail />} />
+        <Route path="rpt-10" element={<AuditTrail />} />
+        <Route path="evidence-closeout" element={<EvidenceCloseoutDetail />} />
+        <Route path="evidence-closeout/:id" element={<EvidenceCloseoutDetail />} />
+        <Route path="reports" element={<RiskAnalytics />} />
+        <Route path="risk-analytics" element={<ReportingMenu />} />
+        <Route path="system-control" element={<SystemControl />} />
+        <Route path="admin" element={<SystemControl />} />
+        <Route path="retention" element={<SystemControl />} />
+        <Route path="wf-12" element={<SystemControl />} />
+        <Route path="legal-hold" element={<SystemControl />} />
+        <Route path="personnel" element={<PersonnelManagement />} />
+        <Route path="team" element={<PersonnelManagement />} />
+        <Route path="profile" element={<ProfilePage />} />
+        <Route path="signoff" element={<Navigate to="/sup/acceptance" replace />} />
+        <Route path="notifications" element={<NotificationsHandoffHub />} />
+      </Route>
+    </Route>
+
+    {/* Default route */}
+    <Route path="/" element={<OfficeRedirect destination="dashboard" />} />
+
+    {/* Top-level Notifications route */}
+    <Route path="/notifications" element={<OfficeRedirect destination="notifications" />} />
+
+    {/* Dev/Preview System Experience Lab (excluded from normal production builds) */}
+    {SYSTEM_LAB_ENABLED && SystemExperienceLab && FormsControlsLab && (
+      <>
+        <Route
+          path="/system-lab"
+          element={
+            <React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}>
+              <RouteErrorBoundary>
+                <SystemExperienceLab />
+              </RouteErrorBoundary>
+            </React.Suspense>
+          }
+        />
+        <Route
+          path="/component-lab"
+          element={
+            <React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}>
+              <RouteErrorBoundary>
+                <FormsControlsLab />
+              </RouteErrorBoundary>
+            </React.Suspense>
+          }
+        />
+      </>
+    )}
+
+    {/* Catch-all 404 */}
+    <Route path="*" element={<NotFoundPage />} />
+  </>
+))
+
+export const App: React.FC = () => {
   const queryClient = useQueryClient()
   useHoloSpotlight()
   useEffect(() => {
     const unsubscribe = useAuthStore.subscribe((state, previous) => {
-      if (state.authEpoch !== previous.authEpoch) {
+      if (
+        state.authEpoch !== previous.authEpoch ||
+        state.user?.id !== previous.user?.id ||
+        state.user?.role !== previous.user?.role ||
+        (previous.isAuthenticated && !state.isAuthenticated)
+      ) {
         queryClient.clear()
         Object.values(STORAGE_KEYS).forEach(removeFromStorage)
       }
@@ -79,197 +260,8 @@ export const App: React.FC = () => {
 
   return (
     <ToastSystemProvider>
-      <BrowserRouter>
-        <ToastContainer />
-        <Routes>
-        {/* Auth routes guarded against already logged in users */}
-        <Route element={<PublicAuthRoute />}>
-          <Route path="/login" element={<Login />} />
-          <Route path="/accept-invitation" element={<AcceptInvitation />} />
-          <Route path="/invite/:token" element={<AcceptInvitation />} />
-          <Route path="/auth/setup-password" element={<AcceptInvitation />} />
-          <Route path="/setup-password" element={<AcceptInvitation />} />
-        </Route>
-
-        {/* Force password change route */}
-        <Route element={<ForcePasswordRoute />}>
-          <Route path="/force-change-password" element={<ForceChangePassword />} />
-        </Route>
-
-        {/* Project Manager routes */}
-        <Route element={<ProtectedRoute allowedRole={RoleCode.PROJECT_MANAGER} />}>
-          <Route path="/pm" element={<PMLayout />}>
-            <Route index element={<Navigate to="/pm/dashboard" replace />} />
-            <Route path="dashboard" element={<PMDashboard />} />
-            <Route path="projects" element={<ProjectList />} />
-            <Route path="projects/:id" element={<ProjectOverview />} />
-            <Route path="projects/:id/alignment" element={<AlignmentSegments />} />
-            <Route path="alignment" element={<AlignmentSegments />} />
-            <Route path="surveys" element={<SurveyRequests />} />
-            <Route path="surveys/create" element={<CreateSurvey />} />
-            <Route path="surveys/:id" element={<DroneMissionAIReview />} />
-            <Route path="surveys/:id/review" element={<DroneMissionAIReview />} />
-            <Route path="drone-mission" element={<DroneMissionAIReview />} />
-            <Route path="drone-mission/:id" element={<DroneMissionAIReview />} />
-            <Route path="ai-inbox" element={<AIReviewInbox />} />
-            <Route path="defects/:id/verify" element={<DefectDetailVerify />} />
-            <Route path="defects/:id/verify-a" element={<DefectDetailVerify />} />
-            <Route path="defects/:id/verify-b" element={<DefectDetailVerify />} />
-            <Route path="repair-batches/create" element={<Navigate to="/pm/proposals" replace />} />
-            <Route path="repair-batches/:id/submit" element={<Navigate to="/pm/proposals" replace />} />
-            <Route path="repair-batches/assign" element={<AssignCrew />} />
-            <Route path="field-tasks" element={<FieldTasks />} />
-            <Route path="offline" element={<OfflineCoordination />} />
-            <Route path="conflicts" element={<Navigate to="/pm/offline" replace />} />
-            <Route path="conflict-center" element={<Navigate to="/pm/offline" replace />} />
-            <Route path="fast-track" element={<FastTrackDispatch />} />
-            <Route path="dispatch" element={<FastTrackDispatch />} />
-            <Route path="proposals" element={<RepairProposals />} />
-            <Route path="proposals/:id" element={<ProposalApprovalDetail />} />
-            <Route path="work-packages" element={<RepairProposals />} />
-            <Route path="work-packages/:id" element={<ProposalApprovalDetail />} />
-            <Route path="repair-batches" element={<RepairProposals />} />
-            <Route path="repair-batches/:id" element={<ProposalApprovalDetail />} />
-            <Route path="work-orders/confirm" element={<EvidenceCloseoutDetail />} />
-            <Route path="work-orders/:id/confirm" element={<EvidenceCloseoutDetail />} />
-            <Route path="evidence-closeout" element={<EvidenceCloseoutDetail />} />
-            <Route path="evidence-closeout/:id" element={<EvidenceCloseoutDetail />} />
-            <Route path="acceptance" element={<AcceptanceList />} />
-            <Route path="acceptance/:batchId" element={<EvidenceCloseoutDetail />} />
-            <Route path="research-validation" element={<ResearchWorkspace />} />
-            <Route path="rpt-09" element={<ResearchValidation />} />
-            <Route path="audit-trail" element={<AuditTrail />} />
-            <Route path="rpt-10" element={<AuditTrail />} />
-            <Route path="reports" element={<ReportingMenu />} />
-            <Route path="risk-analytics" element={<RiskAnalytics />} />
-            <Route path="retention" element={<SystemControl />} />
-            <Route path="system-control" element={<SystemControl />} />
-            <Route path="wf-12" element={<SystemControl />} />
-            <Route path="legal-hold" element={<SystemControl />} />
-            <Route path="personnel" element={<PersonnelManagement />} />
-            <Route path="team" element={<PersonnelManagement />} />
-            <Route path="profile" element={<ProfilePage />} />
-            <Route path="notifications" element={<NotificationsHandoffHub />} />
-          </Route>
-        </Route>
-
-        {/* Supervisor routes */}
-        <Route element={<ProtectedRoute allowedRole={RoleCode.SUPERVISOR} />}>
-          <Route path="/sup" element={<SupLayout />}>
-            <Route index element={<Navigate to="/sup/dashboard" replace />} />
-            <Route path="dashboard" element={<SupDashboard />} />
-            <Route path="drones" element={<DroneRegistry />} />
-            <Route path="projects" element={<ProjectList />} />
-            <Route path="projects/:id" element={<ProjectOverview />} />
-            <Route path="projects/:id/alignment" element={<AlignmentSegments />} />
-            <Route path="alignment" element={<AlignmentSegments />} />
-            <Route path="surveys" element={<SurveyRequests />} />
-            <Route path="surveys/:id" element={<DroneMissionAIReview />} />
-            <Route path="surveys/:id/review" element={<DroneMissionAIReview />} />
-            <Route path="drone-mission" element={<DroneMissionAIReview />} />
-            <Route path="drone-mission/:id" element={<DroneMissionAIReview />} />
-            <Route path="cases" element={<AIReviewInbox />} />
-            <Route path="ai-inbox" element={<AIReviewInbox />} />
-            <Route path="fast-track" element={<FastTrackDispatch />} />
-            <Route path="dispatch" element={<FastTrackDispatch />} />
-            <Route path="field-tasks" element={<FieldTasks />} />
-            <Route path="offline" element={<OfflineCoordination />} />
-            <Route path="conflicts" element={<Navigate to="/sup/offline" replace />} />
-            <Route path="conflict-center" element={<Navigate to="/sup/offline" replace />} />
-            <Route path="proposals" element={<RepairProposals />} />
-            <Route path="proposals/:id" element={<ProposalApprovalDetail />} />
-            <Route path="work-packages" element={<RepairProposals />} />
-            <Route path="work-packages/:id" element={<ProposalApprovalDetail />} />
-            <Route path="repair-batches" element={<RepairProposals />} />
-            <Route path="approvals" element={<Navigate to="/sup/proposals" replace />} />
-            <Route path="approvals/:id" element={<ProposalApprovalDetail />} />
-            <Route path="approvals/:id/reject" element={<Navigate to="/sup/proposals" replace />} />
-            <Route path="acceptance" element={<AcceptanceList />} />
-            <Route path="acceptance/:batchId" element={<EvidenceCloseoutDetail />} />
-            <Route path="field-acceptance" element={<Navigate to="/sup/acceptance" replace />} />
-            <Route path="research-validation" element={<ResearchWorkspace />} />
-            <Route path="rpt-09" element={<ResearchValidation />} />
-            <Route path="audit-trail" element={<AuditTrail />} />
-            <Route path="rpt-10" element={<AuditTrail />} />
-            <Route path="evidence-closeout" element={<EvidenceCloseoutDetail />} />
-            <Route path="evidence-closeout/:id" element={<EvidenceCloseoutDetail />} />
-            <Route path="reports" element={<RiskAnalytics />} />
-            <Route path="risk-analytics" element={<ReportingMenu />} />
-            <Route path="system-control" element={<SystemControl />} />
-            <Route path="admin" element={<SystemControl />} />
-            <Route path="retention" element={<SystemControl />} />
-            <Route path="wf-12" element={<SystemControl />} />
-            <Route path="legal-hold" element={<SystemControl />} />
-            <Route path="personnel" element={<PersonnelManagement />} />
-            <Route path="team" element={<PersonnelManagement />} />
-            <Route path="profile" element={<ProfilePage />} />
-            <Route path="signoff" element={<Navigate to="/sup/acceptance" replace />} />
-            <Route path="notifications" element={<NotificationsHandoffHub />} />
-          </Route>
-        </Route>
-
-        {/* Default route */}
-        <Route
-          path="/"
-          element={
-            isAuthenticated ? (
-              user?.role === RoleCode.SUPERVISOR ? (
-                <Navigate to="/sup/dashboard" replace />
-              ) : (
-                <Navigate to="/pm/dashboard" replace />
-              )
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          }
-        />
-
-        {/* Top-level Notifications route */}
-        <Route
-          path="/notifications"
-          element={
-            isAuthenticated ? (
-              user?.role === RoleCode.SUPERVISOR ? (
-                <Navigate to="/sup/notifications" replace />
-              ) : (
-                <Navigate to="/pm/notifications" replace />
-              )
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          }
-        />
-
-        {/* Dev/Preview System Experience Lab (excluded from normal production builds) */}
-        {SYSTEM_LAB_ENABLED && (
-          <>
-            <Route
-              path="/system-lab"
-              element={
-                <React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}>
-                  <RouteErrorBoundary>
-                    <SystemExperienceLab />
-                  </RouteErrorBoundary>
-                </React.Suspense>
-              }
-            />
-            <Route
-              path="/component-lab"
-              element={
-                <React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}>
-                  <RouteErrorBoundary>
-                    <FormsControlsLab />
-                  </RouteErrorBoundary>
-                </React.Suspense>
-              }
-            />
-          </>
-        )}
-
-        {/* Catch-all 404 */}
-        <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </BrowserRouter>
+      <ToastContainer />
+      <RouterProvider router={router} />
     </ToastSystemProvider>
   )
 }

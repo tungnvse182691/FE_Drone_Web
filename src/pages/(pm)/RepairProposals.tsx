@@ -1,11 +1,16 @@
-import React, { useEffect, useId, useState } from 'react'
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { PanelButton, PanelShell } from '../../components/ui/PanelKit'
-import { useAuthStore } from '../../store/authStore'
+import { ArrowLeft } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { useAuthStore } from '../../store/authStore'
 import { ProposalHeader } from './repair-proposals/ProposalHeader'
 import { ProposalStats } from './repair-proposals/ProposalStats'
 import { ProposalTable } from './repair-proposals/ProposalTable'
 import { ProposalModals } from './repair-proposals/ProposalModals'
+import { ProposalDetailModal } from './repair-proposals/ProposalDetailModal'
+import { CaseNavigationGuard } from './ai-review/CaseNavigationGuard'
 import { ObligationTransferPanel } from './repair-proposals/ObligationTransferPanel'
 import { ResponsibilityItemPanel } from './repair-proposals/ResponsibilityItemPanel'
 import type { ProjectChoice } from './repair-proposals/ProjectSelect'
@@ -46,7 +51,7 @@ function RepairTransferSection({ projects, initialProjectId }: { projects: Proje
       {open ? 'Thu gọn' : 'Mở rộng'}
     </PanelButton>}>
     <div id={sectionId} hidden={!open}>
-      <div role="tablist" aria-label="Chuyển giao nghĩa vụ sửa chữa" className="mb-3 flex flex-wrap gap-x-5 border-b border-brand-border"
+      <div role="tablist" aria-label="Chuyển giao nghĩa vụ sửa chữa" className="mb-3 flex flex-wrap gap-x-5 border-b border-[var(--border)]"
         onKeyDown={event => {
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
           event.preventDefault()
@@ -56,7 +61,7 @@ function RepairTransferSection({ projects, initialProjectId }: { projects: Proje
         }}>
         {transferTabs.map(({ id, label }) => <button key={id} type="button" role="tab" id={`${sectionId}-${id}-tab`}
           data-transfer-tab={id} aria-controls={`${sectionId}-${id}`} aria-selected={tab === id} tabIndex={tab === id ? 0 : -1}
-          onClick={() => setTab(id)} className={`border-b-2 px-1 py-2 text-sm font-semibold ${tab === id ? 'border-brand-gold text-brand-dark' : 'border-transparent text-slate-600'}`}>
+          onClick={() => setTab(id)} className={`border-b-2 px-1 py-2 text-sm font-semibold transition-colors cursor-pointer ${tab === id ? 'border-[#f97316] text-[var(--foreground)]' : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--foreground)]'}`}>
           {label}
         </button>)}
       </div>
@@ -68,8 +73,18 @@ function RepairTransferSection({ projects, initialProjectId }: { projects: Proje
   </PanelShell>
 }
 
-export const RepairProposals: React.FC = () => {
+export const RepairProposals: React.FC = () => (
+  <CaseNavigationGuard recordParameter="repairPackageId"><RepairProposalsContent /></CaseNavigationGuard>
+)
+
+function RepairProposalsContent() {
   const authEpoch = useAuthStore(state => state.authEpoch)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [params, setParams] = useSearchParams()
+  const detailHeading = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const listScroll = useRef(0)
   const {
     isSupervisor,
     isPM,
@@ -91,8 +106,9 @@ export const RepairProposals: React.FC = () => {
     setAdvScale,
     advContractor,
     setAdvContractor,
-    selectedPackageForDetail,
-    setSelectedPackageForDetail,
+    packageId,
+    selectedPackage,
+    openPackage,
     showToast,
     isCreateModalOpen,
     setIsCreateModalOpen,
@@ -126,35 +142,58 @@ export const RepairProposals: React.FC = () => {
     currentProject,
     availableRoutes,
     projectMembers,
-    apiError,loading,createApi,
+    apiError, loading, searchLoading, hasList, reloadPackages, createApi,
   } = useRepairProposalsState()
+  const detailOpen = Boolean(packageId)
+  const wasDetailOpen = useRef(detailOpen)
+  useLayoutEffect(() => {
+    if (detailOpen) {
+      listScroll.current = location.state?.proposalListScroll ?? 0
+      detailHeading.current?.focus({ preventScroll: true })
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    } else if (wasDetailOpen.current) {
+      list.current?.focus({ preventScroll: true })
+      window.scrollTo({ top: listScroll.current, behavior: 'instant' })
+    }
+    wasDetailOpen.current = detailOpen
+  }, [detailOpen, location.state, packageId])
+  const closePackage = () => {
+    if (location.state?.proposalListEntry === true) {
+      navigate(-1)
+      return
+    }
+    const next = new URLSearchParams(params)
+    next.delete('repairPackageId')
+    setParams(next, { replace: true })
+  }
 
   return (
-    <div className="space-y-6">
+    <>
+    <div ref={list} tabIndex={-1} hidden={detailOpen} className="min-w-0 space-y-5">
       {/* 1. WORKSPACE HEADER & BREADCRUMB */}
       <ProposalHeader
         basePath={basePath}
-        totalPackagesCount={packages.length}
+        totalPackagesCount={loading || apiError ? undefined : packages.length}
         isPM={isPM}
         onOpenCreateModal={() => setIsCreateModalOpen(true)}
         projectName={currentProject?.name}
         projectCode={currentProject?.code}
       />
 
-      {apiError && <ErrorState title="Không tải được gói đề xuất" message={apiError} />}
-      {loading && packages.length === 0 ? (
-        <SkeletonLayout variant="table" />
-      ) : (
-        <>
-          <ProposalStats
-            stats={stats}
-            activeFilterTab={activeFilterTab}
-            onTabChange={handleTabChange}
-          />
+      {/* 2. STATS SUMMARY CARDS */}
+      {!loading && !apiError && <ProposalStats
+        stats={stats}
+        activeFilterTab={activeFilterTab}
+        onTabChange={handleTabChange}
+      />}
 
       {/* 3. PACKAGES TABLE & ACTION HUB */}
       <ProposalTable
-        onReadPackage={setSelectedPackageForDetail}
+        loading={loading || searchLoading}
+        hasList={hasList}
+        readError={apiError}
+        onRetry={reloadPackages}
+        onReadPackage={openPackage}
         searchTerm={searchTerm}
         onSearchChange={(val) => {
           setSearchTerm(val)
@@ -192,8 +231,6 @@ export const RepairProposals: React.FC = () => {
           showToast('Đã đặt lại tất cả bộ lọc.')
         }}
       />
-        </>
-      )}
 
       {(isPM || isSupervisor) && <RepairTransferSection key={`${authEpoch}:${advRoute}`}
         projects={projects} initialProjectId={advRoute === 'ALL' ? undefined : advRoute} />}
@@ -229,13 +266,28 @@ export const RepairProposals: React.FC = () => {
         setIsPDFPreviewModalOpen={setIsPDFPreviewModalOpen}
         packages={packages}
         showToast={showToast}
-        selectedPackageForDetail={selectedPackageForDetail}
-        setSelectedPackageForDetail={setSelectedPackageForDetail}
-        isSupervisor={isSupervisor}
-        isPM={isPM}
-        handleQuickApprove={handleQuickApprove}
-        handleSubmitDraftPackage={handleSubmitDraftPackage}
       />
     </div>
+    {detailOpen && <div ref={detailHeading} tabIndex={-1} className="min-w-0 space-y-4">
+      <div>
+        <ArcButton type="button" variant="secondary" size="sm" onClick={closePackage}>
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Gói sửa chữa</span>
+        </ArcButton>
+      </div>
+      {selectedPackage ? (
+        <ProposalDetailModal key={`${authEpoch}:${selectedPackage.view.route_id}:${selectedPackage.view.id}`}
+          selectedPackageForDetail={selectedPackage.view} initialItems={selectedPackage.items} isSupervisor={isSupervisor} isPM={isPM} />
+      ) : loading ? (
+        <SkeletonLayout variant="detail" />
+      ) : (
+        <ErrorState
+          title="Không tìm thấy gói sửa chữa"
+          message={apiError || 'Không tìm thấy gói sửa chữa trong phạm vi được phép đọc.'}
+          onRetry={apiError ? reloadPackages : undefined}
+        />
+      )}
+    </div>}
+    </>
   )
 }

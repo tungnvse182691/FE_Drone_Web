@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
-import { fieldEvidenceReference, fieldTaskReadService, fieldReadError, type FieldSubmission } from '../../../api/services/fieldTaskReadService'
+import { useQuery } from '@tanstack/react-query'
+import { fieldEvidenceReference, fieldTaskReadService, type FieldSubmission } from '../../../api/services/fieldTaskReadService'
 import { FIELD_MEASUREMENT_TYPES } from '../../../api/services/fieldMeasurementTypes'
+import { useAuthStore } from '../../../store/authStore'
 import { missingReasonText, REPAIR_ITEM_STATE_LABEL } from '../../(sup)/evidence-closeout/acceptanceLabels'
 import type { FieldRead } from './FieldTaskReadDetails'
 
@@ -12,17 +14,25 @@ export function fieldTime(value?: string | null) {
   return value && Number.isFinite(Date.parse(value)) ? vietnamTime.format(new Date(value)).replace(',', '') : 'Chưa có thông tin'
 }
 
-export function gpsText(point?: { longitude?: number | null; latitude?: number | null } | null) {
+export function fieldGps(point?: { longitude?: number | null; latitude?: number | null } | null) {
   const lat = point?.latitude, lng = point?.longitude
   return typeof lat === 'number' && typeof lng === 'number' && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
-    ? `${lat.toFixed(6)}, ${lng.toFixed(6)} (WGS84)` : 'Chưa có tọa độ'
+    ? `${lat.toFixed(6)}, ${lng.toFixed(6)} (WGS84)` : null
 }
+
+export const gpsText = (point?: Parameters<typeof fieldGps>[0]) => fieldGps(point) ?? 'Chưa có tọa độ'
 
 export function fieldPhotoGps(point?: { longitude?:number|null; latitude?:number|null; accuracyMeters?:number|null } | null) {
   const accuracy = point?.accuracyMeters
-  const coordinate = gpsText(point)
-  return coordinate !== 'Chưa có tọa độ' && typeof accuracy === 'number' && Number.isFinite(accuracy)
-    ? coordinate + ' · Độ chính xác ' + accuracy + ' m' : coordinate
+  const coordinate = fieldGps(point)
+  return coordinate && typeof accuracy === 'number' && Number.isFinite(accuracy)
+    ? coordinate + ' · Độ chính xác ' + accuracy + ' m' : coordinate ?? 'Chưa có tọa độ'
+}
+
+export function fieldMissingReasonText(code: string) {
+  if (code === 'LOCATION_UNKNOWN') return 'Chưa có xác nhận vị trí thực địa'
+  const label = missingReasonText(code)
+  return label === code ? 'Chưa xác định nội dung cần bổ sung' : label
 }
 
 const currentReviewLabels: Record<string, string> = {
@@ -48,18 +58,22 @@ const currentMissingLabels: Record<string, string> = {
 const currentLabel = (labels: Record<string, string>, code: string, fallback: string) =>
   Object.prototype.hasOwnProperty.call(labels, code) ? labels[code] : fallback
 
-export function FieldRepairProjection({ submission }: { submission: Pick<FieldSubmission,'id'|'currentRepair'> }) {
+export function FieldRepairProjection({ submission, showMissingDecisions = true }: {
+  submission: Pick<FieldSubmission,'id'|'currentRepair'>; showMissingDecisions?: boolean
+}) {
   const repair = submission.currentRepair
   if (repair === undefined) return <p>Thông tin sửa chữa hiện hành chưa được cung cấp.</p>
   if (repair === null) return <p>Chưa ghi nhận tình trạng sửa chữa hiện hành.</p>
   const effective = repair.isEffectiveSubmission === true && repair.effectiveSubmissionId === submission.id
+  const missingReasons = repair.missingReasons?.filter(code =>
+    showMissingDecisions || (code !== 'CURRENT_REVIEW_MISSING' && code !== 'FINAL_CONFIRMATION_NOT_EFFECTIVE'))
   return <div className="space-y-1">
     <p className="font-semibold">Tình trạng sửa chữa hiện hành</p>
     <p>{effective ? 'Bản nộp có hiệu lực' : 'Bản nộp này chưa được xác nhận là bản có hiệu lực'} · {currentLabel(REPAIR_ITEM_STATE_LABEL, repair.itemStatus, 'Chưa xác định trạng thái hạng mục')}</p>
     {effective && repair.reviewId && repair.reviewDecision && <p>Đánh giá hiện hành · {currentLabel(currentReviewLabels, repair.reviewDecision, 'Chưa xác định quyết định đánh giá')}</p>}
     {effective && repair.reviewId && repair.reviewReason && <p className="whitespace-pre-wrap">{repair.reviewReason}</p>}
     {effective && repair.reviewDecision === 'ACCEPT' && repair.finalDecisionId && repair.finalDecisionResult && <p>Kết quả hiện hành · {currentLabel(currentResultLabels, repair.finalDecisionResult, 'Chưa xác định kết quả sửa chữa')}</p>}
-    {!!repair.missingReasons?.length && <p>Thông tin hiện còn thiếu · {repair.missingReasons.map(code => currentLabel(currentMissingLabels, code, 'Chưa xác định lý do thiếu thông tin.')).join(' · ')}</p>}
+    {!!missingReasons?.length && <p>{showMissingDecisions && 'Thông tin hiện còn thiếu · '}{missingReasons.map(code => currentLabel(currentMissingLabels, code, 'Chưa xác định lý do thiếu thông tin.')).join(' · ')}</p>}
   </div>
 }
 
@@ -110,14 +124,6 @@ export function fieldChainage(submission: FieldSubmission | null) {
   return typeof meters === 'number' && Number.isFinite(meters) && meters >= 0 ? `${meters} m` : null
 }
 
-export function fieldChainageLabel(submission: FieldSubmission | null) {
-  if (!submission) return 'Chưa có bản nộp'
-  if (submission.locationProof === null) return 'Chưa có xác nhận vị trí'
-  return fieldChainage(submission) ?? (submission.locationProof?.observedChainageMeters === null
-    ? 'Chưa ghi nhận lý trình'
-    : 'Thông tin lý trình chưa được cung cấp')
-}
-
 export function fieldMeasurementPhase(purpose?: string | null) {
   switch (purpose?.replace(/_/g, '').toUpperCase()) {
     case 'PREMEASUREMENT': return 'Đo trước xử lý'
@@ -130,46 +136,57 @@ export function fieldMeasurementPhase(purpose?: string | null) {
 function EvidenceGroup({ projectId, taskId, role, label, files, submission, repair }: { projectId: string; taskId: string; role: PhotoRole; label: string; files: Evidence[]; submission: FieldSubmission; repair?: { packageId: string; itemId: string } }) {
   const [choice, setChoice] = useState(0)
   const [expanded, setExpanded] = useState(false)
-  const [retry, setRetry] = useState(0)
-  const [photo, setPhoto] = useState<{ fileId: string; url?: string; error?: string } | null>(null)
+  const [objectUrl, setObjectUrl] = useState<{ blob: Blob; url: string } | null>(null)
+  const [brokenUrl, setBrokenUrl] = useState('')
+  const epoch = useAuthStore(state => state.authEpoch)
   const evidence = files[choice]
   const fileId = evidence?.fileId
   const reference = evidence && fieldEvidenceReference(submission, evidence)
   const checksum = reference?.checksumSha256 ?? evidence?.checksumSha256
+  const photo = useQuery({
+    queryKey: ['field-evidence-photo', epoch, projectId, taskId, repair?.packageId, repair?.itemId,
+      submission.id, submission.revision, fileId, reference?.fileVersion, checksum],
+    queryFn: ({ signal }) => fieldTaskReadService.evidenceImage(projectId, taskId, fileId!, checksum, signal, repair),
+    enabled: !!fileId,
+    staleTime: checksum || reference?.fileVersion ? 600_000 : 30_000,
+    meta: { image: true },
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const blob = photo.data?.blob
   useEffect(() => {
-    setPhoto(null)
     setExpanded(false)
-    if (!fileId) return
-    const controller = new AbortController()
-    let url = ''
-    fieldTaskReadService.evidenceImage(projectId, taskId, fileId, checksum, controller.signal, repair)
-      .then(result => {
-        if (controller.signal.aborted) return
-        url = URL.createObjectURL(result.blob)
-        setPhoto({ fileId, url })
-      })
-      .catch(e => {
-        if (!controller.signal.aborted) setPhoto({ fileId, error: fieldReadError(e) })
-      })
-    return () => { controller.abort(); if (url) URL.revokeObjectURL(url) }
-  }, [projectId, taskId, fileId, checksum, retry])
-  const activePhoto = photo?.fileId === fileId ? photo : null
+    if (!blob) return
+    const url = URL.createObjectURL(blob)
+    setObjectUrl({ blob, url })
+    return () => URL.revokeObjectURL(url)
+  }, [blob])
+  useEffect(() => {
+    if (photo.error) console.error('Không tải được ảnh bằng chứng hiện trường', photo.error)
+  }, [photo.error])
+  const url = fileId && objectUrl?.blob === blob ? objectUrl?.url : undefined
+  const decodeError = !!url && brokenUrl === url
+  const error = decodeError ? 'Trình duyệt không thể hiển thị ảnh.' : 'Không tải được ảnh bằng chứng.'
   return <section aria-label={label} data-evidence-purpose={role} className="min-w-0 space-y-1.5">
     <h4 className="text-xs font-semibold text-slate-700">{label}</h4>
-    {activePhoto?.url ? <>
+    {(!url && photo.isError) || decodeError ? <div role="alert" className="text-xs text-rose-700">{error}{' '}
+      <button type="button" disabled={photo.isFetching} className="underline" onClick={() => {
+        setBrokenUrl('')
+        void photo.refetch()
+      }}>Thử lại</button>
+    </div> : url ? <>
       <button type="button" aria-label={`${expanded ? 'Thu nhỏ' : 'Phóng to'} ${label.toLowerCase()}`}
         aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
         className={`relative block w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-900 ${expanded ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}>
-        <img src={activePhoto.url} alt={label} onError={() => fileId && setPhoto({ fileId, error: 'Trình duyệt không thể hiển thị nội dung ảnh.' })} className={`w-full object-contain ${expanded ? 'h-[min(65vh,32rem)]' : 'h-48'}`} />
-        <span className="absolute bottom-2 left-2 right-2 rounded bg-slate-900/85 px-2 py-1 text-left text-[11px] text-white">
+        <img src={url} alt={label} onError={() => setBrokenUrl(url)} className={`w-full object-contain ${expanded ? 'h-[min(65vh,32rem)]' : 'h-48'}`} />
+        {fieldGps(evidence?.coordinates) && <span className="absolute bottom-2 left-2 right-2 rounded bg-slate-900/85 px-2 py-1 text-left text-[11px] text-white">
           GPS ảnh · {fieldPhotoGps(evidence?.coordinates)}
-        </span>
+        </span>}
       </button>
       <button type="button" onClick={() => setExpanded(!expanded)} className="text-xs font-semibold underline">
         {expanded ? 'Thu nhỏ' : 'Phóng to'}
       </button>
-    </> : activePhoto?.error ? <div role="alert" className="text-xs text-rose-700">Không đọc được ảnh bằng chứng: {activePhoto.error} <button type="button" className="underline" onClick={() => setRetry(n => n + 1)}>Thử lại</button></div>
-      : fileId ? <p role="status" className="text-xs text-slate-500">Đang đọc ảnh…</p>
+    </> : fileId ? <p role="status" className="text-xs text-slate-500">Đang đọc ảnh…</p>
       : <p className="text-xs text-slate-500">{files.length ? 'Bản nộp chưa có tệp cho ảnh này.' : `Thiếu ${label.toLowerCase()} trong bản nộp.`}</p>}
     {reference && <details className="text-[11px] break-all">
       <summary>Tham chiếu ảnh</summary>
@@ -223,7 +240,6 @@ export function FieldSubmissionPhotos({ read }: { read: FieldRead }) {
       {groups.filter(g => firstRow.includes(g.role)).map(renderGroup)}
     </div>
     {groups.filter(g => !firstRow.includes(g.role)).map(renderGroup)}
-    <p className="text-[11px] text-slate-500">API nhiệm vụ chưa trả danh sách đầy đủ các nhóm ảnh bắt buộc.</p>
   </div>
 }
 
@@ -236,18 +252,17 @@ export function FieldSubmissionSummary({ submission, phase }: { submission: Fiel
   const chainage = fieldChainage(submission)
   return <div className="p-3 bg-white rounded-lg border border-slate-200 space-y-2" data-testid="field-submission-summary">
     <h4 className="font-semibold">Bản nộp {submission.revision} · {fieldTime(submission.serverReceivedAt)}{phase && ' · ' + phase}</h4>
-    <FieldRepairProjection submission={submission} />
-    <p>Lý trình quan sát · {fieldChainageLabel(submission)}</p>
+    {submission.currentRepair && <FieldRepairProjection submission={submission} />}
+    {chainage && <p>Lý trình quan sát · {chainage}</p>}
     <p>Tình trạng dữ liệu lúc tiếp nhận: {readinessLabels[submission.readiness || ''] || 'Chưa xác định'}</p>
     {!!submission.missingReasons?.length && <ul className="list-disc pl-4 text-amber-900">
-      {submission.missingReasons.map(reason => <li key={reason}>{(reason === 'AFTER_ATTEMPT_BINDING_UNAVAILABLE' ? 'Ảnh sau chưa được đối chiếu với lượt sửa chữa khi tiếp nhận bản nộp.' : missingReasonText(reason))}</li>)}
+      {submission.missingReasons.map(reason => <li key={reason}>{(reason === 'AFTER_ATTEMPT_BINDING_UNAVAILABLE' ? 'Ảnh sau chưa được đối chiếu với lượt sửa chữa khi tiếp nhận bản nộp.' : fieldMissingReasonText(reason))}</li>)}
     </ul>}
-    <div className="space-y-1">
+    {(notes.length > 0 || submission.unrepairedReason?.trim()) && <div className="space-y-1">
       <p className="font-semibold">Nội dung của Crew</p>
       {notes.map((m, i) => <div key={m.sampleId || i}><span className="text-slate-500">{fieldMeasurementName(undefined, m.type)}</span><p className="whitespace-pre-wrap break-words">{m.notes}</p></div>)}
       {submission.unrepairedReason && <div><span className="text-slate-500">Lý do chưa sửa</span><p className="whitespace-pre-wrap break-words">{submission.unrepairedReason}</p></div>}
-      {!notes.length && !submission.unrepairedReason && <p className="text-slate-500">Bản nộp chưa có ghi chú của Crew.</p>}
-    </div>
+    </div>}
     {!measurements.length ? <p className="text-slate-500">Bản nộp không có số đo.</p> : <div className="overflow-x-auto">
       <table className="w-full text-left text-[11px]">
         <thead><tr className="text-slate-500"><th>Loại đo</th><th>Giá trị</th><th>Đơn vị</th><th>Vị trí lý trình</th><th>Trạng thái</th></tr></thead>
@@ -256,7 +271,7 @@ export function FieldSubmissionSummary({ submission, phase }: { submission: Fiel
           <td className="py-1 pr-2">{m.value ?? '—'}</td><td className="py-1 pr-2">{m.unit || '—'}</td>
           <td className="py-1 pr-2">
             {chainage && <p>{chainage} (lý trình bản nộp)</p>}
-            <p className="text-slate-500" data-testid="measurement-gps">GPS số đo · {gpsText(m)}</p>
+            {fieldGps(m) && <p className="text-slate-500" data-testid="measurement-gps">GPS số đo · {fieldGps(m)}</p>}
             {m.locationReason && <p className="text-slate-500">{m.locationReason}</p>}
           </td>
           <td className="py-1">{measurementStates[m.state?.toUpperCase() || ''] || 'Chưa xác định'}{m.unknownReason && <p>{missingReasonText(m.unknownReason)}</p>}</td>

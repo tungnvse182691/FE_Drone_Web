@@ -4,7 +4,6 @@ import { Bell, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, UserCircle } fr
 import { useAuthStore } from '../../store/authStore'
 import { useThemeStore, type ThemeMode } from '../../store/themeStore'
 import { RoleCode } from '../../types/enums'
-import { useNotificationInbox } from '../../hooks/useNotificationInbox'
 import { resolveRouteMeta } from '../../config/navigation'
 import { Tooltip } from '../ui/Tooltip'
 import { SidebarTrigger, useSidebar } from '../ui/sidebar'
@@ -12,7 +11,8 @@ import { Button } from '@/components/arc/button/button'
 import { Breadcrumb } from '@/components/arc/breadcrumb/breadcrumb'
 import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
 import { UserMenu, type ThemePreference } from '@/components/arc/user-menu/user-menu'
-import { BellIcon, MenuIcon, SunMoonIcon } from '@/components/arc/icon-morph/icon-morph'
+import { MenuIcon, SunMoonIcon } from '@/components/arc/icon-morph/icon-morph'
+import { NotificationBell } from './NotificationBell'
 
 export interface HeaderProps {
   headerRef?: React.Ref<HTMLElement>
@@ -26,16 +26,13 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCommandPalette,
 }) => {
   const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
   const logout = useAuthStore((s) => s.logout)
   const { theme, setTheme, toggleTheme } = useThemeStore()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const { open, isMobile, openMobile } = useSidebar()
-  const { items } = useNotificationInbox()
   const [avatarError, setAvatarError] = useState(false)
-
-  const unreadCount = items.filter((item) => !item.read).length
-  const hasUnread = unreadCount > 0
 
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
@@ -182,36 +179,10 @@ export const Header: React.FC<HeaderProps> = ({
           </Tooltip>
         </div>
 
-        <Tooltip
-          content={
-            hasUnread
-              ? `Thông báo điều hành (${unreadCount} chưa đọc)`
-              : 'Thông báo điều hành & Bàn giao hồ sơ'
-          }
-          position="bottom"
-        >
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate(`${basePath}/notifications`)}
-            aria-label={hasUnread ? `Thông báo (${unreadCount} chưa đọc)` : 'Thông báo'}
-            className="relative !h-9 !px-2.5"
-          >
-            <BellIcon state={hasUnread} size={18} />
-            {hasUnread && (
-              <span
-                aria-hidden="true"
-                className="ml-0.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none font-mono"
-                style={{
-                  background: 'var(--cta-bg)',
-                  color: 'var(--cta-fg)',
-                }}
-              >
-                {unreadCount > 99 ? '99+' : unreadCount}
-              </span>
-            )}
-          </Button>
-        </Tooltip>
+        <NotificationBell
+          key={JSON.stringify([authEpoch, user?.id, user?.role])}
+          inboxPath={`${basePath}/notifications`}
+        />
 
         <div className="pl-1.5 border-l border-[var(--border-subtle)] flex items-center">
           <UserMenu
@@ -242,7 +213,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onSelect: () => navigate(`${basePath}/profile`),
               },
               {
-                label: hasUnread ? `Thông báo (${unreadCount})` : 'Thông báo bàn giao',
+                label: 'Thông báo bàn giao',
                 icon: <Bell className="w-4 h-4" />,
                 onSelect: () => navigate(`${basePath}/notifications`),
               },

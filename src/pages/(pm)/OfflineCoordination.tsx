@@ -11,8 +11,11 @@ import { ConflictRecoveryBanner, ErrorState, SkeletonLayout } from '../../compon
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { OfflineSupervisorActions } from './OfflineSupervisorActions'
+import { OfflinePackagePrepare } from './OfflinePackagePrepare'
+import { OfflineSyncResults } from './OfflineSyncResults'
 
 const KIND_LABEL: Record<OfflineKind, string> = { devices: 'Thiết bị', packages: 'Gói ngoại tuyến', grants: 'Cấp quyền bàn giao' }
+const TABS = { ...KIND_LABEL, sync: 'Trạng thái đồng bộ' }
 const when = (v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(v).toLocaleString('vi-VN') : '')
 const short = (v: unknown) => (typeof v === 'string' ? v.slice(0, 8) : '—')
 const NO_DATA = 'Chưa có dữ liệu'
@@ -34,7 +37,7 @@ const journalKey = (actor: string, project: string, kind: string, id: string) =>
  * PM-13 Điều phối ngoại tuyến (tài liệu BE 05_Web/03_PM-Screen-API-Matrix, API-114..130).
  * Web chỉ đọc + thu hồi (PM: đăng ký thiết bị của CHÍNH MÌNH; Giám sát: cấp quyền). Không có API xung đột ngoại tuyến; thao tác ký/mật mã thuộc app.
  */
-export const OfflineCoordination: React.FC = () => {
+export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initialSync = false }) => {
   const user = useAuthStore((s) => s.user)
   const role = user?.role, actorId = user?.id || ''
   const epoch = useAuthStore((s) => s.authEpoch)
@@ -42,6 +45,7 @@ export const OfflineCoordination: React.FC = () => {
   const [projects, setProjects] = useState<HubProject[] | null>(null)
   const [projectId, setProjectId] = useState('')
   const [kind, setKind] = useState<OfflineKind>('devices')
+  const [showSync, setShowSync] = useState(initialSync)
   const [rows, setRows] = useState<OfflineRow[] | null>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -52,7 +56,7 @@ export const OfflineCoordination: React.FC = () => {
   const guard = useSubmitGuard()
 
   // Ngữ cảnh của mọi lệnh bất đồng bộ: đổi phiên/tài khoản/dự án/tab → kết quả cũ bị bỏ.
-  const ctx = `${epoch}|${actorId}|${projectId}|${kind}`
+  const ctx = `${epoch}|${actorId}|${projectId}|${showSync ? 'sync' : kind}`
   const ctxRef = useRef(ctx); ctxRef.current = ctx
   const loadSeq = useRef(0), openSeq = useRef(0)
   const loadAbort = useRef<AbortController | null>(null)
@@ -67,12 +71,12 @@ export const OfflineCoordination: React.FC = () => {
   }, [epoch, actorId])
 
   const load = useCallback(async () => {
-    if (!projectId) return
+    if (!projectId || showSync) return
     const c = ctxRef.current, seq = ++loadSeq.current
     loadAbort.current?.abort(); const ac = new AbortController(); loadAbort.current = ac
     setRows(null); setError('')
     try { const r = await offlineCoordinationService.list(projectId, kind, ac.signal); if (loadSeq.current === seq && ctxRef.current === c) setRows(r) } catch (e) { if (loadSeq.current === seq && ctxRef.current === c && !ac.signal.aborted) { setRows([]); setError(`Không đọc được ${KIND_LABEL[kind].toLowerCase()}: ${offlineError(e)}`) } }
-  }, [projectId, kind, epoch, actorId])
+  }, [projectId, kind, epoch, actorId, showSync])
   useEffect(() => {
     setSelected(null); setPending(null); setReason(''); setMessage(''); void load()
     return () => { loadAbort.current?.abort(); detailAbort.current?.abort() }
@@ -120,12 +124,13 @@ export const OfflineCoordination: React.FC = () => {
       if (ctxRef.current !== c) return
       setPending(intent)
       if (out.data.id !== id) throw new Error('Phản hồi thu hồi không khớp tài nguyên đã chọn.')
-      await finishRevoked(id, `Đã thu hồi ${KIND_LABEL[k].toLowerCase()} ${short(id)}${out.status === 200 ? ' (máy chủ phát lại kết quả đã lưu của cùng yêu cầu)' : ''}. Đã đọc lại từ máy chủ và xác nhận đúng tài nguyên.`, c)
+      await finishRevoked(id, k === 'devices' ? 'Đã thu hồi thiết bị.' : 'Đã thu hồi quyền bàn giao.', c)
     } catch (e: any) {
       if (ctxRef.current !== c) return
       const code = e?.response?.data?.code
-      if (intent.phase === 'received') { setPending(intent); setError(`Máy chủ đã nhận lệnh (HTTP ${intent.status}) nhưng chưa đối chiếu xong: ${e?.message || offlineError(e)} Bấm "Đối soát"; không tạo lệnh mới.`) }
-      else if (isUnknownOutcome(e)) { setPending(intent); setError('Chưa nhận được phản hồi nên chưa biết lệnh đã được ghi hay chưa. Giữ nguyên khóa yêu cầu: bấm "Đối soát" hoặc "Gửi lại đúng yêu cầu".') }
+      if (intent.phase === 'received') { setPending(intent); setError(offlineError(e)) }
+      else if (isUnknownOutcome(e)) { setPending(intent); setError('Chưa nhận được phản hồi. Vui lòng đối soát yêu cầu.') }
+      else if (replay) { setPending(intent); setError(offlineError(e)) }
       else {
         intentJournal.clear(jk); setPending(null); setError(offlineError(e))
         if (code === 'offline_key_revoked' || code === 'handover_grant_revoked') { void load(); try { const d = await readDetail(id); if (d) setSelected({ id, loading: false, detail: d }) } catch { /* giữ lỗi hiện tại */ } }
@@ -137,7 +142,7 @@ export const OfflineCoordination: React.FC = () => {
     const c = ctxRef.current, id = selected.id
     setBusy(true); setError(''); setMessage('')
     try { await finishRevoked(id, `Đã đối soát: ${KIND_LABEL[kind].toLowerCase()} ${short(id)} đã bị thu hồi (đọc lại từ máy chủ).`, c) }
-    catch (e: any) { if (ctxRef.current === c) setError(`Chưa đối soát xong: ${e?.message || offlineError(e)} Lệnh vẫn được giữ nguyên khóa; chưa tạo lệnh mới.`) }
+    catch (e: any) { if (ctxRef.current === c) setError(offlineError(e)) }
     finally { setBusy(false); guard.release() }
   }
 
@@ -175,26 +180,31 @@ export const OfflineCoordination: React.FC = () => {
               ))}
             </select>
             <div className="inline-flex items-center gap-1.5 flex-wrap">
-              {(Object.keys(KIND_LABEL) as OfflineKind[]).map((k) => (
+              {(Object.keys(TABS) as (OfflineKind | 'sync')[]).map((k) => (
                 <ArcButton
                   key={k}
                   type="button"
                   size="sm"
-                  variant={k === kind ? 'primary' : 'secondary'}
-                  onClick={() => setKind(k)}
+                  variant={k === (showSync ? 'sync' : kind) ? 'primary' : 'secondary'}
+                  onClick={() => {
+                    setShowSync(k === 'sync')
+                    if (k !== 'sync') setKind(k)
+                  }}
                 >
-                  {KIND_LABEL[k]}
+                  {TABS[k]}
                 </ArcButton>
               ))}
             </div>
-            <ArcButton type="button" variant="secondary" size="sm" onClick={() => { void load() }}>
-              Tải lại
-            </ArcButton>
+            {!showSync && (
+              <ArcButton type="button" variant="secondary" size="sm" onClick={() => { void load() }}>
+                Tải lại
+              </ArcButton>
+            )}
           </div>
         }
       />
 
-      {selected ? (
+      {selected && !showSync ? (
         <PageSubView
           breadcrumbs={[
             { label: 'Điều phối ngoại tuyến', onClick: () => setSelected(null) },
@@ -225,7 +235,15 @@ export const OfflineCoordination: React.FC = () => {
             )}
             {detail && (
               <div className="space-y-4">
-                <KV items={[...scalars, ...extra]} />
+                {!!extra.length && <KV items={extra} />}
+                <details className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
+                  <summary className="cursor-pointer text-xs font-semibold text-[var(--accent-ink)]">
+                    Thông tin đối chiếu
+                  </summary>
+                  <div className="mt-2">
+                    <KV items={scalars} />
+                  </div>
+                </details>
                 {pending && (
                   <div data-testid="revoke-pending">
                     <ConflictRecoveryBanner
@@ -285,13 +303,18 @@ export const OfflineCoordination: React.FC = () => {
           </PanelShell>
         </PageSubView>
       ) : (
-        <PanelShell icon="sync_alt" title={`Danh sách ${KIND_LABEL[kind].toLowerCase()}`}>
+        <PanelShell icon="sync_alt" title={showSync ? 'Trạng thái đồng bộ ngoại tuyến' : `Danh sách ${KIND_LABEL[kind].toLowerCase()}`}>
           <Feedback error={error} message={message} />
           {projects === null && <SkeletonLayout variant="table" />}
           {projects && projects.length === 0 && !error && <Empty icon="folder_off">Chưa có dự án trong phạm vi của bạn.</Empty>}
-          {rows === null && projectId && <SkeletonLayout variant="table" />}
-          {rows && rows.length === 0 && !error && <Empty icon="sync_disabled">Chưa có {KIND_LABEL[kind].toLowerCase()} nào ở dự án này.</Empty>}
-          {rows && rows.length > 0 && (
+          {showSync && projectId && <OfflineSyncResults key={ctx} projectId={projectId} isPM={isPM} />}
+          {!showSync && rows === null && projectId && <SkeletonLayout variant="table" />}
+          {!showSync && rows && rows.length === 0 && !error && (
+            <Empty icon="sync_disabled">
+              {kind === 'grants' ? 'Chưa có quyền bàn giao ở dự án này.' : `Chưa có ${KIND_LABEL[kind].toLowerCase()} ở dự án này.`}
+            </Empty>
+          )}
+          {!showSync && rows && rows.length > 0 && (
             <ul className="space-y-2.5">
               {rows.map((r, idx) => {
                 const eff = grantEffect(r)
@@ -299,7 +322,7 @@ export const OfflineCoordination: React.FC = () => {
                 return (
                   <li
                     key={r.id}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3.5"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3.5"
                   >
                     <span className="font-mono text-xs opacity-60 w-7">{idx + 1}.</span>
                     <span className="font-mono text-xs font-semibold text-orange-400">{short(r.id)}</span>
@@ -339,7 +362,12 @@ export const OfflineCoordination: React.FC = () => {
           )}
         </PanelShell>
       )}
-      {isSup && projectId && <OfflineSupervisorActions key={`${epoch}|${actorId}|${projectId}`} projectId={projectId} onChanged={() => { setKind('grants'); void load() }} />}
+      {isSup && projectId && !showSync && kind === 'packages' && (
+        <OfflinePackagePrepare key={ctx} projectId={projectId} onPrepared={() => { if (ctxRef.current === ctx) void load() }} />
+      )}
+      {isSup && projectId && !showSync && kind === 'grants' && (
+        <OfflineSupervisorActions key={ctx} projectId={projectId} onChanged={() => { if (ctxRef.current === ctx) void load() }} />
+      )}
     </div>
   )
 }

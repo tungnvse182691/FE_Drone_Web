@@ -1,12 +1,17 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { lifecycleRenewService, type LifecycleView } from '../../../api/services/lifecycleRenewService'
 import { exportError } from '../../../api/services/projectExportService'
 import { Empty, Feedback, Field, KV, Loading, PanelButton, PanelShell, SectionTitle } from '../../../components/ui/PanelKit'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
+import { projectClosureLabel } from '../projects/projectClosureQuery'
 
 /** Giám sát: gia hạn phạm vi xử lý sau khi dự án đã đóng vận hành. Dữ liệu vòng đời đọc từ BE. */
-export const ProjectRenewScopeCard: React.FC<{ projectId: string }> = ({ projectId }) => {
-  const [view, setView] = useState<LifecycleView | null>(null)
+export const ProjectRenewScopeCard: React.FC<{
+  projectId: string
+  view?: LifecycleView
+  readError: boolean
+  onReload: () => Promise<unknown>
+}> = ({ projectId, view, readError, onReload }) => {
   const [closureId, setClosureId] = useState('')
   const [scope, setScope] = useState('')
   const [basis, setBasis] = useState('')
@@ -16,19 +21,13 @@ export const ProjectRenewScopeCard: React.FC<{ projectId: string }> = ({ project
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
-  const load = useCallback(async () => {
-    setError('')
-    try { setView(await lifecycleRenewService.read(projectId)) } catch (e) { setError(exportError(e)) }
-  }, [projectId])
-  useEffect(() => { void load() }, [load])
-
   const closures = view ? lifecycleRenewService.closures(view) : []
   const submit = async () => {
     if (!view || !guard.acquire()) return
     setBusy(true); setError(''); setMessage('')
     try {
       await lifecycleRenewService.renew(projectId, view, { operationalClosureId: closureId, reason, handlingScope: scope, basis })
-      setMessage('Đã ghi nhận gia hạn phạm vi xử lý.'); setScope(''); setBasis(''); setReason(''); await load()
+      setMessage('Đã ghi nhận gia hạn phạm vi xử lý.'); setScope(''); setBasis(''); setReason(''); await onReload()
     } catch (e) { setError(exportError(e)) } finally { setBusy(false); guard.release() }
   }
   const cls = 'rg-field w-full'
@@ -36,11 +35,15 @@ export const ProjectRenewScopeCard: React.FC<{ projectId: string }> = ({ project
   return (
     <PanelShell icon="event_repeat" title="Gia hạn phạm vi xử lý sau đóng vận hành" className="!p-5 !rounded-[16px]" data-testid="project-renew-scope">
       <Feedback error={error} message={message} />
-      {!view && !error && <Loading />}
+      {readError && <div role="alert" className="text-sm text-rose-700">
+        Chưa tải được trạng thái đóng vận hành.
+        <button type="button" className="ml-3 underline" onClick={() => { void onReload() }}>Thử lại</button>
+      </div>}
+      {!view && !readError && <Loading />}
       {view && (
         <div className="rg-subcard">
           <KV items={[
-            { k: 'Đóng vận hành', v: String(view.operationalClosure) },
+            { k: 'Đóng vận hành', v: projectClosureLabel(view.operationalClosure) ?? 'Chưa xác định' },
             { k: 'Bản ghi lịch sử', v: view.history.length },
           ]} />
         </div>

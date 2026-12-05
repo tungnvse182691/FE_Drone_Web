@@ -4,9 +4,11 @@ import { defectTypeCatalog, type DefectTypeOption } from '../../../api/services/
 import { triageGeometryService, type TriageRouteReference, type TriagePublishedSet } from '../../../api/services/triageGeometryService'
 import { Link } from 'react-router-dom'
 import { reportKeepNewCommands, type ReportDecisionResult, type ReportKeepNewInput } from '../../../api/services/reportKeepNewCommands'
-import { linkReportSources, readReportDefectGroup, reportDefectGroupKey, saveReportDefectGroup } from '../../../api/services/reportDefectGroup'
+import { findRelatedReportDefectGroup, linkReportSources, readReportDefectGroup, reportDefectGroupKey, saveReportDefectGroup } from '../../../api/services/reportDefectGroup'
+import { assertCaseReportMember, runReportCaseCommand } from '../../../api/services/caseReportService'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import React, { useEffect, useRef, useState } from 'react'
+import { useCaseNavigationState } from './CaseNavigationGuard'
 import { surveyService, type CandidateMatchItemDto } from '../../../api/services/surveyService'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
@@ -15,58 +17,71 @@ import { ReportMatchingPanel } from './ReportMatchingPanel'
 import { CandidateComparison } from './CandidateComparison'
 import { useComparisonReportPhoto } from './ComparisonPhoto'
 import { SEVERITY_OPTIONS } from '../../../utils/severity'
-import { RgCheckbox, RgSelect, RgTextarea } from '../../../components/ui/FormControls'
+import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import type { TriageCase } from './types'
 
-export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationChanged, onSourceDecision }: {
+export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision }: {
   selectedCase: TriageCase
   onRecorded?: (message: string) => void
-  onClassificationChanged: () => void
   onSourceDecision: (reportId: string, result: ReportDecisionResult | null | undefined, error?: string) => void
 }) {
-  const media = useCaseReportMedia(), auth = useAuthStore()
+  const caseMedia = useCaseReportMedia(), auth = useAuthStore()
+  const media = caseMedia?.caseId === selectedCase.id ? caseMedia : null
   const caseScope = `${auth.authEpoch}:${auth.user?.id}:${selectedCase.id}:${selectedCase.project_id}`
-  const reports = media?.caseId === selectedCase.id ? media.reports.filter(r => r.caseId === selectedCase.id) : []
-  const query=typeof window!=='undefined'?new URLSearchParams(window.location.search):null
-  const [sourceChoice, setSourceChoice] = useState<{scope: string; reportId: string} | null>(null)
-  const reportId = reports.length === 1 ? reports[0].reportId : sourceChoice?.scope === caseScope ? sourceChoice.reportId : reports.some(r=>r.reportId===query?.get('reportId'))?query!.get('reportId')!:''
+  const reports = media?.reports ?? []
+  const reportId = media?.activeReportId ?? ''
   const report = reports.find(r => r.reportId === reportId)
-  const selectReportPhoto = media?.selectReport
-  useEffect(() => {
-    if (reportId && media?.caseId === selectedCase.id) selectReportPhoto?.(reportId)
-  }, [reportId, media?.caseId, selectedCase.id, selectReportPhoto])
   const scope = `${auth.authEpoch}:${auth.user?.id}:${selectedCase.id}:${selectedCase.project_id}:${reportId}`
   const [read, setRead] = useState<{scope: string; sourceVersion?: string; geometryVersion?: string; matches?: CandidateMatchItemDto[]; error?: string} | null>(null)
   // Quyết định phản ánh nguồn: KEEP_NEW (tạo Defect), LINK_EXISTING (gắn Defect hiện có), REJECT (loại phản ánh nguồn; KHÁC kết luận Case NO_DEFECT).
   const [kindState, setKindState] = useState<{scope: string; kind: 'KEEP_NEW' | 'LINK_EXISTING' | 'REJECT'; targetId: string; shown: boolean}>({scope: '', kind: 'KEEP_NEW', targetId: '', shown: false})
   const [reload, setReload] = useState(0)
+  const [decisionReload, setDecisionReload] = useState(0)
   const [form, setForm] = useState({scope: '', severity: '', reason: '', defectTypeCode:'', roadId:'',setId:''})
   const severity = form.scope === scope ? form.severity : ''
   const decisionReason = form.scope === scope ? form.reason : ''
   const changeForm = (key: 'severity' | 'reason' | 'defectTypeCode' | 'roadId'|'setId', value: string) => setForm(old => ({scope, severity: old.scope === scope ? old.severity : '', reason: old.scope === scope ? old.reason : '', defectTypeCode: old.scope===scope?old.defectTypeCode:'', roadId:old.scope===scope?old.roadId:'',setId:key==='roadId'?'':old.scope===scope?old.setId:'', [key]: value}))
   const allowed = auth.user?.role === RoleCode.PROJECT_MANAGER && selectedCase.case_status === 'OPEN' &&
     !selectedCase.conclusion && !!selectedCase.project_id
-  const readScope = JSON.stringify([scope, selectedCase.version, reload])
+  const decisionScope = JSON.stringify([caseScope, selectedCase.version, decisionReload])
+  const readScope = JSON.stringify([decisionScope, reportId, reload])
   const canReadDecision = auth.user?.role === RoleCode.PROJECT_MANAGER && !!selectedCase.project_id &&
     !!report && !media?.reportsError && !media?.reportsLoading
-  const [recorded, setRecorded] = useState<{ scope: string; result: ReportDecisionResult | null } | { scope: string; error: string }>()
-  const currentRecorded = canReadDecision && recorded?.scope === readScope ? recorded : undefined
-  const recordedResult = currentRecorded && 'result' in currentRecorded ? currentRecorded.result : undefined
-  const recordedError = currentRecorded && 'error' in currentRecorded ? currentRecorded.error : undefined
+  type SourceRead = { result?: ReportDecisionResult | null; error?: string }
+  const [recorded, setRecorded] = useState<{ scope: string; sources: Record<string, SourceRead> }>()
+  const decisionReads = useRef<{ controller: AbortController; requested: Set<string> } | null>(null)
+  const currentRecorded = canReadDecision && recorded?.scope === decisionScope ? recorded.sources[reportId] : undefined
+  const recordedResult = currentRecorded?.result
+  const recordedError = currentRecorded?.error
   const undecided = recordedResult === null
   const current = allowed && undecided && read?.scope === readScope ? read : null
   useEffect(() => {
-    if (!canReadDecision) return
     const controller = new AbortController()
-    reportKeepNewCommands.readDecision(selectedCase.project_id!, reportId, controller.signal)
-      .then(result => {
-        if (!controller.signal.aborted) setRecorded({ scope: readScope, result })
-      })
-      .catch(error => {
-        if (!controller.signal.aborted) setRecorded({ scope: readScope, error: aiApiErrorText(error, 'Không đọc được kết quả phản ánh') })
-      })
+    decisionReads.current = { controller, requested: new Set() }
     return () => controller.abort()
-  }, [canReadDecision, readScope, reportId, selectedCase.project_id])
+  }, [decisionScope])
+  useEffect(() => {
+    const reads = decisionReads.current
+    if (!canReadDecision || currentRecorded || !reads || reads.requested.has(reportId)) return
+    const { controller, requested } = reads
+    requested.add(reportId)
+    const applyRead = (read: SourceRead) => {
+      if (controller.signal.aborted) return
+      setRecorded(old => {
+        const sources = old?.scope === decisionScope ? old.sources : {}
+        return sources[reportId] ? old : { scope: decisionScope, sources: { ...sources, [reportId]: read } }
+      })
+    }
+    reportKeepNewCommands.readDecisionForDisplay(selectedCase.project_id!, reportId, controller.signal)
+      .then(read => applyRead({
+        result: read.result,
+        error: 'error' in read ? aiApiErrorText(read.error, 'Không đọc được chi tiết khiếm khuyết') : undefined,
+      }))
+      .catch(error => applyRead({ error: aiApiErrorText(error, 'Không đọc được kết quả phản ánh') }))
+  }, [canReadDecision, currentRecorded, decisionScope, reportId, selectedCase.project_id])
+  const applySourceReads = (sources: Record<string, SourceRead>) => {
+    setRecorded(old => ({ scope: decisionScope, sources: { ...(old?.scope === decisionScope ? old.sources : {}), ...sources } }))
+  }
   useEffect(() => {
     const controller = new AbortController(); setRead(null)
     if (!allowed || !undecided) return () => controller.abort()
@@ -80,15 +95,16 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
   const [roads, setRoads] = useState<TriageRouteReference[]>([]), [roadError,setRoadError]=useState('')
   const [packageRead,setPackageRead]=useState<{scope:string;version:string;error:string}|null>(null)
   const [command,setCommand]=useState<{scope:string;busy:boolean;error:string}>({scope:'',busy:false,error:''})
-  const [groupChoice, setGroupChoice] = useState<{ scope: string; enabled: boolean; ids: string[] }>()
+  const [singleSource, setSingleSource] = useState('')
   const [groupRead, setGroupRead] = useState<{ scope: string; result: Awaited<ReturnType<typeof linkReportSources>> }>()
   const groupCommand = useRef(false)
-  const canceled=useRef(scope);canceled.current=scope
+  const operationScope = JSON.stringify([scope, selectedCase.version])
+  const canceled=useRef(operationScope);canceled.current=operationScope
   useEffect(() => {
-    canceled.current = scope
+    canceled.current = operationScope
     return () => { canceled.current = '' }
-  }, [scope])
-  const isActive = () => canceled.current === scope && useAuthStore.getState().authEpoch === auth.authEpoch
+  }, [operationScope])
+  const isActive = () => canceled.current === operationScope && useAuthStore.getState().authEpoch === auth.authEpoch
   const catalogScope=`${auth.authEpoch}:${auth.user?.id}`
   useEffect(()=>{const c=new AbortController();setCatalog(null);defectTypeCatalog.read(c.signal).then(items=>{if(!c.signal.aborted)setCatalog({scope:catalogScope,items,error:''})}).catch(e=>{if(!c.signal.aborted)setCatalog({scope:catalogScope,items:[],error:`Không đọc được loại lỗi: HTTP ${e?.response?.status||''} ${e?.response?.data?.code||e.message}`})});return()=>c.abort()},[catalogScope,reload])
   useEffect(()=>{const c=new AbortController();setRoads([]);setRoadError('');if(allowed)triageGeometryService.routes(selectedCase.project_id!,c.signal).then(rows=>{if(!c.signal.aborted)setRoads(rows)}).catch(e=>{if(!c.signal.aborted)setRoadError(e.message)});return()=>c.abort()},[caseScope,allowed,reload])
@@ -100,19 +116,34 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
   const activeCatalog=catalog?.scope===catalogScope?catalog:null
   const currentPackage=packageRead?.scope===packageScope?packageRead:null
   const commandBusy=command.scope===scope&&command.busy
-  const [matchingBusy, setMatchingBusy] = useState(false)
+  const [matchingBusyScope, setMatchingBusyScope] = useState('')
+  const matchingScope = JSON.stringify([caseScope, selectedCase.version])
+  const matchingBusy = matchingBusyScope === matchingScope
+  const setReportSelectionLocked = media?.setReportSelectionLocked
+  useEffect(() => {
+    setReportSelectionLocked?.(commandBusy || matchingBusy)
+    return () => setReportSelectionLocked?.(false)
+  }, [commandBusy, matchingBusy, setReportSelectionLocked])
   const groupKey = reportDefectGroupKey(selectedCase.project_id || '', selectedCase.id, reportId)
-  const groupEnabled = groupChoice?.scope === scope && groupChoice.enabled
-  const groupIds = groupChoice?.scope === scope ? groupChoice.ids : []
+  const groupEnabled = singleSource !== scope && reports.length > 1
   let heldDecision:ReturnType<typeof reportKeepNewCommands.pending>=null, journalError=''
   try{if(selectedCase.project_id&&report)heldDecision=reportKeepNewCommands.pending(selectedCase.project_id,report.reportId)}catch(e){journalError=(e as Error).message}
+  const applyReportDecisions = media?.applyReportDecisions
   useEffect(()=>{
-    const r=recordedResult
-    onSourceDecision(reportId, r, recordedError)
-    if(r?.decision.decision==='LINK_EXISTING'&&r.defect&&r.decision.sourceId===reportId)media?.confirmLink(reportId,r.defect.id,r.decision.id)
-  },[recordedResult,recordedError,reportId,media?.confirmLink,onSourceDecision])
+    onSourceDecision(reportId, recordedResult, recordedError)
+    if (reportId && recordedResult !== undefined) {
+      applyReportDecisions?.({ [reportId]: recordedResult?.decision ?? null })
+    }
+  },[recordedResult,recordedError,reportId,applyReportDecisions,onSourceDecision])
   const kindNow=kindState.scope===scope?kindState:{scope,kind:'KEEP_NEW' as const,targetId:'',shown:false}
   const kind=kindNow.kind,targetId=kindNow.targetId,showErrors=kindNow.shown
+  const hasDraft = form.scope === scope && Boolean(form.severity || form.reason || form.defectTypeCode || form.roadId || form.setId)
+  useCaseNavigationState(allowed && recordedResult === null && !heldDecision && (hasDraft || kind !== 'KEEP_NEW' || !!targetId),
+    commandBusy || matchingBusy, reportId)
+  useEffect(() => {
+    setForm(old => old.scope === scope ? old : {scope: '', severity: '', reason: '', defectTypeCode:'', roadId:'',setId:''})
+    setKindState(old => old.scope === scope ? old : {scope: '', kind: 'KEEP_NEW', targetId: '', shown: false})
+  }, [scope])
   const changeKind=(patch:Partial<{kind:'KEEP_NEW'|'LINK_EXISTING'|'REJECT';targetId:string;shown:boolean}>)=>setKindState({...kindNow,scope,...patch})
   const target=current?.matches?.find(m=>m.defectId===targetId)
   const selectedSourcePhoto = media?.selected?.reportId === reportId ? media : undefined
@@ -140,13 +171,11 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
   try {
     if (reportId && selectedCase.project_id) {
       group = readReportDefectGroup(groupKey)
-      for (const source of group ? [] : reports) {
-        if (source.reportId === reportId) continue
-        const other = readReportDefectGroup(reportDefectGroupKey(selectedCase.project_id, selectedCase.id, source.reportId))
-        if (other?.reportIds.includes(reportId)) {
-          group = other
-          groupPrimaryId = source.reportId
-          break
+      if (!group) {
+        const related = findRelatedReportDefectGroup(selectedCase.project_id, selectedCase.id, reportId)
+        if (related) {
+          group = related.plan
+          groupPrimaryId = related.primaryId
         }
       }
       if (group && groupPrimaryId === reportId) {
@@ -161,6 +190,22 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
   const isGroupMember = groupPrimaryId !== reportId
   const groupScope = JSON.stringify([caseScope, selectedCase.version, groupPrimaryId])
   const groupResult = groupRead?.scope === groupScope ? groupRead.result : undefined
+  const reportIdsKey = reports.map(row => row.reportId).join(',')
+  const shouldInspect = !!group && !!selectedCase.project_id && !!currentRecorded && !groupResult && !commandBusy
+  useEffect(() => {
+    if (!shouldInspect) return
+    const controller = new AbortController()
+    linkReportSources(selectedCase.project_id!, selectedCase.id, groupPrimaryId, undefined, {
+      members: reportIdsKey.split(','), signal: controller.signal, current: recordedResult?.decision,
+    }).then(result => {
+      if (controller.signal.aborted || groupCommand.current) return
+      setGroupRead({ scope: groupScope, result })
+      applyReportDecisions?.(result.currentDecisions)
+    }).catch(error => {
+      if (!controller.signal.aborted) setCommand({ scope, busy: false, error: aiApiErrorText(error) })
+    })
+    return () => controller.abort()
+  }, [shouldInspect, scope, selectedCase.project_id, selectedCase.id, groupPrimaryId, groupScope, reportIdsKey, recordedResult, applyReportDecisions])
   const heldCandidate = !!selectedCase.project_id && !!report && surveyService.hasPendingCandidate(selectedCase.project_id, report.reportId)
   const canSave=!isGroupMember&&!hasPriorPrimaryDecision&&undecided&&!heldDecision&&!heldCandidate&&!journalError&&allowed&&!!report&&!!current?.sourceVersion&&!!current.geometryVersion&&!current.error&&!commandBusy&&!matchingBusy&&!Object.keys(fieldErrors).length&&(kind!=='KEEP_NEW'||!currentPackage?.error)
   const finishGroup = async (primaryId: string, result: ReportDecisionResult) => {
@@ -173,26 +218,37 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
     }
     return linkReportSources(projectId, selectedCase.id, primaryId, result.defect.id)
   }
-  const showGroupResult = (result: Awaited<ReturnType<typeof linkReportSources>>) => {
+  const showGroupResult = (result: Awaited<ReturnType<typeof linkReportSources>>, defect?: ReportDecisionResult['defect']) => {
     setGroupRead({ scope: groupScope, result })
-    if (result.linked.length === result.total) {
+    applyReportDecisions?.(result.currentDecisions)
+    const sourceReads: Record<string, SourceRead> = {}
+    if (defect && defect.id === result.targetId) {
+      for (const [id, decision] of Object.entries(result.decisions)) {
+        sourceReads[id] = { result: { decision, defect } }
+      }
+    }
+    const unread = Object.keys(result.errors).filter(id => id !== reportId && id in result.currentDecisions)
+    unread.forEach(id => decisionReads.current?.requested.delete(id))
+    setRecorded(old => {
+      const sources = { ...(old?.scope === decisionScope ? old.sources : {}), ...sourceReads }
+      unread.forEach(id => { delete sources[id] })
+      return { scope: decisionScope, sources }
+    })
+    if (result.linked.length === result.total && !result.pending) {
       onRecorded?.(`Đã liên kết ${result.total}/${result.total} phản ánh.`)
     }
   }
   const retryGroup = async () => {
     if (!group || !allowed || !selectedCase.project_id || commandBusy || matchingBusy || groupCommand.current) return
     groupCommand.current = true
-    setGroupRead(undefined)
     setCommand({ scope, busy: true, error: '' })
     try {
-      const result = await linkReportSources(selectedCase.project_id, selectedCase.id, groupPrimaryId)
-      if (isActive()) {
-        if (result.changed) onClassificationChanged()
-        if (result.errors[reportId] || (result.linked.includes(reportId) && recordedResult?.decision.defectId !== result.targetId)) {
-          setReload(n => n + 1)
-        }
-        showGroupResult(result)
-      }
+      const projectId = selectedCase.project_id
+      const result = await runReportCaseCommand(projectId, selectedCase.id,
+        () => linkReportSources(projectId, selectedCase.id, groupPrimaryId))
+      if (!isActive()) return
+      showGroupResult(result, result.defect)
+      if (result.errors[reportId] && result.currentDecisions[reportId]?.id !== recordedResult?.decision.id) setDecisionReload(n => n + 1)
     }
     catch (error) { if (isActive()) setCommand({ scope, busy: false, error: aiApiErrorText(error) }) }
     finally {
@@ -206,68 +262,69 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
     const project=selectedCase.project_id,reportId=report.reportId,start=scope
     groupCommand.current = true
     setCommand({scope:start,busy:true,error:''})
-    try{const held=reportKeepNewCommands.pending(project,reportId)
+    try { await runReportCaseCommand(project, selectedCase.id, async () => {
+      const beforeWrite = () => assertCaseReportMember(selectedCase.id, reportId)
+      const held=reportKeepNewCommands.pending(project,reportId)
       if (!resumeCandidate && !held && canSave) {
-        const ids = reports.filter(row => row.reportId !== reportId && groupIds.includes(row.reportId)).map(row => row.reportId)
-        if (kind !== 'REJECT' && groupEnabled && ids.length) {
+        const ids = reports.filter(row => row.reportId !== reportId).map(row => row.reportId)
+        if (kind !== 'REJECT' && groupEnabled) {
           saveReportDefectGroup(groupKey, { reportIds: ids, reason: decisionReason.trim(), kind,
             targetId: kind === 'LINK_EXISTING' ? targetId : undefined, linked: [], errors: {} })
-          setGroupRead(undefined)
         } else {
           sessionStorage.removeItem(groupKey)
         }
+        setGroupRead(undefined)
       }
       if(resumeCandidate || kind!=='KEEP_NEW'&&!held){
         if(!resumeCandidate&&!canSave)throw new Error('Chưa đủ nguồn hoặc dữ liệu form.')
         const expectedLink = group?.kind === 'LINK_EXISTING' && group.targetId ? { targetDefectId: group.targetId, reason: group.reason } : undefined
-        const dec=resumeCandidate ? await surveyService.resumeCandidate(project,'REPORT',reportId,expectedLink) : await surveyService.decideCandidate(project,{sourceKind:'REPORT',sourceId:reportId,decision:kind,reason:decisionReason.trim(),sourceVersion:current!.sourceVersion!,geometryVersion:current!.geometryVersion!,...(kind==='LINK_EXISTING'?{targetDefectId:targetId,targetVersion:target!.version!}:{})})
+        const dec=resumeCandidate ? await surveyService.resumeCandidate(project,'REPORT',reportId,expectedLink,beforeWrite) : await surveyService.decideCandidate(project,{sourceKind:'REPORT',sourceId:reportId,decision:kind,reason:decisionReason.trim(),sourceVersion:current!.sourceVersion!,geometryVersion:current!.geometryVersion!,...(kind==='LINK_EXISTING'?{targetDefectId:targetId,targetVersion:target!.version!}:{})},false,beforeWrite)
         if (useAuthStore.getState().authEpoch !== auth.authEpoch) return
         if(dec.sourceKind!=='REPORT'||dec.sourceId!==reportId||(!resumeCandidate&&(dec.decision!==kind||(kind==='LINK_EXISTING'&&dec.defectId!==targetId)))||(dec.decision!=='LINK_EXISTING'&&dec.decision!=='REJECT'))throw new Error('Kết quả máy chủ không khớp phản ánh và khiếm khuyết đã chọn.')
         const result = await reportKeepNewCommands.readDecisionDefect(project, dec)
         if (useAuthStore.getState().authEpoch !== auth.authEpoch) return
         reportKeepNewCommands.recordReference(project,reportId,dec.id,dec.decision,dec.defectId)
         if (isActive()) {
-          setRecorded({scope:readScope,result})
-          if (result.defect) onClassificationChanged()
+          applySourceReads({ [reportId]: { result } })
         }
         const completed = await finishGroup(reportId, result)
         if (isActive()) {
           setCommand({scope:start,busy:false,error:''})
-          if (completed) showGroupResult(completed)
+          if (completed) showGroupResult(completed, result.defect)
           else onRecorded?.(dec.decision === 'REJECT' ? 'Đã từ chối phản ánh nguồn' : 'Đã liên kết khiếm khuyết.')
         }
         return
       }
       if(!held&&!canSave)throw new Error('Chưa đủ nguồn, phân loại hoặc tuyến.');
       const body:ReportKeepNewInput=held?.body||{sourceKind:'REPORT',sourceId:reportId,sourceVersion:current!.sourceVersion!,geometryVersion:current!.geometryVersion!,decision:'KEEP_NEW',classification:{defectTypeCode,severity,roadSectionVersionId:road!.currentVersionId},reason:decisionReason.trim()}
-      const result=await reportKeepNewCommands.run(project,body)
+      const result=await reportKeepNewCommands.run(project,body,beforeWrite)
       if (isActive()) {
-        setRecorded({scope:readScope,result})
-        onClassificationChanged()
+        applySourceReads({ [reportId]: { result } })
       }
       const completed = await finishGroup(reportId, result)
       if (isActive()) {
         setCommand({scope:start,busy:false,error:''})
-        if (completed) showGroupResult(completed)
+        if (completed) showGroupResult(completed, result.defect)
         else onRecorded?.('Đã ghi nhận khiếm khuyết')
       }
-    } catch (error: any) {
+    }) } catch (error: any) {
       if (isActive()) {
         const message = error?.response?.data?.code === 'repaired_defect_requires_recurrence_review'
           ? 'Khiếm khuyết đã sửa. Cần xác minh đây là sự việc cũ hay tái phát.'
           : aiApiErrorText(error, 'Chưa xác nhận được kết quả ghi nhận')
         useToastStore.getState().show('error', message, 'amber')
         setCommand({ scope: start, busy: false, error: message })
-        setReload(n => n + 1)
+        setDecisionReload(n => n + 1)
       }
     }
-    finally { groupCommand.current = false }
+    finally {
+      groupCommand.current = false
+      if (isActive()) setCommand(previous => ({ ...previous, busy: false }))
+    }
   }
   const sourceStale = command.scope === scope && command.error.includes('Phiên bản nguồn/hình học thay đổi; cần đọc lại trước quyết định mới.')
   const packageMismatch = !!currentPackage?.version && !!current?.geometryVersion && currentPackage.version !== current.geometryVersion
-  const reason = !allowed ? 'Chỉ PM của dự án được ghi nhận khiếm khuyết từ hồ sơ đang mở đã phân công.'
-    : media?.reportsError ? `Không đọc được phản ánh: ${media.reportsError}` : !report ? 'Cần đọc và chọn phản ánh thuộc đúng hồ sơ.'
-    : !current ? 'Đang kiểm tra phản ánh nguồn…' : current.error || (sourceStale || packageMismatch ? 'Phiên bản nguồn hoặc hình học không còn khớp; hãy tải lại dữ liệu ghi nhận.' : 'Đã đọc phiên bản phản ánh nguồn và hình học từ máy chủ.')
+  const reason = !current ? 'Đang kiểm tra phản ánh nguồn…' : current.error || (sourceStale || packageMismatch ? 'Phiên bản nguồn hoặc hình học không còn khớp; hãy tải lại dữ liệu ghi nhận.' : 'Đã đọc phiên bản phản ánh nguồn và hình học từ máy chủ.')
   const err=(key:string)=>showErrors&&fieldErrors[key]?<span role="alert" data-testid={`err-${key}`} className="text-[var(--danger)] font-semibold">{fieldErrors[key]}</span>:null
   const kindLabel=recordedResult?.decision.decision
 
@@ -278,30 +335,30 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
       label="Phản ánh nguồn ghi nhận khiếm khuyết"
       placeholder="Chọn phản ánh nguồn"
       value={reportId}
-      disabled={commandBusy || matchingBusy || !!media?.reportsLoading || !!media?.reportsError || !reports.length}
-      onValueChange={value=>{setSourceChoice({scope:caseScope,reportId:value});changeKind({targetId:''})}}
-      options={[
-        ...(reports.length!==1 ? [{ value: '', label: 'Chọn phản ánh nguồn' }] : []),
-        ...reports.map((r,i)=>({
-          value: r.reportId,
-          label: `Phản ánh ${i+1} · ${r.receivedAt && Number.isFinite(Date.parse(r.receivedAt)) ? new Date(r.receivedAt).toLocaleString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh'}) : 'Chưa có ngày tiếp nhận'}`,
-        })),
-      ]}
+      disabled={commandBusy || matchingBusy || !reports.length}
+      onValueChange={value => {
+        media?.selectReport(value)
+        changeKind({ targetId: '' })
+      }}
+      options={reports.map((r,i)=>({
+        value: r.reportId,
+        label: `Phản ánh ${i+1} · ${r.receivedAt && Number.isFinite(Date.parse(r.receivedAt)) ? new Date(r.receivedAt).toLocaleString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh'}) : 'Chưa có ngày tiếp nhận'}`,
+      }))}
     />
   </div>
-  const matchingPanel = allowed && report && selectedCase.project_id && <ReportMatchingPanel key={`${scope}:${selectedCase.version}`}
-    projectId={selectedCase.project_id} report={report}
-    disabled={commandBusy} onConfirming={setMatchingBusy}
+  const matchingPanel = allowed && report && selectedCase.project_id && <ReportMatchingPanel key={matchingScope}
+    projectId={selectedCase.project_id}
+    disabled={commandBusy} onConfirming={busy => setMatchingBusyScope(old => busy ? matchingScope : old === matchingScope ? '' : old)}
     onChanged={() => { changeKind({targetId: ''}); setReload(n => n + 1) }} />
   const sourceInGroup = !!group?.targetId && recordedResult?.decision.sourceKind === 'REPORT' &&
     recordedResult.decision.sourceId === reportId && recordedResult.decision.defectId === group.targetId &&
     (isGroupMember || recordedResult.decision.decision === group.kind)
   const groupSourceError = recordedResult && group?.targetId && !sourceInGroup
     ? 'Xung đột: quyết định hiện hành không khớp lượt liên kết.'
-    : recordedError
+    : recordedResult ? undefined : recordedError
   const groupSources = group ? [groupPrimaryId, ...group.reportIds].map(id => {
-    const error = (id === reportId ? groupSourceError : undefined) || groupResult?.errors[id]
-    const linked = !error && (id === reportId && currentRecorded ? sourceInGroup : groupResult?.linked.includes(id))
+    const error = groupResult?.errors[id] || (id === reportId ? groupSourceError : undefined)
+    const linked = !error && (groupResult ? groupResult.linked.includes(id) : id === reportId && sourceInGroup)
     return { id, error, linked }
   }) : []
   const groupProgress = group && <section className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2.5">
@@ -314,7 +371,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
     </ul>
     {command.scope === scope && command.error && <p role="alert" className="text-[var(--danger)]">{command.error}</p>}
     {commandBusy && <p role="status">Đang liên kết các phản ánh…</p>}
-    {allowed && <button type="button" className="rg-btn"
+    {allowed && (groupResult ? groupResult.linked.length < groupResult.total || groupResult.pending : !shouldInspect || !!command.error) && <button type="button" className="rg-btn"
       disabled={commandBusy || matchingBusy} onClick={() => void retryGroup()}>Đối chiếu và tiếp tục liên kết</button>}
   </section>
   const pendingActions = allowed && !isGroupMember && <>
@@ -322,15 +379,24 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
     {heldDecision && <button type="button" disabled={commandBusy || matchingBusy} onClick={() => void execute()} className="text-xs underline text-[var(--accent-ink)]">Đối chiếu yêu cầu ghi nhận đang chờ</button>}
   </>
   const commandError = command.scope === scope && command.error && <p role="alert" className="text-[var(--danger)]">{command.error}</p>
+  if (!media || media.reportsLoading) return <p role="status" className="text-xs text-[var(--text-secondary)]">Đang tải phản ánh nguồn…</p>
+  if (media.reportsError) return <div className="space-y-2 text-xs text-[var(--danger)]">
+    <p role="alert">{media.reportsError}</p>
+    <button type="button" onClick={media.retry} className="underline text-[var(--accent-ink)]">Thử tải lại phản ánh</button>
+  </div>
+  if (!report) return <p role="status" className="text-xs text-[var(--text-secondary)]">Hồ sơ chưa có phản ánh nguồn.</p>
+  if (!canReadDecision) return null
   if(recordedResult)return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--foreground)]">
     <p className="font-bold text-[var(--foreground)]">Kết quả ghi nhận phản ánh</p>
     <ul data-testid="source-state" className="list-disc pl-4 text-[var(--text-secondary)]">
       <li>{kindLabel==='LINK_EXISTING'?'Đã liên kết vào khiếm khuyết':kindLabel==='REJECT'?'Đã từ chối phản ánh nguồn':'Đã ghi nhận khiếm khuyết'}</li>
-      <li>Kết luận hồ sơ: {selectedCase.case_status === 'CONCLUDED' ? 'Đã có kết luận' : 'Chưa kết luận'}</li>
+      {selectedCase.case_status === 'CONCLUDED' && <li>Kết luận hồ sơ: Đã có kết luận</li>}
       <li>Kết quả chưa tự công bố cho người dân từ thao tác liên kết.</li>
     </ul>
     {reportSelector}
     {groupProgress}
+    {reports.length > 1 && matchingPanel}
+    {recordedError && <p role="alert" className="text-[var(--danger)]">{recordedError}</p>}
     {recordedResult.defect && <p>Trạng thái khiếm khuyết: {drawerStatus(recordedResult.defect.status)} · Mức độ: {drawerStatus(recordedResult.defect.severity)}</p>}
     {recordedResult.decision.reason && <p className="break-words">Lý do: {recordedResult.decision.reason}</p>}
     {recordedResult.defect && <Link className="inline-block underline text-[var(--accent-ink)]" to={`/pm/defects/${recordedResult.defect.id}/verify`}>Xem khiếm khuyết</Link>}
@@ -338,14 +404,15 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
     <Link className="inline-block underline text-[var(--accent-ink)]" to={`/pm/ai-inbox?${new URLSearchParams({projectId:selectedCase.project_id!,caseId:selectedCase.id,reportId,decisionId:recordedResult.decision.id})}`}>Liên kết đọc lại kết quả đã lưu</Link>
     {pendingActions}
     {!group && commandError}
-    <button type="button" disabled={commandBusy} onClick={() => { setGroupRead(undefined); setReload(n => n + 1) }} className="text-xs underline">Đọc lại kết quả ghi nhận</button>
+    <button type="button" disabled={commandBusy} onClick={() => { setGroupRead(undefined); setDecisionReload(n => n + 1) }} className="text-xs underline text-[var(--accent-ink)]">Đọc lại kết quả ghi nhận</button>
   </div>
-  if (canReadDecision && !undecided) return <div className="min-w-0 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--foreground)]">
+  if (!undecided) return <div className="min-w-0 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--foreground)]">
     {reportSelector}
     {groupProgress}
+    {reports.length > 1 && matchingPanel}
     {recordedError ? <>
       <p role="alert" className="text-[var(--danger)]">{recordedError}</p>
-      <button type="button" disabled={commandBusy} onClick={() => setReload(n => n + 1)} className="text-xs underline">Đọc lại kết quả ghi nhận</button>
+      <button type="button" disabled={commandBusy} onClick={() => { setGroupRead(undefined); setDecisionReload(n => n + 1) }} className="text-xs underline text-[var(--accent-ink)]">Đọc lại kết quả ghi nhận</button>
     </> : <p role="status">Đang đọc quyết định và khiếm khuyết từ máy chủ…</p>}
     {pendingActions}
     {!group && commandError}
@@ -356,7 +423,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
     {matchingPanel}
     {pendingActions}
   </div>
-  if (!allowed && canReadDecision && undecided) return <div className="min-w-0 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--foreground)]">
+  if (!allowed) return <div className="min-w-0 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--foreground)]">
     {reportSelector}
     <p>Phản ánh chưa có quyết định xử lý.</p>
   </div>
@@ -364,7 +431,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
     <p className="font-bold text-[var(--foreground)]">Xử lý phản ánh</p>
     <div className="flex flex-wrap items-center gap-2">
       {(!current || current.error || media?.reportsError || sourceStale || packageMismatch) && <p role={current?.error || media?.reportsError || sourceStale || packageMismatch ? 'alert' : 'status'} className="text-[var(--text-secondary)] break-words">{reason}</p>}
-      {(current?.error || sourceStale || packageMismatch) && <button type="button" disabled={!allowed || !report || commandBusy} onClick={() => { if (sourceStale) setCommand(old => ({...old, error: ''})); setReload(n => n + 1) }} className="text-xs underline">Thử tải lại dữ liệu ghi nhận</button>}
+      {(current?.error || sourceStale || packageMismatch) && <button type="button" disabled={!allowed || !report || commandBusy} onClick={() => { if (sourceStale) setCommand(old => ({...old, error: ''})); setReload(n => n + 1) }} className="text-xs underline text-[var(--accent-ink)]">Thử tải lại dữ liệu ghi nhận</button>}
     </div>
     {reportSelector}
     {groupProgress}
@@ -485,27 +552,22 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
         {err('set')}
       </div>
     </div>}
-    {allowed && !!report && reports.length > 1 && kind !== 'REJECT' && <fieldset disabled={commandBusy || !!heldDecision || heldCandidate} className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2.5">
-      <RgCheckbox
-        checked={groupEnabled || false}
-        onCheckedChange={checked => setGroupChoice({ scope, enabled: !!checked, ids: groupIds })}
-        label="Liên kết các phản ánh đã gộp vào cùng khiếm khuyết"
-      />
-      {groupEnabled && reports.filter(row => row.reportId !== reportId).map(row => (
-        <div key={row.reportId} className="pl-3">
-          <RgCheckbox
-            checked={groupIds.includes(row.reportId)}
-            onCheckedChange={checked => setGroupChoice({
-              scope,
-              enabled: true,
-              ids: checked ? [...groupIds, row.reportId] : groupIds.filter(id => id !== row.reportId),
-            })}
-            label={`${drawerReportLabel(reports, row.reportId)} · ${drawerName(row.reporterDisplayName)}`}
-            description={row.description || undefined}
-          />
-        </div>
-      ))}
-    </fieldset>}
+    {reports.length > 1 && kind !== 'REJECT' && (
+      <div className="grid min-w-0 gap-1">
+        <span className="font-medium text-[var(--foreground)]">Phạm vi ghi nhận</span>
+        <RgSelect
+          hideLabel
+          label="Phạm vi ghi nhận"
+          value={groupEnabled ? 'group' : 'single'}
+          disabled={commandBusy || matchingBusy || !!heldDecision || heldCandidate}
+          onValueChange={val => setSingleSource(val === 'single' ? scope : '')}
+          options={[
+            { value: 'group', label: `Nhóm phản ánh (${reports.length})` },
+            { value: 'single', label: 'Phản ánh đang xem' },
+          ]}
+        />
+      </div>
+    )}
     {journalError&&<p role="alert" className="text-[var(--danger)]">{journalError}</p>}
     {(roadError||currentPackage?.error)&&<p role="alert" className="text-[var(--danger)]">{roadError||currentPackage?.error}</p>}
     <button type="button" disabled={!allowed||!report||commandBusy||matchingBusy||!!journalError||!!heldDecision||heldCandidate} onClick={()=>{if(!canSave){changeKind({shown:true});return};void execute()}} className={`rg-btn text-xs font-semibold ${drawerGoldButton}`}>{commandBusy?'Đang ghi nhận…':kind==='REJECT'?'Xác nhận từ chối phản ánh nguồn':kind==='LINK_EXISTING'?'Xác nhận gắn vào khiếm khuyết đã có':'Xác nhận ghi nhận khiếm khuyết'}</button>

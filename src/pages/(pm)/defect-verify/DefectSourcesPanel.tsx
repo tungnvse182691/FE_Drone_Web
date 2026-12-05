@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { defectEvidencePath, defectSourceGps, defectSourcesService, sourceGpsText, type DefectSourceEvidence, type DefectSourceItem } from '../../../api/services/defectSourcesService'
 import { readHandoverFile } from '../../../api/services/handoverUploadService'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { detectionDisplayCode, formatDefectTypeLabel } from '../../../api/services/surveyService'
 import { useAuthStore } from '../../../store/authStore'
+import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { ComparisonPhoto } from '../ai-review/ComparisonPhoto'
 
 const dateTime = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' })
@@ -32,11 +33,12 @@ function SourcePhoto({ projectId, evidence, source }: {
 }) {
   const epoch = useAuthStore(state => state.authEpoch)
   const photo = useQuery({
-    queryKey: ['defect-source-photo', epoch, projectId, evidence.contentPath, evidence.fileId],
+    queryKey: ['defect-source-photo', epoch, projectId, source?.sourceId, evidence.taskId, evidence.submissionId,
+      evidence.kind, evidence.evidenceId, evidence.contentPath, evidence.fileId],
     queryFn: ({ signal }) => defectSourcesService.image(defectEvidencePath(projectId, evidence, source), signal),
     enabled: !!evidence.contentPath,
     staleTime: 30_000,
-    gcTime: 30_000,
+    meta: { image: true },
     retry: false,
   })
   const metadata = useQuery({
@@ -46,16 +48,9 @@ function SourcePhoto({ projectId, evidence, source }: {
     staleTime: 30_000,
     retry: false,
   })
-  const [image, setImage] = useState<{ blob: Blob; url: string }>()
-  useEffect(() => {
-    const blob = photo.data
-    if (!blob) return
-    const url = URL.createObjectURL(blob)
-    setImage({ blob, url })
-    return () => URL.revokeObjectURL(url)
-  }, [photo.data])
+  const url = useBlobUrl(photo.data)
   return <div className="space-y-1">
-    <ComparisonPhoto title={evidenceLabel(evidence)} url={image?.blob === photo.data ? image?.url : undefined}
+    <ComparisonPhoto title={evidenceLabel(evidence)} url={url}
       loading={photo.isFetching} error={photo.isError && aiApiErrorText(photo.error, 'Không tải được ảnh minh chứng')} />
     {metadata.data?.originalName && <p className="break-all text-slate-500">{metadata.data.originalName}</p>}
     {metadata.error && <p role="alert" className="text-rose-700">{aiApiErrorText(metadata.error, 'Không đọc được tên tệp')}</p>}

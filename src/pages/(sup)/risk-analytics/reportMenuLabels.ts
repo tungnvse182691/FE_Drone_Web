@@ -1,8 +1,9 @@
 import { metricLabels } from '../../../api/services/projectReportingService'
 import { reasonText } from './ReportingMetricsPanel'
+import { formatQuantity } from '../../../utils/formatQuantity'
 
 export const dateLabel = (value?: string | null) => value ? new Date(value).toLocaleString('vi-VN') : 'Chưa có dữ liệu'
-export const numberLabel = (value?: number | null) => value == null ? 'Chưa có dữ liệu' : value.toLocaleString('vi-VN')
+export const numberLabel = formatQuantity
 export const availabilityLabel = (value: string) =>
   ({ AVAILABLE: 'Có dữ liệu', PARTIAL: 'Có dữ liệu một phần', UNAVAILABLE: 'Chưa có dữ liệu' })[value] || 'Chưa xác định'
 export const availabilityTone = (value: string) => value === 'AVAILABLE' ? 'ok' : value === 'PARTIAL' ? 'warn' : 'neutral'
@@ -18,6 +19,7 @@ const labels: Record<string, string> = {
   UNREPAIRED: 'Chưa sửa', OPEN: 'Đang mở', RESOLVED: 'Đã xử lý', CLOSED: 'Đã đóng',
   VERIFIED: 'Đã xác minh', REJECTED: 'Đã từ chối', CONFIRMED_DEFECT: 'Đã xác nhận khiếm khuyết',
   AWAITING_EVIDENCE: 'Chờ bằng chứng', CONCLUDED: 'Đã kết luận', LINKED: 'Đã liên kết', UNASSIGNED: 'Chưa phân công',
+  SUPPLEMENT_REQUIRED: 'Yêu cầu bổ sung',
   PLANNED: 'Đã lên kế hoạch', IN_FLIGHT: 'Đang bay', UPLOADED: 'Đã tải lên', PROCESSING: 'Đang xử lý', SUBMITTED: 'Đã nộp kết quả',
   NEW_ASSIGNED: 'Mới phân công', COMPLETED: 'Đã hoàn thành', FAILED: 'Thất bại', Pending: 'Đang chờ',
   SURFACE: 'Mặt đường', LEFT_EDGE: 'Mép trái', RIGHT_EDGE: 'Mép phải',

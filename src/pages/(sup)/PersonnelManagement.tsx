@@ -29,7 +29,7 @@ export const PersonnelManagement: React.FC = () => {
   const basePath = isSupervisor ? '/sup' : '/pm'
 
   return (
-    <div className="flex flex-col gap-5 min-w-0 max-w-[1720px] mx-auto w-full pb-16">
+    <div className="flex flex-col gap-4 min-w-0 max-w-[1720px] mx-auto w-full pb-8">
       <PageHeader
         breadcrumbs={[
           { label: 'Trang chủ', to: `${basePath}/dashboard` },

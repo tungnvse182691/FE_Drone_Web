@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
 import { useQuery } from '@tanstack/react-query'
 import { canMoveUnmaterializedOccurrence, canRescheduleSurvey, pendingSurveyOccurrence, surveyActions, SurveyOccurrenceRefreshRequired } from '../../../api/services/surveyActions'
 import { surveyPlanningService, surveyPlannedAtLabel, surveyStatusLabel, type SurveyRecord } from '../../../api/services/surveyPlanningService'
@@ -8,6 +9,7 @@ import { useToastStore } from '../../../store/toastStore'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useAuthStore } from '../../../store/authStore'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
+import { surveyWarrantyKey } from './surveyMissionQuery'
 
 export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record: SurveyRecord; editable: boolean; onDone: () => void }) {
   const [selection, setSelection] = useState<{ id: string; action: 'assign' | 'postpone' }>()
@@ -29,11 +31,11 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
   const epoch = useAuthStore(state => state.authEpoch)
   const operators = useQuery({
     queryKey: ['survey-occurrence-operators', epoch, record.projectId],
-    queryFn: () => surveyPlanningService.operators(record.projectId),
+    queryFn: ({ signal }) => surveyPlanningService.operators(record.projectId, signal),
     enabled: editable && selection?.action === 'assign', retry: false,
   })
   const warranties = useQuery({
-    queryKey: ['survey-warranty', epoch, record.projectId],
+    queryKey: surveyWarrantyKey(epoch, record.projectId),
     queryFn: ({ signal }) => projectWarrantyService.read(record.projectId, signal),
     enabled: editable && !!selection && !!record.warrantyId, retry: false,
   })
@@ -42,6 +44,7 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
   const selectedRow = record.occurrences?.find(row => row.id === selection?.id)
   const durationMs = selectedRow ? Date.parse(selectedRow.plannedEndAt) - Date.parse(selectedRow.plannedStartAt) : NaN
   const heldSelection = editable && selection && pendingSurveyOccurrence(record.projectId, record.id, selection.id, selection.action)
+  useCaseNavigationState(editable && !!selection && !heldSelection && !!(operator || dueAt || plannedAt || reason.trim()), busy)
   const outside = !heldSelection && inputAt && warranty?.warrantyStartDate && warranty.warrantyEndDate &&
     !warrantyScheduleContains(warranty.warrantyStartDate, warranty.warrantyEndDate, surveyTimeAtVietnam(inputAt),
       selection?.action === 'postpone' ? durationMs : 0)

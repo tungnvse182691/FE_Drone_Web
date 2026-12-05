@@ -1,6 +1,7 @@
 import type { TriageGeometryPins } from '../../../api/services/triageGeometryService'
 import { useAuthStore } from '../../../store/authStore'
 import { TriageGeometryScope } from './TriageGeometryScope'
+import { useCaseNavigationState } from './CaseNavigationGuard'
 import React, { useState, useEffect } from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgCheckbox, RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
@@ -69,6 +70,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
   const groundsMedia = !assignedCase && isOpen && !!media && media.caseId === targetTriageCase?.id && !media.reportsLoading && !media.reportsError ? media.selected : null
   const gps = evidenceGps(groundsMedia?.evidence)
   const [useGrounds, setUseGrounds] = useState(true), [useEval, setUseEval] = useState(false), [roadId, setRoadId] = useState('')
+  useCaseNavigationState(isOpen && !held && Boolean(reason || verificationMethod || geometryPins || useEval || !useGrounds || !assignedCase && selectedProjectId), Boolean(isOpen && busy))
   const evalKey = groundsMedia ? `${geometryScope}:${groundsMedia.reportId}:${groundsMedia.evidence.evidenceId}:${geometryPins?.geometryVersion || ''}` : ''
   const [evalState, setEvalState] = useState<{key: string; version?: string; complete?: boolean; error?: string; loading?: boolean}>({key: ''})
   useEffect(() => {

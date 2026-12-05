@@ -10,7 +10,9 @@ import {
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageHeader } from '../../../components/ui/PageHeader'
 import { displayKm } from '../../../utils/projectDistanceDisplay'
+import { ProjectLegalHoldBadge } from '../projects/ProjectLegalHoldBadge'
 import { HubProject } from '../projects/types'
+import { projectClosureAction, projectClosureLabel } from '../projects/projectClosureQuery'
 import type { GeometrySubmission } from '../../../api/services/geometrySubmissionService'
 
 interface ProjectOverviewHeaderProps {
@@ -42,6 +44,8 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
   onCloseProject,
 }) => {
   const hasPendingProposals = project.repair_packages > 0
+  const closureLabel = project.operationalClosure !== 'UNKNOWN' ? projectClosureLabel(project.operationalClosure) : undefined
+  const closeAction = isSupervisor && onCloseProject && projectClosureAction(project)
   const submissionManaged =
     submissionReady || submissionLoading || !!submissionError || !!submission
   const dossierPath =
@@ -74,36 +78,39 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
           project.region || project.location_detail || 'Chưa thiết lập địa bàn'
         }`}
         badge={
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
-              project.status === 'CLOSED'
-                ? 'rg-badge-neutral'
-                : project.status === 'RESTRICTED' || project.status === 'PENDING_ALIGNMENT'
-                ? 'rg-badge-warning'
-                : project.status === 'NEAR_EXPIRY'
-                ? 'rg-badge-danger'
-                : 'rg-badge-success'
-            }`}
-          >
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className={`w-2 h-2 rounded-full ${
-                project.status === 'CLOSED'
-                  ? 'bg-slate-400'
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+                project.operationalClosure === 'CONFIRMED' || project.status === 'CLOSED'
+                  ? 'rg-badge-neutral'
                   : project.status === 'RESTRICTED' || project.status === 'PENDING_ALIGNMENT'
-                  ? 'bg-amber-500'
+                  ? 'rg-badge-warning'
                   : project.status === 'NEAR_EXPIRY'
-                  ? 'bg-rose-500'
-                  : 'bg-emerald-500'
+                  ? 'rg-badge-danger'
+                  : 'rg-badge-success'
               }`}
-            />
-            {project.status === 'RESTRICTED' ? 'Tạm dừng vận hành' : project.status_label}
-          </span>
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  project.operationalClosure === 'CONFIRMED' || project.status === 'CLOSED'
+                    ? 'bg-slate-400'
+                    : project.status === 'RESTRICTED' || project.status === 'PENDING_ALIGNMENT'
+                    ? 'bg-amber-500'
+                    : project.status === 'NEAR_EXPIRY'
+                    ? 'bg-rose-500'
+                    : 'bg-emerald-500'
+                }`}
+              />
+              {closureLabel ?? (project.status === 'RESTRICTED' ? 'Tạm dừng vận hành' : project.status_label)}
+            </span>
+            <ProjectLegalHoldBadge projectId={project.id} />
+          </div>
         }
         actions={
-          isSupervisor && project.status !== 'CLOSED' && onCloseProject ? (
+          closeAction ? (
             <ArcButton variant="danger" size="sm" onClick={onCloseProject}>
               <Lock className="w-3.5 h-3.5" />
-              <span>Đóng dự án</span>
+              <span>{closeAction}</span>
             </ArcButton>
           ) : undefined
         }

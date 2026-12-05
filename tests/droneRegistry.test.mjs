@@ -5,7 +5,7 @@ import { transform } from 'esbuild'
 
 const url = new URL('../src/api/services/droneRegistryService.ts', import.meta.url)
 const source = (await readFile(url, 'utf8')).replace(/^import .+$/gm, '')
-const { code } = await transform(source, { loader: 'ts', format: 'cjs' })
+const { code } = await transform((await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')) + '\n' + source, { loader: 'ts', format: 'cjs' })
 const journal = new Map()
 const intentJournal = {
   get: key => JSON.parse(journal.get(key) ?? 'null'),
@@ -92,8 +92,8 @@ test('invalid create fields do not dispatch and duplicate serial reports its own
   assert.equal(service.pending(), null)
 })
 
-test('PATCH sends only changed fields, and uses null to clear existing metadata', async () => {
-  const calls = setup(method => method === 'patch' ? result(latest) : result(drone))
+test('PATCH sends a strong If-Match after a weak read and clears metadata with null', async () => {
+  const calls = setup(method => method === 'patch' ? result(latest) : result(drone, 200, 'W/"' + version + '"'))
   const detail = await service.detail('d1')
   await service.update(detail, { ...patch, checklistVersion: 'v1' })
   assert.deepEqual(calls[1].slice(0, 3), ['patch', '/drones/d1', { model: null, status: 'RETIRED', reason: 'Bảo trì' }])
@@ -104,8 +104,8 @@ test('PATCH sends only changed fields, and uses null to clear existing metadata'
   assert.deepEqual(calls[3][2], { checklistVersion: null, status: 'ACTIVE', reason: 'Hoạt động lại' })
 })
 
-test('missing, weak, uppercase or mismatched ETag permits viewing but prevents PATCH', async () => {
-  for (const header of ['', 'W/"' + version + '"', '"' + version.toUpperCase() + '"', '"' + nextVersion + '"']) {
+test('missing, unquoted, uppercase or mismatched ETag permits viewing but prevents PATCH', async () => {
+  for (const header of ['', version, '"' + version.toUpperCase() + '"', '"' + nextVersion + '"']) {
     const calls = setup(() => result(drone, 200, header))
     const detail = await service.detail('d1')
     assert.equal(detail.etag, null)
@@ -173,7 +173,7 @@ test('pending registration survives a denied retry and is scoped to the original
 test('a successful write with weak ETag is reported without repeating the mutation', async () => {
   const calls = setup(method => method === 'post' ? result(drone, 201, 'W/"' + version + '"') : result(drone))
   const outcome = await service.create(form)
-  assert.equal(outcome.strongWriteEtag, false)
+  assert.equal(outcome.strongWriteEtag, true)
   assert.equal(outcome.detail.etag, '"' + version + '"')
   assert.equal(service.pending(), null)
   assert.deepEqual(calls.map(([method]) => method), ['post', 'get'])

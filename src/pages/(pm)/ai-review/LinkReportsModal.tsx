@@ -3,12 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Icon } from '../../../components/ui/Icon'
-import { caseReportService } from '../../../api/services/caseReportService'
+import { caseReportQuery } from '../../../api/services/caseReportQueries'
 import { triageService, type ReportLinkSelection } from '../../../api/services/triageService'
 import { useAuthStore } from '../../../store/authStore'
 import { PossibleReportMatches } from './PossibleReportMatches'
 import { evidenceGps, reportError } from './useCaseReportMedia'
 import type { TriageCase } from './types'
+import { useCaseNavigationState } from './CaseNavigationGuard'
 
 export interface LinkReportsModalProps {
   onClose: () => void
@@ -31,9 +32,9 @@ export function LinkReportsModal({
   const [selected, setSelected] = useState<ReportLinkSelection[]>([])
   const [busy, setBusy] = useState(false)
   const pending = triageService.pendingD2(linkMasterCaseId, 'report-links')
+  useCaseNavigationState(!pending && Boolean(photoChoice || selected.length || linkAuditNotes), busy)
   const source = useQuery({
-    queryKey: ['link-case-reports', epoch, linkMasterCaseId],
-    queryFn: ({ signal }) => caseReportService.read(linkMasterCaseId, signal),
+    ...caseReportQuery(epoch, linkMasterCaseId, master?.version),
     enabled: !!master?.project_id && !pending,
     retry: false,
   })

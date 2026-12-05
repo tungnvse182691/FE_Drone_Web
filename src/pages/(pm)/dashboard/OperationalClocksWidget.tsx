@@ -195,7 +195,7 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
       <div className="divide-y divide-[var(--rg-border)] p-4 flex-1">
         {error && (
           <ErrorState
-            title="Không tải được đồng hồ thời hạn"
+            title="Không tải được thời hạn xử lý"
             message={error}
             onRetry={() => onChanged?.()}
           />

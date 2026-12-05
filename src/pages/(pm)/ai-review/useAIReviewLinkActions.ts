@@ -1,4 +1,6 @@
 import React, { useState, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { refreshCaseInbox, resetCaseReportMembership } from '../../../api/services/caseReportQueries'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { TriageCase } from './types'
@@ -6,7 +8,6 @@ import { triageService, getCaseSessionKey, type ReportLinkSelection } from '../.
 
 export interface UseAIReviewLinkActionsProps {
   cases: TriageCase[]
-  setCases: React.Dispatch<React.SetStateAction<TriageCase[]>>
   selectedCaseId: string
   listScope: string
   applyCaseReadback: (value: TriageCase) => void
@@ -18,13 +19,13 @@ export interface UseAIReviewLinkActionsProps {
 export const useAIReviewLinkActions = ({
   cases,
   showToast,
-  setCases,
   selectedCaseId,
   listScope,
   applyCaseReadback,
   onReportsLinked,
   filteredCases
 }: UseAIReviewLinkActionsProps) => {
+  const queryClient = useQueryClient()
   // Multi-select cho bảng tiếp nhận phản ánh người dân (Link Reports)
   const [selectedReportIds, setSelectedReportIds] = useState<string[]>([])
 
@@ -56,6 +57,11 @@ export const useAIReviewLinkActions = ({
   if (latestReadback.current.scope !== readbackScope) latestReadback.current = { scope: readbackScope }
   const linking = useRef(false)
   const canLink = () => useAuthStore.getState().user?.role === RoleCode.PROJECT_MANAGER
+  const refreshMembership = (caseIds: string[]) => {
+    const { authEpoch, user } = useAuthStore.getState()
+    void resetCaseReportMembership(queryClient, authEpoch, caseIds)
+    void refreshCaseInbox(queryClient, ['case-inbox', `${authEpoch}:${user?.id}:${user?.role}`])
+  }
   const handleOpenLinkReportsModal = () => {
     if (!canLink()) return
     const master = cases.find(c => c.id === selectedReportIds[0] && c.case_status !== 'LINKED')
@@ -69,8 +75,10 @@ export const useAIReviewLinkActions = ({
     const session = getCaseSessionKey(), context = latestReadback.current
     linking.current = true
     try {
-      const { master } = await triageService.linkDuplicateReports(linkMasterCaseId, reports, linkAuditNotes)
-      if (session !== getCaseSessionKey() || latestReadback.current !== context) return
+      const { master, sourceCaseIds } = await triageService.linkDuplicateReports(linkMasterCaseId, reports, linkAuditNotes)
+      if (session !== getCaseSessionKey()) return
+      refreshMembership([master.id, ...sourceCaseIds])
+      if (latestReadback.current !== context) return
       setSelectedReportIds([])
       setIsLinkReportsModalOpen(false)
       onReportsLinked(master)
@@ -86,14 +94,14 @@ export const useAIReviewLinkActions = ({
     const session = getCaseSessionKey(), context = latestReadback.current
     const masterId = selectedCaseId
     if (!masterId) throw new Error('Chưa xác định được Case để tách Report.')
-    await triageService.splitReport(masterId, secondaryIdentifier, 'PM yêu cầu tách Report đã chọn khỏi Case')
-    const updated = await triageService.getCaseById(masterId)
-    if (!updated) throw new Error('Đã gửi lệnh tách nhưng chưa đọc lại được Case nguồn.')
-    const refreshed = await triageService.getCases()
-    if (session !== getCaseSessionKey() || latestReadback.current !== context) throw new Error('Hồ sơ/phiên đã thay đổi; bỏ phản hồi tách cũ.')
-    setCases(refreshed)
-    applyCaseReadback(updated)
-
+    const { current, created } = await triageService.splitReport(masterId, secondaryIdentifier, 'PM yêu cầu tách Report đã chọn khỏi Case')
+    if (session !== getCaseSessionKey()) return
+    void resetCaseReportMembership(queryClient, useAuthStore.getState().authEpoch, [current.id, created.id])
+    if (latestReadback.current === context) applyCaseReadback(current)
+    else {
+      const { authEpoch, user } = useAuthStore.getState()
+      void refreshCaseInbox(queryClient, ['case-inbox', `${authEpoch}:${user?.id}:${user?.role}`])
+    }
   }
 
   return {

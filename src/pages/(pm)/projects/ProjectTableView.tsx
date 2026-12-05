@@ -3,7 +3,9 @@ import { Archive, ExternalLink, Lock, MapPin, Pencil } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { TableCellTitle, TablePagination } from '../../../components/ui/DataTable'
 import { hasWarrantyData } from '../../../utils/projectWarranty'
+import { ProjectLegalHoldBadge } from './ProjectLegalHoldBadge'
 import { HubProject } from './types'
+import { projectClosureAction, projectClosureLabel } from './projectClosureQuery'
 
 interface ProjectTableViewProps {
   filteredProjects: HubProject[]
@@ -38,7 +40,14 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
               </tr>
             </thead>
             <tbody>
-              {filteredProjects.map((prj, idx) => (
+              {filteredProjects.map((prj, idx) => {
+                const closureLabel =
+                  prj.operationalClosure !== 'UNKNOWN'
+                    ? projectClosureLabel(prj.operationalClosure)
+                    : undefined
+                const closeAction =
+                  isSupervisor && onOpenCloseModal && projectClosureAction(prj)
+                return (
                 <tr key={prj.id}>
                   <td className="rg-stt-cell">{idx + 1}</td>
                   <td>
@@ -95,19 +104,22 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
                     </span>
                   </td>
                   <td>
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
-                        prj.status === 'CLOSED'
-                          ? 'bg-slate-500/15 text-[var(--rg-text-secondary)] border-slate-500/30'
-                          : prj.status === 'NEAR_EXPIRY'
-                          ? 'bg-rose-500/15 text-rose-500 border-rose-500/35'
-                          : prj.status === 'PENDING_ALIGNMENT'
-                          ? 'bg-amber-500/15 text-amber-500 border-amber-500/35'
-                          : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/35'
-                      }`}
-                    >
-                      {prj.status_label}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
+                          prj.operationalClosure === 'CONFIRMED' || prj.status === 'CLOSED'
+                            ? 'bg-slate-500/15 text-[var(--rg-text-secondary)] border-slate-500/30'
+                            : prj.status === 'NEAR_EXPIRY'
+                            ? 'bg-rose-500/15 text-rose-500 border-rose-500/35'
+                            : prj.status === 'PENDING_ALIGNMENT'
+                            ? 'bg-amber-500/15 text-amber-500 border-amber-500/35'
+                            : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/35'
+                        }`}
+                      >
+                        {closureLabel ?? prj.status_label}
+                      </span>
+                      <ProjectLegalHoldBadge projectId={prj.id} />
+                    </div>
                   </td>
                   <td className="text-right">
                     <div className="inline-flex items-center justify-end gap-1.5">
@@ -131,31 +143,31 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
                           <span>Tra cứu (BC10)</span>
                         </ArcButton>
                       ) : (
-                        <>
-                          <ArcButton
-                            variant="primary"
-                            size="sm"
-                            onClick={() => onNavigateDetail(prj.id)}
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                            <span>Chi tiết</span>
-                          </ArcButton>
-                          {isSupervisor && onOpenCloseModal && (
-                            <ArcButton
-                              variant="danger"
-                              size="sm"
-                              aria-label={`Đóng dự án ${prj.code}`}
-                              onClick={() => onOpenCloseModal(prj)}
-                            >
-                              <Lock className="w-3.5 h-3.5" />
-                            </ArcButton>
-                          )}
-                        </>
+                        <ArcButton
+                          variant="primary"
+                          size="sm"
+                          onClick={() => onNavigateDetail(prj.id)}
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Chi tiết</span>
+                        </ArcButton>
+                      )}
+                      {closeAction && onOpenCloseModal && (
+                        <ArcButton
+                          variant="danger"
+                          size="sm"
+                          title={closeAction}
+                          aria-label={closeAction}
+                          onClick={() => onOpenCloseModal(prj)}
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                        </ArcButton>
                       )}
                     </div>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>

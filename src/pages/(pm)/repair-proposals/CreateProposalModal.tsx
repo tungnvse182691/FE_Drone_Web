@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { Send, Wrench } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgInput, RgNumberField, RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
@@ -61,6 +61,11 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
   createApi,
 }) => {
   const picked = createApi ? unassignedDefects.find((d) => d.selected) : undefined
+  const sourceKey = picked && `${formRouteId}:${picked.id}`
+  const [openedSource, setOpenedSource] = useState<string>()
+  useEffect(() => {
+    setOpenedSource(undefined)
+  }, [isCreateModalOpen, sourceKey])
   const bounds = createApi?.chainage.bounds
 
   return (
@@ -71,7 +76,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
         { label: 'Gói đề xuất sửa chữa', onClick: () => setIsCreateModalOpen(false) },
         { label: 'Khởi tạo gói đề xuất' },
       ]}
-      title="Khởi tạo gói đề xuất sửa chữa kỹ thuật"
+      title="Tạo gói sửa chữa"
       subtitle="Chọn dự án, lý trình, khiếm khuyết và lập phương án kỹ thuật TCVN."
       backLabel="Quay lại danh mục"
     >
@@ -125,7 +130,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                 <div className="space-y-1.5">
                   <span className="rg-label block">
                     {createApi ? 'Bộ phân đoạn tham chiếu' : 'Phân đoạn lý trình'}{' '}
-                    <span className="text-rose-500">*</span>
+                    {!createApi && <span className="text-rose-500">*</span>}
                   </span>
                   <RgSelect
                     hideLabel
@@ -274,6 +279,8 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                 handleToggleDefect={handleToggleDefect}
                 modalCalculations={modalCalculations}
                 projectId={formRouteId}
+                readStatus={formRouteId ? createApi?.defectReadStatus : undefined}
+                onRetry={createApi?.onRetryDefects}
               />
 
               <div className="space-y-2.5 pt-3 border-t border-[var(--rg-border)]">
@@ -306,19 +313,28 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
           </div>
 
           {picked && createApi && (
-            <div className="rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] p-4">
-              <ProposalSourcePanel
-                key={`${formRouteId}:${picked.id}`}
-                projectId={formRouteId}
-                defectId={picked.id}
-                defectCode={picked.code}
-                segmentSetLabel={(() => {
-                  const s = currentRouteSegments.find((x) => x.id === formSegmentId)
-                  return s ? `${s.code} - ${s.name}` : undefined
-                })()}
-                range={createApi.fields}
-              />
-            </div>
+            <details
+              key={sourceKey}
+              onToggle={(event) => setOpenedSource(event.currentTarget.open ? sourceKey : undefined)}
+              className="min-w-0 space-y-3 rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] p-4"
+            >
+              <summary className="cursor-pointer font-semibold text-[var(--accent-ink)]">
+                Xem nguồn và minh chứng
+              </summary>
+              {openedSource === sourceKey && (
+                <ProposalSourcePanel
+                  key={`${formRouteId}:${picked.id}`}
+                  projectId={formRouteId}
+                  defectId={picked.id}
+                  defectCode={picked.code}
+                  segmentSetLabel={(() => {
+                    const s = currentRouteSegments.find((x) => x.id === formSegmentId)
+                    return s ? `${s.code} - ${s.name}` : undefined
+                  })()}
+                  range={createApi.fields}
+                />
+              )}
+            </details>
           )}
         </div>
 

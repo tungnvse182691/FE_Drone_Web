@@ -1,4 +1,5 @@
 import { mapConcurrent } from '../../utils/mapConcurrent'
+import { verifiedVersionEtag } from '../versionEtag'
 import { confirmedGeometryDisplay } from '../../pages/(pm)/alignment/confirmedGeometryDisplay'
 import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
@@ -23,10 +24,14 @@ export interface SurveyRecord {
 }
 export interface PlanCompletion { id: string; at: string; actorId: string; reason: string; sources: { taskId: string; datasetId: string; assessmentId: string }[] }
 export const surveyTypeOf = (raw?: string | null): 'BASELINE' | 'PERIODIC' | 'AD_HOC' | null => { const t = String(raw ?? '').toUpperCase(); return t === 'BASELINE' || t === 'PERIODIC' || t === 'AD_HOC' ? t : null }
-export const surveyTypeLabel = (raw?: string | null) => { const t = surveyTypeOf(raw); return t ? {BASELINE:'Khảo sát cơ sở (Baseline)',PERIODIC:'Khảo sát định kỳ',AD_HOC:'Khảo sát đột xuất'}[t] : 'Chưa xác định (BE trả UNKNOWN)' }
+export const surveyTypeLabel = (raw?: string | null) => { const t = surveyTypeOf(raw); return t ? {BASELINE:'Khảo sát cơ sở (Baseline)',PERIODIC:'Khảo sát định kỳ',AD_HOC:'Khảo sát đột xuất'}[t] : 'Chưa xác định loại khảo sát' }
 export interface SurveyPresentation {
   operatorName?: string
-  scopes: {routeName: string; routeDisplayName?: string; band: string; ranges: string; historical: boolean}[]
+  scopes: {
+    routeVersionId: string; segmentSetId: string; routeName: string; routeDisplayName?: string
+    band: string; ranges: string; historical: boolean
+    segments: { id: string; sequence: number; startStationMeters: number; endStationMeters: number }[]
+  }[]
 }
 export const surveyStatusLabel = (status: string) => ({PLANNED:'Đã lập kế hoạch',IN_PROGRESS:'Đang thực hiện',NEW_ASSIGNED:'Đã giao nhiệm vụ',REASSIGNED:'Đã giao lại',ACCEPTED:'Đã tiếp nhận',SUBMITTED:'Đã nộp kết quả',SUPPLEMENT_REQUIRED:'Chờ bổ sung',COMPLETED:'Hoàn thành',REJECTED:'Đã từ chối',CANCELLED:'Đã hủy',POSTPONED:'Đã hoãn'}[status] || 'Trạng thái chưa được hỗ trợ')
 const vietnamDateTime = new Intl.DateTimeFormat('en-GB', {
@@ -132,9 +137,9 @@ export const surveyPlanningService = {
     }
     return routes
   },
-  async operators(projectId: string): Promise<AvailablePilot[]> {
+  async operators(projectId: string, signal?: AbortSignal): Promise<AvailablePilot[]> {
     let asOf = ''
-    const members = await this.page<{membershipId:string;userId:string;displayName?:string;role:string;status:string;validFrom:string;validTo:string|null}>(`/projects/${projectId}/members`, undefined, value => {
+    const members = await this.page<{membershipId:string;userId:string;displayName?:string;role:string;status:string;validFrom:string;validTo:string|null}>(`/projects/${projectId}/members`, signal, value => {
       if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) throw new Error('Membership thiếu asOf server để kiểm hiệu lực.')
       const day = new Date(value).toISOString().slice(0,10)
       if (asOf && asOf !== day) throw new Error('Ngày hiệu lực thay đổi giữa các trang; hãy đọc lại membership.')
@@ -156,38 +161,41 @@ export const surveyPlanningService = {
   async detail(projectId: string, id: string, kind: SurveyRecord['recordKind'], signal?: AbortSignal): Promise<SurveyRecord> {
     const current = session(), {data,headers} = await apiClient.get(`/survey-${kind === 'PLAN' ? 'plans' : 'tasks'}/${id}`, {signal})
     current()
-    const versionTag = `"${data?.version}"`
-    const etag = headers.etag
-    if (data?.id !== id || data.projectId !== projectId || !data.status || !data.version ||
-        (etag !== versionTag && etag !== `W/${versionTag}`)) throw new Error('Chi tiết khảo sát sai reference/version/ETag.')
+    if (data?.id !== id || data.projectId !== projectId || !data.status || !/^[A-Za-z0-9+/]+={0,2}$/.test(data.version) ||
+        !verifiedVersionEtag(headers.etag, data.version)) throw new Error('Chi tiết khảo sát sai reference/version/ETag.')
     validateScope(data.scope)
     if (kind === 'PLAN' && !Number.isFinite(Date.parse(data.plannedAt || ''))) throw new Error('Plan thiếu plannedAt server.')
     if (kind === 'TASK' && !data.operatorId) throw new Error('Task thiếu Operator ID server.')
     return {...data,recordKind:kind}
   },
-  async describe(record: SurveyRecord, cache?: Map<string, Promise<any>>): Promise<SurveyPresentation> {
+  async describe(record: SurveyRecord, signal?: AbortSignal): Promise<SurveyPresentation> {
     const current=session(), scopes: SurveyPresentation['scopes']=[]
-    // Gom đọc trùng giữa các bản ghi cùng dự án/phạm vi trong một lượt missions() (cache theo lượt, không lưu lâu dài).
-    const memo=<T,>(key:string,read:()=>Promise<T>):Promise<T>=>{if(!cache)return read();let p=cache.get(key);if(!p){p=read();cache.set(key,p)}return p as Promise<T>}
     validateScope(record.scope!)
-    const context=await memo(`ctx:${record.projectId}`,()=>alignmentService.readProjectContext(record.projectId));current()
+    const context=await alignmentService.readProjectContext(record.projectId, signal);current()
     if(context.projectId!==record.projectId)throw new Error('Không đọc được tên tuyến đúng dự án.')
     for(const scope of record.scope!){
       // Explicit historical pins are read as saved, never replaced by today's publication.
-      const {data:p}=await memo(`gp:${record.projectId}:${scope.routeVersionId}:${scope.segmentSetId}`,()=>apiClient.get(`/projects/${record.projectId}/geometry-package`,{params:{routeVersionId:scope.routeVersionId,segmentSetId:scope.segmentSetId}}));current()
+      signal?.throwIfAborted()
+      const {data:p}=await apiClient.get(`/projects/${record.projectId}/geometry-package`,{params:{routeVersionId:scope.routeVersionId,segmentSetId:scope.segmentSetId},signal});current()
       if(p?.projectId!==record.projectId||p.route?.projectId!==record.projectId||p.route.routeVersionId!==scope.routeVersionId||p.segmentSet?.id!==scope.segmentSetId||p.segmentSet.routeVersionId!==scope.routeVersionId||!['PUBLISHED','SUPERSEDED'].includes(p.segmentSet.status)||p.route.metadataStatus!=='COMPLETE'||p.segmentSet.metadataStatus!=='COMPLETE'||!Array.isArray(p.segmentSet.segments))throw new Error('Không đọc được phạm vi tuyến/phân đoạn đúng bản ghi khảo sát.')
       const road=context.roadSections.find(r=>r.roadSectionId===p.route.roadSectionId)
       if(!road)throw new Error('Tuyến tham chiếu không thuộc dự án đang đọc.')
-      const selected=scope.segmentIds.map(id=>{const matches=p.segmentSet.segments.filter((s:{id:string})=>s.id===id);if(matches.length!==1)throw new Error('Phân đoạn tham chiếu bị thiếu hoặc trùng trong bộ đã lưu.');return matches[0] as {sequence:number;startStationMeters:number;endStationMeters:number}}).sort((a,b)=>a.sequence-b.sequence)
+      const selected = scope.segmentIds.map(id => {
+        const matches = p.segmentSet.segments.filter((s: { id: string }) => s.id === id)
+        if (matches.length !== 1) throw new Error('Phân đoạn tham chiếu bị thiếu hoặc trùng trong bộ đã lưu.')
+        const { sequence, startStationMeters, endStationMeters } = matches[0]
+        return { id, sequence, startStationMeters, endStationMeters }
+      }).sort((a, b) => a.sequence - b.sequence)
       if(selected.some(s=>!Number.isFinite(s.startStationMeters)||!Number.isFinite(s.endStationMeters)||s.endStationMeters<=s.startStationMeters))throw new Error('Phân đoạn chưa có lý trình hợp lệ từ máy chủ.')
       const ranges:{start:number;end:number}[]=[]
       for(const s of selected){const last=ranges.at(-1);if(last&&last.end===s.startStationMeters)last.end=s.endStationMeters;else ranges.push({start:s.startStationMeters,end:s.endStationMeters})}
       const km=(meters:number)=>(meters/1000).toLocaleString('vi-VN',{minimumFractionDigits:5,maximumFractionDigits:5})
-      scopes.push({routeDisplayName:road.name,routeName:road.name?`${road.code} — ${road.name}`:road.code,band:{SURFACE:'Mặt đường',LEFT_EDGE:'Mép trái',RIGHT_EDGE:'Mép phải'}[scope.targetBand],ranges:ranges.map(r=>`Km ${km(r.start)} → Km ${km(r.end)}`).join('; '),historical:p.segmentSet.status==='SUPERSEDED'||p.route.isCurrent===false})
+      scopes.push({routeVersionId:scope.routeVersionId,segmentSetId:scope.segmentSetId,segments:selected,routeDisplayName:road.name,routeName:road.name?`${road.code} — ${road.name}`:road.code,band:{SURFACE:'Mặt đường',LEFT_EDGE:'Mép trái',RIGHT_EDGE:'Mép phải'}[scope.targetBand],ranges:ranges.map(r=>`Km ${km(r.start)} → Km ${km(r.end)}`).join('; '),historical:p.segmentSet.status==='SUPERSEDED'||p.route.isCurrent===false})
     }
     let operatorName: string | undefined
     if(record.recordKind==='TASK'){
-      const members=await memo(`members:${record.projectId}`,()=>this.page<{userId:string;role:string;displayName?:string}>(`/projects/${record.projectId}/members`));current()
+      signal?.throwIfAborted()
+      const members=await this.page<{userId:string;role:string;displayName?:string}>(`/projects/${record.projectId}/members`,signal);current()
       const names=[...new Set(members.filter(m=>m.userId===record.operatorId&&m.role==='OPERATOR'&&m.displayName?.trim()).map(m=>m.displayName!.trim()))]
       if(names.length>1)throw new Error('Tên Operator không nhất quán trong membership dự án.')
       operatorName=names[0]||'Chưa tải được thông tin người được giao'

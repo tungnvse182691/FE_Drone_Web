@@ -1,6 +1,6 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '../../../store/authStore'
-import { personnelService } from '../../../api/services/personnelService'
+import { staffDirectoryQuery } from '../../../api/services/personnelQueries'
 import { projectService } from '../../../api/services/projectService'
 
 /** Share the permitted member directory across FastTrack cards and policy history. */
@@ -8,17 +8,14 @@ export function useFastTrackPeople(projectIds: string[], { projectOnly = false }
   const epoch = useAuthStore(s => s.authEpoch), user = useAuthStore(s => s.user)
   const projects = [...new Set(projectIds.filter(Boolean))].sort()
   const queries = useQueries({ queries: projects.map(projectId => ({
-    queryKey: ['fasttrack-member-names', epoch, user?.id, user?.role, projectId],
-    queryFn: () => projectService.fetchProjectMembers(projectId, true),
+    queryKey: ['project-members', epoch, user?.id, user?.role, projectId, true],
+    queryFn: ({ signal }: { signal: AbortSignal }) => projectService.fetchProjectMembers(projectId, true, signal),
     enabled: !!user,
-    staleTime: 30_000,
     retry: false,
   })) })
   const directory = useQuery({
-    queryKey: ['fasttrack-user-names', epoch, user?.id, user?.role],
-    queryFn: () => personnelService.fetchStaffDirectory(),
+    ...staffDirectoryQuery(epoch, user?.id, user?.role),
     enabled: !projectOnly && !!projects.length && user?.role === 'SUPERVISOR',
-    staleTime: 30_000,
     retry: false,
   })
   const name = (projectId: string, userId?: string) => {

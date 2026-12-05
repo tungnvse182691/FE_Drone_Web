@@ -27,16 +27,19 @@ import {
   SkeletonLayout,
   StaggerReveal,
 } from '../../components/ui/StateBlocks'
+import { useAuthStore } from '../../store/authStore'
 import { dashboardService, PMDashboardData } from '../../api/services/dashboardService'
 import { OperationalClocksWidget } from './dashboard/OperationalClocksWidget'
 
 export const PMDashboard: React.FC = () => {
   const navigate = useNavigate()
+  const { user, authEpoch } = useAuthStore()
   const [expandedInbox, setExpandedInbox] = useState(false)
   const [expandedRepairs, setExpandedRepairs] = useState(false)
 
   const { data, isLoading, isFetching, isError, refetch } = useQuery<PMDashboardData>({
-    queryKey: ['pm-dashboard'],
+    queryKey: ['pm-dashboard', authEpoch, user?.id, user?.role],
+    enabled: !!user,
     queryFn: () => dashboardService.getPMDashboard(),
   })
 
@@ -157,7 +160,7 @@ export const PMDashboard: React.FC = () => {
     },
     {
       label: 'Đợt sửa chữa đang chạy',
-      value: stats.runningBatchesCount,
+      value: errors.repairBatches ? null : stats.runningBatchesCount,
       sub: (
         <span className="flex items-center gap-1 text-[var(--accent-ink)]">
           <Wrench className="w-3.5 h-3.5 shrink-0" />
@@ -264,7 +267,7 @@ export const PMDashboard: React.FC = () => {
             <div className="p-4 sm:p-5 flex-1">
               {errors.citizenCases ? (
                 <ErrorState
-                  title="Không tải được ca người dân"
+                  title="Không tải được phản ánh"
                   message={errors.citizenCases}
                   onRetry={() => refetch()}
                 />
@@ -282,11 +285,14 @@ export const PMDashboard: React.FC = () => {
                       className="py-3.5 flex flex-wrap items-center justify-between gap-3 px-1.5 rounded-xl transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <img
-                          src={item.image_url}
-                          alt={item.code}
-                          className="w-12 h-12 rounded-xl object-cover border border-[var(--rg-border)] shrink-0"
-                        />
+                        {item.image_url && (
+                          <img
+                            src={item.image_url}
+                            alt=""
+                            loading="lazy"
+                            className="w-12 h-12 rounded-xl object-cover border border-[var(--rg-border)] shrink-0"
+                          />
+                        )}
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-mono text-xs font-bold text-[#f97316]">

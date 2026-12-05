@@ -119,11 +119,11 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
     <aside aria-label="Thiết lập tuyến và phân đoạn" className="flex min-h-0 min-w-0 flex-col gap-3 xl:overflow-y-auto xl:overscroll-y-contain xl:[scrollbar-gutter:stable]">
       <div className="rg-holo-card rounded-xl p-3.5 flex shrink-0 flex-col gap-3">
         {/* Tabs: Segments vs Road Width Profile vs Slabs */}
-        <div className="flex items-center bg-[var(--surface-subtle)] border border-[var(--border)] p-1 rounded-lg gap-1">
+        <div className="flex flex-wrap items-center bg-[var(--surface-subtle)] border border-[var(--border)] p-1 rounded-lg gap-1">
           <button
             type="button"
             onClick={() => onSetRightTab('SEGMENTS')}
-            className={`flex-1 py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+            className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               rightTab === 'SEGMENTS'
                 ? '[background:var(--cta-bg)] text-[var(--cta-fg)] shadow-2xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
@@ -135,7 +135,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
           <button
             type="button"
             onClick={() => onSetRightTab('WIDTH_PROFILE')}
-            className={`flex-1 py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+            className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               rightTab === 'WIDTH_PROFILE'
                 ? '[background:var(--cta-bg)] text-[var(--cta-fg)] shadow-2xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
@@ -147,7 +147,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
           <button
             type="button"
             onClick={() => onSetRightTab('SLABS')}
-            className={`flex-1 py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+            className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               rightTab === 'SLABS'
                 ? '[background:var(--cta-bg)] text-[var(--cta-fg)] shadow-2xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'

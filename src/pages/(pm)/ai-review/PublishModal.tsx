@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { caseReportService, type CaseReportDetail } from '../../../api/services/caseReportService'
 import { apiClient } from '../../../api/client'
 import { useAuthStore } from '../../../store/authStore'
+import { useCaseNavigationState } from './CaseNavigationGuard'
 import { triageService } from '../../../api/services/triageService'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -35,20 +36,29 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   const [busy, setBusy] = useState(false)
   const [defectIds, setDefectIds] = useState<string[]>([]), [evidenceIds, setEvidenceIds] = useState<string[]>([])
   const [defects, setDefects] = useState<DefectLabel[]>([]), [showErrors, setShowErrors] = useState(false)
+  useCaseNavigationState(isOpen && Boolean(publishPublicNote || recipients.length || defectIds.length || evidenceIds.length), isOpen && busy)
   // Nhánh công bố (contract BE): NO_DEFECT không kèm Defect; còn lại phải chọn Defect thuộc Case.
   const noDefectBranch = targetTriageCase?.status === 'REJECTED'
   const caseDefectIds = targetTriageCase?.defect_ids || []
+
   useEffect(() => {
     const controller = new AbortController()
     setReports([]); setRecipients([]); setError(''); setBusy(false); setDefectIds([]); setEvidenceIds([]); setShowErrors(false)
     if (!isOpen || !targetTriageCase) return () => controller.abort()
     setLoading(true)
     caseReportService.read(targetTriageCase.id, controller.signal).then(rows => {
-      if (!controller.signal.aborted) { setReports(rows); const held = triageService.pendingD2(targetTriageCase.id, 'publications'); setRecipients(held?.body.reportIds || []); setDefectIds(held?.body.defectIds || []); setEvidenceIds(held?.body.evidenceIds || []) }
+      if (!controller.signal.aborted) {
+        setReports(rows)
+        const held = triageService.pendingD2(targetTriageCase.id, 'publications')
+        setRecipients(held?.body.reportIds || [])
+        setDefectIds(held?.body.defectIds || [])
+        setEvidenceIds(held?.body.evidenceIds || [])
+      }
     }).catch(e => { if (!controller.signal.aborted) setError(e.message || 'Không đọc được người nhận.') })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [isOpen, targetTriageCase?.id, epoch, reload])
+
   // Nhãn Defect đọc từ máy chủ (không suy từ Case).
   useEffect(() => {
     const controller = new AbortController()
@@ -65,7 +75,9 @@ export const PublishModal: React.FC<PublishModalProps> = ({
     })).then(rows => { if (!controller.signal.aborted) setDefects(rows) }).catch(() => undefined)
     return () => controller.abort()
   }, [isOpen, targetTriageCase?.id, caseDefectIds.join(',')])
+
   if (!isOpen || !targetTriageCase) return null
+
   const evidenceChoices = reports.filter(r => recipients.includes(r.reportId)).flatMap(r => [...r.originalEvidence, ...r.supplements.flatMap(x => x.evidence)].map(e => ({ reportId: r.reportId, e })))
   const validEvidence = evidenceIds.filter(id => evidenceChoices.some(c => c.e.evidenceId === id))
   const problems: Record<string, string> = {}
@@ -73,13 +85,14 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   if (!publishPublicNote.trim()) problems.note = 'Nhập nội dung công bố (bắt buộc).'
   else if (publishPublicNote.trim().length > 1000) problems.note = 'Nội dung tối đa 1.000 ký tự (đang nhập ' + publishPublicNote.trim().length + ').'
   if (!noDefectBranch && !defectIds.length) problems.defects = caseDefectIds.length ? 'Chọn ít nhất một Defect của Case để công bố.' : 'Case chưa có Defect theo máy chủ và chưa kết luận NO_DEFECT: BE không cho công bố.'
+
   const confirm = async () => {
     if (busy || loading || error) return
     if (Object.keys(problems).length) { setShowErrors(true); return }
     setBusy(true)
     try { await onConfirmPublishResult({ reportIds: recipients, defectIds: noDefectBranch ? [] : defectIds, evidenceIds: validEvidence }) } finally { setBusy(false) }
   }
-  const fieldError = (k: string) => showErrors && problems[k] ? <p role="alert" data-testid={`publish-err-${k}`} className="text-rose-700 font-semibold">{problems[k]}</p> : null
+  const fieldError = (k: string) => showErrors && problems[k] ? <p role="alert" data-testid={`publish-err-${k}`} className="text-[var(--danger)] font-semibold">{problems[k]}</p> : null
 
   return (
     <PageModalSlot
@@ -94,7 +107,6 @@ export const PublishModal: React.FC<PublishModalProps> = ({
       backLabel="Quay lại"
     >
       <div className="max-w-2xl rg-holo-card p-6 space-y-4">
-
         <div className="space-y-3.5 text-xs">
           <div className="p-3 bg-[var(--surface-muted)] rounded-xl border border-[var(--border)] space-y-1">
             <span className="font-bold text-[var(--foreground)] block">Hồ sơ phản ánh:</span>
@@ -123,6 +135,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
             {fieldError('recipients')}
             <p className="text-[var(--text-secondary)]">Kết luận nội bộ và công bố là hai thao tác riêng. Chỉ gửi Report, Defect và ảnh bạn chọn bên dưới; không tự chọn toàn bộ.</p>
           </fieldset>
+
           <fieldset className="space-y-2 border-0 p-0 m-0" disabled={busy || loading}>
             <legend className="font-bold text-[var(--foreground)]">{noDefectBranch ? 'Nhánh công bố: Case đã kết luận NO_DEFECT (không kèm Defect)' : 'Defect của Case được công bố (bắt buộc chọn)'}</legend>
             {!noDefectBranch && !caseDefectIds.length && <p className="text-[var(--text-muted)]">Case chưa có Defect theo máy chủ.</p>}
@@ -139,6 +152,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
             ))}
             {fieldError('defects')}
           </fieldset>
+
           <fieldset className="space-y-2 border-0 p-0 m-0" disabled={busy || loading}>
             <legend className="font-bold text-[var(--foreground)]">Ảnh/bằng chứng được phép công bố (tùy chọn, chỉ của Report đã chọn)</legend>
             {!evidenceChoices.length && <p className="text-[var(--text-muted)]">Chưa có ảnh nào của Report đã chọn.</p>}
@@ -152,6 +166,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
               />
             ))}
           </fieldset>
+
           <div className="space-y-1">
             <RgTextarea
               label="Nội dung thông báo công khai gửi người dân"
@@ -166,7 +181,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
         </div>
 
         <StickyFormFooter>
-          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
+          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose} disabled={busy}>
             Đóng
           </ArcButton>
           <ArcButton

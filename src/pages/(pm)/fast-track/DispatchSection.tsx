@@ -62,10 +62,12 @@ export const DispatchSection: React.FC<DispatchSectionProps> = ({
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.05] text-xs font-semibold shrink-0 border border-white/10">
-          <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
-          <span>{filteredDefects.length} hồ sơ trong phạm vi được phép đọc</span>
-        </div>
+        {!loading && !readError && (
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs font-semibold shrink-0 border border-[var(--border)]">
+            <span className="w-2 h-2 rounded-full bg-[#f97316]" />
+            <span>{filteredDefects.length} hồ sơ trong phạm vi được phép đọc</span>
+          </div>
+        )}
       </div>
 
       {/* Filter Bar */}

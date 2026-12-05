@@ -72,9 +72,8 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
       </td>
 
       {/* Hạng mục lỗi */}
-      <td className="whitespace-nowrap">
-        <div className="font-semibold text-xs text-[var(--rg-text)]">{pkg.defect_count} mục</div>
-        <div className="text-[11px] text-[var(--rg-text-muted)] mt-0.5">{pkg.defect_summary}</div>
+      <td className="align-top">
+        <div className="font-semibold text-xs text-[var(--rg-text)]">{pkg.defect_count} điểm lỗi</div>
       </td>
 
       {/* Thời gian thi công */}
@@ -83,13 +82,13 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
       </td>
 
       {/* Người lập / Ngày trình */}
-      <td className="whitespace-nowrap">
+      <td className="align-top">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-full bg-[#f97316]/15 border border-[#f97316]/35 text-[#f97316] flex items-center justify-center font-bold text-[10px] shrink-0">
             {pkg.created_by_initials}
           </div>
           <div className="min-w-0">
-            <div className="font-medium text-[var(--rg-text)] text-xs truncate max-w-[120px]">
+            <div className="font-medium text-[var(--rg-text)] text-xs break-words">
               {pkg.created_by_name}
             </div>
             <div className="text-[11px] text-[var(--rg-text-muted)] font-mono">
@@ -148,8 +147,8 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
       </td>
 
       {/* Thao tác (UIArc buttons) */}
-      <td className="text-right whitespace-nowrap">
-        <div className="inline-flex items-center justify-end gap-1.5">
+      <td className="text-right align-top">
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
           {pkg.code && (
             <CopyButton
               value={pkg.code}

@@ -5,6 +5,7 @@ import { ProjectKpiStats } from './types'
 
 interface ProjectListKpisProps {
   kpiStats: ProjectKpiStats
+  showClosureCounts: boolean
 }
 
 interface KpiCardProps {
@@ -57,7 +58,7 @@ const KpiCard: React.FC<KpiCardProps> = ({
   </StaggerReveal>
 )
 
-export const ProjectListKpis: React.FC<ProjectListKpisProps> = ({ kpiStats }) => {
+export const ProjectListKpis: React.FC<ProjectListKpisProps> = ({ kpiStats, showClosureCounts }) => {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
       <KpiCard
@@ -75,13 +76,13 @@ export const ProjectListKpis: React.FC<ProjectListKpisProps> = ({ kpiStats }) =>
         icon={<CheckCircle2 className="w-4 h-4" />}
         iconBox="bg-emerald-500/12 border-emerald-500/30 text-emerald-500"
         valueClass="text-[var(--rg-text)]"
-        value={kpiStats.activeCount}
-        numericValue={kpiStats.activeCount}
-        unit="dự án"
+        value={showClosureCounts ? kpiStats.activeCount : '—'}
+        numericValue={showClosureCounts ? kpiStats.activeCount : undefined}
+        unit={showClosureCounts ? 'dự án' : undefined}
       />
       <KpiCard
         index={2}
-        label="Sắp hết hạn (<30d)"
+        label="Sắp hết hạn bảo hành"
         icon={<AlertTriangle className="w-4 h-4" />}
         iconBox="bg-rose-500/12 border-rose-500/30 text-rose-500"
         valueClass="text-rose-500"
@@ -103,13 +104,13 @@ export const ProjectListKpis: React.FC<ProjectListKpisProps> = ({ kpiStats }) =>
       />
       <KpiCard
         index={4}
-        label="Đã đóng hồ sơ"
+        label="Đã đóng vận hành"
         icon={<Archive className="w-4 h-4" />}
         iconBox="bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)]"
         valueClass="text-[var(--rg-text)]"
-        value={kpiStats.closedCount}
-        numericValue={kpiStats.closedCount}
-        unit="dự án"
+        value={showClosureCounts ? kpiStats.closedCount : '—'}
+        numericValue={showClosureCounts ? kpiStats.closedCount : undefined}
+        unit={showClosureCounts ? 'dự án' : undefined}
       />
     </div>
   )

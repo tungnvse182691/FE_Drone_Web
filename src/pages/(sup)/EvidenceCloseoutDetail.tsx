@@ -1,7 +1,8 @@
 import { useToastStore } from '../../store/toastStore'
 import { projectExportService } from '../../api/services/projectExportService'
 import React, { useState, useMemo, useEffect, useCallback, useLayoutEffect, useRef } from 'react'
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { RepairTrackType, ItemReviewStatus, CaseItem } from './evidence-closeout/types'
@@ -12,6 +13,7 @@ import { CloseoutModals } from './evidence-closeout/CloseoutModals'
 import { DefectClosurePanel } from './evidence-closeout/DefectClosurePanel'
 import { SubmissionHistoryPanel } from './evidence-closeout/SubmissionHistoryPanel'
 import { acceptanceService, AcceptancePackage, AcceptanceStaleError, AcceptanceStepError } from '../../api/services/acceptanceService'
+import { invalidateRepairWorkflow } from '../../api/services/repairQueryInvalidation'
 import { ReviewModalVariant } from './evidence-closeout/DeclareConstructionModal'
 import { beErrorText } from './evidence-closeout/acceptanceLabels'
 import { ConflictRecoveryBanner, EmptyState, ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
@@ -36,7 +38,9 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
   packageId, requestedProject, requestedItem,
 }) => {
   const navigate = useNavigate()
+  const { state: locationState } = useLocation()
   const { user, authEpoch } = useAuthStore()
+  const queryClient = useQueryClient()
   const mounted = useRef(false)
   const readSequence = useRef(0)
   useLayoutEffect(() => {
@@ -78,11 +82,16 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
     const statusInfo = await acceptanceService.getCaseCloseoutStatus(packageId)
     assertCurrent()
     setCurrentPackage(pkg)
+    if (pkg && keepSelection) {
+      queryClient.setQueryData<AcceptancePackage[]>(['acceptance-packages', authEpoch, user?.id, user?.role], rows =>
+        rows?.map(row => row.id === pkg.id && row.project_id === pkg.project_id ? { ...pkg, title: row.title } : row),
+      )
+    }
     setCaseItems(items)
     setIsCaseClosed(statusInfo.isCaseClosed)
     setSelectedItemId((prev) => (keepSelection && items.some((it) => it.id === prev) ? prev : requestedItem || items[0]?.id || ''))
     return items
-  }, [packageId, requestedItem, requestedProject, isCurrentSession])
+  }, [packageId, requestedItem, requestedProject, isCurrentSession, queryClient, authEpoch, user?.id, user?.role])
 
   useEffect(() => {
     let isMounted = true
@@ -152,9 +161,13 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
   const allItemsAccepted = caseItems.length > 0 && acceptedCount === caseItems.filter((i) => i.status !== 'CANCELLED').length
 
   // Đọc lại từ BE; trả hạng mục vừa thao tác để so sánh với trạng thái BE đã lưu.
-  const refreshAfterWrite = async (itemId: string): Promise<CaseItem | undefined> => {
+  const refreshAfterWrite = async (item: CaseItem): Promise<CaseItem | undefined> => {
+    const projectId = currentPackage?.project_id
+    if (projectId && useAuthStore.getState().authEpoch === authEpoch) {
+      invalidateRepairWorkflow(queryClient, authEpoch, user?.id, user?.role, projectId, item.task_id)
+    }
     const items = await reload(true)
-    return items.find((it) => it.id === itemId)
+    return items.find((it) => it.id === item.id)
   }
   const expectOf = (it: CaseItem) => ({ submissionId: it.submission_id, version: it.item_version })
 
@@ -187,7 +200,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
     const combinedReason = `${selectedIssues.join('; ')}${selectedIssues.length && note ? '. Ghi chú: ' : ''}${note}`.slice(0, 2000)
     try {
       await acceptanceService.pmSupplementReview(currentItem.id, combinedReason, expectOf(currentItem))
-      const fresh = await refreshAfterWrite(currentItem.id)
+      const fresh = await refreshAfterWrite(currentItem)
       setIsReworkModalOpen(false)
       resetReworkForm()
       setReconcileNote('')
@@ -225,17 +238,17 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
     try {
       if (reviewVariant === 'supervisor-final') {
         await acceptanceService.supervisorFinalConfirm(currentItem.id, notes, expect)
-        const fresh = await refreshAfterWrite(currentItem.id)
+        const fresh = await refreshAfterWrite(currentItem)
         setIsDeclareModalOpen(false); setReconcileNote('')
         showToast(fresh?.be_state === 'Confirmed' ? 'Giám sát đã xác nhận nghiệm thu.' : 'Đã gửi xác nhận. Tải lại để đối chiếu kết quả.')
       } else if (reviewVariant === 'fast-track') {
         await acceptanceService.closeFastTrackItem(currentItem.id, notes, expect)
-        const fresh = await refreshAfterWrite(currentItem.id)
+        const fresh = await refreshAfterWrite(currentItem)
         setIsDeclareModalOpen(false); setReconcileNote('')
         showToast(fresh?.be_state === 'Confirmed' ? 'Đã nghiệm thu hạng mục xử lý nhanh.' : 'Đã gửi yêu cầu nghiệm thu. Tải lại để đối chiếu kết quả.')
       } else {
         await acceptanceService.pmAcceptReview(currentItem.id, notes, expect)
-        const fresh = await refreshAfterWrite(currentItem.id)
+        const fresh = await refreshAfterWrite(currentItem)
         setIsDeclareModalOpen(false); setReconcileNote('')
         showToast(fresh?.be_state === 'Reviewed' ? 'PM đã chấp nhận hồ sơ. Đang chờ Giám sát xác nhận.' : 'Đã gửi đánh giá. Tải lại để đối chiếu kết quả.')
       }
@@ -306,7 +319,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
             setBusy(true)
             try {
               await acceptanceService.resumeCloseout(currentItem.id)
-              await refreshAfterWrite(currentItem.id)
+              await refreshAfterWrite(currentItem)
               showToast('Đã đối soát lệnh nghiệm thu.')
             } catch (error) {
               await onWriteError(error, 'Chưa đối soát được lệnh nghiệm thu')
@@ -359,7 +372,10 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
         onPMCloseFastTrack={handlePMCloseFastTrack}
         onPMSubmitToSupervisor={handlePMSubmitToSupervisor}
         onNavigateHome={() => navigate(`${basePath}/dashboard`)}
-        onNavigateProposals={() => navigate(`${basePath}/acceptance`)}
+        onNavigateProposals={() => navigate({
+          pathname: `${basePath}/acceptance`,
+          search: typeof locationState?.acceptanceListSearch === 'string' ? locationState.acceptanceListSearch : '',
+        })}
       />
 
       {/* Before / After Inspection Viewer */}

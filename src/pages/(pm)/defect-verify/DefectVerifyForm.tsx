@@ -11,11 +11,13 @@ import {
   CandidateMatchItemDto,
   formatDefectTypeLabel
 } from '../../../api/services/surveyService'
-import { BoundingBoxCoords } from './DefectBoundingBoxViewer'
+import { detectionBoxStyle } from '../drone-review/droneTelemetry'
 import { CandidateComparison } from '../ai-review/CandidateComparison'
 
 interface DefectVerifyFormProps {
   defect: Defect
+  compact?: boolean
+  onComparisonOpen?: (open: boolean) => void
   currentType?: DefectType | string
   onTypeChange?: (val: DefectType | string) => void
   aiTypeCode?: string
@@ -24,7 +26,7 @@ interface DefectVerifyFormProps {
   onRetryGps?: () => void
   recurrenceAction?: React.ReactNode
   typeCatalog?: { status: 'loading' | 'error' | 'ready'; items: Array<{ code: string; name: string }>; error: string; retry: () => void }
-  liveBbox?: BoundingBoxCoords
+  liveBbox?: Defect['bounding_box']
   isBboxModified?: boolean
   onSaveBbox?: () => Promise<void> | void
   isSavingBbox?: boolean
@@ -49,6 +51,8 @@ interface DefectVerifyFormProps {
 
 export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
   defect,
+  compact = false,
+  onComparisonOpen,
   currentType,
   onTypeChange,
   typeCatalog,
@@ -80,6 +84,10 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
   isSupervisor = false
 }) => {
   const [modalMode, setModalMode] = useState<'NONE' | 'LINK_EXISTING'>('NONE')
+  const setComparisonOpen = (open: boolean) => {
+    setModalMode(open ? 'LINK_EXISTING' : 'NONE')
+    onComparisonOpen?.(open)
+  }
 
   // State cho Gom / Liên kết với khiếm khuyết hiện hữu trong CSDL
   const [selectedTargetDefectId, setSelectedTargetDefectId] = useState<string>('')
@@ -92,7 +100,9 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
   const actionClass = 'w-full min-h-10 rounded-[10px] font-bold'
   const isTypeAdjusted = Boolean(currentType && origCode && currentType !== origCode)
 
-  const displayBbox = liveBbox || defect.bounding_box
+  const bounds = liveBbox ?? defect.bounding_box
+  const displayBbox = detectionBoxStyle(bounds) ? bounds : undefined
+  const InfoGroup = compact ? 'details' : 'div'
   const defectGps = Number.isFinite(defect.gps_lat) && Number.isFinite(defect.gps_lng)
     ? `${defect.gps_lat.toFixed(6)}, ${defect.gps_lng.toFixed(6)}` : undefined
 
@@ -115,25 +125,25 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
 
   const handleConfirmLinkExisting = async () => {
     if (!selectedRecommendation?.version || !onLinkRecurrence) return
-    if (await onLinkRecurrence(selectedTargetDefectId, linkNotes)) setModalMode('NONE')
+    if (await onLinkRecurrence(selectedTargetDefectId, linkNotes)) setComparisonOpen(false)
   }
 
   return (
     <>
-      <div className="rounded-[20px] rg-holo-card p-5 overflow-hidden relative">
-        <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[var(--accent)] via-[var(--accent-strong)] to-transparent opacity-80" />
-        <div className="flex items-center gap-2.5 pb-4 mb-4 border-b border-[var(--border)]">
+      <div className={compact ? 'min-w-0 rg-holo-card rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3' : 'rounded-[20px] rg-holo-card p-5 overflow-hidden relative'}>
+        {!compact && <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[var(--accent)] via-[var(--accent-strong)] to-transparent opacity-80" />}
+        <div className="flex items-center gap-2.5 pb-3 mb-3 border-b border-[var(--border)]">
           <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-ink)] shrink-0">
             <Icon name={isSupervisor ? 'verified_user' : 'rate_review'} size={18} />
           </div>
           <div>
             <h2 className="text-sm font-bold text-[var(--foreground)]">
-              {isSupervisor ? 'Thẩm Tra Kỹ Thuật Khiếm Khuyết' : 'Xác Minh & Quyết Định Thẩm Định'}
+              {isSupervisor ? 'Thẩm tra kỹ thuật khiếm khuyết' : compact ? 'Quyết định thẩm định' : 'Xác Minh & Quyết Định Thẩm Định'}
             </h2>
           </div>
         </div>
 
-        <div className="space-y-4 text-xs">
+        <div className="space-y-3 text-xs">
           {/* Supervisor Read-only Banner */}
           {isSupervisor && (
             <div className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-[12px] p-3 flex items-start gap-2.5 text-[var(--foreground)] text-xs">
@@ -287,11 +297,18 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
           </div>
 
           {/* 3. Thông Số Nhận Diện AI (Đã lược bỏ các mã UUID kỹ thuật nội bộ) */}
-          <div className="p-3 bg-[var(--surface-subtle)] rounded-[14px] border border-[var(--border)] space-y-2.5">
+          <InfoGroup className="p-3 bg-[var(--surface-subtle)] rounded-[14px] border border-[var(--border)] space-y-2.5">
+            {compact && (
+              <summary className="cursor-pointer font-semibold text-[var(--accent-ink)]">
+                Thông số AI {droneGpsError && '· Cần đọc lại GPS'}
+              </summary>
+            )}
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
-                Thông Số Nhận Diện AI
-              </span>
+              {!compact && (
+                <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                  Thông Số Nhận Diện AI
+                </span>
+              )}
               {isBboxModified && !isSupervisor && onSaveBbox ? (
                 <button
                   type="button"
@@ -302,10 +319,10 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   <Icon name="save" size={12} />
                   <span>{isSavingBbox ? 'Đang lưu...' : 'Lưu tọa độ khung bao'}</span>
                 </button>
-              ) : (
+              ) : defect.fixture_version && (
                 <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 border-emerald-500/25 flex items-center gap-1">
                   <Icon name="verified" size={12} className="text-emerald-600 dark:text-emerald-400" />
-                  <span>Mô hình {defect.fixture_version || 'Road-YOLOv9'}</span>
+                  <span>Mô hình {defect.fixture_version}</span>
                 </span>
               )}
             </div>
@@ -315,7 +332,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 <span className="text-[var(--text-muted)] block">Loại AI nhận diện</span>
                 <strong>{aiTypeCode ? formatDefectTypeLabel(aiTypeCode) : 'Chưa có loại khiếm khuyết'}</strong>
               </div>}
-              <div
+              {displayBbox && <div
                 className={`p-2 rounded-[10px] border transition-colors ${
                   isBboxModified ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)]' : 'bg-[var(--surface-raised)] border-[var(--border)]'
                 }`}
@@ -332,7 +349,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                     Đã chỉnh trên khung ảnh
                   </span>
                 )}
-              </div>
+              </div>}
 
               <div className="bg-[var(--surface-raised)] p-2 rounded-[10px] border border-[var(--border)]">
                 <span className="text-[var(--text-muted)] text-[10px] block">Độ tin cậy AI:</span>
@@ -345,14 +362,14 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 </span>
               </div>
 
-              <div className="bg-[var(--surface-raised)] p-2 rounded-[10px] border border-[var(--border)]">
-                <span className="text-[var(--text-muted)] text-[10px] block">Thời điểm trích xuất:</span>
-                <div className="font-semibold text-[var(--text-secondary)] mt-0.5">
-                  {defect.timestamp_ms != null
-                    ? `${(defect.timestamp_ms / 1000).toFixed(2)} giây (Mốc ${defect.timestamp_ms}ms)`
-                    : 'Ảnh tĩnh khảo sát'}
+              {defect.timestamp_ms != null && (
+                <div className="bg-[var(--surface-raised)] p-2 rounded-[10px] border border-[var(--border)]">
+                  <span className="text-[var(--text-muted)] text-[10px] block">Mốc trong video:</span>
+                  <div className="font-semibold text-[var(--text-secondary)] mt-0.5">
+                    {(defect.timestamp_ms / 1000).toFixed(2)} giây
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="bg-[var(--surface-raised)] p-2 rounded-[10px] border border-[var(--border)]">
                 <span className="text-[var(--text-muted)] block">{!defectGps && droneGps ? 'GPS Drone' : 'GPS khiếm khuyết'}</span>
@@ -364,7 +381,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 </p>}
               </div>
             </div>
-          </div>
+          </InfoGroup>
 
           {/* 4. Ghi Chú / Ý Kiến Thẩm Định */}
           {defect.decision_kind && !isSupervisor ? (decisionReason && <div>
@@ -443,11 +460,15 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 <button
                   type="button"
                   disabled={isSubmitting}
-                  onClick={() => { setSelectedTargetDefectId(''); setModalMode('LINK_EXISTING') }}
+                  aria-expanded={compact ? modalMode === 'LINK_EXISTING' : undefined}
+                  onClick={() => {
+                    if (!compact) setSelectedTargetDefectId('')
+                    setComparisonOpen(modalMode !== 'LINK_EXISTING')
+                  }}
                   className="w-full py-2 px-3 bg-[var(--surface-raised)] hover:bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)] font-bold rounded-[10px] text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   <Icon name="link" size={15} className="text-[var(--accent-ink)]" />
-                  <span>Gom vào lỗi hiện hữu</span>
+                  <span>{compact ? 'Đối chiếu khiếm khuyết' : 'Gom vào lỗi hiện hữu'}</span>
                 </button>
               )}
             </div>
@@ -458,31 +479,20 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
       {/* ========================================================================= */}
       {/* MÀN HÌNH CHI TIẾT: GOM / LIÊN KẾT VỚI KHIẾM KHUYẾT HIỆN HỮU TRONG CSDL    */}
       {/* ========================================================================= */}
-      <PageModalSlot
-        isOpen={modalMode === 'LINK_EXISTING'}
-        onClose={() => setModalMode('NONE')}
-        breadcrumbs={[
-          { label: 'Thẩm định khiếm khuyết' },
-          { label: defect.code },
-          { label: 'Gom vào khiếm khuyết hiện hữu' }
-        ]}
-        title="Gom vào khiếm khuyết hiện hữu"
-        subtitle={`Liên kết ứng viên AI ${defect.code} vào hồ sơ khiếm khuyết đã có trong dự án`}
-        backLabel="Quay lại hồ sơ thẩm định"
-      >
-        <div className="rg-holo-card p-5 space-y-4">
+      {(() => {
+        const linkFormBody = (
           <div className="space-y-3 text-xs">
             <div>
-              <label className="block font-semibold mb-1.5">
+              <label className="block font-semibold text-[var(--foreground)] mb-1.5">
                 Khiếm khuyết được đề xuất
               </label>
               {matchesLoading && <p role="status">Đang tìm khiếm khuyết…</p>}
               {matchesError && (
-                <p role="alert" className="text-rose-400">
+                <p role="alert" className="text-[var(--danger)]">
                   {matchesError}{' '}
                   <button
                     type="button"
-                    className="underline"
+                    className="underline text-[var(--accent-ink)]"
                     onClick={() => {
                       setSelectedTargetDefectId('')
                       onRetryMatches?.()
@@ -533,26 +543,64 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 placeholder="Ghi chú căn cứ liên kết với khiếm khuyết hiện hữu..."
               />
             </div>
-          </div>
 
-          <StickyFormFooter>
-            <ArcButton type="button" variant="secondary" size="sm" onClick={() => setModalMode('NONE')}>
-              Hủy
-            </ArcButton>
-            <ArcButton
-              type="button"
-              size="sm"
-              loading={isSubmitting}
-              disabled={!selectedRecommendation?.version || !linkNotes.trim() || isSubmitting}
-              onClick={handleConfirmLinkExisting}
-              className="gap-1.5"
-            >
-              <Icon name="link" size={16} />
-              <span>Xác nhận gom</span>
-            </ArcButton>
-          </StickyFormFooter>
-        </div>
-      </PageModalSlot>
+            <StickyFormFooter>
+              <ArcButton type="button" variant="secondary" size="sm" onClick={() => setComparisonOpen(false)}>
+                Hủy
+              </ArcButton>
+              <ArcButton
+                type="button"
+                size="sm"
+                loading={isSubmitting}
+                disabled={!selectedRecommendation?.version || !linkNotes.trim() || isSubmitting}
+                onClick={handleConfirmLinkExisting}
+                className="gap-1.5"
+              >
+                <Icon name="link" size={16} />
+                <span>Xác nhận gom</span>
+              </ArcButton>
+            </StickyFormFooter>
+          </div>
+        )
+
+        if (compact) {
+          return modalMode === 'LINK_EXISTING' && canDecideCandidate ? (
+            <div className="min-w-0 rg-holo-card rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 space-y-3">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+                <span className="text-xs font-bold text-[var(--foreground)]">Gom vào khiếm khuyết hiện hữu</span>
+                <button
+                  type="button"
+                  aria-label="Đóng đối chiếu"
+                  onClick={() => setComparisonOpen(false)}
+                  className="p-1 text-[var(--text-muted)] hover:text-[var(--foreground)] rounded cursor-pointer"
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              </div>
+              {linkFormBody}
+            </div>
+          ) : null
+        }
+
+        return (
+          <PageModalSlot
+            isOpen={modalMode === 'LINK_EXISTING'}
+            onClose={() => setComparisonOpen(false)}
+            breadcrumbs={[
+              { label: 'Thẩm định khiếm khuyết' },
+              { label: defect.code },
+              { label: 'Gom vào khiếm khuyết hiện hữu' }
+            ]}
+            title="Gom vào khiếm khuyết hiện hữu"
+            subtitle={`Liên kết ứng viên AI ${defect.code} vào hồ sơ khiếm khuyết đã có trong dự án`}
+            backLabel="Quay lại hồ sơ thẩm định"
+          >
+            <div className="rg-holo-card p-5 space-y-4">
+              {linkFormBody}
+            </div>
+          </PageModalSlot>
+        )
+      })()}
     </>
   )
 }

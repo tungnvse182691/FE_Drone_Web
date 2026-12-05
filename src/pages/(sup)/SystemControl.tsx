@@ -105,6 +105,7 @@ const SystemControlWorkspace: React.FC = () => {
       <LegalHoldModal
         isOpen={s.showLegalHoldModal}
         project={s.projectToSetLegalHold}
+        createHold={s.createHold}
         onClose={() => s.setShowLegalHoldModal(false)}
         onConfirm={s.handleConfirmLegalHold}
       />

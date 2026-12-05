@@ -1,113 +1,79 @@
-import React from 'react'
 import { Link } from 'react-router-dom'
-import { PageHeader } from '../../../components/ui/PageHeader'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { Icon } from '../../../components/ui/Icon'
-import { MissionQualitySection } from './MissionQualitySection'
+import { MissionQualitySection, type MissionQualitySectionProps } from './MissionQualitySection'
 
-export interface MissionHeaderProps {
-  droneModel?: string
-  totalPhotos?: number
-  aiDetectionsCount?: number
+interface MissionHeaderProps extends MissionQualitySectionProps {
   basePath: string
   missionTitle?: string
   taskCode?: string
   missionStatus?: 'PENDING_AI_REVIEW' | 'BASELINE_LOCKED' | 'SCHEDULED' | 'PROCESSING_AI'
-  showToast: (msg: string) => void
-  coveragePercentage?: number
-  hasBlindspot?: boolean
-  baseline?: string
-  statisticsComplete?: boolean
-  pendingCount: number
   detailHref?: string
-  reviewedCount?: number
-  totalCount?: number
-  approvedCount?: number
-  rejectedCount?: number
-  reviewProgressPercent?: number
+  listHref: string
+  listState?: { surveyListY: number }
+  canLeave: () => boolean
 }
 
-export const MissionHeader: React.FC<MissionHeaderProps> = ({
+export function MissionHeader({
   basePath,
-  missionTitle = 'Nhiệm vụ bay khảo sát trắc địa',
+  missionTitle,
   taskCode,
-  missionStatus = 'PENDING_AI_REVIEW',
-  showToast,
-  coveragePercentage,
-  hasBlindspot,
-  baseline,
-  pendingCount,
-  statisticsComplete = true,
+  missionStatus,
   detailHref,
-  reviewedCount = 0,
-  totalCount = 0,
-  approvedCount = 0,
-  rejectedCount = 0,
-  reviewProgressPercent = 0
-}) => {
-
-  const statusBadge =
-    missionStatus === 'PENDING_AI_REVIEW' ? (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
-        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-        <span>Chờ thẩm định AI</span>
-      </span>
-    ) : missionStatus === 'PROCESSING_AI' ? (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">
-        <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
-        <span>Đang nhận diện AI</span>
-      </span>
-    ) : (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30">
-        <span>Kế hoạch lên lịch</span>
-      </span>
-    )
+  listHref,
+  listState,
+  canLeave,
+  ...progress
+}: MissionHeaderProps) {
+  const status =
+    missionStatus === 'BASELINE_LOCKED'
+      ? 'Đã khóa mốc tham chiếu'
+      : missionStatus === 'PROCESSING_AI'
+        ? 'Đang nhận diện AI'
+        : missionStatus === 'PENDING_AI_REVIEW'
+          ? 'Chờ thẩm định AI'
+          : undefined
 
   return (
-    <>
-      <PageHeader
-        breadcrumbs={[
-          { label: 'Trang chủ', to: `${basePath}/dashboard` },
-          { label: 'Khảo sát', to: `${basePath}/surveys` },
-          { label: missionTitle }
-        ]}
-        title={missionTitle}
-        subtitle={taskCode ? `Mã nhiệm vụ: ${taskCode}` : undefined}
-        badge={statusBadge}
-        actions={
-          basePath === '/sup' ? (
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white/5 text-slate-300 border border-white/10">
-              <Icon name="visibility" size={14} className="text-orange-400" />
-              <span>Chế độ Giám sát (Chỉ xem)</span>
+    <header className="rg-holo-surface flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl border border-[var(--border)] px-4 py-3">
+      <div className="min-w-0 flex-1 basis-72">
+        <nav aria-label="Điều hướng thẩm định" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-[var(--accent-ink)]">
+          <Link
+            to={listHref}
+            state={listState}
+            onClick={event => { if (!canLeave()) event.preventDefault() }}
+            className="inline-flex items-center gap-1 hover:underline"
+          >
+            <Icon name="arrow_back" size={14} /> Đợt bay Drone
+          </Link>
+          {detailHref && basePath === '/pm' && (
+            <Link
+              to={detailHref}
+              onClick={event => { if (!canLeave()) event.preventDefault() }}
+              className="inline-flex items-center gap-1 hover:underline"
+            >
+              Chi tiết nhiệm vụ
+            </Link>
+          )}
+        </nav>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <h1 className="font-sansation text-xl font-bold text-[var(--foreground)]">Thẩm định AI</h1>
+          {basePath === '/sup' ? (
+            <ArcButton type="button" variant="secondary" size="sm" disabled className="!h-6 !px-2 !text-[11px]">
+              <Icon name="visibility" size={12} />
+              <span>Giám sát chỉ xem</span>
+            </ArcButton>
+          ) : status && (
+            <span className="rg-badge-accent rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
+              {status}
             </span>
-          ) : (
-            detailHref ? (
-              <Link to={detailHref}>
-                <ArcButton variant="secondary" size="sm" className="gap-1.5">
-                  <Icon name="open_in_new" size={14} />
-                  <span>Chi tiết nhiệm vụ &amp; Baseline</span>
-                </ArcButton>
-              </Link>
-            ) : null
-          )
-        }
-      />
-
-      {/* 3-DIMENSIONAL DATA QUALITY INGEST ASSESSMENT & ASYNC AI JOB PROGRESS BAR */}
-      <MissionQualitySection
-        coveragePercentage={coveragePercentage}
-        hasBlindspot={hasBlindspot}
-        showToast={showToast}
-        aiDetectionsCount={totalCount}
-        reviewedCount={reviewedCount}
-        totalCount={totalCount}
-        approvedCount={approvedCount}
-        rejectedCount={rejectedCount}
-        pendingCount={pendingCount}
-        reviewProgressPercent={reviewProgressPercent}
-        statisticsComplete={statisticsComplete}
-        baseline={baseline}
-      />
-    </>
+          )}
+        </div>
+        <p className="break-words text-xs text-[var(--text-secondary)] mt-0.5">
+          {[taskCode, missionTitle].filter(Boolean).join(' · ')}
+        </p>
+      </div>
+      <MissionQualitySection {...progress} />
+    </header>
   )
 }

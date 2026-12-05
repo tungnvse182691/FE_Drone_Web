@@ -37,17 +37,11 @@ const StatCard: React.FC<StatCardProps> = ({
   badgeClass,
 }) => (
   <StaggerReveal index={index}>
-    <div
-      role="button"
-      tabIndex={0}
+    <button
+      type="button"
+      aria-pressed={isActive}
       onClick={onClick}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          onClick()
-        }
-      }}
-      className={`rg-holo-card p-5 cursor-pointer flex flex-col justify-between gap-3 h-full transition-all text-left ${
+      className={`w-full rg-holo-card p-4 cursor-pointer flex flex-col justify-between gap-2.5 h-full transition-all text-left ${
         isActive ? 'border-[#f97316] ring-2 ring-[#f97316]/30' : 'hover:border-[#f97316]/50'
       }`}
     >
@@ -70,7 +64,7 @@ const StatCard: React.FC<StatCardProps> = ({
           {badgeLabel}
         </span>
       </div>
-    </div>
+    </button>
   </StaggerReveal>
 )
 

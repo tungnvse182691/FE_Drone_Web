@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useCaseNavigationState } from './CaseNavigationGuard'
 import { useCaseReportMedia } from './useCaseReportMedia'
 import { caseNoDefectService } from '../../../api/services/caseNoDefectService'
 import { reportError } from './useCaseReportMedia'
@@ -30,6 +31,7 @@ export const NoDefectModal: React.FC<NoDefectModalProps> = ({
 }) => {
   const media = useCaseReportMedia(), epoch = useAuthStore(state => state.authEpoch)
   const [evidenceId, setEvidenceId] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [showErrors, setShowErrors] = useState(false)
+  useCaseNavigationState(isOpen && Boolean(noDefectReason || evidenceId), isOpen && busy)
   const [held, setHeld] = useState<ReturnType<typeof caseNoDefectService.pending>>(null)
   const scope = `${epoch}:${isOpen}:${targetTriageCase?.id}`, active = useRef(scope); active.current = scope
   const running = useRef(false)

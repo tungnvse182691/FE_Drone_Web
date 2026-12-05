@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { acceptanceService, type SubmissionLineage, type SubmissionVersion } from '../../../api/services/acceptanceService'
-import { fieldTaskReadService, fieldReadError, type FieldMeasurement } from '../../../api/services/fieldTaskReadService'
+import { fieldTaskReadService, type FieldMeasurement } from '../../../api/services/fieldTaskReadService'
 import { taskAssigneeService } from '../../../api/services/taskAssigneeService'
 import type { RepairItem } from '../../../api/services/repairWorkflowService'
 import { useAuthStore } from '../../../store/authStore'
-import { FieldEvidenceList, FieldRepairProjection, fieldMeasurementName, fieldTime, gpsText } from '../field-tasks/FieldSubmissionBlock'
+import { FieldEvidenceList, FieldRepairProjection, fieldGps, fieldMeasurementName, fieldTime } from '../field-tasks/FieldSubmissionBlock'
 import { proposalResultLabel, proposalStateLabel } from './proposalLabels'
 import { RgSelect } from '../../../components/ui/FormControls'
 
@@ -23,7 +23,7 @@ const roleLabels: Record<string, string> = {
 const shortId = (id: string) => id.slice(0, 8).toUpperCase()
 const roleLabel = (role?: string | null) => roleLabels[role?.replace(/_/g, '').toUpperCase() ?? '']
 const versionLabel = (version: SubmissionVersion) =>
-  `Bản nộp ${version.revision ?? shortId(version.submissionId)} · ${version.effective ? 'hiện hành' : 'lịch sử'}`
+  `Bản nộp${version.revision == null ? '' : ` ${version.revision}`} · ${version.effective ? 'hiện hành' : 'lịch sử'}`
 type SubmissionAttempt = SubmissionLineage['attempts'][number]
 
 function Account({ id, name }: { id: string; name?: string | null }) {
@@ -32,20 +32,21 @@ function Account({ id, name }: { id: string; name?: string | null }) {
 
 function Measurements({ values }: { values: FieldMeasurement[] }) {
   if (!values.length) return <p className="text-[var(--text-muted)]">Bản nộp không có số đo.</p>
+  const rows = values.map(value => ({ value, gps: fieldGps(value), notes: value.notes?.trim() }))
+  const showDetails = rows.some(row => row.gps || row.notes)
   return <div className="overflow-x-auto">
     <table className="w-full min-w-[34rem] text-left">
-      <thead className="text-[var(--text-muted)] [&_th]:pb-2 [&_th:not(:last-child)]:pr-3"><tr><th>Loại đo</th><th>Giá trị</th><th>Đơn vị</th><th>Dụng cụ / phương pháp</th><th>GPS / ghi chú</th></tr></thead>
-      <tbody>{values.map((value, index) => (
+      <thead className="text-[var(--text-muted)] [&_th]:pb-2 [&_th:not(:last-child)]:pr-3"><tr><th>Loại đo</th><th>Giá trị</th><th>Đơn vị</th><th>Dụng cụ / phương pháp</th>{showDetails && <th>GPS / ghi chú</th>}</tr></thead>
+      <tbody>{rows.map(({ value, gps, notes }, index) => (
         <tr key={value.sampleId || index} className="border-t border-[var(--border-subtle)] align-top [&_td]:py-2 [&_td:not(:last-child)]:pr-3">
           <td>{fieldMeasurementName(undefined, value.type)}</td>
           <td>{value.value ?? '—'}</td>
           <td>{value.unit || '—'}</td>
           <td>{[value.instrument, value.method].filter(Boolean).join(' · ') || '—'}</td>
-          <td>
-            {gpsText(value)}
-            {value.notes && <p className="whitespace-pre-wrap text-[var(--text-secondary)]">{value.notes}</p>}
-            {value.locationReason && <p className="text-[var(--text-muted)]">{value.locationReason}</p>}
-          </td>
+          {showDetails && <td>
+            {gps}
+            {notes && <p className="whitespace-pre-wrap text-[var(--text-secondary)]">{notes}</p>}
+          </td>}
         </tr>
       ))}</tbody>
     </table>
@@ -97,8 +98,13 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
     retry: false,
   })
 
+  useEffect(() => {
+    const error = lineage.error || task.error || assignees.error || submission.error
+    if (error) console.error('Không đọc được hồ sơ kết quả sửa chữa', error)
+  }, [lineage.error, task.error, assignees.error, submission.error])
+
   if (!data) return lineage.isError
-    ? <p role="alert" className="rounded-xl bg-rose-500/10 border border-rose-500/25 p-3 text-xs text-rose-600 dark:text-rose-400">Không đọc được hồ sơ kết quả sửa chữa · {fieldReadError(lineage.error)}</p>
+    ? <p role="alert" className="rounded-xl bg-rose-500/10 border border-rose-500/25 p-3 text-xs text-rose-600 dark:text-rose-400">Không đọc được hồ sơ kết quả sửa chữa.</p>
     : <p role="status" className="rounded-xl bg-[var(--surface-subtle)] border border-[var(--border)] p-3 text-xs text-[var(--text-muted)]">Đang đọc hồ sơ kết quả sửa chữa…</p>
 
   const projection = submission.data?.currentRepair
@@ -131,17 +137,16 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
   return <section className="min-w-0 space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-xs text-[var(--foreground)] sm:p-4" data-testid="repair-submission-details">
     <header className="space-y-1 text-[var(--text-secondary)]">
       <h5 className="text-sm font-bold text-[var(--foreground)]">Hồ sơ kết quả sửa chữa</h5>
-      <p>Mã khiếm khuyết <strong className="break-all font-mono text-[var(--foreground)]">{item.defectId}</strong> · Hạng mục <strong>{shortId(item.id)}</strong></p>
       <p>Trạng thái hạng mục · <strong>{proposalStateLabel(item.state)}</strong></p>
-      {taskId && <p>Nhiệm vụ liên kết · <strong>{task.data?.taskCode || shortId(taskId)}</strong></p>}
+      {task.data?.taskCode && <p className="min-w-0 break-words">Nhiệm vụ liên kết · <strong>{task.data.taskCode}</strong></p>}
       {selectedPerson && <p>{selectedPerson}</p>}
       {currentAssigneeId && !selectedPerson && <p>Người đang được giao nhiệm vụ · <Account id={currentAssigneeId}
         name={currentAssignee?.userId === currentAssigneeId ? currentAssignee.displayName : undefined} /></p>}
-      {task.isError && <p role="alert" className="text-[var(--danger)]">Không đọc được thông tin nhiệm vụ · {fieldReadError(task.error)}</p>}
-      {assignees.isError && <p role="alert" className="text-[var(--danger)]">Không đọc được tên người được giao · {fieldReadError(assignees.error)}</p>}
+      {task.isError && <p role="alert" className="text-[var(--danger)]">Không đọc được thông tin nhiệm vụ.</p>}
+      {assignees.isError && <p role="alert" className="text-[var(--danger)]">Không đọc được tên người được giao.</p>}
     </header>
 
-    {lineage.isError && <p role="alert" className="text-[var(--danger)]">Không cập nhật được lịch sử · {fieldReadError(lineage.error)}</p>}
+    {lineage.isError && <p role="alert" className="text-[var(--danger)]">Không cập nhật được lịch sử hồ sơ.</p>}
     {data.notes.map(note => <p key={note} role="alert" className="text-[var(--danger)]">{note}</p>)}
     <div className="space-y-3">
       <div className="min-w-0 space-y-3">
@@ -152,7 +157,7 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
             onValueChange={setSelectedId}
             options={data.versions.map(entry => ({
               value: entry.submissionId,
-              label: `${versionLabel(entry)}${entry.receivedAt ? ` · ${fieldTime(entry.receivedAt)}` : ''}`,
+              label: `${versionLabel(entry)}${entry.receivedAt ? ` · ${fieldTime(entry.receivedAt)}` : entry.revision == null ? ` · ${entry.submissionId}` : ''}`,
             }))}
           />
           <div className="space-y-1 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
@@ -165,8 +170,7 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
               {(roleLabel(review.role) || review.actorId) && <p>
                 {roleLabel(review.role)}{review.actorId && <> <Account id={review.actorId} /></>}
               </p>}
-            </> : effectiveProjection?.reviewDecision ? <p>{reviewLabels[effectiveProjection.reviewDecision] ?? 'Đã có đánh giá'}</p>
-              : !data.notes.length && <p className="text-[var(--text-muted)]">Bản nộp này chưa có đánh giá trong lịch sử.</p>}
+            </> : effectiveProjection?.reviewDecision && <p>{reviewLabels[effectiveProjection.reviewDecision] ?? 'Đã có đánh giá'}</p>}
             {!review && effectiveProjection?.reviewReason && <p className="whitespace-pre-wrap">{effectiveProjection.reviewReason}</p>}
           </div>
         </> : !data.notes.length && <p className="text-[var(--text-muted)]">Chưa có bản nộp sửa chữa cho hạng mục này.</p>}
@@ -184,12 +188,12 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
               <h6 className="text-xs font-semibold text-[var(--foreground)]">Kết quả đội hiện trường báo cáo</h6>
               {submission.data.repaired != null && <p>{submission.data.repaired ? 'Đã sửa chữa' : 'Chưa sửa chữa'}</p>}
               {submission.data.unrepairedReason && <p className="whitespace-pre-wrap">{submission.data.unrepairedReason}</p>}
-              {effectiveProjection && <FieldRepairProjection submission={submission.data} />}
+              {effectiveProjection && <FieldRepairProjection submission={submission.data} showMissingDecisions={false} />}
             </div>}
         </>}
         {version && taskId && <div className="rounded-lg border border-[var(--border)] p-3">
           <h6 className="mb-2 text-xs font-semibold text-[var(--foreground)]">Số đo đã nộp</h6>
-          {submission.isError ? <p role="alert" className="text-[var(--danger)]">Không đọc được dữ liệu bản nộp · {fieldReadError(submission.error)}</p>
+          {submission.isError ? <p role="alert" className="text-[var(--danger)]">Không đọc được dữ liệu bản nộp.</p>
             : submission.data ? <Measurements values={submission.data.measurements ?? []} />
               : <p role="status" className="text-[var(--text-muted)]">Đang tải số đo và ảnh của bản nộp…</p>}
         </div>}
@@ -216,6 +220,15 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
           </div>)}
         </div>}
       </div>
+      <details className="break-all border-t border-[var(--border)] pt-3 text-[var(--text-secondary)]">
+        <summary className="cursor-pointer font-semibold text-[var(--foreground)]">Tham chiếu hồ sơ</summary>
+        <div className="mt-2 space-y-1">
+          <p>Khiếm khuyết · {item.defectId}</p>
+          <p>Hạng mục · {item.id}</p>
+          {taskId && <p>Nhiệm vụ · {taskId}</p>}
+          {version && <p>Bản nộp · {version.submissionId}</p>}
+        </div>
+      </details>
     </div>
   </section>
 }

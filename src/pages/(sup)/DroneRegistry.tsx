@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { droneError, droneErrorCode, droneEtagError, droneRegistryService, droneStatusLabels, logDroneError } from '../../api/services/droneRegistryService'
 import type { DroneFields, DroneRegistryRow, DroneStatus } from '../../api/services/droneRegistryService'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill } from '../../components/ui/PanelKit'
@@ -80,9 +80,12 @@ function DroneForm({ drone, busy, onSave }: {
 export function DroneRegistry() {
   const actorId = useAuthStore(s => s.user?.id)
   const epoch = useAuthStore(s => s.authEpoch)
+  const role = useAuthStore(s => s.user?.role)
+  const queryClient = useQueryClient()
+  const listKey = ['drone-registry', actorId, epoch, role] as const
   const [filter, setFilter] = useState<DroneStatus | ''>('')
-  const [listRead, setListRead] = useState(0)
   const [selection, setSelection] = useState<Selection | null>(null)
+  const [editRead, setEditRead] = useState<{ selection: Selection; data?: Awaited<ReturnType<typeof droneRegistryService.detail>>; error?: unknown }>()
   const [feedback, setFeedback] = useState({ error: '', message: '' })
 
   const mutation = useMutation({
@@ -93,11 +96,10 @@ export function DroneRegistry() {
   const busy = mutation.isPending
   const pending = droneRegistryService.pending()
   const list = useInfiniteQuery({
-    queryKey: ['drone-registry', actorId, epoch, filter, listRead],
+    queryKey: [...listKey, filter],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) => droneRegistryService.list(filter || undefined, pageParam, signal),
     getNextPageParam: page => page.nextCursor ?? undefined,
-    gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,
@@ -105,15 +107,31 @@ export function DroneRegistry() {
   const rows = list.data?.pages.flatMap(page => page.items) ?? []
 
   const selectedDrone = selection && 'id' in selection ? selection : null
-  const detail = useQuery({
-    queryKey: ['drone-registry-detail', actorId, epoch, selectedDrone?.id, selectedDrone?.read],
-    queryFn: ({ signal }) => droneRegistryService.detail(selectedDrone!.id, signal),
-    enabled: !!selectedDrone,
-    gcTime: 0,
+  const detailOptions = (id: string | undefined) => ({
+    queryKey: ['drone-registry-detail', actorId, epoch, role, id] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => droneRegistryService.detail(id!, signal),
+  })
+  const view = useQuery({
+    ...detailOptions(selectedDrone?.id),
+    enabled: selectedDrone?.mode === 'view',
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,
   })
+  useEffect(() => {
+    if (selectedDrone?.mode !== 'edit') return
+    let current = true
+    const active = () => current && useAuthStore.getState().authEpoch === epoch
+    queryClient.fetchQuery({ ...detailOptions(selectedDrone.id), staleTime: 0 }).then(
+      data => { if (active()) setEditRead({ selection: selectedDrone, data }) },
+      error => { if (active()) setEditRead({ selection: selectedDrone, error }) },
+    )
+    return () => { current = false }
+  }, [selectedDrone, actorId, epoch, role, queryClient])
+  const edit = editRead?.selection === selectedDrone ? editRead : undefined
+  const detail = selectedDrone?.mode === 'edit'
+    ? { data: edit?.data, error: edit?.error, isError: !!edit?.error, isPending: !edit }
+    : view
   const isOpen = !!selection
   useEffect(() => {
     if (list.error) logDroneError('Load list', list.error)
@@ -131,42 +149,57 @@ export function DroneRegistry() {
   }
 
   function readAgain(id: string, mode: 'view' | 'edit') {
+    if (mode === 'view') { void view.refetch(); return }
     setSelection(previous => ({ mode, id, read: previous && 'read' in previous ? previous.read + 1 : 0 }))
   }
 
-  function save(action: typeof droneRegistryService.resume, editId?: string) {
+  async function save(action: typeof droneRegistryService.resume, editId?: string) {
     if (busy) return
+    const active = () => {
+      const { authEpoch, user, isAuthenticated } = useAuthStore.getState()
+      return isAuthenticated && authEpoch === epoch && user?.id === actorId && user?.role === role
+    }
     setFeedback({ error: '', message: '' })
-    mutation.mutate(action, {
-      onSuccess: result => {
-        setSelection(null)
-        setListRead(value => value + 1)
-        if (!result.strongWriteEtag || !result.detail.etag) {
-          console.warn('[Drone registry] Save response or readback has no matching strong ETag.', {
-            write: result.strongWriteEtag,
-            readback: !!result.detail.etag,
-          })
-        }
-        if (!result.detail.etag) {
-          setFeedback({ error: 'Đã lưu thiết bị. Vui lòng đọc lại chi tiết trước khi chỉnh sửa.', message: '' })
-        } else {
-          setFeedback({ error: '', message: 'Đã lưu thiết bị.' })
-        }
-      },
-      onError: error => {
-        logDroneError('Save or reconcile', error)
-        const held = droneRegistryService.pending()
-        if (held) setSelection({ mode: 'pending' })
-        else if (editId && droneErrorCode(error) === 'concurrency_conflict') {
-          setListRead(value => value + 1)
-          readAgain(editId, 'edit')
-        }
-        const message = held?.receipt
-          ? 'Đã lưu thiết bị. Vui lòng thử đọc lại thông tin.'
-          : droneError(error, held ? 'Chưa xác định được kết quả lưu. Vui lòng đối chiếu yêu cầu.' : undefined)
-        setFeedback({ error: message, message: '' })
-      },
-    })
+    try {
+      const result = await mutation.mutateAsync(action)
+      if (!active()) return
+      setSelection(null)
+      const { queryKey } = detailOptions(result.detail.drone.id)
+      await queryClient.cancelQueries({ queryKey, exact: true })
+      if (!active()) return
+      queryClient.setQueryData(queryKey, result.detail)
+      void queryClient.cancelQueries({ queryKey: listKey })
+      void queryClient.invalidateQueries({ queryKey: listKey })
+      if (!result.strongWriteEtag || !result.detail.etag) {
+        console.warn('[Drone registry] Save response or readback has no matching strong ETag.', {
+          write: result.strongWriteEtag,
+          readback: !!result.detail.etag,
+        })
+      }
+      setFeedback(result.detail.etag
+        ? { error: '', message: 'Đã lưu thiết bị.' }
+        : { error: 'Đã lưu thiết bị. Vui lòng đọc lại chi tiết trước khi chỉnh sửa.', message: '' })
+    } catch (error) {
+      if (!active()) return
+      logDroneError('Save or reconcile', error)
+      const held = droneRegistryService.pending()
+      if (held) setSelection({ mode: 'pending' })
+      const conflict = !held && editId && droneErrorCode(error) === 'concurrency_conflict'
+      const changedId = held?.receipt?.id ?? (conflict ? editId : undefined)
+      if (changedId) {
+        const { queryKey } = detailOptions(changedId)
+        await queryClient.cancelQueries({ queryKey, exact: true })
+        if (!active()) return
+        void queryClient.invalidateQueries({ queryKey, exact: true, refetchType: 'none' })
+        void queryClient.cancelQueries({ queryKey: listKey })
+        void queryClient.invalidateQueries({ queryKey: listKey })
+        if (conflict) readAgain(changedId, 'edit')
+      }
+      const message = held?.receipt
+        ? 'Đã lưu thiết bị. Vui lòng thử đọc lại thông tin.'
+        : droneError(error, held ? 'Chưa xác định được kết quả lưu. Vui lòng đối chiếu yêu cầu.' : undefined)
+      setFeedback({ error: message, message: '' })
+    }
   }
 
   const close = () => setSelection(null)
@@ -202,7 +235,6 @@ export function DroneRegistry() {
                 value={filter}
                 onValueChange={next => {
                   setFilter(next as DroneStatus | '')
-                  setListRead(value => value + 1)
                 }}
                 options={[
                   { value: '', label: 'Tất cả' },
@@ -210,7 +242,7 @@ export function DroneRegistry() {
                 ]}
               />
             </div>
-            <PanelButton disabled={list.isFetching} onClick={() => setListRead(value => value + 1)}>Tải lại danh sách</PanelButton>
+            <PanelButton disabled={list.isFetching} onClick={() => void list.refetch()}>Tải lại danh sách</PanelButton>
           </div>
           {list.isFetching && !list.isPending && !list.isFetchingNextPage && (
             <BackgroundRefreshPill label="Đang đồng bộ danh sách Drone..." />

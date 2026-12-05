@@ -116,7 +116,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
 
   const modalTitle =
     addPersonnelTab === 'NEW'
-      ? 'Gửi thư mời kích hoạt nhân sự mới (API-032)'
+      ? 'Gửi lời mời nhân sự'
       : 'Đổi PM chính'
   const modalSub =
     addPersonnelTab === 'NEW'
@@ -165,7 +165,6 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <RgInput
                   label="Họ và tên nhân sự"
-                  required
                   disabled
                   title="Người nhận nhập họ tên khi chấp nhận lời mời."
                   placeholder="Người nhận nhập khi chấp nhận lời mời"
@@ -187,7 +186,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                 <RgInput
                   label="Số điện thoại liên hệ"
                   disabled
-                  title="Điện thoại được cập nhật qua luồng riêng sau khi kích hoạt; DTO nhận lời mời không có điện thoại."
+                  title="Có thể cập nhật số điện thoại sau khi kích hoạt tài khoản."
                   placeholder="Cập nhật sau khi kích hoạt tài khoản"
                   value={newPersonnelPhone}
                   onValueChange={setNewPersonnelPhone}
@@ -199,9 +198,9 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                   value={newPersonnelRole}
                   onValueChange={(v) => setNewPersonnelRole(v as RoleCode)}
                   options={[
-                    { value: RoleCode.PROJECT_MANAGER, label: 'PROJECT_MANAGER (Chỉ huy trưởng PM)' },
-                    { value: RoleCode.DRONE_OPERATOR, label: 'DRONE_OPERATOR (Phi công UAV / Kỹ sư Drone)' },
-                    { value: RoleCode.REPAIR_CREW, label: 'REPAIR_CREW (Đội thi công hiện trường)' },
+                    { value: RoleCode.PROJECT_MANAGER, label: 'Chỉ huy trưởng' },
+                    { value: RoleCode.DRONE_OPERATOR, label: 'Kỹ sư Drone' },
+                    { value: RoleCode.REPAIR_CREW, label: 'Đội thi công hiện trường' },
                   ]}
                 />
               </div>

@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { RoleCode } from '../../types/enums'
 import { projectService } from './projectService'
 import { useAuthStore } from '../../store/authStore'
@@ -169,10 +170,9 @@ export const selfPhoneService = {
     const session = getPhoneSessionKey()
     const response = await apiClient.get<Omit<SelfPhoneNumberFact, 'etag'>>('/me/phone-number', { signal })
     assertPhoneSession(session)
-    const etag = response.headers.etag
     const data = response.data
-    if (typeof etag !== 'string' || !/^"[A-Za-z0-9+/]{11}="$/.test(etag) ||
-        data.version !== etag.slice(1, -1) || typeof data.phoneNumberConfirmed !== 'boolean' ||
+    const etag = verifiedVersionEtag(response.headers.etag, data?.version)
+    if (!etag || !/^"[A-Za-z0-9+/]{11}="$/.test(etag) || typeof data.phoneNumberConfirmed !== 'boolean' ||
         !(data.phoneNumber === null || typeof data.phoneNumber === 'string')) {
       throw new Error('Dữ liệu số điện thoại hoặc ETag không hợp lệ; không thể cập nhật.')
     }

@@ -1,4 +1,4 @@
-import {fieldEvidenceReuseCommands,type ReuseSource} from '../../../api/services/fieldEvidenceReuseCommands'
+import {fieldEvidenceReuseCommands,type FieldReuseChoice} from '../../../api/services/fieldEvidenceReuseCommands'
 import { fastTrackTypeName } from '../fast-track/defectPresentation'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import {ReuseSavedResult} from './ReuseSavedResult'
@@ -17,9 +17,9 @@ import { fieldTaskKindLabel, fieldTime } from './FieldSubmissionBlock'
 import { fieldReadError } from '../../../api/services/fieldTaskReadService'
 import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FIELD_MEASUREMENT_TYPES } from '../../../api/services/fieldMeasurementTypes'
-import React, { useState, useMemo } from 'react'
+import React, { useState } from 'react'
 import { Card } from '../../../components/ui/Card'
 import { Icon } from '../../../components/ui/Icon'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
@@ -94,6 +94,12 @@ export interface MeasurementsTabProps {
   onStatusFilter: (value: FieldTaskStatus | 'ALL') => void
   onSearchTerm: (value: string) => void
   onRefreshTasks: (projId?: string) => Promise<void>
+  onTaskChanged: () => void
+  detailOpen: boolean
+  taskReference: { id: string; projectId: string } | null
+  openedTask?: FieldTask
+  onOpenTask: (task: FieldTask) => void
+  onCloseTask: () => void
   highlightCode: string | null
   isLoading?: boolean
   showToast?: (msg: string, type?: 'success' | 'info' | 'error') => void
@@ -104,7 +110,7 @@ export interface MeasurementsTabProps {
 
 export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   fieldTasks, statusFilter, searchTerm, onStatusFilter, onSearchTerm,
-  onRefreshTasks,
+  onRefreshTasks, onTaskChanged, detailOpen, taskReference, openedTask, onOpenTask, onCloseTask,
   highlightCode,
   isLoading = false,
   showToast,
@@ -128,30 +134,32 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   }
 
   // Danh mục khiếm khuyết trong dự án để PM chọn khi tạo lệnh đo đạc
-  // Danh mục khiếm khuyết trong dự án từ CSDL Backend để PM chọn khi tạo lệnh đo đạc
-  const [availableDefects, setAvailableDefects] = useState<FieldDefectOption[]>([])
-
-  const [catalogError,setCatalogError]=useState('')
-  const [crewError,setCrewError]=useState('')
-  const [defectsLoading,setDefectsLoading]=useState(true)
-  const [crewLoading,setCrewLoading]=useState(true)
-  const [catalogProject,setCatalogProject]=useState('')
-  const [catalogRetry,setCatalogRetry]=useState(0)
-  const catalogPending = catalogProject !== selectedProjectId
-  const [crewMembers,setCrewMembers]=useState<{id:string;name:string}[]>([])
-  const [selectedCrewId,setSelectedCrewId]=useState('')
-  React.useEffect(()=>{const c=new AbortController();setAvailableDefects([]);setCrewMembers([]);setCatalogError('');setCrewError('');setSelectedCrewId('');setCatalogProject(selectedProjectId);setDefectsLoading(false);setCrewLoading(false)
-    const error=(e:any, subject:string)=>e?.response?.status === 403 ? `Bạn không có quyền xem ${subject}.` : `Không tải được ${subject}.`
-    if(!isSupervisor&&selectedProjectId!=='ALL'){
-      setDefectsLoading(true);setCrewLoading(true)
-      fieldCreateCommands.defects(selectedProjectId,c.signal).then(defects=>{if(!c.signal.aborted)setAvailableDefects(defects)}).catch(e=>{if(!c.signal.aborted)setCatalogError(error(e,'danh sách khiếm khuyết'))}).finally(()=>{if(!c.signal.aborted)setDefectsLoading(false)})
-      fieldCreateCommands.crews(selectedProjectId).then(crews=>{if(!c.signal.aborted)setCrewMembers(crews)}).catch(e=>{if(!c.signal.aborted)setCrewError(error(e,'danh sách đội hiện trường'))}).finally(()=>{if(!c.signal.aborted)setCrewLoading(false)})
-    }
-    return()=>c.abort()
-  },[selectedProjectId,isSupervisor,catalogRetry])
-
-  // Modal Tạo nhiệm vụ mới
+  // Modal Tạo nhiệm vụ mới & danh mục khiếm khuyết / đội hiện trường (TanStack Query)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [selectedCrewId, setSelectedCrewId] = useState('')
+  const authEpoch = useAuthStore(state => state.authEpoch)
+  const queryClient = useQueryClient()
+  const canLoadCatalog = !detailOpen && !isSupervisor && selectedProjectId !== 'ALL'
+  const defectCatalog = useQuery({
+    queryKey: ['field-create-defects', authEpoch, selectedProjectId],
+    queryFn: ({ signal }) => fieldCreateCommands.defects(selectedProjectId, signal),
+    enabled: canLoadCatalog && (isCreateModalOpen || !!linkedDefectId),
+    staleTime: 30_000,
+    retry: false,
+  })
+  const crewCatalog = useQuery({
+    queryKey: ['field-create-crews', authEpoch, selectedProjectId],
+    queryFn: ({ signal }) => fieldCreateCommands.crews(selectedProjectId, signal),
+    enabled: canLoadCatalog && isCreateModalOpen,
+    retry: false,
+  })
+  const availableDefects = defectCatalog.data ?? []
+  const crewMembers = crewCatalog.data ?? []
+  const defectsLoading = defectCatalog.isLoading
+  const crewLoading = crewCatalog.isLoading
+  const catalogPending = defectCatalog.isPending || crewCatalog.isPending
+  const catalogError = defectCatalog.isError ? 'Không tải được danh sách khiếm khuyết.' : ''
+  const crewError = crewCatalog.isError ? 'Không tải được danh sách đội hiện trường.' : ''
   const [isDefectDetailOpen, setIsDefectDetailOpen] = useState(false)
   const [createModalError, setCreateModalError] = useState<{ kind: 'input' | 'server' | 'check'; message: string } | null>(null)
   const [isSubmittingCreate, setIsSubmittingCreate] = useState(false)
@@ -177,7 +185,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   const handleOpenCreateModal=()=>{
     if(isSupervisor||selectedProjectId==='ALL'){notify('Chọn một dự án thật trước khi tạo FIELD.','error');return}
     setCreateModalError(null);setCreateScope({project:selectedProjectId});setIsDefectDetailOpen(false)
-    const intended=heldCreate?.input.defectId || (availableDefects.some(d=>d.id===linkedDefectId)?linkedDefectId:'')
+    const intended=heldCreate?.input.defectId || linkedDefectId
     setSelectedDefectId(intended);setNewNotes(heldCreate?.input.instructions||'');setSelectedCrewId(heldCreate?.input.assignedToUserId||'');setNewMeasurementType(heldCreate?.input.requiredMeasurementType||0);setNewDueAt(heldCreate?.input.dueAt||'');setIsCreateModalOpen(true)
   }
 
@@ -187,34 +195,32 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   const [inputMeasuredValue, setInputMeasuredValue] = useState<number>(38)
   const [submitNotes, setSubmitNotes] = useState<string>('')
 
-  // Modal Xem chi tiết & Ảnh thước đo
-  const [selectedDetailTask, setSelectedDetailTask] = useState<FieldTask | null>(null)
-  const [linkedTaskError, setLinkedTaskError] = useState('')
-  React.useEffect(() => {
-    if (selectedProjectId === 'ALL' || !highlightCode || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(highlightCode)) return
-    const controller = new AbortController()
-    setLinkedTaskError('')
-    fieldTaskService.getTaskById(selectedProjectId, highlightCode, controller.signal)
-      .then(task => { if (!controller.signal.aborted && task) setSelectedDetailTask(task) })
-      .catch(() => { if (!controller.signal.aborted) setLinkedTaskError('Không mở được nhiệm vụ từ liên kết.') })
-    return () => controller.abort()
-  }, [highlightCode, selectedProjectId])
+  const listedTask = taskReference && (
+    openedTask?.id === taskReference.id && openedTask.project_id === taskReference.projectId
+      ? openedTask
+      : fieldTasks.find(task => task.id === taskReference.id && task.project_id === taskReference.projectId)
+  )
   // Modal Lightbox Phóng to ảnh & So sánh song song
   const [lightboxTask, setLightboxTask] = useState<FieldTask | null>(null)
   const [lightboxInitialMode, setLightboxInitialMode] = useState<'PRIMARY' | 'SECONDARY' | 'SPLIT'>('PRIMARY')
   // Modal Tái sử dụng ảnh phản ánh (API-084 Evidence Reuse)
   const [isReuseModalOpen, setIsReuseModalOpen] = useState(false)
-  const [taskForReuse, setTaskForReuse] = useState<FieldTask | null>(null)
+  const [taskForReuse, setTaskForReuse] = useState<Pick<FieldTask, 'id' | 'project_id' | 'task_mode' | 'chainage_km' | 'lane'> | null>(null)
+  React.useEffect(() => {
+    setIsReuseModalOpen(false)
+    setLightboxTask(null)
+  }, [taskReference?.id, taskReference?.projectId])
   const [reuseReason,setReuseReason]=useState('')
   const [isSubmittingReuse,setIsSubmittingReuse]=useState(false)
-  const [reuseSources,setReuseSources]=useState<ReuseSource[]>([]),[reuseChoice,setReuseChoice]=useState(''),[reuseError,setReuseError]=useState(''),[reuseLoading,setReuseLoading]=useState(false)
-  const [reusePhoto,setReusePhoto]=useState<{url:string;checksum:string}|null>(null)
+  const [reuseSources,setReuseSources]=useState<FieldReuseChoice[]>([]),[reuseChoice,setReuseChoice]=useState(''),[reuseError,setReuseError]=useState(''),[reuseLoading,setReuseLoading]=useState(false)
+  const [loadedReusePhoto,setReusePhoto]=useState<{source:FieldReuseChoice;url:string;checksum:string}|null>(null)
   const [reuseResult,setReuseResult]=useState<Awaited<ReturnType<typeof fieldEvidenceReuseCommands.result>>>(null)
   const reuseScope=`${isReuseModalOpen}:${taskForReuse?.project_id}:${taskForReuse?.id}`
   const latestReuse=React.useRef(reuseScope);latestReuse.current=reuseScope
   let reuseHeld:ReturnType<typeof fieldEvidenceReuseCommands.pending>=null,reuseJournalError=''
   try{if(!isSupervisor&&taskForReuse?.project_id)reuseHeld=fieldEvidenceReuseCommands.pending(taskForReuse.project_id,taskForReuse.id)}catch(e){reuseJournalError=(e as Error).message}
   const reuseSource=reuseSources.find(r=>r.evidence.evidenceId===reuseChoice)
+  const reusePhoto=loadedReusePhoto?.source===reuseSource?loadedReusePhoto:null
   React.useEffect(()=>{const c=new AbortController();setReuseSources([]);setReuseChoice('');setReuseError('');setReusePhoto(null);setReuseResult(null);setReuseLoading(false)
     if(isReuseModalOpen&&!isSupervisor&&taskForReuse?.project_id){setReuseLoading(true)
       fieldEvidenceReuseCommands.sources(taskForReuse.project_id,taskForReuse.id,c.signal).then(rows=>{if(!c.signal.aborted)setReuseSources(rows)}).catch(e=>{if(!c.signal.aborted)setReuseError(e?.response?`HTTP ${e.response.status} ${e.response.data?.code||e.message}`:e.message)}).finally(()=>{if(!c.signal.aborted)setReuseLoading(false)})
@@ -222,9 +228,9 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
     }return()=>c.abort()
   },[reuseScope,isSupervisor])
   React.useEffect(()=>{const c=new AbortController();let url='';setReusePhoto(null)
-    if(reuseSource)fieldEvidenceReuseCommands.image(reuseSource,c.signal).then(image=>{if(!c.signal.aborted){url=URL.createObjectURL(image.blob);setReusePhoto({url,checksum:image.checksum})}}).catch(e=>{if(!c.signal.aborted)setReuseError(e?.response?`HTTP ${e.response.status} ${e.response.data?.code||e.message}`:e.message)})
+    if(reuseSource)fieldEvidenceReuseCommands.image(reuseSource,c.signal).then(image=>{if(!c.signal.aborted){url=URL.createObjectURL(image.blob);setReusePhoto({source:reuseSource,url,checksum:image.checksum})}}).catch(e=>{if(!c.signal.aborted)setReuseError(e?.response?`HTTP ${e.response.status} ${e.response.data?.code||e.message}`:e.message)})
     return()=>{c.abort();if(url)URL.revokeObjectURL(url)}
-  },[reuseScope,reuseChoice])
+  },[reuseScope,reuseSource])
 
   const filteredTasks = fieldTasks
 
@@ -310,12 +316,12 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   // Xác minh số liệu vào hồ sơ (chuyển sang VERIFIED)
   const handleVerifyTask = (taskId:string) => {
     const task=fieldTasks.find(item=>item.id===taskId)
-    if(task){setSelectedDetailTask(old=>old?.id===task.id?old:task);setTimeout(()=>document.querySelector<HTMLSelectElement>('[aria-label="Quyết định review FIELD"], [aria-label="Quyết định review sửa chữa"]')?.focus(),0)}
+    if(task) onOpenTask(task)
     else notify('Không tìm thấy nhiệm vụ trong danh sách hiện tại; hãy đọc lại.','error')
   }
 
   // Mở modal phê duyệt tái sử dụng ảnh phản ánh (API-084)
-  const handleOpenReuseModal = (task: FieldTask) => {
+  const handleOpenReuseModal = (task: NonNullable<typeof taskForReuse>) => {
     setTaskForReuse(task)
     setReuseReason('')
     setIsReuseModalOpen(true)
@@ -323,20 +329,27 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
   // Xác nhận gọi API-084 Tái sử dụng ảnh phản ánh
   const handleConfirmReuseEvidence = async () => {
-    if (!taskForReuse?.project_id||isSupervisor||isSubmittingReuse) return
+    if (!taskForReuse?.project_id||isSupervisor||isSubmittingReuse||!reuseHeld&&(!reuseSource||!reusePhoto||!reuseReason.trim())) return
     const scope=reuseScope,context=createContext.current
     setIsSubmittingReuse(true);setReuseError('')
     try {
-      const result=await fieldEvidenceReuseCommands.request(taskForReuse.project_id,taskForReuse.id,reuseHeld?null:reuseSource||null,reuseHeld?.body.expectedChecksum||reusePhoto?.checksum||'',reuseHeld?.body.reason||reuseReason,reuseHeld?.version||taskForReuse.version||'')
+      const result=await fieldEvidenceReuseCommands.request(taskForReuse.project_id,taskForReuse.id,reuseHeld?null:reuseSource||null,reuseHeld?.body.expectedChecksum||reusePhoto?.checksum||'',reuseHeld?.body.reason||reuseReason,reuseHeld?.version||reuseSource?.taskVersion||'')
+      const session = useAuthStore.getState()
+      if (session.authEpoch === authEpoch) {
+        void queryClient.invalidateQueries({
+          queryKey: ['field-task-detail', authEpoch, session.user?.id, session.user?.role, taskForReuse.project_id, taskForReuse.id],
+        })
+      }
       if(latestReuse.current!==scope||!context.active)return
-      setReuseResult(result);await onRefreshTasks();if(latestReuse.current===scope&&context.active)notify('Đã xác nhận tái sử dụng ảnh','success')
+      setReuseResult(result);if(detailOpen)onTaskChanged();else await onRefreshTasks();if(latestReuse.current===scope&&context.active)notify('Đã xác nhận tái sử dụng ảnh','success')
     } catch(e:any){if(latestReuse.current===scope&&context.active)setReuseError(e?.response?`HTTP ${e.response.status} ${e.response.data?.code||e.message}`:e.message)}
     finally{if(latestReuse.current===scope&&context.active)setIsSubmittingReuse(false)}
   }
 
   return (
-    <div className="rg-holo-card rounded-xl overflow-hidden">
-      {selectedProjectId!=='ALL' && onOpenFastTrack && <div className="flex flex-wrap items-center gap-3 p-3 border-b border-[var(--border)] text-xs"><p className="text-[var(--text-secondary)]">{linkedDefectId?'Liên kết đang giữ khiếm khuyết nguồn; mở form để đọc và chọn trước khi tạo FIELD.':'FIELD là hồ sơ đo đạc; quyền thi công Fast Track phải đánh giá riêng.'}</p><button type="button" className="rg-btn" onClick={()=>onOpenFastTrack(selectedDefectId || (availableDefects.some(d=>d.id===linkedDefectId)?linkedDefectId:undefined))}>Mở phương án &amp; Điều phối nhanh</button></div>}
+    <>
+      {!detailOpen && <div className="rg-holo-card rounded-xl overflow-hidden">
+      {selectedProjectId!=='ALL' && onOpenFastTrack && <div className="flex flex-wrap items-center gap-3 p-3 border-b border-[var(--border)] text-xs"><button type="button" className="rg-btn" onClick={()=>onOpenFastTrack(selectedDefect?.id || availableDefects.find(d=>d.id===linkedDefectId)?.id)}>Mở phương án &amp; Điều phối nhanh</button></div>}
       {/* Banner thông báo khi được chuyển tiếp từ Triage */}
       {highlightCode && (
         <div className="p-3 bg-[var(--accent-subtle)] border-b border-[var(--accent-border)] flex items-center justify-between gap-3 text-[var(--foreground)] text-xs">
@@ -350,7 +363,6 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
         </div>
       )}
 
-      {linkedTaskError && <p role="alert" className="p-3 text-xs text-rose-700">{linkedTaskError}</p>}
       {/* TOOLBAR: FILTER TABS & ACTIONS */}
       <div className="p-3.5 border-b border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2 text-xs">
@@ -379,14 +391,12 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
             className="w-48 sm:w-56"
           />
 
-          <button
-            type="button"
-            onClick={handleOpenCreateModal}
-            className="px-3.5 py-1.5 rounded-lg bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
-          >
-            <Icon name="add" size={15} />
-            <span>Tạo nhiệm vụ</span>
-          </button>
+          {!isSupervisor && (
+            <ArcButton type="button" size="sm" onClick={handleOpenCreateModal}>
+              <Icon name="add" size={15} />
+              <span>Tạo nhiệm vụ</span>
+            </ArcButton>
+          )}
         </div>
       </div>
 
@@ -439,7 +449,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                     <td className="sticky left-0 z-10 max-w-[16rem] break-words">
                       <button
                         type="button"
-                        onClick={() => setSelectedDetailTask(task)}
+                        onClick={() => onOpenTask(task)}
                         className="text-left cursor-pointer group/btn"
                         title="Bấm để xem chi tiết & ảnh phóng to"
                       >
@@ -518,7 +528,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
                           <button
                             type="button"
-                            onClick={() => setSelectedDetailTask(task)}
+                            onClick={() => onOpenTask(task)}
                             className="px-2.5 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--hover-bg)] text-[var(--foreground)] text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1"
                             title="Xem chi tiết phiếu đo & ảnh phóng to"
                           >
@@ -529,7 +539,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                           {!isSupervisor && task.status === 'Submitted' && (
                             <button
                               type="button"
-                              onClick={() => setSelectedDetailTask(task)}
+                              onClick={() => onOpenTask(task)}
                               className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
                               title="Chỉ huy trưởng (PM) thẩm định ảnh đối chứng & xác minh số liệu"
                             >
@@ -573,7 +583,10 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               {heldCreate&&<p role="status" className="break-all">Có yêu cầu tạo nhiệm vụ đang chờ đối chiếu.</p>}
               {(catalogError||createJournalError)&&<p role="alert" className="text-rose-700">{catalogError||createJournalError}</p>}
               {crewError&&<p role="alert" className="text-rose-700">{crewError}</p>}
-              {(catalogError || crewError) && <button type="button" className="underline" onClick={() => setCatalogRetry(value => value + 1)}>Thử lại</button>}
+              {(catalogError || crewError) && <button type="button" className="underline cursor-pointer" onClick={() => {
+                if (catalogError) void defectCatalog.refetch()
+                if (crewError) void crewCatalog.refetch()
+              }}>Thử lại</button>}
               <fieldset disabled={isSubmittingCreate||!!heldCreate} className="border-0 p-0 m-0 space-y-3.5 min-w-0">
               {/* Chọn khiếm khuyết nguồn từ đợt bay Drone / khảo sát */}
               <div className="flex flex-col bg-[var(--surface-subtle)] p-3.5 rounded-xl border border-[var(--border)]">
@@ -803,126 +816,79 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
         )}
       </PageModalSlot>
 
-      {/* MÀN HÌNH CHI TIẾT: XEM CHI TIẾT NHIỆM VỤ & ẢNH THƯỚC ĐO */}
-      <PageModalSlot
-        isOpen={!!selectedDetailTask}
-        onClose={() => setSelectedDetailTask(null)}
-        breadcrumbs={[
-          { label: 'Nhiệm vụ đo đạc' },
-          { label: selectedDetailTask ? fieldTaskCodeLabel(selectedDetailTask.taskCode) : 'Chi tiết phiếu đo' }
-        ]}
-        title="Chi tiết phiếu đo đạc hiện trường"
-        subtitle="Đối chiếu ảnh chụp thực địa và số đo do Repair Crew nộp về"
-        badge={
-          selectedDetailTask ? (
-            <span className="font-mono text-xs font-semibold px-2.5 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30">
-              {fieldTaskCodeLabel(selectedDetailTask.taskCode)} · {fieldTaskKindLabel(selectedDetailTask.task_mode)}
-            </span>
-          ) : undefined
-        }
-        backLabel="Quay lại danh sách nhiệm vụ"
-      >
-        {selectedDetailTask && (
-          <div className="rg-holo-card p-5 sm:p-6 space-y-4">
-            <div className="min-h-0">
-            {selectedDetailTask.project_id ? (
-              <FieldTaskReadDetails
-                key={`${selectedDetailTask.project_id}:${selectedDetailTask.id}`}
-                projectId={selectedDetailTask.project_id}
-                taskId={selectedDetailTask.id}
-                defectCode="Thông tin mã khiếm khuyết chưa được cung cấp"
-                onReviewed={task => {
-                  setSelectedDetailTask(old => old?.id === task.id ? {
-                    ...old, version: task.version,
-                    status: mapBackendTaskStatus(task.status),
-                    code: task.taskCode ?? '',
-                    taskCode: task.taskCode,
-                  } : old)
-                  void onRefreshTasks()
-                }}
-              >
-                {(selectedDetailTask.evidence_photo_url || selectedDetailTask.defect_photo_url || selectedDetailTask.reused_evidence) && (
-                  <details className="rounded-lg border border-[var(--border)] p-2 space-y-2">
-                    <summary className="cursor-pointer font-semibold">Ảnh đối chứng bổ sung</summary>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {selectedDetailTask.evidence_photo_url && (
-                        <button type="button" onClick={() => { setLightboxTask(selectedDetailTask); setLightboxInitialMode('PRIMARY') }}>
-                          <img className="w-full h-28 rounded object-contain bg-slate-900" src={selectedDetailTask.evidence_photo_url} alt="Ảnh thước đo" />
-                          <span>Ảnh thước đo</span>
-                        </button>
-                      )}
-                      {selectedDetailTask.defect_photo_url && (
-                        <button type="button" onClick={() => { setLightboxTask(selectedDetailTask); setLightboxInitialMode('SECONDARY') }}>
-                          <img className="w-full h-28 rounded object-contain bg-slate-900" src={selectedDetailTask.defect_photo_url} alt="Ảnh khảo sát Drone" />
-                          <span>Ảnh khảo sát Drone</span>
-                        </button>
-                      )}
-                    </div>
-                    {selectedDetailTask.evidence_photo_url && selectedDetailTask.defect_photo_url && (
-                      <button type="button" className="underline" onClick={() => { setLightboxTask(selectedDetailTask); setLightboxInitialMode('SPLIT') }}>Đối chiếu ảnh Drone và ảnh thước đo</button>
-                    )}
-                    {selectedDetailTask.reused_evidence && (
-                      <div className="p-2 rounded-lg bg-amber-500/12 border border-amber-500/25 text-amber-800 dark:text-amber-300">
-                        <button type="button" className="underline" onClick={() => handleOpenReuseModal(selectedDetailTask)}>Xem ảnh phản ánh đã tái sử dụng</button>
-                        {selectedDetailTask.reused_evidence.reason && <p>{selectedDetailTask.reused_evidence.reason}</p>}
-                      </div>
-                    )}
-                  </details>
-                )}
-              </FieldTaskReadDetails>
-            ) : <p role="alert" className="text-xs text-[var(--danger)]">Nhiệm vụ thiếu dự án. Chưa đọc được hồ sơ.</p>}
-            </div>
+      </div>}
 
-            {/* Footer */}
-            <StickyFormFooter
-              left={
-                <span className="text-[11px] text-[var(--text-muted)]">
-                  Thẩm quyền: Chỉ huy trưởng (PM) kiểm tra ảnh & xác minh
-                </span>
-              }
+      {detailOpen && (
+        <section aria-labelledby="field-task-detail-title" className="rg-holo-card p-5 sm:p-6 space-y-4 min-w-0">
+          <header className="space-y-2 border-b border-[var(--border)] pb-3">
+            <ArcButton type="button" variant="secondary" size="sm" onClick={onCloseTask}>
+              <Icon name="arrow_back" size={16} />
+              <span>Quay lại danh sách nhiệm vụ</span>
+            </ArcButton>
+            <h1 id="field-task-detail-title" className="text-xl font-bold text-[var(--foreground)]">
+              Hồ sơ nhiệm vụ hiện trường
+            </h1>
+          </header>
+          {taskReference ? (
+            <FieldTaskReadDetails
+              key={taskReference.projectId + ':' + taskReference.id}
+              projectId={taskReference.projectId}
+              taskId={taskReference.id}
+              onReviewed={onTaskChanged}
+              renderTaskAction={(task) => {
+                const status = mapBackendTaskStatus(task.status)
+                const reused = listedTask?.reused_evidence
+                const canReuse = !isSupervisor && ['NewAssigned', 'Accepted', 'InProgress', 'SupplementRequired'].includes(status)
+                return (reused || canReuse) && (
+                  <PanelButton
+                    onClick={() =>
+                      handleOpenReuseModal({
+                        id: task.id,
+                        project_id: task.projectId,
+                        task_mode: task.mode,
+                        chainage_km: listedTask?.chainage_km ?? null,
+                        lane: listedTask?.lane,
+                      })
+                    }
+                  >
+                    {reused ? 'Xem ảnh phản ánh đã tái sử dụng' : 'Tái sử dụng ảnh phản ánh'}
+                  </PanelButton>
+                )
+              }}
             >
-                {/* Nút Tái sử dụng ảnh phản ánh (API-084) */}
-                {selectedDetailTask.reused_evidence ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleOpenReuseModal(selectedDetailTask)
-                    }}
-                    className="px-3.5 py-1.5 text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-500/30 rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
-                    title="Xem & cập nhật thông tin bằng chứng ảnh phản ánh đã phê duyệt tái sử dụng (API-084)"
-                  >
-                    <Icon name="history_edu" size={14} className="text-amber-600 dark:text-amber-400" />
-                    <span>Xem ảnh phản ánh (API-084)</span>
-                  </button>
-                ) : !isSupervisor &&
-                  !selectedDetailTask.reused_evidence &&
-                  (selectedDetailTask.status === 'NewAssigned' || selectedDetailTask.status === 'Accepted' || selectedDetailTask.status === 'InProgress' || selectedDetailTask.status === 'SupplementRequired') ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleOpenReuseModal(selectedDetailTask)
-                    }}
-                    className="px-3.5 py-1.5 text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/25 rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
-                    title="Phê duyệt tái sử dụng ảnh từ nguồn phản ánh người dân/tuần kiểm làm bằng chứng đối chứng trước thi công (API-084)"
-                  >
-                    <Icon name="history_edu" size={14} className="text-amber-600 dark:text-amber-400" />
-                    <span>Tái sử dụng ảnh phản ánh (API-084)</span>
-                  </button>
-                ) : null}
-
-                <ArcButton
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setSelectedDetailTask(null)}
-                >
-                  Đóng
-                </ArcButton>
-
-            </StickyFormFooter>
-          </div>
-        )}
-      </PageModalSlot>
+              {listedTask && (listedTask.evidence_photo_url || listedTask.defect_photo_url || listedTask.reused_evidence) && (
+                <details className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3 space-y-2">
+                  <summary className="cursor-pointer font-semibold text-[var(--foreground)]">Ảnh đối chứng bổ sung</summary>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {listedTask.evidence_photo_url && (
+                      <button type="button" className="text-left space-y-1 cursor-pointer" onClick={() => { setLightboxTask(listedTask); setLightboxInitialMode('PRIMARY') }}>
+                        <img loading="lazy" className="w-full h-28 rounded object-contain bg-slate-900" src={listedTask.evidence_photo_url} alt="Ảnh thước đo" />
+                        <span className="text-xs text-[var(--text-secondary)]">Ảnh thước đo</span>
+                      </button>
+                    )}
+                    {listedTask.defect_photo_url && (
+                      <button type="button" className="text-left space-y-1 cursor-pointer" onClick={() => { setLightboxTask(listedTask); setLightboxInitialMode('SECONDARY') }}>
+                        <img loading="lazy" className="w-full h-28 rounded object-contain bg-slate-900" src={listedTask.defect_photo_url} alt="Ảnh khảo sát Drone" />
+                        <span className="text-xs text-[var(--text-secondary)]">Ảnh khảo sát Drone</span>
+                      </button>
+                    )}
+                  </div>
+                  {listedTask.evidence_photo_url && listedTask.defect_photo_url && (
+                    <button type="button" className="underline text-xs text-[var(--accent-ink)] cursor-pointer" onClick={() => { setLightboxTask(listedTask); setLightboxInitialMode('SPLIT') }}>
+                      Đối chiếu ảnh Drone và ảnh thước đo
+                    </button>
+                  )}
+                  {listedTask.reused_evidence?.reason && <p className="text-xs text-[var(--text-secondary)]">{listedTask.reused_evidence.reason}</p>}
+                </details>
+              )}
+            </FieldTaskReadDetails>
+          ) : (
+            <p role="alert" className="text-sm text-[var(--danger)]">
+              Liên kết nhiệm vụ thiếu thông tin dự án hoặc nhiệm vụ hợp lệ.
+            </p>
+          )}
+        </section>
+      )}
 
       {/* MÀN HÌNH CHI TIẾT: TÁI SỬ DỤNG ẢNH PHẢN ÁNH (API-084 Evidence Reuse) */}
       <PageModalSlot
@@ -967,7 +933,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 })),
               ]}
             />
-            {!reuseLoading&&!reuseError&&!reuseSources.length&&<p className="text-xs">Không có bằng chứng của Report trong dữ liệu nguồn.</p>}
+            {!reuseLoading&&!reuseError&&!reuseSources.length&&<p className="text-xs">Khiếm khuyết này chưa có ảnh phản ánh liên kết đủ điều kiện tái sử dụng.</p>}
             {/* Modal Body */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               {/* Cột trái: Ảnh phản ánh & Metadata GPS/EXIF */}
@@ -1188,6 +1154,6 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
           verifyButtonText="Xác minh số liệu này ngay"
         />
       )}
-    </div>
+    </>
   )
 }

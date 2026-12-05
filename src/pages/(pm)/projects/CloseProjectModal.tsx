@@ -1,253 +1,288 @@
-import React, { useState } from 'react'
-import { AlertTriangle, Ban, Lock } from 'lucide-react'
+import React, { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  PROJECT_CLOSURE_READ_ERROR,
+  PROJECT_CLOSURE_REASON_MAX_LENGTH,
+  projectClosureReasonError,
+  projectClosureRejection,
+  projectService,
+  type ProjectClosureView,
+} from '../../../api/services/projectService'
+import { Lock, RefreshCw } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { HoldToConfirm } from '@/components/arc/hold-to-confirm/hold-to-confirm'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
-import { ErrorState } from '../../../components/ui/StateBlocks'
-import { RgCheckbox, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
-import { HubProject } from './types'
+import { RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
+import { useAuthStore } from '../../../store/authStore'
+import { projectClosureLabel, projectClosureQuery } from './projectClosureQuery'
+import type { HubProject } from './types'
 
 interface CloseProjectModalProps {
-  isOpen: boolean
-  project: HubProject | null
+  project: HubProject
   onClose: () => void
-  onConfirm: (reason: string) => Promise<void>
+  onConfirmed: (view: ProjectClosureView) => void
 }
 
-export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({
-  isOpen,
-  project,
-  onClose,
-  onConfirm,
-}) => {
+const missingReasonLabels: Record<string, string> = {
+  LIFECYCLE_AUTHORITY_SOURCE_NOT_VERIFIED: 'Căn cứ xác nhận vòng đời chưa được kiểm chứng.',
+  OBLIGATION_INVENTORY_NOT_VERIFIED: 'Danh mục nghĩa vụ chưa được xác minh.',
+}
+const closureRejectionMessages = {
+  concurrency_conflict: 'Hồ sơ đã thay đổi. Vui lòng kiểm tra hồ sơ sau khi đọc lại và xác nhận lại.',
+  obligation_inventory_incomplete: 'Chưa thể đóng vận hành vì danh mục nghĩa vụ chưa được xác minh đầy đủ.',
+  mandatory_obligations_unresolved: 'Chưa thể đóng vận hành vì còn nghĩa vụ bắt buộc chưa được xử lý hoặc chuyển giao hợp lệ.',
+}
+const pendingReadError = 'Không thể đọc yêu cầu đang chờ. Vui lòng thử lại.'
+const closureCondition = 'Dự án chỉ được đóng khi các nghĩa vụ bắt buộc đã được hoàn thành hoặc chuyển giao hợp lệ.'
+
+export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({ project, onClose, onConfirmed }) => {
+  const authEpoch = useAuthStore(state => state.authEpoch)
+  const queryClient = useQueryClient()
   const [reason, setReason] = useState('')
-  const [earlyAcknowledge, setEarlyAcknowledge] = useState(false)
-  const [irrevocableAcknowledge, setIrrevocableAcknowledge] = useState(false)
+  const [reasonTouched, setReasonTouched] = useState(false)
+  const [snapshot, setSnapshot] = useState<Awaited<ReturnType<typeof projectService.readProjectClosure>> | null>(null)
+  const [pending, setPending] = useState<ReturnType<typeof projectService.pendingProjectClosure>>(null)
+  const [reload, setReload] = useState(0)
+  const [readError, setReadError] = useState('')
+  const [submitError, setSubmitError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const submitGuard = useSubmitGuard()
+  const mounted = useRef(false)
 
-  if (!isOpen || !project) return null
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
 
-  const openDefectsCount = Number.isFinite(project.open_defects) ? project.open_defects : 0
-  const daysRemaining = Number.isFinite(project.days_remaining) ? project.days_remaining : 0
-  const warrantyPercent = Number.isFinite(project.warranty_passed_percent) ? project.warranty_passed_percent : 0
-  const hasOpenDefects = openDefectsCount > 0
-  const isEarlyClose = daysRemaining > 0 || warrantyPercent < 100
-
-  const canSubmit =
-    !hasOpenDefects &&
-    reason.trim().length >= 10 &&
-    irrevocableAcknowledge &&
-    (!isEarlyClose || earlyAcknowledge)
-
-  const executeClose = async () => {
-    if (hasOpenDefects) {
-      setErrorMsg(
-        `Không thể đóng dự án. Vẫn còn ${project.open_defects} điểm hư hỏng chưa được xử lý và nghiệm thu đạt (PASSED).`,
-      )
-      return
+  useEffect(() => {
+    const controller = new AbortController()
+    async function read() {
+      try {
+        setPending(projectService.pendingProjectClosure(project.id))
+      } catch (err) {
+        console.error('Không đọc được yêu cầu đóng vận hành đang chờ', err)
+        setPending(null)
+        setReadError(pendingReadError)
+        return
+      }
+      try {
+        const result = await queryClient.fetchQuery({ ...projectClosureQuery(authEpoch, project.id), staleTime: 0 })
+        if (!controller.signal.aborted) setSnapshot(result)
+      } catch (err) {
+        if (controller.signal.aborted) return
+        console.error('Không đọc được vòng đời dự án', err)
+        setReadError(PROJECT_CLOSURE_READ_ERROR)
+      }
     }
-    if (reason.trim().length < 10) {
-      setErrorMsg('Vui lòng nhập lý do / kết luận nghiệm thu chi tiết (tối thiểu 10 ký tự).')
-      return
-    }
-    if (!irrevocableAcknowledge) {
-      setErrorMsg('Vui lòng xác nhận cam kết đóng băng hồ sơ vĩnh viễn.')
-      return
-    }
-    if (isEarlyClose && !earlyAcknowledge) {
-      setErrorMsg('Vui lòng xác nhận đã có văn bản chấp thuận đóng bảo hành trước hạn.')
-      return
+    void read()
+    return () => controller.abort()
+  }, [project.id, authEpoch, queryClient, reload])
+
+  const reloadLifecycle = () => {
+    setSnapshot(null)
+    setReadError('')
+    setReload(n => n + 1)
+  }
+  const view = snapshot?.data
+  const eligibility = view?.operationalClosureEligibility
+  const outstandingCount = view?.outstandingMandatoryObligationIds.length
+  const outstandingLabel = outstandingCount === undefined ? '—'
+    : outstandingCount === 0 && view?.obligationInventory !== 'VERIFIED' ? 'Chưa ghi nhận nghĩa vụ tồn đọng'
+    : String(outstandingCount)
+  // Lần đóng đầu tiên có thể chưa có quan sát danh mục. POST sẽ kiểm tra các nghĩa vụ trong transaction.
+  const canConfirm = (eligibility === 'ELIGIBLE' || eligibility === 'UNKNOWN') &&
+    (view?.operationalClosure === 'UNKNOWN' || view?.operationalClosure === 'BASIS_INVALIDATED') &&
+    outstandingCount === 0
+  const showForm = canConfirm || !!pending
+  const reasonError = !pending ? projectClosureReasonError(reason) : undefined
+  const showReasonError = reasonTouched && !!reasonError
+
+  let statusMessage = 'Đang đọc hồ sơ vòng đời…'
+  let statusError = false
+  if (readError) {
+    statusMessage = readError
+    statusError = true
+  } else if (pending) {
+    statusMessage = submitError || 'Có yêu cầu đóng vận hành đang chờ đối chiếu.'
+  } else if (view?.operationalClosure === 'CONFIRMED') {
+    statusMessage = 'Dự án đã đóng vận hành.'
+  } else if (outstandingCount) {
+    statusMessage = closureRejectionMessages.mandatory_obligations_unresolved
+    statusError = true
+  } else if (eligibility === 'BLOCKED') {
+    const reasons = view?.missingReasons.map(code => missingReasonLabels[code]).filter(Boolean)
+    statusMessage = submitError || ['Chưa đủ điều kiện đóng vận hành.', ...new Set(reasons)].join(' ')
+    statusError = true
+  } else if (submitError) {
+    statusMessage = submitError
+    statusError = true
+  } else if (canConfirm) {
+    statusMessage = closureCondition
+  } else if (view) {
+    statusMessage = 'Chưa thể xác nhận đóng vận hành với trạng thái hồ sơ hiện tại.'
+  }
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    let payload
+    if (!pending) {
+      if (!snapshot || !canConfirm) return
+      setReasonTouched(true)
+      if (reasonError) return
+      payload = { reason, version: snapshot.etag }
     }
     if (!submitGuard.acquire()) return
+    setIsSubmitting(true)
+    setSubmitError('')
     try {
-      setIsSubmitting(true)
-      setErrorMsg(null)
-      await onConfirm(reason.trim())
-      setReason('')
-      setEarlyAcknowledge(false)
-      setIrrevocableAcknowledge(false)
-      onClose()
-    } catch (err: unknown) {
-      const e = err as { message?: string }
-      setErrorMsg(e?.message || 'Lỗi khi đóng dự án')
+      const result = await projectService.closeProject(project.id, payload)
+      const { queryKey } = projectClosureQuery(authEpoch, project.id)
+      await queryClient.cancelQueries({ queryKey, exact: true })
+      if (useAuthStore.getState().authEpoch !== authEpoch) return
+      queryClient.setQueryData(queryKey, { data: result, etag: `"${result.version}"` })
+      if (mounted.current) {
+        onConfirmed(result)
+        onClose()
+      }
+    } catch (err) {
+      if (!mounted.current) return
+      console.error('Không xác nhận được yêu cầu đóng vận hành', err)
+      let held
+      try {
+        held = projectService.pendingProjectClosure(project.id)
+      } catch (journalError) {
+        console.error('Không đọc được yêu cầu đóng vận hành đang chờ', journalError)
+        setPending(null)
+        setSnapshot(null)
+        setReadError(pendingReadError)
+        return
+      }
+      const rejection = !held && projectClosureRejection(err)
+      setPending(held)
+      if (rejection) {
+        setSubmitError(closureRejectionMessages[rejection])
+        reloadLifecycle()
+      } else {
+        setSubmitError(held
+          ? 'Chưa xác nhận được kết quả. Bạn có thể đối chiếu lại yêu cầu đã gửi.'
+          : 'Không thể gửi yêu cầu đóng vận hành. Vui lòng thử lại.')
+      }
     } finally {
       submitGuard.release()
-      setIsSubmitting(false)
+      if (mounted.current) setIsSubmitting(false)
     }
   }
 
-  const handleClose = () => {
-    if (isSubmitting) return
-    setErrorMsg(null)
-    setReason('')
-    setEarlyAcknowledge(false)
-    setIrrevocableAcknowledge(false)
-    onClose()
-  }
+  const close = () => { if (!isSubmitting) onClose() }
 
   return (
     <PageModalSlot
-      isOpen={isOpen}
-      onClose={handleClose}
+      isOpen
+      onClose={close}
       breadcrumbs={[
-        { label: 'Danh mục dự án', onClick: handleClose },
-        { label: `Đóng dự án ${project.code}` },
+        { label: 'Danh mục dự án', onClick: close },
+        { label: `Đóng vận hành ${project.code}` },
       ]}
-      title="Đóng dự án bảo hành"
-      subtitle="Đóng băng hồ sơ vĩnh viễn và chuyển lưu trữ số 5 năm."
-      backLabel="Quay lại danh mục"
+      title="Đóng vận hành dự án"
+      subtitle="Kiểm tra thông tin dự án và ghi lý do đóng vận hành."
+      backLabel="Quay lại"
     >
-      <div className="max-w-2xl rg-holo-card p-6 space-y-4 text-xs">
-        <div className="p-4 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-display font-bold text-[var(--rg-text)] text-sm">
-              {project.name}
-            </span>
-            <span className="font-mono px-2.5 py-0.5 rounded-lg bg-[#f97316]/15 border border-[#f97316]/35 text-[#f97316] text-[11px] font-bold">
-              {project.code}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[var(--rg-text-secondary)]">
-            <div>
-              <span className="text-[var(--rg-text-muted)]">Lý trình: </span>
-              <span className="font-mono font-medium text-[var(--rg-text)]">
-                {project.stationing_text}
-              </span>
-            </div>
-            <div>
-              <span className="text-[var(--rg-text-muted)]">PM phụ trách: </span>
-              <span className="font-medium text-[var(--rg-text)]">{project.pm_name}</span>
-            </div>
-            <div>
-              <span className="text-[var(--rg-text-muted)]">Tiến độ bảo hành: </span>
-              <span
-                className={`font-mono font-semibold ${
-                  isEarlyClose ? 'text-amber-500' : 'text-[var(--rg-text)]'
-                }`}
-              >
-                {warrantyPercent}%
-              </span>{' '}
-              <span className="text-[var(--rg-text-muted)]">
-                {daysRemaining > 0 ? `(còn ${daysRemaining} ngày)` : '(Đã hết hạn)'}
-              </span>
-            </div>
-            <div>
-              <span className="text-[var(--rg-text-muted)]">Hư hỏng đang mở: </span>
-              <span
-                className={`font-mono font-bold ${
-                  hasOpenDefects ? 'text-rose-500' : 'text-emerald-500'
-                }`}
-              >
-                {Number.isFinite(project.open_defects)
-                  ? `${openDefectsCount} điểm ${hasOpenDefects ? '(Chưa đạt)' : '(Đạt chuẩn)'}`
-                  : 'Chưa có dữ liệu điểm lỗi'}
-              </span>
-            </div>
-          </div>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="close-project-heading"
+        aria-describedby="close-project-description"
+        className="max-w-2xl rg-holo-card p-5 sm:p-6 space-y-4 font-body"
+      >
+        <div className="border-b border-[var(--border-subtle)] pb-3">
+          <h3 id="close-project-heading" className="font-headline text-base font-bold text-[var(--foreground)]">
+            Đóng vận hành dự án
+          </h3>
+          <p id="close-project-description" className="mt-1 text-xs text-[var(--text-secondary)]">
+            Kiểm tra thông tin dự án và ghi lý do đóng vận hành.
+          </p>
         </div>
 
-        {hasOpenDefects && (
-          <div className="p-3.5 bg-rose-500/12 rounded-xl border border-rose-500/35 text-rose-500 flex items-start gap-2.5">
-            <Ban className="w-4 h-4 shrink-0 mt-0.5" />
-            <div className="leading-relaxed space-y-1">
-              <strong className="font-bold block">VI PHẠM ĐIỀU KIỆN ĐÓNG BẢO HÀNH:</strong>
-              <span>
-                Công trình còn <strong>{openDefectsCount} điểm khiếm khuyết</strong> chưa hoàn
-                thành nghiệm thu đạt chuẩn. Không thể ký đóng dự án khi còn tồn đọng lỗi.
+        <form noValidate onSubmit={handleSubmit} className="space-y-4">
+          <section
+            aria-label="Thông tin dự án"
+            className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <span className="min-w-0 break-words text-sm font-semibold text-[var(--foreground)]">
+                {project.name}
+              </span>
+              <span className="min-w-0 break-words rounded-md border border-[var(--accent-border)] bg-[var(--accent-subtle)] px-2.5 py-0.5 font-mono text-xs font-bold text-[var(--accent-ink)]">
+                {project.code}
               </span>
             </div>
+            <dl className="grid gap-x-4 gap-y-2 border-t border-[var(--border-subtle)] pt-3 text-xs sm:grid-cols-2">
+              <div>
+                <dt className="text-[var(--text-muted)]">Trạng thái vận hành</dt>
+                <dd className="mt-1 font-semibold text-[var(--foreground)]">
+                  {projectClosureLabel(view?.operationalClosure) ?? '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[var(--text-muted)]">Nghĩa vụ bắt buộc còn tồn</dt>
+                <dd className="mt-1 font-semibold text-[var(--foreground)]">{outstandingLabel}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <div
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${
+              statusError
+                ? 'border-rose-500/35 bg-rose-500/10 text-rose-500'
+                : 'border-[var(--accent-border)] bg-[var(--accent-subtle)] text-[var(--foreground)]'
+            }`}
+          >
+            <p role={statusError ? 'alert' : 'status'} className="flex-1 min-w-0">
+              {statusMessage}
+            </p>
+            {readError && (
+              <ArcButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={isSubmitting}
+                onClick={reloadLifecycle}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Đọc lại hồ sơ</span>
+              </ArcButton>
+            )}
           </div>
-        )}
 
-        {!hasOpenDefects && isEarlyClose && (
-          <div className="p-3.5 bg-amber-500/12 rounded-xl border border-amber-500/35 text-[var(--rg-text)] flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-            <div className="leading-relaxed space-y-2">
-              <strong className="font-bold block text-amber-500">
-                CẢNH BÁO ĐÓNG DỰ ÁN TRƯỚC THỜI HẠN:
-              </strong>
-              <span className="text-[var(--rg-text-secondary)] block">
-                Dự án mới trôi qua <strong>{warrantyPercent}%</strong> thời gian bảo
-                hành (còn lại {daysRemaining} ngày). Cần có văn bản chấp thuận trước hạn.
-              </span>
-              <RgCheckbox
-                id="chk-early-ack"
-                checked={earlyAcknowledge}
-                onCheckedChange={setEarlyAcknowledge}
-                label="Tôi xác nhận có văn bản đồng thuận kết thúc bảo hành trước hạn"
-              />
-            </div>
-          </div>
-        )}
-
-        {!hasOpenDefects && (
-          <div className="p-3.5 bg-[var(--rg-surface-subtle)] rounded-xl border border-[var(--rg-border)] text-[var(--rg-text)] flex items-start gap-2.5">
-            <Lock className="w-4 h-4 text-[#f97316] shrink-0 mt-0.5" />
-            <div className="leading-relaxed space-y-2">
-              <strong className="font-bold block">
-                QUY CHẾ ĐÓNG BĂNG VĨNH VIỄN (KHÔNG THỂ MỞ LẠI):
-              </strong>
-              <span className="text-[var(--rg-text-secondary)] block">
-                Hồ sơ kỹ thuật sẽ khóa chỉ đọc và lưu trữ tối thiểu <strong>5 năm</strong>.
-              </span>
-              <RgCheckbox
-                id="chk-irrevocable-ack"
-                checked={irrevocableAcknowledge}
-                onCheckedChange={setIrrevocableAcknowledge}
-                label="Tôi hiểu rằng dự án đã đóng sẽ KHÔNG THỂ mở lại"
-              />
-            </div>
-          </div>
-        )}
-
-        <RgTextarea
-          id="close-reason"
-          label="Lý do / Kết luận nghiệm thu đóng bảo hành"
-          required
-          rows={3}
-          value={reason}
-          onValueChange={setReason}
-          disabled={isSubmitting || hasOpenDefects}
-          placeholder={
-            hasOpenDefects
-              ? 'Bị khóa do công trình còn khiếm khuyết chưa khắc phục...'
-              : 'Nhập số biên bản nghiệm thu hết hạn bảo hành, quyết định giải tỏa bảo lãnh...'
-          }
-          description="Nội dung kết luận được lưu vĩnh viễn vào hồ sơ và nhật ký kiểm toán."
-        />
-
-        {errorMsg && <ErrorState title="Không thể đóng dự án" message={errorMsg} />}
-
-        <StickyFormFooter>
-          <ArcButton type="button" variant="secondary" size="sm" onClick={handleClose} disabled={isSubmitting}>
-            Hủy bỏ
-          </ArcButton>
-          {canSubmit && !isSubmitting ? (
-            <HoldToConfirm
-              label="Giữ để đóng dự án vĩnh viễn"
-              confirmedLabel="Đang đóng hồ sơ..."
-              tone="danger"
-              duration={1200}
-              onConfirm={executeClose}
+          {showForm && (
+            <RgTextarea
+              id="close-reason"
+              label="Lý do đóng vận hành"
+              required
+              rows={3}
+              maxLength={PROJECT_CLOSURE_REASON_MAX_LENGTH}
+              value={pending?.reason ?? reason}
+              placeholder="Nhập lý do đóng vận hành"
+              error={showReasonError ? reasonError : undefined}
+              onBlur={() => setReasonTouched(true)}
+              readOnly={!!pending}
+              disabled={isSubmitting}
+              onChange={(e) => setReason(e.target.value)}
             />
-          ) : (
-            <ArcButton
-              type="button"
-              variant="danger"
-              size="sm"
-              loading={isSubmitting}
-              disabled={!canSubmit || isSubmitting}
-              onClick={executeClose}
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>Xác nhận đóng dự án</span>
-            </ArcButton>
           )}
-        </StickyFormFooter>
+
+          <StickyFormFooter>
+            <ArcButton type="button" variant="secondary" size="sm" onClick={close} disabled={isSubmitting}>
+              Hủy bỏ
+            </ArcButton>
+            {showForm && (
+              <ArcButton type="submit" variant="danger" size="sm" loading={isSubmitting} disabled={isSubmitting}>
+                <Lock className="w-3.5 h-3.5" />
+                <span>{pending ? 'Đối chiếu yêu cầu' : 'Xác nhận đóng vận hành'}</span>
+              </ArcButton>
+            )}
+          </StickyFormFooter>
+        </form>
       </div>
     </PageModalSlot>
   )

@@ -10,6 +10,7 @@ import { PrimaryProjectManagerReadDto } from '../../../api/services/personnelSer
 import { AddProjectMemberModal } from './AddProjectMemberModal'
 
 interface ProjectPersonnelCardProps {
+  loading: boolean
   memberError?: string | null
   primaryError?: string | null
   primaryPm?: PrimaryProjectManagerReadDto | null
@@ -22,7 +23,7 @@ interface ProjectPersonnelCardProps {
 }
 
 export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
-  members,
+  members, loading,
   project,
   memberError, primaryError, primaryPm, includeHistory = false, onChangeHistory,
   onReloadMembers,
@@ -67,16 +68,16 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
           </div>
         </div>
 
-        <div className="text-xs text-[var(--text-secondary)] space-y-2">
+        {loading ? <p role="status" className="text-xs text-[var(--text-muted)]">Đang tải nhân sự dự án…</p> : <div className="text-xs text-[var(--text-secondary)] space-y-2">
           {primaryError ? <p role="alert" className="text-rose-700">{primaryError}</p> : primaryListed ? null : <p>PM chính: {primaryPm ? primaryPm.displayName || 'Chưa cập nhật tên' : 'Chưa có phân công PM chính'}</p>}
           {primaryPm && !primaryError && <p>Hiệu lực từ {primaryPm.validFrom}{primaryPm.validTo ? ` đến ${primaryPm.validTo}` : ''}</p>}
           {isSupervisor && <label className="flex gap-2"><input type="checkbox" checked={includeHistory} onChange={e => onChangeHistory?.(e.target.checked)} />Xem lịch sử thành viên</label>}
           {isSupervisor && <Link to="/sup/personnel" className="inline-block underline text-[var(--accent-ink)]">Đổi PM chính: Nhân sự → Điều chuyển &amp; Bàn giao dự án</Link>}
           {memberError && <p role="alert" className="text-rose-700">{memberError}</p>}
-          {(memberError || primaryError) && <button type="button" className="underline text-[var(--accent-ink)]" onClick={() => { void onReloadMembers() }}>Thử lại phân công</button>}
-        </div>
+          {(memberError || primaryError) && <button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={() => { void onReloadMembers() }}>Thử lại phân công</button>}
+        </div>}
         {/* Personnel List */}
-        {members.length === 0 && !memberError ? (
+        {!loading && (members.length === 0 && !memberError ? (
           <div className="py-8 px-4 text-center border border-dashed border-[var(--border)] rounded-xl bg-[var(--surface-subtle)] flex flex-col items-center gap-2.5">
             <Users className="w-8 h-8 text-[var(--text-muted)]" />
             <div className="text-xs font-semibold text-[var(--text-secondary)]">
@@ -125,7 +126,7 @@ export const ProjectPersonnelCard: React.FC<ProjectPersonnelCardProps> = ({
               </div>
             ))}
           </div>
-        )}
+        ))}
       </div>
 
       {/* Modal Thêm Nhân Sự Vào Dự Án */}

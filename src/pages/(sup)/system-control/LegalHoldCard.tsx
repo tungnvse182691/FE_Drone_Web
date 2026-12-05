@@ -1,12 +1,13 @@
 import { warrantyStatus } from './warrantyStatus'
 import React from 'react'
 import { LegalHoldProject } from '../../../types/domain'
+import { retentionService } from '../../../api/services/retentionService'
 
 export interface LegalHoldCardProps {
   legalHoldProjects: LegalHoldProject[]
   isSupervisor: boolean
   handleToggleLegalHold: (projectId: string) => void
-  onOpenLegalHoldModal?: (project: LegalHoldProject) => void
+  onOpenLegalHoldModal?: (project: LegalHoldProject, create?: boolean) => void
   onViewProjectDetail?: (project: LegalHoldProject) => void
 }
 
@@ -38,7 +39,10 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
 
       {/* Danh sách các dự án và trạng thái Legal Hold */}
       <div className="space-y-3">
-        {legalHoldProjects.map((proj) => (
+        {legalHoldProjects.map((proj) => {
+          let pending = false
+          try { pending = !!retentionService.pendingLegalHold(proj.project_id) } catch { pending = isSupervisor }
+          return (
           <div
             key={proj.project_id}
             onClick={() => onViewProjectDetail?.(proj)}
@@ -74,37 +78,20 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
                   <>
                     <button
                       type="button"
-                      onClick={() =>
-                        onOpenLegalHoldModal
-                          ? onOpenLegalHoldModal(proj)
-                          : handleToggleLegalHold(proj.project_id)
-                      }
-                      className="relative inline-flex items-center cursor-pointer focus:outline-none"
-                      title={
-                        proj.is_legal_hold
-                          ? 'Nhấp để gỡ bỏ lệnh phong tỏa pháp lý (QT14)'
-                          : 'Nhấp để thiết lập lệnh phong tỏa pháp lý & nhập căn cứ thanh tra (QT14)'
-                      }
+                      onClick={() => onOpenLegalHoldModal ? onOpenLegalHoldModal(proj) : handleToggleLegalHold(proj.project_id)}
+                      className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-navy hover:bg-amber-50"
                     >
-                      <div
-                        className={`w-9 h-5 rounded-full transition-colors relative ${
-                          proj.is_legal_hold ? 'bg-rose-600' : 'bg-slate-300'
-                        }`}
-                      >
-                        <div
-                          className={`w-4 h-4 rounded-full bg-white transition-transform absolute top-[2px] shadow-xs ${
-                            proj.is_legal_hold ? 'translate-x-[18px]' : 'translate-x-[2px]'
-                          }`}
-                        />
-                      </div>
+                      {pending ? 'Đối chiếu yêu cầu' : proj.is_legal_hold ? 'Giải tỏa lệnh' : 'Thiết lập phong tỏa'}
                     </button>
-                    <span
-                      className={`text-[10px] font-bold whitespace-nowrap shrink-0 ${
-                        proj.is_legal_hold ? 'text-rose-700' : 'text-slate-500'
-                      }`}
-                    >
-                      {proj.is_legal_hold ? 'PHONG TỎA: BẬT' : proj.hold_status_known ? 'ĐÃ GỠ PHONG TỎA' : 'CHƯA XÁC ĐỊNH'}
+                    {proj.is_legal_hold && !pending && <button
+                      type="button"
+                      onClick={() => onOpenLegalHoldModal?.(proj, true)}
+                      className="text-xs font-semibold text-brand-navy underline"
+                    >Thêm lệnh</button>}
+                    <span className="text-[10px] font-semibold text-slate-600">
+                      {proj.is_legal_hold ? 'Đang phong tỏa' : proj.hold_read_error ? 'Không đọc được lệnh' : 'Chưa xác định'}
                     </span>
+                    {proj.is_legal_hold && proj.hold_read_error && <span className="text-[10px] text-slate-600">Có lệnh chưa đọc được</span>}
                   </>
                 ) : (
                   <span
@@ -117,26 +104,15 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
                     <span className="material-symbols-outlined text-[13px]">
                       {proj.is_legal_hold ? 'lock' : 'check'}
                     </span>
-                    {proj.is_legal_hold ? 'ĐANG PHONG TỎA' : proj.hold_status_known ? 'ĐÃ GỠ PHONG TỎA' : 'CHƯA XÁC ĐỊNH'}
+                    {proj.is_legal_hold ? 'ĐANG PHONG TỎA' : proj.hold_read_error ? 'KHÔNG ĐỌC ĐƯỢC LỆNH' : 'CHƯA XÁC ĐỊNH'}
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Chi tiết lệnh thanh tra nếu đang bật */}
-            {proj.is_legal_hold && (
-              <div className="mt-2.5 pt-2 border-t border-rose-200 text-[11px] space-y-1 text-rose-800">
-                <div className="flex items-center gap-1 font-semibold">
-                  <span className="material-symbols-outlined text-[15px] text-rose-600">lock</span>
-                  <span>{proj.hold_reason}</span>
-                </div>
-                <div className="text-[10px] text-slate-600 font-mono">
-                  Cơ quan: {proj.hold_authority} • VB: {proj.hold_reference} (từ {proj.hold_since})
-                </div>
-              </div>
-            )}
           </div>
-        ))}
+          )
+        })}
       </div>
 
     </div>

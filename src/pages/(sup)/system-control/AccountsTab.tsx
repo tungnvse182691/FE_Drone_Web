@@ -49,7 +49,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   setShowResetPasswordModal
 }) => {
   return (
-    <div className="rg-holo-card rounded-xl p-5 flex flex-col gap-4 w-full relative overflow-hidden">
+    <div className="rg-holo-card rounded-xl p-3 sm:p-4 flex flex-col gap-3 w-full relative overflow-hidden">
       <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-white/10">
         <div className="flex items-center gap-2.5">
@@ -64,7 +64,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="w-64">
+          <div className="w-full sm:w-56">
             <RgSearchField
               label="Tìm kiếm nhân sự"
               value={userSearchTerm}
@@ -109,22 +109,23 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
       {isLoading && filteredUsers.length > 0 && <p role="status" className="text-xs opacity-70">Đang tải thêm dữ liệu; danh sách có thể chưa đầy đủ.</p>}
       {isLoading && filteredUsers.length === 0 ? (
-        <SkeletonLayout variant="table" />
+        <div role="status" aria-label="Đang tải danh sách nhân sự…">
+          <SkeletonLayout variant="table" />
+        </div>
       ) : filteredUsers.length === 0 ? (
         <EmptyState
           title={error ? 'Chưa tải được danh sách đầy đủ' : 'Không có nhân sự phù hợp trong phạm vi và bộ lọc hiện tại'}
-          description="Vui lòng kiểm tra lại bộ lọc tìm kiếm hoặc thêm nhân sự mới vào hệ thống."
+          description={!error && (userSearchTerm.trim() || userRoleFilter !== 'all') ? 'Vui lòng kiểm tra bộ lọc tìm kiếm.' : undefined}
           icon="person_off"
         />
       ) : (
         <div className="rg-table-wrap min-w-0 max-w-full overflow-x-auto rounded-[14px]">
-          <table className="rg-table w-full min-w-[820px] text-left border-collapse text-xs">
+          <table className="rg-table w-full min-w-[540px] text-left border-collapse text-xs">
             <thead>
               <tr>
                 <th className="w-12 text-center">STT</th>
                 <th>Thành viên</th>
-                <th>Email</th>
-                <th>Số điện thoại</th>
+                <th>Liên hệ</th>
                 <th>Vai trò &amp; Dự án phụ trách</th>
                 <th>Trạng thái tài khoản</th>
                 <th className="text-right">Hành động</th>
@@ -178,19 +179,19 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                       </div>
                     </td>
 
-                    {/* Email */}
-                    <td className="whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 font-mono text-[11.5px] opacity-85">
-                        <Mail className="w-3.5 h-3.5 opacity-60 shrink-0" />
-                        <span className="min-w-0 max-w-[220px] whitespace-normal [overflow-wrap:anywhere] select-all">{u.email || 'Chưa có thông tin'}</span>
+                    {/* Liên hệ */}
+                    <td>
+                      <div className="flex items-start gap-1.5 font-mono text-xs opacity-85">
+                        <Mail aria-hidden="true" className="w-3.5 h-3.5 opacity-60 shrink-0 mt-0.5" />
+                        <span className="min-w-0 max-w-[260px] [overflow-wrap:anywhere] select-all">
+                          <span className="sr-only">Email: </span>{u.email || 'Chưa có thông tin'}
+                        </span>
                       </div>
-                    </td>
-
-                    {/* Số điện thoại */}
-                    <td className="whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 font-mono text-[11.5px] opacity-85">
-                        <Phone className="w-3.5 h-3.5 opacity-60 shrink-0" />
-                        <span>{u.phone || 'Chưa có thông tin'}</span>
+                      <div className="mt-1 flex items-start gap-1.5 font-mono text-xs opacity-85">
+                        <Phone aria-hidden="true" className="w-3.5 h-3.5 opacity-60 shrink-0 mt-0.5" />
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          <span className="sr-only">Số điện thoại: </span>{u.phone || 'Chưa có thông tin'}
+                        </span>
                       </div>
                     </td>
 
@@ -230,7 +231,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     </td>
 
                     {/* Trạng thái */}
-                    <td className="whitespace-nowrap">
+                    <td>
                       {isSuspended ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">
                           <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
@@ -250,8 +251,8 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     </td>
 
                     {/* Hành động */}
-                    <td className="whitespace-nowrap text-right">
-                      <div className="flex items-center justify-end gap-1">
+                    <td className="text-right">
+                      <div className="flex flex-wrap items-center justify-end gap-1">
                         <ArcButton
                           type="button"
                           variant="secondary"

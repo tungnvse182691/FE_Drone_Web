@@ -3,6 +3,7 @@ import { type SurveyMissionItem as SurveyMission } from '../../../api/services'
 
 interface SurveyCardProps {
   survey: SurveyMission
+  taskCodes: ReadonlyMap<string, string>
   isHighlighted?: boolean
   basePath: string
   onNavigate: (path: string) => void
@@ -15,6 +16,7 @@ interface SurveyCardProps {
 
 export const SurveyCard: React.FC<SurveyCardProps> = ({
   survey,
+  taskCodes,
   isHighlighted = false,
   basePath,
   onNavigate,
@@ -78,10 +80,10 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
       {/* 2. Thân thẻ */}
       <div className="p-[20px_22px] flex flex-col justify-between flex-1 gap-3.5">
         {/* Hàng 1: Chấm màu tròn + Tiêu đề + Badge trạng thái */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${styleConfig.dot}`} />
-            <h3 className="text-sm font-bold text-[var(--foreground)] truncate tracking-tight font-sansation">
+            <h3 className="text-sm font-bold text-[var(--foreground)] break-words tracking-tight font-sansation">
               {isPlanGroup && survey.survey_type !== 'PERIODIC' ? 'Đợt khảo sát' : survey.title}
             </h3>
             {survey.serverRecordKind && (
@@ -130,9 +132,10 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
         {isPlanGroup && <div className="space-y-2 text-xs" onClick={event => event.stopPropagation()}>
           {planTasks.length > 0 && <ul className="divide-y divide-[var(--row-border)] rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]">
             {planTasks.map(task => <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-              <div className="min-w-0 space-y-1">
-                <p className="font-semibold text-[var(--foreground)]">{task.title} · {task.short_code || task.id}</p>
-                <p className="text-[var(--text-secondary)]">Operator: {task.pilot_name}</p>
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="font-semibold text-[var(--foreground)]">{task.title}</p>
+                <p className="break-all font-mono text-[var(--text-secondary)]" title={task.id}>{taskCodes.get(task.id) ?? task.id}</p>
+                <p className="text-[var(--text-secondary)]">Người điều khiển: {task.pilot_name}</p>
                 <p className="text-[var(--text-secondary)]">{task.status_label} · Hạn hoàn thành: {task.due_label || 'không đặt'}</p>
                 <p role={task.read_error ? 'alert' : undefined} className="break-words text-[var(--text-secondary)]">{task.read_error || task.scope_summary}</p>
               </div>
@@ -154,9 +157,9 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
         {survey.serverRecordKind && !isPlanGroup && (
           <div className="text-[11px] text-[var(--text-muted)] flex items-center flex-wrap gap-x-3 gap-y-1">
             <span>Loại khảo sát: {survey.survey_type_label}{survey.parent_task_id ? ' · Bổ sung (theo nhiệm vụ gốc)' : ''}</span>
-            {survey.plan_id && onOpenRelated && <button type="button" onClick={e => { e.stopPropagation(); onOpenRelated(survey.plan_id!) }} className="underline text-[var(--accent-ink)] cursor-pointer">Kế hoạch KH-{survey.plan_id.replace(/-/g, '').slice(0, 8).toUpperCase()}</button>}
-            {survey.parent_task_id && onOpenRelated && <button type="button" onClick={e => { e.stopPropagation(); onOpenRelated(survey.parent_task_id!) }} className="underline text-[var(--accent-ink)] cursor-pointer">Nhiệm vụ gốc NV-{survey.parent_task_id.replace(/-/g, '').slice(0, 8).toUpperCase()}</button>}
-            {survey.supplement_task_id && onOpenRelated && <button type="button" onClick={e => { e.stopPropagation(); onOpenRelated(survey.supplement_task_id!) }} className="underline text-[var(--accent-ink)] cursor-pointer">Nhiệm vụ bổ sung NV-{survey.supplement_task_id.replace(/-/g, '').slice(0, 8).toUpperCase()}</button>}
+            {survey.plan_id && onOpenRelated && <button type="button" title={survey.plan_id} onClick={e => { e.stopPropagation(); onOpenRelated(survey.plan_id!) }} className="underline text-[var(--accent-ink)] cursor-pointer">Kế hoạch</button>}
+            {survey.parent_task_id && onOpenRelated && <button type="button" title={survey.parent_task_id} onClick={e => { e.stopPropagation(); onOpenRelated(survey.parent_task_id!) }} className="underline text-[var(--accent-ink)] cursor-pointer">Nhiệm vụ gốc</button>}
+            {survey.supplement_task_id && onOpenRelated && <button type="button" title={survey.supplement_task_id} onClick={e => { e.stopPropagation(); onOpenRelated(survey.supplement_task_id!) }} className="underline text-[var(--accent-ink)] cursor-pointer">Nhiệm vụ bổ sung</button>}
           </div>
         )}
 
@@ -200,8 +203,8 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
         {/* 3. Đường kẻ phân cách */}
         {!isPlanGroup && <div className="border-t border-[var(--border-subtle)] pt-3 flex items-center justify-between gap-3 mt-auto">
           {/* Mã đợt bay monospace */}
-          <span className="font-mono font-bold text-xs text-[var(--foreground)] tracking-wider">
-            {survey.serverRecordKind ? `${survey.serverRecordKind === 'PLAN' ? 'Kế hoạch' : 'Nhiệm vụ'} · ${survey.short_code || survey.id.slice(0, 8)}` : survey.code}
+          <span className="min-w-0 break-all font-mono font-bold text-xs text-[var(--foreground)] tracking-wider" title={survey.code}>
+            {survey.serverRecordKind === 'TASK' ? taskCodes.get(survey.id) ?? survey.code : survey.code}
           </span>
 
           {/* Nút hành động */}

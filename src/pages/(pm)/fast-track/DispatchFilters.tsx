@@ -35,12 +35,17 @@ export const DispatchFilters: React.FC<DispatchFiltersProps> = ({
         <RgSelect
           hideLabel
           label="Dự án bảo hành áp dụng"
+          placeholder={projects.length ? 'Chọn dự án' : 'Chưa có dự án để chọn'}
           value={selectedProjectId}
+          disabled={projects.length === 0}
           onValueChange={onProjectChange}
-          options={projects.map((p) => ({
-            value: p.id,
-            label: p.name || 'Chưa có thông tin tên',
-          }))}
+          options={[
+            ...(!selectedProjectId ? [{ value: '', label: projects.length ? 'Chọn dự án' : 'Chưa có dự án để chọn', disabled: true }] : []),
+            ...projects.map((p) => ({
+              value: p.id,
+              label: p.name || 'Chưa có thông tin tên',
+            })),
+          ]}
         />
       </div>
 

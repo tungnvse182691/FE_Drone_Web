@@ -2,13 +2,12 @@ import { proposalModeLabel, proposalStateLabel } from './proposalLabels'
 import React, { useEffect, useRef, useState } from 'react'
 import { repairItemActions, type CorrectionResult } from '../../../api/services/repairItemActions'
 import { repairWorkflowService, type RepairItem } from '../../../api/services/repairWorkflowService'
-import { RgInput, RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { Feedback, Field, KV, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Icon } from '../../../components/ui/Icon'
 import { exportError } from '../../../api/services/projectExportService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useToastStore } from '../../../store/toastStore'
+import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
 
 type ActionKey = 'cancel' | 'continue' | 'correct' | 'review'
 const ACTION_LABEL: Record<ActionKey, string> = {
@@ -52,6 +51,7 @@ export const RepairItemActions: React.FC<RepairItemActionsProps> = ({ projectId,
   const seq = useRef(0)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  useCaseNavigationState(Boolean(reason || repairPlan || checklistVersion || result || basis), busy)
 
   // Đọc trạng thái/kết quả hiện hành từ BE cho hạng mục đang chọn (bỏ qua phản hồi muộn).
   const readCurrent = async (id: string) => {
@@ -64,22 +64,26 @@ export const RepairItemActions: React.FC<RepairItemActionsProps> = ({ projectId,
     } catch (e) { if (seq.current === my) setCurrent({ status: 'error', error: exportError(e) }) }
   }
   useEffect(() => { setItemId(''); setCurrent({ status: 'idle' }); seq.current++ }, [projectId, packageId])
-  if (!actions.length || items.length === 0) return null
+  const actionItems = isPM ? items : items.filter((item) =>
+    item.mode === 'Normal' && !!item.effectiveDecisionId && ['Confirmed', 'CorrectionRequired'].includes(item.state),
+  )
+  if (!actions.length || actionItems.length === 0) return null
 
-  const chosen = items.find((i) => i.id === itemId)
-  const live = current.status === 'ready' ? current.item : undefined
-  // Điều kiện theo contract: hiệu chỉnh cần quyết định hiệu lực; Normal do Giám sát, Fast Track do PM; hạng mục đã hủy không hiệu chỉnh.
+  const chosen = actionItems.find((i) => i.id === itemId)
+  const live = current.status === 'ready' && current.item?.id === chosen?.id ? current.item : undefined
+  // Hiệu chỉnh cần quyết định hiệu lực. Normal do Giám sát, Fast Track do PM.
   const correctionBlock = action !== 'correct' || !chosen ? ''
     : current.status === 'loading' ? 'Đang đọc trạng thái hạng mục từ máy chủ…'
     : current.status === 'error' ? 'Không đọc được trạng thái hiện hành của hạng mục nên khóa hiệu chỉnh.'
     : !live ? ''
     : (chosen.mode === 'Normal' ? !isSupervisor : !isPM) ? `Hạng mục ${chosen.mode === 'Normal' ? 'thông thường do Giám sát' : 'xử lý nhanh do PM'} hiệu chỉnh quyết định; vai trò hiện tại không được phép.`
     : live.state === 'Cancelled' ? 'Hạng mục đã hủy; không có quyết định để hiệu chỉnh.'
-    : !live.effectiveDecisionId ? 'Hạng mục chưa có quyết định hiệu lực (chưa qua xác nhận/xem xét) nên chưa thể hiệu chỉnh.' : ''
-  const ready = !!itemId && !!reason.trim() && !correctionBlock && (action !== 'continue' || (!!repairPlan.trim() && !!checklistVersion.trim())) && (action !== 'correct' || (!!basis.trim() && !!result && current.status === 'ready'))
+    : !live.effectiveDecisionId ? 'Hạng mục chưa có quyết định hiệu lực (chưa qua xác nhận/xem xét) nên chưa thể hiệu chỉnh.'
+    : isSupervisor && !isPM && !['Confirmed', 'CorrectionRequired'].includes(live.state) ? 'Trạng thái hiện hành của hạng mục chưa cho phép hiệu chỉnh.' : ''
+  const ready = !!chosen && !!reason.trim() && !correctionBlock && (action !== 'continue' || (!!repairPlan.trim() && !!checklistVersion.trim())) && (action !== 'correct' || (!!basis.trim() && !!result && !!live))
 
   const submit = async () => {
-    if (!itemId || !guard.acquire()) return
+    if (!ready || !guard.acquire()) return
     setBusy(true); setError(''); setMessage('')
     try {
       if (action === 'cancel') await repairItemActions.cancel(projectId, packageId, itemId, reason.trim())
@@ -111,118 +115,71 @@ export const RepairItemActions: React.FC<RepairItemActionsProps> = ({ projectId,
       {open && (<>
         <div className="rg-grid">
           <Field label="Hạng mục thao tác">
-            <RgSelect
-              hideLabel
-              label="Hạng mục thao tác"
-              placeholder="Chọn hạng mục"
-              value={itemId}
-              disabled={busy}
-              onValueChange={(value) => { setItemId(value); setError(''); setMessage(''); setResult(''); void readCurrent(value) }}
-              options={[
-                { value: '', label: 'Chọn hạng mục' },
-                ...items.map((i, index) => ({
-                  value: i.id,
-                  label: `Hạng mục ${index + 1} · ${proposalModeLabel(i.mode)} · ${proposalStateLabel(i.state)}`,
-                })),
-              ]}
-            />
+            <select aria-label="Hạng mục thao tác" value={chosen?.id ?? ''} disabled={busy} onChange={(e) => { setItemId(e.target.value); setError(''); setMessage(''); setResult(''); void readCurrent(e.target.value) }} className="rg-field w-full">
+              <option value="">Chọn hạng mục</option>
+              {actionItems.map((i) => (<option key={i.id} value={i.id}>Hạng mục {items.indexOf(i) + 1} · {proposalModeLabel(i.mode)} · {proposalStateLabel(i.state)}</option>))}
+            </select>
           </Field>
           <Field label="Loại thao tác hạng mục">
-            <RgSelect
-              hideLabel
-              label="Loại thao tác hạng mục"
-              value={action}
-              disabled={busy}
-              onValueChange={(value) => setAction(value as ActionKey)}
-              options={actions.map((a) => ({ value: a, label: ACTION_LABEL[a] }))}
-            />
+            <select aria-label="Loại thao tác hạng mục" value={action} disabled={busy} onChange={(e) => setAction(e.target.value as ActionKey)} className="rg-field w-full">
+              {actions.map((a) => (<option key={a} value={a}>{ACTION_LABEL[a]}</option>))}
+            </select>
           </Field>
           {chosen && (
             <div className="col-span-12" data-testid="item-current-state">
               {current.status === 'loading' && <p className="rg-hint">Đang đọc trạng thái hiện hành từ máy chủ…</p>}
               {current.status === 'error' && <div className="rg-alert rg-alert-error"><Icon name="error" size={16} className="mt-px" /><p role="alert" className="min-w-0 break-words">Không đọc được trạng thái hạng mục: {current.error}</p><PanelButton onClick={() => { void readCurrent(chosen.id) }}>Thử lại</PanelButton></div>}
               {live && <KV items={[
-                { k: 'Trạng thái hiện hành (BE)', v: `${proposalModeLabel(live.mode)}: ${proposalStateLabel(live.state)}` },
-                { k: 'Kết quả hiện hành (BE)', v: resultText(live.result) },
-                { k: 'Quyết định hiệu lực', v: live.effectiveDecisionId ? `#${live.effectiveDecisionId.slice(0, 8)}` : 'Chưa có', mono: true },
-                { k: 'Số quyết định trong lịch sử', v: current.decisions ?? 0 },
+                { k: 'Trạng thái hiện hành', v: `${proposalModeLabel(live.mode)}: ${proposalStateLabel(live.state)}` },
+                ...(live.result && (live.result !== 'UNREPAIRED' || live.effectiveDecisionId || action === 'correct') ? [{ k: 'Kết quả hiện hành', v: resultText(live.result) }] : []),
+                ...(live.effectiveDecisionId ? [{ k: 'Quyết định hiệu lực', v: `#${live.effectiveDecisionId.slice(0, 8)}`, mono: true }] : []),
+                ...(current.decisions ? [{ k: 'Số quyết định trong lịch sử', v: current.decisions }] : []),
               ]} />}
             </div>
           )}
           {action === 'continue' && (
             <>
-              <Field label="Phương án sửa chữa"><RgTextarea hideLabel label="Phương án sửa chữa" rows={2} disabled={busy} value={repairPlan} onChange={(e) => setRepairPlan(e.target.value)} placeholder="Phương án sửa chữa" /></Field>
-              <Field label="Phiên bản checklist"><RgInput hideLabel label="Phiên bản checklist" disabled={busy} value={checklistVersion} onChange={(e) => setChecklistVersion(e.target.value)} placeholder="Phiên bản checklist (ví dụ v1)" /></Field>
+              <Field label="Phương án sửa chữa"><textarea aria-label="Phương án sửa chữa" rows={2} disabled={busy} value={repairPlan} onChange={(e) => setRepairPlan(e.target.value)} placeholder="Phương án sửa chữa" className="rg-field w-full" /></Field>
+              <Field label="Phiên bản checklist"><input aria-label="Phiên bản checklist" disabled={busy} value={checklistVersion} onChange={(e) => setChecklistVersion(e.target.value)} placeholder="Phiên bản checklist (ví dụ v1)" className="rg-field w-full" /></Field>
             </>
           )}
           {action === 'correct' && (
             <>
               <Field label="Kết quả sau hiệu chỉnh">
-                <RgSelect
-                  hideLabel
-                  label="Kết quả sau hiệu chỉnh"
-                  placeholder="Chọn kết quả"
-                  disabled={busy}
-                  value={result}
-                  onValueChange={(value) => setResult(value as CorrectionResult | '')}
-                  options={[
-                    { value: '', label: 'Chọn kết quả' },
-                    ...(Object.keys(RESULT_LABEL) as CorrectionResult[]).map((k) => ({ value: k, label: RESULT_LABEL[k] })),
-                  ]}
-                />
+                <select aria-label="Kết quả sau hiệu chỉnh" disabled={busy} value={result} onChange={(e) => setResult(e.target.value as CorrectionResult | '')} className="rg-field w-full">
+                  <option value="">Chọn kết quả</option>
+                  {(Object.keys(RESULT_LABEL) as CorrectionResult[]).map((k) => (<option key={k} value={k}>{RESULT_LABEL[k]}</option>))}
+                </select>
               </Field>
-              <Field label="Căn cứ hiệu chỉnh"><RgTextarea hideLabel label="Căn cứ hiệu chỉnh" rows={2} disabled={busy} value={basis} onChange={(e) => setBasis(e.target.value)} placeholder="Căn cứ hiệu chỉnh (bắt buộc)" /></Field>
+              <Field label="Căn cứ hiệu chỉnh"><textarea aria-label="Căn cứ hiệu chỉnh" rows={2} disabled={busy} value={basis} onChange={(e) => setBasis(e.target.value)} placeholder="Căn cứ hiệu chỉnh (bắt buộc)" className="rg-field w-full" /></Field>
             </>
           )}
-          <Field label="Lý do thao tác hạng mục"><RgTextarea hideLabel label="Lý do thao tác hạng mục" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" /></Field>
+          <Field label="Lý do thao tác hạng mục"><textarea aria-label="Lý do thao tác hạng mục" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" className="rg-field w-full" /></Field>
         </div>
         {correctionBlock && <div className="rg-alert rg-alert-warn" data-testid="correction-lock"><Icon name="warning" size={16} className="mt-px" /><p>{correctionBlock} (Hiệu chỉnh: hạng mục thông thường do Giám sát thực hiện, hạng mục xử lý nhanh do PM thực hiện.)</p></div>}
         <Feedback error={error} message={message} />
         <div className="rg-footer">
           <PanelButton variant={action === 'cancel' ? 'danger' : 'primary'} loading={busy} disabled={busy || !ready} onClick={() => { if (action === 'correct') setConfirming(true); else void submit() }}>{busy ? 'Đang gửi…' : 'Gửi thao tác'}</PanelButton>
         </div>
-        <PageModalSlot
-          isOpen={Boolean(confirming && chosen && live && result)}
-          onClose={() => !busy && setConfirming(false)}
-          breadcrumbs={[
-            { label: 'Chi tiết gói đề xuất', onClick: () => !busy && setConfirming(false) },
-            { label: 'Xác nhận hiệu chỉnh quyết định' },
-          ]}
-          title="Xác nhận hiệu chỉnh quyết định"
-          backLabel="Quay lại"
-        >
-          {chosen && live && result && (
-            <div data-testid="correction-confirm" className="max-w-lg rg-holo-card p-6 space-y-4 text-xs">
-              <KV
-                items={[
-                  { k: 'Hạng mục', v: `${chosen.mode} · ${chosen.id.slice(0, 8).toUpperCase()}`, mono: true },
-                  { k: 'Kết quả hiện hành', v: resultText(live.result) },
-                  { k: 'Kết quả sau hiệu chỉnh', v: resultText(result) },
-                  { k: 'Căn cứ', v: basis.trim() },
-                  { k: 'Lý do', v: reason.trim() },
-                ]}
-              />
-              <p className="text-[11px] text-amber-500">
-                Hiệu chỉnh thay thế quyết định hiệu lực hiện hành và ghi vào lịch sử; không thể hoàn tác.
-              </p>
+        {confirming && chosen && live && result && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-label="Xác nhận hiệu chỉnh" data-testid="correction-confirm">
+            <div className="w-full max-w-md space-y-3 rounded-2xl border border-brand-border bg-white p-5 text-xs shadow-2xl">
+              <h4 className="text-sm font-bold text-brand-dark">Xác nhận hiệu chỉnh quyết định</h4>
+              <KV items={[
+                { k: 'Hạng mục', v: `${chosen.mode} · ${chosen.id.slice(0, 8).toUpperCase()}`, mono: true },
+                { k: 'Kết quả hiện hành', v: resultText(live.result) },
+                { k: 'Kết quả sau hiệu chỉnh', v: resultText(result) },
+                { k: 'Căn cứ', v: basis.trim() },
+                { k: 'Lý do', v: reason.trim() },
+              ]} />
+              <p className="rg-hint">Hiệu chỉnh thay thế quyết định hiệu lực hiện hành và ghi vào lịch sử; không thể hoàn tác.</p>
               <div className="rg-footer">
-                <PanelButton disabled={busy} onClick={() => setConfirming(false)}>
-                  Quay lại
-                </PanelButton>
-                <PanelButton
-                  variant="primary"
-                  loading={busy}
-                  disabled={busy}
-                  onClick={() => {
-                    void submit()
-                  }}
-                >
-                  {busy ? 'Đang gửi…' : 'Xác nhận hiệu chỉnh'}
-                </PanelButton>
+                <PanelButton disabled={busy} onClick={() => setConfirming(false)}>Quay lại</PanelButton>
+                <PanelButton variant="primary" loading={busy} disabled={busy || !ready} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận hiệu chỉnh'}</PanelButton>
               </div>
             </div>
-          )}
-        </PageModalSlot>
+          </div>
+        )}
       </>)}
     </PanelShell>
   )

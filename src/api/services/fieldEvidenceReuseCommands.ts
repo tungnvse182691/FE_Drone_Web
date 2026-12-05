@@ -4,6 +4,7 @@ import {caseReportService,type CaseReportDetail,type CaseReportEvidence} from '.
 import {defectEvidencePath,defectSourcesService} from './defectSourcesService'
 import {fieldTaskReadService} from './fieldTaskReadService'
 export interface ReuseSource {caseId:string;report:CaseReportDetail;evidence:CaseReportEvidence}
+export type FieldReuseChoice = ReuseSource & { taskVersion: string }
 interface Body {fileId:string;sourceEvidenceId:string;sourceKind:'REPORTER';expectedChecksum:string;reason:string}
 interface Receipt {id:string;taskId:string;fileId:string;sourceKind:string;fileChecksum:string;reason:string;occurredAt:string}
 interface Intent {projectId:string;taskId:string;body:Body;proof:{caseId:string;reportId:string;fileVersion:string};version:string;key:string;received?:boolean;receipt?:Receipt}
@@ -48,9 +49,12 @@ async function readReportPhotos(project: string, defectId: string, session: stri
 
 export const fieldEvidenceReuseCommands={
  pending(project:string,task:string):Intent|null {const raw=sessionStorage.getItem(journal(project,task));if(!raw)return null;const c=JSON.parse(raw) as Intent;if(c.projectId!==project||c.taskId!==task||!c.key||!c.version||!c.body?.fileId||!c.proof?.reportId)throw new Error('Journal tái sử dụng sai phạm vi; giữ nguyên để đối chiếu.');return c},
- async sources(project:string,taskId:string,signal?:AbortSignal):Promise<ReuseSource[]> {
+ async sources(project:string,taskId:string,signal?:AbortSignal):Promise<FieldReuseChoice[]> {
   const s=actor(),task=await fieldTaskReadService.detail(project,taskId,signal);active(s,signal)
-  return readReportPhotos(project,task.defectId,s,signal)
+  if (!task.version) throw new Error('Chưa đọc được phiên bản nhiệm vụ.')
+  const taskVersion = task.version
+  const rows = await readReportPhotos(project,task.defectId,s,signal)
+  return rows.map(row => ({ ...row, taskVersion }))
  },
  async image(source:ReuseSource,signal?:AbortSignal){
   const s=actor(),blob=await caseReportService.image(source.caseId,source.report.reportId,source.evidence,signal);active(s,signal)
@@ -88,7 +92,7 @@ export const fieldEvidenceReuseCommands={
     const image=await this.image(row);active(s);if(image.checksum!==checksum)throw new Error('Nội dung ảnh đã thay đổi; đọc lại trước khi phê duyệt.')
     c={projectId:project,taskId,body:{fileId:row.evidence.fileId,sourceEvidenceId:row.evidence.evidenceId,sourceKind:'REPORTER',expectedChecksum:checksum,reason:reason.trim()},proof:{caseId:row.caseId,reportId:row.report.reportId,fileVersion:row.evidence.fileVersion},version,key:crypto.randomUUID()};sessionStorage.setItem(k,JSON.stringify(c))
    }
-   if(!c.received){const {data}=await apiClient.post(`/projects/${project}/field-inspection-tasks/${taskId}/evidence-reuse`,c.body,{headers:{'If-Match':`"${c.version}"`,'Idempotency-Key':c.key},transformRequest:[(body:unknown)=>{active(s);return JSON.stringify(body)}]});active(s);c.received=true;c.receipt=data;sessionStorage.setItem(k,JSON.stringify(c))}
+   if(!c.received){const {data}=await apiClient.post(`/projects/${project}/field-inspection-tasks/${taskId}/evidence-reuse`,c.body,{headers:{'If-Match':c.version.startsWith('"')?c.version:`"${c.version}"`,'Idempotency-Key':c.key},transformRequest:[(body:unknown)=>{active(s);return JSON.stringify(body)}]});active(s);c.received=true;c.receipt=data;sessionStorage.setItem(k,JSON.stringify(c))}
    if(!c.receipt)throw new Error('Thiếu receipt; giữ journal để đối chiếu.')
    const result=await this.readback(project,taskId,c.receipt,c.body);active(s)
    sessionStorage.setItem(reference(project,taskId),JSON.stringify(c));sessionStorage.removeItem(k);return result

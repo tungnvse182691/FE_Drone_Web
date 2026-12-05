@@ -1,4 +1,5 @@
 import { pavementNumber } from './alignmentPavementHelpers'
+import { formatQuantity } from '../../../utils/formatQuantity'
 import React, { useEffect, useState } from 'react'
 import {
   Layers,
@@ -282,13 +283,13 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
         {/* MAP FLOATING BOTTOM OVERLAYS (Collapsed by default so map canvas stays unobstructed) */}
         <div className="relative z-30 p-3 flex flex-col md:flex-row items-end justify-between gap-3 pointer-events-none">
             {/* Bottom Left: Engineering Cross-Section & Slabs HUD */}
-            <div className={`pointer-events-auto bg-[var(--surface)]/92 backdrop-blur-md p-2.5 rounded-xl text-[var(--foreground)] shadow-lg flex flex-col gap-2 border border-[var(--border)] text-xs transition-all ${isCrossSectionMinimized ? 'w-auto max-w-xs' : 'max-w-sm md:max-w-md w-full'}`}>
+            <div className={`pointer-events-auto bg-[color-mix(in_oklab,var(--surface-raised)_94%,transparent)] backdrop-blur-md p-2.5 rounded-xl text-[var(--foreground)] shadow-lg flex flex-col gap-2 border border-[var(--border)] text-xs transition-all ${isCrossSectionMinimized ? 'w-auto max-w-xs' : 'max-w-sm md:max-w-md w-full'}`}>
               {(() => {
                 const isAll = selectedSegmentId === 'ALL' || !selectedSegmentId
                 const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
-                const metric = (value: number | string | undefined | null, unit: string, digits?: number) => {
+                const metric = (value: number | string | undefined | null, unit: string) => {
                   const number = pavementNumber(value ?? undefined)
-                  return positive(number) ? `${digits === undefined ? number : number.toFixed(digits)}${unit}` : 'Chưa có dữ liệu'
+                  return positive(number) ? `${formatQuantity(number)} ${unit}` : 'Chưa có dữ liệu'
                 }
                 const selectedBranch = currentBranch && selectedTargetType === currentBranch.id ? currentBranch : null
                 let currSeg: any = null
@@ -365,34 +366,34 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
                           <span className="text-[var(--text-muted)] font-medium">
                             {isAll ? 'Bề rộng mặt đường TB (W):' : 'Bề rộng mặt đường (W):'}
                           </span>
-                          <span className="font-mono font-bold text-[var(--accent-ink)] text-xs">{metric(currW, ' mét', 1)}</span>
+                          <span className="font-mono font-bold text-[var(--accent-ink)] text-xs">{metric(currW, 'm')}</span>
                         </div>
 
                         {/* Sơ đồ mặt cắt đồ họa trực quan (high-contrast schematic canvas) */}
                         <div className="relative mt-1 pt-4 pb-2 px-2 bg-[#161315] text-white rounded border border-[var(--border)] flex flex-col items-center">
                           <div className="absolute top-1 inset-x-2 flex items-center justify-between text-[9px] font-mono text-emerald-400">
                             <span>|←</span>
-                            <span className="font-bold">W = {metric(currW, 'm', 1)}</span>
+                            <span className="font-bold">W = {metric(currW, 'm')}</span>
                             <span>→|</span>
                           </div>
 
                           <div className="w-full h-5 rounded flex items-center overflow-hidden border border-slate-600 bg-slate-800 text-[10px] font-mono font-bold">
                             <div className="flex-1 h-full bg-cyan-950/80 border-r border-dashed border-white flex items-center justify-center text-cyan-300">
-                              Nửa Trái ({metric(halfWidth, 'm', 1)})
+                              Nửa Trái ({metric(halfWidth, 'm')})
                             </div>
                             <div className="flex-1 h-full bg-rose-950/80 flex items-center justify-center text-rose-300">
-                              Nửa Phải ({metric(halfWidth, 'm', 1)})
+                              Nửa Phải ({metric(halfWidth, 'm')})
                             </div>
                           </div>
 
                           <div className="w-full flex items-center justify-between text-[10px] font-mono font-bold mt-1.5 pt-1 border-t border-slate-800/80">
                             <span className="text-cyan-400 flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block" />
-                              Mép Trái: {metric(halfWidth, 'm', 1)}
+                              Mép Trái: {metric(halfWidth, 'm')}
                             </span>
                             <span className="text-slate-400 text-[9px]">{positive(currW) ? 'CL (0.0m)' : 'CL'}</span>
                             <span className="text-rose-400 flex items-center gap-1">
-                              Mép Phải: {metric(halfWidth, 'm', 1)}
+                              Mép Phải: {metric(halfWidth, 'm')}
                               <span className="w-1.5 h-1.5 rounded-full bg-rose-400 inline-block" />
                             </span>
                           </div>
