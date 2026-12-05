@@ -16,3 +16,13 @@
 | P01 | Telemetry | GET /api/v1/projects/{projectId}/ai-videos/{workId}/telemetry | PM và source đã xác minh | Kiểm GPS theo đúng video và attempt |
 
 Critical path AI hiện tại đi từ WebSession qua dataset và work, rồi tách sang danh sách, candidate đã chọn và metadata video. Current decision phụ thuộc facts. Telemetry hiện chờ dữ liệu nguồn video. Dashboard, sửa chữa, project chi tiết và các endpoint còn lại cần bổ sung consumer, filter, cache key, freshness, invalidation, latency và byte khi thực hiện phase tương ứng.
+
+### Query AI dùng chung tại `f43ebc8`
+
+| Query | Key và freshness | Consumer và giới hạn |
+| --- | --- | --- |
+| `ai-review-work` | auth epoch, actor, role, project, dataset, dataset version, work, job. `staleTime: 0` | AiRunTracker hover/focus và review. Chia sẻ in-flight và xác minh lại current attempt sau khi GET kết thúc. |
+| `ai-review-page` | Scope work cộng attempt, source file ID và offset. Fresh 30 giây, giữ RAM theo QueryClient | AiRunTracker chuẩn bị trang đầu. Review dùng lại trang đã xác minh và đọc tiếp đến terminal. |
+| Facts và state ứng viên | Session review giữ từng row. Facts xác minh work, job, attempt, dataset version và source. | PM detail đọc current decision. Sup đọc theo disposition và giữ restricted khi 403. Dữ liệu trang chưa có đủ frame/bbox/version để thay facts. |
+
+Auth epoch mới tách key và logout dọn QueryClient. Work trả attempt hoặc source khác dẫn đến key trang mới. GET page dùng lại khi Back giảm từ 2 xuống 0 trong lượt đo 156 hàng. Source version, decision mutable và linked defect vẫn có reader riêng.

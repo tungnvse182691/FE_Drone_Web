@@ -119,4 +119,7 @@ Nguồn đăng ký `src/App.tsx` tại `0d5dc23`. 111 entry có path hoặc inde
 ## Màn hình con đã đối chiếu
 
 - DroneMissionAIReview dùng `run`, `work`, `job`, `dataset` và `det`. Kiểm theo ca danh sách, deep link, chọn candidate, phát/tua, overlay, GPS, bản đồ và quyết định theo vai trò.
+- SurveyDatasetPanel → AiRunTracker → “Mở kết quả thẩm định” chuẩn bị query khi hover/focus. Có test chia sẻ query khi vào route review và bỏ phản hồi sau khi đổi phiên. Cần đo thao tác PM trên dữ liệu được cấp quyền.
 - Kiểm kê tab, modal, drawer và form của các route còn lại đang mở. Mỗi route cần ca mở trực tiếp, quay lại, reload, lỗi/rỗng, quyền và nút thao tác phù hợp.
+
+- AI review → Dashboard → browser Back đo đủ 156 ID Sup. `f43ebc8` dùng lại hai trang cache, vẫn GET work để xác minh attempt. Deep link PM với fixture 252, F5, chuyển nhanh giữa các detection và mở drawer vẫn cần ca runtime tương ứng.

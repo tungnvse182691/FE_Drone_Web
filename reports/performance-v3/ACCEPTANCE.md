@@ -5,7 +5,7 @@
 | T01 | Cold login PM/Sup, click menu ngay sau Dashboard T3, không sleep | Login bị kéo dài do prefetch; route hiện mock/blank; dữ liệu thiếu nhưng báo ready; không ghi số request trước click. | NOT_VERIFIED |
 | T02 | Wrong role/force password/unauthenticated | Protected reader chạy trước auth, route sai quyền, cache protected lộ. | NOT_VERIFIED |
 | T03 | Nhiều consumer cùng query key | >1 request đồng thời cho cùng signature mà không có lý do revalidation; kết quả sai scope. | NOT_VERIFIED |
-| T04 | Hover/focus → click khi prefetch còn in-flight | Khởi tạo GET trùng, abort prefetch đang được route đích cần hoặc reset dữ liệu vô lý. | NOT_VERIFIED |
+| T04 | Hover/focus → click khi prefetch còn in-flight | Khởi tạo GET trùng, abort prefetch đang được route đích cần hoặc reset dữ liệu vô lý. | TEST_PASS cho dùng chung query nhiệm vụ/bản nộp. Click browser PM chưa có fixture. |
 | T05 | Logout/đổi account khi request đang pending | Response cũ xuất hiện ở phiên mới hoặc cache được đọc trước xác minh role/quyền. | NOT_VERIFIED |
 | T06 | Chuyển project A→B liên tiếp, response A về muộn | Dữ liệu/GIS/decision A hiển thị ở B. | NOT_VERIFIED |
 | T07 | 401 renew, 403 revoked, 404, timeout/429/5xx | Loop retry, dùng cache sai quyền, fake 0/empty, nuốt lỗi hoặc retry mutation không an toàn. | NOT_VERIFIED |
@@ -20,7 +20,7 @@
 | T16 | KEEP_NEW/LINK_EXISTING/REJECT, matching, reflight/lock theo spec | Bỏ guards/If-Match/CSRF/idempotency, update status giả, lặp mutation, reload toàn list không lý do. | NOT_VERIFIED |
 | T17 | Mutation conflict/late read-back, PM khác cập nhật | Cache ghi đè state mới, cho thao tác trên version sai, không reconcile pending. | NOT_VERIFIED |
 | T18 | Preview READY/absent/pending/FAILED/403/wrong source | Phát sai nguồn, tự POST retry không được phép, lỗi video làm mất metadata, không báo trạng thái thật. | NOT_VERIFIED |
-| T19 | Video seek/overlay/frame GPS và auto-pause, source vs preview | Tua sai timestamp, bbox lệch, ảnh tĩnh bị đo như real video frame, GPS sai nguồn. | NOT_VERIFIED |
+| T19 | Video seek/overlay/frame GPS và auto-pause, source vs preview | Tua sai timestamp, bbox lệch, ảnh tĩnh bị đo như real video frame, GPS sai nguồn. | PARTIAL. Hai nguồn cùng mediaTime ở ba mốc Sup, chưa kiểm overlay/GPS/auto-pause. |
 | T20 | Ảnh chứng cứ nguyên bản, đổi candidate nhanh, đóng/mở modal | Ảnh sai ID/version, request trùng, Blob URLs hoặc heap tăng không giới hạn. | NOT_VERIFIED |
 | T21 | Project list tất cả thẻ, KPI/map theo đúng scope | Bỏ project để giảm GET, đếm subset như full, render sai quyền. | NOT_VERIFIED |
 | T22 | Geometry import/save/confirm/publish, version đổi | Draft thay dữ liệu chính thức, route/segment sai version hoặc CRS, mất validate. | NOT_VERIFIED |
@@ -40,3 +40,5 @@
 | T36 | Mở/đóng route nhiều lần, memory/listener/worker | Leak, duplicate polling, late state update, player/map instance lặp vô lý. | NOT_VERIFIED |
 
 Fixture lịch sử trả 404 trước AI review. Xem BLOCKERS. Mỗi ca cần expected/actual, vai trò, fixture, SHA và bằng chứng khi chạy.
+
+T11 có 20 mẫu GET facts toàn job Sup theo cap 4/6/8/12. Cần thêm mẫu cap 2 và kiểm khi phát video/đọc state song song để đóng ca. Cache Back giảm GET page trong lượt đo danh sách. Chưa nghiệm thu Full Data Ready cho toàn bộ facts/state hay Functional Ready PM.

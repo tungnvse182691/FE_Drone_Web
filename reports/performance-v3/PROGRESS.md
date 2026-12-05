@@ -6,8 +6,14 @@
 | P01-A | TARGET_NOT_MET | Limit 100 xác minh qua Sup. Danh sách đủ 156 trong 5/5 lượt, T2 p50 20,87 → 5,85 s, 16 → 2 GET. Build và 217 regression test đã qua | Đo đủ 252 trong scope PM/Sup được cấp |
 | P01-B | IMPLEMENTED_UNVERIFIED | Danh sách đọc tiếp khi video đệm. Trang trùng ID được báo lỗi trước khi cập nhật danh sách. Build (gồm typecheck) và 216 regression test đã qua | Đo T2, thời gian đệm và seek trên fixture hiện hành |
 | P01-C | TARGET_NOT_MET | Tải chi tiết cả job, ưu tiên mục đang chọn và mục thấy trên danh sách. Sup 156/156 trong 49,14 s (1 lượt). Build và 218 regression test đã qua | Đo thêm T4, video và PM current decision với fixture được cấp |
-| P01-D | NOT_STARTED | | Tách facts và state theo scope. Giữ current decision PM và ranh giới Sup |
-| P01-E | AUDITED | GET preview và telemetry Sup đều 200 trên job 156. Preview READY | Xác minh Range và ánh xạ frame/timestamp trước khi dùng preview trong AI |
-| P01-F | IN_PROGRESS | Đọc task/dataset song song từ `2089138`. Query cùng scope được màn khảo sát chuẩn bị khi hover/focus và màn thẩm định dùng chung. Test xác nhận chia sẻ in-flight và bỏ phản hồi sau đổi auth epoch. | Đo click PM khi có fixture. Reuse work/list/facts theo phiên bản, và xác minh giới hạn prefetch toàn job. |
-| P01-G/H | NOT_STARTED | | Kiểm luồng quyết định PM trên fixture được cấp và chạy lại benchmark đủ T1–T6 |
+| P01-D | IN_PROGRESS | Contract `AiCandidateFactsV1` chứa cả facts và disposition. Dữ liệu page hiện dùng thiếu frame, bbox, sourceVersion và decision. | Xác minh projection thay thế nếu có. Tách vòng đời facts và state, giữ current decision PM và ranh giới Sup. |
+| P01-E | PARTIAL | Preview READY đúng source, Range 206 ở cả hai nguồn và ba mediaTime trùng nhau. Thời gian seek dao động giữa hai nguồn. | Kiểm bbox/GPS, auto-pause, playback, đóng/mở và nhánh lỗi. |
+| P01-F | IN_PROGRESS | `dcd6e1d` chia sẻ query task/dataset giữa màn khảo sát và thẩm định. Build gồm typecheck và 221 regression test pass. | Đo click PM khi có fixture. Reuse work/list/facts theo phiên bản và xác minh giới hạn prefetch toàn job. |
+| P01-G/H | PARTIAL | Build repo đối chứng tại pin Master thành công. Một lượt Sup đọc 50 dòng và gặp 3 HTTP 500 ở facts. | Đo cùng mốc 50/50 và đủ job, kiểm role PM trên fixture được cấp và hoàn thiện T1–T6. |
 | P02–P11 | NOT_STARTED | | Thực hiện theo Master sau checkpoint AI |
+
+### Checkpoint `f43ebc8`
+
+- P01-C vẫn `TARGET_NOT_MET`. Probe đủ 20 lượt trên job 156. Giữ cap 4 dựa trên latency của mục ưu tiên và tỷ lệ lỗi. NEXT đo chung state/video khi có fixture phù hợp.
+- P01-F vẫn `IN_PROGRESS`. Work và page dùng chung giữa khảo sát và review. Back T2 danh sách p50/p95 giảm 3,408/3,693 s xuống 0,791/1,067 s. Cold còn dao động. Build gồm typecheck và 223 regression test đã qua ở checkpoint code. NEXT đo T3, hover PM và tận dụng facts đúng scope.
+- P02 đã bắt đầu kiểm kê nguồn. `projectReportingService.summary` có ba consumer. NEXT đối chiếu project/filter, lý do refresh, invalidation và trace GET trước khi thay đổi. P03–P11 còn mở.

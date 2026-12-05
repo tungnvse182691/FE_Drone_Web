@@ -10,3 +10,13 @@
 Login qua preview 4405 thành công và cả hai fixture lịch sử chưa đọc được. Chưa xác định tài nguyên bị xóa hay nằm ngoài scope hiện tại. Cần tìm dataset thật được cấp quyền để probe 10/25/50/100 và đo 252. Chưa thay page size dựa trên benchmark cũ.
 
 Probe sau đó xác nhận PM nhận 200 với 0 dự án tại GET /api/v1/projects, correlation ID `ffd6b378-56b3-4994-8cd5-783762d172f5`. Sup nhận 200 với 8 dự án ở trang đầu, correlation ID `19f02538-33ff-4a49-b0d5-7901c8d1ba0a`. Job Sup 156 phát hiện dùng được để đo pagination và candidate. Fixture 252 có quyền PM vẫn chưa xác định được.
+
+| ID | Phạm vi | Endpoint | HTTP | Correlation ID |
+| --- | --- | --- | ---: | --- |
+| V3-B02 | Facts AI, đối chứng Sup cùng job 156 | GET /api/v1/projects/{projectId}/ai-candidates/{detectionId} | 500 | `39a2f777-c14a-4d8b-86bb-4df71af676d8`, `68e1c4ff-b14a-421b-b611-94b159005e1b`, `7e9b4e49-37e3-4e9d-ab1c-e19422ca4d96` |
+
+Checkpoint FE `0387f52` cũng ghi nhận một HTTP 500 trong nhóm facts/decision trên lượt chi tiết chưa hoàn tất. Trace lượt FE thiếu correlation ID. Chưa xác định được nguyên nhân 500 hay mức đồng thời nào làm tỷ lệ lỗi thay đổi.
+
+Probe toàn job xác nhận HTTP 500 tại cả bốn mức đồng thời. Correlation ID mẫu theo cap 4/6/8/12 lần lượt là `dc4818fa-3cd5-4875-b3dd-9f8f91abf8b7`, `7bc33331-3300-4535-99b0-1edf37b035f6`, `e031b405-23d5-411f-b8fe-778764b94ad8` và `fd591721-f660-496a-bc18-00e38e911b6a`. Một số lượt lỗi transport thiếu HTTP response. Chưa có đủ dữ kiện xác định nguyên nhân nội bộ Backend.
+
+Cần fixture Sup có disposition và khiếm khuyết liên kết để đo GET decision/defect theo quyền. Nghiệm thu mutation PM cần tài khoản được cấp project và quyền ghi trên fixture kiểm thử.

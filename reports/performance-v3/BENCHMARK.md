@@ -52,3 +52,39 @@ T2 danh sách p50 5,08 s và p95 5,97 s theo nearest rank trên ba mẫu. Mỗi 
 ## P01-F · Dùng chung GET nhiệm vụ và bản nộp
 
 Kiểm thử QueryClient xác nhận thao tác hover/focus và màn thẩm định dùng chung một lượt đọc đang chạy. Phản hồi về sau khi đổi auth epoch bị loại. Chưa có mẫu click qua giao diện PM trên fixture được cấp quyền, nên chưa có số đo trước/sau hay kết luận T3 cho thay đổi này.
+
+## P01-E · Video Sup, ba mốc detection
+
+Một probe Chrome qua preview 4406 xác minh metadata preview đúng source file, cùng độ phân giải 1920×1080 và thời lượng 191,566375 giây. Hai Range `bytes=0-0` trả HTTP 206, lần lượt có `Content-Range: bytes 0-0/322391190` và `bytes 0-0/159917009`. TTFB 743/936 ms. `loadeddata` 1.549/1.440 ms.
+
+| Mốc detection | mediaTime ở cả hai nguồn | Gốc tới callback khung hình | Preview tới callback khung hình |
+| ---: | ---: | ---: | ---: |
+| 143,018 s | 143,017875 s | 1.538 ms | 5.601 ms |
+| 186,019 s | 185,977458 s | 2.193 ms | 2.775 ms |
+| 149,024 s | 149,023875 s | 4.585 ms | 1.872 ms |
+
+So sánh 32×18 RGB cho sai khác trung bình 1,78–2,39/255. Chưa nghiệm thu bbox/GPS, auto-pause, play liên tục, dropped frames và các nhánh lỗi quyền. Giữ nguồn gốc sau lượt thử. Trace số đo tại `%TEMP%/roadguard-v3-sup-media-frames.json`.
+
+## P01-C · Probe toàn bộ 156 facts Sup
+
+Năm lượt mỗi mức, cùng job và Backend Ubuntu. p50/p95 theo nearest rank. Thời gian chạy lô tính cả lượt kết thúc với dữ liệu thiếu.
+
+| Worker | Đủ 156 | Lô p50/p95 (s) | Mục ưu tiên p50 (ms) | Throughput min–max (facts/s) | HTTP 500 / lỗi transport |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 2/5 | 46,927 / 58,596 | 924 | 2,5–4,1 | 5 / 7 |
+| 6 | 2/5 | 29,144 / 36,732 | 1.021 | 4,1–5,9 | 7 / 2 |
+| 8 | 0/5 | 31,889 / 42,224 | 1.542 | 3,6–5,1 | 1 / 8 |
+| 12 | 3/5 | 29,664 / 42,418 | 1.816 | 3,7–5,4 | 1 / 3 |
+
+Giữ cap 4 với slot ưu tiên. Mức cao hơn tăng độ trễ mục ưu tiên và chưa đạt đủ dữ liệu ổn định. Probe chưa chạy song song decision hoặc video. Trace `%TEMP%/roadguard-v3-full-concurrency-samples.jsonl` giữ từng lượt, foreground GET và correlation ID.
+
+## P01-F · Vào lại danh sách bằng browser Back
+
+Chrome Sup, cùng upstream và job 156, production build qua localhost. Một phần phép đo trùng thời gian probe worker. Số liệu dùng nearest rank trên lượt thành công.
+
+| SHA | Thành công | Cold T2 danh sách p50/p95 (s) | Back T2 danh sách p50/p95 (s) | GET work + page khi Back |
+| --- | ---: | ---: | ---: | ---: |
+| `dcd6e1d` | 5/5 | 4,565 / 10,270 | 3,408 / 3,693 | 1 + 2 |
+| `f43ebc8` | 4/5 | 5,194 / 6,063 | 0,791 / 1,067 | 1 + 0 |
+
+Một lượt trên bản mới timeout ở form login. Cold cả hai bản đều cần một GET work và hai GET page. Chưa xác nhận cải thiện cold hoặc tách đầy đủ auth, discovery, queue, parse và render. Mốc đo chỉ xác nhận tập ID danh sách. T3, facts/state và hover PM còn thiếu mẫu. Trace `%TEMP%/roadguard-v3-list-revisit-paired.jsonl`.
