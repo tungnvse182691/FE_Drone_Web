@@ -50,10 +50,10 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
   useEffect(() => () => release(), [release])
   useEffect(() => { close() }, [epoch, close])
 
-  const open = useCallback(async (ref: SourceVideoRef, mode: 'preview' | 'original' | 'retry' | 'refresh' = 'preview') => {
+  const open = useCallback(async (ref: SourceVideoRef, mode: 'preview' | 'original' | 'retry' | 'refresh' | 'diagnose' = 'preview') => {
     if (mode === 'retry' && abortRef.current) return
     release()
-    if (mode !== 'refresh') {
+    if (mode !== 'refresh' && mode !== 'diagnose') {
       if (mode !== 'retry') setPreview(null)
       setLoaded(null); setMediaError(''); setDuration(null)
       setLoading(true)
@@ -67,7 +67,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
         if (stale()) { stream.release(); return }
         loadedRef.current = stream; setLoaded(stream)
       } else {
-        const result = await sourceVideoService.openPreview(ref, ctl.signal, mode === 'retry')
+        const result = await sourceVideoService.openPreview(ref, ctl.signal, mode === 'retry', mode === 'diagnose')
         if (stale()) return
         if (result.status !== 'READY') { setMediaError(''); setDuration(null) }
         setPreview(result)
@@ -200,13 +200,13 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                             console.warn('Survey video media error:', playerError.code, playerError.message)
                             setMediaError(MEDIA_ERROR[playerError.code] || 'Không phát được video.')
                             // The media element does not expose the HTTP status. Recheck preview metadata and Range.
-                            if (!loaded && !abortRef.current) void open(f, 'refresh')
+                            if (!loaded && !abortRef.current) void open(f, 'diagnose')
                           }}
                         />
                         {mediaError && <Feedback error={mediaError} />}
                         <p className="text-[11px] text-slate-500" data-testid="source-video-info">
                           {loaded ? 'Video gốc' : 'Bản xem trước'} · {duration !== null ? `Thời lượng ${clock(duration)} · ` : ''}{mb(player.sizeBytes)}
-                          {!player.rangeSupported && ' · Tua có thể phải chờ tải.'}
+                          {player.rangeSupported === false && ' · Tua có thể phải chờ tải.'}
                         </p>
                       </>
                     )}

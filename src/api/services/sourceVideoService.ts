@@ -14,7 +14,7 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export interface SourceVideoRef { fileId: string; checksumSha256?: string; sizeBytes?: number; mediaType?: string; purpose?: string }
 export interface SourceVideoLoaded { url: string; sizeBytes: number; mediaType: string; checksumVerified: boolean; release: () => void; fileName?: string }
-export interface SourceVideoStream extends SourceVideoLoaded { rangeSupported: boolean }
+export interface SourceVideoStream extends SourceVideoLoaded { rangeSupported?: boolean }
 export type SourceVideoPreview =
   | { status: 'READY'; stream: SourceVideoStream }
   | { status: 'ABSENT' | 'PENDING' | 'PROCESSING' | 'FAILED' }
@@ -68,7 +68,7 @@ async function classify(e: any): Promise<SourceVideoError> {
 const supportsByteRange = (response: Response) =>
   response.status === 206 && /^bytes 0-0\/[1-9]\d*$/i.test(response.headers.get('Content-Range') ?? '')
 
-async function openPreview(ref: SourceVideoRef, signal: AbortSignal, retry = false): Promise<SourceVideoPreview> {
+async function openPreview(ref: SourceVideoRef, signal: AbortSignal, retry = false, diagnosePlayback = false): Promise<SourceVideoPreview> {
   const epoch = useAuthStore.getState().authEpoch
   const checkSession = () => {
     const auth = useAuthStore.getState()
@@ -101,6 +101,9 @@ async function openPreview(ref: SourceVideoRef, signal: AbortSignal, retry = fal
         mediaType !== 'video/mp4' || typeof sizeBytes !== 'number' || sizeBytes <= 0) {
         throw new SourceVideoError('other', 'Metadata bản xem trước không hợp lệ.')
       }
+      const stream = { url: contentPath, sizeBytes, mediaType, checksumVerified: false, release: () => {} }
+      if (!diagnosePlayback) return { status, stream }
+
       const response = await fetch(contentPath, { credentials: 'same-origin', headers: { Range: 'bytes=0-0' }, signal })
       try {
         checkSession()
@@ -108,7 +111,7 @@ async function openPreview(ref: SourceVideoRef, signal: AbortSignal, retry = fal
           if (!/^video\/mp4(?:;|$)/i.test(response.headers.get('Content-Type') ?? '')) {
             throw new SourceVideoError('mime', 'Nội dung bản xem trước không phải MP4.')
           }
-          return { status, stream: { url: contentPath, sizeBytes, mediaType, rangeSupported: supportsByteRange(response), checksumVerified: false, release: () => {} } }
+          return { status, stream: { ...stream, rangeSupported: supportsByteRange(response) } }
         }
         const body = await response.blob()
         const problem = response.status === 409 ? await body.text().then(raw => JSON.parse(raw)).catch(() => null) : null
