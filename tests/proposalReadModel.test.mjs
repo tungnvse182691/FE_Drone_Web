@@ -10,7 +10,12 @@ const requests = []
 globalThis.proposalReadDependencies = {
   mapConcurrent,
   useAuthStore: { getState: () => ({ authEpoch: 1 }) },
-  projectService: { fetchProjectMembers: async () => [{ userId: 'pm', displayName: 'Người lập' }] },
+  projectMembersQuery: (actor, projectId) => ({
+    queryKey: ['project-members', ...actor, projectId, false],
+    queryFn: async () => [{ userId: 'pm', displayName: 'Người lập' }],
+  }),
+  webQueryClient: { fetchQuery: options => options.queryFn() },
+  isOfficeRead: () => false,
   repairWorkflowService: {
     packages: async () => [{ id: 'package', defectId: 'defect' }],
     coverage: async () => ({ scopes: [{ obligationId: 'obligation', from: 10, to: 20, offsetFrom: 0, offsetTo: 1 }] }),
@@ -25,7 +30,7 @@ globalThis.proposalReadDependencies = {
 }
 const source = await readFile(new URL('../src/api/services/proposalReadModel.ts', import.meta.url), 'utf8')
 const { code } = await transform(source.replace(/^import .*$/gm, ''), { loader: 'ts', format: 'esm' })
-const bindings = 'const { mapConcurrent, useAuthStore, projectService, repairWorkflowService, apiClient } = globalThis.proposalReadDependencies\n'
+const bindings = 'const { mapConcurrent, useAuthStore, projectMembersQuery, webQueryClient, isOfficeRead, warmOfficeQuery, repairWorkflowService, apiClient } = globalThis.proposalReadDependencies\n'
 const model = await import('data:text/javascript;base64,' + Buffer.from(bindings + code).toString('base64'))
 const { readProposalPackages } = model
 
@@ -109,4 +114,13 @@ test('projects with packages read independent coverage in parallel and retain re
     for (const id of projectIds.toReversed()) pending.get(id).resolve({ scopes: [] })
     assert.deepEqual((await read).map(row => row.view.route_id), ['first', 'second'])
   }
+})
+
+test('package coverage reads active members through the shared actor and project query', async t => {
+  const dependencies = globalThis.proposalReadDependencies
+  t.mock.method(dependencies.useAuthStore, 'getState', () => ({ authEpoch: 12, user: { id: 'actor', role: 'SUPERVISOR' } }))
+  const fetch = t.mock.method(dependencies.webQueryClient, 'fetchQuery', options => options.queryFn())
+  const [coverage] = await model.readProposalCoverage([{ id: 'project', name: 'Dự án' }])
+  assert.deepEqual(fetch.mock.calls[0].arguments[0].queryKey, ['project-members', 12, 'actor', 'SUPERVISOR', 'project', false])
+  assert.equal(coverage.members[0].displayName, 'Người lập')
 })

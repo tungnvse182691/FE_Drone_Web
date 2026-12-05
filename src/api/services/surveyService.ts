@@ -1213,10 +1213,14 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
       const succeededRuns = runs.filter(run => run.status === 'SUCCEEDED')
       if (!succeededRuns.length) return items
 
-      const projectDefects = await this.getProjectDefects(proj.id, signal)
-      const defectMap = new Map(projectDefects.map(defect => [defect.id.toLowerCase(), defect]))
+      const defectMapRead = this.getProjectDefects(proj.id, signal)
+        .then(defects => new Map(defects.map(defect => [defect.id.toLowerCase(), defect])))
+      const firstRunRead = apiClient.get<{ detections: RunDetection[] }>(
+        `/projects/${proj.id}/ai-mock-runs/${succeededRuns[0].id}/result`, { signal },
+      )
+      const [defectMap, firstResult] = await Promise.all([defectMapRead, firstRunRead])
       for (const run of succeededRuns) {
-        const resultRes = await apiClient.get<{ detections: RunDetection[] }>(
+        const resultRes = run === succeededRuns[0] ? firstResult : await apiClient.get<{ detections: RunDetection[] }>(
           `/projects/${proj.id}/ai-mock-runs/${run.id}/result`, { signal },
         )
         for (const detection of resultRes.data?.detections || []) {

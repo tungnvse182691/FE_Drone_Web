@@ -1,7 +1,9 @@
 import {repairWorkflowService,type RepairItem,type RepairPackage} from './repairWorkflowService'
 import {useAuthStore} from '../../store/authStore'
 import {apiClient} from '../client'
-import {projectService} from './projectService'
+import {projectMembersQuery} from './projectQueries'
+import {webQueryClient} from '../queryClient'
+import {isOfficeRead,warmOfficeQuery} from '../officeWarmup'
 import {mapConcurrent} from '../../utils/mapConcurrent'
 import type {ProposalWorkPackage} from '../../types/domain'
 
@@ -11,7 +13,7 @@ export type PackageRow = { project: Project; pkg: RepairPackage; items: RepairIt
 interface PackagePlanning {id:string;name?:string|null;description?:string|null;plannedDueAt?:string|null;createdBy?:string|null;createdAt?:string|null;version:string}
 interface ItemPlanning {id:string;plannedQuantity?:number|null;plannedUnit?:string|null;plannedMaterials?:string|null;version:string}
 type PlanningRead = { projectId: string; packageId: string; planning: PackagePlanning | null; planningError: string }
-type CoverageRead = { projectId: string; scopes: Awaited<ReturnType<typeof repairWorkflowService.coverage>>['scopes']; members: Awaited<ReturnType<typeof projectService.fetchProjectMembers>>; error: boolean }
+type CoverageRead = { projectId: string; scopes: Awaited<ReturnType<typeof repairWorkflowService.coverage>>['scopes']; members: Awaited<ReturnType<NonNullable<ReturnType<typeof projectMembersQuery>['queryFn']>>>; error: boolean }
 
 function readGuard(signal?: AbortSignal) {
   const epoch = useAuthStore.getState().authEpoch
@@ -63,11 +65,16 @@ export function readProposalPlanning(rows: PackageRow[], signal?: AbortSignal) {
 
 export function readProposalCoverage(projects: Project[], signal?: AbortSignal, tolerateCoverageError = true) {
   const check = readGuard(signal)
+  const { authEpoch, user } = useAuthStore.getState()
+  const actor = [authEpoch, user?.id, user?.role] as const
   return mapConcurrent(projects, 3, async ({ id }): Promise<CoverageRead> => {
     check()
+    const membersQuery = projectMembersQuery(actor, id)
     const [coverage, members] = await Promise.allSettled([
       repairWorkflowService.coverage(id, signal),
-      projectService.fetchProjectMembers(id, false, signal),
+      signal && isOfficeRead(signal)
+        ? warmOfficeQuery(membersQuery, signal)
+        : webQueryClient.fetchQuery(membersQuery),
     ])
     check()
     if (!tolerateCoverageError && coverage.status === 'rejected') throw coverage.reason

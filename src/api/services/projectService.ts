@@ -307,27 +307,26 @@ export const projectService = {
         const currentUser = useAuthStore.getState().user
         const isPM = currentUser?.role === RoleCode.PROJECT_MANAGER
         const statsErrors = new Map<string, string>()
-        const descriptions = new Map<string, string>()
         const descriptionErrors = new Map<string, string>()
         const serverFacts = new Map<string, ProjectServerFacts>()
         const factErrors = new Map<string, string>()
         // BE bản mới: GET /projects/overviews gộp địa bàn (locality), số lỗi mở (OpenDefectMetric), chiều dài, bảo hành cho nhiều dự án.
         const overviews = new Map<string, any>()
         const allIds = rawItems.map(item => item.projectId)
-        for (let i = 0; i < allIds.length; i += 20) {
-          assertCurrent()
-          try {
-            const { data } = await apiClient.get('/projects/overviews', { params: { ids: allIds.slice(i, i + 20) }, paramsSerializer: { indexes: null }, signal })
-            if (Array.isArray(data)) for (const o of data) if (o?.projectId) overviews.set(String(o.projectId).toLowerCase(), o)
-          } catch (e: any) { console.warn('Không đọc được /projects/overviews:', e?.response?.status, e?.response?.data?.code) }
+        const overviewRead = async () => {
+          for (let i = 0; i < allIds.length; i += 20) {
+            assertCurrent()
+            try {
+              const { data } = await apiClient.get('/projects/overviews', { params: { ids: allIds.slice(i, i + 20) }, paramsSerializer: { indexes: null }, signal })
+              if (Array.isArray(data)) for (const o of data) if (o?.projectId) overviews.set(String(o.projectId).toLowerCase(), o)
+            } catch (e: any) { console.warn('Không đọc được /projects/overviews:', e?.response?.status, e?.response?.data?.code) }
+          }
         }
         const factsRead = mapConcurrent(allIds, 3, async id => {
           assertCurrent()
           try {
             const facts = await readProjectServerFacts(id, signal)
             serverFacts.set(id.toLowerCase(), facts)
-            const locality = overviews.get(id.toLowerCase())?.locality
-            descriptions.set(id.toLowerCase(), typeof locality === 'string' && locality.trim() ? locality.trim() : facts.description)
             if (facts.descriptionError) descriptionErrors.set(id.toLowerCase(), facts.descriptionError)
           } catch (error: any) {
             const message = `Chưa tải được địa bàn/hồ sơ server: ${error?.response?.status || ''} ${error?.response?.data?.code || error.message}`
@@ -335,8 +334,7 @@ export const projectService = {
           }
         })
         const statsMap = new Map<string, { openDefects: number; repairPackages: number }>()
-        // The list statistics and project facts both depend on the catalog and overview.
-        const statsRead = mapConcurrent(rawItems, 2, async item => {
+        const statsRead = overviewRead().then(() => mapConcurrent(rawItems, 2, async item => {
             assertCurrent()
             const pId = item.projectId
             if (!pId) return
@@ -367,7 +365,7 @@ export const projectService = {
             if (!Number.isFinite(repairPackages)) errors.push('Chưa tải đầy đủ số gói sửa.')
             statsMap.set(pId.toLowerCase(), { openDefects, repairPackages })
             if (errors.length) statsErrors.set(pId.toLowerCase(), errors.join(' '))
-        })
+        }, signal))
 
         await Promise.all([factsRead, statsRead])
         const usersMap = await users
@@ -375,8 +373,10 @@ export const projectService = {
           const id = item.projectId.toLowerCase()
           const project = mapBackendProjectToHub(item, usersMap, statsMap)
           const facts = serverFacts.get(id), readError = factErrors.get(id)
+          const locality = overviews.get(id)?.locality
+          const description = facts && (typeof locality === 'string' && locality.trim() ? locality.trim() : facts.description)
           return { ...project, engineering_utm_srid: overviews.get(id)?.engineeringUtmSrid ?? null, server_data_loaded: true, server_facts: facts,
-            region: descriptionErrors.has(id) ? 'Chưa tải được địa bàn' : descriptions.get(id)!, location_detail: '',
+            region: descriptionErrors.has(id) ? 'Chưa tải được địa bàn' : description!, location_detail: '',
             length_km: facts?.lengthKm, stationing_text: readError ? 'Không tải được dữ liệu tim tuyến' : facts!.stationing,
             kml_status: readError ? 'Không tải được dữ liệu tim tuyến' : facts!.geometryLabel,
             geometry_read_error: readError || facts?.geometryError || facts?.submissionError,
