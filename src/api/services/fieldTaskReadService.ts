@@ -61,7 +61,14 @@ export const fieldTaskReadService={
   }
   return {...data,measurements:data.measurements||[],evidence:data.evidence||[]}
  },
- async read(projectId:string,taskId:string,signal?:AbortSignal){const task=await this.detail(projectId,taskId,signal),history=await this.history(projectId,taskId,signal);const submission=task.latestSubmissionId?await this.submission(projectId,taskId,task.latestSubmissionId,signal):null;return{task,history,submission}}
+ async read(projectId: string, taskId: string, signal?: AbortSignal) {
+  const task = await this.detail(projectId, taskId, signal)
+  const [history, submission] = await Promise.all([
+   this.history(projectId, taskId, signal),
+   task.latestSubmissionId ? this.submission(projectId, taskId, task.latestSubmissionId, signal) : null,
+  ])
+  return { task, history, submission }
+ }
 }
 export function fieldReadError(e:any){return e?.response?`HTTP ${e.response.status} · ${e.response.data?.code||e.response.data?.title||'Lỗi FIELD'}${e.response.data?.correlationId?` · Mã đối chiếu ${e.response.data.correlationId}`:''}`:e?.message||'Không tải được hồ sơ FIELD.'}
 
