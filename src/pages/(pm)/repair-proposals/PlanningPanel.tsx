@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import { verifiedVersionEtag } from '../../../api/versionEtag'
 import { apiClient } from '../../../api/client'
 import { exportError } from '../../../api/services/projectExportService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
@@ -31,8 +32,9 @@ export const PlanningPanel: React.FC<{ projectId: string; packageId: string; ite
     setLoading(true); setError(''); setMessage(''); setEtag(''); setReadFailed(false); setMinimal(false)
     try {
       const r = await apiClient.get<any>(path)
-      const v = (r.headers.etag as string | undefined) || (r.data?.version ? `"${r.data.version}"` : '')
-      if (!v) throw new Error('BE không trả phiên bản kế hoạch.')
+      const rowVersion = r.data?.version
+      const v = r.headers.etag == null ? `"${rowVersion}"` : verifiedVersionEtag(r.headers.etag, rowVersion)
+      if (!v || !/^"[A-Za-z0-9+/]{11}="$/.test(v)) throw new Error('BE không trả phiên bản kế hoạch.')
       setEtag(v)
       if (isPkg) { setMinimal(r.data.name == null && r.data.description == null && r.data.plannedDueAt == null && r.data.createdBy == null && r.data.createdAt == null); setName(r.data.name || ''); setDescription(r.data.description || ''); setDue(r.data.plannedDueAt ? String(r.data.plannedDueAt).slice(0, 10) : '') }
       else { setQty(r.data.plannedQuantity != null ? String(r.data.plannedQuantity) : ''); setUnit(r.data.plannedUnit || ''); setMaterials(r.data.plannedMaterials || '') }

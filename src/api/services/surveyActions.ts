@@ -1,4 +1,5 @@
 import { isAxiosError } from 'axios'
+import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { surveyTimeAtVietnam } from './surveyWarrantySchedule'
 import { apiClient } from '../client'
@@ -167,7 +168,7 @@ export const surveyActions = {
       if (command.path === directPath) {
         const expectedAt = Date.parse((command.body as { plannedAt: string }).plannedAt)
         if (receipt.id !== occurrenceId || receipt.surveyPlanId !== null || receipt.status?.toUpperCase() !== 'SCHEDULED' ||
-            !receipt.version || receipt.etag !== quote(receipt.version) || Date.parse(receipt.plannedStartAt ?? '') !== expectedAt ||
+            !receipt.version || !verifiedVersionEtag(receipt.etag, quote(receipt.version).slice(1, -1)) || Date.parse(receipt.plannedStartAt ?? '') !== expectedAt ||
             !(Date.parse(receipt.plannedEndAt ?? '') > expectedAt)) throw new Error('Biên nhận dời lượt không khớp. Giữ lệnh để đọc lại.')
         const refreshed = await surveyPlanningService.detail(projectId, seriesId, 'PLAN')
         active()

@@ -31,8 +31,9 @@ export const triageGeometryService = {
     const p = response.data
     if (p?.projectId !== projectId || p.route?.projectId !== projectId || p.route.roadSectionId !== road.roadSectionId || p.route.routeVersionId !== road.currentVersionId || p.route.isCurrent !== true || p.segmentSet?.id !== setId || p.segmentSet.routeVersionId !== road.currentVersionId || p.segmentSet.status !== 'PUBLISHED') throw new Error('Geometry-package sai project/tuyến/phiên bản hoặc bộ chưa công bố.')
     if (p.route.metadataStatus !== 'COMPLETE' || p.segmentSet.metadataStatus !== 'COMPLETE') throw new Error('Geometry-package thiếu metadata COMPLETE của tuyến hoặc bộ phân đoạn; phạm vi chưa sẵn sàng.')
-    const packageEtag = response.headers?.etag
-    if (typeof packageEtag !== 'string' || !/^"[a-f0-9]{64}"$/i.test(packageEtag)) throw new Error('Geometry-package thiếu ETag content-hash hợp lệ.')
+    const header = response.headers?.etag
+    const packageEtag = typeof header === 'string' ? /^(?:W\/)?("[a-f0-9]{64}")$/i.exec(header)?.[1] : undefined
+    if (!packageEtag) throw new Error('Geometry-package thiếu ETag content-hash hợp lệ.')
     // Handoff BE 4b46a6a: package ETag wraps result.Version; producer expects the raw value.
     return {
       packageEtag, routeVersionId: road.currentVersionId, segmentSetId: setId,

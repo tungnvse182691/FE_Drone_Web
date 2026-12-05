@@ -230,7 +230,7 @@ function assertCaseReadActive(session: string, signal?: AbortSignal): void {
 
 function caseVersionEtag(header: unknown, version: unknown): string | null {
   if (typeof version !== 'string' || !/^[A-Za-z0-9+/]{11}=$/.test(version)) return null
-  return header == null ? normalizeETag(version) : verifiedVersionEtag(header, version)
+  return verifiedVersionEtag(header, version)
 }
 
 function caseCommandVersion(header: unknown, version: unknown, reviewedVersion?: string): string {

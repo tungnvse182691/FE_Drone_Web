@@ -48,8 +48,9 @@ export function incomingOffers(view: LifecycleView) {
     guid(action.id) && guid(action.projectId) && action.projectId !== view.projectId && guid(action.obligationId) && hash(action.scopeHash) && !accepted.has(action.id))
 }
 
-function snapshot(projectId: string, data: LifecycleView, etag: unknown): TransferSnapshot {
-  if (data?.projectId !== projectId || !hash(data.version) || etag !== `"${data.version}"` ||
+function snapshot(projectId: string, data: LifecycleView, header: unknown): TransferSnapshot {
+  const etag = verifiedVersionEtag(header, data?.version)
+  if (data?.projectId !== projectId || !hash(data.version) || !etag ||
     !Array.isArray(data.actions) || !Array.isArray(data.transferableObligations) || !Array.isArray(data.responsibilities)) {
     throw new Error('Máy chủ trả dữ liệu vòng đời hoặc ETag không đúng hợp đồng LD06.')
   }
@@ -77,7 +78,7 @@ export function createObligationTransferService(client: Pick<AxiosInstance, 'get
   async function read(projectId: string, signal?: AbortSignal) {
     if (!guid(projectId)) throw new Error('Dự án không hợp lệ.')
     const { data, headers } = await client.get<LifecycleView>(path(projectId), { signal })
-    return snapshot(projectId, data, verifiedVersionEtag(headers.etag, data?.version))
+    return snapshot(projectId, data, headers.etag)
   }
   return {
     read,

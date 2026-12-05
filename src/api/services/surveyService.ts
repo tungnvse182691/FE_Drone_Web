@@ -1,4 +1,5 @@
 import { mapConcurrent } from '../../utils/mapConcurrent'
+import { verifiedVersionEtag } from '../versionEtag'
 import { apiClient } from '../client'
 import { SEVERITY_LABEL } from '../../utils/severity'
 import { defectRecurrenceService, type RecurrenceInput } from './defectRecurrenceService'
@@ -1051,9 +1052,12 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
   ): Promise<{ defect: BackendDefectDto; etag: string }> {
     await ensureBearerToken()
     const res = await apiClient.get<BackendDefectDto>(`/projects/${projectId}/defects/${defectId}`, { signal })
-    const rawEtag = res.headers?.etag || `"${res.data.version}"`
-    const quotedEtag = rawEtag.startsWith('"') ? rawEtag : `"${rawEtag}"`
-    return { defect: res.data, etag: quotedEtag }
+    const { data: defect } = res
+    const etag = verifiedVersionEtag(res.headers?.etag, defect?.version)
+    if (defect?.id !== defectId || defect.projectId !== projectId || !etag || !/^"[A-Za-z0-9+/]{11}="$/.test(etag)) {
+      throw new Error('Khiếm khuyết trả sai dự án, ID hoặc ETag phiên bản.')
+    }
+    return { defect, etag }
   },
 
   /**

@@ -65,6 +65,7 @@ test('ambiguous POST retries use the same headers and body; known receipt retrie
   const attempt = service.prepare(current, actor, { reason: 'Finished', evidenceFileIds: [evidence] }, [{ id: evidence }])
   await assert.rejects(service.submit(attempt), /timeout/)
   postResponse = view([declare], 'b')
+  postResponse.headers.etag = 'W/' + postResponse.headers.etag
   getResponse = view([{ ...declare, id: randomUUID() }], 'c')
   await assert.rejects(service.submit(attempt), /đọc lại/)
   getResponse = view([declare], 'c')

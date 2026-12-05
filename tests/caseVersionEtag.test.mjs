@@ -34,11 +34,12 @@ test('a matching weak GET ETag opens the case with an unchanged version and a st
   assert.equal(result.etag, `"${version}"`)
 })
 
-test('rejects wrong case ID, unknown status, missing version and mismatched ETag', async () => {
+test('rejects wrong case ID, unknown status, missing version, missing or mismatched ETag', async () => {
   for (const [data, responseHeaders] of [
     [{ ...unassigned, id: projectId }, headers],
     [{ ...unassigned, status: 'UNKNOWN' }, headers],
     [{ ...unassigned, version: null }, headers],
+    [unassigned, {}],
     [unassigned, { etag: `W/"${nextVersion}"` }],
   ]) {
     get = async () => ({ data, headers: responseHeaders })

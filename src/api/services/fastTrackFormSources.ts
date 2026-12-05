@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { repairService } from './repairService'
 import { surveyService } from './surveyService'
 import { aiApiErrorText } from './aiRunDetailService'
@@ -46,7 +47,7 @@ interface SourceDefectView { defectId: string; version?: string | null; defectTy
 export const fastTrackFormSources = {
   async read(project: string, taskId: string, defectId: string): Promise<FastTrackSource & { routeVersionId: string }> {
     const {data:task,headers}=await apiClient.get(`/projects/${project}/field-inspection-tasks/${taskId}`)
-    if(task?.id!==taskId || task.projectId!==project || task.defectId!==defectId || !task.version || headers.etag!==`"${task.version}"` || !['REPORTER','SURVEY'].includes(task.sourceKind)) throw new Error('Hồ sơ nguồn không khớp khiếm khuyết hoặc thiếu phiên bản.')
+    if(task?.id!==taskId || task.projectId!==project || task.defectId!==defectId || !verifiedVersionEtag(headers.etag, typeof task.version === 'string' ? task.version.replace(/^"([^"]+)"$/, '$1') : task.version) || !['REPORTER','SURVEY'].includes(task.sourceKind)) throw new Error('Hồ sơ nguồn không khớp khiếm khuyết hoặc thiếu phiên bản.')
     const {data:defect}=await apiClient.get(`/projects/${project}/defects/${defectId}`)
     const road=(await triageGeometryService.routes(project)).find(r=>r.currentVersionId===defect.roadSectionVersionId)
     if(defect.id!==defectId || defect.projectId!==project || !road || task.routeVersionId!==road.currentVersionId) throw new Error('Hồ sơ nguồn không còn thuộc tuyến hiện hành của khiếm khuyết.')
@@ -106,7 +107,7 @@ export const fastTrackFormSources = {
       try {
         const r = await apiClient.get(`/projects/${p}/defects/${row.defectId}`)
         const d = r.data
-        if (d?.id !== row.defectId || !d.version || r.headers?.etag !== `"${d.version}"`) throw new Error('Defect thiếu version/ETag khớp.')
+        if (d?.id !== row.defectId || !/^[A-Za-z0-9+/]{11}=$/.test(d.version) || !verifiedVersionEtag(r.headers?.etag, d.version)) throw new Error('Defect thiếu version/ETag khớp.')
         return { id: d.id, version: d.version, roadSectionVersionId: d.roadSectionVersionId ?? null, defectTypeCode: d.defectTypeCode, readFromProject: p }
       } catch (e: any) { errors.push(`dự án ${p === row.projectId ? 'đang thao tác' : 'nguồn'}: HTTP ${e?.response?.status || 'mạng'} ${e?.response?.data?.code || e?.message || ''}`.trim()) }
     }

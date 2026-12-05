@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 
 // PM xác nhận thống kê khiếm khuyết (shared part + số lượng đo) — spec PM-12, BE: POST ghi chỉ PM.
 export interface StatsScope { obligationId: string; defectId: string; defectVersion: string; scopeHash: string; roadSectionId: string; routeVersionId: string; from: number; to: number; offsetFrom: number; offsetTo: number }
@@ -18,11 +19,14 @@ export const defectStatisticsService = {
   async read(projectId: string): Promise<DefectStatisticsView> {
     const { data, headers } = await apiClient.get<DefectStatisticsView>(`/projects/${projectId}/defect-statistics`)
     if (!Array.isArray(data?.scopes) || !Array.isArray(data.measurements) || !data.statistics) throw new Error('BE trả thống kê khiếm khuyết sai contract.')
-    const etag = String(headers.etag || '').replace(/"/g, '')
-    return { ...data, version: etag || data.version }
+    if (!/^[a-f0-9]{64}$/.test(data.version) || !verifiedVersionEtag(headers.etag, data.version)) {
+      throw new Error('Thống kê khiếm khuyết thiếu ETag khớp phiên bản.')
+    }
+    return data
   },
   /** POST /projects/{p}/defect-statistics — ghim các phép đo vào một shared part. */
   async confirm(projectId: string, view: DefectStatisticsView, input: ConfirmInput) {
+    if (!/^[a-f0-9]{64}$/.test(view.version)) throw new Error('Phiên bản thống kê không hợp lệ.')
     if (!GUID.test(input.sharedPartId.trim())) throw new Error('Mã shared part phải là GUID.')
     if (!input.segmentIds.length) throw new Error('Chọn ít nhất một phân đoạn.')
     if (!input.reason.trim()) throw new Error('Cần nhập lý do.')

@@ -30,7 +30,8 @@ const data = {
 }
 globalThis.surveyDetailFixture = fixture
 const imports = 'const { apiClient, alignmentService, RoleCode, useAuthStore } = globalThis.surveyDetailFixture\n'
-const { code } = await transform(imports + source.replace(/^import .+$/gm, ''), { loader: 'ts', format: 'esm' })
+const etagSource = await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')
+const { code } = await transform(imports + etagSource + '\n' + source.replace(/^import .+$/gm, ''), { loader: 'ts', format: 'esm' })
 const { surveyPlanningService } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 let etag
 

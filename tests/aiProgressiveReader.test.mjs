@@ -5,7 +5,9 @@ import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/api/services/surveyService.ts', import.meta.url), 'utf8')
 const concurrency = await readFile(new URL('../src/utils/mapConcurrent.ts', import.meta.url), 'utf8')
+const etagSource = await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')
 const { code } = await transform(source
+  .replace("import { verifiedVersionEtag } from '../versionEtag'", etagSource)
   .replace("import { mapConcurrent } from '../../utils/mapConcurrent'", concurrency)
   .replace("import { apiClient } from '../client'", 'const apiClient = globalThis.progressiveClient')
   .replace("import { useAuthStore } from '../../store/authStore'", 'const useAuthStore = globalThis.progressiveAuth')

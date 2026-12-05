@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 
 export interface SegmentPins { projectId: string; roadSectionId: string; routeVersionId: string }
 export interface SegmentDefinition { targetLengthMeters: number; remainderMode: 'KEEP' | 'MERGE_PREVIOUS'; boundariesMeters?: number[] | null }
@@ -53,8 +54,8 @@ export const segmentSetService = {
   },
   async read(pins: SegmentPins, setId: string, signal?: AbortSignal) {
     const response = await apiClient.get<ServerSegmentSet>(`${segmentBase(pins)}/${setId}`, { signal }), value = response.data
-    const etag = response.headers.etag || (value?.version ? `"${value.version}"` : '')
-    if (value?.id !== setId || value.routeVersionId !== pins.routeVersionId || !['DRAFT', 'PUBLISHED', 'SUPERSEDED'].includes(value.status) || !validSetEtag(etag) || etag !== `"${value.version}"`) throw new Error('Segment set trả sai ID/route/version/ETag.')
+    const etag = verifiedVersionEtag(response.headers.etag, value?.version)
+    if (value?.id !== setId || value.routeVersionId !== pins.routeVersionId || !['DRAFT', 'PUBLISHED', 'SUPERSEDED'].includes(value.status) || !etag || !validSetEtag(etag)) throw new Error('Segment set trả sai ID/route/version/ETag.')
     if (value.metadataStatus !== 'COMPLETE' || value.missingMetadata?.length || !value.definition || !value.geometryHash) throw new Error('Segment set chưa có metadata COMPLETE từ server.')
     verifySegments(value.segments, true)
     if (!Number.isFinite(value.definition.targetLengthMeters) || value.definition.targetLengthMeters <= 0 || !['KEEP', 'MERGE_PREVIOUS'].includes(value.definition.remainderMode)) throw new Error('Định nghĩa phân đoạn server thiếu cự ly/remainderMode hợp lệ.')

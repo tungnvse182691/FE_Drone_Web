@@ -1,4 +1,5 @@
 import { mapConcurrent } from '../../utils/mapConcurrent'
+import { verifiedVersionEtag } from '../versionEtag'
 import { apiClient } from '../client'
 import { taskAssigneeDisplayName } from './taskAssigneeService'
 import { useAuthStore } from '../../store/authStore'
@@ -130,8 +131,8 @@ export function pendingStepOf(state: string, mode: string, taskStatus?: string |
 async function itemEtag(projectId: string, packageId: string, itemId: string): Promise<{ etag: string; state: string; mode: string }> {
   const res = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}`)
   const { id, version, state, mode } = res.data ?? {}
-  const etag = res.headers?.etag
-  if (id !== itemId || !version || etag !== quoted(version) || !state || !mode) {
+  const etag = typeof version === 'string' ? verifiedVersionEtag(res.headers?.etag, quoted(version).slice(1, -1)) : null
+  if (id !== itemId || !etag || !/^"[A-Za-z0-9+/]{11}="$/.test(etag) || !state || !mode) {
     throw new AcceptanceStaleError('Chưa xác minh được phiên bản hạng mục.')
   }
   return { etag, state, mode }

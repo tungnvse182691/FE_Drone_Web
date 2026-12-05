@@ -4,7 +4,9 @@ import { readFile } from 'node:fs/promises'
 import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/api/services/surveyDatasetService.ts', import.meta.url), 'utf8')
+const etagSource = await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')
 const { code } = await transform(source
+  .replace("import { verifiedVersionEtag } from '../versionEtag'", etagSource)
   .replace("import { apiClient } from '../client'", 'const apiClient = globalThis.surveyAiTestClient')
   .replace("import { useAuthStore } from '../../store/authStore'", 'const useAuthStore = { getState: () => globalThis.surveyDatasetTestSession }'),
 { loader: 'ts', format: 'esm' })
@@ -24,6 +26,7 @@ const dataset = { id: 'dataset', projectId: 'project', scope: [scope] }
 
 test('AI run uses the exact geometry-package ETag for selected dataset scope', async () => {
   assert.deepEqual(await surveyDatasetService.aiRunHints('project', scope), { fixtures: ['fixture'], geometryVersion: version })
+  response.headers.etag = 'W/' + response.headers.etag
   await surveyDatasetService.createAiRun('project', dataset, input)
   assert.deepEqual(calls.filter(x => x[1].endsWith('/geometry-package')).map(x => x[2]), [scope, scope].map(({ routeVersionId, segmentSetId }) => ({ routeVersionId, segmentSetId })))
   assert.equal(calls.find(x => x[0] === 'POST')?.[2].expectedGeometryVersion, version)

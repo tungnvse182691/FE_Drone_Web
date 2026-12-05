@@ -15,6 +15,7 @@ type HoldCommand = {
 }
 
 const holdWrites = new Set<string>()
+export type RetentionBasisSnapshot = { projectId: string; fileId: string; inventoryVersion: string; basisEtag: string }
 const locatorKey = (projectId: string) => `rg.retention.hold-ids.${projectId}`
 const commandKey = (actorId: string, projectId: string) => `rg.retention.command.${actorId}.${projectId}`
 
@@ -198,22 +199,24 @@ export const retentionService = {
   /** Xem tệp lưu trữ: GET /projects/{projectId}/retention/files/{fileId} (phân loại, nghĩa vụ bảo hành, số lệnh phong tỏa đang hiệu lực). */
   async getRetentionFile(projectId: string, fileId: string, signal?: AbortSignal): Promise<any> {
     const res = await apiClient.get(`/projects/${projectId}/retention/files/${fileId}`, { signal })
-    return res.data
+    const f = res.data
+    const version = f?.basisVersion ?? (f?.basisHeadId == null ? 'none' : null)
+    const etag = verifiedVersionEtag(res.headers?.etag, version)
+    const basisSnapshot: RetentionBasisSnapshot | null =
+      f?.fileId === fileId && typeof f.inventoryVersion === 'string' && f.inventoryVersion &&
+      etag && /^"(?:none|[A-Za-z0-9+/]{11}=)"$/.test(etag)
+        ? { projectId, fileId, inventoryVersion: f.inventoryVersion, basisEtag: etag }
+        : null
+    return { ...f, basisSnapshot }
   },
 
-  /**
-   * Xác nhận căn cứ lưu trữ của tệp: PUT /projects/{p}/retention/files/{fileId}/basis
-   * Body {warrantyIds, expectedReferenceInventoryVersion, reason}; If-Match = basisVersion hiện tại của tệp (đọc lại ngay trước khi gửi).
-   */
-  async confirmRetentionBasis(projectId: string, fileId: string, warrantyIds: string[], reason: string): Promise<any> {
+  /** Use the basis and inventory versions from the file view the Supervisor reviewed. */
+  async confirmRetentionBasis(projectId: string, fileId: string, warrantyIds: string[], reason: string, snapshot: RetentionBasisSnapshot | null): Promise<any> {
     if (!reason.trim()) throw new Error('Cần nhập lý do xác nhận căn cứ lưu trữ.')
-    const cur = await apiClient.get(`/projects/${projectId}/retention/files/${fileId}`)
-    const f = cur.data
-    const etag = cur.headers?.etag || (f?.basisVersion ? `"${f.basisVersion}"` : '')
-    if (!f?.inventoryVersion || !etag) throw new Error('BE chưa trả phiên bản kiểm kê/căn cứ của tệp để xác nhận.')
+    if (snapshot?.projectId !== projectId || snapshot.fileId !== fileId) throw new Error('Chưa xác minh được phiên bản kiểm kê/căn cứ của tệp. Vui lòng đọc lại hồ sơ.')
     const res = await apiClient.put(`/projects/${projectId}/retention/files/${fileId}/basis`,
-      { warrantyIds, expectedReferenceInventoryVersion: f.inventoryVersion, reason: reason.trim() },
-      { headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': etag } })
+      { warrantyIds, expectedReferenceInventoryVersion: snapshot.inventoryVersion, reason: reason.trim() },
+      { headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': snapshot.basisEtag } })
     return res.data
   },
 

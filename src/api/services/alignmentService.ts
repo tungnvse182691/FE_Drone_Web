@@ -1,4 +1,5 @@
 import { useAuthStore } from '../../store/authStore'
+import { verifiedVersionEtag } from '../versionEtag'
 import { apiClient } from '../client'
 import { projectService } from './projectService'
 
@@ -401,7 +402,7 @@ export const alignmentService = {
       }
     )
     if (useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đã thay đổi; bỏ kết quả tạo bản nháp cũ.')
-    const etag = response.headers['etag'] || ''
+    const etag = verifiedVersionEtag(response.headers.etag, response.data?.version) ?? ''
     if (response.data?.id) {
       activeDraftCache.set(projectId, { draftId: response.data.id, etag })
     }
@@ -423,7 +424,8 @@ export const alignmentService = {
     if (useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đã thay đổi; bỏ bản nháp cũ.')
     if (response.data?.projectId !== projectId || response.data?.id !== draftId) throw new Error('Bản nháp trả sai dự án hoặc ID.')
     if (roadSectionId && response.data.roadSectionId !== roadSectionId) throw new Error('Bản nháp trả sai đoạn đường đã chọn.')
-    const etag = response.headers['etag'] || (response.data.version ? `"${response.data.version}"` : '')
+    const etag = verifiedVersionEtag(response.headers.etag, response.data.version)
+    if (!etag || !/^"[A-Za-z0-9+/]+={0,2}"$/.test(etag)) throw new Error('Bản nháp trả sai ETag phiên bản.')
     activeDraftCache.set(projectId, { draftId, etag })
     return { data: response.data, etag }
   },
@@ -452,7 +454,7 @@ export const alignmentService = {
     )
     if (useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đã thay đổi; bỏ kết quả sửa bản nháp cũ.')
     if (roadSectionId && response.data?.roadSectionId !== roadSectionId) throw new Error('Receipt sửa bản nháp trả sai đoạn đường.')
-    const newEtag = response.headers['etag'] || etag
+    const newEtag = verifiedVersionEtag(response.headers.etag, response.data?.version) ?? ''
     activeDraftCache.set(projectId, { draftId, etag: newEtag })
     return { data: response.data, etag: newEtag }
   },

@@ -6,7 +6,7 @@ import { transform } from 'esbuild'
 const source = await readFile(new URL('../src/api/services/retentionService.ts', import.meta.url), 'utf8')
 const etag = await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')
 const dependencies = `
-const apiClient = { get: (...args) => globalThis.holdApi.get(...args), post: (...args) => globalThis.holdApi.post(...args) }
+const apiClient = { get: (...args) => globalThis.holdApi.get(...args), post: (...args) => globalThis.holdApi.post(...args), put: (...args) => globalThis.holdApi.put(...args) }
 const useAuthStore = { getState: () => globalThis.holdAuth }
 const RoleCode = { SUPERVISOR: 'SUPERVISOR' }
 `
@@ -58,6 +58,31 @@ test('a release uses the selected hold version and leaves the other hold active'
   await retentionService.setLegalHold('project', { enabled: false, reason: 'Release first', hold: known[0] })
   assert.equal(posts[2].headers['If-Match'], '"v1"')
   assert.deepEqual((await retentionService.readProjectHolds('project')).holds.map(row => row.state), ['RELEASED', 'ACTIVE'])
+})
+
+test('retention basis submits the reviewed versions after a weak read and propagates 412', async () => {
+  const file = { fileId: 'file', basisHeadId: 'head', basisVersion: 'AAAAAAAAAAA=', inventoryVersion: 'inventory' }
+  const stale = Object.assign(new Error('stale'), { response: { status: 412 } })
+  let reads = 0
+  let writes = 0
+  globalThis.holdApi = {
+    async get() {
+      reads++
+      return { data: file, headers: { etag: 'W/"AAAAAAAAAAA="' } }
+    },
+    async put(path, body, { headers }) {
+      writes++
+      assert.equal(path, '/projects/project/retention/files/file/basis')
+      assert.deepEqual(body, { warrantyIds: ['warranty'], expectedReferenceInventoryVersion: 'inventory', reason: 'Reviewed' })
+      assert.equal(headers['If-Match'], '"AAAAAAAAAAA="')
+      assert.ok(headers['Idempotency-Key'])
+      throw stale
+    },
+  }
+  const { basisSnapshot } = await retentionService.getRetentionFile('project', 'file')
+  await assert.rejects(retentionService.confirmRetentionBasis('project', 'file', ['warranty'], 'Reviewed', basisSnapshot), stale)
+  assert.equal(reads, 1)
+  assert.equal(writes, 1)
 })
 
 test('a lost POST response replays the original command only on explicit request', async () => {

@@ -1,4 +1,5 @@
 import { mapConcurrent } from '../../utils/mapConcurrent'
+import { verifiedVersionEtag } from '../versionEtag'
 import { confirmedGeometryDisplay } from '../../pages/(pm)/alignment/confirmedGeometryDisplay'
 import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
@@ -160,10 +161,8 @@ export const surveyPlanningService = {
   async detail(projectId: string, id: string, kind: SurveyRecord['recordKind'], signal?: AbortSignal): Promise<SurveyRecord> {
     const current = session(), {data,headers} = await apiClient.get(`/survey-${kind === 'PLAN' ? 'plans' : 'tasks'}/${id}`, {signal})
     current()
-    const versionTag = `"${data?.version}"`
-    const etag = headers.etag
-    if (data?.id !== id || data.projectId !== projectId || !data.status || !data.version ||
-        (etag !== versionTag && etag !== `W/${versionTag}`)) throw new Error('Chi tiết khảo sát sai reference/version/ETag.')
+    if (data?.id !== id || data.projectId !== projectId || !data.status || !/^[A-Za-z0-9+/]+={0,2}$/.test(data.version) ||
+        !verifiedVersionEtag(headers.etag, data.version)) throw new Error('Chi tiết khảo sát sai reference/version/ETag.')
     validateScope(data.scope)
     if (kind === 'PLAN' && !Number.isFinite(Date.parse(data.plannedAt || ''))) throw new Error('Plan thiếu plannedAt server.')
     if (kind === 'TASK' && !data.operatorId) throw new Error('Task thiếu Operator ID server.')

@@ -10,6 +10,7 @@
  */
 
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { RoleCode } from '../../types/enums'
 import { SystemUserAccount } from '../../types/domain'
 import { projectService } from './projectService'
@@ -302,7 +303,8 @@ export const personnelService = {
    */
   async fetchUserDetail(userId: string): Promise<{ data: UserDetailDto; etag: string }> {
     const res = await apiClient.get<UserDetailDto>(`/users/${userId}`)
-    const etag = res.headers['etag'] || (res.data?.version ? `"${res.data.version}"` : '')
+    const etag = verifiedVersionEtag(res.headers.etag, res.data?.version)
+    if (!etag || !/^"[A-Za-z0-9+/]+={0,2}"$/.test(etag)) throw new Error('BE trả hồ sơ nhân sự sai ETag phiên bản.')
     return {
       data: res.data,
       etag
@@ -321,7 +323,7 @@ export const personnelService = {
   ): Promise<{ data: UserDetailDto; etag: string }> {
     if (!etag || !idempotencyKey || !payload.reason.trim() || !['ACTIVE', 'SUSPENDED'].includes(payload.status) || !['SUPERVISOR', 'PM', 'OPERATOR', 'CREW', 'REPORTER'].includes(payload.role)) throw new Error('Thiếu snapshot/phiên bản hoặc payload trạng thái hợp lệ.')
     const response = await apiClient.patch<UserDetailDto>(`/users/${userId}`, payload, { headers: { 'If-Match': etag, 'Idempotency-Key': idempotencyKey } })
-    return { data: response.data, etag: response.headers['etag'] || '' }
+    return { data: response.data, etag: verifiedVersionEtag(response.headers.etag, response.data?.version) ?? '' }
   },
 
   /**
