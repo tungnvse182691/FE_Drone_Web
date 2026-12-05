@@ -1,166 +1,49 @@
-import React, { useState, useEffect } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import React, { useEffect, useState } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
+import { ScrollArea } from '@/components/arc/scroll-area/scroll-area'
 import { ChevronIcon } from '@/components/arc/icon-morph/icon-morph'
 import {
-  LayoutDashboard,
-  FolderKanban,
-  PlaneTakeoff,
-  Inbox,
-  Boxes,
-  ClipboardList,
-  BarChart3,
-  ShieldCheck,
-  Zap,
-  Sparkles,
-  History,
-  Sliders,
-  Users,
-  GitCompare,
-  Route,
-  Bell,
-  UserCircle,
-} from 'lucide-react'
+  Sidebar as UiSidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  SidebarRail,
+  SidebarSeparator,
+  useSidebar,
+} from '../ui/sidebar'
+import {
+  getNavGroups,
+  isDirectPathActive,
+  isSubItemActive,
+} from '../../config/navigation'
 
-interface NavSubItem {
-  label: string
-  path: string
-  matchPrefixes?: string[]
-  icon: React.ComponentType<{ className?: string }>
+export interface SidebarProps {
+  /** Kept optional for backward compatibility with legacy callers; state lives in SidebarProvider. */
+  open?: boolean
+  onCloseMobile?: () => void
 }
 
-interface NavGroup {
-  id: string
-  title: string
-  icon: React.ComponentType<{ className?: string }>
-  items?: NavSubItem[]
-  directPath?: string
-}
+export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
+  const user = useAuthStore((s) => s.user)
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const { state, isMobile, setOpen, setOpenMobile } = useSidebar()
 
-export const Sidebar: React.FC<{ open: boolean; onCloseMobile?: () => void }> = ({ open, onCloseMobile }) => {
-  const { user } = useAuthStore()
-  const location = useLocation()
-  const isPM = user?.role === RoleCode.PROJECT_MANAGER
-
-  const pmNavGroups: NavGroup[] = [
-    {
-      id: 'dashboard',
-      title: 'Tổng quan',
-      icon: LayoutDashboard,
-      directPath: '/pm/dashboard',
-    },
-    {
-      id: 'projects',
-      title: 'Dự án bảo hành',
-      icon: FolderKanban,
-      items: [
-        { label: 'Danh mục dự án', path: '/pm/projects', icon: FolderKanban },
-        { label: 'Tim tuyến & Phân đoạn', path: '/pm/alignment', matchPrefixes: ['/pm/alignment'], icon: Route },
-      ],
-    },
-    {
-      id: 'surveys',
-      title: 'Khảo sát & Tiếp nhận',
-      icon: PlaneTakeoff,
-      items: [
-        { label: 'Đợt bay Drone', path: '/pm/surveys', matchPrefixes: ['/pm/surveys', '/pm/drone-mission', '/pm/defects'], icon: PlaneTakeoff },
-        { label: 'Hộp thư tiếp nhận lỗi', path: '/pm/ai-inbox', icon: Inbox },
-        { label: 'Điều phối nhanh', path: '/pm/fast-track', matchPrefixes: ['/pm/fast-track', '/pm/dispatch'], icon: Zap },
-      ],
-    },
-    {
-      id: 'construction',
-      title: 'Sửa chữa & Hiện trường',
-      icon: Boxes,
-      items: [
-        { label: 'Gói sửa chữa', path: '/pm/proposals', matchPrefixes: ['/pm/proposals', '/pm/work-packages', '/pm/repair-batches'], icon: Boxes },
-        { label: 'Nghiệm thu', path: '/pm/acceptance', matchPrefixes: ['/pm/acceptance', '/pm/evidence-closeout', '/pm/work-orders'], icon: ShieldCheck },
-        { label: 'Đo đạc hiện trường', path: '/pm/field-tasks', icon: ClipboardList },
-        { label: 'Điều phối ngoại tuyến', path: '/pm/offline', icon: GitCompare },
-      ],
-    },
-    {
-      id: 'reports',
-      title: 'Báo cáo & Hồ sơ',
-      icon: BarChart3,
-      items: [
-        { label: 'Báo cáo KPI', path: '/pm/reports', matchPrefixes: ['/pm/reports', '/pm/risk-analytics'], icon: BarChart3 },
-        { label: 'Thực nghiệm AI', path: '/pm/research-validation', matchPrefixes: ['/pm/research-validation', '/pm/rpt-09'], icon: Sparkles },
-        { label: 'Nhật ký hoạt động', path: '/pm/audit-trail', matchPrefixes: ['/pm/audit-trail', '/pm/rpt-10'], icon: History },
-        { label: 'Lưu trữ hồ sơ', path: '/pm/retention', matchPrefixes: ['/pm/retention', '/pm/system-control', '/pm/legal-hold'], icon: Sliders },
-        { label: 'Nhân sự dự án', path: '/pm/personnel', matchPrefixes: ['/pm/personnel', '/pm/team'], icon: Users },
-        { label: 'Thông báo bàn giao', path: '/pm/notifications', icon: Bell },
-        { label: 'Hồ sơ cá nhân', path: '/pm/profile', icon: UserCircle },
-      ],
-    },
-  ]
-
-  const supNavGroups: NavGroup[] = [
-    {
-      id: 'dashboard',
-      title: 'Tổng quan',
-      icon: LayoutDashboard,
-      directPath: '/sup/dashboard',
-    },
-    {
-      id: 'projects',
-      title: 'Dự án & Tim tuyến',
-      icon: FolderKanban,
-      items: [
-        { label: 'Danh mục dự án', path: '/sup/projects', icon: FolderKanban },
-        { label: 'Thẩm duyệt tim tuyến', path: '/sup/alignment', matchPrefixes: ['/sup/alignment'], icon: Route },
-      ],
-    },
-    {
-      id: 'surveys',
-      title: 'Khảo sát & Tiếp nhận',
-      icon: PlaneTakeoff,
-      items: [
-        { label: 'Tiếp nhận phản ánh', path: '/sup/cases', matchPrefixes: ['/sup/cases', '/sup/ai-inbox'], icon: Inbox },
-        { label: 'Giám sát Drone', path: '/sup/surveys', matchPrefixes: ['/sup/surveys', '/sup/drone-mission'], icon: PlaneTakeoff },
-        { label: 'Xử lý cấp bách', path: '/sup/fast-track', matchPrefixes: ['/sup/fast-track', '/sup/dispatch'], icon: Zap },
-      ],
-    },
-    {
-      id: 'approval',
-      title: 'Thẩm duyệt & Nghiệm thu',
-      icon: Boxes,
-      items: [
-        { label: 'Phê duyệt gói', path: '/sup/proposals', matchPrefixes: ['/sup/proposals', '/sup/work-packages', '/sup/repair-batches', '/sup/approvals'], icon: Boxes },
-        { label: 'Nghiệm thu đóng đợt', path: '/sup/acceptance', matchPrefixes: ['/sup/acceptance', '/sup/evidence-closeout'], icon: ShieldCheck },
-        { label: 'Nghiệm thu hiện trường', path: '/sup/field-tasks', icon: ClipboardList },
-        { label: 'Điều phối ngoại tuyến', path: '/sup/offline', icon: GitCompare },
-      ],
-    },
-    {
-      id: 'reports',
-      title: 'Báo cáo & Quản trị',
-      icon: BarChart3,
-      items: [
-        { label: 'Phân tích rủi ro', path: '/sup/risk-analytics', matchPrefixes: ['/sup/risk-analytics', '/sup/reports'], icon: BarChart3 },
-        { label: 'Kiểm định mô hình', path: '/sup/research-validation', matchPrefixes: ['/sup/research-validation', '/sup/rpt-09'], icon: Sparkles },
-        { label: 'Nhật ký hoạt động', path: '/sup/audit-trail', matchPrefixes: ['/sup/audit-trail', '/sup/rpt-10'], icon: History },
-        { label: 'Nhân sự & Phân quyền', path: '/sup/personnel', matchPrefixes: ['/sup/personnel', '/sup/team'], icon: Users },
-        { label: 'Quản lý thiết bị Drone', path: '/sup/drones', icon: PlaneTakeoff },
-        { label: 'Cấu hình hệ thống', path: '/sup/system-control', matchPrefixes: ['/sup/system-control', '/sup/admin', '/sup/retention', '/sup/legal-hold'], icon: Sliders },
-        { label: 'Thông báo bàn giao', path: '/sup/notifications', icon: Bell },
-        { label: 'Hồ sơ cá nhân', path: '/sup/profile', icon: UserCircle },
-      ],
-    },
-  ]
-
-  const navGroups = isPM ? pmNavGroups : supNavGroups
-
-  const isSubItemActive = (item: NavSubItem) => {
-    const p = location.pathname
-    if (item.path.endsWith('/projects') && /^\/(pm|sup)\/projects\/[^/]+\/alignment/i.test(p)) return false
-    if (item.path.endsWith('/alignment') && /^\/(pm|sup)\/projects\/[^/]+\/alignment/i.test(p)) return true
-    if (p === item.path) return true
-    if (p.startsWith(`${item.path}/`)) return true
-    if (item.matchPrefixes?.some((prefix) => p === prefix || p.startsWith(`${prefix}/`))) return true
-    return false
-  }
+  const isSupervisor = user?.role === RoleCode.SUPERVISOR
+  const basePath = isSupervisor ? '/sup' : '/pm'
+  const roleLabel = isSupervisor ? 'Kỹ sư Giám sát · SUP' : 'Chỉ huy trưởng · PM'
+  const navGroups = getNavGroups(user?.role)
+  const isCollapsed = state === 'collapsed' && !isMobile
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     projects: true,
@@ -171,14 +54,27 @@ export const Sidebar: React.FC<{ open: boolean; onCloseMobile?: () => void }> = 
   })
 
   useEffect(() => {
-    navGroups.forEach((group) => {
-      if (group.items?.some(isSubItemActive)) {
-        setOpenGroups((prev) => ({ ...prev, [group.id]: true }))
-      }
-    })
-  }, [location.pathname, isPM])
+    const matchingGroup = navGroups.find((group) =>
+      group.items?.some((item) => isSubItemActive(pathname, item)),
+    )
+    if (matchingGroup) {
+      setOpenGroups((prev) =>
+        prev[matchingGroup.id] ? prev : { ...prev, [matchingGroup.id]: true },
+      )
+    }
+  }, [pathname, user?.role])
 
-  const toggleGroup = (groupId: string) => {
+  const closeMobileIfNeeded = () => {
+    if (isMobile) setOpenMobile(false)
+    onCloseMobile?.()
+  }
+
+  const handleGroupClick = (groupId: string) => {
+    if (isCollapsed) {
+      setOpen(true)
+      setOpenGroups((prev) => ({ ...prev, [groupId]: true }))
+      return
+    }
     setOpenGroups((prev) => ({
       ...prev,
       [groupId]: !prev[groupId],
@@ -186,98 +82,163 @@ export const Sidebar: React.FC<{ open: boolean; onCloseMobile?: () => void }> = 
   }
 
   return (
-    <aside
+    <UiSidebar
       id="roadguard-navigation"
-      aria-label="Điều hướng chính"
-      inert={!open}
-      className="rg-layout-sidebar flex flex-col justify-between overflow-hidden shrink-0 select-none"
+      collapsible="icon"
+      aria-label="Điều hướng chính RoadGuard"
+      className="select-none border-r border-sidebar-border"
     >
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
-        <div className="px-3 py-2 mb-2 text-[10.5px] font-bold uppercase tracking-wider text-[var(--rg-rail-muted)] border-b border-[var(--rg-rail-border)] flex items-center justify-between">
-          <span>{isPM ? 'Chỉ huy trưởng (PM)' : 'Giám sát (SUP)'}</span>
-          <span className="w-2 h-2 rounded-full bg-emerald-500" title="Trực tuyến" />
-        </div>
+      <SidebarHeader className="border-b border-sidebar-border px-3 py-3 group-data-[collapsible=icon]:px-2">
+        <button
+          type="button"
+          onClick={() => {
+            navigate(`${basePath}/dashboard`)
+            closeMobileIfNeeded()
+          }}
+          className="flex w-full items-center gap-3 rounded-lg p-1 text-left transition-colors hover:bg-[var(--sidebar-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0.5 cursor-pointer"
+          title="Về trang Tổng quan RoadGuard"
+        >
+          <img
+            src="/logo.png"
+            alt="Logo Hoàng Hải"
+            className="size-9 shrink-0 rounded-full object-cover ring-2 ring-[#f97316]/55 shadow-sm"
+          />
+          <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
+            <span className="truncate text-[13.5px] font-extrabold tracking-[0.04em] text-sidebar-foreground">
+              HOÀNG HẢI
+            </span>
+            <span className="truncate text-[11px] font-medium text-sidebar-muted">
+              {roleLabel}
+            </span>
+          </div>
+        </button>
+      </SidebarHeader>
 
-        {navGroups.map((group) => {
-          const GroupIcon = group.icon
-          const isOpen = Boolean(openGroups[group.id])
+      <SidebarContent className="overflow-hidden">
+        <ScrollArea
+          orientation="vertical"
+          fade={16}
+          scrollbars="auto"
+          label="Danh mục chức năng"
+          className="rg-rail-scroll h-full w-full"
+          viewportClassName="px-2 py-2.5 group-data-[collapsible=icon]:px-1.5"
+        >
+          <SidebarGroup className="p-0">
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-1">
+                {navGroups.map((group) => {
+                  const GroupIcon = group.icon
 
-          if (group.directPath) {
-            const isDirectActive = location.pathname === group.directPath || location.pathname.startsWith(`${group.directPath}/`)
-            return (
-              <NavLink
-                key={group.id}
-                to={group.directPath}
-                onClick={onCloseMobile}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                  isDirectActive
-                    ? 'bg-[var(--rg-rail-active-bg)] text-[var(--rg-rail-active-text)] border-l-3 border-[#f97316] shadow-2xs font-bold'
-                    : 'text-[var(--rg-rail-text)] hover:text-[var(--rg-text)] hover:bg-[var(--rg-rail-hover-bg)]'
-                }`}
-              >
-                <GroupIcon className={`w-4 h-4 shrink-0 ${isDirectActive ? 'text-[#f97316]' : 'opacity-75'}`} />
-                <span className="truncate">{group.title}</span>
-              </NavLink>
-            )
-          }
-
-          const hasActiveChild = Boolean(group.items?.some(isSubItemActive))
-
-          return (
-            <div key={group.id} className="rounded-xl">
-              <button
-                type="button"
-                aria-expanded={isOpen}
-                onClick={() => toggleGroup(group.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                  hasActiveChild
-                    ? 'text-[var(--rg-text)] bg-[var(--rg-rail-hover-bg)] font-bold'
-                    : 'text-[var(--rg-rail-text)] hover:text-[var(--rg-text)] hover:bg-[var(--rg-rail-hover-bg)]'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <GroupIcon className={`w-4 h-4 shrink-0 ${hasActiveChild ? 'text-[#f97316]' : 'opacity-70'}`} />
-                  <span className="truncate">{group.title}</span>
-                </div>
-                <ChevronIcon state={isOpen} size={15} className="opacity-70 shrink-0" />
-              </button>
-
-              {group.items && (
-                <div className="rg-accordion-panel" data-open={isOpen ? 'true' : 'false'}>
-                  <div className="rg-accordion-inner">
-                    <div className="pl-3.5 pr-1 py-1 space-y-1 relative before:absolute before:left-4 before:top-2 before:bottom-2 before:w-[1.5px] before:bg-[var(--rg-rail-border)]">
-                      {group.items.map((subItem) => {
-                        const SubIcon = subItem.icon
-                        const active = isSubItemActive(subItem)
-                        return (
-                          <NavLink
-                            key={subItem.path}
-                            to={subItem.path}
-                            onClick={onCloseMobile}
-                            className={`flex items-center gap-2.5 pl-4 pr-2.5 py-2 rounded-lg text-xs transition-all ${
-                              active
-                                ? 'bg-[var(--rg-rail-active-bg)] text-[var(--rg-rail-active-text)] font-bold border-l-3 border-[#f97316]'
-                                : 'text-[var(--rg-rail-text)] hover:text-[var(--rg-text)] hover:bg-[var(--rg-rail-hover-bg)] font-medium'
-                            }`}
-                          >
-                            <SubIcon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-[#f97316]' : 'opacity-70'}`} />
-                            <span className="truncate">{subItem.label}</span>
+                  if (group.directPath) {
+                    const directActive = isDirectPathActive(pathname, group.directPath)
+                    return (
+                      <SidebarMenuItem key={group.id}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={directActive}
+                          tooltip={group.title}
+                          className="rg-rail-button h-9 px-2.5 text-[13px] font-semibold"
+                        >
+                          <NavLink to={group.directPath} onClick={closeMobileIfNeeded}>
+                            <GroupIcon className="size-4 shrink-0" />
+                            <span>{group.title}</span>
                           </NavLink>
-                        )
-                      })}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    )
+                  }
 
-      <div className="p-3.5 border-t border-[var(--rg-rail-border)] text-[11px] text-[var(--rg-rail-muted)]">
-        <div className="font-bold text-[var(--rg-text)]">Hoàng Hải RoadGuard</div>
-        <div className="text-[10px] font-mono opacity-80">Hạ tầng đường bộ · TCVN</div>
-      </div>
-    </aside>
+                  const isOpen = Boolean(openGroups[group.id])
+                  const hasActiveChild = Boolean(
+                    group.items?.some((item) => isSubItemActive(pathname, item)),
+                  )
+
+                  return (
+                    <SidebarMenuItem key={group.id} className="mt-0.5">
+                      <SidebarMenuButton
+                        type="button"
+                        isActive={hasActiveChild && isCollapsed}
+                        data-has-active-child={hasActiveChild ? 'true' : undefined}
+                        aria-expanded={!isCollapsed ? isOpen : undefined}
+                        tooltip={group.title}
+                        onClick={() => handleGroupClick(group.id)}
+                        className="rg-rail-button h-9 px-2.5 text-[13px] font-semibold"
+                      >
+                        <GroupIcon className="size-4 shrink-0" />
+                        <span className="flex-1 truncate text-left group-data-[collapsible=icon]:hidden">
+                          {group.title}
+                        </span>
+                        <ChevronIcon
+                          state={isOpen}
+                          size={14}
+                          className="ml-auto shrink-0 opacity-75 group-data-[collapsible=icon]:hidden"
+                        />
+                      </SidebarMenuButton>
+
+                      {group.items && (
+                        <div
+                          className="rg-accordion-panel group-data-[collapsible=icon]:hidden"
+                          data-open={isOpen && !isCollapsed ? 'true' : 'false'}
+                          aria-hidden={!isOpen || isCollapsed}
+                        >
+                          <div className="rg-accordion-inner">
+                            <SidebarMenuSub className="ml-3.5 mr-0 border-l border-sidebar-border pl-2.5 pr-0.5 py-1">
+                              {group.items.map((subItem) => {
+                                const SubIcon = subItem.icon
+                                const active = isSubItemActive(pathname, subItem)
+                                return (
+                                  <SidebarMenuSubItem key={subItem.path}>
+                                    <SidebarMenuSubButton
+                                      asChild
+                                      isActive={active}
+                                      className="rg-rail-subbutton h-8 px-2.5 text-[12.5px]"
+                                    >
+                                      <NavLink
+                                        to={subItem.path}
+                                        tabIndex={isOpen && !isCollapsed ? undefined : -1}
+                                        onClick={closeMobileIfNeeded}
+                                      >
+                                        <SubIcon className="size-3.5 shrink-0" />
+                                        <span>{subItem.label}</span>
+                                      </NavLink>
+                                    </SidebarMenuSubButton>
+                                  </SidebarMenuSubItem>
+                                )
+                              })}
+                            </SidebarMenuSub>
+                          </div>
+                        </div>
+                      )}
+                    </SidebarMenuItem>
+                  )
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </ScrollArea>
+      </SidebarContent>
+
+      <SidebarFooter className="p-0">
+        <SidebarSeparator className="mx-2 opacity-60" />
+        <div className="px-3.5 py-2.5 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
+          <div className="min-w-0 group-data-[collapsible=icon]:hidden">
+            <div className="truncate text-[11.5px] font-semibold text-sidebar-foreground">
+              Hoàng Hải Infrastructure OS
+            </div>
+            <div className="truncate font-mono text-[10.5px] text-sidebar-muted">
+              TCVN 8819:2011 · Zero Money
+            </div>
+          </div>
+          <div
+            className="hidden size-7 items-center justify-center rounded-md border border-sidebar-border font-mono text-[10px] font-bold text-sidebar-accent-foreground group-data-[collapsible=icon]:flex"
+            title="Hoàng Hải RoadGuard · TCVN 8819:2011"
+          >
+            HH
+          </div>
+        </div>
+      </SidebarFooter>
+
+      <SidebarRail aria-label="Thu gọn hoặc mở rộng thanh điều hướng" title="Ctrl+B để thu gọn/mở rộng" />
+    </UiSidebar>
   )
 }
