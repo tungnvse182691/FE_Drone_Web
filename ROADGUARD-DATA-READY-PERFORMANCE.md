@@ -120,3 +120,21 @@ Preview khảo sát là tệp **159.917.009 byte**. Normal playback giảm **2 �
 
 - Typecheck, Vite production build `--mode ubuntu`, regression **212/212** và `git diff --check` trên mã `f4ec62d`. Vite cảnh báo một số chunk vượt 500 kB sau minification, gồm index 655 kB và MapLibre 1.053 kB.
 - Trace ở `%TEMP%\roadguard-vercel-playwright\data-ready`. Các tệp chính gồm `baseline-local.jsonl`, `baseline-resume.jsonl`, `baseline-production.jsonl`, `projects-*-corrected.jsonl`, `stages-4394.jsonl`, `stages-final-4396.jsonl`, `office-data-ready-4396.jsonl`, `office-data-ready-supplement.jsonl`, `compare-survey-dashboard-439*.jsonl`, `project-cta-4396.jsonl`, `media-ui-native-4388.jsonl`, `media-final-local.jsonl` và `media-vercel.jsonl`.
+
+## Vòng 2 — Video AI gốc
+
+Đo cùng bản nộp Kênh Đông, fileId `4a8b5415-4eac-440c-ba41-2dbe1cc7733a`, bằng video HTML5 độc lập và phiên đã xác thực. Tệp có 322.391.190 byte, thời lượng 191,566 giây, H.264 `avc1` 1920×1080, bitrate trung bình toàn tệp khoảng 13,46 Mb/s. Box `moov` tại offset 20 đứng trước `mdat`, xác nhận MP4 fast-start. Khoảng giữa keyframe từ 1,210 đến 1,293 giây. Hai Range 1 MiB đầu và cuối tệp mỗi vai trò trả 206 qua cả ba môi trường. Mốc hiện khung sử dụng `requestVideoFrameCallback` tại khoảng 95,78 và 172,41 giây với sai số 0,1 giây.
+
+| Môi trường | TTFB Range min–max | Throughput Range min–max | First frame PM / Sup | Seek đến sự kiện seeked | Seek đến khung hiện trên màn |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ubuntu trực tiếp | 202–704 ms | 1,3–10,5 Mb/s | 7.992 / 915 ms | 3.455–4.233 ms, 2 timeout | 3.194–3.928 ms, 2 timeout |
+| Localhost qua Ubuntu | 796–1.238 ms | 1,4–10,7 Mb/s | 1.877 / 2.598 ms | 2.180–4.383 ms, 1 timeout | 2.053–3.947 ms, 1 timeout |
+| Vercel | 227–237 ms | 6,9–9,3 Mb/s | 1.365 / 1.107 ms | 1.640–3.649 ms | 1.554–3.517 ms |
+
+Timeout seek là 10 giây ở lượt này. Throughput tính từ byte đầu đến hết Range, mỗi môi trường có 4 mẫu. Trong lượt phát tự nhiên Sup, quan sát thêm 20 giây sau khung đầu, playhead tiến 1,93 giây qua Ubuntu, 0,73 giây qua localhost và 1,98 giây qua Vercel. Cả ba ghi 4 lần chờ, tổng thời gian chờ tính từ lúc play lần lượt 19,55 / 21,26 / 23,29 giây và 3 / 3 / 2 dropped frames. Đây là một lượt mỗi môi trường. Mạng, Storage và decoder chưa được đo độc lập.
+
+`MissionViewport.tsx` dùng player native, kiểm buffer trước khi tiếp tục phát sau seek và đồng bộ bounding box với khung đã trình bày. Probe bằng video native vẫn tái hiện thời gian tua và buffering. Dữ liệu chưa chứng minh bản preview khảo sát có cùng PTS, frame và bounding box với video AI gốc. Luồng AI tiếp tục dùng video gốc và Range streaming. Mục tiêu seek dưới 1 giây chưa đạt.
+
+Đề xuất cho Backend/Storage là đo throughput từng Range trên cùng file theo offset, đối chiếu tốc độ đọc object và thời gian truyền từ server. Nếu cung cấp rendition cho thẩm định, cần ràng buộc tới file/version nguồn, chứng minh ánh xạ PTS/frame và bounding box, sau đó đo lại với bitrate phù hợp và GOP ngắn hơn. Vẫn cần đo decoder riêng để định lượng phần đóng góp của giải mã.
+
+Trace cục bộ gồm `%TEMP%\roadguard-r2-video.jsonl` và `%TEMP%\roadguard-r2-video-continuous.jsonl`.
