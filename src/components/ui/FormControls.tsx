@@ -63,7 +63,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
   className = '',
 }) => (
   <section
-    className={`rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)]/80 p-4 sm:p-5 space-y-4 ${className}`.trim()}
+    className={`rounded-2xl border border-[var(--border)] bg-[color-mix(in_oklab,var(--surface-raised)_92%,transparent)] p-4 sm:p-5 space-y-4 ${className}`.trim()}
   >
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
       <div className="flex items-start gap-2.5 min-w-0">
@@ -150,7 +150,7 @@ export const StickyFormFooter: React.FC<StickyFormFooterProps> = ({
   className = '',
 }) => (
   <div
-    className={`sticky bottom-0 z-20 mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)]/95 px-4 py-3 backdrop-blur-md shadow-[var(--shadow-resting)] ${className}`.trim()}
+    className={`sticky bottom-0 z-20 mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--border)] bg-[color-mix(in_oklab,var(--surface-raised)_96%,transparent)] px-4 py-3 backdrop-blur-md shadow-[var(--shadow-resting)] ${className}`.trim()}
   >
     <div className="flex flex-wrap items-center gap-2 min-w-0">{left}</div>
     <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">{children}</div>
@@ -161,7 +161,7 @@ export const StickyFormFooter: React.FC<StickyFormFooterProps> = ({
 /* Inputs: RgInput, RgTextarea, RgPasswordField, RgSearchField, RgNumberField */
 /* -------------------------------------------------------------------------- */
 
-const hiddenArcLabelClass = '[&>label]:sr-only [&>label]:mb-0'
+const hiddenArcLabelClass = '[&>*>label]:sr-only [&>*>label]:!m-0'
 
 export interface RgInputProps extends Omit<InputProps, 'label'> {
   label?: string

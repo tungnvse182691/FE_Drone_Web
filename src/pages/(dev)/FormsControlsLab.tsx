@@ -693,6 +693,7 @@ export const FormsControlsLab: React.FC = () => {
               placeholder="Ví dụ: Biên bản kiểm tra hiện trường ngày 05/12/2026"
             />
             <StickyFormFooter
+              className="!static"
               left={
                 <span className="text-xs font-mono text-[var(--rg-text-muted)]">
                   ISO: {rgDateIso || '—'} · Num: {rgChainage === '' ? 'empty' : rgChainage}

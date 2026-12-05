@@ -249,7 +249,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
             <div ref={mapContainerRef} className="w-full h-full" />
 
             {/* Overlay Badge - Chi tiết tuyến dự án */}
-            <div className="absolute top-2.5 left-2.5 bg-[var(--surface)]/92 backdrop-blur-md text-[var(--foreground)] px-2.5 py-1.5 rounded-lg text-[10px] font-mono pointer-events-none z-10 border border-[var(--border)] shadow-lg flex flex-col gap-0.5 max-w-[calc(100%-1.25rem)]">
+            <div className="absolute top-2.5 left-2.5 bg-[color-mix(in_oklab,var(--surface-raised)_94%,transparent)] backdrop-blur-md text-[var(--foreground)] px-2.5 py-1.5 rounded-lg text-[10px] font-mono pointer-events-none z-10 border border-[var(--border)] shadow-lg flex flex-col gap-0.5 max-w-[calc(100%-1.25rem)]">
               <div className="text-[var(--accent-ink)] font-bold uppercase tracking-wider flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-[var(--accent)]"></span>
                 <span>Tuyến Khảo Sát:</span>
@@ -263,7 +263,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
             </div>
 
             {/* Map Legend */}
-            <div className="absolute bottom-2.5 left-2.5 bg-[var(--surface)]/92 backdrop-blur-sm text-[var(--foreground)] px-2 py-1.5 rounded-md text-[9px] pointer-events-none z-10 border border-[var(--border)] flex items-center gap-3">
+            <div className="absolute bottom-2.5 left-2.5 bg-[color-mix(in_oklab,var(--surface-raised)_94%,transparent)] backdrop-blur-sm text-[var(--foreground)] px-2 py-1.5 rounded-md text-[9px] pointer-events-none z-10 border border-[var(--border)] flex items-center gap-3">
               <div className="flex items-center gap-1">
                 <span className="w-3 h-1 bg-[var(--text-muted)] border border-[var(--border)]"></span>
                 <span>Toàn tuyến dự án</span>
