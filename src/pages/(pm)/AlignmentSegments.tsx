@@ -32,6 +32,7 @@ void RoleCode
 void alignmentService
 
 export const AlignmentSegments: React.FC = () => {
+  const [inspectorOpen, setInspectorOpen] = React.useState(true)
   const {
     isSupervisor,
     basePath,
@@ -361,14 +362,35 @@ export const AlignmentSegments: React.FC = () => {
         saveDisabledReason={(submissionWorkflow.held ? 'Yêu cầu trước đang chờ đối chiếu. Nếu máy chủ đã từ chối rõ ràng, hãy chủ động đọc lại/sửa yêu cầu trước khi sửa tiếp.' : contentLocked ? 'Hồ sơ đã khóa hoặc chưa đọc được lookup; không được sửa.' : '') || draftWorkflow.saveDisabledReason || (draftWorkflow.pending || draftWorkflow.conflict ? 'Cần đối chiếu yêu cầu/phiên bản cũ.' : '')}
         confirmDisabledReason={draftWorkflow.confirmReason || (draftWorkflow.pending || draftWorkflow.conflict ? 'Cần đối chiếu yêu cầu/phiên bản cũ.' : '')}
       />
-      {segmentWorkflow.enabled && missingSegmentCoordinates && <p role="status" className="text-xs text-amber-700">Một số phân đoạn chưa có tọa độ phù hợp để vẽ trên bản đồ.</p>}
-      {geometryRead.newDraftAllowed && geometryRead.geometry?.isCurrent && !draftWorkflow.pending && !submissionWorkflow.held && <button type="button" disabled={geometryRead.newDraftBusy||draftWorkflow.busy} onClick={()=>{void geometryRead.openNewSectionDraft(geometryRead.roadReference)}} className="px-3 py-2 border border-brand-gold rounded-lg text-xs font-semibold">Lập bản nháp mới</button>}
-      {geometryRead.newDraftError&&<p role="alert" className="text-xs text-rose-700">{geometryRead.newDraftError}</p>}
-      {geometryRead.newSectionDraft&&<p role="status" className="text-xs text-slate-600">Bản nhập riêng cho đoạn đường {geometryRead.context?.roadSections.find(r=>r.roadSectionId===geometryRead.newSectionDraft)?.code||'đang kiểm tra'}. Tuyến hiện hành vẫn chỉ đọc, chưa thay đổi. Nhập dữ liệu nguồn rồi bấm Lưu bản nháp.{!geometryRead.newDraftTargetValid?' Reference tuyến đã thay đổi; hãy đọc lại trước khi lưu.':''}</p>}
-      <RouteSystemsRead projectId={selectedProjectId} />
+      {((segmentWorkflow.enabled && missingSegmentCoordinates) ||
+        (geometryRead.newDraftAllowed && geometryRead.geometry?.isCurrent && !draftWorkflow.pending && !submissionWorkflow.held) ||
+        geometryRead.newDraftError ||
+        geometryRead.newSectionDraft) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {segmentWorkflow.enabled && missingSegmentCoordinates && (
+            <p role="status" className="text-xs text-[var(--accent-ink)]">Một số phân đoạn chưa có tọa độ phù hợp để vẽ trên bản đồ.</p>
+          )}
+          {geometryRead.newDraftAllowed && geometryRead.geometry?.isCurrent && !draftWorkflow.pending && !submissionWorkflow.held && (
+            <button
+              type="button"
+              disabled={geometryRead.newDraftBusy || draftWorkflow.busy}
+              onClick={() => { void geometryRead.openNewSectionDraft(geometryRead.roadReference) }}
+              className="px-3 py-1.5 border border-[var(--accent-border)] bg-[var(--accent-subtle)] text-[var(--accent-ink)] rounded-lg text-xs font-semibold hover:bg-[var(--active-bg)] transition-colors"
+            >
+              Lập bản nháp mới
+            </button>
+          )}
+          {geometryRead.newDraftError && <p role="alert" className="text-xs text-rose-600">{geometryRead.newDraftError}</p>}
+          {geometryRead.newSectionDraft && (
+            <p role="status" className="text-xs text-[var(--text-secondary)]">
+              Bản nhập riêng cho đoạn đường {geometryRead.context?.roadSections.find(r=>r.roadSectionId===geometryRead.newSectionDraft)?.code||'đang kiểm tra'}. Tuyến hiện hành vẫn chỉ đọc, chưa thay đổi. Nhập dữ liệu nguồn rồi bấm Lưu bản nháp.{!geometryRead.newDraftTargetValid?' Reference tuyến đã thay đổi; hãy đọc lại trước khi lưu.':''}
+            </p>
+          )}
+        </div>
+      )}
 
-      {/* WORKSPACE GRID: MAP + SIDEBAR */}
-      <section className="grid grid-cols-1 gap-4 xl:h-[max(28rem,calc(100dvh_-_var(--rg-header-offset,0px)_-_4rem))] xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]">
+      {/* WORKSPACE GRID: MAP-FIRST + COLLAPSIBLE INSPECTOR */}
+      <section className={`grid grid-cols-1 gap-4 xl:h-[max(34rem,calc(100dvh_-_var(--rg-header-offset,4rem)_-_8.5rem))] ${inspectorOpen ? 'xl:grid-cols-[minmax(0,1fr)_390px]' : 'xl:grid-cols-1'} xl:grid-rows-[minmax(0,1fr)]`}>
         <AlignmentMap
           mapContainerRef={mapState.mapContainerRef}
           mapRef={mapState.mapRef}
@@ -406,9 +428,11 @@ export const AlignmentSegments: React.FC = () => {
           onClearAllPickedCoords={mapState.clearAllPickedCoords}
           onFinishPickingCoords={mapState.finishPickingCoords}
           onCancelPickingCoords={mapState.cancelPickingCoords}
+          inspectorOpen={inspectorOpen}
+          onToggleInspector={() => setInspectorOpen((open) => !open)}
         />
 
-        <AlignmentSidebar
+        {inspectorOpen && <AlignmentSidebar
           routeLabel={geometryRead.context?.roadSections.find(r=>r.roadSectionId===geometryRead.roadReference)?.name || 'Chưa có thông tin tên'}
           segmentCount={segmentCount}
           segmentCountMessage={segmentCountMessage}
@@ -463,8 +487,9 @@ export const AlignmentSegments: React.FC = () => {
           pavementWorkflow={pavementWorkflow}
           stripWidthHint={stripWidthHint}
           editingDisabled={submitted || (contentLocked && alignmentStatus !== 'CONFIRMED') || pavementWorkflow.busy || draftWorkflow.busy || !!draftWorkflow.pending || draftWorkflow.conflict}
-        />
+        />}
       </section>
+      <RouteSystemsRead projectId={selectedProjectId} />
     </div>
   )
 }

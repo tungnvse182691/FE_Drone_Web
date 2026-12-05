@@ -52,7 +52,7 @@ export function ReportingGeometryMap({ projectName, geometry, filters, loading, 
         map.addLayer({
           id: 'report-selection', type: 'line', source: 'report-geometry',
           filter: ['==', ['get', 'segmentId'], ''],
-          paint: { 'line-width': 8, 'line-color': '#C9A227' },
+          paint: { 'line-width': 8, 'line-color': '#f97316' },
         })
         map.on('click', 'report-lines', event => {
           const id = event.features?.[0]?.properties?.segmentId

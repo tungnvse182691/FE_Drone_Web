@@ -22,24 +22,24 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
   const average = complete ? area! / (segments.reduce((sum, s) => sum + s.lengthKm, 0) * 1000) : null
   return (
     <div className="flex flex-col gap-3">
-      <div className="bg-amber-50/70 p-3 rounded-xl border border-amber-200/80 flex flex-col gap-2">
+      <div className="bg-[var(--accent-subtle)] p-3 rounded-xl border border-[var(--accent-border)] flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-brand-dark flex items-center gap-1.5">
-            <Sliders className="w-3.5 h-3.5 text-brand-gold" />
+          <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
+            <Sliders className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
             <span>Hồ sơ bề rộng mặt đường</span>
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 pt-1 border-t border-amber-200/60">
-          <div className="bg-white/80 p-2 rounded-lg border border-amber-100 flex flex-col">
-            <span className="text-[10px] text-slate-500 font-semibold">Tổng diện tích mặt đường</span>
-            <span className="text-xs font-mono font-bold text-brand-dark">
+        <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[var(--accent-border)]">
+          <div className="bg-[var(--surface-raised)] p-2 rounded-lg border border-[var(--border)] flex flex-col">
+            <span className="text-[10px] text-[var(--text-muted)] font-semibold">Tổng diện tích mặt đường</span>
+            <span className="text-xs font-mono font-bold text-[var(--foreground)]">
               {area === null ? 'Chưa có dữ liệu' : `${Math.round(area).toLocaleString()} m²`}
             </span>
           </div>
-          <div className="bg-white/80 p-2 rounded-lg border border-amber-100 flex flex-col">
-            <span className="text-[10px] text-slate-500 font-semibold">Bề rộng bình quân</span>
-            <span className="text-xs font-mono font-bold text-[#8F7212]">
+          <div className="bg-[var(--surface-raised)] p-2 rounded-lg border border-[var(--border)] flex flex-col">
+            <span className="text-[10px] text-[var(--text-muted)] font-semibold">Bề rộng bình quân</span>
+            <span className="text-xs font-mono font-bold text-[var(--accent-ink)]">
               {average === null ? 'Chưa có dữ liệu' : `${average.toFixed(1)} m`}
             </span>
           </div>
@@ -57,34 +57,34 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
               key={seg.id}
               className={`p-3 rounded-xl border transition-all flex flex-col gap-2.5 ${
                 seg.id === selectedSegmentId
-                  ? 'bg-amber-50/40 border-brand-gold ring-1 ring-brand-gold/30 shadow-xs'
-                  : 'bg-white border-slate-200 hover:border-slate-300'
+                  ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] ring-1 ring-[var(--accent-border)] shadow-xs'
+                  : 'bg-[var(--surface-raised)] border-[var(--border)] hover:border-[var(--border-strong)]'
               }`}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span
                     style={{ backgroundColor: seg.color }}
-                    className="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs border border-white"
+                    className="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs border border-[var(--surface-raised)]"
                   />
                   <div className="flex flex-col">
-                    <span className="text-xs font-bold text-brand-dark">{seg.code}</span>
-                    <span className="font-mono text-xs font-bold text-[#8F7212]">
+                    <span className="text-xs font-bold text-[var(--foreground)]">{seg.code}</span>
+                    <span className="font-mono text-xs font-bold text-[var(--accent-ink)]">
                       Km {seg.startKm.toFixed(3)} → Km {seg.endKm.toFixed(3)}
                     </span>
                   </div>
                 </div>
-                <span className="text-[11px] font-mono font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                <span className="text-[11px] font-mono font-semibold text-[var(--text-secondary)] bg-[var(--surface-subtle)] px-2 py-0.5 rounded-full border border-[var(--border)]">
                   Dài: {seg.lengthKm >= 1 ? `${seg.lengthKm.toFixed(2)} km` : `${Math.round(seg.lengthKm * 1000)}m`}
                 </span>
               </div>
 
-              <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 flex flex-col gap-2">
+              <div className="bg-[var(--surface-subtle)] p-2.5 rounded-lg border border-[var(--border)] flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+                  <label className="text-[11px] font-bold text-[var(--text-secondary)] flex items-center gap-1">
                     <span>Bề rộng mặt đường (W):</span>
                   </label>
-                  <span className="text-[11px] font-mono font-bold text-brand-dark bg-white px-2 py-0.5 rounded border border-slate-200">
+                  <span className="text-[11px] font-mono font-bold text-[var(--foreground)] bg-[var(--surface-raised)] px-2 py-0.5 rounded border border-[var(--border)]">
                     {halfWidth === null ? 'Chưa có dữ liệu' : `Trái ±${halfWidth}m | Phải ±${halfWidth}m`}
                   </span>
                 </div>
@@ -102,9 +102,9 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
                         const val = parseFloat(e.target.value)
                         onUpdateSegmentWidth(seg.id, val)
                       }}
-                      className="w-full h-8 pl-3 pr-10 bg-white disabled:bg-slate-100 disabled:text-slate-500 rounded-lg border border-slate-300 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-gold"
+                      className="w-full h-8 pl-3 pr-10 bg-[var(--surface-raised)] disabled:bg-[var(--surface-muted)] disabled:text-[var(--text-muted)] rounded-lg border border-[var(--border)] text-xs font-mono font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                     />
-                    <span className="absolute right-2.5 top-2 text-[11px] font-bold text-slate-400 pointer-events-none">
+                    <span className="absolute right-2.5 top-2 text-[11px] font-bold text-[var(--text-muted)] pointer-events-none">
                       mét
                     </span>
                   </div>
@@ -116,10 +116,10 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
                           key={wVal}
                           type="button"
                           onClick={() => onUpdateSegmentWidth(seg.id, wVal)}
-                          className={`px-2 py-1 rounded text-[10px] font-mono font-bold cursor-pointer transition-all ${
+                          className={`px-2 py-1 rounded text-[10px] font-mono font-bold cursor-pointer transition-all border ${
                             width === wVal
-                              ? 'bg-brand-gold text-white shadow-2xs'
-                              : 'bg-white border border-slate-200 text-slate-700 hover:border-brand-gold'
+                              ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-2xs'
+                              : 'bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--accent)]'
                           }`}
                           title={`Đặt bề rộng đoạn này là ${wVal}m`}
                         >
@@ -130,9 +130,9 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
                   )}
                 </div>
 
-                <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-200/60">
+                <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] pt-1 border-t border-[var(--border-subtle)]">
                   <span>Diện tích bề mặt bảo hành:</span>
-                  <span className="font-mono font-bold text-slate-700">{Number.isFinite(areaM2) && width > 0 ? `${areaM2.toLocaleString()} m²` : 'Chưa có dữ liệu'}</span>
+                  <span className="font-mono font-bold text-[var(--text-secondary)]">{Number.isFinite(areaM2) && width > 0 ? `${areaM2.toLocaleString()} m²` : 'Chưa có dữ liệu'}</span>
                 </div>
               </div>
             </div>
@@ -142,15 +142,15 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
 
       {/* Đặt nhanh tất cả các đoạn */}
       {!isReadOnly && (
-        <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 flex items-center justify-between text-xs">
-          <span className="text-slate-600 font-medium">Đặt nhanh tất cả các đoạn:</span>
+        <div className="bg-[var(--surface-subtle)] p-2.5 rounded-lg border border-[var(--border)] flex items-center justify-between text-xs">
+          <span className="text-[var(--text-secondary)] font-medium">Đặt nhanh tất cả các đoạn:</span>
           <div className="flex items-center gap-1">
             {[3.0, 4.0, 6.0, 8.0, 10.0].map((wVal) => (
               <button
                 key={wVal}
                 type="button"
                 onClick={() => onUpdateAllWidths(wVal)}
-                className="px-2 py-0.5 rounded bg-white border border-slate-200 hover:border-brand-gold text-slate-700 text-[10px] font-mono font-bold transition-all cursor-pointer"
+                className="px-2 py-0.5 rounded bg-[var(--surface-raised)] border border-[var(--border)] hover:border-[var(--accent)] text-[var(--text-secondary)] text-[10px] font-mono font-bold transition-all cursor-pointer"
               >
                 Đồng loạt {wVal}m
               </button>

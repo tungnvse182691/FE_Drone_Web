@@ -37,21 +37,21 @@ export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
       onClick={onSelect}
       className={`p-3 rounded-xl border transition-all flex flex-col gap-2 cursor-pointer ${
         isSelected
-          ? 'bg-amber-50/50 border-brand-gold ring-2 ring-brand-gold/40 shadow-xs'
+          ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] ring-2 ring-[var(--accent-border)] shadow-xs'
           : segment.hasGap
-          ? 'bg-amber-50/30 border-amber-300 hover:border-amber-400'
-          : 'bg-white border-slate-200 hover:border-slate-300'
+          ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)]'
+          : 'bg-[var(--surface-raised)] border-[var(--border)] hover:border-[var(--border-strong)]'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
           <span
             style={{ backgroundColor: segment.color }}
-            className="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs border border-white"
+            className="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs border border-[var(--surface-raised)]"
           />
           <div className="flex flex-col">
-            <span title={segment.id} className="text-xs font-bold text-brand-dark">{segment.code}</span>
-            <span className="font-mono text-xs font-bold text-[#8F7212]">
+            <span title={segment.id} className="text-xs font-bold text-[var(--foreground)]">{segment.code}</span>
+            <span className="font-mono text-xs font-bold text-[var(--accent-ink)]">
               Km {segment.startKm.toFixed(3)} - Km {segment.endKm.toFixed(3)}
             </span>
           </div>

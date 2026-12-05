@@ -41,8 +41,8 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
           onClick={() => onSetImportTab('FILE')}
           className={`pb-2.5 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
             importTab === 'FILE'
-              ? 'border-brand-gold text-[#8F7212]'
-              : 'border-transparent text-slate-400 hover:text-slate-600'
+              ? 'border-[var(--accent)] text-[var(--accent-ink)]'
+              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--foreground)]'
           }`}
         >
           <FileUp className="w-4 h-4" />
@@ -53,8 +53,8 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
           onClick={() => onSetImportTab('MANUAL')}
           className={`pb-2.5 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
             importTab === 'MANUAL'
-              ? 'border-brand-gold text-[#8F7212]'
-              : 'border-transparent text-slate-400 hover:text-slate-600'
+              ? 'border-[var(--accent)] text-[var(--accent-ink)]'
+              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--foreground)]'
           }`}
         >
           <FileText className="w-4 h-4" />
@@ -65,13 +65,13 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
       {/* TAB 1: FILE UPLOAD & PRESET */}
       {importTab === 'FILE' && (
         <div className="flex flex-col gap-3">
-          <p className="text-xs text-slate-600 leading-relaxed mb-1">
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed mb-1">
             Tải lên tệp trắc địa tim tuyến thực tế (GeoJSON, KML, GPX) từ máy tính:
           </p>
 
           <div
             onClick={() => fileInputRef.current?.click()}
-            className="mt-2 border-2 border-dashed border-slate-300 hover:border-brand-gold hover:bg-amber-50/20 rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all"
+            className="mt-2 border-2 border-dashed border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--accent-subtle)] rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all"
           >
             <input
               ref={fileInputRef}
@@ -80,11 +80,11 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
               className="hidden"
               onChange={handleFileUpload}
             />
-            <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center text-brand-gold mb-2 shadow-2xs">
+            <div className="w-12 h-12 rounded-full bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-ink)] mb-2 shadow-2xs">
               <Upload className="w-6 h-6" />
             </div>
-            <span className="text-xs font-bold text-slate-800">Kéo thả hoặc Bấm để tải tệp trắc địa lên</span>
-            <span className="text-[11px] text-slate-400 mt-0.5">
+            <span className="text-xs font-bold text-[var(--foreground)]">Kéo thả hoặc Bấm để tải tệp trắc địa lên</span>
+            <span className="text-[11px] text-[var(--text-muted)] mt-0.5">
               Kiểm tra một tim tuyến GeoJSON LineString; chưa lưu bản nháp.
             </span>
           </div>
@@ -95,13 +95,13 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
       {importTab === 'MANUAL' && (
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-bold text-slate-700">
+            <label className="text-xs font-bold text-[var(--text-secondary)]">
               Nhập tọa độ nguồn [X, Y]:
             </label>
             <button
               type="button"
               onClick={() => onSetManualCoordsText(activeProject.defaultManualText)}
-              className="text-[11px] text-[#8F7212] hover:underline flex items-center gap-1 cursor-pointer font-semibold"
+              className="text-[11px] text-[var(--accent-ink)] hover:underline flex items-center gap-1 cursor-pointer font-semibold"
             >
               <Sparkles className="w-3 h-3" />
               <span>Xóa bản nhập</span>
@@ -112,7 +112,7 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
             rows={7}
             value={manualCoordsText}
             onChange={(e) => onSetManualCoordsText(e.target.value)}
-            className="w-full font-mono text-xs p-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-gold bg-slate-50 text-slate-800"
+            className="w-full font-mono text-xs p-3 rounded-xl border border-[var(--border)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface-subtle)] text-[var(--foreground)]"
             placeholder="Mỗi dòng: X, Y theo hệ tọa độ nguồn"
           />
 
@@ -120,7 +120,7 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
             <button
               type="button"
               onClick={() => onProcessManualCoordinates(manualCoordsText)}
-              className="px-4 py-2 bg-brand-gold hover:bg-[#B38E1F] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+              className="px-4 py-2 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Giữ bản nhập tọa độ</span>

@@ -118,14 +118,14 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
         source: 'survey-segment-source',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: {
-          'line-color': '#C9A227',
+          'line-color': '#f97316',
           'line-width': 4.5
         }
       })
 
       map.addSource('selected-band-source',{type:'geojson',data:{type:'FeatureCollection',features:[]}})
-      map.addLayer({id:'selected-band-fill',type:'fill',source:'selected-band-source',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#C9A227','fill-opacity':0.25}})
-      map.addLayer({id:'selected-band-line',type:'line',source:'selected-band-source',paint:{'line-width':4,'line-color':'#C9A227'}})
+      map.addLayer({id:'selected-band-fill',type:'fill',source:'selected-band-source',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#f97316','fill-opacity':0.25}})
+      map.addLayer({id:'selected-band-line',type:'line',source:'selected-band-source',paint:{'line-width':4,'line-color':'#f97316'}})
     })
 
     const resize = new ResizeObserver(() => map.resize())
@@ -157,7 +157,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
       setLine('survey-segment-source', surveySegmentCoords)
       map.getSource<maplibregl.GeoJSONSource>('selected-band-source')?.setData(band.data)
       map.setPaintProperty('selected-band-line', 'line-color',
-        targetBand === 'LEFT_EDGE' ? '#0284C7' : targetBand === 'RIGHT_EDGE' ? '#E5484D' : '#C9A227')
+        targetBand === 'LEFT_EDGE' ? '#0284C7' : targetBand === 'RIGHT_EDGE' ? '#E5484D' : '#f97316')
       const validSegmentCoords = surveySegmentCoords
       markersRef.current.forEach((m) => m.remove())
       markersRef.current = []
@@ -221,80 +221,80 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
     <Card>
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-[#1A1D20] flex items-center gap-1.5">
-            <Icon name="flight_takeoff" size={16} className="text-[#C9A227]" />
+          <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
+            <Icon name="flight_takeoff" size={16} className="text-[var(--accent-ink)]" />
             <span>Hành Lang Bay Trắc Dọc (MapLibre GIS)</span>
           </span>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold flex items-center gap-1">
-            <Icon name="satellite_alt" size={12} className="text-[#C9A227]" />
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border)] text-[var(--text-secondary)] font-semibold flex items-center gap-1">
+            <Icon name="satellite_alt" size={12} className="text-[var(--accent-ink)]" />
             <span>Vệ Tinh MapLibre</span>
           </span>
         </div>
 
         {/* Map Canvas */}
         {!hasGeometry ? (
-          <div className="w-full h-80 lg:h-[clamp(21rem,49vh,34rem)] rounded-xl overflow-hidden relative shadow-inner border border-[#E2E5E9] bg-slate-50 flex flex-col items-center justify-center p-6 text-center space-y-2.5">
-            <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center text-amber-700">
+          <div className="w-full h-80 lg:h-[clamp(21rem,49vh,34rem)] rounded-xl overflow-hidden relative shadow-inner border border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col items-center justify-center p-6 text-center space-y-2.5">
+            <div className="w-12 h-12 rounded-full bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-ink)]">
               <Icon name="wrong_location" size={24} />
             </div>
-            <p className="text-sm font-bold text-slate-800">
+            <p className="text-sm font-bold text-[var(--foreground)]">
               {currentProject?.hasAlignment ? 'Đã có tuyến và bộ phân đoạn; chưa có tọa độ hiển thị được hỗ trợ' : `Dự án [${currentProject?.code}] chưa có bộ phân đoạn công bố phù hợp`}
             </p>
-            <p className="text-xs text-slate-500 max-w-xs leading-relaxed">
+            <p className="text-xs text-[var(--text-muted)] max-w-xs leading-relaxed">
               {currentProject?.hasAlignment ? 'Chưa đủ dữ liệu hoặc adapter CRS để vẽ bản đồ; không suy rằng tuyến chưa được thiết lập.' : 'Đọc lại tuyến đã xác nhận và bộ phân đoạn PUBLISHED của dự án để chọn phạm vi khảo sát.'}
             </p>
           </div>
         ) : (
-          <div className="w-full h-80 lg:h-[clamp(21rem,49vh,34rem)] rounded-xl overflow-hidden relative shadow-inner border border-[#E2E5E9]">
+          <div className="w-full h-80 lg:h-[clamp(21rem,49vh,34rem)] rounded-xl overflow-hidden relative shadow-inner border border-[var(--border)]">
             <div ref={mapContainerRef} className="w-full h-full" />
 
             {/* Overlay Badge - Chi tiết tuyến dự án */}
-            <div className="absolute top-2.5 left-2.5 bg-slate-900/90 backdrop-blur-md text-white px-2.5 py-1.5 rounded-lg text-[10px] font-mono pointer-events-none z-10 border border-white/10 shadow-lg flex flex-col gap-0.5 max-w-[calc(100%-1.25rem)]">
-              <div className="text-[#C9A227] font-bold uppercase tracking-wider flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#C9A227] animate-pulse"></span>
+            <div className="absolute top-2.5 left-2.5 bg-[var(--surface)]/92 backdrop-blur-md text-[var(--foreground)] px-2.5 py-1.5 rounded-lg text-[10px] font-mono pointer-events-none z-10 border border-[var(--border)] shadow-lg flex flex-col gap-0.5 max-w-[calc(100%-1.25rem)]">
+              <div className="text-[var(--accent-ink)] font-bold uppercase tracking-wider flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-[var(--accent)]"></span>
                 <span>Tuyến Khảo Sát:</span>
               </div>
-              <div className="text-[11px] text-amber-200 font-sans font-semibold truncate">
+              <div className="text-[11px] text-[var(--text-secondary)] font-sans font-semibold truncate">
                 [{currentProject?.code}] {currentProject?.name}
               </div>
-              <div className="text-white font-bold text-xs break-words">
+              <div className="text-[var(--foreground)] font-bold text-xs break-words">
                 {Number.isFinite(sKm) && Number.isFinite(eKm) ? `Km ${sKm} → Km ${eKm} (${flightDistanceKm} km)` : 'Chưa chọn phạm vi segment'}
               </div>
             </div>
 
             {/* Map Legend */}
-            <div className="absolute bottom-2.5 left-2.5 bg-black/75 backdrop-blur-sm text-white px-2 py-1.5 rounded-md text-[9px] pointer-events-none z-10 border border-white/10 flex items-center gap-3">
+            <div className="absolute bottom-2.5 left-2.5 bg-[var(--surface)]/92 backdrop-blur-sm text-[var(--foreground)] px-2 py-1.5 rounded-md text-[9px] pointer-events-none z-10 border border-[var(--border)] flex items-center gap-3">
               <div className="flex items-center gap-1">
-                <span className="w-3 h-1 bg-slate-400 border border-white/40"></span>
+                <span className="w-3 h-1 bg-[var(--text-muted)] border border-[var(--border)]"></span>
                 <span>Toàn tuyến dự án</span>
               </div>
               <div className="flex items-center gap-1">
-                <span className="w-3 h-1.5 bg-[#C9A227] rounded-xs shadow-xs"></span>
-                <span className="text-[#C9A227] font-bold">Đoạn chọn bay</span>
+                <span className="w-3 h-1.5 bg-[#f97316] rounded-xs shadow-xs"></span>
+                <span className="text-[var(--accent-ink)] font-bold">Đoạn chọn bay</span>
               </div>
             </div>
           </div>
         )}
 
-        <p role="status" className="text-[11px] text-slate-600 break-words">{band.message}</p>
+        <p role="status" className="text-[11px] text-[var(--text-secondary)] break-words">{band.message}</p>
         {/* Telemetry Summary Cards: Chuẩn theo thông số trắc địa Backend Candidate3 */}
         <div className="grid grid-cols-2 gap-2 text-center text-xs pt-1">
-          <div className="bg-[#F8F9FA] border border-[#E2E5E9] rounded-lg p-2.5">
-            <div className="text-[10px] text-slate-500 flex items-center justify-center gap-1">
-              <Icon name="straighten" size={13} className="text-[#C9A227]" />
+          <div className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-lg p-2.5">
+            <div className="text-[10px] text-[var(--text-muted)] flex items-center justify-center gap-1">
+              <Icon name="straighten" size={13} className="text-[var(--accent-ink)]" />
               <span>Cự ly khảo sát</span>
             </div>
-            <div className="font-bold text-[#1A1D20] text-sm mt-0.5 font-mono">
+            <div className="font-bold text-[var(--foreground)] text-sm mt-0.5 font-mono">
               {Number.isFinite(sKm) && Number.isFinite(eKm) ? `${flightDistanceKm.toFixed(3)} km` : 'Chưa chọn phạm vi'}
             </div>
           </div>
 
-          <div className="bg-[#F8F9FA] border border-[#E2E5E9] rounded-lg p-2.5">
-            <div className="text-[10px] text-slate-500 flex items-center justify-center gap-1">
+          <div className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-lg p-2.5">
+            <div className="text-[10px] text-[var(--text-muted)] flex items-center justify-center gap-1">
               <Icon name="alt_route" size={13} className="text-sky-600" />
               <span>Đoạn lý trình</span>
             </div>
-            <div className="font-bold text-[#1A1D20] text-xs mt-0.5 font-mono truncate" title={Number.isFinite(sKm) && Number.isFinite(eKm) ? `Km ${sKm} → Km ${eKm}` : undefined}>
+            <div className="font-bold text-[var(--foreground)] text-xs mt-0.5 font-mono truncate" title={Number.isFinite(sKm) && Number.isFinite(eKm) ? `Km ${sKm} → Km ${eKm}` : undefined}>
               {Number.isFinite(sKm) && Number.isFinite(eKm) ? `${sKm} → ${eKm}` : 'Chưa chọn phạm vi'}
             </div>
           </div>
