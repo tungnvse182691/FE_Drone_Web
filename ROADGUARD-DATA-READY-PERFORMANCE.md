@@ -121,6 +121,113 @@ Preview khảo sát là tệp **159.917.009 byte**. Normal playback giảm **2 �
 - Typecheck, Vite production build `--mode ubuntu`, regression **212/212** và `git diff --check` trên mã `f4ec62d`. Vite cảnh báo một số chunk vượt 500 kB sau minification, gồm index 655 kB và MapLibre 1.053 kB.
 - Trace ở `%TEMP%\roadguard-vercel-playwright\data-ready`. Các tệp chính gồm `baseline-local.jsonl`, `baseline-resume.jsonl`, `baseline-production.jsonl`, `projects-*-corrected.jsonl`, `stages-4394.jsonl`, `stages-final-4396.jsonl`, `office-data-ready-4396.jsonl`, `office-data-ready-supplement.jsonl`, `compare-survey-dashboard-439*.jsonl`, `project-cta-4396.jsonl`, `media-ui-native-4388.jsonl`, `media-final-local.jsonl` và `media-vercel.jsonl`.
 
+## Vòng 2 — Dashboard, scheduler và dữ liệu menu
+
+Baseline nguồn `f4ec62d`, báo cáo vòng trước `533a4d6`, nguồn cuối vòng này `8f24fb4`. Các lượt điều hướng sử dụng Chrome 1366×768 với tài khoản PM và Sup trên Backend Ubuntu, qua production build tại localhost. Vercel được đo riêng trên bản đang chạy. GET danh mục dự án trả 200 và 8 dự án mỗi vai trò, chưa thấy `test dds2 sau refactor`. Tất cả lượt Playwright chặn mutation nghiệp vụ.
+
+| Commit | Thay đổi |
+| --- | --- |
+| `3acd605` | PM hiển thị độc lập PLAN, Case, gói sửa chữa, clocks và số khiếm khuyết AI chờ xử lý. |
+| `9fff030` | Giới hạn GET nền, dùng chung query Case giữa Dashboard và Hộp thư, bắt đầu chuẩn bị module sớm hơn và giữ danh sách lượt AI ngắn hạn. |
+| `65944d4` | Cập nhật hai fixture regression dịch vụ AI để chạy với QueryClient. |
+| `8f24fb4` | Dùng chung query lúc chuẩn bị và mở màn cho đơn vị công tác, thông tin dự án và thành viên khi hover, dữ liệu kế hoạch/phạm vi gói sửa chữa và hình học báo cáo. |
+| `962103a` | Đối chứng Range, seek và phát video AI gốc qua ba môi trường. |
+
+### Dashboard
+
+PM vẫn đọc danh mục trước khi gọi từng nguồn theo tám dự án. Trước vòng này, PLAN, Case, gói và clocks phải hoàn tất cùng nhau trước khi dữ liệu chính hiện ra. Vòng 2 tách từng query, mỗi vùng hiển thị khi nguồn tương ứng đã hoàn tất. Số AI giữ API `ai-mock-runs` và bộ lọc trạng thái `PENDING`. Trong ba trace Dashboard sau khi tách, GET danh mục hoàn tất ở 2,21–2,56 giây từ đầu navigation. Sau đó các nhóm theo dự án bắt đầu gần nhau. TTFB cao nhất của một GET PLAN là 5,22 giây và của `ai-mock-runs` là 5,26 giây. Warm-up PM bắt đầu từ layout, chuẩn bị một module trong lúc query đang được màn hiện tại quan sát, rồi mới cấp ngân sách GET nền. Sup tiếp tục đợi Dashboard vì nguồn đọc của màn Sup chạy ngoài QueryClient.
+
+PM đo ba lượt F5 mỗi bản, cùng selector nghiệp vụ trên baseline `4396` và build trung gian `4398`. Đơn vị ms, median tính trên lượt trả kết quả. Selector clocks của lượt ghép cặp chưa khớp UI. Lượt audit với selector đã sửa trên `4400` ghi được **8.774 ms**.
+
+| Mốc dữ liệu | `f4ec62d` median (min–max) | Build Dashboard vòng 2 median (min–max) |
+| --- | ---: | ---: |
+| PLAN | 11.380 (9.709–22.386) | 8.213 (7.977–11.516) |
+| Case | 10.587 (9.794–11.380), 1 timeout | 9.241 (9.002–12.019) |
+| Gói sửa chữa | 11.380 (9.797–22.386) | 9.241 (9.003–15.079) |
+| AI | 11.887 (9.797–22.413) | 12.095 (10.767–16.625) |
+
+Probe Sup bản cuối, mốc tổng quan có hoạt động, median **6.630 → 6.960 ms**, min–max **6.375–7.119 → 6.431–19.212 ms**, ba lượt mỗi bản. Đây là probe ít mẫu trong đợt điều tra chuyển Dashboard. Thời gian Sup vẫn biến động. Các mẫu chưa đạt mục tiêu Dashboard 1–2 giây. Timeout Dashboard PM là 30 giây.
+
+### Scheduler và GET lặp
+
+| Giới hạn GET nền | PM | Sup |
+| --- | --- | --- |
+| 2 | 15/15 trong 60,707 s | 16/16 trong 55,579 s |
+| 3 | 15/15 trong 52,564 s | 16/16 trong 46,662 s |
+| 4 | 14/15 trong 70 s, thiếu dấu Thực nghiệm | 15/16 trong 70 s, thiếu dấu Đợt bay |
+| 3, bản cuối | 15/15 trong 49,770 s | 16/16 trong 50,900 s |
+
+Pilot có một lượt mỗi cấu hình và vai trò. Chọn 3 vì hoàn tất đủ lượt ở cả hai vai trò và nhanh hơn 2 trong pilot. Ở cấu hình 4, trace có `ERR_ABORTED` trên GET `/survey-tasks/{taskId}/datasets?limit=50` của PM và `/projects/{projectId}/survey-tasks?limit=100` của Sup. Chưa xác định được request bị hủy trước hay tại thời điểm harness đóng phiên sau timeout. Baseline PM thiếu dấu Gói sửa chữa, Lưu trữ, Nhân sự và Tài khoản trong 65 giây. Baseline ghi một GET hạng mục bị hủy thuộc Gói sửa chữa. Ba mục còn lại nằm cuối hàng đợi sau Nhật ký ở mốc 61,18 giây, và trace baseline thiếu dấu lỗi để xác định từng mục chưa tới lượt hay lỗi khi chạy. Cả bốn có dấu hoàn tất trên bản cuối. Sup gần ngang 51,40 giây. Các dấu ghi thời điểm hàm chuẩn bị resolve. Độ sẵn sàng của màn được đo riêng từ UI. Query đang chạy có thể được màn quan sát tiếp nhận với cùng key và scope. Video hoặc thao tác ghi vẫn nhường ngân sách bằng cơ chế hủy/hoãn tải nền. Hiệu suất upload trong lúc scheduler chạy chưa đo qua thao tác ghi thật.
+
+- Trace rời và quay lại Dashboard PM ghi **10 → 8 GET** `ai-mock-runs` cho cùng tám URL, **2 → 0** request bị hủy rồi gọi lại. Cache 15 giây theo phiên và dự án cho danh sách lượt AI trong đường đọc Dashboard.
+- Pha Dashboard và tải trước bản cuối ghi **136 GET PM / 117 Sup**. Trong mỗi trace có **0 URL GET trùng đồng thời**, **0 lượt hủy rồi gọi lại**. Sau khi request trước kết thúc vẫn có **12 PM / 13 Sup** lượt lặp cùng URL, trong đó **1 PM / 3 Sup** cách nhau ít nhất 30 giây. `project-catalog` có hiệu lực 30 giây, khớp khoảng cách của hai GET `/projects?limit=100` lặp. `/members` cùng bộ lọc lặp ở năm dự án mỗi vai trò sau khoảng 14–17 giây. Đường đọc phạm vi gói gọi `fetchProjectMembers` trực tiếp, còn Nhân sự dùng `projectMembersQuery`. Các lượt lặp ngắn ở `/road-coverage`, `/repair-packages`, `/items`, `/notifications` và `/work-package` cần tiếp tục đối chiếu caller trước khi chia sẻ cache. Lượt Sup đọc lại lịch và summary diễn ra sau ít nhất 30 giây.
+- Heap JS lúc hoàn tất scheduler khoảng **13,0 MB PM / 12,6 MB Sup**. Đỉnh quan sát tại các mốc điều hướng khoảng **23,5 / 26,9 MB**. Các số này là snapshot rời rạc. Chưa đo đỉnh liên tục, bộ nhớ native hay chênh lệch bộ nhớ dưới cùng tải ở hai SHA.
+
+### Mốc nghiệp vụ sau khi hoàn tất lượt chuẩn bị
+
+Mỗi ô là một lượt mở trong phiên đã thấy tất cả dấu scheduler trên `4400`. Số tính đến dữ liệu ghi trong cột giữa, đơn vị ms. Các chi tiết chỉ tải theo đối tượng nằm ngoài mốc của danh sách. Kết quả này không đủ mẫu để báo p95.
+
+| Menu | Mốc đã quan sát | PM | Sup |
+| --- | --- | ---: | ---: |
+| Dự án | Hàng dự án và tim tuyến/địa bàn đã đọc | 9.554 | Timeout 12 s, còn đang tải |
+| Đợt bay | Ngày có hồ sơ trên lịch | 80 | 114 |
+| Hộp thư | Số Case thật theo phạm vi | 114 | 104 |
+| Gói sửa chữa | Hàng gói, hết tải kế hoạch/phạm vi nghĩa vụ | 125 | 104 |
+| Nghiệm thu | Hạng mục theo gói | 72 | 89 |
+| FIELD | Hàng nhiệm vụ | 83 | 159 |
+| Điều phối nhanh | Số hồ sơ theo quyền, kiểm trạng thái đọc chính sách | 2.959 | 120 |
+| Ngoại tuyến | Danh sách thiết bị theo dự án mặc định | 84 | 23 |
+| KPI và báo cáo | Tổng quan dự án và danh mục tuyến | 303 | 216 |
+| Thực nghiệm | Danh sách dataset của dự án mặc định | 57 | 44 |
+| Nhật ký | Trang sự kiện hoặc trạng thái lọc rỗng | 45 | 67 |
+| Lưu trữ và phong tỏa | Thẻ hồ sơ và trạng thái | 59 | 71 |
+| Nhân sự | Hàng nhân sự | 1.839 | 102 |
+| Drone | Hàng thiết bị | — | 49 |
+| Thông báo | Hàng thông báo hoặc trạng thái rỗng | 63 | 105 |
+| Tài khoản | Hồ sơ và đơn vị công tác, lượt đo riêng khi cache còn tươi | 52 | 62 |
+
+Dự án vẫn có nguồn tim tuyến và địa bàn đọc lúc mở danh sách. Hàm `warmOfficeMenu` của màn này chuẩn bị danh mục. Mốc chi tiết Dự án tới tiêu đề là **3.365 ms PM / 6.440 ms Sup**. Chưa xác nhận cùng lúc bản đồ, hồ sơ bảo hành và dữ liệu đầy đủ của thành viên. Gói sửa chữa mở tới danh sách hạng mục trong **133 / 86 ms**. Lượt kiểm riêng hồ sơ nhận chuyển ghi **4.756 / 4.775 ms** từ khi mở hồ sơ tới lúc có bản nộp và số đo. GET `history`, `source-tasks/{taskId}/history` và `source-tasks/{taskId}/submissions/{submissionId}` đều trả 200 cho hai vai trò. Ở KPI, Nhật ký, Ngoại tuyến và Thực nghiệm, các màn con theo lựa chọn dự án, điều kiện lọc và đối tượng cụ thể còn cần kiểm riêng theo nghiệp vụ.
+
+### Mở menu trước khi lượt chuẩn bị hoàn tất
+
+Mốc 0 bắt đầu điều hướng sau khi xác thực. Mốc 2/5/10 bắt đầu sau khi tải lại Dashboard trong phiên đã xác thực và chờ tương ứng 2/5/10 giây tính từ `DOMContentLoaded`. Thời gian trong ô tính từ lúc điều hướng, đơn vị ms. Mỗi mốc có một lượt. `T` là timeout 12 giây. Mốc Gói ở bảng này mới đo tới hàng gói, Báo cáo tới summary, và Thực nghiệm tới danh sách dataset. Mốc sau chuẩn bị ở bảng trên dùng thêm kiểm tra trạng thái tải đối với những màn có nhiều nguồn dữ liệu.
+
+| Menu | PM 0 / 2 / 5 / 10 | Sup 0 / 2 / 5 / 10 |
+| --- | --- | --- |
+| Dự án | 9.059 / 8.061 / 8.514 / 8.034 | 10.542 / T / T / 9.597 |
+| Đợt bay | 4.448 / 3.422 / 3.951 / 4.450 | 5.438 / 5.414 / T / T |
+| Hộp thư | 3.946 / 4.433 / 3.428 / 397 | 4.450 / 3.412 / 4.417 / 3.935 |
+| Gói sửa chữa | 10.128 / 9.076 / 11.092 / 11.147 | 10.704 / 9.654 / 9.599 / 8.575 |
+| Nghiệm thu | 8.500 / 6.984 / T / 7.995 | 9.009 / 7.990 / 7.541 / 8.015 |
+| FIELD | 2.962 / 2.417 / 3.428 / 3.924 | 2.922 / 2.426 / 2.429 / 2.460 |
+| Điều phối nhanh | 4.960 / 3.951 / 3.960 / 3.466 | 3.931 / 2.456 / 3.454 / 2.912 |
+| Ngoại tuyến | 2.430 / 2.414 / 1.877 / 1.406 | 2.444 / 1.427 / 1.413 / 2.415 |
+| KPI và báo cáo | 2.476 / 2.979 / T / 1.935 | 2.446 / 1.445 / 1.917 / 1.440 |
+| Thực nghiệm | 3.924 / 2.435 / 3.453 / 2.933 | 3.436 / 2.927 / 2.422 / 2.410 |
+| Nhật ký | 2.418 / 1.906 / 2.400 / 1.901 | 2.423 / 1.444 / 1.910 / 1.962 |
+| Lưu trữ và phong tỏa | 3.930 / 2.402 / 2.928 / 4.476 | 2.903 / 2.384 / 2.392 / 2.457 |
+| Nhân sự | 4.447 / 3.451 / 3.927 / 3.427 | 1.888 / 1.397 / 1.889 / 1.405 |
+| Drone | — | 1.406 / 1.394 / 1.891 / 1.912 |
+| Thông báo | 1.453 / 381 / 387 / 402 | 901 / 383 / 378 / 366 |
+| Tài khoản | 2.951 / 1.909 / 3.439 / 2.392 | 3.442 / 2.392 / 2.382 / 7.014 |
+
+Lượt riêng của Tài khoản đo cùng mốc hồ sơ và đơn vị công tác. Localhost cold / fresh / stale / F5 ghi **2.951 / 52 / 39 / 4.332 ms PM** và **3.455 / 62 / 43 / 4.068 ms Sup**. Khi stale, giao diện hiện dữ liệu đã đọc và refetch hồ sơ/đơn vị công tác. Vercel cold / fresh / F5 ghi **2.434 / 1.348 / 3.215 ms PM** và **2.400 / 1.854 / 4.123 ms Sup** trên bản đang chạy. F5 trên localhost ở các mốc danh sách ghi **3.579 / 4.057 ms** Nhật ký, **2.736 / 2.645 ms** Thông báo, **3.000 / 3.590 ms** Ngoại tuyến, **5.046 / 5.596 ms** Điều phối, **3.834 / 4.929 ms** Báo cáo và **timeout / 11.808 ms** Gói sửa chữa, theo thứ tự PM/Sup. Sweep Sup bị gián đoạn ở một lần chờ phản hồi login 20 giây. Các mục còn lại được chạy lại trong phiên mới.
+
+Đối chứng cold Hộp thư và Gói sửa chữa tại mốc 0 chạy xen kẽ hai build, ba lượt mỗi vai trò trên cùng Backend Ubuntu. Bảng ghi median, min–max và timeout. Mốc Gói chỉ xác nhận danh sách, trước các GET bổ sung cho kế hoạch và phạm vi.
+
+| Màn | `f4ec62d` median (min–max), ms | `8f24fb4` median (min–max), ms |
+| --- | ---: | ---: |
+| Hộp thư PM | 4.481 (3.471–5.977) | 3.961 (3.437–4.031) |
+| Hộp thư Sup | 3.976 (3.471–4.977) | 3.938 (3.425–3.994) |
+| Gói sửa chữa PM | 8.596 (8.073–9.163) | 8.638 (8.079–10.614) |
+| Gói sửa chữa Sup | 8.608 (8.097–9.629) | 8.572 (8.560–8.583), 1 timeout |
+
+### Kiểm chứng và phạm vi nghiệm thu
+
+- Trên source `8f24fb4`, `npx tsc -b`, `npx vite build --mode ubuntu` và `node --test tests/*.test.mjs` qua, **212/212** regression. Build còn cảnh báo chunk vượt 500 kB. `git diff --check f4ec62d..HEAD` sạch.
+- Chưa nghiệm thu 1–2 giây cho Dashboard và cold load toàn Web, 200 ms cho mọi menu đã chuẩn bị, 0 GET lặp không cần thiết và 1 giây cho seek video AI. Các mục cần quyền hoặc API bổ sung từ vòng trước vẫn được theo dõi ở phần blocker.
+- Trace cục bộ `%TEMP%\roadguard-r2-*.jsonl`. Nhóm chính gồm `dashboard-matched-before`, `dashboard-after`, `churn`, `concurrency`, `final-audit`, `menu-priority`, `other-cold`, `other-cold-resume`, `retention-profile`, `profile`, `cold-paired` và `detail-verified`. Harness trong `%TEMP%\roadguard-vercel-playwright\data-ready\round2-*.cjs`.
+
 ## Vòng 2 — Video AI gốc
 
 Đo cùng bản nộp Kênh Đông, fileId `4a8b5415-4eac-440c-ba41-2dbe1cc7733a`, bằng video HTML5 độc lập và phiên đã xác thực. Tệp có 322.391.190 byte, thời lượng 191,566 giây, H.264 `avc1` 1920×1080, bitrate trung bình toàn tệp khoảng 13,46 Mb/s. Box `moov` tại offset 20 đứng trước `mdat`, xác nhận MP4 fast-start. Khoảng giữa keyframe từ 1,210 đến 1,293 giây. Hai Range 1 MiB đầu và cuối tệp mỗi vai trò trả 206 qua cả ba môi trường. Mốc hiện khung sử dụng `requestVideoFrameCallback` tại khoảng 95,78 và 172,41 giây với sai số 0,1 giây.
@@ -132,6 +239,8 @@ Preview khảo sát là tệp **159.917.009 byte**. Normal playback giảm **2 �
 | Vercel | 227–237 ms | 6,9–9,3 Mb/s | 1.365 / 1.107 ms | 1.640–3.649 ms | 1.554–3.517 ms |
 
 Timeout seek là 10 giây ở lượt này. Throughput tính từ byte đầu đến hết Range, mỗi môi trường có 4 mẫu. Trong lượt phát tự nhiên Sup, quan sát thêm 20 giây sau khung đầu, playhead tiến 1,93 giây qua Ubuntu, 0,73 giây qua localhost và 1,98 giây qua Vercel. Cả ba ghi 4 lần chờ, tổng thời gian chờ tính từ lúc play lần lượt 19,55 / 21,26 / 23,29 giây và 3 / 3 / 2 dropped frames. Đây là một lượt mỗi môi trường. Mạng, Storage và decoder chưa được đo độc lập.
+
+Median trên các lần seek trả kết quả, theo thứ tự Ubuntu / localhost / Vercel, là **3.844 / 2.378 / 2.749 ms** đến `seeked` và **3.561 / 2.241 / 2.676 ms** tới khung đã trình bày. Cỡ mẫu lần lượt 2 / 3 / 4, chưa đủ cho p95.
 
 `MissionViewport.tsx` dùng player native, kiểm buffer trước khi tiếp tục phát sau seek và đồng bộ bounding box với khung đã trình bày. Probe bằng video native vẫn tái hiện thời gian tua và buffering. Dữ liệu chưa chứng minh bản preview khảo sát có cùng PTS, frame và bounding box với video AI gốc. Luồng AI tiếp tục dùng video gốc và Range streaming. Mục tiêu seek dưới 1 giây chưa đạt.
 
