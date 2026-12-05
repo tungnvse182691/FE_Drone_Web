@@ -96,7 +96,7 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
           // A selected deep link can already have verified facts; keep them.
           if (!rows.has(item.id)) rows.set(item.id, item)
         }
-        offset += 10
+        offset += page.items.length
         listComplete = !page.hasMore
         initialLoading = false
         if (!selectedId && order.length) selectedId = order[0]

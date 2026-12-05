@@ -479,13 +479,14 @@ export const surveyService = {
   async getReviewDetectionPage(mission: SurveyMissionItem, scope: ReviewDetectionScope, work: ReviewVideoWork,
     offset: number, signal?: AbortSignal): Promise<{ items: AIDetectionItem[]; hasMore: boolean }> {
     const ds = assertReviewScope(mission, scope, signal)
-    if (!Number.isSafeInteger(offset) || offset < 0 || offset % 10 !== 0) throw new Error('Offset phát hiện AI không hợp lệ.')
+    const limit = 100
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset % limit !== 0) throw new Error('Offset phát hiện AI không hợp lệ.')
     const { data } = await apiClient.get<RealAiDetectionPage>(`/projects/${mission.project_id}/ai-jobs/${scope.jobId}/detections`,
-      { params: { offset, limit: 10 }, signal })
+      { params: { offset, limit }, signal })
     assertReviewScope(mission, scope, signal)
     if (data?.jobId !== scope.jobId || data.attemptId !== work.currentAttemptId) throw new Error('Danh sách phát hiện AI sai job/lần xử lý (attempt).')
-    if (data.offset !== offset || data.limit !== 10 || !Array.isArray(data.items) || data.items.length > 10 ||
-        typeof data.hasMore !== 'boolean' || data.hasMore && data.items.length !== 10) throw new Error('Phân trang phát hiện AI không tiến triển đúng giới hạn.')
+    if (data.offset !== offset || data.limit !== limit || !Array.isArray(data.items) || data.items.length > limit ||
+        typeof data.hasMore !== 'boolean' || data.hasMore && data.items.length !== limit) throw new Error('Phân trang phát hiện AI không tiến triển đúng giới hạn.')
     const seen = new Set<string>()
     const items = data.items.map(item => {
       if (!item.detectionId || seen.has(item.detectionId) || !Number.isFinite(item.confidence)) throw new Error('Danh sách phát hiện AI thiếu/trùng ID hoặc sai độ tin cậy.')

@@ -36,10 +36,10 @@ globalThis.progressiveClient = { async get(path, options) {
   throw new Error('Unexpected request ' + path)
 } }
 const { surveyService } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
-function reset(size = 10, more = true) {
+function reset(size = 100, more = true) {
   epoch = 1; calls.length = 0
   work = { workId: 'work', jobId: 'job', currentAttemptId: 'attempt', sourceVideoFileId: 'video', state: 'Ingested' }
-  page = { jobId: 'job', attemptId: 'attempt', offset: 0, limit: 10, hasMore: more,
+  page = { jobId: 'job', attemptId: 'attempt', offset: 0, limit: 100, hasMore: more,
     items: Array.from({ length: size }, (_, i) => ({ detectionId: 'detection-' + i, typeCode: 'CRACK', confidence: .8 })) }
   facts = { detectionId: 'detection-0', projectId: 'project', mode: 'REAL', runId: 'work', jobId: 'job', attemptId: 'attempt',
     datasetVersionId: 'dataset-version', sourceVideoFileId: 'video', sourceVideoFileVersion: 'video-version',
@@ -47,17 +47,17 @@ function reset(size = 10, more = true) {
     typeCode: 'CRACK', confidence: .8, disposition: null }
 }
 
-test('first page returns ten list projections without any candidate or image request', async () => {
+test('first page returns 100 list projections without any candidate or image request', async () => {
   reset()
   const result = await surveyService.getReviewDetectionPage(mission, scope, work, 0)
-  assert.equal(result.items.length, 10)
+  assert.equal(result.items.length, 100)
   assert.equal(result.hasMore, true)
-  assert.deepEqual(calls.map(([path, opts]) => [path, opts.params]), [['/projects/project/ai-jobs/job/detections', { offset: 0, limit: 10 }]])
+  assert.deepEqual(calls.map(([path, opts]) => [path, opts.params]), [['/projects/project/ai-jobs/job/detections', { offset: 0, limit: 100 }]])
   assert.ok(result.items.every(row => row.status === 'UNKNOWN' && row.stateUnknown && !row.rawBbox && row.timestampMs === undefined))
 })
 
-test('0/1/10 final pages stay real, and short hasMore or changed attempt is rejected', async () => {
-  for (const size of [0, 1, 10]) {
+test('final pages stay real, and short hasMore or changed attempt is rejected', async () => {
+  for (const size of [0, 1, 10, 50, 51, 100]) {
     reset(size, false)
     assert.equal((await surveyService.getReviewDetectionPage(mission, scope, work, 0)).items.length, size)
   }
@@ -65,6 +65,16 @@ test('0/1/10 final pages stay real, and short hasMore or changed attempt is reje
   await assert.rejects(surveyService.getReviewDetectionPage(mission, scope, work, 0), /phân trang|tiến triển/)
   reset(); page.attemptId = 'old-attempt'
   await assert.rejects(surveyService.getReviewDetectionPage(mission, scope, work, 0), /lần xử lý|attempt/)
+})
+
+test('a terminal page reads the requested offset and rejects a mismatched limit echo', async () => {
+  reset(52, false)
+  page.offset = 200
+  const result = await surveyService.getReviewDetectionPage(mission, scope, work, 200)
+  assert.equal(result.items.length, 52)
+  assert.equal(result.hasMore, false)
+  page.limit = 50
+  await assert.rejects(surveyService.getReviewDetectionPage(mission, scope, work, 200), /[Pp]hân trang/)
 })
 
 test('verified dataset work and file metadata start video with no dependency on detections', async () => {

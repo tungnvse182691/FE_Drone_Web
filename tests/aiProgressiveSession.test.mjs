@@ -55,10 +55,10 @@ test('buffering allows the next page and selection, and abort drops late rows', 
   const next = deferred()
   const s = setup(offset => offset ? next.promise : { items: [row('first')], hasMore: true })
   s.session.setBuffering(true)
-  await until(() => s.calls.includes(10))
+  await until(() => s.calls.includes(1))
   s.session.select('outside-first-page'); await tick()
   assert.ok(s.calls.includes('candidate:outside-first-page'))
-  assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0, 10])
+  assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0, 1])
   s.controller.abort(); const count = s.snapshots.length
   next.resolve({ items: [row('late')], hasMore: false }); await tick()
   assert.equal(s.snapshots.length, count)
@@ -69,7 +69,7 @@ test('deduplicates pages and rejects a repeating non-progressing page instead of
   await until(() => !!s.state?.error)
   assert.equal(s.state.items.length, 1)
   assert.match(s.state.error, /tiến triển|trùng/)
-  assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0, 10])
+  assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0, 1])
   s.controller.abort()
 })
 
@@ -77,7 +77,7 @@ test('the full list settles while video remains buffering', async () => {
   const s = setup(offset => ({ items: [row('d' + offset)], hasMore: !offset }))
   s.session.setBuffering(true)
   await until(() => s.state?.listComplete)
-  assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0, 10])
+  assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0, 1])
   s.controller.abort()
 })
 
