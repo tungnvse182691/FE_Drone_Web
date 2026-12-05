@@ -118,6 +118,8 @@ Nguồn đăng ký `src/App.tsx` tại `0d5dc23`. 111 entry có path hoặc inde
 
 ## Màn hình con đã đối chiếu
 
+- `/sup/dashboard` → `/sup/risk-analytics` (Báo cáo KPI) → “Tải lại tổng hợp”. Xác minh chỉ số chính và readback GET trên năm lượt mỗi bản. Còn mở runtime `/sup/reports` (RiskAnalytics), alias PM, tab, filter và export.
+
 - DroneMissionAIReview dùng `run`, `work`, `job`, `dataset` và `det`. Kiểm theo ca danh sách, deep link, chọn candidate, phát/tua, overlay, GPS, bản đồ và quyết định theo vai trò.
 - SurveyDatasetPanel → AiRunTracker → “Mở kết quả thẩm định” chuẩn bị query khi hover/focus. Có test chia sẻ query khi vào route review và bỏ phản hồi sau khi đổi phiên. Cần đo thao tác PM trên dữ liệu được cấp quyền.
 - Kiểm kê tab, modal, drawer và form của các route còn lại đang mở. Mỗi route cần ca mở trực tiếp, quay lại, reload, lỗi/rỗng, quyền và nút thao tác phù hợp.

@@ -1,5 +1,11 @@
 # Benchmark
 
+## P02 · Dashboard Sup → Báo cáo KPI
+
+Chrome 1920×1080, production build localhost và cùng Backend Ubuntu. Năm lượt trên mỗi bản, mỗi lượt dùng phiên trình duyệt mới. Đo từ click menu đến khi nhóm chỉ số chính của dự án hiển thị. Baseline `dcd6e1d` có p50/p95 1.298/1.542 ms và min–max 1.184–1.542 ms. Bản `675e7d4` có p50/p95 383/411 ms và min–max 364–411 ms. Cả hai bản 5/5. Một lượt chuẩn bị công cụ đo bị hủy trước khi ghi mẫu do selector nút đọc lại, đã sửa script.
+
+Dashboard đã nhận HTTP 200 cho summary đúng project trước click. Sau click, summary filter rỗng giảm từ 1 GET xuống 0 trong từng lượt. Bấm “Tải lại tổng hợp” gửi GET và trả HTTP 200 trong cả 10 lượt. Trace ở `%TEMP%/roadguard-v3-report-summary.jsonl`. Mẫu này chưa đo toàn bộ bản đồ, geometry, nguồn lịch sử, export, cold deep link hoặc đường dẫn Vercel.
+
 P01-D `efe6ffd`. Test tái hiện hai current decision cùng Defect với 2 GET trùng trước sửa, 1 GET dùng chung sau sửa. Lần đọc sau khi GET đã hoàn tất phát request mới. Đây là số lần gọi trong regression test. Thiếu fixture liên kết để đo p50/p95 runtime.
 
 | Run | SHA / môi trường | Fixture | Cache | T1–T5 | T6 | GET | Kết quả |

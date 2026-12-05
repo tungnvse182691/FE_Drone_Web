@@ -10,7 +10,8 @@
 | P01-E | PARTIAL | Preview READY đúng source, Range 206 ở cả hai nguồn và ba mediaTime trùng nhau. Thời gian seek dao động giữa hai nguồn. | Kiểm bbox/GPS, auto-pause, playback, đóng/mở và nhánh lỗi. |
 | P01-F | IN_PROGRESS | `dcd6e1d` chia sẻ query task/dataset giữa màn khảo sát và thẩm định. Build gồm typecheck và 221 regression test pass. | Đo click PM khi có fixture. Reuse work/list/facts theo phiên bản và xác minh giới hạn prefetch toàn job. |
 | P01-G/H | PARTIAL | Build repo đối chứng tại pin Master thành công. Một lượt Sup đọc 50 dòng và gặp 3 HTTP 500 ở facts. | Đo cùng mốc 50/50 và đủ job, kiểm role PM trên fixture được cấp và hoàn thiện T1–T6. |
-| P02–P11 | NOT_STARTED | | Thực hiện theo Master sau checkpoint AI |
+| P02 | IN_PROGRESS | `675e7d4` dùng chung summary giữa Dashboard Sup, Báo cáo KPI và RiskAnalytics. Benchmark KPI Sup 5/5 mỗi bản. | Đo RiskAnalytics, trạng thái stale và chuyển scope trên runtime. Kiểm kê các reader dùng chung còn lại. |
+| P03–P11 | NOT_STARTED | | P03 ưu tiên critical path Dashboard và bootstrap dùng chung. |
 
 ### Checkpoint `efe6ffd`
 

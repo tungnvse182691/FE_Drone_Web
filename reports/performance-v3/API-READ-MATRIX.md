@@ -1,5 +1,7 @@
 # API Read Matrix
 
+`675e7d4` dùng query chung cho GET summary ở Dashboard Sup, ReportingMenu, warm-up của ReportingMenu và ReportingMetricsPanel. Key chứa epoch, project, actor, role và filters, freshness 30 giây trong RAM. Dashboard và RiskAnalytics đọc với freshness 0 sau thao tác tải lại. Báo cáo KPI gọi refetch trực tiếp. Response dùng cùng validator dự án, filter và projection. Đổi project, người dùng, vai trò hoặc filter tách key.
+
 `efe6ffd` dùng chung GET `/api/v1/projects/{projectId}/defects/{defectId}` khi các candidate cùng AbortSignal của phiên review, auth epoch, project và defect ID. Chỉ dùng chung lúc in-flight. Reader vẫn xác minh project, ID và ETag. GET current decision PM, đọc lại sau ghi và các lần GET Defect về sau vẫn theo kiểm tra hiện có.
 
 P02 có ba consumer của GET `/api/v1/projects/{projectId}/reports/summary` theo contract PM/Sup. Dashboard Sup đọc filter rỗng cho từng project. ReportingMenu dùng query `report-menu` theo epoch/project/filter và có refetch. ReportingMetricsPanel dùng state cục bộ theo epoch/actor/role/project/filter và revision để đọc lại. Có thể tái sử dụng khi bộ lọc và phạm vi phiên trùng nhau. Chưa có trace cặp điều hướng.

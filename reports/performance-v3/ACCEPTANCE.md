@@ -44,3 +44,5 @@ Fixture lịch sử trả 404 trước AI review. Xem BLOCKERS. Mỗi ca cần e
 T15 có regression test cho hai current decision PM trỏ vào cùng Defect. Cả hai decision ID được giữ và GET Defect in-flight giảm từ 2 xuống 1. Lần đọc tiếp theo gọi lại GET. Kiểm thực tế PM/Sup vẫn mở.
 
 T11 có 20 mẫu GET facts toàn job Sup theo cap 4/6/8/12. Cần thêm mẫu cap 2 và kiểm khi phát video/đọc state song song để đóng ca. Cache Back giảm GET page trong lượt đo danh sách. Chưa nghiệm thu Full Data Ready cho toàn bộ facts/state hay Functional Ready PM.
+
+P02 kiểm ca Dashboard Sup → Báo cáo KPI. Summary cùng project/filter dùng lại qua RAM và nút “Tải lại tổng hợp” đọc mới. Regression test kiểm cùng phạm vi, project khác, filter khác, đổi phiên và force refresh. Các ca T34/T35 toàn Web vẫn mở.
