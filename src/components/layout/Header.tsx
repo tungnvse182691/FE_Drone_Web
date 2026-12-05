@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Bell, Moon, Search, Sun, UserCircle } from 'lucide-react'
+import { Bell, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, UserCircle } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
 import { useThemeStore, type ThemeMode } from '../../store/themeStore'
 import { RoleCode } from '../../types/enums'
@@ -65,31 +65,45 @@ export const Header: React.FC<HeaderProps> = ({
     setTheme(next as ThemeMode)
   }
 
+  const sidebarTriggerButton = (
+    <SidebarTrigger
+      aria-label={expandedState ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
+      aria-expanded={expandedState}
+      aria-controls="roadguard-navigation"
+      className="h-9 w-9 shrink-0 rounded-lg border border-transparent text-[var(--foreground)] hover:bg-[var(--hover-bg)] hover:border-[var(--border)] transition-colors cursor-pointer"
+    >
+      {isMobile ? (
+        <MenuIcon state={openMobile} size={18} />
+      ) : open ? (
+        <PanelLeftClose className="w-[18px] h-[18px]" aria-hidden="true" />
+      ) : (
+        <PanelLeftOpen className="w-[18px] h-[18px]" aria-hidden="true" />
+      )}
+    </SidebarTrigger>
+  )
+
   return (
     <header
       ref={headerRef}
       className="sticky top-0 z-40 h-16 rg-topbar-holo px-3 sm:px-5 lg:px-6 flex items-center justify-between gap-3 shrink-0"
     >
       {/* Left: Sidebar trigger, compact mobile mark & Arc Breadcrumb */}
-      <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
-        <Tooltip
-          content={expandedState ? 'Thu gọn menu điều hướng (Ctrl+B)' : 'Mở menu điều hướng (Ctrl+B)'}
-          position="bottom"
-        >
-          <SidebarTrigger
-            aria-label={expandedState ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
-            aria-expanded={expandedState}
-            aria-controls="roadguard-navigation"
-            className="h-9 w-9 shrink-0 rounded-lg border border-transparent text-[var(--foreground)] hover:bg-[var(--hover-bg)] hover:border-[var(--border)] transition-colors cursor-pointer"
+      <div className="flex items-center gap-2 sm:gap-3.5 min-w-0 flex-1">
+        {isMobile ? (
+          sidebarTriggerButton
+        ) : (
+          <Tooltip
+            content={open ? 'Thu gọn menu điều hướng (Ctrl+B)' : 'Mở menu điều hướng (Ctrl+B)'}
+            position="bottom"
           >
-            <MenuIcon state={expandedState} size={18} />
-          </SidebarTrigger>
-        </Tooltip>
+            {sidebarTriggerButton}
+          </Tooltip>
+        )}
 
         <button
           type="button"
           onClick={() => navigate(`${basePath}/dashboard`)}
-          className="md:hidden flex items-center gap-2 shrink-0 text-left cursor-pointer rounded-lg pr-1"
+          className="md:hidden flex items-center gap-2 shrink-0 text-left cursor-pointer rounded-lg pr-0.5"
           aria-label="Về trang Tổng quan RoadGuard"
         >
           <img
@@ -97,7 +111,7 @@ export const Header: React.FC<HeaderProps> = ({
             alt="Logo Hoàng Hải"
             className="w-8 h-8 rounded-full object-cover ring-2 ring-[var(--accent-border)] shrink-0"
           />
-          <span className="hidden min-[430px]:inline font-extrabold text-sm tracking-tight text-[var(--accent-ink)]">
+          <span className="hidden min-[400px]:inline font-extrabold text-[13px] tracking-tight text-[var(--accent-ink)] whitespace-nowrap">
             HOÀNG HẢI
           </span>
         </button>
@@ -110,10 +124,6 @@ export const Header: React.FC<HeaderProps> = ({
             />
           </div>
         </div>
-
-        <span className="sm:hidden text-sm font-semibold text-[var(--foreground)] truncate">
-          {routeMeta.pageTitle}
-        </span>
       </div>
 
       {/* Right: Command Palette Ctrl+K, Theme Switch, Real Notifications & Arc UserMenu */}

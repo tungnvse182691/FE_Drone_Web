@@ -174,6 +174,22 @@
 .rg-breadcrumb-wrap [aria-current='page'] {
   color: var(--accent-ink);
 }
+.rg-topbar-holo .rg-breadcrumb-wrap ol {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.rg-topbar-holo .rg-breadcrumb-wrap li {
+  min-width: 0;
+  white-space: nowrap;
+}
+.rg-topbar-holo .rg-breadcrumb-wrap [aria-current='page'] {
+  display: inline-block;
+  max-width: min(30vw, 240px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
 .rg-topbar-holo {
   background: var(--header-bg);
   border-bottom: 1px solid var(--header-border);
