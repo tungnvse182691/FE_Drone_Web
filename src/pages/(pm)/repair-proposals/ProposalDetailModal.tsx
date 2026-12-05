@@ -330,7 +330,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
             </div>
 
             {items.length === 0 ? (
-              <EmptyState title="Chưa có hạng mục sửa chữa chi tiết" />
+              <EmptyState embedded title="Chưa có hạng mục sửa chữa chi tiết" />
             ) : (
               <div className="rg-holo-card divide-y divide-[var(--rg-border)] overflow-hidden">
                 {items.map((item, i) => {

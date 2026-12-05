@@ -11,7 +11,7 @@ export function mountAsBuiltMapEditor(map: maplibregl.Map, points: FootprintPoin
   const zoomEnabled=map.doubleClickZoom?.isEnabled()
   const data:GeoJSON.FeatureCollection={type:'FeatureCollection',features:coords.length>=2?[{type:'Feature',properties:{purpose:'unconfirmed_editor'},geometry:{type:'LineString',coordinates:coords}}]:[]}
   map.addSource(sourceId,{type:'geojson',data})
-  map.addLayer({id:lineId,type:'line',source:sourceId,paint:{'line-color':'#C9A227','line-width':3,'line-dasharray':[2,1]}})
+  map.addLayer({id:lineId,type:'line',source:sourceId,paint:{'line-color':'#F97316','line-width':3,'line-dasharray':[2,1]}})
   const count=drawing?coords.length:Math.max(0,coords.length-1)
   for(let i=0;i<count;i++){
     const el=document.createElement('button');el.type='button';el.textContent=String(i+1);el.setAttribute('aria-label',`Đỉnh đường bao ${i+1}`)

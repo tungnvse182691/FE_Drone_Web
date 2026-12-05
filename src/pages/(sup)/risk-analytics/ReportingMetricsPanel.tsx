@@ -301,8 +301,8 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
       </form>
 
       {project === 'ALL' ? (
-        <div className="bg-amber-50/70 border border-amber-200/80 rounded-[20px] p-6 text-center text-amber-900 font-medium space-y-1">
-          <span className="material-symbols-outlined text-3xl text-[#C9A227]">folder_supervised</span>
+        <div className="bg-[var(--accent-subtle)] border border-[var(--accent-border)] rounded-[20px] p-6 text-center text-[var(--accent-ink)] font-medium space-y-1">
+          <span className="material-symbols-outlined text-3xl text-[var(--accent-ink)]">folder_supervised</span>
           <p>Chọn một dự án để đọc KPI và phân đoạn thật.</p>
         </div>
       ) : (

@@ -138,24 +138,24 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           <button
             type="button"
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="w-full flex items-center justify-between px-3.5 py-2.5 text-sm bg-white border border-[#E2E5E9] rounded-[10px] hover:border-[#C9A227] focus:outline-none focus:ring-1 focus:ring-[#C9A227] transition-all cursor-pointer text-left shadow-2xs"
+            className="w-full flex items-center justify-between px-3.5 py-2.5 text-sm bg-[var(--surface-raised)] border border-[var(--border)] rounded-[10px] hover:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] transition-all cursor-pointer text-left shadow-2xs"
           >
             <div className="flex items-center gap-2 truncate">
-              <Icon name="route" size={18} className="shrink-0 text-[#A94109]" />
-              <span className="font-semibold text-[#1A1D20] truncate">
+              <Icon name="route" size={18} className="shrink-0 text-[var(--accent-ink)]" />
+              <span className="font-semibold text-[var(--foreground)] truncate">
                 [{currentProject.code}] {currentProject.name}
               </span>
             </div>
             <Icon
               name={isDropdownOpen ? 'expand_less' : 'expand_more'}
               size={20}
-              className="text-slate-400 shrink-0 transition-transform"
+              className="text-[var(--text-muted)] shrink-0 transition-transform"
             />
           </button>
 
           {/* Menu danh sách dự án thật từ CSDL */}
           {isDropdownOpen && (
-            <div className="absolute top-full left-0 right-0 mt-1.5 bg-white border border-[#CBD5E1] rounded-xl shadow-2xl z-50 max-h-60 overflow-y-auto p-1.5 space-y-1 animate-in fade-in duration-150 ring-1 ring-black/5">
+            <div className="absolute top-full left-0 right-0 mt-1.5 bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl shadow-2xl z-50 max-h-60 overflow-y-auto p-1.5 space-y-1 animate-in fade-in duration-150 ring-1 ring-black/5">
               {projects.map((p) => {
                 const isSelected = p.id === projectId
                 return (
@@ -168,31 +168,31 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
                     }}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs transition-all cursor-pointer text-left ${
                       isSelected
-                        ? 'bg-amber-50 text-amber-950 font-bold border-l-4 border-[#C9A227] shadow-2xs'
-                        : 'text-[#1A1D20] hover:bg-slate-50 font-medium'
+                        ? 'bg-[var(--selected-bg)] text-[var(--foreground)] font-bold border-l-4 border-[var(--accent)] shadow-2xs'
+                        : 'text-[var(--foreground)] hover:bg-[var(--hover-bg)] font-medium'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 truncate">
                       <Icon
                         name="route"
                         size={16}
-                        className={isSelected ? 'text-[#C9A227]' : 'text-slate-400'}
+                        className={isSelected ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'}
                       />
                       <div className="truncate">
-                        <span className="font-bold text-slate-800">[{p.code}]</span> {p.name}
+                        <span className="font-bold text-[var(--foreground)]">[{p.code}]</span> {p.name}
                         {p.hasAlignment ? (
-                          <span className="text-[11px] text-slate-500 ml-2 font-mono">
+                          <span className="text-[11px] text-[var(--text-muted)] ml-2 font-mono">
                             (Km {p.startKm} → Km {p.endKm})
                           </span>
                         ) : (
-                          <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md ml-2 font-semibold">
+                          <span className="text-[10px] bg-[var(--accent-subtle)] text-[var(--accent-ink)] px-2 py-0.5 rounded-md ml-2 font-semibold">
                             Chưa có tim tuyến
                           </span>
                         )}
                       </div>
                     </div>
                     {isSelected && (
-                      <Icon name="check" size={16} className="text-[#C9A227] shrink-0" />
+                      <Icon name="check" size={16} className="text-[var(--accent-ink)] shrink-0" />
                     )}
                   </button>
                 )
@@ -250,10 +250,10 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
                 setSurveyType(e.target.value as any)
                 onClearError?.()
               }}
-              className={`w-full h-10 px-3.5 py-2 text-sm bg-white border rounded-[10px] focus:outline-none focus:ring-1 font-medium cursor-pointer text-[#1A1D20] ${
+              className={`w-full h-10 px-3.5 py-2 text-sm bg-[var(--surface-raised)] border rounded-[10px] focus:outline-none focus:ring-1 font-medium cursor-pointer text-[var(--foreground)] ${
                 conflictReason
                   ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500'
-                  : 'border-[#E2E5E9] focus:ring-[#C9A227] focus:border-[#C9A227]'
+                  : 'border-[var(--border)] focus:ring-[var(--accent)] focus:border-[var(--accent)]'
               }`}
             >
               <option value="">Chọn loại khảo sát</option>
@@ -270,7 +270,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#2D3748] uppercase tracking-wider mb-1.5 break-words">
+            <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5 break-words">
               Lịch Bay Dự Kiến (UTC+07:00)
             </label>
             <input
@@ -280,13 +280,13 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
               value={date}
               onChange={(e) => setDate(e.target.value)}
               required
-              className="w-full h-10 px-3.5 py-2 text-sm bg-white border border-[#E2E5E9] rounded-[10px] focus:outline-none focus:ring-1 focus:ring-[#C9A227] focus:border-[#C9A227] text-[#1A1D20]"
+              className="w-full h-10 px-3.5 py-2 text-sm bg-[var(--surface-raised)] border border-[var(--border)] rounded-[10px] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] focus:border-[var(--accent)] text-[var(--foreground)]"
             />
             {scheduleField === 'plannedAt' && <p role="alert" className="text-xs text-rose-700" id="survey-create-time-error">{scheduleFieldError}</p>}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#2D3748] uppercase tracking-wider mb-1.5 break-words">
+            <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5 break-words">
               Phi công điều khiển Drone
             </label>
             <select
@@ -295,7 +295,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
               disabled={operatorLoading}
               value={pilotId}
               onChange={(e) => setPilotId(e.target.value)}
-              className="w-full h-10 px-3.5 py-2 text-sm bg-white border border-[#E2E5E9] rounded-[10px] focus:outline-none focus:ring-1 focus:ring-[#C9A227] focus:border-[#C9A227] font-medium cursor-pointer text-[#1A1D20]"
+              className="w-full h-10 px-3.5 py-2 text-sm bg-[var(--surface-raised)] border border-[var(--border)] rounded-[10px] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] focus:border-[var(--accent)] font-medium cursor-pointer text-[var(--foreground)]"
             >
               <option value="">{operatorLoading ? 'Đang đọc membership Operator…' : 'Chọn Operator hiệu lực'}</option>
               {pilots.map((p) => (

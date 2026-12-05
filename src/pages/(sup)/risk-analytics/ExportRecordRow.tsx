@@ -78,7 +78,7 @@ export const ExportRecordRow: React.FC<ExportRecordRowProps> = ({
             <button
               onClick={() => onDownloadFile(record.id)}
               type="button"
-              className="p-1 rounded text-slate-500 hover:text-[#8C6D1F] hover:bg-slate-100 transition cursor-pointer"
+              className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--accent-ink)] hover:bg-[var(--hover-bg)] transition cursor-pointer"
               title="Tải xuống tệp lưu trữ"
             >
               <span className="material-symbols-outlined text-[16px]">download</span>

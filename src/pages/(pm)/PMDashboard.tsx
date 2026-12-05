@@ -133,39 +133,39 @@ export const PMDashboard: React.FC = () => {
           Không tải được · Thử lại
         </button>
       ) : (
-        <span className="flex items-center gap-1 text-amber-500">
+        <span className="flex items-center gap-1 text-[var(--accent-ink)]">
           <Clock3 className="w-3.5 h-3.5 shrink-0" />
           <span>Cần xác minh khung nhận diện</span>
         </span>
       ),
       icon: <Bug className="w-5 h-5" />,
-      tone: 'bg-amber-500/12 border-amber-500/30 text-amber-500',
+      tone: 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)]',
       onClick: () => navigate('/pm/surveys'),
     },
     {
       label: 'Phản ánh cần kết luận',
       value: errors.citizenCases ? null : stats.citizenCasesCount,
       sub: (
-        <span className="flex items-center gap-1 text-sky-500">
+        <span className="flex items-center gap-1 text-[var(--rg-text-secondary)]">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
           <span>Đã gán dự án · Chờ kết luận (PM-11)</span>
         </span>
       ),
       icon: <Users className="w-5 h-5" />,
-      tone: 'bg-sky-500/12 border-sky-500/30 text-sky-500',
+      tone: 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)]',
       onClick: () => navigate('/pm/ai-inbox'),
     },
     {
       label: 'Đợt sửa chữa đang chạy',
       value: stats.runningBatchesCount,
       sub: (
-        <span className="flex items-center gap-1 text-[#f97316]">
+        <span className="flex items-center gap-1 text-[var(--accent-ink)]">
           <Wrench className="w-3.5 h-3.5 shrink-0" />
           <span>Theo dõi tiến độ hồ sơ</span>
         </span>
       ),
       icon: <Package className="w-5 h-5" />,
-      tone: 'bg-[#f97316]/12 border-[#f97316]/30 text-[#f97316]',
+      tone: 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-ink)]',
       onClick: () => navigate('/pm/proposals'),
     },
   ]
@@ -270,6 +270,7 @@ export const PMDashboard: React.FC = () => {
                 />
               ) : citizenCases.length === 0 ? (
                 <EmptyState
+                  embedded
                   title="Không có ca phản ánh nào"
                   description="Hiện chưa có phản ánh mới cần chỉ huy trưởng kết luận."
                 />
@@ -338,7 +339,7 @@ export const PMDashboard: React.FC = () => {
           <div className="rg-holo-card overflow-hidden">
             <div className="px-5 py-4 border-b border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/12 border border-emerald-500/30 text-emerald-500 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text-secondary)] flex items-center justify-center shrink-0">
                   <Package className="w-4 h-4" />
                 </div>
                 <div>
@@ -365,6 +366,7 @@ export const PMDashboard: React.FC = () => {
                 />
               ) : repairBatches.length === 0 ? (
                 <EmptyState
+                  embedded
                   title="Chưa có đợt sửa chữa đang xử lý"
                   description="Tạo hoặc trình duyệt gói đề xuất để theo dõi tiến độ tại đây."
                 />

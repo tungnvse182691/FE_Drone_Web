@@ -274,7 +274,7 @@ export function useRiskAnalyticsState() {
           },
           filter: ['==', ['get', 'id'], activeSegmentRef.current],
           paint: {
-            'line-color': '#C9A227',
+            'line-color': '#F97316',
             'line-width': 8.5,
             'line-opacity': 0.95
           }
@@ -355,13 +355,13 @@ export function useRiskAnalyticsState() {
         <div class="flex flex-col items-center transition-transform duration-200 ${isSelected ? 'scale-110' : 'scale-100'}">
           <div class="px-2.5 py-0.5 rounded-full text-[10px] font-bold shadow-md border ${
             isSelected
-              ? 'bg-[#C9A227] border-white text-slate-900 ring-2 ring-[#C9A227]/40'
+              ? 'bg-[#F97316] border-white text-white ring-2 ring-[#F97316]/40'
               : 'bg-[#1E40AF] border-blue-300 text-white'
           } whitespace-nowrap mb-0.5 transition-colors duration-200">
             ${item.chainage_start}
           </div>
           <div class="w-3.5 h-3.5 rounded-full ${
-            isSelected ? 'bg-[#C9A227] ring-4 ring-[#C9A227]/30' : 'bg-[#1E40AF]'
+            isSelected ? 'bg-[#F97316] ring-4 ring-[#F97316]/30' : 'bg-[#1E40AF]'
           } border-2 border-white shadow-md transition-colors duration-200"></div>
         </div>
       `

@@ -221,7 +221,7 @@ const isBaselineLocked = isLockedSuccess
         type: 'line',
         source: 'corridor-route',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#C9A227', 'line-width': 5 }
+        paint: { 'line-color': '#F97316', 'line-width': 5 }
       })
 
       located.forEach((det) => {
@@ -238,10 +238,10 @@ const isBaselineLocked = isLockedSuccess
         el.className = 'cursor-pointer'
         el.innerHTML = `
           <div style="position:relative; width:${size}px; height:${size}px; display:flex; align-items:center; justify-content:center;">
-            <div style="position:absolute; bottom:calc(100% + 5px); left:50%; transform:translateX(-50%); background:${isCurrent ? '#C9A227' : '#1E293B'}; color:#fff; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:4px; box-shadow:0 2px 4px rgba(0,0,0,0.4); white-space:nowrap; border:1px solid #fff; pointer-events:none; z-index:10;">
+            <div style="position:absolute; bottom:calc(100% + 5px); left:50%; transform:translateX(-50%); background:${isCurrent ? '#F97316' : '#1E293B'}; color:#fff; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:4px; box-shadow:0 2px 4px rgba(0,0,0,0.4); white-space:nowrap; border:1px solid #fff; pointer-events:none; z-index:10;">
               ${[det.code || det.type, detectionLocation(det)].filter(Boolean).join(" · ")}
             </div>
-            ${isCurrent ? `<div style="position:absolute; width:${size + 14}px; height:${size + 14}px; border-radius:50%; background:rgba(201,162,39,0.3); border:1.5px solid #C9A227; animation:ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>` : ''}
+            ${isCurrent ? `<div style="position:absolute; width:${size + 14}px; height:${size + 14}px; border-radius:50%; background:rgba(249,115,22,0.24); border:1.5px solid #F97316;"></div>` : ''}
             <div style="position:relative; width:${size}px; height:${size}px; background:${dotColor}; border:2.5px solid #FFFFFF; border-radius:50%; box-shadow:0 0 8px rgba(0,0,0,0.6); z-index:2;"></div>
           </div>
         `
@@ -255,7 +255,7 @@ const isBaselineLocked = isLockedSuccess
           .setPopup(
             new maplibregl.Popup({ offset: 25 }).setHTML(`
               <div style="font-family:sans-serif; font-size:12px; padding:4px;">
-                <strong style="color:#C9A227;">${det.code || det.id} - ${det.type}</strong><br/>
+                <strong style="color:#F97316;">${det.code || det.id} - ${det.type}</strong><br/>
                 ${detectionLocation(det) ? `<span style="color:#64748B;">${detectionLocation(det)}</span><br/>` : ""}
                 <span style="font-weight:bold;">Độ tin cậy AI: ${det.confidence}%</span>
               </div>

@@ -84,7 +84,7 @@ export function TrainingLabelFrame({ url, box, editable, onChange, onError }: {
   return <div className="relative">
     <img ref={image} src={url} alt="Khung hình AI" draggable={false} className="block h-auto w-full"
       onLoad={() => setLoaded(true)} onError={onError} />
-    {loaded && valid && <div className="pointer-events-none absolute border-2 border-[#C9A227]"
+    {loaded && valid && <div className="pointer-events-none absolute border-2 border-[#F97316]"
       style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.width * 100}%`, height: `${box.height * 100}%` }}>
       {editable && <div className="absolute inset-0"
         onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
@@ -100,7 +100,7 @@ export function TrainingLabelFrame({ url, box, editable, onChange, onError }: {
               cursor: handle.cursor,
             }}
             onPointerDown={event => start(event, handle.x, handle.y)}>
-            <span className="h-2 w-2 rounded-sm border border-white bg-[#C9A227] shadow-sm" />
+            <span className="h-2 w-2 rounded-sm border border-white bg-[#F97316] shadow-sm" />
           </div>)}
         </div>
       </div>}

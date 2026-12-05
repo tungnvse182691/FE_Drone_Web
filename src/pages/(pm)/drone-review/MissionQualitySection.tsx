@@ -54,9 +54,9 @@ export const MissionQualitySection: React.FC<MissionQualitySectionProps> = ({
             </span>
             <span className="text-xs text-slate-400">mục ({Number.isFinite(reviewProgressPercent) ? reviewProgressPercent : 'Chưa cập nhật'}%)</span>
           </div>
-          <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mt-0.5">
+          <div className="w-full bg-[var(--surface-subtle)] h-1.5 rounded-full overflow-hidden mt-0.5">
             <div
-              className="bg-[#C9A227] h-full rounded-full transition-all"
+              className="bg-[var(--accent)] h-full rounded-full transition-all"
               style={{ width: Number.isFinite(reviewProgressPercent) ? `${Math.max(0,Math.min(100,reviewProgressPercent))}%` : '0%' }}
             ></div>
           </div>

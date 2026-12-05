@@ -28,7 +28,7 @@ export function segmentRows(value: { segments: SegmentPreview['segments'] }, lab
   return value.segments.map(s => ({ id: s.id || `preview-${s.sequence}`, code: `Phân đoạn ${s.sequence}`,
     startKm: s.startStationMeters / 1000, endKm: s.endStationMeters / 1000, lengthKm: s.lengthMeters / 1000,
     serverCoordinates: coordinates(s),
-    roadWidthM: geometry?.widthProfile?.filter(w => w.fromOffsetMeters < s.toOffsetMeters && w.toOffsetMeters > s.fromOffsetMeters).every((w, _, all) => w.widthMeters === all[0]?.widthMeters) ? geometry.widthProfile.find(w => w.fromOffsetMeters <= s.fromOffsetMeters && w.toOffsetMeters > s.fromOffsetMeters)?.widthMeters ?? Number.NaN : Number.NaN, laneCount: Number.NaN, surfaceMaterial: '', status: 'VALID', statusText: label, color: '#C9A227' }))
+    roadWidthM: geometry?.widthProfile?.filter(w => w.fromOffsetMeters < s.toOffsetMeters && w.toOffsetMeters > s.fromOffsetMeters).every((w, _, all) => w.widthMeters === all[0]?.widthMeters) ? geometry.widthProfile.find(w => w.fromOffsetMeters <= s.fromOffsetMeters && w.toOffsetMeters > s.fromOffsetMeters)?.widthMeters ?? Number.NaN : Number.NaN, laneCount: Number.NaN, surfaceMaterial: '', status: 'VALID', statusText: label, color: '#F97316' }))
 }
 export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, routeVersionId: string,
   geometry: RoadGeometryVersionView | null, mainline: boolean, distanceKm: number, restoreDistance: (n: number) => void, notify: (text: string) => void,

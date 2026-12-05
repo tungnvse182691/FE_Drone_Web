@@ -135,7 +135,7 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
           const assignedChainage = chainageOf(t.measurementScope)
           const observedChainage = t.submission?.observedChainageMeters
           return (
-            <div key={t.id} className="rounded-lg border border-slate-200 bg-white p-2 space-y-1">
+            <div key={t.id} className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2 space-y-1">
               {row('Nhiệm vụ', [fieldTaskCodeLabel(t.taskCode), t.mode === 'CONDITIONAL_FT' ? 'Xử lý nhanh có điều kiện' : t.mode === 'NORMAL' ? 'Thông thường' : t.mode ? defectStatus(t.mode) : 'Nhiệm vụ hiện trường', fieldTaskStatusLabel(t.status)].filter(Boolean).join(' · '))}
               {row('Loại đo yêu cầu', typeof t.requiredMeasurementType === 'number' ? (FIELD_MEASUREMENT_TYPES.find(m => m.code === t.requiredMeasurementType)?.label || none) : none)}
               {assignedChainage && row('Lý trình giao trong nhiệm vụ', assignedChainage)}

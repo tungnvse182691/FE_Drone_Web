@@ -80,6 +80,7 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
           <ErrorState message={readError} />
         ) : !segments.length ? (
           <EmptyState
+            embedded
             title={hasRoutes ? 'PM chưa công bố phân đoạn' : 'Chưa có tim tuyến hiện hành'}
             action={
               !hasRoutes && canSetup ? (
@@ -182,6 +183,7 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
             <>
               {segments.length === 0 ? (
                 <EmptyState
+                  embedded
                   title="Chưa có phân đoạn lý trình trên tuyến chính"
                   description="Kỹ sư PM cần nạp tọa độ GPX/KML và thiết lập tim tuyến để sinh các phân đoạn quản lý."
                   action={
@@ -267,6 +269,7 @@ export const ProjectSegmentsTable: React.FC<ProjectSegmentsTableProps> = ({
             <>
               {branches.length === 0 ? (
                 <EmptyState
+                  embedded
                   title="Dự án chưa có tuyến phụ (nhánh rẽ)"
                   description="Vào màn hình thiết lập tim tuyến để bổ sung nhánh kết nối hoặc đường gom."
                   action={

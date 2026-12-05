@@ -127,7 +127,7 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
               className="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_8px_rgba(0,0,0,0.5)] cursor-ew-resize flex items-center justify-center"
               style={{ left: `${sliderPosition}%`, transform: 'translateX(-50%)' }}
             >
-              <div className="w-7 h-7 rounded-full bg-white text-slate-800 shadow-md border border-[#C9A227] flex items-center justify-center text-xs font-bold pointer-events-none">
+              <div className="w-7 h-7 rounded-full bg-[var(--surface-raised)] text-[var(--foreground)] shadow-md border border-[#F97316] flex items-center justify-center text-xs font-bold pointer-events-none">
                 ↔
               </div>
             </div>

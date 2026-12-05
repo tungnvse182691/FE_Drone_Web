@@ -233,6 +233,7 @@ export function AddProjectMemberModal({
           />
         ) : visible.length === 0 ? (
           <EmptyState
+            embedded
             title="Không có nhân sự phù hợp"
             description="Thử chọn vai trò khác hoặc thay đổi từ khóa tìm kiếm."
           />

@@ -149,7 +149,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
             onClick={onFitBounds}
             aria-label="Xem toàn tuyến"
             title="Xem toàn bộ tim tuyến"
-            className="w-10 h-10 rounded-xl bg-white/95 backdrop-blur-xs border border-slate-200 shadow-md text-slate-700 hover:text-[#C9A227] hover:bg-white flex items-center justify-center transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="w-10 h-10 rounded-xl bg-[var(--surface-raised)]/95 backdrop-blur-xs border border-[var(--border)] shadow-md text-[var(--foreground)] hover:text-[var(--accent-ink)] hover:bg-[var(--surface-raised)] flex items-center justify-center transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <span className="material-symbols-outlined text-[18px]">filter_center_focus</span>
           </button>
@@ -158,9 +158,9 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
 
       {/* Warnings / Coordinate Info */}
       {!!warnings.length && (
-        <details className="text-xs text-slate-600 bg-amber-50/60 border border-amber-200/80 rounded-xl p-3">
-          <summary className="font-bold text-amber-900 cursor-pointer flex items-center gap-1.5 select-none">
-            <span className="material-symbols-outlined text-[16px] text-[#C9A227]">info</span>
+        <details className="text-xs text-[var(--text-secondary)] bg-[var(--accent-subtle)] border border-[var(--accent-border)] rounded-xl p-3">
+          <summary className="font-bold text-[var(--accent-ink)] cursor-pointer flex items-center gap-1.5 select-none">
+            <span className="material-symbols-outlined text-[16px] text-[var(--accent-ink)]">info</span>
             <span>Thông tin hiển thị bản đồ ({warnings.length} lưu ý)</span>
           </summary>
           <div className="mt-2 space-y-1 pl-5 border-l-2 border-amber-300">

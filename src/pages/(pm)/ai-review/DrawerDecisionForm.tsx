@@ -245,14 +245,14 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
             <summary className="cursor-pointer text-xs font-bold text-slate-800">Yêu cầu bổ sung bằng chứng</summary>
             <label className="block text-xs font-semibold text-slate-700">
               Lý do yêu cầu bổ sung bằng chứng
-              <textarea aria-label="Lý do yêu cầu bổ sung bằng chứng" rows={3} value={currentNotes} disabled={!!evidenceRequest?.busy || !!evidenceRequest?.pending} onChange={e => setCurrentNotes(e.target.value)} placeholder="Nhập lý do yêu cầu người phản ánh bổ sung bằng chứng…" className="mt-1 w-full bg-white border border-slate-300 text-slate-800 text-xs p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C9A227]/30 focus:border-[#C9A227] disabled:bg-slate-100" />
+              <textarea aria-label="Lý do yêu cầu bổ sung bằng chứng" rows={3} value={currentNotes} disabled={!!evidenceRequest?.busy || !!evidenceRequest?.pending} onChange={e => setCurrentNotes(e.target.value)} placeholder="Nhập lý do yêu cầu người phản ánh bổ sung bằng chứng…" className="mt-1 w-full bg-[var(--surface-raised)] border border-[var(--border)] text-[var(--foreground)] text-xs p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30 focus:border-[var(--accent)] disabled:opacity-60" />
             </label>
           <button
             type="button"
             onClick={() => onVerifyDefect(selectedCase)}
             disabled={!evidenceRequest?.canRequest}
             title={evidenceRequest?.blockedReason || (!currentNotes.trim() ? 'Nhập lý do yêu cầu bổ sung bằng chứng' : evidenceRequest?.busy ? 'Đang xử lý yêu cầu' : undefined)}
-            className="w-full py-3 px-4 rounded-xl text-white text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer bg-brand-gold hover:bg-[#B38E1F]"
+            className="w-full py-3 px-4 rounded-xl text-[var(--cta-fg)] text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)]"
           >
             <Icon name="straighten" size={16} />
             <span>Yêu cầu bổ sung bằng chứng</span>

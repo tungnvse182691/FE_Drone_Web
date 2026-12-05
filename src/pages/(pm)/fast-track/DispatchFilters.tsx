@@ -34,7 +34,7 @@ export const DispatchFilters: React.FC<DispatchFiltersProps> = ({
         <select
           value={selectedProjectId}
           onChange={(e) => onProjectChange(e.target.value)}
-          className="w-full px-3 py-2 bg-slate-50 hover:bg-white rounded-xl text-xs font-bold text-slate-800 border border-[#E2E5E9] focus:outline-none focus:ring-2 focus:ring-[#C9A227] cursor-pointer transition-colors"
+          className="w-full px-3 py-2 bg-[var(--surface-subtle)] hover:bg-[var(--surface-raised)] rounded-xl text-xs font-bold text-[var(--foreground)] border border-[var(--border)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer transition-colors"
         >
           {projects.map((p, idx) => (
             <option key={p.id ? `prj-${p.id}` : `prj-idx-${idx}`} value={p.id}>
@@ -46,13 +46,13 @@ export const DispatchFilters: React.FC<DispatchFiltersProps> = ({
 
       {/* Nhân sự / Tổ đội phụ trách (100% CSDL thật qua GET /api/v1/projects/{id}/members) */}
       <div className="space-y-1.5">
-        <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+        <label className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
           Đội hiện trường phụ trách
         </label>
         <select
           value={crewFilter}
           onChange={(e) => setCrewFilter(e.target.value)}
-          className="w-full px-3 py-2 bg-slate-50 hover:bg-white rounded-xl text-xs font-medium text-slate-700 border border-[#E2E5E9] focus:outline-none focus:ring-2 focus:ring-[#C9A227] cursor-pointer transition-colors"
+          className="w-full px-3 py-2 bg-[var(--surface-subtle)] hover:bg-[var(--surface-raised)] rounded-xl text-xs font-medium text-[var(--foreground)] border border-[var(--border)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer transition-colors"
         >
           <option value="ALL">Tất cả nhân sự / tổ đội</option>
           {crews.map((c, idx) => (
@@ -65,13 +65,13 @@ export const DispatchFilters: React.FC<DispatchFiltersProps> = ({
 
       {/* Bộ lọc trạng thái khiếu nại / xử lý */}
       <div className="space-y-1.5">
-        <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+        <label className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
           Trạng thái xử lý nhanh
         </label>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="w-full px-3 py-2 bg-slate-50 hover:bg-white rounded-xl text-xs font-medium text-slate-700 border border-[#E2E5E9] focus:outline-none focus:ring-2 focus:ring-[#C9A227] cursor-pointer transition-colors"
+          className="w-full px-3 py-2 bg-[var(--surface-subtle)] hover:bg-[var(--surface-raised)] rounded-xl text-xs font-medium text-[var(--foreground)] border border-[var(--border)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer transition-colors"
         >
           <option value="ALL">Tất cả trạng thái khiếm khuyết</option>
           <option value="ELIGIBLE">Đã đủ điều kiện thi công theo nguồn</option>

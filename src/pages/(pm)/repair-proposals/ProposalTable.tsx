@@ -92,6 +92,7 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
 
       {paginatedPackages.length === 0 ? (
         <EmptyState
+          embedded
           title="Không tìm thấy gói đề xuất phù hợp"
           description="Thử thay đổi bộ lọc trạng thái, dự án hoặc từ khóa tìm kiếm."
         />

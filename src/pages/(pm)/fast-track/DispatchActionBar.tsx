@@ -26,7 +26,7 @@ export const DispatchActionBar: React.FC<DispatchActionBarProps> = ({
   return (
     <div className="bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-[#C9A227] shadow-2xs">
+        <div className="w-10 h-10 rounded-xl bg-[var(--surface-raised)] border border-[var(--border)] flex items-center justify-center text-[var(--accent-ink)] shadow-2xs">
           <Icon name="checklist" size={20} />
         </div>
         <div>
@@ -67,8 +67,8 @@ export const DispatchActionBar: React.FC<DispatchActionBarProps> = ({
                 type="button"
                 className={`px-5 py-2 text-xs font-bold rounded-xl flex items-center gap-2 shadow-xs transition-all ${
                   selectedDefectIds.length === 0 || hasViolationItem
-                    ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
-                    : 'bg-[#C9A227] hover:bg-[#B38E1F] text-white cursor-pointer'
+                    ? 'bg-[var(--surface-subtle)] text-[var(--text-muted)] border border-[var(--border)] cursor-not-allowed'
+                    : 'bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)] text-[var(--cta-fg)] cursor-pointer'
                 }`}
               >
                 <Icon name="send" size={16} />

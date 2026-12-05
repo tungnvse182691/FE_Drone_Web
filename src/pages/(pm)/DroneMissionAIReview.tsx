@@ -160,9 +160,9 @@ export const DroneMissionAIReview: React.FC = () => {
   // Trường hợp đang tải
   if (isLoadingSurvey) {
     return (
-      <div className="bg-white border border-[#E2E5E9] rounded-xl p-12 flex flex-col items-center justify-center space-y-3 min-h-[400px]">
-        <Icon name="sync" size={32} className="text-[#C9A227] animate-spin" />
-        <p className="text-xs text-slate-500 font-medium">Đang tải hồ sơ đợt bay từ máy chủ...</p>
+      <div className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-12 flex flex-col items-center justify-center space-y-3 min-h-[400px]">
+        <Icon name="sync" size={32} className="text-[var(--accent-ink)] animate-spin" />
+        <p className="text-xs text-[var(--text-muted)] font-medium">Đang tải hồ sơ đợt bay từ máy chủ...</p>
       </div>
     )
   }
@@ -172,30 +172,30 @@ export const DroneMissionAIReview: React.FC = () => {
     return (
       <div className="space-y-4">
         {/* Breadcrumb */}
-        <div className="bg-white rounded-xl px-5 py-3.5 shadow-2xs border border-[#E2E5E9] flex items-center justify-between">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-            <Link to={`${basePath}/dashboard`} className="hover:text-[#C9A227] transition-colors flex items-center gap-1">
+        <div className="bg-[var(--surface-raised)] rounded-xl px-5 py-3.5 shadow-2xs border border-[var(--border)] flex items-center justify-between">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] font-medium">
+            <Link to={`${basePath}/dashboard`} className="hover:text-[var(--accent-ink)] transition-colors flex items-center gap-1">
               <Icon name="home" size={14} />
               <span>Trang chủ</span>
             </Link>
-            <Icon name="chevron_right" size={14} className="text-slate-400" />
-            <Link to={`${basePath}/surveys`} className="hover:text-[#C9A227] transition-colors">
+            <Icon name="chevron_right" size={14} className="text-[var(--text-muted)]" />
+            <Link to={`${basePath}/surveys`} className="hover:text-[var(--accent-ink)] transition-colors">
               Khảo sát & Đợt bay Drone
             </Link>
-            <Icon name="chevron_right" size={14} className="text-slate-400" />
-            <span className="text-slate-800 font-semibold truncate">{currentSurvey.code}</span>
+            <Icon name="chevron_right" size={14} className="text-[var(--text-muted)]" />
+            <span className="text-[var(--foreground)] font-semibold truncate">{currentSurvey.code}</span>
           </nav>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-            <Icon name="schedule" size={14} className="text-amber-600" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)]">
+            <Icon name="schedule" size={14} className="text-[var(--accent-ink)]" />
             Trạng thái: Lên lịch bay
           </span>
         </div>
 
         {/* Thông báo chưa bay & Thẻ thông tin */}
-        <div className="bg-white rounded-xl p-6 shadow-2xs border border-[#E2E5E9] space-y-6">
-          <div className="border-b border-slate-100 pb-4">
-            <div className="flex items-center gap-2 text-slate-900">
-              <Icon name="flight_takeoff" size={24} className="text-[#C9A227]" />
+        <div className="bg-[var(--surface-raised)] rounded-xl p-6 shadow-2xs border border-[var(--border)] space-y-6">
+          <div className="border-b border-[var(--border)] pb-4">
+            <div className="flex items-center gap-2 text-[var(--foreground)]">
+              <Icon name="flight_takeoff" size={24} className="text-[var(--accent-ink)]" />
               <h1 className="text-lg font-bold">{currentSurvey.title}</h1>
             </div>
             <p className="text-xs text-slate-500 mt-1">

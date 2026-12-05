@@ -95,7 +95,7 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
                         prj.status === 'CLOSED'
                           ? 'bg-slate-400'
                           : prj.status === 'NEAR_EXPIRY'
-                          ? 'bg-rose-400 animate-ping'
+                          ? 'bg-rose-400'
                           : prj.status === 'PENDING_ALIGNMENT'
                           ? 'bg-amber-400'
                           : 'bg-emerald-400'

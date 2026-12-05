@@ -168,8 +168,8 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
           {!isReporter && isSupervisorUser && <UserOrganizationEditor key={userToEdit.id} userId={userToEdit.id} />}
           <div className={`grid grid-cols-1 ${isReporter ? '' : 'sm:grid-cols-2'} gap-3`}>
             <div className="space-y-1">
-              <label className="font-semibold text-slate-700 flex items-center gap-1">
-                <Phone className="w-3.5 h-3.5 text-[#C9A227]" />
+              <label className="font-semibold text-[var(--foreground)] flex items-center gap-1">
+                <Phone className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                 <span>{isReporter ? 'Số điện thoại định danh (OTP):' : 'Số điện thoại công vụ:'}</span>
               </label>
               <input
@@ -183,8 +183,8 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
                 }}
                 className={`w-full h-9 px-3 rounded-lg border text-xs font-mono transition-colors ${
                   canEditPhone
-                    ? 'border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C9A227] focus:border-[#C9A227]'
-                    : 'border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed'
+                    ? 'border-[var(--border)] bg-[var(--surface-raised)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-[var(--accent)]'
+                    : 'border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-muted)] cursor-not-allowed'
                 }`}
                 title={
                   isReporter
@@ -212,7 +212,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
                   title={personnelBlocks.account}
                   value={editRole}
                   onChange={(e) => setEditRole(e.target.value as RoleCode)}
-                  className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C9A227] cursor-pointer"
+                  className="w-full h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs font-semibold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer"
                 >
                   <option value={RoleCode.PROJECT_MANAGER}>PROJECT_MANAGER (Chỉ huy trưởng PM)</option>
                   <option value={RoleCode.SUPERVISOR}>SUPERVISOR (Giám sát / Chủ đầu tư)</option>
@@ -227,7 +227,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
           {!isSupervisorRole && !isReporter && (
             <div className="space-y-2">
               <div className="flex items-center gap-1.5">
-                <FolderKanban className="w-3.5 h-3.5 text-[#C9A227]" />
+                <FolderKanban className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                 <label className="font-semibold text-slate-800">
                   Dự án bảo hành đang phụ trách (CSDL):
                 </label>

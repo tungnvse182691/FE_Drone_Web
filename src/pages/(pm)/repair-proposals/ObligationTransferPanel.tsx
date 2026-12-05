@@ -223,7 +223,7 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
               <p>Lý do: {reason.trim()}</p>
             </div>
           })()}
-          <button type="submit" disabled={busy || (!pending && !ready)} className="rounded-lg bg-[#C9A227] px-3 py-2 text-sm font-semibold text-slate-900 disabled:opacity-50">
+          <button type="submit" disabled={busy || (!pending && !ready)} className="rounded-lg bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)] px-3 py-2 text-sm font-semibold text-[var(--cta-fg)] disabled:opacity-50 cursor-pointer">
             {busy ? 'Đang xác minh…' : pending?.receipt ? 'Thử đọc lại biên nhận' : pending ? 'Thử xác minh lại cùng lệnh' : !reviewing ? 'Xem lại chi tiết trước khi gửi' : mode === 'issue' ? 'Xác nhận phát hành đề nghị' : 'Xác nhận tiếp nhận nghĩa vụ'}
           </button>
         </form>

@@ -265,22 +265,22 @@ export const CreateSurvey: React.FC = () => {
   useEffect(()=>{if(!currentProject)return;try{const c=surveyCreateCommands.pending(currentProject.parentProjectId);if(c){setDueAt(c.input.dueAt?surveyTimeInput(c.input.dueAt):'');setDate(surveyTimeInput(c.input.plannedAt));setSurveyType(c.input.surveyType);setFrequency(c.input.recurrence?.frequency ?? 'NONE');setWarrantyChoice({route:currentProject.id,id:c.input.warrantyId ?? ''});setPilotId(c.input.operatorId);setTargetBand(c.input.scope[0].targetBand);const ss=currentProject.serverSet?.segments.filter(s=>c.input.scope[0].segmentIds.includes(s.id!));if(ss?.length){setStartKm(String(ss[0].startStationMeters/1000));setEndKm(String(ss.at(-1)!.endStationMeters/1000))}}}catch(e){reportSurveyCreateError('Khôi phục yêu cầu đang chờ',e);setSubmitError('Không đọc được yêu cầu khảo sát đang chờ đối chiếu.')}},[currentProject?.id,authEpoch,commandReload])
   if (isLoading && !currentProject) {
     return (
-      <div className="w-full max-w-6xl mx-auto p-12 flex flex-col items-center justify-center space-y-3 bg-white border border-[#E2E5E9] rounded-xl shadow-2xs min-h-[360px]">
-        <Icon name="sync" size={32} className="text-[#C9A227] animate-spin" />
-        <p className="text-xs text-slate-500 font-medium">Đang tải danh mục dự án từ CSDL máy chủ...</p>
+      <div className="w-full max-w-6xl mx-auto p-12 flex flex-col items-center justify-center space-y-3 bg-[var(--surface-raised)] border border-[var(--border)] rounded-2xl shadow-2xs min-h-[360px]">
+        <Icon name="sync" size={32} className="text-[var(--accent-ink)] animate-spin" />
+        <p className="text-xs text-[var(--text-muted)] font-medium">Đang tải danh mục dự án từ CSDL máy chủ...</p>
       </div>
     )
   }
 
-  const projectSelect=<label className="text-xs text-slate-600 block">Dự án server<select aria-label="Dự án khảo sát server" value={projectCatalogue.find(p=>p.projectId===queryProject||p.projectCode===queryProject)?.projectId||''} onChange={e=>navigate(`/pm/surveys/create${e.target.value?`?projectId=${encodeURIComponent(e.target.value)}`:''}`)} className="rg-field ml-2 max-w-full"><option value="">Chọn dự án được phép đọc</option>{projectCatalogue.map(p=><option key={p.projectId} value={p.projectId}>{p.projectCode} · {p.name}</option>)}</select></label>
-  if (readError) return <div>{projectSelect}<div role="alert" className="bg-white border rounded-xl p-6 text-sm">{readError}<button type="button" onClick={()=>setReload(n=>n+1)} className="ml-3 underline">Thử lại</button></div></div>
+  const projectSelect=<label className="text-xs text-[var(--text-secondary)] block">Dự án server<select aria-label="Dự án khảo sát server" value={projectCatalogue.find(p=>p.projectId===queryProject||p.projectCode===queryProject)?.projectId||''} onChange={e=>navigate(`/pm/surveys/create${e.target.value?`?projectId=${encodeURIComponent(e.target.value)}`:''}`)} className="rg-field ml-2 max-w-full"><option value="">Chọn dự án được phép đọc</option>{projectCatalogue.map(p=><option key={p.projectId} value={p.projectId}>{p.projectCode} · {p.name}</option>)}</select></label>
+  if (readError) return <div>{projectSelect}<div role="alert" className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-6 text-sm text-[var(--foreground)]">{readError}<button type="button" onClick={()=>setReload(n=>n+1)} className="ml-3 underline">Thử lại</button></div></div>
 
   if (!currentProject) {
     return (
-      <div className="w-full max-w-6xl mx-auto p-12 flex flex-col items-center justify-center space-y-3 bg-white border border-[#E2E5E9] rounded-xl shadow-2xs min-h-[360px] text-center">
-        <Icon name="wrong_location" size={48} className="text-amber-500" />
-        <p className="text-base font-bold text-[#1A1D20]">Chọn tuyến đã xác nhận từ máy chủ</p>
-        <p className="text-xs text-slate-500 max-w-md">
+      <div className="w-full max-w-6xl mx-auto p-12 flex flex-col items-center justify-center space-y-3 bg-[var(--surface-raised)] border border-[var(--border)] rounded-2xl shadow-2xs min-h-[360px] text-center">
+        <Icon name="wrong_location" size={48} className="text-[var(--accent-ink)]" />
+        <p className="text-base font-bold text-[var(--foreground)]">Chọn tuyến đã xác nhận từ máy chủ</p>
+        <p className="text-xs text-[var(--text-muted)] max-w-md">
           Theo quy chuẩn kỹ thuật bay trắc địa mặt đường UAV, dự án cần được Chỉ huy trưởng (PM) lập tim tuyến và được Giám sát (Supervisor) phê duyệt trước khi ban hành lệnh bay.
         </p>
         {projectSelect}
@@ -288,14 +288,14 @@ export const CreateSurvey: React.FC = () => {
         <div className="flex items-center gap-3 mt-4">
           <button
             onClick={() => navigate('/pm/projects')}
-            className="px-4 py-2 bg-[#C9A227] text-white text-xs font-semibold rounded-lg hover:bg-[#b08d20] transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 bg-[var(--cta-bg)] text-[var(--cta-fg)] text-xs font-semibold rounded-lg hover:bg-[var(--cta-hover-bg)] transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <Icon name="route" size={15} />
             <span>Đến thiết lập tim tuyến dự án</span>
           </button>
           <button
             onClick={() => navigate('/pm/surveys')}
-            className="px-4 py-2 bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg hover:bg-slate-200 transition-colors cursor-pointer"
+            className="px-4 py-2 bg-[var(--surface-subtle)] text-[var(--foreground)] border border-[var(--border)] text-xs font-semibold rounded-lg hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
           >
             Quay lại danh sách khảo sát
           </button>

@@ -324,7 +324,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
                   {/* HUD Header với Nút Minimize/Expand */}
                   <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
                     <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
                       <span className="font-bold text-slate-100 text-xs tracking-wide uppercase flex items-center gap-1.5">
                         <span>Mặt Cắt Ngang & Thông Số</span>
                         <span className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded border ${

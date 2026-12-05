@@ -55,7 +55,7 @@ export const DrawerReporterInfo: React.FC<DrawerReporterInfoProps> = ({
           <button
             type="button"
             onClick={() => onOpenTriageProject(selectedCase)}
-            className="rg-btn bg-brand-gold hover:bg-[#B38E1F] text-white text-xs font-bold"
+            className="rg-btn bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold"
             title={isSupervisor ? 'Điều phối gán phản ánh vào dự án' : 'Cập nhật phương thức và phạm vi hồ sơ'}
           >
             <Icon name="arrow_forward" size={13} />

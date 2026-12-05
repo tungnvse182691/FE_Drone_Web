@@ -270,11 +270,11 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
       if (latest.current === start) setBusy(false)
     }
   }
-  const control='mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs'
-  return <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 font-body"><h2 className="font-bold text-base text-slate-900">Tài liệu, bàn giao &amp; bảo hành</h2>
-    {loading && <p role="status" className="text-xs text-slate-600">Đang đọc hồ sơ nguồn…</p>}
-    {coverage && <p className="text-xs text-slate-600">{`Có ${maintenanceCount} tệp căn cứ bảo trì, ${coverage.sources.filter(r=>r.kind==='HANDOVER').length} hồ sơ bàn giao đủ nguồn, ${coverage.sources.filter(r=>r.kind==='WARRANTY').length} nguồn bảo hành hiệu lực.`}</p>}
-    {work?.warranties.map((w,i)=><p key={w.warrantyId} className="text-xs text-slate-600">Hồ sơ bảo hành {i+1} · {w.scope==='ROAD_SECTION'?'Theo tuyến':'Theo hồ sơ'} · {w.status||'Chưa có trạng thái'} · Bàn giao {w.handoverDate||'Chưa có ngày'} · {w.warrantyStartDate||'Chưa quy định'} đến {w.warrantyEndDate||'Chưa quy định'}</p>)}
+  const control='mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--foreground)] p-2 text-xs'
+  return <section className="rg-holo-card rounded-2xl p-5 space-y-3 font-body"><h2 className="font-bold text-base text-[var(--foreground)]">Tài liệu, bàn giao &amp; bảo hành</h2>
+    {loading && <p role="status" className="text-xs text-[var(--text-secondary)]">Đang đọc hồ sơ nguồn…</p>}
+    {coverage && <p className="text-xs text-[var(--text-secondary)]">{`Có ${maintenanceCount} tệp căn cứ bảo trì, ${coverage.sources.filter(r=>r.kind==='HANDOVER').length} hồ sơ bàn giao đủ nguồn, ${coverage.sources.filter(r=>r.kind==='WARRANTY').length} nguồn bảo hành hiệu lực.`}</p>}
+    {work?.warranties.map((w,i)=><p key={w.warrantyId} className="text-xs text-[var(--text-secondary)]">Hồ sơ bảo hành {i+1} · {w.scope==='ROAD_SECTION'?'Theo tuyến':'Theo hồ sơ'} · {w.status||'Chưa có trạng thái'} · Bàn giao {w.handoverDate||'Chưa có ngày'} · {w.warrantyStartDate||'Chưa quy định'} đến {w.warrantyEndDate||'Chưa quy định'}</p>)}
     {(supervisor || auth.user?.role === 'PROJECT_MANAGER') && <OriginalHandover key={scope} projectId={projectId}
       reload={reload} supervisor={supervisor} coverage={coverage} coverageError={coverageError} onRetry={retrySources}
       warrantyHandover={open && supervisor && !held ? selectedHandover : undefined} />}
@@ -284,14 +284,14 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
       setCoverage(coverage)
       setCoverageError('')
     }} />}
-    <div className="flex gap-2 flex-wrap text-xs"><button type="button" onClick={onOpenCoverage} className="rg-btn">Mở độ phủ &amp; Điều phối nhanh</button>{auth.user?.role==='SUPERVISOR' && <button type="button" onClick={()=>setOpen(v=>!v)} className="rg-btn text-[#8C6D1F] font-semibold">{held?'Đối chiếu bảo hành đang chờ':'Lập bảo hành hiệu lực'}</button>}</div>
+    <div className="flex gap-2 flex-wrap text-xs"><button type="button" onClick={onOpenCoverage} className="rg-btn">Mở độ phủ &amp; Điều phối nhanh</button>{auth.user?.role==='SUPERVISOR' && <button type="button" onClick={()=>setOpen(v=>!v)} className="rg-btn text-[var(--accent-ink)] font-semibold">{held?'Đối chiếu bảo hành đang chờ':'Lập bảo hành hiệu lực'}</button>}</div>
     {workError && <p role="alert" className="text-xs text-rose-700 break-words">Không đọc được hồ sơ bảo hành. {workError}</p>}
     {supervisor && coverageError && <p role="alert" className="text-xs text-rose-700 break-words">Không đọc được hồ sơ độ phủ. {coverageError}</p>}
     {(workError || (supervisor && coverageError)) && <button type="button" className="rg-btn" onClick={retrySources}>Thử lại nguồn hồ sơ</button>}
-    {notice && <p role="status" className="text-xs text-emerald-800">{notice}</p>}{(error||journalError) && <p role="alert" className="text-xs text-rose-700">{error||journalError}</p>}
+    {notice && <p role="status" className="text-xs text-emerald-700">{notice}</p>}{(error||journalError) && <p role="alert" className="text-xs text-rose-700">{error||journalError}</p>}
     {open && supervisor && !held && coverage && handovers.length === 0 &&
-      <p role="status" className="text-xs text-slate-600">Chưa có hồ sơ bàn giao được chấp nhận với tệp đủ điều kiện.</p>}
-    {open && supervisor && !journalError && (held || handovers.length > 0) && <form onSubmit={submit} className="space-y-3 border-t pt-3 text-xs">
+      <p role="status" className="text-xs text-[var(--text-secondary)]">Chưa có hồ sơ bàn giao được chấp nhận với tệp đủ điều kiện.</p>}
+    {open && supervisor && !journalError && (held || handovers.length > 0) && <form onSubmit={submit} className="space-y-3 border-t border-[var(--border-subtle)] pt-3 text-xs">
       <fieldset disabled={busy || !!held} className="space-y-3">
       <label className="block">Phạm vi bảo hành<select aria-label="Phạm vi bảo hành" value={display.scope} onChange={e=>change('scope',e.target.value)} className={control}><option value="PROJECT">Dự án</option><option value="ROAD_SECTION">Một tuyến</option></select></label>
       {display.scope==='ROAD_SECTION' && <label className="block">Tuyến bảo hành<select aria-label="Tuyến bảo hành" required value={display.roadSectionId ?? ''} onChange={e=>change('roadSectionId',e.target.value)} className={control}><option value="">Chọn tuyến từ hồ sơ</option>{work?.roads.map(r=><option key={r.roadSectionId} value={r.roadSectionId}>{r.code}{r.name?` — ${r.name}`:''}</option>)}</select></label>}
@@ -316,7 +316,7 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
         Hồ sơ bàn giao đã được đối chiếu và có điều khoản bảo hành phù hợp với phạm vi, thời hạn đã nhập.
       </label>}
     </fieldset>
-      <button type="submit" disabled={busy || !ready} className="rg-btn font-semibold text-[#8C6D1F] disabled:opacity-40">
+      <button type="submit" disabled={busy || !ready} className="rg-btn font-semibold text-[var(--accent-ink)] disabled:opacity-40">
         {busy ? 'Đang xử lý…' : !held ? 'Lập bảo hành hiệu lực' : held.receipt !== undefined ? 'Đối chiếu bảo hành đã gửi' : 'Tiếp tục yêu cầu đang chờ'}
       </button>
     </form>}

@@ -135,7 +135,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
                   <span className="font-bold text-slate-900 truncate">{targetTriageCase.defect_title}</span>
                 </div>
                 {targetTriageCase.description && (
-                  <p className="text-slate-600 text-[11px] italic bg-white p-1.5 rounded border border-slate-200 line-clamp-2">
+                  <p className="text-[var(--text-secondary)] text-[11px] italic bg-[var(--surface-subtle)] p-1.5 rounded border border-[var(--border)] line-clamp-2">
                     "{targetTriageCase.description}"
                   </p>
                 )}
@@ -160,7 +160,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
               disabled={assignedCase || projectsLoading || !!projectsError}
               required
               onChange={(e) => { if (!assignedCase) setSelectedProjectId(e.target.value) }}
-              className="w-full bg-slate-50 text-slate-800 text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#C9A227] font-semibold cursor-pointer truncate"
+              className="w-full bg-[var(--surface-subtle)] text-[var(--foreground)] text-xs px-3 py-2 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--accent)] font-semibold cursor-pointer truncate"
             >
               <option value="">Chọn dự án</option>
               {projects.map(p => <option key={p.id} value={p.id}>{p.name?.trim() || 'Chưa có thông tin tên'}</option>)}
@@ -198,12 +198,12 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
                 onClick={() => setVerificationMethod('FIELD')}
                 className={`p-2 rounded-lg border text-left cursor-pointer transition-colors ${
                   verificationMethod === 'FIELD'
-                    ? 'bg-amber-50 border-[#C9A227] text-slate-900 shadow-2xs'
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--foreground)] shadow-2xs'
+                    : 'bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'
                 }`}
               >
                 <div className="font-bold text-[11px] flex items-center gap-1">
-                  <Icon name="straighten" size={13} className={verificationMethod === 'FIELD' ? 'text-amber-800' : 'text-slate-400'} />
+                  <Icon name="straighten" size={13} className={verificationMethod === 'FIELD' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'} />
                   <span>Đo đạc hiện trường</span>
                 </div>
               </button>
@@ -213,12 +213,12 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
                 onClick={() => setVerificationMethod('DRONE')}
                 className={`p-2 rounded-lg border text-left cursor-pointer transition-colors ${
                   verificationMethod === 'DRONE'
-                    ? 'bg-amber-50 border-[#C9A227] text-slate-900 shadow-2xs'
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--foreground)] shadow-2xs'
+                    : 'bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'
                 }`}
               >
                 <div className="font-bold text-[11px] flex items-center gap-1">
-                  <Icon name="flight_takeoff" size={13} className={verificationMethod === 'DRONE' ? 'text-amber-800' : 'text-slate-400'} />
+                  <Icon name="flight_takeoff" size={13} className={verificationMethod === 'DRONE' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'} />
                   <span>Khảo sát bằng thiết bị bay</span>
                 </div>
               </button>
@@ -228,12 +228,12 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
                 onClick={() => setVerificationMethod('EXISTING_EVIDENCE')}
                 className={`p-2 rounded-lg border text-left cursor-pointer transition-colors ${
                   verificationMethod === 'EXISTING_EVIDENCE'
-                    ? 'bg-amber-50 border-[#C9A227] text-slate-900 shadow-2xs'
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--foreground)] shadow-2xs'
+                    : 'bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'
                 }`}
               >
                 <div className="font-bold text-[11px] flex items-center gap-1">
-                  <Icon name="image" size={13} className={verificationMethod === 'EXISTING_EVIDENCE' ? 'text-amber-800' : 'text-slate-400'} />
+                  <Icon name="image" size={13} className={verificationMethod === 'EXISTING_EVIDENCE' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'} />
                   <span>Ảnh hiện có</span>
                 </div>
               </button>
@@ -243,10 +243,10 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
           {/* 3. Chỉ đạo của Giám sát (Spec 17_10 CaseTriageDto.reason) */}
           <div className="flex flex-col">
             <div className="flex items-center justify-between mb-1">
-              <label className="font-bold text-slate-700">
+              <label className="font-bold text-[var(--foreground)]">
                 {assignedCase ? '3. Lý do cập nhật phương thức/phạm vi:' : '3. Chỉ đạo / Căn cứ điều phối của Giám sát:'}
               </label>
-              <span className="text-[10px] text-slate-400">Tối đa 1000 ký tự</span>
+              <span className="text-[10px] text-[var(--text-muted)]">Tối đa 1000 ký tự</span>
             </div>
             <textarea
               required maxLength={1000}
@@ -254,7 +254,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder={assignedCase ? 'Nhập lý do cập nhật phương thức/phạm vi...' : 'Nhập ghi chú chỉ đạo gửi Chỉ huy trưởng (PM) phụ trách dự án...'}
-              className="w-full bg-slate-50 text-slate-800 text-xs p-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#C9A227] focus:bg-white transition-colors"
+              className="w-full bg-[var(--surface-subtle)] text-[var(--foreground)] text-xs p-2 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--accent)] focus:bg-[var(--surface-raised)] transition-colors"
             />
           </div>
 

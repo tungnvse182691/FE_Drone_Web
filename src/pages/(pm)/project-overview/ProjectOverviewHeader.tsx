@@ -5,7 +5,6 @@ import {
   Clock,
   GitBranch,
   Lock,
-  MapPin,
   PauseCircle,
 } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -66,7 +65,7 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
         title={
           <span className="inline-flex flex-wrap items-center gap-2.5">
             <span>{project.name}</span>
-            <span className="text-xs px-2.5 py-0.5 rounded-lg bg-[#f97316]/15 text-[#f97316] border border-[#f97316]/35 font-mono font-bold">
+            <span className="text-xs px-2.5 py-0.5 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)] font-mono font-bold">
               {project.code}
             </span>
           </span>
@@ -78,27 +77,23 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
           <span
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
               project.status === 'CLOSED'
-                ? 'bg-slate-500/15 text-[var(--rg-text-secondary)] border-slate-500/35'
-                : project.status === 'RESTRICTED'
-                ? 'bg-amber-500/15 text-amber-500 border-amber-500/35'
+                ? 'rg-badge-neutral'
+                : project.status === 'RESTRICTED' || project.status === 'PENDING_ALIGNMENT'
+                ? 'rg-badge-warning'
                 : project.status === 'NEAR_EXPIRY'
-                ? 'bg-rose-500/15 text-rose-500 border-rose-500/35'
-                : project.status === 'PENDING_ALIGNMENT'
-                ? 'bg-amber-500/15 text-amber-500 border-amber-500/35'
-                : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/35'
+                ? 'rg-badge-danger'
+                : 'rg-badge-success'
             }`}
           >
             <span
               className={`w-2 h-2 rounded-full ${
                 project.status === 'CLOSED'
                   ? 'bg-slate-400'
-                  : project.status === 'RESTRICTED'
-                  ? 'bg-amber-400'
+                  : project.status === 'RESTRICTED' || project.status === 'PENDING_ALIGNMENT'
+                  ? 'bg-amber-500'
                   : project.status === 'NEAR_EXPIRY'
-                  ? 'bg-rose-500 animate-ping'
-                  : project.status === 'PENDING_ALIGNMENT'
-                  ? 'bg-amber-400'
-                  : 'bg-emerald-400'
+                  ? 'bg-rose-500'
+                  : 'bg-emerald-500'
               }`}
             />
             {project.status === 'RESTRICTED' ? 'Tạm dừng vận hành' : project.status_label}
@@ -111,18 +106,6 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
               <span>Đóng dự án</span>
             </ArcButton>
           ) : undefined
-        }
-        filters={
-          <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--rg-text-secondary)]">
-            <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#f97316]">
-              <GitBranch className="w-3.5 h-3.5" />
-              {project.stationing_text}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#f97316]" />
-              {project.region || project.location_detail || 'Chưa thiết lập địa bàn'}
-            </span>
-          </div>
         }
       />
 

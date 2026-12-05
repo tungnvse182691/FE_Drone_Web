@@ -66,7 +66,7 @@ export const DashboardTopMetrics: React.FC<DashboardTopMetricsProps> = ({
         index={0}
         title="Dự án đang bảo hành"
         icon={<BarChart3 className="w-4 h-4" />}
-        tone="text-[#f97316] bg-[#f97316]/12 border-[#f97316]/30"
+        tone="text-[var(--accent-ink)] bg-[var(--accent-subtle)] border-[var(--accent-border)]"
         value={totalActiveProjects}
         isLoading={isLoading}
         note={
@@ -74,13 +74,13 @@ export const DashboardTopMetrics: React.FC<DashboardTopMetricsProps> = ({
             ? `Tổng chiều dài tuyến hiện hành: ${(totalLengthMeters / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 3 })} km${lengthIncomplete ? ' (chưa đủ dự án)' : ''}`
             : 'Chưa có chiều dài tuyến từ máy chủ'
         }
-        noteIcon={<RouteIcon className="w-3.5 h-3.5 text-[#f97316]" />}
+        noteIcon={<RouteIcon className="w-3.5 h-3.5 text-[var(--accent-ink)]" />}
       />
       <Card
         index={1}
         title="Dự án sắp hết hạn (≤30 ngày)"
         icon={<AlarmClock className="w-4 h-4" />}
-        tone="text-rose-500 bg-rose-500/12 border-rose-500/30"
+        tone="text-[var(--text-secondary)] bg-[var(--surface-subtle)] border-[var(--border)]"
         value={expiringSoon}
         isLoading={isLoading}
         note="Theo ngày kết thúc hồ sơ bảo hành do máy chủ trả"
@@ -90,11 +90,11 @@ export const DashboardTopMetrics: React.FC<DashboardTopMetricsProps> = ({
         index={2}
         title="Khiếm khuyết đang mở"
         icon={<Bug className="w-4 h-4" />}
-        tone="text-amber-500 bg-amber-500/12 border-amber-500/30"
+        tone="text-[var(--text-secondary)] bg-[var(--surface-subtle)] border-[var(--border)]"
         value={openDefects}
         isLoading={isLoading}
         note="Trạng thái OPEN/VERIFIED (defect.open.v2)"
-        noteIcon={<TrendingUp className="w-3.5 h-3.5 text-amber-500" />}
+        noteIcon={<TrendingUp className="w-3.5 h-3.5 text-[var(--accent-ink)]" />}
       />
     </div>
   )

@@ -15,7 +15,7 @@ export function ReportEvidence({ reportId, evidence }: { caseId: string; reportI
     {located && <p data-testid="evidence-gps-detail">GPS ảnh/bằng chứng: {location.latitude}, {location.longitude}</p>}
     {!located && <p className="text-slate-500">Ảnh chưa có tọa độ.</p>}
     {located && <a href={`https://www.openstreetmap.org/?mlat=${location.latitude}&mlon=${location.longitude}`} target="_blank" rel="noreferrer">Xem vị trí ảnh</a>}
-    <button type="button" onClick={() => media?.select(reportId, evidence)} className="rg-btn ml-auto text-[#8C6D1F]">{selected ? 'Đang xem ảnh' : 'Xem ảnh'}</button>
+    <button type="button" onClick={() => media?.select(reportId, evidence)} className="rg-btn ml-auto text-[var(--accent-ink)]">{selected ? 'Đang xem ảnh' : 'Xem ảnh'}</button>
   </section>
 }
 

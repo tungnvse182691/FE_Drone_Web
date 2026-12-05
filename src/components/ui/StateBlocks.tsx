@@ -55,6 +55,8 @@ export interface EmptyStateProps {
   action?: React.ReactNode
   className?: string
   label?: string
+  /** Omit outer card border/surface when placed inside an existing panel card */
+  embedded?: boolean
 }
 
 export const EmptyState: React.FC<EmptyStateProps> = ({
@@ -64,6 +66,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   action,
   className = '',
   label,
+  embedded = false,
 }) => {
   const resolvedIcon =
     icon === 'person_off' ? (
@@ -78,7 +81,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
     <div
       role="status"
       data-testid="empty-state"
-      className={`rg-holo-card border-dashed ${className}`}
+      className={`${embedded ? 'py-2' : 'rg-holo-card border-dashed'} ${className}`.trim()}
     >
       <ArcEmptyState
         title={title}

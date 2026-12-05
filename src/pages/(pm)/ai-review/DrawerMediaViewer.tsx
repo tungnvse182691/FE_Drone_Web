@@ -93,7 +93,7 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
         {/* Bottom-left Information Tag */}
         {selectedCase.source === 'DRONE_AI' && selectedCase.ai_confidence > 0 ? (
           <div className="absolute bottom-2.5 left-2.5 bg-red-600/95 text-white px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 shadow-md border border-white/20">
-            <span className="w-2 h-2 rounded-full bg-white animate-ping"></span>
+            <span className="w-2 h-2 rounded-full bg-white"></span>
             <span>
               Độ tin cậy AI: {selectedCase.ai_confidence}% • {selectedCase.defect_title}
             </span>

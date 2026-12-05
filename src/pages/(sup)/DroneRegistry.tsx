@@ -243,7 +243,7 @@ export function DroneRegistry() {
       </PanelShell>
       {selection && (
         <dialog ref={dialog} aria-labelledby={titleId} onClose={close} onCancel={event => { if (busy) event.preventDefault() }}
-          className="m-auto max-h-[90dvh] w-[min(36rem,92vw)] space-y-4 overflow-auto rounded-xl border border-brand-border bg-white p-5 text-sm text-brand-dark backdrop:bg-slate-950/60 sm:p-6">
+          className="m-auto max-h-[90dvh] w-[min(36rem,92vw)] space-y-4 overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] p-5 text-sm text-[var(--foreground)] shadow-2xl backdrop:bg-slate-950/60 sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <h3 id={titleId} className="text-base font-semibold">{title}</h3>
             <PanelButton disabled={busy} onClick={() => dialog.current?.close()}>Đóng</PanelButton>

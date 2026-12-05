@@ -64,40 +64,40 @@ export const RiskMetricsGrid: React.FC<RiskMetricsGridProps> = ({
         </div>
 
         {/* KPI 2: THỜI GIAN THẨM DUYỆT TRUNG BÌNH */}
-        <div className="rounded-xl p-5 flex flex-col justify-between bg-white text-slate-800 border border-slate-200 shadow-xs">
+        <div className="rounded-xl p-5 flex flex-col justify-between bg-[var(--surface-raised)] text-[var(--foreground)] border border-[var(--border)] shadow-xs">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-xs tracking-wider text-slate-700 flex items-center gap-1.5 uppercase">
-                <span className="material-symbols-outlined text-[18px] text-[#8C6D1F]">schedule</span>
+              <span className="font-semibold text-xs tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5 uppercase">
+                <span className="material-symbols-outlined text-[18px] text-[var(--accent-ink)]">schedule</span>
                 <span>Thời gian thẩm duyệt</span>
               </span>
-              <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[11px] font-semibold border border-amber-200">
+              <span className="px-2 py-0.5 rounded-md bg-[var(--accent-subtle)] text-[var(--accent-ink)] text-[11px] font-semibold border border-[var(--accent-border)]">
                 {currentProject.met04_change}
               </span>
             </div>
             <div className="pt-1">
               <div className="flex items-baseline gap-1">
-                <span className="font-sansation text-3xl font-bold tracking-tight text-slate-900">
+                <span className="font-sansation text-3xl font-bold tracking-tight text-[var(--foreground)]">
                   {currentProject.met04_mtta}
                 </span>
-                <span className="text-sm font-semibold text-slate-600">ngày</span>
+                <span className="text-sm font-semibold text-[var(--text-secondary)]">ngày</span>
               </div>
-              <p className="text-xs text-slate-600 mt-1 font-medium">
+              <p className="text-xs text-[var(--text-muted)] mt-1 font-medium">
                 Mục tiêu trung bình: ≤ 4.0 ngày / đợt
               </p>
             </div>
           </div>
 
           <div className="pt-4">
-            <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 flex justify-between items-center text-xs">
+            <div className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-lg p-2.5 flex justify-between items-center text-xs">
               <div className="flex flex-col">
-                <span className="text-[10px] text-slate-500 font-medium uppercase">Giám sát duyệt</span>
-                <span className="font-mono font-bold text-slate-800">{currentProject.met04_sup_days} ngày</span>
+                <span className="text-[10px] text-[var(--text-muted)] font-medium uppercase">Giám sát duyệt</span>
+                <span className="font-mono font-bold text-[var(--foreground)]">{currentProject.met04_sup_days} ngày</span>
               </div>
-              <span className="text-slate-300">|</span>
+              <span className="text-[var(--border-strong)]">|</span>
               <div className="flex flex-col text-right">
-                <span className="text-[10px] text-slate-500 font-medium uppercase">PM XỬ LÝ NHANH</span>
-                <span className="font-mono font-bold text-[#8C6D1F]">{currentProject.met04_pm_days} ngày</span>
+                <span className="text-[10px] text-[var(--text-muted)] font-medium uppercase">PM XỬ LÝ NHANH</span>
+                <span className="font-mono font-bold text-[var(--accent-ink)]">{currentProject.met04_pm_days} ngày</span>
               </div>
             </div>
           </div>

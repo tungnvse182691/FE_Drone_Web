@@ -28,7 +28,7 @@ export function setupAlignmentMapInteractions(
     labelCode: string,
     targetMaxZoom?: number
   ) => {
-    // 1. Cắm ghim Pin Marker nổi bật phong cách Hoàng Hải (Vàng đồng #C9A227 & Đỏ viền trắng)
+    // 1. Cắm ghim Pin Marker nổi bật phong cách Hoàng Hải (Solar Orange #F97316 & Đỏ viền trắng)
     if (activePinMarker) {
       activePinMarker.remove()
     }
@@ -37,10 +37,10 @@ export function setupAlignmentMapInteractions(
     pinEl.className = 'alignment-focus-pin group cursor-pointer'
     pinEl.innerHTML = `
       <div style="display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: auto;">
-        <div style="background: rgba(15, 23, 42, 0.92); color: #FEF08A; font-family: monospace; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 9999px; border: 1px solid rgba(201, 162, 39, 0.8); box-shadow: 0 4px 12px rgba(0,0,0,0.5); white-space: nowrap; margin-bottom: 2px;">
+        <div style="background: rgba(15, 23, 42, 0.92); color: #FED7AA; font-family: monospace; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 9999px; border: 1px solid rgba(249, 115, 22, 0.85); box-shadow: 0 4px 12px rgba(0,0,0,0.5); white-space: nowrap; margin-bottom: 2px;">
           📍 ${labelCode}
         </div>
-        <div style="width: 28px; height: 28px; border-radius: 50%; background: #C9A227; color: white; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.6); border: 2.5px solid #FFFFFF;">
+        <div style="width: 28px; height: 28px; border-radius: 50%; background: #F97316; color: white; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.6); border: 2.5px solid #FFFFFF;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 21s-6-5.33-6-10a6 6 0 0 1 12 0c0 4.67-6 10-6 10z"/>
             <circle cx="12" cy="11" r="2.5"/>

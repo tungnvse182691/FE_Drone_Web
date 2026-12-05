@@ -135,8 +135,8 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
             onClick={() => setStatusFilter('ALL')}
             className={`px-2.5 py-0.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
               statusFilter === 'ALL'
-                ? 'bg-[#C9A227] text-white shadow-2xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-2xs'
+                : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'
             }`}
           >
             Tất cả ({Number.isFinite(totalCount) ? totalCount : 'Chưa xác định tổng'})
@@ -430,8 +430,8 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                         onClick={(e) => e.stopPropagation()}
                         className={`w-full py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-2xs ${
                           isPending && basePath === '/pm' && !isBaselineLocked
-                            ? 'bg-[#C9A227] hover:bg-[#8C6D1F] text-white'
-                            : 'bg-amber-50 hover:bg-amber-100 border border-[#C9A227]/50 text-[#8F7212]'
+                            ? 'bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)] text-[var(--cta-fg)]'
+                            : 'bg-[var(--accent-subtle)] hover:bg-[var(--selected-bg)] border border-[var(--accent-border)] text-[var(--accent-ink)]'
                         }`}
                       >
                         <Icon name="center_focus_strong" size={16} />

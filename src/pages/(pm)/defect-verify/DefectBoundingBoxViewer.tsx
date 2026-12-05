@@ -35,8 +35,8 @@ export const DefectBoundingBoxViewer: React.FC<DefectBoundingBoxViewerProps> = (
       {/* Thanh công cụ tương tác Khung nhận diện */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-slate-100 text-xs">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-bold text-slate-800 flex items-center gap-1.5">
-            <Icon name="crop_free" size={16} className="text-[#C9A227]" />
+          <span className="font-bold text-[var(--foreground)] flex items-center gap-1.5">
+            <Icon name="crop_free" size={16} className="text-[var(--accent-ink)]" />
             <span>Thẩm định khung nhận diện AI</span>
           </span>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -80,7 +80,7 @@ export const DefectBoundingBoxViewer: React.FC<DefectBoundingBoxViewerProps> = (
         )}
 
         <div
-          className="absolute border-2 border-[#C9A227] bg-[#C9A227]/15 pointer-events-none z-20"
+          className="absolute border-2 border-[#F97316] bg-[#F97316]/15 pointer-events-none z-20"
           style={{
             left: `${bbox.x * 100}%`,
             top: `${bbox.y * 100}%`,
@@ -90,7 +90,7 @@ export const DefectBoundingBoxViewer: React.FC<DefectBoundingBoxViewerProps> = (
         >
           {/* Nhãn loại lỗi & nhận diện AI phía trên khung */}
           <div className="absolute -top-6 left-0 flex items-center gap-1 bg-[#1A1D20]/95 text-white px-2 py-0.5 rounded text-[10px] font-bold shadow-md border border-white/20 whitespace-nowrap pointer-events-none">
-            <span className="text-[#C9A227]">{displayTypeLabel}</span>
+            <span className="text-[#F97316]">{displayTypeLabel}</span>
             <span className="text-slate-400">|</span>
             <span className="text-slate-200 font-mono">
               {(defect.confidence_score * 100).toFixed(0)}%

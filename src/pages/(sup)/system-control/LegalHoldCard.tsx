@@ -52,7 +52,7 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="font-bold text-xs text-slate-900 hover:text-[#C9A227] transition-colors">
+                  <span className="font-bold text-xs text-[var(--foreground)] hover:text-[var(--accent-ink)] transition-colors">
                     {proj.project_name}
                   </span>
                   <span className="material-symbols-outlined text-[14px] text-slate-400">

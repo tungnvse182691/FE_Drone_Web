@@ -26,22 +26,22 @@ export const AsyncExportWorkerCard: React.FC<AsyncExportWorkerCardProps> = ({
 }) => {
   const latest=processedRecords.find(r=>r.status==='COMPLETED')
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+    <div className="bg-[var(--surface-raised)] rounded-xl border border-[var(--border)] p-5 shadow-xs space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-amber-50 text-[#8C6D1F] border border-amber-200 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)] flex items-center justify-center shrink-0">
             <FolderArchive className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="font-sansation text-base font-bold text-slate-900">
+              <h3 className="font-sansation text-base font-bold text-[var(--foreground)]">
                 Hàng đợi xuất dữ liệu bất đồng bộ
               </h3>
-              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-xs font-medium border border-slate-200">
+              <span className="px-2 py-0.5 rounded-md bg-[var(--surface-subtle)] text-[var(--text-secondary)] font-mono text-xs font-medium border border-[var(--border)]">
                 {activeJob ? `#${activeJob.id}` : 'Không có tác vụ chạy'}
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               Xử lý kết xuất tệp bằng chứng nén ZIP và báo cáo đối soát kỹ thuật PDF
             </p>
           </div>
@@ -78,7 +78,7 @@ export const AsyncExportWorkerCard: React.FC<AsyncExportWorkerCardProps> = ({
             disabled={!latest}
             onClick={() => {if(latest)handleDownloadFile(latest.id)}}
             type="button"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C9A227] hover:bg-[#8C6D1F] text-white font-medium text-xs shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)] text-[var(--cta-fg)] font-medium text-xs shadow-xs transition cursor-pointer disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5 shrink-0" />
             <span>Tải hồ sơ hoàn tất</span>

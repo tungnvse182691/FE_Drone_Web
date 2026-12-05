@@ -289,10 +289,10 @@ export function ReportingMenu() {
 
   const heading = <>
     <div className="min-w-0 flex-[1_1_12rem]">
-      <p className="text-xs font-semibold text-[#8C6D1F]">Báo cáo &amp; Hồ sơ</p>
-      <h1 className="font-sansation text-2xl font-bold text-slate-900">{isPM ? 'Báo cáo KPI' : 'Phân tích rủi ro'}</h1>
+      <p className="text-xs font-semibold text-[var(--accent-ink)]">Báo cáo &amp; Hồ sơ</p>
+      <h1 className="font-sansation text-2xl font-bold text-[var(--foreground)]">{isPM ? 'Báo cáo KPI' : 'Phân tích rủi ro'}</h1>
     </div>
-    <label className="flex min-w-0 max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold shadow-2xs">
+    <label className="flex min-w-0 max-w-full items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] shadow-2xs">
       Dự án
       <select aria-label="Dự án" className="rg-field min-w-0 truncate" value={projectId ?? ''} onChange={e => setSelected(e.target.value)}>
         {!projectId && <option value="">Chọn dự án</option>}

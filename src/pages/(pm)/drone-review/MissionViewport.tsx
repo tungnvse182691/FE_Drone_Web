@@ -363,7 +363,7 @@ export const MissionViewport = React.memo(function MissionViewport({
         <div className="w-full h-full relative">
           <div ref={corridorMapContainerRef} className="w-full h-full" />
           <div className="absolute top-3 left-3 bg-black/85 backdrop-blur-md px-3.5 py-2 rounded-xl text-white font-mono text-[11px] border border-white/10 z-10 pointer-events-none shadow-lg">
-            <div className="flex items-center gap-1.5 font-bold text-[#C9A227]">
+            <div className="flex items-center gap-1.5 font-bold text-[#F97316]">
               <Icon name="flight_takeoff" size={14} />
               <span>Hành lang bay Drone{location ? ` · ${location}` : ''}</span>
             </div>
@@ -439,7 +439,7 @@ export const MissionViewport = React.memo(function MissionViewport({
 
                   {/* Tag nhãn AI phía trên Bounding Box */}
                   <div
-                    style={{ backgroundColor: item.bbox?.borderColor || '#C9A227' }}
+                    style={{ backgroundColor: item.bbox?.borderColor || '#F97316' }}
                     className="absolute -top-7 left-0 text-white px-2 py-0.5 rounded shadow flex items-center gap-1.5 whitespace-nowrap text-[11px] font-mono font-bold"
                   >
                     <Icon name="auto_awesome" size={13} className="text-white" />
@@ -480,7 +480,7 @@ export const MissionViewport = React.memo(function MissionViewport({
       ) : (
         /* Màn hình chờ khi chưa chọn lỗi nào */
         <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-900">
-          <div className="w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-[#C9A227] mb-3 shadow-lg">
+          <div className="w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-[#F97316] mb-3 shadow-lg">
             <Icon name="touch_app" size={32} />
           </div>
           <h4 className="text-white text-sm font-bold mb-1">Chưa trích xuất khung hình</h4>

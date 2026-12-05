@@ -105,7 +105,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
 
           <button
             onClick={() => setIsPlaying(!isPlaying)}
-            className="p-1.5 rounded-full bg-brand-gold hover:bg-[#B38E1F] text-white shadow-xs flex items-center justify-center cursor-pointer transition-all"
+            className="p-1.5 rounded-full bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)] text-[var(--cta-fg)] shadow-xs flex items-center justify-center cursor-pointer transition-all"
             title={isPlaying ? 'Tạm dừng' : 'Phát'}
             type="button"
           >

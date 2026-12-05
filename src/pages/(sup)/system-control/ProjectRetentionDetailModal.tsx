@@ -159,20 +159,20 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
           )}
 
         <div className="space-y-3 text-xs">
-          <dl className="grid grid-cols-2 gap-3 rounded-lg border border-brand-border bg-[#FFFBF7] p-3">
-            <div><dt className="text-[#645B55]">Thời hạn bảo hành</dt><dd className="font-semibold">{project.warranty_end_date}</dd></div>
-            <div><dt className="text-[#645B55]">Tình trạng bảo hành</dt><dd className="font-semibold">{warrantyStatus(project.warranty_end_iso)}</dd></div>
+          <dl className="grid grid-cols-2 gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
+            <div><dt className="text-[var(--text-muted)]">Thời hạn bảo hành</dt><dd className="font-semibold text-[var(--foreground)]">{project.warranty_end_date}</dd></div>
+            <div><dt className="text-[var(--text-muted)]">Tình trạng bảo hành</dt><dd className="font-semibold text-[var(--foreground)]">{warrantyStatus(project.warranty_end_iso)}</dd></div>
           </dl>
-          <div className="space-y-1 rounded-lg border border-brand-border bg-[#FFFBF7] p-3 text-[11px] text-[#645B55]">
-            <p className="font-semibold text-[#241D19]">Thời hạn lưu trữ hồ sơ công trình</p>
+          <div className="space-y-1 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-[11px] text-[var(--text-secondary)]">
+            <p className="font-semibold text-[var(--foreground)]">Thời hạn lưu trữ hồ sơ công trình</p>
             <p>Theo quy định quản lý chất lượng công trình giao thông và quy tắc <strong>BR-45</strong>, toàn bộ ảnh khảo sát Drone, video hành trình tuần đường, hồ sơ đo đạc và biên bản nghiệm thu phải được lưu trữ tối thiểu <strong>hết hạn bảo hành + 5 năm</strong>.</p>
           </div>
         </div>
         </div>
         <section aria-label="Kết quả đánh giá lưu trữ" className="min-w-0 text-xs">
           <div className="flex items-center justify-between gap-2 mb-1.5">
-            <h4 className="font-bold text-slate-800">Kết quả đánh giá lưu trữ từ hệ thống</h4>
-            <button type="button" disabled={evalBusy || evalLoading} onClick={() => { void runEvaluation() }} className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer">{evalBusy ? 'Đang đánh giá…' : 'Chạy đánh giá mới'}</button>
+            <h4 className="font-bold text-[var(--foreground)]">Kết quả đánh giá lưu trữ từ hệ thống</h4>
+            <button type="button" disabled={evalBusy || evalLoading} onClick={() => { void runEvaluation() }} className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-[11px] font-semibold text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:opacity-50 cursor-pointer">{evalBusy ? 'Đang đánh giá…' : 'Chạy đánh giá mới'}</button>
           </div>
           {evalLoading && <p className="text-slate-500">Đang tải...</p>}
           {evalError && (

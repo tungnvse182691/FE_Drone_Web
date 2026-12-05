@@ -45,7 +45,7 @@ export const ProposalBOQCard: React.FC<ProposalBOQCardProps> = ({
           Chưa có khiếm khuyết đang mở trong danh mục dự án.
         </div>
       ) : (
-          <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-72 overflow-y-auto bg-white custom-scrollbar">
+          <div className="border border-[var(--border)] rounded-xl divide-y divide-[var(--border-subtle)] max-h-72 overflow-y-auto bg-[var(--surface-raised)] custom-scrollbar">
             {unassignedDefects.map((def) => {
               return (
                 <div
