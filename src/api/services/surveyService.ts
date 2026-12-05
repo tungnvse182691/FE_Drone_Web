@@ -678,9 +678,11 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
    * Lấy chi tiết nhiệm vụ khảo sát theo ID hoặc Code từ CSDL thật
    */
   async getRealSurvey(taskId: string, datasetId: string, signal?: AbortSignal): Promise<SurveyMissionItem> {
-    const ds = (await apiClient.get<SurveyReviewDataset>(`/datasets/${datasetId}`, { signal })).data
+    const [{ data: ds }, { data: task }] = await Promise.all([
+      apiClient.get<SurveyReviewDataset>(`/datasets/${datasetId}`, { signal }),
+      apiClient.get<{ id: string; projectId: string; surveyType?: string; status: string }>(`/survey-tasks/${taskId}`, { signal }),
+    ])
     if (ds.id !== datasetId || ds.surveyTaskId !== taskId || !ds.projectId) throw new Error('Bản nộp không thuộc nhiệm vụ đang xem.')
-    const task = (await apiClient.get<{ id: string; projectId: string; surveyType?: string; status: string }>(`/survey-tasks/${taskId}`, { signal })).data
     if (task.id !== taskId || task.projectId !== ds.projectId) throw new Error('Nhiệm vụ không thuộc dự án của bản nộp.')
     const type = task.surveyType === 'BASELINE' || task.surveyType === 'PERIODIC' || task.surveyType === 'AD_HOC' ? task.surveyType : null
     return { id: task.id, task_ids: [task.id], code: task.id, title: 'Thẩm định AI của bản nộp', reviewDataset: ds,

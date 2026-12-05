@@ -77,6 +77,28 @@ test('a terminal page reads the requested offset and rejects a mismatched limit 
   await assert.rejects(surveyService.getReviewDetectionPage(mission, scope, work, 200), /[Pp]hân trang/)
 })
 
+test('real review starts the task read while the dataset is pending and verifies their project', async () => {
+  const get = globalThis.progressiveClient.get
+  let finishDataset
+  const datasetRead = new Promise(resolve => { finishDataset = resolve })
+  const requested = []
+  globalThis.progressiveClient.get = path => {
+    requested.push(path)
+    return path === '/datasets/dataset' ? datasetRead : Promise.resolve({
+      data: { id: 'task', projectId: 'other-project', status: 'Completed' },
+    })
+  }
+  try {
+    const result = surveyService.getRealSurvey('task', 'dataset')
+    finishDataset({ data: dataset })
+    const started = [...requested]
+    await assert.rejects(result, /Nhiệm vụ không thuộc dự án/)
+    assert.deepEqual(started, ['/datasets/dataset', '/survey-tasks/task'])
+  } finally {
+    globalThis.progressiveClient.get = get
+  }
+})
+
 test('verified dataset work and file metadata start video with no dependency on detections', async () => {
   reset()
   const verified = await surveyService.getReviewWork(mission, scope)
