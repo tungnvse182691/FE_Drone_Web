@@ -33,9 +33,25 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
   const [source, setSource] = useState<Section<any>>({ status: 'loading' })
   const [history, setHistory] = useState<Section<any>>({ status: 'loading' })
   const [images, setImages] = useState<Record<string, string>>({})
+  const imagesRef = useRef<Record<string, string>>({})
+  const mountedRef = useRef(true)
   const [imgError, setImgError] = useState('')
   const seq = useRef(0), itemSeq = useRef(0)
   const allowed = user?.role === RoleCode.PROJECT_MANAGER || user?.role === RoleCode.SUPERVISOR
+
+  const revokeAllImages = useCallback(() => {
+    Object.values(imagesRef.current).forEach((u) => URL.revokeObjectURL(u))
+    imagesRef.current = {}
+  }, [])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      itemSeq.current++
+      revokeAllImages()
+    }
+  }, [revokeAllImages])
 
   const loadRows = useCallback(async () => {
     const my = ++seq.current
@@ -53,26 +69,39 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
   const chosen = rows.data?.find((r) => r.obligationId === picked)
   const loadItem = useCallback(async () => {
     const my = ++itemSeq.current
-    Object.values(images).forEach((u) => URL.revokeObjectURL(u)); setImages({}); setImgError('')
+    revokeAllImages(); setImages({}); setImgError('')
     const base = chosen && projectId ? `/projects/${projectId}/repair-packages/${chosen.packageId}/items/${chosen.currentRepairItemId}` : ''
     const fresh = { status: 'loading' } as Section<any>
     setItem(fresh); setPlanning(fresh); setSource(fresh); setHistory(fresh)
     if (!base) return
     const get = async (suffix: string, set: (s: Section<any>) => void) => {
-      try { const { data } = await apiClient.get(`${base}${suffix}`); if (itemSeq.current === my) set({ status: 'ready', data }) } catch (e) { if (itemSeq.current === my) set({ status: 'error', error: exportError(e) }) }
+      try { const { data } = await apiClient.get(`${base}${suffix}`); if (mountedRef.current && itemSeq.current === my) set({ status: 'ready', data }) } catch (e) { if (mountedRef.current && itemSeq.current === my) set({ status: 'error', error: exportError(e) }) }
     }
     await Promise.all([get('', setItem), get('/planning', setPlanning), get('/source-defect', setSource), get('/history', setHistory)])
-  }, [chosen?.obligationId, projectId])
+  }, [chosen?.obligationId, projectId, revokeAllImages])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void loadItem() }, [loadItem])
 
   const openImage = async (ev: { evidenceId: string; contentPath: string }) => {
+    const my = itemSeq.current
     setImgError('')
     try {
       const path = ev.contentPath.startsWith('/api/v1') ? ev.contentPath.slice('/api/v1'.length) : ev.contentPath
       const r = await apiClient.get<Blob>(path, { responseType: 'blob' })
-      setImages((m) => ({ ...m, [ev.evidenceId]: URL.createObjectURL(r.data) }))
-    } catch (e) { setImgError(`Không mở được ảnh (quyền kiểm lại mỗi lần): ${exportError(e)}`) }
+      const nextUrl = URL.createObjectURL(r.data)
+      if (!mountedRef.current || itemSeq.current !== my) {
+        URL.revokeObjectURL(nextUrl)
+        return
+      }
+      const prev = imagesRef.current[ev.evidenceId]
+      if (prev && prev !== nextUrl) URL.revokeObjectURL(prev)
+      imagesRef.current = { ...imagesRef.current, [ev.evidenceId]: nextUrl }
+      setImages({ ...imagesRef.current })
+    } catch (e) {
+      if (mountedRef.current && itemSeq.current === my) {
+        setImgError(`Không mở được ảnh (quyền kiểm lại mỗi lần): ${exportError(e)}`)
+      }
+    }
   }
   const err = (label: string, s: Section<unknown>) => s.status === 'error' && (
     <div className="rg-alert rg-alert-error" data-testid={`resp-error-${label}`}><p role="alert" className="min-w-0 break-words">Không đọc được {label}: {s.error}. Đây là lỗi đọc, không phải "chưa có dữ liệu".</p><PanelButton onClick={() => { void loadItem() }}>Thử lại</PanelButton></div>

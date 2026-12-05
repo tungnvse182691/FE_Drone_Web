@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { apiClient } from '../../../api/client'
 import { exportError } from '../../../api/services/projectExportService'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../../components/ui/PanelKit'
@@ -21,25 +21,67 @@ export const SourceDefectPanel: React.FC<{ projectId: string; packageId: string;
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [images, setImages] = useState<Record<string, string>>({})
+  const imagesRef = useRef<Record<string, string>>({})
+  const itemSeq = useRef(0)
+  const mountedRef = useRef(true)
   const [imgError, setImgError] = useState('')
+
+  const revokeAllImages = useCallback(() => {
+    Object.values(imagesRef.current).forEach((u) => URL.revokeObjectURL(u))
+    imagesRef.current = {}
+  }, [])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      itemSeq.current++
+      revokeAllImages()
+    }
+  }, [revokeAllImages])
+
+  useEffect(() => {
+    itemSeq.current++
+    revokeAllImages()
+    setImages({})
+    setImgError('')
+  }, [itemId, projectId, packageId, revokeAllImages])
 
   const load = async () => {
     if (!itemId) return
+    const my = ++itemSeq.current
     setLoading(true); setError(''); setData(null); setImgError('')
-    Object.values(images).forEach((u) => URL.revokeObjectURL(u)); setImages({})
+    revokeAllImages(); setImages({})
     try {
       const { data: d } = await apiClient.get<SourceDefect>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}/source-defect`)
       if (!d?.defectId) throw new Error('BE trả khiếm khuyết gốc thiếu mã.')
-      setData(d)
-    } catch (e) { setError(exportError(e)) } finally { setLoading(false) }
+      if (mountedRef.current && itemSeq.current === my) setData(d)
+    } catch (e) {
+      if (mountedRef.current && itemSeq.current === my) setError(exportError(e))
+    } finally {
+      if (mountedRef.current && itemSeq.current === my) setLoading(false)
+    }
   }
   const openImage = async (ev: NonNullable<SourceDefect['evidence']>[number]) => {
+    const my = itemSeq.current
     setImgError('')
     try {
       const path = ev.contentPath.startsWith('/api/v1') ? ev.contentPath.slice('/api/v1'.length) : ev.contentPath
       const r = await apiClient.get<Blob>(path, { responseType: 'blob' })
-      setImages((m) => ({ ...m, [ev.evidenceId]: URL.createObjectURL(r.data) }))
-    } catch (e) { setImgError(`Không mở được ảnh (quyền được kiểm lại mỗi lần): ${exportError(e)}`) }
+      const nextUrl = URL.createObjectURL(r.data)
+      if (!mountedRef.current || itemSeq.current !== my) {
+        URL.revokeObjectURL(nextUrl)
+        return
+      }
+      const prev = imagesRef.current[ev.evidenceId]
+      if (prev && prev !== nextUrl) URL.revokeObjectURL(prev)
+      imagesRef.current = { ...imagesRef.current, [ev.evidenceId]: nextUrl }
+      setImages({ ...imagesRef.current })
+    } catch (e) {
+      if (mountedRef.current && itemSeq.current === my) {
+        setImgError(`Không mở được ảnh (quyền được kiểm lại mỗi lần): ${exportError(e)}`)
+      }
+    }
   }
 
   if (!items.length) return null
