@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { aiRunDetailService, isAiRunTerminal, type AiRunDetail } from '../../../api/services/aiRunDetailService'
 import { surveyDetailLabel } from './surveyPlanAppearance'
 import { Empty, Loading, PanelButton, Pill, SectionTitle } from '../../../components/ui/PanelKit'
 import { surveyListSearch } from './surveyListNavigation'
+import { aiReviewMissionQuery } from '../drone-review/aiReviewMissionQuery'
+import { useAuthStore } from '../../../store/authStore'
 
 const POLL_MS = 3000
 const MAX_POLLS = 100 // ~5 phút; hết thì dừng và báo rõ, người dùng bấm "Đọc lại" để tiếp tục
@@ -22,6 +25,7 @@ export const AiRunTracker: React.FC<{
   onViewJob: (jobId: string) => void
 }> = ({ projectId, taskId, datasetId, refreshKey, highlightRunId, onViewJob }) => {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [searchParams] = useSearchParams()
   const [runs, setRuns] = useState<AiRunDetail[] | null>(null)
   const [error, setError] = useState('')
@@ -56,6 +60,13 @@ export const AiRunTracker: React.FC<{
     { state: { surveyListSearch: surveyListSearch(searchParams).toString(), surveyListY: window.scrollY } },
   )
 
+  const prepareReview = (run: AiRunDetail) => {
+    if (!run.workId || !run.processingJobId) return
+    const { authEpoch, user, isAuthenticated, mustChangePassword } = useAuthStore.getState()
+    if (!isAuthenticated || !user || mustChangePassword) return
+    void queryClient.prefetchQuery(aiReviewMissionQuery({ authEpoch, userId: user.id, role: user.role }, taskId, datasetId))
+  }
+
   return (
     <div className="space-y-2" data-testid="ai-run-tracker">
       <SectionTitle icon="timeline">Các lần chạy AI của bản nộp này</SectionTitle>
@@ -74,7 +85,9 @@ export const AiRunTracker: React.FC<{
           {!isAiRunTerminal(r.status) && <p className="text-[11px] text-slate-500">Đang chờ BE xử lý, tự đọc lại sau mỗi {POLL_MS / 1000} giây…</p>}
           <div className="rg-footer">
             {r.processingJobId && <PanelButton onClick={() => onViewJob(r.processingJobId!)}>Xem xử lý</PanelButton>}
-            {/^SUCCE/i.test(String(r.status)) && <PanelButton variant="primary" onClick={() => open(r)}>Mở kết quả thẩm định</PanelButton>}
+            {/^SUCCE/i.test(String(r.status)) && <PanelButton variant="primary"
+              onPointerEnter={() => prepareReview(r)} onFocus={() => prepareReview(r)}
+              onClick={() => open(r)}>Mở kết quả thẩm định</PanelButton>}
           </div>
         </div>
       ))}

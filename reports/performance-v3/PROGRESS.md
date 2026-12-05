@@ -8,6 +8,6 @@
 | P01-C | TARGET_NOT_MET | Tải chi tiết cả job, ưu tiên mục đang chọn và mục thấy trên danh sách. Sup 156/156 trong 49,14 s (1 lượt). Build và 218 regression test đã qua | Đo thêm T4, video và PM current decision với fixture được cấp |
 | P01-D | NOT_STARTED | | Tách facts và state theo scope. Giữ current decision PM và ranh giới Sup |
 | P01-E | AUDITED | GET preview và telemetry Sup đều 200 trên job 156. Preview READY | Xác minh Range và ánh xạ frame/timestamp trước khi dùng preview trong AI |
-| P01-F | IN_PROGRESS | Đọc nhiệm vụ và dataset song song, giữ kiểm tra quan hệ task–dataset–project. Build và 219 regression test đã qua | Đo riêng chặng discovery, ổn định effect theo identity và kiểm reuse từ màn khảo sát |
+| P01-F | IN_PROGRESS | Đọc task/dataset song song từ `2089138`. Query cùng scope được màn khảo sát chuẩn bị khi hover/focus và màn thẩm định dùng chung. Test xác nhận chia sẻ in-flight và bỏ phản hồi sau đổi auth epoch. | Đo click PM khi có fixture. Reuse work/list/facts theo phiên bản, và xác minh giới hạn prefetch toàn job. |
 | P01-G/H | NOT_STARTED | | Kiểm luồng quyết định PM trên fixture được cấp và chạy lại benchmark đủ T1–T6 |
 | P02–P11 | NOT_STARTED | | Thực hiện theo Master sau checkpoint AI |

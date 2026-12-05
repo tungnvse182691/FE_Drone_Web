@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams, Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { surveyBaselineKey } from './surveys/surveyMissionQuery'
+import { aiReviewMissionQuery } from './drone-review/aiReviewMissionQuery'
 import { RoleCode } from '../../types/enums'
 import { surveyService, type SurveyMissionItem } from '../../api/services'
 import { Icon } from '../../components/ui/Icon'
@@ -28,6 +29,7 @@ export const DroneMissionAIReview: React.FC = () => {
   const datasetId = searchParams.get('dataset') || ''
   const detParam = searchParams.get('det') || ''
   const user = useAuthStore(state => state.user)
+  const authEpoch = useAuthStore(state => state.authEpoch)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
   const backSearch = surveyListSearch(new URLSearchParams(location.state?.surveyListSearch ?? ''))
@@ -42,9 +44,16 @@ export const DroneMissionAIReview: React.FC = () => {
     }, { replace: true, state: location.state })
   }, [setSearchParams, location.state])
 
-  const [currentSurvey, setCurrentSurvey] = useState<SurveyMissionItem | null>(null)
-  const [surveyError, setSurveyError] = useState('')
-  const [isLoadingSurvey, setIsLoadingSurvey] = useState<boolean>(true)
+  const mission = useQuery({
+    ...aiReviewMissionQuery({ authEpoch, userId: user?.id, role: user?.role }, id || '', datasetId),
+    enabled: !!(id && datasetId && user && !user.must_change_password),
+  })
+  const [legacySurvey, setCurrentSurvey] = useState<SurveyMissionItem | null>(null)
+  const [legacySurveyError, setSurveyError] = useState('')
+  const [legacySurveyLoading, setIsLoadingSurvey] = useState<boolean>(true)
+  const currentSurvey = datasetId ? (mission.isError ? null : mission.data ?? null) : legacySurvey
+  const surveyError = datasetId ? (mission.isError ? 'Không tải được nhiệm vụ khảo sát.' : '') : legacySurveyError
+  const isLoadingSurvey = datasetId ? mission.isPending : legacySurveyLoading
 
   const draft = useRef(false)
   const decisionBusy = useRef(false)
@@ -124,7 +133,6 @@ export const DroneMissionAIReview: React.FC = () => {
   const verifyParams = new URLSearchParams(searchParams)
   verifyParams.delete('det')
   if (selectedItem?.projectId) verifyParams.set('project', selectedItem.projectId)
-  const authEpoch = useAuthStore(state => state.authEpoch)
   const baseline = useQuery({
     queryKey: [...surveyBaselineKey(authEpoch, projectId), id, datasetId],
     enabled: !!(projectId && id && datasetId && currentSurvey?.reviewDataset?.id === datasetId),
@@ -162,8 +170,8 @@ export const DroneMissionAIReview: React.FC = () => {
 
   // Đọc nhiệm vụ và bản nộp theo phạm vi của màn thẩm định.
   useEffect(() => {
+    if (datasetId) return
     let isMounted = true
-    const controller = new AbortController()
     const loadSurveyData = async () => {
       if (!id) {
         setCurrentSurvey(null) // đổi sang route không có :id thì bỏ đợt bay cũ, không hiển thị nhầm
@@ -172,7 +180,7 @@ export const DroneMissionAIReview: React.FC = () => {
       }
       try {
         setIsLoadingSurvey(true); setCurrentSurvey(null); setSurveyError('')
-        const survey = datasetId ? await surveyService.getRealSurvey(id, datasetId, controller.signal) : await surveyService.getSurveyById(id)
+        const survey = await surveyService.getSurveyById(id)
         if (isMounted) {
           setCurrentSurvey(survey || null)
         }
@@ -187,7 +195,6 @@ export const DroneMissionAIReview: React.FC = () => {
     loadSurveyData()
     return () => {
       isMounted = false
-      controller.abort()
     }
   }, [id, datasetId, authEpoch])
 

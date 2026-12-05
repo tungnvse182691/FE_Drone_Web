@@ -34,3 +34,21 @@ Một lượt probe mỗi mức trên cùng 24 ID của job Sup, tất cả GET 
 Trên preview 4406, một lượt Chrome Sup hiển thị đủ 156 dòng sau 5,25 s và không còn dòng chờ hoặc lỗi đọc chi tiết sau 49,14 s. Ghi nhận 156 GET facts/decision, 0 HTTP lỗi trong nhóm này. Mẫu này chưa đo T4, video, PM hoặc p95 T2 metadata. Raw tại `%TEMP%/roadguard-v3-sup-candidate-concurrency.json` và `%TEMP%/roadguard-v3-details.jsonl`.
 
 P01-E trên cùng job Sup xác nhận GET preview HTTP 200 với trạng thái READY và GET telemetry HTTP 200. Hai correlation ID lần lượt là `42a41318-8a6e-4cf8-addc-a41ac467f7d3` và `93eb0ef7-d95e-4ab6-880f-5592e537732b`. Cần đo Range, frame thực sau seek và ánh xạ bbox/timestamp để nghiệm thu media.
+
+## P01-A/C · Đo lại checkpoint 0387f52
+
+Ba lượt deep link Sup sau đăng nhập, Chrome headless và cùng job 156. Dừng thu mẫu khi thay build tại cổng 4406. File trace cục bộ là `%TEMP%/roadguard-v3-0387f52-details.jsonl`.
+
+| Lượt | T1 | T2 đủ 156 | Chi tiết đủ 156 | Lỗi nhóm candidate/decision |
+| ---: | ---: | ---: | ---: | --- |
+| 1 | 3,74 s | 4,65 s | 55,24 s | 0 |
+| 2 | 4,73 s | 5,97 s | Timeout 110 s | Một HTTP 500 |
+| 3 | 4,12 s | 5,08 s | 60,91 s | 0 |
+
+T2 danh sách p50 5,08 s và p95 5,97 s theo nearest rank trên ba mẫu. Mỗi lượt nhận 25.519 byte và đủ 156 dòng. Chi tiết hoàn tất 2/3 lượt. Lượt có lỗi phát sinh thêm GET hồ sơ ngoài nhóm AI và được giữ trong kết quả.
+
+Ở lượt 1, WebSession kết thúc tại 0,75 s. Đọc dataset và survey task cùng bắt đầu tại 1,07 s và kết thúc muộn nhất tại 1,86 s. Xác minh work kết thúc tại 2,77 s. Hai trang kết thúc tại 3,72 s và 4,64 s. Dòng cuối xuất hiện khoảng 7 ms sau response cuối. Khoảng 2,77 s đầu của deep link nằm trước hai GET mà probe 1,647 s đã đo. Sai khác giữa các lượt chưa được quy cho riêng FE hoặc Backend.
+
+## P01-F · Dùng chung GET nhiệm vụ và bản nộp
+
+Kiểm thử QueryClient xác nhận thao tác hover/focus và màn thẩm định dùng chung một lượt đọc đang chạy. Phản hồi về sau khi đổi auth epoch bị loại. Chưa có mẫu click qua giao diện PM trên fixture được cấp quyền, nên chưa có số đo trước/sau hay kết luận T3 cho thay đổi này.

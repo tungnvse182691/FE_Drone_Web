@@ -5,7 +5,8 @@
 | P00/P03 | WebSession | GET /api/v1/auth/web/session | Cookie WebSession trước khi render các reader được bảo vệ | Giữ renew và scope theo auth epoch |
 | P00/P03 | Danh mục dự án | GET /api/v1/projects | Vai trò đã xác thực | Query dùng chung, cần xác minh runtime theo PM/Sup |
 | P00/P08 | Thông báo | GET /api/v1/notifications | Vai trò đã xác thực và filter theo consumer | Trace P00 thấy 4 GET, chưa phân loại trùng vì cần đối chiếu param và thời điểm |
-| P01 | Dataset | GET /api/v1/datasets/{datasetId} | Dataset thuộc task và project | Xác minh version rồi mới nhận scope |
+| P01 | Dataset | GET /api/v1/datasets/{datasetId} | Đọc song song với task, xác minh quan hệ task và project trước khi nhận scope | React Query `ai-review-mission` theo epoch, actor, role, task, dataset. Freshness mặc định 30 giây và retention 10 phút. Dùng chung với nút mở kết quả. |
+| P01 | Survey task | GET /api/v1/survey-tasks/{taskId} | Task ID từ route và phải thuộc cùng dự án với dataset | Chung query và vòng đời với dataset. Auth epoch mới tách key. Logout dọn QueryClient. |
 | P01 | Work | GET /api/v1/projects/{projectId}/ai-videos | Filter datasetId, offset và limit | Bind job, attempt, source video |
 | P01 | Detection | GET /api/v1/projects/{projectId}/ai-jobs/{jobId}/detections | Work đã xác minh, offset và limit | Kiểm offset, limit, jobId, attemptId và hasMore |
 | P01 | Candidate facts | GET /api/v1/projects/{projectId}/ai-candidates/{detectionId} | Detection ID theo job/work/attempt | Scope REAL, dataset version, video, timestamp và bounding box |
