@@ -1,5 +1,7 @@
 # Blockers
 
+V3-B01 cũng chặn benchmark P03/P04 PM với dữ liệu thật. Cần PM có ít nhất một dự án trong phạm vi và có dữ liệu khảo sát, kết quả AI hoặc gói sửa chữa để đo mốc Dashboard. Ca chi tiết dự án cần dự án có quyền đọc thành viên và vòng đời.
+
 | ID | Phạm vi | Endpoint | HTTP | Correlation ID |
 | --- | --- | --- | ---: | --- |
 | V3-B01 | Dataset lịch sử 1, PM | GET /api/v1/datasets/{datasetId} | 404 | 13da8032-0697-482c-be0a-c60275c9a404 |

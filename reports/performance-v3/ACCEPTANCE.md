@@ -1,5 +1,7 @@
 # Acceptance
 
+T34 có mẫu trước/sau Sup cho KPI nghiệm thu trên Dashboard và nhân sự chi tiết dự án. Kết quả là một phần của nghiệm thu. Chưa đo Full Data Ready, Functional Ready, các ca đổi quyền và điều hướng PM. Xem [Benchmark](BENCHMARK.md).
+
 | ID | Ca kiểm | Observable failure | V3 runtime |
 | --- | --- | --- | --- |
 | T01 | Cold login PM/Sup, click menu ngay sau Dashboard T3, không sleep | Login bị kéo dài do prefetch; route hiện mock/blank; dữ liệu thiếu nhưng báo ready; không ghi số request trước click. | NOT_VERIFIED |

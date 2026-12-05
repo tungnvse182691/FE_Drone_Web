@@ -1,5 +1,9 @@
 # API Read Matrix
 
+Chi tiết dự án (`a4272b0`) dùng chung query `/projects` theo epoch, actor và role với service tổng hợp. Khi ID khớp danh mục hiện tại, `/projects/{projectId}/members` và `/projects/{projectId}/lifecycle` có thể chạy cùng phần tổng hợp. Query thành viên giữ khóa includeHistory. Query lifecycle giữ validation ETag và TTL hiện có.
+
+Dashboard Sup (`cb86a93`) lấy ID từ GET `/projects`, sau đó khởi động GET `/projects/overviews` cùng nhóm `/projects/{projectId}/reports/{summary,timeline}`. Overview đọc theo lô tối đa 100 ID. Báo cáo giữ pool ba dự án. Dashboard PM lấy số chờ thẩm định qua các run `SUCCEEDED` và kết quả từng run. Chưa xác minh được projection tương đương cho KPI này.
+
 `675e7d4` dùng query chung cho GET summary ở Dashboard Sup, ReportingMenu, warm-up của ReportingMenu và ReportingMetricsPanel. Key chứa epoch, project, actor, role và filters, freshness 30 giây trong RAM. Dashboard và RiskAnalytics đọc với freshness 0 sau thao tác tải lại. Báo cáo KPI gọi refetch trực tiếp. Response dùng cùng validator dự án, filter và projection. Đổi project, người dùng, vai trò hoặc filter tách key.
 
 `efe6ffd` dùng chung GET `/api/v1/projects/{projectId}/defects/{defectId}` khi các candidate cùng AbortSignal của phiên review, auth epoch, project và defect ID. Chỉ dùng chung lúc in-flight. Reader vẫn xác minh project, ID và ETag. GET current decision PM, đọc lại sau ghi và các lần GET Defect về sau vẫn theo kiểm tra hiện có.

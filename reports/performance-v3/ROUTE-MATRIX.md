@@ -1,5 +1,7 @@
 # Route Matrix
 
+Đã đo một mốc dữ liệu qua giao diện ở R61 (KPI nghiệm thu Sup) và R64 (nhân sự trong chi tiết dự án Sup). Nghiệm thu toàn route và ca tương ứng của PM còn mở. Xem [Benchmark](BENCHMARK.md).
+
 Nguồn đăng ký `src/App.tsx` tại `0d5dc23`. 111 entry có path hoặc index. Mỗi alias có dòng riêng. Trạng thái dưới đây chỉ phản ánh kiểm kê đăng ký route.
 
 | ID | Vai trò | Route | Đích | Dòng | Trạng thái |

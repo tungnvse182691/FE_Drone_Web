@@ -11,7 +11,9 @@
 | P01-F | IN_PROGRESS | `dcd6e1d` chia sẻ query task/dataset giữa màn khảo sát và thẩm định. Build gồm typecheck và 221 regression test pass. | Đo click PM khi có fixture. Reuse work/list/facts theo phiên bản và xác minh giới hạn prefetch toàn job. |
 | P01-G/H | PARTIAL | Build repo đối chứng tại pin Master thành công. Một lượt Sup đọc 50 dòng và gặp 3 HTTP 500 ở facts. | Đo cùng mốc 50/50 và đủ job, kiểm role PM trên fixture được cấp và hoàn thiện T1–T6. |
 | P02 | IN_PROGRESS | `675e7d4` dùng chung summary giữa Dashboard Sup, Báo cáo KPI và RiskAnalytics. Benchmark KPI Sup 5/5 mỗi bản. | Đo RiskAnalytics, trạng thái stale và chuyển scope trên runtime. Kiểm kê các reader dùng chung còn lại. |
-| P03–P11 | NOT_STARTED | | P03 ưu tiên critical path Dashboard và bootstrap dùng chung. |
+| P03 | IN_PROGRESS | `cb86a93` đọc song song overview và báo cáo Dashboard Sup. Mốc KPI nghiệm thu p50/p95 giảm từ 7.513/7.800 xuống 6.826/7.290 ms. | Đo Full/Functional Ready, auth và bootstrap khi mở ngay từng route. Dashboard PM cần fixture có dữ liệu. |
+| P04 | IN_PROGRESS | `a4272b0` khởi động đọc thành viên và vòng đời sau khi danh mục xác nhận scope. Mốc nhân sự Sup giảm từ 5.720/5.790 xuống 4.024/4.084 ms p50/p95. Build gồm typecheck, 226 regression test và diff check qua. | Đo lifecycle và đổi scope, tiếp tục hình học P04-B/C và khảo sát P05. |
+| P05–P11 | NOT_STARTED | | Tiếp tục theo Master. |
 
 ### Checkpoint `efe6ffd`
 

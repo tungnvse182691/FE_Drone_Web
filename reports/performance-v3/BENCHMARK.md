@@ -1,5 +1,27 @@
 # Benchmark
 
+## P04-A · Chi tiết nhân sự dự án Sup qua deep link
+
+Ba lượt mỗi bundle, cùng dự án, tài khoản Sup, preview localhost 4406 và Backend Ubuntu. Mốc đo từ mở deep link đến khi dữ liệu thành viên hiển thị cùng điều khiển lịch sử.
+
+| Bản | p50/p95 (ms) | GET thành viên bắt đầu sau GET overview đầu tiên (ms) |
+| --- | ---: | ---: |
+| `cb86a93` | 5.720 / 5.790 | 1.675–2.227 |
+| `a4272b0` | 4.024 / 4.084 | 4–5 |
+
+Cả sáu GET thành viên trả 200. Trace `%TEMP%/roadguard-v3-project-overview.jsonl` dừng tại mốc nhân sự, khi một GET overview khác vẫn chạy ở bản mới. Chưa đo lifecycle, toàn bộ chi tiết, đổi dự án hoặc lượt PM.
+
+## P03-B · Dashboard Sup từ login tới KPI nghiệm thu
+
+Chrome qua HTTPS preview localhost 4406, cùng tài khoản Sup và upstream Ubuntu, năm lượt mỗi bundle. p95 dùng nearest rank.
+
+| Bản | KPI p50/p95 (ms) | Login → route p50/p95 (ms) | GET overview, summary, timeline mỗi lượt |
+| --- | ---: | ---: | ---: |
+| `675e7d4` | 7.513 / 7.800 | 2.506 / 2.715 | 17 |
+| `cb86a93` | 6.826 / 7.290 | 2.405 / 2.874 | 17 |
+
+GET đầu tiên của báo cáo bắt đầu sau overview 723–924 ms ở baseline và 0–2 ms ở bản mới. Cả 170 response trong ba nhóm trả 200. Trace `%TEMP%/roadguard-v3-sup-dashboard.jsonl` ghi cả request và response, 34 sự kiện mỗi lượt. Mốc KPI kiểm giá trị hạng mục trên UI. Full Data Ready, Functional Ready và byte trên toàn Dashboard chưa được đo.
+
 ## P02 · Dashboard Sup → Báo cáo KPI
 
 Chrome 1920×1080, production build localhost và cùng Backend Ubuntu. Năm lượt trên mỗi bản, mỗi lượt dùng phiên trình duyệt mới. Đo từ click menu đến khi nhóm chỉ số chính của dự án hiển thị. Baseline `dcd6e1d` có p50/p95 1.298/1.542 ms và min–max 1.184–1.542 ms. Bản `675e7d4` có p50/p95 383/411 ms và min–max 364–411 ms. Cả hai bản 5/5. Một lượt chuẩn bị công cụ đo bị hủy trước khi ghi mẫu do selector nút đọc lại, đã sửa script.
