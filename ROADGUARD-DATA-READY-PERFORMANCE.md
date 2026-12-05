@@ -247,3 +247,92 @@ Median trên các lần seek trả kết quả, theo thứ tự Ubuntu / localho
 Đề xuất cho Backend/Storage là đo throughput từng Range trên cùng file theo offset, đối chiếu tốc độ đọc object và thời gian truyền từ server. Nếu cung cấp rendition cho thẩm định, cần ràng buộc tới file/version nguồn, chứng minh ánh xạ PTS/frame và bounding box, sau đó đo lại với bitrate phù hợp và GOP ngắn hơn. Vẫn cần đo decoder riêng để định lượng phần đóng góp của giải mã.
 
 Trace cục bộ gồm `%TEMP%\roadguard-r2-video.jsonl` và `%TEMP%\roadguard-r2-video-continuous.jsonl`.
+
+## Vòng 3 — FE Web
+
+Baseline `e8ed71b`. Source sau sửa `59fcca6`. Đối chứng dùng hai production build tại localhost, cùng Backend Ubuntu, Chrome 1366×768 và cùng tài khoản theo từng vai trò. Playwright chặn thao tác ghi nghiệp vụ và cho phép các thao tác WebSession. Request interception của Playwright tắt HTTP cache trong các lượt này. Các số reload đo đường đọc dữ liệu sau khi RAM cache mất, trong điều kiện trình duyệt đó.
+
+| Commit | Thay đổi |
+| --- | --- |
+| `85bf060` | Đọc song song tổng quan và dữ liệu thực tế của danh sách dự án. PM Dashboard tải kết quả lượt AI đầu tiên song song với danh mục khiếm khuyết cùng dự án. Gói sửa chữa dùng chung query thành viên theo epoch, tài khoản, vai trò, dự án và `includeHistory=false`. |
+| `023662d` | Hộp thư và chi tiết ảnh chỉ tải MapLibre khi cần hiển thị bản đồ. Thẩm định AI chỉ tải khi mở GIS. Báo cáo tải khi vùng bản đồ render. Chuyển modal hồ sơ, trang thư mời và trang đổi mật khẩu bắt buộc sang module tải theo nhu cầu. |
+| `59fcca6` | Tái sử dụng danh sách marker timeline AI qua các lần cập nhật thời điểm phát khi phát hiện và trạng thái chọn giữ nguyên. Player tiếp tục dùng video nguồn, native Range, timestamp và bounding box hiện tại. |
+
+### Cache, quyền và đường đọc
+
+Spec 17_10 mô tả GET cache theo quyền và yêu cầu đọc lại dữ liệu sau lệnh ghi. AGENTS.md và phần kiến trúc WebSession chưa có quy định cho phép lưu response nghiệp vụ qua reload. TanStack Query tiếp tục dùng RAM, với `gcTime` 10 phút sau khi query không còn được quan sát và `staleTime` theo tài nguyên. F5 xác thực lại và đọc dữ liệu mới. Không có cache nghiệp vụ để hydrate. Nhật ký lệnh hiện có giữ luồng đối soát riêng. [Kiến trúc và xác thực Web](docs/specs/17_10/01_Web-Architecture-and-Auth.md)
+
+Dashboard giữ nguyên PLAN, Case, repair packages, clocks và nguồn `ai-mock-runs`. Tóm tắt dự án tiếp tục dùng API tổng hợp `/projects/overviews`. Các lượt đọc dữ liệu tim tuyến, hồ sơ và địa bàn phụ thuộc ID dự án từ danh mục. Đợt bay dùng query PLAN đã chia sẻ ở vòng trước. Báo cáo chạy song song summary và hình học sau khi có phạm vi dự án. Dashboard và Gói sửa chữa có cách phân trang và tiêu chí đọc gói khác nhau. Fast Track có dữ liệu theo quyền và chính sách theo phạm vi. Các nguồn này giữ contract tương ứng. Scheduler giữ ngân sách ba GET nền, cơ chế ưu tiên màn đang mở, video và thao tác ghi. Không có chính sách tải media hàng loạt.
+
+Regression kiểm cache key khác nhau theo tài khoản, vai trò và auth epoch, dữ liệu của phiên cũ hoàn thành sau khi đổi phiên, quyền bị từ chối, stale refetch và invalidation sau lệnh có readback. Các test lệnh ghi kiểm ETag yếu khi đọc, If-Match mạnh, 412, phiên bản đã xem, idempotency và retry đọc lại receipt. Playwright xác nhận PM/Sup reload Báo cáo trong phiên đã xác thực, logout về trang đăng nhập và route bảo vệ chuyển hướng về đăng nhập. Cả hai phiên quan sát **0 IndexedDB databases**. Probe đầu đọc session ngay lúc redirect và nhận 200. Probe tiếp theo đợi POST logout hoàn tất với HTTP 204, sau đó GET session trả 401. Trong cùng browser context, Sup đăng nhập, đọc được Hộp thư với các GET mới trả 200 và bị chuyển khỏi route PM khi mở trực tiếp.
+
+### Dashboard và điều hướng
+
+Hai lượt mỗi vai trò và build, xen kẽ bản trước/sau. Một lượt PM bản sau hết 18 s khi chờ điều hướng sau đăng nhập. Bảng ghi median của lượt có kết quả, kèm min–max nếu có hai kết quả. `T` là số lượt hết thời gian chờ ở mốc đó. Đơn vị ms. Đăng nhập đo từ navigation của tài liệu đăng nhập tới dữ liệu Dashboard sau chuyển route. F5 đo từ navigation của tài liệu mới. Mốc PM đợi bốn thẻ có số liệu PLAN, AI, Case và gói. Mốc Sup đợi số hạng mục và một hàng hoạt động. Các nguồn khác trên Dashboard nằm ngoài mốc này.
+
+| Mốc | PM trước | PM sau | Sup trước | Sup sau |
+| --- | ---: | ---: | ---: | ---: |
+| Dashboard sau đăng nhập | 18.000 (13.625–22.374) | 22.288, 1 T đăng nhập | 12.780 (11.692–13.867) | 11.940 (10.616–13.263) |
+| Dashboard F5 | 10.334, 1 T ở PLAN | 10.813 | 12.548, 1 T | 6.991 (6.955–7.027) |
+| Gói sửa chữa lần đầu | 11.639 (8.905–14.373) | 10.022 | 11.838 (11.171–12.504) | 9.566 (9.321–9.810) |
+| Đợt bay lần đầu | 1.556 (47–3.065) | 3.071 | 3.613 (3.565–3.661) | 3.588 (3.580–3.595) |
+| Đợt bay reload | 6.103 (5.700–6.506) | 5.962 | 5.741 (5.715–5.767) | 6.051, 1 T |
+| Điều phối nhanh lần đầu | 3.957 (3.384–4.530) | 2.934 | 1.448 (393–2.503) | 1.155 (239–2.070) |
+| Báo cáo lần đầu | 3.364 (2.702–4.026) | 3.451 | 4.239 (3.956–4.521) | 3.727 (3.485–3.969) |
+| Danh sách Dự án lần đầu | 8.636 (8.548–8.723) | 7.684 | 12.321, 1 T | 15.474, 1 T |
+| Mở panel bảo hành trong chi tiết dự án | 4.079, 1 T | 3.484 | 3.777 (3.476–4.077) | 3.285 (3.004–3.566) |
+
+Mốc Gói dùng hàng gói và kiểm trạng thái đọc phạm vi, Đợt bay dùng ngày có kế hoạch/nhiệm vụ, Điều phối dùng số hồ sơ và trạng thái đọc chính sách. Báo cáo dùng summary và kiểm trạng thái đọc danh mục tuyến. Dự án kiểm hàng dữ liệu và trạng thái đọc tim tuyến/địa bàn. Mốc chi tiết mới xác nhận panel bảo hành đã mở, chưa bao gồm toàn bộ nội dung hồ sơ, thành viên và bản đồ. Các mốc lần đầu bắt đầu sau khi đo Dashboard nên một số nguồn đã có thể được chuẩn bị. Lượt quay lại dùng cùng phiên và đi lần nữa qua chuỗi menu, không đồng nhất với lượt đã hoàn tất warm-up.
+
+| Mốc khi quay lại | PM trước | PM sau | Sup trước | Sup sau |
+| --- | ---: | ---: | ---: | ---: |
+| Hộp thư | 70 (34–106) | 268 | 266 (231–301) | 222 (218–226) |
+| Gói sửa chữa | 153 (50–256) | 216 | 239 (193–285) | 197 (172–222) |
+| Đợt bay | 92 (26–158) | 155 | 188 (170–206) | 203 (199–207) |
+| Điều phối nhanh | 144 (40–248) | 272 | 227 (128–325) | 239 (237–241) |
+| Báo cáo | 589 (416–762) | 880 | 697 (617–776) | 785 (704–865) |
+| Danh sách Dự án | 230 (226–234) | 170 | 194 (159–228) | 4.673 (193–9.152) |
+
+Qua sáu menu, GET phát sinh trong cửa sổ lượt đầu ghi **105–114 → 109** ở PM và **125–130 → 124–127** ở Sup. GET thành viên ghi sáu lượt mỗi phiên ở cả hai build. Lượt quay lại ghi **12–15 → 6** ở PM và **9–14 → 13–58** ở Sup. Các cửa sổ có thời lượng khác nhau và có thể bao gồm warm-up hoặc refetch. Regression mới xác nhận đường đọc phạm vi gói sử dụng đúng query key thành viên.
+
+Trong lượt PM riêng trên Đợt bay, bản trước mở lần đầu trong **3.398 ms**, quay lại khi còn tươi **86 ms** và khi stale **109 ms**. Bản sau lần lượt **2.867 / 137 / 73 ms**. Cả hai dùng RAM với **0 GET** PLAN/nhiệm vụ trong cửa sổ quay lại còn tươi, sau mốc stale đều đọc nền **16 GET 200**, không hủy request trong cửa sổ đo. Trace Dashboard riêng chưa thu được cặp `/ai-mock-runs/{id}/result` và `/defects` để định lượng mức chồng lấp runtime.
+
+### Bundle, main thread và bộ nhớ
+
+| Tài nguyên build | Trước | Sau |
+| --- | ---: | ---: |
+| JavaScript index | 655,57 kB | 524,30 kB |
+| JavaScript index gzip | 198,90 kB | 166,14 kB |
+| CSS index | 226,30 kB | 143,97 kB |
+| CSS MapLibre | trong CSS index | 83,15 kB, tải cùng bản đồ |
+| JavaScript MapLibre | khoảng 1.053 kB | 1.055,42 kB, tải khi dùng |
+| Worker MapLibre | theo cơ chế cũ của bundle | 510,62 kB, tải cùng vùng bản đồ cần worker |
+
+Playwright trên source cuối xác nhận Hộp thư có dữ liệu trước khi tải MapLibre. Mở vị trí trong hồ sơ Hộp thư và mở Báo cáo có canvas cho cả hai vai trò. Profile tải module khi mở hộp thoại. F5 Dashboard ghi tổng ScriptDuration CDP **69–114 → 99 ms** PM và **54–72 → 30–62 ms** Sup. LayoutDuration **74–301 → 216 ms** PM và **178–202 → 56–190 ms** Sup. Các chỉ số CDP này tích lũy từ lúc bật đo và không tách riêng parse. Long tasks quan sát trên tài liệu sau F5 gồm **0–1 → 1** PM và **1 → 0–1** Sup. Tổng độ dài long task cao nhất quan sát theo vai trò là **88 → 99 ms** PM và **90 → 94 ms** Sup.
+
+Một Chrome trace riêng trên bản trước ghi 42 lần compile, 235 ms layout, 22 ms paint và hai RunTask 83–92 ms. Bản sau ghi 30 lần compile, 279 ms layout, 33 ms paint và ba RunTask 57–89 ms. Đây là một trace mỗi build, không đủ để kết luận parse hoặc render nhanh hơn.
+
+Heap JS lấy mẫu ở mốc Dashboard trong phiên đăng nhập **8,20–8,44 → 8,53 MB** PM và **7,48–7,82 → 7,34–7,86 MB** Sup. Các snapshot sau F5 dao động **8,16–11,68 → 8,39 MB** PM và **10,48–11,35 → 11,38–12,18 MB** Sup. `navigator.storage.estimate().usage` ghi 0 byte trong các phiên đo. Đỉnh heap liên tục và bộ nhớ native của trình duyệt nằm ngoài phạm vi snapshot.
+
+### Video AI
+
+Dùng file AI thật 322.391.190 byte của Kênh Đông đã đo ở vòng 2, sau khi tài khoản Ubuntu kiểm thử chưa thấy dự án `test dds2 sau refactor` trong danh mục. Mỗi vai trò/build có một lượt 15 giây. Khung đầu đo từ lệnh phát đến callback trình bày khung. Mọi lượt nhận HTTP 206 cho video nguồn, không có seek tự phát trong cửa sổ phát. Cả bốn lượt mở được canvas GIS và quay về video qua nút **Không ảnh**.
+
+| Chỉ số | PM trước | PM sau | Sup trước | Sup sau |
+| --- | ---: | ---: | ---: | ---: |
+| Khung đầu, ms | 1.306 | 2.660 | 1.421 | 1.263 |
+| Số lần chờ | 10 | 10 | 9 | 9 |
+| Thời gian chờ, ms | 10.342 | 10.650 | 6.629 | 7.251 |
+| Playhead sau 15 giây, s | 4,658 | 4,343 | 8,350 | 7,740 |
+| Dropped frames | 26 | 19 | 24 | 22 |
+
+Chọn cùng phát hiện `DET-B7AC31` giữ nguyên element video ở cả bốn lượt nhưng không ghi nhận một sự kiện seek. Probe này xác nhận element ổn định, chưa xác nhận thời gian tua đến khung phát hiện. Các lượt trước qua player độc lập đã tái hiện buffering, với throughput Range 1,3–10,7 Mb/s trên cả ba môi trường so với bitrate nguồn 13,46 Mb/s. Kết quả nhất quán với hạn chế cấp dữ liệu đến player. Phần đóng góp riêng của mạng, Storage và decoder chưa được cô lập. Chưa có bằng chứng rằng preview khảo sát tương ứng timestamp, frame và bounding box của video AI.
+
+Probe PM bấm thanh timeline ở cùng vị trí trên hai build, đặt playhead **95,621 s** và giữ nguyên URL nguồn. Bản trước trình bày khung **95,596 s** sau **2.087 ms**. Bản sau chưa nhận callback của khung trong **15 s**. Hai lượt thiếu mẫu `seeked` để đối chiếu. Chưa nghiệm thu seek dưới 1 giây.
+
+### Kiểm chứng và phạm vi nghiệm thu
+
+- `npx tsc -b`, `npx vite build --mode ubuntu` và `node --test tests/*.test.mjs` qua trên `59fcca6`, **213/213** regression. Build còn cảnh báo chunk trên 500 kB. `git diff --check e8ed71b..HEAD` sạch khi kiểm source. Lượt kiểm lại sau khi thêm báo cáo dùng `git diff --check` và chỉ thay đổi tài liệu.
+- Các mục tiêu Dashboard/cold load 1–2 giây, mọi menu đã warm-up dưới 200 ms và loại hết GET dư thừa còn thiếu bằng chứng. Có mốc chậm hơn sau sửa và timeout. Hai lượt mỗi vai trò/build chưa đủ để báo p95. Mốc nghiệp vụ ngoài bảng vẫn dùng kết quả Round 1/2 theo phạm vi ghi ở từng mục.
+- Round 3 chưa có bản chạy trên Vercel để đo trước/sau. Số Vercel ở những mục trên là kết quả lịch sử Round 1/2. Các lần ghi Production, đổi quyền thật và ảnh hưởng của warm-up lên upload chưa kiểm bằng Playwright. Cache isolation, 403 và luồng ghi đã được kiểm trong regression.
+- Trace ở `%TEMP%\roadguard-r3-final-paired.jsonl`, `%TEMP%\roadguard-r3-dashboard-stale.jsonl`, `%TEMP%\roadguard-r3-smoke.jsonl`, `%TEMP%\roadguard-r3-session.jsonl`, `%TEMP%\roadguard-r3-video-pair-corrected.jsonl` và `%TEMP%\roadguard-r3-seek.jsonl`. Harness ở `%TEMP%\roadguard-vercel-playwright\data-ready`.
