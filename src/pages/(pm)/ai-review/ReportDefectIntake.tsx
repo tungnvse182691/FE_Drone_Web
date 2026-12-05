@@ -46,12 +46,12 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
   const readScope = JSON.stringify([decisionScope, reportId, reload])
   const canReadDecision = auth.user?.role === RoleCode.PROJECT_MANAGER && !!selectedCase.project_id &&
     !!report && !media?.reportsError && !media?.reportsLoading
-  type SourceRead = { result: ReportDecisionResult | null } | { error: string }
+  type SourceRead = { result?: ReportDecisionResult | null; error?: string }
   const [recorded, setRecorded] = useState<{ scope: string; sources: Record<string, SourceRead> }>()
   const decisionReads = useRef<{ controller: AbortController; requested: Set<string> } | null>(null)
   const currentRecorded = canReadDecision && recorded?.scope === decisionScope ? recorded.sources[reportId] : undefined
-  const recordedResult = currentRecorded && 'result' in currentRecorded ? currentRecorded.result : undefined
-  const recordedError = currentRecorded && 'error' in currentRecorded ? currentRecorded.error : undefined
+  const recordedResult = currentRecorded?.result
+  const recordedError = currentRecorded?.error
   const undecided = recordedResult === null
   const current = allowed && undecided && read?.scope === readScope ? read : null
   useEffect(() => {
@@ -71,8 +71,11 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
         return sources[reportId] ? old : { scope: decisionScope, sources: { ...sources, [reportId]: read } }
       })
     }
-    reportKeepNewCommands.readDecision(selectedCase.project_id!, reportId, controller.signal)
-      .then(result => applyRead({ result }))
+    reportKeepNewCommands.readDecisionForDisplay(selectedCase.project_id!, reportId, controller.signal)
+      .then(read => applyRead({
+        result: read.result,
+        error: 'error' in read ? aiApiErrorText(read.error, 'Không đọc được chi tiết khiếm khuyết') : undefined,
+      }))
       .catch(error => applyRead({ error: aiApiErrorText(error, 'Không đọc được kết quả phản ánh') }))
   }, [canReadDecision, currentRecorded, decisionScope, reportId, selectedCase.project_id])
   const applySourceReads = (sources: Record<string, SourceRead>) => {
@@ -127,7 +130,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
   const applyReportDecisions = media?.applyReportDecisions
   useEffect(()=>{
     onSourceDecision(reportId, recordedResult, recordedError)
-    if (reportId && (recordedResult !== undefined || recordedError)) {
+    if (reportId && recordedResult !== undefined) {
       applyReportDecisions?.({ [reportId]: recordedResult?.decision ?? null })
     }
   },[recordedResult,recordedError,reportId,applyReportDecisions,onSourceDecision])
@@ -339,7 +342,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
     (isGroupMember || recordedResult.decision.decision === group.kind)
   const groupSourceError = recordedResult && group?.targetId && !sourceInGroup
     ? 'Xung đột: quyết định hiện hành không khớp lượt liên kết.'
-    : recordedError
+    : recordedResult ? undefined : recordedError
   const groupSources = group ? [groupPrimaryId, ...group.reportIds].map(id => {
     const error = groupResult?.errors[id] || (id === reportId ? groupSourceError : undefined)
     const linked = !error && (groupResult ? groupResult.linked.includes(id) : id === reportId && sourceInGroup)
@@ -380,6 +383,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
     {reportSelector}
     {groupProgress}
     {reports.length > 1 && matchingPanel}
+    {recordedError && <p role="alert">{recordedError}</p>}
     {recordedResult.defect && <p>Trạng thái khiếm khuyết: {drawerStatus(recordedResult.defect.status)} · Mức độ: {drawerStatus(recordedResult.defect.severity)}</p>}
     {recordedResult.decision.reason && <p className="break-words">Lý do: {recordedResult.decision.reason}</p>}
     {recordedResult.defect && <Link className="inline-block underline" to={`/pm/defects/${recordedResult.defect.id}/verify`}>Xem khiếm khuyết</Link>}

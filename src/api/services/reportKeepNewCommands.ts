@@ -5,7 +5,7 @@ import { RoleCode } from '../../types/enums'
 import { surveyService } from './surveyService'
 export interface ReportKeepNewInput {sourceKind:'REPORT';sourceId:string;sourceVersion:string;geometryVersion:string;decision:'KEEP_NEW';classification:{defectTypeCode:string;severity:string;roadSectionVersionId:string;segmentId?:string|null};reason:string}
 interface Intent {projectId:string;body:ReportKeepNewInput;key:string;received?:boolean;receipt?:{id:string;sourceKind:string;sourceId:string;decision:string;defectId:string;version:string}}
-// REJECT không tạo/gắn Defect: defect = null. KEEP_NEW/LINK_EXISTING luôn có Defect do máy chủ trả.
+// REJECT không tạo/gắn Defect. Màn đọc có thể giữ quyết định khi chưa tải được chi tiết Defect.
 export interface KeepNewResult {decision:{id:string;sourceKind:string;sourceId:string;decision:string;defectId:string;version:string};defect:{id:string;projectId:string;roadSectionVersionId:string;defectTypeCode:string;severity:string;status:string;version:string}}
 export type ReportDecisionResult = {decision:Omit<KeepNewResult['decision'],'defectId'>&{defectId:string|null;reason?:string|null};defect:KeepNewResult['defect']|null}
 interface Reference {projectId:string;sourceId:string;decisionId:string;defectId?:string;commandKey?:string;decision?:'KEEP_NEW'|'LINK_EXISTING'|'REJECT'}
@@ -25,20 +25,32 @@ export const reportKeepNewCommands={
     return r as KeepNewResult
   },
   async readDecision(project:string,report:string,signal?:AbortSignal):Promise<ReportDecisionResult|null> {
+    const read = await this.readDecisionForDisplay(project, report, signal)
+    if ('error' in read) throw read.error
+    return read.result
+  },
+  async readDecisionForDisplay(project: string, report: string, signal?: AbortSignal): Promise<
+    { result: ReportDecisionResult | null } | { result: ReportDecisionResult; error: unknown }
+  > {
     const a=useAuthStore.getState(),epoch=a.authEpoch
     if(a.user?.role!==RoleCode.PROJECT_MANAGER)throw new Error('Chỉ PM được đọc kết quả ghi nhận Report.')
     const active=()=>{if(signal?.aborted||useAuthStore.getState().authEpoch!==epoch||useAuthStore.getState().user?.id!==a.user?.id)throw new Error('Phiên đọc kết quả đã thay đổi.')}
     const decision = await surveyService.getCurrentCandidateDecision(project, 'REPORT', report, signal)
     active()
-    if (!decision) return null
+    if (!decision) return { result: null }
     const kind=decision?.decision as 'KEEP_NEW'|'LINK_EXISTING'|'REJECT'
     if (decision.sourceKind !== 'REPORT' || decision.sourceId !== report ||
         !['KEEP_NEW','LINK_EXISTING','REJECT'].includes(kind) || (kind === 'REJECT' ? decision.defectId != null : !decision.defectId) || !decision.version) {
       throw new Error('GET quyết định không khớp phản ánh nguồn.')
     }
-    const result = await this.readDecisionDefect(project, decision, signal)
-    active()
-    return result
+    try {
+      const result = await this.readDecisionDefect(project, decision, signal)
+      active()
+      return { result }
+    } catch (error) {
+      active()
+      return { result: { decision, defect: null }, error }
+    }
   },
   async readDecisionDefect(project: string, decision: ReportDecisionResult['decision'], signal?: AbortSignal): Promise<ReportDecisionResult> {
     if (decision.decision === 'REJECT') return { decision, defect: null }
