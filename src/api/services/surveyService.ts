@@ -348,6 +348,25 @@ async function readCandidateState(projectId: string, detectionId: string, initia
   }
 }
 
+const pendingLinkedDefects = new WeakMap<AbortSignal, Map<string, Promise<{ defect: BackendDefectDto }>>>()
+
+function readLinkedDefect(projectId: string, defectId: string, signal?: AbortSignal) {
+  if (!signal) return surveyService.getDefectById(projectId, defectId)
+  signal.throwIfAborted()
+  let pending = pendingLinkedDefects.get(signal)
+  if (!pending) {
+    pending = new Map()
+    pendingLinkedDefects.set(signal, pending)
+  }
+  const requests = pending
+  const key = JSON.stringify([useAuthStore.getState().authEpoch, projectId, defectId])
+  const existing = requests.get(key)
+  if (existing) return existing
+  const request = surveyService.getDefectById(projectId, defectId, signal).finally(() => requests.delete(key))
+  requests.set(key, request)
+  return request
+}
+
 async function buildDetectionItem(
   projectId: string,
   runId: string,
@@ -369,7 +388,7 @@ async function buildDetectionItem(
   const status: AIDetectionItem['status'] = stateUnknown || decisionRestricted ? 'UNKNOWN' : decisionKind === 'REJECT' ? 'REJECTED'
     : decisionKind === 'KEEP_NEW' || decisionKind === 'LINK_EXISTING' ? 'APPROVED' : 'PENDING'
   let linkedDbDefect = defectId ? defectMap.get(defectId.toLowerCase()) : undefined
-  if (defectId && !linkedDbDefect) linkedDbDefect = (await surveyService.getDefectById(projectId, defectId, signal))?.defect
+  if (defectId && !linkedDbDefect) linkedDbDefect = (await readLinkedDefect(projectId, defectId, signal)).defect
   const bboxX = candFacts.boundingBox?.x ?? d.bbox[0]
   const bboxY = candFacts.boundingBox?.y ?? d.bbox[1]
   const bboxW = candFacts.boundingBox?.width ?? d.bbox[2]

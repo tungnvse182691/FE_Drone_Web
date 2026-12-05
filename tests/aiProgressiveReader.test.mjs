@@ -132,3 +132,43 @@ test('old session and cancellation fail before issuing another request', async (
   await assert.rejects(surveyService.getReviewDetectionPage(mission, scope, work, 0, controller.signal))
   assert.equal(calls.length, 0)
 })
+
+test('concurrent candidates share a linked defect read within their review session', async () => {
+  reset()
+  const originalGet = globalThis.progressiveClient.get
+  const controller = new AbortController()
+  const version = 'AAAAAAAAAAA='
+  const defect = { id: 'defect', projectId: 'project', severity: 'HIGH', version }
+  let defectReads = 0
+  let finishDefect
+  const pending = new Promise(resolve => { finishDefect = resolve })
+  globalThis.progressiveClient.get = async (path, options) => {
+    if (path.includes('/ai-candidates/')) return { data: { ...facts, detectionId: path.split('/').at(-1) } }
+    if (path.endsWith('/candidate-decisions')) return { data: {
+      ...options.params, status: 'DECIDED', decision: 'LINK_EXISTING',
+      decisionId: options.params.sourceId + '-decision', defectId: defect.id, version,
+    } }
+    if (path.endsWith('/defects/defect')) {
+      defectReads++
+      await pending
+      return { data: defect, headers: { etag: '"' + version + '"' } }
+    }
+    return originalGet(path, options)
+  }
+  const read = (id, signal) => surveyService.getReviewCandidate(mission, scope, work, id, signal)
+  try {
+    const requests = [read('detection-0', controller.signal), read('detection-1', controller.signal)]
+    await new Promise(resolve => setImmediate(resolve))
+    const initialReads = defectReads
+    finishDefect()
+    const rows = await Promise.all(requests)
+    assert.equal(initialReads, 1)
+    assert.deepEqual(rows.map(row => row.disposition.decisionId), ['detection-0-decision', 'detection-1-decision'])
+    assert.ok(rows.every(row => row.defectId === defect.id && row.detailState === 'ready'))
+    await read('detection-0', controller.signal)
+    assert.equal(defectReads, 2)
+  } finally {
+    controller.abort()
+    globalThis.progressiveClient.get = originalGet
+  }
+})
