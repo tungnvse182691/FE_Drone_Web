@@ -1,7 +1,12 @@
 import path from 'node:path'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+
+const resolveRadixSingleton = (pkg: string) => {
+  const nested = path.resolve(__dirname, 'node_modules/@radix-ui/react-dialog/node_modules', pkg)
+  return existsSync(nested) ? nested : path.resolve(__dirname, 'node_modules', pkg)
+}
 
 const ubuntuDevServer = () => ({
   host: 'localhost',
@@ -59,6 +64,9 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      '@radix-ui/react-dismissable-layer': resolveRadixSingleton('@radix-ui/react-dismissable-layer'),
+      '@radix-ui/react-focus-scope': resolveRadixSingleton('@radix-ui/react-focus-scope'),
+      '@radix-ui/react-focus-guards': resolveRadixSingleton('@radix-ui/react-focus-guards'),
     },
   },
   server: mode === 'ubuntu' ? ubuntuDevServer() : {
