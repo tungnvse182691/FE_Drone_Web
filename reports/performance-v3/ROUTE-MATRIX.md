@@ -128,3 +128,6 @@ Nguồn đăng ký `src/App.tsx` tại `0d5dc23`. 111 entry có path hoặc inde
 
 - AI review → Dashboard → browser Back đo đủ 156 ID Sup. `f43ebc8` dùng lại hai trang cache, vẫn GET work để xác minh attempt. Deep link PM với fixture 252, F5, chuyển nhanh giữa các detection và mở drawer vẫn cần ca runtime tương ứng.
 R67 có phép đo chi tiết TASK Sup đến khi phần hình học của bản ghi hiển thị. R14 dùng chung mã và còn chờ nghiệm thu PM. R31/R74 dùng query thành viên theo scope thực tế. Xem [Benchmark](BENCHMARK.md).
+
+- Hộp thư Sup → drawer phản ánh → Phân loại kỹ thuật đã đo trên một Case có phản ánh và chưa liên kết Defect. Mở hồ sơ có Defect liên kết, ảnh và ca PM còn chờ nghiệm thu.
+- Nhiệm vụ đo hiện trường → chi tiết → lịch sử và bản nộp hiện hành đã đo chuỗi GET trên fixture Sup. Các mốc sẵn sàng của modal, ảnh và luồng PM còn mở. Xem [Benchmark](BENCHMARK.md).

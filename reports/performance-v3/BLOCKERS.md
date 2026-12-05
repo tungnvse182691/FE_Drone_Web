@@ -23,3 +23,5 @@ Probe toàn job xác nhận HTTP 500 tại cả bốn mức đồng thời. Corr
 
 Cần fixture Sup có disposition và khiếm khuyết liên kết để đo GET decision/defect theo quyền. Nghiệm thu mutation PM cần tài khoản được cấp project và quyền ghi trên fixture kiểm thử.
 Job Sup 156 vẫn có thể dùng cho phần P01 độc lập. Nghiệm thu 252 và thao tác ghi cần PM có quyền trên fixture kiểm thử như V3-B01. Mẫu chi tiết TASK Sup ở P05 chạy thành công trên fixture hiện có. P02/P09 còn thiếu trace runtime, chưa xác định blocker Backend cho hai thay đổi này.
+
+P06-A chưa tìm thấy Case Sup có đồng thời `reportIds` và `defectIds` ở các trang đầu được dò bằng `GET /api/v1/cases?pageSize=100&projectId=…`. Cả tám scope trả HTTP 200. Fixture có phản ánh và chưa liên kết Defect dùng được cho phép đo loại GET trùng. Cần Case đọc được với ít nhất một Defect đã liên kết để đo phân loại có dữ liệu trên cả hai role.

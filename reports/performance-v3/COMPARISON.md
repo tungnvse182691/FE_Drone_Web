@@ -11,3 +11,5 @@ Hai phép đo Dashboard và chi tiết dự án Sup đối chiếu hai SHA của
 
 - Checkpoint `f43ebc8` đo Back đủ 156 hàng với 0 GET page trên bốn lượt thành công. Ca này khác lần mở 50 hàng của repo pin. Đối chứng dữ liệu ngang nhau và đủ mẫu còn mở. Xem [Benchmark](BENCHMARK.md).
 Phép đo chi tiết TASK sử dụng hai bản dựng FE_Drone_Web `bc65740` và `4d9e12c`. Phép đo cùng TASK trên repo đối chứng còn mở. Xem [Benchmark](BENCHMARK.md).
+
+Các phép đo P06-A và P07-A so sánh hai thứ tự đọc của FE_Drone_Web trên cùng fixture Sup. Đối chứng P06/P07 với repository Sup còn thiếu fixture tương đương và mốc sẵn sàng trên giao diện. Xem [Benchmark](BENCHMARK.md).

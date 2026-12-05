@@ -34,3 +34,9 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 - P05 `4d9e12c` đọc thành viên song song với dữ liệu hình học sau khi xác minh bản ghi. Mốc chi tiết Sup giảm p50 từ 3.280 xuống 2.486 ms trên ba lượt mỗi bản. Nghiệm thu lịch, plan, dataset và PM còn mở.
 - P09 `cdcebef` duy trì GET đang chạy khi tua và hoãn GET nền mới đến khi hết tua. `IMPLEMENTED_UNVERIFIED` cho thời gian seek trên video thật.
 - NEXT P06 đối chiếu GET Case của drawer với GET phân loại và bảo toàn thu hồi quyền, kết quả phân loại và lỗi từng Defect. P07 kiểm đường đọc nguồn FIELD của Fast Track và đề xuất Normal. P08–P11 tiếp tục theo Master.
+
+## Checkpoint sau `ebb5bcd`
+
+- P07-A `9a1d56a` đọc lịch sử và bản nộp đã pin song song sau khi xác minh chi tiết nhiệm vụ. Build gồm typecheck, 230 regression test và diff check qua. Probe Chrome Sup trên Ubuntu giảm p50 chuỗi GET từ 2.365 xuống 1.594 ms, 6/6 lượt thành công. P07 vẫn `IN_PROGRESS`. Đường đọc mới đã đo qua HTTP. Còn thiếu mốc modal, nghiệm thu PM và các nhánh Normal, Fast Track, nghiệm thu, ngoại tuyến.
+- P06-A `5072c6f` dùng lại Case vừa xác minh trong phiên để đọc Defect liên kết. Build gồm typecheck và 231 regression test đã qua. GET Case giảm 2 xuống 1 trong lượt mở Sup đã đo. `IN_PROGRESS`, cần fixture có Defect, kiểm ảnh, quyết định và quyền theo role.
+- NEXT P07 kiểm các nguồn đọc độc lập trong Fast Track/Normal, P08–P10 hoàn thiện dữ liệu route và video, P11 chạy lại nghiệm thu toàn Web. P00–P05 vẫn còn các mốc mở nêu phía trên.

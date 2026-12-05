@@ -39,3 +39,8 @@ Critical path AI hiện tại đi từ WebSession qua dataset và work, rồi t�
 
 Auth epoch mới tách key và logout dọn QueryClient. Work trả attempt hoặc source khác dẫn đến key trang mới. GET page dùng lại khi Back giảm từ 2 xuống 0 trong lượt đo 156 hàng. Source version, decision mutable và linked defect vẫn có reader riêng.
 P02 dùng chung `project-members` theo epoch, tài khoản, role, project và `includeHistory` hiệu lực. Fast Track PM gửi cùng bộ lọc với chi tiết dự án PM. Sup có thể yêu cầu lịch sử riêng. P05 giữ GET task và ETag trước khi mở hai nhánh GET độc lập gồm `/members` và `/work-package` → `/geometry-package`. Các pin lịch sử và phân trang giữ nguyên.
+
+| Task | Chuỗi đọc | Phạm vi và xác minh |
+| --- | --- | --- |
+| P06-A | `GET /cases/{caseId}` → `GET /projects/{projectId}/defects/{id}` | Phân loại dùng `defectIds` từ snapshot chi tiết đã xác minh trong phiên. Đọc lại Case nếu snapshot thiếu dấu xác minh hoặc khác phiên. Lỗi từng Defect giữ riêng. |
+| P07-A | `GET /projects/{projectId}/field-inspection-tasks/{taskId}` → `/history` và `/submissions/{submissionId}` song song | Project/task/version/ETag xác minh trước, bản nộp pin bằng `latestSubmissionId`. Mỗi lệnh review vẫn đọc mới trước lệnh và sau receipt. |

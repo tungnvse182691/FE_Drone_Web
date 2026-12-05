@@ -139,3 +139,25 @@ Chrome headless qua HTTPS preview và cùng Backend Ubuntu, HTTP cache disabled.
 | `4d9e12c` | 2.557, 2.486, 2.370 | 2.486 | 2.370–2.557 |
 
 Trace `%TEMP%/roadguard-v3-p05-task-paired.jsonl` ghi GET thành viên khởi động cùng GET work-package ở bản sau. Mẫu sơ bộ, còn thiếu p95 đủ mẫu, mốc video và nghiệm thu toàn route. P02 và P09 có regression test giảm lượt đọc lặp, còn thiếu benchmark runtime riêng.
+
+## P07-A · Đọc lịch sử và bản nộp FIELD
+
+Chrome headless, HTTPS preview, Backend Ubuntu và cùng một nhiệm vụ có bản nộp trong phạm vi Sup. Probe tái hiện hai thứ tự GET của `ebb5bcd` và `9a1d56a` trong cùng phiên, ba lượt mỗi thứ tự xen kẽ với HTTP cache tắt. Mốc kết thúc là JSON của cả ba response đã đọc và xác minh quan hệ task/submission. Đây là phép đo đường đọc HTTP. Mốc modal và p95 còn thiếu.
+
+| Thứ tự GET | Thành công | Mẫu ms | p50 ms | Min–max ms | GET/lượt |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Chi tiết → lịch sử → bản nộp | 3/3 | 2.792, 2.365, 2.031 | 2.365 | 2.031–2.792 | 3 |
+| Chi tiết → lịch sử và bản nộp song song | 3/3 | 1.777, 1.594, 1.501 | 1.594 | 1.501–1.777 | 3 |
+
+Trace `%TEMP%/roadguard-v3-p07-field.jsonl`. Không có lượt lỗi hoặc timeout trong sáu lượt.
+
+## P06-A · Phân loại kỹ thuật trong Hộp thư Sup
+
+Chrome headless qua HTTPS preview, Backend Ubuntu, HTTP cache tắt. So bản `bc65740` (cùng code Hộp thư với `ebb5bcd`) và `5072c6f`, dùng cùng hồ sơ có phản ánh nhưng chưa liên kết Defect. Mốc là khối phân loại kết thúc trạng thái tải.
+
+| Bản | Thành công | Mẫu ms | GET Case trên lượt thành công |
+| --- | ---: | --- | ---: |
+| Trước | 3/3 | 3.189, 3.175, 3.225 | 2 |
+| Sau | 2/3 | 2.257, 2.272 | 1 |
+
+Một lượt sau timeout khi chờ form login. `%TEMP%/roadguard-v3-p06-report-case.jsonl` lưu trace và lượt lỗi. Mẫu này đo khối phân loại của hồ sơ chưa có Defect. Full Data Ready của drawer, ảnh và phân loại có Defect còn mở.
