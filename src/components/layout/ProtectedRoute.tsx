@@ -19,7 +19,11 @@ interface ProtectedRouteProps {
  * 3. role PM vào /sup/* (và ngược lại) -> hiển thị 403 PermissionDeniedState an toàn & nút về dashboard đúng vai
  */
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRole }) => {
-  const { user, isAuthenticated, status, authError, checkSession } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const status = useAuthStore((s) => s.status)
+  const authError = useAuthStore((s) => s.authError)
+  const checkSession = useAuthStore((s) => s.checkSession)
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -68,7 +72,11 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRole }) =
  * - nếu không -> đưa về dashboard đúng vai
  */
 export const PublicAuthRoute: React.FC = () => {
-  const { user, isAuthenticated, status, authError, checkSession } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const status = useAuthStore((s) => s.status)
+  const authError = useAuthStore((s) => s.authError)
+  const checkSession = useAuthStore((s) => s.checkSession)
   const navigate = useNavigate()
 
   if (status === 'checking' || status === 'logging-out') {
@@ -104,7 +112,11 @@ export const PublicAuthRoute: React.FC = () => {
  * 2. Đã login nhưng không cần đổi mật khẩu -> đưa về dashboard đúng vai
  */
 export const ForcePasswordRoute: React.FC = () => {
-  const { user, isAuthenticated, status, authError, checkSession } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const status = useAuthStore((s) => s.status)
+  const authError = useAuthStore((s) => s.authError)
+  const checkSession = useAuthStore((s) => s.checkSession)
   const navigate = useNavigate()
 
   if (status === 'checking' || status === 'authenticating' || status === 'logging-out') {

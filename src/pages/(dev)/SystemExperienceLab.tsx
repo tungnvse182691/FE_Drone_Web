@@ -70,7 +70,8 @@ const CrashWidget: React.FC = () => {
 }
 
 export const SystemExperienceLab: React.FC = () => {
-  const { theme, setTheme } = useThemeStore()
+  const theme = useThemeStore((s) => s.theme)
+  const setTheme = useThemeStore((s) => s.setTheme)
   const [reducedMotion, setReducedMotion] = useState(false)
   const [nprogressActive, setNprogressActive] = useState(false)
   const [skeletonVariant, setSkeletonVariant] = useState<SkeletonVariant>('dashboard')

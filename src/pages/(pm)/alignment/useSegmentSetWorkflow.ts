@@ -33,7 +33,7 @@ export function segmentRows(value: { segments: SegmentPreview['segments'] }, lab
 export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, routeVersionId: string,
   geometry: RoadGeometryVersionView | null, mainline: boolean, distanceKm: number, restoreDistance: (n: number) => void, notify: (text: string) => void,
   onPublished: (publication: PavementPublication) => void) {
-  const [params, setParams] = useSearchParams(), auth = useAuthStore(), epoch = auth.authEpoch, actorId = auth.user?.id
+  const [params, setParams] = useSearchParams(), authUser = useAuthStore((s) => s.user), epoch = useAuthStore((s) => s.authEpoch), auth = { user: authUser, authEpoch: epoch }, actorId = auth.user?.id
   const distanceRef = useRef(distanceKm); distanceRef.current = distanceKm
   const setId = params.get('segmentSetId') || '', pins: SegmentPins = { projectId, roadSectionId, routeVersionId }
   const routeKey = `${epoch}:${auth.user?.id}:${projectId}:${roadSectionId}:${routeVersionId}`, key = `${routeKey}:${setId}`

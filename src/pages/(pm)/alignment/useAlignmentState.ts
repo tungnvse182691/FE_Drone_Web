@@ -26,7 +26,8 @@ import { useAsBuiltMapEditing } from './useAsBuiltMapEditing'
 import { useSegmentSetWorkflow } from './useSegmentSetWorkflow'
 
 export function useAlignmentState() {
-  const { user, authEpoch } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
   const navigate = useNavigate()
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
 

@@ -16,7 +16,7 @@ import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import './auth-light-aurora.css'
 
 export const Login: React.FC = () => {
-  const toast = useToastStore()
+  const toast = useToastStore.getState()
   const navigate = useNavigate()
   const authError = useAuthStore(state => state.authError)
 

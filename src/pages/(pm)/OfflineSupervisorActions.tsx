@@ -38,7 +38,7 @@ export const OfflineSupervisorActions: React.FC<{ projectId: string; onChanged: 
   const [message, setMessage] = useState('')
   const [entry, setEntry] = useState<IssueEntry | null>(() => (actorId ? intentJournal.get<IssueEntry>(jk) : null))
   const guard = useSubmitGuard()
-  const toast = useToastStore()
+  const toast = useToastStore.getState()
   const seq = useRef(0)
 
   const loadSources = useCallback(async () => {

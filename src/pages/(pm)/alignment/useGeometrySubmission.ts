@@ -7,7 +7,7 @@ import { pendingSubmission, runSubmission, reviseSubmission } from '../../../api
 import type { useGeometryReadModel } from './useGeometryReadModel';
 export function useGeometrySubmission(projectId: string, model: ReturnType<typeof useGeometryReadModel>, saved: boolean, notify: (t: string) => void) {
   const queryClient = useQueryClient();
-  const auth = useAuthStore(), scope = `${auth.authEpoch}:${auth.user?.id}:${projectId}:${model.draftId}`, selected = useRef(scope);
+  const authUser = useAuthStore((s) => s.user), authEpoch = useAuthStore((s) => s.authEpoch), auth = { user: authUser, authEpoch }, scope = `${auth.authEpoch}:${auth.user?.id}:${projectId}:${model.draftId}`, selected = useRef(scope);
   selected.current = scope;
   const [held, setHeld] = useState<ReturnType<typeof pendingSubmission>>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [rejectOpen, setRejectOpen] = useState(false), [rejectReason, setRejectReason] = useState(''), [rejectError, setRejectError] = useState('')

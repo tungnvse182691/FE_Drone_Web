@@ -10,7 +10,10 @@ import { RgInput, RgSelect } from '../../../components/ui/FormControls'
 
 const actions:Record<ImpactAction,string>={VERIFY:'Yêu cầu xác minh',CONTINUE:'Tiếp tục',STOP:'Dừng',REASSIGN:'Yêu cầu giao lại'}
 export function GeometryImpactPanel() {
-  const {id:project=''}=useParams<{id?:string}>(),[params,setParams]=useSearchParams(),actor=useAuthStore()
+  const {id:project=''}=useParams<{id?:string}>(),[params,setParams]=useSearchParams()
+  const actorUser = useAuthStore((s) => s.user)
+  const actorEpoch = useAuthStore((s) => s.authEpoch)
+  const actor = { user: actorUser, authEpoch: actorEpoch }
   const impactId=params.get('impactId')||'',section=params.get('roadSectionId')||''
   const selectedVersion=params.get('routeVersionId')||''
   const scope=`${actor.authEpoch}:${actor.user?.id}:${project}:${section}:${selectedVersion}:${impactId}`,live=useRef(scope);live.current=scope

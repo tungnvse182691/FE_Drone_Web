@@ -4,7 +4,8 @@ import { Button } from '@/components/arc/button/button'
 import { SunMoonIcon } from '@/components/arc/icon-morph/icon-morph'
 
 export const AuthTopbar: React.FC = () => {
-  const { theme, toggleTheme } = useThemeStore()
+  const theme = useThemeStore((s) => s.theme)
+  const toggleTheme = useThemeStore((s) => s.toggleTheme)
   return (
     <header className="w-full h-16 px-5 sm:px-10 flex items-center justify-between z-10 rg-topbar-holo">
       <div className="flex items-center gap-3 min-w-0">

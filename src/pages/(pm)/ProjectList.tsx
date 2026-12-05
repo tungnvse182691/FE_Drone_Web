@@ -35,7 +35,8 @@ export type { HubProject }
 
 export const ProjectList: React.FC = () => {
   const navigate = useNavigate()
-  const { user, authEpoch } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
 
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'

@@ -33,7 +33,7 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
   isSupervisor,
   handleOpenEdit,
 }) => {
-  const {authEpoch,user}=useAuthStore()
+  const authEpoch=useAuthStore((s)=>s.authEpoch),user=useAuthStore((s)=>s.user)
   const scope=`${authEpoch}:${user?.id}:${selectedUserDetail?.id}`
   const [read,setRead]=useState<{scope:string;value?:PersonnelDetailRead;error?:string}|null>(null)
   const [reload,setReload]=useState(0)

@@ -175,7 +175,8 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   const id = workspace?.item.id ?? routeId
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, authEpoch } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
   const fallbackReturnUrl = isSupervisor ? '/sup/ai-inbox' : '/pm/ai-inbox'

@@ -33,7 +33,8 @@ import { OperationalClocksWidget } from './dashboard/OperationalClocksWidget'
 
 export const PMDashboard: React.FC = () => {
   const navigate = useNavigate()
-  const { user, authEpoch } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
   const [expandedInbox, setExpandedInbox] = useState(false)
   const [expandedRepairs, setExpandedRepairs] = useState(false)
 

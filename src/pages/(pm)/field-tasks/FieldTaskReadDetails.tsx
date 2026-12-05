@@ -33,7 +33,7 @@ export function FieldTaskReadDetails({projectId,taskId,onReviewed,renderTaskActi
  renderTaskAction?:(task:FieldRead['task'])=>React.ReactNode
  onReviewed?:(task:FieldRead['task'])=>void;children?:React.ReactNode
 }){
- const {authEpoch:epoch,user}=useAuthStore(),scope=`${epoch}:${user?.id}:${user?.role}:${projectId}:${taskId}`
+ const epoch=useAuthStore((s)=>s.authEpoch),user=useAuthStore((s)=>s.user),scope=`${epoch}:${user?.id}:${user?.role}:${projectId}:${taskId}`
  const [reload,setReload]=useState(0)
  const queryClient=useQueryClient()
  const detailKey=['field-task-detail',epoch,user?.id,user?.role,projectId,taskId] as const

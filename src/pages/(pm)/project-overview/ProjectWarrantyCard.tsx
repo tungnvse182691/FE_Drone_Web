@@ -187,7 +187,7 @@ function OriginalHandover({ projectId, reload, supervisor, coverage, coverageErr
 }
 
 export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string;onOpenCoverage:()=>void}){
-  const auth=useAuthStore(),scope=`${auth.authEpoch}:${auth.user?.id}:${auth.user?.role}:${projectId}`,latest=useRef(scope);latest.current=scope
+  const authUser=useAuthStore((s)=>s.user),authEpoch=useAuthStore((s)=>s.authEpoch),auth={user:authUser,authEpoch},scope=`${auth.authEpoch}:${auth.user?.id}:${auth.user?.role}:${projectId}`,latest=useRef(scope);latest.current=scope
   const queryClient = useQueryClient()
   const [reload,setReload]=useState(0),[error,setError]=useState(''),[loading,setLoading]=useState(false),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[form,setForm]=useState(empty)
   const [reviewedSource, setReviewedSource] = useState('')

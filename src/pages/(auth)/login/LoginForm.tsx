@@ -39,7 +39,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   onSubmit,
   onSwitchToForce,
 }) => {
-  const toast = useToastStore()
+  const toast = useToastStore.getState()
 
   const requestRecovery = async () => {
     if (!email.trim()) {

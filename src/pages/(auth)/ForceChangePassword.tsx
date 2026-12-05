@@ -8,7 +8,7 @@ import { LoginHeader, LoginFooter } from './login/LoginHeader'
 import './auth-light-aurora.css'
 
 export const ForceChangePassword: React.FC = () => {
-  const toast = useToastStore()
+  const toast = useToastStore.getState()
   const navigate = useNavigate()
 
   // State cho Form Đổi mật khẩu bắt buộc

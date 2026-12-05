@@ -28,7 +28,7 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
   onClose,
   onConfirm
 }) => {
-  const toast = useToastStore()
+  const toast = useToastStore.getState()
   const [reason, setReason] = useState('')
   const [authority, setAuthority] = useState('')
   const [reference, setReference] = useState('')

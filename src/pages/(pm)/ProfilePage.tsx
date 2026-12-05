@@ -13,7 +13,9 @@ import { FormSection, RgInput, RgPasswordField, StickyFormFooter } from '../../c
 import { SkeletonLayout } from '../../components/ui/StateBlocks'
 
 export const ProfilePage: React.FC = () => {
-  const { user, updateUser, authEpoch } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const updateUser = useAuthStore((s) => s.updateUser)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
 
   const passwordState = useProfilePasswordState()

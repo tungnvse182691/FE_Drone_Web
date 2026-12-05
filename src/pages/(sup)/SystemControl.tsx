@@ -11,7 +11,8 @@ import { LegalHoldModal } from './system-control/LegalHoldModal'
 import { useSystemControlState } from './system-control/useSystemControlState'
 
 export const SystemControl: React.FC = () => {
-  const { user, authEpoch } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
   return <SystemControlWorkspace key={`${authEpoch}:${user?.id}:${user?.role}`} />
 }
 

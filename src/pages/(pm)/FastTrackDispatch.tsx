@@ -12,7 +12,7 @@ import { useFastTrackState } from './fast-track/useFastTrackState'
 
 export const FastTrackDispatch: React.FC = () => {
   const navigate = useNavigate()
-  const { user } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore(state => state.authEpoch)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'

@@ -379,7 +379,8 @@ export const ResourceNotFoundState: React.FC<{
 
 export const NotFoundPage: React.FC = () => {
   const navigate = useNavigate()
-  const { user, isAuthenticated } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const homePath = !isAuthenticated || !user
     ? '/login'
     : user.role === RoleCode.SUPERVISOR

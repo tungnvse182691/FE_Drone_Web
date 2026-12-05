@@ -18,7 +18,8 @@ export function CreateRouteSystemModal({
   onClose: () => void
   onCreated: (items: RouteSystemView[]) => void
 }) {
-  const { user, authEpoch } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
   const scope = `${authEpoch}:${user?.id}:${projectId}`
   const latest = useRef(scope)
   latest.current = scope

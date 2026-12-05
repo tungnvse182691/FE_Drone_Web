@@ -9,7 +9,10 @@ import type { usePavementWorkflow } from './usePavementWorkflow'
 function pinsKey(params: URLSearchParams) { return ['layoutId','roadSectionId','routeVersionId','segmentSetId'].map(k=>params.get(k)||'').join(':') }
 
 export function MapPublicationPanel({ workflow, readOnly }: { workflow: ReturnType<typeof usePavementWorkflow>; readOnly: boolean }) {
-  const [params,setParams] = useSearchParams(), {id: projectId = ''} = useParams<{id?: string}>(), actor = useAuthStore()
+  const [params,setParams] = useSearchParams(), {id: projectId = ''} = useParams<{id?: string}>()
+  const actorUser = useAuthStore((s) => s.user)
+  const actorEpoch = useAuthStore((s) => s.authEpoch)
+  const actor = { user: actorUser, authEpoch: actorEpoch }
   const id = params.get('publicationId') || '', source = workflow.snapshot
   const scope = `${actor.authEpoch}:${actor.user?.id}:${projectId}:${params.get('layoutId')}:${params.get('routeVersionId')}:${params.get('segmentSetId')}:${id}`
   const reference = `${projectId}:${pinsKey(params)}`

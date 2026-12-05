@@ -88,7 +88,8 @@ export const CreateSurvey: React.FC = () => {
 
   // Ghi chú kỹ thuật
   const [notes, setNotes] = useState('')
-  const {authEpoch, user} = useAuthStore()
+  const authEpoch = useAuthStore((s) => s.authEpoch)
+  const user = useAuthStore((s) => s.user)
   const [readError, setReadError] = useState(''), [operatorError, setOperatorError] = useState(''), [reload, setReload] = useState(0)
   const [targetBand, setTargetBand] = useState('')
   const [operatorReload,setOperatorReload]=useState(0),[operatorLoading,setOperatorLoading]=useState(false)
@@ -155,7 +156,7 @@ export const CreateSurvey: React.FC = () => {
   },[currentProject,startKm,endKm,targetBand])
 
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const toast = useToastStore()
+  const toast = useToastStore.getState()
 
   const scheduleProject = currentProject?.parentProjectId ?? ''
   const warrantyQuery = useQuery({

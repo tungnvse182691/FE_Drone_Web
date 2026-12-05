@@ -86,7 +86,8 @@ export function coordinateDraftInput(form: GeometryDraftForm, text: string, mode
 }
 
 export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, coordinatesText: string, setCoordinatesText: (text: string) => void, showToast: (message: string) => void, sourceUnverified = false, fileDraft?: CoordinateDraftSource | null) {
-  const { user, authEpoch } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
   const queryClient = useQueryClient()
   const [form, setForm] = useState<GeometryDraftForm>(emptyForm)
   const [reasonModalOpen, setReasonModalOpen] = useState(false)

@@ -16,7 +16,7 @@ import { Button as ArcButton } from '@/components/arc/button/button'
 import { usePersonnelState } from './system-control/usePersonnelState'
 
 export const PersonnelManagement: React.FC = () => {
-  const { user } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
 
   const show = useToastStore(state => state.show)

@@ -26,7 +26,8 @@ export const EvidenceCloseoutDetail: React.FC = () => {
   const [params] = useSearchParams()
   const requestedItem = params.get('itemId')
   const requestedProject = params.get('projectId')
-  const { user, authEpoch } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
   const packageId = batchId || id || ''
   const scope = JSON.stringify([authEpoch, user?.id, user?.role, packageId, requestedProject, requestedItem])
   return <CloseoutDetail key={scope} packageId={packageId} requestedProject={requestedProject} requestedItem={requestedItem} />
@@ -39,7 +40,8 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
 }) => {
   const navigate = useNavigate()
   const { state: locationState } = useLocation()
-  const { user, authEpoch } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
   const queryClient = useQueryClient()
   const mounted = useRef(false)
   const readSequence = useRef(0)

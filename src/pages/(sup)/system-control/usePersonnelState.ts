@@ -10,7 +10,8 @@ import { accountRow, readPersonnelStatusConflict, resolvePersonnelStatusConflict
 import { useAuthStore } from '../../../store/authStore'
 
 export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelNoticeKind) => void) {
-  const { user, authEpoch } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
   const queryClient = useQueryClient()
   const triggerNoticeRef = useRef(triggerNotice)
   useEffect(() => {

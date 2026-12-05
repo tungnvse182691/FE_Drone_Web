@@ -17,7 +17,8 @@ export function EditProjectModal({
   onClose: () => void
   onSaved: (project: EditableProject) => void
 }) {
-  const { authEpoch, user } = useAuthStore()
+  const authEpoch = useAuthStore((s) => s.authEpoch)
+  const user = useAuthStore((s) => s.user)
   const allowed = user?.role === RoleCode.SUPERVISOR
   const [base, setBase] = useState<EditableProject | null>(null)
   const [name, setName] = useState('')

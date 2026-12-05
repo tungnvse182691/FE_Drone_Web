@@ -13,7 +13,7 @@ export function usePavementWorkflow(projectId: string, sectionId: string, editor
   widthProfile: PavementLayoutInput['widthProfile'], widthsDirty: boolean, mainline: boolean,
   restore: (layout: PavementLayoutInput | null, keepSlabEdits: boolean) => void, notify: (message: string) => void, editRevision = 0, widthRevision = 0) {
   const [params, setParams] = useSearchParams()
-  const actor = useAuthStore(), epoch = actor.authEpoch, layoutId = params.get('layoutId') || ''
+  const actorUser = useAuthStore((s) => s.user), epoch = useAuthStore((s) => s.authEpoch), actor = { user: actorUser, authEpoch: epoch }, layoutId = params.get('layoutId') || ''
   const scope = `${epoch}:${actor.user?.id}:${projectId}:${sectionId}:${params.get('routeVersionId') || ''}:${params.get('segmentSetId') || ''}:${layoutId}`, selection = useRef(scope); selection.current = `${scope}:${sectionId}:${params.get('routeVersionId') || ''}:${params.get('segmentSetId') || ''}`
   const [publicationReadback, setPublicationReadback] = useState<{ epoch: number; value: PavementPublication }>()
   const [prerequisiteRead, setPrerequisiteRead] = useState<{ key: string; pins: PavementPins | null; message: string }>()

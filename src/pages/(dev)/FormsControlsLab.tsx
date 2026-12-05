@@ -50,7 +50,8 @@ import {
 } from '../../components/ui/FormControls'
 
 export const FormsControlsLab: React.FC = () => {
-  const { theme, setTheme } = useThemeStore()
+  const theme = useThemeStore((s) => s.theme)
+  const setTheme = useThemeStore((s) => s.setTheme)
   const [reducedMotion, setReducedMotion] = useState(false)
 
   // Input states

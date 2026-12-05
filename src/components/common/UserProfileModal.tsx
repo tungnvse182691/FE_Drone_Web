@@ -23,7 +23,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   currentUser,
   onUpdateCurrentUser
 }) => {
-  const { updateUser } = useAuthStore()
+  const updateUser = useAuthStore((s) => s.updateUser)
   const passwordState = useProfilePasswordState()
   const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile')
   const [loading, setLoading] = useState<boolean>(false)

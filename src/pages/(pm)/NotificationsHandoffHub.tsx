@@ -38,12 +38,13 @@ function lookupNote(error: unknown, subject: string) {
  * Chỉ dùng trường BE trả; mức ưu tiên do máy chủ tính; người gửi/hạn lấy từ scope khi mở chi tiết.
  */
 export const NotificationsHandoffHub: React.FC = () => {
-  const {user, authEpoch} = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
   return <NotificationInbox key={JSON.stringify([authEpoch,user?.id,user?.role])} />
 }
 
 const NotificationInbox: React.FC = () => {
-  const { user } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
   const epoch = useAuthStore((s) => s.authEpoch)
   const sessionScope = `${epoch}:${user?.id}:${user?.role}`
   const latest = useRef(sessionScope); latest.current = sessionScope

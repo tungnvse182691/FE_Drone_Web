@@ -47,8 +47,10 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
   isSupervisor,
   isPM,
 }) => {
-  const auth = useAuthStore()
-  const toast = useToastStore()
+  const authUser = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
+  const auth = { user: authUser, authEpoch }
+  const toast = useToastStore.getState()
   const navigate = useNavigate()
   const scope = `${auth.authEpoch}:${selectedPackageForDetail?.route_id}:${selectedPackageForDetail?.id}`
   const latest = useRef(scope)
