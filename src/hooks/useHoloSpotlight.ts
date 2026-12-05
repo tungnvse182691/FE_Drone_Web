@@ -54,8 +54,10 @@ export function useHoloSpotlight(): void {
       if (e.pointerType === 'touch' || isReducedMotion()) return
       const target = e.target
       if (!(target instanceof Element)) return
-      if (target.closest('.rg-table-wrap, table')) return
-      const card = target.closest<HTMLElement>('.rg-holo-card, .rg-holo-interactive, .rg-holo-surface')
+      if (target.closest('.rg-table-wrap, table, [data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]')) return
+      const card = target.closest<HTMLElement>(
+        '.rg-holo-card, .rg-holo-interactive, .rg-holo-surface, .rg-topbar-holo, .rg-solar-focal',
+      )
       if (!card || card.closest('.rg-table-wrap, table')) return
 
       pendingCard = card
