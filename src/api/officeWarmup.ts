@@ -11,8 +11,10 @@ const projectDetailPath = /^\/(?:pm|sup)\/projects\/([0-9a-f-]{36})$/i
 let projectDetailLoader: LoadOfficeModule | undefined
 const pending = new Set<string>()
 const attempted = new Set<string>()
+let preparedInitialModule = false
 const backgroundReads = new WeakMap<AbortSignal, () => boolean>()
 const waitingReads = new Set<() => void>()
+const MAX_BACKGROUND_READS = 3
 let backgroundReadCount = 0
 let foregroundWriteCount = 0
 let enabled = false
@@ -49,7 +51,7 @@ export async function runOfficeRead<T>(signal: AbortSignal, read: () => Promise<
       if (signal.aborted) {
         waitingReads.delete(wake)
         reject(signal.reason)
-      } else if (!isBackground() || backgroundReadCount < 2) {
+      } else if (!isBackground() || backgroundReadCount < MAX_BACKGROUND_READS) {
         waitingReads.delete(wake)
         signal.removeEventListener('abort', wake)
         const background = isBackground()
@@ -132,14 +134,23 @@ function schedule(delay = 150) {
   scheduled = window.setTimeout(() => {
     scheduled = undefined
     if (active || !pending.size) return
+    const path = pending.values().next().value
+    if (!path) return
     if (document.hidden || document.querySelector('dialog[open], [aria-modal="true"]') ||
       Array.from(document.querySelectorAll('video')).some(video => !video.paused) ||
-      foregroundWriteCount || webQueryClient.isMutating() || webQueryClient.isFetching({ type: 'active' })) {
+      foregroundWriteCount || webQueryClient.isMutating()) {
       schedule(500)
       return
     }
-    const path = pending.values().next().value
-    if (!path) return
+    if (webQueryClient.isFetching({ type: 'active' })) {
+      // Prepare only the first module while the current route owns the API budget.
+      if (!preparedInitialModule && menus.has(path)) {
+        preparedInitialModule = true
+        void menus.get(path)!().catch(() => {})
+      }
+      schedule(250)
+      return
+    }
     pending.delete(path)
     const detail = projectDetailPath.exec(path)
     const load = detail ? projectDetailLoader : menus.get(path)
@@ -159,7 +170,10 @@ function schedule(delay = 150) {
     }).catch(() => {
       // Query failures stay in QueryClient and are handled by the destination.
       failed = !controller.signal.aborted
-      if (failed) controller.abort()
+      if (failed) {
+        if (!detail) performance.mark(`roadguard:warm-failed:${path}`)
+        controller.abort()
+      }
     }).finally(() => {
       document.removeEventListener('play', pause, true)
       if (active?.controller === controller) {
@@ -167,7 +181,7 @@ function schedule(delay = 150) {
         if (!detail && controller.signal.aborted && !failed && path !== currentPath) pending.add(path)
         else if (!detail) attempted.add(path)
       }
-      schedule()
+      schedule(0)
     })
   }, delay)
 }
@@ -198,7 +212,10 @@ export function prioritizeOfficeMenu(path: string) {
 }
 
 export function officeRouteChanged(path: string) {
+  const previous = currentPath
   currentPath = path
+  if (enabled && previous !== path && previous.startsWith(officePrefix()) &&
+    menus.has(previous) && !attempted.has(previous) && active?.path !== previous) pending.add(previous)
   pending.delete(path)
   waitingReads.forEach(wake => wake())
   if (active && active.path !== path) active.controller.abort()
@@ -207,8 +224,12 @@ export function officeRouteChanged(path: string) {
 
 export function resetOfficeWarmup() {
   enabled = false
+  preparedInitialModule = false
   pending.clear()
-  for (const path of menus.keys()) performance.clearMarks(`roadguard:warm-ready:${path}`)
+  for (const path of menus.keys()) {
+    performance.clearMarks(`roadguard:warm-ready:${path}`)
+    performance.clearMarks(`roadguard:warm-failed:${path}`)
+  }
   attempted.clear()
   active?.controller.abort()
   active = undefined

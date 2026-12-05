@@ -1,5 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import { startOfficeWarmup } from '../../api/officeWarmup'
+import React, { useMemo, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Icon } from '../../components/ui/Icon'
@@ -9,6 +8,13 @@ import { useAuthStore } from '../../store/authStore'
 import { useQuery } from '@tanstack/react-query'
 import { OperationalClocksWidget } from './dashboard/OperationalClocksWidget'
 import { useCaseReporterInfo } from './ai-review/useCaseReporterInfo'
+import { caseListQuery, caseProjectQuery } from '../../api/services/caseInboxQueries'
+import { hasCitizenIntake } from '../../utils/citizenIntake'
+import type { TriageCase } from '../../types/domain'
+
+const selectCitizenCases = ({ items, partial }: { items: TriageCase[]; partial: boolean }) => ({
+  items: items.filter(hasCitizenIntake), partial,
+})
 
 export const PMDashboard: React.FC = () => {
   const navigate = useNavigate()
@@ -21,10 +27,15 @@ export const PMDashboard: React.FC = () => {
     queryKey: [...scope, 'surveys'], enabled: !!user,
     queryFn: ({ signal }) => dashboardService.getSurveyPlanCount(signal),
   })
+  const caseActor = `${authEpoch}:${user?.id}:${user?.role}`
+  const caseProjects = useQuery({ ...caseProjectQuery(caseActor), enabled: !!user })
   const caseList = useQuery({
-    queryKey: [...scope, 'citizen-cases'], enabled: !!user,
-    queryFn: ({ signal }) => dashboardService.getCitizenCases(signal),
+    ...caseListQuery(caseActor, 'ALL', 'ALL', caseProjects.data),
+    enabled: !!caseProjects.data,
+    select: selectCitizenCases,
   })
+  const caseError = caseProjects.isError || caseList.isError || caseList.data?.partial
+  const retryCases = () => caseProjects.isError ? caseProjects.refetch() : caseList.refetch()
   const repairList = useQuery({
     queryKey: [...scope, 'repair-batches'], enabled: !!user,
     queryFn: ({ signal }) => dashboardService.getRepairBatches(signal),
@@ -38,10 +49,6 @@ export const PMDashboard: React.FC = () => {
     enabled: !!user,
     queryFn: ({ signal }) => dashboardService.getPendingAIDefectCount(signal),
   })
-  const primaryPending = surveyCount.isPending || caseList.isPending || repairList.isPending || clockList.isPending
-  useEffect(() => {
-    if (!primaryPending) startOfficeWarmup()
-  }, [primaryPending])
   // Helper render badge theo phong cách A+
   const renderSeverityBadge = (severity: string) => {
     if (severity === 'CRITICAL') {
@@ -79,9 +86,9 @@ export const PMDashboard: React.FC = () => {
     return <StatusBadge status={status} />
   }
 
-  const visibleCases = useMemo(() => caseList.data?.slice(0, expandedInbox ? undefined : 3), [caseList.data, expandedInbox])
+  const visibleCases = useMemo(() => caseList.data?.items.slice(0, expandedInbox ? undefined : 3), [caseList.data, expandedInbox])
   const citizenCases = useCaseReporterInfo(authEpoch, visibleCases, caseList.dataUpdatedAt) ?? []
-  const citizenCaseCount = caseList.data?.length
+  const citizenCaseCount = caseList.data?.partial ? undefined : caseList.data?.items.length
   const repairBatches = repairList.data ?? []
   return (
     <div className="pm-dashboard min-w-0 space-y-5 break-words">
@@ -182,7 +189,7 @@ export const PMDashboard: React.FC = () => {
               Phản Ánh Cần Kết Luận
             </span>
             <div className="text-[36px] leading-[42px] font-extrabold text-[#1A1D20] pm-kpi-value transition-transform duration-250 origin-left">
-              {caseList.data?.length ?? '—'}
+              {citizenCaseCount ?? '—'}
             </div>
             <div className="text-[11px] text-slate-500 flex items-center gap-1 pt-0.5">
               <Icon name="check_circle" className="text-sky-600" size={13} />
@@ -252,9 +259,9 @@ export const PMDashboard: React.FC = () => {
 
           <div className="p-4 sm:p-5">
             <div className="divide-y divide-slate-100">
-              {caseList.isPending && <p role="status" className="p-3 text-xs text-slate-500">Đang tải phản ánh…</p>}
-              {caseList.isError && (
-                <div role="alert" className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được phản ánh. <button type="button" className="underline" onClick={() => void caseList.refetch()}>Thử lại</button></div>
+              {!caseError && caseList.isPending && <p role="status" className="p-3 text-xs text-slate-500">Đang tải phản ánh…</p>}
+              {caseError && (
+                <div role="alert" className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được phản ánh. <button type="button" className="underline" onClick={() => void retryCases()}>Thử lại</button></div>
               )}
               {caseList.isSuccess && citizenCases.length === 0 && (
                 <div className="p-4 text-center text-xs text-slate-500">Không có ca người dân trong CSDL.</div>

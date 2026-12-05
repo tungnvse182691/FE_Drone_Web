@@ -3,7 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
-import { officeRouteChanged, prioritizeOfficeMenu } from '../../api/officeWarmup'
+import { officeRouteChanged, prioritizeOfficeMenu, startOfficeWarmup } from '../../api/officeWarmup'
 import './officeLayout.css'
 
 const SIDEBAR_STORAGE_KEY = 'roadguard.sidebar.open'
@@ -25,7 +25,10 @@ export function OfficeLayout() {
   const headerRef = useRef<HTMLElement>(null)
   const [sidebarOpen, setSidebarOpen] = useState(initialSidebarOpen)
 
-  useEffect(() => { officeRouteChanged(pathname) }, [pathname])
+  useEffect(() => {
+    officeRouteChanged(pathname)
+    if (pathname !== '/sup/dashboard') startOfficeWarmup()
+  }, [pathname])
 
   const warmLink = (target: EventTarget, previous: EventTarget | null) => {
     const link = target instanceof Element ? target.closest('a[href], [data-warm-route]') : null

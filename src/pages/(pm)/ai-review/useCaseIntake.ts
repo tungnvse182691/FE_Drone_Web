@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { warmOfficeQuery } from '../../../api/officeWarmup'
-import { webQueryClient } from '../../../api/queryClient'
+import { caseListQuery, caseProjectQuery } from '../../../api/services/caseInboxQueries'
 import { discardCaseReports } from '../../../api/queryClient'
 import { useCaseReporterInfo } from './useCaseReporterInfo'
 import { caseScopeService } from '../../../api/services/caseScopeService'
@@ -12,37 +12,11 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { hasCitizenIntake } from '../../../utils/citizenIntake'
-import { triageService, CaseListReadError, isCaseReadCanceled, type CaseProjectOption, type PendingTriage, type CaseTriageInput } from '../../../api/services/triageService'
+import { triageService, isCaseReadCanceled, type CaseProjectOption, type PendingTriage, type CaseTriageInput } from '../../../api/services/triageService'
 import type { TriageCase } from './types'
 
-export const CASE_STATUSES = ['UNASSIGNED','OPEN','AWAITING_EVIDENCE','CONCLUDED','LINKED']
+export { CASE_STATUSES } from '../../../api/services/caseInboxQueries'
 const isCitizenInboxCase = (item: TriageCase) => hasCitizenIntake(item) || item.case_status === 'LINKED'
-const caseProjectQuery = (actor: string) => ({
-  queryKey: ['case-inbox-projects', actor] as const,
-  queryFn: ({ signal }: { signal: AbortSignal }) => triageService.getTriageProjects(signal),
-})
-
-function caseListQuery(actor: string, projectFilter: string, statusFilter: string, projects?: CaseProjectOption[]) {
-  const projectIds = projects?.map(project => project.id).sort()
-  const listKey = ['case-inbox', actor, projectFilter, statusFilter, projectIds] as const
-  return {
-    queryKey: listKey,
-    queryFn: async ({ signal }: { signal: AbortSignal }) => {
-      if (statusFilter !== 'ALL' && !CASE_STATUSES.includes(statusFilter)) throw new Error('Bộ lọc trạng thái không hợp lệ.')
-      if (!projects) throw new Error('Chưa đọc được danh mục dự án.')
-      try {
-        const items = await triageService.getCases({ projectId: projectFilter, status: statusFilter }, signal, projects, false)
-        return { items, projects, partial: false }
-      } catch (error) {
-        if (!(error instanceof CaseListReadError)) throw error
-        signal.throwIfAborted()
-        const denied = error.failures.some(({ cause }) => [401, 403, 404].includes(cause?.response?.status))
-        if (!denied && webQueryClient.getQueryData(listKey)) throw error
-        return { items: error.items, projects, partial: true }
-      }
-    },
-  }
-}
 
 export async function warmCaseInbox(signal: AbortSignal) {
   const { authEpoch, user } = useAuthStore.getState()

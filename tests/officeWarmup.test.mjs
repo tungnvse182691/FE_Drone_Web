@@ -37,7 +37,7 @@ test('a visible query joins in-flight prefetch and can start a queued read immed
   const { scheduler, queryClient, tick } = fixture(t)
   const started = []
   const releases = new Map()
-  const options = ['a', 'b', 'c'].map(id => ({
+  const options = ['a', 'b', 'c', 'd'].map(id => ({
     queryKey: [id],
     queryFn: ({ signal }) => scheduler.runOfficeRead(signal, () => {
       started.push(id)
@@ -49,14 +49,14 @@ test('a visible query joins in-flight prefetch and can start a queued read immed
   }))
   scheduler.startOfficeWarmup()
   await tick()
-  assert.deepEqual(started, ['a', 'b'])
-  const unobserve = new QueryObserver(queryClient, options[2]).subscribe(() => {})
+  assert.deepEqual(started, ['a', 'b', 'c'])
+  const unobserve = new QueryObserver(queryClient, options[3]).subscribe(() => {})
   t.after(unobserve)
   await tick()
-  assert.deepEqual(started, ['a', 'b', 'c'])
+  assert.deepEqual(started, ['a', 'b', 'c', 'd'])
   for (const release of releases.values()) release()
   await tick()
-  assert.equal(queryClient.getQueryData(['c']), 'c')
+  assert.equal(queryClient.getQueryData(['d']), 'd')
 })
 
 test('starting video cancels only background-owned queries and preserves a visible query', async t => {

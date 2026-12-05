@@ -2,8 +2,6 @@ import { apiClient } from '../client'
 import { surveyService } from './surveyService'
 import { surveyPlanningService } from './surveyPlanningService'
 import { repairService } from './repairService'
-import { triageService } from './triageService'
-import { hasCitizenIntake } from '../../utils/citizenIntake'
 import { mapConcurrent } from '../../utils/mapConcurrent'
 import { useAuthStore } from '../../store/authStore'
 import { projectService } from './projectService'
@@ -86,11 +84,6 @@ export const dashboardService = {
         (await surveyPlanningService.readRecords(project.id, 'PLAN', signal)).length, signal)
       return counts.reduce((total, count) => total + count, 0)
     }, signal)
-  },
-
-  getCitizenCases(signal?: AbortSignal) {
-    return readProjectSection(async projects =>
-      (await triageService.getCases(undefined, signal, projects, false)).filter(hasCitizenIntake), signal)
   },
 
   getRepairBatches(signal?: AbortSignal) {

@@ -1,6 +1,7 @@
 import { mapConcurrent } from '../../utils/mapConcurrent'
 import { verifiedVersionEtag } from '../versionEtag'
 import { apiClient } from '../client'
+import { webQueryClient } from '../queryClient'
 import { SEVERITY_LABEL } from '../../utils/severity'
 import { defectRecurrenceService, type RecurrenceInput } from './defectRecurrenceService'
 import { projectService } from './projectService'
@@ -1189,7 +1190,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
    * Phục vụ Hộp thư tiếp nhận lỗi (/pm/ai-inbox) và Thẩm định chi tiết (/pm/defects/:id/verify-a)
    */
   async getAllProjectAiDetections(targetProjectId?: string, sourceProjects?: HubProject[], signal?: AbortSignal): Promise<AIDetectionItem[]> {
-    const actor = useAuthStore.getState().user
+    const { user: actor, authEpoch } = useAuthStore.getState()
 
     let projects = sourceProjects ?? await projectService.fetchProjectCatalog(signal)
     if (targetProjectId) {
@@ -1201,7 +1202,14 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
 
     const projectItems = await mapConcurrent(projects, 2, async proj => {
       const items: AIDetectionItem[] = []
-      const runs = await this.readSurveyPage(`/projects/${proj.id}/ai-mock-runs`, signal)
+      // A completed run catalog survives a short route change. The caller still
+      // cancels its project scan and never starts result reads after leaving.
+      const runs = await webQueryClient.fetchQuery({
+        queryKey: ['survey-ai-runs', authEpoch, actor?.id, actor?.role, proj.id],
+        staleTime: 15_000,
+        queryFn: ({ signal: readSignal }) => this.readSurveyPage(`/projects/${proj.id}/ai-mock-runs`, readSignal),
+      })
+      signal?.throwIfAborted()
       const succeededRuns = runs.filter(run => run.status === 'SUCCEEDED')
       if (!succeededRuns.length) return items
 
