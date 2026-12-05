@@ -1,6 +1,7 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { mapBackendProjectToHub, projectService } from './projectService'
 import { projectCatalogOptions } from './projectCatalog'
+import { RoleCode } from '../../types/enums'
 
 export const projectCatalogQuery = (epoch: number, id?: string, role?: string) => queryOptions({
   ...projectCatalogOptions(epoch, id, role),
@@ -11,10 +12,13 @@ export const projectCatalogQuery = (epoch: number, id?: string, role?: string) =
 export const projectListKey = (epoch: number, id?: string, role?: string) =>
   ['project-list', epoch, id, role] as const
 
-export const projectMembersQuery = (actor: readonly [number, string | undefined, string | undefined], projectId: string, includeHistory = false) => queryOptions({
-  queryKey: ['project-members', ...actor, projectId, includeHistory] as const,
-  queryFn: ({ signal }) => projectService.fetchProjectMembers(projectId, includeHistory, signal),
-})
+export const projectMembersQuery = (actor: readonly [number, string | undefined, string | undefined], projectId: string, includeHistory = false) => {
+  const readHistory = includeHistory && actor[2] === RoleCode.SUPERVISOR
+  return queryOptions({
+    queryKey: ['project-members', ...actor, projectId, readHistory] as const,
+    queryFn: ({ signal }) => projectService.fetchProjectMembers(projectId, readHistory, signal),
+  })
+}
 
 export const projectContactsQuery = (actor: readonly [number, string | undefined, string | undefined], projectId: string) => queryOptions({
   queryKey: ['project-member-contacts', ...actor, projectId] as const,
