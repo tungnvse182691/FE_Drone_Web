@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Camera, Columns2, SlidersHorizontal } from 'lucide-react'
 import { ButtonGroup } from '@/components/arc/button-group/button-group'
+import { RgSelect } from '../../../components/ui/FormControls'
 import { CaseItem, PhotoRef } from './types'
 import { BeforeViewer } from './BeforeViewer'
 import { AfterViewer } from './AfterViewer'
@@ -85,8 +86,8 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
         <div className={canCompare ? 'grid grid-cols-1 lg:grid-cols-2 gap-5' : 'space-y-3'}>
           {!!before.length && <BeforeViewer currentItem={displayItem} />}
           {!!after.length && <AfterViewer currentItem={displayItem} />}
-          {!after.length && currentItem.after_photo_required && <p className="text-xs text-slate-500">Bản nộp thiếu ảnh sau sửa chữa.</p>}
-          {!refs.length && !currentItem.after_photo_required && <p className="text-xs text-slate-500">
+          {!after.length && currentItem.after_photo_required && <p className="text-xs text-[var(--text-secondary)]">Bản nộp thiếu ảnh sau sửa chữa.</p>}
+          {!refs.length && !currentItem.after_photo_required && <p className="text-xs text-[var(--text-secondary)]">
             {currentItem.load_notes?.some(note => note.startsWith('Không đọc được bản nộp') || note.startsWith('Không đọc được nhiệm vụ'))
               ? 'Không đọc được hồ sơ ảnh. Xem chi tiết lỗi tải bản nộp bên dưới.' : 'Chưa có ảnh trong bản nộp hiện hành.'}
           </p>}
@@ -96,7 +97,7 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
       {/* CHẾ ĐỘ 2: VUỐT TRƯỢT SO SÁNH */}
       {displayedMode === 'slider' && (
         <div className="space-y-3">
-          <div className="relative w-full h-[min(70vh,640px)] min-h-[320px] rounded-xl overflow-hidden shadow-xs select-none bg-slate-900 border border-slate-200">
+          <div className="relative w-full h-[min(70vh,640px)] min-h-[320px] rounded-xl overflow-hidden shadow-xs select-none bg-slate-900 border border-[var(--border)]">
             {/* Ảnh sau sửa (Lớp nền) */}
             <div className="absolute inset-0">
               <EvidencePhoto projectId={currentItem.project_id} photo={displayItem.after_ref} alt="Sau khi hoàn thành sửa chữa" emptyText="Chưa có ảnh sau" zoomable={false} fit="contain" />
@@ -143,10 +144,10 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
             />
           </div>
 
-          <div className="flex items-center justify-between text-xs text-slate-500 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
-            <span className="text-slate-600">← Kéo sang trái: Xem ảnh sau khi sửa</span>
-            <span className="font-mono font-medium text-slate-800">Tỷ lệ: {sliderPosition}%</span>
-            <span className="text-slate-600">Kéo sang phải: Xem ảnh trước khi sửa →</span>
+          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] bg-[var(--surface-subtle)] p-2.5 rounded-lg border border-[var(--border)]">
+            <span>← Kéo sang trái: Xem ảnh sau khi sửa</span>
+            <span className="font-mono font-medium text-[var(--foreground)]">Tỷ lệ: {sliderPosition}%</span>
+            <span>Kéo sang phải: Xem ảnh trước khi sửa →</span>
           </div>
         </div>
       )}
@@ -154,26 +155,28 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
         const images = role === 'before' ? before : after
         const label = role === 'before' ? photoLabels.BEFORE : photoLabels.AFTER
         if (images.length < 2) return null
-        return <label key={role} className="block text-xs text-slate-700">
-          {label}
-          <select aria-label={label} className="rg-field block mt-1"
-            value={role === 'before' ? displayItem.before_ref?.fileId : displayItem.after_ref?.fileId}
-            onChange={event => setChosen({ ...selected, submission: currentItem.submission_id, [role]: event.target.value })}>
-            {images.map((ref, index) => <option key={ref.fileId} value={ref.fileId}>{label} {index + 1}</option>)}
-          </select>
-        </label>
+        return (
+          <div key={role} className="max-w-sm">
+            <RgSelect
+              label={label}
+              value={role === 'before' ? (displayItem.before_ref?.fileId ?? '') : (displayItem.after_ref?.fileId ?? '')}
+              onValueChange={value => setChosen({ ...selected, submission: currentItem.submission_id, [role]: value })}
+              options={images.map((ref, index) => ({ value: ref.fileId, label: `${label} ${index + 1}` }))}
+            />
+          </div>
+        )
       })}
       {groups.filter(group => group.role === 'MEASUREMENT' || group.role === 'UNKNOWN').map(({ role, label, files }) => (
-        <section key={role} aria-label={label} data-evidence-purpose={role} className="pt-3 border-t border-slate-100 space-y-2">
-          <h3 className="text-xs font-semibold text-slate-600">{label} ({files.length})</h3>
+        <section key={role} aria-label={label} data-evidence-purpose={role} className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+          <h3 className="text-xs font-semibold text-[var(--text-secondary)]">{label} ({files.length})</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {files.map(ref => {
               const gps = fieldPhotoGps(ref.coordinates)
               return <div key={ref.fileId} className="space-y-1">
-                <div className="h-48 rounded-lg overflow-hidden border border-slate-200 bg-slate-900">
+                <div className="h-48 rounded-lg overflow-hidden border border-[var(--border)] bg-slate-900">
                   <EvidencePhoto projectId={currentItem.project_id} photo={ref} alt={label} fit="contain" />
                 </div>
-                {gps !== 'Chưa có tọa độ' && <p className="text-xs text-slate-600">Tọa độ GPS · {gps}</p>}
+                {gps !== 'Chưa có tọa độ' && <p className="text-xs text-[var(--text-secondary)]">Tọa độ GPS · {gps}</p>}
               </div>
             })}
           </div>

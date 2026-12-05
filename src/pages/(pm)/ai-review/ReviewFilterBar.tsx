@@ -1,5 +1,6 @@
 import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
+import { RgSelect } from '../../../components/ui/FormControls'
 import { SEVERITY_OPTIONS } from '../../../utils/severity'
 import type { TriageCase, ActiveTabFilter } from './types'
 
@@ -113,65 +114,47 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
 
       {/* 2. Filter Selectors Grid */}
       <div className="grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto]">
-        {/* Cột 2: Phạm vi tuyến đường (Trục chính vs Tuyến nhánh) */}
-        <div className="flex flex-col">
-          <label className="text-[11px] font-semibold text-[var(--text-muted)] mb-1">Phạm vi tuyến</label>
-          <select
-            aria-label="Phạm vi tuyến"
-            value={lineTypeFilter}
-            onChange={(e) => setLineTypeFilter(e.target.value)}
-            className="h-9 w-full bg-[var(--surface-subtle)] text-[var(--foreground)] text-xs px-3 rounded-lg border border-[var(--border)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] font-medium"
-          >
-            <option value="ALL">Tất cả phạm vi</option>
-            <option value="MAIN_LINE">Tuyến trục chính</option>
-            <option value="BRANCH_LINE">Tuyến nhánh phụ</option>
-          </select>
-        </div>
+        <RgSelect
+          label="Phạm vi tuyến"
+          aria-label="Phạm vi tuyến"
+          value={lineTypeFilter}
+          onValueChange={setLineTypeFilter}
+          options={[
+            { value: 'ALL', label: 'Tất cả phạm vi' },
+            { value: 'MAIN_LINE', label: 'Tuyến trục chính' },
+            { value: 'BRANCH_LINE', label: 'Tuyến nhánh phụ' },
+          ]}
+        />
 
-        {/* Cột 3: Mức độ ưu tiên */}
-        <div className="flex flex-col">
-          <label className="text-[11px] font-semibold text-[var(--text-muted)] mb-1">Mức độ ưu tiên</label>
-          <select
-            aria-label="Mức độ ưu tiên"
-            value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value)}
-            className="h-9 w-full bg-[var(--surface-subtle)] text-[var(--foreground)] text-xs px-3 rounded-lg border border-[var(--border)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] font-medium"
-          >
-            <option value="ALL">Mọi cấp độ</option>
-            {SEVERITY_OPTIONS.slice().reverse().map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-        </div>
+        <RgSelect
+          label="Mức độ ưu tiên"
+          aria-label="Mức độ ưu tiên"
+          value={priorityFilter}
+          onValueChange={setPriorityFilter}
+          options={[
+            { value: 'ALL', label: 'Mọi cấp độ' },
+            ...SEVERITY_OPTIONS.slice().reverse().map(o => ({ value: o.value, label: o.label })),
+          ]}
+        />
 
-        {/* Cột 4: Tuyến quốc lộ / Dự án */}
-        <div className="flex flex-col">
-          <label className="text-[11px] font-semibold text-[var(--text-muted)] mb-1">Dự án bảo hành</label>
-          <select
-            aria-label="Dự án bảo hành"
-            value={projectFilter}
-            onChange={(e) => setProjectFilter(e.target.value)}
-            className="h-9 w-full bg-[var(--surface-subtle)] text-[var(--foreground)] text-xs px-3 rounded-lg border border-[var(--border)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] font-medium"
-          >
-            <option value="ALL">Tất cả dự án</option>
-            {/* 1. Danh sách dự án thực tế từ CSDL */}
-            {projectsList && projectsList.length > 0
-              ? projectsList.map((p) => (
-                  <option key={p.id} value={p.name}>
-                    {p.name} ({p.code})
-                  </option>
-                ))
+        <RgSelect
+          label="Dự án bảo hành"
+          aria-label="Dự án bảo hành"
+          value={projectFilter}
+          onValueChange={setProjectFilter}
+          options={[
+            { value: 'ALL', label: 'Tất cả dự án' },
+            ...(projectsList && projectsList.length > 0
+              ? projectsList.map((p) => ({ value: p.name, label: `${p.name} (${p.code})` }))
               : Array.from(
                   new Set(
                     cases
                       .map((c) => c.project_name)
-                      .filter((name) => name && name !== 'Chưa phân công dự án')
-                  )
-                ).map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-          </select>
-        </div>
+                      .filter((name) => name && name !== 'Chưa phân công dự án'),
+                  ),
+                ).map((name) => ({ value: name, label: name }))),
+          ]}
+        />
 
         {/* Cột 5: Đặt lại bộ lọc */}
         <div className="flex items-end">
@@ -185,11 +168,11 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
               setActiveTab('ALL')
               showToast('Đã đặt lại toàn bộ bộ lọc')
             }}
-            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 cursor-pointer"
+            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-xs font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--hover-bg)] cursor-pointer"
             title="Đặt lại bộ lọc"
             type="button"
           >
-            <Icon name="refresh" size={14} className="text-slate-500" />
+            <Icon name="refresh" size={14} className="text-[var(--text-muted)]" />
             <span>Đặt lại bộ lọc</span>
           </button>
         </div>

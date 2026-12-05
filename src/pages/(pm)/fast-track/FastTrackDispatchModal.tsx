@@ -3,6 +3,7 @@ import { fieldTimeInput, parseFieldDueAt } from '../../../utils/fieldDueAt'
 import React, { useState, useEffect } from 'react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { fastTrackService, type RepairPolicyView } from '../../../api/services/fastTrackService'
 import { fastTrackFormSources, type FastTrackDispatchSource } from '../../../api/services/fastTrackFormSources'
 import { FIELD_MEASUREMENT_TYPES, isFieldMeasurementCode, measurementTypeLabel } from '../../../api/services/fieldMeasurementTypes'
@@ -117,15 +118,15 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
       <div className="rg-holo-card p-6 space-y-5">
         <div className="space-y-4 text-xs">
           {/* Thông tin tóm tắt */}
-          <div className="bg-white/[0.04] p-3 rounded-xl border border-white/10 flex justify-between">
-            <span className="opacity-70">Số lượng hạng mục:</span>
-            <strong className="text-orange-400">{selectedDefectIds.length} vị trí</strong>
+          <div className="bg-[var(--surface-subtle)] p-3 rounded-xl border border-[var(--border)] flex justify-between">
+            <span className="text-[var(--text-secondary)]">Số lượng hạng mục:</span>
+            <strong className="text-[var(--accent-ink)]">{selectedDefectIds.length} vị trí</strong>
           </div>
 
           {/* Cảnh báo vi phạm */}
           {hasViolation || !selectedItems.length ? (
-            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-300 space-y-1">
-              <div className="flex items-center gap-1.5 font-bold text-rose-400">
+            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-700 dark:text-rose-300 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold text-rose-600 dark:text-rose-400">
                 <Icon name="error" size={16} />
                 <span>Không thể phát lệnh: Có khiếm khuyết chưa có hạng mục sẵn sàng giao việc!</span>
               </div>
@@ -134,68 +135,145 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
               </p>
             </div>
           ) : (
-            <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-300 flex items-center gap-2">
-              <Icon name="check_circle" size={16} className="text-emerald-400" />
+            <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+              <Icon name="check_circle" size={16} className="text-emerald-600 dark:text-emerald-400" />
               <span className="font-semibold">Tất cả {selectedDefectIds.length} vị trí có thể đề nghị giao việc có điều kiện. Chưa cho phép thi công!</span>
             </div>
           )}
 
           {/* Chọn đội thi công */}
           <div className="space-y-1.5">
-            <label className="font-bold block">Phân công nhân sự / tổ đội phụ trách *</label>
-            <select
-              required aria-label="Đội hiện trường nhận việc"
+            <RgSelect
+              label="Phân công nhân sự / tổ đội phụ trách"
+              required
+              aria-label="Đội hiện trường nhận việc"
+              placeholder="Chọn đội hiện trường"
               disabled={!!pending}
               value={selectedDispatchCrew}
-              onChange={(e) => setSelectedDispatchCrew(e.target.value)}
-              className="rg-input w-full px-3 py-2 rounded-xl font-medium"
-            >
-              <option value="">Chọn đội hiện trường</option>
-              {crewTeams.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {fastTrackCrewName(c.name)}
-                </option>
-              ))}
-            </select>
+              onValueChange={setSelectedDispatchCrew}
+              options={[
+                { value: '', label: 'Chọn đội hiện trường' },
+                ...crewTeams.map((c) => ({
+                  value: c.id,
+                  label: fastTrackCrewName(c.name),
+                })),
+              ]}
+            />
           </div>
 
-          {actionError && <p role="alert" className="text-rose-400">{actionError}</p>}
-          {originCrewError && <p role="alert" className="text-amber-400 text-xs">{originCrewError}</p>}
-          {originProjectId && <p className="opacity-75 text-xs">Nghĩa vụ nhận chuyển từ dự án khác: Đội hiện trường và chính sách lấy theo dự án gốc; lệnh vẫn gửi dưới dự án hiện tại. Giao thành công chưa đồng nghĩa đủ điều kiện thi công.</p>}
-          {!pending?.receipt && policyWarning && <p role="alert" className="text-amber-400 text-xs">{policyWarning}</p>}
-          <p className="opacity-75 text-xs">Policy đang xem trên thẻ không tự ghim vào lệnh. Chỉ các revision phù hợp checklist phương án được chọn tại đây; BE còn kiểm lại điều kiện.</p>
-          {pending?.receipt && <p role="status" className="opacity-75 text-xs">Đã nhận receipt. Chỉ đọc lại hạng mục và nhiệm vụ đã giao; không gửi thêm lệnh.</p>}
-          {!pending?.receipt && source?.frameError && <p role="alert" className="text-rose-400">{source.frameError}</p>}
-          {!pending?.receipt && (sourceError || formError) && <p role="alert" className="text-rose-400">{sourceError || formError}</p>}
+          {actionError && <p role="alert" className="text-rose-600 dark:text-rose-400">{actionError}</p>}
+          {originCrewError && <p role="alert" className="text-amber-700 dark:text-amber-400 text-xs">{originCrewError}</p>}
+          {originProjectId && <p className="text-[var(--text-secondary)] text-xs">Nghĩa vụ nhận chuyển từ dự án khác: Đội hiện trường và chính sách lấy theo dự án gốc; lệnh vẫn gửi dưới dự án hiện tại. Giao thành công chưa đồng nghĩa đủ điều kiện thi công.</p>}
+          {!pending?.receipt && policyWarning && <p role="alert" className="text-amber-700 dark:text-amber-400 text-xs">{policyWarning}</p>}
+          <p className="text-[var(--text-muted)] text-xs">Policy đang xem trên thẻ không tự ghim vào lệnh. Chỉ các revision phù hợp checklist phương án được chọn tại đây; BE còn kiểm lại điều kiện.</p>
+          {pending?.receipt && <p role="status" className="text-[var(--text-secondary)] text-xs">Đã nhận receipt. Chỉ đọc lại hạng mục và nhiệm vụ đã giao; không gửi thêm lệnh.</p>}
+          {!pending?.receipt && source?.frameError && <p role="alert" className="text-rose-600 dark:text-rose-400">{source.frameError}</p>}
+          {!pending?.receipt && (sourceError || formError) && <p role="alert" className="text-rose-600 dark:text-rose-400">{sourceError || formError}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="sm:col-span-2">Chính sách áp dụng cho lệnh mới *<select aria-label="Chính sách giao việc" required value={task.policyRevisionId} disabled={loading || !policies.length || !!pending} onChange={e=>update('policyRevisionId',e.target.value)} className="rg-input block w-full px-3 py-2 rounded-xl font-medium mt-1"><option value="">{loading?'Đang đọc chính sách…':policies.length?'Chọn chính sách':'Chưa có chính sách phù hợp từ nguồn'}</option>{policies.map(p=><option key={p.id} value={p.id}>Chính sách · Lần ban hành {p.revision}</option>)}</select></label>
-            <label className="sm:col-span-2">Hồ sơ nguồn của khiếm khuyết *<select aria-label="Hồ sơ nguồn giao việc" required value={task.sourceTaskId || ''} onChange={e=>chooseSource(e.target.value)} disabled={loading || !sources.length || !!pending} className="rg-input block w-full px-3 py-2 rounded-xl font-medium mt-1"><option value="">{loading?'Đang xác thực hồ sơ…':sources.length?'Chọn hồ sơ nguồn':'Chưa có hồ sơ phù hợp'}</option>{applicableSources.map(r=><option key={r.id} value={r.id} disabled={!!r.frameError}>
-              {r.derived
-                ? r.routeLabel + ' · ' + (r.pins.sourceKind === 'SURVEY' ? 'Đợt khảo sát Drone' : r.label)
-                : 'Phiếu đo hiện trường' + (r.fieldInstructions ? ' · ' + r.fieldInstructions : '')}
-              {r.frameError ? ' · ' + r.frameError : ''}
-            </option>)}</select></label>
-            <label>Nguồn khiếm khuyết<select aria-label="Nguồn khiếm khuyết giao việc" value={source?.pins.sourceKind || ''} disabled className="rg-input block w-full px-3 py-2 rounded-xl font-medium mt-1"><option value="">Chọn hồ sơ nguồn trước</option>{source && <option value={source.pins.sourceKind}>{source.pins.sourceKind==='REPORTER'?'Phản ánh đã xác nhận':'Đợt khảo sát Drone'}</option>}</select></label>
-            <label>Loại đo yêu cầu{source?.derived ? ' *' : ''}<select aria-label="Loại số đo giao việc" value={source?.derived ? task.requiredMeasurementType : (source?.requiredMeasurementType || 0)} disabled={!source?.derived || !!pending} onChange={e=>update('requiredMeasurementType',Number(e.target.value))} className="rg-input block w-full px-3 py-2 rounded-xl font-medium mt-1"><option value={0}>Chọn hồ sơ nguồn trước</option>{source && !source.derived && <option value={source.requiredMeasurementType}>{measurementTypeLabel(source.requiredMeasurementType)}</option>}{source?.derived && FIELD_MEASUREMENT_TYPES.map(t=><option key={t.code} value={t.code}>{t.label}</option>)}</select></label>
-            {(['surveyId','segmentSetId','layoutRevisionId','slabId','mapPublicationId','crsProfileRevisionId'] as const).map((key,i)=><label key={key}>{['Đợt khảo sát Drone','Bộ phân đoạn đã công bố','Bố trí mặt đường','Tấm','Bản đồ công bố','Hệ tọa độ'][i]}<select aria-label={`Nguồn ${key}`} value={source?.pins[key] || ''} disabled className="rg-input block w-full px-3 py-2 rounded-xl font-medium mt-1">{source ? <option value={source.pins[key] || ''}>{source.pins[key] ? key==='slabId' ? `Tấm ${source.pins.slabId}` : 'Đã đối chiếu theo hồ sơ nguồn' : 'Không có trong hồ sơ nguồn'}</option> : <option value="">Chọn hồ sơ nguồn trước</option>}</select></label>)}
-            <label className="sm:col-span-2">Hạn hoàn thành (UTC+07:00) *<input aria-label="Hạn hoàn thành giao việc" required type="datetime-local" value={fieldTimeInput(task.dueAt)} onChange={e=>update('dueAt',e.target.value)} disabled={!!pending} className="rg-input block w-full px-3 py-2 rounded-xl font-medium mt-1"/></label>
-            <label className="sm:col-span-2">Mô tả phạm vi đo *<textarea aria-label="Mô tả phạm vi giao việc" required value={task.measurementScope} onChange={e=>update('measurementScope',e.target.value)} disabled={!!pending} className="rg-input block w-full px-3 py-2 rounded-xl font-medium mt-1"/></label>
-            <p className="sm:col-span-2 opacity-75">Nhập mô tả bằng văn bản thường. Phạm vi và chỉ đạo được giữ trong chỉ dẫn nhiệm vụ; tổng tối đa 1000 ký tự. Việc chọn hồ sơ không chứng minh đã đủ điều kiện thi công.</p>
+            <div className="sm:col-span-2">
+              <RgSelect
+                label="Chính sách áp dụng cho lệnh mới"
+                required
+                aria-label="Chính sách giao việc"
+                placeholder={loading?'Đang đọc chính sách…':policies.length?'Chọn chính sách':'Chưa có chính sách phù hợp từ nguồn'}
+                value={task.policyRevisionId}
+                disabled={loading || !policies.length || !!pending}
+                onValueChange={val=>update('policyRevisionId',val)}
+                options={[
+                  { value: '', label: loading?'Đang đọc chính sách…':policies.length?'Chọn chính sách':'Chưa có chính sách phù hợp từ nguồn' },
+                  ...policies.map(p=>({ value: p.id, label: `Chính sách · Lần ban hành ${p.revision}` })),
+                ]}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <RgSelect
+                label="Hồ sơ nguồn của khiếm khuyết"
+                required
+                aria-label="Hồ sơ nguồn giao việc"
+                placeholder={loading?'Đang xác thực hồ sơ…':sources.length?'Chọn hồ sơ nguồn':'Chưa có hồ sơ phù hợp'}
+                value={task.sourceTaskId || ''}
+                onValueChange={chooseSource}
+                disabled={loading || !sources.length || !!pending}
+                options={[
+                  { value: '', label: loading?'Đang xác thực hồ sơ…':sources.length?'Chọn hồ sơ nguồn':'Chưa có hồ sơ phù hợp' },
+                  ...applicableSources.map(r=>({
+                    value: r.id,
+                    disabled: !!r.frameError,
+                    label: `${
+                      r.derived
+                        ? r.routeLabel + ' · ' + (r.pins.sourceKind === 'SURVEY' ? 'Đợt khảo sát Drone' : r.label)
+                        : 'Phiếu đo hiện trường' + (r.fieldInstructions ? ' · ' + r.fieldInstructions : '')
+                    }${r.frameError ? ' · ' + r.frameError : ''}`,
+                  })),
+                ]}
+              />
+            </div>
+            <RgSelect
+              label="Nguồn khiếm khuyết"
+              aria-label="Nguồn khiếm khuyết giao việc"
+              placeholder="Chọn hồ sơ nguồn trước"
+              value={source?.pins.sourceKind || ''}
+              disabled
+              options={source ? [
+                { value: source.pins.sourceKind, label: source.pins.sourceKind==='REPORTER'?'Phản ánh đã xác nhận':'Đợt khảo sát Drone' },
+              ] : [{ value: '', label: 'Chọn hồ sơ nguồn trước' }]}
+            />
+            <RgSelect
+              label="Loại đo yêu cầu"
+              required={Boolean(source?.derived)}
+              aria-label="Loại số đo giao việc"
+              value={String(source?.derived ? task.requiredMeasurementType : (source?.requiredMeasurementType || 0))}
+              disabled={!source?.derived || !!pending}
+              onValueChange={val=>update('requiredMeasurementType',Number(val))}
+              options={[
+                { value: '0', label: 'Chọn hồ sơ nguồn trước' },
+                ...(source && !source.derived ? [{ value: String(source.requiredMeasurementType), label: measurementTypeLabel(source.requiredMeasurementType) }] : []),
+                ...(source?.derived ? FIELD_MEASUREMENT_TYPES.map(t=>({ value: String(t.code), label: t.label })) : []),
+              ]}
+            />
+            {(['surveyId','segmentSetId','layoutRevisionId','slabId','mapPublicationId','crsProfileRevisionId'] as const).map((key,i)=>(
+              <RgSelect
+                key={key}
+                label={['Đợt khảo sát Drone','Bộ phân đoạn đã công bố','Bố trí mặt đường','Tấm','Bản đồ công bố','Hệ tọa độ'][i]}
+                aria-label={`Nguồn ${key}`}
+                value={source?.pins[key] || ''}
+                disabled
+                options={source ? [
+                  {
+                    value: source.pins[key] || '',
+                    label: source.pins[key] ? (key==='slabId' ? `Tấm ${source.pins.slabId}` : 'Đã đối chiếu theo hồ sơ nguồn') : 'Không có trong hồ sơ nguồn',
+                  },
+                ] : [{ value: '', label: 'Chọn hồ sơ nguồn trước' }]}
+              />
+            ))}
+            <label className="sm:col-span-2 block text-xs font-medium text-[var(--foreground)]">Hạn hoàn thành (UTC+07:00) *<input aria-label="Hạn hoàn thành giao việc" required type="datetime-local" value={fieldTimeInput(task.dueAt)} onChange={e=>update('dueAt',e.target.value)} disabled={!!pending} className="rg-input block w-full px-3 py-2 rounded-xl font-medium mt-1.5"/></label>
+            <div className="sm:col-span-2">
+              <RgTextarea
+                label="Mô tả phạm vi đo"
+                required
+                aria-label="Mô tả phạm vi giao việc"
+                value={task.measurementScope}
+                onChange={e=>update('measurementScope',e.target.value)}
+                disabled={!!pending}
+              />
+            </div>
+            <p className="sm:col-span-2 text-[var(--text-muted)]">Nhập mô tả bằng văn bản thường. Phạm vi và chỉ đạo được giữ trong chỉ dẫn nhiệm vụ; tổng tối đa 1000 ký tự. Việc chọn hồ sơ không chứng minh đã đủ điều kiện thi công.</p>
           </div>
           {/* Ghi chú */}
           <div className="space-y-1.5">
-            <label className="font-bold block">Ghi chú chỉ đạo hiện trường</label>
-            <textarea
+            <RgTextarea
+              label="Ghi chú chỉ đạo hiện trường"
+              required
               rows={2}
-              aria-label="Chỉ đạo giao việc" required disabled={!!pending}
+              aria-label="Chỉ đạo giao việc"
+              disabled={!!pending}
               value={dispatchNotes}
               onChange={(e) => setDispatchNotes(e.target.value)}
-              className="rg-input w-full px-3 py-2 rounded-xl font-medium"
             />
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+        <StickyFormFooter>
           <ArcButton
             type="button"
             variant="secondary"
@@ -214,7 +292,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
           >
             {submitting?'Đang đối chiếu…':pending ? 'Đối chiếu lệnh đã gửi' : 'Xác nhận phát lệnh'}
           </ArcButton>
-        </div>
+        </StickyFormFooter>
       </div>
     </PageModalSlot>
   )

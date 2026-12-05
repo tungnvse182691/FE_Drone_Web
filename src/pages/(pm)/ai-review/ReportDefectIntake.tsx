@@ -15,6 +15,7 @@ import { ReportMatchingPanel } from './ReportMatchingPanel'
 import { CandidateComparison } from './CandidateComparison'
 import { useComparisonReportPhoto } from './ComparisonPhoto'
 import { SEVERITY_OPTIONS } from '../../../utils/severity'
+import { RgCheckbox, RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import type { TriageCase } from './types'
 
 export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationChanged, onSourceDecision }: {
@@ -267,16 +268,27 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
   const reason = !allowed ? 'Chỉ PM của dự án được ghi nhận khiếm khuyết từ hồ sơ đang mở đã phân công.'
     : media?.reportsError ? `Không đọc được phản ánh: ${media.reportsError}` : !report ? 'Cần đọc và chọn phản ánh thuộc đúng hồ sơ.'
     : !current ? 'Đang kiểm tra phản ánh nguồn…' : current.error || (sourceStale || packageMismatch ? 'Phiên bản nguồn hoặc hình học không còn khớp; hãy tải lại dữ liệu ghi nhận.' : 'Đã đọc phiên bản phản ánh nguồn và hình học từ máy chủ.')
-  const err=(key:string)=>showErrors&&fieldErrors[key]?<span role="alert" data-testid={`err-${key}`} className="text-rose-700 font-semibold">{fieldErrors[key]}</span>:null
+  const err=(key:string)=>showErrors&&fieldErrors[key]?<span role="alert" data-testid={`err-${key}`} className="text-[var(--danger)] font-semibold">{fieldErrors[key]}</span>:null
   const kindLabel=recordedResult?.decision.decision
 
-  const reportSelector=<label className="grid min-w-0 gap-1">
-    Phản ánh nguồn
-    <select aria-label="Phản ánh nguồn ghi nhận khiếm khuyết" value={reportId} disabled={commandBusy || matchingBusy || !!media?.reportsLoading || !!media?.reportsError || !reports.length} onChange={event=>{setSourceChoice({scope:caseScope,reportId:event.target.value});changeKind({targetId:''})}} className="rg-field w-full min-w-0 max-w-full">
-      {reports.length!==1&&<option value="">Chọn phản ánh nguồn</option>}
-      {reports.map((r,i)=><option key={r.reportId} value={r.reportId}>Phản ánh {i+1} · {r.receivedAt && Number.isFinite(Date.parse(r.receivedAt)) ? new Date(r.receivedAt).toLocaleString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh'}) : 'Chưa có ngày tiếp nhận'}</option>)}
-    </select>
-  </label>
+  const reportSelector=<div className="grid min-w-0 gap-1">
+    <span className="font-medium text-[var(--foreground)]">Phản ánh nguồn</span>
+    <RgSelect
+      hideLabel
+      label="Phản ánh nguồn ghi nhận khiếm khuyết"
+      placeholder="Chọn phản ánh nguồn"
+      value={reportId}
+      disabled={commandBusy || matchingBusy || !!media?.reportsLoading || !!media?.reportsError || !reports.length}
+      onValueChange={value=>{setSourceChoice({scope:caseScope,reportId:value});changeKind({targetId:''})}}
+      options={[
+        ...(reports.length!==1 ? [{ value: '', label: 'Chọn phản ánh nguồn' }] : []),
+        ...reports.map((r,i)=>({
+          value: r.reportId,
+          label: `Phản ánh ${i+1} · ${r.receivedAt && Number.isFinite(Date.parse(r.receivedAt)) ? new Date(r.receivedAt).toLocaleString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh'}) : 'Chưa có ngày tiếp nhận'}`,
+        })),
+      ]}
+    />
+  </div>
   const matchingPanel = allowed && report && selectedCase.project_id && <ReportMatchingPanel key={`${scope}:${selectedCase.version}`}
     projectId={selectedCase.project_id} report={report}
     disabled={commandBusy} onConfirming={setMatchingBusy}
@@ -292,27 +304,27 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
     const linked = !error && (id === reportId && currentRecorded ? sourceInGroup : groupResult?.linked.includes(id))
     return { id, error, linked }
   }) : []
-  const groupProgress = group && <section className="space-y-2 rounded-lg border border-slate-200 p-2.5">
-    <p role="status" className="font-semibold">Đã liên kết {groupSources.filter(source => source.linked).length}/{groupSources.length} nguồn phản ánh trong lượt này</p>
-    <ul className="space-y-1">
+  const groupProgress = group && <section className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2.5">
+    <p role="status" className="font-semibold text-[var(--foreground)]">Đã liên kết {groupSources.filter(source => source.linked).length}/{groupSources.length} nguồn phản ánh trong lượt này</p>
+    <ul className="space-y-1 text-[var(--text-secondary)]">
       {groupSources.map(({ id, error, linked }) => <li key={id}>
-        <span className="font-medium">{drawerReportLabel(reports, id)} · {id === groupPrimaryId && 'Nguồn chính · '}</span>
-        {error ? <span className="text-rose-700">{error}</span> : linked ? 'Đã liên kết' : 'Chưa đối chiếu'}
+        <span className="font-medium text-[var(--foreground)]">{drawerReportLabel(reports, id)} · {id === groupPrimaryId && 'Nguồn chính · '}</span>
+        {error ? <span className="text-[var(--danger)]">{error}</span> : linked ? 'Đã liên kết' : 'Chưa đối chiếu'}
       </li>)}
     </ul>
-    {command.scope === scope && command.error && <p role="alert" className="text-rose-700">{command.error}</p>}
+    {command.scope === scope && command.error && <p role="alert" className="text-[var(--danger)]">{command.error}</p>}
     {commandBusy && <p role="status">Đang liên kết các phản ánh…</p>}
     {allowed && <button type="button" className="rg-btn"
       disabled={commandBusy || matchingBusy} onClick={() => void retryGroup()}>Đối chiếu và tiếp tục liên kết</button>}
   </section>
   const pendingActions = allowed && !isGroupMember && <>
-    {heldCandidate && <button type="button" disabled={commandBusy || matchingBusy} onClick={() => void execute(true)} className="text-xs underline">Đối chiếu quyết định phản ánh đang chờ</button>}
-    {heldDecision && <button type="button" disabled={commandBusy || matchingBusy} onClick={() => void execute()} className="text-xs underline">Đối chiếu yêu cầu ghi nhận đang chờ</button>}
+    {heldCandidate && <button type="button" disabled={commandBusy || matchingBusy} onClick={() => void execute(true)} className="text-xs underline text-[var(--accent-ink)]">Đối chiếu quyết định phản ánh đang chờ</button>}
+    {heldDecision && <button type="button" disabled={commandBusy || matchingBusy} onClick={() => void execute()} className="text-xs underline text-[var(--accent-ink)]">Đối chiếu yêu cầu ghi nhận đang chờ</button>}
   </>
-  const commandError = command.scope === scope && command.error && <p role="alert">{command.error}</p>
-  if(recordedResult)return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-    <p className="font-bold text-slate-800">Kết quả ghi nhận phản ánh</p>
-    <ul data-testid="source-state" className="list-disc pl-4 text-slate-700">
+  const commandError = command.scope === scope && command.error && <p role="alert" className="text-[var(--danger)]">{command.error}</p>
+  if(recordedResult)return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--foreground)]">
+    <p className="font-bold text-[var(--foreground)]">Kết quả ghi nhận phản ánh</p>
+    <ul data-testid="source-state" className="list-disc pl-4 text-[var(--text-secondary)]">
       <li>{kindLabel==='LINK_EXISTING'?'Đã liên kết vào khiếm khuyết':kindLabel==='REJECT'?'Đã từ chối phản ánh nguồn':'Đã ghi nhận khiếm khuyết'}</li>
       <li>Kết luận hồ sơ: {selectedCase.case_status === 'CONCLUDED' ? 'Đã có kết luận' : 'Chưa kết luận'}</li>
       <li>Kết quả chưa tự công bố cho người dân từ thao tác liên kết.</li>
@@ -321,107 +333,185 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onClassificationC
     {groupProgress}
     {recordedResult.defect && <p>Trạng thái khiếm khuyết: {drawerStatus(recordedResult.defect.status)} · Mức độ: {drawerStatus(recordedResult.defect.severity)}</p>}
     {recordedResult.decision.reason && <p className="break-words">Lý do: {recordedResult.decision.reason}</p>}
-    {recordedResult.defect && <Link className="inline-block underline" to={`/pm/defects/${recordedResult.defect.id}/verify`}>Xem khiếm khuyết</Link>}
-    {recordedResult.defect && <div className="flex flex-wrap gap-2"><Link className="border rounded-lg px-3 py-2" to={`/pm/field-tasks?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,reportId,decisionId:recordedResult.decision.id})}`}>Lập phiếu hiện trường cho khiếm khuyết này</Link><Link className="border rounded-lg px-3 py-2" to={`/pm/fast-track?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,open:'prepare'})}`}>Lập phương án Fast Track</Link></div>}
-    <Link className="inline-block underline" to={`/pm/ai-inbox?${new URLSearchParams({projectId:selectedCase.project_id!,caseId:selectedCase.id,reportId,decisionId:recordedResult.decision.id})}`}>Liên kết đọc lại kết quả đã lưu</Link>
+    {recordedResult.defect && <Link className="inline-block underline text-[var(--accent-ink)]" to={`/pm/defects/${recordedResult.defect.id}/verify`}>Xem khiếm khuyết</Link>}
+    {recordedResult.defect && <div className="flex flex-wrap gap-2"><Link className="border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] rounded-lg px-3 py-2" to={`/pm/field-tasks?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,reportId,decisionId:recordedResult.decision.id})}`}>Lập phiếu hiện trường cho khiếm khuyết này</Link><Link className="border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] rounded-lg px-3 py-2" to={`/pm/fast-track?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,open:'prepare'})}`}>Lập phương án Fast Track</Link></div>}
+    <Link className="inline-block underline text-[var(--accent-ink)]" to={`/pm/ai-inbox?${new URLSearchParams({projectId:selectedCase.project_id!,caseId:selectedCase.id,reportId,decisionId:recordedResult.decision.id})}`}>Liên kết đọc lại kết quả đã lưu</Link>
     {pendingActions}
     {!group && commandError}
     <button type="button" disabled={commandBusy} onClick={() => { setGroupRead(undefined); setReload(n => n + 1) }} className="text-xs underline">Đọc lại kết quả ghi nhận</button>
   </div>
-  if (canReadDecision && !undecided) return <div className="min-w-0 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+  if (canReadDecision && !undecided) return <div className="min-w-0 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--foreground)]">
     {reportSelector}
     {groupProgress}
     {recordedError ? <>
-      <p role="alert">{recordedError}</p>
+      <p role="alert" className="text-[var(--danger)]">{recordedError}</p>
       <button type="button" disabled={commandBusy} onClick={() => setReload(n => n + 1)} className="text-xs underline">Đọc lại kết quả ghi nhận</button>
     </> : <p role="status">Đang đọc quyết định và khiếm khuyết từ máy chủ…</p>}
     {pendingActions}
     {!group && commandError}
   </div>
-  if (group && (isGroupMember || hasPriorPrimaryDecision) && undecided) return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+  if (group && (isGroupMember || hasPriorPrimaryDecision) && undecided) return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--foreground)]">
     {reportSelector}
     {groupProgress}
     {matchingPanel}
     {pendingActions}
   </div>
-  if (!allowed && canReadDecision && undecided) return <div className="min-w-0 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+  if (!allowed && canReadDecision && undecided) return <div className="min-w-0 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--foreground)]">
     {reportSelector}
     <p>Phản ánh chưa có quyết định xử lý.</p>
   </div>
-  return <div className="min-w-0 max-w-full space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-    <p className="font-bold text-slate-800">Xử lý phản ánh</p>
+  return <div className="min-w-0 max-w-full space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--foreground)]">
+    <p className="font-bold text-[var(--foreground)]">Xử lý phản ánh</p>
     <div className="flex flex-wrap items-center gap-2">
-      {(!current || current.error || media?.reportsError || sourceStale || packageMismatch) && <p role={current?.error || media?.reportsError || sourceStale || packageMismatch ? 'alert' : 'status'} className="text-slate-600 break-words">{reason}</p>}
+      {(!current || current.error || media?.reportsError || sourceStale || packageMismatch) && <p role={current?.error || media?.reportsError || sourceStale || packageMismatch ? 'alert' : 'status'} className="text-[var(--text-secondary)] break-words">{reason}</p>}
       {(current?.error || sourceStale || packageMismatch) && <button type="button" disabled={!allowed || !report || commandBusy} onClick={() => { if (sourceStale) setCommand(old => ({...old, error: ''})); setReload(n => n + 1) }} className="text-xs underline">Thử tải lại dữ liệu ghi nhận</button>}
     </div>
     {reportSelector}
     {groupProgress}
     {matchingPanel}
-    <label className="grid min-w-0 gap-1">Hướng xử lý
-      <select aria-label="Loại quyết định phản ánh nguồn" value={kind} disabled={!allowed||commandBusy||!!heldDecision} onChange={e=>changeKind({kind:e.target.value as 'KEEP_NEW'|'LINK_EXISTING'|'REJECT',targetId:'',shown:false})} className="rg-field w-full min-w-0 max-w-full">
-        <option value="KEEP_NEW">Ghi nhận khiếm khuyết mới</option>
-        <option value="LINK_EXISTING">Gắn vào khiếm khuyết đã có</option>
-        <option value="REJECT">Từ chối phản ánh nguồn</option>
-      </select>
-      {kind==='REJECT'&&<span className="text-slate-600 break-words">Thao tác này chỉ áp dụng cho phản ánh nguồn. Dùng nút “Báo sai” để kết luận hồ sơ không có khiếm khuyết.</span>}
-    </label>
-    {kind==='LINK_EXISTING'&&<label className="grid min-w-0 gap-1">Khiếm khuyết cần liên kết
-      <select aria-label="Khiếm khuyết đích" value={targetId} disabled={!allowed||commandBusy||!current?.matches?.length} onChange={e=>changeKind({targetId:e.target.value})} className="rg-field w-full min-w-0 max-w-full">
-        <option value="">{!current?'Đang đọc ứng viên…':current.matches?.length?'Chọn khiếm khuyết đích':'Chưa có khiếm khuyết để liên kết'}</option>
-        {current?.matches?.map(m=><option key={m.defectId} value={m.defectId}>DEF-{m.defectId.slice(0, 8).toUpperCase()} · Nhóm ưu tiên {m.priorityGroup}</option>)}
-      </select>{err('target')}
-    </label>}
+    <div className="grid min-w-0 gap-1">
+      <span className="font-medium text-[var(--foreground)]">Hướng xử lý</span>
+      <RgSelect
+        hideLabel
+        label="Loại quyết định phản ánh nguồn"
+        value={kind}
+        disabled={!allowed||commandBusy||!!heldDecision}
+        onValueChange={val=>changeKind({kind:val as 'KEEP_NEW'|'LINK_EXISTING'|'REJECT',targetId:'',shown:false})}
+        options={[
+          { value: 'KEEP_NEW', label: 'Ghi nhận khiếm khuyết mới' },
+          { value: 'LINK_EXISTING', label: 'Gắn vào khiếm khuyết đã có' },
+          { value: 'REJECT', label: 'Từ chối phản ánh nguồn' },
+        ]}
+      />
+      {kind==='REJECT'&&<span className="text-[var(--text-secondary)] break-words">Thao tác này chỉ áp dụng cho phản ánh nguồn. Dùng nút “Báo sai” để kết luận hồ sơ không có khiếm khuyết.</span>}
+    </div>
+    {kind==='LINK_EXISTING'&&<div className="grid min-w-0 gap-1">
+      <span className="font-medium text-[var(--foreground)]">Khiếm khuyết cần liên kết</span>
+      <RgSelect
+        hideLabel
+        label="Khiếm khuyết đích"
+        placeholder={!current?'Đang đọc ứng viên…':current.matches?.length?'Chọn khiếm khuyết đích':'Chưa có khiếm khuyết để liên kết'}
+        value={targetId}
+        disabled={!allowed||commandBusy||!current?.matches?.length}
+        onValueChange={val=>changeKind({targetId:val})}
+        options={(current?.matches ?? []).map(m=>({
+          value: m.defectId,
+          label: `DEF-${m.defectId.slice(0, 8).toUpperCase()} · Nhóm ưu tiên ${m.priorityGroup}`,
+        }))}
+      />{err('target')}
+    </div>}
     {kind === 'LINK_EXISTING' && current && !current.error && !current.matches?.length &&
       <p>Chưa tìm thấy khiếm khuyết trong phạm vi đối chiếu.</p>}
     {kind === 'LINK_EXISTING' && target && selectedCase.project_id && <CandidateComparison
       key={target.defectId} projectId={selectedCase.project_id} match={target} sourcePhoto={sourcePhoto} />}
     {kind==='KEEP_NEW'&&<div className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2">
-      <label className="grid min-w-0 gap-1">
-        Loại lỗi
-        <select aria-label="Loại lỗi" value={defectTypeCode} disabled={commandBusy||!activeCatalog||!!activeCatalog.error||!activeCatalog.items.length} onChange={e=>changeForm('defectTypeCode',e.target.value)} className="rg-field w-full min-w-0 max-w-full">
-          <option value="">{!activeCatalog?'Đang tải loại lỗi…':activeCatalog.error?'Lỗi tải danh mục':!activeCatalog.items.length?'Chưa có loại lỗi hiệu lực':'Chọn loại lỗi'}</option>
-          {activeCatalog?.items.map(t=><option key={t.code} value={t.code}>{drawerDefectType(t.name, t.code)}</option>)}
-        </select>
-        {activeCatalog?.error&&<span role="alert">{activeCatalog.error}</span>}
+      <div className="grid min-w-0 gap-1">
+        <span className="font-medium text-[var(--foreground)]">Loại lỗi</span>
+        <RgSelect
+          hideLabel
+          label="Loại lỗi"
+          placeholder={!activeCatalog?'Đang tải loại lỗi…':activeCatalog.error?'Lỗi tải danh mục':!activeCatalog.items.length?'Chưa có loại lỗi hiệu lực':'Chọn loại lỗi'}
+          value={defectTypeCode}
+          disabled={commandBusy||!activeCatalog||!!activeCatalog.error||!activeCatalog.items.length}
+          onValueChange={val=>changeForm('defectTypeCode',val)}
+          options={(activeCatalog?.items ?? []).map(t=>({
+            value: t.code,
+            label: drawerDefectType(t.name, t.code),
+          }))}
+        />
+        {activeCatalog?.error&&<span role="alert" className="text-[var(--danger)]">{activeCatalog.error}</span>}
         {activeCatalog&&!activeCatalog.error&&!activeCatalog.items.length&&<span>Danh mục môi trường chưa có loại lỗi hiệu lực để nghiệm thu.</span>}
         {err('type')}
-      </label>
-      <label className="grid min-w-0 gap-1">
-        Mức độ nghiêm trọng
-        <select aria-label="Mức độ nghiêm trọng" value={severity} onChange={event => changeForm('severity', event.target.value)} disabled={!allowed} className="rg-field w-full min-w-0 max-w-full">
-          <option value="">Chọn mức độ</option>
-          {SEVERITY_OPTIONS.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+      </div>
+      <div className="grid min-w-0 gap-1">
+        <span className="font-medium text-[var(--foreground)]">Mức độ nghiêm trọng</span>
+        <RgSelect
+          hideLabel
+          label="Mức độ nghiêm trọng"
+          placeholder="Chọn mức độ"
+          value={severity}
+          onValueChange={val => changeForm('severity', val)}
+          disabled={!allowed}
+          options={[{ value: '', label: 'Chọn mức độ' }, ...SEVERITY_OPTIONS]}
+        />
         {err('severity')}
-      </label>
+      </div>
     </div>}
-    <label className="grid min-w-0 gap-1">
-      Lý do ghi nhận khiếm khuyết
-      <textarea aria-label="Lý do ghi nhận khiếm khuyết" aria-invalid={showErrors&&!!fieldErrors.reason} value={decisionReason} onChange={event => changeForm('reason', event.target.value)} disabled={!allowed} rows={2} className="rg-field w-full min-w-0 max-w-full" />
+    <div className="grid min-w-0 gap-1">
+      <span className="font-medium text-[var(--foreground)]">Lý do ghi nhận khiếm khuyết</span>
+      <RgTextarea
+        hideLabel
+        label="Lý do ghi nhận khiếm khuyết"
+        aria-invalid={showErrors&&!!fieldErrors.reason}
+        value={decisionReason}
+        onChange={event => changeForm('reason', event.target.value)}
+        disabled={!allowed}
+        rows={2}
+      />
       {err('reason')}
-    </label>
+    </div>
     {kind==='KEEP_NEW'&&<div className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2">
-      <label className="grid min-w-0 gap-1">Tuyến của khiếm khuyết<select aria-label="Tuyến ghi nhận khiếm khuyết" value={roadId} disabled={!allowed||commandBusy} onChange={e=>changeForm('roadId',e.target.value)} className="rg-field w-full min-w-0"><option value="">Chọn tuyến theo hồ sơ nguồn</option>{roads.map(r=><option key={r.roadSectionId} value={r.roadSectionId}>{drawerName(r.name)}</option>)}</select>{err('road')}</label>
-      <label className="grid min-w-0 gap-1">Bộ phân đoạn đã công bố<select aria-label="Bộ phân đoạn ghi nhận khiếm khuyết" value={setId} disabled={!allowed||commandBusy||!sets.length} onChange={e=>changeForm('setId',e.target.value)} className="rg-field w-full min-w-0"><option value="">{roadId?'Chọn bộ phân đoạn từ server':'Chọn tuyến trước'}</option>{sets.map((s,i)=><option key={s.id} value={s.id}>Bộ đã công bố {i+1}</option>)}</select>{setError&&<span role="alert">{setError}</span>}{err('set')}</label>
+      <div className="grid min-w-0 gap-1">
+        <span className="font-medium text-[var(--foreground)]">Tuyến của khiếm khuyết</span>
+        <RgSelect
+          hideLabel
+          label="Tuyến ghi nhận khiếm khuyết"
+          placeholder="Chọn tuyến theo hồ sơ nguồn"
+          value={roadId}
+          disabled={!allowed||commandBusy}
+          onValueChange={val=>changeForm('roadId',val)}
+          options={[
+            { value: '', label: 'Chọn tuyến theo hồ sơ nguồn' },
+            ...roads.map(r=>({ value: r.roadSectionId, label: drawerName(r.name) })),
+          ]}
+        />
+        {err('road')}
+      </div>
+      <div className="grid min-w-0 gap-1">
+        <span className="font-medium text-[var(--foreground)]">Bộ phân đoạn đã công bố</span>
+        <RgSelect
+          hideLabel
+          label="Bộ phân đoạn ghi nhận khiếm khuyết"
+          placeholder={roadId?'Chọn bộ phân đoạn từ server':'Chọn tuyến trước'}
+          value={setId}
+          disabled={!allowed||commandBusy||!sets.length}
+          onValueChange={val=>changeForm('setId',val)}
+          options={[
+            { value: '', label: roadId?'Chọn bộ phân đoạn từ server':'Chọn tuyến trước' },
+            ...sets.map((s,i)=>({ value: s.id, label: `Bộ đã công bố ${i+1}` })),
+          ]}
+        />
+        {setError&&<span role="alert" className="text-[var(--danger)]">{setError}</span>}
+        {err('set')}
+      </div>
     </div>}
-    {allowed && !!report && reports.length > 1 && kind !== 'REJECT' && <fieldset disabled={commandBusy || !!heldDecision || heldCandidate} className="space-y-2 rounded-lg border border-slate-200 p-2.5">
-      <label className="flex items-start gap-2 font-semibold">
-        <input type="checkbox" className="accent-brand-gold" checked={groupEnabled || false} onChange={e => setGroupChoice({ scope, enabled: e.target.checked, ids: groupIds })} />
-        Liên kết các phản ánh đã gộp vào cùng khiếm khuyết
-      </label>
-      {groupEnabled && reports.filter(row => row.reportId !== reportId).map(row => <label key={row.reportId} className="flex items-start gap-2 pl-3">
-        <input type="checkbox" className="accent-brand-gold" checked={groupIds.includes(row.reportId)} onChange={e => setGroupChoice({
-          scope, enabled: true, ids: e.target.checked ? [...groupIds, row.reportId] : groupIds.filter(id => id !== row.reportId),
-        })} />
-        <span className="min-w-0 break-words">{drawerReportLabel(reports, row.reportId)} · {drawerName(row.reporterDisplayName)}{row.description && <span className="block text-slate-600">{row.description}</span>}</span>
-      </label>)}
+    {allowed && !!report && reports.length > 1 && kind !== 'REJECT' && <fieldset disabled={commandBusy || !!heldDecision || heldCandidate} className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2.5">
+      <RgCheckbox
+        checked={groupEnabled || false}
+        onCheckedChange={checked => setGroupChoice({ scope, enabled: !!checked, ids: groupIds })}
+        label="Liên kết các phản ánh đã gộp vào cùng khiếm khuyết"
+      />
+      {groupEnabled && reports.filter(row => row.reportId !== reportId).map(row => (
+        <div key={row.reportId} className="pl-3">
+          <RgCheckbox
+            checked={groupIds.includes(row.reportId)}
+            onCheckedChange={checked => setGroupChoice({
+              scope,
+              enabled: true,
+              ids: checked ? [...groupIds, row.reportId] : groupIds.filter(id => id !== row.reportId),
+            })}
+            label={`${drawerReportLabel(reports, row.reportId)} · ${drawerName(row.reporterDisplayName)}`}
+            description={row.description || undefined}
+          />
+        </div>
+      ))}
     </fieldset>}
-    {journalError&&<p role="alert">{journalError}</p>}
-    {(roadError||currentPackage?.error)&&<p role="alert">{roadError||currentPackage?.error}</p>}
+    {journalError&&<p role="alert" className="text-[var(--danger)]">{journalError}</p>}
+    {(roadError||currentPackage?.error)&&<p role="alert" className="text-[var(--danger)]">{roadError||currentPackage?.error}</p>}
     <button type="button" disabled={!allowed||!report||commandBusy||matchingBusy||!!journalError||!!heldDecision||heldCandidate} onClick={()=>{if(!canSave){changeKind({shown:true});return};void execute()}} className={`rg-btn text-xs font-semibold ${drawerGoldButton}`}>{commandBusy?'Đang ghi nhận…':kind==='REJECT'?'Xác nhận từ chối phản ánh nguồn':kind==='LINK_EXISTING'?'Xác nhận gắn vào khiếm khuyết đã có':'Xác nhận ghi nhận khiếm khuyết'}</button>
-    {showErrors&&!canSave&&!Object.keys(fieldErrors).length&&<p role="alert" className="text-rose-700 font-semibold">{current?.error||media?.reportsError||(!current?'Đang kiểm tra phản ánh nguồn; chưa thể gửi.':'Dữ liệu nguồn chưa hợp lệ; đọc lại trước khi gửi.')}</p>}
+    {showErrors&&!canSave&&!Object.keys(fieldErrors).length&&<p role="alert" className="text-[var(--danger)] font-semibold">{current?.error||media?.reportsError||(!current?'Đang kiểm tra phản ánh nguồn; chưa thể gửi.':'Dữ liệu nguồn chưa hợp lệ; đọc lại trước khi gửi.')}</p>}
     {pendingActions}
     {!group && commandError}
-    {selectedCase.case_status === 'OPEN' && current?.error && <p className="text-slate-600">Nếu hồ sơ thiếu phạm vi, dùng “Cập nhật phạm vi” để chọn tuyến và bộ phân đoạn đã công bố.</p>}
+    {selectedCase.case_status === 'OPEN' && current?.error && <p className="text-[var(--text-secondary)]">Nếu hồ sơ thiếu phạm vi, dùng “Cập nhật phạm vi” để chọn tuyến và bộ phân đoạn đã công bố.</p>}
   </div>
 }

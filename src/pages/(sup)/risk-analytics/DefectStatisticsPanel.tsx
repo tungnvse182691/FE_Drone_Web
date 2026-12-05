@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { defectStatisticsService, type DefectStatisticsView } from '../../../api/services/defectStatisticsService'
 import { exportError } from '../../../api/services/projectExportService'
 import { Empty, Feedback, Field, KV, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../../components/ui/PanelKit'
+import { RgCheckbox, RgInput, RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 
 /** PM: xác nhận thống kê khiếm khuyết (ghim phép đo vào shared part) và xem lịch sử xác nhận. Dữ liệu từ BE. */
@@ -58,27 +59,69 @@ export const DefectStatisticsPanel: React.FC<{ projectId: string }> = ({ project
           {scope && (
             <div className="rg-subcard">
               <Field label="Phạm vi nghĩa vụ">
-                <select aria-label="Phạm vi nghĩa vụ" value={scopeIdx} disabled={busy} onChange={(e) => { setScopeIdx(Number(e.target.value)); setMeasurements([]) }} className={`${cls} w-full`}>
-                  {view.scopes.map((s, i) => (<option key={s.obligationId} value={i}>Khiếm khuyết #{s.defectId.slice(0, 8)} · lý trình {s.from}–{s.to} (+{s.offsetFrom}…{s.offsetTo})</option>))}
-                </select>
+                <RgSelect
+                  hideLabel
+                  label="Phạm vi nghĩa vụ"
+                  value={String(scopeIdx)}
+                  disabled={busy}
+                  onValueChange={(value) => { setScopeIdx(Number(value)); setMeasurements([]) }}
+                  options={view.scopes.map((s, i) => ({
+                    value: String(i),
+                    label: `Khiếm khuyết #${s.defectId.slice(0, 8)} · lý trình ${s.from}–${s.to} (+${s.offsetFrom}…${s.offsetTo})`,
+                  }))}
+                />
               </Field>
               <div className="grid lg:grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <SectionTitle icon="segment">Phân đoạn</SectionTitle>
-                  <div className="flex flex-wrap gap-2">{view.segments.filter((s) => s.routeVersionId === scope.routeVersionId).map((s) => (<label key={s.id} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors ${segments.includes(s.id) ? 'border-brand-navy bg-brand-navy/5 text-brand-navy' : 'border-brand-border bg-white hover:bg-brand-surfaceAlt'}`}><input type="checkbox" className="accent-brand-navy" disabled={busy} checked={segments.includes(s.id)} onChange={() => toggle(segments, s.id, setSegments)} />#{s.id.slice(0, 8)}</label>))}</div>
+                  <div className="flex flex-wrap gap-2">
+                    {view.segments.filter((s) => s.routeVersionId === scope.routeVersionId).map((s) => (
+                      <div key={s.id} className={`inline-flex items-center rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors ${segments.includes(s.id) ? 'border-[var(--accent)] bg-[var(--accent-subtle)] text-[var(--accent-ink)]' : 'border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)]'}`}>
+                        <RgCheckbox
+                          disabled={busy}
+                          checked={segments.includes(s.id)}
+                          onCheckedChange={() => toggle(segments, s.id, setSegments)}
+                          label={`#${s.id.slice(0, 8)}`}
+                        />
+                      </div>
+                    ))}
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <SectionTitle icon="straighten">Phép đo của khiếm khuyết</SectionTitle>
                   {myMeasurements.length === 0 && <Empty icon="straighten">Khiếm khuyết chưa có phép đo.</Empty>}
-                  <div className="flex flex-wrap gap-2">{myMeasurements.map((m) => (<label key={m.id} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors ${measurements.includes(m.id) ? 'border-brand-navy bg-brand-navy/5 text-brand-navy' : 'border-brand-border bg-white hover:bg-brand-surfaceAlt'}`}><input type="checkbox" className="accent-brand-navy" disabled={busy} checked={measurements.includes(m.id)} onChange={() => toggle(measurements, m.id, setMeasurements)} />{m.type} {m.valueState === 'KNOWN' ? `${m.value} ${m.unit || ''}` : `(${m.unknownReason || 'chưa rõ'})`}</label>))}</div>
+                  <div className="flex flex-wrap gap-2">
+                    {myMeasurements.map((m) => (
+                      <div key={m.id} className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] transition-colors ${measurements.includes(m.id) ? 'border-[var(--accent)] bg-[var(--accent-subtle)] text-[var(--accent-ink)]' : 'border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)]'}`}>
+                        <RgCheckbox
+                          disabled={busy}
+                          checked={measurements.includes(m.id)}
+                          onCheckedChange={() => toggle(measurements, m.id, setMeasurements)}
+                          label={`${m.type} ${m.valueState === 'KNOWN' ? `${m.value} ${m.unit || ''}` : `(${m.unknownReason || 'chưa rõ'})`}`}
+                        />
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
               <div className="rg-grid">
-                <Field label="Mã shared part" span="col-span-12 md:col-span-8"><input aria-label="Mã shared part" value={sharedPartId} disabled={busy} onChange={(e) => setSharedPartId(e.target.value)} placeholder="sharedPartId (GUID)" className={`${cls} w-full font-mono`} /></Field>
-                <Field label="Nguồn thống kê" span="col-span-12 md:col-span-4"><select aria-label="Nguồn thống kê" value={provenance} disabled={busy} onChange={(e) => setProvenance(e.target.value as 'TEST_ONLY' | 'REAL_SOURCE')} className={`${cls} w-full`}><option value="REAL_SOURCE">REAL_SOURCE</option><option value="TEST_ONLY">TEST_ONLY</option></select></Field>
+                <Field label="Mã shared part" span="col-span-12 md:col-span-8"><RgInput hideLabel label="Mã shared part" value={sharedPartId} disabled={busy} onChange={(e) => setSharedPartId(e.target.value)} placeholder="sharedPartId (GUID)" className="font-mono" /></Field>
+                <Field label="Nguồn thống kê" span="col-span-12 md:col-span-4">
+                  <RgSelect
+                    hideLabel
+                    label="Nguồn thống kê"
+                    value={provenance}
+                    disabled={busy}
+                    onValueChange={(value) => setProvenance(value as 'TEST_ONLY' | 'REAL_SOURCE')}
+                    options={[
+                      { value: 'REAL_SOURCE', label: 'REAL_SOURCE' },
+                      { value: 'TEST_ONLY', label: 'TEST_ONLY' },
+                    ]}
+                  />
+                </Field>
               </div>
-              {view.history.length > 0 && <p className="text-slate-500">Shared part đã xác nhận: <span className="font-mono">{Array.from(new Set(view.history.map((h) => h.sharedPartId))).map((id) => id.slice(0, 8)).join(', ')}</span> (nhập lại mã đầy đủ để dùng tiếp)</p>}
-              <Field label="Lý do xác nhận thống kê"><textarea aria-label="Lý do xác nhận thống kê" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" className={`${cls} w-full`} /></Field>
+              {view.history.length > 0 && <p className="text-[var(--text-muted)]">Shared part đã xác nhận: <span className="font-mono">{Array.from(new Set(view.history.map((h) => h.sharedPartId))).map((id) => id.slice(0, 8)).join(', ')}</span> (nhập lại mã đầy đủ để dùng tiếp)</p>}
+              <Field label="Lý do xác nhận thống kê"><RgTextarea hideLabel label="Lý do xác nhận thống kê" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" /></Field>
               <div className="rg-footer">
                 <PanelButton variant="primary" loading={busy} disabled={busy || !reason.trim() || !sharedPartId.trim() || segments.length === 0} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận thống kê'}</PanelButton>
               </div>

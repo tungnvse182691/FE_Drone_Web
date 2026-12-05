@@ -7,6 +7,7 @@ import type { RepairItem } from '../../../api/services/repairWorkflowService'
 import { useAuthStore } from '../../../store/authStore'
 import { FieldEvidenceList, FieldRepairProjection, fieldMeasurementName, fieldTime, gpsText } from '../field-tasks/FieldSubmissionBlock'
 import { proposalResultLabel, proposalStateLabel } from './proposalLabels'
+import { RgSelect } from '../../../components/ui/FormControls'
 
 const reviewLabels: Record<string, string> = {
   ACCEPT: 'PM đã chấp nhận hồ sơ',
@@ -30,20 +31,20 @@ function Account({ id, name }: { id: string; name?: string | null }) {
 }
 
 function Measurements({ values }: { values: FieldMeasurement[] }) {
-  if (!values.length) return <p className="text-slate-500">Bản nộp không có số đo.</p>
+  if (!values.length) return <p className="text-[var(--text-muted)]">Bản nộp không có số đo.</p>
   return <div className="overflow-x-auto">
     <table className="w-full min-w-[34rem] text-left">
-      <thead className="text-slate-500 [&_th]:pb-2 [&_th:not(:last-child)]:pr-3"><tr><th>Loại đo</th><th>Giá trị</th><th>Đơn vị</th><th>Dụng cụ / phương pháp</th><th>GPS / ghi chú</th></tr></thead>
+      <thead className="text-[var(--text-muted)] [&_th]:pb-2 [&_th:not(:last-child)]:pr-3"><tr><th>Loại đo</th><th>Giá trị</th><th>Đơn vị</th><th>Dụng cụ / phương pháp</th><th>GPS / ghi chú</th></tr></thead>
       <tbody>{values.map((value, index) => (
-        <tr key={value.sampleId || index} className="border-t border-slate-100 align-top [&_td]:py-2 [&_td:not(:last-child)]:pr-3">
+        <tr key={value.sampleId || index} className="border-t border-[var(--border-subtle)] align-top [&_td]:py-2 [&_td:not(:last-child)]:pr-3">
           <td>{fieldMeasurementName(undefined, value.type)}</td>
           <td>{value.value ?? '—'}</td>
           <td>{value.unit || '—'}</td>
           <td>{[value.instrument, value.method].filter(Boolean).join(' · ') || '—'}</td>
           <td>
             {gpsText(value)}
-            {value.notes && <p className="whitespace-pre-wrap text-slate-600">{value.notes}</p>}
-            {value.locationReason && <p className="text-slate-500">{value.locationReason}</p>}
+            {value.notes && <p className="whitespace-pre-wrap text-[var(--text-secondary)]">{value.notes}</p>}
+            {value.locationReason && <p className="text-[var(--text-muted)]">{value.locationReason}</p>}
           </td>
         </tr>
       ))}</tbody>
@@ -97,8 +98,8 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
   })
 
   if (!data) return lineage.isError
-    ? <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs text-rose-800">Không đọc được hồ sơ kết quả sửa chữa · {fieldReadError(lineage.error)}</p>
-    : <p role="status" className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Đang đọc hồ sơ kết quả sửa chữa…</p>
+    ? <p role="alert" className="rounded-xl bg-rose-500/10 border border-rose-500/25 p-3 text-xs text-rose-600 dark:text-rose-400">Không đọc được hồ sơ kết quả sửa chữa · {fieldReadError(lineage.error)}</p>
+    : <p role="status" className="rounded-xl bg-[var(--surface-subtle)] border border-[var(--border)] p-3 text-xs text-[var(--text-muted)]">Đang đọc hồ sơ kết quả sửa chữa…</p>
 
   const projection = submission.data?.currentRepair
   const effectiveProjection = version?.effective && projection?.isEffectiveSubmission && projection.effectiveSubmissionId === version.submissionId
@@ -127,71 +128,73 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
   }
   const selectedPerson = selectedAttempt ? renderAttemptPerson(selectedAttempt) : null
 
-  return <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-3 text-xs sm:p-4" data-testid="repair-submission-details">
-    <header className="space-y-1 text-slate-600">
-      <h5 className="text-sm font-bold text-brand-dark">Hồ sơ kết quả sửa chữa</h5>
-      <p>Mã khiếm khuyết <strong className="break-all font-mono text-slate-800">{item.defectId}</strong> · Hạng mục <strong>{shortId(item.id)}</strong></p>
+  return <section className="min-w-0 space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-xs text-[var(--foreground)] sm:p-4" data-testid="repair-submission-details">
+    <header className="space-y-1 text-[var(--text-secondary)]">
+      <h5 className="text-sm font-bold text-[var(--foreground)]">Hồ sơ kết quả sửa chữa</h5>
+      <p>Mã khiếm khuyết <strong className="break-all font-mono text-[var(--foreground)]">{item.defectId}</strong> · Hạng mục <strong>{shortId(item.id)}</strong></p>
       <p>Trạng thái hạng mục · <strong>{proposalStateLabel(item.state)}</strong></p>
       {taskId && <p>Nhiệm vụ liên kết · <strong>{task.data?.taskCode || shortId(taskId)}</strong></p>}
       {selectedPerson && <p>{selectedPerson}</p>}
       {currentAssigneeId && !selectedPerson && <p>Người đang được giao nhiệm vụ · <Account id={currentAssigneeId}
         name={currentAssignee?.userId === currentAssigneeId ? currentAssignee.displayName : undefined} /></p>}
-      {task.isError && <p role="alert" className="text-rose-700">Không đọc được thông tin nhiệm vụ · {fieldReadError(task.error)}</p>}
-      {assignees.isError && <p role="alert" className="text-rose-700">Không đọc được tên người được giao · {fieldReadError(assignees.error)}</p>}
+      {task.isError && <p role="alert" className="text-[var(--danger)]">Không đọc được thông tin nhiệm vụ · {fieldReadError(task.error)}</p>}
+      {assignees.isError && <p role="alert" className="text-[var(--danger)]">Không đọc được tên người được giao · {fieldReadError(assignees.error)}</p>}
     </header>
 
-    {lineage.isError && <p role="alert" className="text-rose-700">Không cập nhật được lịch sử · {fieldReadError(lineage.error)}</p>}
-    {data.notes.map(note => <p key={note} role="alert" className="text-rose-700">{note}</p>)}
+    {lineage.isError && <p role="alert" className="text-[var(--danger)]">Không cập nhật được lịch sử · {fieldReadError(lineage.error)}</p>}
+    {data.notes.map(note => <p key={note} role="alert" className="text-[var(--danger)]">{note}</p>)}
     <div className="space-y-3">
       <div className="min-w-0 space-y-3">
         {version ? <>
-          <label className="block text-xs font-semibold text-slate-700">Bản nộp đang xem
-            <select value={version.submissionId} onChange={event => setSelectedId(event.target.value)} className="rg-field mt-1 w-full text-xs">
-              {data.versions.map(entry => <option key={entry.submissionId} value={entry.submissionId}>
-                {versionLabel(entry)}{entry.receivedAt ? ` · ${fieldTime(entry.receivedAt)}` : ''}
-              </option>)}
-            </select>
-          </label>
-          <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <RgSelect
+            label="Bản nộp đang xem"
+            value={version.submissionId}
+            onValueChange={setSelectedId}
+            options={data.versions.map(entry => ({
+              value: entry.submissionId,
+              label: `${versionLabel(entry)}${entry.receivedAt ? ` · ${fieldTime(entry.receivedAt)}` : ''}`,
+            }))}
+          />
+          <div className="space-y-1 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
             <p>Nhận lúc <strong>{fieldTime(submission.data?.serverReceivedAt ?? version.receivedAt)}</strong></p>
             {parent && <p>Bản trước · {versionLabel(parent)}</p>}
             {review ? <>
-              <p className="font-semibold text-slate-800">{reviewLabels[review.decision] ?? 'Đã có đánh giá'}{review.current ? ' · hiện hành' : ''}</p>
+              <p className="font-semibold text-[var(--foreground)]">{reviewLabels[review.decision] ?? 'Đã có đánh giá'}{review.current ? ' · hiện hành' : ''}</p>
               {review.reason && <p className="whitespace-pre-wrap">{review.reason}</p>}
               {review.at && <p>{fieldTime(review.at)}</p>}
               {(roleLabel(review.role) || review.actorId) && <p>
                 {roleLabel(review.role)}{review.actorId && <> <Account id={review.actorId} /></>}
               </p>}
             </> : effectiveProjection?.reviewDecision ? <p>{reviewLabels[effectiveProjection.reviewDecision] ?? 'Đã có đánh giá'}</p>
-              : !data.notes.length && <p className="text-slate-500">Bản nộp này chưa có đánh giá trong lịch sử.</p>}
+              : !data.notes.length && <p className="text-[var(--text-muted)]">Bản nộp này chưa có đánh giá trong lịch sử.</p>}
             {!review && effectiveProjection?.reviewReason && <p className="whitespace-pre-wrap">{effectiveProjection.reviewReason}</p>}
           </div>
-        </> : !data.notes.length && <p className="text-slate-500">Chưa có bản nộp sửa chữa cho hạng mục này.</p>}
+        </> : !data.notes.length && <p className="text-[var(--text-muted)]">Chưa có bản nộp sửa chữa cho hạng mục này.</p>}
       </div>
 
       <div className="min-w-0 space-y-3">
-        {version && !taskId && <p className="text-slate-600">Chưa xác định được nhiệm vụ của bản nộp đang xem.</p>}
+        {version && !taskId && <p className="text-[var(--text-secondary)]">Chưa xác định được nhiệm vụ của bản nộp đang xem.</p>}
         {submission.data && <>
-          <div className="rounded-lg border border-slate-200 p-3 [&_[data-evidence-purpose]_button[aria-expanded=false]>img]:h-[min(42dvh,24rem)]">
-            <h6 className="mb-2 text-xs font-semibold text-slate-800">Ảnh minh chứng</h6>
+          <div className="rounded-lg border border-[var(--border)] p-3 [&_[data-evidence-purpose]_button[aria-expanded=false]>img]:h-[min(42dvh,24rem)]">
+            <h6 className="mb-2 text-xs font-semibold text-[var(--foreground)]">Ảnh minh chứng</h6>
             <FieldEvidenceList key={submission.data.id} projectId={projectId} taskId={submission.data.taskId} submission={submission.data} repair={repair} />
           </div>
           {(submission.data.repaired != null || submission.data.unrepairedReason || effectiveProjection) &&
-            <div className="space-y-1 rounded-lg border border-slate-200 p-3">
-              <h6 className="text-xs font-semibold text-slate-800">Kết quả đội hiện trường báo cáo</h6>
+            <div className="space-y-1 rounded-lg border border-[var(--border)] p-3">
+              <h6 className="text-xs font-semibold text-[var(--foreground)]">Kết quả đội hiện trường báo cáo</h6>
               {submission.data.repaired != null && <p>{submission.data.repaired ? 'Đã sửa chữa' : 'Chưa sửa chữa'}</p>}
               {submission.data.unrepairedReason && <p className="whitespace-pre-wrap">{submission.data.unrepairedReason}</p>}
               {effectiveProjection && <FieldRepairProjection submission={submission.data} />}
             </div>}
         </>}
-        {version && taskId && <div className="rounded-lg border border-slate-200 p-3">
-          <h6 className="mb-2 text-xs font-semibold text-slate-800">Số đo đã nộp</h6>
-          {submission.isError ? <p role="alert" className="text-rose-700">Không đọc được dữ liệu bản nộp · {fieldReadError(submission.error)}</p>
+        {version && taskId && <div className="rounded-lg border border-[var(--border)] p-3">
+          <h6 className="mb-2 text-xs font-semibold text-[var(--foreground)]">Số đo đã nộp</h6>
+          {submission.isError ? <p role="alert" className="text-[var(--danger)]">Không đọc được dữ liệu bản nộp · {fieldReadError(submission.error)}</p>
             : submission.data ? <Measurements values={submission.data.measurements ?? []} />
-              : <p role="status" className="text-slate-500">Đang tải số đo và ảnh của bản nộp…</p>}
+              : <p role="status" className="text-[var(--text-muted)]">Đang tải số đo và ảnh của bản nộp…</p>}
         </div>}
-        {data.attempts.length > 0 && <div className="space-y-2 rounded-lg border border-slate-200 p-3">
-          <h6 className="font-semibold text-slate-800">Lượt thi công thực tế</h6>
+        {data.attempts.length > 0 && <div className="space-y-2 rounded-lg border border-[var(--border)] p-3">
+          <h6 className="font-semibold text-[var(--foreground)]">Lượt thi công thực tế</h6>
           {data.attempts.map(attempt => <div key={attempt.id} className="space-y-0.5">
             <p className="font-semibold">Lượt {attempt.number}{attempt.id === selectedAttempt?.id && ' · Bản nộp đang xem'}</p>
             <p>Bắt đầu {fieldTime(attempt.startedAt)} · Kết thúc {fieldTime(attempt.finishedAt)}</p>
@@ -199,9 +202,9 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
             {attempt.unperformedReason && <p className="whitespace-pre-wrap">{attempt.unperformedReason}</p>}
           </div>)}
         </div>}
-        {data.decisions.length > 0 && <div className="space-y-2 rounded-lg border border-slate-200 p-3">
-          <h6 className="text-xs font-semibold text-slate-800">Lịch sử quyết định của hạng mục</h6>
-          {data.decisions.map(decision => <div key={decision.id} className="space-y-0.5 border-t border-slate-100 pt-1.5">
+        {data.decisions.length > 0 && <div className="space-y-2 rounded-lg border border-[var(--border)] p-3">
+          <h6 className="text-xs font-semibold text-[var(--foreground)]">Lịch sử quyết định của hạng mục</h6>
+          {data.decisions.map(decision => <div key={decision.id} className="space-y-0.5 border-t border-[var(--border-subtle)] pt-1.5">
             <p className="font-semibold">{proposalResultLabel(decision.result)}
               {decision.id === effectiveProjection?.finalDecisionId && ' · Nghiệm thu bản nộp đang xem'}
             </p>

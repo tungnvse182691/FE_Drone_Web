@@ -7,6 +7,7 @@ import { RoleCode } from '../../../types/enums'
 import { useCaseReportMedia, evidenceGps } from './useCaseReportMedia'
 import { RoutingMapView } from './RoutingMapView'
 import { useToastStore } from '../../../store/toastStore'
+import { RgCheckbox, RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 
 const OUTCOME_LABEL: Record<string, string> = { NEEDS_LOCATION_EVIDENCE: 'Cần bổ sung vị trí/ảnh', OUTSIDE_COMPANY_SCOPE: 'Ngoài phạm vi công ty' }
 const STATE_LABEL: Record<string, string> = { EFFECTIVE: 'Đang hiệu lực', REVIEW_REQUIRED: 'Cần xét lại (nguồn đã đổi)', SUPERSEDED: 'Đã được thay thế' }
@@ -49,13 +50,13 @@ export function ReportRoutingPanel({ caseId, caseVersion, caseStatus, routingDis
   }, [tKey, reloadC])
   const cur = cands.key === tKey ? cands : { key: '' } as Cands
 
-  const map = (isSup || role === RoleCode.PROJECT_MANAGER) && <section className="min-w-0 bg-white rounded-xl border border-slate-200 p-3 space-y-2 text-xs" data-testid="routing-panel" data-case-id={caseId}>
-    <h3 className="flex min-h-7 items-center text-xs font-bold text-brand-dark">{isSup ? 'Bản đồ tuyến công ty & đối chiếu vị trí ảnh' : 'Đối chiếu vị trí ảnh với tuyến của dự án'}</h3>
+  const map = (isSup || role === RoleCode.PROJECT_MANAGER) && <section className="min-w-0 bg-[var(--surface-raised)] rounded-xl border border-[var(--border)] p-3 space-y-2 text-xs" data-testid="routing-panel" data-case-id={caseId}>
+    <h3 className="flex min-h-7 items-center text-xs font-bold text-[var(--foreground)]">{isSup ? 'Bản đồ tuyến công ty & đối chiếu vị trí ảnh' : 'Đối chiếu vị trí ảnh với tuyến của dự án'}</h3>
     <div ref={mapBox}><RoutingMapView key={caseId} company={isSup} selectionKey={tKey} gps={gps.located ? { lat: gps.lat!, lng: gps.lng! } : null} focus={activeFocus} /></div>
-    {!ready && <p role="status" className="text-slate-500">{media?.reportsError || 'Đang đọc phản ánh để chọn ảnh…'}</p>}
-    {ready && !target && <p className="text-slate-500">{reports.length ? 'Hãy chọn một ảnh/bằng chứng của phản ánh để đối chiếu.' : 'Hồ sơ chưa có phản ánh để đối chiếu.'}</p>}
-    {target && <p data-testid="routing-target" className="break-all text-slate-700">Đang đối chiếu: {drawerReportLabel(reports, target.reportId)} · {gps.located ? 'Tọa độ ảnh: ' + gps.text : target.evidenceId ? 'Ảnh chưa có tọa độ' : 'Chưa có ảnh'}</p>}
-    {cur.error && <p role="alert" className="text-rose-700">{cur.error} <button type="button" className="underline" onClick={() => setReloadC(n => n + 1)}>Thử lại</button></p>}
+    {!ready && <p role="status" className="text-[var(--text-secondary)]">{media?.reportsError || 'Đang đọc phản ánh để chọn ảnh…'}</p>}
+    {ready && !target && <p className="text-[var(--text-secondary)]">{reports.length ? 'Hãy chọn một ảnh/bằng chứng của phản ánh để đối chiếu.' : 'Hồ sơ chưa có phản ánh để đối chiếu.'}</p>}
+    {target && <p data-testid="routing-target" className="break-all text-[var(--foreground)]">Đang đối chiếu: {drawerReportLabel(reports, target.reportId)} · {gps.located ? 'Tọa độ ảnh: ' + gps.text : target.evidenceId ? 'Ảnh chưa có tọa độ' : 'Chưa có ảnh'}</p>}
+    {cur.error && <p role="alert" className="text-[var(--danger)]">{cur.error} <button type="button" className="underline cursor-pointer" onClick={() => setReloadC(n => n + 1)}>Thử lại</button></p>}
   </section>
   return children(map, isSup && <RoutingDecisionBlock key={JSON.stringify([epoch, caseId, caseVersion])} caseId={caseId} caseVersion={caseVersion || ''} caseStatus={caseStatus} routingDisposition={routingDisposition} target={target} evaluationVersion={cur.data?.evaluationVersion} onCaseChanged={onCaseChanged} onNotify={onNotify} />)
 }
@@ -147,44 +148,76 @@ function RoutingDecisionBlock({ caseId, caseVersion, caseStatus, routingDisposit
     finally { setBusy(false); setPendingTick(n => n + 1) }
   }
   const effective = routingDisposition
-  return <section className="min-w-0 break-words rounded-xl border border-slate-200 p-3 space-y-2 text-xs" data-testid="routing-decisions">
-    <h4 className="font-semibold">Quyết định tiếp nhận nội bộ (Giám sát)</h4>
+  return <section className="min-w-0 break-words rounded-xl border border-[var(--border)] p-3 space-y-2 text-xs" data-testid="routing-decisions">
+    <h4 className="font-semibold text-[var(--foreground)]">Quyết định tiếp nhận nội bộ (Giám sát)</h4>
     <p data-testid="decision-current">Hiệu lực hiện tại: {effective?.state === 'REVIEW_REQUIRED' ? 'Cần xét lại (nguồn đã đổi)'
       : effective ? `${effective.outcome ? OUTCOME_LABEL[effective.outcome] : 'Chưa có kết quả'} — ${STATE_LABEL[effective.state] || 'Chưa xác định'}`
       : effective === null ? 'Chưa có quyết định tiếp nhận.' : 'Chưa đọc được hiệu lực từ hồ sơ.'}</p>
-    {!h && <p role="status" className="text-slate-500">Đang đọc lịch sử tiếp nhận…</p>}
-    {h?.error && <p role="alert" className="text-rose-700">{h.error} <button type="button" className="underline" onClick={() => setReload(n => n + 1)}>Thử lại</button></p>}
+    {!h && <p role="status" className="text-[var(--text-secondary)]">Đang đọc lịch sử tiếp nhận…</p>}
+    {h?.error && <p role="alert" className="text-[var(--danger)]">{h.error} <button type="button" className="underline cursor-pointer" onClick={() => setReload(n => n + 1)}>Thử lại</button></p>}
     {h?.items && <>
-      {h.items.length > 0 && <details><summary className="cursor-pointer">Lịch sử quyết định ({h.items.length})</summary><ul className="space-y-1 mt-1">{h.items.map(d => <li key={d.decisionId} className="border rounded p-1.5 break-words"><b>{OUTCOME_LABEL[d.outcome] || 'Chưa xác định'}</b> · {STATE_LABEL[d.state] || 'Chưa xác định'} · {d.decidedAt} · {drawerReportLabel(reports, d.reportId)}<br />{d.reason}{d.attestation ? <span className="block text-slate-500">Cam kết có căn cứ: {d.attestation.reports.length} phản ánh, {d.attestation.reports.reduce((n, r) => n + r.sourceReferences.length, 0)} nguồn tham chiếu.</span> : null}</li>)}</ul></details>}
+      {h.items.length > 0 && <details><summary className="cursor-pointer">Lịch sử quyết định ({h.items.length})</summary><ul className="space-y-1 mt-1">{h.items.map(d => <li key={d.decisionId} className="border border-[var(--border)] rounded p-1.5 break-words"><b>{OUTCOME_LABEL[d.outcome] || 'Chưa xác định'}</b> · {STATE_LABEL[d.state] || 'Chưa xác định'} · {d.decidedAt} · {drawerReportLabel(reports, d.reportId)}<br />{d.reason}{d.attestation ? <span className="block text-[var(--text-muted)]">Cam kết có căn cứ: {d.attestation.reports.length} phản ánh, {d.attestation.reports.reduce((n, r) => n + r.sourceReferences.length, 0)} nguồn tham chiếu.</span> : null}</li>)}</ul></details>}
     </>}
-    {pending?.error && <p role="alert" className="text-rose-700">{pending.error}</p>}
-    {pending && !pending.error && <div className="p-2 rounded bg-amber-50 border border-amber-200 space-y-1" data-testid="routing-pending">
+    {pending?.error && <p role="alert" className="text-[var(--danger)]">{pending.error}</p>}
+    {pending && !pending.error && <div className="p-2 rounded bg-amber-500/12 border border-amber-500/30 space-y-1" data-testid="routing-pending">
       <p>{pending.rejected ? 'Lệnh tiếp nhận bị máy chủ từ chối; không tự gửi lại. Đọc lại hồ sơ rồi lập ý định mới.' : 'Có lệnh tiếp nhận chưa rõ kết quả. Chỉ gửi lại đúng key/nội dung/phiên bản đã lưu hoặc đối chiếu.'}</p>
       <div className="flex flex-wrap gap-2">{!pending.rejected && <button type="button" disabled={busy} onClick={() => submit(true)} className="rg-btn">Gửi lại nguyên vẹn</button>}<button type="button" disabled={busy} onClick={() => { setReload(n => n + 1); onCaseChanged?.() }} className="rg-btn">Đọc lại hồ sơ/lịch sử</button>{pending.rejected && <button type="button" disabled={busy} onClick={() => { routingMapService.discardRejected(caseId); setPendingTick(n => n + 1) }} className="rg-btn">Bỏ lệnh bị từ chối</button>}</div></div>}
-    {!unassigned && <p className="text-slate-500">Hồ sơ đã phân dự án hoặc đã có kết luận: Giám sát chỉ xem lịch sử, không ghi quyết định tiếp nhận mới.</p>}
+    {!unassigned && <p className="text-[var(--text-muted)]">Hồ sơ đã phân dự án hoặc đã có kết luận: Giám sát chỉ xem lịch sử, không ghi quyết định tiếp nhận mới.</p>}
     {unassigned && !pending && <fieldset disabled={busy} className="space-y-2 min-w-0 border-0 p-0 m-0">
-      <p className="text-slate-600">Hai kết quả này chỉ là quyết định tiếp nhận nội bộ. Để điều phối vào dự án dùng nút "Điều phối" ở Thông tin hồ sơ. Thiếu GPS không phải ngoài phạm vi.</p>
-      <select aria-label="Kết quả tiếp nhận" value={outcome} onChange={e => setOutcome(e.target.value as any)} className="rg-field w-full"><option value="">Chọn kết quả tiếp nhận</option><option value="NEEDS_LOCATION_EVIDENCE">Cần bổ sung vị trí/ảnh (thiếu GPS)</option><option value="OUTSIDE_COMPANY_SCOPE">Ngoài phạm vi công ty (cần cam kết có căn cứ)</option></select>
-      <textarea aria-label="Lý do tiếp nhận" rows={2} maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} placeholder="Lý do (bắt buộc, tối đa 2000 ký tự)" className="rg-field w-full" />
-      {outside && <div className="space-y-2 border rounded-lg p-2" data-testid="attestation">
-        <p className="text-slate-600">Cam kết phải bao phủ mọi phản ánh đang liên kết ({reports.length}) đúng một lần, kèm nguồn tham chiếu bạn đã xem. Thời điểm tính theo lúc tiếp nhận. Máy chủ không tự xác minh ngoài phạm vi.</p>
-        <textarea aria-label="Lý do phạm vi" rows={2} maxLength={2000} value={scopeReason} onChange={e => setScopeReason(e.target.value)} placeholder="Lý do phạm vi (bắt buộc)" className="rg-field w-full" />
-        <textarea aria-label="Xử lý mâu thuẫn" rows={2} maxLength={2000} value={conflict} onChange={e => setConflict(e.target.value)} placeholder="Cách xử lý mâu thuẫn giữa các phản ánh (bắt buộc)" className="rg-field w-full" />
+      <p className="text-[var(--text-secondary)]">Hai kết quả này chỉ là quyết định tiếp nhận nội bộ. Để điều phối vào dự án dùng nút "Điều phối" ở Thông tin hồ sơ. Thiếu GPS không phải ngoài phạm vi.</p>
+      <RgSelect
+        aria-label="Kết quả tiếp nhận"
+        placeholder="Chọn kết quả tiếp nhận"
+        value={outcome}
+        onValueChange={(v) => setOutcome(v as typeof outcome)}
+        options={[
+          { value: 'NEEDS_LOCATION_EVIDENCE', label: 'Cần bổ sung vị trí/ảnh (thiếu GPS)' },
+          { value: 'OUTSIDE_COMPANY_SCOPE', label: 'Ngoài phạm vi công ty (cần cam kết có căn cứ)' },
+        ]}
+      />
+      <RgTextarea
+        aria-label="Lý do tiếp nhận"
+        rows={2}
+        maxLength={2000}
+        value={reason}
+        onValueChange={setReason}
+        placeholder="Lý do (bắt buộc, tối đa 2000 ký tự)"
+      />
+      {outside && <div className="space-y-2 border border-[var(--border)] rounded-lg p-2" data-testid="attestation">
+        <p className="text-[var(--text-secondary)]">Cam kết phải bao phủ mọi phản ánh đang liên kết ({reports.length}) đúng một lần, kèm nguồn tham chiếu bạn đã xem. Thời điểm tính theo lúc tiếp nhận. Máy chủ không tự xác minh ngoài phạm vi.</p>
+        <RgTextarea aria-label="Lý do phạm vi" rows={2} maxLength={2000} value={scopeReason} onValueChange={setScopeReason} placeholder="Lý do phạm vi (bắt buộc)" />
+        <RgTextarea aria-label="Xử lý mâu thuẫn" rows={2} maxLength={2000} value={conflict} onValueChange={setConflict} placeholder="Cách xử lý mâu thuẫn giữa các phản ánh (bắt buộc)" />
         {reports.map(r => { const p = per[r.reportId] || { evidenceId: '', loc: '', resp: '', refs: [] }, set = (v: Partial<typeof p>) => setPer(o => ({ ...o, [r.reportId]: { ...p, ...v } })), c = candidatesFor(r), refs = selectedRefs(r)
-          return <div key={r.reportId} className="border-t pt-2 space-y-1" data-testid="attest-report">
+          return <div key={r.reportId} className="border-t border-[var(--border)] pt-2 space-y-1.5" data-testid="attest-report">
             <p className="font-mono break-all">{drawerReportLabel(reports, r.reportId)}</p>
-            <select aria-label={`Ảnh của ${drawerReportLabel(reports, r.reportId)}`} value={evidenceFor(r) || ''} onChange={e => set({ evidenceId: e.target.value, refs: [] })} className="rg-field w-full">{evidenceOf(r).length === 0 && <option value="">Phản ánh chưa có ảnh</option>}{evidenceOf(r).map((ev, index) => <option key={ev.evidenceId} value={ev.evidenceId}>{ev.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'} {index + 1} · {evidenceGps(ev).located ? evidenceGps(ev).text : 'Chưa có tọa độ'}</option>)}</select>
-            <textarea aria-label={`Lý do vị trí · ${drawerReportLabel(reports, r.reportId)}`} rows={1} value={p.loc} onChange={e => set({ loc: e.target.value })} placeholder="Căn cứ vị trí (bắt buộc)" className="rg-field w-full" />
-            <textarea aria-label={`Lý do trách nhiệm · ${drawerReportLabel(reports, r.reportId)}`} rows={1} value={p.resp} onChange={e => set({ resp: e.target.value })} placeholder="Căn cứ trách nhiệm (bắt buộc)" className="rg-field w-full" />
-            {c?.loading && <p role="status" className="text-slate-500">Đang đọc ứng viên làm nguồn tham chiếu…</p>}
-            {c?.error && <p role="alert" className="text-rose-700">{c.error}</p>}
-            {c?.data && (c.data.candidates.length === 0 ? <p className="text-amber-800">Không có tuyến ứng viên để tham chiếu ({c.data.missingReasons.join(', ') || 'đã đọc hết trang'}). Thiếu GPS/nguồn thì máy chủ sẽ không cho kết luận ngoài phạm vi.</p> : <div className="space-y-0.5">{sourcesFor(r).map(o => <label key={o.k} className="flex gap-1.5"><input type="checkbox" checked={refs.includes(o.k)} onChange={e => set({ refsKey: readKey(r.reportId, evidenceFor(r)), refs: e.target.checked ? [...refs, o.k] : refs.filter(k => k !== o.k) })} />{o.t}</label>)}</div>)}
+            <RgSelect
+              aria-label={`Ảnh của ${drawerReportLabel(reports, r.reportId)}`}
+              placeholder={evidenceOf(r).length === 0 ? 'Phản ánh chưa có ảnh' : 'Chọn ảnh'}
+              value={evidenceFor(r) || ''}
+              onValueChange={(v) => set({ evidenceId: v, refs: [] })}
+              options={evidenceOf(r).map((ev, index) => ({
+                value: ev.evidenceId,
+                label: `${ev.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'} ${index + 1} · ${evidenceGps(ev).located ? evidenceGps(ev).text : 'Chưa có tọa độ'}`,
+              }))}
+            />
+            <RgTextarea aria-label={`Lý do vị trí · ${drawerReportLabel(reports, r.reportId)}`} rows={1} value={p.loc} onValueChange={(v) => set({ loc: v })} placeholder="Căn cứ vị trí (bắt buộc)" />
+            <RgTextarea aria-label={`Lý do trách nhiệm · ${drawerReportLabel(reports, r.reportId)}`} rows={1} value={p.resp} onValueChange={(v) => set({ resp: v })} placeholder="Căn cứ trách nhiệm (bắt buộc)" />
+            {c?.loading && <p role="status" className="text-[var(--text-secondary)]">Đang đọc ứng viên làm nguồn tham chiếu…</p>}
+            {c?.error && <p role="alert" className="text-[var(--danger)]">{c.error}</p>}
+            {c?.data && (c.data.candidates.length === 0 ? <p className="text-[var(--warning)]">Không có tuyến ứng viên để tham chiếu ({c.data.missingReasons.join(', ') || 'đã đọc hết trang'}). Thiếu GPS/nguồn thì máy chủ sẽ không cho kết luận ngoài phạm vi.</p> : <div className="space-y-1">{sourcesFor(r).map(o => (
+              <RgCheckbox
+                key={o.k}
+                checked={refs.includes(o.k)}
+                onCheckedChange={(checked) => set({ refsKey: readKey(r.reportId, evidenceFor(r)), refs: checked ? [...refs, o.k] : refs.filter(k => k !== o.k) })}
+                label={o.t}
+              />
+            ))}</div>)}
           </div> })}
       </div>}
-      {err && <p role="alert" className="text-rose-700" data-testid="routing-error">{err}</p>}
+      {err && <p role="alert" className="text-[var(--danger)]" data-testid="routing-error">{err}</p>}
       <button type="button" disabled={busy || invalid} onClick={() => submit(false)} className={`rg-btn ${drawerGoldButton}`} data-testid="routing-submit">{busy ? 'Đang gửi/đọc lại…' : 'Ghi quyết định tiếp nhận'}</button>
     </fieldset>}
-    {pending && err && <p role="alert" className="text-rose-700">{err}</p>}
-    {msg && <p role="status" className="text-emerald-700" data-testid="routing-msg">{msg}</p>}
+    {pending && err && <p role="alert" className="text-[var(--danger)]">{err}</p>}
+    {msg && <p role="status" className="text-[var(--success)]" data-testid="routing-msg">{msg}</p>}
   </section>
 }

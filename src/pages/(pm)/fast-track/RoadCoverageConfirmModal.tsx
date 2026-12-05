@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgCheckbox, RgDatePicker, RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { buildCoverageInput, coverageDate, coverageFormErrors } from './coverageForm'
 import { HandoverAttachCard } from './HandoverAttachCard'
 import { Icon } from '../../../components/ui/Icon'
@@ -199,15 +200,15 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
         <div className="p-6 space-y-5">
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           {/* Thông tin dự án và lý trình */}
-          <div className="bg-white/[0.04] p-3.5 rounded-xl border border-white/10 space-y-2">
+          <div className="bg-[var(--surface-subtle)] p-3.5 rounded-xl border border-[var(--border)] space-y-2">
             <div className="flex justify-between items-center">
-              <span className="opacity-70">Phạm vi nghĩa vụ cần xác nhận:</span>
-              <span className="font-bold text-orange-400">
+              <span className="text-[var(--text-secondary)]">Phạm vi nghĩa vụ cần xác nhận:</span>
+              <span className="font-bold text-[var(--accent-ink)]">
                 {scope && (!held || scope.scopeHash === held.expectedScopeHash) ? `Km ${scope.from / 1000}–${scope.to / 1000}` : '—'}
               </span>
             </div>
             <div className="flex justify-between items-center text-[11px]">
-              <span className="opacity-70">Phạm vi nguồn:</span>
+              <span className="text-[var(--text-secondary)]">Phạm vi nguồn:</span>
               <span className="font-mono font-semibold truncate max-w-[200px]">
                 {scope && (!held || scope.scopeHash === held.expectedScopeHash) ? `${scope.from}–${scope.to} m, lệch ${scope.offsetFrom}–${scope.offsetTo} m` : '—'}
               </span>
@@ -218,7 +219,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="font-bold">Căn cứ pháp lý áp dụng</label>
-              <span className="text-[10px] opacity-70">
+              <span className="text-[10px] text-[var(--text-muted)]">
                 {roadCoverage.hasWarrantySource ? 'Hồ sơ có hợp đồng bảo hành' : 'Chưa có nguồn bảo hành'}
               </span>
             </div>
@@ -226,8 +227,8 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
               <label
                 className={`flex flex-col gap-1 p-2.5 rounded-xl border cursor-pointer transition-all ${
                   sourceKind === 'MAINTENANCE_BASIS'
-                    ? 'border-orange-500/60 bg-orange-500/10 text-orange-400 font-bold'
-                    : 'border-white/10 opacity-80 hover:bg-white/[0.04]'
+                    ? 'border-[var(--accent)] bg-[var(--accent-subtle)] text-[var(--accent-ink)] font-bold'
+                    : 'border-[var(--border)] bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -242,7 +243,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
                   <Icon name="handyman" size={16} />
                   <span className="text-xs">Bảo dưỡng thường xuyên</span>
                 </div>
-                <span className="text-[10px] opacity-75 font-normal pl-6">
+                <span className="text-[10px] opacity-80 font-normal pl-6">
                   Biên bản bàn giao &amp; quy chuẩn bảo trì tuyến
                 </span>
               </label>
@@ -250,10 +251,10 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
               <label
                 className={`flex flex-col gap-1 p-2.5 rounded-xl border transition-all ${
                   !roadCoverage.hasWarrantySource
-                    ? 'border-white/10 opacity-45 cursor-not-allowed'
+                    ? 'border-[var(--border)] bg-[var(--surface-subtle)] opacity-50 cursor-not-allowed'
                     : sourceKind === 'WARRANTY'
-                    ? 'border-orange-500/60 bg-orange-500/10 text-orange-400 font-bold cursor-pointer'
-                    : 'border-white/10 opacity-80 hover:bg-white/[0.04] cursor-pointer'
+                    ? 'border-[var(--accent)] bg-[var(--accent-subtle)] text-[var(--accent-ink)] font-bold cursor-pointer'
+                    : 'border-[var(--border)] bg-[var(--surface-raised)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] cursor-pointer'
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -270,7 +271,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
                   <Icon name="verified_user" size={16} />
                   <span className="text-xs">Hợp đồng bảo hành</span>
                 </div>
-                <span className="text-[10px] text-slate-400 font-normal pl-6">
+                <span className="text-[10px] text-[var(--text-muted)] font-normal pl-6">
                   {roadCoverage.hasWarrantySource ? 'Theo điều khoản bảo hành công trình' : 'Chưa có hợp đồng bảo hành trong CSDL'}
                 </span>
               </label>
@@ -285,50 +286,71 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
                 setSourceId(id)
                 setReviewedSources('')
               }} />}
-            <button type="button" disabled={isSubmitting} onClick={() => { setReload(value => value + 1); window.dispatchEvent(new Event('fasttrack-refresh')) }} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">Đọc lại nguồn hồ sơ</button>
+            <button type="button" disabled={isSubmitting} onClick={() => { setReload(value => value + 1); window.dispatchEvent(new Event('fasttrack-refresh')) }} className="px-3 py-2 bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] text-[var(--foreground)] border border-[var(--border)] rounded-lg cursor-pointer transition-colors">Đọc lại nguồn hồ sơ</button>
             <div>
-              <label className="block">Phạm vi nghĩa vụ
-                <select disabled={!!held} value={scopeId} onChange={e => { setScopeId(e.target.value); setSupersedesId(''); setReviewedSources('') }} className="rg-field mt-1">
-                  <option value="">Chọn phạm vi</option>
-                  {held && scopeId && scope?.scopeHash !== held.expectedScopeHash && <option value={scopeId}>Nghĩa vụ đã gửi {scopeId.slice(0, 8)}</option>}
-                  {roadCoverage.scopes?.filter(s => !held || s.obligationId !== scopeId || s.scopeHash === held.expectedScopeHash).map(s => <option key={s.obligationId} value={s.obligationId}>{scopeLabel(s)}</option>)}
-                </select>
-              </label>
-              {roads.error && <p role="alert" className="mt-1 text-red-700">{exportError(roads.error)}</p>}
+              <RgSelect
+                label="Phạm vi nghĩa vụ"
+                placeholder="Chọn phạm vi"
+                disabled={!!held}
+                value={scopeId}
+                onValueChange={val => { setScopeId(val); setSupersedesId(''); setReviewedSources('') }}
+                options={[
+                  { value: '', label: 'Chọn phạm vi' },
+                  ...(held && scopeId && scope?.scopeHash !== held.expectedScopeHash ? [{ value: scopeId, label: `Nghĩa vụ đã gửi ${scopeId.slice(0, 8)}` }] : []),
+                  ...(roadCoverage.scopes?.filter(s => !held || s.obligationId !== scopeId || s.scopeHash === held.expectedScopeHash).map(s => ({ value: s.obligationId, label: scopeLabel(s) })) ?? []),
+                ]}
+              />
+              {roads.error && <p role="alert" className="mt-1 text-[var(--danger)]">{exportError(roads.error)}</p>}
               {errorAt('scopeId')}
             </div>
             <div>
-              <label className="block">Hồ sơ bàn giao đã chấp nhận
-                <select disabled={!!held || !handovers.length} value={handoverId} onChange={e => { setHandoverId(e.target.value); setReviewedSources('') }} className="rg-field mt-1">
-                  <option value="">Chọn hồ sơ bàn giao</option>
-                  {held && !handover && <option value={handoverId}>Hồ sơ đã gửi {handoverId.slice(0, 8)}</option>}
-                  {handovers.filter(s => !held || s.id !== handoverId || s.version === held.handoverVersion).map(s => <option key={s.id} value={s.id}>{handoverLabel(s)}{s.provenance === 'TEST_ONLY' ? ' · Thử nghiệm' : ''}</option>)}
-                </select>
-              </label>
+              <RgSelect
+                label="Hồ sơ bàn giao đã chấp nhận"
+                placeholder="Chọn hồ sơ bàn giao"
+                disabled={!!held || !handovers.length}
+                value={handoverId}
+                onValueChange={val => { setHandoverId(val); setReviewedSources('') }}
+                options={[
+                  { value: '', label: 'Chọn hồ sơ bàn giao' },
+                  ...(held && !handover ? [{ value: handoverId, label: `Hồ sơ đã gửi ${handoverId.slice(0, 8)}` }] : []),
+                  ...handovers.filter(s => !held || s.id !== handoverId || s.version === held.handoverVersion).map(s => ({
+                    value: s.id,
+                    label: `${handoverLabel(s)}${s.provenance === 'TEST_ONLY' ? ' · Thử nghiệm' : ''}`,
+                  })),
+                ]}
+              />
               {handover?.fileId && <div className="mt-1 flex flex-wrap items-center gap-2">
                 <button type="button" className="rg-btn" onClick={() => showFile(handover.fileId, handoverLabel(handover))}>Xem hồ sơ</button>
-                <span className="text-slate-500">Đã xác minh lưu trữ</span>
+                <span className="text-[var(--text-muted)]">Đã xác minh lưu trữ</span>
                 {handoverFile.data?.originalName && <span className="break-all">{handoverFile.data.originalName}</span>}
-                {handoverFile.error && <p role="alert" className="text-red-700">{exportError(handoverFile.error)}</p>}
+                {handoverFile.error && <p role="alert" className="text-[var(--danger)]">{exportError(handoverFile.error)}</p>}
               </div>}
-              {handoverError && <p role="alert" className="mt-1 text-red-700">Không đọc được danh mục bàn giao. {handoverError}</p>}
+              {handoverError && <p role="alert" className="mt-1 text-[var(--danger)]">Không đọc được danh mục bàn giao. {handoverError}</p>}
               {errorAt('handoverId')}
             </div>
             <div>
-              <label className="block">Nguồn bảo hành / bảo trì
-                <select disabled={!!held || !sources.length} value={sourceId} onChange={e => { setSourceId(e.target.value); setReviewedSources('') }} className="rg-field mt-1">
-                  <option value="">Chọn căn cứ</option>
-                  {held && sourceId && !source && <option value={sourceId}>Căn cứ đã gửi {sourceId.slice(0, 8)}</option>}
-                  {sources.filter(s => !held || s.id !== sourceId || s.version === held.sourceVersion).map(s => <option key={s.id} value={s.id}>{sourceLabel(s)}{s.provenance === 'TEST_ONLY' ? ' · Thử nghiệm' : ''}</option>)}
-                </select>
-              </label>
+              <RgSelect
+                label="Nguồn bảo hành / bảo trì"
+                placeholder="Chọn căn cứ"
+                disabled={!!held || !sources.length}
+                value={sourceId}
+                onValueChange={val => { setSourceId(val); setReviewedSources('') }}
+                options={[
+                  { value: '', label: 'Chọn căn cứ' },
+                  ...(held && sourceId && !source ? [{ value: sourceId, label: `Căn cứ đã gửi ${sourceId.slice(0, 8)}` }] : []),
+                  ...sources.filter(s => !held || s.id !== sourceId || s.version === held.sourceVersion).map(s => ({
+                    value: s.id,
+                    label: `${sourceLabel(s)}${s.provenance === 'TEST_ONLY' ? ' · Thử nghiệm' : ''}`,
+                  })),
+                ]}
+              />
               {source?.fileId && <div className="mt-1 flex flex-wrap items-center gap-2">
                 <button type="button" className="rg-btn" onClick={() => showFile(source.fileId, sourceLabel(source))}>Xem tài liệu</button>
-                <span className="text-slate-500">Đã xác minh lưu trữ</span>
+                <span className="text-[var(--text-muted)]">Đã xác minh lưu trữ</span>
                 {sourceFile.data?.originalName && <span className="break-all">{sourceFile.data.originalName}</span>}
-                {sourceFile.error && <p role="alert" className="text-red-700">{exportError(sourceFile.error)}</p>}
+                {sourceFile.error && <p role="alert" className="text-[var(--danger)]">{exportError(sourceFile.error)}</p>}
               </div>}
-              {source?.warranty && <dl className="mt-2 grid gap-1 rounded-lg bg-slate-50 p-2">
+              {source?.warranty && <dl className="mt-2 grid gap-1 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] p-2">
                 <div>Phạm vi bảo hành · {source.warranty.scope === 'PROJECT' ? 'Dự án' : source.warranty.scope === 'ROAD_SECTION' ? 'Một tuyến' : source.warranty.scope}</div>
                 {source.warranty.roadSectionId && <div>Tuyến · {roadLabel(source.warranty.roadSectionId)}</div>}
                 {source.warranty.handoverDocumentId && <div>Bàn giao · {handoverDocs.find(doc => doc.id === source.warranty?.handoverDocumentId)?.documentNo || source.warranty.handoverDocumentId.slice(0, 8)} · {source.warranty.handoverDate}</div>}
@@ -338,46 +360,59 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
               {errorAt('sourceId')}
             </div>
             {errorAt('provenance')}
-            {held ? <p className="text-slate-600">Yêu cầu đã gửi · {held.provenance === 'TEST_ONLY' ? 'Thử nghiệm' : 'Nguồn thực tế'}</p>
-              : <label className="flex items-center gap-2 font-semibold text-slate-700">
-                <input type="checkbox" checked={reviewed} disabled={!sourceReviewKey || !!fieldErrors.provenance || isSubmitting} onChange={e => setReviewedSources(e.target.checked ? sourceReviewKey : '')} />
-                Tôi đã đối chiếu hồ sơ thực tế.
-              </label>}
-            <label className="block">Thay thế xác nhận đã lưu (nếu có)
-              <select aria-label="Xác nhận độ phủ cần thay thế" disabled={!!held || !currentConfirmations.length} value={supersedesId} onChange={e => setSupersedesId(e.target.value)} className="rg-field mt-1">
-                <option value="">Không thay thế xác nhận cũ</option>
-                {held && supersedesId && !currentConfirmations.some(h => h.id === supersedesId) && <option value={supersedesId}>Xác nhận đã chọn {supersedesId.slice(0, 8)}</option>}
-                {currentConfirmations.map(h => <option key={h.id} value={h.id}>Xác nhận {coverageDate(h.confirmedAtUtc)} · {h.provenance === 'TEST_ONLY' ? 'Thử nghiệm' : 'Hồ sơ đã lưu'}</option>)}
-              </select>
+            {held ? <p className="text-[var(--text-secondary)]">Yêu cầu đã gửi · {held.provenance === 'TEST_ONLY' ? 'Thử nghiệm' : 'Nguồn thực tế'}</p>
+              : (
+                <RgCheckbox
+                  checked={reviewed}
+                  disabled={!sourceReviewKey || !!fieldErrors.provenance || isSubmitting}
+                  onCheckedChange={checked => setReviewedSources(checked ? sourceReviewKey : '')}
+                  label="Tôi đã đối chiếu hồ sơ thực tế."
+                />
+              )}
+            <div>
+              <RgSelect
+                label="Thay thế xác nhận đã lưu (nếu có)"
+                aria-label="Xác nhận độ phủ cần thay thế"
+                placeholder="Không thay thế xác nhận cũ"
+                disabled={!!held || !currentConfirmations.length}
+                value={supersedesId}
+                onValueChange={setSupersedesId}
+                options={[
+                  { value: '', label: 'Không thay thế xác nhận cũ' },
+                  ...(held && supersedesId && !currentConfirmations.some(h => h.id === supersedesId) ? [{ value: supersedesId, label: `Xác nhận đã chọn ${supersedesId.slice(0, 8)}` }] : []),
+                  ...currentConfirmations.map(h => ({
+                    value: h.id,
+                    label: `Xác nhận ${coverageDate(h.confirmedAtUtc)} · ${h.provenance === 'TEST_ONLY' ? 'Thử nghiệm' : 'Hồ sơ đã lưu'}`,
+                  })),
+                ]}
+              />
               {errorAt('supersedesId')}
-            </label>
+            </div>
           </div>
 
           {/* Thời hạn hiệu lực */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="font-bold text-slate-700">Hiệu lực từ ngày (giờ Việt Nam) *</label>
-              <input
-                type="date"
+              <span className="font-bold text-[var(--foreground)] block">Hiệu lực từ ngày (giờ Việt Nam) *</span>
+              <RgDatePicker
+                hideLabel
+                label="Ngày bắt đầu độ phủ"
                 required
-                aria-label="Ngày bắt đầu độ phủ" disabled={!!pending}
-                aria-invalid={!!fieldErrors.from}
+                disabled={!!pending}
                 value={applicableFrom}
-                onChange={(e) => setApplicableFrom(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800"
+                onValueChange={setApplicableFrom}
               />
               {(applicableFrom || applicableTo) && errorAt('from')}
             </div>
             <div className="space-y-1.5">
-              <label className="font-bold text-slate-700">Đến hết ngày (giờ Việt Nam) *</label>
-              <input
-                type="date"
+              <span className="font-bold text-[var(--foreground)] block">Đến hết ngày (giờ Việt Nam) *</span>
+              <RgDatePicker
+                hideLabel
+                label="Ngày kết thúc độ phủ"
                 required
-                aria-label="Ngày kết thúc độ phủ" disabled={!!pending}
-                aria-invalid={!!fieldErrors.through}
+                disabled={!!pending}
                 value={applicableTo}
-                onChange={(e) => setApplicableTo(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800"
+                onValueChange={setApplicableTo}
               />
               {(applicableFrom || applicableTo) && errorAt('through')}
             </div>
@@ -385,22 +420,23 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
 
           {/* Lý do / Ý kiến phê duyệt */}
           <div className="space-y-1.5">
-            <label className="font-bold text-slate-700">Ý kiến thẩm duyệt của Giám sát *</label>
-            <textarea
-              rows={2}
-              maxLength={2000} disabled={!!pending} aria-label="Ý kiến xác nhận độ phủ"
+            <RgTextarea
+              label="Ý kiến thẩm duyệt của Giám sát"
               required
+              rows={2}
+              maxLength={2000}
+              disabled={!!pending}
+              aria-label="Ý kiến xác nhận độ phủ"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800"
             />
             {!!reason && errorAt('reason')}
           </div>
 
           {/* Cảnh báo lỗi nếu phê duyệt không thành công */}
           {errorMessage && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
-              <Icon name="error" size={16} className="text-red-500 shrink-0 mt-0.5" />
+            <div className="p-3 bg-rose-500/10 border border-rose-500/25 rounded-xl text-rose-600 dark:text-rose-400 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
+              <Icon name="error" size={16} className="text-[var(--danger)] shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <div className="font-bold">Lỗi khi phê duyệt độ phủ tuyến:</div>
                 <div className="text-[11px] leading-relaxed break-words">{errorMessage}</div>
@@ -408,7 +444,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+          <StickyFormFooter>
             <ArcButton
               type="button"
               variant="secondary"
@@ -426,7 +462,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
             >
               {isSubmitting ? 'Đang đối chiếu...' : pending ? 'Đối chiếu xác nhận đã gửi' : 'Xác nhận phê duyệt độ phủ'}
             </ArcButton>
-          </div>
+          </StickyFormFooter>
         </form>
         </div>
       </div>

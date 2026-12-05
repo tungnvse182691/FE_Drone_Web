@@ -10,6 +10,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { PageSubView } from '../../components/ui/PageSubView'
 import { SkeletonLayout } from '../../components/ui/StateBlocks'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgSearchField, RgSelect } from '../../components/ui/FormControls'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { ProjectAuditTrail } from './audit-trail/ProjectAuditTrail'
 
@@ -114,15 +115,40 @@ const LegacyAuditTrail: React.FC = () => {
           subtitle="Chỉ hiển thị các trường máy chủ trả về"
           actions={<ArcButton type="button" variant="secondary" size="sm" onClick={() => setReload((n) => n + 1)} disabled={loading}>Tải lại</ArcButton>}
         >
-          <div className="flex flex-wrap gap-2">
-            <select aria-label="Dự án" className="rg-input !w-auto" value={projectId} onChange={(e) => { setProjectId(e.target.value); setSelectedId('') }}>
-              <option value="all">Tất cả dự án</option>
-              {projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
-            </select>
-            <select aria-label="Khoảng thời gian" className="rg-input !w-auto" value={win} onChange={(e) => { setWin(e.target.value as Win); setSelectedId('') }}>
-              <option value="24h">24 giờ qua</option><option value="7d">7 ngày qua</option><option value="30d">30 ngày qua</option><option value="all">Toàn bộ</option>
-            </select>
-            <input aria-label="Tìm trong sự kiện" className="rg-input !w-64" placeholder="Tìm theo mô tả, hành động, người thực hiện" value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-[12rem]">
+              <RgSelect
+                hideLabel
+                label="Dự án"
+                value={projectId}
+                onValueChange={(value) => { setProjectId(value); setSelectedId('') }}
+                options={[
+                  { value: 'all', label: 'Tất cả dự án' },
+                  ...projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` })),
+                ]}
+              />
+            </div>
+            <div className="min-w-[10rem]">
+              <RgSelect
+                hideLabel
+                label="Khoảng thời gian"
+                value={win}
+                onValueChange={(value) => { setWin(value as Win); setSelectedId('') }}
+                options={[
+                  { value: '24h', label: '24 giờ qua' },
+                  { value: '7d', label: '7 ngày qua' },
+                  { value: '30d', label: '30 ngày qua' },
+                  { value: 'all', label: 'Toàn bộ' },
+                ]}
+              />
+            </div>
+            <RgSearchField
+              aria-label="Tìm trong sự kiện"
+              placeholder="Tìm theo mô tả, hành động, người thực hiện"
+              value={keyword}
+              onValueChange={setKeyword}
+              className="w-64 max-w-full"
+            />
           </div>
           <Feedback error={error} />
           {notes.length > 0 && <div className="rg-alert rg-alert-warn"><p className="min-w-0 break-words">{notes.join(' · ')}</p></div>}

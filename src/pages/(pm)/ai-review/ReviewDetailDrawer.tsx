@@ -144,7 +144,7 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
 
                 <div className={routingDecision ? 'grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}>
                   {routingDecision}
-                  <div className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
+                  <div className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/70 p-3">
                     <DrawerDecisionForm
                       onDefectRecorded={onDefectRecorded}
                       sourceLabel={sourceLabel}

@@ -1,6 +1,7 @@
 import React from 'react'
 import { Send, Wrench } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgInput, RgNumberField, RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { ErrorState } from '../../../components/ui/StateBlocks'
 import type { RouteSegmentOption, UnassignedDefectItem, ProposalCreateApi } from './types'
@@ -84,87 +85,81 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
               </ArcButton>
             )}
 
-            <fieldset disabled={createApi?.busy || createApi?.locked} className="space-y-5">
+            <fieldset disabled={createApi?.busy || createApi?.locked} className="space-y-5 border-0 p-0 m-0 min-w-0">
               <div className="space-y-1.5">
-                <label className="rg-label">
+                <span className="rg-label block">
                   {createApi ? 'Căn cứ đề xuất hạng mục' : 'Tên gói đề xuất công việc'}{' '}
                   <span className="text-rose-500">*</span>
-                </label>
-                <input
+                </span>
+                <RgInput
+                  hideLabel
+                  label="Căn cứ đề xuất gói"
                   type="text"
                   value={formPackageName}
                   maxLength={2000}
-                  aria-label="Căn cứ đề xuất gói"
                   onChange={(e) => setFormPackageName(e.target.value)}
                   placeholder="Nhập căn cứ đề xuất"
-                  className="rg-field w-full font-semibold"
+                  className="w-full font-semibold"
                 />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="rg-label">
+                  <span className="rg-label block">
                     {createApi ? 'Dự án chịu trách nhiệm' : 'Tuyến đường phụ trách'}{' '}
                     <span className="text-rose-500">*</span>
-                  </label>
-                  <select
+                  </span>
+                  <RgSelect
+                    hideLabel
+                    label="Dự án đề xuất gói"
+                    placeholder={availableRoutes.length === 0 ? 'Chưa có dữ liệu dự án' : 'Chọn dự án theo hồ sơ'}
                     value={formRouteId}
-                    aria-label="Dự án đề xuất gói"
-                    onChange={(e) => handleRouteChange(e.target.value)}
-                    className="rg-field w-full font-semibold"
-                  >
-                    <option value="">Chọn dự án theo hồ sơ</option>
-                    {availableRoutes.length === 0 ? (
-                      <option value="">Chưa có dữ liệu dự án</option>
-                    ) : (
-                      availableRoutes.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name}
-                        </option>
-                      ))
-                    )}
-                  </select>
+                    onValueChange={handleRouteChange}
+                    options={[
+                      { value: '', label: availableRoutes.length === 0 ? 'Chưa có dữ liệu dự án' : 'Chọn dự án theo hồ sơ' },
+                      ...availableRoutes.map((r) => ({ value: r.id, label: r.name })),
+                    ]}
+                  />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="rg-label">
+                  <span className="rg-label block">
                     {createApi ? 'Bộ phân đoạn tham chiếu' : 'Phân đoạn lý trình'}{' '}
                     <span className="text-rose-500">*</span>
-                  </label>
-                  <select
+                  </span>
+                  <RgSelect
+                    hideLabel
+                    label="Bộ phân đoạn đề xuất gói"
                     value={formSegmentId}
-                    aria-label="Bộ phân đoạn đề xuất gói"
-                    onChange={(e) => handleSegmentChange(e.target.value)}
-                    className="rg-field w-full font-semibold"
-                  >
-                    <option value={createApi ? '' : 'ALL'}>
-                      {createApi ? 'Không ghim bộ phân đoạn — phạm vi theo lý trình' : 'Toàn tuyến'}
-                    </option>
-                    {currentRouteSegments
-                      .filter((s) => s.id !== 'ALL')
-                      .map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.code} - {s.name}
-                        </option>
-                      ))}
-                  </select>
+                    onValueChange={handleSegmentChange}
+                    options={[
+                      {
+                        value: createApi ? '' : 'ALL',
+                        label: createApi ? 'Không ghim bộ phân đoạn — phạm vi theo lý trình' : 'Toàn tuyến',
+                      },
+                      ...currentRouteSegments
+                        .filter((s) => s.id !== 'ALL')
+                        .map((s) => ({ value: s.id, label: `${s.code} - ${s.name}` })),
+                    ]}
+                  />
                 </div>
               </div>
 
               {createApi ? (
                 <div className="space-y-3">
-                  <label className="block space-y-1.5">
-                    <span className="rg-label">Luồng đề xuất</span>
-                    <select
-                      aria-label="Luồng đề xuất sửa chữa"
+                  <div className="space-y-1.5">
+                    <span className="rg-label block">Luồng đề xuất</span>
+                    <RgSelect
+                      hideLabel
+                      label="Luồng đề xuất sửa chữa"
                       value={createApi.fields.mode}
-                      onChange={(e) => createApi.onChange('mode', e.target.value)}
-                      className="rg-field w-full"
-                    >
-                      <option value="NORMAL">Thông thường — Giám sát duyệt</option>
-                      <option value="FAST_TRACK">Xử lý nhanh — Giao việc có điều kiện</option>
-                    </select>
-                  </label>
+                      onValueChange={(value) => createApi.onChange('mode', value)}
+                      options={[
+                        { value: 'NORMAL', label: 'Thông thường — Giám sát duyệt' },
+                        { value: 'FAST_TRACK', label: 'Xử lý nhanh — Giao việc có điều kiện' },
+                      ]}
+                    />
+                  </div>
 
                   <div className="space-y-2 p-4 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)]">
                     <p role="status" className="font-semibold text-[var(--rg-text)]">
@@ -179,39 +174,31 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                           const error =
                             !createApi.locked && isChainage ? createApi.chainage.errors[key] : undefined
                           return (
-                            <div key={key}>
-                              <label className="block space-y-1">
-                                <span className="text-[var(--rg-text-secondary)]">
-                                  {[
-                                    'Từ lý trình (m)',
-                                    'Đến lý trình (m)',
-                                    'Độ lệch từ (m)',
-                                    'Độ lệch đến (m)',
-                                  ][i]}
-                                </span>
-                                <input
-                                  type="number"
-                                  step="any"
-                                  min={isChainage ? bounds?.min : undefined}
-                                  max={isChainage ? bounds?.max : undefined}
-                                  aria-label={[
-                                    'Từ lý trình đề xuất',
-                                    'Đến lý trình đề xuất',
-                                    'Độ lệch từ đề xuất',
-                                    'Độ lệch đến đề xuất',
-                                  ][i]}
-                                  aria-invalid={error ? true : undefined}
-                                  aria-describedby={error ? `proposal-${key}-error` : undefined}
-                                  value={createApi.fields[key]}
-                                  onChange={(e) => createApi.onChange(key, e.target.value)}
-                                  className="rg-field w-full font-mono"
-                                />
-                              </label>
-                              {error && (
-                                <p id={`proposal-${key}-error`} className="mt-1 text-rose-500">
-                                  {error}
-                                </p>
-                              )}
+                            <div key={key} className="space-y-1">
+                              <span className="block text-[var(--rg-text-secondary)]">
+                                {[
+                                  'Từ lý trình (m)',
+                                  'Đến lý trình (m)',
+                                  'Độ lệch từ (m)',
+                                  'Độ lệch đến (m)',
+                                ][i]}
+                              </span>
+                              <RgNumberField
+                                hideLabel
+                                label={[
+                                  'Từ lý trình đề xuất',
+                                  'Đến lý trình đề xuất',
+                                  'Độ lệch từ đề xuất',
+                                  'Độ lệch đến đề xuất',
+                                ][i]}
+                                step="any"
+                                min={isChainage ? bounds?.min : undefined}
+                                max={isChainage ? bounds?.max : undefined}
+                                value={createApi.fields[key]}
+                                onValueChange={(val) => createApi.onChange(key, val)}
+                                error={error}
+                                className="font-mono"
+                              />
                             </div>
                           )
                         },
@@ -219,24 +206,26 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                     </div>
                   </div>
 
-                  <label className="block space-y-1.5">
-                    <span className="rg-label">Phiên bản danh sách kiểm tra</span>
-                    <input
-                      aria-label="Phiên bản danh sách kiểm tra"
+                  <div className="space-y-1.5">
+                    <span className="rg-label block">Phiên bản danh sách kiểm tra</span>
+                    <RgInput
+                      hideLabel
+                      label="Phiên bản danh sách kiểm tra"
                       maxLength={200}
                       value={createApi.fields.checklistVersion}
                       onChange={(e) => createApi.onChange('checklistVersion', e.target.value)}
-                      className="rg-field w-full"
                     />
-                  </label>
+                  </div>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="rg-label">
+                    <span className="rg-label block">
                       Đơn vị thi công dự kiến <span className="text-rose-500">*</span>
-                    </label>
-                    <input
+                    </span>
+                    <RgInput
+                      hideLabel
+                      label="Đơn vị thi công dự kiến"
                       type="text"
                       list="project-contractor-options"
                       value={formContractor}
@@ -246,7 +235,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                           ? 'Chọn từ nhân sự dự án hoặc nhập tên đội thi công...'
                           : 'Nhập tên đội thi công...'
                       }
-                      className="rg-field w-full font-semibold"
+                      className="w-full font-semibold"
                     />
                     {projectMembers.length > 0 && (
                       <datalist id="project-contractor-options">
@@ -261,18 +250,20 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="rg-label">
+                    <span className="rg-label block">
                       Thời gian thi công dự kiến (ngày) <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="number"
+                    </span>
+                    <RgNumberField
+                      hideLabel
+                      label="Thời gian thi công dự kiến (ngày)"
                       min={1}
                       max={30}
+                      step={1}
                       value={formDurationDays}
-                      onChange={(e) =>
-                        setFormDurationDays(Math.max(1, parseInt(e.target.value) || 1))
+                      onValueChange={(val) =>
+                        setFormDurationDays(Math.max(1, parseInt(val, 10) || 1))
                       }
-                      className="rg-field w-full font-mono font-semibold"
+                      className="w-full font-mono font-semibold"
                     />
                   </div>
                 </div>
@@ -287,12 +278,12 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
 
               <div className="space-y-2.5 pt-3 border-t border-[var(--rg-border)]">
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <label className="font-bold text-[var(--rg-text)] uppercase text-[11px] flex items-center gap-1.5">
+                  <span className="font-bold text-[var(--rg-text)] uppercase text-[11px] flex items-center gap-1.5">
                     <Wrench className="w-3.5 h-3.5 text-[#f97316]" />
                     <span>
                       Phương án kỹ thuật sửa chữa <span className="text-rose-500">*</span>
                     </span>
-                  </label>
+                  </span>
                   <span className="text-[11px] text-[#f97316] bg-[#f97316]/12 px-2.5 py-0.5 rounded-full border border-[#f97316]/35 font-medium">
                     {createApi?.fields.mode === 'FAST_TRACK'
                       ? 'PM đề xuất xử lý nhanh — giao có điều kiện'
@@ -300,14 +291,15 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                   </span>
                 </div>
 
-                <textarea
+                <RgTextarea
+                  hideLabel
+                  label="Phương án đề xuất gói"
                   rows={3}
                   value={formTechnicalMethod}
-                  aria-label="Phương án đề xuất gói"
                   maxLength={2000}
                   onChange={(e) => setFormTechnicalMethod(e.target.value)}
                   placeholder="Nhập phương án kỹ thuật sửa chữa cho khiếm khuyết được chọn..."
-                  className="rg-field w-full leading-relaxed"
+                  className="leading-relaxed"
                 />
               </div>
             </fieldset>
@@ -330,7 +322,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
           )}
         </div>
 
-        <div className="pt-4 border-t border-[var(--rg-border)] flex flex-wrap items-center justify-end gap-2.5">
+        <StickyFormFooter>
           <ArcButton type="button" variant="secondary" size="sm" onClick={() => setIsCreateModalOpen(false)}>
             Hủy bỏ
           </ArcButton>
@@ -360,7 +352,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                 : 'Khóa & Trình duyệt ngay'}
             </span>
           </ArcButton>
-        </div>
+        </StickyFormFooter>
       </div>
     </PageModalSlot>
   )

@@ -308,6 +308,7 @@ export const RgSearchField = forwardRef<HTMLInputElement, RgSearchFieldProps>(
 export interface RgNumberFieldProps {
   mode?: 'input' | 'stepper'
   label?: string
+  hideLabel?: boolean
   required?: boolean
   description?: string
   error?: string
@@ -324,6 +325,7 @@ export interface RgNumberFieldProps {
   placeholder?: string
   disabled?: boolean
   readOnly?: boolean
+  autoFocus?: boolean
   id?: string
   name?: string
   className?: string
@@ -333,6 +335,7 @@ export interface RgNumberFieldProps {
 export const RgNumberField: React.FC<RgNumberFieldProps> = ({
   mode = 'input',
   label,
+  hideLabel = false,
   required,
   description,
   error,
@@ -348,6 +351,7 @@ export const RgNumberField: React.FC<RgNumberFieldProps> = ({
   placeholder,
   disabled,
   readOnly,
+  autoFocus,
   id,
   name,
   className = '',
@@ -368,7 +372,7 @@ export const RgNumberField: React.FC<RgNumberFieldProps> = ({
 
     return (
       <div className={`min-w-0 space-y-1.5 ${className}`.trim()}>
-        <div className={!label ? hiddenArcLabelClass : undefined}>
+        <div className={!label || hideLabel ? hiddenArcLabelClass : undefined}>
           <NumberField
             id={controlId}
             label={label ? (required ? `${label} *` : label) : 'Số lượng'}
@@ -416,7 +420,7 @@ export const RgNumberField: React.FC<RgNumberFieldProps> = ({
 
   return (
     <FormField
-      label={label}
+      label={hideLabel ? undefined : label}
       htmlFor={controlId}
       required={required}
       hint={description}
@@ -439,6 +443,8 @@ export const RgNumberField: React.FC<RgNumberFieldProps> = ({
           disabled={disabled}
           readOnly={readOnly}
           required={required}
+          autoFocus={autoFocus}
+          aria-label={hideLabel ? label : undefined}
           aria-invalid={error ? true : undefined}
           className={`rg-input w-full h-10 px-3 text-sm tabular-nums ${unit ? 'pr-12' : ''}`}
         />
@@ -464,6 +470,7 @@ export interface RgSelectOption {
 
 export interface RgSelectProps {
   label?: string
+  'aria-label'?: string
   hideLabel?: boolean
   required?: boolean
   description?: string
@@ -481,6 +488,7 @@ export interface RgSelectProps {
 
 export const RgSelect: React.FC<RgSelectProps> = ({
   label,
+  'aria-label': ariaLabel,
   hideLabel = false,
   required,
   description,
@@ -512,7 +520,7 @@ export const RgSelect: React.FC<RgSelectProps> = ({
     ? required && !label.endsWith('*')
       ? `${label} *`
       : label
-    : 'Lựa chọn'
+    : ariaLabel || 'Lựa chọn'
 
   return (
     <div className={`min-w-0 space-y-1.5 ${className}`.trim()}>

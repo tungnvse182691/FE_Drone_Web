@@ -1,6 +1,7 @@
 import React from 'react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgDatePicker, RgSelect, StickyFormFooter } from '../../../components/ui/FormControls'
 
 export interface TimeRangeModalProps {
   isOpen: boolean
@@ -27,43 +28,29 @@ export const TimeRangeModal: React.FC<TimeRangeModalProps> = ({
     >
       <div className="rg-holo-card p-6 space-y-4">
         <div className="space-y-3 text-xs">
-          <p className="opacity-75">Chưa có nguồn chỉ số KPI theo khung tùy chỉnh. Bộ lọc kỳ trên màn hình chỉ lọc thời gian tạo hồ sơ xuất.</p>
-          <div className="space-y-1">
-            <label className="font-medium block">Từ ngày</label>
-            <input
-              type="date"
-              disabled title="Chưa có nguồn KPI theo kỳ"
-              className="rg-input w-full px-3 py-2 rounded-lg font-mono"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="font-medium block">Đến ngày</label>
-            <input
-              type="date"
-              disabled title="Chưa có nguồn KPI theo kỳ"
-              className="rg-input w-full px-3 py-2 rounded-lg font-mono"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="font-medium block">Chu kỳ phân tích định kỳ</label>
-            <select disabled className="rg-input w-full px-3 py-2 rounded-lg font-medium">
-              <option>Theo Quý (3 tháng)</option>
-              <option>Theo Tháng (30 ngày)</option>
-              <option>Lũy kế toàn bộ chu kỳ bảo hành (12 tháng)</option>
-            </select>
-          </div>
+          <p className="text-[var(--text-secondary)]">Chưa có nguồn chỉ số KPI theo khung tùy chỉnh. Bộ lọc kỳ trên màn hình chỉ lọc thời gian tạo hồ sơ xuất.</p>
+          <RgDatePicker label="Từ ngày" disabled />
+          <RgDatePicker label="Đến ngày" disabled />
+          <RgSelect
+            label="Chu kỳ phân tích định kỳ"
+            disabled
+            defaultValue="quarterly"
+            options={[
+              { value: 'quarterly', label: 'Theo Quý (3 tháng)' },
+              { value: 'monthly', label: 'Theo Tháng (30 ngày)' },
+              { value: 'yearly', label: 'Lũy kế toàn bộ chu kỳ bảo hành (12 tháng)' },
+            ]}
+          />
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+        <StickyFormFooter>
           <ArcButton onClick={onClose} type="button" variant="secondary" size="sm">
             Hủy
           </ArcButton>
           <ArcButton onClick={onApply} type="button" size="sm">
             Áp dụng
           </ArcButton>
-        </div>
+        </StickyFormFooter>
       </div>
     </PageModalSlot>
   )

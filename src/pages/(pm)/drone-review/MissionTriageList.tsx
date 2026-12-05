@@ -115,15 +115,15 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
   }, [visibleIds, detectionScope])
 
   return (
-    <section className="lg:col-span-4 lg:order-1 bg-white border border-brand-border rounded-xl shadow-2xs p-4 flex flex-col gap-3 min-w-0">
+    <section className="lg:col-span-4 lg:order-1 bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl shadow-2xs p-4 flex flex-col gap-3 min-w-0">
       {/* Header & Filter Chips */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Icon name="auto_awesome" size={18} className="text-brand-gold" />
-            <h3 className="font-bold text-sm text-brand-dark">Danh sách phát hiện AI</h3>
+            <Icon name="auto_awesome" size={18} className="text-[var(--accent-ink)]" />
+            <h3 className="font-bold text-sm text-[var(--foreground)]">Danh sách phát hiện AI</h3>
           </div>
-          <span className="font-mono text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold border border-slate-200">
+          <span className="font-mono text-xs px-2.5 py-0.5 rounded-full bg-[var(--surface-muted)] text-[var(--foreground)] font-semibold border border-[var(--border)]">
             {Number.isFinite(totalCount) ? totalCount : 'Chưa xác định tổng'} mục / {surveyRange || 'Toàn tuyến'}
           </span>
         </div>
@@ -147,7 +147,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
             className={`px-2.5 py-0.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
               statusFilter === 'PENDING'
                 ? 'bg-amber-500 text-white shadow-2xs'
-                : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20'
             }`}
           >
             Chờ duyệt ({pendingCount})
@@ -158,7 +158,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
             className={`px-2.5 py-0.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
               statusFilter === 'APPROVED'
                 ? 'bg-emerald-600 text-white shadow-2xs'
-                : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20'
             }`}
           >
             Hợp lệ ({approvedCount})
@@ -169,7 +169,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
             className={`px-2.5 py-0.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
               statusFilter === 'REJECTED'
                 ? 'bg-slate-600 text-white shadow-2xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                : 'bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'
             }`}
           >
             Báo sai ({rejectedCount})
@@ -177,12 +177,12 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
         </div>
       </div>
 
-      <div role="status" className="text-[11px] text-slate-600">
+      <div role="status" className="text-[11px] text-[var(--text-secondary)]">
         {isLoadingDetections ? 'Đang tải nhóm phát hiện đầu tiên…' : `Đã tải ${loadedCount} phát hiện${listComplete ? ' · Danh sách đã đầy đủ.' : ' · Danh sách chưa đầy đủ.'}`}
         {loadingNextBatch && ' Đang tải nhóm tiếp theo…'}
         {!statisticsComplete && ' Thống kê và bộ lọc trạng thái chỉ gồm chi tiết đã xác minh; kết quả chưa đầy đủ.'}
       </div>
-      {pinnedSelection && <aside aria-label="Phát hiện đang chọn" className="rounded-xl border border-brand-gold bg-amber-50/50 p-3 text-xs space-y-2">
+      {pinnedSelection && <aside aria-label="Phát hiện đang chọn" className="rounded-xl border border-[var(--accent)] bg-amber-500/10 p-3 text-xs space-y-2 text-[var(--foreground)]">
         <p className="font-semibold">Phát hiện đang chọn · chưa tới trang danh sách</p>
         <p><strong>{pinnedSelection.code}</strong> · {pinnedSelection.type} · {pinnedSelection.confidence}%</p>
         {pinnedSelection.detailState === 'ready' ? <Link
@@ -194,7 +194,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
       {/* Detections Card Stack */}
       <div ref={railRef} className="flex flex-col gap-2.5 max-h-[640px] overflow-y-auto pr-1">
         {filteredDetections.length === 0 ? (
-          <div className="p-6 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-xl">
+          <div className="p-6 text-center text-xs text-[var(--text-muted)] border border-dashed border-[var(--border)] rounded-xl">
             {isLoadingDetections ? 'Đang tải phát hiện…' : !statisticsComplete ? 'Chưa có phát hiện đã xác minh trong bộ lọc này; dữ liệu chưa đầy đủ.' : 'Không có bản ghi phát hiện AI nào trong trạng thái này.'}
           </div>
         ) : (
@@ -215,14 +215,14 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                 data-detection-id={item.id}
                 data-playing-detection={playbackDetectionId === item.id || undefined}
                 onClick={() => onSelectDetection(item)}
-                className={`rounded-xl border transition-all flex flex-col relative cursor-pointer ${playbackDetectionId === item.id ? 'outline outline-2 outline-brand-gold' : ''} ${
+                className={`rounded-xl border transition-all flex flex-col relative cursor-pointer ${playbackDetectionId === item.id ? 'outline outline-2 outline-[var(--accent)]' : ''} ${
                   isSelected
-                    ? 'bg-amber-50/50 border-brand-gold ring-2 ring-brand-gold/50 shadow-xs p-3.5 gap-2.5'
+                    ? 'bg-amber-500/12 border-[var(--accent)] ring-2 ring-[var(--accent)]/40 shadow-xs p-3.5 gap-2.5'
                     : isApproved
-                    ? 'bg-emerald-50/20 border-emerald-200 hover:border-emerald-300 hover:bg-emerald-50/30 p-3 gap-1.5'
+                    ? 'bg-emerald-500/8 border-emerald-500/25 hover:border-emerald-500/40 hover:bg-emerald-500/12 p-3 gap-1.5'
                     : isRejected
-                    ? 'bg-slate-50/70 border-slate-200 opacity-80 hover:opacity-100 p-3 gap-1.5'
-                    : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50 shadow-2xs p-3 gap-1.5'
+                    ? 'bg-[var(--surface-subtle)] border-[var(--border)] opacity-80 hover:opacity-100 p-3 gap-1.5'
+                    : 'bg-[var(--surface-raised)] border-[var(--border)] hover:border-[var(--accent-border)] hover:bg-[var(--hover-bg)] shadow-2xs p-3 gap-1.5'
                 }`}
               >
                 {/* Left accent color bar */}
@@ -245,21 +245,21 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                 {/* TẦNG 1: HEADER THẺ */}
                 <div className="flex items-center justify-between gap-2 pl-2">
                   <div className="flex items-center flex-wrap gap-1.5">
-                    <span className="font-mono text-xs font-bold text-slate-900 tracking-tight">
+                    <span className="font-mono text-xs font-bold text-[var(--foreground)] tracking-tight">
                       {item.code}
                     </span>
-                    {detectionLocation(item) && <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold border border-slate-200/80">
+                    {detectionLocation(item) && <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-[var(--surface-muted)] text-[var(--foreground)] font-semibold border border-[var(--border)]">
                       {detectionLocation(item)}
                     </span>}
                     {detailReady && <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                         severityLabel.includes('Khẩn cấp')
-                          ? 'bg-red-50 text-red-700 border-red-200'
+                          ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/25'
                           : severityLabel.includes('Nghiêm trọng')
-                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          ? 'bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/25'
                           : severityLabel.includes('Nhẹ')
-                          ? 'bg-slate-100 text-slate-600 border-slate-200'
-                          : 'bg-blue-50 text-blue-700 border-blue-200'
+                          ? 'bg-[var(--surface-muted)] text-[var(--text-secondary)] border-[var(--border)]'
+                          : 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/25'
                       }`}
                     >
                       Mức độ: {severityLabel}
@@ -269,29 +269,29 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                   <span
                     className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 flex items-center gap-1 ${
                       item.decisionKind === 'LINK_EXISTING'
-                        ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                        ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30'
                         : isApproved
-                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                        ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/25'
                         : isRejected
-                        ? 'bg-slate-200 text-slate-600 border border-slate-300'
+                        ? 'bg-[var(--surface-muted)] text-[var(--text-secondary)] border border-[var(--border)]'
                         : item.confidence >= 90
-                        ? 'bg-red-100 text-red-700 border border-red-200'
-                        : 'bg-amber-100 text-amber-800 border border-amber-200'
+                        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/25'
+                        : 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/25'
                     }`}
                   >
                     {item.decisionKind === 'LINK_EXISTING' ? (
                       <>
-                        <Icon name="link" size={12} className="text-amber-700" />
+                        <Icon name="link" size={12} className="text-amber-600 dark:text-amber-400" />
                         <span>Đã gom lỗi cũ</span>
                       </>
                     ) : isApproved ? (
                       <>
-                        <Icon name="check_circle" size={12} className="text-emerald-700" />
+                        <Icon name="check_circle" size={12} className="text-emerald-600 dark:text-emerald-400" />
                         <span>Đã xác minh</span>
                       </>
                     ) : isRejected ? (
                       <>
-                        <Icon name="cancel" size={12} className="text-slate-500" />
+                        <Icon name="cancel" size={12} className="text-[var(--text-muted)]" />
                         <span>Báo sai AI</span>
                       </>
                     ) : (
@@ -303,26 +303,26 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                   </span>
                 </div>
 
-                <p className="pl-2 text-xs font-semibold text-slate-700">AI nhận diện · {viTypeLabel} · {item.confidence}%</p>
-                {item.reviewedTypeCode && <p className="pl-2 text-xs text-slate-600">
+                <p className="pl-2 text-xs font-semibold text-[var(--foreground)]">AI nhận diện · {viTypeLabel} · {item.confidence}%</p>
+                {item.reviewedTypeCode && <p className="pl-2 text-xs text-[var(--text-secondary)]">
                   {item.decisionKind === 'LINK_EXISTING' ? 'Loại khiếm khuyết liên kết' : 'PM phân loại'} · {formatDefectTypeLabel(item.reviewedTypeCode)}
                 </p>}
                 {item.decisionKind === 'REJECT' && item.decisionReason && <p className="pl-2 text-xs break-words">Lý do: {item.decisionReason}</p>}
 
-                {!detailReady && <div role={item.detailState === 'error' ? 'alert' : 'status'} className="pl-2 text-xs text-slate-600">
+                {!detailReady && <div role={item.detailState === 'error' ? 'alert' : 'status'} className="pl-2 text-xs text-[var(--text-secondary)]">
                   {item.detailState === 'error' ? (item.stateError || 'Không tải được chi tiết phát hiện.') : candidateLoadingId === item.id || item.detailState === 'loading' ? 'Đang tải chi tiết phát hiện…' : 'Chưa đọc chi tiết và trạng thái thẩm định.'}
                   {item.detailState === 'error' && onRetryDetection && <button type="button" className="ml-2 underline" onClick={event => { event.stopPropagation(); onRetryDetection(item) }}>Thử lại chi tiết</button>}
                 </div>}
                 {item.decisionRestricted && (
                   <div role="status" data-testid="ai-decision-restricted-row" className="pl-2">
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-[11px] text-slate-700 break-words">
+                    <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2 text-[11px] text-[var(--text-secondary)] break-words">
                       <p className="font-semibold">Đã có quyết định của PM — nội dung quyết định không thuộc phạm vi Giám sát được đọc.</p>
                     </div>
                   </div>
                 )}
                 {((detailReady && item.stateUnknown) || !!item.projectId && surveyService.hasPendingCandidate(item.projectId, item.id)) && (
                   <div role="alert" data-testid="ai-detection-state-unknown" className="pl-2">
-                    <div className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] text-rose-800 break-words">
+                    <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2 text-[11px] text-rose-700 dark:text-rose-300 break-words">
                       <p className="font-semibold">Cần đối soát trạng thái thẩm định.</p>
                       {onRetryDetection && (
                         <button type="button" onClick={(e) => { e.stopPropagation(); onRetryDetection(item) }} className="mt-1 underline font-semibold cursor-pointer">Đối soát phát hiện</button>
@@ -346,7 +346,7 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                 <div className="pl-2">
                   <p
                     className={`text-xs font-normal leading-relaxed break-words ${
-                      isRejected ? 'text-slate-400 line-through' : 'text-slate-800'
+                      isRejected ? 'text-[var(--text-muted)] line-through' : 'text-[var(--foreground)]'
                     }`}
                   >
                     {item.description}
@@ -357,40 +357,40 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                 {isSelected && detailReady ? (
                   <>
                     <div className="pl-2 animate-in fade-in duration-200">
-                      <div className="p-2.5 bg-white/95 rounded-lg border border-slate-200 text-[11px] text-slate-600 shadow-2xs space-y-1.5">
+                      <div className="p-2.5 bg-[var(--surface-raised)] rounded-lg border border-[var(--border)] text-[11px] text-[var(--text-secondary)] shadow-2xs space-y-1.5">
                         <div className="flex items-center justify-between">
-                          <span className="text-slate-700 font-semibold">
+                          <span className="text-[var(--foreground)] font-semibold">
                             Thông số nhận diện AI
                           </span>
-                          <span className="font-mono text-[10px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                          <span className="font-mono text-[10px] font-semibold text-[var(--foreground)] bg-[var(--surface-muted)] px-2 py-0.5 rounded border border-[var(--border)]">
                             Độ tin cậy: {item.confidence}%
                           </span>
                         </div>
 
                         <div className="grid grid-cols-2 gap-1.5 pt-0.5 text-[11px]">
-                          <div className="flex items-center justify-between bg-slate-50 p-1.5 rounded">
-                            <span className="text-slate-500">Loại khiếm khuyết:</span>
-                            <strong className="text-slate-900">{viTypeLabel}</strong>
+                          <div className="flex items-center justify-between bg-[var(--surface-subtle)] p-1.5 rounded">
+                            <span className="text-[var(--text-muted)]">Loại khiếm khuyết:</span>
+                            <strong className="text-[var(--foreground)]">{viTypeLabel}</strong>
                           </div>
-                          <div className="flex items-center justify-between bg-slate-50 p-1.5 rounded">
-                            <span className="text-slate-500">Mức độ PM:</span>
-                            <strong className="text-slate-900">{severityLabel}</strong>
+                          <div className="flex items-center justify-between bg-[var(--surface-subtle)] p-1.5 rounded">
+                            <span className="text-[var(--text-muted)]">Mức độ PM:</span>
+                            <strong className="text-[var(--foreground)]">{severityLabel}</strong>
                           </div>
-                          <div className="flex items-center justify-between bg-slate-50 p-1.5 rounded">
-                            <span className="text-slate-500">Tọa độ khung bao:</span>
-                            <strong className="font-mono text-slate-900">
+                          <div className="flex items-center justify-between bg-[var(--surface-subtle)] p-1.5 rounded">
+                            <span className="text-[var(--text-muted)]">Tọa độ khung bao:</span>
+                            <strong className="font-mono text-[var(--foreground)]">
                               {item.bbox.left}, {item.bbox.top}
                             </strong>
                           </div>
-                          <div className="flex items-center justify-between bg-slate-50 p-1.5 rounded">
-                            <span className="text-slate-500">Kích thước khung:</span>
-                            <strong className="font-mono text-slate-900">
+                          <div className="flex items-center justify-between bg-[var(--surface-subtle)] p-1.5 rounded">
+                            <span className="text-[var(--text-muted)]">Kích thước khung:</span>
+                            <strong className="font-mono text-[var(--foreground)]">
                               {item.bbox.width} × {item.bbox.height}
                             </strong>
                           </div>
                         </div>
                         {item.timestampMs != null && (
-                          <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-100">
+                          <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] pt-1 border-t border-[var(--border-subtle)]">
                             {detectionLocation(item) && <span>{detectionLocation(item)}</span>}
                             <span className="font-mono">Thời điểm trích xuất: {item.timestampMs}ms ({(item.timestampMs / 1000).toFixed(2)}s)</span>
                           </div>
@@ -399,25 +399,25 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                     </div>
 
                     {/* TẦNG 4: TRẠNG THÁI THẨM ĐỊNH HIỆN TẠI & NÚT XEM CHI TIẾT */}
-                    <div className="pl-2 pt-2 border-t border-slate-100 flex flex-col gap-2">
+                    <div className="pl-2 pt-2 border-t border-[var(--border-subtle)] flex flex-col gap-2">
                       {isApproved ? (
-                        <div className="w-full flex items-center justify-between text-xs font-medium text-emerald-800 bg-emerald-50/70 p-2 rounded-lg border border-emerald-200">
+                        <div className="w-full flex items-center justify-between text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 p-2 rounded-lg border border-emerald-500/25">
                           <span className="flex items-center gap-1.5">
-                            <Icon name="check_circle" size={15} className="text-emerald-600" />
+                            <Icon name="check_circle" size={15} className="text-emerald-600 dark:text-emerald-400" />
                             <span>
                               {item.decisionKind === 'LINK_EXISTING'
                                 ? 'Đã gom vào hồ sơ cũ'
                                 : 'Đã xác minh'}
                             </span>
                           </span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white text-emerald-700 border border-emerald-200">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[var(--surface-raised)] text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
                             {severityLabel}
                           </span>
                         </div>
                       ) : isRejected ? (
-                        <div className="w-full flex items-center justify-between text-xs text-slate-600 bg-slate-50 p-2 rounded-lg border border-slate-200">
+                        <div className="w-full flex items-center justify-between text-xs text-[var(--text-secondary)] bg-[var(--surface-subtle)] p-2 rounded-lg border border-[var(--border)]">
                           <span className="flex items-center gap-1.5">
-                            <Icon name="cancel" size={15} className="text-slate-400" />
+                            <Icon name="cancel" size={15} className="text-[var(--text-muted)]" />
                             <span>Đã từ chối (Báo sai AI)</span>
                           </span>
                         </div>
@@ -446,12 +446,12 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
                     </div>
                   </>
                 ) : (
-                  <div className="pl-2 pt-1 border-t border-slate-100/70 flex items-center justify-between text-[11px] text-slate-400">
-                    <span className="flex items-center gap-1 text-slate-500 hover:text-brand-dark">
-                      <Icon name="ads_click" size={13} className="text-brand-gold" />
+                  <div className="pl-2 pt-1 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                    <span className="flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--foreground)]">
+                      <Icon name="ads_click" size={13} className="text-[var(--accent-ink)]" />
                       <span>Bấm để xem thông số &amp; Thẩm định</span>
                     </span>
-                    <span className="text-[10px] text-slate-600 font-mono bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
+                    <span className="text-[10px] text-[var(--text-secondary)] font-mono bg-[var(--surface-subtle)] px-2 py-0.5 rounded border border-[var(--border)]">
                       {detailReady ? item.bbox.dims : 'Chưa đọc khung bao'}
                     </span>
                   </div>
@@ -465,27 +465,27 @@ export const MissionTriageList: React.FC<MissionTriageListProps> = ({
         onRetry={onRetryGps} onClose={() => setOpened(null)} />}
 
       {/* Triage Audit Summary Footer */}
-      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col gap-2">
-        <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
+      <div className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl p-3 flex flex-col gap-2">
+        <div className="flex items-center justify-between text-xs font-semibold text-[var(--foreground)]">
           <span>
             Đã rà soát:{' '}
-            <strong className="text-[#8F7212] font-mono">
+            <strong className="text-[var(--accent-ink)] font-mono">
               {reviewedCount}/{Number.isFinite(totalCount) ? totalCount : 'Chưa xác định tổng'} mục
             </strong>
           </span>
           <div className="flex items-center gap-2 text-[11px]">
-            <span className="text-emerald-700">Hợp lệ: {approvedCount}</span>
-            <span className="text-slate-300">•</span>
-            <span className="text-red-600">Báo sai: {rejectedCount}</span>
-            <span className="text-slate-300">•</span>
-            <span className="text-sky-700">Chờ duyệt: {pendingCount}</span>
+            <span className="text-emerald-600 dark:text-emerald-400">Hợp lệ: {approvedCount}</span>
+            <span className="text-[var(--text-muted)]">•</span>
+            <span className="text-rose-600 dark:text-rose-400">Báo sai: {rejectedCount}</span>
+            <span className="text-[var(--text-muted)]">•</span>
+            <span className="text-sky-600 dark:text-sky-400">Chờ duyệt: {pendingCount}</span>
           </div>
         </div>
 
         {/* Progress bar */}
-        <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+        <div className="w-full bg-[var(--surface-muted)] h-2 rounded-full overflow-hidden">
           <div
-            className="bg-brand-gold h-full rounded-full transition-all duration-300"
+            className="bg-[var(--accent)] h-full rounded-full transition-all duration-300"
             style={{ width: Number.isFinite(reviewProgressPercent) ? `${reviewProgressPercent}%` : '0%' }}
           ></div>
         </div>

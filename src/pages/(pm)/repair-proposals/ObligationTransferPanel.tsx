@@ -8,10 +8,11 @@ import { useAuthStore } from '../../../store/authStore'
 import { fastTrackTypeName } from '../fast-track/defectPresentation'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import { RoleCode } from '../../../types/enums'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 
 const service = createObligationTransferService(apiClient)
-const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100'
-const secondary = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium disabled:opacity-50'
+const secondary = 'rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] text-[var(--foreground)] px-3 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer transition-colors'
 type Project = { id: string; name: string; code: string }
 type Pending = { attempt: TransferAttempt; receipt?: Awaited<ReturnType<typeof service.post>> }
 /** Thông tin đối chiếu của nghĩa vụ chuyển được: gói/hạng mục (lifecycle.responsibilities) + Defect (GET item, GET source-defect). */
@@ -33,15 +34,21 @@ function TransferWorkspace({ projects, initialProjectId, actorId, supervisor }: 
   const projectId = projects.some(project => project.id === chosenProject) ? chosenProject : ''
   const [locked, setLocked] = useState(false)
   return (
-    <div className="space-y-3 text-slate-700">
-      <label className="block max-w-lg space-y-1 text-sm">
-        <span>Dự án tra cứu</span>
-        <select className={field} value={projectId} disabled={locked || !projects.length} onChange={event => setChosenProject(event.target.value)}>
-          <option value="">Chọn dự án</option>
-          {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
-        </select>
-      </label>
-      {!supervisor && <p className="text-sm text-slate-600">Chỉ Giám sát được phát hành và tiếp nhận chuyển giao. PM có thể tra cứu dự án được phân quyền.</p>}
+    <div className="space-y-3 text-[var(--foreground)]">
+      <div className="max-w-lg space-y-1 text-sm">
+        <RgSelect
+          label="Dự án tra cứu"
+          placeholder="Chọn dự án"
+          value={projectId}
+          disabled={locked || !projects.length}
+          onValueChange={setChosenProject}
+          options={[
+            { value: '', label: 'Chọn dự án' },
+            ...projects.map(project => ({ value: project.id, label: project.name })),
+          ]}
+        />
+      </div>
+      {!supervisor && <p className="text-sm text-[var(--text-secondary)]">Chỉ Giám sát được phát hành và tiếp nhận chuyển giao. PM có thể tra cứu dự án được phân quyền.</p>}
       {projectId && <TransferProject key={projectId} projectId={projectId} actorId={actorId}
         supervisor={supervisor} projects={projects} onLock={setLocked} />}
     </div>
@@ -178,36 +185,62 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
     <div className="space-y-3">
       <button type="button" className={secondary} disabled={loading || busy || !!pending} onClick={refresh}>Đọc lại từ máy chủ</button>
       {loading && <p role="status" className="text-sm">Đang đọc vòng đời dự án…</p>}
-      {error && <p role="alert" className="rounded-lg bg-rose-50 p-2 text-sm text-rose-700">{error}</p>}
-      {notice && <p role="status" className="break-all rounded-lg bg-emerald-50 p-2 text-sm text-emerald-800">{notice}</p>}
+      {error && <p role="alert" className="rounded-lg bg-rose-500/10 border border-rose-500/25 p-2 text-sm text-rose-600 dark:text-rose-400">{error}</p>}
+      {notice && <p role="status" className="break-all rounded-lg bg-emerald-500/10 border border-emerald-500/25 p-2 text-sm text-emerald-700 dark:text-emerald-300">{notice}</p>}
       {view && supervisor && (
         <form onSubmit={submit} className="max-w-2xl space-y-3">
-          <fieldset disabled={busy || !!pending} className="grid gap-3 sm:grid-cols-2">
-            <label className="space-y-1 text-sm"><span>Thao tác</span>
-              <select className={field} value={mode} onChange={event => { setMode(event.target.value === 'accept' ? 'accept' : 'issue'); setSelected('') }}>
-                <option value="issue">Phát hành đề nghị</option><option value="accept">Tiếp nhận nghĩa vụ</option>
-              </select>
-            </label>
-            <label className="space-y-1 text-sm"><span>{mode === 'issue' ? 'Nghĩa vụ đang quản lý' : 'Đề nghị gửi đến dự án này'}</span>
-              <select className={field} value={selected} onChange={event => { setSelected(event.target.value); setReviewing(false) }} required>
-                <option value="">{(mode === 'issue' ? scopes.length : offers.length) ? 'Chọn từ dữ liệu máy chủ' : 'Không có bản ghi từ máy chủ'}</option>
-                {mode === 'issue' ? scopes.map(row => <option key={row.id} value={row.id}>{labelOf(row)}</option>)
-                  : offers.map(row => <option key={row.id} value={row.id}>{projects.find(project => project.id === row.projectId)?.name ?? row.projectId} · {row.obligationId} · {row.id}</option>)}
-              </select>
-            </label>
-            {mode === 'issue' && <label className="space-y-1 text-sm"><span>Dự án nhận</span>
-              <select className={field} value={receiver} onChange={event => { setReceiver(event.target.value); setReviewing(false) }} required>
-                <option value="">{targets.length ? 'Chọn dự án nhận' : 'Không có dự án nhận trong danh mục'}</option>
-                {targets.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
-              </select>
-            </label>}
-            <label className="space-y-1 text-sm sm:col-span-2"><span>Lý do</span>
-              <textarea className={field} value={reason} onChange={event => setReason(event.target.value)} required maxLength={2000} />
-            </label>
+          <fieldset disabled={busy || !!pending} className="grid gap-3 sm:grid-cols-2 border-0 p-0 m-0 min-w-0">
+            <RgSelect
+              label="Thao tác"
+              value={mode}
+              onValueChange={val => { setMode(val === 'accept' ? 'accept' : 'issue'); setSelected('') }}
+              options={[
+                { value: 'issue', label: 'Phát hành đề nghị' },
+                { value: 'accept', label: 'Tiếp nhận nghĩa vụ' },
+              ]}
+            />
+            <RgSelect
+              label={mode === 'issue' ? 'Nghĩa vụ đang quản lý' : 'Đề nghị gửi đến dự án này'}
+              required
+              placeholder={(mode === 'issue' ? scopes.length : offers.length) ? 'Chọn từ dữ liệu máy chủ' : 'Không có bản ghi từ máy chủ'}
+              value={selected}
+              onValueChange={val => { setSelected(val); setReviewing(false) }}
+              options={[
+                { value: '', label: (mode === 'issue' ? scopes.length : offers.length) ? 'Chọn từ dữ liệu máy chủ' : 'Không có bản ghi từ máy chủ' },
+                ...(mode === 'issue'
+                  ? scopes.map(row => ({ value: row.id, label: labelOf(row) }))
+                  : offers.map(row => ({
+                      value: row.id,
+                      label: `${projects.find(project => project.id === row.projectId)?.name ?? row.projectId} · ${row.obligationId} · ${row.id}`,
+                    }))),
+              ]}
+            />
+            {mode === 'issue' && (
+              <RgSelect
+                label="Dự án nhận"
+                required
+                placeholder={targets.length ? 'Chọn dự án nhận' : 'Không có dự án nhận trong danh mục'}
+                value={receiver}
+                onValueChange={val => { setReceiver(val); setReviewing(false) }}
+                options={[
+                  { value: '', label: targets.length ? 'Chọn dự án nhận' : 'Không có dự án nhận trong danh mục' },
+                  ...targets.map(project => ({ value: project.id, label: project.name })),
+                ]}
+              />
+            )}
+            <div className="sm:col-span-2">
+              <RgTextarea
+                label="Lý do"
+                required
+                value={reason}
+                onChange={event => setReason(event.target.value)}
+                maxLength={2000}
+              />
+            </div>
           </fieldset>
           {reviewing && !pending && (() => {
             const row = scopes.find(r => r.id === selected), d = details[selected], rcv = targets.find(p => p.id === receiver), offer = offers.find(o => o.id === selected)
-            return <div data-testid="transfer-review" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs">
+            return <div data-testid="transfer-review" className="space-y-1 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-[var(--foreground)]">
               <p className="font-bold">Đối chiếu trước khi gửi — kiểm tra đúng nghĩa vụ</p>
               {mode === 'issue' && row ? <>
                 <p>Gói: <strong>{d?.packageId ? 'Gói sửa chữa' : 'chưa đọc được'}</strong> · Hạng mục: <strong>{d?.itemId ? 'Hạng mục sửa chữa' : '—'}</strong> ({d?.mode || '—'} · {d?.itemState || '—'})</p>
@@ -215,7 +248,7 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
                 <p>Loại nghĩa vụ: <strong>{row.kind}</strong> · {row.routeLabel} · {row.from}–{row.to} m</p>
                 <p>Dự án nhận: <strong>{rcv ? `${rcv.code} — ${rcv.name}` : '—'}</strong></p>
                 <p className="break-all">Mã nghĩa vụ: {row.id}</p>
-                {d?.state === 'error' && <p role="alert" className="text-rose-700">Không đọc được đủ thông tin gói/Defect ({d.error}). Kiểm tra kỹ trước khi gửi.</p>}
+                {d?.state === 'error' && <p role="alert" className="text-[var(--danger)]">Không đọc được đủ thông tin gói/Defect ({d.error}). Kiểm tra kỹ trước khi gửi.</p>}
               </> : offer ? <>
                 <p>Đề nghị từ dự án: <strong>{projects.find(p => p.id === offer.projectId)?.name ?? offer.projectId}</strong></p>
                 <p className="break-all">Nghĩa vụ: {offer.obligationId} · Đề nghị: {offer.id}</p>
@@ -223,16 +256,16 @@ function TransferProject({ projectId, actorId, supervisor, projects, onLock }: {
               <p>Lý do: {reason.trim()}</p>
             </div>
           })()}
-          <button type="submit" disabled={busy || (!pending && !ready)} className="rounded-lg bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)] px-3 py-2 text-sm font-semibold text-[var(--cta-fg)] disabled:opacity-50 cursor-pointer">
+          <ArcButton type="submit" variant="primary" size="sm" loading={busy} disabled={busy || (!pending && !ready)}>
             {busy ? 'Đang xác minh…' : pending?.receipt ? 'Thử đọc lại biên nhận' : pending ? 'Thử xác minh lại cùng lệnh' : !reviewing ? 'Xem lại chi tiết trước khi gửi' : mode === 'issue' ? 'Xác nhận phát hành đề nghị' : 'Xác nhận tiếp nhận nghĩa vụ'}
-          </button>
+          </ArcButton>
         </form>
       )}
       {view && <details className="text-sm">
         <summary className="cursor-pointer font-medium">Hành động chuyển giao đã ghi nhận</summary>
         <ul className="mt-2 max-h-56 space-y-2 overflow-auto">
           {view.actions.filter(row => row.kind === 'IssueTransfer' || row.kind === 'AcceptTransfer').slice().reverse().map(row => (
-            <li key={row.id} className="break-all rounded-lg bg-slate-50 p-2 text-xs">
+            <li key={row.id} className="break-all rounded-lg bg-[var(--surface-subtle)] border border-[var(--border)] p-2 text-xs">
               <strong>{row.kind === 'IssueTransfer' ? 'Phát hành' : 'Tiếp nhận'}</strong> · {row.at} · Nghĩa vụ: {row.obligationId} · Mã: {row.id}
               {row.sourceActionId && ` · Đề nghị nguồn: ${row.sourceActionId}`}
               {row.kind === 'IssueTransfer' && ` · Dự án nhận: ${projects.find(project => project.id === row.receivingProjectId)?.name ?? row.receivingProjectId}`}

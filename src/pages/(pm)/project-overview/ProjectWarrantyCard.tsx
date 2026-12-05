@@ -6,6 +6,7 @@ import {listHandoverDocuments,readHandoverFile,readHandoverContent,type Handover
 import {projectWarrantyService,warrantyHandovers,type WarrantyInput,type WarrantySources} from '../../../api/services/projectWarrantyService'
 import {exportError} from '../../../api/services/projectExportService'
 import {CoverageDocumentUpload} from '../fast-track/CoverageDocumentUpload'
+import {RgCheckbox, RgDatePicker, RgSelect, RgTextarea} from '../../../components/ui/FormControls'
 const empty={scope:'PROJECT' as WarrantyInput['scope'],roadSectionId:'',handoverDocumentId:'',warrantyStartDate:'',warrantyEndDate:'',terms:''}
 
 type HandoverRow = Pick<HandoverDocumentRow, 'id' | 'documentNo' | 'handoverDate' | 'fileId'>
@@ -102,7 +103,7 @@ function HandoverPdf({ fileId, documentNo, documentId, onRetry }: { fileId: stri
       <button type="button" className="rg-btn" onClick={onRetry}>Thử lại thông tin tệp</button>
     </div>
       : !file ? <p role="status">Đang đọc thông tin tệp…</p>
-      : <p className="text-slate-600 break-words">
+      : <p className="text-[var(--text-secondary)] break-words">
         {file.originalName && `${file.originalName} · `}{file.mediaType || 'Chưa có định dạng'}{typeof file.sizeBytes === 'number' && ` · ${file.sizeBytes.toLocaleString('vi-VN')} byte`}
       </p>}
     {file && <div className="flex flex-wrap gap-2">
@@ -115,8 +116,8 @@ function HandoverPdf({ fileId, documentNo, documentId, onRetry }: { fileId: stri
         {action === 'download' ? 'Đang tải tệp gốc…' : 'Tải tệp gốc'}
       </button>
     </div>}
-    {pdfError && <p role="alert" className="text-rose-700 break-words">Không tải được biên bản PDF. {pdfError}</p>}
-    {pdfUrl && <iframe title="Biên bản bàn giao PDF" src={pdfUrl} className="h-96 w-full rounded-lg border border-slate-200" />}
+    {pdfError && <p role="alert" className="text-[var(--danger)] break-words">Không tải được biên bản PDF. {pdfError}</p>}
+    {pdfUrl && <iframe title="Biên bản bàn giao PDF" src={pdfUrl} className="h-96 w-full rounded-lg border border-[var(--border)]" />}
   </>
 }
 
@@ -158,19 +159,24 @@ function OriginalHandover({ projectId, reload, supervisor, coverage, coverageErr
   const label = (row: HandoverRow) => `${row.documentNo || row.id} · ${row.handoverDate || 'Chưa có ngày bàn giao'}`
 
   return <div aria-label="Biên bản bàn giao gốc" className="space-y-2 text-xs">
-    <p className="font-bold text-slate-700">Biên bản bàn giao gốc</p>
+    <p className="font-bold text-[var(--foreground)]">Biên bản bàn giao gốc</p>
     {listError ? <div>
-      <p role="alert" className="text-rose-700 break-words">Không đọc được hồ sơ bàn giao. {listError}</p>
+      <p role="alert" className="text-[var(--danger)] break-words">Không đọc được hồ sơ bàn giao. {listError}</p>
       <button type="button" className="rg-btn" onClick={onRetry}>Thử lại hồ sơ bàn giao</button>
     </div>
       : rows === null ? <p role="status">Đang đọc hồ sơ bàn giao…</p>
       : !rows.length ? <p>{supervisor ? 'Chưa có hồ sơ bàn giao' : 'Chưa có nguồn bàn giao đủ điều kiện'}</p>
       : warrantyHandover && selected ? <p className="break-words">{label(selected)}</p>
       : rows.length === 1 ? <p className="break-words">{label(rows[0])}</p>
-      : <select aria-label="Chọn hồ sơ bàn giao" className="rg-field w-full" value={selected?.id}
-        onChange={event => setSelectedId(event.target.value)}>
-        {rows.map(row => <option key={row.id} value={row.id}>{label(row)}</option>)}
-      </select>}
+      : (
+        <RgSelect
+          hideLabel
+          label="Chọn hồ sơ bàn giao"
+          value={selected?.id ?? ''}
+          onValueChange={setSelectedId}
+          options={rows.map(row => ({ value: row.id, label: label(row) }))}
+        />
+      )}
     {selected && !selected.fileId && <p>Chưa có tệp đính kèm</p>}
     {selected?.fileId && !listError && <HandoverPdf key={`${reload}:${selected.id}:${selected.fileId}`}
       fileId={selected.fileId} documentNo={selected.documentNo} documentId={selected.id} onRetry={onRetry} />}
@@ -292,29 +298,81 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
     {open && supervisor && !held && coverage && handovers.length === 0 &&
       <p role="status" className="text-xs text-[var(--text-secondary)]">Chưa có hồ sơ bàn giao được chấp nhận với tệp đủ điều kiện.</p>}
     {open && supervisor && !journalError && (held || handovers.length > 0) && <form onSubmit={submit} className="space-y-3 border-t border-[var(--border-subtle)] pt-3 text-xs">
-      <fieldset disabled={busy || !!held} className="space-y-3">
-      <label className="block">Phạm vi bảo hành<select aria-label="Phạm vi bảo hành" value={display.scope} onChange={e=>change('scope',e.target.value)} className={control}><option value="PROJECT">Dự án</option><option value="ROAD_SECTION">Một tuyến</option></select></label>
-      {display.scope==='ROAD_SECTION' && <label className="block">Tuyến bảo hành<select aria-label="Tuyến bảo hành" required value={display.roadSectionId ?? ''} onChange={e=>change('roadSectionId',e.target.value)} className={control}><option value="">Chọn tuyến từ hồ sơ</option>{work?.roads.map(r=><option key={r.roadSectionId} value={r.roadSectionId}>{r.code}{r.name?` — ${r.name}`:''}</option>)}</select></label>}
-      <label className="block">Hồ sơ bàn giao<select aria-label="Bàn giao của bảo hành" required value={display.handoverDocumentId ?? ''} onChange={e=>change('handoverDocumentId',e.target.value)} className={control}>
-        <option value="">{held ? 'Yêu cầu không gắn hồ sơ bàn giao' : 'Chọn hồ sơ bàn giao'}</option>
-        {held?.body.handoverDocumentId && !handovers.some(row => row.id === held.body.handoverDocumentId) &&
-          <option value={held.body.handoverDocumentId}>Hồ sơ bàn giao của yêu cầu đã lưu</option>}
-        {handovers.map((row,i)=><option key={row.id} value={row.id}>Bàn giao {i+1} · {row.date}</option>)}
-      </select></label>
+      <fieldset disabled={busy || !!held} className="space-y-3 border-0 p-0 m-0 min-w-0">
+      <RgSelect
+        label="Phạm vi bảo hành"
+        value={display.scope}
+        onValueChange={val=>change('scope',val)}
+        options={[
+          { value: 'PROJECT', label: 'Dự án' },
+          { value: 'ROAD_SECTION', label: 'Một tuyến' },
+        ]}
+      />
+      {display.scope==='ROAD_SECTION' && (
+        <RgSelect
+          label="Tuyến bảo hành"
+          required
+          placeholder="Chọn tuyến từ hồ sơ"
+          value={display.roadSectionId ?? ''}
+          onValueChange={val=>change('roadSectionId',val)}
+          options={[
+            { value: '', label: 'Chọn tuyến từ hồ sơ' },
+            ...(work?.roads.map(r=>({ value: r.roadSectionId, label: `${r.code}${r.name?` — ${r.name}`:''}` })) ?? []),
+          ]}
+        />
+      )}
+      <RgSelect
+        label="Hồ sơ bàn giao"
+        aria-label="Bàn giao của bảo hành"
+        required
+        placeholder={held ? 'Yêu cầu không gắn hồ sơ bàn giao' : 'Chọn hồ sơ bàn giao'}
+        value={display.handoverDocumentId ?? ''}
+        onValueChange={val=>change('handoverDocumentId',val)}
+        options={[
+          { value: '', label: held ? 'Yêu cầu không gắn hồ sơ bàn giao' : 'Chọn hồ sơ bàn giao' },
+          ...(held?.body.handoverDocumentId && !handovers.some(row => row.id === held.body.handoverDocumentId)
+            ? [{ value: held.body.handoverDocumentId, label: 'Hồ sơ bàn giao của yêu cầu đã lưu' }]
+            : []),
+          ...handovers.map((row,i)=>({ value: row.id, label: `Bàn giao ${i+1} · ${row.date}` })),
+        ]}
+      />
       {sourceFileId && <p className="break-all">Tệp nguồn của yêu cầu{sourceFile.data?.originalName && ` · ${sourceFile.data.originalName}`}</p>}
-      {sourceFile.error && <p role="alert" className="text-rose-700">{exportError(sourceFile.error)}</p>}
+      {sourceFile.error && <p role="alert" className="text-[var(--danger)]">{exportError(sourceFile.error)}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <label>Ngày bàn giao<input aria-label="Ngày bàn giao bảo hành" type="date" readOnly value={handoverDate} className={control} /></label>
-        {(['warrantyStartDate','warrantyEndDate'] as const).map((field,i)=><label key={field}>{['Bắt đầu bảo hành','Kết thúc bảo hành'][i]}<input aria-label={['Ngày bắt đầu bảo hành','Ngày kết thúc bảo hành'][i]} required type="date" value={display[field]} onChange={e=>change(field,e.target.value)} className={control}/></label>)}
+        <div className="space-y-1">
+          <span className="font-medium text-[var(--foreground)] block">Ngày bàn giao</span>
+          <RgDatePicker hideLabel label="Ngày bàn giao bảo hành" disabled value={handoverDate} />
+        </div>
+        {(['warrantyStartDate','warrantyEndDate'] as const).map((field,i)=>(
+          <div key={field} className="space-y-1">
+            <span className="font-medium text-[var(--foreground)] block">{['Bắt đầu bảo hành','Kết thúc bảo hành'][i]} *</span>
+            <RgDatePicker
+              hideLabel
+              label={['Ngày bắt đầu bảo hành','Ngày kết thúc bảo hành'][i]}
+              required
+              value={display[field]}
+              onValueChange={val=>change(field,val)}
+            />
+          </div>
+        ))}
       </div>
-      {startBeforeHandover && <p role="alert" className="text-rose-700">Bắt đầu bảo hành không được trước bàn giao.</p>}
-      {endBeforeStart && <p role="alert" className="text-rose-700">Kết thúc không được trước bắt đầu bảo hành.</p>}
-      <label className="block">Điều khoản (tùy chọn)<textarea aria-label="Điều khoản bảo hành" value={display.terms ?? ''} maxLength={2000} onChange={e=>change('terms',e.target.value)} className={control}/></label>
-      {!held && <label className="flex items-start gap-2">
-        <input type="checkbox" checked={sourceReviewed} disabled={!sourceKey}
-          onChange={event => setReviewedSource(event.target.checked ? sourceKey : '')} />
-        Hồ sơ bàn giao đã được đối chiếu và có điều khoản bảo hành phù hợp với phạm vi, thời hạn đã nhập.
-      </label>}
+      {startBeforeHandover && <p role="alert" className="text-[var(--danger)]">Bắt đầu bảo hành không được trước bàn giao.</p>}
+      {endBeforeStart && <p role="alert" className="text-[var(--danger)]">Kết thúc không được trước bắt đầu bảo hành.</p>}
+      <RgTextarea
+        label="Điều khoản (tùy chọn)"
+        aria-label="Điều khoản bảo hành"
+        value={display.terms ?? ''}
+        maxLength={2000}
+        onChange={e=>change('terms',e.target.value)}
+      />
+      {!held && (
+        <RgCheckbox
+          checked={sourceReviewed}
+          disabled={!sourceKey}
+          onCheckedChange={checked => setReviewedSource(checked ? sourceKey : '')}
+          label="Hồ sơ bàn giao đã được đối chiếu và có điều khoản bảo hành phù hợp với phạm vi, thời hạn đã nhập."
+        />
+      )}
     </fieldset>
       <button type="submit" disabled={busy || !ready} className="rg-btn font-semibold text-[var(--accent-ink)] disabled:opacity-40">
         {busy ? 'Đang xử lý…' : !held ? 'Lập bảo hành hiệu lực' : held.receipt !== undefined ? 'Đối chiếu bảo hành đã gửi' : 'Tiếp tục yêu cầu đang chờ'}

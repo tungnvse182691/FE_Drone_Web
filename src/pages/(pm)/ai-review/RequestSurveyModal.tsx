@@ -1,5 +1,7 @@
 import React from 'react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
 
@@ -50,34 +52,34 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
 
         <div className="space-y-4 text-xs">
           {/* Target Defect Info Card */}
-          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+          <div className="p-3 bg-[var(--surface-muted)] rounded-xl border border-[var(--border)] space-y-1">
             <div className="flex items-center justify-between">
-              <span className="font-mono font-bold text-brand-dark">{targetTriageCase.code}</span>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
+              <span className="font-mono font-bold text-[var(--foreground)]">{targetTriageCase.code}</span>
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-300 border border-blue-500/30">
                 {targetTriageCase.source_label}
               </span>
             </div>
-            <div className="font-semibold text-slate-800">{targetTriageCase.defect_title}</div>
-            <div className="text-slate-500 text-[11px]">
+            <div className="font-semibold text-[var(--foreground)]">{targetTriageCase.defect_title}</div>
+            <div className="text-[var(--text-secondary)] text-[11px]">
               Lý trình:{' '}
-              <span className="font-medium text-slate-700">
+              <span className="font-medium text-[var(--foreground)]">
                 {targetTriageCase.stationing} ({targetTriageCase.lane})
               </span>{' '}
-              • Tuyến: <span className="font-medium text-slate-700">{targetTriageCase.project_name}</span>
+              • Tuyến: <span className="font-medium text-[var(--foreground)]">{targetTriageCase.project_name}</span>
             </div>
           </div>
 
           {/* 1. Chọn hình thức khảo sát */}
           <div className="space-y-1.5">
-            <label className="font-bold text-slate-700 block">
-              1. Hình thức khảo sát / đo đạc lại: <span className="text-red-500">*</span>
+            <label className="font-bold text-[var(--foreground)] block">
+              1. Hình thức khảo sát / đo đạc lại: <span className="text-[var(--danger)]">*</span>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <label
                 className={`p-3 rounded-xl border cursor-pointer flex flex-col justify-between transition-all ${
                   surveyMode === 'MEASURE_ONLY'
-                    ? 'bg-blue-50/80 border-blue-500 shadow-2xs ring-1 ring-blue-500'
-                    : 'bg-white border-slate-200 hover:bg-slate-50'
+                    ? 'bg-blue-500/12 border-blue-500/50 ring-1 ring-blue-500/40'
+                    : 'bg-[var(--surface-raised)] border-[var(--border)] hover:bg-[var(--hover-bg)]'
                 }`}
               >
                 <div className="flex items-start gap-2">
@@ -92,13 +94,12 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
                     className="mt-0.5 accent-blue-600"
                   />
                   <div>
-                    <span className="font-bold text-slate-800 block text-xs">Đo đạc hiện trường</span>
-                    <span className="text-[10px] text-blue-700 font-semibold uppercase">
+                    <span className="font-bold text-[var(--foreground)] block text-xs">Đo đạc hiện trường</span>
+                    <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold uppercase">
                       Chế độ đo đạc thực địa
                     </span>
-                    <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                      Kỹ sư/Tổ đội đi thực địa dùng thước đo độ sâu lòng hố (depth) và đo diện tích nứt vỡ chuẩn
-                      xác.
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">
+                      Kỹ sư/Tổ đội đi thực địa dùng thước đo độ sâu lòng hố (depth) và đo diện tích nứt vỡ chuẩn xác.
                     </p>
                   </div>
                 </div>
@@ -107,8 +108,8 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
               <label
                 className={`p-3 rounded-xl border cursor-pointer flex flex-col justify-between transition-all ${
                   surveyMode === 'DRONE_RESURVEY'
-                    ? 'bg-blue-50/80 border-blue-500 shadow-2xs ring-1 ring-blue-500'
-                    : 'bg-white border-slate-200 hover:bg-slate-50'
+                    ? 'bg-blue-500/12 border-blue-500/50 ring-1 ring-blue-500/40'
+                    : 'bg-[var(--surface-raised)] border-[var(--border)] hover:bg-[var(--hover-bg)]'
                 }`}
               >
                 <div className="flex items-start gap-2">
@@ -123,13 +124,12 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
                     className="mt-0.5 accent-blue-600"
                   />
                   <div>
-                    <span className="font-bold text-slate-800 block text-xs">Bay Drone bổ sung</span>
-                    <span className="text-[10px] text-blue-700 font-semibold uppercase">
+                    <span className="font-bold text-[var(--foreground)] block text-xs">Bay Drone bổ sung</span>
+                    <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold uppercase">
                       Chế độ DRONE_RESURVEY
                     </span>
-                    <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                      Chỉ định phi công bay quét lại ở độ cao thấp hơn hoặc góc chụp xiên do ảnh cũ bị mờ, ngược
-                      sáng.
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">
+                      Chỉ định phi công bay quét lại ở độ cao thấp hơn hoặc góc chụp xiên do ảnh cũ bị mờ, ngược sáng.
                     </p>
                   </div>
                 </div>
@@ -140,10 +140,10 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
           {/* 2. Lý do kỹ thuật yêu cầu đo lại (Bắt buộc) */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="font-bold text-slate-700">
-                2. Lý do kỹ thuật yêu cầu đo đạc lại: <span className="text-red-500">*</span>
-              </label>
-              <span className="text-[10px] text-slate-400">Bắt buộc theo chuẩn thẩm định</span>
+              <span className="font-bold text-[var(--foreground)]">
+                2. Lý do kỹ thuật yêu cầu đo đạc lại: <span className="text-[var(--danger)]">*</span>
+              </span>
+              <span className="text-[10px] text-[var(--text-muted)]">Bắt buộc theo chuẩn thẩm định</span>
             </div>
 
             {/* Quick Tags */}
@@ -159,63 +159,48 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
                   key={tag}
                   type="button"
                   onClick={() => setSurveyReason((prev) => (prev ? `${prev}. ${tag}` : tag))}
-                  className="px-2 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-medium transition-colors cursor-pointer border border-slate-200"
+                  className="px-2 py-0.5 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)] text-[10px] font-medium transition-colors cursor-pointer border border-[var(--border)]"
                 >
                   + {tag}
                 </button>
               ))}
             </div>
 
-            <textarea
+            <RgTextarea
+              aria-label="Lý do kỹ thuật yêu cầu đo đạc lại"
               rows={3}
               value={surveyReason}
-              onChange={(e) => setSurveyReason(e.target.value)}
+              onValueChange={setSurveyReason}
               placeholder="Ví dụ: Ảnh người dân gửi góc xiên và bị ngược sáng, cần tổ đội ra đo thước kiểm tra lòng sâu hố sụt và diện tích hư hại thực tế..."
-              className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs p-2.5 rounded-lg focus:outline-none focus:ring-1 focus:ring-brand-gold"
             />
           </div>
 
           {/* 3. Phân công đơn vị thực hiện */}
-          <div className="space-y-1.5">
-            <label className="font-bold text-slate-700 block">
-              3. Phân công đơn vị thực hiện: <span className="text-red-500">*</span>
-            </label>
-            <select disabled
-              value=""
-              onChange={(e) => setSurveyAssignedCrew(e.target.value)}
-              className="w-full bg-white border border-slate-200 font-medium text-xs px-3 py-2 rounded-lg focus:outline-none focus:ring-1 focus:ring-brand-gold cursor-pointer"
-            >
-              {surveyMode === 'MEASURE_ONLY' ? (
-                <>
-                  <option value="Tổ đo đạc hiện trường 01 (Km 1020 - Km 1035)">
-                    Tổ đo đạc hiện trường 01 (Km 1020 - Km 1035) — Trưởng tổ: Nguyễn Văn Thành
-                  </option>
-                  <option value="Tổ đo đạc cơ động 02 (Km 1035 - Km 1060)">
-                    Tổ đo đạc cơ động 02 (Km 1035 - Km 1060) — Trưởng tổ: Trần Đình Trọng
-                  </option>
-                  <option value="Đội kỹ thuật phản ứng nhanh số 3">
-                    Đội kỹ thuật phản ứng nhanh số 3 — Kỹ sư: Lê Văn Nam
-                  </option>
-                </>
-              ) : (
-                <>
-                  <option value="Đội bay Drone Hoàng Hải 01 - Phi công: Lê Minh Khôi">
-                    Đội bay Drone Hoàng Hải 01 — Phi công: Lê Minh Khôi (DJI Matrice 350 RTK)
-                  </option>
-                  <option value="Đội bay Khảo sát 02 - Phi công: Hoàng Quốc Tuấn">
-                    Đội bay Khảo sát 02 — Phi công: Hoàng Quốc Tuấn (DJI Mavic 3 Enterprise)
-                  </option>
-                  <option value="Tổ bay cứu nạn khẩn cấp 03 - Phi công: Phạm Anh Dũng">
-                    Tổ bay cứu nạn khẩn cấp 03 — Phi công: Phạm Anh Dũng
-                  </option>
-                </>
-              )}
-            </select>
-          </div>
+          <RgSelect
+            label="3. Phân công đơn vị thực hiện"
+            required
+            disabled
+            value=""
+            onValueChange={setSurveyAssignedCrew}
+            placeholder="Mặc định theo tổ đội phụ trách tuyến"
+            options={
+              surveyMode === 'MEASURE_ONLY'
+                ? [
+                    { value: 'Tổ đo đạc hiện trường 01 (Km 1020 - Km 1035)', label: 'Tổ đo đạc hiện trường 01 (Km 1020 - Km 1035) — Trưởng tổ: Nguyễn Văn Thành' },
+                    { value: 'Tổ đo đạc cơ động 02 (Km 1035 - Km 1060)', label: 'Tổ đo đạc cơ động 02 (Km 1035 - Km 1060) — Trưởng tổ: Trần Đình Trọng' },
+                    { value: 'Đội kỹ thuật phản ứng nhanh số 3', label: 'Đội kỹ thuật phản ứng nhanh số 3 — Kỹ sư: Lê Văn Nam' },
+                  ]
+                : [
+                    { value: 'Đội bay Drone Hoàng Hải 01 - Phi công: Lê Minh Khôi', label: 'Đội bay Drone Hoàng Hải 01 — Phi công: Lê Minh Khôi (DJI Matrice 350 RTK)' },
+                    { value: 'Đội bay Khảo sát 02 - Phi công: Hoàng Quốc Tuấn', label: 'Đội bay Khảo sát 02 — Phi công: Hoàng Quốc Tuấn (DJI Mavic 3 Enterprise)' },
+                    { value: 'Tổ bay cứu nạn khẩn cấp 03 - Phi công: Phạm Anh Dũng', label: 'Tổ bay cứu nạn khẩn cấp 03 — Phi công: Phạm Anh Dũng' },
+                  ]
+            }
+          />
 
           {/* 4. Cam kết thời hạn SLA */}
           <div className="space-y-1.5">
-            <label className="font-bold text-slate-700 block">4. Cam kết thời hạn hoàn thành (SLA):</label>
+            <label className="font-bold text-[var(--foreground)] block">4. Cam kết thời hạn hoàn thành (SLA):</label>
             <div className="grid grid-cols-3 gap-2">
               {[
                 { value: 24, label: 'Khẩn cấp (24h)', note: 'Ưu tiên hàng đầu' },
@@ -228,36 +213,33 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
                   onClick={() => setSurveySlaHours(sla.value)}
                   className={`p-2 rounded-lg border text-center transition-all cursor-pointer ${
                     surveySlaHours === sla.value
-                      ? 'bg-amber-50 border-brand-gold text-[#8F7212] font-bold shadow-2xs'
-                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                      ? 'bg-[var(--accent-subtle)] border-[var(--accent)] text-[var(--accent-ink)] font-bold shadow-2xs'
+                      : 'bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'
                   }`}
                 >
                   <span className="block text-xs font-bold">{sla.label}</span>
-                  <span className="block text-[10px] text-slate-400">{sla.note}</span>
+                  <span className="block text-[10px] text-[var(--text-muted)]">{sla.note}</span>
                 </button>
               ))}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--rg-border)]">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold text-[var(--rg-text-secondary)] hover:bg-[var(--rg-surface-subtle)] rounded-xl transition-colors cursor-pointer"
-          >
+        <StickyFormFooter>
+          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
             Hủy bỏ
-          </button>
-          <button
+          </ArcButton>
+          <ArcButton
             type="button"
+            size="sm"
             disabled={!surveyReason.trim()}
             onClick={onConfirmRequestSurvey}
-            className="px-4 py-2 text-xs font-bold bg-[#f97316] hover:bg-[#ea580c] text-white rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+            className="gap-1.5"
           >
             <Icon name="check" size={16} />
             <span>Ghi yêu cầu bổ sung bằng chứng</span>
-          </button>
-        </div>
+          </ArcButton>
+        </StickyFormFooter>
       </div>
     </PageModalSlot>
   )

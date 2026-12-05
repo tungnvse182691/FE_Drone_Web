@@ -198,16 +198,16 @@ export const DroneMissionAIReview: React.FC = () => {
               <Icon name="flight_takeoff" size={24} className="text-[var(--accent-ink)]" />
               <h1 className="text-lg font-bold">{currentSurvey.title}</h1>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Mã nhiệm vụ: <strong className="font-mono text-slate-800">{currentSurvey.code}</strong> • Dự án: {currentSurvey.project_name}
+            <p className="text-xs text-[var(--text-secondary)] mt-1">
+              Mã nhiệm vụ: <strong className="font-mono text-[var(--foreground)]">{currentSurvey.code}</strong> • Dự án: {currentSurvey.project_name}
             </p>
           </div>
 
-          <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-4 flex items-start gap-3">
-            <Icon name="info" size={20} className="text-amber-700 shrink-0 mt-0.5" />
-            <div className="text-xs text-amber-900 leading-relaxed">
+          <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-4 flex items-start gap-3">
+            <Icon name="info" size={20} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-xs text-[var(--foreground)] leading-relaxed">
               <p className="font-bold mb-1">Chuyến bay đang ở trạng thái Chuẩn bị / Lên lịch bay:</p>
-              <p>
+              <p className="text-[var(--text-secondary)]">
                 Máy chủ chưa có lần chạy AI nào gắn với nhiệm vụ của đợt này (nhiệm vụ chưa nộp bản dữ liệu, hoặc chưa tạo lần chạy AI). Phát hiện AI chỉ xuất hiện sau khi có bản nộp bộ dữ liệu và PM tạo lần chạy AI ở chi tiết nhiệm vụ khảo sát.
               </p>
             </div>
@@ -215,30 +215,30 @@ export const DroneMissionAIReview: React.FC = () => {
 
           {/* Grid thông số nhiệm vụ bay */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
-              <span className="text-slate-500 block text-[11px]">Đoạn lý trình:</span>
-              <span className="font-bold text-slate-800 text-sm mt-0.5 block">{currentSurvey.start_km} → {currentSurvey.end_km}</span>
+            <div className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
+              <span className="text-[var(--text-muted)] block text-[11px]">Đoạn lý trình:</span>
+              <span className="font-bold text-[var(--foreground)] text-sm mt-0.5 block">{currentSurvey.start_km} → {currentSurvey.end_km}</span>
             </div>
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
-              <span className="text-slate-500 block text-[11px]">Phi công chỉ định:</span>
-              <span className="font-bold text-slate-800 text-sm mt-0.5 block">{currentSurvey.pilot_name}</span>
+            <div className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
+              <span className="text-[var(--text-muted)] block text-[11px]">Phi công chỉ định:</span>
+              <span className="font-bold text-[var(--foreground)] text-sm mt-0.5 block">{currentSurvey.pilot_name}</span>
             </div>
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
-              <span className="text-slate-500 block text-[11px]">Thiết bị Drone:</span>
-              <span className="font-bold text-slate-800 text-sm mt-0.5 block">{currentSurvey.drone_model}</span>
+            <div className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
+              <span className="text-[var(--text-muted)] block text-[11px]">Thiết bị Drone:</span>
+              <span className="font-bold text-[var(--foreground)] text-sm mt-0.5 block">{currentSurvey.drone_model}</span>
             </div>
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
-              <span className="text-slate-500 block text-[11px]">Ngày bay dự kiến:</span>
-              <span className="font-bold text-slate-800 text-sm mt-0.5 block">{currentSurvey.flight_date}</span>
+            <div className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
+              <span className="text-[var(--text-muted)] block text-[11px]">Ngày bay dự kiến:</span>
+              <span className="font-bold text-[var(--foreground)] text-sm mt-0.5 block">{currentSurvey.flight_date}</span>
             </div>
           </div>
 
           {/* Nút hành động */}
-          <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+          <div className="flex items-center justify-between pt-4 border-t border-[var(--border)]">
             <button
               type="button"
               onClick={() => navigate(`${basePath}/surveys`)}
-              className="px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold rounded-lg border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <Icon name="arrow_back" size={16} />
               <span>Quay lại danh sách khảo sát</span>
@@ -255,8 +255,8 @@ export const DroneMissionAIReview: React.FC = () => {
     <div className="space-y-4">
       {!id && <div role="alert" className="rg-alert rg-alert-warn"><p className="flex-1 min-w-0">Chưa chọn đợt khảo sát: đường dẫn thiếu mã nhiệm vụ. Mở từ danh sách khảo sát để xem phát hiện AI của đúng đợt.</p></div>}
       {(runId || workId) && (
-        <div role="note" data-testid="ai-run-scope-banner" className="rg-alert bg-brand-surfaceAlt border-brand-border text-slate-700">
-          <Icon name="smart_toy" size={16} className="text-brand-navy shrink-0" />
+        <div role="note" data-testid="ai-run-scope-banner" className="rg-alert bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--foreground)]">
+          <Icon name="smart_toy" size={16} className="text-[var(--accent-ink)] shrink-0" />
           <p className="flex-1 min-w-0 text-xs">
             {datasetId ? 'Kết quả nhận diện từ bản nộp khảo sát' : 'Kết quả nhận diện khảo sát'}{workId ? ' · AI thực' : ''}.
           </p>

@@ -158,7 +158,7 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
 
   const state = (s: { loading: boolean; error?: string }, empty: string) =>
     s.error ? (
-      <div role="alert" className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+      <div role="alert" className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs font-medium">
         {s.error}
       </div>
     ) : s.loading ? (
@@ -207,69 +207,52 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
             />
           </label>
 
-          <label className="flex flex-col gap-1.5 font-semibold text-[var(--text-secondary)]">
+          <div className="flex flex-col gap-1.5 font-semibold text-[var(--text-secondary)]">
             <span>Tuyến đường</span>
-            <div className="relative">
-              <select
-                aria-label="Lọc báo cáo theo tuyến"
-                value={route}
-                onChange={e => { setRoute(e.target.value); setSet(''); setSegment('') }}
-                className="w-full bg-[var(--surface-subtle)] text-[var(--foreground)] border border-[var(--border)] rounded-xl p-2.5 pr-8 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--accent)] appearance-none cursor-pointer transition"
-              >
-                <option value="">Tất cả tuyến được cấp</option>
-                {geometry?.routes.map(r => (
-                  <option key={r.id} value={r.id}>{r.name}</option>
-                ))}
-              </select>
-              <span className="material-symbols-outlined text-[16px] text-[var(--text-muted)] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                expand_more
-              </span>
-            </div>
-          </label>
+            <select
+              aria-label="Lọc báo cáo theo tuyến"
+              value={route}
+              onChange={e => { setRoute(e.target.value); setSet(''); setSegment('') }}
+              className="w-full bg-[var(--surface-raised)] text-[var(--foreground)] border border-[var(--border)] rounded-xl h-9 px-3 text-xs font-medium focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 disabled:opacity-50 cursor-pointer"
+            >
+              <option value="">Tất cả tuyến được cấp</option>
+              {(geometry?.routes ?? []).map(r => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
+            </select>
+          </div>
 
-          <label className="flex flex-col gap-1.5 font-semibold text-[var(--text-secondary)]">
+          <div className="flex flex-col gap-1.5 font-semibold text-[var(--text-secondary)]">
             <span>Bộ phân đoạn PUBLISHED</span>
-            <div className="relative">
-              <select
-                aria-label="Lọc báo cáo theo bộ"
-                value={set}
-                disabled={!route}
-                onChange={e => { setSet(e.target.value); setSegment('') }}
-                className="w-full bg-[var(--surface-subtle)] text-[var(--foreground)] border border-[var(--border)] rounded-xl p-2.5 pr-8 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--accent)] appearance-none cursor-pointer disabled:opacity-50 transition"
-              >
-                <option value="">Tất cả bộ của tuyến</option>
-                {[...new Set((geometry?.segments || []).filter(s => s.routeVersionId === route).map(s => s.segmentSetId))].map(id => (
-                  <option key={id} value={id}>
-                    Bộ đã công bố {((geometry?.segments || []).filter(s => s.routeVersionId === route).map(s => s.segmentSetId).filter((v, i, a) => a.indexOf(v) === i).indexOf(id)) + 1}
-                  </option>
-                ))}
-              </select>
-              <span className="material-symbols-outlined text-[16px] text-[var(--text-muted)] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                expand_more
-              </span>
-            </div>
-          </label>
+            <select
+              aria-label="Lọc báo cáo theo bộ"
+              value={set}
+              disabled={!route}
+              onChange={e => { setSet(e.target.value); setSegment('') }}
+              className="w-full bg-[var(--surface-raised)] text-[var(--foreground)] border border-[var(--border)] rounded-xl h-9 px-3 text-xs font-medium focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 disabled:opacity-50 cursor-pointer"
+            >
+              <option value="">Tất cả bộ của tuyến</option>
+              {[...new Set((geometry?.segments || []).filter(s => s.routeVersionId === route).map(s => s.segmentSetId))].map((id, idx) => (
+                <option key={id} value={id}>{`Bộ đã công bố ${idx + 1}`}</option>
+              ))}
+            </select>
+          </div>
 
-          <label className="flex flex-col gap-1.5 font-semibold text-[var(--text-secondary)]">
+          <div className="flex flex-col gap-1.5 font-semibold text-[var(--text-secondary)]">
             <span>Phân đoạn cụ thể</span>
-            <div className="relative">
-              <select
-                aria-label="Lọc báo cáo theo đoạn"
-                disabled={!set}
-                value={segment}
-                onChange={e => setSegment(e.target.value)}
-                className="w-full bg-[var(--surface-subtle)] text-[var(--foreground)] border border-[var(--border)] rounded-xl p-2.5 pr-8 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--accent)] appearance-none cursor-pointer disabled:opacity-50 transition"
-              >
-                <option value="">Tất cả đoạn của bộ</option>
-                {segments.map(s => (
-                  <option key={s.id} value={s.id}>{s.name} · {s.from}–{s.to} m</option>
-                ))}
-              </select>
-              <span className="material-symbols-outlined text-[16px] text-[var(--text-muted)] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
-                expand_more
-              </span>
-            </div>
-          </label>
+            <select
+              aria-label="Lọc báo cáo theo đoạn"
+              disabled={!set}
+              value={segment}
+              onChange={e => setSegment(e.target.value)}
+              className="w-full bg-[var(--surface-raised)] text-[var(--foreground)] border border-[var(--border)] rounded-xl h-9 px-3 text-xs font-medium focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 disabled:opacity-50 cursor-pointer"
+            >
+              <option value="">Tất cả đoạn của bộ</option>
+              {segments.map(s => (
+                <option key={s.id} value={s.id}>{`${s.name} · ${s.from}–${s.to} m`}</option>
+              ))}
+            </select>
+          </div>
 
           <div className="flex items-end gap-2 pt-1 sm:pt-0">
             <button
@@ -283,7 +266,7 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
             <button
               type="button"
               onClick={data.refresh}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl font-semibold text-xs transition cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-[var(--surface-subtle)] hover:bg-[var(--row-hover)] text-[var(--foreground)] border border-[var(--border)] rounded-xl font-semibold text-xs transition cursor-pointer"
               title="Đọc lại dữ liệu KPI"
             >
               <span className="material-symbols-outlined text-[16px]">refresh</span>
@@ -292,11 +275,11 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-slate-500 gap-1 pt-1 border-t border-slate-100">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-[var(--text-muted)] gap-1 pt-1 border-t border-[var(--border-subtle)]">
           <p className="md:col-span-3">
             Chọn khoảng thời gian hoặc để trống cả hai mốc. Phạm vi này lọc báo cáo, không thay đổi yêu cầu xuất hồ sơ.
           </p>
-          {error && <p role="alert" className="text-rose-700 font-semibold">{error}</p>}
+          {error && <p role="alert" className="text-[var(--danger)] font-semibold">{error}</p>}
         </div>
       </form>
 
@@ -343,7 +326,7 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
             )
 
             if (!displayMetrics.length) return (
-              <p className="rounded-xl border border-brand-border bg-white p-4 text-slate-500">Không có chỉ số tổng quan trong phạm vi này.</p>
+              <p className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 text-[var(--text-muted)]">Không có chỉ số tổng quan trong phạm vi này.</p>
             )
 
             return (
@@ -363,39 +346,39 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="w-2.5 h-2.5 rounded-full bg-[#1E40AF] ring-4 ring-[#1E40AF]/20" />
-                            <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--accent)]/20" />
+                            <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                               {title}
                             </p>
                           </div>
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                             isAvailable
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
                               : isPartial
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : 'bg-slate-50 text-slate-600 border-slate-200'
+                              ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                              : 'bg-[var(--surface-subtle)] text-[var(--text-muted)] border-[var(--border)]'
                           }`}>
                             {availabilityText(m.availability)}
                           </span>
                         </div>
 
                         {subtitle && (
-                          <p className="text-xs text-slate-500 font-semibold">
+                          <p className="text-xs text-[var(--text-muted)] font-semibold">
                             {subtitle}
                           </p>
                         )}
 
                         <div className="pt-1">
-                          <p className="font-sansation text-3xl font-bold tracking-tight text-slate-900">
+                          <p className="font-sansation text-3xl font-bold tracking-tight text-[var(--foreground)]">
                             {metricValue(m)}
                           </p>
                         </div>
 
                         {isPartial && (
-                          <p className="text-xs text-amber-800 font-medium">Dữ liệu một phần</p>
+                          <p className="text-xs text-amber-700 dark:text-amber-300 font-medium">Dữ liệu một phần</p>
                         )}
                         {m.reasonCodes.length > 0 && (
-                          <p className="text-xs text-amber-800 font-medium">{reasonText(m.reasonCodes)}</p>
+                          <p className="text-xs text-amber-700 dark:text-amber-300 font-medium">{reasonText(m.reasonCodes)}</p>
                         )}
                       </div>
 
@@ -404,19 +387,19 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                           <span className="text-[10px]">▶</span>
                           <span>Nguồn và phạm vi</span>
                         </summary>
-                        <div className="mt-2 space-y-1 bg-slate-50 p-2.5 rounded-lg border border-slate-200/60 text-[11px]">
-                          <p className="text-slate-700">
+                        <div className="mt-2 space-y-1 bg-[var(--surface-subtle)] p-2.5 rounded-lg border border-[var(--border-subtle)] text-[11px]">
+                          <p className="text-[var(--text-secondary)]">
                             {m.periodApplicable ? 'Trong kỳ đã chọn' : 'Hiện trạng tại thời điểm đọc'}
                           </p>
                           {m.numerator != null && m.denominator != null && (
-                            <p className="text-slate-700 font-medium">
+                            <p className="text-[var(--text-secondary)] font-medium">
                               Số đo phân đoạn: {m.numerator}/{m.denominator} đoạn
                             </p>
                           )}
                           {m.reasonCodes.length > 0 && (
-                            <p className="text-amber-800">{reasonText(m.reasonCodes)}</p>
+                            <p className="text-amber-700 dark:text-amber-300">{reasonText(m.reasonCodes)}</p>
                           )}
-                          <p className="text-slate-400 font-mono text-[10px]">
+                          <p className="text-[var(--text-muted)] font-mono text-[10px]">
                             {m.sourceRefs.length} tham chiếu nguồn
                           </p>
                         </div>
@@ -438,10 +421,10 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
             <div className="space-y-5 pt-3">
               {/* Toàn bộ chỉ số */}
               <div className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-4 overflow-x-auto space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2">
-                  <h3 className="font-bold text-sm text-slate-900">Toàn bộ chỉ số</h3>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
+                  <h3 className="font-bold text-sm text-[var(--foreground)]">Toàn bộ chỉ số</h3>
                   {data.summary.value && (
-                    <span className="text-[11px] text-slate-500 font-mono">
+                    <span className="text-[11px] text-[var(--text-muted)] font-mono">
                       Đọc lúc {data.summary.value.readAt} · Định nghĩa {data.summary.value.definitionVersion}
                     </span>
                   )}
@@ -450,13 +433,13 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                 {data.summary.value && (
                   <>
                     {data.summary.value.warnings.length > 0 && (
-                      <p className="text-xs text-amber-800 font-medium">{reasonText(data.summary.value.warnings)}</p>
+                      <p className="text-xs text-amber-700 dark:text-amber-300 font-medium">{reasonText(data.summary.value.warnings)}</p>
                     )}
                     {!data.summary.value.metrics.length ? (
-                      <p className="text-slate-500 py-3">Không có chỉ số trong dữ liệu máy chủ.</p>
+                      <p className="text-[var(--text-muted)] py-3">Không có chỉ số trong dữ liệu máy chủ.</p>
                     ) : (
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-[#FEFDFC] text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
+                        <thead className="bg-[var(--surface-subtle)] text-[var(--text-secondary)] font-bold uppercase tracking-wider text-[11px] border-b border-[var(--border)]">
                           <tr>
                             <th className="p-2.5">Chỉ số / phạm vi</th>
                             <th className="p-2.5">Giá trị / đơn vị</th>
@@ -464,32 +447,34 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                             <th className="p-2.5">Kỳ / nguồn</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-[var(--border-subtle)]">
                           {data.summary.value.metrics.map((m, i) => (
-                            <tr key={i} className="hover:bg-slate-50/80 transition">
-                              <td className="p-2.5 font-medium text-slate-800">
+                            <tr key={i} className="hover:bg-[var(--surface-hover)] transition">
+                              <td className="p-2.5 font-medium text-[var(--foreground)]">
                                 {metricLabels[m.code] || m.code}
-                                <small className="block text-slate-500 font-normal">{metricDimensions(m)}</small>
+                                <small className="block text-[var(--text-muted)] font-normal">{metricDimensions(m)}</small>
                               </td>
-                              <td className="p-2.5 font-bold font-sansation text-slate-900">
+                              <td className="p-2.5 font-bold font-sansation text-[var(--foreground)]">
                                 {metricValue(m)}
                                 {m.numerator != null && m.denominator != null && (
-                                  <small className="block text-slate-500 font-normal font-sans">{m.numerator}/{m.denominator} theo nguồn</small>
+                                  <small className="block text-[var(--text-muted)] font-normal font-sans">{m.numerator}/{m.denominator} theo nguồn</small>
                                 )}
                               </td>
                               <td className="p-2.5">
                                 <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                  m.availability === 'AVAILABLE' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'
+                                  m.availability === 'AVAILABLE'
+                                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                                    : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
                                 }`}>
                                   {availabilityText(m.availability)}
                                 </span>
                                 {m.reasonCodes.length > 0 && (
-                                  <small className="block text-amber-800 font-medium mt-0.5">{reasonText(m.reasonCodes)}</small>
+                                  <small className="block text-amber-700 dark:text-amber-300 font-medium mt-0.5">{reasonText(m.reasonCodes)}</small>
                                 )}
                               </td>
-                              <td className="p-2.5 text-slate-600">
+                              <td className="p-2.5 text-[var(--text-secondary)]">
                                 <span>{m.periodApplicable ? 'Có áp dụng khoảng thời gian' : 'Hiện trạng, không áp dụng kỳ'}</span>
-                                <span className="block text-[11px] text-slate-400 font-mono">· {m.sourceRefs.length} tham chiếu</span>
+                                <span className="block text-[11px] text-[var(--text-muted)] font-mono">· {m.sourceRefs.length} tham chiếu</span>
                               </td>
                             </tr>
                           ))}
@@ -501,23 +486,25 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
               </div>
 
               {/* Chi tiết chỉ số */}
-              <div className="bg-white border border-slate-200 rounded-xl p-4 overflow-x-auto space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-2">
-                  <label className="font-bold text-sm text-slate-900 flex items-center gap-2">
-                    <span>Chi tiết chỉ số</span>
-                    <select
-                      aria-label="Metric chi tiết"
-                      value={data.metric}
-                      onChange={e => data.setMetric(e.target.value)}
-                      className="border border-slate-200 bg-slate-50 p-1.5 rounded-lg text-xs font-medium cursor-pointer"
-                    >
-                      {Object.entries(metricLabels).map(([k, v]) => (
-                        <option key={k} value={k}>{v}</option>
-                      ))}
-                    </select>
-                  </label>
+              <div className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-4 overflow-x-auto space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-sm text-[var(--foreground)]">Chi tiết chỉ số</span>
+                    <div className="min-w-[220px]">
+                      <select
+                        aria-label="Metric chi tiết"
+                        value={data.metric}
+                        onChange={e => data.setMetric(e.target.value)}
+                        className="w-full bg-[var(--surface-raised)] text-[var(--foreground)] border border-[var(--border)] rounded-xl h-9 px-3 text-xs font-medium focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 disabled:opacity-50 cursor-pointer"
+                      >
+                        {Object.entries(metricLabels).map(([k, v]) => (
+                          <option key={k} value={k}>{v}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
                   {data.items.value && (
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-[var(--text-muted)]">
                       {availabilityText(data.items.value.availability.availability)}
                       {data.items.value.availability.reasonCodes.length > 0 && ` · ${reasonText(data.items.value.availability.reasonCodes)}`}
                     </span>
@@ -528,20 +515,20 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                 {data.items.value && (
                   <>
                     {!data.items.value.items.length ? (
-                      <p className="text-slate-500 py-3">Chưa có bản ghi chi tiết trong phạm vi này; không suy thành số đo 0.</p>
+                      <p className="text-[var(--text-muted)] py-3">Chưa có bản ghi chi tiết trong phạm vi này; không suy thành số đo 0.</p>
                     ) : (
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-[#FEFDFC] text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
+                        <thead className="bg-[var(--surface-subtle)] text-[var(--text-secondary)] font-bold uppercase tracking-wider text-[11px] border-b border-[var(--border)]">
                           <tr>
                             <th className="p-2.5">Nguồn / mã tham chiếu</th>
                             <th className="p-2.5">Trạng thái</th>
                             <th className="p-2.5">Số đo từ nguồn</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-[var(--border-subtle)]">
                           {data.items.value.items.map(r => (
-                            <tr key={r.id} className="hover:bg-slate-50/80 transition">
-                              <td className="break-all p-2.5 font-medium text-slate-800">
+                            <tr key={r.id} className="hover:bg-[var(--surface-hover)] transition">
+                              <td className="break-all p-2.5 font-medium text-[var(--foreground)]">
                                 <span>{r.type}</span>
                                 <details className="mt-0.5">
                                   <summary className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--accent-ink)]">Tham chiếu</summary>
@@ -586,33 +573,33 @@ export function ReportingMetricsPanel({ project, data }: { project: string; data
                 {state(data.timeline, 'lịch sử')}
                 {data.timeline.value && (
                   <div className="pt-2 space-y-2">
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-[var(--text-muted)]">
                       {availabilityText(data.timeline.value.availability.availability)} · {reasonText(data.timeline.value.availability.reasonCodes)}
                     </p>
                     {data.timeline.value.geometryFiltered && (
-                      <p className="text-[11px] text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200">
+                      <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/10 p-2 rounded-lg border border-amber-500/25">
                         Lịch sử là toàn dự án trong kỳ; không lọc theo tuyến/bộ/đoạn.
                       </p>
                     )}
                     {data.timeline.value.items.length ? (
-                      <div className="divide-y divide-slate-200/70">
+                      <div className="divide-y divide-[var(--border-subtle)]">
                         {data.timeline.value.items.map(r => (
-                          <div key={r.eventId} className="py-2.5 text-xs text-slate-800 flex flex-col gap-0.5">
+                          <div key={r.eventId} className="py-2.5 text-xs text-[var(--foreground)] flex flex-col gap-0.5">
                             <div className="flex items-center gap-2">
-                              <span className="font-mono text-[11px] text-slate-500">{r.occurredAt}</span>
-                              <span className="font-semibold text-slate-900">· {r.actorDisplay || 'Chưa có tên người thực hiện'}</span>
-                              <span className="px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700 text-[10px] font-bold">
+                              <span className="font-mono text-[11px] text-[var(--text-muted)]">{r.occurredAt}</span>
+                              <span className="font-semibold text-[var(--foreground)]">· {r.actorDisplay || 'Chưa có tên người thực hiện'}</span>
+                              <span className="px-1.5 py-0.5 rounded bg-[var(--surface-raised)] text-[var(--text-secondary)] border border-[var(--border)] text-[10px] font-bold">
                                 {r.action}
                               </span>
                             </div>
-                            <span className="text-slate-600 pl-2">
+                            <span className="text-[var(--text-secondary)] pl-2">
                               {r.summary || 'Chưa có mô tả'} · <span className="font-mono text-[11px]">{r.source.type}: {r.source.id}</span>
                             </span>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-slate-500 py-2">Chưa có sự kiện từ nguồn lịch sử được hỗ trợ trong kỳ.</p>
+                      <p className="text-[var(--text-muted)] py-2">Chưa có sự kiện từ nguồn lịch sử được hỗ trợ trong kỳ.</p>
                     )}
                   </div>
                 )}

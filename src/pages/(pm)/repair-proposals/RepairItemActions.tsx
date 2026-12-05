@@ -2,6 +2,7 @@ import { proposalModeLabel, proposalStateLabel } from './proposalLabels'
 import React, { useEffect, useRef, useState } from 'react'
 import { repairItemActions, type CorrectionResult } from '../../../api/services/repairItemActions'
 import { repairWorkflowService, type RepairItem } from '../../../api/services/repairWorkflowService'
+import { RgInput, RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { Feedback, Field, KV, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Icon } from '../../../components/ui/Icon'
@@ -110,15 +111,31 @@ export const RepairItemActions: React.FC<RepairItemActionsProps> = ({ projectId,
       {open && (<>
         <div className="rg-grid">
           <Field label="Hạng mục thao tác">
-            <select aria-label="Hạng mục thao tác" value={itemId} disabled={busy} onChange={(e) => { setItemId(e.target.value); setError(''); setMessage(''); setResult(''); void readCurrent(e.target.value) }} className="rg-field w-full">
-              <option value="">Chọn hạng mục</option>
-              {items.map((i, index) => (<option key={i.id} value={i.id}>Hạng mục {index + 1} · {proposalModeLabel(i.mode)} · {proposalStateLabel(i.state)}</option>))}
-            </select>
+            <RgSelect
+              hideLabel
+              label="Hạng mục thao tác"
+              placeholder="Chọn hạng mục"
+              value={itemId}
+              disabled={busy}
+              onValueChange={(value) => { setItemId(value); setError(''); setMessage(''); setResult(''); void readCurrent(value) }}
+              options={[
+                { value: '', label: 'Chọn hạng mục' },
+                ...items.map((i, index) => ({
+                  value: i.id,
+                  label: `Hạng mục ${index + 1} · ${proposalModeLabel(i.mode)} · ${proposalStateLabel(i.state)}`,
+                })),
+              ]}
+            />
           </Field>
           <Field label="Loại thao tác hạng mục">
-            <select aria-label="Loại thao tác hạng mục" value={action} disabled={busy} onChange={(e) => setAction(e.target.value as ActionKey)} className="rg-field w-full">
-              {actions.map((a) => (<option key={a} value={a}>{ACTION_LABEL[a]}</option>))}
-            </select>
+            <RgSelect
+              hideLabel
+              label="Loại thao tác hạng mục"
+              value={action}
+              disabled={busy}
+              onValueChange={(value) => setAction(value as ActionKey)}
+              options={actions.map((a) => ({ value: a, label: ACTION_LABEL[a] }))}
+            />
           </Field>
           {chosen && (
             <div className="col-span-12" data-testid="item-current-state">
@@ -134,22 +151,30 @@ export const RepairItemActions: React.FC<RepairItemActionsProps> = ({ projectId,
           )}
           {action === 'continue' && (
             <>
-              <Field label="Phương án sửa chữa"><textarea aria-label="Phương án sửa chữa" rows={2} disabled={busy} value={repairPlan} onChange={(e) => setRepairPlan(e.target.value)} placeholder="Phương án sửa chữa" className="rg-field w-full" /></Field>
-              <Field label="Phiên bản checklist"><input aria-label="Phiên bản checklist" disabled={busy} value={checklistVersion} onChange={(e) => setChecklistVersion(e.target.value)} placeholder="Phiên bản checklist (ví dụ v1)" className="rg-field w-full" /></Field>
+              <Field label="Phương án sửa chữa"><RgTextarea hideLabel label="Phương án sửa chữa" rows={2} disabled={busy} value={repairPlan} onChange={(e) => setRepairPlan(e.target.value)} placeholder="Phương án sửa chữa" /></Field>
+              <Field label="Phiên bản checklist"><RgInput hideLabel label="Phiên bản checklist" disabled={busy} value={checklistVersion} onChange={(e) => setChecklistVersion(e.target.value)} placeholder="Phiên bản checklist (ví dụ v1)" /></Field>
             </>
           )}
           {action === 'correct' && (
             <>
               <Field label="Kết quả sau hiệu chỉnh">
-                <select aria-label="Kết quả sau hiệu chỉnh" disabled={busy} value={result} onChange={(e) => setResult(e.target.value as CorrectionResult | '')} className="rg-field w-full">
-                  <option value="">Chọn kết quả</option>
-                  {(Object.keys(RESULT_LABEL) as CorrectionResult[]).map((k) => (<option key={k} value={k}>{RESULT_LABEL[k]}</option>))}
-                </select>
+                <RgSelect
+                  hideLabel
+                  label="Kết quả sau hiệu chỉnh"
+                  placeholder="Chọn kết quả"
+                  disabled={busy}
+                  value={result}
+                  onValueChange={(value) => setResult(value as CorrectionResult | '')}
+                  options={[
+                    { value: '', label: 'Chọn kết quả' },
+                    ...(Object.keys(RESULT_LABEL) as CorrectionResult[]).map((k) => ({ value: k, label: RESULT_LABEL[k] })),
+                  ]}
+                />
               </Field>
-              <Field label="Căn cứ hiệu chỉnh"><textarea aria-label="Căn cứ hiệu chỉnh" rows={2} disabled={busy} value={basis} onChange={(e) => setBasis(e.target.value)} placeholder="Căn cứ hiệu chỉnh (bắt buộc)" className="rg-field w-full" /></Field>
+              <Field label="Căn cứ hiệu chỉnh"><RgTextarea hideLabel label="Căn cứ hiệu chỉnh" rows={2} disabled={busy} value={basis} onChange={(e) => setBasis(e.target.value)} placeholder="Căn cứ hiệu chỉnh (bắt buộc)" /></Field>
             </>
           )}
-          <Field label="Lý do thao tác hạng mục"><textarea aria-label="Lý do thao tác hạng mục" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" className="rg-field w-full" /></Field>
+          <Field label="Lý do thao tác hạng mục"><RgTextarea hideLabel label="Lý do thao tác hạng mục" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" /></Field>
         </div>
         {correctionBlock && <div className="rg-alert rg-alert-warn" data-testid="correction-lock"><Icon name="warning" size={16} className="mt-px" /><p>{correctionBlock} (Hiệu chỉnh: hạng mục thông thường do Giám sát thực hiện, hạng mục xử lý nhanh do PM thực hiện.)</p></div>}
         <Feedback error={error} message={message} />

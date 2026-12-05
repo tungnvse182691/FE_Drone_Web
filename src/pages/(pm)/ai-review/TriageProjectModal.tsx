@@ -3,6 +3,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { TriageGeometryScope } from './TriageGeometryScope'
 import React, { useState, useEffect } from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgCheckbox, RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
@@ -112,15 +113,15 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
         {/* Form Body */}
         <fieldset disabled={busy || held} className="space-y-3.5 text-xs border-0 p-0 m-0 min-w-0">
           {/* Hồ sơ phản ánh tiếp nhận gốc */}
-          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+          <div className="p-3 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="font-bold text-slate-800">Hồ sơ phản ánh tiếp nhận:</span>
+              <span className="font-bold text-[var(--foreground)]">Hồ sơ phản ánh tiếp nhận:</span>
             </div>
 
             <div className="flex gap-3">
               {/* Thumbnail ảnh hiện trường người dân gửi (nếu có) */}
               {targetTriageCase.image_url && (
-                <div className="w-16 h-16 rounded-lg overflow-hidden border border-slate-300 shrink-0 bg-slate-200 shadow-2xs">
+                <div className="w-16 h-16 rounded-lg overflow-hidden border border-[var(--border)] shrink-0 bg-[var(--surface-muted)] shadow-2xs">
                   <img
                     src={targetTriageCase.image_url}
                     alt={targetTriageCase.defect_title}
@@ -131,15 +132,15 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
               )}
 
               <div className="flex-1 min-w-0 space-y-1">
-                <div className="flex items-center justify-between text-slate-700">
-                  <span className="font-bold text-slate-900 truncate">{targetTriageCase.defect_title}</span>
+                <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                  <span className="font-bold text-[var(--foreground)] truncate">{targetTriageCase.defect_title}</span>
                 </div>
                 {targetTriageCase.description && (
-                  <p className="text-[var(--text-secondary)] text-[11px] italic bg-[var(--surface-subtle)] p-1.5 rounded border border-[var(--border)] line-clamp-2">
+                  <p className="text-[var(--text-secondary)] text-[11px] italic bg-[var(--surface-raised)] p-1.5 rounded border border-[var(--border)] line-clamp-2">
                     "{targetTriageCase.description}"
                   </p>
                 )}
-                <div className="text-[10px] text-slate-500 pt-0.5">
+                <div className="text-[10px] text-[var(--text-muted)] pt-0.5">
                   {caseMedia?.reportsLoading ? <span role="status">Đang đọc phản ánh…</span>
                     : caseMedia?.reportsError ? <span role="alert">{caseMedia.reportsError.startsWith('Bạn không có quyền') ? 'Bạn không có quyền đọc phản ánh.' : 'Không tải được phản ánh.'} <button type="button" onClick={caseMedia.retry} className="underline">Thử lại</button></span>
                     : selectedReport ? <>Người gửi: {selectedReport.reporterDisplayName?.trim() || 'Chưa có thông tin tên'} · {selectedReport.reporterPhoneNumber?.trim() || 'Chưa có thông tin liên hệ'}</>
@@ -151,25 +152,21 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
           </div>
 
           {/* 1. Chọn Dự án bảo hành phụ trách (projectId - Spec 17_10) */}
-          <div className="flex flex-col">
-            <label className="font-bold text-slate-700 mb-1">
-              1. Dự án / Tuyến đường bảo hành phụ trách: <span className="text-rose-500">*</span>
-            </label>
-            <select
+          <div className="flex flex-col gap-1">
+            <RgSelect
+              label="1. Dự án / Tuyến đường bảo hành phụ trách:"
+              required
+              placeholder="Chọn dự án"
               value={selectedProjectId}
               disabled={assignedCase || projectsLoading || !!projectsError}
-              required
-              onChange={(e) => { if (!assignedCase) setSelectedProjectId(e.target.value) }}
-              className="w-full bg-[var(--surface-subtle)] text-[var(--foreground)] text-xs px-3 py-2 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--accent)] font-semibold cursor-pointer truncate"
-            >
-              <option value="">Chọn dự án</option>
-              {projects.map(p => <option key={p.id} value={p.id}>{p.name?.trim() || 'Chưa có thông tin tên'}</option>)}
-            </select>
-            {projectsLoading && <span role="status" className="text-xs text-slate-500">Đang kiểm tra dự án đủ điều kiện...</span>}
-            {projectsError && <span role="alert" className="text-xs text-rose-700">Không tải được dữ liệu để kiểm tra dự án: {projectsError} <button type="button" onClick={onRetryProjects} className="underline">Thử lại</button></span>}
-            {!projectsLoading && !projectsError && projects.length === 0 && <span role="status" className="text-xs text-slate-500">Không có dự án đủ điều kiện điều phối.</span>}
+              onValueChange={(value) => { if (!assignedCase) setSelectedProjectId(value) }}
+              options={projects.map(p => ({ value: p.id, label: p.name?.trim() || 'Chưa có thông tin tên' }))}
+            />
+            {projectsLoading && <span role="status" className="text-xs text-[var(--text-muted)]">Đang kiểm tra dự án đủ điều kiện...</span>}
+            {projectsError && <span role="alert" className="text-xs text-[var(--danger)]">Không tải được dữ liệu để kiểm tra dự án: {projectsError} <button type="button" onClick={onRetryProjects} className="underline">Thử lại</button></span>}
+            {!projectsLoading && !projectsError && projects.length === 0 && <span role="status" className="text-xs text-[var(--text-muted)]">Không có dự án đủ điều kiện điều phối.</span>}
             {selectedProj && Number.isFinite(selectedProj.start_km) && Number.isFinite(selectedProj.end_km) && (
-              <span className="text-[10px] text-slate-500 mt-1 pl-1">
+              <span className="text-[10px] text-[var(--text-muted)] mt-0.5 pl-1">
                 Phạm vi bảo hành: Km {selectedProj.start_km} đến Km {selectedProj.end_km}
               </span>
             )}
@@ -177,19 +174,30 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
 
           <TriageGeometryScope projectId={selectedProjectId} caseId={targetTriageCase.id} disabled={busy || held} onRoad={setRoadId} onChange={(required,pins)=>setGeometrySelection(old=>old.scope===geometryScope && old.required===required && old.pins?.routeVersionId===pins?.routeVersionId && old.pins?.segmentSetId===pins?.segmentSetId && old.pins?.geometryVersion===pins?.geometryVersion ? old : {scope:geometryScope,required,pins})} />
 
-          {groundsMedia && <div className="rounded-lg border border-slate-200 p-2 space-y-1.5 min-w-0" data-testid="triage-grounds">
-            <label className="flex gap-2 font-semibold text-slate-700"><input type="checkbox" checked={useGrounds} onChange={e => setUseGrounds(e.target.checked)} />Ghi ảnh đang xem làm căn cứ điều phối hồ sơ</label>
-            {selectedReportNumber && <p className="text-slate-600">Ảnh đang xem của phản ánh {selectedReportNumber}</p>}
-            <p className="text-slate-600">GPS ảnh: {gps.located ? `${gps.text} (${gps.source})` : 'Thiếu GPS — vẫn điều phối FIELD được nếu có dự án/lý do có căn cứ; thiếu GPS không có nghĩa là ngoài phạm vi.'}</p>
-            {useGrounds && <label className="flex gap-2 text-slate-700"><input type="checkbox" checked={useEval} disabled={!gps.located || !geometryPins} onChange={e => setUseEval(e.target.checked)} />Dùng kết quả đối chiếu tuyến (cần ảnh có GPS, tuyến và bộ phân đoạn đã công bố)</label>}
-            {useGrounds && useEval && evalState.loading && <p role="status" className="text-slate-500">Đang đọc đủ các trang ứng viên…</p>}
-            {useGrounds && useEval && evalState.key === evalKey && evalState.error && <p role="alert" className="text-rose-700">{evalState.error}</p>}
-            {useGrounds && useEval && evalReady && <p role="status" className="text-slate-600">Đã đọc kết quả đối chiếu ({evalState.complete ? 'đầy đủ' : 'chưa đầy đủ'}). Kết quả chưa xác định không đồng nghĩa với ngoài phạm vi.</p>}
+          {groundsMedia && <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5 space-y-2 min-w-0" data-testid="triage-grounds">
+            <RgCheckbox
+              checked={useGrounds}
+              onCheckedChange={(checked) => setUseGrounds(!!checked)}
+              label="Ghi ảnh đang xem làm căn cứ điều phối hồ sơ"
+            />
+            {selectedReportNumber && <p className="text-[var(--text-secondary)]">Ảnh đang xem của phản ánh {selectedReportNumber}</p>}
+            <p className="text-[var(--text-secondary)]">GPS ảnh: {gps.located ? `${gps.text} (${gps.source})` : 'Thiếu GPS — vẫn điều phối FIELD được nếu có dự án/lý do có căn cứ; thiếu GPS không có nghĩa là ngoài phạm vi.'}</p>
+            {useGrounds && (
+              <RgCheckbox
+                checked={useEval}
+                disabled={!gps.located || !geometryPins}
+                onCheckedChange={(checked) => setUseEval(!!checked)}
+                label="Dùng kết quả đối chiếu tuyến (cần ảnh có GPS, tuyến và bộ phân đoạn đã công bố)"
+              />
+            )}
+            {useGrounds && useEval && evalState.loading && <p role="status" className="text-[var(--text-muted)]">Đang đọc đủ các trang ứng viên…</p>}
+            {useGrounds && useEval && evalState.key === evalKey && evalState.error && <p role="alert" className="text-[var(--danger)]">{evalState.error}</p>}
+            {useGrounds && useEval && evalReady && <p role="status" className="text-[var(--text-secondary)]">Đã đọc kết quả đối chiếu ({evalState.complete ? 'đầy đủ' : 'chưa đầy đủ'}). Kết quả chưa xác định không đồng nghĩa với ngoài phạm vi.</p>}
           </div>}
 
           {/* 2. Định hướng phương thức xác minh (Spec 17_10 CaseTriageDto.verificationMethod) */}
           <div className="flex flex-col">
-            <label className="font-bold text-slate-700 mb-1.5">
+            <label className="font-bold text-[var(--foreground)] mb-1.5">
               2. Định hướng phương thức xác minh:
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -242,29 +250,24 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
 
           {/* 3. Chỉ đạo của Giám sát (Spec 17_10 CaseTriageDto.reason) */}
           <div className="flex flex-col">
-            <div className="flex items-center justify-between mb-1">
-              <label className="font-bold text-[var(--foreground)]">
-                {assignedCase ? '3. Lý do cập nhật phương thức/phạm vi:' : '3. Chỉ đạo / Căn cứ điều phối của Giám sát:'}
-              </label>
-              <span className="text-[10px] text-[var(--text-muted)]">Tối đa 1000 ký tự</span>
-            </div>
-            <textarea
-              required maxLength={1000}
+            <RgTextarea
+              label={assignedCase ? '3. Lý do cập nhật phương thức/phạm vi:' : '3. Chỉ đạo / Căn cứ điều phối của Giám sát:'}
+              required
+              maxLength={1000}
               rows={2}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
+              description="Tối đa 1000 ký tự"
               placeholder={assignedCase ? 'Nhập lý do cập nhật phương thức/phạm vi...' : 'Nhập ghi chú chỉ đạo gửi Chỉ huy trưởng (PM) phụ trách dự án...'}
-              className="w-full bg-[var(--surface-subtle)] text-[var(--foreground)] text-xs p-2 rounded-lg border border-[var(--border)] focus:outline-none focus:border-[var(--accent)] focus:bg-[var(--surface-raised)] transition-colors"
             />
           </div>
 
         </fieldset>
 
-        {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
-        {comparison && <p role="status" className="text-xs text-slate-600">{comparison}</p>}
+        {error && <p role="alert" className="text-xs text-[var(--danger)]">{error}</p>}
+        {comparison && <p role="status" className="text-xs text-[var(--text-secondary)]">{comparison}</p>}
         <div className="flex flex-wrap gap-2 text-xs">{onRetry && <button type="button" disabled={busy} onClick={onRetry} className="rg-btn">{retryLabel || 'Đối chiếu yêu cầu đang chờ'}</button>}{onReview && <button type="button" disabled={busy} onClick={onReview} className="rg-btn">Đọc lại hồ sơ để đối chiếu</button>}{onAcceptReviewed && <button type="button" disabled={busy} onClick={onAcceptReviewed} className="rg-btn">Tiếp tục với hồ sơ vừa đọc</button>}</div>
-        {/* Modal Footer */}
-        <div className="flex items-center justify-end pt-3 border-t border-[var(--rg-border)] gap-2.5">
+        <StickyFormFooter>
           <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={onClose}>
             Hủy bỏ
           </ArcButton>
@@ -296,7 +299,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
                 : 'Xác nhận điều phối'}
             </span>
           </ArcButton>
-        </div>
+        </StickyFormFooter>
       </div>
       )}
     </PageModalSlot>

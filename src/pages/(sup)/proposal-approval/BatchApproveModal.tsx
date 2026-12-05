@@ -2,6 +2,7 @@ import React from 'react'
 import { CheckCheck } from 'lucide-react'
 import { ActionButton } from '@/components/arc/action-button/action-button'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { StickyFormFooter } from '../../../components/ui/FormControls'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 
 export interface BatchApproveModalProps {
@@ -59,7 +60,7 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[var(--rg-border)]">
+        <StickyFormFooter>
           <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
             Hủy bỏ
           </ArcButton>
@@ -71,7 +72,7 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
               await Promise.resolve(onConfirm())
             }}
           />
-        </div>
+        </StickyFormFooter>
       </div>
     </PageModalSlot>
   )

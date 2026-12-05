@@ -1,6 +1,7 @@
 import React from 'react'
 import { Info, Send } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgCheckbox, RgInput, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { ErrorState } from '../../../components/ui/StateBlocks'
 import { CaseItem } from './types'
@@ -86,55 +87,54 @@ export const ReworkModal: React.FC<ReworkModalProps> = ({
           </label>
           <div className="space-y-1.5">
             {checklistOptions.map((opt) => (
-              <label
+              <div
                 key={opt.key}
-                className="flex items-center gap-2.5 p-2.5 bg-[var(--rg-surface-subtle)] hover:border-[#f97316]/45 rounded-xl border border-[var(--rg-border)] cursor-pointer transition-colors"
+                className="p-2.5 bg-[var(--rg-surface-subtle)] hover:border-[#f97316]/45 rounded-xl border border-[var(--rg-border)] transition-colors"
               >
-                <input
-                  type="checkbox"
+                <RgCheckbox
                   checked={reworkChecklist[opt.key]}
-                  onChange={(e) =>
-                    setReworkChecklist((prev) => ({ ...prev, [opt.key]: e.target.checked }))
+                  onCheckedChange={(checked) =>
+                    setReworkChecklist((prev) => ({ ...prev, [opt.key]: !!checked }))
                   }
-                  className="accent-[#f97316]"
+                  label={opt.label}
                 />
-                <span className="text-[var(--rg-text)]">{opt.label}</span>
-              </label>
+              </div>
             ))}
 
             {reworkChecklist.other_defect && (
-              <input
+              <RgInput
+                hideLabel
+                label="Nội dung sai sót phát sinh"
                 type="text"
                 placeholder="Nhập nội dung sai sót phát sinh..."
                 value={otherDefectText}
                 onChange={(e) => setOtherDefectText(e.target.value)}
-                className="rg-field w-full"
               />
             )}
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label className="rg-label">Ghi chú yêu cầu bổ sung của PM</label>
-          <textarea
+          <RgTextarea
+            label="Ghi chú yêu cầu bổ sung của PM"
             rows={3}
             placeholder="Nhập nội dung PM yêu cầu đội hiện trường bổ sung…"
             value={reworkNotes}
             onChange={(e) => setReworkNotes(e.target.value)}
-            className="rg-field w-full resize-none"
+            className="resize-none"
           />
         </div>
 
         {error && <ErrorState title="Không gửi được yêu cầu" message={error} />}
 
-        <div className="p-3 bg-amber-500/12 rounded-xl border border-amber-500/35 text-amber-400 text-[11px] flex items-start gap-2 leading-relaxed">
-          <Info className="w-4 h-4 shrink-0 mt-0.5" />
+        <div className="p-3 bg-amber-500/12 rounded-xl border border-amber-500/35 text-amber-700 dark:text-amber-300 text-[11px] flex items-start gap-2 leading-relaxed">
+          <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
           <span>
             PM gửi yêu cầu bổ sung cho bản nộp hiện hành; đội hiện trường nhận trạng thái Cần bổ sung và nộp bản bổ sung.
           </span>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--rg-border)]">
+        <StickyFormFooter>
           <ArcButton type="button" variant="secondary" size="sm" onClick={onClose} disabled={busy}>
             Hủy bỏ
           </ArcButton>
@@ -149,7 +149,7 @@ export const ReworkModal: React.FC<ReworkModalProps> = ({
             <Send className="w-3.5 h-3.5" />
             <span>Gửi yêu cầu bổ sung</span>
           </ArcButton>
-        </div>
+        </StickyFormFooter>
       </div>
     </PageModalSlot>
   )

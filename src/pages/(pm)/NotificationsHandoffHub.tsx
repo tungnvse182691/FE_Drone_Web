@@ -12,6 +12,7 @@ import { notificationClockLink, notificationSourceLabel } from './notifications/
 import { Link } from 'react-router-dom'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { PageSubView } from '../../components/ui/PageSubView'
+import { RgCheckbox, RgSearchField, RgSelect } from '../../components/ui/FormControls'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { ActionButton } from '@/components/arc/action-button/action-button'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -296,22 +297,22 @@ const NotificationInbox: React.FC = () => {
             <div className="flex flex-wrap gap-2">
               <span className={`px-2.5 py-0.5 rounded-full font-semibold border ${
                 selectedItem.priority === 'HIGH'
-                  ? 'bg-orange-500/15 text-orange-400 border-orange-500/30'
-                  : 'bg-white/10 border-white/15'
+                  ? 'bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30'
+                  : 'bg-[var(--surface-muted)] border-[var(--border)] text-[var(--foreground)]'
               }`}>
                 {selectedItem.priority === 'HIGH' ? 'Ưu tiên cao' : selectedItem.priority === 'NORMAL' ? 'Ưu tiên thường' : 'Chưa xác định ưu tiên'}
               </span>
-              {selectedItem.code && <span className="font-mono font-semibold px-2.5 py-0.5 rounded-full bg-white/10">{selectedItem.code}</span>}
+              {selectedItem.code && <span className="font-mono font-semibold px-2.5 py-0.5 rounded-full bg-[var(--surface-muted)] border border-[var(--border)]">{selectedItem.code}</span>}
             </div>
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{selectedItem.message}</p>
-            <div className="space-y-2 border-t border-white/10 pt-3">
+            <div className="space-y-2 border-t border-[var(--border)] pt-3">
               {detailLoading === selectedItem.id && <p role="status">Đang tải hồ sơ nguồn…</p>}
-              {detailError && <p role="alert" className="text-rose-400">{detailError}</p>}
-              {selectedItem.sourceNotes?.map(note => <p key={note} className="opacity-80">{note}</p>)}
-              {notificationSourceLabel(selectedItem.scope) && <p className="opacity-85">{notificationSourceLabel(selectedItem.scope)}</p>}
+              {detailError && <p role="alert" className="text-rose-600 dark:text-rose-400">{detailError}</p>}
+              {selectedItem.sourceNotes?.map(note => <p key={note} className="text-[var(--text-secondary)]">{note}</p>)}
+              {notificationSourceLabel(selectedItem.scope) && <p className="text-[var(--text-secondary)]">{notificationSourceLabel(selectedItem.scope)}</p>}
               {selectedItem.safetyMeasure && (
-                <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5 space-y-1.5">
-                  <p className="font-semibold text-orange-400">Biện pháp an toàn</p>
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 space-y-1.5">
+                  <p className="font-semibold text-[var(--accent-ink)]">Biện pháp an toàn</p>
                   {selectedItem.safetyMeasure.installedAt && <p>Lắp đặt · {notificationTime(selectedItem.safetyMeasure.installedAt)}</p>}
                   {selectedItem.safetyMeasure.firstCheckDueAt && <p>Hạn kiểm tra đầu · {notificationTime(selectedItem.safetyMeasure.firstCheckDueAt)}</p>}
                   {selectedItem.safetyMeasure.checks?.map(check => (
@@ -330,7 +331,7 @@ const NotificationInbox: React.FC = () => {
                 <p key={deadline.clockId || index}>
                   {deadline.completedAt ? 'Hoàn tất' : 'Hạn xử lý'} · {notificationTime(deadline.completedAt || deadline.dueAt)}
                   {selectedItem.scope?.sourceKind === 'TemporarySafetyMeasure' && selectedItem.scope.projectId && deadline.clockId && (
-                    <> · <Link className="font-semibold text-orange-400 underline" to={notificationClockLink(basePath, selectedItem.scope.projectId, deadline.clockId)}>Xem thời hạn</Link></>
+                    <> · <Link className="font-semibold text-[var(--accent-ink)] underline" to={notificationClockLink(basePath, selectedItem.scope.projectId, deadline.clockId)}>Xem thời hạn</Link></>
                   )}
                 </p>
               ))}
@@ -343,21 +344,42 @@ const NotificationInbox: React.FC = () => {
                   </Link>
                 </div>
               ) : !detailError && !selectedItem.safetyMeasure && !selectedItem.sourceNotes?.length && detailLoading !== selectedItem.id && (
-                <p className="opacity-70">Chưa có liên kết hồ sơ nguồn.</p>
+                <p className="text-[var(--text-muted)]">Chưa có liên kết hồ sơ nguồn.</p>
               )}
             </div>
           </div>
         </PageSubView>
       ) : (
         <>
-          <div className="rg-holo-card p-4 flex flex-wrap items-center gap-2.5 text-xs">
-            <input aria-label="Tìm trong thông báo đã tải" className="rg-input !w-64 max-w-full" placeholder="Tìm trong thông báo đã tải" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-            <select aria-label="Lọc theo ưu tiên" className="rg-input !w-auto" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as NotificationPriorityFilter)}>
-              <option value="ALL">Mọi mức ưu tiên</option><option value="HIGH">Cao</option><option value="NORMAL">Thường</option><option value="UNKNOWN">Chưa xác định</option>
-            </select>
-            <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={unreadOnly} onChange={() => setUnreadOnly(!unreadOnly)} className="accent-orange-500" />Chỉ chưa đọc</label>
-            <span className="opacity-70">Tìm theo nội dung, tên dự án và mã hiện có</span>
-            {projectQuery.isError && <span className="text-rose-400" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</span>}
+          <div className="rg-holo-card p-4 flex flex-wrap items-center gap-3 text-xs">
+            <RgSearchField
+              aria-label="Tìm trong thông báo đã tải"
+              placeholder="Tìm trong thông báo đã tải"
+              value={searchQuery}
+              onValueChange={setSearchQuery}
+              className="w-64 max-w-full"
+            />
+            <div className="w-44">
+              <RgSelect
+                hideLabel
+                label="Lọc theo ưu tiên"
+                value={priorityFilter}
+                onValueChange={(val) => setPriorityFilter(val as NotificationPriorityFilter)}
+                options={[
+                  { value: 'ALL', label: 'Mọi mức ưu tiên' },
+                  { value: 'HIGH', label: 'Cao' },
+                  { value: 'NORMAL', label: 'Thường' },
+                  { value: 'UNKNOWN', label: 'Chưa xác định' },
+                ]}
+              />
+            </div>
+            <RgCheckbox
+              checked={unreadOnly}
+              onCheckedChange={() => setUnreadOnly(!unreadOnly)}
+              label="Chỉ chưa đọc"
+            />
+            <span className="text-[var(--text-muted)]">Tìm theo nội dung, tên dự án và mã hiện có</span>
+            {projectQuery.isError && <span className="text-rose-600 dark:text-rose-400" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</span>}
           </div>
           <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <section aria-label="Thông báo đã nhận" className="min-w-0 space-y-3">

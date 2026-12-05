@@ -8,6 +8,7 @@ import { PageHeader } from '../../../components/ui/PageHeader'
 import { PageSubView } from '../../../components/ui/PageSubView'
 import { SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgSelect } from '../../../components/ui/FormControls'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
@@ -148,23 +149,31 @@ function ProjectHistory({ projectId, projectName, session }: { projectId: string
 
   return <>
     <div className="flex flex-wrap items-end gap-3">
-      <label className="grid min-w-0 gap-1 text-xs font-medium">Khoảng thời gian
-        <select aria-label="Khoảng thời gian" className="rg-input" value={period} onChange={event => {
-          setPeriod(event.target.value as Period); setSelectedId(''); setEventType('')
-        }}>
-          <option value="24h">24 giờ qua</option>
-          <option value="7d">7 ngày qua</option>
-          <option value="30d">30 ngày qua</option>
-          <option value="all">Toàn bộ thời gian</option>
-        </select>
-      </label>
-      <label className="grid min-w-0 gap-1 text-xs font-medium">Loại sự kiện
-        <select className="rg-input" value={eventType} onChange={event => { setEventType(event.target.value); setSelectedId('') }}>
-          <option value="">Tất cả sự kiện</option>
-          {eventType && !eventTypes.includes(eventType) && <option value={eventType}>{actions[eventType]}</option>}
-          {eventTypes.map(action => <option key={action} value={action}>{actions[action]}</option>)}
-        </select>
-      </label>
+      <div className="min-w-[11rem]">
+        <RgSelect
+          label="Khoảng thời gian"
+          value={period}
+          onValueChange={val => { setPeriod(val as Period); setSelectedId(''); setEventType('') }}
+          options={[
+            { value: '24h', label: '24 giờ qua' },
+            { value: '7d', label: '7 ngày qua' },
+            { value: '30d', label: '30 ngày qua' },
+            { value: 'all', label: 'Toàn bộ thời gian' },
+          ]}
+        />
+      </div>
+      <div className="min-w-[13rem]">
+        <RgSelect
+          label="Loại sự kiện"
+          value={eventType}
+          onValueChange={val => { setEventType(val); setSelectedId('') }}
+          options={[
+            { value: '', label: 'Tất cả sự kiện' },
+            ...(eventType && !eventTypes.includes(eventType) ? [{ value: eventType, label: actions[eventType] }] : []),
+            ...eventTypes.map(action => ({ value: action, label: actions[action] })),
+          ]}
+        />
+      </div>
       <ArcButton type="button" variant="secondary" size="sm" disabled={query.isFetching} onClick={() => { void query.refetch() }}>
         Tải lại lịch sử
       </ArcButton>
@@ -258,13 +267,14 @@ function ProjectPicker({ session }: { session: string }) {
     {projects.error && <Feedback error={readError(projects.error, 'danh mục dự án')} />}
     {projects.isSuccess && !catalog.length && <Empty>Chưa có dự án trong phạm vi tài khoản.</Empty>}
     {project && <>
-      <label className="grid max-w-md gap-1 text-xs font-medium">Dự án
-        <select aria-label="Dự án" className="rg-input truncate" value={project.projectId} onChange={event => setSelectedProject(event.target.value)}>
-          {catalog.map(project => <option key={project.projectId} value={project.projectId}>
-            {project.name}
-          </option>)}
-        </select>
-      </label>
+      <div className="max-w-md">
+        <RgSelect
+          label="Dự án"
+          value={project.projectId}
+          onValueChange={setSelectedProject}
+          options={catalog.map(project => ({ value: project.projectId, label: project.name }))}
+        />
+      </div>
       <ProjectHistory key={project.projectId} projectId={project.projectId} projectName={project.name} session={session} />
     </>}
   </PanelShell>

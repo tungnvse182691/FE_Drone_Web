@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Button } from '../../../components/ui/Button'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Icon } from '../../../components/ui/Icon'
 import { Defect } from '../../../types/domain'
@@ -135,11 +136,11 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
         <div className="space-y-4 text-xs">
           {/* Supervisor Read-only Banner */}
           {isSupervisor && (
-            <div className="bg-slate-50 border border-slate-200 rounded-[12px] p-3 flex items-start gap-2.5 text-slate-800 text-xs">
-              <Icon name="visibility" size={16} className="text-[#2D3748] shrink-0 mt-0.5" />
+            <div className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-[12px] p-3 flex items-start gap-2.5 text-[var(--foreground)] text-xs">
+              <Icon name="visibility" size={16} className="text-[var(--text-secondary)] shrink-0 mt-0.5" />
               <div>
-                <div className="font-bold text-[12px] text-[#1A1D20]">Chế độ Giám sát (Chỉ đọc)</div>
-                <div className="text-[11px] text-slate-600 mt-0.5">
+                <div className="font-bold text-[12px] text-[var(--foreground)]">Chế độ Giám sát (Chỉ đọc)</div>
+                <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                   Thẩm tra mô hình khung nhận diện, tọa độ và ảnh đa kỳ từ CSDL.
                 </div>
               </div>
@@ -151,10 +152,10 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
             <div
               className={`rounded-[12px] p-3.5 space-y-2 text-xs border ${
                 defect.decision_kind === 'REJECT'
-                  ? 'bg-rose-50 border-rose-200 text-rose-900'
+                  ? 'bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-300'
                   : defect.decision_kind === 'LINK_EXISTING'
-                  ? 'bg-amber-50/70 border-amber-300 text-amber-950'
-                  : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  ? 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300'
+                  : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-800 dark:text-emerald-300'
               }`}
             >
               <div className="flex items-start justify-between gap-2.5">
@@ -170,10 +171,10 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                     size={18}
                     className={
                       defect.decision_kind === 'REJECT'
-                        ? 'text-rose-600 shrink-0 mt-0.5'
+                        ? 'text-rose-600 dark:text-rose-400 shrink-0 mt-0.5'
                         : defect.decision_kind === 'LINK_EXISTING'
-                        ? 'text-amber-700 shrink-0 mt-0.5'
-                        : 'text-emerald-600 shrink-0 mt-0.5'
+                        ? 'text-amber-600 dark:text-amber-400 shrink-0 mt-0.5'
+                        : 'text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5'
                     }
                   />
                   <div className="min-w-0">
@@ -183,9 +184,9 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                         : `Trạng thái thẩm định: ${decisionKindVi}`}
                     </div>
                     {defect.decision_kind === 'LINK_EXISTING' && defect.linked_defect_id && (
-                      <div className="text-[11px] mt-0.5 font-mono text-slate-700">
+                      <div className="text-[11px] mt-0.5 font-mono text-[var(--text-secondary)]">
                         Mã hồ sơ đích:{' '}
-                        <strong className="text-slate-900 font-bold">
+                        <strong className="text-[var(--foreground)] font-bold">
                           #DEF-{defect.linked_defect_id.slice(0, 8).toUpperCase()}
                         </strong>
                       </div>
@@ -198,22 +199,22 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                     type="button"
                     disabled={isSubmitting}
                     onClick={onResetDecision}
-                    className="shrink-0 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold text-[11px] flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    className="shrink-0 px-2.5 py-1.5 rounded-lg bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] text-[var(--foreground)] border border-[var(--border)] font-bold text-[11px] flex items-center gap-1 cursor-pointer disabled:opacity-50"
                   >
-                    <Icon name="link_off" size={14} className="text-amber-700" />
+                    <Icon name="link_off" size={14} className="text-amber-600 dark:text-amber-400" />
                     <span>{isSubmitting ? 'Đang xử lý…' : 'Tách ra (Hủy gom)'}</span>
                   </button>
                 )}
               </div>
               {defect.decision_kind === 'LINK_EXISTING' && defect.linked_defect_id && (
-                <div className="pt-2 border-t border-amber-200/60 flex items-center justify-between gap-2 text-[11px]">
-                  <span className="text-amber-900">
+                <div className="pt-2 border-t border-amber-500/25 flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-[var(--text-secondary)]">
                     Ứng viên AI này được lưu trữ làm bằng chứng bổ sung cho hồ sơ #DEF-
                     {defect.linked_defect_id.slice(0, 8).toUpperCase()}.
                   </span>
                   <a
                     href={`/pm/defects/${defect.linked_defect_id}/verify-a`}
-                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-amber-300 text-amber-900 font-bold hover:bg-amber-100 transition-colors shadow-2xs"
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--surface-raised)] border border-amber-500/30 text-amber-800 dark:text-amber-300 font-bold hover:bg-amber-500/15 transition-colors shadow-2xs"
                   >
                     <Icon name="visibility" size={13} />
                     <span>Xem hồ sơ #DEF</span>
@@ -226,36 +227,41 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
           {/* 1. Phân Loại Khiếm Khuyết (Hỗ trợ danh mục chuẩn TCVN & Tự nhập loại lỗi) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="block font-semibold text-slate-700 uppercase tracking-wider text-[11px]">
+              <span className="block font-semibold text-[var(--text-secondary)] uppercase tracking-wider text-[11px]">
                 {defect.source_kind === 'AI_DETECTION' ? 'Phân loại của PM' : 'Loại Khiếm Khuyết Mặt Đường'}
-              </label>
+              </span>
               {isTypeAdjusted && (
-                <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">
+                <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-500/12 px-2 py-0.5 rounded-full border border-amber-500/25">
                   Đã đổi: {origTypeLabel} → {effectiveTypeLabel}
                 </span>
               )}
             </div>
             {isSupervisor ? (
-              <p className="px-3 py-2 bg-slate-50 border border-[#E2E5E9] rounded-[10px] font-semibold text-slate-800 opacity-80">{effectiveType ? effectiveTypeLabel : 'Chưa có dữ liệu'}</p>
+              <p className="px-3 py-2 bg-[var(--surface-subtle)] border border-[var(--border)] rounded-[10px] font-semibold text-[var(--foreground)] opacity-80">{effectiveType ? effectiveTypeLabel : 'Chưa có dữ liệu'}</p>
             ) : (
               <>
-                <select
-                  aria-label="Loại khiếm khuyết mặt đường"
+                <RgSelect
+                  hideLabel
+                  label="Loại khiếm khuyết mặt đường"
+                  placeholder={
+                    !typeCatalog || typeCatalog.status === 'loading'
+                      ? 'Đang tải danh mục loại khiếm khuyết…'
+                      : typeCatalog.status === 'error'
+                        ? 'Lỗi tải danh mục'
+                        : !typeCatalog.items.length
+                          ? 'Danh mục chưa có loại hiệu lực'
+                          : 'Chọn loại khiếm khuyết'
+                  }
                   value={typeInCatalog ? effectiveType : ''}
                   disabled={!typeCatalog || typeCatalog.status !== 'ready' || !typeCatalog.items.length}
-                  onChange={(e) => onTypeChange && onTypeChange(e.target.value)}
-                  className={`w-full px-3 py-2 bg-[var(--surface-raised)] border rounded-[10px] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] font-semibold text-[var(--foreground)] transition-colors cursor-pointer disabled:cursor-default disabled:bg-[var(--surface-subtle)] ${isTypeAdjusted ? 'border-[var(--accent-border)] bg-[var(--accent-subtle)]' : 'border-[var(--border)]'}`}
-                >
-                  <option value="">
-                    {!typeCatalog || typeCatalog.status === 'loading' ? 'Đang tải danh mục loại khiếm khuyết…' : typeCatalog.status === 'error' ? 'Lỗi tải danh mục' : !typeCatalog.items.length ? 'Danh mục chưa có loại hiệu lực' : 'Chọn loại khiếm khuyết'}
-                  </option>
-                  {typeCatalog?.items.map(t => <option key={t.code} value={t.code}>{formatDefectTypeLabel(t.code)}</option>)}
-                </select>
+                  onValueChange={(val) => onTypeChange && onTypeChange(val)}
+                  options={(typeCatalog?.items ?? []).map(t => ({ value: t.code, label: formatDefectTypeLabel(t.code) }))}
+                />
                 {typeCatalog?.status === 'error' && (
-                  <p role="alert" className="text-[11px] text-rose-700">{typeCatalog.error} <button type="button" onClick={typeCatalog.retry} className="underline">Thử lại</button></p>
+                  <p role="alert" className="text-[11px] text-[var(--danger)]">{typeCatalog.error} <button type="button" onClick={typeCatalog.retry} className="underline">Thử lại</button></p>
                 )}
                 {typeCatalog?.status === 'ready' && !!effectiveType && !typeInCatalog && (
-                  <p role="alert" className="text-[11px] text-amber-800">Mã loại hiện tại "{effectiveType}" không có trong danh mục hiệu lực. Hãy chọn loại hợp lệ; hệ thống không tự đổi mã.</p>
+                  <p role="alert" className="text-[11px] text-amber-700 dark:text-amber-300">Mã loại hiện tại "{effectiveType}" không có trong danh mục hiệu lực. Hãy chọn loại hợp lệ; hệ thống không tự đổi mã.</p>
                 )}
                 {typeCatalog?.status === 'ready' && !effectiveType && (
                   <p className="text-[11px] text-[var(--text-muted)]">Bản ghi chưa có mã loại; hãy chọn từ danh mục.</p>
@@ -265,20 +271,19 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
           </div>
 
           {/* 2. Mức Độ Nghiêm Trọng */}
-          <div>
-            <label className="block font-semibold text-[var(--text-secondary)] uppercase tracking-wider text-[11px] mb-1.5">
+          <div className="space-y-1.5">
+            <span className="block font-semibold text-[var(--text-secondary)] uppercase tracking-wider text-[11px]">
               Mức Độ Nghiêm Trọng (Cảm quan qua ảnh Drone)
-            </label>
-            <select
-              aria-label="Mức độ nghiêm trọng"
+            </span>
+            <RgSelect
+              hideLabel
+              label="Mức độ nghiêm trọng"
+              placeholder="Chưa xác định mức độ"
               value={severity}
               disabled={isSupervisor}
-              onChange={(e) => setSeverity(isSeverity(e.target.value) ? e.target.value : '')}
-              className="w-full px-3 py-2 bg-[var(--surface-raised)] border border-[var(--border)] text-[var(--foreground)] rounded-[10px] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] font-medium disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:cursor-default transition-colors"
-            >
-              <option value="">Chưa xác định mức độ</option>
-              {SEVERITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
+              onValueChange={(val) => setSeverity(isSeverity(val) ? val : '')}
+              options={[{ value: '', label: 'Chưa xác định mức độ' }, ...SEVERITY_OPTIONS]}
+            />
           </div>
 
           {/* 3. Thông Số Nhận Diện AI (Đã lược bỏ các mã UUID kỹ thuật nội bộ) */}
@@ -298,8 +303,8 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   <span>{isSavingBbox ? 'Đang lưu...' : 'Lưu tọa độ khung bao'}</span>
                 </button>
               ) : (
-                <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border text-emerald-800 bg-emerald-50 border-emerald-200 flex items-center gap-1">
-                  <Icon name="verified" size={12} className="text-emerald-700" />
+                <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 border-emerald-500/25 flex items-center gap-1">
+                  <Icon name="verified" size={12} className="text-emerald-600 dark:text-emerald-400" />
                   <span>Mô hình {defect.fixture_version || 'Road-YOLOv9'}</span>
                 </span>
               )}
@@ -363,28 +368,26 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
 
           {/* 4. Ghi Chú / Ý Kiến Thẩm Định */}
           {defect.decision_kind && !isSupervisor ? (decisionReason && <div>
-            <h4 className="mb-1.5 font-semibold text-slate-700 uppercase tracking-wider text-[11px]">Ý kiến thẩm định của PM</h4>
-            <p className="whitespace-pre-wrap break-words text-xs text-slate-700">{decisionReason}</p>
-          </div>) : <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block font-semibold text-slate-700 uppercase tracking-wider text-[11px]">
+            <h4 className="mb-1.5 font-semibold text-[var(--text-secondary)] uppercase tracking-wider text-[11px]">Ý kiến thẩm định của PM</h4>
+            <p className="whitespace-pre-wrap break-words text-xs text-[var(--foreground)]">{decisionReason}</p>
+          </div>) : <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="block font-semibold text-[var(--text-secondary)] uppercase tracking-wider text-[11px]">
                 {isSupervisor ? 'Ghi Chú Thẩm Định Kỹ Thuật' : 'Ý Kiến Thẩm Định Của PM'}{' '}
-                {!isSupervisor && canDecideCandidate && <span className="text-red-500">*</span>}
-              </label>
+                {!isSupervisor && canDecideCandidate && <span className="text-rose-500">*</span>}
+              </span>
               {!isSupervisor && canDecideCandidate && !notes.trim() && (
-                <span className="text-[10px] text-red-500 font-semibold">(Bắt buộc nhập lý do)</span>
+                <span className="text-[10px] text-[var(--danger)] font-semibold">(Bắt buộc nhập lý do)</span>
               )}
             </div>
-            <textarea
+            <RgTextarea
+              hideLabel
+              label={isSupervisor ? 'Ghi chú thẩm định kỹ thuật' : 'Ý kiến thẩm định của PM'}
               value={notes}
               disabled={isSupervisor || !canDecideCandidate}
-              onChange={(e) => setNotes(e.target.value)}
+              onValueChange={setNotes}
               rows={3}
-              className={`w-full px-3 py-2 bg-[var(--surface-raised)] border rounded-[10px] focus:outline-none focus:ring-1 font-medium disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:cursor-not-allowed transition-colors ${
-                !isSupervisor && canDecideCandidate && !notes.trim()
-                  ? 'border-red-300 focus:ring-red-400 bg-red-50/20'
-                  : 'border-[var(--border)] focus:ring-[var(--accent)]'
-              }`}
+              error={!isSupervisor && canDecideCandidate && !notes.trim() ? undefined : undefined}
               placeholder={
                 isSupervisor
                   ? 'Chưa có ghi chú thẩm định...'
@@ -426,7 +429,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   variant="secondary"
                   disabled={!notes.trim() || isSubmitting}
                   onClick={() => onVerify(DefectStatus.REJECTED)}
-                  className={`${actionClass} text-rose-600 border-rose-200 hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed`}
+                  className={`${actionClass} text-rose-600 dark:text-rose-400 border-rose-500/25 hover:bg-rose-500/10 disabled:opacity-40 disabled:cursor-not-allowed`}
                   icon={<Icon name="cancel" size={18} />}
                 >
                   Báo sai
@@ -490,23 +493,24 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 </p>
               )}
               {!matchesLoading && !matchesError && !candidateMatches.length && (
-                <p className="text-slate-400">Chưa tìm thấy khiếm khuyết trong phạm vi đã tìm.</p>
+                <p className="text-[var(--text-muted)]">Chưa tìm thấy khiếm khuyết trong phạm vi đã tìm.</p>
               )}
               {!!candidateMatches.length && (
-                <select
-                  aria-label="Khiếm khuyết được đề xuất"
+                <RgSelect
+                  hideLabel
+                  label="Khiếm khuyết được đề xuất"
+                  placeholder="Chọn khiếm khuyết"
                   disabled={isSubmitting}
                   value={selectedTargetDefectId}
-                  onChange={(e) => setSelectedTargetDefectId(e.target.value)}
-                  className="rg-input w-full px-3 py-2 rounded-[10px] font-medium"
-                >
-                  <option value="">Chọn khiếm khuyết</option>
-                  {candidateMatches.map(match => (
-                    <option key={match.defectId} value={match.defectId}>
-                      DEF-{match.defectId.slice(0, 8).toUpperCase()} · Nhóm ưu tiên {match.priorityGroup}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={setSelectedTargetDefectId}
+                  options={[
+                    { value: '', label: 'Chọn khiếm khuyết' },
+                    ...candidateMatches.map(match => ({
+                      value: match.defectId,
+                      label: `DEF-${match.defectId.slice(0, 8).toUpperCase()} · Nhóm ưu tiên ${match.priorityGroup}`,
+                    })),
+                  ]}
+                />
               )}
             </div>
 
@@ -520,21 +524,18 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
             )}
 
             <div>
-              <label className="block font-semibold mb-1.5">
-                Ghi chú thẩm định khi gom lỗi:
-              </label>
-              <textarea
+              <RgTextarea
+                label="Ghi chú thẩm định khi gom lỗi:"
                 value={linkNotes}
                 maxLength={1000}
-                onChange={(e) => setLinkNotes(e.target.value)}
+                onValueChange={setLinkNotes}
                 rows={2}
-                className="rg-input w-full px-3 py-2 rounded-[10px]"
                 placeholder="Ghi chú căn cứ liên kết với khiếm khuyết hiện hữu..."
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+          <StickyFormFooter>
             <ArcButton type="button" variant="secondary" size="sm" onClick={() => setModalMode('NONE')}>
               Hủy
             </ArcButton>
@@ -549,7 +550,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
               <Icon name="link" size={16} />
               <span>Xác nhận gom</span>
             </ArcButton>
-          </div>
+          </StickyFormFooter>
         </div>
       </PageModalSlot>
     </>

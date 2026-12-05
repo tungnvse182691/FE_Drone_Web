@@ -5,6 +5,7 @@ import { reportingMenuService } from '../../../api/services/reportingMenuService
 import { exportPeriod } from '../../../api/services/projectExportService'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { Empty, Feedback, Loading, PanelButton, PanelShell, Pill } from '../../../components/ui/PanelKit'
+import { RgSelect } from '../../../components/ui/FormControls'
 import { ButtonGroup } from '@/components/arc/button-group/button-group'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
@@ -14,7 +15,7 @@ import { ReportingGeometryMap } from './ReportingGeometryMap'
 import { availabilityLabel, availabilityTone, dateLabel, explainReasons, label, matchedDefectsLabel, numberLabel, sourceTypeLabel, unitLabel } from './reportMenuLabels'
 
 const card = '!p-4 !rounded-xl'
-const listClass = 'divide-y divide-white/10 rounded-xl border border-white/10 bg-white/[0.03]'
+const listClass = 'divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]'
 const auditOnly = new Set(['validationMetrics'])
 const overviewCodes = ['reportsReceived', 'projectDistinctDefects', 'matchedDistinctDefects']
 const caseCodes = ['casesByStatus', 'defectsByStatus', 'repairItemsByStatus', 'repairAcceptanceRate']
@@ -26,12 +27,12 @@ function Availability({ value }: { value: Pick<Metric, 'availability' | 'reasonC
   if (value.availability === 'AVAILABLE' && !value.reasonCodes.length) return null
   return <div className="flex flex-wrap items-center gap-2 text-xs">
     {value.availability !== 'AVAILABLE' && <Pill tone={availabilityTone(value.availability)}>{availabilityLabel(value.availability)}</Pill>}
-    {!!value.reasonCodes.length && <span className="text-amber-800">{explainReasons(value.reasonCodes)}</span>}
+    {!!value.reasonCodes.length && <span className="text-amber-700 dark:text-amber-300">{explainReasons(value.reasonCodes)}</span>}
   </div>
 }
 
 function SourceReference({ source }: { source: { type: string; id: string; version: string } }) {
-  return <p className="text-xs text-slate-600">{sourceTypeLabel(source.type)}</p>
+  return <p className="text-xs text-[var(--text-secondary)]">{sourceTypeLabel(source.type)}</p>
 }
 
 function MetricEntry({ metric, title, geometry, hasPeriod, compact = false }: {
@@ -48,23 +49,23 @@ function MetricEntry({ metric, title, geometry, hasPeriod, compact = false }: {
   const coverage = metric.code === 'baselineCoverageByBand' && metric.numerator != null && metric.denominator != null
 
   return <div className={compact
-    ? 'min-w-0 rounded-xl border border-brand-border bg-brand-surfaceAlt px-3 py-2.5'
+    ? 'min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2.5'
     : 'min-w-0 px-3 py-2.5'}>
     <div className={compact ? 'space-y-1' : 'flex flex-wrap items-start justify-between gap-x-3 gap-y-1'}>
       <div className={compact ? '' : 'min-w-0 flex-[1_1_8rem]'}>
-        <p className="text-xs font-semibold text-brand-navy" title={metric.periodApplicable ? (hasPeriod ? 'Theo kỳ đã chọn' : 'Theo thời gian thuộc phạm vi báo cáo') : 'Hiện trạng tại thời điểm đọc'}>{title}</p>
-        {dimensions && <p className="break-words text-xs text-slate-600">{dimensions}</p>}
+        <p className="text-xs font-semibold text-[var(--accent-ink)]" title={metric.periodApplicable ? (hasPeriod ? 'Theo kỳ đã chọn' : 'Theo thời gian thuộc phạm vi báo cáo') : 'Hiện trạng tại thời điểm đọc'}>{title}</p>
+        {dimensions && <p className="break-words text-xs text-[var(--text-secondary)]">{dimensions}</p>}
       </div>
-      <p className={metric.value == null ? 'text-xs font-medium text-slate-600' : compact
-        ? 'font-sansation text-xl font-bold tabular-nums text-brand-dark'
-        : 'text-sm font-bold tabular-nums text-brand-dark'}>
+      <p className={metric.value == null ? 'text-xs font-medium text-[var(--text-muted)]' : compact
+        ? 'font-sansation text-xl font-bold tabular-nums text-[var(--foreground)]'
+        : 'text-sm font-bold tabular-nums text-[var(--foreground)]'}>
         {numberLabel(metric.value)}{metric.value != null && unitLabel(metric.unit) && ` ${unitLabel(metric.unit)}`}
         {coverage && <span className="ml-2 text-xs font-medium">{numberLabel(metric.numerator)}/{numberLabel(metric.denominator)} phân đoạn</span>}
       </p>
     </div>
     {(metric.availability !== 'AVAILABLE' || !!metric.reasonCodes.length) && <div className="mt-1"><Availability value={metric} /></div>}
     {!!sources.length &&
-      <details className="mt-1 text-[11px] text-slate-600">
+      <details className="mt-1 text-[11px] text-[var(--text-muted)]">
         <summary className="cursor-pointer">Nguồn chỉ số</summary>
         <p className="pt-1">{sources.join(' · ')}</p>
       </details>}
@@ -87,7 +88,7 @@ function ReportPages<T>({ title, children, queryKey, load }: {
     {query.error && <Feedback error={aiApiErrorText(query.error, 'Không đọc được dữ liệu')} />}
     {query.isSuccess && <>
       <Availability value={query.data.availability} />
-      <p className="text-xs text-slate-500">Thời điểm đọc trang {dateLabel(query.data.readAt)}</p>
+      <p className="text-xs text-[var(--text-muted)]">Thời điểm đọc trang {dateLabel(query.data.readAt)}</p>
       {query.data.items.length ? <ul className={listClass}>{query.data.items.map(children)}</ul> : <Empty>Chưa có bản ghi trong phạm vi đã chọn.</Empty>}
     </>}
     {repeated && <Feedback error="Máy chủ trả lặp trang dữ liệu." />}
@@ -137,32 +138,53 @@ function ReportFilter({ geometry, geometryError, onApply }: {
       setError('')
     } catch (err) { setError(aiApiErrorText(err)) }
   }
-  return <form onSubmit={submit} className="space-y-2 rounded-xl border border-brand-border bg-white p-3 shadow-2xs" aria-label="Phạm vi báo cáo">
+  return <form onSubmit={submit} className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 shadow-2xs" aria-label="Phạm vi báo cáo">
     <div className="grid grid-cols-1 items-end gap-2.5 text-xs sm:flex sm:flex-wrap">
-      <span aria-hidden="true" className="material-symbols-outlined mb-2 hidden text-base text-brand-navy sm:inline">tune</span>
+      <span aria-hidden="true" className="material-symbols-outlined mb-2 hidden text-base text-[var(--accent-ink)] sm:inline">tune</span>
       <label className="grid min-w-0 gap-1">Từ thời điểm<input className="rg-field min-w-0" type="datetime-local" value={from} onChange={e => setFrom(e.target.value)} /></label>
       <label className="grid min-w-0 gap-1">Đến trước thời điểm<input className="rg-field min-w-0" type="datetime-local" value={to} onChange={e => setTo(e.target.value)} /></label>
-      {!!geometry?.routes.length && <label className="grid min-w-0 gap-1 sm:max-w-48">Tuyến đường
-        <select className="rg-field w-full truncate" value={route} onChange={e => { setRoute(e.target.value); setSet(''); setSegment('') }}>
-          <option value="">Tất cả tuyến</option>
-          {geometry.routes.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
-        </select>
-      </label>}
-      {!!sets.length && <label className="grid min-w-0 gap-1 sm:max-w-48">Bộ phân đoạn đã công bố
-        <select className="rg-field w-full truncate" value={set} onChange={e => { setSet(e.target.value); setSegment('') }}>
-          <option value="">Tất cả bộ phân đoạn</option>
-          {sets.map((id, i) => <option key={id} value={id}>Bộ phân đoạn {i + 1}</option>)}
-        </select>
-      </label>}
-      {set && <label className="grid min-w-0 gap-1 sm:max-w-48">Phân đoạn
-        <select className="rg-field w-full truncate" value={segment} onChange={e => setSegment(e.target.value)}>
-          <option value="">Tất cả phân đoạn trong bộ</option>
-          {geometry?.segments.filter(row => row.segmentSetId === set).map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
-        </select>
-      </label>}
+      {!!geometry?.routes.length && (
+        <div className="min-w-0 sm:w-48">
+          <RgSelect
+            label="Tuyến đường"
+            value={route}
+            onValueChange={val => { setRoute(val); setSet(''); setSegment('') }}
+            options={[
+              { value: '', label: 'Tất cả tuyến' },
+              ...geometry.routes.map(row => ({ value: row.id, label: row.name })),
+            ]}
+          />
+        </div>
+      )}
+      {!!sets.length && (
+        <div className="min-w-0 sm:w-48">
+          <RgSelect
+            label="Bộ phân đoạn đã công bố"
+            value={set}
+            onValueChange={val => { setSet(val); setSegment('') }}
+            options={[
+              { value: '', label: 'Tất cả bộ phân đoạn' },
+              ...sets.map((id, i) => ({ value: id, label: `Bộ phân đoạn ${i + 1}` })),
+            ]}
+          />
+        </div>
+      )}
+      {set && (
+        <div className="min-w-0 sm:w-48">
+          <RgSelect
+            label="Phân đoạn"
+            value={segment}
+            onValueChange={setSegment}
+            options={[
+              { value: '', label: 'Tất cả phân đoạn trong bộ' },
+              ...(geometry?.segments.filter(row => row.segmentSetId === set).map(row => ({ value: row.id, label: row.name })) ?? []),
+            ]}
+          />
+        </div>
+      )}
       <PanelButton type="submit" variant="primary" className="justify-self-start">Áp dụng bộ lọc</PanelButton>
     </div>
-    <p className="text-xs text-slate-500">Giờ theo múi giờ trình duyệt. Khoảng thời gian áp dụng cho chỉ số theo kỳ và lịch sử dự án.</p>
+    <p className="text-xs text-[var(--text-muted)]">Giờ theo múi giờ trình duyệt. Khoảng thời gian áp dụng cho chỉ số theo kỳ và lịch sử dự án.</p>
     <Feedback error={error || geometryError} />
   </form>
 }
@@ -202,8 +224,8 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
       {summary.isLoading && <Loading>Đang tải chỉ số…</Loading>}
       {summary.error && <Feedback error={aiApiErrorText(summary.error, 'Không tải được báo cáo')} />}
       {summary.isSuccess && <>
-        <p className="text-xs text-slate-500">Thời điểm đọc {dateLabel(summary.data.readAt)}</p>
-        {!!summary.data.warnings.length && <p className="text-xs text-amber-800">{explainReasons(summary.data.warnings)}</p>}
+        <p className="text-xs text-[var(--text-muted)]">Thời điểm đọc {dateLabel(summary.data.readAt)}</p>
+        {!!summary.data.warnings.length && <p className="text-xs text-amber-700 dark:text-amber-300">{explainReasons(summary.data.warnings)}</p>}
         {!metrics.length && <Empty>Chưa có chỉ số trong phạm vi này.</Empty>}
         {!!mainMetrics.length && <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{renderMetrics(mainMetrics, true)}</div>}
       </>}
@@ -237,34 +259,42 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
         {(Object.keys(reportTabs) as (keyof typeof reportTabs)[]).map(name =>
           <button key={name} id={`${tabsId}-${name}-tab`} data-report-tab={name} type="button" role="tab"
             aria-selected={tab === name} aria-controls={`${tabsId}-${name}`} tabIndex={tab === name ? 0 : -1} onClick={() => setTab(name)}
-            className={`border-b-2 px-1 py-2.5 text-sm font-semibold ${tab === name ? 'border-[#F47C20] text-[#A94109]' : 'border-transparent text-slate-600'}`}>
+            className={`border-b-2 px-1 py-2.5 text-sm font-semibold ${tab === name ? 'border-[var(--accent)] text-[var(--accent-ink)]' : 'border-transparent text-[var(--text-secondary)]'}`}>
             {reportTabs[name]}
           </button>)}
       </div>
       <div id={`${tabsId}-sources`} role="tabpanel" aria-labelledby={`${tabsId}-sources-tab`} hidden={tab !== 'sources'}>
         <section className={`rg-panel ${card}`}>
-          {!!metricCodes.length && <label className="grid gap-1 text-xs">Chỉ số cần đối chiếu
-            <select className="rg-field w-full max-w-xl truncate" value={selectedMetric} onChange={e => setMetric(e.target.value)}>
-              <option value="">Chọn chỉ số</option>
-              {metricCodes.map(code => <option key={code} value={code}>{metricTitle(code)}</option>)}
-            </select>
-          </label>}
+          {!!metricCodes.length && (
+            <div className="max-w-xl">
+              <RgSelect
+                label="Chỉ số cần đối chiếu"
+                placeholder="Chọn chỉ số"
+                value={selectedMetric}
+                onValueChange={setMetric}
+                options={[
+                  { value: '', label: 'Chọn chỉ số' },
+                  ...metricCodes.map(code => ({ value: code, label: metricTitle(code) })),
+                ]}
+              />
+            </div>
+          )}
           <PanelButton aria-expanded={showTimeline} onClick={() => setShowTimeline(value => !value)}>{showTimeline ? 'Ẩn lịch sử dự án' : 'Xem lịch sử dự án'}</PanelButton>
           {selectedMetric && <ReportPages key={`${selectedMetric}:${JSON.stringify(filters)}`} title={metricTitle(selectedMetric)}
             queryKey={[...key, 'items', selectedMetric, filters]} load={(cursor, signal) => reportingMenuService.items(projectId, selectedMetric, filters, cursor, signal)}>
             {(row) => <li key={row.id} className="space-y-1 p-3">
               <SourceReference source={row} />
-              <p className="text-xs text-slate-700">{[row.status && label(row.status), row.band && label(row.band), row.segmentId && segmentName(row.segmentId),
+              <p className="text-xs text-[var(--text-secondary)]">{[row.status && label(row.status), row.band && label(row.band), row.segmentId && segmentName(row.segmentId),
                 row.measurementType && label(row.measurementType), row.sizeBytes != null && `${numberLabel(row.sizeBytes)} byte`, row.unit && unitLabel(row.unit)].filter(Boolean).join(' · ')}</p>
             </li>}
           </ReportPages>}
           {showTimeline && <>
-            <p className="text-xs text-slate-600">Lịch sử cấp dự án theo khoảng thời gian đã chọn.</p>
+            <p className="text-xs text-[var(--text-secondary)]">Lịch sử cấp dự án theo khoảng thời gian đã chọn.</p>
             <ReportPages key={`timeline:${from}:${to}`} title="Lịch sử dự án" queryKey={[...key, 'timeline', from, to]}
               load={(cursor, signal) => reportingMenuService.timeline(projectId, { from, to }, cursor, signal)}>
               {(row) => <li key={row.eventId} className="space-y-1 p-3 text-xs">
-                <p className="text-slate-600">{dateLabel(row.occurredAt)} · {row.actorDisplay || 'Chưa có tên người thực hiện'}</p>
-                <p className="font-semibold text-slate-800">{row.summary || label(row.action)}</p>
+                <p className="text-[var(--text-secondary)]">{dateLabel(row.occurredAt)} · {row.actorDisplay || 'Chưa có tên người thực hiện'}</p>
+                <p className="font-semibold text-[var(--foreground)]">{row.summary || label(row.action)}</p>
                 <SourceReference source={row.source} />
               </li>}
             </ReportPages>
@@ -292,16 +322,25 @@ export function ReportingMenu() {
       <p className="text-xs font-semibold text-[var(--accent-ink)]">Báo cáo &amp; Hồ sơ</p>
       <h1 className="font-sansation text-2xl font-bold text-[var(--foreground)]">{isPM ? 'Báo cáo KPI' : 'Phân tích rủi ro'}</h1>
     </div>
-    <label className="flex min-w-0 max-w-full items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] shadow-2xs">
-      Dự án
-      <select aria-label="Dự án" className="rg-field min-w-0 truncate" value={projectId ?? ''} onChange={e => setSelected(e.target.value)}>
-        {!projectId && <option value="">Chọn dự án</option>}
-        {projects.data?.map(row => <option key={row.projectId} value={row.projectId}>{row.name}</option>)}
-      </select>
-    </label>
+    <div className="flex min-w-[14rem] max-w-full items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] shadow-2xs">
+      <span className="shrink-0">Dự án</span>
+      <div className="min-w-0 flex-1">
+        <RgSelect
+          hideLabel
+          label="Dự án"
+          placeholder="Chọn dự án"
+          value={projectId ?? ''}
+          onValueChange={setSelected}
+          options={[
+            ...(!projectId ? [{ value: '', label: 'Chọn dự án' }] : []),
+            ...(projects.data?.map(row => ({ value: row.projectId, label: row.name })) ?? []),
+          ]}
+        />
+      </div>
+    </div>
   </>
 
-  return <div className="space-y-4 break-words pb-16 text-[#1E293B]">
+  return <div className="space-y-4 break-words pb-16 text-[var(--foreground)]">
     {!projectId && <header className={headerClass}>{heading}</header>}
     {projects.isLoading && <Loading>Đang tải dự án…</Loading>}
     {projects.error && <Feedback error={aiApiErrorText(projects.error, 'Không đọc được dự án')} />}

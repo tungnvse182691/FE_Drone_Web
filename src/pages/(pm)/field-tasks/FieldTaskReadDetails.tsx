@@ -16,6 +16,7 @@ import {FieldTaskImpactPanel} from './FieldTaskImpactPanel'
 import {useSubmitGuard} from '../../../hooks/useSubmitGuard'
 import {AcceptanceStaleError,resolveRepairTaskBinding,reviewRepairTaskSubmission,type RepairTaskBinding} from '../../../api/services/acceptanceService'
 import {beErrorText,REPAIR_ITEM_STATE_LABEL} from '../../(sup)/evidence-closeout/acceptanceLabels'
+import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 export type FieldRead=Awaited<ReturnType<typeof fieldTaskReadService.read>>
 const taskLabels: Record<string, string> = {
  NEWASSIGNED:'Đã giao', ASSIGNED:'Đã giao', ACCEPTED:'Đã nhận việc', REASSIGNED:'Đã giao lại',
@@ -192,38 +193,38 @@ export function FieldTaskReadDetails({projectId,taskId,defectCode,onReviewed,chi
   {error?<p role="alert" className="text-rose-700">{error}</p>:!current?<p role="status">Đang đọc nhiệm vụ, lịch sử và lần nộp gần nhất…</p>:<>
    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
     <div className="space-y-2 min-w-0">
-     <h3 className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Hình ảnh kỹ thuật đối chứng</h3>
+     <h3 className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">Hình ảnh kỹ thuật đối chứng</h3>
      <FieldSubmissionPhotos read={current} />
      {children}
     </div>
-    <div className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200 min-w-0">
+    <div className="space-y-3 bg-[var(--surface-subtle)] p-4 rounded-xl border border-[var(--border)] min-w-0">
      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
-      <dt className="text-slate-500">Mã khiếm khuyết</dt><dd className="font-semibold">{defectCode}</dd>
-      <dt className="text-slate-500">Mã nhiệm vụ</dt><dd className="break-all">{fieldTaskCodeLabel(current.task.taskCode)}</dd>
-      <dt className="text-slate-500">Loại nhiệm vụ</dt><dd>{fieldTaskKindLabel(current.task.mode ?? rb?.mode)}</dd>
-      {rb&&<><dt className="text-slate-500">Hồ sơ sửa chữa</dt><dd>Hạng mục sửa chữa liên quan</dd></>}
-      <dt className="text-slate-500">Trạng thái nhiệm vụ</dt><dd>{fieldTaskStatusLabel(current.task.status)}</dd>
-      <dt className="text-slate-500">Trạng thái khiếm khuyết</dt><dd>{defectStatus||'Đang đọc…'}</dd>
-      {rb&&<><dt className="text-slate-500">Trạng thái hạng mục</dt><dd>{REPAIR_ITEM_STATE_LABEL[rb.state]||'Chưa xác định'}</dd></>}
-      <dt className="text-slate-500">Loại đo yêu cầu</dt><dd>{fieldMeasurementName(current.task.requiredMeasurementType)}</dd>
-      <dt className="text-slate-500">Crew phụ trách</dt><dd>{currentAssignee?assigneeName(currentAssignee):'Chưa phân công'}</dd>
-      <dt className="text-slate-500">Hạn xử lý</dt><dd>{fieldTime(current.task.dueAt)}</dd>
+      <dt className="text-[var(--text-muted)]">Mã khiếm khuyết</dt><dd className="font-semibold">{defectCode}</dd>
+      <dt className="text-[var(--text-muted)]">Mã nhiệm vụ</dt><dd className="break-all">{fieldTaskCodeLabel(current.task.taskCode)}</dd>
+      <dt className="text-[var(--text-muted)]">Loại nhiệm vụ</dt><dd>{fieldTaskKindLabel(current.task.mode ?? rb?.mode)}</dd>
+      {rb&&<><dt className="text-[var(--text-muted)]">Hồ sơ sửa chữa</dt><dd>Hạng mục sửa chữa liên quan</dd></>}
+      <dt className="text-[var(--text-muted)]">Trạng thái nhiệm vụ</dt><dd>{fieldTaskStatusLabel(current.task.status)}</dd>
+      <dt className="text-[var(--text-muted)]">Trạng thái khiếm khuyết</dt><dd>{defectStatus||'Đang đọc…'}</dd>
+      {rb&&<><dt className="text-[var(--text-muted)]">Trạng thái hạng mục</dt><dd>{REPAIR_ITEM_STATE_LABEL[rb.state]||'Chưa xác định'}</dd></>}
+      <dt className="text-[var(--text-muted)]">Loại đo yêu cầu</dt><dd>{fieldMeasurementName(current.task.requiredMeasurementType)}</dd>
+      <dt className="text-[var(--text-muted)]">Crew phụ trách</dt><dd>{currentAssignee?assigneeName(currentAssignee):'Chưa phân công'}</dd>
+      <dt className="text-[var(--text-muted)]">Hạn xử lý</dt><dd>{fieldTime(current.task.dueAt)}</dd>
      </dl>
-     {demo&&<span className="inline-block px-2 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200">DEMO</span>}
+     {demo&&<span className="inline-block px-2 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">DEMO</span>}
      <FieldSubmissionSummary submission={current.submission} phase={fieldMeasurementPhase(current.task.purpose)} />
      <div className="space-y-1">
       <p className="font-semibold">Kết quả thẩm định bản nộp</p>
       {latestReview ? <><p>{reviewLabels[latestReview.decision]||'Chưa xác định quyết định'} · {fieldTime(latestReview.occurredAt)} · {name(latestReview.actorId)}</p><p className="font-semibold">Nội dung của PM</p><p className="whitespace-pre-wrap break-words">{latestReview.reason || 'Không có ghi chú cho lần thẩm định này.'}</p></>
-       : <p className="text-slate-500">{isRepairTask&&!rb
+       : <p className="text-[var(--text-muted)]">{isRepairTask&&!rb
         ? bindingError ? 'Chưa đọc được kết quả thẩm định sửa chữa.' : binding?.scope===bindingScope ? 'Chưa tìm thấy liên kết sửa chữa.' : 'Đang đọc kết quả thẩm định sửa chữa…'
         : 'Chưa có kết quả thẩm định cho bản nộp.'}</p>}
      </div>
     </div>
    </div>
-   <details className="group/history rounded-lg border border-slate-200 p-3 space-y-2">
+   <details className="group/history rounded-lg border border-[var(--border)] p-3 space-y-2">
     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
      <span>Chỉ dẫn và lịch sử xử lý</span>
-     <span className="flex items-center gap-1 text-slate-500">
+     <span className="flex items-center gap-1 text-[var(--text-muted)]">
       <span className="group-open/history:hidden">Xem thêm</span>
       <span className="hidden group-open/history:inline">Thu gọn</span>
       <Icon name="expand_more" size={16} className="group-open/history:rotate-180" />
@@ -251,36 +252,98 @@ export function FieldTaskReadDetails({projectId,taskId,defectCode,onReviewed,chi
     :!rb?<p role="alert" className="text-amber-800">Chưa tìm thấy liên kết hạng mục sửa chữa của nhiệm vụ để thẩm định.</p>
     :rb.state!=='Submitted'?null
     :rb.submissionId!==current.submission?.id||!current.submission?<p role="alert" className="text-amber-800">Bản nộp không còn khớp liên kết sửa chữa. Hãy đọc lại hồ sơ.</p>
-    :<div ref={reviewSection} tabIndex={-1} className="border-t pt-3 space-y-2">
+    :<div ref={reviewSection} tabIndex={-1} className="border-t border-[var(--border)] pt-3 space-y-2.5">
    <p className="font-semibold">PM thẩm định bản nộp sửa chữa hiện hành</p>
-   <select aria-label="Quyết định review sửa chữa" disabled={rBusy} value={rDecision} onChange={e=>setRDecision(e.target.value as 'ACCEPT'|'SUPPLEMENT')} className="rg-field w-full"><option value="">Chọn quyết định</option><option value="ACCEPT">Chấp nhận hồ sơ và trình Giám sát</option><option value="SUPPLEMENT">Yêu cầu bổ sung</option></select>
-   <textarea aria-label="Ghi chú review sửa chữa" rows={2} maxLength={2000} disabled={rBusy} value={rReason} onChange={e=>setRReason(e.target.value)} placeholder="Ghi chú/lý do (bắt buộc khi yêu cầu bổ sung)" className="rg-field w-full" />
-   {rError&&<p role="alert" className="text-rose-700">{rError}</p>}
+   <RgSelect
+     hideLabel
+     label="Quyết định review sửa chữa"
+     placeholder="Chọn quyết định"
+     disabled={rBusy}
+     value={rDecision}
+     onValueChange={val=>setRDecision(val as 'ACCEPT'|'SUPPLEMENT')}
+     options={[
+       { value: '', label: 'Chọn quyết định' },
+       { value: 'ACCEPT', label: 'Chấp nhận hồ sơ và trình Giám sát' },
+       { value: 'SUPPLEMENT', label: 'Yêu cầu bổ sung' },
+     ]}
+   />
+   <RgTextarea hideLabel label="Ghi chú review sửa chữa" rows={2} maxLength={2000} disabled={rBusy} value={rReason} onChange={e=>setRReason(e.target.value)} placeholder="Ghi chú/lý do (bắt buộc khi yêu cầu bổ sung)" />
+   {rError&&<p role="alert" className="text-[var(--danger)]">{rError}</p>}
    <button type="button" disabled={rBusy||!rDecision||(rDecision==='SUPPLEMENT'&&!rReason.trim())} onClick={()=>{void repairReview()}} className="rg-btn">{rBusy?'Đang gửi…':'Xác nhận review sửa chữa'}</button>
    <p>Xác nhận cuối thực hiện riêng tại màn Nghiệm thu.</p>
   </div>)}
-  {rDone&&<p role="status" className="text-emerald-800">{rDone}</p>}
-  {role==='PROJECT_MANAGER'&&current&&!isRepairTask&&(current.task.status?.toUpperCase()==='SUBMITTED'||held)&&<div ref={reviewSection} tabIndex={-1} className="border-t pt-3 space-y-2">
+  {rDone&&<p role="status" className="text-emerald-700 dark:text-emerald-300">{rDone}</p>}
+  {role==='PROJECT_MANAGER'&&current&&!isRepairTask&&(current.task.status?.toUpperCase()==='SUBMITTED'||held)&&<div ref={reviewSection} tabIndex={-1} className="border-t border-[var(--border)] pt-3 space-y-2.5">
    <p className="font-semibold">PM thẩm định lần nộp hiện tại</p>
-   <select aria-label="Quyết định review FIELD" disabled={reviewing||!!held} value={held?.body.decision||decision} onChange={e=>setDecision(e.target.value as FieldReviewInput['decision'])} className="rg-field w-full"><option value="">Chọn quyết định</option><option value="CONFIRM">Xác nhận kết quả đo</option><option value="NO_DEFECT">Kết quả FIELD không có lỗi</option><option value="SUPPLEMENT">Yêu cầu bổ sung</option></select>
-   <textarea aria-label="Lý do review FIELD" rows={2} maxLength={2000} disabled={reviewing||!!held} value={held?.body.reason||reason} onChange={e=>setReason(e.target.value)} className="rg-field w-full" />
-   {(reviewError||journalError)&&<p role="alert" className="text-rose-700">{reviewError||journalError}</p>}
+   <RgSelect
+     hideLabel
+     label="Quyết định review FIELD"
+     placeholder="Chọn quyết định"
+     disabled={reviewing||!!held}
+     value={held?.body.decision||decision}
+     onValueChange={val=>setDecision(val as FieldReviewInput['decision'])}
+     options={[
+       { value: '', label: 'Chọn quyết định' },
+       { value: 'CONFIRM', label: 'Xác nhận kết quả đo' },
+       { value: 'NO_DEFECT', label: 'Kết quả FIELD không có lỗi' },
+       { value: 'SUPPLEMENT', label: 'Yêu cầu bổ sung' },
+     ]}
+   />
+   <RgTextarea hideLabel label="Lý do review FIELD" rows={2} maxLength={2000} disabled={reviewing||!!held} value={held?.body.reason||reason} onChange={e=>setReason(e.target.value)} />
+   {(reviewError||journalError)&&<p role="alert" className="text-[var(--danger)]">{reviewError||journalError}</p>}
    <button type="button" disabled={reviewing||!!journalError||!!held?.rejected||!held&&(!decision||!reason.trim())} onClick={()=>{void review()}} className="rg-btn">{held?.received?'Đọc lại kết quả review':held?'Đối chiếu đúng yêu cầu đang chờ':'Xác nhận review FIELD'}</button>
   </div>}
   {hasPendingAction&&<div className="space-y-2">
    <button type="button" disabled={actBusy} className="rg-btn" onClick={()=>void doAct(true)}>Đối soát yêu cầu đang chờ</button>
-   {actError&&<p role="alert" className="text-rose-700">{actError}</p>}
+   {actError&&<p role="alert" className="text-[var(--danger)]">{actError}</p>}
   </div>}
-  {role==='PROJECT_MANAGER'&&!hasPendingAction&&current&&taskOpen&&current.task.mode&&current.task.mode!=='MEASURE_ONLY'&&<p className="border-t pt-3">Nhiệm vụ sửa chữa gắn với hạng mục: giao/giao lại ở màn Giao đội thi công hoặc Điều phối nhanh, không thao tác ở đây.</p>}
-  {current&&(canAssign||canCancel)&&<div className="border-t pt-3 space-y-2">
+  {role==='PROJECT_MANAGER'&&!hasPendingAction&&current&&taskOpen&&current.task.mode&&current.task.mode!=='MEASURE_ONLY'&&<p className="border-t border-[var(--border)] pt-3">Nhiệm vụ sửa chữa gắn với hạng mục: giao/giao lại ở màn Giao đội thi công hoặc Điều phối nhanh, không thao tác ở đây.</p>}
+  {current&&(canAssign||canCancel)&&<div className="border-t border-[var(--border)] pt-3 space-y-2.5">
    <p className="font-semibold">PM giao lại hoặc hủy nhiệm vụ đo</p>
-   <select aria-label="Thao tác nhiệm vụ" disabled={actBusy} value={selectedAction} onChange={e=>setAct(e.target.value as 'reassign'|'cancel')} className="rg-field w-full">{canAssign&&<option value="reassign">{reassign?'Giao lại nhiệm vụ':'Giao nhiệm vụ'}</option>}{canCancel&&<option value="cancel">Hủy nhiệm vụ</option>}</select>
-   {selectedAction==='reassign'&&<select aria-label="Crew nhận việc" disabled={actBusy||noOtherCrew} value={actCrew} onChange={e=>setActCrew(e.target.value)} className="rg-field w-full"><option value="">{!crewsLoaded?'Đang tải Crew của dự án…':noOtherCrew?'Chưa có Crew đủ điều kiện':'Chọn Crew nhận việc'}</option>{eligibleCrews.map(c=><option key={c.id} value={c.id}>{taskAssigneeDisplayName(c.name)}</option>)}</select>}
-   {noOtherCrew&&<p role="alert" className="text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">Chưa có Crew đủ điều kiện nhận nhiệm vụ này.</p>}
-   {current.task.firstStartOriginId&&<><select aria-label="Phần việc đã thực hiện" disabled={actBusy} value={actPortion} onChange={e=>setActPortion(e.target.value as typeof actPortion)} className="rg-field w-full"><option value="NONE">Chưa làm gì</option><option value="PARTIAL">Đã làm một phần</option><option value="CAPTURED_INTAKE">Đã ghi nhận số liệu/nộp</option><option value="UNKNOWN">Không rõ</option></select>
-   <textarea aria-label="Tóm tắt bàn giao" rows={2} maxLength={2000} disabled={actBusy} value={actSummary} onChange={e=>setActSummary(e.target.value)} placeholder="Tóm tắt phần việc đã làm để bàn giao" className="rg-field w-full" /></>}
-   <textarea aria-label="Lý do thao tác nhiệm vụ" rows={2} maxLength={2000} disabled={actBusy} value={actReason} onChange={e=>setActReason(e.target.value)} placeholder="Lý do" className="rg-field w-full" />
-   {actError&&<p role="alert" className="text-rose-700">{actError}</p>}
+   <RgSelect
+     hideLabel
+     label="Thao tác nhiệm vụ"
+     disabled={actBusy}
+     value={selectedAction}
+     onValueChange={val=>setAct(val as 'reassign'|'cancel')}
+     options={[
+       ...(canAssign ? [{ value: 'reassign', label: reassign ? 'Giao lại nhiệm vụ' : 'Giao nhiệm vụ' }] : []),
+       ...(canCancel ? [{ value: 'cancel', label: 'Hủy nhiệm vụ' }] : []),
+     ]}
+   />
+   {selectedAction==='reassign'&&(
+     <RgSelect
+       hideLabel
+       label="Crew nhận việc"
+       placeholder={!crewsLoaded?'Đang tải Crew của dự án…':noOtherCrew?'Chưa có Crew đủ điều kiện':'Chọn Crew nhận việc'}
+       disabled={actBusy||noOtherCrew}
+       value={actCrew}
+       onValueChange={setActCrew}
+       options={[
+         { value: '', label: !crewsLoaded?'Đang tải Crew của dự án…':noOtherCrew?'Chưa có Crew đủ điều kiện':'Chọn Crew nhận việc' },
+         ...eligibleCrews.map(c=>({ value: c.id, label: taskAssigneeDisplayName(c.name) })),
+       ]}
+     />
+   )}
+   {noOtherCrew&&<p role="alert" className="text-amber-700 dark:text-amber-300 bg-amber-500/12 border border-amber-500/25 rounded-lg p-2">Chưa có Crew đủ điều kiện nhận nhiệm vụ này.</p>}
+   {current.task.firstStartOriginId&&<>
+     <RgSelect
+       hideLabel
+       label="Phần việc đã thực hiện"
+       disabled={actBusy}
+       value={actPortion}
+       onValueChange={val=>setActPortion(val as typeof actPortion)}
+       options={[
+         { value: 'NONE', label: 'Chưa làm gì' },
+         { value: 'PARTIAL', label: 'Đã làm một phần' },
+         { value: 'CAPTURED_INTAKE', label: 'Đã ghi nhận số liệu/nộp' },
+         { value: 'UNKNOWN', label: 'Không rõ' },
+       ]}
+     />
+     <RgTextarea hideLabel label="Tóm tắt bàn giao" rows={2} maxLength={2000} disabled={actBusy} value={actSummary} onChange={e=>setActSummary(e.target.value)} placeholder="Tóm tắt phần việc đã làm để bàn giao" />
+   </>}
+   <RgTextarea hideLabel label="Lý do thao tác nhiệm vụ" rows={2} maxLength={2000} disabled={actBusy} value={actReason} onChange={e=>setActReason(e.target.value)} placeholder="Lý do" />
+   {actError&&<p role="alert" className="text-[var(--danger)]">{actError}</p>}
    <button type="button" disabled={actBusy||!actReason.trim()||(selectedAction==='reassign'&&(!crewsLoaded||!eligibleCrews.some(c=>c.id===actCrew)))} onClick={()=>{void doAct()}} className="rg-btn">{actBusy?'Đang gửi…':selectedAction==='cancel'?'Xác nhận hủy nhiệm vụ':'Xác nhận giao việc'}</button>
   </div>}
   {role==='PROJECT_MANAGER'&&current&&taskOpen&&(!current.task.mode||current.task.mode==='MEASURE_ONLY')&&<FieldTaskImpactPanel projectId={projectId} taskId={taskId} started={!!current.task.firstStartOriginId} onDone={()=>setReload(n=>n+1)} />}

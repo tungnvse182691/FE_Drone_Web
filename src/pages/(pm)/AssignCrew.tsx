@@ -5,7 +5,7 @@ import { ActionButton } from '@/components/arc/action-button/action-button'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { PageHeader } from '../../components/ui/PageHeader'
-import { InputField } from '../../components/ui/InputField'
+import { RgDatePicker, RgInput, RgSelect, RgTextarea } from '../../components/ui/FormControls'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { repairService, AssignableRepairItem } from '../../api/services/repairService'
 import { fastTrackService } from '../../api/services/fastTrackService'
@@ -328,51 +328,46 @@ export const AssignCrew: React.FC = () => {
               )}
 
               <div className="min-w-0 sm:col-span-2">
-                <label className="rg-label">Hạng mục cần giao việc</label>
-                <select
+                <RgSelect
+                  label="Hạng mục cần giao việc"
                   aria-label="Hạng mục cần giao việc"
+                  placeholder={isLoading ? 'Đang tải...' : '— Chọn hạng mục chờ giao việc —'}
                   value={selectedItemKey}
-                  onChange={(e) => setSelectedItemKey(e.target.value)}
-                  className="rg-field w-full"
-                >
-                  <option value="">
-                    {isLoading ? 'Đang tải...' : '— Chọn hạng mục chờ giao việc —'}
-                  </option>
-                  {items.map((it) => (
-                    <option key={`${it.projectId}:${it.itemId}`} value={`${it.projectId}:${it.itemId}`}>
-                      {it.projectName} · {it.packageCode} · {it.itemCode} ({it.mode})
-                    </option>
-                  ))}
-                </select>
-                {navNote && <p role="status" className="text-[11px] text-amber-500 mt-1">{navNote}</p>}
+                  onValueChange={setSelectedItemKey}
+                  options={[
+                    { value: '', label: isLoading ? 'Đang tải...' : '— Chọn hạng mục chờ giao việc —' },
+                    ...items.map((it) => ({
+                      value: `${it.projectId}:${it.itemId}`,
+                      label: `${it.projectName} · ${it.packageCode} · ${it.itemCode} (${it.mode})`,
+                    })),
+                  ]}
+                />
+                {navNote && <p role="status" className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">{navNote}</p>}
                 {!isLoading && !loadError && items.length === 0 && (
                   <p className="text-[11px] text-[var(--rg-text-muted)] mt-1">
                     Không có hạng mục chờ giao việc. Hạng mục thông thường cần Giám sát duyệt trước khi giao.
                   </p>
                 )}
                 {selected && selected.mode !== 'Normal' && (
-                  <p className="text-[11px] text-amber-500 mt-1">
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">
                     Hạng mục Fast Track được giao ở màn Điều phối nhanh.
                   </p>
                 )}
               </div>
 
               <div>
-                <label className="rg-label">Chỉ định đội thi công</label>
-                <select
+                <RgSelect
+                  label="Chỉ định đội thi công"
                   aria-label="Đội thi công"
+                  placeholder={selected ? '— Chọn đội thi công —' : 'Chọn hạng mục trước'}
                   value={crewId}
-                  onChange={(e) => setCrewId(e.target.value)}
+                  onValueChange={setCrewId}
                   disabled={!selected}
-                  className="rg-field w-full"
-                >
-                  <option value="">{selected ? '— Chọn đội thi công —' : 'Chọn hạng mục trước'}</option>
-                  {crews.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '', label: selected ? '— Chọn đội thi công —' : 'Chọn hạng mục trước' },
+                    ...crews.map((c) => ({ value: c.id, label: c.name })),
+                  ]}
+                />
                 {selected && crews.length === 0 && (
                   <p className="text-[11px] text-[var(--rg-text-muted)] mt-1">
                     Dự án chưa có thành viên Crew còn hiệu lực.
@@ -380,18 +375,17 @@ export const AssignCrew: React.FC = () => {
                 )}
               </div>
 
-              <InputField
+              <RgDatePicker
                 label="Hạn chót hoàn thành"
-                type="date"
                 value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
+                onValueChange={setDeadline}
                 required
                 error={deadlineError || undefined}
-                helperText="Hạn tính đến 23:59:59 giờ Việt Nam."
+                description="Hạn tính đến 23:59:59 giờ Việt Nam."
               />
 
-              <div className="min-w-0 sm:col-span-2">
-                <label className="rg-label">Nguồn khuyết tật</label>
+              <div className="min-w-0 sm:col-span-2 space-y-1.5">
+                <span className="rg-label block">Nguồn khuyết tật</span>
                 {!selected && (
                   <p className="text-[11px] text-[var(--rg-text-muted)]">
                     Chọn hạng mục để đọc nguồn khuyết tật từ máy chủ.
@@ -403,29 +397,29 @@ export const AssignCrew: React.FC = () => {
                   </p>
                 )}
                 {src.status === 'ready' && src.sources.length === 1 && (
-                  <input
+                  <RgInput
+                    hideLabel
+                    label="Nguồn khuyết tật"
                     readOnly
-                    aria-label="Nguồn khuyết tật"
                     data-testid="assign-source"
                     value={src.sources[0].label}
-                    className="rg-field w-full opacity-90"
+                    className="opacity-90"
                   />
                 )}
                 {src.status === 'ready' && src.sources.length > 1 && (
-                  <select
-                    aria-label="Nguồn khuyết tật"
-                    data-testid="assign-source"
-                    value={srcId}
-                    onChange={(e) => setSrcId(e.target.value)}
-                    className="rg-field w-full"
-                  >
-                    <option value="">— Chọn nguồn khuyết tật —</option>
-                    {src.sources.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div data-testid="assign-source">
+                    <RgSelect
+                      hideLabel
+                      label="Nguồn khuyết tật"
+                      placeholder="— Chọn nguồn khuyết tật —"
+                      value={srcId}
+                      onValueChange={setSrcId}
+                      options={[
+                        { value: '', label: '— Chọn nguồn khuyết tật —' },
+                        ...src.sources.map((x) => ({ value: x.id, label: x.label })),
+                      ]}
+                    />
+                  </div>
                 )}
                 {src.status === 'error' && (
                   <div data-testid="assign-source-error">
@@ -436,19 +430,17 @@ export const AssignCrew: React.FC = () => {
                   </div>
                 )}
                 {src.status === 'ready' && src.issues.length > 0 && (
-                  <p className="text-[11px] text-amber-500 mt-1">{src.issues.join(' · ')}</p>
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">{src.issues.join(' · ')}</p>
                 )}
               </div>
 
               <div className="min-w-0 sm:col-span-2">
-                <label className="rg-label">Biện pháp đảm bảo an toàn giao thông</label>
-                <textarea
-                  aria-label="Biện pháp đảm bảo an toàn giao thông"
+                <RgTextarea
+                  label="Biện pháp đảm bảo an toàn giao thông"
                   value={safetyNotes}
                   onChange={(e) => setSafetyNotes(e.target.value)}
                   rows={3}
                   placeholder="Chỉ dẫn thi công và biện pháp an toàn giao thông..."
-                  className="rg-field w-full"
                 />
               </div>
 

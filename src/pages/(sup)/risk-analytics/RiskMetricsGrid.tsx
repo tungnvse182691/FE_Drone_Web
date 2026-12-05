@@ -28,37 +28,37 @@ export const RiskMetricsGrid: React.FC<RiskMetricsGridProps> = ({
       {/* 4-COLUMN CORE KPI METRICS GRID */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* KPI 1: HIỆU QUẢ XỬ LÝ HƯ HỎNG */}
-        <div className="rounded-xl p-5 flex flex-col justify-between bg-white text-slate-800 border border-slate-200 shadow-xs">
+        <div className="rounded-xl p-5 flex flex-col justify-between bg-[var(--surface-raised)] text-[var(--foreground)] border border-[var(--border)] shadow-xs">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-xs tracking-wider text-slate-700 flex items-center gap-1.5 uppercase">
-                <span className="material-symbols-outlined text-[18px] text-blue-600">speed</span>
+              <span className="font-semibold text-xs tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5 uppercase">
+                <span className="material-symbols-outlined text-[18px] text-blue-600 dark:text-blue-400">speed</span>
                 <span>Hiệu quả xử lý hư hỏng</span>
               </span>
-              <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[11px] font-semibold border border-blue-200">
+              <span className="px-2 py-0.5 rounded-md bg-blue-500/12 text-blue-700 dark:text-blue-300 text-[11px] font-semibold border border-blue-500/25">
                 {currentProject.met01_change}
               </span>
             </div>
             <div className="pt-1">
-              <span className="font-sansation text-3xl font-bold tracking-tight text-slate-900">
+              <span className="font-sansation text-3xl font-bold tracking-tight text-[var(--foreground)]">
                 {currentProject.met01_ratio}%
               </span>
-              <p className="text-xs text-slate-600 mt-1 font-medium">
+              <p className="text-xs text-[var(--text-secondary)] mt-1 font-medium">
                 {currentProject.met01_completed_text}
               </p>
             </div>
           </div>
 
           <div className="pt-4 space-y-1.5">
-            <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+            <div className="w-full bg-[var(--surface-muted)] h-2 rounded-full overflow-hidden">
               <div
                 className="bg-blue-600 h-full rounded-full transition-all duration-700"
                 style={{ width: `${currentProject.met01_ratio}%` }}
               ></div>
             </div>
-            <div className="flex justify-between text-[11px] text-slate-500 font-medium">
+            <div className="flex justify-between text-[11px] text-[var(--text-muted)] font-medium">
               <span>Tiến độ cam kết SLA</span>
-              <span className="font-semibold text-slate-800">Mục tiêu: ≥ {currentProject.met01_target}%</span>
+              <span className="font-semibold text-[var(--foreground)]">Mục tiêu: ≥ {currentProject.met01_target}%</span>
             </div>
           </div>
         </div>
@@ -107,16 +107,16 @@ export const RiskMetricsGrid: React.FC<RiskMetricsGridProps> = ({
         <div
           className={`rounded-xl p-5 flex flex-col justify-between border shadow-xs transition-all duration-200 ${
             currentProject.met08_recurrence >= 5.0
-              ? 'bg-rose-50/40 text-slate-800 border-rose-200'
-              : 'bg-white text-slate-800 border-slate-200'
+              ? 'bg-rose-500/10 text-[var(--foreground)] border-rose-500/25'
+              : 'bg-[var(--surface-raised)] text-[var(--foreground)] border-[var(--border)]'
           }`}
         >
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-xs tracking-wider text-slate-700 flex items-center gap-1.5 uppercase">
+              <span className="font-semibold text-xs tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5 uppercase">
                 <span
                   className={`material-symbols-outlined text-[18px] ${
-                    currentProject.met08_recurrence >= 5.0 ? 'text-rose-600' : 'text-emerald-600'
+                    currentProject.met08_recurrence >= 5.0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
                   }`}
                 >
                   {currentProject.met08_recurrence >= 5.0 ? 'warning' : 'verified'}
@@ -126,8 +126,8 @@ export const RiskMetricsGrid: React.FC<RiskMetricsGridProps> = ({
               <span
                 className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
                   currentProject.met08_recurrence >= 5.0
-                    ? 'bg-rose-100 text-rose-800 border-rose-200'
-                    : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/25'
+                    : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
                 }`}
               >
                 {currentProject.met08_recurrence >= 5.0 ? 'CẢNH BÁO' : 'ĐẠT CHUẨN'}
@@ -137,14 +137,14 @@ export const RiskMetricsGrid: React.FC<RiskMetricsGridProps> = ({
               <div className="flex items-baseline gap-1">
                 <span
                   className={`font-sansation text-3xl font-bold tracking-tight ${
-                    currentProject.met08_recurrence >= 5.0 ? 'text-rose-700' : 'text-slate-900'
+                    currentProject.met08_recurrence >= 5.0 ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--foreground)]'
                   }`}
                 >
                   {currentProject.met08_recurrence}%
                 </span>
-                <span className="text-xs text-slate-500 font-medium">tái phát</span>
+                <span className="text-xs text-[var(--text-muted)] font-medium">tái phát</span>
               </div>
-              <p className="text-xs text-slate-600 mt-1 font-medium">
+              <p className="text-xs text-[var(--text-secondary)] mt-1 font-medium">
                 {currentProject.met08_note}
               </p>
             </div>
@@ -154,8 +154,8 @@ export const RiskMetricsGrid: React.FC<RiskMetricsGridProps> = ({
             <div
               className={`inline-flex items-center justify-center gap-1.5 w-full py-1.5 px-3 rounded-lg text-xs font-medium border ${
                 currentProject.met08_recurrence >= 5.0
-                  ? 'bg-rose-100/70 border-rose-200 text-rose-800'
-                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  ? 'bg-rose-500/15 border-rose-500/25 text-rose-700 dark:text-rose-300'
+                  : 'bg-emerald-500/12 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
               }`}
             >
               <span className="material-symbols-outlined text-[15px]">
@@ -171,30 +171,30 @@ export const RiskMetricsGrid: React.FC<RiskMetricsGridProps> = ({
         </div>
 
         {/* KPI 4: TÍNH TOÀN VẸN HỒ SƠ SỐ (SHA-256) */}
-        <div className="rounded-xl p-5 flex flex-col justify-between bg-white text-slate-800 border border-slate-200 shadow-xs">
+        <div className="rounded-xl p-5 flex flex-col justify-between bg-[var(--surface-raised)] text-[var(--foreground)] border border-[var(--border)] shadow-xs">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-xs tracking-wider text-slate-700 flex items-center gap-1.5 uppercase">
-                <span className="material-symbols-outlined text-[18px] text-emerald-600">verified_user</span>
+              <span className="font-semibold text-xs tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5 uppercase">
+                <span className="material-symbols-outlined text-[18px] text-emerald-600 dark:text-emerald-400">verified_user</span>
                 <span>Toàn vẹn hồ sơ số</span>
               </span>
-              <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 text-[11px] font-semibold border border-emerald-200 font-mono">
+              <span className="px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold border border-emerald-500/25 font-mono">
                 SHA-256
               </span>
             </div>
             <div className="pt-1">
-              <span className="font-sansation text-3xl font-bold tracking-tight text-slate-900">
+              <span className="font-sansation text-3xl font-bold tracking-tight text-[var(--foreground)]">
                 {currentProject.met11_integrity}%
               </span>
-              <p className="text-xs text-slate-600 mt-1 font-medium">
+              <p className="text-xs text-[var(--text-secondary)] mt-1 font-medium">
                 {currentProject.met11_items_text}
               </p>
             </div>
           </div>
 
           <div className="pt-4">
-            <div className="inline-flex items-center justify-center gap-1.5 w-full bg-slate-50 border border-slate-200 py-1.5 px-3 rounded-lg text-xs font-medium text-slate-700">
-              <span className="material-symbols-outlined text-[15px] text-emerald-600">shield_with_heart</span>
+            <div className="inline-flex items-center justify-center gap-1.5 w-full bg-[var(--surface-subtle)] border border-[var(--border)] py-1.5 px-3 rounded-lg text-xs font-medium text-[var(--text-secondary)]">
+              <span className="material-symbols-outlined text-[15px] text-emerald-600 dark:text-emerald-400">shield_with_heart</span>
               <span className="truncate">TCVN 8819:2011 • Đạt chuẩn</span>
             </div>
           </div>
