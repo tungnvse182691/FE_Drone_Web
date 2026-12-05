@@ -1,12 +1,28 @@
-import { Suspense, useEffect, useState } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
+import React, { Suspense, useCallback, useEffect, useState } from 'react'
+import { Link, Outlet, useLocation } from 'react-router-dom'
+import { ArcProvider, type ArcLinkProps } from '@/components/arc/lib/arc-provider'
+import { SidebarInset, SidebarProvider } from '../ui/sidebar'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
-import { OfflineBanner, RouteSuspenseFallback, finishRouteProgress, type SkeletonVariant } from '../ui/StateBlocks'
+import { CommandPaletteDialog } from './CommandPaletteDialog'
+import {
+  OfflineBanner,
+  RouteSuspenseFallback,
+  finishRouteProgress,
+  type SkeletonVariant,
+} from '../ui/StateBlocks'
 import { RouteErrorBoundary } from '../ui/ErrorBoundaries'
+import { isFullBleedWorkspace } from '../../config/navigation'
 import './officeLayout.css'
 
 const SIDEBAR_STORAGE_KEY = 'roadguard.sidebar.open'
+
+function ArcRouterLink({ href, ref, ...rest }: ArcLinkProps) {
+  if (/^(https?:|mailto:|tel:)/i.test(href)) {
+    return <a ref={ref} href={href} {...rest} />
+  }
+  return <Link ref={ref} to={href} {...rest} />
+}
 
 function inferSkeletonVariant(pathname: string): SkeletonVariant {
   if (/\/dashboard$/i.test(pathname)) return 'dashboard'
@@ -23,22 +39,23 @@ function inferSkeletonVariant(pathname: string): SkeletonVariant {
   return 'dashboard'
 }
 
-function initialSidebarOpen() {
+function initialSidebarOpen(): boolean {
+  if (typeof window === 'undefined') return true
   try {
     const stored = window.localStorage.getItem(SIDEBAR_STORAGE_KEY)
     if (stored === 'true' || stored === 'false') {
-      if (window.matchMedia('(min-width: 768px)').matches) return stored === 'true'
-      return false
+      return stored === 'true'
     }
   } catch {
     // Storage can be unavailable in a restricted browser session.
   }
-  return window.matchMedia('(min-width: 768px)').matches
+  return window.matchMedia('(min-width: 1024px)').matches
 }
 
 export function OfficeLayout() {
   const { pathname } = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(initialSidebarOpen)
+  const [commandOpen, setCommandOpen] = useState(false)
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true))
 
   useEffect(() => {
@@ -52,65 +69,83 @@ export function OfficeLayout() {
     }
   }, [])
 
-  // Auto-close mobile drawer and settle route progress when changing routes
+  // Settle top route progress bar smoothly on navigation without remounting App Shell
   useEffect(() => {
     finishRouteProgress()
-    if (!window.matchMedia('(min-width: 768px)').matches) {
-      setSidebarOpen(false)
-    }
   }, [pathname])
 
-  const skeletonVariant = inferSkeletonVariant(pathname)
-
-  const toggleSidebar = () => {
-    const nextOpen = !sidebarOpen
+  const handleSidebarOpenChange = useCallback((nextOpen: boolean) => {
     setSidebarOpen(nextOpen)
     try {
       window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(nextOpen))
     } catch {
       // Ignore restricted storage
     }
-  }
+  }, [])
+
+  const skeletonVariant = inferSkeletonVariant(pathname)
+  const isFullBleed = isFullBleedWorkspace(pathname)
 
   return (
-    <div className="rg-office-layout min-h-screen flex flex-col relative">
-      {/* Ambient Holographic Stage */}
-      <div className="rg-ambient-stage" aria-hidden="true">
-        <div className="rg-orb rg-orb-1" />
-        <div className="rg-orb rg-orb-2" />
-        <div className="rg-orb rg-orb-3" />
-        <div className="rg-ambient-grid" />
+    <ArcProvider link={ArcRouterLink}>
+      <div className="rg-office-layout min-h-svh relative">
+        {/* Ambient Holographic Stage */}
+        <div className="rg-ambient-stage" aria-hidden="true">
+          <div className="rg-orb rg-orb-1" />
+          <div className="rg-orb rg-orb-2" />
+          <div className="rg-orb rg-orb-3" />
+          <div className="rg-ambient-grid" />
+        </div>
+
+        <SidebarProvider
+          open={sidebarOpen}
+          onOpenChange={handleSidebarOpenChange}
+          className="relative z-10 min-h-svh w-full"
+          style={
+            {
+              '--sidebar-width': '16rem',
+              '--sidebar-width-icon': '4rem',
+            } as React.CSSProperties
+          }
+        >
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-lg focus:px-3 focus:py-2 focus:text-xs focus:font-semibold"
+            style={{ background: 'var(--cta-bg)', color: 'var(--cta-fg)' }}
+          >
+            Chuyển đến nội dung chính
+          </a>
+
+          <Sidebar />
+
+          <SidebarInset>
+            <Header onOpenCommandPalette={() => setCommandOpen(true)} />
+
+            <main
+              id="main-content"
+              className={
+                isFullBleed
+                  ? 'flex-1 min-w-0 w-full px-3 py-3 sm:px-4 sm:py-4'
+                  : 'flex-1 min-w-0 w-full max-w-[1640px] mx-auto px-4 py-5 sm:px-6 sm:py-6 xl:px-8'
+              }
+            >
+              <div id="rg-main-stage" className="min-w-0 space-y-5">
+                {!isOnline && <OfflineBanner />}
+                <div id="rg-main-subview" className="min-w-0" />
+                <div id="rg-main-content" className="min-w-0">
+                  <RouteErrorBoundary resetKeys={[pathname]}>
+                    <Suspense fallback={<RouteSuspenseFallback variant={skeletonVariant} />}>
+                      <Outlet />
+                    </Suspense>
+                  </RouteErrorBoundary>
+                </div>
+              </div>
+            </main>
+          </SidebarInset>
+
+          <CommandPaletteDialog open={commandOpen} onOpenChange={setCommandOpen} />
+        </SidebarProvider>
       </div>
-
-      <Header sidebarOpen={sidebarOpen} onToggleSidebar={toggleSidebar} />
-
-      <div className="flex flex-1 min-w-0 relative z-10">
-        {sidebarOpen && (
-          <div
-            className="fixed inset-0 z-20 bg-black/45 md:hidden"
-            aria-hidden="true"
-            onClick={() => setSidebarOpen(false)}
-          />
-        )}
-
-        <Sidebar open={sidebarOpen} onCloseMobile={() => {
-          if (!window.matchMedia('(min-width: 768px)').matches) setSidebarOpen(false)
-        }} />
-
-        <main id="main-content" className="flex-1 min-w-0 px-4 py-4 sm:px-6 sm:py-6 xl:px-8 mx-auto w-full max-w-[1640px]">
-          <div id="rg-main-stage" className="min-w-0 space-y-4">
-            {!isOnline && <OfflineBanner />}
-            <div id="rg-main-subview" className="min-w-0" />
-            <div id="rg-main-content" key={pathname} className="min-w-0">
-              <RouteErrorBoundary resetKeys={[pathname]}>
-                <Suspense fallback={<RouteSuspenseFallback variant={skeletonVariant} />}>
-                  <Outlet />
-                </Suspense>
-              </RouteErrorBoundary>
-            </div>
-          </div>
-        </main>
-      </div>
-    </div>
+    </ArcProvider>
   )
 }

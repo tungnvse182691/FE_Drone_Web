@@ -59,7 +59,8 @@ const SystemExperienceLab = lazy(() =>
 )
 
 export const App: React.FC = () => {
-  const { user, isAuthenticated } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const queryClient = useQueryClient()
   useHoloSpotlight()
   useEffect(() => {
