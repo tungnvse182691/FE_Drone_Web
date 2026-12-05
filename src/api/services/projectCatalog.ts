@@ -51,10 +51,11 @@ export const projectCatalogOptions = (epoch: number, id?: string, role?: string)
   },
 })
 
-export async function readProjectCatalog(signal?: AbortSignal) {
+export async function readProjectCatalog(signal?: AbortSignal, fresh = false) {
   signal?.throwIfAborted()
   const { authEpoch, user } = useAuthStore.getState()
-  const result = await webQueryClient.fetchQuery(projectCatalogOptions(authEpoch, user?.id, user?.role))
+  const options = projectCatalogOptions(authEpoch, user?.id, user?.role)
+  const result = await webQueryClient.fetchQuery({ ...options, staleTime: fresh ? 0 : options.staleTime })
   signal?.throwIfAborted()
   const current = useAuthStore.getState()
   if (current.authEpoch !== authEpoch || current.user?.id !== user?.id || current.user?.role !== user?.role) {

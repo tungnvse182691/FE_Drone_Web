@@ -1,7 +1,7 @@
 import { geometrySubmissionService, type GeometrySubmission } from '../../../api/services/geometrySubmissionService'
 import { useSearchParams } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
-import { apiClient } from '../../../api/client'
+import { readProjectCatalog } from '../../../api/services/projectCatalog'
 import { alignmentService, type RoadGeometryVersionView } from '../../../api/services/alignmentService'
 import { useAuthStore } from '../../../store/authStore'
 import {RoleCode} from '../../../types/enums'
@@ -85,19 +85,9 @@ export function useGeometryReadModel(projectId: string) {
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true); setError(''); setProjects([])
-    ;(async () => {
-      const all: Array<{projectId: string; name: string; projectCode: string}> = [], seen = new Set<string>()
-      let cursor: string | undefined
-      do {
-        const response = await apiClient.get('/projects', {params:{limit:100,cursor},signal:controller.signal})
-        if (!Array.isArray(response.data?.items)) throw new Error('Danh sách dự án trả sai contract')
-        all.push(...response.data.items)
-        cursor = response.data.nextCursor || undefined
-        if (cursor && seen.has(cursor)) throw new Error('Cursor lặp')
-        if (cursor) seen.add(cursor)
-      } while (cursor)
-      if (!controller.signal.aborted) setProjects(all)
-    })().catch(() => {if (!controller.signal.aborted) setError('Không thể tải danh sách dự án. Vui lòng thử lại.')})
+    void readProjectCatalog(controller.signal, reload > 0)
+      .then(({ items }) => { if (!controller.signal.aborted) setProjects(items) })
+      .catch(() => {if (!controller.signal.aborted) setError('Không thể tải danh sách dự án. Vui lòng thử lại.')})
       .finally(() => {if (!controller.signal.aborted) setLoading(false)})
     return () => controller.abort()
   }, [epoch, reload])
