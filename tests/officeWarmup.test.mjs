@@ -1,0 +1,100 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { transform } from 'esbuild'
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
+
+const source = await readFile(new URL('../src/api/officeWarmup.ts', import.meta.url), 'utf8')
+const { code } = await transform(source.replace(/^import .+$/gm, ''), { loader: 'ts', format: 'cjs' })
+
+function fixture(t) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const module = { exports: {} }
+  const callbacks = new Map()
+  let id = 0
+  const window = {
+    setTimeout(callback) { callbacks.set(++id, callback); return id },
+    clearTimeout(timer) { callbacks.delete(timer) },
+  }
+  const document = new EventTarget()
+  document.querySelector = () => null
+  document.querySelectorAll = () => []
+  const auth = { isAuthenticated: true, user: { role: 'PM' } }
+  new Function('module', 'useAuthStore', 'RoleCode', 'webQueryClient', 'window', 'document', code)(
+    module, { getState: () => auth }, { PROJECT_MANAGER: 'PM' }, queryClient, window, document,
+  )
+  const scheduler = module.exports
+  t.after(() => { scheduler.resetOfficeWarmup(); queryClient.clear() })
+  const tick = async () => {
+    const entry = callbacks.entries().next().value
+    if (entry) { callbacks.delete(entry[0]); entry[1]() }
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  return { scheduler, queryClient, document, tick }
+}
+
+test('a visible query joins in-flight prefetch and can start a queued read immediately', async t => {
+  const { scheduler, queryClient, tick } = fixture(t)
+  const started = []
+  const releases = new Map()
+  const options = ['a', 'b', 'c'].map(id => ({
+    queryKey: [id],
+    queryFn: ({ signal }) => scheduler.runOfficeRead(signal, () => {
+      started.push(id)
+      return new Promise(resolve => releases.set(id, () => resolve(id)))
+    }),
+  }))
+  scheduler.registerOfficeMenu(['/pm/projects'], async () => ({
+    warmOfficeMenu: signal => Promise.all(options.map(option => scheduler.warmOfficeQuery(option, signal))),
+  }))
+  scheduler.startOfficeWarmup()
+  await tick()
+  assert.deepEqual(started, ['a', 'b'])
+  const unobserve = new QueryObserver(queryClient, options[2]).subscribe(() => {})
+  t.after(unobserve)
+  await tick()
+  assert.deepEqual(started, ['a', 'b', 'c'])
+  for (const release of releases.values()) release()
+  await tick()
+  assert.equal(queryClient.getQueryData(['c']), 'c')
+})
+
+test('starting video cancels only background-owned queries and preserves a visible query', async t => {
+  const { scheduler, queryClient, document, tick } = fixture(t)
+  const signals = new Map()
+  const options = ['visible', 'background'].map(id => ({
+    queryKey: [id],
+    queryFn: ({ signal }) => {
+      signals.set(id, signal)
+      return new Promise(resolve => signal.addEventListener('abort', () => resolve(id), { once: true }))
+    },
+  }))
+  scheduler.registerOfficeMenu(['/pm/surveys'], async () => ({
+    warmOfficeMenu: signal => Promise.all(options.map(option => scheduler.warmOfficeQuery(option, signal))),
+  }))
+  scheduler.startOfficeWarmup()
+  await tick()
+  const unobserve = new QueryObserver(queryClient, options[0]).subscribe(() => {})
+  t.after(unobserve)
+  document.dispatchEvent(new Event('play'))
+  await tick()
+  assert.equal(signals.get('background').aborted, true)
+  assert.equal(signals.get('visible').aborted, false)
+})
+
+test('a completed read from the previous session cannot repopulate the cache', async t => {
+  const { scheduler, queryClient, tick } = fixture(t)
+  let release
+  const options = { queryKey: ['session', 1], queryFn: () => new Promise(resolve => { release = resolve }) }
+  scheduler.registerOfficeMenu(['/pm/personnel'], async () => ({
+    warmOfficeMenu: signal => scheduler.warmOfficeQuery(options, signal),
+  }))
+  scheduler.startOfficeWarmup()
+  await tick()
+  scheduler.resetOfficeWarmup()
+  queryClient.clear()
+  release('old-session')
+  await tick()
+  assert.equal(queryClient.getQueryData(options.queryKey), undefined)
+  assert.equal(performance.getEntriesByName('roadguard:warm-ready:/pm/personnel').length, 0)
+})

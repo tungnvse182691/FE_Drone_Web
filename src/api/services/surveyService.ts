@@ -1014,7 +1014,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
    * [SWG-032] GET /api/v1/projects/{projectId}/defects
    * Lấy danh sách toàn bộ khiếm khuyết mặt đường trong CSDL của dự án
    */
-  async getProjectDefects(projectId?: string): Promise<BackendDefectDto[]> {
+  async getProjectDefects(projectId?: string, signal?: AbortSignal): Promise<BackendDefectDto[]> {
     await ensureBearerToken()
 
     let targetProjects: Array<{ id: string }> = []
@@ -1029,7 +1029,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
     for (const p of targetProjects) {
       try {
         const res = await apiClient.get<{ items: BackendDefectDto[]; nextCursor?: string | null }>(
-          `/projects/${p.id}/defects`
+          `/projects/${p.id}/defects`, { signal }
         )
         if (res.data?.items) {
           allDefects.push(...res.data.items)
@@ -1188,10 +1188,10 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
    * Lấy toàn bộ danh sách ứng viên AI từ tất cả các AI Mock Runs SUCCEEDED trong CSDL
    * Phục vụ Hộp thư tiếp nhận lỗi (/pm/ai-inbox) và Thẩm định chi tiết (/pm/defects/:id/verify-a)
    */
-  async getAllProjectAiDetections(targetProjectId?: string, sourceProjects?: HubProject[]): Promise<AIDetectionItem[]> {
+  async getAllProjectAiDetections(targetProjectId?: string, sourceProjects?: HubProject[], signal?: AbortSignal): Promise<AIDetectionItem[]> {
     const actor = useAuthStore.getState().user
 
-    let projects = sourceProjects ?? await projectService.fetchProjectCatalog()
+    let projects = sourceProjects ?? await projectService.fetchProjectCatalog(signal)
     if (targetProjectId) {
       projects = projects.filter((p) => p.id === targetProjectId || p.code === targetProjectId)
     }
@@ -1199,31 +1199,27 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
       return []
     }
 
-    const allItems: AIDetectionItem[] = []
+    const projectItems = await mapConcurrent(projects, 2, async proj => {
+      const items: AIDetectionItem[] = []
+      const runs = await this.readSurveyPage(`/projects/${proj.id}/ai-mock-runs`, signal)
+      const succeededRuns = runs.filter(run => run.status === 'SUCCEEDED')
+      if (!succeededRuns.length) return items
 
-    for (const proj of projects) {
-      try {
-        const projectDefects = await this.getProjectDefects(proj.id)
-        const defectMap = new Map<string, BackendDefectDto>()
-        for (const df of projectDefects) {
-          defectMap.set(df.id.toLowerCase(), df)
+      const projectDefects = await this.getProjectDefects(proj.id, signal)
+      const defectMap = new Map(projectDefects.map(defect => [defect.id.toLowerCase(), defect]))
+      for (const run of succeededRuns) {
+        const resultRes = await apiClient.get<{ detections: RunDetection[] }>(
+          `/projects/${proj.id}/ai-mock-runs/${run.id}/result`, { signal },
+        )
+        for (const detection of resultRes.data?.detections || []) {
+          items.push(await buildDetectionItem(proj.id, run.id, detection, defectMap, undefined, signal, 'list'))
         }
-        const runs = await this.readSurveyPage(`/projects/${proj.id}/ai-mock-runs`)
-        for (const run of runs.filter((r) => r.status === 'SUCCEEDED')) {
-          const resultRes = await apiClient.get<{ detections: RunDetection[] }>(
-            `/projects/${proj.id}/ai-mock-runs/${run.id}/result`
-          )
-          for (const d of resultRes.data?.detections || []) {
-            allItems.push(await buildDetectionItem(proj.id, run.id, d, defectMap, undefined, undefined, 'list'))
-          }
-        }
-      } catch (err) {
-        throw err
       }
-    }
+      return items
+    }, signal)
 
     if (useAuthStore.getState().user !== actor) throw new Error('Phiên đã thay đổi; bỏ danh sách AI cũ.')
-    return Array.from(new Map(allItems.map(item => [`${item.projectId}:${item.id}`.toLowerCase(), item])).values())
+    return Array.from(new Map(projectItems.flat().map(item => [`${item.projectId}:${item.id}`.toLowerCase(), item])).values())
   },
 
 }

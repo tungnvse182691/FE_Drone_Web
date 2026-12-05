@@ -38,11 +38,13 @@ test('dashboard counts survey plans in the live catalog without loading enriched
   const data = await dashboardService.getPMDashboard()
   assert.equal(catalogReads, 1)
   assert.deepEqual(surveyPlanReads, ['/projects/p1/survey-plans'])
+  assert.deepEqual(surveyScopes, [])
+  assert.equal(data.stats.surveysCount, 1)
+  assert.deepEqual(data.errors, {})
+
+  assert.equal(await dashboardService.getPendingAIDefectCount(), 1)
   assert.deepEqual(surveyScopes, [projects])
   assert.equal(surveyScopes[0], projects)
-  assert.equal(data.stats.surveysCount, 1)
-  assert.equal(data.stats.pendingAIDefectsCount, 1)
-  assert.deepEqual(data.errors, {})
 })
 
 test('catalog errors stay visible and do not fan out survey reads with an empty scope', async () => {
@@ -55,9 +57,10 @@ test('catalog errors stay visible and do not fan out survey reads with an empty 
     const data = await dashboardService.getPMDashboard()
     assert.deepEqual(surveyScopes, [])
     assert.deepEqual(surveyPlanReads, [])
-    for (const key of ['surveys', 'defects', 'repairBatches', 'clocks']) {
+    for (const key of ['surveys', 'repairBatches', 'clocks']) {
       assert.equal(data.errors[key], 'Vui lòng thử lại.')
     }
+    await assert.rejects(dashboardService.getPendingAIDefectCount(), /Catalog read failed/)
   } finally {
     catalogError = undefined
   }

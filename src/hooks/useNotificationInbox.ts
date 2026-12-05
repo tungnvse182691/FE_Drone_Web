@@ -8,24 +8,28 @@ import { RoleCode } from '../types/enums'
 import { nextNotificationArrivals } from './notificationArrivals'
 
 type NotificationPage = Awaited<ReturnType<typeof notificationService.page>>
+export const notificationHeadQuery = (epoch: number, id?: string, role?: string) => ({
+  queryKey: ['notification-inbox', epoch, id, role] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => notificationService.page(undefined, signal),
+  retry: false,
+  staleTime: 25_000,
+})
 
 function useNotificationScope() {
   const user = useAuthStore(state => state.user)
   const epoch = useAuthStore(state => state.authEpoch)
   const authenticated = useAuthStore(state => state.isAuthenticated)
-  const queryKey = ['notification-inbox', epoch, user?.id, user?.role] as const
+  const options = notificationHeadQuery(epoch, user?.id, user?.role)
   const enabled = authenticated && (user?.role === RoleCode.PROJECT_MANAGER || user?.role === RoleCode.SUPERVISOR)
-  return { queryKey, enabled }
+  return { options, enabled }
 }
 
 export function useNotificationHead(poll = false) {
-  const { queryKey, enabled } = useNotificationScope()
+  const { options, enabled } = useNotificationScope()
+  const { queryKey } = options
   const head = useQuery({
-    queryKey,
+    ...options,
     enabled,
-    queryFn: ({ signal }) => notificationService.page(undefined, signal),
-    retry: false,
-    staleTime: 25_000,
     refetchOnMount: poll,
     refetchOnWindowFocus: poll,
     refetchIntervalInBackground: false,
@@ -83,7 +87,7 @@ export function useNotificationInbox() {
   return { queryKey, head, page, history, items, repeatedCursor, hasNextPage: !!next, loadMore, refresh }
 }
 
-export async function refreshNotificationInbox(client: ReturnType<typeof useQueryClient>, queryKey: ReturnType<typeof useNotificationScope>['queryKey']) {
+export async function refreshNotificationInbox(client: ReturnType<typeof useQueryClient>, queryKey: ReturnType<typeof notificationHeadQuery>['queryKey']) {
   await Promise.all([
     client.cancelQueries({ queryKey, exact: true }),
     client.resetQueries({ queryKey: [...queryKey, 'history'] }),
@@ -94,7 +98,7 @@ export async function refreshNotificationInbox(client: ReturnType<typeof useQuer
   await client.invalidateQueries({ queryKey, exact: true }, { cancelRefetch: false })
 }
 
-export function applyNotificationRead(client: ReturnType<typeof useQueryClient>, queryKey: ReturnType<typeof useNotificationScope>['queryKey'], item: NotificationDto) {
+export function applyNotificationRead(client: ReturnType<typeof useQueryClient>, queryKey: ReturnType<typeof notificationHeadQuery>['queryKey'], item: NotificationDto) {
   const update = (page: NotificationPage) => ({
     ...page,
     items: page.items.map(row => row.id === item.id ? item : row),

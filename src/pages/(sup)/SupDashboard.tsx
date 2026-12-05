@@ -1,4 +1,5 @@
-import React from 'react'
+import React, { useEffect } from 'react'
+import { startOfficeWarmup } from '../../api/officeWarmup'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, AlertTriangle } from 'lucide-react'
 
@@ -23,6 +24,9 @@ export const SupDashboard: React.FC = () => {
     handleRefresh,
     resetFilters
   } = useSupDashboardState()
+  useEffect(() => {
+    if (dashboardData && !isLoading && !loadError && !dashboardData.errors.projects) startOfficeWarmup()
+  }, [dashboardData, isLoading, loadError])
 
   // Toàn bộ số liệu lấy từ BE (GET /projects, /projects/{id}/reports/summary|timeline), lọc theo dự án đang chọn.
   const projects = dashboardData?.projects ?? []

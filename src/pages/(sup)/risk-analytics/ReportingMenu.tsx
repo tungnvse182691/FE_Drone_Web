@@ -6,6 +6,7 @@ import { exportPeriod } from '../../../api/services/projectExportService'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { Empty, Feedback, Loading, PanelButton, PanelShell, Pill } from '../../../components/ui/PanelKit'
 import { useAuthStore } from '../../../store/authStore'
+import { warmOfficeQuery } from '../../../api/officeWarmup'
 import { RoleCode } from '../../../types/enums'
 import { StatisticsMenuPanel } from './StatisticsMenuPanel'
 import { DossierMenuPanel } from './DossierMenuPanel'
@@ -148,6 +149,24 @@ function ReportFilter({ geometry, geometryError, onApply }: {
   </form>
 }
 
+const reportProjectsQuery = (epoch: number, role?: string) => ({
+  queryKey: ['report-menu-projects', epoch, role],
+  queryFn: ({ signal }: { signal: AbortSignal }) => reportingMenuService.projects(signal),
+  retry: false,
+})
+
+const reportSummaryQuery = (epoch: number, projectId: string, filters: ReportingFilters) => ({
+  queryKey: ['report-menu', epoch, projectId, 'summary', filters],
+  queryFn: ({ signal }: { signal: AbortSignal }) => projectReportingService.summary(projectId, filters, signal),
+  retry: false,
+})
+
+export async function warmOfficeMenu(signal: AbortSignal) {
+  const { authEpoch, user } = useAuthStore.getState()
+  const projects = await warmOfficeQuery(reportProjectsQuery(authEpoch, user?.role), signal)
+  if (projects[0]) await warmOfficeQuery(reportSummaryQuery(authEpoch, projects[0].projectId, {}), signal)
+}
+
 function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
   projectId: string; projectName: string; isPM: boolean; epoch: number; pageHeading: ReactNode
 }) {
@@ -160,7 +179,7 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
   const tabsId = useId()
   const { from, to, ...spatial } = filters
   const key = ['report-menu', epoch, projectId]
-  const summary = useQuery({ queryKey: [...key, 'summary', filters], queryFn: ({ signal }) => projectReportingService.summary(projectId, filters, signal), retry: false })
+  const summary = useQuery(reportSummaryQuery(epoch, projectId, filters))
   const geometry = useQuery({ queryKey: [...key, 'geometry'], queryFn: ({ signal }) => projectReportingService.geometry(projectId, signal), retry: false })
   const segmentName = (id: string) => geometry.data?.segments.find(row => row.id === id)?.name || 'Chưa có tên phân đoạn'
   const metrics = summary.isSuccess ? summary.data.metrics.filter(row => !auditOnly.has(row.code)) : []
@@ -286,8 +305,7 @@ export function ReportingMenu() {
   const role = useAuthStore(s => s.user?.role), epoch = useAuthStore(s => s.authEpoch)
   const isPM = role === RoleCode.PROJECT_MANAGER
   const [selected, setSelected] = useState('')
-  const projects = useQuery({ queryKey: ['report-menu-projects', epoch, role], queryFn: ({ signal }) => reportingMenuService.projects(signal),
-    enabled: isPM || role === RoleCode.SUPERVISOR, retry: false })
+  const projects = useQuery({ ...reportProjectsQuery(epoch, role), enabled: isPM || role === RoleCode.SUPERVISOR })
   const projectId = projects.isSuccess
     ? projects.data.find(row => row.projectId === selected)?.projectId ?? projects.data[0]?.projectId : undefined
 

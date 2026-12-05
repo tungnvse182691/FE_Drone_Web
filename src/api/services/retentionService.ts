@@ -3,6 +3,7 @@ import type { LegalHoldProject, ProjectLegalHold } from '../../types/domain'
 import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
+import { readProjectCatalog } from './projectCatalog'
 
 type HoldView = Omit<ProjectLegalHold, 'etag'>
 type HoldInput = { enabled: boolean; reason?: string; authority?: string; reference?: string; hold?: ProjectLegalHold }
@@ -77,14 +78,7 @@ export const retentionService = {
   },
 
   async getRetentionProjects(signal?: AbortSignal): Promise<LegalHoldProject[]> {
-    const projects: Array<{ projectId: string; projectCode: string; name: string }> = []
-    let cursor: string | null | undefined
-    for (let page = 0; page < 20; page++) {
-      const res = await apiClient.get<any>('/projects', { params: cursor ? { cursor } : undefined, signal })
-      projects.push(...(res.data?.items || []))
-      cursor = res.data?.nextCursor
-      if (!cursor) break
-    }
+    const { items: projects } = await readProjectCatalog(signal)
     return Promise.all(projects.map(async (project): Promise<LegalHoldProject> => {
       const wp = await apiClient.get<any>(`/projects/${project.projectId}/work-package`, { signal })
       const ends: string[] = (wp.data?.warranties || []).map((w: any) => w.warrantyEndDate).filter(Boolean).sort()

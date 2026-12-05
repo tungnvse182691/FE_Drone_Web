@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { infiniteQueryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { warmOfficeInfiniteQuery } from '../../api/officeWarmup'
 import { droneError, droneErrorCode, droneEtagError, droneRegistryService, droneStatusLabels, logDroneError } from '../../api/services/droneRegistryService'
 import type { DroneFields, DroneRegistryRow, DroneStatus } from '../../api/services/droneRegistryService'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill } from '../../components/ui/PanelKit'
@@ -85,15 +86,7 @@ export function DroneRegistry() {
   })
   const busy = mutation.isPending
   const pending = droneRegistryService.pending()
-  const list = useInfiniteQuery({
-    queryKey: [...listKey, filter],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam, signal }) => droneRegistryService.list(filter || undefined, pageParam, signal),
-    getNextPageParam: page => page.nextCursor ?? undefined,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: false,
-  })
+  const list = useInfiniteQuery(droneListQuery(listKey, filter))
   const rows = list.data?.pages.flatMap(page => page.items) ?? []
 
   const selectedDrone = selection && 'id' in selection ? selection : null
@@ -311,4 +304,18 @@ export function DroneRegistry() {
       )}
     </div>
   )
+}
+const droneListQuery = (key: readonly unknown[], filter: DroneStatus | '') => infiniteQueryOptions({
+  queryKey: [...key, filter],
+  initialPageParam: undefined as string | undefined,
+  queryFn: ({ pageParam, signal }) => droneRegistryService.list(filter || undefined, pageParam, signal),
+  getNextPageParam: page => page.nextCursor ?? undefined,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+  retry: false,
+})
+
+export function warmOfficeMenu(signal: AbortSignal) {
+  const { authEpoch, user } = useAuthStore.getState()
+  return warmOfficeInfiniteQuery(droneListQuery(['drone-registry', user?.id, authEpoch, user?.role], ''), signal)
 }

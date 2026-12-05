@@ -7,6 +7,7 @@ import { SystemControlHeader } from './system-control/SystemControlHeader'
 import { ProjectRetentionDetailModal } from './system-control/ProjectRetentionDetailModal'
 import { LegalHoldModal } from './system-control/LegalHoldModal'
 import { useSystemControlState } from './system-control/useSystemControlState'
+export { warmOfficeRetention as warmOfficeMenu } from './system-control/useLegalHoldState'
 
 export const SystemControl: React.FC = () => {
   const { user, authEpoch } = useAuthStore()

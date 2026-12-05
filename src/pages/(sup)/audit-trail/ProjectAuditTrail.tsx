@@ -5,6 +5,7 @@ import { projectReportingService, type TimelineItem } from '../../../api/service
 import { reportingMenuService } from '../../../api/services/reportingMenuService'
 import { Empty, Feedback, KV, Loading, PanelButton, Pill } from '../../../components/ui/PanelKit'
 import { useAuthStore } from '../../../store/authStore'
+import { warmOfficeQuery } from '../../../api/officeWarmup'
 import { RoleCode } from '../../../types/enums'
 
 const periods = { '24h': 24, '7d': 168, '30d': 720, all: 0 } as const
@@ -120,15 +121,9 @@ function readError(error: Error, subject: string) {
   return `Không tải được ${subject}.`
 }
 
-function ProjectHistory({ projectId, projectName, session, projectPicker }: {
-  projectId: string; projectName: string; session: string; projectPicker: ReactNode
-}) {
-  const [period, setPeriod] = useState<Period>('30d')
-  const [eventType, setEventType] = useState('')
-  const [selectedId, setSelectedId] = useState('')
-  const query = useQuery({
+const historyQuery = (session: string, projectId: string, period: Period) => ({
     queryKey: ['activity-history', session, projectId, period],
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
       const to = Date.now()
       const hours = periods[period]
       const filters = hours ? { from: new Date(to - hours * 3600000).toISOString(), to: new Date(to).toISOString() } : {}
@@ -136,7 +131,28 @@ function ProjectHistory({ projectId, projectName, session, projectPicker }: {
       return { ...result, items: result.items.sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt)) }
     },
     enabled: !!projectId, retry: false, refetchOnWindowFocus: false,
-  })
+})
+
+const auditProjectsQuery = (session: string) => ({
+  queryKey: ['activity-history-projects', session],
+  queryFn: ({ signal }: { signal: AbortSignal }) => reportingMenuService.projects(signal),
+  retry: false, refetchOnWindowFocus: false,
+})
+
+export async function warmAuditTrail(signal: AbortSignal) {
+  const { authEpoch, user } = useAuthStore.getState()
+  const session = `${authEpoch}:${user?.id}:${user?.role}`
+  const projects = await warmOfficeQuery(auditProjectsQuery(session), signal)
+  if (projects[0]) await warmOfficeQuery(historyQuery(session, projects[0].projectId, '30d'), signal)
+}
+
+function ProjectHistory({ projectId, projectName, session, projectPicker }: {
+  projectId: string; projectName: string; session: string; projectPicker: ReactNode
+}) {
+  const [period, setPeriod] = useState<Period>('30d')
+  const [eventType, setEventType] = useState('')
+  const [selectedId, setSelectedId] = useState('')
+  const query = useQuery(historyQuery(session, projectId, period))
   const status = isAxiosError(query.error) ? query.error.response?.status : undefined
   const data = status === 401 || status === 403 || status === 404 ? undefined : query.data
   const eventTypes = [...new Set(data?.items.map(row => row.action))]
@@ -226,11 +242,7 @@ function ProjectHistory({ projectId, projectName, session, projectPicker }: {
 
 function ProjectPicker({ session }: { session: string }) {
   const [selectedProject, setSelectedProject] = useState('')
-  const projects = useQuery({
-    queryKey: ['activity-history-projects', session],
-    queryFn: ({ signal }) => reportingMenuService.projects(signal),
-    retry: false, refetchOnWindowFocus: false,
-  })
+  const projects = useQuery(auditProjectsQuery(session))
   const catalog = projects.isSuccess ? projects.data : []
   const project = catalog.find(row => row.projectId === selectedProject) ?? catalog[0]
 

@@ -10,6 +10,7 @@ import { AddPersonnelModal } from './system-control/AddPersonnelModal'
 import { ResetPasswordModal } from './system-control/ResetPasswordModal'
 import { personnelBlocks, type PersonnelNoticeKind } from '../../api/services/personnelScreen'
 import { usePersonnelState } from './system-control/usePersonnelState'
+export { warmOfficePersonnel as warmOfficeMenu } from './system-control/usePersonnelState'
 
 export const PersonnelManagement: React.FC = () => {
   const { user } = useAuthStore()

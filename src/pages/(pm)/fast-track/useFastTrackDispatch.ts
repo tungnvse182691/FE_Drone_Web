@@ -12,6 +12,11 @@ import { repairWorkflowService } from '../../../api/services/repairWorkflowServi
 import { fastTrackPending } from '../../../api/services/fastTrackJournal'
 import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
 
+export const fastTrackDefectsQuery = (epoch: number, id: string | undefined, role: string | undefined, projectId: string) => ({
+  queryKey: ['fasttrack-defects', epoch, id, role, projectId] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => fastTrackService.getDefects(projectId, signal),
+})
+
 export function useFastTrackDispatch(
   selectedProjectId: string,
   showToast: (msg: string) => void
@@ -20,10 +25,10 @@ export function useFastTrackDispatch(
   const actionBusy=useRef(false),scope=useRef({project:selectedProjectId,epoch});scope.current={project:selectedProjectId,epoch}
   const actor = useAuthStore(state => state.user)
   const queryClient = useQueryClient()
-  const defectKey = ['fasttrack-defects', epoch, actor?.id, actor?.role, selectedProjectId] as const
+  const defectOptions = fastTrackDefectsQuery(epoch, actor?.id, actor?.role, selectedProjectId)
+  const defectKey = defectOptions.queryKey
   const defectRead = useQuery({
-    queryKey: defectKey,
-    queryFn: ({ signal }) => fastTrackService.getDefects(selectedProjectId, signal),
+    ...defectOptions,
     enabled: !!actor && !!selectedProjectId,
   })
   const crews = useQuery({

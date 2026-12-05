@@ -1,4 +1,5 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
+import { startOfficeWarmup } from '../../api/officeWarmup'
 import { Button } from '../../components/ui/Button'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Icon } from '../../components/ui/Icon'
@@ -19,6 +20,14 @@ export const PMDashboard: React.FC = () => {
     enabled: !!user,
     queryFn: () => dashboardService.getPMDashboard(),
   })
+  const aiCount = useQuery({
+    queryKey: ['pm-dashboard', authEpoch, user?.id, user?.role, 'pending-ai-count'],
+    enabled: !!user,
+    queryFn: ({ signal }) => dashboardService.getPendingAIDefectCount(signal),
+  })
+  useEffect(() => {
+    if (data && !isError) startOfficeWarmup()
+  }, [data, isError])
 
   // Helper render badge theo phong cách A+
   const renderSeverityBadge = (severity: string) => {
@@ -74,7 +83,7 @@ export const PMDashboard: React.FC = () => {
     )
   }
 
-  if (isError || !data) {
+  if (!data) {
     return (
       <div className="p-8 bg-white rounded-xl border border-brand-border text-center space-y-4">
         <Icon name="error" className="text-red-500 text-4xl" size={40} />
@@ -159,11 +168,13 @@ export const PMDashboard: React.FC = () => {
               Lỗi trí tuệ nhân tạo cần thẩm định
             </span>
             <div className="text-[36px] leading-[42px] font-extrabold text-[#1A1D20] pm-kpi-value transition-transform duration-250 origin-left">
-              {errors.defects ? '—' : stats.pendingAIDefectsCount}
+              {aiCount.data ?? '—'}
             </div>
             <div className="text-[11px] text-amber-700 font-medium flex items-center gap-1 pt-0.5">
-              {errors.defects ? (
-                <button type="button" className="underline" onClick={event => { event.stopPropagation(); void refetch() }}>Không tải được phát hiện · Thử lại</button>
+              {aiCount.isError ? (
+                <button type="button" className="underline" onClick={event => { event.stopPropagation(); void aiCount.refetch() }}>Không tải được phát hiện · Thử lại</button>
+              ) : aiCount.isPending ? (
+                <span role="status">Đang tải phát hiện…</span>
               ) : (
                 <><Icon name="pending" size={13} className="text-amber-600" /><span>Cần xác minh khung nhận diện</span></>
               )}

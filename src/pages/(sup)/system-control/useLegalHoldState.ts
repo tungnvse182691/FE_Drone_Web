@@ -1,22 +1,41 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { LegalHoldProject } from '../../../types/domain'
 import { retentionService } from '../../../api/services/retentionService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useAuthStore } from '../../../store/authStore'
-import { useQueries, useQueryClient } from '@tanstack/react-query'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { warmOfficeQuery } from '../../../api/officeWarmup'
+import { projectCatalogOptions } from '../../../api/services/projectCatalog'
 import { projectLegalHoldQuery } from '../../(pm)/projects/ProjectLegalHoldBadge'
 import type { ProjectLegalHold } from '../../../types/domain'
+
+const retentionQuery = (epoch: number, userId?: string, role?: string) => ({
+  queryKey: ['retention-projects', epoch, userId, role] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => retentionService.getRetentionProjects(signal),
+})
+
+export async function warmOfficeRetention(signal: AbortSignal) {
+  const { authEpoch, user } = useAuthStore.getState()
+  await warmOfficeQuery(projectCatalogOptions(authEpoch, user?.id, user?.role), signal)
+  const projects = await warmOfficeQuery(retentionQuery(authEpoch, user?.id, user?.role), signal)
+  const holds = await Promise.all(projects.map(project => warmOfficeQuery(projectLegalHoldQuery(authEpoch, project.project_id), signal)))
+  if (holds.some(hold => hold.readError)) throw new Error('Chưa tải đầy đủ dữ liệu phong tỏa pháp lý.')
+}
 
 export function useLegalHoldState(
   currentUser: { id?: string; full_name?: string } | null,
   isSupervisor: boolean,
   triggerNotice: (msg: string) => void
 ) {
-  const [projects, setLegalHoldProjects] = useState<LegalHoldProject[]>([])
-  const [isLoading, setIsLoading] = useState<boolean>(true)
-  const [readError, setReadError] = useState('')
   const writeGuard = useSubmitGuard()
-  const authEpoch = useAuthStore(state => state.authEpoch)
+  const { authEpoch, user } = useAuthStore()
+  const read = useQuery(retentionQuery(authEpoch, currentUser?.id, user?.role))
+  const projects = read.data ?? []
+  const isLoading = read.isPending
+  const readError = read.isError
+    ? (read.error as { response?: { status?: number } }).response?.status === 403
+      ? 'Không có quyền xem dữ liệu lưu trữ hồ sơ.' : 'Không tải được dữ liệu lưu trữ hồ sơ.'
+    : ''
   const queryClient = useQueryClient()
   const holds = useQueries({ queries: projects.map(project => projectLegalHoldQuery(authEpoch, project.project_id)) })
   const legalHoldProjects = projects.map((project, index) => {
@@ -24,39 +43,16 @@ export function useLegalHoldState(
     const active = query?.data?.holds.filter(hold => hold.state === 'ACTIVE')
     return { ...project, active_holds: active, is_legal_hold: !!active?.length, hold_read_error: query?.isError || query?.data?.readError }
   })
-  const readController = useRef<AbortController | null>(null)
 
   // Modal xem chi tiết dự án & quyết định phong tỏa pháp lý
   const [selectedProjectId, setSelectedProjectForDetail] = useState<string | null>(null)
   const selectedProjectForDetail = legalHoldProjects.find(project => project.project_id === selectedProjectId) ?? null
   const [showProjectDetailModal, setShowProjectDetailModal] = useState<boolean>(false)
 
-  // Tải dữ liệu bất đồng bộ từ In-Memory API Service
-  const reloadData = useCallback(async () => {
-    if (useAuthStore.getState().authEpoch !== authEpoch) return
-    readController.current?.abort()
-    const controller = new AbortController()
-    readController.current = controller
-    const current = () => !controller.signal.aborted && useAuthStore.getState().authEpoch === authEpoch
-    try {
-      setIsLoading(true)
-      setReadError('')
-      const rows = await retentionService.getRetentionProjects(controller.signal)
-      if (current()) setLegalHoldProjects(rows)
-    } catch (error: any) {
-      if (current()) setReadError(error?.response?.status === 403 ? 'Không có quyền xem dữ liệu lưu trữ hồ sơ.' : 'Không tải được dữ liệu lưu trữ hồ sơ.')
-    } finally {
-      if (current()) setIsLoading(false)
-    }
-  }, [authEpoch, currentUser?.id])
-
   useEffect(() => {
-    setLegalHoldProjects([])
     setSelectedProjectForDetail(null)
     setShowProjectDetailModal(false)
-    void reloadData()
-    return () => readController.current?.abort()
-  }, [reloadData])
+  }, [authEpoch, currentUser?.id])
 
   const activeLegalHoldProject = legalHoldProjects.find((p) => p.is_legal_hold)
 
@@ -131,10 +127,9 @@ export function useLegalHoldState(
 
   return {
     legalHoldProjects,
-    setLegalHoldProjects,
     isLoading,
     readError,
-    reloadData,
+    reloadData: read.refetch,
     activeLegalHoldProject,
     selectedProjectForDetail,
     setSelectedProjectForDetail,

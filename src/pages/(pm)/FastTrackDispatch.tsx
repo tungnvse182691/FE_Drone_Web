@@ -9,6 +9,24 @@ import { FastTrackModals } from './fast-track/FastTrackModals'
 import { FastTrackHeader } from './fast-track/FastTrackHeader'
 import { RoadCoverageConfirmModal } from './fast-track/RoadCoverageConfirmModal'
 import { useFastTrackState } from './fast-track/useFastTrackState'
+import { fastTrackDefectsQuery } from './fast-track/useFastTrackDispatch'
+import { fastTrackPolicyQuery, roadCoverageQuery } from './fast-track/useFastTrackPolicy'
+import { projectCatalogOptions } from '../../api/services/projectCatalog'
+import { warmOfficeQuery } from '../../api/officeWarmup'
+
+export async function warmOfficeMenu(signal: AbortSignal) {
+  const { authEpoch, user } = useAuthStore.getState()
+  const actor = [authEpoch, user?.id, user?.role] as const
+  const { items } = await warmOfficeQuery(projectCatalogOptions(...actor), signal)
+  const projectId = items[0]?.projectId
+  if (!projectId) return
+  const [, , policy] = await Promise.all([
+    warmOfficeQuery(fastTrackDefectsQuery(...actor, projectId), signal),
+    warmOfficeQuery(roadCoverageQuery(...actor, projectId), signal),
+    warmOfficeQuery(fastTrackPolicyQuery(...actor, projectId), signal),
+  ])
+  if (policy.warning) throw new Error(policy.warning)
+}
 
 export const FastTrackDispatch: React.FC = () => {
   const navigate = useNavigate()

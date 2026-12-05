@@ -6,6 +6,7 @@ import { defectTypeLabel, useDefectTypeNames } from '../../../api/services/defec
 import { trainingLabelService } from '../../../api/services/trainingLabelService'
 import { Empty, Feedback, Field, KV, Loading, PanelShell, Pill } from '../../../components/ui/PanelKit'
 import { useAuthStore } from '../../../store/authStore'
+import { warmOfficeQuery } from '../../../api/officeWarmup'
 import { RoleCode } from '../../../types/enums'
 import { TrainingLabelsPanel } from './TrainingLabelsPanel'
 import { TrainingExportPanel } from './TrainingExportPanel'
@@ -35,13 +36,31 @@ function CandidateFrame({ fileId }: { fileId: string }) {
     onError={() => setError('Trình duyệt không hiển thị được khung hình.')} />
 }
 
+const researchProjectsQuery = (epoch: number, role?: string) => ({
+  queryKey: ['research-projects', epoch, role],
+  queryFn: ({ signal }: { signal: AbortSignal }) => researchSourceService.projects(signal),
+  retry: false,
+})
+
+const researchDatasetsQuery = (epoch: number, projectId: string) => ({
+  queryKey: ['research-sources', epoch, projectId, 'datasets'],
+  queryFn: ({ signal }: { signal: AbortSignal }) => researchSourceService.datasets(projectId, signal),
+  retry: false,
+})
+
+export async function warmOfficeMenu(signal: AbortSignal) {
+  const { authEpoch, user } = useAuthStore.getState()
+  const projects = await warmOfficeQuery(researchProjectsQuery(authEpoch, user?.role), signal)
+  if (projects[0]) await warmOfficeQuery(researchDatasetsQuery(authEpoch, projects[0].projectId), signal)
+}
+
 function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: boolean; epoch: number }) {
   const [datasetId, setDatasetId] = useState('')
   const [workId, setWorkId] = useState('')
   const [detectionId, setDetectionId] = useState('')
   const { names } = useDefectTypeNames()
   const queryKey = ['research-sources', epoch, projectId]
-  const datasets = useQuery({ queryKey: [...queryKey, 'datasets'], queryFn: ({ signal }) => researchSourceService.datasets(projectId, signal), retry: false })
+  const datasets = useQuery(researchDatasetsQuery(epoch, projectId))
   const dataset = datasets.data?.find(row => row.id === datasetId)
   const works = useQuery({ queryKey: [...queryKey, 'works', dataset?.id, dataset?.version],
     queryFn: ({ signal }) => researchSourceService.works(projectId, dataset!, signal), enabled: !!dataset, retry: false })
@@ -126,8 +145,7 @@ export function ResearchWorkspace() {
   const epoch = useAuthStore(s => s.authEpoch)
   const isPM = role === RoleCode.PROJECT_MANAGER
   const [selection, setSelection] = useState('')
-  const projects = useQuery({ queryKey: ['research-projects', epoch, role], queryFn: ({ signal }) => researchSourceService.projects(signal),
-    enabled: isPM || role === RoleCode.SUPERVISOR, retry: false })
+  const projects = useQuery({ ...researchProjectsQuery(epoch, role), enabled: isPM || role === RoleCode.SUPERVISOR })
   const projectId = projects.isSuccess
     ? projects.data.find(project => project.projectId === selection)?.projectId ?? projects.data[0]?.projectId
     : undefined

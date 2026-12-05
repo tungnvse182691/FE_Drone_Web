@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
+import { officeRouteChanged, prioritizeOfficeMenu } from '../../api/officeWarmup'
 import './officeLayout.css'
 
 const SIDEBAR_STORAGE_KEY = 'roadguard.sidebar.open'
@@ -23,6 +24,15 @@ export function OfficeLayout() {
   const rootRef = useRef<HTMLDivElement>(null)
   const headerRef = useRef<HTMLElement>(null)
   const [sidebarOpen, setSidebarOpen] = useState(initialSidebarOpen)
+
+  useEffect(() => { officeRouteChanged(pathname) }, [pathname])
+
+  const warmLink = (target: EventTarget, previous: EventTarget | null) => {
+    const link = target instanceof Element ? target.closest('a[href], [data-warm-route]') : null
+    if (previous instanceof Node && link?.contains(previous)) return
+    const route = link?.getAttribute('data-warm-route') ?? link?.getAttribute('href')
+    if (route?.startsWith('/')) prioritizeOfficeMenu(route.split(/[?#]/, 1)[0])
+  }
 
   useEffect(() => {
     const root = rootRef.current
@@ -82,7 +92,8 @@ export function OfficeLayout() {
   const sidebarLabel = sidebarOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'
 
   return (
-    <div ref={rootRef} className="rg-office-layout min-h-screen bg-brand-surfaceAlt flex flex-col">
+    <div ref={rootRef} className="rg-office-layout min-h-screen bg-brand-surfaceAlt flex flex-col"
+      onPointerOver={event => warmLink(event.target, event.relatedTarget)} onFocus={event => warmLink(event.target, event.relatedTarget)}>
       <Header headerRef={headerRef} />
       <button type="button" aria-label={sidebarLabel} title={sidebarLabel}
         aria-expanded={sidebarOpen} aria-controls="roadguard-navigation" onClick={toggleSidebar}

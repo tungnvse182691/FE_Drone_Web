@@ -1,0 +1,225 @@
+import type { FetchInfiniteQueryOptions, FetchQueryOptions, QueryFunctionContext, QueryKey } from '@tanstack/react-query'
+import { useAuthStore } from '../store/authStore'
+import { RoleCode } from '../types/enums'
+import { webQueryClient } from './queryClient'
+
+type OfficeModule = { warmOfficeMenu?: (signal: AbortSignal, projectId?: string) => Promise<unknown> }
+type LoadOfficeModule = () => Promise<OfficeModule>
+
+const menus = new Map<string, LoadOfficeModule>()
+const projectDetailPath = /^\/(?:pm|sup)\/projects\/([0-9a-f-]{36})$/i
+let projectDetailLoader: LoadOfficeModule | undefined
+const pending = new Set<string>()
+const attempted = new Set<string>()
+const backgroundReads = new WeakMap<AbortSignal, () => boolean>()
+const waitingReads = new Set<() => void>()
+let backgroundReadCount = 0
+let foregroundWriteCount = 0
+let enabled = false
+let scheduled: number | undefined
+let active: { path: string; controller: AbortController } | undefined
+let currentPath = ''
+
+export function registerOfficeMenu(paths: string[], load: LoadOfficeModule) {
+  for (const path of paths) menus.set(path, load)
+}
+
+export function registerOfficeProjectDetail(load: LoadOfficeModule) {
+  projectDetailLoader = load
+}
+
+export function isOfficeRead(signal: AbortSignal) {
+  return backgroundReads.has(signal)
+}
+
+function officePrefix() {
+  const state = useAuthStore.getState()
+  if (!state.isAuthenticated || state.user?.must_change_password) return ''
+  if (state.user?.role === RoleCode.PROJECT_MANAGER) return '/pm/'
+  if (state.user?.role === RoleCode.SUPERVISOR) return '/sup/'
+  return ''
+}
+
+export async function runOfficeRead<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T> {
+  const isBackground = backgroundReads.get(signal)
+  if (!isBackground?.()) return read()
+
+  const counted = await new Promise<boolean>((resolve, reject) => {
+    const wake = () => {
+      if (signal.aborted) {
+        waitingReads.delete(wake)
+        reject(signal.reason)
+      } else if (!isBackground() || backgroundReadCount < 2) {
+        waitingReads.delete(wake)
+        signal.removeEventListener('abort', wake)
+        const background = isBackground()
+        if (background) backgroundReadCount++
+        resolve(background)
+      }
+    }
+    waitingReads.add(wake)
+    signal.addEventListener('abort', wake, { once: true })
+    wake()
+  })
+  try {
+    signal.throwIfAborted()
+    return await read()
+  } finally {
+    if (counted) {
+      backgroundReadCount--
+      waitingReads.forEach(wake => wake())
+    }
+  }
+}
+
+webQueryClient.getQueryCache().subscribe(event => {
+  if (event.type === 'observerAdded') waitingReads.forEach(wake => wake())
+})
+
+async function warmQuery<T, K extends QueryKey, Page, Result>(
+  key: K,
+  queryFn: ((context: QueryFunctionContext<K, Page>) => T | Promise<T>) | undefined,
+  signal: AbortSignal,
+  fetch: (read: (context: QueryFunctionContext<K, Page>) => Promise<T>) => Promise<Result>,
+) {
+  signal.throwIfAborted()
+  const owner = active
+  const findQuery = () => webQueryClient.getQueryCache().find({ queryKey: key, exact: true })
+  const existing = findQuery()
+  const joinExisting = !!existing && existing.state.fetchStatus !== 'idle'
+  const cancel = () => {
+    if (!joinExisting && !findQuery()?.getObserversCount()) {
+      void webQueryClient.cancelQueries({ queryKey: key, exact: true })
+    }
+  }
+  if (!queryFn) throw new Error('Thiếu nguồn đọc dữ liệu menu.')
+  signal.addEventListener('abort', cancel, { once: true })
+  try {
+    const result = await fetch(async context => {
+      const readSignal = context.signal
+      backgroundReads.set(readSignal, () => owner?.path !== currentPath && !findQuery()?.getObserversCount())
+      try {
+        return await queryFn(context)
+      } finally {
+        backgroundReads.delete(readSignal)
+      }
+    })
+    signal.throwIfAborted()
+    return result
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
+}
+
+export function warmOfficeQuery<T, K extends QueryKey>(options: FetchQueryOptions<T, Error, T, K>, signal: AbortSignal) {
+  const queryFn = typeof options.queryFn === 'function' ? options.queryFn : undefined
+  return warmQuery<T, K, never, T>(options.queryKey, queryFn, signal,
+    read => webQueryClient.fetchQuery({ ...options, queryFn: read }))
+}
+
+export function warmOfficeInfiniteQuery<T, K extends QueryKey, Page>(
+  options: FetchInfiniteQueryOptions<T, Error, T, K, Page>, signal: AbortSignal,
+) {
+  const queryFn = typeof options.queryFn === 'function' ? options.queryFn : undefined
+  return warmQuery<T, K, Page, unknown>(options.queryKey, queryFn, signal,
+    read => webQueryClient.fetchInfiniteQuery({ ...options, queryFn: read }))
+}
+
+function schedule(delay = 150) {
+  if (active || scheduled !== undefined || !pending.size) return
+  scheduled = window.setTimeout(() => {
+    scheduled = undefined
+    if (active || !pending.size) return
+    if (document.hidden || document.querySelector('dialog[open], [aria-modal="true"]') ||
+      Array.from(document.querySelectorAll('video')).some(video => !video.paused) ||
+      foregroundWriteCount || webQueryClient.isMutating() || webQueryClient.isFetching({ type: 'active' })) {
+      schedule(500)
+      return
+    }
+    const path = pending.values().next().value
+    if (!path) return
+    pending.delete(path)
+    const detail = projectDetailPath.exec(path)
+    const load = detail ? projectDetailLoader : menus.get(path)
+    const prefix = officePrefix()
+    if (!load || !prefix || !path.startsWith(prefix) || path === currentPath) { schedule(); return }
+    const controller = new AbortController()
+    let failed = false
+    active = { path, controller }
+    const pause = () => controller.abort()
+    document.addEventListener('play', pause, true)
+    void load().then(async module => {
+      controller.signal.throwIfAborted()
+      if (!module.warmOfficeMenu) return
+      await module.warmOfficeMenu(controller.signal, detail?.[1])
+      controller.signal.throwIfAborted()
+      if (!detail) performance.mark(`roadguard:warm-ready:${path}`)
+    }).catch(() => {
+      // Query failures stay in QueryClient and are handled by the destination.
+      failed = !controller.signal.aborted
+      if (failed) controller.abort()
+    }).finally(() => {
+      document.removeEventListener('play', pause, true)
+      if (active?.controller === controller) {
+        active = undefined
+        if (!detail && controller.signal.aborted && !failed && path !== currentPath) pending.add(path)
+        else if (!detail) attempted.add(path)
+      }
+      schedule()
+    })
+  }, delay)
+}
+
+export function startOfficeWarmup() {
+  const prefix = officePrefix()
+  if (!prefix || enabled) return
+  enabled = true
+  for (const path of menus.keys()) {
+    if (path.startsWith(prefix) && path !== currentPath && !attempted.has(path) && active?.path !== path) pending.add(path)
+  }
+  schedule()
+}
+
+export function prioritizeOfficeMenu(path: string) {
+  const prefix = officePrefix()
+  const detail = projectDetailPath.test(path)
+  const load = detail ? projectDetailLoader : menus.get(path)
+  if (!prefix || !path.startsWith(prefix) || !load || path === currentPath) return
+  void load().catch(() => {})
+  if (active?.path === path || pending.values().next().value === path) return
+  const rest = [...pending].filter(queued => queued !== path && (!detail || !projectDetailPath.test(queued)))
+  pending.clear()
+  for (const queued of [path, ...rest]) pending.add(queued)
+  if (scheduled !== undefined) window.clearTimeout(scheduled)
+  scheduled = undefined
+  schedule(detail ? 180 : 0)
+}
+
+export function officeRouteChanged(path: string) {
+  currentPath = path
+  pending.delete(path)
+  waitingReads.forEach(wake => wake())
+  if (active && active.path !== path) active.controller.abort()
+  schedule(350)
+}
+
+export function resetOfficeWarmup() {
+  enabled = false
+  pending.clear()
+  for (const path of menus.keys()) performance.clearMarks(`roadguard:warm-ready:${path}`)
+  attempted.clear()
+  active?.controller.abort()
+  active = undefined
+  if (scheduled !== undefined) window.clearTimeout(scheduled)
+  scheduled = undefined
+}
+
+export async function runOfficeWrite<T>(write: () => Promise<T>) {
+  foregroundWriteCount++
+  active?.controller.abort()
+  try {
+    return await write()
+  } finally {
+    foregroundWriteCount--
+  }
+}

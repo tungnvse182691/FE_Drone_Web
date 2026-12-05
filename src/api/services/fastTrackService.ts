@@ -36,8 +36,8 @@ function linkPolicyRevision(draft: RepairPolicyView, revision: RepairPolicyView)
 }
 export interface RoadCoverageReadFact { projectId: string; scopes: NonNullable<RoadCoverageFact['scopes']>; sources: NonNullable<RoadCoverageFact['sources']>; history: NonNullable<RoadCoverageFact['history']>; version: string }
 const requireProject = (p: string) => { if (!p) throw new Error('Chọn dự án trước khi thao tác.') }
-async function versioned<T extends {version: string}>(path: string) {
-  const response = await apiClient.get<T>(path)
+async function versioned<T extends {version: string}>(path: string, signal?: AbortSignal) {
+  const response = await apiClient.get<T>(path, { signal })
   const etag = verifiedVersionEtag(response.headers.etag, response.data?.version)
   if (!etag) throw new Error('Thiếu phiên bản hoặc ETag không khớp hồ sơ.')
   return { data: response.data, headers: response.headers, etag }
@@ -85,9 +85,9 @@ export const fastTrackService = {
     } while (cursor)
     return projects
   },
-  async getRoadCoverage(projectId: string): Promise<RoadCoverageFact> {
+  async getRoadCoverage(projectId: string, signal?: AbortSignal): Promise<RoadCoverageFact> {
     requireProject(projectId)
-    const {data, headers, etag} = await versioned<RoadCoverageReadFact>(`/projects/${projectId}/road-coverage`)
+    const {data, headers, etag} = await versioned<RoadCoverageReadFact>(`/projects/${projectId}/road-coverage`, signal)
     if (data.projectId !== projectId || !Array.isArray(data.scopes) || !Array.isArray(data.sources) || !Array.isArray(data.history)) throw new Error('Hồ sơ độ phủ sai phạm vi/cấu trúc.')
     return coverageScopeView(data,etag,localStorage.getItem(fastTrackStorage(projectId,'coverage-scope')) || undefined,Number.isFinite(Date.parse(headers.date))?Date.parse(headers.date):Date.now())
   },
@@ -111,15 +111,16 @@ export const fastTrackService = {
     })
   },
   async getPolicyDraft(p: string, id: string): Promise<RepairPolicyView> { return this.readPolicy(p,id,'drafts') },
-  async getPolicyRevision(p: string, id: string): Promise<RepairPolicyView> { return this.readPolicy(p,id,'revisions') },
+  async getPolicyRevision(p: string, id: string, signal?: AbortSignal): Promise<RepairPolicyView> { return this.readPolicy(p,id,'revisions',signal) },
   async readPublishedPolicy(p: string, draft: RepairPolicyView): Promise<RepairPolicyView> {
     if (!draft.publishedRevisionId) throw new Error('Dự thảo thiếu tham chiếu phiên bản đã xuất bản.')
     return linkPolicyRevision(draft, await this.getPolicyRevision(p, draft.publishedRevisionId))
   },
-  async readPolicy(p: string, id: string, kind: 'drafts' | 'revisions'): Promise<RepairPolicyView> {
+  async readPolicy(p: string, id: string, kind: 'drafts' | 'revisions', signal?: AbortSignal): Promise<RepairPolicyView> {
     requireProject(p)
     const epoch=useAuthStore.getState().authEpoch
-    const {data} = await versioned<RepairPolicyView>(`/projects/${p}/repair-policies/${kind}/${id}`)
+    const {data} = await versioned<RepairPolicyView>(`/projects/${p}/repair-policies/${kind}/${id}`, signal)
+    signal?.throwIfAborted()
     if(epoch!==useAuthStore.getState().authEpoch)throw new Error('Phiên đọc chính sách đã thay đổi; không lưu tham chiếu sang người dùng khác.')
     if (data.id!==id || data.projectId!==p || !Array.isArray(data.measurements)) throw new Error('Chính sách sai phạm vi hoặc thiếu quy tắc.')
     remember(p,data,kind); return data
@@ -131,7 +132,7 @@ export const fastTrackService = {
       allowedSeverities: [], activatedBy: row.actorId, activatedAt: row.at, appliedRoute: 'Phạm vi chính sách của dự án', description: row.reason,
       defectTypeCode: row.defectTypeCode, stopConditions: row.stopConditions, revision: row.revision, rules: row.measurements}
   },
-  async getPolicies(p: string,onWarning?:(message:string)=>void): Promise<RepairPolicyView[]> {
+  async getPolicies(p: string,onWarning?:(message:string)=>void,signal?:AbortSignal): Promise<RepairPolicyView[]> {
     // BE bản mới có GET /projects/{p}/repair-policies (PM-only): liệt kê REVISION và DRAFT; vẫn gộp thêm tham chiếu local (receipt/ID nhập tay).
     if (useAuthStore.getState().user?.role !== 'PROJECT_MANAGER') return []
     const known=refs(p),receipt=fastTrackPending(p,'policy-create')?.receipt,discoveryIssues:string[]=[]
@@ -139,21 +140,22 @@ export const fastTrackService = {
       try {
         let cursor: string | undefined, guard = 0
         do {
-          const {data}=await apiClient.get<{items?:Array<{id:string}>;nextCursor?:string|null}>(`/projects/${p}/repair-policies`,{params:{kind,limit:100,cursor}})
+          const {data}=await apiClient.get<{items?:Array<{id:string}>;nextCursor?:string|null}>(`/projects/${p}/repair-policies`,{params:{kind,limit:100,cursor},signal})
           if(!Array.isArray(data?.items))throw new Error('Danh mục chính sách sai contract')
           for(const it of data.items)if(it.id && !known.some(r=>r.id===it.id))known.push({id:it.id,kind:kind==='DRAFT'?'drafts':'revisions'})
           cursor=data.nextCursor||undefined
         } while(cursor && ++guard<20)
-      } catch(e:any) { discoveryIssues.push(`Danh mục chính sách ${kind}: HTTP ${e?.response?.status || 'network'} ${e?.response?.data?.code || e?.message || ''}`) }
+      } catch(e:any) { signal?.throwIfAborted(); discoveryIssues.push(`Danh mục chính sách ${kind}: HTTP ${e?.response?.status || 'network'} ${e?.response?.data?.code || e?.message || ''}`) }
     }
     if(receipt?.id && receipt.projectId===p && !known.some(r=>r.id===receipt.id))known.push({id:receipt.id,kind:'drafts'})
-    const reads=await Promise.allSettled(known.map(r => this.readPolicy(p,r.id,r.kind))),issues:string[]=[]
+    const reads=await Promise.allSettled(known.map(r => this.readPolicy(p,r.id,r.kind,signal))),issues:string[]=[]
+    signal?.throwIfAborted()
     const raw=reads.flatMap((r,i)=>{if(r.status==='fulfilled')return [r.value];issues.push(`Tham chiếu chính sách ${i+1}: HTTP ${r.reason?.response?.status || 'network'} ${r.reason?.response?.data?.code || r.reason?.message || 'không đọc được'}`);return []})
     const rows:RepairPolicyView[]=[]
     for(const row of raw) {
       if(row.revision==null && row.publishedRevisionId) {
         let revision=raw.find(r=>r.id===row.publishedRevisionId && r.revision!=null)
-        if(!revision){try{revision=await this.getPolicyRevision(p,row.publishedRevisionId)}catch(e:any){issues.push(`Không đọc được revision đã ban hành: HTTP ${e.response?.status || 'network'}`);continue}}
+        if(!revision){try{revision=await this.getPolicyRevision(p,row.publishedRevisionId,signal)}catch(e:any){signal?.throwIfAborted();issues.push(`Không đọc được revision đã ban hành: HTTP ${e.response?.status || 'network'}`);continue}}
         const grouped=linkPolicyRevision(row,revision),index=rows.findIndex(r=>r.id===revision.id)
         if(index<0)rows.push(grouped);else rows[index]=grouped
       } else if(!rows.some(r=>r.id===row.id))rows.push(row)

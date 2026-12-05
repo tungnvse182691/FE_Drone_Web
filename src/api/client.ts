@@ -1,10 +1,12 @@
 import axios, { AxiosError, InternalAxiosRequestConfig, CanceledError } from 'axios'
 import { useAuthStore } from '../store/authStore'
 import { devFileBearerEnabled, devFileBearerEndpoint, devFileAuthorization } from './devFileBearer'
+import { isOfficeRead, runOfficeRead, runOfficeWrite } from './officeWarmup'
 
 interface WebRequestConfig extends InternalAxiosRequestConfig {
   webEpoch?: number
   webRetried?: boolean
+  officeAdapter?: boolean
   devFileBearer?: boolean
 }
 
@@ -30,9 +32,19 @@ apiClient.interceptors.request.use(async (request: WebRequestConfig) => {
   const state = useAuthStore.getState()
   request.webEpoch ??= state.authEpoch
   if (!current(request)) throw new CanceledError('Phiên Web đã thay đổi hoặc chưa sẵn sàng.')
+  const method = (request.method || 'get').toLowerCase()
+  const mutation = !['get', 'head', 'options'].includes(method)
+  const signal = request.signal instanceof AbortSignal ? request.signal : undefined
+  const backgroundRead = method === 'get' && signal && isOfficeRead(signal)
+  if (!request.officeAdapter && (mutation || backgroundRead)) {
+    const adapter = axios.getAdapter(request.adapter ?? apiClient.defaults.adapter)
+    request.officeAdapter = true
+    request.adapter = mutation
+      ? config => runOfficeWrite(() => adapter(config))
+      : config => runOfficeRead(signal!, () => adapter(config))
+  }
   request.devFileBearer=devFileBearerEnabled() && devFileBearerEndpoint(request.method || 'get',request.url || '',request.baseURL)
   if(request.devFileBearer){request.headers.set('Authorization',devFileAuthorization({id:state.user!.id,role:state.user!.role,epoch:state.authEpoch}));request.headers.delete('X-CSRF-TOKEN');request.withCredentials=false;return request}
-  const mutation = !['get', 'head', 'options'].includes((request.method || 'get').toLowerCase())
   if (mutation) {
     request.headers['X-CSRF-TOKEN'] = await state.ensureCsrfToken()
     if (!current(request)) throw new CanceledError('Bỏ lệnh của phiên Web cũ.')

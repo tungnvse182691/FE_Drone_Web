@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
-import { mapBackendProjectToHub } from './projectService'
+import { mapBackendProjectToHub, projectService } from './projectService'
 import { projectCatalogOptions } from './projectCatalog'
 
 export const projectCatalogQuery = (epoch: number, id?: string, role?: string) => queryOptions({
@@ -10,6 +10,16 @@ export const projectCatalogQuery = (epoch: number, id?: string, role?: string) =
 
 export const projectListKey = (epoch: number, id?: string, role?: string) =>
   ['project-list', epoch, id, role] as const
+
+export const projectMembersQuery = (actor: readonly [number, string | undefined, string | undefined], projectId: string, includeHistory = false) => queryOptions({
+  queryKey: ['project-members', ...actor, projectId, includeHistory] as const,
+  queryFn: ({ signal }) => projectService.fetchProjectMembers(projectId, includeHistory, signal),
+})
+
+export const projectContactsQuery = (actor: readonly [number, string | undefined, string | undefined], projectId: string) => queryOptions({
+  queryKey: ['project-member-contacts', ...actor, projectId] as const,
+  queryFn: ({ signal }) => projectService.fetchMemberContacts(projectId, signal),
+})
 
 export function refreshProjectFacts(client: QueryClient, epoch: number, id: string | undefined, role: string | undefined, projectId: string) {
   for (const queryKey of [projectListKey(epoch, id, role), ['project-detail', epoch, id, role, projectId]]) {

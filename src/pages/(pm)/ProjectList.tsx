@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { projectCatalogQuery, projectListKey } from '../../api/services/projectQueries'
+import { warmOfficeQuery } from '../../api/officeWarmup'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
@@ -24,6 +25,11 @@ import { projectClosureQuery } from './projects/projectClosureQuery'
 import { EditProjectModal } from './projects/EditProjectModal'
 
 export type { HubProject }
+
+export function warmOfficeMenu(signal: AbortSignal) {
+  const { authEpoch, user } = useAuthStore.getState()
+  return warmOfficeQuery(projectCatalogQuery(authEpoch, user?.id, user?.role), signal)
+}
 
 export const ProjectList: React.FC = () => {
   const navigate = useNavigate()

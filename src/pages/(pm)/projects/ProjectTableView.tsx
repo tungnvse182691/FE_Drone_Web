@@ -44,7 +44,7 @@ export const ProjectTableView: React.FC<ProjectTableViewProps> = ({
                 const closureLabel = prj.operationalClosure !== 'UNKNOWN' ? projectClosureLabel(prj.operationalClosure) : undefined
                 const closeAction = isSupervisor && onOpenCloseModal && projectClosureAction(prj)
                 return (
-                <tr key={prj.id} className="hover:bg-slate-50/80 transition-colors">
+                <tr key={prj.id} data-warm-route={!isSupervisor && prj.is_restricted_for_pm ? undefined : `/${isSupervisor ? 'sup' : 'pm'}/projects/${prj.id}`} className="hover:bg-slate-50/80 transition-colors">
                   <td className="py-3 px-4 font-mono font-bold text-brand-goldMuted">{prj.code}</td>
                   <td className="py-3 px-4 font-bold text-slate-900">{prj.name}</td>
                   <td className="py-3 px-4 text-slate-700">

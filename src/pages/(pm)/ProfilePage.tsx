@@ -1,11 +1,23 @@
 import { ProfilePasswordRecovery, useProfilePasswordState } from '../../components/common/ProfilePasswordRecovery'
 import React, { useState, useEffect } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { warmOfficeQuery } from '../../api/officeWarmup'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { profileService, UserProfileFact } from '../../api/services/profileService'
 import { userDirectory } from '../../api/services/userDirectory'
 import { apiClient } from '../../api/client'
-import { projectService } from '../../api/services/projectService'
+import { projectContactsQuery } from '../../api/services/projectQueries'
+
+const profileQuery = (epoch: number, id?: string, role?: string) => ({
+  queryKey: ['user-profile', epoch, id, role] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => profileService.getProfile(signal),
+})
+
+export function warmOfficeMenu(signal: AbortSignal) {
+  const { authEpoch, user } = useAuthStore.getState()
+  return warmOfficeQuery(profileQuery(authEpoch, user?.id, user?.role), signal)
+}
 
 export const ProfilePage: React.FC = () => {
   const { user, updateUser, authEpoch } = useAuthStore()
@@ -13,10 +25,12 @@ export const ProfilePage: React.FC = () => {
 
   const passwordState = useProfilePasswordState()
   const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile')
-  const [loading, setLoading] = useState<boolean>(false)
+  const queryClient = useQueryClient()
+  const options = profileQuery(authEpoch, user?.id, user?.role)
+  const profileRead = useQuery(options)
+  const loading = profileRead.isPending
   const [saving, setSaving] = useState<boolean>(false)
-  const [profileRead, setProfile] = useState<{ epoch: number; value: UserProfileFact } | null>(null)
-  const profile = profileRead?.epoch === authEpoch && profileRead.value.userId === user?.id ? profileRead.value : null
+  const profile = profileRead.data?.userId === user?.id ? profileRead.data ?? null : null
   // Đơn vị công tác: GET /users/{id}/organization (BE; null = chưa nhập). Không dùng chuỗi cố định.
   const [organizationRead, setOrganization] = useState<{ profile: UserProfileFact; value: string | null; error: string } | null>(null)
   const organization = organizationRead?.profile === profile ? organizationRead : null
@@ -31,7 +45,7 @@ export const ProfilePage: React.FC = () => {
       : (async () => {
           for (const project of profile.assignedProjects) {
             controller.signal.throwIfAborted()
-            const contacts = await projectService.fetchMemberContacts(project.id, controller.signal)
+            const contacts = await queryClient.fetchQuery(projectContactsQuery([authEpoch, user?.id, user?.role], project.id))
             const own = contacts.find(contact => contact.userId?.toLowerCase() === id.toLowerCase())
             if (own) return own.organization ?? null
           }
@@ -44,7 +58,12 @@ export const ProfilePage: React.FC = () => {
   const organizationText = !profile ? 'Chưa có thông tin đơn vị công tác' : organization ? (organization.value || organization.error || 'Chưa nhập đơn vị công tác') : 'Đang đọc đơn vị công tác…'
 
   // Chỉnh sửa hồ sơ
-  const [fullName, setFullName] = useState<string>('')
+  const [nameEdit, setNameEdit] = useState<{ epoch: number; profile: UserProfileFact; name: string }>()
+  const currentEdit = nameEdit?.epoch === authEpoch && nameEdit.profile.userId === profile?.userId ? nameEdit : undefined
+  const fullName = currentEdit?.name ?? profile?.displayName ?? ''
+  const setFullName = (name: string) => {
+    if (profile) setNameEdit({ epoch: authEpoch, profile: currentEdit?.profile ?? profile, name })
+  }
 
   // Đổi mật khẩu
   const [currentPassword, setCurrentPassword] = useState<string>('')
@@ -62,30 +81,10 @@ export const ProfilePage: React.FC = () => {
   }
 
   useEffect(() => {
-    let isMounted = true
-    setLoading(true)
-
-    profileService
-      .getProfile()
-      .then((prof) => {
-        if (!isMounted || useAuthStore.getState().authEpoch !== authEpoch) return
-        setProfile({ epoch: authEpoch, value: prof })
-        setFullName(prof.displayName)
-      })
-      .catch((err) => {
-        if (!isMounted) return
-        console.error('Lỗi khi tải thông tin profile từ Backend:', err)
-        setProfile(null)
-        triggerNotice('error','Không tải được hồ sơ từ máy chủ. Hãy tải lại trước khi sửa.')
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false)
-      })
-
-    return () => {
-      isMounted = false
+    if (profileRead.isError) {
+      triggerNotice('error','Không tải được hồ sơ từ máy chủ. Hãy tải lại trước khi sửa.')
     }
-  }, [user, authEpoch])
+  }, [profileRead.errorUpdatedAt])
 
   // Lưu thông tin cá nhân lên CSDL Backend (API-048)
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -100,14 +99,17 @@ export const ProfilePage: React.FC = () => {
 
     try {
       setSaving(true)
+      const original = currentEdit?.profile ?? profile
       const updated = await profileService.updateProfile({
         displayName: trimmed,
-        email: profile.email || user?.email,
-        expectedRowVersion: profile.rowVersion
+        email: original.email || user?.email,
+        expectedRowVersion: original.rowVersion
       })
       if (useAuthStore.getState().authEpoch !== authEpoch) return
-      setProfile({ epoch: authEpoch, value: updated })
-      setFullName(updated.displayName)
+      await queryClient.cancelQueries({ queryKey: options.queryKey, exact: true })
+      if (useAuthStore.getState().authEpoch !== authEpoch) return
+      queryClient.setQueryData(options.queryKey, updated)
+      setNameEdit(undefined)
 
       updateUser({
         full_name: updated.displayName,

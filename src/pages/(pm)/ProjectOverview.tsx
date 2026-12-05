@@ -6,7 +6,8 @@ import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
 import { Icon } from '../../components/ui/Icon'
 import { Segment, ProjectMember } from './project-overview/types'
-import { projectListKey } from '../../api/services/projectQueries'
+import { projectListKey, projectMembersQuery } from '../../api/services/projectQueries'
+import { warmOfficeQuery } from '../../api/officeWarmup'
 import { ProjectOverviewHeader } from './project-overview/ProjectOverviewHeader'
 import { ProjectHighlightsGrid } from './project-overview/ProjectHighlightsGrid'
 import { ProjectTimelineStepper } from './project-overview/ProjectTimelineStepper'
@@ -19,6 +20,12 @@ import { ProjectLocalityCard } from './project-overview/ProjectLocalityCard'
 import { ProjectWarrantyCard } from './project-overview/ProjectWarrantyCard'
 
 export type { Segment, ProjectMember }
+
+export function warmOfficeMenu(signal: AbortSignal, projectId?: string) {
+  const { authEpoch, user } = useAuthStore.getState()
+  if (user && projectId) return warmOfficeQuery(projectMembersQuery([authEpoch, user.id, user.role], projectId), signal)
+  return Promise.resolve()
+}
 
 export const ProjectOverview: React.FC = () => {
   const { id } = useParams<{ id: string }>()
@@ -51,8 +58,7 @@ export const ProjectOverview: React.FC = () => {
     : project === null ? 'Không tìm thấy dự án trong phạm vi được phép.' : null
   const { refetch: loadProjectData } = detail
   const memberRead = useQuery({
-    queryKey: ['project-members', ...actor, projectId, includeHistory],
-    queryFn: ({ signal }) => projectService.fetchProjectMembers(projectId, includeHistory, signal),
+    ...projectMembersQuery(actor, projectId, includeHistory),
     enabled: !!project,
   })
   const primaryRead = useQuery({

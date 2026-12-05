@@ -9,7 +9,8 @@ import { notificationService, notificationError, type NotificationDto } from '..
 import { NotificationsFeed } from './notifications/NotificationsFeed'
 import { DutyPanel } from './notifications/DutyPanel'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { applyNotificationRead, useNotificationInbox } from '../../hooks/useNotificationInbox'
+import { applyNotificationRead, notificationHeadQuery, useNotificationInbox } from '../../hooks/useNotificationInbox'
+import { warmOfficeQuery } from '../../api/officeWarmup'
 import { fieldTaskReadService } from '../../api/services/fieldTaskReadService'
 import { repairWorkflowService } from '../../api/services/repairWorkflowService'
 import { PanelButton } from '../../components/ui/PanelKit'
@@ -17,6 +18,11 @@ import { isAxiosError } from 'axios'
 import { safetyResolutionService } from '../../api/services/repairSafetyService'
 
 export type { NotificationItem }
+
+export function warmOfficeMenu(signal: AbortSignal) {
+  const { authEpoch, user } = useAuthStore.getState()
+  return warmOfficeQuery(notificationHeadQuery(authEpoch, user?.id, user?.role), signal)
+}
 
 function lookupNote(error: unknown, subject: string) {
   const status = isAxiosError(error) ? error.response?.status : undefined

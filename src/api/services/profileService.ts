@@ -41,7 +41,7 @@ export const profileService = {
   /**
    * Lấy thông tin hồ sơ người dùng đang đăng nhập từ Backend thật (API-047)
    */
-  async getProfile(): Promise<UserProfileFact> {
+  async getProfile(signal?: AbortSignal): Promise<UserProfileFact> {
     console.log('🚀 [CANDIDATE3 BE] Gọi GET /api/v1/profile...')
     const res = await apiClient.get<{
       userId: string
@@ -51,7 +51,7 @@ export const profileService = {
       roleCode?: string | null
       status?: string | null
       rowVersion?: string | null
-    }>('/profile')
+    }>('/profile', { signal })
 
     const data = res.data
     const auth=useAuthStore.getState()
@@ -75,7 +75,7 @@ export const profileService = {
         : 'Đội trưởng thi công & Sửa chữa (Repair Crew)'
 
     // Lấy danh sách dự án thật mà tài khoản đang được phân công (API-006)
-    const projects = await projectService.fetchProjectCatalog()
+    const projects = await projectService.fetchProjectCatalog(signal)
 
     return {
       userId: data.userId,

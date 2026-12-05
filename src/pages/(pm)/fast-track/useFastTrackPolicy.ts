@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { PolicyThresholdConfig, PolicyHistoryItem, AuditLogItem, RoadCoverageFact, RoadCoverageInputDto, PolicyRuleSelection } from './types'
 import { coverageScopeView } from '../../../api/services/fastTrackCoverage'
 import { assertPolicyRules } from '../../../api/services/fastTrackPolicyRules'
@@ -6,8 +7,25 @@ import { fastTrackService, type RepairPolicyDefinitionInput, type RepairPolicyVi
 import { fastTrackStorage, fastTrackPending } from '../../../api/services/fastTrackJournal'
 import { exportError } from '../../../api/services/projectExportService'
 import { useAuthStore } from '../../../store/authStore'
+
+export const fastTrackPolicyQuery = (epoch: number, id: string | undefined, role: string | undefined, projectId: string) => ({
+  queryKey: ['fasttrack-policy', epoch, id, role, projectId] as const,
+  queryFn: async ({ signal }: { signal: AbortSignal }) => {
+    let warning = ''
+    const rows = await fastTrackService.getPolicies(projectId, value => { warning = value }, signal)
+    return { rows, warning }
+  },
+})
+
+export const roadCoverageQuery = (epoch: number, id: string | undefined, role: string | undefined, projectId: string) => ({
+  queryKey: ['road-coverage', epoch, id, role, projectId] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => fastTrackService.getRoadCoverage(projectId, signal),
+})
+
 export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:string)=>void) {
   const epoch=useAuthStore(s=>s.authEpoch),role=useAuthStore(s=>s.user?.role),generation=useRef(0),busy=useRef(false),skipPersist=useRef(true)
+  const userId = useAuthStore(s => s.user?.id)
+  const client = useQueryClient()
   const scopeRef=useRef({project:selectedProjectId,epoch});scopeRef.current={project:selectedProjectId,epoch}
   const activeScope=(project:string,version:number)=>scopeRef.current.project===project && scopeRef.current.epoch===version
   const [currentPolicy,setCurrentPolicy]=useState<PolicyThresholdConfig|null>(null),[policies,setPolicies]=useState<RepairPolicyView[]>([])
@@ -55,33 +73,45 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
     setIsPolicyModalOpen(false);setIsRoadCoverageModalOpen(false);setPendingRead(null);setPendingNew(false)
   },[selectedProjectId,epoch])
   useEffect(()=>{if(!selectedProjectId)return;if(skipPersist.current){skipPersist.current=false;return}storeEditor(mode,record,fields(),base)},[selectedProjectId,epoch,mode,record,base,formType,formVersionName,formMaxArea,formMaxDepth,formPolicyNote,ruleSelection])
-  const loadPolicyData=useCallback(async(preferred?:string)=>{
+  const loadPolicyData=useCallback(async(preferred?:string, refresh = true)=>{
     if(!activeScope(selectedProjectId,epoch))return
     const gen=++generation.current
     const coverageGen = coverageGeneration.current
     setPolicyRead({project:selectedProjectId,epoch,status:'loading'})
     if(!selectedProjectId){setPolicies([]);setCurrentPolicy(null);setRoadCoverage(null);return}
-    let policyReadWarning=''
-    const [pol,cov]=await Promise.allSettled([fastTrackService.getPolicies(selectedProjectId,message=>{policyReadWarning=message}),fastTrackService.getRoadCoverage(selectedProjectId)])
+    const policies = fastTrackPolicyQuery(epoch, userId, role, selectedProjectId)
+    const coverage = roadCoverageQuery(epoch, userId, role, selectedProjectId)
+    if (refresh) {
+      await Promise.all([policies, coverage].map(({ queryKey }) => client.cancelQueries({ queryKey, exact: true })))
+      if (generation.current !== gen || !activeScope(selectedProjectId,epoch)) return
+    }
+    const freshness = refresh ? { staleTime: 0 } : {}
+    const [pol,cov]=await Promise.allSettled([client.fetchQuery({ ...policies, ...freshness }),client.fetchQuery({ ...coverage, ...freshness })])
     if(generation.current!==gen || !activeScope(selectedProjectId,epoch))return
     if(pol.status==='fulfilled'){
-      setPolicyRead({project:selectedProjectId,epoch,status:policyReadWarning?'error':'ready'})
-      const rows=pol.value,chosen=preferred || localStorage.getItem(fastTrackStorage(selectedProjectId,'policy-view')),view=rows.find(r=>r.id===chosen || r.draftId===chosen) || rows[0]
+      const { rows, warning } = pol.value
+      setPolicyRead({project:selectedProjectId,epoch,status:warning?'error':'ready'})
+      const chosen=preferred || localStorage.getItem(fastTrackStorage(selectedProjectId,'policy-view')),view=rows.find(r=>r.id===chosen || r.draftId===chosen) || rows[0]
       setPolicies(rows);setCurrentPolicy(view ? fastTrackService.policyView(view):null)
       if(view)localStorage.setItem(fastTrackStorage(selectedProjectId,'policy-view'),view.id)
       setPolicyHistory(rows.map(r=>({id:r.id,draftId:r.draftId,revision:r.revision,version:r.checklistVersion,status:fastTrackService.policyView(r).status,activatedBy:r.actorId,activatedAt:r.at,route:r.reason,rules:r.measurements})))
-      setPolicyError(policyReadWarning)
+      setPolicyError(warning)
     }else{
       setPolicyRead({project:selectedProjectId,epoch,status:'error'})
       setPolicies([]);setCurrentPolicy(null);setPolicyHistory([]);setPolicyError(exportError(pol.reason))
     }
     if (coverageGeneration.current === coverageGen) {
-      if(cov.status==='fulfilled'){setRoadCoverage(cov.value);setCoverageError(null);setAuditLogs((cov.value.history||[]).filter(h=>h.projectId===selectedProjectId).map(h=>({title:'Xác nhận độ phủ đã lưu',time:h.confirmedAtUtc,user:h.actorId,actorDisplay:h.actorDisplay,actorDisplaySemantics:h.actorDisplaySemantics,actorUnavailableReason:h.actorUnavailableReason,hash:h.id,note:h.reason,provenance:h.provenance})))}else{setRoadCoverage(null);setAuditLogs([]);setCoverageError(exportError(cov.reason))}
+      if(cov.status==='fulfilled'){
+        const selected = localStorage.getItem(fastTrackStorage(selectedProjectId,'coverage-scope')) || undefined
+        const { readFact, etag, coverageReadAt } = cov.value
+        setRoadCoverage(readFact && etag ? coverageScopeView(readFact, etag, selected, coverageReadAt) : cov.value)
+        setCoverageError(null);setAuditLogs((cov.value.history||[]).filter(h=>h.projectId===selectedProjectId).map(h=>({title:'Xác nhận độ phủ đã lưu',time:h.confirmedAtUtc,user:h.actorId,actorDisplay:h.actorDisplay,actorDisplaySemantics:h.actorDisplaySemantics,actorUnavailableReason:h.actorUnavailableReason,hash:h.id,note:h.reason,provenance:h.provenance})))
+      }else{setRoadCoverage(null);setAuditLogs([]);setCoverageError(exportError(cov.reason))}
     }
     setHistoryScope({project:selectedProjectId,epoch})
-  },[selectedProjectId,epoch,role])
+  },[selectedProjectId,epoch,userId,role,client])
   useEffect(() => {
-    void loadPolicyData()
+    void loadPolicyData(undefined, false)
     const refresh = (event: Event) => {
       if (event instanceof CustomEvent && event.detail !== selectedProjectId) return
       void loadPolicyData()

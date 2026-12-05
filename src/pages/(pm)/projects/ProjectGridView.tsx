@@ -36,6 +36,7 @@ export const ProjectGridView: React.FC<ProjectGridViewProps> = ({
         return (
           <div
             key={prj.id}
+            data-warm-route={isRestrictedForCurrentPM ? undefined : `/${isSupervisor ? 'sup' : 'pm'}/projects/${prj.id}`}
             className="bg-white rounded-xl border border-brand-border shadow-2xs hover:shadow-md transition-shadow flex flex-col overflow-hidden group relative"
           >
             {/* IDOR 403 Restricted Overlay khi ở vai trò PM xem dự án ngoài thẩm quyền */}

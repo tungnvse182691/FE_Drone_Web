@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { projectService, type HubProject } from '../../api/services/projectService'
-import { GRANT_EFFECT_LABEL, deviceState, grantEffect, intentJournal, isUnknownOutcome, offlineCoordinationService, offlineError, type GrantEffect, type OfflineDetail, type OfflineKind, type OfflineRow } from '../../api/services/offlineCoordinationService'
+import React, { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { projectCatalogQuery } from '../../api/services/projectQueries'
+import { warmOfficeQuery } from '../../api/officeWarmup'
+import { GRANT_EFFECT_LABEL, deviceState, grantEffect, intentJournal, isUnknownOutcome, offlineCoordinationService, offlineError, type GrantEffect, type OfflineDetail, type OfflineKind } from '../../api/services/offlineCoordinationService'
 import { useAuthStore } from '../../store/authStore'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
 import { RoleCode } from '../../types/enums'
@@ -28,16 +30,31 @@ const fmtField = (v: unknown, t?: 'time' | 'id') => (v === undefined ? NO_DATA :
 interface Pending { reason: string; key: string; phase: 'sent' | 'received' }
 const journalKey = (actor: string, project: string, kind: string, id: string) => `rg.offline.revoke.${actor}.${project}.${kind}.${id}`
 
+const offlineListQuery = (epoch: number, actorId: string, projectId: string, kind: OfflineKind) => ({
+  queryKey: ['offline-resources', epoch, actorId, projectId, kind] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => offlineCoordinationService.list(projectId, kind, signal),
+})
+
+export async function warmOfficeMenu(signal: AbortSignal) {
+  const { authEpoch, user } = useAuthStore.getState()
+  const catalog = projectCatalogQuery(authEpoch, user?.id, user?.role)
+  const projects = catalog.select!(await warmOfficeQuery(catalog, signal))
+  if (user && projects[0]) await warmOfficeQuery(offlineListQuery(authEpoch, user.id, projects[0].id, 'devices'), signal)
+}
+
 export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initialSync = false }) => {
   const user = useAuthStore((s) => s.user)
   const role = user?.role, actorId = user?.id || ''
   const epoch = useAuthStore((s) => s.authEpoch)
   const isPM = role === RoleCode.PROJECT_MANAGER, isSup = role === RoleCode.SUPERVISOR
-  const [projects, setProjects] = useState<HubProject[] | null>(null)
-  const [projectId, setProjectId] = useState('')
+  const catalog = useQuery(projectCatalogQuery(epoch, actorId, role))
+  const projects = catalog.data ?? (catalog.isError ? [] : null)
+  const [projectSelection, setProjectId] = useState('')
+  const projectId = projects?.find(project => project.id === projectSelection)?.id ?? projects?.[0]?.id ?? ''
   const [kind, setKind] = useState<OfflineKind>('devices')
   const [showSync, setShowSync] = useState(initialSync)
-  const [rows, setRows] = useState<OfflineRow[] | null>(null)
+  const list = useQuery({ ...offlineListQuery(epoch, actorId, projectId, kind), enabled: !!projectId && !showSync })
+  const rows = list.data ?? (list.isError ? [] : null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [selected, setSelected] = useState<{ id: string; detail?: OfflineDetail; loading: boolean; error?: string } | null>(null)
@@ -49,29 +66,20 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
   // Ngữ cảnh của mọi lệnh bất đồng bộ: đổi phiên/tài khoản/dự án/tab → kết quả cũ bị bỏ.
   const ctx = `${epoch}|${actorId}|${projectId}|${showSync ? 'sync' : kind}`
   const ctxRef = useRef(ctx); ctxRef.current = ctx
-  const loadSeq = useRef(0), openSeq = useRef(0)
-  const loadAbort = useRef<AbortController | null>(null)
+  const openSeq = useRef(0)
   const detailAbort = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    let alive = true
-    const controller = new AbortController()
-    setProjects(null); setProjectId(''); setRows(null); setSelected(null); setPending(null); setError(''); setMessage(''); setReason('')
-    projectService.fetchProjectCatalog(controller.signal).then((p) => { if (alive) { setProjects(p); setProjectId(p[0]?.id || '') } }).catch((e) => { if (alive) { setProjects([]); setError(`Không đọc được danh sách dự án: ${offlineError(e)}`) } })
-    return () => { alive = false; controller.abort() }
+    setProjectId('')
   }, [epoch, actorId])
 
-  const load = useCallback(async () => {
-    if (!projectId || showSync) return
-    const c = ctxRef.current, seq = ++loadSeq.current
-    loadAbort.current?.abort(); const ac = new AbortController(); loadAbort.current = ac
-    setRows(null); setError('')
-    try { const r = await offlineCoordinationService.list(projectId, kind, ac.signal); if (loadSeq.current === seq && ctxRef.current === c) setRows(r) } catch (e) { if (loadSeq.current === seq && ctxRef.current === c && !ac.signal.aborted) { setRows([]); setError(`Không đọc được ${KIND_LABEL[kind].toLowerCase()}: ${offlineError(e)}`) } }
-  }, [projectId, kind, epoch, actorId, showSync])
+  const load = list.refetch
+  const readError = catalog.isError ? `Không đọc được danh sách dự án: ${offlineError(catalog.error)}`
+    : list.isError ? `Không đọc được ${KIND_LABEL[kind].toLowerCase()}: ${offlineError(list.error)}` : ''
   useEffect(() => {
-    setSelected(null); setPending(null); setReason(''); setMessage(''); void load()
-    return () => { loadAbort.current?.abort(); detailAbort.current?.abort() }
-  }, [load])
+    setSelected(null); setPending(null); setReason(''); setMessage(''); setError('')
+    return () => { detailAbort.current?.abort() }
+  }, [ctx])
 
   const readDetail = async (id: string): Promise<OfflineDetail | null> => {
     const c = ctxRef.current, seq = ++openSeq.current
@@ -159,11 +167,14 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
             setShowSync(k === 'sync')
             if (k !== 'sync') setKind(k)
           }}>{TABS[k]}</PanelButton>)}
-          {!showSync && <PanelButton onClick={() => { void load() }}>Tải lại</PanelButton>}
+          {!showSync && <PanelButton onClick={() => {
+            if (catalog.isError) void catalog.refetch()
+            if (projectId) void load()
+          }}>Tải lại</PanelButton>}
         </div>
-        <Feedback error={error} message={message} />
+        <Feedback error={error || readError} message={message} />
         {projects === null && <Loading>Đang đọc dự án…</Loading>}
-        {projects && projects.length === 0 && !error && <Empty icon="folder_off">Chưa có dự án trong phạm vi của bạn.</Empty>}
+        {catalog.isSuccess && projects?.length === 0 && !error && <Empty icon="folder_off">Chưa có dự án trong phạm vi của bạn.</Empty>}
         {showSync && projectId && <OfflineSyncResults key={ctx} projectId={projectId} isPM={isPM} />}
         {!showSync && rows === null && projectId && <Loading>Đang đọc {KIND_LABEL[kind].toLowerCase()}…</Loading>}
         {!showSync && rows && rows.length === 0 && !error && <Empty icon="sync_disabled">{kind === 'grants' ? 'Chưa có quyền bàn giao ở dự án này.' : `Chưa có ${KIND_LABEL[kind].toLowerCase()} ở dự án này.`}</Empty>}

@@ -252,3 +252,4 @@ function InboxContent() {
 }
 
 export default AIReviewInbox
+export { warmCaseInbox as warmOfficeMenu } from './ai-review/useCaseIntake'

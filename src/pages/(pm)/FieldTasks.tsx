@@ -6,6 +6,7 @@ import { FieldTaskFilterResponseError, fieldTaskService } from '../../api/servic
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { projectCatalogQuery } from '../../api/services/projectQueries'
+import { warmOfficeQuery } from '../../api/officeWarmup'
 import { FieldTask, FieldTaskStatus } from '../../types/domain'
 import { Icon } from '../../components/ui/Icon'
 import { FieldTasksHeader } from './field-tasks/FieldTasksHeader'
@@ -13,6 +14,20 @@ import { MeasurementsTab } from './field-tasks/MeasurementsTab'
 import { reportKeepNewCommands } from '../../api/services/reportKeepNewCommands'
 
 const resourceId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+type Project = NonNullable<Parameters<typeof fieldTaskService.getTaskPage>[0]>
+const fieldPageQuery = (actor: string, project: Project | undefined, status: FieldTaskStatus | undefined, search: string, afterId?: string) => ({
+  queryKey: ['field-task-page', actor, project?.id, status, search, afterId] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => fieldTaskService.getTaskPage(project!, { status, search, afterId }, signal),
+})
+
+export async function warmOfficeMenu(signal: AbortSignal) {
+  const { authEpoch, user } = useAuthStore.getState()
+  const catalog = projectCatalogQuery(authEpoch, user?.id, user?.role)
+  const projects = catalog.select!(await warmOfficeQuery(catalog, signal))
+  if (projects.length) {
+    await warmOfficeQuery(fieldPageQuery(`${authEpoch}:${user?.id}:${user?.role}`, projects[0], undefined, ''), signal)
+  }
+}
 
 export const FieldTasks: React.FC = () => {
   const [searchParams,setSearchParams] = useSearchParams()
@@ -123,8 +138,7 @@ export const FieldTasks: React.FC = () => {
   const searching = searchCode !== searchTerm.trim()
   const taskPrefix = ['field-task-page', actorScope] as const
   const tasks = useQuery({
-    queryKey: [...taskPrefix, project?.id, filterStatus, searchCode, page.afterId],
-    queryFn: ({ signal }) => fieldTaskService.getTaskPage(project!, { status: filterStatus, search: searchCode, afterId: page.afterId }, signal),
+    ...fieldPageQuery(actorScope, project, filterStatus, searchCode, page.afterId),
     enabled: !!project && !detailOpen && !searching && searchCode.length <= 80,
   })
   const fieldTasks = searching ? [] : tasks.data?.items ?? []

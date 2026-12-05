@@ -7,6 +7,7 @@ import { projectReportingService, type TimelineItem } from '../../api/services/p
 import { exportError } from '../../api/services/projectExportService'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../components/ui/PanelKit'
 import { ProjectAuditTrail } from './audit-trail/ProjectAuditTrail'
+export { warmAuditTrail as warmOfficeMenu } from './audit-trail/ProjectAuditTrail'
 
 type Win = '24h' | '7d' | '30d' | 'all'
 interface Row extends TimelineItem { projectId: string; projectName: string }

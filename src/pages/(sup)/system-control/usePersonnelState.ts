@@ -5,9 +5,28 @@ import { staffDirectoryKey, staffDirectoryQuery } from '../../../api/services/pe
 import { RoleCode } from '../../../types/enums'
 import { SystemUserAccount } from '../../../types/domain'
 import { personnelService, getRoleLabel, invitationInput } from '../../../api/services/personnelService'
+import { projectCatalogOptions } from '../../../api/services/projectCatalog'
 import { projectService } from '../../../api/services/projectService'
+import { projectContactsQuery, projectMembersQuery } from '../../../api/services/projectQueries'
+import { warmOfficeQuery } from '../../../api/officeWarmup'
 import { accountRow, readPersonnelStatusConflict, resolvePersonnelStatusConflict, PersonnelUiError, reviseRejectedPersonnelStatus, pendingPersonnelStatus, savePersonnelStatus, acceptPhoneVersion, pendingPersonnelPhone, personnelBlocks, personnelMessage, personnelRole, personnelSnapshot, readPersonnelProjects, reviseRejectedPhone, savePersonnelPhone, type PersonnelNoticeKind } from '../../../api/services/personnelScreen'
 import { useAuthStore } from '../../../store/authStore'
+
+export async function warmOfficePersonnel(signal: AbortSignal) {
+  const { authEpoch, user } = useAuthStore.getState()
+  const actor = [authEpoch, user?.id, user?.role] as const
+  const { items } = await warmOfficeQuery(projectCatalogOptions(...actor), signal)
+  const supervisor = user?.role === RoleCode.SUPERVISOR
+  const reads = items.flatMap(({ projectId }) => [
+    warmOfficeQuery(projectMembersQuery(actor, projectId), signal),
+    ...(!supervisor ? [warmOfficeQuery(projectContactsQuery(actor, projectId), signal)] : []),
+  ])
+  if (supervisor) {
+    reads.push(warmOfficeQuery(staffDirectoryQuery(...actor), signal))
+    reads.push(warmOfficeQuery(staffDirectoryQuery(...actor, { role: 'REPORTER' }), signal))
+  }
+  await Promise.all(reads)
+}
 
 export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelNoticeKind) => void) {
   const { user, authEpoch } = useAuthStore()
@@ -163,6 +182,8 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
   }, [authEpoch])
   const loadUsers = useCallback(async (refresh = true) => {
     const request = ++loadSequence.current, epoch = authEpoch
+    const actor = [epoch, user?.id, user?.role] as const
+    const freshness = refresh ? { staleTime: 0 } : {}
     const current = () => request === loadSequence.current && useAuthStore.getState().authEpoch === epoch
     // StrictMode cleans up the first effect before the active load starts.
     await Promise.resolve()
@@ -196,12 +217,12 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
       const projects = await projectsRequest
       if (!current()) return false
       const contactsRequest = projects && user?.role !== RoleCode.SUPERVISOR
-        ? Promise.allSettled(projects.map(project => projectService.fetchMemberContacts(project.id)))
+        ? Promise.allSettled(projects.map(project => queryClient.fetchQuery({ ...projectContactsQuery(actor, project.id), ...freshness })))
         : null
       const memberships: NonNullable<SystemUserAccount['project_memberships']> = []
       if (projects) {
         const results = await Promise.allSettled(projects.map(async project => {
-          const result = await projectService.fetchProjectMembers(project.id)
+          const result = await queryClient.fetchQuery({ ...projectMembersQuery(actor, project.id), ...freshness })
           return result.map((member: any) => { if (!member.userId || !member.membershipId) throw Error(); return { userId: member.userId, displayName: member.displayName, projectId: project.id, projectName: project.name, membershipId: member.membershipId, role: member.role, status: member.status, isPrimary: member.isPrimary, validFrom: member.validFrom, validTo: member.validTo } })
         }))
         if (!current()) return false

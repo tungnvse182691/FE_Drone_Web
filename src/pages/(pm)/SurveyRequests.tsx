@@ -15,11 +15,17 @@ import { SurveyRecordDetailModal } from './surveys/SurveyRecordDetailModal'
 import type { SurveyCalendarView } from './surveys/SurveyCalendar'
 import { surveyPlanRelations } from './surveys/surveyCalendarDates'
 import { surveyMissionQuery } from './surveys/surveyMissionQuery'
+import { warmOfficeQuery } from '../../api/officeWarmup'
 import { surveyListView, surveyListSearch } from './surveys/surveyListNavigation'
 import { surveyTaskDisplayCodes } from './surveys/surveyTaskDisplayCodes'
 import { CaseNavigationGuard } from './ai-review/CaseNavigationGuard'
 
 const emptyMissions: SurveyMission[] = []
+
+export function warmOfficeMenu(signal: AbortSignal) {
+  const { authEpoch, user } = useAuthStore.getState()
+  return warmOfficeQuery(surveyMissionQuery({ authEpoch, userId: user?.id, role: user?.role }), signal)
+}
 
 export const SurveyRequests: React.FC = () => (
   <CaseNavigationGuard recordParameter="surveyRecordId"><SurveyRequestsContent /></CaseNavigationGuard>

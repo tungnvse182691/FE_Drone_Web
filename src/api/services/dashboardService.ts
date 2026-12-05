@@ -38,13 +38,12 @@ export interface DashboardRepairRow {
 
 export interface PMDashboardStats {
   surveysCount: number
-  pendingAIDefectsCount: number
   citizenCasesCount: number
   runningBatchesCount: number
   overdueClocksCount: number
 }
 
-export type PMDashboardSection = 'surveys' | 'defects' | 'citizenCases' | 'repairBatches' | 'clocks'
+export type PMDashboardSection = 'surveys' | 'citizenCases' | 'repairBatches' | 'clocks'
 
 export interface PMDashboardData {
   stats: PMDashboardStats
@@ -86,6 +85,16 @@ const formatRemaining = (dueAt: string): string => {
 }
 
 export const dashboardService = {
+  async getPendingAIDefectCount(signal?: AbortSignal): Promise<number> {
+    const authEpoch = useAuthStore.getState().authEpoch
+    const projects = await projectService.fetchProjectCatalog(signal)
+    signal?.throwIfAborted()
+    if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
+    const detections = await surveyService.getAllProjectAiDetections(undefined, projects, signal)
+    signal?.throwIfAborted()
+    if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
+    return detections.filter(detection => detection.status === 'PENDING').length
+  },
   /**
    * Dashboard PM: 100% dữ liệu từ BE qua các service đã gắn API.
    * BE không có endpoint tổng hợp /dashboard/pm nên gom theo từng dự án của tài khoản.
@@ -94,7 +103,7 @@ export const dashboardService = {
   async getPMDashboard(): Promise<PMDashboardData> {
     const authEpoch = useAuthStore.getState().authEpoch
     const errors: PMDashboardData['errors'] = {}
-    let sourceProjects: HubProject[] = []
+    let sourceProjects: HubProject[] | undefined
     let projectIds: string[] = []
     let projectsError: string | null = null
     try {
@@ -107,11 +116,10 @@ export const dashboardService = {
     if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
     const readSurveySection = <T>(read: () => Promise<T>): Promise<T> =>
       projectsError ? Promise.reject(new Error(projectsError)) : read()
-    const [surveysR, detectionsR, casesR, packagesR, clocksR] = await Promise.allSettled([
+    const [surveysR, casesR, packagesR, clocksR] = await Promise.allSettled([
       readSurveySection(() => mapConcurrent(projectIds, 3, async projectId =>
         (await surveyService.readSurveyPage(`/projects/${projectId}/survey-plans`)).length)),
-      readSurveySection(() => surveyService.getAllProjectAiDetections(undefined, sourceProjects)),
-      triageService.getCases(),
+      triageService.getCases(undefined, undefined, sourceProjects),
       (async () => {
         if (projectsError) throw new Error(projectsError)
         const lists = await Promise.all(projectIds.map((id) => repairService.fetchPackagesFromApi(id)))
@@ -134,10 +142,6 @@ export const dashboardService = {
     if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
     const surveysCount = surveysR.status === 'fulfilled' ? surveysR.value.reduce((total, count) => total + count, 0) : 0
     if (surveysR.status === 'rejected') errors.surveys = projectsError ?? errorText(surveysR.reason)
-
-    const pendingAIDefectsCount = detectionsR.status === 'fulfilled'
-      ? detectionsR.value.filter((d) => d.status === 'PENDING').length : 0
-    if (detectionsR.status === 'rejected') errors.defects = projectsError ?? errorText(detectionsR.reason)
 
     const citizenCases = casesR.status === 'fulfilled' ? casesR.value.filter(hasCitizenIntake) : []
     if (casesR.status === 'rejected') errors.citizenCases = errorText(casesR.reason)
@@ -179,7 +183,6 @@ export const dashboardService = {
     return {
       stats: {
         surveysCount,
-        pendingAIDefectsCount,
         citizenCasesCount: citizenCases.length,
         runningBatchesCount: repairBatches.length,
         overdueClocksCount: clocks.filter((c) => c.overdue).length,
