@@ -6,7 +6,7 @@ import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
 import { Icon } from '../../components/ui/Icon'
 import { Segment, ProjectMember } from './project-overview/types'
-import { projectListKey, projectMembersQuery } from '../../api/services/projectQueries'
+import { projectCatalogQuery, projectListKey, projectMembersQuery } from '../../api/services/projectQueries'
 import { warmOfficeQuery } from '../../api/officeWarmup'
 import { ProjectOverviewHeader } from './project-overview/ProjectOverviewHeader'
 import { ProjectHighlightsGrid } from './project-overview/ProjectHighlightsGrid'
@@ -57,6 +57,12 @@ export const ProjectOverview: React.FC = () => {
     enabled: !!user && !!projectId,
   })
   const project = detail.data
+  const catalog = useQuery({
+    ...projectCatalogQuery(...actor),
+    select: data => data.items.some(item => item.projectId === projectId),
+    enabled: !!user && !!projectId,
+  })
+  const canReadProject = project?.id === projectId || catalog.data === true
   const facts = project?.server_facts
   const submission = {
     data: facts?.submission ?? null,
@@ -69,7 +75,7 @@ export const ProjectOverview: React.FC = () => {
   const { refetch: loadProjectData } = detail
   const memberRead = useQuery({
     ...projectMembersQuery(actor, projectId, includeHistory),
-    enabled: !!project,
+    enabled: canReadProject,
   })
   const primaryRead = useQuery({
     queryKey: ['project-primary-pm', ...actor, projectId],
@@ -89,7 +95,7 @@ export const ProjectOverview: React.FC = () => {
   const primaryError = facts?.primaryError && primaryRead.isError ? 'Chưa tải được phân công PM chính. Vui lòng thử lại.' : null
   const closure = useQuery({
     ...projectClosureQuery(authEpoch, projectId),
-    enabled: !!project,
+    enabled: canReadProject,
   })
   const alignmentDetail = {
     mainlineLengthKm: facts?.mainlineLengthKm ?? Number.NaN,
