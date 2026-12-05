@@ -119,14 +119,14 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
 
   return (
     <>
-      <div className="rounded-[20px] border-[1.5px] border-[#E2E5E9] bg-white p-5 shadow-2xs overflow-hidden relative">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#C9A227] via-[#1E40AF] to-slate-200" />
-        <div className="flex items-center gap-2.5 pb-4 mb-4 border-b border-[#E2E5E9]">
-          <div className="w-8 h-8 rounded-[10px] bg-amber-50 border border-amber-200/60 flex items-center justify-center text-[#C9A227] shrink-0">
+      <div className="rounded-[20px] rg-holo-card p-5 overflow-hidden relative">
+        <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[var(--accent)] via-[var(--accent-strong)] to-transparent opacity-80" />
+        <div className="flex items-center gap-2.5 pb-4 mb-4 border-b border-[var(--border)]">
+          <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-ink)] shrink-0">
             <Icon name={isSupervisor ? 'verified_user' : 'rate_review'} size={18} />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-[#1A1D20]">
+            <h2 className="text-sm font-bold text-[var(--foreground)]">
               {isSupervisor ? 'Thẩm Tra Kỹ Thuật Khiếm Khuyết' : 'Xác Minh & Quyết Định Thẩm Định'}
             </h2>
           </div>
@@ -244,7 +244,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   value={typeInCatalog ? effectiveType : ''}
                   disabled={!typeCatalog || typeCatalog.status !== 'ready' || !typeCatalog.items.length}
                   onChange={(e) => onTypeChange && onTypeChange(e.target.value)}
-                  className={`w-full px-3 py-2 bg-white border rounded-[10px] focus:outline-none focus:ring-1 focus:ring-[#C9A227] font-semibold text-slate-800 transition-colors cursor-pointer disabled:cursor-default disabled:bg-slate-50 ${isTypeAdjusted ? 'border-amber-400 bg-amber-50/20' : 'border-[#E2E5E9]'}`}
+                  className={`w-full px-3 py-2 bg-[var(--surface-raised)] border rounded-[10px] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] font-semibold text-[var(--foreground)] transition-colors cursor-pointer disabled:cursor-default disabled:bg-[var(--surface-subtle)] ${isTypeAdjusted ? 'border-[var(--accent-border)] bg-[var(--accent-subtle)]' : 'border-[var(--border)]'}`}
                 >
                   <option value="">
                     {!typeCatalog || typeCatalog.status === 'loading' ? 'Đang tải danh mục loại khiếm khuyết…' : typeCatalog.status === 'error' ? 'Lỗi tải danh mục' : !typeCatalog.items.length ? 'Danh mục chưa có loại hiệu lực' : 'Chọn loại khiếm khuyết'}
@@ -258,7 +258,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   <p role="alert" className="text-[11px] text-amber-800">Mã loại hiện tại "{effectiveType}" không có trong danh mục hiệu lực. Hãy chọn loại hợp lệ; hệ thống không tự đổi mã.</p>
                 )}
                 {typeCatalog?.status === 'ready' && !effectiveType && (
-                  <p className="text-[11px] text-slate-500">Bản ghi chưa có mã loại; hãy chọn từ danh mục.</p>
+                  <p className="text-[11px] text-[var(--text-muted)]">Bản ghi chưa có mã loại; hãy chọn từ danh mục.</p>
                 )}
               </>
             )}
@@ -266,7 +266,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
 
           {/* 2. Mức Độ Nghiêm Trọng */}
           <div>
-            <label className="block font-semibold text-slate-700 uppercase tracking-wider text-[11px] mb-1.5">
+            <label className="block font-semibold text-[var(--text-secondary)] uppercase tracking-wider text-[11px] mb-1.5">
               Mức Độ Nghiêm Trọng (Cảm quan qua ảnh Drone)
             </label>
             <select
@@ -274,7 +274,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
               value={severity}
               disabled={isSupervisor}
               onChange={(e) => setSeverity(isSeverity(e.target.value) ? e.target.value : '')}
-              className="w-full px-3 py-2 bg-white border border-[#E2E5E9] rounded-[10px] focus:outline-none focus:ring-1 focus:ring-[#C9A227] font-medium disabled:bg-slate-50 disabled:text-slate-600 disabled:cursor-default transition-colors"
+              className="w-full px-3 py-2 bg-[var(--surface-raised)] border border-[var(--border)] text-[var(--foreground)] rounded-[10px] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] font-medium disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:cursor-default transition-colors"
             >
               <option value="">Chưa xác định mức độ</option>
               {SEVERITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -282,9 +282,9 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
           </div>
 
           {/* 3. Thông Số Nhận Diện AI (Đã lược bỏ các mã UUID kỹ thuật nội bộ) */}
-          <div className="p-3 bg-[#F8F9FA] rounded-[14px] border border-[#E2E5E9] space-y-2.5">
+          <div className="p-3 bg-[var(--surface-subtle)] rounded-[14px] border border-[var(--border)] space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                 Thông Số Nhận Diện AI
               </span>
               {isBboxModified && !isSupervisor && onSaveBbox ? (
@@ -292,7 +292,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   type="button"
                   disabled={isSavingBbox}
                   onClick={onSaveBbox}
-                  className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[#C9A227] hover:bg-[#8C6D1F] text-white flex items-center gap-1 cursor-pointer shadow-2xs transition-colors"
+                  className="text-[10px] font-bold px-2.5 py-1 rounded-full [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] flex items-center gap-1 cursor-pointer shadow-2xs transition-colors"
                 >
                   <Icon name="save" size={12} />
                   <span>{isSavingBbox ? 'Đang lưu...' : 'Lưu tọa độ khung bao'}</span>
@@ -306,52 +306,52 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-[11px]">
-              {defect.source_kind === 'AI_DETECTION' && <div className="bg-white p-2 rounded-[10px] border border-slate-200">
-                <span className="text-slate-500 block">Loại AI nhận diện</span>
+              {defect.source_kind === 'AI_DETECTION' && <div className="bg-[var(--surface-raised)] p-2 rounded-[10px] border border-[var(--border)]">
+                <span className="text-[var(--text-muted)] block">Loại AI nhận diện</span>
                 <strong>{aiTypeCode ? formatDefectTypeLabel(aiTypeCode) : 'Chưa có loại khiếm khuyết'}</strong>
               </div>}
               <div
                 className={`p-2 rounded-[10px] border transition-colors ${
-                  isBboxModified ? 'bg-amber-50/60 border-amber-300' : 'bg-white border-slate-200'
+                  isBboxModified ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)]' : 'bg-[var(--surface-raised)] border-[var(--border)]'
                 }`}
               >
-                <span className="text-slate-400 text-[10px] block">
+                <span className="text-[var(--text-muted)] text-[10px] block">
                   Tọa độ khung bao (X, Y, Rộng, Cao):
                 </span>
-                <div className="font-mono font-bold text-slate-800 mt-0.5">
+                <div className="font-mono font-bold text-[var(--foreground)] mt-0.5">
                   ({displayBbox.x.toFixed(2)}, {displayBbox.y.toFixed(2)},{' '}
                   {displayBbox.width.toFixed(2)}, {displayBbox.height.toFixed(2)})
                 </div>
                 {isBboxModified && (
-                  <span className="text-[10px] font-semibold text-amber-700 block mt-0.5">
+                  <span className="text-[10px] font-semibold text-[var(--accent-ink)] block mt-0.5">
                     Đã chỉnh trên khung ảnh
                   </span>
                 )}
               </div>
 
-              <div className="bg-white p-2 rounded-[10px] border border-slate-200">
-                <span className="text-slate-400 text-[10px] block">Độ tin cậy AI:</span>
-                <div className="font-mono font-bold text-slate-800 mt-0.5">
+              <div className="bg-[var(--surface-raised)] p-2 rounded-[10px] border border-[var(--border)]">
+                <span className="text-[var(--text-muted)] text-[10px] block">Độ tin cậy AI:</span>
+                <div className="font-mono font-bold text-[var(--foreground)] mt-0.5">
                   {defect.source_kind === 'AI_DETECTION' && Number.isFinite(defect.confidence_score)
                     ? `${Number((defect.confidence_score * 100).toFixed(2))}%` : 'Chưa có dữ liệu'}
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-0.5">
+                <span className="text-[10px] text-[var(--text-muted)] block mt-0.5">
                   Xác suất mô hình nhận diện
                 </span>
               </div>
 
-              <div className="bg-white p-2 rounded-[10px] border border-slate-200">
-                <span className="text-slate-400 text-[10px] block">Thời điểm trích xuất:</span>
-                <div className="font-semibold text-slate-700 mt-0.5">
+              <div className="bg-[var(--surface-raised)] p-2 rounded-[10px] border border-[var(--border)]">
+                <span className="text-[var(--text-muted)] text-[10px] block">Thời điểm trích xuất:</span>
+                <div className="font-semibold text-[var(--text-secondary)] mt-0.5">
                   {defect.timestamp_ms != null
                     ? `${(defect.timestamp_ms / 1000).toFixed(2)} giây (Mốc ${defect.timestamp_ms}ms)`
                     : 'Ảnh tĩnh khảo sát'}
                 </div>
               </div>
 
-              <div className="bg-white p-2 rounded-[10px] border border-slate-200">
-                <span className="text-slate-500 block">{!defectGps && droneGps ? 'GPS Drone' : 'GPS khiếm khuyết'}</span>
-                <div className="font-mono font-bold text-slate-700 mt-0.5">
+              <div className="bg-[var(--surface-raised)] p-2 rounded-[10px] border border-[var(--border)]">
+                <span className="text-[var(--text-muted)] block">{!defectGps && droneGps ? 'GPS Drone' : 'GPS khiếm khuyết'}</span>
+                <div className="font-mono font-bold text-[var(--text-secondary)] mt-0.5">
                   {defectGps || droneGps || 'Chưa xác định'}
                 </div>
                 {droneGpsError && <p role="alert" className="text-rose-700">
@@ -380,10 +380,10 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
               disabled={isSupervisor || !canDecideCandidate}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
-              className={`w-full px-3 py-2 bg-white border rounded-[10px] focus:outline-none focus:ring-1 font-medium disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed transition-colors ${
+              className={`w-full px-3 py-2 bg-[var(--surface-raised)] border rounded-[10px] focus:outline-none focus:ring-1 font-medium disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:cursor-not-allowed transition-colors ${
                 !isSupervisor && canDecideCandidate && !notes.trim()
                   ? 'border-red-300 focus:ring-red-400 bg-red-50/20'
-                  : 'border-[#E2E5E9] focus:ring-[#C9A227]'
+                  : 'border-[var(--border)] focus:ring-[var(--accent)]'
               }`}
               placeholder={
                 isSupervisor
@@ -395,27 +395,27 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
 
           {/* Action Buttons ngắn gọn, rõ ràng */}
           {isSupervisor ? (
-            <div className="pt-3 border-t border-slate-100 space-y-2">
-              <div className="p-3 bg-slate-50 rounded-[12px] border border-slate-200 space-y-1.5">
-                <div className="flex items-center gap-1.5 font-bold text-slate-800 text-[11px] uppercase tracking-wider">
+            <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+              <div className="p-3 bg-[var(--surface-subtle)] rounded-[12px] border border-[var(--border)] space-y-1.5">
+                <div className="flex items-center gap-1.5 font-bold text-[var(--foreground)] text-[11px] uppercase tracking-wider">
                   <Icon name="verified_user" size={16} className="text-emerald-600" />
                   <span>Trạng Thái Hồ Sơ</span>
                 </div>
-                <p className="text-slate-600 text-xs leading-relaxed">
-                  Trạng thái hiện tại: <strong className="text-slate-900">{formatStatusVi(defect.status)}</strong>.
+                <p className="text-[var(--text-secondary)] text-xs leading-relaxed">
+                  Trạng thái hiện tại: <strong className="text-[var(--foreground)]">{formatStatusVi(defect.status)}</strong>.
                   Giám sát kiểm tra trực quan khung nhận diện AI và so sánh ảnh đa kỳ đối chiếu thực tế.
                 </p>
               </div>
             </div>
           ) : (defect.source_kind !== 'AI_DETECTION' || !defect.decision_kind && canDecideCandidate) && (
-            <div className="pt-3 border-t border-slate-100 space-y-2.5">
-              {defect.source_kind === 'AI_DETECTION' && <p className="text-xs text-slate-600">Chưa xác nhận</p>}
+            <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5">
+              {defect.source_kind === 'AI_DETECTION' && <p className="text-xs text-[var(--text-secondary)]">Chưa xác nhận</p>}
               <div className="grid grid-cols-2 gap-2.5">
                 {/* 1. Chấp nhận */}
                 <Button
                   disabled={!notes.trim() || isSubmitting || !typeInCatalog || !isSeverity(severity)}
                   onClick={() => onVerify(DefectStatus.VERIFIED)}
-                  className={`${actionClass} bg-[#C9A227] hover:bg-[#8C6D1F] text-white disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs`}
+                  className={`${actionClass} [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs`}
                   icon={<Icon name="check_circle" size={18} />}
                 >
                   {isSubmitting ? 'Đang lưu...' : 'Chấp nhận'}
@@ -426,7 +426,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   variant="secondary"
                   disabled={!notes.trim() || isSubmitting}
                   onClick={() => onVerify(DefectStatus.REJECTED)}
-                  className={`${actionClass} text-[#E5484D] border-rose-200 hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed`}
+                  className={`${actionClass} text-rose-600 border-rose-200 hover:bg-rose-50 disabled:opacity-40 disabled:cursor-not-allowed`}
                   icon={<Icon name="cancel" size={18} />}
                 >
                   Báo sai
@@ -441,9 +441,9 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => { setSelectedTargetDefectId(''); setModalMode('LINK_EXISTING') }}
-                  className="w-full py-2 px-3 bg-white hover:bg-amber-50 text-[#8C6D1F] border border-amber-300 font-bold rounded-[10px] text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs disabled:opacity-45 disabled:cursor-not-allowed"
+                  className="w-full py-2 px-3 bg-[var(--surface-raised)] hover:bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)] font-bold rounded-[10px] text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  <Icon name="link" size={15} className="text-[#C9A227]" />
+                  <Icon name="link" size={15} className="text-[var(--accent-ink)]" />
                   <span>Gom vào lỗi hiện hữu</span>
                 </button>
               )}

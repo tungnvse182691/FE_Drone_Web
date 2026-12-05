@@ -69,7 +69,7 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
   const buttonClass = (mission: SurveyMissionItem) => {
     const selected = (mission.id === selectedId && mission.serverRecordKind === selectedKind) ||
       (selectedKind === 'TASK' && relations.tasksByPlan.get(mission)?.some(task => task.id === selectedId))
-    return `w-full overflow-hidden rounded-md border-l-2 px-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#A94109] ${selected ? 'border-[#A94109] bg-[#F6D5BA] text-[#763006]' : 'border-[#F47C20] bg-[#FEE9D5] text-[#9B3D0A] hover:bg-[#F6D5BA]'}`
+    return `w-full overflow-hidden rounded-md border-l-2 px-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] ${selected ? 'border-[var(--accent-ink)] bg-[var(--active-bg)] text-[var(--foreground)] font-bold ring-1 ring-[var(--accent-border)]' : 'border-[var(--accent)] bg-[var(--accent-subtle)] text-[var(--accent-ink)] hover:bg-[var(--hover-bg)]'}`
   }
   const taskCount = (mission: SurveyMissionItem) => mission.serverRecordKind === 'PLAN'
     ? `${relations.tasksByPlan.get(mission)?.length ?? 0} nhiệm vụ` : null
@@ -94,13 +94,13 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
           <button type="button" className="rg-btn" aria-label="Khoảng trước" onClick={() => setAnchor(clock => moveCalendar(clock, view, -1))}>‹</button>
           <button type="button" className="rg-btn" aria-label="Khoảng sau" onClick={() => setAnchor(clock => moveCalendar(clock, view, 1))}>›</button>
         </div>
-        <h2 aria-live="polite" className="text-sm font-bold text-[#241D19]">{title}</h2>
+        <h2 aria-live="polite" className="text-sm font-bold text-[var(--foreground)]">{title}</h2>
       </div>
       <div className="grid min-w-0 gap-3 lg:grid-cols-[12rem_minmax(0,1fr)]">
-        <aside className="self-start rounded-xl border border-brand-border bg-[#FFFBF7] p-3">
-          <h3 className="mb-2 text-sm font-bold text-[#241D19]">{monthDate.format(anchor)}</h3>
+        <aside className="self-start rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
+          <h3 className="mb-2 text-sm font-bold text-[var(--foreground)]">{monthDate.format(anchor)}</h3>
           <div className="grid grid-cols-7 place-items-center gap-y-1">
-            {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(label => <span key={label} className="text-[10px] font-bold text-[#645B55]">{label}</span>)}
+            {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(label => <span key={label} className="text-[10px] font-bold text-[var(--text-muted)]">{label}</span>)}
             {monthDays.map(day => {
               const records = [...(byDay.get(day) ?? []), ...(dateOnlyByDay.get(day) ?? [])]
               const hasPlan = records.some(({ mission }) => mission.serverRecordKind === 'PLAN')
@@ -110,7 +110,7 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
                 <button
                   key={day} type="button" aria-label={label} aria-pressed={day === anchor}
                   aria-current={day === today ? 'date' : undefined} onClick={() => setAnchor(day)}
-                  className={`relative grid size-6 place-items-center rounded-lg pb-1 text-[11px] focus-visible:outline focus-visible:outline-[#A94109] ${day === anchor ? 'bg-[#A94109] text-white' : day === today ? 'bg-[#FEE9D5] font-bold text-[#9B3D0A]' : new Date(day).getUTCMonth() === month ? 'text-[#241D19] hover:bg-[#FEE9D5]' : 'text-[#736A63] hover:bg-[#FEE9D5]'}`}
+                  className={`relative grid size-6 place-items-center rounded-lg pb-1 text-[11px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)] ${day === anchor ? '[background:var(--cta-bg)] text-[var(--cta-fg)] font-semibold' : day === today ? 'bg-[var(--accent-subtle)] font-bold text-[var(--accent-ink)] ring-1 ring-[var(--accent-border)]' : new Date(day).getUTCMonth() === month ? 'text-[var(--foreground)] hover:bg-[var(--hover-bg)]' : 'text-[var(--text-muted)] hover:bg-[var(--hover-bg)]'}`}
                 >
                   {new Date(day).getUTCDate()}
                   {(hasPlan || hasTask) && <span aria-hidden="true" className="absolute inset-x-0 bottom-0.5 flex justify-center gap-0.5">
@@ -121,14 +121,14 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
               )
             })}
           </div>
-          <p className="mt-3 border-t border-brand-border pt-2 text-xs text-[#645B55]">Giờ Việt Nam (UTC+07:00)</p>
+          <p className="mt-3 border-t border-[var(--border-subtle)] pt-2 text-xs text-[var(--text-muted)]">Giờ Việt Nam (UTC+07:00)</p>
         </aside>
         {view === 'MONTH' ? (
-          <div className="min-w-0 overflow-auto rounded-xl border border-brand-border">
-            <div className="grid min-w-[40rem] grid-cols-7 gap-px bg-brand-border">
+          <div className="min-w-0 overflow-auto rounded-xl border border-[var(--border)] bg-[var(--surface-raised)]">
+            <div className="grid min-w-[40rem] grid-cols-7 gap-px bg-[var(--border)]">
               {days.map(day => (
-                <section key={day} className={`min-h-28 space-y-1 bg-white p-2 ${new Date(day).getUTCMonth() !== month ? 'bg-[#FAF5F1]' : ''}`}>
-                  <h3 className={`rounded px-1 text-xs font-bold ${day === today ? 'bg-[#FEE9D5] text-[#9B3D0A]' : 'text-[#645B55]'}`}>{dayLabel(day)}</h3>
+                <section key={day} className={`min-h-28 space-y-1 p-2 ${new Date(day).getUTCMonth() !== month ? 'bg-[var(--surface-subtle)]' : 'bg-[var(--surface-raised)]'}`}>
+                  <h3 className={`rounded px-1 text-xs font-bold ${day === today ? 'bg-[var(--accent-subtle)] text-[var(--accent-ink)]' : 'text-[var(--text-secondary)]'}`}>{dayLabel(day)}</h3>
                   {layoutDay(byDay.get(day) ?? []).map(({ mission, start, end }) => (
                     <button key={missionKey(mission)} type="button" onClick={() => onOpen(mission)} className={`${buttonClass(mission)} py-1.5`} title={eventLabel(mission, start, end)}>
                       <span className="block text-[11px]">{clockLabel(start)} · {missionKind(mission)}</span>
@@ -142,28 +142,28 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
             </div>
           </div>
         ) : (
-          <div ref={hoursScroller} tabIndex={0} aria-label="Lịch theo giờ" className="max-h-[62vh] min-w-0 overflow-auto rounded-xl border border-brand-border focus-visible:outline focus-visible:outline-[#A94109]">
+          <div ref={hoursScroller} tabIndex={0} aria-label="Lịch theo giờ" className="max-h-[62vh] min-w-0 overflow-auto rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
             <div className="grid" style={{ gridTemplateColumns: columns }}>
-              <div className="sticky top-0 z-10 col-span-full grid grid-cols-subgrid">
-                <div className="border-b border-brand-border bg-[#FFFBF7] p-2 text-center text-xs text-[#645B55]">Giờ</div>
+              <div className="sticky top-0 z-10 col-span-full grid grid-cols-subgrid bg-[var(--surface-subtle)]">
+                <div className="border-b border-[var(--border)] bg-[var(--surface-subtle)] p-2 text-center text-xs font-semibold text-[var(--text-muted)]">Giờ</div>
                 {days.map(day => (
-                  <h3 key={day} className={`border-b border-l border-brand-border p-2 text-center text-xs font-bold ${day === today ? 'bg-[#FEE9D5] text-[#9B3D0A]' : 'bg-[#FFFBF7] text-[#645B55]'}`}>{dayLabel(day)}</h3>
+                  <h3 key={day} className={`border-b border-l border-[var(--border)] p-2 text-center text-xs font-bold ${day === today ? 'bg-[var(--accent-subtle)] text-[var(--accent-ink)]' : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)]'}`}>{dayLabel(day)}</h3>
                 ))}
                 {hasDateOnly && <>
-                  <div className="border-b border-brand-border bg-[#FFFBF7] p-1.5 text-center text-[11px] font-semibold leading-tight text-[#645B55]">Chưa đủ khung giờ</div>
+                  <div className="border-b border-[var(--border)] bg-[var(--surface-subtle)] p-1.5 text-center text-[11px] font-semibold leading-tight text-[var(--text-muted)]">Chưa đủ khung giờ</div>
                   {days.map(day => (
-                    <div key={day} className="max-h-32 min-w-0 space-y-1 overflow-y-auto border-b border-l border-brand-border bg-white p-1">
+                    <div key={day} className="max-h-32 min-w-0 space-y-1 overflow-y-auto border-b border-l border-[var(--border)] bg-[var(--surface-raised)] p-1">
                       {(dateOnlyByDay.get(day) ?? []).map(({ mission }) => recordWithoutSlot(mission))}
                     </div>
                   ))}
                 </>}
               </div>
-              <div className="bg-[#FFFBF7]">
-                {hours.map(hour => <div key={hour} style={{ height: hourHeight }} className="border-b border-brand-border pt-1 text-center text-[11px] tabular-nums text-[#645B55]">{clockLabel(hour * 60)}</div>)}
+              <div className="bg-[var(--surface-subtle)]">
+                {hours.map(hour => <div key={hour} style={{ height: hourHeight }} className="border-b border-[var(--border-subtle)] pt-1 text-center text-[11px] tabular-nums text-[var(--text-muted)]">{clockLabel(hour * 60)}</div>)}
               </div>
               {days.map(day => (
-                <div key={day} className="relative border-l border-brand-border bg-white">
-                  {hours.map(hour => <div key={hour} style={{ height: hourHeight }} className="border-b border-brand-border" aria-hidden="true" />)}
+                <div key={day} className="relative border-l border-[var(--border)] bg-[var(--surface-raised)]">
+                  {hours.map(hour => <div key={hour} style={{ height: hourHeight }} className="border-b border-[var(--border-subtle)]" aria-hidden="true" />)}
                   {layoutDay(byDay.get(day) ?? []).map(({ mission, start, end, lane, laneCount }) => (
                     <button
                       key={missionKey(mission)} type="button" onClick={() => onOpen(mission)}
@@ -182,7 +182,7 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
           </div>
         )}
       </div>
-      {undated.length > 0 && <section className="space-y-2 rounded-xl border border-brand-border bg-[#FFFBF7] px-3 py-2 text-xs text-[#645B55]">
+      {undated.length > 0 && <section className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-semibold">Hồ sơ chưa xác định lịch ({undated.length})</h3>
           <button type="button" className="rg-btn" onClick={onList}>Xem danh sách</button>

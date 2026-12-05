@@ -1,5 +1,5 @@
 import { useConfirmedReportLink } from './useCaseReportMedia'
-import React, { useState } from 'react'
+import React from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Icon } from '../../../components/ui/Icon'
 import { severityLabel } from '../../../utils/severity'
@@ -37,7 +37,6 @@ export const TriageCard: React.FC<TriageCardProps> = ({
   onUnlinkReport
 }) => {
   const linkedReport = useConfirmedReportLink(item.id, item.report_ids)
-  const [isHovered, setIsHovered] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
   const basePath = isSupervisor ? '/sup' : '/pm'
@@ -62,110 +61,82 @@ export const TriageCard: React.FC<TriageCardProps> = ({
   const isNeedSurvey = item.status === 'NEED_SURVEY'
   const isPending = item.status === 'PENDING' || item.severity === 'HIGH'
 
-  // Bảng màu viền / thanh gradient / chấm / nền tint (tông trầm, ĐÃ DUYỆT)
+  // Semantic top bar + dot tokens (Light + Dark safe, zero hardcoded white tints)
   const styleConfig = (() => {
     if (isMerged) {
       return {
-        border: '#D8B4FE',
-        gradient: 'linear-gradient(90deg, #7E22CE 0%, #6B21A8 100%)',
-        dot: '#7E22CE',
-        halo: 'rgba(126, 34, 206, 0.15)',
-        bgTint: 'linear-gradient(180deg, #FAF5FF 0%, #ffffff 45%)',
-        hoverShadow: '0 12px 28px rgba(126, 34, 206, 0.15)'
+        accentBar: 'bg-sky-600',
+        dot: 'bg-sky-600 ring-4 ring-sky-500/20',
       }
     }
     if (isCritical) {
       return {
-        border: '#E3B8B8',
-        gradient: 'linear-gradient(90deg, #B91C1C 0%, #7F1D1D 100%)',
-        dot: '#B91C1C',
-        halo: 'rgba(185, 28, 28, 0.15)',
-        bgTint: 'linear-gradient(180deg, #FFF7F7 0%, #ffffff 45%)',
-        hoverShadow: '0 12px 28px rgba(185, 28, 28, 0.15)'
+        accentBar: 'bg-rose-600',
+        dot: 'bg-rose-600 ring-4 ring-rose-500/20',
       }
     }
     if (isVerified) {
       return {
-        border: '#A7C4B8',
-        gradient: 'linear-gradient(90deg, #047857 0%, #065F46 100%)',
-        dot: '#047857',
-        halo: 'rgba(4, 120, 87, 0.15)',
-        bgTint: 'linear-gradient(180deg, #F0FDF7 0%, #ffffff 45%)',
-        hoverShadow: '0 12px 28px rgba(4, 120, 87, 0.15)'
+        accentBar: 'bg-emerald-600',
+        dot: 'bg-emerald-600 ring-4 ring-emerald-500/20',
       }
     }
     if (isNeedSurvey) {
       return {
-        border: '#B8C5D9',
-        gradient: 'linear-gradient(90deg, #1E40AF 0%, #3B5BA9 100%)',
-        dot: '#1E40AF',
-        halo: 'rgba(30, 64, 175, 0.15)',
-        bgTint: 'linear-gradient(180deg, #F0F9FF 0%, #ffffff 45%)',
-        hoverShadow: '0 12px 28px rgba(30, 64, 175, 0.15)'
+        accentBar: 'bg-blue-600',
+        dot: 'bg-blue-600 ring-4 ring-blue-500/20',
       }
     }
     if (isPending) {
       return {
-        border: '#E3D3AC',
-        gradient: 'linear-gradient(90deg, #B45309 0%, #92400E 100%)',
-        dot: '#B45309',
-        halo: 'rgba(180, 83, 9, 0.15)',
-        bgTint: 'linear-gradient(180deg, #FFFBEB 0%, #ffffff 45%)',
-        hoverShadow: '0 12px 28px rgba(180, 83, 9, 0.15)'
+        accentBar: 'bg-[var(--accent)]',
+        dot: 'bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]',
       }
     }
-    // Thấp / Mặc định
     return {
-      border: '#E3D28A',
-      gradient: 'linear-gradient(90deg, #C9A227 0%, #8C6D1F 100%)',
-      dot: '#C9A227',
-      halo: 'rgba(201, 162, 39, 0.15)',
-      bgTint: 'linear-gradient(180deg, #FDFBF3 0%, #ffffff 45%)',
-      hoverShadow: '0 12px 28px rgba(201, 162, 39, 0.15)'
+      accentBar: 'bg-[var(--accent)]',
+      dot: 'bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]',
     }
   })()
 
-  // Badge mức độ ưu tiên (Bo tròn 999px, font 11px font-weight 700, padding 5px 14px)
+  // Badge mức độ ưu tiên (Semantic V2 Light/Dark contrast)
   const priorityBadge = (() => {
-    if (item.severity === 'UNKNOWN') return null // Chưa có mức độ từ máy chủ: không hiện nhãn, không suy diễn
+    if (item.severity === 'UNKNOWN') return null
     if (item.severity === 'CRITICAL') {
-      return { bg: '#F3E0E0', text: '#7F1D1D', label: severityLabel(item.severity) }
+      return { cls: 'rg-badge-danger', label: severityLabel(item.severity) }
     }
     if (item.severity === 'HIGH') {
-      return { bg: '#F0E8D5', text: '#78350F', label: severityLabel(item.severity) }
+      return { cls: 'rg-badge-accent', label: severityLabel(item.severity) }
     }
-    if (item.severity === 'MEDIUM') {
-      return { bg: '#F5EED3', text: '#8C6D1F', label: severityLabel(item.severity) }
-    }
-    return { bg: '#F5EED3', text: '#8C6D1F', label: severityLabel(item.severity) }
+    return { cls: 'rg-badge-warning', label: severityLabel(item.severity) }
   })()
 
-  // Badge trạng thái xác minh (Bo tròn 999px, font 11px font-weight 700, padding 5px 14px)
+  // Badge trạng thái xác minh
   const statusBadge = (() => {
     if (item.status === 'VERIFIED') {
-      return { bg: '#DCE8E2', text: '#065F46', label: 'Đã xác minh' }
+      return { cls: 'rg-badge-success', label: 'Đã xác minh' }
     }
     if (item.status === 'NEED_SURVEY') {
-      return { bg: '#DDE3EE', text: '#1E3A5F', label: 'Cần đo đạc' }
+      return { cls: 'rg-badge-info', label: 'Cần đo đạc' }
     }
     if (item.status === 'PENDING') {
-      return { bg: '#F0E8D5', text: '#78350F', label: 'Chưa có quyết định' }
+      return { cls: 'rg-badge-warning', label: 'Chưa có quyết định' }
     }
     if (item.status === 'MERGED') {
-      return { bg: '#F3E8FF', text: '#6B21A8', label: 'Đã gộp trùng' }
+      return { cls: 'rg-badge-info', label: 'Đã gộp trùng' }
     }
     if (item.status === 'REJECTED') {
       const isOutOfScope = item.conclusion === 'OUT_OF_SCOPE'
       const isNoDefect = item.conclusion === 'NO_DEFECT'
       if (isNoDefect) {
-        return { bg: '#F1F5F9', text: '#475569', label: 'Báo sai' }
+        return { cls: 'rg-badge-neutral', label: 'Báo sai' }
       }
       if (isOutOfScope) {
-        return { bg: '#F5EED3', text: '#8C6D1F', label: 'Ngoài phạm vi' }
+        return { cls: 'rg-badge-warning', label: 'Ngoài phạm vi' }
       }
-      return { bg: '#F1F5F9', text: '#475569', label: 'Từ chối' }
+      return { cls: 'rg-badge-neutral', label: 'Từ chối' }
     }
-    return { bg: '#F5EED3', text: '#8C6D1F', label: item.status_label || item.status }
+    return { cls: 'rg-badge-accent', label: item.status_label || item.status }
   })()
 
   // Nguồn tiếp nhận chuẩn hóa tiếng Việt (Xóa icon trang trí thừa)
@@ -179,36 +150,21 @@ export const TriageCard: React.FC<TriageCardProps> = ({
   return (
     <div
       onClick={handleOpenDetail}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      className={`rounded-[20px] overflow-hidden flex flex-col justify-between cursor-pointer select-none relative ${
-        isSelected ? 'ring-2 ring-brand-gold' : ''
+      className={`rg-holo-card rg-holo-interactive rounded-[20px] overflow-hidden flex flex-col justify-between cursor-pointer select-none relative transition-all duration-200 hover:-translate-y-0.5 ${
+        isSelected ? 'ring-2 ring-[var(--accent)] border-[var(--accent)]' : ''
       }`}
-      style={{
-        border: `1.5px solid ${isHovered ? styleConfig.dot : isSelected ? '#C9A227' : styleConfig.border}`,
-        background: styleConfig.bgTint,
-        boxShadow: isHovered ? styleConfig.hoverShadow : '0 2px 8px rgba(0, 0, 0, 0.05)',
-        transform: isHovered ? 'translateY(-4px)' : 'none',
-        transition: 'all 0.3s ease'
-      }}
     >
-      {/* 1. Thanh gradient 4px trên cùng */}
-      <div className="h-1 w-full shrink-0" style={{ background: styleConfig.gradient }} />
+      {/* 1. Thanh trạng thái 3px trên cùng */}
+      <div className={`h-[3px] w-full shrink-0 ${styleConfig.accentBar}`} />
 
       {/* 2. Thân thẻ */}
       <div className="p-[20px_22px] flex flex-col justify-between flex-1 gap-3.5">
-        {/* Hàng 1: Chấm màu tròn 10px + Halo 4px + Tên lỗi + Badges (Ưu tiên & Trạng thái) */}
+        {/* Hàng 1: Chấm màu tròn + Tên lỗi + Badges */}
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div className="flex items-center gap-2.5 min-w-0 flex-1 basis-40">
-            <span
-              className="w-[10px] h-[10px] rounded-full shrink-0"
-              style={{
-                backgroundColor: styleConfig.dot,
-                boxShadow: `0 0 0 4px ${styleConfig.halo}`
-              }}
-            />
+            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${styleConfig.dot}`} />
             <h3
-              className="text-sm font-bold text-slate-900 truncate tracking-tight font-sansation"
+              className="text-sm font-bold text-[var(--foreground)] truncate tracking-tight font-sansation"
               title={item.defect_title}
             >
               {item.defect_title}
@@ -216,20 +172,12 @@ export const TriageCard: React.FC<TriageCardProps> = ({
           </div>
           <div data-testid="card-badges" className="flex items-center gap-1.5 min-w-0 max-w-full flex-wrap justify-end">
             {priorityBadge && <span
-              className="rounded-full text-[11px] font-bold px-[14px] py-[5px] max-w-full break-words"
-              style={{
-                backgroundColor: priorityBadge.bg,
-                color: priorityBadge.text
-              }}
+              className={`rounded-full text-[11px] font-bold px-3 py-1 border max-w-full break-words ${priorityBadge.cls}`}
             >
               {priorityBadge.label}
             </span>}
             <span
-              className="rounded-full text-[11px] font-bold px-[14px] py-[5px] max-w-full break-words"
-              style={{
-                backgroundColor: statusBadge.bg,
-                color: statusBadge.text
-              }}
+              className={`rounded-full text-[11px] font-bold px-3 py-1 border max-w-full break-words ${statusBadge.cls}`}
             >
               {item.case_status ? item.status_label : statusBadge.label}
             </span>
@@ -298,16 +246,16 @@ export const TriageCard: React.FC<TriageCardProps> = ({
             {/* Danh sách các case con khi mở rộng */}
             {isExpanded && childReports.length > 0 && (
               <div
-                className="mt-2.5 space-y-2 p-2.5 rounded-xl bg-white/80 border border-slate-200 text-xs"
+                className="mt-2.5 space-y-2 p-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border)] text-xs"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="text-[11px] font-bold text-slate-700">
+                <div className="text-[11px] font-bold text-[var(--foreground)]">
                   Hồ sơ con đã gộp ({childReports.length}):
                 </div>
                 {childReports.map((child) => (
                   <div
                     key={child.id}
-                    className="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100 gap-2"
+                    className="flex items-center justify-between p-2 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] gap-2"
                   >
                     <div className="min-w-0">
                       <div className="font-mono font-bold text-[11px] text-slate-800">
@@ -386,14 +334,14 @@ export const TriageCard: React.FC<TriageCardProps> = ({
                 </button>
               )}
 
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                handleOpenDetail()
-              }}
-              className="px-3.5 py-1.5 rounded-xl bg-brand-gold hover:bg-brand-goldDark text-white text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
-            >
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleOpenDetail()
+                }}
+                className="px-3.5 py-1.5 rounded-xl [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
+              >
               <span>{isLinkedCase ? 'Xem lịch sử' : isSupervisor || item.conclusion || linkedReport || (item.report_ids?.length===1&&item.decision_recorded&&item.decision_kind==='LINK_EXISTING') ? 'Xem chi tiết' : 'Thẩm định'}</span>
               <Icon name="arrow_forward" size={13} />
             </button>

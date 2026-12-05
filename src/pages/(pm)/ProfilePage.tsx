@@ -279,7 +279,7 @@ export const ProfilePage: React.FC = () => {
                   required
                   value={profile ? fullName : ''}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-900 focus:outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold/30"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
                   placeholder="Nhập họ và tên thật..."
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
@@ -357,14 +357,14 @@ export const ProfilePage: React.FC = () => {
                   {profile.assignedProjects.map((proj) => (
                     <span
                       key={proj.id}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-xs font-semibold"
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)] text-xs font-semibold"
                     >
-                      <span className="material-symbols-outlined text-[16px] text-brand-gold">
+                      <span className="material-symbols-outlined text-[16px]">
                         route
                       </span>
                       <span>{proj.name}</span>
                       {proj.code && (
-                        <span className="text-[11px] text-amber-700 font-mono">({proj.code})</span>
+                        <span className="text-[11px] opacity-80 font-mono">({proj.code})</span>
                       )}
                     </span>
                   ))}
@@ -377,7 +377,7 @@ export const ProfilePage: React.FC = () => {
             </div>
 
             {/* Nút lưu thay đổi */}
-            <div className="pt-4 flex items-center justify-end gap-3 border-t border-white/10">
+            <div className="pt-4 flex items-center justify-end gap-3 border-t border-[var(--border)]">
               <ArcButton
                 type="submit"
                 size="sm"
@@ -411,7 +411,7 @@ export const ProfilePage: React.FC = () => {
                   required
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 pr-10 rounded-lg border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-brand-gold"
+                  className="w-full px-3.5 py-2.5 pr-10 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--accent)]"
                   placeholder="Nhập mật khẩu hiện tại..."
                 />
                 <button
@@ -437,7 +437,7 @@ export const ProfilePage: React.FC = () => {
                     required
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full px-3.5 py-2.5 pr-10 rounded-lg border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-brand-gold"
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--accent)]"
                     placeholder="Tối thiểu 8 ký tự..."
                   />
                   <button
@@ -461,7 +461,7 @@ export const ProfilePage: React.FC = () => {
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-brand-gold"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--accent)]"
                   placeholder="Nhập lại mật khẩu mới..."
                 />
               </div>

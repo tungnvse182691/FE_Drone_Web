@@ -178,11 +178,11 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                     placeholder="Người nhận nhập khi chấp nhận lời mời"
                     value={newPersonnelName}
                     onChange={(e) => setNewPersonnelName(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C9A227]"
+                    className="w-full h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-700">
+                  <label className="font-semibold text-[var(--text-secondary)]">
                     Email công vụ nhận thư mời: <span className="text-rose-600">*</span>
                   </label>
                   <input
@@ -191,14 +191,14 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                     placeholder="nam.nguyen@hoanghai-infra.vn"
                     value={newPersonnelEmail}
                     onChange={(e) => setNewPersonnelEmail(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C9A227]"
+                    className="w-full h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs font-mono text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-700">Số điện thoại liên hệ:</label>
+                  <label className="font-semibold text-[var(--text-secondary)]">Số điện thoại liên hệ:</label>
                   <input
                     type="text"
                     disabled
@@ -206,17 +206,17 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                     placeholder="Cập nhật sau khi kích hoạt tài khoản"
                     value={newPersonnelPhone}
                     onChange={(e) => setNewPersonnelPhone(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C9A227]"
+                    className="w-full h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] text-xs font-mono text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-700">
+                  <label className="font-semibold text-[var(--text-secondary)]">
                     Vai trò phân quyền: <span className="text-rose-600">*</span>
                   </label>
                   <select
                     value={newPersonnelRole}
                     onChange={(e) => setNewPersonnelRole(e.target.value as RoleCode)}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C9A227] cursor-pointer"
+                    className="w-full h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs font-semibold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer"
                   >
                     <option value={RoleCode.PROJECT_MANAGER}>PROJECT_MANAGER (Chỉ huy trưởng PM)</option>
                     <option value={RoleCode.DRONE_OPERATOR}>DRONE_OPERATOR (Phi công UAV / Kỹ sư Drone)</option>
@@ -229,11 +229,11 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <FolderKanban className="w-3.5 h-3.5 text-[#C9A227]" />
-                    <label className="font-semibold text-slate-800">
+                    <FolderKanban className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                    <label className="font-semibold text-[var(--foreground)]">
                       Dự án bảo hành phụ trách ban đầu:
                     </label>
-                    <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold border border-slate-200">
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-[10px] font-bold border border-[var(--border)]">
                       {`Đã chọn: ${newPersonnelProjectIds.length} / ${projectsList.length} dự án`}
                     </span>
                   </div>
@@ -243,7 +243,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                       <button
                         type="button"
                         onClick={handleSelectAllValidNewProjects}
-                        className="text-[11px] text-[#8C6D15] hover:text-[#5F490E] font-bold hover:underline cursor-pointer"
+                        className="text-[11px] text-[var(--accent-ink)] hover:underline font-bold cursor-pointer"
                       >
                         Chọn tất cả
                       </button>
@@ -278,19 +278,19 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                             }}
                             className={`flex items-start gap-2.5 p-2 rounded-lg transition ${
                               isLocked
-                                ? 'bg-slate-100/80 border border-slate-200/70 opacity-60 cursor-not-allowed'
+                                ? 'bg-[var(--surface-muted)] border border-[var(--border)] opacity-60 cursor-not-allowed'
                                 : isChecked
-                                ? 'bg-amber-50/80 border border-amber-200 cursor-pointer'
-                                : 'bg-white hover:bg-slate-100 border border-transparent cursor-pointer'
+                                ? 'bg-[var(--selected-bg)] border border-[var(--accent-border)] cursor-pointer'
+                                : 'bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] border border-transparent cursor-pointer'
                             }`}
                           >
-                            <div className="pt-0.5 text-[#C9A227]">
+                            <div className="pt-0.5 text-[var(--accent-ink)]">
                               {isLocked ? (
-                                <Lock className="w-4 h-4 text-slate-400" />
+                                <Lock className="w-4 h-4 text-[var(--text-muted)]" />
                               ) : isChecked ? (
-                                <CheckSquare className="w-4 h-4 text-[#C9A227]" />
+                                <CheckSquare className="w-4 h-4 text-[var(--accent-ink)]" />
                               ) : (
-                                <Square className="w-4 h-4 text-slate-400" />
+                                <Square className="w-4 h-4 text-[var(--text-muted)]" />
                               )}
                             </div>
                             <div className="flex-1 min-w-0">
@@ -334,7 +334,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                 <select
                   value={assignExistingUserId}
                   onChange={(e) => setAssignExistingUserId(e.target.value)}
-                  className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C9A227] cursor-pointer"
+                  className="w-full h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs font-semibold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer"
                 >
                   <option value="">Chọn PM tiếp quản</option>
                   {usersList
@@ -366,7 +366,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                           clearAllAssignExistingProjects()
                         }
                       }}
-                      className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C9A227] cursor-pointer"
+                      className="w-full h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs font-semibold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer"
                     >
                       <option value="" disabled>
                         Chọn dự án
@@ -402,12 +402,12 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                         aria-invalid={!!assignmentDateError}
                         value={assignEffectiveFrom || ''}
                         onChange={(e) => setAssignEffectiveFrom?.(e.target.value)}
-                        className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C9A227]"
+                        className="w-full h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                       />
                       {assignmentDateError&&<p role="alert" className="text-rose-700">{assignmentDateError}</p>}
                     </div>
                     <div className="space-y-1">
-                      <label className="font-semibold text-slate-700">Lý do điều chuyển:</label>
+                      <label className="font-semibold text-[var(--text-secondary)]">Lý do điều chuyển:</label>
                       <input
                         type="text"
                         aria-label="Lý do điều chuyển"
@@ -415,14 +415,14 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
                         value={assignReason || ''}
                         onChange={(e) => setAssignReason?.(e.target.value)}
                         placeholder="VD: Quyết định điều chuyển tuyến của Ban giám đốc"
-                        className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#C9A227]"
+                        className="w-full h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                       />
                       {assignmentReasonError&&<p role="alert" className="text-rose-700">{assignmentReasonError}</p>}
                     </div>
                   </div>
                 </div>
               ) : (
-                <p className="text-slate-500">Chọn PM tiếp quản để đọc phân công hiện tại và chọn dự án.</p>
+                <p className="text-[var(--text-muted)]">Chọn PM tiếp quản để đọc phân công hiện tại và chọn dự án.</p>
               )}
             </>
           )}
@@ -430,7 +430,7 @@ export const AddPersonnelModal: React.FC<AddPersonnelModalProps> = ({
           </fieldset>
           {addPersonnelTab==='ASSIGN'&&assignmentBlockedReason&&!assignmentDateError&&!assignmentReasonError&&<p role="alert" className="text-xs text-rose-700">{assignmentBlockedReason}</p>}
           </div>
-          <div className="shrink-0 px-6 py-4 flex flex-wrap items-center justify-end gap-2 border-t border-white/10">
+          <div className="shrink-0 px-6 py-4 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)]">
             <ArcButton
               type="button"
               variant="secondary"

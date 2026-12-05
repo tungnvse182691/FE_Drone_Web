@@ -25,7 +25,7 @@ export const InvitationCard: React.FC<InvitationCardProps> = ({ projectName, pre
       {/* Brand & Status Badge Row */}
       <div className="flex items-start justify-between gap-4 mb-6">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-[#C9A227]/15 p-1 flex items-center justify-center border border-[#C9A227]/30">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--accent-subtle)] p-1 flex items-center justify-center border border-[var(--accent-border)]">
             <img
               src="/logo.png"
               alt="Hoàng Hải"
@@ -37,10 +37,10 @@ export const InvitationCard: React.FC<InvitationCardProps> = ({ projectName, pre
             />
           </div>
           <div className="flex flex-col">
-            <span className="text-lg font-bold tracking-tight text-slate-900 font-headline">
+            <span className="text-lg font-bold tracking-tight text-[var(--foreground)] font-headline">
               Công Ty Bê Tông Hoàng Hải
             </span>
-            <span className="text-xs text-slate-500 font-medium">Hệ thống RoadGuard Warranty</span>
+            <span className="text-xs text-[var(--text-muted)] font-medium">Hệ thống RoadGuard Warranty</span>
           </div>
         </div>
 
@@ -66,24 +66,24 @@ export const InvitationCard: React.FC<InvitationCardProps> = ({ projectName, pre
       </div>
 
       {/* Thẻ hiển thị Tên dự án bảo hành được phân công */}
-      <div className="rounded-2xl p-4 sm:p-4.5 mb-6 border border-amber-200/90 bg-gradient-to-r from-amber-50/90 via-amber-50/50 to-white flex items-center gap-3.5 shadow-2xs">
-        <div className="w-11 h-11 rounded-xl bg-[#C9A227]/15 text-[#8C6D15] flex items-center justify-center shrink-0 border border-[#C9A227]/30">
-          <FolderKanban className="w-5 h-5 text-[#C9A227]" />
+      <div className="rounded-2xl p-4 sm:p-4.5 mb-6 border border-[var(--accent-border)] bg-[var(--accent-subtle)] flex items-center gap-3.5 shadow-2xs">
+        <div className="w-11 h-11 rounded-xl bg-[var(--surface-raised)] text-[var(--accent-ink)] flex items-center justify-center shrink-0 border border-[var(--accent-border)]">
+          <FolderKanban className="w-5 h-5" />
         </div>
         <div className="min-w-0 flex-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800/90 block mb-0.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-ink)] block mb-0.5">
             Dự án bảo hành được phân công:
           </span>
-          <p className="text-sm sm:text-base font-bold text-slate-900 truncate">
+          <p className="text-sm sm:text-base font-bold text-[var(--foreground)] truncate">
             {projectName || (previewLoading ? 'Đang đọc từ máy chủ…' : 'Máy chủ không trả tên dự án')}
           </p>
         </div>
       </div>
-      <section className="rounded-xl p-4 sm:p-5 mb-6 border border-slate-200 bg-[#FAF8F5] space-y-4">
-        <h2 className="text-xs uppercase tracking-wider text-slate-600 font-bold flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-brand-gold" />Chi tiết phân công nhân sự</h2>
-        <dl className="grid sm:grid-cols-2 gap-4 text-xs">{details.map(([label, value]) => <div key={label}><dt className="text-slate-500 mb-1">{label}</dt><dd className="text-slate-700 font-semibold">{value}</dd></div>)}</dl>
+      <section className="rounded-xl p-4 sm:p-5 mb-6 border border-[var(--border)] bg-[var(--surface-subtle)] space-y-4">
+        <h2 className="text-xs uppercase tracking-wider text-[var(--text-secondary)] font-bold flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-[var(--accent-ink)]" />Chi tiết phân công nhân sự</h2>
+        <dl className="grid sm:grid-cols-2 gap-4 text-xs">{details.map(([label, value]) => <div key={label}><dt className="text-[var(--text-muted)] mb-1">{label}</dt><dd className="text-[var(--foreground)] font-semibold">{value}</dd></div>)}</dl>
       </section>
-      <div className="space-y-3 text-xs text-slate-500"><p className="flex items-start gap-2"><Lock className="w-4 h-4 shrink-0 text-brand-gold" />Chỉ kích hoạt tài khoản bằng lời mời hợp lệ. Quyền truy cập được xác nhận trên máy chủ.</p><p className="flex items-start gap-2"><Timer className="w-4 h-4 shrink-0 text-slate-400" />Thời hạn lời mời: Chưa cập nhật</p></div>
+      <div className="space-y-3 text-xs text-[var(--text-muted)]"><p className="flex items-start gap-2"><Lock className="w-4 h-4 shrink-0 text-[var(--accent-ink)]" />Chỉ kích hoạt tài khoản bằng lời mời hợp lệ. Quyền truy cập được xác nhận trên máy chủ.</p><p className="flex items-start gap-2"><Timer className="w-4 h-4 shrink-0 text-[var(--text-muted)]" />Thời hạn lời mời: Chưa cập nhật</p></div>
     </div>
   )
 }

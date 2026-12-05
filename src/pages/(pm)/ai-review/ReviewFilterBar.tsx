@@ -43,16 +43,16 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
   showToast,
 }) => {
   return (
-    <div className="bg-white rounded-xl border border-brand-border shadow-2xs p-4 space-y-3.5">
-      {/* 1. Horizontal Status Tabs (Spec: bo tròn 999px, padding 10px 18px, viền #E2E5E9, tab active nền đen #1A1D20 chữ trắng) */}
+    <div className="rg-holo-surface rounded-xl p-4 space-y-3.5">
+      {/* 1. Horizontal Status Tabs */}
       <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => setActiveTab('ALL')}
           type="button"
           className={`h-9 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'ALL'
-              ? 'bg-[#FEE9D5] text-[#A94109] border-[#E9A77E] shadow-xs font-bold'
-              : 'bg-white text-slate-700 hover:bg-[#FFF3E9] border-brand-border'
+              ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs font-bold'
+              : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
           }`}
         >
           Tất cả <span className="ml-1 opacity-75">({cases.length})</span>
@@ -62,13 +62,13 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
           type="button"
           className={`flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'PENDING'
-              ? 'bg-brand-gold text-white border-brand-gold shadow-xs font-bold'
-              : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
+              ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs font-bold'
+              : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
           }`}
         >
           <span>Chưa kết luận</span>
           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-            activeTab === 'PENDING' ? 'bg-amber-100 text-amber-900' : 'bg-amber-100 text-amber-800'
+            activeTab === 'PENDING' ? 'bg-black/20 text-current' : 'bg-[var(--accent-subtle)] text-[var(--accent-ink)]'
           }`}>
             {pendingCount}
           </span>
@@ -78,8 +78,8 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
           type="button"
           className={`h-9 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'MERGED'
-              ? 'bg-brand-gold text-white border-brand-gold shadow-xs font-bold'
-              : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
+              ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs font-bold'
+              : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
           }`}
         >
           Đã gộp trùng <span className="ml-1 opacity-75">({mergedCount})</span>
@@ -89,8 +89,8 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
           type="button"
           className={`h-9 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'NEED_SURVEY'
-              ? 'bg-brand-gold text-white border-brand-gold shadow-xs font-bold'
-              : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
+              ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs font-bold'
+              : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
           }`}
         >
           Cần đo đạc <span className="ml-1 opacity-75">({surveyCount})</span>
@@ -100,27 +100,27 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
           type="button"
           className={`flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'CRITICAL'
-              ? 'bg-brand-gold text-white border-brand-gold shadow-xs font-bold'
-              : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
+              ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs font-bold'
+              : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
           }`}
         >
           <span>Khẩn cấp</span>
-          <span className="bg-red-600 text-white px-2 py-0.5 rounded-full text-[10px] font-bold shadow-2xs">
+          <span className="bg-rose-600 text-white px-2 py-0.5 rounded-full text-[10px] font-bold shadow-2xs">
             {criticalCount}
           </span>
         </button>
       </div>
 
       {/* 2. Filter Selectors Grid */}
-      <div className="grid grid-cols-1 gap-2 border-t border-brand-border pt-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto]">
+      <div className="grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto]">
         {/* Cột 2: Phạm vi tuyến đường (Trục chính vs Tuyến nhánh) */}
         <div className="flex flex-col">
-          <label className="text-[11px] font-semibold text-slate-500 mb-1">Phạm vi tuyến</label>
+          <label className="text-[11px] font-semibold text-[var(--text-muted)] mb-1">Phạm vi tuyến</label>
           <select
             aria-label="Phạm vi tuyến"
             value={lineTypeFilter}
             onChange={(e) => setLineTypeFilter(e.target.value)}
-            className="h-9 w-full bg-slate-50 text-slate-800 text-xs px-3 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold font-medium"
+            className="h-9 w-full bg-[var(--surface-subtle)] text-[var(--foreground)] text-xs px-3 rounded-lg border border-[var(--border)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] font-medium"
           >
             <option value="ALL">Tất cả phạm vi</option>
             <option value="MAIN_LINE">Tuyến trục chính</option>
@@ -130,12 +130,12 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
 
         {/* Cột 3: Mức độ ưu tiên */}
         <div className="flex flex-col">
-          <label className="text-[11px] font-semibold text-slate-500 mb-1">Mức độ ưu tiên</label>
+          <label className="text-[11px] font-semibold text-[var(--text-muted)] mb-1">Mức độ ưu tiên</label>
           <select
             aria-label="Mức độ ưu tiên"
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="h-9 w-full bg-slate-50 text-slate-800 text-xs px-3 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold font-medium"
+            className="h-9 w-full bg-[var(--surface-subtle)] text-[var(--foreground)] text-xs px-3 rounded-lg border border-[var(--border)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] font-medium"
           >
             <option value="ALL">Mọi cấp độ</option>
             {SEVERITY_OPTIONS.slice().reverse().map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -144,12 +144,12 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
 
         {/* Cột 4: Tuyến quốc lộ / Dự án */}
         <div className="flex flex-col">
-          <label className="text-[11px] font-semibold text-slate-500 mb-1">Dự án bảo hành</label>
+          <label className="text-[11px] font-semibold text-[var(--text-muted)] mb-1">Dự án bảo hành</label>
           <select
             aria-label="Dự án bảo hành"
             value={projectFilter}
             onChange={(e) => setProjectFilter(e.target.value)}
-            className="h-9 w-full bg-slate-50 text-slate-800 text-xs px-3 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold font-medium"
+            className="h-9 w-full bg-[var(--surface-subtle)] text-[var(--foreground)] text-xs px-3 rounded-lg border border-[var(--border)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] font-medium"
           >
             <option value="ALL">Tất cả dự án</option>
             {/* 1. Danh sách dự án thực tế từ CSDL */}

@@ -55,16 +55,16 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
 
   return (
     <>
-      <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-xs border border-slate-200 space-y-5">
+      <div className="rg-holo-card rounded-2xl p-5 sm:p-6 space-y-5">
         {/* 1. HEADER SECTION: THÔNG TIN QUY CHUẨN KỸ THUẬT */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-slate-100">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-brand-gold shrink-0">
-              <Icon name="verified_user" size={20} className="text-[#C9A227]" />
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-ink)] shrink-0">
+              <Icon name="verified_user" size={20} />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold text-brand-dark tracking-tight">
+                <h2 className="text-base sm:text-lg font-bold text-[var(--foreground)] tracking-tight">
                   Chính sách xử lý nhanh
                 </h2>
                 {currentPolicy ? (
@@ -77,13 +77,13 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
             </div>
           </div>
 
-          {/* Nút hành động trên Header: Đã dọn dẹp các nhãn chế độ thừa thãi */}
+          {/* Nút hành động trên Header */}
           <div className="flex items-center gap-2 flex-wrap self-start md:self-center">
             {!isSupervisor && onOpenPolicyModal && (
               <button
                 onClick={onOpenPolicyModal}
                 type="button"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#C9A227] hover:bg-[#b08d20] text-white text-xs font-bold rounded-xl shadow-2xs cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-xl shadow-2xs cursor-pointer transition-colors"
                 title="Chỉnh sửa hoặc lập dự thảo quy chuẩn kỹ thuật xử lý nhanh mới"
               >
                 <Icon name="tune" size={14} />
@@ -95,10 +95,10 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
             <button
               onClick={() => setIsActivityModalOpen(true)}
               type="button"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium rounded-xl border border-slate-200 cursor-pointer transition-colors shadow-2xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)] text-xs font-medium rounded-xl border border-[var(--border)] cursor-pointer transition-colors shadow-2xs"
               title="Xem nhật ký xác nhận độ phủ và lịch sử chính sách của dự án"
             >
-              <Icon name="history_edu" size={15} className="text-[#C9A227]" />
+              <Icon name="history_edu" size={15} className="text-[var(--accent-ink)]" />
               <span>Nhật ký &amp; Lịch sử ({totalLogs})</span>
             </button>
           </div>
@@ -106,17 +106,17 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
 
         {/* 2. SUB-CARD PHẠM VI TUYẾN ĐƯỜNG BẢO HÀNH */}
         {roadCoverage ? (
-          <div className="bg-slate-50 rounded-xl p-3.5 sm:p-4 border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="bg-[var(--surface-subtle)] rounded-xl p-3.5 sm:p-4 border border-[var(--border)] flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="p-2 rounded-lg bg-white border border-slate-200 text-slate-700 shrink-0 mt-0.5">
-                <Icon name="map" size={18} className="text-[#C9A227]" />
+              <div className="p-2 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] text-[var(--accent-ink)] shrink-0 mt-0.5">
+                <Icon name="map" size={18} />
               </div>
               <div className="space-y-1 text-xs">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-bold text-slate-900 text-xs sm:text-sm">
+                  <span className="font-bold text-[var(--foreground)] text-xs sm:text-sm">
                     Phạm vi nghĩa vụ
                   </span>
-                  <span className="font-mono text-[11px] text-slate-600 font-semibold bg-white px-2 py-0.5 rounded border border-slate-200">
+                  <span className="font-mono text-[11px] text-[var(--text-secondary)] font-semibold bg-[var(--surface-raised)] px-2 py-0.5 rounded border border-[var(--border)]">
                     {roadCoverage.scopes?.length===1 ? `Lý trình: Km ${roadCoverage.fromKm} - Km ${roadCoverage.toKm}` : `${roadCoverage.scopes?.length || 0} phạm vi nghĩa vụ — chọn trong hồ sơ độ phủ`}
                   </span>
                   <span
@@ -157,7 +157,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
               <button
                 onClick={onOpenRoadCoverageModal}
                 type="button"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#C9A227] hover:bg-[#b08d20] text-white text-xs font-bold rounded-lg shadow-2xs shrink-0 cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-lg shadow-2xs shrink-0 cursor-pointer transition-colors"
               >
                 <Icon name="verified" size={14} />
                 <span>Phê duyệt độ phủ tuyến</span>
@@ -219,16 +219,16 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
             </div>
           </div>
         ) : !isSupervisor && (
-          <div className="p-4 bg-amber-50/50 rounded-xl border border-amber-200 text-center space-y-2">
-            <Icon name="info" size={24} className="text-[#C9A227] mx-auto" />
-            <p className="text-xs font-medium text-slate-700">
+          <div className="p-4 bg-[var(--accent-subtle)] rounded-xl border border-[var(--accent-border)] text-center space-y-2">
+            <Icon name="info" size={24} className="text-[var(--accent-ink)] mx-auto" />
+            <p className="text-xs font-medium text-[var(--foreground)]">
               {emptyPolicyMessage}
             </p>
             {!isSupervisor && onOpenPolicyModal && (
               <button
                 onClick={onOpenPolicyModal}
                 type="button"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#C9A227] hover:bg-[#b08d20] text-white text-xs font-bold rounded-lg cursor-pointer transition-colors shadow-2xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-lg cursor-pointer transition-colors shadow-2xs"
               >
                 <Icon name="add" size={14} />
                 <span>Lập dự thảo chính sách mới</span>
@@ -279,7 +279,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
             <div className="space-y-3">
               {auditLogs.length > 0 ? (
                 auditLogs.map((log, idx) => (
-                  <div key={idx} className="p-3.5 bg-white/[0.04] rounded-xl border border-white/10 space-y-1 text-xs">
+                  <div key={idx} className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] space-y-1 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-sm">{log.title}</span>
                       <span className="font-mono text-orange-400/90 text-[11px]">{fastTrackTime(log.time)}</span>
@@ -328,7 +328,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                   if (h.status === 'DRAFT') title.push('Dự thảo')
                   if (h.status === 'REVOKED') title.push('Đã thu hồi')
                   return (
-                    <div key={idx} className="p-3.5 bg-white/[0.04] rounded-xl border border-white/10 space-y-1.5 text-xs">
+                    <div key={idx} className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] space-y-1.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-sm">{[...new Set(title)].join(' · ') || 'Phiên bản chính sách'}</span>
                         <span className="text-[11px] opacity-75">{fastTrackTime(h.activatedAt)}</span>

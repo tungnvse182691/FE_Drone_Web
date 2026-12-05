@@ -22,7 +22,7 @@ function TaskCode({ id }: { id: string }) {
   const code = id.slice(0, 8)
   return (
     <span className="inline-flex items-center gap-2">
-      <code className="font-mono font-semibold text-[#f97316]">{code}</code>
+      <code className="font-mono font-semibold text-[var(--accent-ink)]">{code}</code>
       <CopyButton value={code} label={`Sao chép mã nhiệm vụ ${code}`} variant="outline" />
     </span>
   )
@@ -115,35 +115,35 @@ export function SurveyRecordDetailModal({
           />
         )}
         {record && <>
-          <div className="bg-[#F8F9FA] border border-[#E2E5E9] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-            <div><p className="text-xs font-bold text-[#1A1D20]">{displayProjectName}</p><p className="text-[11px] text-slate-500 mt-1 flex flex-wrap items-center gap-2"><span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${record.recordKind==='PLAN'?'bg-sky-50 text-sky-800 border-sky-200':'bg-teal-50 text-teal-800 border-teal-200'}`}>{record.recordKind==='PLAN'?'KẾ HOẠCH':'NHIỆM VỤ'}</span>{(record.parentTaskId||target?.parent_task_id)&&<span className="px-2 py-0.5 rounded-md text-[10px] font-bold border bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200">Bổ sung</span>}{isPlan && <span className="font-mono">{`KH-${record.id.slice(0, 8).toUpperCase()}`}</span>}</p></div>
-            <span className="px-2.5 py-1 rounded-full text-xs font-bold border bg-slate-100 text-[#2D3748] border-[#E2E5E9]">{surveyStatusLabel(record.status)}</span>
+          <div className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div><p className="text-xs font-bold text-[var(--foreground)]">{displayProjectName}</p><p className="text-[11px] text-[var(--text-muted)] mt-1 flex flex-wrap items-center gap-2"><span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${record.recordKind==='PLAN'?'bg-sky-50 text-sky-800 border-sky-200':'bg-teal-50 text-teal-800 border-teal-200'}`}>{record.recordKind==='PLAN'?'KẾ HOẠCH':'NHIỆM VỤ'}</span>{(record.parentTaskId||target?.parent_task_id)&&<span className="px-2 py-0.5 rounded-md text-[10px] font-bold border bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200">Bổ sung</span>}{isPlan && <span className="font-mono">{`KH-${record.id.slice(0, 8).toUpperCase()}`}</span>}</p></div>
+            <span className="px-2.5 py-1 rounded-full text-xs font-bold border bg-[var(--surface-muted)] text-[var(--foreground)] border-[var(--border)]">{surveyStatusLabel(record.status)}</span>
           </div>
           {record.recordKind === 'TASK' && <div className="flex items-center gap-3 text-xs">
-            <span className="font-semibold text-slate-600">Mã nhiệm vụ</span><TaskCode id={record.id} />
+            <span className="font-semibold text-[var(--text-secondary)]">Mã nhiệm vụ</span><TaskCode id={record.id} />
           </div>}
           {record.recordKind === 'PLAN' && !!planTasks?.length &&
-            <section className="rounded-xl border border-[#E2E5E9] p-4 space-y-2" aria-label="Mã nhiệm vụ trong kế hoạch">
-              <h4 className="text-xs font-bold text-[#1A1D20]">Mã nhiệm vụ trong kế hoạch</h4>
-              <ul className="divide-y divide-slate-100">
+            <section className="rounded-xl border border-[var(--border)] p-4 space-y-2" aria-label="Mã nhiệm vụ trong kế hoạch">
+              <h4 className="text-xs font-bold text-[var(--foreground)]">Mã nhiệm vụ trong kế hoạch</h4>
+              <ul className="divide-y divide-[var(--row-border)]">
                 {planTasks.map(task => <li key={task.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-xs">
                   <TaskCode id={task.id} />
-                  <span className="text-slate-600">{surveyStatusLabel(task.status)}</span>
-                  {onOpenRelated && <button type="button" className="ml-auto py-2 underline text-[#2D3748]"
+                  <span className="text-[var(--text-secondary)]">{surveyStatusLabel(task.status)}</span>
+                  {onOpenRelated && <button type="button" className="ml-auto py-2 underline text-[var(--accent-ink)]"
                     onClick={() => onOpenRelated(task.id)}>Xem nhiệm vụ</button>}
                 </li>)}
               </ul>
             </section>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {(isTask || ownSchedule) && <div className="rounded-xl border border-[#E2E5E9] p-4">
-              <p className="text-[11px] text-slate-500 flex gap-2 items-center"><Icon name="calendar_month" size={16} className="text-[#C9A227]" />{showPlanSchedule ? 'Lịch bay dự kiến theo kế hoạch' : 'Lịch bay dự kiến'}</p>
-              <p className="mt-2 text-sm font-bold text-[#1A1D20]">{showPlanSchedule ? planSchedule : ownSchedule || 'Chưa xác định lịch bay'}</p>
-              <p className="mt-1 text-[10px] text-slate-400">Giờ Việt Nam</p>
+            {(isTask || ownSchedule) && <div className="rounded-xl border border-[var(--border)] p-4">
+              <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center"><Icon name="calendar_month" size={16} className="text-[var(--accent-ink)]" />{showPlanSchedule ? 'Lịch bay dự kiến theo kế hoạch' : 'Lịch bay dự kiến'}</p>
+              <p className="mt-2 text-sm font-bold text-[var(--foreground)]">{showPlanSchedule ? planSchedule : ownSchedule || 'Chưa xác định lịch bay'}</p>
+              <p className="mt-1 text-[10px] text-[var(--text-muted)]">Giờ Việt Nam</p>
             </div>}
-            {record.recordKind==='PLAN'&&<div className="rounded-xl border border-[#E2E5E9] p-4"><p className="text-[11px] text-slate-500 flex gap-2 items-center"><Icon name="person" size={16} className="text-[#C9A227]" />Operator theo các nhiệm vụ của kế hoạch</p><p className="mt-2 text-sm font-bold text-[#1A1D20]">{target?.pilot_name||'Chưa có nhiệm vụ nào được giao'}</p></div>}
-            {record.recordKind==='TASK'&&<div className="rounded-xl border border-[#E2E5E9] p-4"><p className="text-[11px] text-slate-500 flex gap-2 items-center"><Icon name="event" size={16} className="text-[#C9A227]" />Hạn hoàn thành</p><p className="mt-2 text-sm font-bold text-[#1A1D20]">{record.dueAt?surveyPlannedAtLabel(record.dueAt):'Không đặt hạn'}</p><p className="mt-1 text-[10px] text-slate-400">Giờ Việt Nam</p></div>}
-            <div className="rounded-xl border border-[#E2E5E9] p-4"><p className="text-[11px] text-slate-500 flex gap-2 items-center"><Icon name="category" size={16} className="text-[#C9A227]" />Loại khảo sát</p><p className="mt-2 text-sm font-bold text-[#1A1D20]">{surveyTypeLabel(record.surveyType)}{(record.parentTaskId||target?.parent_task_id)?' · Bổ sung (theo nhiệm vụ gốc)':''}</p></div>
-            {record.recordKind==='TASK'&&<div className="rounded-xl border border-[#E2E5E9] p-4"><p className="text-[11px] text-slate-500 flex gap-2 items-center"><Icon name="person" size={16} className="text-[#C9A227]" />Người điều khiển thiết bị bay</p><p className="mt-2 text-sm font-bold text-[#1A1D20]">{loading ? 'Đang tải thông tin người được giao…' : description?.operatorName || 'Chưa có thông tin tên'}</p><p className="mt-1 text-[11px] text-slate-500">Phi công thiết bị bay</p></div>}
+            {record.recordKind==='PLAN'&&<div className="rounded-xl border border-[var(--border)] p-4"><p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center"><Icon name="person" size={16} className="text-[var(--accent-ink)]" />Operator theo các nhiệm vụ của kế hoạch</p><p className="mt-2 text-sm font-bold text-[var(--foreground)]">{target?.pilot_name||'Chưa có nhiệm vụ nào được giao'}</p></div>}
+            {record.recordKind==='TASK'&&<div className="rounded-xl border border-[var(--border)] p-4"><p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center"><Icon name="event" size={16} className="text-[var(--accent-ink)]" />Hạn hoàn thành</p><p className="mt-2 text-sm font-bold text-[var(--foreground)]">{record.dueAt?surveyPlannedAtLabel(record.dueAt):'Không đặt hạn'}</p><p className="mt-1 text-[10px] text-[var(--text-muted)]">Giờ Việt Nam</p></div>}
+            <div className="rounded-xl border border-[var(--border)] p-4"><p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center"><Icon name="category" size={16} className="text-[var(--accent-ink)]" />Loại khảo sát</p><p className="mt-2 text-sm font-bold text-[var(--foreground)]">{surveyTypeLabel(record.surveyType)}{(record.parentTaskId||target?.parent_task_id)?' · Bổ sung (theo nhiệm vụ gốc)':''}</p></div>
+            {record.recordKind==='TASK'&&<div className="rounded-xl border border-[var(--border)] p-4"><p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center"><Icon name="person" size={16} className="text-[var(--accent-ink)]" />Người điều khiển thiết bị bay</p><p className="mt-2 text-sm font-bold text-[var(--foreground)]">{loading ? 'Đang tải thông tin người được giao…' : description?.operatorName || 'Chưa có thông tin tên'}</p><p className="mt-1 text-[11px] text-[var(--text-muted)]">Phi công thiết bị bay</p></div>}
           </div>
           {onOpenRelated&&(()=>{
             const links:{label:string;id:string}[]=[]
@@ -153,9 +153,9 @@ export function SurveyRecordDetailModal({
               const parent=record.parentTaskId||target?.parent_task_id;if(parent)links.push({label:'Nhiệm vụ gốc',id:parent})
               const child=record.supplementTaskId||target?.supplement_task_id;if(child)links.push({label:'Nhiệm vụ bổ sung',id:child})
             }
-            return links.length?<section className="bg-[#F8F9FA] border border-[#E2E5E9] rounded-xl p-4 space-y-2" aria-label="Bản ghi liên quan"><h4 className="text-xs font-bold text-[#1A1D20] flex gap-2 items-center"><Icon name="account_tree" size={16} className="text-[#C9A227]" />Bản ghi liên quan</h4><div className="flex flex-wrap gap-3">{links.map(l=><button key={l.id} type="button" onClick={()=>onOpenRelated(l.id)} className="text-xs underline text-[#2D3748] cursor-pointer">{l.label}</button>)}</div></section>:null
+            return links.length?<section className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl p-4 space-y-2" aria-label="Bản ghi liên quan"><h4 className="text-xs font-bold text-[var(--foreground)] flex gap-2 items-center"><Icon name="account_tree" size={16} className="text-[var(--accent-ink)]" />Bản ghi liên quan</h4><div className="flex flex-wrap gap-3">{links.map(l=><button key={l.id} type="button" onClick={()=>onOpenRelated(l.id)} className="text-xs underline text-[var(--accent-ink)] cursor-pointer">{l.label}</button>)}</div></section>:null
           })()}
-          {description?.scopes.map((s,i)=><section key={i} className="bg-[#F8F9FA] border border-[#E2E5E9] rounded-xl p-4 space-y-2"><h4 className="text-xs font-bold text-[#1A1D20] flex gap-2 items-center"><Icon name="route" size={16} className="text-[#C9A227]" />Phạm vi khảo sát</h4><p className="text-xs font-semibold text-[#2D3748] break-words">{isTask ? s.routeDisplayName?.trim() || 'Chưa có thông tin tên' : s.routeName}</p><div className="flex flex-wrap gap-3 text-xs text-slate-600"><span>{s.band}</span><span className="font-mono">{s.ranges}</span></div>{s.historical&&<span className="inline-block text-[10px] rounded-full border border-amber-200 bg-amber-50 text-amber-800 px-2 py-1">Bộ phân đoạn lịch sử</span>}</section>)}
+          {description?.scopes.map((s,i)=><section key={i} className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl p-4 space-y-2"><h4 className="text-xs font-bold text-[var(--foreground)] flex gap-2 items-center"><Icon name="route" size={16} className="text-[var(--accent-ink)]" />Phạm vi khảo sát</h4><p className="text-xs font-semibold text-[var(--foreground)] break-words">{isTask ? s.routeDisplayName?.trim() || 'Chưa có thông tin tên' : s.routeName}</p><div className="flex flex-wrap gap-3 text-xs text-[var(--text-secondary)]"><span>{s.band}</span><span className="font-mono">{s.ranges}</span></div>{s.historical&&<span className="inline-block text-[10px] rounded-full border border-amber-200 bg-amber-50 text-amber-800 px-2 py-1">Bộ phân đoạn lịch sử</span>}</section>)}
           {record.recordKind==='PLAN'&&!!record.occurrences?.length&&<SurveyOccurrenceSchedule key={record.id} record={record} editable={isPM} onDone={()=>onChanged?.()} />}
           {isPM&&!record.occurrences?.length&&<SurveyRecordActions key={record.id} record={record} onDone={()=>onChanged?.()} />}
           {isPM&&record.recordKind==='PLAN'&&<SurveyPlanCompleteCard record={record} planTasks={planTasks||[]} onDone={()=>onChanged?.()} />}
@@ -163,7 +163,7 @@ export function SurveyRecordDetailModal({
           {isPM&&record.recordKind==='TASK'&&<SurveyDatasetPanel record={record} />}
           {isSup&&record.recordKind==='TASK'&&<SupSourceVideo record={record} />}
         </>}
-        <div className="border-t border-white/10 pt-4 flex justify-end">
+        <div className="border-t border-[var(--border)] pt-4 flex justify-end">
           <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
             Đóng lại
           </ArcButton>

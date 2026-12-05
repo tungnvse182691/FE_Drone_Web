@@ -42,7 +42,7 @@ export const PanelShell: React.FC<PanelShellProps> = ({
 
 export const SectionTitle: React.FC<{ icon: string; children: React.ReactNode }> = ({ icon, children }) => (
   <div className="rg-section-title">
-    <Icon name={icon} size={16} className="text-[#f97316]" />
+    <Icon name={icon} size={16} className="text-[var(--accent-ink)]" />
     <p>{children}</p>
   </div>
 )
@@ -77,7 +77,7 @@ export const Feedback: React.FC<{ error?: string; message?: string }> = ({ error
 
 export const Empty: React.FC<{ icon?: string; children: React.ReactNode }> = ({ icon = 'inbox', children }) => (
   <div role="status" className="rg-empty">
-    <Icon name={icon} size={18} className="text-[#f97316] shrink-0" />
+    <Icon name={icon} size={18} className="text-[var(--accent-ink)] shrink-0" />
     <p>{children}</p>
   </div>
 )

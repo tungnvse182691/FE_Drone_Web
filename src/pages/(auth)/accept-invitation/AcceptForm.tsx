@@ -63,7 +63,7 @@ export const AcceptForm: React.FC<AcceptFormProps> = ({
       <form onSubmit={onSubmit} className="space-y-4">
         {/* Field 0: Họ và tên của nhân sự */}
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-slate-700">
+          <label className="block text-xs font-semibold text-[var(--text-secondary)]">
             Họ và tên hiển thị trong hệ thống <span className="text-rose-600">*</span>
           </label>
           <div className="relative rounded-lg shadow-2xs">
@@ -73,7 +73,7 @@ export const AcceptForm: React.FC<AcceptFormProps> = ({
               value={fullName || ''}
               onChange={(e) => setFullName?.(e.target.value)}
               placeholder="Nhập họ và tên đầy đủ của bạn..."
-              className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-lg text-sm text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-brand-gold transition"
+              className="w-full px-3.5 py-2.5 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg text-sm text-[var(--foreground)] font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition"
             />
           </div>
         </div>
@@ -81,21 +81,21 @@ export const AcceptForm: React.FC<AcceptFormProps> = ({
         {/* Field 1: Mật khẩu mới */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-semibold text-[var(--text-secondary)]">
               Thiết lập mật khẩu đăng nhập mới <span className="text-rose-600">*</span>
             </label>
             <button
               type="button"
               onClick={onFillStrongPassword}
-              className="inline-flex items-center gap-1 text-[11px] text-brand-goldMuted hover:text-brand-gold font-semibold transition cursor-pointer"
+              className="inline-flex items-center gap-1 text-[11px] text-[var(--accent-ink)] hover:text-[var(--accent-strong)] font-semibold transition cursor-pointer"
               title="Tự động điền mật khẩu mẫu đạt chuẩn Enterprise"
             >
-              <Sparkles className="w-3 h-3 text-brand-gold" />
+              <Sparkles className="w-3 h-3" />
               <span>Gợi ý mật khẩu mẫu</span>
             </button>
           </div>
           <div className="relative rounded-lg shadow-2xs">
-            <div className="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+            <div className="pointer-events-none absolute inset-y-0 left-0 pl-3 flex items-center text-[var(--text-muted)]">
               <Lock className="w-4 h-4" />
             </div>
             <input
@@ -104,7 +104,7 @@ export const AcceptForm: React.FC<AcceptFormProps> = ({
               onChange={(e) => setPassword(e.target.value)}
               required
               placeholder="Nhập ít nhất 8 ký tự..."
-              className="w-full pl-10 pr-11 py-2.5 bg-white border border-slate-200 rounded-lg text-sm text-slate-800 font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-brand-gold transition"
+              className="w-full pl-10 pr-11 py-2.5 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg text-sm text-[var(--foreground)] font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-[var(--accent)] transition"
             />
             <button
               type="button"
@@ -171,16 +171,16 @@ export const AcceptForm: React.FC<AcceptFormProps> = ({
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
               placeholder="Nhập lại chính xác mật khẩu..."
-              className={`w-full pl-10 pr-11 py-2.5 bg-white border rounded-lg text-sm text-slate-800 font-mono tracking-wider focus:outline-none focus:ring-2 transition ${
+              className={`w-full pl-10 pr-11 py-2.5 bg-[var(--surface-raised)] border rounded-lg text-sm text-[var(--foreground)] font-mono tracking-wider focus:outline-none focus:ring-2 transition ${
                 confirmPassword.length > 0 && !isMatched
                   ? 'border-rose-400 focus:ring-rose-400'
-                  : 'border-slate-200 focus:ring-brand-gold'
+                  : 'border-[var(--border)] focus:ring-[var(--accent)]'
               }`}
             />
             <button
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 transition cursor-pointer"
+              className="absolute inset-y-0 right-0 pr-3 flex items-center text-[var(--text-muted)] hover:text-[var(--foreground)] transition cursor-pointer"
             >
               {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
@@ -195,12 +195,12 @@ export const AcceptForm: React.FC<AcceptFormProps> = ({
 
         {/* Agreement Checkbox */}
         <div className="pt-2">
-          <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer select-none">
+          <label className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)] cursor-pointer select-none">
             <input
               type="checkbox"
               checked={agreementChecked}
               onChange={(e) => setAgreementChecked(e.target.checked)}
-              className="mt-0.5 w-4 h-4 rounded text-brand-gold focus:ring-brand-gold border-slate-300 cursor-pointer"
+              className="mt-0.5 w-4 h-4 rounded accent-[var(--accent)] border-[var(--border)] cursor-pointer"
             />
             <span className="leading-relaxed">
               Tôi cam kết tuân thủ quy chế bảo mật số liệu công trình, Nghị định 130/2018/NĐ-CP và tính toàn vẹn của chuỗi bằng chứng pháp lý (Nhật ký kiểm toán).

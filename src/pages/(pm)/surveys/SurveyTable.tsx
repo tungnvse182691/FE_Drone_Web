@@ -89,19 +89,19 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
   return (
     <div className="space-y-4">
       {/* TOOLBAR: Filter Tabs & Route / Search Controls */}
-      <div className="bg-white border border-[#E2E5E9] rounded-2xl p-4 shadow-2xs space-y-3.5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* 1. Filter Tabs (Spec: bo tròn 999px, padding 10px 18px, viền #E2E5E9, tab active nền đen #1A1D20 chữ trắng) */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            <button type="button" onClick={() => setCalendarView('WEEK')} className={`px-3 py-2 rounded-lg text-xs font-semibold border ${calendarView ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : 'bg-white border-brand-border text-slate-700'}`}>Lịch</button>
-            <button type="button" onClick={() => setCalendarView(null)} className={`px-3 py-2 rounded-lg text-xs font-semibold border ${!calendarView ? 'bg-[#FEE9D5] border-[#E9A77E] text-[#A94109]' : 'bg-white border-brand-border text-slate-700'}`}>Danh sách</button>
+      <div className="rg-holo-surface rounded-2xl p-4 space-y-3.5">
+        <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3">
+          {/* 1. Filter Tabs & View Toggle */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setCalendarView('WEEK')} className={`px-3 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${calendarView ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--accent-ink)]' : 'bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'}`}>Lịch</button>
+            <button type="button" onClick={() => setCalendarView(null)} className={`px-3 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${!calendarView ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--accent-ink)]' : 'bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'}`}>Danh sách</button>
             <button
               type="button"
               onClick={() => setActiveTab('ALL')}
-              className={`px-[18px] py-[10px] rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap border ${
+              className={`px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap border ${
                 activeTab === 'ALL'
-                  ? 'bg-[#1A1D20] text-white border-[#1A1D20] shadow-xs'
-                  : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
+                  ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs'
+                  : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
               }`}
             >
               {serverReadOnly ? 'Hồ sơ kế hoạch và nhiệm vụ' : 'Tất cả đợt bay'} ({missions.length})
@@ -109,18 +109,18 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('PENDING')}
-              className={`px-[18px] py-[10px] rounded-full text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap border ${
+              className={`px-4 py-2 rounded-full text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap border ${
                 activeTab === 'PENDING'
-                  ? 'bg-[#1A1D20] text-white border-[#1A1D20] shadow-xs'
-                  : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
+                  ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs'
+                  : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
               }`}
             >
               <span>{serverReadOnly ? 'Nhiệm vụ khảo sát' : 'Chờ Thẩm Định AI'}</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                   activeTab === 'PENDING'
-                    ? 'bg-amber-400 text-slate-900'
-                    : 'bg-amber-100 text-amber-800'
+                    ? 'bg-black/20 text-current'
+                    : 'bg-[var(--accent-subtle)] text-[var(--accent-ink)]'
                 }`}
               >
                 {serverReadOnly ? missions.filter(m=>m.serverRecordKind==='TASK').length : pendingCount}
@@ -129,10 +129,10 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('SCHEDULED')}
-              className={`px-[18px] py-[10px] rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap border ${
+              className={`px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap border ${
                 activeTab === 'SCHEDULED'
-                  ? 'bg-[#1A1D20] text-white border-[#1A1D20] shadow-xs'
-                  : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
+                  ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs'
+                  : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
               }`}
             >
               {serverReadOnly ? 'Kế hoạch khảo sát' : 'Kế hoạch lên lịch'} ({serverReadOnly ? missions.filter(m=>m.serverRecordKind==='PLAN').length : scheduledCount})
@@ -141,10 +141,10 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
               type="button"
               disabled={serverReadOnly}
               onClick={() => setActiveTab('COMPLETED')}
-              className={`px-[18px] py-[10px] rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap border ${
+              className={`px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap border ${
                 activeTab === 'COMPLETED'
-                  ? 'bg-[#1A1D20] text-white border-[#1A1D20] shadow-xs'
-                  : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
+                  ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs'
+                  : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
               }`}
             >
               {serverReadOnly ? 'Chưa đọc trạng thái Baseline' : `Đã khóa Baseline (${completedCount})`}
@@ -152,16 +152,16 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
           </div>
 
           {/* 2. Filter Controls: Route Select Dropdown & Search Input */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
             {/* Route Filter Dropdown (BR-32 & DA05) */}
-            <div className="relative min-w-[210px] sm:max-w-[240px]">
-              <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+            <div className="relative min-w-[200px] sm:max-w-[240px]">
+              <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none">
                 <Icon name="alt_route" size={15} />
               </div>
               <select
                 value={selectedRouteFilter}
                 onChange={(e) => setSelectedRouteFilter(e.target.value)}
-                className="w-full pl-8 pr-7 py-2 text-xs bg-[#F8F9FA] border border-[#E2E5E9] rounded-xl text-[#1A1D20] font-medium appearance-none focus:outline-none focus:ring-1 focus:ring-[#C9A227] focus:border-[#C9A227] transition-all cursor-pointer truncate"
+                className="w-full pl-8 pr-7 py-2 text-xs bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl text-[var(--foreground)] font-medium appearance-none focus:outline-none focus:ring-1 focus:ring-[var(--accent)] focus:border-[var(--accent)] transition-all cursor-pointer truncate"
                 title="Lọc danh mục đợt bay theo tuyến đường"
               >
                 {routeOptions.map((opt) => (
@@ -170,14 +170,14 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
                   </option>
                 ))}
               </select>
-              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none">
                 <Icon name="expand_more" size={15} />
               </div>
             </div>
 
             {/* Search Box */}
-            <div className="relative w-full sm:w-60">
-              <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400">
+            <div className="relative w-full sm:w-56">
+              <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]">
                 <Icon name="search" size={15} />
               </div>
               <input
@@ -185,7 +185,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
                 placeholder="Tìm dự án, tên tuyến, lý trình..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-2 text-xs bg-[#F8F9FA] border border-[#E2E5E9] rounded-xl text-[#1A1D20] placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#C9A227] focus:border-[#C9A227] transition-all"
+                className="w-full pl-8 pr-3 py-2 text-xs bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl text-[var(--foreground)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] focus:border-[var(--accent)] transition-all"
               />
             </div>
           </div>
@@ -250,7 +250,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
             </span>
           </div>
         )}
-        <span className="font-mono text-[#f97316] shrink-0 font-semibold">
+        <span className="font-mono text-[var(--accent-ink)] shrink-0 font-semibold">
           {calendarView
             ? `Hiển thị ${filteredMissions.length}/${missions.length} hồ sơ kế hoạch và nhiệm vụ`
             : `${visibleCards.length} mục sau gom nhóm · ${filteredMissions.length}/${missions.length} hồ sơ`}

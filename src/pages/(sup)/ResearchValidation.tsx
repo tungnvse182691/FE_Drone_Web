@@ -250,31 +250,31 @@ export const ResearchValidation: React.FC = () => {
           </div>
         </div>
 
-        {/* KPI 4: Căn sai số toàn phương (RMSE) (#C9A227 Gold) */}
-        <div className="relative rounded-[20px] border-[1.5px] border-[#C9A227]/30 bg-gradient-to-b from-[#C9A227]/[0.04] via-white/50 to-white p-5 shadow-2xs overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(201,162,39,0.15)] flex flex-col justify-between">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#C9A227] to-amber-200" />
+        {/* KPI 4: Căn sai số toàn phương (RMSE) */}
+        <div className="relative rg-holo-card rounded-[20px] p-5 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between">
+          <div className="absolute top-0 left-0 right-0 h-[3px] bg-[var(--accent)]" />
           <div>
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#C9A227] ring-4 ring-[#C9A227]/20" />
-                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]" />
+                <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                   Căn sai số toàn phương
                 </span>
               </div>
-              <span className="px-[10px] py-[3px] rounded-full text-[11px] font-bold bg-amber-50 text-[#B45309] border border-amber-200 font-mono">
+              <span className="px-[10px] py-[3px] rounded-full text-[11px] font-bold rg-badge-accent border font-mono">
                 RMSE
               </span>
             </div>
             <div className="flex items-baseline gap-2 mt-2">
-              <span className="text-3xl font-bold font-sansation text-slate-900 tracking-tight">
+              <span className="text-3xl font-bold font-sansation text-[var(--foreground)] tracking-tight">
                 {activeRun ? rmse.toFixed(1) : '—'}
               </span>
-              <span className="text-xs text-slate-500 font-bold font-mono">mm</span>
+              <span className="text-xs text-[var(--text-muted)] font-bold font-mono">mm</span>
             </div>
           </div>
-          <div className="text-[11px] text-slate-500 mt-4 pt-3 border-t border-slate-100 flex items-center justify-between font-medium">
+          <div className="text-[11px] text-[var(--text-muted)] mt-4 pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between font-medium">
             <span>Độ không đảm bảo:</span>
-            <span className="font-bold text-slate-800 font-mono">{activeRun?.uncertainty_value == null ? '—' : `±${activeRun.uncertainty_value} mm`}</span>
+            <span className="font-bold text-[var(--foreground)] font-mono">{activeRun?.uncertainty_value == null ? '—' : `±${activeRun.uncertainty_value} mm`}</span>
           </div>
         </div>
       </div>
@@ -284,36 +284,36 @@ export const ResearchValidation: React.FC = () => {
         <div className="h-[3px] w-full bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
 
         {/* Header bảng & Bộ lọc */}
-        <div className="p-5 border-b border-white/10 flex flex-col gap-4">
+        <div className="p-5 border-b border-[var(--border)] flex flex-col gap-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-orange-500 ring-4 ring-orange-500/20" />
-                <h2 className="text-base font-bold">
+                <h2 className="text-base font-bold text-[var(--foreground)]">
                   Bảng đối soát cặp mẫu: Thực địa &amp; AI
                 </h2>
               </div>
-              <p className="text-xs opacity-70 mt-1">
+              <p className="text-xs text-[var(--text-muted)] mt-1">
                 Quy chuẩn RS01–RS06 · Ghi nhận dụng cụ đo cơ học và kỹ sư thực hiện
               </p>
             </div>
-            <div className="text-xs font-mono text-orange-400 font-semibold">
+            <div className="text-xs font-mono text-[var(--accent-ink)] font-semibold">
               {filteredSamples.length} / {samples.length} mẫu
             </div>
           </div>
 
           {/* Bộ lọc trạng thái mẫu dạng Pill */}
           <div className="flex items-center gap-2 flex-wrap pt-1">
-            <span className="text-xs font-bold opacity-75 mr-1">Lọc trạng thái:</span>
+            <span className="text-xs font-bold text-[var(--text-secondary)] mr-1">Lọc trạng thái:</span>
             {(['ALL', 'INCLUDED', 'EXCLUDED', 'OUTLIER'] as const).map((st) => (
               <button
                 key={st}
                 onClick={() => setSampleFilter(st)}
                 type="button"
-                className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer border ${
                   sampleFilter === st
-                    ? 'bg-orange-500 text-white shadow-2xs'
-                    : 'bg-white/10 opacity-80 hover:bg-white/15'
+                    ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-2xs'
+                    : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border)] hover:bg-[var(--hover-bg)]'
                 }`}
               >
                 {st === 'ALL' && `Tất cả (${samples.length})`}
@@ -406,27 +406,27 @@ export const ResearchValidation: React.FC = () => {
         </div>
       </div>
 
-      {/* 5. BẢNG 2: LỊCH SỬ CÁC ĐỢT KIỂM ĐỊNH THỰC NGHIỆM (BỌC THẺ BO 20PX, THEAD #F8F9FA, HÀNG HOVER) */}
-      <div className="relative rounded-[20px] border border-[#E2E5E9] bg-white shadow-2xs overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#C9A227] to-slate-200" />
+      {/* 5. BẢNG 2: LỊCH SỬ CÁC ĐỢT KIỂM ĐỊNH THỰC NGHIỆM */}
+      <div className="relative rg-holo-card rounded-[20px] overflow-hidden">
+        <div className="h-[3px] w-full bg-[var(--accent)] opacity-80" />
         
         {/* Header bảng */}
-        <div className="p-5 border-b border-[#EDEFF2]">
+        <div className="p-5 border-b border-[var(--border)]">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#C9A227] ring-4 ring-[#C9A227]/20" />
-            <h2 className="text-base font-bold text-slate-900">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]" />
+            <h2 className="text-base font-bold text-[var(--foreground)]">
               Lịch Sử Các Đợt Kiểm Định Thực Nghiệm (FR-31 / MET-12)
             </h2>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-[var(--text-muted)] mt-1">
             Lưu vết đối soát số đo hình học theo từng phiên bản mô hình và đợt khảo sát hiện trường (BR-44)
           </p>
         </div>
 
         {/* Table Content */}
-        <div className="overflow-x-auto w-full">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-[#F8F9FA] text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-[#EDEFF2] select-none">
+        <div className="rg-table-wrap overflow-x-auto w-full">
+          <table className="rg-table w-full text-xs text-left">
+            <thead>
               <tr>
                 <th className="py-3 px-4">MÃ ĐỢT KIỂM ĐỊNH</th>
                 <th className="py-3 px-4">MÔ HÌNH &amp; PHƯƠNG PHÁP ĐO</th>
@@ -440,12 +440,12 @@ export const ResearchValidation: React.FC = () => {
                 <th className="py-3 px-4 text-center">TRẠNG THÁI</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EDEFF2]">
+            <tbody className="divide-y divide-[var(--row-border)]">
               {runs.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50/80 transition-colors">
+                <tr key={r.id} className="hover:bg-[var(--row-hover)] transition-colors">
                   <td className="py-3 px-4">
-                    <div className="font-mono font-bold text-slate-900 flex items-center gap-1.5">
-                      <span className="material-symbols-outlined text-[15px] text-[#C9A227]">analytics</span>
+                    <div className="font-mono font-bold text-[var(--foreground)] flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-[15px] text-[var(--accent-ink)]">analytics</span>
                       <span>{r.run_code}</span>
                     </div>
                     <div className="text-[11px] text-slate-500 mt-0.5">
