@@ -10,6 +10,7 @@ const { code } = await transform(source
   .replace("import { verifiedVersionEtag } from '../versionEtag'", etagSource)
   .replace("import { mapConcurrent } from '../../utils/mapConcurrent'", concurrency)
   .replace("import { apiClient } from '../client'", 'const apiClient = globalThis.progressiveClient')
+  .replace("import { webQueryClient } from '../queryClient'", 'const webQueryClient = {}')
   .replace("import { useAuthStore } from '../../store/authStore'", 'const useAuthStore = globalThis.progressiveAuth')
   .replace("import { defectRecurrenceService, type RecurrenceInput } from './defectRecurrenceService'", 'const defectRecurrenceService = {}')
   .replace("import { SEVERITY_LABEL } from '../../utils/severity'", 'const SEVERITY_LABEL = {}')
