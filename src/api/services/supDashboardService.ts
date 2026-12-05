@@ -72,22 +72,25 @@ export const supDashboardService = {
       return data
     }
 
-    // Tổng quan nhiều dự án trong một lô (BE tối đa 100 id/lần).
-    try {
-      const ids = data.projects.map((p) => p.projectId)
-      for (let i = 0; i < ids.length; i += 100) {
-        const res = await apiClient.get<SupDashboardOverview[]>('/projects/overviews', { params: { ids: ids.slice(i, i + 100) }, paramsSerializer: { indexes: null }, signal })
-        if (!Array.isArray(res.data)) throw new Error('Tổng quan dự án trả sai contract.')
-        for (const o of res.data) if (o?.projectId) data.overviews[o.projectId] = o
-      }
-    } catch (e) { data.errors.overviews = dashboardErrorText(e) }
+    const readOverviews = async () => {
+      // Tổng quan nhiều dự án trong một lô (BE tối đa 100 id/lần).
+      try {
+        const ids = data.projects.map((p) => p.projectId)
+        for (let i = 0; i < ids.length; i += 100) {
+          const res = await apiClient.get<SupDashboardOverview[]>('/projects/overviews', { params: { ids: ids.slice(i, i + 100) }, paramsSerializer: { indexes: null }, signal })
+          if (!Array.isArray(res.data)) throw new Error('Tổng quan dự án trả sai contract.')
+          for (const o of res.data) if (o?.projectId) data.overviews[o.projectId] = o
+        }
+      } catch (e) { data.errors.overviews = dashboardErrorText(e) }
 
-    signal?.throwIfAborted()
-    onOverview?.({ ...data, summaries: {}, activities: [], errors: { ...data.errors } })
+      signal?.throwIfAborted()
+      onOverview?.({ ...data, summaries: {}, activities: [], errors: { ...data.errors } })
+    }
 
     const summaryErrors: string[] = []
     const timelineErrors: string[] = []
-    await mapConcurrent(data.projects, 3, async (p) => {
+    const overviews = readOverviews()
+    const reports = mapConcurrent(data.projects, 3, async (p) => {
         const [sum, tl] = await Promise.allSettled([
           readProjectSummary(p.projectId, {}, signal, refresh),
           apiClient.get<{ items?: TimelineItem[] }>(`/projects/${p.projectId}/reports/timeline`, {
@@ -103,6 +106,7 @@ export const supDashboardService = {
           }
         } else timelineErrors.push(`${p.projectCode}: ${dashboardErrorText(tl.reason)}`)
     }, signal)
+    await Promise.all([overviews, reports])
     if (summaryErrors.length) data.errors.summaries = summaryErrors.join(' | ')
     if (timelineErrors.length) data.errors.timeline = timelineErrors.join(' | ')
     return data
