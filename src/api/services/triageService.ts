@@ -210,6 +210,8 @@ function mapBackendCaseToDomain(
 }
 
 let caseSessionEpoch = 0
+const caseDetailSession = Symbol('caseDetailSession')
+type CaseDetailSnapshot = TriageCase & { [caseDetailSession]?: string }
 useAuthStore.subscribe((state, previous) => {
   if (state.user?.id !== previous.user?.id || state.user?.role !== previous.user?.role ||
       state.isAuthenticated !== previous.isAuthenticated || state.authEpoch !== previous.authEpoch || state.token !== previous.token) {
@@ -485,18 +487,19 @@ export const triageService = {
    * API-019: GET /api/v1/cases/{caseId}
    * Lấy chi tiết một ca khiếm khuyết theo ID từ Backend Candidate3 (kèm ETag)
    */
-  /** Chỉ đọc Defect theo ID Case trả; không lấy ứng viên matching làm liên kết đã quyết định. */
-  async readCaseClassifications(caseId: string, signal?: AbortSignal) {
+  /** Đọc Defect theo tham chiếu từ hồ sơ đang mở, sau khi drawer đã đọc Case. */
+  async readCaseClassifications(snapshot: CaseDetailSnapshot, signal?: AbortSignal) {
     const session = getCaseSessionKey()
-    const { data: c } = await apiClient.get<InternalCaseDto>(`/cases/${caseId}`, { signal })
     assertCaseReadActive(session, signal)
-    if (c.id !== caseId) throw new Error('Nguồn phân loại không khớp Case.')
-    const ids = [...new Set(c.defectIds || [])]
+    const c = snapshot[caseDetailSession] === session ? snapshot : await this.getCaseById(snapshot.id, signal)
+    assertCaseReadActive(session, signal)
+    if (!c) throw new Error('Nguồn phân loại không khớp Case/version.')
+    const ids = [...new Set(c.defect_ids || [])]
     const results = await Promise.allSettled(ids.map(async id => {
-      if (!c.projectId) throw new Error('Case chưa có dự án để đọc Defect liên kết.')
-      const { data: d } = await apiClient.get(`/projects/${c.projectId}/defects/${id}`, { signal })
+      if (!c.project_id) throw new Error('Case chưa có dự án để đọc Defect liên kết.')
+      const { data: d } = await apiClient.get(`/projects/${c.project_id}/defects/${id}`, { signal })
       assertCaseReadActive(session, signal)
-      if (d.id !== id || d.projectId !== c.projectId || !d.version) throw new Error('Defect không khớp nguồn Case.')
+      if (d.id !== id || d.projectId !== c.project_id || !d.version) throw new Error('Defect không khớp nguồn Case.')
       return { id, reportId: null as string | null, type: d.defectTypeCode as string | null, severity: d.severity as string | null, status: d.status as string | null }
     }))
     assertCaseReadActive(session, signal)
@@ -507,7 +510,7 @@ export const triageService = {
     }
   },
 
-  async getCaseById(id: string, signal?: AbortSignal): Promise<TriageCase | null> {
+  async getCaseById(id: string, signal?: AbortSignal): Promise<CaseDetailSnapshot | null> {
     const session = getCaseSessionKey()
     assertCaseReadActive(session, signal)
     try {
@@ -522,7 +525,7 @@ export const triageService = {
 
       assertCaseReadActive(session, signal)
 
-      return domainCase
+      return { ...domainCase, [caseDetailSession]: session }
     } catch (err: any) {
       assertCaseReadActive(session, signal)
       throw err // Preserve Axios/ProblemDetails metadata; callers decide how to display it.

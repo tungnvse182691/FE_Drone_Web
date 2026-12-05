@@ -50,17 +50,39 @@ test('rejects wrong case ID, unknown status, missing version, missing or mismatc
 test('case classification retains successful defect reads when another linked defect fails', async () => {
   const defect = { id: 'readable', projectId, version, defectTypeCode: 'CRACK', severity: 'LOW', status: 'OPEN' }
   const serverError = Object.assign(new Error('Internal server error'), { response: { status: 500 } })
+  let caseReads = 0
   get = async path => {
-    if (path === `/cases/${id}`) return { data: { ...assigned, defectIds: [defect.id, 'unavailable', 'wrong-project'] } }
+    if (path === `/cases/${id}`) {
+      caseReads++
+      return { data: { ...assigned, defectIds: [defect.id, 'unavailable', 'wrong-project'] }, headers: { etag: `W/"${nextVersion}"` } }
+    }
     if (path.endsWith('/unavailable')) throw serverError
     if (path.endsWith('/wrong-project')) return { data: { ...defect, id: 'wrong-project', projectId: 'other' } }
     return { data: defect }
   }
-  const result = await triageService.readCaseClassifications(id)
+  const snapshot = await triageService.getCaseById(id)
+  const result = await triageService.readCaseClassifications(snapshot)
+  assert.equal(caseReads, 1)
   assert.deepEqual(result.rows.map(row => row.id), [defect.id])
   assert.equal(result.errors.length, 2)
   assert.deepEqual(result.errors.map(failure => failure.defectId), ['unavailable', 'wrong-project'])
   assert.equal(result.errors[0].error, serverError)
+})
+
+test('case classification rechecks Case after a session change and preserves access errors', async () => {
+  get = async () => ({ data: { ...assigned, defectIds: ['previous-defect'] }, headers: { etag: `"${nextVersion}"` } })
+  const snapshot = await triageService.getCaseById(id)
+  const denied = Object.assign(new Error('Forbidden'), { response: { status: 403 } })
+  state.authEpoch++
+  try {
+    get = async path => {
+      assert.equal(path, `/cases/${id}`)
+      throw denied
+    }
+    await assert.rejects(triageService.readCaseClassifications(snapshot), error => error === denied)
+  } finally {
+    state.authEpoch--
+  }
 })
 
 test('triage uses strong If-Match and confirms a matching weak GET after the command', async () => {
