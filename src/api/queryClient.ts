@@ -75,3 +75,5 @@ export function createWebQueryClient() {
   })
   return client
 }
+
+export const webQueryClient = createWebQueryClient()

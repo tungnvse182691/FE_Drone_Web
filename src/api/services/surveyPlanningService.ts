@@ -8,6 +8,7 @@ import { alignmentService } from './alignmentService'
 import { publishedSetForRoute, segmentSetService } from './segmentSetService'
 import type { ProjectRouteConfig, AvailablePilot } from '../../pages/(pm)/create-survey/types'
 import type { SurveyMissionItem } from './surveyService'
+import { readProjectCatalog } from './projectCatalog'
 
 // Web mutations use the shared cookie/CSRF client, per BE b89a52f handoff.
 export interface SurveyScope { routeVersionId: string; segmentSetId: string; segmentIds: string[]; targetBand: 'SURFACE' | 'LEFT_EDGE' | 'RIGHT_EDGE' }
@@ -56,9 +57,6 @@ function session() {
   }
 }
 
-const projectReads = new Map<string, Promise<SurveyProject[]>>()
-const projectReadCache = new Map<string, { rows: SurveyProject[]; expiresAt: number }>()
-
 export function scopeForStations(route: ProjectRouteConfig, startKm: string, endKm: string, targetBand: string): SurveyScope {
   if (!route.serverSet || route.serverSet.status !== 'PUBLISHED' || route.serverSet.routeVersionId !== route.routeVersionId || !route.routeVersionId || !['SURFACE','LEFT_EDGE','RIGHT_EDGE'].includes(targetBand)) throw new Error('Chọn route, segment set PUBLISHED và dải khảo sát từ máy chủ.')
   if (!startKm.trim() || !endKm.trim()) throw new Error('Chọn lý trình đầu/cuối đúng ranh giới segment server.')
@@ -92,25 +90,11 @@ export const surveyPlanningService = {
     return all
   },
   async projects(signal?: AbortSignal) {
-    if (signal) {
-      const rows = await this.page<SurveyProject>('/projects', signal)
-      if (rows.some(p => !p.projectId || !p.projectCode || !p.name) || new Set(rows.map(p => p.projectId)).size !== rows.length) throw new Error('Danh sách dự án sai ID/contract.')
-      return rows
-    }
-    const state = useAuthStore.getState()
-    const key = `${state.authEpoch}:${state.user?.id || ''}:${state.user?.role || ''}`
-    const held = projectReads.get(key)
-    if (held) return held
-    const cached = projectReadCache.get(key)
-    if (cached && cached.expiresAt > Date.now()) return cached.rows
-    const request = (async () => {
-      const rows = await this.page<SurveyProject>('/projects')
-      if (rows.some(p => !p.projectId || !p.projectCode || !p.name) || new Set(rows.map(p => p.projectId)).size !== rows.length) throw new Error('Danh sách dự án sai ID/contract.')
-      projectReadCache.set(key, { rows, expiresAt: Date.now() + 30_000 })
-      return rows
-    })().finally(() => { if (projectReads.get(key) === request) projectReads.delete(key) })
-    projectReads.set(key, request)
-    return request
+    const current = session()
+    const { items } = await readProjectCatalog(signal)
+    current()
+    if (items.some(p => !p.projectCode || !p.name)) throw new Error('Danh sách dự án sai ID/contract.')
+    return items
   },
   /** onSkip: tuyến có hình học chưa COMPLETE (vd LEGACY_INCOMPLETE) không dùng được để lập khảo sát; bỏ qua và báo, không làm hỏng cả danh sách. */
   async routes(project: SurveyProject, onSkip?: (message: string) => void): Promise<ProjectRouteConfig[]> {

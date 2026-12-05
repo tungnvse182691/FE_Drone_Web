@@ -1,5 +1,6 @@
 import { mapConcurrent } from '../../utils/mapConcurrent'
 import { apiClient } from '../client'
+import { readProjectCatalog } from './projectCatalog'
 import { projectReportingService, type Summary, type TimelineItem } from './projectReportingService'
 
 /** Dự án từ GET /projects (ProjectListItemResponseDto). */
@@ -36,12 +37,6 @@ export interface SupDashboardData {
   errors: { projects?: string; summaries?: string; timeline?: string; overviews?: string }
 }
 
-interface ProjectPageDto {
-  items?: SupDashboardProject[]
-  nextCursor?: string | null
-  asOf?: string
-}
-
 export const dashboardErrorText = (e: unknown): string => {
   const err = e as {
     response?: { status?: number; data?: { code?: string; errorCode?: string; detail?: string; title?: string } }
@@ -68,17 +63,9 @@ export const supDashboardService = {
     const data: SupDashboardData = { asOf: null, projects: [], overviews: {}, summaries: {}, activities: [], errors: {} }
 
     try {
-      let cursor: string | null | undefined
-      for (let page = 0; page < 50; page++) {
-        const res = await apiClient.get<ProjectPageDto>('/projects', {
-          params: { limit: 100, ...(cursor ? { cursor } : {}) },
-          signal,
-        })
-        data.projects.push(...(res.data?.items || []))
-        if (res.data?.asOf) data.asOf = res.data.asOf
-        cursor = res.data?.nextCursor
-        if (!cursor) break
-      }
+      const catalog = await readProjectCatalog(signal)
+      data.projects = catalog.items
+      data.asOf = catalog.asOf
     } catch (e) {
       data.errors.projects = dashboardErrorText(e)
       return data

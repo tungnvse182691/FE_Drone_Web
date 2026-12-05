@@ -2,7 +2,7 @@ import {projectListMetrics,nearWarrantyEnd,pendingRouteReview} from '../../utils
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { projectListKey } from '../../api/services/projectQueries'
+import { projectCatalogQuery, projectListKey } from '../../api/services/projectQueries'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
@@ -34,14 +34,24 @@ export const ProjectList: React.FC = () => {
 
   const queryClient = useQueryClient()
   const projectKey = projectListKey(authEpoch, user?.id, user?.role)
+  const catalog = useQuery(projectCatalogQuery(authEpoch, user?.id, user?.role))
   const list = useQuery({
     queryKey: projectKey,
     queryFn: ({ signal }) => projectService.fetchProjectsUncached(undefined, signal),
     enabled: !!user,
   })
-  const projects = list.data ?? []
-  const isLoading = list.isPending
-  const loadError = list.isError ? 'Không thể tải danh sách dự án. Vui lòng thử lại.' : null
+  const factsById = useMemo(() => new Map(list.data?.map(project => [project.id, project])), [list.data])
+  const allFactsRead = !!list.data && (!catalog.data || catalog.data.every(project => factsById.has(project.id)))
+  const waitingForFacts = !allFactsRead && list.isFetching
+  const projects = catalog.data?.map(project => factsById.get(project.id) ?? {
+    ...project,
+    stationing_text: waitingForFacts ? 'Đang tải tim tuyến…' : 'Không tải được dữ liệu tim tuyến',
+    region: waitingForFacts ? 'Đang tải địa bàn…' : 'Không tải được địa bàn',
+    warranty_message: waitingForFacts ? 'Đang tải…' : 'Không tải được',
+  }) ?? list.data ?? []
+  const isLoading = catalog.isPending && !list.data
+  const denied = [401, 403, 404].includes((catalog.error as { response?: { status?: number } } | null)?.response?.status ?? 0)
+  const loadError = catalog.isError || list.isError ? 'Không thể tải đầy đủ thông tin dự án. Vui lòng thử lại.' : null
   const loadProjects = list.refetch
   const refreshCatalog = () => {
     const queryKey = ['project-catalog', authEpoch, user?.id, user?.role]
@@ -211,14 +221,15 @@ export const ProjectList: React.FC = () => {
 
   // Lọc danh sách dự án dựa theo vai trò (Role-based Project Scope - BR-02)
   // GET /projects is scoped by server effective membership, not primary PM/name.
-  const currentProjects = projects
+  const currentProjects = denied ? [] : projects
   const closures = useQueries({ queries: currentProjects.map(project => projectClosureQuery(authEpoch, project.id)) })
   const scopedProjects = currentProjects.map((project, index) => ({
     ...project, operationalClosure: closures[index].data?.data.operationalClosure,
   }))
   const closureErrors = closures.filter(query => query.isError)
   const loadingClosures = closures.some(query => query.isPending)
-  const statusFilterLoading = (filterTab === 'ACTIVE' || filterTab === 'CLOSED') && closures.some(query => query.isPending)
+  const statusFilterLoading = (filterTab === 'ACTIVE' || filterTab === 'CLOSED') && loadingClosures ||
+    (filterTab === 'NEAR_EXPIRY' || filterTab === 'PENDING_ALIGNMENT') && waitingForFacts
 
   // Filter projects logic
   const filteredProjects = useMemo(() => {
@@ -246,7 +257,7 @@ export const ProjectList: React.FC = () => {
   // KPI Metrics Calculation
   const kpiStats=useMemo(()=>projectListMetrics(scopedProjects),[scopedProjects])
   const {activeCount,nearExpiryCount,pendingAlignmentCount,closedCount}=kpiStats
-  const showCounts = list.data !== undefined
+  const showCounts = allFactsRead && !denied
   const showClosureCounts = showCounts && !loadingClosures && closureErrors.length === 0
 
   const handleNavigateHome = () => {
@@ -274,7 +285,7 @@ export const ProjectList: React.FC = () => {
       <ProjectListFilters
         filterTab={filterTab}
         onSelectFilterTab={setFilterTab}
-        scopedCount={showCounts ? scopedProjects.length : undefined}
+        scopedCount={catalog.data || showCounts ? scopedProjects.length : undefined}
         activeCount={showClosureCounts ? activeCount : undefined}
         nearExpiryCount={showCounts ? nearExpiryCount : undefined}
         pendingAlignmentCount={showCounts ? pendingAlignmentCount : undefined}
@@ -289,7 +300,7 @@ export const ProjectList: React.FC = () => {
         <div role="alert" className="rg-alert rg-alert-warn">
           <Icon name="warning" size={16} className="shrink-0 mt-px" />
           <p className="flex-1 min-w-0">{loadError}</p>
-          <button type="button" className="shrink-0 font-semibold underline cursor-pointer" onClick={() => { void loadProjects() }}>Thử lại</button>
+          <button type="button" className="shrink-0 font-semibold underline cursor-pointer" onClick={() => { refreshCatalog(); void loadProjects() }}>Thử lại</button>
         </div>
       )}
 
@@ -309,7 +320,7 @@ export const ProjectList: React.FC = () => {
       {isLoading || statusFilterLoading ? (
         <div className="p-12 text-center bg-white rounded-xl border border-slate-200 text-slate-500 text-xs flex flex-col items-center justify-center gap-2">
           <Icon name="sync" size={24} className="animate-spin text-brand-gold" />
-          <span>{isLoading ? 'Đang tải danh sách dự án…' : 'Đang đọc trạng thái đóng vận hành…'}</span>
+          <span>{isLoading ? 'Đang tải danh sách dự án…' : 'Đang đọc dữ liệu bộ lọc…'}</span>
         </div>
       ) : viewMode === 'grid' ? (
         <ProjectGridView

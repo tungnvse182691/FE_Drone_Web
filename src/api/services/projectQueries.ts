@@ -1,10 +1,11 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
-import { projectService } from './projectService'
+import { mapBackendProjectToHub } from './projectService'
+import { projectCatalogOptions } from './projectCatalog'
 
 export const projectCatalogQuery = (epoch: number, id?: string, role?: string) => queryOptions({
-  queryKey: ['project-catalog', epoch, id, role] as const,
+  ...projectCatalogOptions(epoch, id, role),
   enabled: !!id,
-  queryFn: ({ signal }) => projectService.fetchProjectCatalog(signal),
+  select: catalog => catalog.items.map(item => mapBackendProjectToHub(item)),
 })
 
 export const projectListKey = (epoch: number, id?: string, role?: string) =>

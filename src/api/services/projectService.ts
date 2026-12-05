@@ -11,6 +11,7 @@ import { RoleCode } from '../../types/enums'
 import { userDirectory } from './userDirectory'
 import { handoverUploadService, validateHandoverFile } from './handoverUploadService'
 import type { LifecycleView } from './lifecycleRenewService'
+import { readProjectCatalog } from './projectCatalog'
 
 export type { HubProject }
 
@@ -53,27 +54,6 @@ async function getUsersLookup(): Promise<Map<string, UserLookupInfo>> {
   return map
 }
 
-async function readProjectCatalog(signal?: AbortSignal): Promise<any[]> {
-  const state = useAuthStore.getState()
-  const rows: any[] = []
-  const cursors = new Set<string>()
-  let cursor: string | undefined
-  do {
-    signal?.throwIfAborted()
-    const { data } = await apiClient.get('/projects', { params: { cursor }, signal })
-    signal?.throwIfAborted()
-    const now = useAuthStore.getState()
-    if (now.authEpoch !== state.authEpoch || now.user?.id !== state.user?.id) throw new Error('Phiên đọc dự án đã thay đổi.')
-    if (!Array.isArray(data?.items)) throw new Error('Danh sách dự án trả sai contract.')
-    rows.push(...data.items)
-    cursor = data.nextCursor || undefined
-    if (cursor && cursors.has(cursor)) throw new Error('Cursor dự án bị lặp.')
-    if (cursor) cursors.add(cursor)
-  } while (cursor)
-  return rows
-}
-
-const projectCatalogReads = new Map<string, Promise<HubProject[]>>()
 const projectDetailReads = new Map<string, Promise<HubProject | undefined>>()
 const projectSession = () => {
   const { authEpoch, user } = useAuthStore.getState()
@@ -104,7 +84,7 @@ function readProjectDescription(projectId: string, epoch: number): Promise<strin
   return request
 }
 
-function mapBackendProjectToHub(
+export function mapBackendProjectToHub(
   item: any,
   usersMap?: Map<string, UserLookupInfo>,
   statsMap?: Map<string, { openDefects: number; repairPackages: number }>
@@ -302,14 +282,7 @@ export const projectService = {
     return promise
   },
   fetchProjectCatalog(signal?: AbortSignal): Promise<HubProject[]> {
-    const read = () => readProjectCatalog(signal).then(rows => rows.map(item => mapBackendProjectToHub(item)))
-    if (signal) return read()
-    const scope = projectSession()
-    const held = projectCatalogReads.get(scope)
-    if (held) return held
-    const request = read().finally(() => projectCatalogReads.delete(scope))
-    projectCatalogReads.set(scope, request)
-    return request
+    return readProjectCatalog(signal).then(({ items }) => items.map(item => mapBackendProjectToHub(item)))
   },
   async fetchProjectsUncached(projectKey?: string, signal?: AbortSignal): Promise<HubProject[]> {
     const scope = projectSession()
@@ -320,10 +293,10 @@ export const projectService = {
     {
       try {
         console.log('🚀 [CANDIDATE3 BE] Gọi GET /api/v1/projects...')
-        const catalog = await readProjectCatalog(signal)
+        const { items: catalog } = await readProjectCatalog(signal)
         assertCurrent()
         const rawItems = projectKey === undefined ? catalog : catalog.filter(item =>
-          (item.projectId || item.id) === projectKey || (item.projectCode || item.code) === projectKey)
+          item.projectId === projectKey || item.projectCode === projectKey)
         if (!rawItems.length && projectKey !== undefined) return []
         let directoryError = ''
         const users = getUsersLookup().catch(() => {
@@ -340,7 +313,7 @@ export const projectService = {
         const factErrors = new Map<string, string>()
         // BE bản mới: GET /projects/overviews gộp địa bàn (locality), số lỗi mở (OpenDefectMetric), chiều dài, bảo hành cho nhiều dự án.
         const overviews = new Map<string, any>()
-        const allIds = [...new Set(rawItems.map(item => String(item.projectId || item.id)))]
+        const allIds = rawItems.map(item => item.projectId)
         for (let i = 0; i < allIds.length; i += 20) {
           assertCurrent()
           try {
@@ -365,7 +338,7 @@ export const projectService = {
         // The list statistics and project facts both depend on the catalog and overview.
         const statsRead = mapConcurrent(rawItems, 2, async item => {
             assertCurrent()
-            const pId = item.projectId || item.id
+            const pId = item.projectId
             if (!pId) return
             const metric = overviews.get(String(pId).toLowerCase())?.openDefects
             const available = metric?.availability === 'AVAILABLE' && Number.isFinite(metric.value)
@@ -399,7 +372,7 @@ export const projectService = {
         await Promise.all([factsRead, statsRead])
         const usersMap = await users
         const mapped = rawItems.map((item) => {
-          const id = (item.projectId || item.id).toLowerCase()
+          const id = item.projectId.toLowerCase()
           const project = mapBackendProjectToHub(item, usersMap, statsMap)
           const facts = serverFacts.get(id), readError = factErrors.get(id)
           return { ...project, engineering_utm_srid: overviews.get(id)?.engineeringUtmSrid ?? null, server_data_loaded: true, server_facts: facts,
