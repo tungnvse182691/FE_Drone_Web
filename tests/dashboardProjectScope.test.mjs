@@ -37,12 +37,11 @@ globalThis.dashboardDependencies = {
 const { dashboardService } = await import('data:text/javascript;base64,' + Buffer.from(bindings + code).toString('base64'))
 
 test('dashboard counts survey plans in the live catalog without loading enriched missions', async () => {
-  const data = await dashboardService.getPMDashboard()
+  const count = await dashboardService.getSurveyPlanCount()
   assert.equal(catalogReads, 1)
   assert.deepEqual(surveyPlanReads, [['p1', 'PLAN']])
   assert.deepEqual(surveyScopes, [])
-  assert.equal(data.stats.surveysCount, 1)
-  assert.deepEqual(data.errors, {})
+  assert.equal(count, 1)
 
   assert.equal(await dashboardService.getPendingAIDefectCount(), 1)
   assert.deepEqual(surveyScopes, [projects])
@@ -56,12 +55,11 @@ test('catalog errors stay visible and do not fan out survey reads with an empty 
   surveyScopes.length = 0
   surveyPlanReads.length = 0
   try {
-    const data = await dashboardService.getPMDashboard()
+    for (const read of [dashboardService.getSurveyPlanCount, dashboardService.getRepairBatches, dashboardService.getClocks]) {
+      await assert.rejects(read(), /Catalog read failed/)
+    }
     assert.deepEqual(surveyScopes, [])
     assert.deepEqual(surveyPlanReads, [])
-    for (const key of ['surveys', 'repairBatches', 'clocks']) {
-      assert.equal(data.errors[key], 'Vui lòng thử lại.')
-    }
     await assert.rejects(dashboardService.getPendingAIDefectCount(), /Catalog read failed/)
   } finally {
     catalogError = undefined
@@ -73,7 +71,7 @@ test('an account change invalidates catalog scope before the dashboard fans out'
   surveyScopes.length = 0
   surveyPlanReads.length = 0
   try {
-    await assert.rejects(dashboardService.getPMDashboard(), /Phiên đọc tổng quan đã thay đổi/)
+    await assert.rejects(dashboardService.getSurveyPlanCount(), /Phiên đọc tổng quan đã thay đổi/)
     assert.deepEqual(surveyScopes, [])
     assert.deepEqual(surveyPlanReads, [])
   } finally {

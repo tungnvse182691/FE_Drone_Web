@@ -29,5 +29,5 @@ export function invalidateRepairWorkflow(
     refresh({ queryKey: ['field-current-submission', epoch, projectId, taskId], refetchType: 'none' })
   }
   refresh({ queryKey: ['acceptance-packages', epoch, userId, role] })
-  refresh({ queryKey: ['pm-dashboard', epoch, userId, role] })
+  refresh({ queryKey: ['pm-dashboard', epoch, userId, role, 'repair-batches'] })
 }

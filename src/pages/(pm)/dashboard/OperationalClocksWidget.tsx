@@ -6,8 +6,10 @@ import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 
 interface OperationalClocksWidgetProps {
   clocks: H6ClockItem[]
+  loading?: boolean
   /** Lỗi tải clock từ BE (hiển thị thay vì dữ liệu giả). */
   error?: string
+  onRetry?: () => void
   /** BE còn trang tiếp theo chưa nạp hết. */
   truncated?: boolean
   /** Gọi sau khi gia hạn thành công để nạp lại dữ liệu. */
@@ -77,7 +79,7 @@ const formatRealtimeDeadline = (dueAtStr: string, now: Date) => {
   }
 }
 
-export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = ({ clocks, error, truncated, onChanged }) => {
+export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = ({ clocks, loading, error, onRetry, truncated, onChanged }) => {
   const [expanded, setExpanded] = useState(false)
   const navigate = useNavigate()
   const [extendingClock, setExtendingClock] = useState<H6ClockItem | null>(null)
@@ -172,23 +174,24 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
               <span className="w-2 h-2 rounded-full bg-rose-600 animate-pulse"></span>
               {overdueCount} nhiệm vụ quá hạn SLA
             </span>
-          ) : (
+          ) : !loading && !error ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
               <Icon name="check_circle" size={14} />
               Đúng hạn toàn bộ
             </span>
-          )}
+          ) : null}
         </div>
       </div>
 
       {/* Clocks List */}
       <div className="divide-y divide-slate-100 p-2 sm:p-3">
+        {loading && <p role="status" className="p-3 text-xs text-slate-500">Đang tải thời hạn xử lý…</p>}
         {error && (
           <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">
-            Không tải được thời hạn xử lý. {error}
+            Không tải được thời hạn xử lý. {onRetry ? <button type="button" className="underline" onClick={onRetry}>Thử lại</button> : error}
           </div>
         )}
-        {!error && evaluatedClocks.length === 0 && (
+        {!loading && !error && evaluatedClocks.length === 0 && (
           <div className="p-6 text-center text-xs text-slate-500">Không có đồng hồ thời hạn nào trong CSDL.</div>
         )}
         {truncated && (

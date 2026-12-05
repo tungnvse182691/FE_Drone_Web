@@ -66,7 +66,7 @@ export function invalidateSurveyLists(projectId: string) {
   void webQueryClient.cancelQueries(records)
   void webQueryClient.invalidateQueries({ ...records, refetchType: 'none' })
   void webQueryClient.invalidateQueries({ queryKey: ['survey-missions', ...scope], refetchType: 'none' })
-  void webQueryClient.invalidateQueries({ queryKey: ['pm-dashboard', ...scope], exact: true, refetchType: 'none' })
+  void webQueryClient.invalidateQueries({ queryKey: ['pm-dashboard', ...scope, 'surveys'], exact: true, refetchType: 'none' })
 }
 
 export function scopeForStations(route: ProjectRouteConfig, startKm: string, endKm: string, targetBand: string): SurveyScope {

@@ -1,13 +1,14 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { startOfficeWarmup } from '../../api/officeWarmup'
 import { Button } from '../../components/ui/Button'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Icon } from '../../components/ui/Icon'
-import { dashboardService, PMDashboardData } from '../../api/services/dashboardService'
+import { dashboardService } from '../../api/services/dashboardService'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { useQuery } from '@tanstack/react-query'
 import { OperationalClocksWidget } from './dashboard/OperationalClocksWidget'
+import { useCaseReporterInfo } from './ai-review/useCaseReporterInfo'
 
 export const PMDashboard: React.FC = () => {
   const navigate = useNavigate()
@@ -15,20 +16,32 @@ export const PMDashboard: React.FC = () => {
   const [expandedInbox, setExpandedInbox] = useState(false)
   const [expandedRepairs, setExpandedRepairs] = useState(false)
 
-  const { data, isLoading, isError, refetch } = useQuery<PMDashboardData>({
-    queryKey: ['pm-dashboard', authEpoch, user?.id, user?.role],
-    enabled: !!user,
-    queryFn: () => dashboardService.getPMDashboard(),
+  const scope = ['pm-dashboard', authEpoch, user?.id, user?.role] as const
+  const surveyCount = useQuery({
+    queryKey: [...scope, 'surveys'], enabled: !!user,
+    queryFn: ({ signal }) => dashboardService.getSurveyPlanCount(signal),
+  })
+  const caseList = useQuery({
+    queryKey: [...scope, 'citizen-cases'], enabled: !!user,
+    queryFn: ({ signal }) => dashboardService.getCitizenCases(signal),
+  })
+  const repairList = useQuery({
+    queryKey: [...scope, 'repair-batches'], enabled: !!user,
+    queryFn: ({ signal }) => dashboardService.getRepairBatches(signal),
+  })
+  const clockList = useQuery({
+    queryKey: [...scope, 'clocks'], enabled: !!user,
+    queryFn: ({ signal }) => dashboardService.getClocks(signal),
   })
   const aiCount = useQuery({
-    queryKey: ['pm-dashboard', authEpoch, user?.id, user?.role, 'pending-ai-count'],
+    queryKey: [...scope, 'pending-ai-count'],
     enabled: !!user,
     queryFn: ({ signal }) => dashboardService.getPendingAIDefectCount(signal),
   })
+  const primaryPending = surveyCount.isPending || caseList.isPending || repairList.isPending || clockList.isPending
   useEffect(() => {
-    if (data && !isError) startOfficeWarmup()
-  }, [data, isError])
-
+    if (!primaryPending) startOfficeWarmup()
+  }, [primaryPending])
   // Helper render badge theo phong cách A+
   const renderSeverityBadge = (severity: string) => {
     if (severity === 'CRITICAL') {
@@ -66,38 +79,10 @@ export const PMDashboard: React.FC = () => {
     return <StatusBadge status={status} />
   }
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-10 bg-slate-200 rounded-lg w-1/3"></div>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 bg-white rounded-[18px] border border-brand-border p-5"></div>
-          ))}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="h-96 bg-white rounded-[16px] border border-[#E2E5E9]"></div>
-          <div className="h-96 bg-white rounded-[16px] border border-[#E2E5E9]"></div>
-        </div>
-      </div>
-    )
-  }
-
-  if (!data) {
-    return (
-      <div className="p-8 bg-white rounded-xl border border-brand-border text-center space-y-4">
-        <Icon name="error" className="text-red-500 text-4xl" size={40} />
-        <h2 className="text-lg font-bold text-brand-dark">Không thể tải dữ liệu Dashboard</h2>
-        <p className="text-sm text-slate-500">Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại.</p>
-        <Button variant="outline" onClick={() => refetch()}>
-          Tải lại dữ liệu
-        </Button>
-      </div>
-    )
-  }
-
-  const { stats, citizenCases, repairBatches, clocks = [], errors, clocksTruncated } = data
-
+  const visibleCases = useMemo(() => caseList.data?.slice(0, expandedInbox ? undefined : 3), [caseList.data, expandedInbox])
+  const citizenCases = useCaseReporterInfo(authEpoch, visibleCases, caseList.dataUpdatedAt) ?? []
+  const citizenCaseCount = caseList.data?.length
+  const repairBatches = repairList.data ?? []
   return (
     <div className="pm-dashboard min-w-0 space-y-5 break-words">
       {/* KPI layout uses shared Warm Minimalism tokens. */}
@@ -143,11 +128,13 @@ export const PMDashboard: React.FC = () => {
               Đợt Bay Khảo Sát
             </span>
             <div className="text-[36px] leading-[42px] font-extrabold text-[#1A1D20] pm-kpi-value transition-transform duration-250 origin-left">
-              {errors.surveys ? '—' : stats.surveysCount}
+              {surveyCount.data ?? '—'}
             </div>
             <div className="text-[11px] text-slate-500 flex items-center gap-1 pt-0.5">
-              {errors.surveys ? (
-                <button type="button" className="underline" onClick={event => { event.stopPropagation(); void refetch() }}>Không tải được kế hoạch · Thử lại</button>
+              {surveyCount.isError ? (
+                <button type="button" className="underline" onClick={event => { event.stopPropagation(); void surveyCount.refetch() }}>Không tải được kế hoạch · Thử lại</button>
+              ) : surveyCount.isPending ? (
+                <span role="status">Đang tải kế hoạch…</span>
               ) : (
                 <><Icon name="check_circle" className="text-emerald-600" size={13} /><span>Đã số hóa bản đồ trực ảnh</span></>
               )}
@@ -195,7 +182,7 @@ export const PMDashboard: React.FC = () => {
               Phản Ánh Cần Kết Luận
             </span>
             <div className="text-[36px] leading-[42px] font-extrabold text-[#1A1D20] pm-kpi-value transition-transform duration-250 origin-left">
-              {errors.citizenCases ? '—' : stats.citizenCasesCount}
+              {caseList.data?.length ?? '—'}
             </div>
             <div className="text-[11px] text-slate-500 flex items-center gap-1 pt-0.5">
               <Icon name="check_circle" className="text-sky-600" size={13} />
@@ -217,7 +204,7 @@ export const PMDashboard: React.FC = () => {
               Đợt Sửa Chữa Đang Chạy
             </span>
             <div className="text-[36px] leading-[42px] font-extrabold text-[#1A1D20] pm-kpi-value transition-transform duration-250 origin-left">
-              {errors.repairBatches ? '—' : stats.runningBatchesCount}
+              {repairList.data?.length ?? '—'}
             </div>
             <div className="text-[11px] text-emerald-700 font-medium flex items-center gap-1 pt-0.5">
               <Icon name="build" size={13} className="text-emerald-600" />
@@ -247,8 +234,8 @@ export const PMDashboard: React.FC = () => {
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-              {!errors.citizenCases && <span className="px-3 py-1 text-xs font-bold rounded-md bg-white text-brand-dark shadow-2xs">
-                Người dân ({citizenCases.length})
+              {caseList.data && <span className="px-3 py-1 text-xs font-bold rounded-md bg-white text-brand-dark shadow-2xs">
+                Người dân ({citizenCaseCount})
               </span>}
 
               {/* Nút Xem tất cả */}
@@ -265,13 +252,14 @@ export const PMDashboard: React.FC = () => {
 
           <div className="p-4 sm:p-5">
             <div className="divide-y divide-slate-100">
-              {errors.citizenCases && (
-                <div role="alert" className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được phản ánh. {errors.citizenCases}</div>
+              {caseList.isPending && <p role="status" className="p-3 text-xs text-slate-500">Đang tải phản ánh…</p>}
+              {caseList.isError && (
+                <div role="alert" className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được phản ánh. <button type="button" className="underline" onClick={() => void caseList.refetch()}>Thử lại</button></div>
               )}
-              {!errors.citizenCases && citizenCases.length === 0 && (
+              {caseList.isSuccess && citizenCases.length === 0 && (
                 <div className="p-4 text-center text-xs text-slate-500">Không có ca người dân trong CSDL.</div>
               )}
-              {citizenCases.slice(0, expandedInbox ? undefined : 3).map((item) => (
+              {citizenCases.map((item) => (
                 <div key={item.id} className="py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/50 px-1 rounded-lg transition-colors">
                   <div className="flex items-center gap-3 min-w-0">
                     {item.image_url && <img
@@ -301,11 +289,11 @@ export const PMDashboard: React.FC = () => {
                 </div>
               ))}
             </div>
-            {citizenCases.length > 3 && <button type="button" aria-expanded={expandedInbox} onClick={() => setExpandedInbox(previous => !previous)} className="mt-3 text-xs font-semibold text-slate-600 underline cursor-pointer">{expandedInbox ? 'Thu gọn' : 'Xem thêm'}</button>}
+            {(citizenCaseCount ?? 0) > 3 && <button type="button" aria-expanded={expandedInbox} onClick={() => setExpandedInbox(previous => !previous)} className="mt-3 text-xs font-semibold text-slate-600 underline cursor-pointer">{expandedInbox ? 'Thu gọn' : 'Xem thêm'}</button>}
           </div>
         </div>
 
-        <OperationalClocksWidget clocks={clocks} error={errors.clocks} truncated={clocksTruncated} onChanged={() => refetch()} />
+        <OperationalClocksWidget clocks={clockList.data?.items ?? []} loading={clockList.isPending} error={clockList.isError ? "Vui lòng thử lại." : undefined} onRetry={() => clockList.refetch()} truncated={clockList.data?.truncated} onChanged={() => clockList.refetch()} />
 
         {/* Panel 2: Đợt Sửa Chữa Đang Xử Lý (Bo góc 16px, viền #E2E5E9) */}
         <div className="min-w-0 lg:col-span-2 bg-white rounded-[16px] border border-[#E2E5E9] shadow-xs overflow-hidden">
@@ -331,10 +319,11 @@ export const PMDashboard: React.FC = () => {
 
           <div className="p-4 sm:p-5">
             <div className="space-y-3">
-              {errors.repairBatches && (
-                <div role="alert" className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được đợt sửa chữa. {errors.repairBatches}</div>
+              {repairList.isPending && <p role="status" className="p-3 text-xs text-slate-500">Đang tải đợt sửa chữa…</p>}
+              {repairList.isError && (
+                <div role="alert" className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được đợt sửa chữa. <button type="button" className="underline" onClick={() => void repairList.refetch()}>Thử lại</button></div>
               )}
-              {!errors.repairBatches && repairBatches.length === 0 && (
+              {repairList.isSuccess && repairBatches.length === 0 && (
                 <div className="p-4 text-center text-xs text-slate-500">Không có đợt sửa chữa trong CSDL.</div>
               )}
               {repairBatches.slice(0, expandedRepairs ? undefined : 3).map((batch) => (

@@ -1,5 +1,4 @@
 import { apiClient } from '../client'
-import { TriageCase } from '../../types/domain'
 import { surveyService } from './surveyService'
 import { surveyPlanningService } from './surveyPlanningService'
 import { repairService } from './repairService'
@@ -7,7 +6,7 @@ import { triageService } from './triageService'
 import { hasCitizenIntake } from '../../utils/citizenIntake'
 import { mapConcurrent } from '../../utils/mapConcurrent'
 import { useAuthStore } from '../../store/authStore'
-import { projectService, type HubProject } from './projectService'
+import { projectService } from './projectService'
 
 export interface H6ClockItem {
   id: string
@@ -37,26 +36,6 @@ export interface DashboardRepairRow {
   item_count: number
 }
 
-export interface PMDashboardStats {
-  surveysCount: number
-  citizenCasesCount: number
-  runningBatchesCount: number
-  overdueClocksCount: number
-}
-
-export type PMDashboardSection = 'surveys' | 'citizenCases' | 'repairBatches' | 'clocks'
-
-export interface PMDashboardData {
-  stats: PMDashboardStats
-  citizenCases: TriageCase[]
-  repairBatches: DashboardRepairRow[]
-  clocks: H6ClockItem[]
-  /** Lỗi theo từng phần (API lỗi thì báo lỗi, không fallback mock). */
-  errors: Partial<Record<PMDashboardSection, string>>
-  /** true nếu BE còn trang tiếp theo mà dashboard chưa nạp hết. */
-  clocksTruncated: boolean
-}
-
 interface ClockViewDto {
   id: string
   projectId: string
@@ -69,11 +48,6 @@ interface ClockViewDto {
 }
 interface ClockPageDto { items?: ClockViewDto[] | null; continuation?: unknown }
 
-const errorText = (e: unknown): string => {
-  console.error('Lỗi khi tải tổng quan dự án', e)
-  return 'Vui lòng thử lại.'
-}
-
 const humanizeKind = (kind: string): string => kind.replace(/([a-z])([A-Z])/g, '$1 $2')
 
 const formatRemaining = (dueAt: string): string => {
@@ -85,115 +59,75 @@ const formatRemaining = (dueAt: string): string => {
   return diff <= 0 ? `Quá hạn ${text}` : `Còn ${text}`
 }
 
+async function readProjectSection<T>(read: (projects: Awaited<ReturnType<typeof projectService.fetchProjectCatalog>>) => Promise<T>, signal?: AbortSignal) {
+  const { authEpoch } = useAuthStore.getState()
+  const validateSession = () => {
+    signal?.throwIfAborted()
+    if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
+  }
+  const projects = await projectService.fetchProjectCatalog(signal)
+  validateSession()
+  const result = await read(projects)
+  validateSession()
+  return result
+}
+
 export const dashboardService = {
-  async getPendingAIDefectCount(signal?: AbortSignal): Promise<number> {
-    const authEpoch = useAuthStore.getState().authEpoch
-    const projects = await projectService.fetchProjectCatalog(signal)
-    signal?.throwIfAborted()
-    if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
-    const detections = await surveyService.getAllProjectAiDetections(undefined, projects, signal)
-    signal?.throwIfAborted()
-    if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
-    return detections.filter(detection => detection.status === 'PENDING').length
+  getPendingAIDefectCount(signal?: AbortSignal) {
+    return readProjectSection(async projects => {
+      const detections = await surveyService.getAllProjectAiDetections(undefined, projects, signal)
+      return detections.filter(detection => detection.status === 'PENDING').length
+    }, signal)
   },
-  /**
-   * Dashboard PM: 100% dữ liệu từ BE qua các service đã gắn API.
-   * BE không có endpoint tổng hợp /dashboard/pm nên gom theo từng dự án của tài khoản.
-   * Mỗi phần tải độc lập; lỗi của phần nào hiển thị lỗi ở phần đó, không dùng dữ liệu giả.
-   */
-  async getPMDashboard(): Promise<PMDashboardData> {
-    const authEpoch = useAuthStore.getState().authEpoch
-    const errors: PMDashboardData['errors'] = {}
-    let sourceProjects: HubProject[] | undefined
-    let projectIds: string[] = []
-    let projectsError: string | null = null
-    try {
-      sourceProjects = await projectService.fetchProjectCatalog()
-      projectIds = sourceProjects.map(project => project.id)
-    } catch (e) {
-      projectsError = errorText(e)
-    }
 
-    if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
-    const readSurveySection = <T>(read: () => Promise<T>): Promise<T> =>
-      projectsError ? Promise.reject(new Error(projectsError)) : read()
-    const [surveysR, casesR, packagesR, clocksR] = await Promise.allSettled([
-      readSurveySection(() => mapConcurrent(projectIds, 3, async projectId =>
-        (await surveyPlanningService.readRecords(projectId, 'PLAN')).length)),
-      triageService.getCases(undefined, undefined, sourceProjects),
-      (async () => {
-        if (projectsError) throw new Error(projectsError)
-        const lists = await Promise.all(projectIds.map((id) => repairService.fetchPackagesFromApi(id)))
-        return lists.flat()
-      })(),
-      (async () => {
-        if (projectsError) throw new Error(projectsError)
-        let truncated = false
-        const lists = await Promise.all(
-          projectIds.map(async (id) => {
-            const res = await apiClient.get<ClockPageDto>(`/projects/${id}/clocks`, { params: { limit: 100 } })
-            if (res.data?.continuation) truncated = true
-            return res.data?.items || []
-          })
-        )
-        return { items: lists.flat(), truncated }
-      })(),
-    ])
+  getSurveyPlanCount(signal?: AbortSignal) {
+    return readProjectSection(async projects => {
+      const counts = await mapConcurrent(projects, 3, async project =>
+        (await surveyPlanningService.readRecords(project.id, 'PLAN', signal)).length, signal)
+      return counts.reduce((total, count) => total + count, 0)
+    }, signal)
+  },
 
-    if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
-    const surveysCount = surveysR.status === 'fulfilled' ? surveysR.value.reduce((total, count) => total + count, 0) : 0
-    if (surveysR.status === 'rejected') errors.surveys = projectsError ?? errorText(surveysR.reason)
+  getCitizenCases(signal?: AbortSignal) {
+    return readProjectSection(async projects =>
+      (await triageService.getCases(undefined, signal, projects, false)).filter(hasCitizenIntake), signal)
+  },
 
-    const citizenCases = casesR.status === 'fulfilled' ? casesR.value.filter(hasCitizenIntake) : []
-    if (casesR.status === 'rejected') errors.citizenCases = errorText(casesR.reason)
-
-    const repairBatches: DashboardRepairRow[] =
-      packagesR.status === 'fulfilled'
-        ? packagesR.value.map((p) => ({
-            id: p.id,
-            code: p.code,
-            name: p.title,
-            status: p.status,
-            defect_count: p.defect_count,
-            item_count: p.total_items,
-          }))
-        : []
-    if (packagesR.status === 'rejected') errors.repairBatches = projectsError ?? errorText(packagesR.reason)
-
-    let clocks: H6ClockItem[] = []
-    let clocksTruncated = false
-    if (clocksR.status === 'fulfilled') {
-      clocksTruncated = clocksR.value.truncated
-      clocks = clocksR.value.items.map((c) => ({
-        id: c.id,
-        projectId: c.projectId,
-        kind: c.kind || '',
-        title: humanizeKind(c.kind || ''),
-        targetCode: `#${c.targetId.slice(0, 8)}`,
-        targetPath: '',
-        currentDueAt: c.currentDueAt,
-        overdue: c.overdue,
-        remainingTime: formatRemaining(c.currentDueAt),
-        appointedRole: c.appointedRole || '',
-        version: c.version || '',
+  getRepairBatches(signal?: AbortSignal) {
+    return readProjectSection(async projects => {
+      const lists = await mapConcurrent(projects, 3, project => repairService.fetchPackagesFromApi(project.id, signal), signal)
+      return lists.flat().map((pkg): DashboardRepairRow => ({
+        id: pkg.id,
+        code: pkg.code,
+        name: pkg.title,
+        status: pkg.status,
+        defect_count: pkg.defect_count,
+        item_count: pkg.total_items,
       }))
-    } else {
-      errors.clocks = projectsError ?? errorText(clocksR.reason)
-    }
+    }, signal)
+  },
 
-    return {
-      stats: {
-        surveysCount,
-        citizenCasesCount: citizenCases.length,
-        runningBatchesCount: repairBatches.length,
-        overdueClocksCount: clocks.filter((c) => c.overdue).length,
-      },
-      citizenCases,
-      repairBatches,
-      clocks,
-      errors,
-      clocksTruncated,
-    }
+  getClocks(signal?: AbortSignal) {
+    return readProjectSection(async projects => {
+      const pages = await mapConcurrent(projects, 3, async project => {
+        const response = await apiClient.get<ClockPageDto>('/projects/' + project.id + '/clocks', { params: { limit: 100 }, signal })
+        return response.data
+      }, signal)
+      const items = pages.flatMap(page => page?.items || []).map((clock): H6ClockItem => ({
+        id: clock.id,
+        projectId: clock.projectId,
+        kind: clock.kind || '',
+        title: humanizeKind(clock.kind || ''),
+        targetCode: '#' + clock.targetId.slice(0, 8),
+        targetPath: '',
+        currentDueAt: clock.currentDueAt,
+        overdue: clock.overdue,
+        remainingTime: formatRemaining(clock.currentDueAt),
+        appointedRole: clock.appointedRole || '',
+        version: clock.version || '',
+      }))
+      return { items, truncated: pages.some(page => !!page?.continuation) }
+    }, signal)
   },
 
   /** Gia hạn clock: POST /projects/{projectId}/clocks/{clockId}/extensions (If-Match = version, Idempotency-Key). */
