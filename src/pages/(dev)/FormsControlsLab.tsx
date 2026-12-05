@@ -39,6 +39,15 @@ import { SplitButton } from '@/components/arc/split-button/split-button'
 import { ConfirmMorph } from '@/components/arc/confirm-morph/confirm-morph'
 import { HoldToConfirm } from '@/components/arc/hold-to-confirm/hold-to-confirm'
 import { IconMorph } from '@/components/arc/icon-morph/icon-morph'
+import {
+  FormSection,
+  RgDatePicker,
+  RgInput,
+  RgNumberField,
+  RgSelect,
+  RgTimePicker,
+  StickyFormFooter,
+} from '../../components/ui/FormControls'
 
 export const FormsControlsLab: React.FC = () => {
   const { theme, setTheme } = useThemeStore()
@@ -86,6 +95,13 @@ export const FormsControlsLab: React.FC = () => {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [iconToggle, setIconToggle] = useState(false)
   const [droppedCount, setDroppedCount] = useState(0)
+
+  // RoadGuard adapter showcase state
+  const [rgFilterVal, setRgFilterVal] = useState('')
+  const [rgChainage, setRgChainage] = useState('')
+  const [rgDateIso, setRgDateIso] = useState('2026-12-05')
+  const [rgTimeStr, setRgTimeStr] = useState('09:15')
+  const [rgReason, setRgReason] = useState('')
 
   useEffect(() => {
     if (reducedMotion) document.documentElement.setAttribute('data-reduced-motion', 'true')
@@ -624,6 +640,73 @@ export const FormsControlsLab: React.FC = () => {
               </div>
             </div>
           </div>
+        </section>
+
+        {/* Section 5: RoadGuard Production Adapters */}
+        <section className="space-y-4">
+          <h2 className="text-base font-bold">5. RoadGuard Production Adapters (Nullable Number, Empty Sentinel Select, Local +07:00 Dates)</h2>
+          <FormSection
+            title="Mẫu Form nghiệp vụ RoadGuard"
+            subtitle="Minh họa FormSection, RgSelect hỗ trợ value='', RgNumberField giữ nguyên chuỗi rỗng (không ép về 0), RgDatePicker ISO local, StickyFormFooter."
+            badge={
+              <span className="rounded-full border border-[var(--accent-border)] bg-[var(--accent-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-ink)]">
+                Zero Money · +07:00
+              </span>
+            }
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <RgSelect
+                label="Trạng thái lọc (hỗ trợ value='')"
+                value={rgFilterVal}
+                onValueChange={setRgFilterVal}
+                options={[
+                  { value: '', label: 'Tất cả trạng thái' },
+                  { value: 'ACTIVE', label: 'Đang bảo hành' },
+                  { value: 'CLOSED', label: 'Đã đóng' },
+                ]}
+              />
+              <RgNumberField
+                label="Lý trình bắt đầu (rỗng = null)"
+                value={rgChainage}
+                onValueChange={setRgChainage}
+                unit="m"
+                placeholder="Để trống không thành 0"
+              />
+              <RgDatePicker
+                label="Ngày hiệu lực (YYYY-MM-DD local)"
+                value={rgDateIso}
+                onValueChange={setRgDateIso}
+                required
+              />
+              <RgTimePicker
+                label="Giờ kiểm tra (24h)"
+                value={rgTimeStr}
+                onChange={setRgTimeStr}
+                minuteStep={15}
+              />
+            </div>
+            <RgInput
+              label="Căn cứ đề xuất kỹ thuật"
+              required
+              value={rgReason}
+              onValueChange={setRgReason}
+              placeholder="Ví dụ: Biên bản kiểm tra hiện trường ngày 05/12/2026"
+            />
+            <StickyFormFooter
+              left={
+                <span className="text-xs font-mono text-[var(--rg-text-muted)]">
+                  ISO: {rgDateIso || '—'} · Num: {rgChainage === '' ? 'empty' : rgChainage}
+                </span>
+              }
+            >
+              <ArcButton variant="secondary" size="sm" onClick={() => { setRgReason(''); setRgChainage('') }}>
+                Đặt lại
+              </ArcButton>
+              <ArcButton variant="primary" size="sm">
+                Lưu mẫu
+              </ArcButton>
+            </StickyFormFooter>
+          </FormSection>
         </section>
       </main>
     </div>

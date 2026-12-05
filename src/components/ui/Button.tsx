@@ -30,6 +30,8 @@ export const Button: React.FC<ButtonProps> = ({
   const extraClass =
     variant === 'secondary'
       ? 'border-[var(--rg-border-strong)] font-semibold'
+      : variant === 'outline'
+      ? 'border-[var(--rg-border)] bg-transparent'
       : ''
 
   return (

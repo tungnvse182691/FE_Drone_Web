@@ -47,16 +47,34 @@ export const SectionTitle: React.FC<{ icon: string; children: React.ReactNode }>
   </div>
 )
 
-export const Field: React.FC<{ label: string; hint?: string; span?: string; children: React.ReactNode }> = ({
+export const Field: React.FC<{
+  label: string
+  hint?: string
+  error?: string
+  htmlFor?: string
+  required?: boolean
+  span?: string
+  children: React.ReactNode
+}> = ({
   label,
   hint,
+  error,
+  htmlFor,
+  required = false,
   span = 'col-span-12',
   children,
 }) => (
   <div className={span}>
-    <span className="rg-label">{label}</span>
+    <label htmlFor={htmlFor} className="rg-label">
+      {label}
+      {required && <span aria-hidden="true" className="ml-0.5 text-[var(--danger)] font-bold">*</span>}
+    </label>
     {children}
-    {hint && <p className="rg-hint">{hint}</p>}
+    {error ? (
+      <p role="alert" className="mt-1 text-xs text-[var(--danger)]">{error}</p>
+    ) : (
+      hint && <p className="rg-hint">{hint}</p>
+    )}
   </div>
 )
 

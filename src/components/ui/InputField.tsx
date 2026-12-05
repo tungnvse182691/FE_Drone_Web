@@ -25,15 +25,16 @@ export const InputField: React.FC<InputFieldProps> = ({
       )}
       <input
         id={inputId}
-        className={`w-full px-3.5 py-2.5 text-sm rounded-xl border transition-colors focus:outline-none focus:ring-2 bg-[var(--rg-surface-strong)] text-[var(--rg-text)] placeholder:text-[var(--rg-text-muted)] ${
+        aria-invalid={error ? true : props['aria-invalid']}
+        className={`w-full px-3.5 py-2.5 text-sm rounded-xl border transition-colors focus:outline-none focus:ring-2 bg-[var(--rg-surface-strong)] text-[var(--rg-text)] placeholder:text-[var(--rg-text-muted)] disabled:opacity-55 disabled:cursor-not-allowed ${
           error
-            ? 'border-rose-500 focus:ring-rose-500/25 focus:border-rose-500'
+            ? 'border-[var(--danger)] focus:ring-[var(--danger)]/25 focus:border-[var(--danger)]'
             : 'border-[var(--rg-border)] focus:ring-[#f97316]/25 focus:border-[#f97316]'
         } ${className}`}
         {...props}
       />
       {error ? (
-        <p className="mt-1 text-xs text-rose-400">{error}</p>
+        <p role="alert" className="mt-1 text-xs text-[var(--danger)]">{error}</p>
       ) : helperText ? (
         <p className="mt-1 text-xs text-[var(--rg-text-muted)]">{helperText}</p>
       ) : null}
