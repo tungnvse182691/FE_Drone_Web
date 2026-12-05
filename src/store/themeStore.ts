@@ -19,6 +19,7 @@ export function applyDocumentTheme(theme: ThemeMode) {
   const root = document.documentElement
   root.setAttribute('data-theme', theme)
   root.setAttribute('data-accent', 'orange')
+  root.classList.toggle('dark', theme === 'dark')
   root.style.colorScheme = theme
 }
 

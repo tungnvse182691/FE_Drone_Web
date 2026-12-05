@@ -12,6 +12,7 @@
           var theme = (t === 'light' || t === 'dark') ? t : 'dark';
           document.documentElement.setAttribute('data-theme', theme);
           document.documentElement.setAttribute('data-accent', 'orange');
+          document.documentElement.classList.toggle('dark', theme === 'dark');
           document.documentElement.style.colorScheme = theme;
         } catch (e) {}
       })();

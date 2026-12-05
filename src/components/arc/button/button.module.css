@@ -10,7 +10,7 @@
 .labelContent { display: inline-flex; flex: none; align-items: center; }
 .labelPhase { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); white-space: nowrap; }
 .labelPhase svg { flex: none; }
-.primary { color: var(--accent-foreground); background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); border-color: color-mix(in oklab, #fb923c 55%, var(--accent-strong)); box-shadow: 0 4px 14px -4px rgba(249, 115, 22, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+.primary { color: var(--cta-fg, var(--accent-foreground)); background: var(--cta-bg); border-color: color-mix(in oklab, var(--accent) 45%, transparent); box-shadow: 0 4px 14px -4px rgba(249, 115, 22, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.24); }
 .secondary { color: var(--foreground); background: var(--surface); border-color: var(--border); backdrop-filter: blur(12px); }
 .ghost { color: var(--text-secondary); background: transparent; border-color: transparent; }
 .danger { color: var(--danger); background: var(--surface); border-color: color-mix(in oklab, var(--danger) 35%, var(--border)); }
@@ -19,7 +19,7 @@
 .danger:disabled { color: color-mix(in oklab, var(--danger) 55%, var(--surface-muted)); }
 .ghost:disabled { opacity: 1; color: var(--text-muted); }
 @media (hover: hover) and (pointer: fine) {
-  .primary:hover:not(:disabled) { background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%); box-shadow: 0 8px 22px -6px rgba(249, 115, 22, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+  .primary:hover:not(:disabled) { background: var(--cta-hover-bg); box-shadow: 0 8px 22px -6px rgba(249, 115, 22, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.30); }
   .secondary:hover:not(:disabled) { background: var(--surface-muted); border-color: var(--border-strong); box-shadow: var(--shadow-resting); }
   .ghost:hover:not(:disabled) { color: var(--foreground); background: var(--surface-muted); }
   .danger:hover:not(:disabled) { border-color: var(--danger); background: color-mix(in oklab, var(--danger) 12%, var(--surface)); }
