@@ -7,7 +7,7 @@ import type {ProposalWorkPackage} from '../../types/domain'
 
 export interface ProposalRead {view:ProposalWorkPackage;items:RepairItem[];raw:RepairPackage}
 type Project = { id: string; name: string }
-type PackageRow = { project: Project; pkg: RepairPackage; items: RepairItem[] }
+export type PackageRow = { project: Project; pkg: RepairPackage; items: RepairItem[] }
 interface PackagePlanning {id:string;name?:string|null;description?:string|null;plannedDueAt?:string|null;createdBy?:string|null;createdAt?:string|null;version:string}
 interface ItemPlanning {id:string;plannedQuantity?:number|null;plannedUnit?:string|null;plannedMaterials?:string|null;version:string}
 type PlanningRead = { projectId: string; packageId: string; planning: PackagePlanning | null; planningError: string }
@@ -35,6 +35,13 @@ export async function readProposalPackageRows(projects: Project[], signal?: Abor
     check()
     return { project, pkg, items }
   }, signal)
+}
+
+export function repairPackageRowsQuery(actor: string, requested: string, projects: Project[]) {
+  return {
+    queryKey: ['repair-packages', actor, requested, projects.map(project => project.id).sort()] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => readProposalPackageRows(projects, signal),
+  }
 }
 
 export function readProposalPlanning(rows: PackageRow[], signal?: AbortSignal) {

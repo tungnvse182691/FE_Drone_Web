@@ -82,7 +82,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
     assertCurrent()
     setCurrentPackage(pkg)
     if (pkg && keepSelection) {
-      queryClient.setQueryData<AcceptancePackage[]>(['acceptance-packages', authEpoch, user?.id, user?.role], rows =>
+      queryClient.setQueriesData<AcceptancePackage[]>({ queryKey: ['acceptance-packages', authEpoch, user?.id, user?.role] }, rows =>
         rows?.map(row => row.id === pkg.id && row.project_id === pkg.project_id ? { ...pkg, title: row.title } : row),
       )
     }

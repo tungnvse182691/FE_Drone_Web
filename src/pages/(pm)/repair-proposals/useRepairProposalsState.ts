@@ -4,9 +4,10 @@ import {useNavigate,useSearchParams} from 'react-router-dom'
 import {useAuthStore} from '../../../store/authStore'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {projectCatalogQuery} from '../../../api/services/projectQueries'
+import {warmOfficeQuery} from '../../../api/officeWarmup'
 import {repairWorkflowService} from '../../../api/services/repairWorkflowService'
 import {invalidateRepairWorkflow} from '../../../api/services/repairQueryInvalidation'
-import {presentProposalPackage,readProposalCoverage,readProposalPackageRows,readProposalPlanning} from '../../../api/services/proposalReadModel'
+import {presentProposalPackage,readProposalCoverage,readProposalPlanning,repairPackageRowsQuery} from '../../../api/services/proposalReadModel'
 import {triageGeometryService} from '../../../api/services/triageGeometryService'
 import {useProposalChainage} from './useProposalChainage'
 import {fastTrackPending,fastTrackStorage} from '../../../api/services/fastTrackJournal'
@@ -15,6 +16,13 @@ import {exportError} from '../../../api/services/projectExportService'
 import type {ProposalCreateApi,ProposalWorkPackage,UnassignedDefectItem} from './types'
 const uiKey=(id:string,role:string,p:string)=>`rg_proposal_ui:${id}:${role}:${p}`
 const blank={mode:'NORMAL' as 'NORMAL'|'FAST_TRACK',fromMeters:'',toMeters:'',offsetFromMeters:'',offsetToMeters:'',checklistVersion:''}
+export async function warmProposalPackages(signal: AbortSignal) {
+  const { authEpoch, user } = useAuthStore.getState()
+  const catalog = projectCatalogQuery(authEpoch, user?.id, user?.role)
+  const projects = catalog.select!(await warmOfficeQuery(catalog, signal))
+  await warmOfficeQuery(repairPackageRowsQuery(`${authEpoch}:${user?.id}:${user?.role}`, 'ALL', projects), signal)
+}
+
 export function useRepairProposalsState(){
   const auth=useAuthStore(),isSupervisor=auth.user?.role==='SUPERVISOR',isPM=auth.user?.role==='PROJECT_MANAGER',basePath=isSupervisor?'/sup':'/pm',navigate=useNavigate(),[params,setParams]=useSearchParams()
   const actor=`${auth.authEpoch}:${auth.user?.id}:${auth.user?.role}`,requested=params.get('projectId')||'ALL'
@@ -27,8 +35,7 @@ export function useRepairProposalsState(){
   const projectIds = selection.map(p => p.id).sort()
   const canReadList = !!catalog.data && !invalidProject
   const list = useQuery({
-    queryKey: ['repair-packages', actor, requested, projectIds],
-    queryFn: ({ signal }) => readProposalPackageRows(selection, signal),
+    ...repairPackageRowsQuery(actor, requested, selection),
     enabled: canReadList,
   })
   const hasList = canReadList && list.data !== undefined

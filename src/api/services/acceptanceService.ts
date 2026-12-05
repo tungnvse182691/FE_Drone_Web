@@ -7,6 +7,7 @@ import { projectService } from './projectService'
 import { triageGeometryService } from './triageGeometryService'
 import { fieldEvidenceReference, fieldTaskReadService } from './fieldTaskReadService'
 import { workflowCollection } from './workflowCollection'
+import type { PackageRow } from './proposalReadModel'
 import type { FieldHistory, FieldSubmission } from './fieldTaskReadService'
 import type { CaseItem, PendingStep, PhotoRef, SubmissionMeasurement } from '../../pages/(sup)/evidence-closeout/types'
 import { STEP_LABEL, repairStateLabel, beErrorText } from '../../pages/(sup)/evidence-closeout/acceptanceLabels'
@@ -442,13 +443,13 @@ export async function loadAcceptancePhoto(projectId: string, ref: PhotoRef, sign
 }
 
 interface ItemCore { raw: any; taskId: string | null; taskStatus: string | null; attempts: any[] }
-async function readItemCore(projectId: string, packageId: string, it: any, withTask: boolean): Promise<ItemCore> {
-  const hist = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${it.id}/history`)
+async function readItemCore(projectId: string, packageId: string, it: any, withTask: boolean, signal?: AbortSignal): Promise<ItemCore> {
+  const hist = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${it.id}/history`, { signal })
   const attempts: any[] = hist.data?.attempts || []
   const taskId: string | null = hist.data?.item?.currentBinding?.taskId ?? attempts[attempts.length - 1]?.taskId ?? null
   let taskStatus: string | null = null
   if (withTask && taskId) {
-    const submission = await readEffectiveRepairSubmission(projectId, packageId, it.id, taskId, hist.data)
+    const submission = await readEffectiveRepairSubmission(projectId, packageId, it.id, taskId, hist.data, signal)
     taskStatus = submission?.currentRepair?.reviewDecision === 'SUPPLEMENT' ? 'SupplementRequired' : null
   }
   return { raw: it, taskId, taskStatus, attempts }
@@ -511,16 +512,27 @@ export const acceptanceService = {
     if (!held) throw new Error('Chưa có lệnh nghiệm thu đang chờ.')
     await sendCloseout(h, held)
   },
+  async listFromRepairPackages(rows: PackageRow[], signal: AbortSignal): Promise<AcceptancePackage[]> {
+    const reads = await mapConcurrent(rows, 3, async ({ project, pkg, items }) => {
+      if (!items.some(item => ACCEPTANCE_STATES.includes(item.state || ''))) return null
+      const cores = new Map<string, ItemCore>()
+      await mapConcurrent(items.filter(item => item.state === 'Submitted'), 3, async item => {
+        cores.set(item.id, await readItemCore(project.id, pkg.id, item, true, signal))
+      }, signal)
+      return buildPackage(pkg, project.id, project.name, items, cores)
+    }, signal)
+    return reads.filter((pkg): pkg is AcceptancePackage => pkg !== null)
+  },
   /**
-   * Lấy danh sách các gói chờ nghiệm thu TRỰC TIẾP TỪ BE (GET repair-packages + items + history/task để biết bước đang chờ).
+   * Đọc trực tiếp khi mở hoặc đối soát chi tiết nghiệm thu.
    */
-  async getAcceptancePackages(filter?: { status?: string; projectId?: string; query?: string; packageId?: string }, assertCurrent?: () => void): Promise<AcceptancePackage[]> {
+  async getAcceptancePackages(filter?: { status?: string; projectId?: string; query?: string; packageId?: string }, assertCurrent?: () => void, signal?: AbortSignal): Promise<AcceptancePackage[]> {
     const wanted = filter?.projectId && filter.projectId !== 'ALL' && /^[0-9a-f-]{36}$/i.test(filter.projectId) ? filter.projectId : null
     const projectNames = new Map<string, string>()
     {
       let cursor: string | null | undefined
       for (let page = 0; page < 20; page++) {
-        const res = await apiClient.get<any>('/projects', { params: cursor ? { cursor } : undefined })
+        const res = await apiClient.get<any>('/projects', { params: cursor ? { cursor } : undefined, signal })
         assertCurrent?.()
         for (const p of res.data?.items || []) projectNames.set(p.projectId, p.name?.trim() || 'Chưa có thông tin tên dự án')
         cursor = res.data?.nextCursor
@@ -530,28 +542,28 @@ export const acceptanceService = {
     const projectIds = wanted ? [wanted] : [...projectNames.keys()]
     const projectPackages = await mapConcurrent(projectIds, 3, async projectId => {
       assertCurrent?.()
-      const { data } = await apiClient.get<any>(`/projects/${projectId}/repair-packages`)
+      const { data } = await apiClient.get<any>(`/projects/${projectId}/repair-packages`, { signal })
       assertCurrent?.()
       const items: any[] = data?.items || []
       return items
         .filter(pkg => !filter?.packageId || String(pkg.id).toLowerCase() === filter.packageId)
         .map(pkg => ({ projectId, pkg }))
-    })
+    }, signal)
     const reads = await mapConcurrent(projectPackages.flat(), 3, async ({ projectId, pkg }) => {
       assertCurrent?.()
-      const itemsRes = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${pkg.id}/items`)
+      const itemsRes = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${pkg.id}/items`, { signal })
       assertCurrent?.()
       const items: any[] = itemsRes.data?.items || []
       if (!items.some(it => ACCEPTANCE_STATES.includes(it.state || ''))) return null
       const cores = new Map<string, ItemCore>()
       // Chỉ hạng mục Submitted cần đối chiếu bước chờ đánh giá hoặc bổ sung.
       await Promise.all(items.filter(it => it.state === 'Submitted').map(async it => {
-        cores.set(it.id, await readItemCore(projectId, pkg.id, it, true))
+        cores.set(it.id, await readItemCore(projectId, pkg.id, it, true, signal))
       }))
       assertCurrent?.()
       if (!assertCurrent) for (const it of items) itemMeta.set(it.id, { projectId, packageId: pkg.id })
       return buildPackage(pkg, projectId, projectNames.get(projectId) || projectId, items, cores)
-    })
+    }, signal)
     assertCurrent?.()
     const packages = reads.filter((pkg): pkg is AcceptancePackage => pkg !== null)
     if (!assertCurrent && !filter?.packageId) inMemoryPackages = packages
