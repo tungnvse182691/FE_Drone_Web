@@ -28,3 +28,9 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 - P01-C vẫn `TARGET_NOT_MET`. Probe đủ 20 lượt trên job 156. Giữ cap 4 dựa trên latency của mục ưu tiên và tỷ lệ lỗi. NEXT đo chung state/video khi có fixture phù hợp.
 - P01-F vẫn `IN_PROGRESS`. Work và page dùng chung giữa khảo sát và review. Back T2 danh sách p50/p95 giảm 3,408/3,693 s xuống 0,791/1,067 s. Cold còn dao động. Build gồm typecheck và 223 regression test đã qua ở checkpoint code. NEXT đo T3, hover PM và tận dụng facts đúng scope.
 - P02 đã bắt đầu kiểm kê nguồn. `projectReportingService.summary` có ba consumer. NEXT đối chiếu project/filter, lý do refresh, invalidation và trace GET trước khi thay đổi. P03–P11 còn mở.
+## Checkpoint sau `11fa2c5`
+
+- P02 `bc65740` chuẩn hóa khóa đọc thành viên theo bộ lọc thực sự được gửi. Fast Track dùng chung với chi tiết dự án và các consumer đã dùng query này. Test xác minh gộp in-flight, tách lịch sử Sup và đọc mới chủ động. `IMPLEMENTED_UNVERIFIED` trên trình duyệt.
+- P05 `4d9e12c` đọc thành viên song song với dữ liệu hình học sau khi xác minh bản ghi. Mốc chi tiết Sup giảm p50 từ 3.280 xuống 2.486 ms trên ba lượt mỗi bản. Nghiệm thu lịch, plan, dataset và PM còn mở.
+- P09 `cdcebef` duy trì GET đang chạy khi tua và hoãn GET nền mới đến khi hết tua. `IMPLEMENTED_UNVERIFIED` cho thời gian seek trên video thật.
+- NEXT P06 đối chiếu GET Case của drawer với GET phân loại và bảo toàn thu hồi quyền, kết quả phân loại và lỗi từng Defect. P07 kiểm đường đọc nguồn FIELD của Fast Track và đề xuất Normal. P08–P11 tiếp tục theo Master.

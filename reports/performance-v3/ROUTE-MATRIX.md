@@ -127,3 +127,4 @@ Nguồn đăng ký `src/App.tsx` tại `0d5dc23`. 111 entry có path hoặc inde
 - Kiểm kê tab, modal, drawer và form của các route còn lại đang mở. Mỗi route cần ca mở trực tiếp, quay lại, reload, lỗi/rỗng, quyền và nút thao tác phù hợp.
 
 - AI review → Dashboard → browser Back đo đủ 156 ID Sup. `f43ebc8` dùng lại hai trang cache, vẫn GET work để xác minh attempt. Deep link PM với fixture 252, F5, chuyển nhanh giữa các detection và mở drawer vẫn cần ca runtime tương ứng.
+R67 có phép đo chi tiết TASK Sup đến khi phần hình học của bản ghi hiển thị. R14 dùng chung mã và còn chờ nghiệm thu PM. R31/R74 dùng query thành viên theo scope thực tế. Xem [Benchmark](BENCHMARK.md).

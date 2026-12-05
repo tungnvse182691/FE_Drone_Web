@@ -48,3 +48,4 @@ T15 có regression test cho hai current decision PM trỏ vào cùng Defect. C�
 T11 có 20 mẫu GET facts toàn job Sup theo cap 4/6/8/12. Cần thêm mẫu cap 2 và kiểm khi phát video/đọc state song song để đóng ca. Cache Back giảm GET page trong lượt đo danh sách. Chưa nghiệm thu Full Data Ready cho toàn bộ facts/state hay Functional Ready PM.
 
 P02 kiểm ca Dashboard Sup → Báo cáo KPI. Summary cùng project/filter dùng lại qua RAM và nút “Tải lại tổng hợp” đọc mới. Regression test kiểm cùng phạm vi, project khác, filter khác, đổi phiên và force refresh. Các ca T34/T35 toàn Web vẫn mở.
+Checkpoint `4d9e12c` qua build gồm typecheck, 229 regression test và `git diff --check`. T03 xác minh gộp query thành viên PM và tách scope Sup, project, account, epoch. T10 xác minh tua không hủy GET đang chạy và hoãn lượt mới. T23 có ba mẫu mỗi bản ở chi tiết TASK Sup, giữ pin lịch sử trong regression test. Các ca trên vẫn cần phần nghiệm thu runtime còn mở trong bảng.

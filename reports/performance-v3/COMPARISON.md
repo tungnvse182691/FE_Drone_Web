@@ -10,3 +10,4 @@ Hai phép đo Dashboard và chi tiết dự án Sup đối chiếu hai SHA của
 - Chưa có đối chứng cùng mốc điều hướng, cùng khối lượng và đủ số mẫu để kết luận. Cần đo 50/50, 156/156, chi tiết/decision đầy đủ và media riêng.
 
 - Checkpoint `f43ebc8` đo Back đủ 156 hàng với 0 GET page trên bốn lượt thành công. Ca này khác lần mở 50 hàng của repo pin. Đối chứng dữ liệu ngang nhau và đủ mẫu còn mở. Xem [Benchmark](BENCHMARK.md).
+Phép đo chi tiết TASK sử dụng hai bản dựng FE_Drone_Web `bc65740` và `4d9e12c`. Phép đo cùng TASK trên repo đối chứng còn mở. Xem [Benchmark](BENCHMARK.md).

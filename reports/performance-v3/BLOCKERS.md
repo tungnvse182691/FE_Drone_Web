@@ -22,3 +22,4 @@ Checkpoint FE `0387f52` cũng ghi nhận một HTTP 500 trong nhóm facts/decisi
 Probe toàn job xác nhận HTTP 500 tại cả bốn mức đồng thời. Correlation ID mẫu theo cap 4/6/8/12 lần lượt là `dc4818fa-3cd5-4875-b3dd-9f8f91abf8b7`, `7bc33331-3300-4535-99b0-1edf37b035f6`, `e031b405-23d5-411f-b8fe-778764b94ad8` và `fd591721-f660-496a-bc18-00e38e911b6a`. Một số lượt lỗi transport thiếu HTTP response. Chưa có đủ dữ kiện xác định nguyên nhân nội bộ Backend.
 
 Cần fixture Sup có disposition và khiếm khuyết liên kết để đo GET decision/defect theo quyền. Nghiệm thu mutation PM cần tài khoản được cấp project và quyền ghi trên fixture kiểm thử.
+Job Sup 156 vẫn có thể dùng cho phần P01 độc lập. Nghiệm thu 252 và thao tác ghi cần PM có quyền trên fixture kiểm thử như V3-B01. Mẫu chi tiết TASK Sup ở P05 chạy thành công trên fixture hiện có. P02/P09 còn thiếu trace runtime, chưa xác định blocker Backend cho hai thay đổi này.

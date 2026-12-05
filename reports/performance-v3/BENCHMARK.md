@@ -129,3 +129,13 @@ Chrome Sup, cùng upstream và job 156, production build qua localhost. Một ph
 | `f43ebc8` | 4/5 | 5,194 / 6,063 | 0,791 / 1,067 | 1 + 0 |
 
 Một lượt trên bản mới timeout ở form login. Cold cả hai bản đều cần một GET work và hai GET page. Chưa xác nhận cải thiện cold hoặc tách đầy đủ auth, discovery, queue, parse và render. Mốc đo chỉ xác nhận tập ID danh sách. T3, facts/state và hover PM còn thiếu mẫu. Trace `%TEMP%/roadguard-v3-list-revisit-paired.jsonl`.
+## P05 — Chi tiết nhiệm vụ khảo sát Sup
+
+Chrome headless qua HTTPS preview và cùng Backend Ubuntu, HTTP cache disabled. Mở danh sách rồi chuyển trong phiên đến cùng TASK. Mốc kết thúc là phần “Phạm vi khảo sát” đã hiển thị. Sáu lượt tuần tự xen kẽ, 6/6 hiển thị chi tiết và không timeout.
+
+| SHA | Mẫu ms | p50 ms | Min–max ms |
+| --- | --- | ---: | ---: |
+| `bc65740` | 3.545, 3.180, 3.280 | 3.280 | 3.180–3.545 |
+| `4d9e12c` | 2.557, 2.486, 2.370 | 2.486 | 2.370–2.557 |
+
+Trace `%TEMP%/roadguard-v3-p05-task-paired.jsonl` ghi GET thành viên khởi động cùng GET work-package ở bản sau. Mẫu sơ bộ, còn thiếu p95 đủ mẫu, mốc video và nghiệm thu toàn route. P02 và P09 có regression test giảm lượt đọc lặp, còn thiếu benchmark runtime riêng.

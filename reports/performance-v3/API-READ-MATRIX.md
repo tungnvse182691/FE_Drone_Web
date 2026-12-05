@@ -38,3 +38,4 @@ Critical path AI hiện tại đi từ WebSession qua dataset và work, rồi t�
 | Facts và state ứng viên | Session review giữ từng row. Facts xác minh work, job, attempt, dataset version và source. | PM detail đọc current decision. Sup đọc theo disposition và giữ restricted khi 403. Dữ liệu trang chưa có đủ frame/bbox/version để thay facts. |
 
 Auth epoch mới tách key và logout dọn QueryClient. Work trả attempt hoặc source khác dẫn đến key trang mới. GET page dùng lại khi Back giảm từ 2 xuống 0 trong lượt đo 156 hàng. Source version, decision mutable và linked defect vẫn có reader riêng.
+P02 dùng chung `project-members` theo epoch, tài khoản, role, project và `includeHistory` hiệu lực. Fast Track PM gửi cùng bộ lọc với chi tiết dự án PM. Sup có thể yêu cầu lịch sử riêng. P05 giữ GET task và ETag trước khi mở hai nhánh GET độc lập gồm `/members` và `/work-package` → `/geometry-package`. Các pin lịch sử và phân trang giữ nguyên.
