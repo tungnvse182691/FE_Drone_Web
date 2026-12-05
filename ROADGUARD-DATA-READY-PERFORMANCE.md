@@ -336,3 +336,81 @@ Probe PM bấm thanh timeline ở cùng vị trí trên hai build, đặt playhe
 - Các mục tiêu Dashboard/cold load 1–2 giây, mọi menu đã warm-up dưới 200 ms và loại hết GET dư thừa còn thiếu bằng chứng. Có mốc chậm hơn sau sửa và timeout. Hai lượt mỗi vai trò/build chưa đủ để báo p95. Mốc nghiệp vụ ngoài bảng vẫn dùng kết quả Round 1/2 theo phạm vi ghi ở từng mục.
 - Round 3 chưa có bản chạy trên Vercel để đo trước/sau. Số Vercel ở những mục trên là kết quả lịch sử Round 1/2. Các lần ghi Production, đổi quyền thật và ảnh hưởng của warm-up lên upload chưa kiểm bằng Playwright. Cache isolation, 403 và luồng ghi đã được kiểm trong regression.
 - Trace ở `%TEMP%\roadguard-r3-final-paired.jsonl`, `%TEMP%\roadguard-r3-dashboard-stale.jsonl`, `%TEMP%\roadguard-r3-smoke.jsonl`, `%TEMP%\roadguard-r3-session.jsonl`, `%TEMP%\roadguard-r3-video-pair-corrected.jsonl` và `%TEMP%\roadguard-r3-seek.jsonl`. Harness ở `%TEMP%\roadguard-vercel-playwright\data-ready`.
+
+## Triển khai hiệu năng cuối cùng
+
+Đối chứng Round 2 `e8ed71b` với bản cuối dựa trên `155f03a`, trên hai bản build local dùng cùng Backend Ubuntu và cùng tài khoản PM/Sup. Playwright dùng Chrome, chặn thao tác ghi nghiệp vụ, giữ request xác thực WebSession. Request interception của Playwright tắt HTTP cache của trình duyệt. Cache TanStack Query vẫn hoạt động trong mỗi tài liệu và được tạo lại sau F5. Thời gian theo mili giây, trừ chỗ có ghi đơn vị khác.
+
+### Adaptive Prefetch
+
+- Bộ điều phối giữ tối đa ba GET nền đang thực hiện. Khi màn hiện tại đọc dữ liệu hoặc có thao tác ghi, lượt nền đã chạy có thể hoàn tất và GET nền mới chờ ngân sách. Các PUT trực tiếp lên kho tệp của hồ sơ bàn giao và tài liệu độ phủ dùng cùng điều kiện chờ.
+- Hover và focus đưa menu lên đầu hàng chờ. Query mới dùng chung key theo phiên, tài khoản, vai trò và phạm vi hiện có. TanStack Query dùng lại request đang chạy và dữ liệu còn tươi. Thời gian giữ query không còn observer là 10 phút. GET bị hoãn kiểm lại phiên trước khi gửi.
+- Khi phát hoặc tua video, tải nền đang chạy có thể bị hủy nếu query do prefetch sở hữu và màn hiện tại chưa dùng. Lịch tiếp tục khi video không còn phát hoặc tua. Player native, HTTP Range, định danh nguồn video và dữ liệu phát hiện tiếp tục theo luồng hiện có.
+- Regression mô phỏng đổi route, thao tác ghi, GET màn hiện tại, query còn tươi và trạng thái tua khi video đang dừng. Regression phiên giữ kiểm tra cache isolation và dữ liệu về sau khi đổi phiên.
+
+### Cách tính thời gian menu
+
+Mốc prefetch là dấu thời gian bộ điều phối hoàn tất phần việc của menu. Mốc UI là dữ liệu đã xuất hiện trong màn. Danh sách dự án cần tim tuyến và địa bàn, gói sửa chữa cần danh sách và trạng thái đọc phạm vi, Hộp thư cần tổng hồ sơ, Báo cáo cần nội dung tổng quan và trạng thái đọc danh mục tuyến. Tại màn Dự án, prefetch chỉ đọc danh mục. Lượt mở đầu vẫn phát sinh GET hồ sơ, tim tuyến, địa bàn, PM chính và số gói theo dữ liệu từng dự án.
+
+| Mốc toàn menu | PM Round 2 | PM bản cuối | Sup Round 2 | Sup bản cuối |
+| --- | ---: | ---: | ---: | ---: |
+| Dấu prefetch hoàn tất ở giây cuối | 15/15 · 51,07 s | 15/15 · 58,72 s | 16/16 · 46,06 s | 16/16 · 59,65 s |
+| Lượt mở đầu có dữ liệu dưới 200 ms | 10/14 | 11/14 | 14/15 | 14/15 |
+| Quay lại có dữ liệu dưới 200 ms | 14/14 | 14/14 | 14/15 | 15/15 |
+| F5, median (min–max) | 4.906 (2.206–10.685) | 5.254 (3.466–10.590) | 4.685 (2.122–11.225) | 4.511 (1.934–10.440) |
+| Lượt mở đầu danh sách dự án | 8.546 | 7.996 | timeout 12 s | 11.524 |
+| Quay lại danh sách dự án | 78 | 191 | 9.975 | 35 |
+
+Mỗi ô là một lượt quét theo vai trò và build. Mẫu số UI tạm loại Profile khỏi bảng vì selector ban đầu tìm input bên trong label, trong khi input là phần tử cùng cấp. Timeout danh sách Dự án Sup ở Round 2 vẫn tính trong mẫu số lượt đầu. Dấu prefetch cuối của bản mới đến muộn hơn **7,64 s PM** và **13,59 s Sup** trong lượt quét này. Giới hạn ưu tiên màn hiện tại làm hẹp thời gian cấp GET nền. Thời gian prefetch và kết quả tương tác cần được đọc cùng nhau.
+
+Trace từ lúc đăng nhập đến hết lượt quay lại ghi **63 → 83** GET hủy ở PM và **5 → 16** ở Sup. Tổng này gồm điều hướng và F5 ban đầu. Các đường đọc hủy nhiều nhất ở PM là cases, repair-packages và clocks. GET cùng URL trong vòng hai giây sau một hủy ở PM là **33 → 55**, ở Sup là **4 → 15**. Cùng URL có thể là đọc lại theo màn, thay observer hoặc GET bị hủy lúc đổi tài liệu. Trace này chưa tách được từng chủ sở hữu request và chưa xác nhận mục tiêu hết GET gọi lại dư. Regression xác nhận phần scheduler không hủy GET đã gửi khi đổi route hoặc bắt đầu ghi.
+
+### Video AI và kiểm tra phiên
+
+Cặp seek cùng video AI Kênh Đông 322.391.190 byte trên timeline PM đặt cùng playhead **95,621 s**. Khung **95,5955 s** được trình bày sau **1.912 ms Round 2** và **1.810 ms bản cuối**, cùng URL nguồn. Probe ghi khung qua `requestVideoFrameCallback`. Cả hai lượt thiếu sự kiện `seeked` để định lượng mốc đó. Lượt kiểm lại Round 2 và Round 3 ngay trước đó ghi **2.380 ms** và **3.987 ms**. Mẫu Round 3 trước đó chờ 15 giây chưa có khung. Sai khác giữa các lần chạy trên cùng video cho thấy cần giữ timeout trong kết quả. Mục tiêu seek dưới một giây chưa đạt.
+
+Native Range đã đo trước đó ở **1,3–10,7 Mb/s**, dưới bitrate nguồn **13,46 Mb/s**. Các tỷ lệ này giải thích khả năng bộ đệm cạn khi phát liên tục. Số đo hiện có chưa cô lập tác động riêng của Storage, đường truyền và decoder. Timestamp, bounding box và URL bằng chứng tiếp tục lấy từ dữ liệu nguồn trong player hiện tại.
+
+| Phát video AI trong cửa sổ 15 s | PM Round 2 | PM bản cuối | Sup Round 2 | Sup bản cuối |
+| --- | ---: | ---: | ---: | ---: |
+| Khung đầu (ms) | 1.219 | 1.210 | — | 7.154 |
+| Số lần chờ | 4 | 2 | — | 4 |
+| Tổng thời gian chờ (ms) | 2.763 | 1.704 | — | 14.219 |
+| Playhead (s) | 12,206 | 13,236 | — | 0,784 |
+| Khung bị bỏ | 45 | 33 | — | 4 |
+
+Mỗi giá trị là một lượt. Probe Sup Round 2 gặp timeout locator 15 s trước khi thu được điểm đo phát. Ba lượt mở được player đều nhận HTTP 206, giữ cùng element khi đổi phát hiện `DET-B7AC31`, rồi mở canvas GIS và quay lại video. Lần chọn phát hiện này không phát sinh sự kiện seek. Kết quả tua dùng probe timeline riêng. Sup bản cuối vẫn có buffering đáng kể.
+
+Kiểm tra PM/Sup bản cuối xác nhận Hộp thư có dữ liệu trước khi tải MapLibre, bản đồ trong hồ sơ và Báo cáo hiển thị canvas, mở được hồ sơ cá nhân và F5 tải lại Báo cáo. Phiên riêng chuyển PM sang Sup trong cùng browser context ghi logout 204, GET phiên sau logout 401, GET dữ liệu Hộp thư Sup 200, Sup bị chặn khi mở route PM và không có IndexedDB.
+
+### Đo lặp các màn ưu tiên
+
+Hai phiên mới mỗi vai trò và build. Bảng ghi median (min–max) của số mẫu thành công. `T` là timeout. Lượt mở đầu dùng cùng chuỗi điều hướng sau Dashboard, vì vậy một số nguồn có thể đã prefetch trước khi mở. Lượt quay lại dùng cùng phiên. Bảng toàn menu ở trên dùng lượt riêng sau khi bộ điều phối đã ghi dấu chuẩn bị.
+
+| Mốc (ms) | PM Round 2 | PM bản cuối | Sup Round 2 | Sup bản cuối |
+| --- | ---: | ---: | ---: | ---: |
+| Dashboard từ đầu tài liệu đăng nhập | 16.847 · 1 T | 13.884 (13.791–13.976) | 12.676 (11.230–14.122) | 11.494 (10.945–12.043) |
+| Dashboard sau F5 | 8.201 (8.070–8.331) | 8.492 (8.409–8.574) | 2 T | 6.774 (5.943–7.604) |
+| Hộp thư lần đầu | 844 (824–864) | 436 (349–523) | 3.760 (3.495–4.025) | 3.238 (2.970–3.505) |
+| Gói sửa chữa lần đầu | 9.898 (7.989–11.806) | 8.724 (8.710–8.738) | 9.750 (8.927–10.572) | 9.695 (8.897–10.492) |
+| Báo cáo lần đầu | 3.381 (3.058–3.703) | 3.367 (3.201–3.533) | 3.972 (3.892–4.051) | 3.640 (3.405–3.874) |
+| Báo cáo quay lại | 642 (399–885) | 603 (511–694) | 701 (680–721) | 823 (799–846) |
+| Dự án lần đầu | 9.144 (7.771–10.516) | 7.995 · 1 T | 8.607 (7.808–9.405) | 10.351 · 1 T |
+| Dự án quay lại | 127 (75–178) | 4.219 (150–8.287) | 207 (192–221) | 168 (141–195) |
+| Mở bảng bảo hành trong chi tiết dự án | 5.993 (3.505–8.480) | 3.446 (2.490–4.401) | 3.741 (3.464–4.017) | 3.463 (2.906–4.019) |
+| Đợt bay lần đầu | 2.716 (2.560–2.871) | 1.277 (49–2.504) | 1.795 (1.517–2.072) | 1.257 (1.014–1.500) |
+| Điều phối nhanh lần đầu | 4.480 (4.388–4.572) | 4.781 (4.631–4.930) | 3.093 (3.016–3.170) | 3.059 (3.021–3.097) |
+| Hồ sơ tài khoản lần đầu | 2.185 (1.998–2.372) | 2.226 (1.864–2.587) | 2.264 (1.981–2.547) | 1.970 (1.967–1.973) |
+| Hồ sơ tài khoản quay lại | 75 (17–133) | 87 (21–152) | 102 (100–104) | 138 (83–193) |
+| Hồ sơ tài khoản F5 | 6.370 (4.008–8.731) | 4.188 (4.025–4.351) | 4.813 (4.640–4.985) | 3.944 (3.883–4.004) |
+
+Đo lại Profile dùng ô đơn vị công tác đã đọc xong, bao gồm kết quả rỗng hợp lệ từ Backend. Toàn bộ lượt đo lặp có tám phiên và không ghi lỗi JavaScript chưa xử lý. Cỡ mẫu hai lượt không đủ báo p95.
+
+Giữ các thay đổi Round 3 vì đối chứng chưa quy được phần chậm hơn về một thay đổi cụ thể. Hai timeout lượt đầu Dự án bản cuối đi cùng một GET primary-project-manager còn chờ ở PM và một GET cùng nhóm bị hủy ở Sup, trên tổng 46–49 GET trong cửa sổ đo. Một lượt quét khác đã gặp timeout Dự án Sup ở Round 2 trong lúc đọc tim tuyến. Các mốc F5 Dự án Sup là 11.225 → 9.887 ms. Bảng bảo hành trong chi tiết chỉ xác nhận panel mở. Sup Báo cáo quay lại chậm hơn cả hai lượt đo lặp. Mốc báo cáo phụ thuộc nội dung tổng quan và danh mục tuyến, còn việc trì hoãn MapLibre đã được kiểm riêng bằng canvas và trace tải asset.
+
+### Nghiệm thu
+
+- PM và Sup mở cùng ảnh phản ánh thật qua GET evidence HTTP 200. Ảnh 1.864 × 4.032 px giải mã được trên cả hai vai trò. Hộp xem giữ tỷ lệ ảnh, phóng to được và đóng bằng Escape.
+- Typecheck và build Vite chế độ Ubuntu thành công. Build cảnh báo chunk trên 500 kB. Regression **215/215** bao gồm ETag, If-Match, CSRF, quyền, journal, readback và cache isolation. Kiểm tra Playwright dùng dữ liệu đọc thật, thao tác ghi nghiệp vụ được kiểm trong regression. `git diff --check` qua.
+- Mục tiêu dưới 200 ms chưa đạt ở mọi menu. Các mốc mở đầu Dự án, Gói sửa chữa và Dashboard vẫn mất nhiều giây. Thời gian warm-up, GET hủy trong chuỗi điều hướng và buffering Sup là các giới hạn còn thấy trong phép đo cuối. Tách thời gian mạng, Storage và decoder cần thêm dữ liệu ngoài phép đo FE này.
+- Trace ở `%TEMP%\roadguard-final-office.jsonl`, `roadguard-final-paired.jsonl`, `roadguard-final-seek.jsonl`, `roadguard-final-media.jsonl`, `roadguard-final-session.jsonl`, `roadguard-final-smoke.jsonl` và `roadguard-final-image-retry.jsonl`. Kết quả cuối dùng localhost kết nối Ubuntu. Vercel trong các mục trước là phép đo lịch sử.

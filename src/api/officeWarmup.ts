@@ -16,9 +16,11 @@ const backgroundReads = new WeakMap<AbortSignal, () => boolean>()
 const waitingReads = new Set<() => void>()
 const MAX_BACKGROUND_READS = 3
 let backgroundReadCount = 0
+let foregroundReadCount = 0
 let foregroundWriteCount = 0
 let enabled = false
 let scheduled: number | undefined
+let readWakeTimer: number | undefined
 let active: { path: string; controller: AbortController } | undefined
 let currentPath = ''
 
@@ -42,21 +44,47 @@ function officePrefix() {
   return ''
 }
 
-export async function runOfficeRead<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T> {
-  const isBackground = backgroundReads.get(signal)
-  if (!isBackground?.()) return read()
+function backgroundPaused() {
+  return foregroundWriteCount > 0 || webQueryClient.isMutating() > 0 || document.hidden ||
+    !!document.querySelector('dialog[open], [aria-modal="true"]') ||
+    Array.from(document.querySelectorAll('video')).some(video => video.seeking || !video.paused)
+}
+
+function wakeOfficeReads() {
+  if (readWakeTimer !== undefined) window.clearTimeout(readWakeTimer)
+  readWakeTimer = undefined
+  waitingReads.forEach(wake => wake())
+}
+
+async function runForegroundRead<T>(read: () => Promise<T>): Promise<T> {
+  foregroundReadCount++
+  try {
+    return await read()
+  } finally {
+    foregroundReadCount--
+    if (!foregroundReadCount && waitingReads.size) wakeOfficeReads()
+  }
+}
+
+export async function runOfficeRead<T>(signal: AbortSignal | undefined, read: () => Promise<T>): Promise<T> {
+  signal?.throwIfAborted()
+  const isBackground = signal && backgroundReads.get(signal)
+  if (!signal || !isBackground?.()) return runForegroundRead(read)
 
   const counted = await new Promise<boolean>((resolve, reject) => {
     const wake = () => {
       if (signal.aborted) {
         waitingReads.delete(wake)
+        signal.removeEventListener('abort', wake)
         reject(signal.reason)
-      } else if (!isBackground() || backgroundReadCount < MAX_BACKGROUND_READS) {
+      } else if (!isBackground() || (!foregroundReadCount && backgroundReadCount < MAX_BACKGROUND_READS && !backgroundPaused())) {
         waitingReads.delete(wake)
         signal.removeEventListener('abort', wake)
         const background = isBackground()
         if (background) backgroundReadCount++
         resolve(background)
+      } else if (readWakeTimer === undefined) {
+        readWakeTimer = window.setTimeout(wakeOfficeReads, 250)
       }
     }
     waitingReads.add(wake)
@@ -65,11 +93,11 @@ export async function runOfficeRead<T>(signal: AbortSignal, read: () => Promise<
   })
   try {
     signal.throwIfAborted()
-    return await read()
+    return await (counted ? read() : runForegroundRead(read))
   } finally {
     if (counted) {
       backgroundReadCount--
-      waitingReads.forEach(wake => wake())
+      wakeOfficeReads()
     }
   }
 }
@@ -136,13 +164,11 @@ function schedule(delay = 150) {
     if (active || !pending.size) return
     const path = pending.values().next().value
     if (!path) return
-    if (document.hidden || document.querySelector('dialog[open], [aria-modal="true"]') ||
-      Array.from(document.querySelectorAll('video')).some(video => !video.paused) ||
-      foregroundWriteCount || webQueryClient.isMutating()) {
+    if (backgroundPaused()) {
       schedule(500)
       return
     }
-    if (webQueryClient.isFetching({ type: 'active' })) {
+    if (foregroundReadCount || webQueryClient.isFetching({ type: 'active' })) {
       // Prepare only the first module while the current route owns the API budget.
       if (!preparedInitialModule && menus.has(path)) {
         preparedInitialModule = true
@@ -161,6 +187,7 @@ function schedule(delay = 150) {
     active = { path, controller }
     const pause = () => controller.abort()
     document.addEventListener('play', pause, true)
+    document.addEventListener('seeking', pause, true)
     void load().then(async module => {
       controller.signal.throwIfAborted()
       if (!module.warmOfficeMenu) return
@@ -176,6 +203,7 @@ function schedule(delay = 150) {
       }
     }).finally(() => {
       document.removeEventListener('play', pause, true)
+      document.removeEventListener('seeking', pause, true)
       if (active?.controller === controller) {
         active = undefined
         if (!detail && controller.signal.aborted && !failed && path !== currentPath) pending.add(path)
@@ -218,7 +246,6 @@ export function officeRouteChanged(path: string) {
     menus.has(previous) && !attempted.has(previous) && active?.path !== previous) pending.add(previous)
   pending.delete(path)
   waitingReads.forEach(wake => wake())
-  if (active && active.path !== path) active.controller.abort()
   schedule(350)
 }
 
@@ -233,16 +260,17 @@ export function resetOfficeWarmup() {
   attempted.clear()
   active?.controller.abort()
   active = undefined
+  wakeOfficeReads()
   if (scheduled !== undefined) window.clearTimeout(scheduled)
   scheduled = undefined
 }
 
 export async function runOfficeWrite<T>(write: () => Promise<T>) {
   foregroundWriteCount++
-  active?.controller.abort()
   try {
     return await write()
   } finally {
     foregroundWriteCount--
+    if (!foregroundWriteCount && waitingReads.size) wakeOfficeReads()
   }
 }

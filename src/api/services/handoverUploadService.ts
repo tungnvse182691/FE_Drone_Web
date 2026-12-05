@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { runOfficeWrite } from '../officeWarmup'
 import { verifiedVersionEtag } from '../versionEtag'
 import { readUploadPartUrl } from './uploadPartUrl'
 import { useAuthStore } from '../../store/authStore'
@@ -90,7 +91,10 @@ export const handoverUploadService = {
           }, active)
           let response: Response
           try {
-            response = await fetch(url, { method: 'PUT', credentials: 'omit', body: bytes.subarray((part - 1) * session.partSizeBytes, part * session.partSizeBytes) })
+            response = await runOfficeWrite(() => fetch(url, {
+              method: 'PUT', credentials: 'omit',
+              body: bytes.subarray((part - 1) * session.partSizeBytes, part * session.partSizeBytes),
+            }))
           } catch {
             active()
             throw new Error('Không kết nối được kho lưu trữ. Chọn lại cùng biên bản để tiếp tục.')

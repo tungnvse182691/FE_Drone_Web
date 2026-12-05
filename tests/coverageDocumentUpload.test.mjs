@@ -13,6 +13,7 @@ const apiClient = {
   post: (...args) => globalThis.coverageClient.post(...args),
 }
 const fastTrackStorage = () => 'upload'
+const runOfficeWrite = write => write()
 const useAuthStore = { getState: () => ({ authEpoch: 1, user: { role: 'SUPERVISOR' } }) }
 const isAxiosError = error => error?.isAxiosError === true
 `

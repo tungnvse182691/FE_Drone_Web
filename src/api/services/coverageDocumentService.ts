@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios'
 import { apiClient } from '../client'
+import { runOfficeWrite } from '../officeWarmup'
 import { verifiedVersionEtag } from '../versionEtag'
 import { readUploadPartUrl } from './uploadPartUrl'
 import { fastTrackStorage } from './fastTrackJournal'
@@ -58,7 +59,11 @@ export const coverageDocumentService={
             save()
             return key
           }, active)
-          const response=await fetch(url,{method:'PUT',credentials:'omit',body:bytes.subarray((part-1)*session.partSizeBytes,part*session.partSizeBytes)})
+          const partSizeBytes = session.partSizeBytes
+          const response = await runOfficeWrite(() => fetch(url, {
+            method: 'PUT', credentials: 'omit',
+            body: bytes.subarray((part - 1) * partSizeBytes, part * partSizeBytes),
+          }))
           const etag=response.headers.get('ETag');active()
           if(!response.ok || !etag)throw new Error('Chưa nhận ETag phần tải; chọn lại cùng tệp để tiếp tục đúng part.')
           held.parts.push({partNumber:part,eTag:etag});save()

@@ -82,6 +82,67 @@ test('starting video cancels only background-owned queries and preserves a visib
   assert.equal(signals.get('visible').aborted, false)
 })
 
+test('changing route and writing preserve in-flight prefetch and defer new background reads', async t => {
+  const { scheduler, queryClient, tick } = fixture(t)
+  const started = []
+  const releases = new Map()
+  const options = ['a', 'b', 'c', 'd'].map(id => ({
+    queryKey: [id],
+    queryFn: ({ signal }) => scheduler.runOfficeRead(signal, () => {
+      started.push(id)
+      return new Promise(resolve => releases.set(id, () => resolve(id)))
+    }),
+  }))
+  scheduler.registerOfficeMenu(['/pm/projects'], async () => ({
+    warmOfficeMenu: signal => Promise.all(options.map(option => scheduler.warmOfficeQuery(option, signal))),
+  }))
+  scheduler.startOfficeWarmup()
+  await tick()
+  scheduler.officeRouteChanged('/pm/proposals')
+  let finishWrite
+  const write = scheduler.runOfficeWrite(() => new Promise(resolve => { finishWrite = resolve }))
+  // A foreground GET can outlast the write and still hold the budget.
+  let finishRead
+  const foreground = scheduler.runOfficeRead(new AbortController().signal,
+    () => new Promise(resolve => { finishRead = resolve }))
+  releases.get('a')()
+  await tick()
+  assert.equal(queryClient.getQueryData(['a']), 'a')
+  assert.deepEqual(started, ['a', 'b', 'c'])
+  finishWrite()
+  await write
+  await tick()
+  assert.deepEqual(started, ['a', 'b', 'c'])
+  finishRead()
+  await foreground
+  await tick()
+  assert.deepEqual(started, ['a', 'b', 'c', 'd'])
+  for (const release of releases.values()) release()
+})
+
+test('a paused video seek defers prefetch and a fresh query does not dispatch a GET', async t => {
+  const { scheduler, queryClient, document, tick } = fixture(t)
+  const video = { paused: true, seeking: true }
+  document.querySelectorAll = () => [video]
+  const fetched = []
+  const options = ['fresh', 'missing'].map(id => ({
+    queryKey: [id],
+    staleTime: 60_000,
+    queryFn: ({ signal }) => scheduler.runOfficeRead(signal, async () => { fetched.push(id); return id }),
+  }))
+  queryClient.setQueryData(['fresh'], 'cached')
+  scheduler.registerOfficeMenu(['/pm/projects'], async () => ({
+    warmOfficeMenu: signal => Promise.all(options.map(option => scheduler.warmOfficeQuery(option, signal))),
+  }))
+  scheduler.startOfficeWarmup()
+  await tick()
+  assert.deepEqual(fetched, [])
+  video.seeking = false
+  await tick()
+  assert.deepEqual(fetched, ['missing'])
+  assert.equal(queryClient.getQueryData(['fresh']), 'cached')
+})
+
 test('a completed read from the previous session cannot repopulate the cache', async t => {
   const { scheduler, queryClient, tick } = fixture(t)
   let release
