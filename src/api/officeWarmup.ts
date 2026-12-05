@@ -187,7 +187,6 @@ function schedule(delay = 150) {
     active = { path, controller }
     const pause = () => controller.abort()
     document.addEventListener('play', pause, true)
-    document.addEventListener('seeking', pause, true)
     void load().then(async module => {
       controller.signal.throwIfAborted()
       if (!module.warmOfficeMenu) return
@@ -203,7 +202,6 @@ function schedule(delay = 150) {
       }
     }).finally(() => {
       document.removeEventListener('play', pause, true)
-      document.removeEventListener('seeking', pause, true)
       if (active?.controller === controller) {
         active = undefined
         if (!detail && controller.signal.aborted && !failed && path !== currentPath) pending.add(path)

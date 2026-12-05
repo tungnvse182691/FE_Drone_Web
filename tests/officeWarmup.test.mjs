@@ -143,6 +143,42 @@ test('a paused video seek defers prefetch and a fresh query does not dispatch a 
   assert.equal(queryClient.getQueryData(['fresh']), 'cached')
 })
 
+test('seeking keeps an in-flight GET and defers the next background GET', async t => {
+  const { scheduler, queryClient, document, tick } = fixture(t)
+  const video = { paused: true, seeking: false }
+  document.querySelectorAll = () => [video]
+  const started = []
+  let complete
+  let firstSignal
+  scheduler.registerOfficeMenu(['/pm/projects'], async () => ({
+    warmOfficeMenu: async signal => {
+      await scheduler.warmOfficeQuery({
+        queryKey: ['first'],
+        queryFn: ({ signal }) => scheduler.runOfficeRead(signal, () => {
+          firstSignal = signal
+          return new Promise(resolve => { complete = resolve })
+        }),
+      }, signal)
+      await scheduler.warmOfficeQuery({
+        queryKey: ['next'],
+        queryFn: ({ signal }) => scheduler.runOfficeRead(signal, async () => { started.push('next'); return true }),
+      }, signal)
+    },
+  }))
+  scheduler.startOfficeWarmup()
+  await tick()
+  video.seeking = true
+  document.dispatchEvent(new Event('seeking'))
+  assert.equal(firstSignal.aborted, false)
+  complete('data')
+  await tick()
+  assert.equal(queryClient.getQueryData(['first']), 'data')
+  assert.deepEqual(started, [])
+  video.seeking = false
+  await tick()
+  assert.deepEqual(started, ['next'])
+})
+
 test('a completed read from the previous session cannot repopulate the cache', async t => {
   const { scheduler, queryClient, tick } = fixture(t)
   let release
