@@ -87,10 +87,10 @@ function Highlighted({ text, ranges }: { text: string; ranges: Range[] }) {
   }
   return parts;
 }
-/** "â K" or "Shift+D" becomes one keycap per key. */
+/** "Ctrl K" or "Shift+D" becomes one keycap per key. */
 const keysOf = (shortcut: string) => shortcut.split(/\s+|\+(?=.)/).filter(Boolean);
 
-export function CommandPalette({ items, placeholder = "Search commands", onSelect, onClose, label = "Command palette", autoFocus = false }: CommandPaletteProps) {
+export function CommandPalette({ items, placeholder = "Tìm kiếm lệnh...", onSelect, onClose, label = "Bảng tìm kiếm nhanh", autoFocus = false }: CommandPaletteProps) {
   const inputId = useId();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -109,7 +109,7 @@ export function CommandPalette({ items, placeholder = "Search commands", onSelec
   const { groupedItems, filtered, rangesById } = useMemo(() => {
     const grouped = new Map<string, Ranked[]>();
     for (const entry of rank(items, query)) {
-      const group = entry.item.group ?? "Actions";
+      const group = entry.item.group ?? "Tác vụ";
       grouped.set(group, [...(grouped.get(group) ?? []), entry]);
     }
     const flat: CommandItem[] = [];
@@ -201,13 +201,13 @@ export function CommandPalette({ items, placeholder = "Search commands", onSelec
       <label className={styles.visuallyHidden} htmlFor={inputId}>{label}</label>
       <input ref={inputRef} id={inputId} role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls={`${inputId}-results`} aria-activedescendant={activeId ? `${inputId}-${activeId}` : undefined} value={query} onChange={event => { setQuery(event.target.value); setActiveIndex(null); }} onKeyDown={handleKeyDown} placeholder={placeholder} autoComplete="off"/>
       <AnimatePresence mode="popLayout" initial={false}>
-        {query ? <motion.button key="clear" className={styles.clearButton} type="button" aria-label="Clear search" onClick={() => { setQuery(""); setActiveIndex(null); inputRef.current?.focus(); }} initial={reduced ? false : { opacity: 0, scale: .7, filter: `blur(${motionTokens.blur.subtle}px)` }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} exit={reduced ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: .7, filter: `blur(${motionTokens.blur.subtle}px)`, transition: leave }} transition={reduced ? { duration: 0 } : { default: motionTokens.spring.snappy, opacity: { duration: motionTokens.duration.instant } }}><X width={15} height={15} aria-hidden="true"/></motion.button> : null}
+        {query ? <motion.button key="clear" className={styles.clearButton} type="button" aria-label="Xóa tìm kiếm" onClick={() => { setQuery(""); setActiveIndex(null); inputRef.current?.focus(); }} initial={reduced ? false : { opacity: 0, scale: .7, filter: `blur(${motionTokens.blur.subtle}px)` }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} exit={reduced ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: .7, filter: `blur(${motionTokens.blur.subtle}px)`, transition: leave }} transition={reduced ? { duration: 0 } : { default: motionTokens.spring.snappy, opacity: { duration: motionTokens.duration.instant } }}><X width={15} height={15} aria-hidden="true"/></motion.button> : null}
       </AnimatePresence>
-      {onClose ? <button className={styles.closeButton} type="button" aria-label="Close command palette" onClick={onClose}>Esc</button> : null}
-      <kbd className={styles.commandKey}>â K</kbd>
+      {onClose ? <button className={styles.closeButton} type="button" aria-label="Đóng bảng lệnh" onClick={onClose}>Esc</button> : null}
+      <kbd className={styles.commandKey}>Ctrl K</kbd>
     </div>
     <motion.div className={styles.resultsFrame} initial={false} animate={{ height: listHeight }} transition={reduced ? { duration: 0 } : motionTokens.spring.smooth}>
-      <motion.div ref={listRef} layoutScroll id={`${inputId}-results`} className={styles.results} role="listbox" aria-label="Command results">
+      <motion.div ref={listRef} layoutScroll id={`${inputId}-results`} className={styles.results} role="listbox" aria-label="Kết quả tìm kiếm">
         <motion.span className={styles.highlight} style={{ y: highlightY, height: highlightHeight, opacity: highlightOpacity }} aria-hidden="true"/>
         {/* Results leave before the empty state arrives, so the frame makes one height change instead of two. */}
         <AnimatePresence mode="wait" initial={false}>
@@ -225,11 +225,11 @@ export function CommandPalette({ items, placeholder = "Search commands", onSelec
                 }} variants={rowExit} initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit="exit" transition={reduced ? { duration: 0 } : { default: enter, layout: motionTokens.spring.smooth }}><span className={styles.itemIcon} aria-hidden="true">{item.icon ?? <CommandIcon width={16} height={16}/>}</span><span className={styles.resultCopy}><span className={styles.resultLabel}><Highlighted text={item.label} ranges={rangesById.get(item.id) ?? []}/></span>{item.description && <span className={styles.resultDescription}>{item.description}</span>}</span>{item.shortcut && <span className={styles.shortcut}>{keysOf(item.shortcut).map((key, i) => <kbd key={i}>{key}</kbd>)}</span>}</motion.button>)}</AnimatePresence>
               </motion.div>)}
             </AnimatePresence>
-          </motion.div> : <motion.div key="empty" className={styles.empty} initial={reduced ? false : { opacity: 0, y: 6, filter: `blur(${motionTokens.blur.subtle}px)` }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={reduced ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -4, transition: leave }} transition={enter}><span><Search width={20} height={20} aria-hidden="true"/></span><strong>No results for â{query.trim()}â</strong><small>Try a different word or clear the search.</small></motion.div>}
+          </motion.div> : <motion.div key="empty" className={styles.empty} initial={reduced ? false : { opacity: 0, y: 6, filter: `blur(${motionTokens.blur.subtle}px)` }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={reduced ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -4, transition: leave }} transition={enter}><span><Search width={20} height={20} aria-hidden="true"/></span><strong>Không có kết quả cho “{query.trim()}”</strong><small>Thử từ khóa khác hoặc xóa ô tìm kiếm.</small></motion.div>}
         </AnimatePresence>
       </motion.div>
     </motion.div>
-    <span className={styles.visuallyHidden} role="status" aria-live="polite">{query.trim() ? filtered.length ? `${filtered.length} ${filtered.length === 1 ? "result" : "results"}` : "No results" : ""}</span>
+    <span className={styles.visuallyHidden} role="status" aria-live="polite">{query.trim() ? filtered.length ? `${filtered.length} kết quả` : "Không có kết quả" : ""}</span>
   </motion.div>;
 }
 

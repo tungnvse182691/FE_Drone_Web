@@ -25,6 +25,17 @@ const themes: { value: ThemePreference; label: string; icon: ReactNode }[] = [
   { value: "system", label: "System", icon: <Monitor size={14} strokeWidth={1.75} aria-hidden="true" /> },
 ];
 
+export interface UserMenuLabels {
+  theme?: string;
+  light?: string;
+  dark?: string;
+  system?: string;
+  status?: string;
+  signOut?: string;
+  signingOut?: string;
+  accountMenu?: string;
+}
+
 export interface UserMenuUser { name: string; email: string; plan?: string; avatarSrc?: string; avatarSrcSet?: string }
 export interface UserMenuItem { label: string; icon?: ReactNode; keys?: string[]; onSelect?: () => void }
 
@@ -46,8 +57,9 @@ export interface UserMenuProps {
   onThemeChange?: (theme: ThemePreference) => void;
   /** Shows the inline light, dark, and system switch. */
   showTheme?: boolean;
-  /** Account destinations with optional shortcut hints, such as ["â", ","]. Keep it to three or four. */
+  /** Account destinations with optional shortcut hints, such as ["Ctrl", "K"]. Keep it to three or four. */
   items?: UserMenuItem[];
+  labels?: UserMenuLabels;
   onSignOut?: () => void | Promise<unknown>;
   signOutKeys?: string[];
   align?: "start" | "center" | "end";
@@ -141,7 +153,7 @@ function focusStop(stop: HTMLElement | undefined) {
   target?.focus({ preventScroll: true });
 }
 
-export function UserMenu({ user, status: statusProp, defaultStatus = "available", onStatusChange, theme: themeProp, defaultTheme = "system", onThemeChange, showTheme = true, items = [], onSignOut, signOutKeys, align = "end", showName = false, open: openProp, defaultOpen = false, onOpenChange, portal = true, ref, className }: UserMenuProps) {
+export function UserMenu({ user, status: statusProp, defaultStatus = "available", onStatusChange, theme: themeProp, defaultTheme = "system", onThemeChange, showTheme = true, items = [], labels, onSignOut, signOutKeys, align = "end", showName = false, open: openProp, defaultOpen = false, onOpenChange, portal = true, ref, className }: UserMenuProps) {
   const id = useId();
   const menuId = `${id}-menu`;
   const triggerId = `${id}-trigger`;
@@ -379,15 +391,19 @@ export function UserMenu({ user, status: statusProp, defaultStatus = "available"
       </>}
       {(showTheme || showStatus) && <>
         <div className={styles.separator} role="separator" />
-        {showStatus && <Segmented label="Status" icon={<PresenceDot status={status} />} value={status} onChange={changeStatus}
+        {showStatus && <Segmented label={labels?.status ?? "Status"} icon={<PresenceDot status={status} />} value={status} onChange={changeStatus}
           options={userStatuses.map(option => ({ ...option, icon: <PresenceDot status={option.value} /> }))} variants={row} />}
-        {showTheme && <Segmented label="Theme" icon={<SunMoon size={16} strokeWidth={1.75} />} value={theme} onChange={changeTheme} options={themes} variants={row} />}
+        {showTheme && <Segmented label={labels?.theme ?? "Theme"} icon={<SunMoon size={16} strokeWidth={1.75} />} value={theme} onChange={changeTheme}
+          options={themes.map(option => ({
+            ...option,
+            label: option.value === "light" ? (labels?.light ?? option.label) : option.value === "dark" ? (labels?.dark ?? option.label) : (labels?.system ?? option.label),
+          }))} variants={row} />}
       </>}
       <div className={styles.separator} role="separator" />
-      <motion.button type="button" role="menuitem" tabIndex={-1} className={styles.item} data-stop="item" data-tone="danger" data-label="Sign out" variants={row}
+      <motion.button type="button" role="menuitem" tabIndex={-1} className={styles.item} data-stop="item" data-tone="danger" data-label={labels?.signOut ?? "Sign out"} variants={row}
         aria-busy={signingOut || undefined} onPointerMove={onItemPointerMove} onClick={signOut}>
         <span className={styles.icon} aria-hidden="true">{signingOut ? <LoaderCircle className={styles.spinner} size={16} strokeWidth={1.75} /> : <LogOut size={16} strokeWidth={1.75} />}</span>
-        <span className={styles.itemLabel}><Rise text={signingOut ? "Signing out" : "Sign out"} reduced={reduced} /></span>
+        <span className={styles.itemLabel}><Rise text={signingOut ? (labels?.signingOut ?? "Signing out") : (labels?.signOut ?? "Sign out")} reduced={reduced} /></span>
         {signOutKeys && <Keys keys={signOutKeys} />}
       </motion.button>
     </div>
@@ -413,7 +429,7 @@ export function UserMenu({ user, status: statusProp, defaultStatus = "available"
 
   return <span ref={rootRef} className={styles.root}>
     <button ref={setTriggerRef} id={triggerId} type="button" className={[styles.trigger, className].filter(Boolean).join(" ")} data-state={open ? "open" : "closed"} data-name={showName || undefined}
-      aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} aria-label={`Account menu, ${user.name}${showStatus ? `, ${statusLabel(status)}` : ""}`}
+      aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} aria-label={`${labels?.accountMenu ?? "Account menu"}, ${user.name}${showStatus ? `, ${statusLabel(status)}` : ""}`}
       onClick={onTriggerClick} onKeyDown={onTriggerKeyDown}>
       <Face user={user} status={showStatus ? status : undefined} size="sm" />
       {showName && <><span className={styles.triggerName}>{user.name}</span><ChevronDown className={styles.chevron} size={16} strokeWidth={1.75} aria-hidden="true" /></>}

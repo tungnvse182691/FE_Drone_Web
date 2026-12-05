@@ -1,7 +1,8 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/arc/button/button'
+import { Breadcrumb, type BreadcrumbItem as ArcBreadcrumbItem } from '@/components/arc/breadcrumb/breadcrumb'
 
 export interface BreadcrumbItem {
   label: string
@@ -34,38 +35,34 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
 }) => {
   const navigate = useNavigate()
 
+  const arcBreadcrumbs: ArcBreadcrumbItem[] | undefined = breadcrumbs?.map((item, idx) => {
+    const isLast = idx === breadcrumbs.length - 1
+    if (isLast) {
+      return { label: item.label }
+    }
+    return {
+      label: item.label,
+      href: item.to,
+      onClick: (event) => {
+        if (item.onClick) {
+          event.preventDefault()
+          item.onClick()
+        } else if (item.to) {
+          event.preventDefault()
+          navigate(item.to)
+        }
+      },
+    }
+  })
+
   return (
-    <header className={`rg-holo-card p-5 sm:p-6 space-y-4 ${className}`}>
-      {(breadcrumbs?.length || onBack) && (
+    <header className={`relative pb-4 sm:pb-5 border-b border-[var(--border)] space-y-3.5 ${className}`}>
+      {(arcBreadcrumbs?.length || onBack) && (
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {breadcrumbs && breadcrumbs.length > 0 ? (
-            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[var(--rg-text-muted)]">
-              {breadcrumbs.map((item, idx) => {
-                const isLast = idx === breadcrumbs.length - 1
-                const clickable = !isLast && (item.to || item.onClick)
-                return (
-                  <React.Fragment key={`${item.label}-${idx}`}>
-                    {idx > 0 && <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />}
-                    {clickable ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (item.onClick) item.onClick()
-                          else if (item.to) navigate(item.to)
-                        }}
-                        className="hover:text-[#f97316] transition-colors cursor-pointer"
-                      >
-                        {item.label}
-                      </button>
-                    ) : (
-                      <span className={isLast ? 'text-[var(--rg-brand-text)] font-semibold' : ''}>
-                        {item.label}
-                      </span>
-                    )}
-                  </React.Fragment>
-                )
-              })}
-            </nav>
+          {arcBreadcrumbs && arcBreadcrumbs.length > 0 ? (
+            <div className="rg-breadcrumb-wrap min-w-0">
+              <Breadcrumb items={arcBreadcrumbs} />
+            </div>
           ) : (
             <span />
           )}
@@ -79,16 +76,16 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         </div>
       )}
 
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="min-w-0 space-y-1">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--rg-text)] leading-tight">
+            <h1 className="text-2xl sm:text-[28px] font-bold tracking-[-0.025em] text-[var(--foreground)] leading-[1.18]">
               {title}
             </h1>
             {badge}
           </div>
           {subtitle && (
-            <p className="text-xs sm:text-[13px] text-[var(--rg-text-secondary)] leading-relaxed max-w-3xl">
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-3xl">
               {subtitle}
             </p>
           )}
@@ -102,10 +99,15 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       </div>
 
       {filters && (
-        <div className="pt-3 border-t border-[var(--rg-border)]">
+        <div className="rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface-subtle)] p-3 sm:p-3.5">
           {filters}
         </div>
       )}
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-[1.5px] left-0 h-[3px] w-14 rounded-full bg-[var(--accent)]"
+      />
     </header>
   )
 }
