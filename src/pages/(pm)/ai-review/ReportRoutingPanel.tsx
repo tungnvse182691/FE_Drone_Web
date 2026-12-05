@@ -1,13 +1,14 @@
 import { drawerGoldButton, drawerName, drawerReportLabel } from "./drawerPresentation"
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useCaseNavigationState } from './CaseNavigationGuard'
 import { routingMapService, routingError, type RoutingCandidatesResult, type RoutingDecision, type RoutingDecisionAttestation } from '../../../api/services/routingMapService'
 import { useAuthStore } from '../../../store/authStore'
 import type { TriageCase } from '../../../types/domain'
 import { RoleCode } from '../../../types/enums'
 import { useCaseReportMedia, evidenceGps } from './useCaseReportMedia'
-import { RoutingMapView } from './RoutingMapView'
 import { useToastStore } from '../../../store/toastStore'
+
+const RoutingMapView = lazy(() => import('./RoutingMapView').then(module => ({ default: module.RoutingMapView })))
 
 const OUTCOME_LABEL: Record<string, string> = { NEEDS_LOCATION_EVIDENCE: 'Cần bổ sung vị trí/ảnh', OUTSIDE_COMPANY_SCOPE: 'Ngoài phạm vi công ty' }
 const STATE_LABEL: Record<string, string> = { EFFECTIVE: 'Đang hiệu lực', REVIEW_REQUIRED: 'Cần xét lại (nguồn đã đổi)', SUPERSEDED: 'Đã được thay thế' }
@@ -52,7 +53,11 @@ export function ReportRoutingPanel({ caseId, caseVersion, caseStatus, routingDis
 
   const map = (isSup || role === RoleCode.PROJECT_MANAGER) && <section className="min-w-0 bg-white rounded-xl border border-slate-200 p-3 space-y-2 text-xs" data-testid="routing-panel" data-case-id={caseId}>
     <h3 className="flex min-h-7 items-center text-xs font-bold text-brand-dark">{isSup ? 'Bản đồ tuyến công ty & đối chiếu vị trí ảnh' : 'Đối chiếu vị trí ảnh với tuyến của dự án'}</h3>
-    <div ref={mapBox}><RoutingMapView key={caseId} company={isSup} selectionKey={tKey} gps={gps.located ? { lat: gps.lat!, lng: gps.lng! } : null} focus={activeFocus} /></div>
+    <div ref={mapBox}>
+      <Suspense fallback={<div role="status" className="h-64 rounded-lg border border-slate-200 bg-slate-100 p-3 lg:h-72">Đang tải bản đồ…</div>}>
+        <RoutingMapView key={caseId} company={isSup} selectionKey={tKey} gps={gps.located ? { lat: gps.lat!, lng: gps.lng! } : null} focus={activeFocus} />
+      </Suspense>
+    </div>
     {!ready && <p role="status" className="text-slate-500">{media?.reportsError || 'Đang đọc phản ánh để chọn ảnh…'}</p>}
     {ready && !target && <p className="text-slate-500">{reports.length ? 'Hãy chọn một ảnh/bằng chứng của phản ánh để đối chiếu.' : 'Hồ sơ chưa có phản ánh để đối chiếu.'}</p>}
     {target && <p data-testid="routing-target" className="break-all text-slate-700">Đang đối chiếu: {drawerReportLabel(reports, target.reportId)} · {gps.located ? 'Tọa độ ảnh: ' + gps.text : target.evidenceId ? 'Ảnh chưa có tọa độ' : 'Chưa có ảnh'}</p>}

@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { projectReportingService, type Metric, type ReportingFilters, type ReportingGeometry } from '../../../api/services/projectReportingService'
 import { reportingMenuService } from '../../../api/services/reportingMenuService'
@@ -10,9 +10,10 @@ import { warmOfficeQuery } from '../../../api/officeWarmup'
 import { RoleCode } from '../../../types/enums'
 import { StatisticsMenuPanel } from './StatisticsMenuPanel'
 import { DossierMenuPanel } from './DossierMenuPanel'
-import { ReportingGeometryMap } from './ReportingGeometryMap'
 import { ReportOverview } from './ReportOverview'
 import { availabilityLabel, availabilityTone, dateLabel, explainReasons, label, matchedDefectsLabel, numberLabel, sourceTypeLabel, unitLabel } from './reportMenuLabels'
+
+const ReportingGeometryMap = lazy(() => import('./ReportingGeometryMap').then(module => ({ default: module.ReportingGeometryMap })))
 
 const card = '!p-4 !rounded-xl'
 const listClass = 'divide-y divide-slate-100 rounded-xl border border-slate-200 bg-[#F8F9FA]'
@@ -216,14 +217,14 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
         {metrics.length ? <ReportOverview metrics={metrics} hasPeriod={!!from} /> : <Empty>Chưa có chỉ số trong phạm vi này.</Empty>}
       </>}
     </section>
-    <ReportingGeometryMap projectName={projectName} geometry={geometry.data} filters={filters} loading={geometry.isLoading}
+    <Suspense fallback={<Loading>Đang tải bình đồ tuyến…</Loading>}><ReportingGeometryMap projectName={projectName} geometry={geometry.data} filters={filters} loading={geometry.isLoading}
       error={geometry.error ? aiApiErrorText(geometry.error) : undefined}
       renderLayout={(map, segmentTable) => <div className="min-w-0 space-y-4">
         <div className="space-y-3">
           <section className="min-w-0 space-y-2">{map}</section>
           {segmentTable}
         </div>
-      </div>} />
+      </div>} /></Suspense>
     <details className="rounded-xl border border-brand-border bg-brand-surface px-4 py-3"
       onToggle={event => { if (event.currentTarget.open) setStatisticsOpened(true) }}>
       <summary className="cursor-pointer text-sm font-semibold text-brand-dark">Thống kê chi tiết và quan hệ nguồn</summary>

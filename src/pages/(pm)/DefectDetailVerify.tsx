@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import React, { lazy, Suspense, useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { DefectRecurrenceHistory } from './defect-verify/DefectRecurrenceHistory'
@@ -31,9 +31,10 @@ import { Icon } from '../../components/ui/Icon'
 import { DefectVerifyHeader } from './defect-verify/DefectVerifyHeader'
 import { DefectBoundingBoxViewer } from './defect-verify/DefectBoundingBoxViewer'
 import { DefectTemporalComparison } from './defect-verify/DefectTemporalComparison'
-import { DefectGisMapViewer } from './defect-verify/DefectGisMapViewer'
 import { DefectVerifyForm } from './defect-verify/DefectVerifyForm'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
+
+const DefectGisMapViewer = lazy(() => import('./defect-verify/DefectGisMapViewer').then(module => ({ default: module.DefectGisMapViewer })))
 
 const STANDARD_DEFECT_CODES = new Set<string>([
   DefectType.LONGITUDINAL_CRACK,
@@ -845,8 +846,10 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
           <Card>
-            {viewMode === 'GIS_MAP' && <DefectGisMapViewer defect={defect} severity={severity || defect.severity}
-              segmentSetId={activeRecord?.segmentSetId} droneGps={droneGps} loadingGps={droneTelemetry.isFetching} />}
+            {viewMode === 'GIS_MAP' && <Suspense fallback={<p role="status" className="p-4 text-sm text-slate-500">Đang tải bản đồ…</p>}>
+              <DefectGisMapViewer defect={defect} severity={severity || defect.severity}
+                segmentSetId={activeRecord?.segmentSetId} droneGps={droneGps} loadingGps={droneTelemetry.isFetching} />
+            </Suspense>}
 
             {viewMode === 'SINGLE' && (
               <DefectBoundingBoxViewer

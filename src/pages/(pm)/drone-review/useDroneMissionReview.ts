@@ -4,8 +4,7 @@ import { detectionLocation } from './detectionLocation'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
-import * as maplibregl from 'maplibre-gl'
-import { getMapLibreStyle } from '../../../utils/maplibre'
+import type { Map as MapLibreMap } from 'maplibre-gl'
 import { fetchProjectGeo, geoErrorMessage, type ProjectGeo } from '../../../api/services/defectGeoService'
 import { AIDetectionItem } from './types'
 import { surveyService } from '../../../api/services'
@@ -114,7 +113,19 @@ export function useDroneMissionReview(
 
   const [viewerMode, setViewerMode] = useState<'ORTHO' | 'GIS_MAP'>('ORTHO')
   const corridorMapContainerRef = useRef<HTMLDivElement>(null)
-  const corridorMapInstanceRef = useRef<maplibregl.Map | null>(null)
+  const corridorMapInstanceRef = useRef<MapLibreMap | null>(null)
+  const [mapRuntime, setMapRuntime] = useState<typeof import('../../../utils/maplibre')>()
+  const [mapLoadError, setMapLoadError] = useState(false)
+
+  useEffect(() => {
+    if (viewerMode !== 'GIS_MAP' || mapRuntime) return
+    let active = true
+    setMapLoadError(false)
+    void import('../../../utils/maplibre')
+      .then(runtime => { if (active) setMapRuntime(runtime) })
+      .catch(() => { if (active) setMapLoadError(true) })
+    return () => { active = false }
+  }, [viewerMode, mapRuntime])
 
 const isBaselineLocked = isLockedSuccess
 
@@ -173,22 +184,25 @@ const isBaselineLocked = isLockedSuccess
     }
 
     const corridorCoords = geo.data?.corridor
-    if (!corridorCoords) {
+    if (!corridorCoords || !mapRuntime) {
       const msg = document.createElement('div')
       msg.className = 'w-full h-full flex items-center justify-center text-slate-300 text-xs px-6 text-center'
       msg.textContent =
-        geo.status === 'loading'
+        mapLoadError
+          ? 'Không tải được bản đồ.'
+          : geo.status === 'loading'
           ? 'Đang tải hình học tuyến từ máy chủ...'
           : geo.status === 'error'
           ? `Lỗi máy chủ: ${geo.error}`
-          : 'Máy chủ chưa cung cấp tọa độ'
+          : !corridorCoords ? 'Máy chủ chưa cung cấp tọa độ' : 'Đang tải bản đồ…'
       container.appendChild(msg)
       return () => {
         msg.remove()
       }
     }
 
-    const map = new maplibregl.Map({
+    const { Map, NavigationControl, getMapLibreStyle } = mapRuntime
+    const map = new Map({
       container,
       style: getMapLibreStyle('SATELLITE'),
       center: corridorCoords[Math.floor(corridorCoords.length / 2)],
@@ -199,7 +213,7 @@ const isBaselineLocked = isLockedSuccess
       bearing: -20
     })
 
-    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
+    map.addControl(new NavigationControl({ showCompass: true }), 'top-right')
 
     map.on('load', () => {
       map.addSource('corridor-route', {
@@ -238,12 +252,13 @@ const isBaselineLocked = isLockedSuccess
       map.remove()
       corridorMapInstanceRef.current = null
     }
-  }, [viewerMode, geo])
+  }, [viewerMode, geo, mapRuntime, mapLoadError])
 
   useEffect(() => {
     const map = corridorMapInstanceRef.current
     const container = corridorMapContainerRef.current
-    if (viewerMode !== 'GIS_MAP' || !map || !container || !geo.data) return
+    if (viewerMode !== 'GIS_MAP' || !map || !container || !geo.data || !mapRuntime) return
+    const { Marker, Popup } = mapRuntime
 
     const located = detections.filter((d) => d.segmentId && geo.data?.segments[d.segmentId])
     const note = document.createElement('div')
@@ -280,10 +295,10 @@ const isBaselineLocked = isLockedSuccess
           map.flyTo({ center: pt, zoom: 17.5, speed: 1.2 })
         }
 
-        return new maplibregl.Marker({ element: el, anchor: 'center' })
+        return new Marker({ element: el, anchor: 'center' })
           .setLngLat(pt)
           .setPopup(
-            new maplibregl.Popup({ offset: 25 }).setHTML(`
+            new Popup({ offset: 25 }).setHTML(`
               <div style="font-family:sans-serif; font-size:12px; padding:4px;">
                 <strong style="color:#C9A227;">${det.code || det.id} - ${det.type}</strong><br/>
                 ${detectionLocation(det) ? `<span style="color:#64748B;">${detectionLocation(det)}</span><br/>` : ""}
@@ -298,7 +313,7 @@ const isBaselineLocked = isLockedSuccess
       note.remove()
       markers.forEach(marker => marker.remove())
     }
-  }, [viewerMode, selectedDetectionId, detections, geo, handleSelectDetection])
+  }, [viewerMode, selectedDetectionId, detections, geo, mapRuntime, handleSelectDetection])
 
 
   // Quyết định ứng viên AI = POST /projects/{p}/candidate-decisions (PM). BE không có thao tác "mở lại": muốn đổi thì ghi quyết định mới (supersedes) — ở màn chi tiết khiếm khuyết.

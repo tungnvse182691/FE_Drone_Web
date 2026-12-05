@@ -13,12 +13,13 @@ import {
 
 // Auth Pages
 import { Login } from './pages/(auth)/Login'
-import { ForceChangePassword } from './pages/(auth)/ForceChangePassword'
-import { AcceptInvitation } from './pages/(auth)/AcceptInvitation'
 
 import { PMLayout } from './pages/(pm)/PMLayout'
 import { SupLayout } from './pages/(sup)/SupLayout'
 import { registerOfficeMenu, registerOfficeProjectDetail, resetOfficeWarmup } from './api/officeWarmup'
+
+const loadForceChangePassword = () => import('./pages/(auth)/ForceChangePassword').then(module => ({ Component: module.ForceChangePassword }))
+const loadAcceptInvitation = () => import('./pages/(auth)/AcceptInvitation').then(module => ({ Component: module.AcceptInvitation }))
 
 function officePage<T extends object, Props>(
   paths: string[],
@@ -84,15 +85,15 @@ const router = createBrowserRouter(createRoutesFromElements(
         {/* Auth routes guarded against already logged in users */}
         <Route element={<PublicAuthRoute />}>
           <Route path="/login" element={<Login />} />
-          <Route path="/accept-invitation" element={<AcceptInvitation />} />
-          <Route path="/invite/:token" element={<AcceptInvitation />} />
-          <Route path="/auth/setup-password" element={<AcceptInvitation />} />
-          <Route path="/setup-password" element={<AcceptInvitation />} />
+          <Route path="/accept-invitation" lazy={loadAcceptInvitation} />
+          <Route path="/invite/:token" lazy={loadAcceptInvitation} />
+          <Route path="/auth/setup-password" lazy={loadAcceptInvitation} />
+          <Route path="/setup-password" lazy={loadAcceptInvitation} />
         </Route>
 
         {/* Force password change route */}
         <Route element={<ForcePasswordRoute />}>
-          <Route path="/force-change-password" element={<ForceChangePassword />} />
+          <Route path="/force-change-password" lazy={loadForceChangePassword} />
         </Route>
 
         {/* Project Manager routes */}

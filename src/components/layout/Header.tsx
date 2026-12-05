@@ -1,15 +1,16 @@
-import React, { useState } from 'react'
+import React, { lazy, Suspense, useState } from 'react'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { useNavigate } from 'react-router-dom'
 import { Tooltip } from '../ui/Tooltip'
-import { UserProfileModal } from '../common/UserProfileModal'
 import { NotificationBell } from './NotificationBell'
+
+const UserProfileModal = lazy(() => import('../common/UserProfileModal').then(module => ({ default: module.UserProfileModal })))
 
 export const Header: React.FC<{ headerRef: React.Ref<HTMLElement> }> = ({ headerRef }) => {
   const { user, logout, updateUser, authEpoch } = useAuthStore()
   const navigate = useNavigate()
-  const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false)
+  const [isProfileOpen, setIsProfileOpen] = useState<boolean | null>(null)
   const [avatarError, setAvatarError] = useState<boolean>(false)
 
   const roleTitle =
@@ -103,12 +104,14 @@ export const Header: React.FC<{ headerRef: React.Ref<HTMLElement> }> = ({ header
       </header>
 
       {/* Modal Profile Cá Nhân */}
-      <UserProfileModal
-        isOpen={isProfileOpen}
-        onClose={() => setIsProfileOpen(false)}
-        currentUser={user}
-        onUpdateCurrentUser={updateUser}
-      />
+      {isProfileOpen !== null && <Suspense fallback={null}>
+        <UserProfileModal
+          isOpen={isProfileOpen}
+          onClose={() => setIsProfileOpen(false)}
+          currentUser={user}
+          onUpdateCurrentUser={updateUser}
+        />
+      </Suspense>}
     </>
   )
 }
