@@ -18,3 +18,17 @@ Năm lượt xen kẽ mỗi build trên Chrome headless 1920×1080, HTTP cache d
 | P01-A/B | 4,80 / 5,75 s | 5,85 / 6,74 s | 5,20–6,74 s | 2 | 25.519 | 0/5 |
 
 Sup probe 11 job: cả bốn limit 10/25/50/100 đều trả 200, offset/limit/job/attempt đúng ở trang đầu. Trên job 156, một lượt đọc tuần tự mỗi size đo 12,743 / 6,097 / 3,922 / 1,647 s và 16 / 7 / 4 / 2 GET tương ứng. Raw đã rút gọn lưu tại `%TEMP%/roadguard-v3-browser.jsonl` và `%TEMP%/roadguard-v3-sup-full-pagination.json`. T2 danh sách hiện vẫn trên 5 s. Fixture PM 252 và T2 metadata/state, T3–T6 cần đo riêng.
+
+## P01-C · Tải chi tiết
+
+Một lượt probe mỗi mức trên cùng 24 ID của job Sup, tất cả GET facts hợp lệ. Mức 4 giữ p95 mỗi GET gần mức 2 và giảm thời gian cả lô. Mức 6 chỉ giảm 97 ms và tăng p95 mỗi GET 576 ms.
+
+| GET đồng thời | Thời gian đủ 24 | P95 mỗi GET |
+| ---: | ---: | ---: |
+| 2 | 10,15 s | 1,02 s |
+| 4 | 5,62 s | 1,16 s |
+| 6 | 5,52 s | 1,74 s |
+| 8 | 4,54 s | 1,69 s |
+| 12 | 4,02 s | 2,08 s |
+
+Trên preview 4406, một lượt Chrome Sup hiển thị đủ 156 dòng sau 5,25 s và không còn dòng chờ hoặc lỗi đọc chi tiết sau 49,14 s. Ghi nhận 156 GET facts/decision, 0 HTTP lỗi trong nhóm này. Mẫu này chưa đo T4, video, PM hoặc p95 T2 metadata. Raw tại `%TEMP%/roadguard-v3-sup-candidate-concurrency.json` và `%TEMP%/roadguard-v3-details.jsonl`.

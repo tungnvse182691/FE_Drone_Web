@@ -23,6 +23,8 @@ const errorText = (error: unknown) => {
     e.response?.headers?.['x-correlation-id']].filter(Boolean).join(' · ')
 }
 
+const candidateConcurrency = 4
+
 /** One cancellable review scope; background pages never own selection or native player state. */
 export function startMissionDetectionReview(mission: SurveyMissionItem, scope: ReviewDetectionScope,
   signal: AbortSignal, onChange: (state: ProgressiveReviewState) => void, wantedId = '') {
@@ -31,7 +33,8 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
   let listComplete = false, pageError = '', videoError = '', selectionError = '', videoSourceItem: AIDetectionItem | null = null
   const order: string[] = [], listIds = new Set<string>(), rows = new Map<string, AIDetectionItem>()
   const pending = new Map<string, Promise<void>>(), visible = new Set<string>()
-  let visibleBusy = false, initialLoading = true
+  const failed = new Map<string, string>()
+  let nextBackgroundIndex = 0, initialLoading = true
   let publishing = false
   const live = () => !signal.aborted
   const publish = () => {
@@ -50,35 +53,48 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
   const hydrate = (id: string, retry = false): Promise<void> => {
     if (!live() || !work || !id) return Promise.resolve()
     const current = rows.get(id)
-    if (!retry && (current?.detailState === 'ready' || current?.detailState === 'error')) return Promise.resolve()
+    if (!retry && (current?.detailState === 'ready' || current?.detailState === 'error' || failed.has(id))) return Promise.resolve()
     const inflight = pending.get(id)
     if (inflight) return inflight
-    if (current) rows.set(id, { ...current, detailState: 'loading' })
+    const loadingRow = current && { ...current, detailState: 'loading' as const }
+    if (loadingRow) rows.set(id, loadingRow)
+    const stillCurrent = () => {
+      const row = rows.get(id)
+      return live() && (loadingRow ? row === loadingRow : !row || row.detailState === 'unloaded')
+    }
     const request = surveyService.getReviewCandidate(mission, scope, work, id, signal)
       .then(item => {
-        if (!live()) return
+        if (!stillCurrent()) return
         rows.set(id, item)
+        failed.delete(id)
         if (selectedId === id) selectionError = ''
       }).catch(error => {
-        if (!live()) return
+        if (!stillCurrent()) return
+        const message = errorText(error)
+        failed.set(id, message)
         const item = rows.get(id)
-        if (item) rows.set(id, { ...item, status: 'UNKNOWN', stateUnknown: true, detailState: 'error', stateError: errorText(error) })
-        if (id === selectedId) selectionError = errorText(error)
-      }).finally(() => { pending.delete(id); publish() })
+        if (item) rows.set(id, { ...item, status: 'UNKNOWN', stateUnknown: true, detailState: 'error', stateError: message })
+        if (id === selectedId) selectionError = message
+      }).finally(() => { pending.delete(id); publish(); pumpCandidates() })
     pending.set(id, request)
     publish()
     return request
   }
-  const pumpVisible = async () => {
-    if (!work || visibleBusy || blocked || !live()) return
-    visibleBusy = true
-    try {
-      while (visible.size && !blocked && live()) {
-        const id = visible.values().next().value as string
-        visible.delete(id)
-        await hydrate(id)
+  const pumpCandidates = () => {
+    if (!work || !live()) return
+    if (pending.size < candidateConcurrency) void hydrate(selectedId)
+    // Reserve a slot for selection and reduce background work during video buffering.
+    const backgroundCap = blocked ? 1 : candidateConcurrency - 1
+    while (pending.size < backgroundCap) {
+      const preferred = visible.values().next().value
+      const id = preferred || order[nextBackgroundIndex++]
+      if (!id) {
+        nextBackgroundIndex = order.length
+        break
       }
-    } finally { visibleBusy = false }
+      visible.delete(id)
+      void hydrate(id)
+    }
   }
   const readPages = async () => {
     if (!work || pageBusy || listComplete || pageError || !live()) return
@@ -94,14 +110,17 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
         for (const item of page.items) {
           listIds.add(item.id); order.push(item.id)
           // A selected deep link can already have verified facts; keep them.
-          if (!rows.has(item.id)) rows.set(item.id, item)
+          if (!rows.has(item.id)) {
+            const message = failed.get(item.id)
+            rows.set(item.id, message ? { ...item, detailState: 'error', stateError: message } : item)
+          }
         }
         offset += page.items.length
         listComplete = !page.hasMore
         initialLoading = false
         if (!selectedId && order.length) selectedId = order[0]
         publish()
-        if (selectedId) void hydrate(selectedId)
+        pumpCandidates()
         if (listComplete && selectedId && !listIds.has(selectedId) && !rows.has(selectedId)) {
           selectionError = 'Không tìm thấy phát hiện AI trong bản nộp đang xem.'
           publish()
@@ -126,9 +145,8 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
         .then(item => { if (live()) videoSourceItem = item })
         .catch(error => { if (live()) videoError = errorText(error) })
         .finally(publish)
-      if (selectedId) void hydrate(selectedId)
+      pumpCandidates()
       void readPages()
-      void pumpVisible()
     } catch (error) {
       if (live()) { pageError = errorText(error); initialLoading = false; publish() }
     }
@@ -137,15 +155,23 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
   return {
     select(id: string) {
       if (!live() || !id) return
-      selectedId = id; selectionError = ''; publish(); void hydrate(id)
+      selectedId = id; selectionError = failed.get(id) || ''; publish(); pumpCandidates()
     },
     visible(id: string) {
       if (!rows.has(id) || rows.get(id)?.detailState !== 'unloaded') return
-      visible.add(id); void pumpVisible()
+      visible.add(id); pumpCandidates()
     },
-    retryCandidate(id: string) { return hydrate(id, true) },
+    retryCandidate(id: string) {
+      if (!live() || pending.has(id)) return
+      if (pending.size < candidateConcurrency) return hydrate(id, true)
+      const row = rows.get(id)
+      if (row) rows.set(id, { ...row, detailState: 'unloaded' })
+      failed.delete(id)
+      visible.add(id)
+    },
     replace(item: AIDetectionItem) {
       if (!live() || !rows.has(item.id)) return
+      failed.delete(item.id)
       rows.set(item.id, { ...item, detailState: item.stateUnknown ? 'error' : 'ready', status: item.stateUnknown || item.decisionRestricted ? 'UNKNOWN' : item.status })
       publish()
     },
@@ -162,7 +188,7 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
     },
     setBuffering(value: boolean) {
       blocked = value
-      if (!blocked) void pumpVisible()
+      pumpCandidates()
     },
   }
 }

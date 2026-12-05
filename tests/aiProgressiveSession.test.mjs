@@ -91,3 +91,18 @@ test('a terminal page with an ID from a prior page must not mark the list comple
   assert.match(s.state.error, /trùng/)
   s.controller.abort()
 })
+
+test('hydrates all listed IDs within the cap and admits selection ahead of offscreen rows', async () => {
+  const s = setup(() => ({ items: Array.from({ length: 12 }, (_, i) => row('d' + i)), hasMore: false }))
+  await until(() => s.calls.filter(call => String(call).startsWith('candidate:')).length === 3)
+  s.session.select('d11')
+  assert.deepEqual(s.calls.filter(call => String(call).startsWith('candidate:')), [
+    'candidate:d0', 'candidate:d1', 'candidate:d2', 'candidate:d11',
+  ])
+  s.candidate.resolve()
+  await until(() => s.state.items.every(item => item.detailState === 'ready'))
+  s.session.select('d5')
+  assert.equal(s.calls.filter(call => call === 'candidate:d5').length, 1)
+  assert.equal(s.calls.filter(call => String(call).startsWith('candidate:')).length, 12)
+  s.controller.abort()
+})
