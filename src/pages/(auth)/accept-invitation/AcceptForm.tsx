@@ -8,7 +8,7 @@ import {
 import { PasswordRules, PasswordStrength } from './types'
 import { Button } from '@/components/arc/button/button'
 import { ConfirmMorph } from '@/components/arc/confirm-morph/confirm-morph'
-import { RgCheckbox, RgInput, RgPasswordField } from '../../../components/ui/FormControls'
+import { RgCheckbox, RgInput, RgPasswordField } from '../../../components/ui/BasicFormControls'
 
 export interface AcceptFormProps {
   fullName?: string

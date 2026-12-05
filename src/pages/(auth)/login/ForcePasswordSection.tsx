@@ -2,7 +2,7 @@ import React from 'react'
 import { PasswordRules } from './types'
 import { Button } from '@/components/arc/button/button'
 import { ArrowLeft, ArrowRight, CheckCircle2, Circle, ShieldCheck } from 'lucide-react'
-import { RgPasswordField } from '../../../components/ui/FormControls'
+import { RgPasswordField } from '../../../components/ui/BasicFormControls'
 
 export interface ForcePasswordSectionProps {
   tempPassword: string

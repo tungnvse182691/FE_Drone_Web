@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { Suspense, lazy, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -6,8 +6,11 @@ import { authService } from '../../api/services/authService'
 import { webLoginErrorMessage, webSessionErrorMessage } from '../../api/auth'
 import { LoginViewMode } from './login/types'
 import { LoginForm } from './login/LoginForm'
-import { ForcePasswordSection } from './login/ForcePasswordSection'
 import { LoginHeader, LoginFooter } from './login/LoginHeader'
+
+const ForcePasswordSection = lazy(() =>
+  import('./login/ForcePasswordSection').then((m) => ({ default: m.ForcePasswordSection })),
+)
 import { useToastStore } from '../../store/toastStore'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import './auth-light-aurora.css'
@@ -200,28 +203,30 @@ export const Login: React.FC = () => {
 
             <div className="card-border-animated">
               <div className="glass-card-auth">
-                <ForcePasswordSection
-                  tempPassword={tempPassword}
-                  setTempPassword={setTempPassword}
-                  showTempPassword={showTempPassword}
-                  setShowTempPassword={setShowTempPassword}
-                  newPassword={newPassword}
-                  setNewPassword={setNewPassword}
-                  showNewPassword={showNewPassword}
-                  setShowNewPassword={setShowNewPassword}
-                  confirmPassword={confirmPassword}
-                  setConfirmPassword={setConfirmPassword}
-                  showConfirmPassword={showConfirmPassword}
-                  setShowConfirmPassword={setShowConfirmPassword}
-                  rules={rules}
-                  rulesPassedCount={rulesPassedCount}
-                  allRulesPassed={allRulesPassed}
-                  isConfirmMatched={isConfirmMatched}
-                  isConfirmMismatched={isConfirmMismatched}
-                  isForceSuccess={isForceSuccess}
-                  onSubmit={handleForcePasswordSubmit}
-                  onBackToLogin={() => setViewMode('login')}
-                />
+                <Suspense fallback={null}>
+                  <ForcePasswordSection
+                    tempPassword={tempPassword}
+                    setTempPassword={setTempPassword}
+                    showTempPassword={showTempPassword}
+                    setShowTempPassword={setShowTempPassword}
+                    newPassword={newPassword}
+                    setNewPassword={setNewPassword}
+                    showNewPassword={showNewPassword}
+                    setShowNewPassword={setShowNewPassword}
+                    confirmPassword={confirmPassword}
+                    setConfirmPassword={setConfirmPassword}
+                    showConfirmPassword={showConfirmPassword}
+                    setShowConfirmPassword={setShowConfirmPassword}
+                    rules={rules}
+                    rulesPassedCount={rulesPassedCount}
+                    allRulesPassed={allRulesPassed}
+                    isConfirmMatched={isConfirmMatched}
+                    isConfirmMismatched={isConfirmMismatched}
+                    isForceSuccess={isForceSuccess}
+                    onSubmit={handleForcePasswordSubmit}
+                    onBackToLogin={() => setViewMode('login')}
+                  />
+                </Suspense>
               </div>
             </div>
           </div>

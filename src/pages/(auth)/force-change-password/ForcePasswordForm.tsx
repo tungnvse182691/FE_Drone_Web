@@ -1,7 +1,7 @@
 import React from 'react'
 import { PasswordRules } from './types'
 import { Button } from '@/components/arc/button/button'
-import { RgPasswordField } from '../../../components/ui/FormControls'
+import { RgPasswordField } from '../../../components/ui/BasicFormControls'
 import { ArrowRight, CheckCircle2, Circle, ShieldCheck } from 'lucide-react'
 
 export interface ForcePasswordFormProps {

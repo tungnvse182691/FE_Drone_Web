@@ -3,7 +3,7 @@ import { useToastStore } from '../../../store/toastStore'
 import { requestPasswordRecoveryApi } from '../../../api/auth'
 import { Button } from '@/components/arc/button/button'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
-import { RgCheckbox, RgInput, RgPasswordField } from '../../../components/ui/FormControls'
+import { RgCheckbox, RgInput, RgPasswordField } from '../../../components/ui/BasicFormControls'
 import { ArrowRight, KeyRound } from 'lucide-react'
 
 export interface LoginFormProps {

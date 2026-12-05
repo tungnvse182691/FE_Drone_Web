@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react'
+import React, { useMemo } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useNavigate } from 'react-router-dom'
 import { CommandPalette, type CommandItem } from '@/components/arc/command-palette/command-palette'
@@ -20,18 +20,6 @@ export const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
   const toggleTheme = useThemeStore((s) => s.toggleTheme)
   const { toggleSidebar } = useSidebar()
   const navigate = useNavigate()
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        event.stopPropagation()
-        onOpenChange(!open)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [open, onOpenChange])
 
   const commandSpecs = useMemo(
     () => getAuthorizedCommands(user?.role),

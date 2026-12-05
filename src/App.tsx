@@ -22,11 +22,11 @@ import {
 
 // Auth Pages
 import { Login } from './pages/(auth)/Login'
-import { ForceChangePassword } from './pages/(auth)/ForceChangePassword'
-import { AcceptInvitation } from './pages/(auth)/AcceptInvitation'
+const ForceChangePassword = lazy(() => import('./pages/(auth)/ForceChangePassword').then(module => ({ default: module.ForceChangePassword })))
+const AcceptInvitation = lazy(() => import('./pages/(auth)/AcceptInvitation').then(module => ({ default: module.AcceptInvitation })))
 
-import { PMLayout } from './pages/(pm)/PMLayout'
-import { SupLayout } from './pages/(sup)/SupLayout'
+const PMLayout = lazy(() => import('./pages/(pm)/PMLayout').then(module => ({ default: module.PMLayout })))
+const SupLayout = lazy(() => import('./pages/(sup)/SupLayout').then(module => ({ default: module.SupLayout })))
 // PM Pages
 const PMDashboard = lazy(() => import('./pages/(pm)/PMDashboard').then(module => ({ default: module.PMDashboard })))
 const ProjectList = lazy(() => import('./pages/(pm)/ProjectList').then(module => ({ default: module.ProjectList })))
@@ -79,20 +79,20 @@ const router = createBrowserRouter(createRoutesFromElements(
     {/* Auth routes guarded against already logged in users */}
     <Route element={<PublicAuthRoute />}>
       <Route path="/login" element={<Login />} />
-      <Route path="/accept-invitation" element={<AcceptInvitation />} />
-      <Route path="/invite/:token" element={<AcceptInvitation />} />
-      <Route path="/auth/setup-password" element={<AcceptInvitation />} />
-      <Route path="/setup-password" element={<AcceptInvitation />} />
+      <Route path="/accept-invitation" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><AcceptInvitation /></React.Suspense>} />
+      <Route path="/invite/:token" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><AcceptInvitation /></React.Suspense>} />
+      <Route path="/auth/setup-password" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><AcceptInvitation /></React.Suspense>} />
+      <Route path="/setup-password" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><AcceptInvitation /></React.Suspense>} />
     </Route>
 
     {/* Force password change route */}
     <Route element={<ForcePasswordRoute />}>
-      <Route path="/force-change-password" element={<ForceChangePassword />} />
+      <Route path="/force-change-password" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><ForceChangePassword /></React.Suspense>} />
     </Route>
 
     {/* Project Manager routes */}
     <Route element={<ProtectedRoute allowedRole={RoleCode.PROJECT_MANAGER} />}>
-      <Route path="/pm" element={<PMLayout />}>
+      <Route path="/pm" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><PMLayout /></React.Suspense>}>
         <Route index element={<Navigate to="/pm/dashboard" replace />} />
         <Route path="dashboard" element={<PMDashboard />} />
         <Route path="projects" element={<ProjectList />} />
@@ -149,7 +149,7 @@ const router = createBrowserRouter(createRoutesFromElements(
 
     {/* Supervisor routes */}
     <Route element={<ProtectedRoute allowedRole={RoleCode.SUPERVISOR} />}>
-      <Route path="/sup" element={<SupLayout />}>
+      <Route path="/sup" element={<React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}><SupLayout /></React.Suspense>}>
         <Route index element={<Navigate to="/sup/dashboard" replace />} />
         <Route path="dashboard" element={<SupDashboard />} />
         <Route path="drones" element={<DroneRegistry />} />

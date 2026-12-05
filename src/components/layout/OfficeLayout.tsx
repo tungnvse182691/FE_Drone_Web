@@ -1,10 +1,12 @@
-import React, { Suspense, useCallback, useEffect, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { ArcProvider, type ArcLinkProps } from '@/components/arc/lib/arc-provider'
 import { SidebarInset, SidebarProvider } from '../ui/sidebar'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
-import { CommandPaletteDialog } from './CommandPaletteDialog'
+const CommandPaletteDialog = lazy(() =>
+  import('./CommandPaletteDialog').then((m) => ({ default: m.CommandPaletteDialog })),
+)
 import {
   OfflineBanner,
   RouteSuspenseFallback,
@@ -56,7 +58,26 @@ export function OfficeLayout() {
   const { pathname } = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(initialSidebarOpen)
   const [commandOpen, setCommandOpen] = useState(false)
+  const [commandMounted, setCommandMounted] = useState(false)
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true))
+
+  const handleCommandOpenChange = useCallback((nextOpen: boolean) => {
+    if (nextOpen) setCommandMounted(true)
+    setCommandOpen(nextOpen)
+  }, [])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        event.stopPropagation()
+        setCommandMounted(true)
+        setCommandOpen((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [])
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true)
@@ -119,7 +140,7 @@ export function OfficeLayout() {
           <Sidebar />
 
           <SidebarInset>
-            <Header onOpenCommandPalette={() => setCommandOpen(true)} />
+            <Header onOpenCommandPalette={() => handleCommandOpenChange(true)} />
 
             <main
               id="main-content"
@@ -143,7 +164,11 @@ export function OfficeLayout() {
             </main>
           </SidebarInset>
 
-          <CommandPaletteDialog open={commandOpen} onOpenChange={setCommandOpen} />
+          {commandMounted && (
+            <Suspense fallback={null}>
+              <CommandPaletteDialog open={commandOpen} onOpenChange={handleCommandOpenChange} />
+            </Suspense>
+          )}
         </SidebarProvider>
       </div>
     </ArcProvider>

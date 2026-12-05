@@ -1,12 +1,14 @@
 import { drawerGoldButton, drawerName, drawerReportLabel } from "./drawerPresentation"
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { useCaseNavigationState } from './CaseNavigationGuard'
 import { routingMapService, routingError, type RoutingCandidatesResult, type RoutingDecision, type RoutingDecisionAttestation } from '../../../api/services/routingMapService'
 import { useAuthStore } from '../../../store/authStore'
 import type { TriageCase } from '../../../types/domain'
 import { RoleCode } from '../../../types/enums'
 import { useCaseReportMedia, evidenceGps } from './useCaseReportMedia'
-import { RoutingMapView } from './RoutingMapView'
+const RoutingMapView = lazy(() =>
+  import('./RoutingMapView').then((m) => ({ default: m.RoutingMapView })),
+)
 import { useToastStore } from '../../../store/toastStore'
 import { RgCheckbox, RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 
@@ -53,7 +55,11 @@ export function ReportRoutingPanel({ caseId, caseVersion, caseStatus, routingDis
 
   const map = (isSup || role === RoleCode.PROJECT_MANAGER) && <section className="min-w-0 bg-[var(--surface-raised)] rounded-xl border border-[var(--border)] p-3 space-y-2 text-xs" data-testid="routing-panel" data-case-id={caseId}>
     <h3 className="flex min-h-7 items-center text-xs font-bold text-[var(--foreground)]">{isSup ? 'Bản đồ tuyến công ty & đối chiếu vị trí ảnh' : 'Đối chiếu vị trí ảnh với tuyến của dự án'}</h3>
-    <div ref={mapBox}><RoutingMapView key={caseId} company={isSup} selectionKey={tKey} gps={gps.located ? { lat: gps.lat!, lng: gps.lng! } : null} focus={activeFocus} /></div>
+    <div ref={mapBox}>
+      <Suspense fallback={<div className="h-[220px] w-full rounded-xl bg-[var(--surface-sunken)] animate-pulse" aria-hidden="true" />}>
+        <RoutingMapView key={caseId} company={isSup} selectionKey={tKey} gps={gps.located ? { lat: gps.lat!, lng: gps.lng! } : null} focus={activeFocus} />
+      </Suspense>
+    </div>
     {!ready && <p role="status" className="text-[var(--text-secondary)]">{media?.reportsError || 'Đang đọc phản ánh để chọn ảnh…'}</p>}
     {ready && !target && <p className="text-[var(--text-secondary)]">{reports.length ? 'Hãy chọn một ảnh/bằng chứng của phản ánh để đối chiếu.' : 'Hồ sơ chưa có phản ánh để đối chiếu.'}</p>}
     {target && <p data-testid="routing-target" className="break-all text-[var(--foreground)]">Đang đối chiếu: {drawerReportLabel(reports, target.reportId)} · {gps.located ? 'Tọa độ ảnh: ' + gps.text : target.evidenceId ? 'Ảnh chưa có tọa độ' : 'Chưa có ảnh'}</p>}
