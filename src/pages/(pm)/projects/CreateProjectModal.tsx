@@ -3,17 +3,15 @@ import {
   AlertCircle,
   AlertTriangle,
   Calendar,
-  FileText,
   FolderPlus,
   Paperclip,
-  Upload,
   UserCog,
-  X,
 } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { ErrorState } from '../../../components/ui/StateBlocks'
 import { validateHandoverFile } from '../../../api/services/handoverUploadService'
+import { RgFileDropzone } from '../../../components/ui/RgFileDropzone'
 
 export interface PmOption {
   id: string
@@ -339,61 +337,26 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 Bắt buộc
               </span>
             </div>
-            <label
-              htmlFor="project-handover-file"
-              className={`flex items-center justify-center gap-2 p-4 border-2 border-dashed rounded-xl text-[var(--rg-text-secondary)] transition-colors ${
-                busy
-                  ? 'border-[var(--rg-border)] opacity-60 cursor-not-allowed'
-                  : 'border-[var(--rg-border)] hover:border-[#f97316] cursor-pointer bg-[var(--rg-surface)]'
-              }`}
-            >
-              <input
-                id="project-handover-file"
-                data-testid="project-handover-file"
-                type="file"
-                accept="application/pdf,.pdf"
-                className="hidden"
-                disabled={busy}
-                onChange={(e) => {
-                  onChangeHandoverFile?.(e.target.files?.[0] || null)
-                  e.target.value = ''
-                }}
-              />
-              <Upload className="w-4 h-4 text-[#f97316]" />
-              <span>{handoverFile ? 'Chọn tệp khác' : 'Chọn biên bản bàn giao (PDF)'}</span>
-            </label>
+            <RgFileDropzone
+              label="Biên bản bàn giao (PDF)"
+              description="Kéo thả hoặc nhấn để chọn tệp biên bản bàn giao"
+              accept="application/pdf,.pdf"
+              maxSize={20 * 1024 * 1024}
+              disabled={busy}
+              inputId="project-handover-file"
+              inputTestId="project-handover-file"
+              inputAriaLabel="Biên bản bàn giao (PDF)"
+              file={handoverFile ?? null}
+              onFileSelect={(f) => onChangeHandoverFile?.(f)}
+              error={handoverFile ? validateHandoverFile(handoverFile) || undefined : undefined}
+            />
             {handoverFile ? (
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--rg-surface)] border border-[var(--rg-border)] text-xs">
-                <div className="flex items-center gap-2 truncate">
-                  <FileText className="w-4 h-4 text-[#f97316] shrink-0" />
-                  <span
-                    className="truncate font-medium text-[var(--rg-text)]"
-                    data-testid="project-handover-name"
-                  >
-                    {handoverFile.name}
-                  </span>
-                  <span className="text-[var(--rg-text-muted)] shrink-0 font-mono">
-                    {(handoverFile.size / 1048576).toFixed(2)} MB
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onChangeHandoverFile?.(null)}
-                  className="text-[var(--rg-text-muted)] hover:text-rose-500 transition-colors p-1 cursor-pointer"
-                  title="Bỏ tệp"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+              <span className="sr-only" data-testid="project-handover-name">
+                {handoverFile.name}
+              </span>
             ) : (
               <p className="text-[11px] text-rose-500 text-center" role="note">
                 Chưa chọn biên bản bàn giao — không thể khởi tạo dự án.
-              </p>
-            )}
-            {handoverFile && validateHandoverFile(handoverFile) && (
-              <p className="text-[11px] text-rose-500" role="alert">
-                {validateHandoverFile(handoverFile)}
               </p>
             )}
             {pendingCreate && (

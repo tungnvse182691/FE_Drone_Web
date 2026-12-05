@@ -1,6 +1,7 @@
-import React, { useRef } from 'react'
-import { FileUp, FileText, Upload, Sparkles } from 'lucide-react'
+import React from 'react'
+import { FileUp, FileText, Sparkles } from 'lucide-react'
 import { AssignedProjectOption } from './types'
+import { RgFileDropzone } from '../../../components/ui/RgFileDropzone'
 
 export interface ImportPanelProps {
   importTab: 'FILE' | 'MANUAL'
@@ -21,17 +22,8 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
   manualCoordsText,
   onSetManualCoordsText,
   onProcessManualCoordinates,
-  activeProject
+  activeProject,
 }) => {
-  const fileInputRef = useRef<HTMLInputElement>(null)
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      onProcessGeoJsonFile(file)
-    }
-  }
-
   return (
     <div className="flex flex-col gap-4">
       {/* Tab navigation */}
@@ -69,25 +61,16 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
             Tải lên tệp trắc địa tim tuyến thực tế (GeoJSON, KML, GPX) từ máy tính:
           </p>
 
-          <div
-            onClick={() => fileInputRef.current?.click()}
-            className="mt-2 border-2 border-dashed border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--accent-subtle)] rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all"
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".geojson,.json,.kml,.gpx"
-              className="hidden"
-              onChange={handleFileUpload}
-            />
-            <div className="w-12 h-12 rounded-full bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-ink)] mb-2 shadow-2xs">
-              <Upload className="w-6 h-6" />
-            </div>
-            <span className="text-xs font-bold text-[var(--foreground)]">Kéo thả hoặc Bấm để tải tệp trắc địa lên</span>
-            <span className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              Kiểm tra một tim tuyến GeoJSON LineString; chưa lưu bản nháp.
-            </span>
-          </div>
+          <RgFileDropzone
+            label="Tải tệp trắc địa tim tuyến"
+            description="Kéo thả hoặc bấm để tải tệp trắc địa lên (GeoJSON, JSON, KML, GPX)"
+            inputAriaLabel="Tệp trắc địa tim tuyến"
+            accept=".geojson,.json,.kml,.gpx"
+            note="Kiểm tra một tim tuyến GeoJSON LineString; chưa lưu bản nháp."
+            onFileSelect={(file) => {
+              if (file) onProcessGeoJsonFile(file)
+            }}
+          />
         </div>
       )}
 

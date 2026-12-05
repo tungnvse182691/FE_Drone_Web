@@ -3,6 +3,7 @@ import { Globe } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { ErrorState } from '../../../components/ui/StateBlocks'
+import { RgFileDropzone } from '../../../components/ui/RgFileDropzone'
 import { parseRoadGuardDraftJson } from '../alignment/roadGuardDraftImportHelpers'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
@@ -216,21 +217,17 @@ export function CreateCrsProfileModal({
           Mã CRS dự án không thay thế định nghĩa hoặc chứng nhận OFFICIAL; trạng thái do máy chủ trả về.
         </p>
 
-        <label className="block text-[var(--rg-text-secondary)] space-y-1.5">
-          <span className="font-semibold">Chọn file draft.json</span>
-          <input
-            aria-label="Chọn file draft.json"
-            type="file"
-            accept=".json,application/json"
-            disabled={busy || !!held || !!journalError}
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              if (file) void readDraftFile(file)
-            }}
-            className="rg-field block w-full text-xs"
-          />
-          {fileName && <span className="text-[var(--rg-text-muted)] block">Nguồn: {fileName}</span>}
-        </label>
+        <RgFileDropzone
+          label="Chọn file draft.json"
+          description="Kéo thả hoặc nhấn để nạp thông số CRS từ tệp JSON"
+          inputAriaLabel="Chọn file draft.json"
+          accept=".json,application/json"
+          disabled={busy || !!held || !!journalError}
+          onFileSelect={(file) => {
+            if (file) void readDraftFile(file)
+          }}
+          note={fileName ? `Nguồn: ${fileName}` : 'Định dạng JSON · Không bắt buộc'}
+        />
 
         {(error || journalError) && <ErrorState title="Lỗi hồ sơ CRS" message={error || journalError} />}
         {held && (

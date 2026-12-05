@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { PageHeader, type BreadcrumbItem } from './PageHeader'
+import { AppDialog, AppDrawer, type OverlaySize } from './OverlayKit'
 
 export interface PageSubViewProps {
   breadcrumbs: BreadcrumbItem[]
@@ -68,12 +69,15 @@ export interface PageModalSlotProps {
   badge?: React.ReactNode
   backLabel?: string
   actions?: React.ReactNode
+  presentation?: 'subview' | 'dialog' | 'drawer'
+  size?: OverlaySize
+  preventClose?: boolean
+  footer?: React.ReactNode
   children: React.ReactNode
 }
 
 /**
- * Chuyển các form/chi tiết vốn mở dạng Modal thành màn hình cấp trang trong #rg-main-subview.
- * Không dùng role="dialog" / aria-modal / fixed inset-0 overlay.
+ * Hiển thị form/chi tiết trong #rg-main-subview (mặc định) hoặc tùy chọn dạng dialog/drawer.
  */
 export const PageModalSlot: React.FC<PageModalSlotProps> = ({
   isOpen,
@@ -84,14 +88,54 @@ export const PageModalSlot: React.FC<PageModalSlotProps> = ({
   badge,
   backLabel = 'Quay lại',
   actions,
+  presentation = 'subview',
+  size = 'md',
+  preventClose = false,
+  footer,
   children,
 }) => {
   if (!isOpen) return null
 
+  const titleText = typeof title === 'string' ? title : 'Chi tiết'
+
+  if (presentation === 'dialog') {
+    return (
+      <AppDialog
+        open={isOpen}
+        onOpenChange={(next) => { if (!next) onClose() }}
+        title={titleText}
+        description={subtitle}
+        badge={badge}
+        size={size}
+        preventClose={preventClose}
+        footer={footer}
+      >
+        {children}
+      </AppDialog>
+    )
+  }
+
+  if (presentation === 'drawer') {
+    return (
+      <AppDrawer
+        open={isOpen}
+        onOpenChange={(next) => { if (!next) onClose() }}
+        title={titleText}
+        description={subtitle}
+        badge={badge}
+        size={size}
+        preventClose={preventClose}
+        footer={footer}
+      >
+        {children}
+      </AppDrawer>
+    )
+  }
+
   const slot = typeof document !== 'undefined' ? document.getElementById('rg-main-subview') : null
   const content = (
     <PageSubView
-      breadcrumbs={breadcrumbs || [{ label: 'Danh sách', onClick: onClose }, { label: typeof title === 'string' ? title : 'Chi tiết' }]}
+      breadcrumbs={breadcrumbs || [{ label: 'Danh sách', onClick: onClose }, { label: titleText }]}
       title={title}
       subtitle={subtitle}
       badge={badge}
@@ -100,6 +144,11 @@ export const PageModalSlot: React.FC<PageModalSlotProps> = ({
       actions={actions}
     >
       {children}
+      {footer && (
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
+          {footer}
+        </div>
+      )}
     </PageSubView>
   )
 

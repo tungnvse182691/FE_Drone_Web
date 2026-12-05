@@ -31,6 +31,10 @@ export type FileDropzoneProps = {
   dropLabel?: string;
   /** Once the list holds this many files, the prompt folds to a slim bar so the list has room. A file dragged over brings the icon back. */
   compactAt?: number;
+  disabled?: boolean;
+  inputId?: string;
+  inputAriaLabel?: string;
+  inputTestId?: string;
 };
 
 const MB = 1024 * 1024;
@@ -199,7 +203,7 @@ function FileRow({ item, reduce, delay, fresh, canRetry, onRemove, onRetry, remo
   </motion.li>;
 }
 
-export function FileDropzone({ accept, multiple = true, maxFiles = 5, onFilesChange, label = "Add files", description = "Drop files here or choose from your device", defaultItems, onUpload, maxSize, listPlacement = "below", note, dropLabel, compactAt }: FileDropzoneProps) {
+export function FileDropzone({ accept, multiple = true, maxFiles = 5, onFilesChange, label = "Add files", description = "Drop files here or choose from your device", defaultItems, onUpload, maxSize, listPlacement = "below", note, dropLabel, compactAt, disabled = false, inputId, inputAriaLabel, inputTestId }: FileDropzoneProps) {
   const [items, setItems] = useState<FileDropzoneItem[]>(() => defaultItems ?? []);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
@@ -408,16 +412,16 @@ export function FileDropzone({ accept, multiple = true, maxFiles = 5, onFilesCha
 
   return <div className={styles.wrapper} onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}
     onFocus={() => setFocusWithin(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusWithin(false); }}>
-    <div ref={zoneRef} className={`${styles.dropzone} ${dragging ? styles.dragging : ""} ${inside ? styles.inside : ""} ${compact ? styles.compact : ""}`}
-      onDragEnter={event => { if (!carriesFiles(event)) return; event.preventDefault(); if (!dragDepth.current) track(event); dragDepth.current += 1; setDragging(true); }}
-      onDragOver={event => { if (!carriesFiles(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; track(event); }}
-      onDragLeave={event => { if (!carriesFiles(event)) return; dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false); }}
-      onDrop={event => { event.preventDefault(); dragDepth.current = 0; setDragging(false); if (event.dataTransfer.files.length) addFiles(event.dataTransfer.files); }}>
+    <div ref={zoneRef} className={`${styles.dropzone} ${dragging ? styles.dragging : ""} ${inside ? styles.inside : ""} ${compact ? styles.compact : ""} ${disabled ? "opacity-55 pointer-events-none" : ""}`}
+      onDragEnter={event => { if (disabled || !carriesFiles(event)) return; event.preventDefault(); if (!dragDepth.current) track(event); dragDepth.current += 1; setDragging(true); }}
+      onDragOver={event => { if (disabled || !carriesFiles(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; track(event); }}
+      onDragLeave={event => { if (disabled || !carriesFiles(event)) return; dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false); }}
+      onDrop={event => { event.preventDefault(); dragDepth.current = 0; setDragging(false); if (!disabled && event.dataTransfer.files.length) addFiles(event.dataTransfer.files); }}>
       <motion.span className={styles.wash} style={{ backgroundImage: washLight }} aria-hidden="true" />
       <svg className={styles.edge} aria-hidden="true"><rect ref={edgeRef} width="100%" height="100%" rx={33.5} pathLength={1358} /></svg>
       <motion.span className={styles.glow} style={{ backgroundImage: edgeLight }} aria-hidden="true" />
       {/* Children ignore pointer events, so the whole target is one hit area for clicks and drags. */}
-      <motion.button ref={dropRef} type="button" className={styles.trigger} onClick={() => inputRef.current?.click()} aria-describedby={compact ? descriptionId : `${descriptionId} ${noteId}`}
+      <motion.button ref={dropRef} type="button" disabled={disabled} className={styles.trigger} onClick={() => { if (!disabled) inputRef.current?.click() }} aria-describedby={compact ? descriptionId : `${descriptionId} ${noteId}`}
         initial={false} animate={{ paddingTop: compact ? 16 : 26, paddingBottom: compact ? (rowsInside ? 8 : 16) : rowsInside ? 26 : 34 }} transition={reduce ? instant : motionTokens.spring.smooth}>
         {/* Three sheets fan open on hover and spread wider under a file; a folded prompt opens them again to receive it. */}
         <AnimatePresence initial={false}>{(!compact || dragging) && <motion.span key="icon" className={styles.iconSlot} {...slot}>
@@ -433,7 +437,7 @@ export function FileDropzone({ accept, multiple = true, maxFiles = 5, onFilesCha
       </motion.button>
       {inside && list}
     </div>
-    <input ref={inputRef} className={styles.input} type="file" accept={accept} multiple={multiple} tabIndex={-1} aria-hidden="true" onChange={event => { if (event.target.files) addFiles(event.target.files); event.target.value = ""; }} />
+    <input id={inputId} ref={inputRef} className={styles.input} type="file" accept={accept} multiple={multiple} disabled={disabled} aria-label={inputAriaLabel || label} data-testid={inputTestId} tabIndex={-1} aria-hidden="true" onChange={event => { if (event.target.files) addFiles(event.target.files); event.target.value = ""; }} />
     <AnimatePresence initial={false}>{error ? <ErrorRow key="error" text={error} /> : null}</AnimatePresence>
     {!inside && list}
     <span className={styles.srOnly} role="status" aria-live="polite">{announcement}</span>

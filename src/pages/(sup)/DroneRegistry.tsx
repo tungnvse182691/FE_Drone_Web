@@ -1,10 +1,12 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { droneError, droneErrorCode, droneEtagError, droneRegistryService, droneStatusLabels, logDroneError } from '../../api/services/droneRegistryService'
 import type { DroneFields, DroneRegistryRow, DroneStatus } from '../../api/services/droneRegistryService'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill } from '../../components/ui/PanelKit'
 import { BackgroundRefreshPill, ConflictRecoveryBanner } from '../../components/ui/StateBlocks'
+import { AppDialog } from '../../components/ui/OverlayKit'
+import { RgInput, RgSelect, RgTextarea, StickyFormFooter } from '../../components/ui/FormControls'
 import { useAuthStore } from '../../store/authStore'
 
 const statuses = Object.entries(droneStatusLabels)
@@ -30,38 +32,47 @@ function DroneForm({ drone, busy, onSave }: {
     onSave(values)
   }
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} className="space-y-4">
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-        <label>
-          <span className="rg-label">Serial</span>
-          <input className="rg-field w-full" required readOnly={!!drone} value={values.serialNo}
-            onChange={e => setValues({ ...values, serialNo: e.target.value })} />
-        </label>
-        <label>
-          <span className="rg-label">Model</span>
-          <input className="rg-field w-full" value={values.model} onChange={e => setValues({ ...values, model: e.target.value })} />
-        </label>
-        <label>
-          <span className="rg-label">Trạng thái</span>
-          <select className="rg-field w-full" value={values.status}
-            onChange={e => setValues({ ...values, status: e.target.value as DroneStatus })}>
-            {statuses.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          </select>
-        </label>
-        <label>
-          <span className="rg-label">Phiên bản checklist</span>
-          <input className="rg-field w-full" value={values.checklistVersion}
-            onChange={e => setValues({ ...values, checklistVersion: e.target.value })} />
-        </label>
-        <label className="sm:col-span-2">
-          <span className="rg-label">Lý do</span>
-          <textarea className="rg-field w-full" required rows={3} value={values.reason}
-            onChange={e => setValues({ ...values, reason: e.target.value })} />
-        </label>
-        <div className="flex justify-end sm:col-span-2">
-          <PanelButton type="submit" variant="primary" loading={busy}>{drone ? 'Lưu thay đổi' : 'Đăng ký'}</PanelButton>
+        <RgInput
+          label="Serial"
+          required
+          readOnly={!!drone}
+          value={values.serialNo}
+          onValueChange={serialNo => setValues({ ...values, serialNo })}
+        />
+        <RgInput
+          label="Model"
+          value={values.model}
+          onValueChange={model => setValues({ ...values, model })}
+        />
+        <RgSelect
+          label="Trạng thái"
+          value={values.status}
+          disabled={busy}
+          onValueChange={status => setValues({ ...values, status: status as DroneStatus })}
+          options={statuses.map(([code, label]) => ({ value: code, label }))}
+        />
+        <RgInput
+          label="Phiên bản checklist"
+          value={values.checklistVersion}
+          onValueChange={checklistVersion => setValues({ ...values, checklistVersion })}
+        />
+        <div className="sm:col-span-2">
+          <RgTextarea
+            label="Lý do"
+            required
+            rows={3}
+            value={values.reason}
+            onValueChange={reason => setValues({ ...values, reason })}
+          />
         </div>
       </fieldset>
+      <StickyFormFooter>
+        <PanelButton type="submit" variant="primary" loading={busy}>
+          {drone ? 'Lưu thay đổi' : 'Đăng ký'}
+        </PanelButton>
+      </StickyFormFooter>
     </form>
   )
 }
@@ -73,8 +84,6 @@ export function DroneRegistry() {
   const [listRead, setListRead] = useState(0)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [feedback, setFeedback] = useState({ error: '', message: '' })
-  const dialog = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
 
   const mutation = useMutation({
     mutationFn: (save: typeof droneRegistryService.resume) => save(),
@@ -106,9 +115,6 @@ export function DroneRegistry() {
     retry: false,
   })
   const isOpen = !!selection
-  useEffect(() => {
-    if (isOpen && dialog.current && !dialog.current.open) dialog.current.showModal()
-  }, [isOpen])
   useEffect(() => {
     if (list.error) logDroneError('Load list', list.error)
   }, [list.error])
@@ -190,16 +196,20 @@ export function DroneRegistry() {
         )}
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div className="flex flex-wrap items-end gap-2">
-            <label>
-              <span className="rg-label">Trạng thái</span>
-              <select className="rg-field" value={filter} onChange={e => {
-                setFilter(e.target.value as DroneStatus | '')
-                setListRead(value => value + 1)
-              }}>
-                <option value="">Tất cả</option>
-                {statuses.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-              </select>
-            </label>
+            <div className="w-56">
+              <RgSelect
+                label="Trạng thái"
+                value={filter}
+                onValueChange={next => {
+                  setFilter(next as DroneStatus | '')
+                  setListRead(value => value + 1)
+                }}
+                options={[
+                  { value: '', label: 'Tất cả' },
+                  ...statuses.map(([code, label]) => ({ value: code, label })),
+                ]}
+              />
+            </div>
             <PanelButton disabled={list.isFetching} onClick={() => setListRead(value => value + 1)}>Tải lại danh sách</PanelButton>
           </div>
           {list.isFetching && !list.isPending && !list.isFetchingNextPage && (
@@ -210,14 +220,14 @@ export function DroneRegistry() {
         {list.isError && <Feedback error="Không thể tải danh sách thiết bị. Vui lòng thử lại." />}
         {list.isSuccess && !rows.length && <Empty>Chưa có thiết bị Drone.</Empty>}
         {!!rows.length && (
-          <div className="overflow-x-auto rounded-lg border border-brand-border">
+          <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-raised)]">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-brand-navy">
+              <thead className="bg-[var(--surface-muted)] text-[var(--foreground)] border-b border-[var(--border)]">
                 <tr>{['Serial', 'Model', 'Trạng thái', 'Phiên bản checklist', 'Thao tác'].map(label => (
                   <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>
                 ))}</tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[var(--border-subtle)]">
                 {rows.map(row => (
                   <tr key={row.id}>
                     <th scope="row" className="px-4 py-3 font-medium break-all">{row.serialNo}</th>
@@ -241,55 +251,58 @@ export function DroneRegistry() {
             onClick={() => void list.fetchNextPage()}>{list.isFetchNextPageError ? 'Thử tải tiếp' : 'Tải thêm'}</PanelButton>
         )}
       </PanelShell>
-      {selection && (
-        <dialog ref={dialog} aria-labelledby={titleId} onClose={close} onCancel={event => { if (busy) event.preventDefault() }}
-          className="m-auto max-h-[90dvh] w-[min(36rem,92vw)] space-y-4 overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] p-5 text-sm text-[var(--foreground)] shadow-2xl backdrop:bg-slate-950/60 sm:p-6">
-          <div className="flex items-center justify-between gap-3">
-            <h3 id={titleId} className="text-base font-semibold">{title}</h3>
-            <PanelButton disabled={busy} onClick={() => dialog.current?.close()}>Đóng</PanelButton>
+      <AppDialog
+        open={!!selection}
+        onOpenChange={(next) => { if (!next && !busy) close() }}
+        preventClose={busy}
+        title={title}
+        size="md"
+      >
+        {selection && (
+          <div className="space-y-4 text-sm">
+            <Feedback {...feedback} />
+            {selection.mode === 'create' && <DroneForm busy={busy} onSave={values => save(() => droneRegistryService.create(values))} />}
+            {selectedDrone && (
+              <>
+                {detail.isPending && <Loading>Đang tải chi tiết Drone…</Loading>}
+                {detail.isError && <Feedback error={droneError(detail.error, 'Không thể tải chi tiết thiết bị. Vui lòng thử lại.')} />}
+                {detail.data && !detail.data.etag && <Feedback error={droneEtagError} />}
+                {(detail.isError || (detail.data && !detail.data.etag)) && (
+                  <PanelButton onClick={() => readAgain(selectedDrone.id, selectedDrone.mode)}>Đọc lại chi tiết</PanelButton>
+                )}
+                {drone && (selectedDrone.mode === 'view' || !detail.data?.etag) && <KV items={[
+                  { k: 'Serial', v: drone.serialNo },
+                  { k: 'Model', v: drone.model ?? '—' },
+                  { k: 'Trạng thái', v: droneStatusLabels[drone.status] },
+                  { k: 'Phiên bản checklist', v: drone.checklistVersion ?? '—' },
+                ]} />}
+                {selectedDrone.mode === 'edit' && detail.data?.etag && (
+                  <DroneForm key={selectedDrone.read} drone={detail.data.drone} busy={busy} onSave={values => {
+                    const snapshot = detail.data
+                    if (snapshot) save(() => droneRegistryService.update(snapshot, values), selectedDrone.id)
+                  }} />
+                )}
+              </>
+            )}
+            {selection.mode === 'pending' && pending && (
+              <>
+                <KV items={[
+                  { k: 'Thao tác', v: pending.method === 'POST' ? 'Đăng ký Drone' : 'Cập nhật Drone' },
+                  { k: pendingSerial ? 'Serial' : 'Mã thiết bị', v: pendingSerial ?? (pending.method === 'PATCH' ? pending.id : null) },
+                  ...(pending.body.model !== undefined ? [{ k: 'Model', v: pending.body.model ?? 'Xóa giá trị' }] : []),
+                  ...(pending.body.checklistVersion !== undefined ? [{ k: 'Phiên bản checklist', v: pending.body.checklistVersion ?? 'Xóa giá trị' }] : []),
+                  ...(pending.body.status ? [{ k: 'Trạng thái', v: droneStatusLabels[pending.body.status] }] : []),
+                  { k: 'Lý do', v: pending.body.reason },
+                ]} />
+                <PanelButton variant="primary" disabled={busy} loading={busy}
+                  onClick={() => save(droneRegistryService.resume, pending.method === 'PATCH' ? pending.id : undefined)}>
+                  {pending.receipt ? 'Đọc lại Drone' : 'Tiếp tục yêu cầu'}
+                </PanelButton>
+              </>
+            )}
           </div>
-          <Feedback {...feedback} />
-          {selection.mode === 'create' && <DroneForm busy={busy} onSave={values => save(() => droneRegistryService.create(values))} />}
-          {selectedDrone && (
-            <>
-              {detail.isPending && <Loading>Đang tải chi tiết Drone…</Loading>}
-              {detail.isError && <Feedback error={droneError(detail.error, 'Không thể tải chi tiết thiết bị. Vui lòng thử lại.')} />}
-              {detail.data && !detail.data.etag && <Feedback error={droneEtagError} />}
-              {(detail.isError || (detail.data && !detail.data.etag)) && (
-                <PanelButton onClick={() => readAgain(selectedDrone.id, selectedDrone.mode)}>Đọc lại chi tiết</PanelButton>
-              )}
-              {drone && (selectedDrone.mode === 'view' || !detail.data?.etag) && <KV items={[
-                { k: 'Serial', v: drone.serialNo },
-                { k: 'Model', v: drone.model ?? '—' },
-                { k: 'Trạng thái', v: droneStatusLabels[drone.status] },
-                { k: 'Phiên bản checklist', v: drone.checklistVersion ?? '—' },
-              ]} />}
-              {selectedDrone.mode === 'edit' && detail.data?.etag && (
-                <DroneForm key={selectedDrone.read} drone={detail.data.drone} busy={busy} onSave={values => {
-                  const snapshot = detail.data
-                  if (snapshot) save(() => droneRegistryService.update(snapshot, values), selectedDrone.id)
-                }} />
-              )}
-            </>
-          )}
-          {selection.mode === 'pending' && pending && (
-            <>
-              <KV items={[
-                { k: 'Thao tác', v: pending.method === 'POST' ? 'Đăng ký Drone' : 'Cập nhật Drone' },
-                { k: pendingSerial ? 'Serial' : 'Mã thiết bị', v: pendingSerial ?? (pending.method === 'PATCH' ? pending.id : null) },
-                ...(pending.body.model !== undefined ? [{ k: 'Model', v: pending.body.model ?? 'Xóa giá trị' }] : []),
-                ...(pending.body.checklistVersion !== undefined ? [{ k: 'Phiên bản checklist', v: pending.body.checklistVersion ?? 'Xóa giá trị' }] : []),
-                ...(pending.body.status ? [{ k: 'Trạng thái', v: droneStatusLabels[pending.body.status] }] : []),
-                { k: 'Lý do', v: pending.body.reason },
-              ]} />
-              <PanelButton variant="primary" disabled={busy} loading={busy}
-                onClick={() => save(droneRegistryService.resume, pending.method === 'PATCH' ? pending.id : undefined)}>
-                {pending.receipt ? 'Đọc lại Drone' : 'Tiếp tục yêu cầu'}
-              </PanelButton>
-            </>
-          )}
-        </dialog>
-      )}
+        )}
+      </AppDialog>
     </div>
   )
 }
