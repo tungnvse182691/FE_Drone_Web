@@ -137,7 +137,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 lg:px-3 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
             >
               <Search className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
-              <span className="hidden lg:inline">Tìm nhanh...</span>
+              <span className="hidden min-[1400px]:inline">Tìm nhanh...</span>
               <kbd className="hidden md:inline-flex items-center rounded border border-[var(--border)] bg-[var(--surface-raised)] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[var(--text-muted)]">
                 Ctrl K
               </kbd>
