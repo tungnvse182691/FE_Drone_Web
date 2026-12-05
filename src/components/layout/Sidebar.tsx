@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import * as DropdownPrimitive from '@radix-ui/react-dropdown-menu'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { ScrollArea } from '@/components/arc/scroll-area/scroll-area'
@@ -37,7 +38,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
   const user = useAuthStore((s) => s.user)
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const { state, isMobile, setOpen, setOpenMobile } = useSidebar()
+  const { state, isMobile, setOpenMobile } = useSidebar()
 
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
@@ -50,8 +51,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
     surveys: true,
     construction: true,
     approval: true,
-    reports: true,
+    reports: false,
   })
+  const [openFlyoutId, setOpenFlyoutId] = useState<string | null>(null)
 
   useEffect(() => {
     const matchingGroup = navGroups.find((group) =>
@@ -62,19 +64,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
         prev[matchingGroup.id] ? prev : { ...prev, [matchingGroup.id]: true },
       )
     }
+    setOpenFlyoutId(null)
   }, [pathname, user?.role])
+
+  useEffect(() => {
+    if (!isCollapsed) setOpenFlyoutId(null)
+  }, [isCollapsed])
 
   const closeMobileIfNeeded = () => {
     if (isMobile) setOpenMobile(false)
     onCloseMobile?.()
   }
 
-  const handleGroupClick = (groupId: string) => {
-    if (isCollapsed) {
-      setOpen(true)
-      setOpenGroups((prev) => ({ ...prev, [groupId]: true }))
-      return
-    }
+  const toggleGroup = (groupId: string) => {
     setOpenGroups((prev) => ({
       ...prev,
       [groupId]: !prev[groupId],
@@ -86,9 +88,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
       id="roadguard-navigation"
       collapsible="icon"
       aria-label="Điều hướng chính RoadGuard"
-      className="select-none border-r border-sidebar-border"
+      className="select-none border-r border-[var(--sidebar-outer-border)]"
     >
-      <SidebarHeader className="border-b border-sidebar-border px-3 py-3 group-data-[collapsible=icon]:px-2">
+      <SidebarHeader className="h-16 flex justify-center border-b border-sidebar-border px-3 py-0 group-data-[collapsible=icon]:px-2">
         <button
           type="button"
           onClick={() => {
@@ -136,7 +138,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                         <SidebarMenuButton
                           asChild
                           isActive={directActive}
-                          tooltip={group.title}
+                          tooltip={openFlyoutId ? undefined : group.title}
                           className="rg-rail-button h-9 px-2.5 text-[13px] font-semibold"
                         >
                           <NavLink to={group.directPath} onClick={closeMobileIfNeeded}>
@@ -152,6 +154,76 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                   const hasActiveChild = Boolean(
                     group.items?.some((item) => isSubItemActive(pathname, item)),
                   )
+                  const flyoutOpen = isCollapsed && openFlyoutId === group.id
+
+                  if (isCollapsed && group.items?.length) {
+                    return (
+                      <SidebarMenuItem key={group.id} className="mt-0.5">
+                        <DropdownPrimitive.Root
+                          open={flyoutOpen}
+                          onOpenChange={(nextOpen) => setOpenFlyoutId(nextOpen ? group.id : null)}
+                          modal={false}
+                        >
+                          <DropdownPrimitive.Trigger asChild>
+                            <SidebarMenuButton
+                              type="button"
+                              isActive={hasActiveChild}
+                              data-has-active-child={hasActiveChild ? 'true' : undefined}
+                              aria-label={group.title}
+                              aria-haspopup="menu"
+                              aria-expanded={flyoutOpen}
+                              tooltip={openFlyoutId ? undefined : group.title}
+                              className="rg-rail-button h-9 px-2.5 text-[13px] font-semibold"
+                            >
+                              <GroupIcon className="size-4 shrink-0" />
+                            </SidebarMenuButton>
+                          </DropdownPrimitive.Trigger>
+
+                          <DropdownPrimitive.Portal>
+                            <DropdownPrimitive.Content
+                              side="right"
+                              align="start"
+                              sideOffset={10}
+                              collisionPadding={12}
+                              loop
+                              className="rg-rail-flyout z-[70]"
+                            >
+                              <DropdownPrimitive.Label className="rg-rail-flyout-title">
+                                {group.title}
+                              </DropdownPrimitive.Label>
+                              <DropdownPrimitive.Separator className="rg-rail-flyout-sep" />
+                              <div className="space-y-0.5">
+                                {group.items.map((subItem) => {
+                                  const SubIcon = subItem.icon
+                                  const active = isSubItemActive(pathname, subItem)
+                                  return (
+                                    <DropdownPrimitive.Item
+                                      key={subItem.path}
+                                      data-active={active ? 'true' : undefined}
+                                      onSelect={() => {
+                                        setOpenFlyoutId(null)
+                                        navigate(subItem.path)
+                                      }}
+                                      className="rg-rail-flyout-item"
+                                    >
+                                      <SubIcon className="size-3.5" />
+                                      <span className="flex-1 truncate">{subItem.label}</span>
+                                      {active && (
+                                        <span
+                                          className="size-1.5 rounded-full bg-[var(--sidebar-primary)] shrink-0"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                    </DropdownPrimitive.Item>
+                                  )
+                                })}
+                              </div>
+                            </DropdownPrimitive.Content>
+                          </DropdownPrimitive.Portal>
+                        </DropdownPrimitive.Root>
+                      </SidebarMenuItem>
+                    )
+                  }
 
                   return (
                     <SidebarMenuItem key={group.id} className="mt-0.5">
@@ -161,7 +233,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                         data-has-active-child={hasActiveChild ? 'true' : undefined}
                         aria-expanded={!isCollapsed ? isOpen : undefined}
                         tooltip={group.title}
-                        onClick={() => handleGroupClick(group.id)}
+                        onClick={() => toggleGroup(group.id)}
                         className="rg-rail-button h-9 px-2.5 text-[13px] font-semibold"
                       >
                         <GroupIcon className="size-4 shrink-0" />
@@ -219,7 +291,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
       </SidebarContent>
 
       <SidebarFooter className="p-0">
-        <SidebarSeparator className="mx-2 opacity-60" />
+        <SidebarSeparator className="mx-3 opacity-35" />
         <div className="px-3.5 py-2.5 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
             <div className="truncate text-[11.5px] font-semibold text-sidebar-foreground">

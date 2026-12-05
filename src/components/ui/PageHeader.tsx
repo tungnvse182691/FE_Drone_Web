@@ -55,11 +55,15 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
     }
   })
 
+  const showHeaderBreadcrumbs = Boolean(
+    onBack || (arcBreadcrumbs && arcBreadcrumbs.length >= 3),
+  )
+
   return (
     <header className={`relative pb-4 sm:pb-5 border-b border-[var(--border)] space-y-3.5 ${className}`}>
-      {(arcBreadcrumbs?.length || onBack) && (
+      {((showHeaderBreadcrumbs && arcBreadcrumbs?.length) || onBack) && (
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {arcBreadcrumbs && arcBreadcrumbs.length > 0 ? (
+          {showHeaderBreadcrumbs && arcBreadcrumbs && arcBreadcrumbs.length > 0 ? (
             <div className="rg-breadcrumb-wrap min-w-0">
               <Breadcrumb items={arcBreadcrumbs} />
             </div>

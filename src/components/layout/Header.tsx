@@ -213,7 +213,7 @@ export const Header: React.FC<HeaderProps> = ({
           </Button>
         </Tooltip>
 
-        <div className="pl-1.5 border-l border-[var(--border)] flex items-center">
+        <div className="pl-1.5 border-l border-[var(--border-subtle)] flex items-center">
           <UserMenu
             align="end"
             showName
