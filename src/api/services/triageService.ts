@@ -389,31 +389,36 @@ export const triageService = {
       ]
       const items = new Map<string, InternalCaseDto>()
       const failures: Array<{ projectId?: string; status?: string; cause: any }> = []
-      for (const { projectId, status } of scopes) {
-        try {
-        let cursor: string | undefined
-        const cursors = new Set<string>()
-        do {
-          const response = await apiClient.get<CasePageDto>('/cases', {
-            params: { projectId, status, pageSize: params?.pageSize || 100, cursor }, signal
-          })
-          assertCaseReadActive(session, signal)
-          if (!Array.isArray(response.data?.items) || response.data.nextCursor != null && (typeof response.data.nextCursor !== 'string' || !response.data.nextCursor)) throw new Error('Danh sách Case sai contract; không coi là rỗng.')
-          for (const item of response.data.items) {
-            if (!item.id || !['UNASSIGNED','OPEN','AWAITING_EVIDENCE','CONCLUDED','LINKED'].includes(item.status || '') || !item.version) throw new Error('Case summary thiếu ID/status/version.')
-            if ((item.projectId || undefined) !== projectId) throw new Error('Case trả về sai phạm vi dự án.')
-            items.set(item.id, item)
+      let scopeIndex = 0
+      const scopeWorker = async () => {
+        while (scopeIndex < scopes.length) {
+          const { projectId, status } = scopes[scopeIndex++]
+          try {
+            let cursor: string | undefined
+            const cursors = new Set<string>()
+            do {
+              const response = await apiClient.get<CasePageDto>('/cases', {
+                params: { projectId, status, pageSize: params?.pageSize || 100, cursor }, signal
+              })
+              assertCaseReadActive(session, signal)
+              if (!Array.isArray(response.data?.items) || response.data.nextCursor != null && (typeof response.data.nextCursor !== 'string' || !response.data.nextCursor)) throw new Error('Danh sách Case sai contract; không coi là rỗng.')
+              for (const item of response.data.items) {
+                if (!item.id || !['UNASSIGNED','OPEN','AWAITING_EVIDENCE','CONCLUDED','LINKED'].includes(item.status || '') || !item.version) throw new Error('Case summary thiếu ID/status/version.')
+                if ((item.projectId || undefined) !== projectId) throw new Error('Case trả về sai phạm vi dự án.')
+                items.set(item.id, item)
+              }
+              cursor = response.data.nextCursor || undefined
+              if (cursor && cursors.has(cursor)) throw new Error('Cursor Case bị lặp.')
+              if (cursor) cursors.add(cursor)
+            } while (cursor)
+          } catch (cause) {
+            assertCaseReadActive(session, signal)
+            if (actor.role !== RoleCode.SUPERVISOR) throw cause
+            failures.push({ projectId, status, cause })
           }
-          cursor = response.data.nextCursor || undefined
-          if (cursor && cursors.has(cursor)) throw new Error('Cursor Case bị lặp.')
-          if (cursor) cursors.add(cursor)
-        } while (cursor)
-        } catch (cause) {
-          assertCaseReadActive(session, signal)
-          if (actor.role !== RoleCode.SUPERVISOR) throw cause
-          failures.push({ projectId, status, cause })
         }
       }
+      await Promise.all(Array.from({ length: Math.min(4, scopes.length) }, scopeWorker))
       const mapped = Array.from(items.values(), item => ({ ...mapBackendCaseToDomain(item, projectMap), project_code: projects.find(project => project.id === item.projectId)?.code }))
       if (failures.length) {
         throw new CaseListReadError(mapped, failures)

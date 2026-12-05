@@ -28,7 +28,9 @@ import {
   StaggerReveal,
 } from '../../components/ui/StateBlocks'
 import { useAuthStore } from '../../store/authStore'
-import { dashboardService, PMDashboardData } from '../../api/services/dashboardService'
+import { dashboardService, type DashboardRepairRow, type H6ClockItem } from '../../api/services/dashboardService'
+import { projectCatalogQuery } from '../../api/services/projectQueries'
+import type { TriageCase } from '../../types/domain'
 import { OperationalClocksWidget } from './dashboard/OperationalClocksWidget'
 
 export const PMDashboard: React.FC = () => {
@@ -38,11 +40,68 @@ export const PMDashboard: React.FC = () => {
   const [expandedInbox, setExpandedInbox] = useState(false)
   const [expandedRepairs, setExpandedRepairs] = useState(false)
 
-  const { data, isLoading, isFetching, isError, refetch } = useQuery<PMDashboardData>({
-    queryKey: ['pm-dashboard', authEpoch, user?.id, user?.role],
-    enabled: !!user,
-    queryFn: () => dashboardService.getPMDashboard(),
+  const enabled = !!user
+  const scopeKey = ['pm-dashboard', authEpoch, user?.id, user?.role] as const
+
+  const catalogQuery = useQuery({
+    ...projectCatalogQuery(authEpoch, user?.id, user?.role),
+    enabled,
   })
+  const sourceProjects = catalogQuery.data
+  const hasCatalog = !!sourceProjects
+
+  const surveysQuery = useQuery<number>({
+    queryKey: [...scopeKey, 'surveys'],
+    enabled: enabled && hasCatalog,
+    queryFn: () => dashboardService.getPMSurveysCount(sourceProjects!, authEpoch),
+  })
+
+  const aiDefectsQuery = useQuery<number>({
+    queryKey: [...scopeKey, 'defects'],
+    enabled: enabled && hasCatalog,
+    queryFn: () => dashboardService.getPMPendingAIDefectsCount(sourceProjects!, authEpoch),
+  })
+
+  const citizenCasesQuery = useQuery<TriageCase[]>({
+    queryKey: [...scopeKey, 'citizen-cases'],
+    enabled: enabled && (hasCatalog || catalogQuery.isError),
+    queryFn: () => dashboardService.getPMCitizenCases(authEpoch, sourceProjects),
+  })
+
+  const repairBatchesQuery = useQuery<DashboardRepairRow[]>({
+    queryKey: [...scopeKey, 'repair-batches'],
+    enabled: enabled && hasCatalog,
+    queryFn: () => dashboardService.getPMRepairBatches(sourceProjects!, authEpoch),
+  })
+
+  const clocksQuery = useQuery<{ clocks: H6ClockItem[]; clocksTruncated: boolean }>({
+    queryKey: [...scopeKey, 'clocks'],
+    enabled: enabled && hasCatalog,
+    queryFn: () => dashboardService.getPMClocks(sourceProjects!, authEpoch),
+  })
+
+  const isFetchingAny =
+    catalogQuery.isFetching ||
+    surveysQuery.isFetching ||
+    aiDefectsQuery.isFetching ||
+    citizenCasesQuery.isFetching ||
+    repairBatchesQuery.isFetching ||
+    clocksQuery.isFetching
+
+  const isInitialLoading =
+    catalogQuery.isLoading &&
+    citizenCasesQuery.isLoading
+
+  const refetchAll = () => {
+    void catalogQuery.refetch()
+    void citizenCasesQuery.refetch()
+    if (hasCatalog) {
+      void surveysQuery.refetch()
+      void aiDefectsQuery.refetch()
+      void repairBatchesQuery.refetch()
+      void clocksQuery.refetch()
+    }
+  }
 
   const renderSeverityBadge = (severity: string) => {
     if (severity === 'CRITICAL') {
@@ -80,34 +139,61 @@ export const PMDashboard: React.FC = () => {
     return <StatusBadge status={status} />
   }
 
-  if (isLoading) {
+  if (isInitialLoading) {
     return <SkeletonLayout variant="dashboard" />
   }
 
-  if (isError || !data) {
+  if (catalogQuery.isError && citizenCasesQuery.isError && !sourceProjects && !citizenCasesQuery.data) {
     return (
       <ErrorState
         title="Không thể tải dữ liệu Dashboard"
         message="Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại."
-        onRetry={() => refetch()}
+        onRetry={refetchAll}
         retryLabel="Tải lại dữ liệu"
       />
     )
   }
 
-  const { stats, citizenCases, repairBatches, clocks = [], errors, clocksTruncated } = data
+  const catalogErrorMsg = catalogQuery.isError ? 'Vui lòng thử lại.' : undefined
+  const surveysCount = surveysQuery.data ?? 0
+  const pendingAIDefectsCount = aiDefectsQuery.data ?? 0
+  const citizenCases = citizenCasesQuery.data ?? []
+  const repairBatches = repairBatchesQuery.data ?? []
+  const clocks = clocksQuery.data?.clocks ?? []
+  const clocksTruncated = clocksQuery.data?.clocksTruncated ?? false
+
+  const errors = {
+    surveys: catalogErrorMsg ?? (surveysQuery.isError ? 'Vui lòng thử lại.' : undefined),
+    defects: catalogErrorMsg ?? (aiDefectsQuery.isError ? 'Vui lòng thử lại.' : undefined),
+    citizenCases: citizenCasesQuery.isError ? 'Vui lòng thử lại.' : undefined,
+    repairBatches: catalogErrorMsg ?? (repairBatchesQuery.isError ? 'Vui lòng thử lại.' : undefined),
+    clocks: catalogErrorMsg ?? (clocksQuery.isError ? 'Vui lòng thử lại.' : undefined),
+  }
+
+  const retrySection = (section: keyof typeof errors) => {
+    if (catalogQuery.isError) {
+      void catalogQuery.refetch()
+      return
+    }
+    if (section === 'surveys') void surveysQuery.refetch()
+    else if (section === 'defects') void aiDefectsQuery.refetch()
+    else if (section === 'citizenCases') void citizenCasesQuery.refetch()
+    else if (section === 'repairBatches') void repairBatchesQuery.refetch()
+    else if (section === 'clocks') void clocksQuery.refetch()
+  }
 
   const kpis = [
     {
       label: 'Đợt bay khảo sát',
-      value: errors.surveys ? null : stats.surveysCount,
+      value: errors.surveys || (hasCatalog && surveysQuery.isLoading) || catalogQuery.isLoading ? null : surveysCount,
+      loading: catalogQuery.isLoading || (hasCatalog && surveysQuery.isLoading),
       sub: errors.surveys ? (
         <button
           type="button"
           className="underline text-rose-500 cursor-pointer"
           onClick={(e) => {
             e.stopPropagation()
-            void refetch()
+            retrySection('surveys')
           }}
         >
           Không tải được · Thử lại
@@ -124,14 +210,15 @@ export const PMDashboard: React.FC = () => {
     },
     {
       label: 'Lỗi AI cần thẩm định',
-      value: errors.defects ? null : stats.pendingAIDefectsCount,
+      value: errors.defects || (hasCatalog && aiDefectsQuery.isLoading) || catalogQuery.isLoading ? null : pendingAIDefectsCount,
+      loading: catalogQuery.isLoading || (hasCatalog && aiDefectsQuery.isLoading),
       sub: errors.defects ? (
         <button
           type="button"
           className="underline text-rose-500 cursor-pointer"
           onClick={(e) => {
             e.stopPropagation()
-            void refetch()
+            retrySection('defects')
           }}
         >
           Không tải được · Thử lại
@@ -148,8 +235,20 @@ export const PMDashboard: React.FC = () => {
     },
     {
       label: 'Phản ánh cần kết luận',
-      value: errors.citizenCases ? null : stats.citizenCasesCount,
-      sub: (
+      value: errors.citizenCases || citizenCasesQuery.isLoading ? null : citizenCases.length,
+      loading: citizenCasesQuery.isLoading,
+      sub: errors.citizenCases ? (
+        <button
+          type="button"
+          className="underline text-rose-500 cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation()
+            retrySection('citizenCases')
+          }}
+        >
+          Không tải được · Thử lại
+        </button>
+      ) : (
         <span className="flex items-center gap-1 text-[var(--rg-text-secondary)]">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
           <span>Đã gán dự án · Chờ kết luận (PM-11)</span>
@@ -161,8 +260,20 @@ export const PMDashboard: React.FC = () => {
     },
     {
       label: 'Đợt sửa chữa đang chạy',
-      value: errors.repairBatches ? null : stats.runningBatchesCount,
-      sub: (
+      value: errors.repairBatches || (hasCatalog && repairBatchesQuery.isLoading) || catalogQuery.isLoading ? null : repairBatches.length,
+      loading: catalogQuery.isLoading || (hasCatalog && repairBatchesQuery.isLoading),
+      sub: errors.repairBatches ? (
+        <button
+          type="button"
+          className="underline text-rose-500 cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation()
+            retrySection('repairBatches')
+          }}
+        >
+          Không tải được · Thử lại
+        </button>
+      ) : (
         <span className="flex items-center gap-1 text-[var(--accent-ink)]">
           <Wrench className="w-3.5 h-3.5 shrink-0" />
           <span>Theo dõi tiến độ hồ sơ</span>
@@ -182,7 +293,7 @@ export const PMDashboard: React.FC = () => {
         subtitle="Điều hành bay khảo sát, thẩm định AI và điều phối đợt sửa chữa."
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
-            {isFetching && !isLoading && (
+            {isFetchingAny && !isInitialLoading && (
               <BackgroundRefreshPill label="Đang cập nhật dữ liệu..." />
             )}
             <ArcButton variant="secondary" size="sm" onClick={() => navigate('/pm/surveys/create')}>
@@ -218,7 +329,13 @@ export const PMDashboard: React.FC = () => {
                   {kpi.label}
                 </span>
                 <div className="font-display text-3xl leading-tight font-extrabold text-[var(--rg-text)]">
-                  {kpi.value != null ? <CountUpNumber value={kpi.value} /> : '—'}
+                  {kpi.value != null ? (
+                    <CountUpNumber value={kpi.value} />
+                  ) : kpi.loading ? (
+                    <span className="inline-block h-8 w-14 rounded-lg bg-[var(--surface-sunken)] animate-pulse align-middle" aria-label="Đang tải số liệu" />
+                  ) : (
+                    '—'
+                  )}
                 </div>
                 <div className="text-[11px] font-medium pt-0.5">{kpi.sub}</div>
               </div>
@@ -266,11 +383,16 @@ export const PMDashboard: React.FC = () => {
             </div>
 
             <div className="p-4 sm:p-5 flex-1">
-              {errors.citizenCases ? (
+              {citizenCasesQuery.isLoading ? (
+                <div className="space-y-3" aria-label="Đang tải phản ánh">
+                  <div className="h-14 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+                  <div className="h-14 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+                </div>
+              ) : errors.citizenCases ? (
                 <ErrorState
                   title="Không tải được phản ánh"
                   message={errors.citizenCases}
-                  onRetry={() => refetch()}
+                  onRetry={() => retrySection('citizenCases')}
                 />
               ) : citizenCases.length === 0 ? (
                 <EmptyState
@@ -333,12 +455,20 @@ export const PMDashboard: React.FC = () => {
         </StaggerReveal>
 
         <StaggerReveal index={5} className="min-w-0">
-          <OperationalClocksWidget
-            clocks={clocks}
-            error={errors.clocks}
-            truncated={clocksTruncated}
-            onChanged={() => refetch()}
-          />
+          {catalogQuery.isLoading || (hasCatalog && clocksQuery.isLoading) ? (
+            <div className="rg-holo-card p-5 h-full space-y-3" aria-label="Đang tải đồng hồ điều hành">
+              <div className="h-5 w-48 rounded bg-[var(--surface-sunken)] animate-pulse" />
+              <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+              <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+            </div>
+          ) : (
+            <OperationalClocksWidget
+              clocks={clocks}
+              error={errors.clocks}
+              truncated={clocksTruncated}
+              onChanged={() => retrySection('clocks')}
+            />
+          )}
         </StaggerReveal>
 
         {/* Đợt sửa chữa đang xử lý */}
@@ -365,11 +495,16 @@ export const PMDashboard: React.FC = () => {
             </div>
 
             <div className="p-4 sm:p-5">
-              {errors.repairBatches ? (
+              {catalogQuery.isLoading || (hasCatalog && repairBatchesQuery.isLoading) ? (
+                <div className="space-y-3" aria-label="Đang tải đợt sửa chữa">
+                  <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+                  <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+                </div>
+              ) : errors.repairBatches ? (
                 <ErrorState
                   title="Không tải được đợt sửa chữa"
                   message={errors.repairBatches}
-                  onRetry={() => refetch()}
+                  onRetry={() => retrySection('repairBatches')}
                 />
               ) : repairBatches.length === 0 ? (
                 <EmptyState

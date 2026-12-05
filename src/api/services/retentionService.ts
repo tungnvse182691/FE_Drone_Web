@@ -3,6 +3,7 @@ import type { LegalHoldProject, ProjectLegalHold } from '../../types/domain'
 import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 
 type HoldView = Omit<ProjectLegalHold, 'etag'>
 type HoldInput = { enabled: boolean; reason?: string; authority?: string; reference?: string; hold?: ProjectLegalHold }
@@ -85,7 +86,7 @@ export const retentionService = {
       cursor = res.data?.nextCursor
       if (!cursor) break
     }
-    return Promise.all(projects.map(async (project): Promise<LegalHoldProject> => {
+    return mapConcurrent(projects, 4, async (project): Promise<LegalHoldProject> => {
       const wp = await apiClient.get<any>(`/projects/${project.projectId}/work-package`, { signal })
       const ends: string[] = (wp.data?.warranties || []).map((w: any) => w.warrantyEndDate).filter(Boolean).sort()
       const end = ends.at(-1)
@@ -100,7 +101,7 @@ export const retentionService = {
         is_warranty_expired: expired,
         years_since_warranty_end: expired ? Math.floor((Date.now() - endMs) / (365.25 * 86400000)) : 0,
       }
-    }))
+    })
   },
 
   pendingLegalHold(projectId: string) {

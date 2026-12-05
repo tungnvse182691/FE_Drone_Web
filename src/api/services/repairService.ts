@@ -570,8 +570,7 @@ export const repairService = {
       cursor = res.data?.nextCursor
       if (!cursor) break
     }
-    const out: AssignableRepairItem[] = []
-    for (const p of projects) {
+    const perProject = await mapConcurrent(projects, 3, async p => {
       const pk = await apiClient.get<any>(`/projects/${p.projectId}/repair-packages`)
       const packageItems = await mapConcurrent(pk.data?.items || [], 3, async (pkg: RepairPackageSummaryDto) => {
         const its = await apiClient.get<any>(`/projects/${p.projectId}/repair-packages/${pkg.id}/items`)
@@ -591,9 +590,9 @@ export const repairService = {
         }
         return assignable
       })
-      out.push(...packageItems.flat())
-    }
-    return out
+      return packageItems.flat()
+    })
+    return perProject.flat()
   },
 
   /** Nguồn AI của giao sửa chữa: dùng đúng detection từ source-defect, không dò lượt chạy mock. */

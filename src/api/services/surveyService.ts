@@ -557,7 +557,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
 
     const allMissions: SurveyMissionItem[] = []
 
-    for (const project of projects) {
+    await mapConcurrent(projects, 3, async (project) => {
       const [plans, tasks, aiRuns, baselines, members] = await Promise.all([
         this.readSurveyPage(`/projects/${project.id}/survey-plans`) as Promise<Array<{
           id: string; projectId: string; plannedAt?: string; status?: string; surveyType?: string | number
@@ -581,20 +581,20 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
       const runDetections = new Map<string, string[]>()
       const detectionState = new Map<string, 'APPROVED' | 'REJECTED' | 'PENDING' | 'UNKNOWN'>()
       try {
-        for (const run of succeededRuns) {
+        await mapConcurrent(succeededRuns, 4, async (run) => {
           const resultRes = await apiClient.get<{ detections?: Array<{ detectionId: string }> }>(
             `/projects/${project.id}/ai-mock-runs/${run.id}/result`
           )
           const ids = (resultRes.data?.detections || []).map((d) => d.detectionId)
           runDetections.set(run.id, ids)
-          for (const id of ids) {
-            if (detectionState.has(id)) continue
-            // Mỗi phát hiện đọc độc lập: một lỗi chỉ làm phát hiện đó "chưa xác định", không chặn các phát hiện khác.
-            const state = await readCandidateState(project.id, id, undefined, undefined, 'list')
-            detectionState.set(id, state.error || state.restricted ? 'UNKNOWN'
-              : !state.decision ? 'PENDING' : state.decision.decision === 'REJECT' ? 'REJECTED' : 'APPROVED')
-          }
-        }
+        })
+        const uniqueIds = [...new Set([...runDetections.values()].flat())]
+        await mapConcurrent(uniqueIds, 6, async (id) => {
+          // Mỗi phát hiện đọc độc lập: một lỗi chỉ làm phát hiện đó "chưa xác định", không chặn các phát hiện khác.
+          const state = await readCandidateState(project.id, id, undefined, undefined, 'list')
+          detectionState.set(id, state.error || state.restricted ? 'UNKNOWN'
+            : !state.decision ? 'PENDING' : state.decision.decision === 'REJECT' ? 'REJECTED' : 'APPROVED')
+        })
       } catch (err: any) {
         // Số liệu AI của danh sách chưa đọc được: để trống (không bịa); màn chi tiết sẽ báo lỗi rõ khi tải phát hiện AI.
         console.warn('[surveyService] Không đọc được kết quả AI của dự án:', err?.message)
@@ -667,7 +667,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
           status_label
         })
       }
-    }
+    })
 
     return allMissions
   },
@@ -1199,28 +1199,34 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
       return []
     }
 
-    const allItems: AIDetectionItem[] = []
-
-    for (const proj of projects) {
-      try {
-        const projectDefects = await this.getProjectDefects(proj.id)
-        const defectMap = new Map<string, BackendDefectDto>()
-        for (const df of projectDefects) {
-          defectMap.set(df.id.toLowerCase(), df)
-        }
-        const runs = await this.readSurveyPage(`/projects/${proj.id}/ai-mock-runs`)
-        for (const run of runs.filter((r) => r.status === 'SUCCEEDED')) {
-          const resultRes = await apiClient.get<{ detections: RunDetection[] }>(
-            `/projects/${proj.id}/ai-mock-runs/${run.id}/result`
-          )
-          for (const d of resultRes.data?.detections || []) {
-            allItems.push(await buildDetectionItem(proj.id, run.id, d, defectMap, undefined, undefined, 'list'))
-          }
-        }
-      } catch (err) {
-        throw err
+    const projectGroups = await mapConcurrent(projects, 3, async (proj) => {
+      const [projectDefects, runs] = await Promise.all([
+        this.getProjectDefects(proj.id),
+        this.readSurveyPage(`/projects/${proj.id}/ai-mock-runs`),
+      ])
+      const defectMap = new Map<string, BackendDefectDto>()
+      for (const df of projectDefects) {
+        defectMap.set(df.id.toLowerCase(), df)
       }
-    }
+      const succeededRuns = runs.filter((r) => r.status === 'SUCCEEDED')
+      const seenDetections = new Map<string, Promise<AIDetectionItem>>()
+      const runGroups = await mapConcurrent(succeededRuns, 3, async (run) => {
+        const resultRes = await apiClient.get<{ detections: RunDetection[] }>(
+          `/projects/${proj.id}/ai-mock-runs/${run.id}/result`
+        )
+        const detections = resultRes.data?.detections || []
+        return mapConcurrent(detections, 6, (d) => {
+          const key = `${proj.id}:${d.detectionId}`.toLowerCase()
+          const existing = seenDetections.get(key)
+          if (existing) return existing
+          const task = buildDetectionItem(proj.id, run.id, d, defectMap, undefined, undefined, 'list')
+          seenDetections.set(key, task)
+          return task
+        })
+      })
+      return runGroups.flat()
+    })
+    const allItems = projectGroups.flat()
 
     if (useAuthStore.getState().user !== actor) throw new Error('Phiên đã thay đổi; bỏ danh sách AI cũ.')
     return Array.from(new Map(allItems.map(item => [`${item.projectId}:${item.id}`.toLowerCase(), item])).values())
