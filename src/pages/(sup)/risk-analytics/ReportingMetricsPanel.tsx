@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useAuthStore } from '../../../store/authStore'
+import { readProjectSummary } from '../../../api/services/projectSummaryQuery'
 import {
   projectReportingService,
   metricLabels,
@@ -81,7 +82,7 @@ export function useProjectReporting(project: string) {
     setSummary({ scope, loading: project !== 'ALL' })
     setTimeline({ scope, loading: project !== 'ALL' })
     if (project !== 'ALL') {
-      projectReportingService.summary(project, filters, c.signal).then(value => {
+      readProjectSummary(project, filters, c.signal, revision > 0).then(value => {
         if (!c.signal.aborted) setSummary({ scope, value, loading: false })
       }).catch(e => {
         if (!c.signal.aborted) setSummary({ scope, error: exportError(e), loading: false })

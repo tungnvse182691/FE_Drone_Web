@@ -1,7 +1,8 @@
 import { mapConcurrent } from '../../utils/mapConcurrent'
 import { apiClient } from '../client'
 import { readProjectCatalog } from './projectCatalog'
-import { projectReportingService, type Summary, type TimelineItem } from './projectReportingService'
+import type { Summary, TimelineItem } from './projectReportingService'
+import { readProjectSummary } from './projectSummaryQuery'
 
 /** Dự án từ GET /projects (ProjectListItemResponseDto). */
 export interface SupDashboardProject {
@@ -59,7 +60,7 @@ export const supDashboardService = {
    * - GET /projects/{id}/reports/timeline (hoạt động gần đây)
    * Mỗi nguồn tải độc lập; lỗi nguồn nào hiển thị lỗi nguồn đó.
    */
-  async load(signal?: AbortSignal, onOverview?: (data: SupDashboardData) => void): Promise<SupDashboardData> {
+  async load(signal?: AbortSignal, onOverview?: (data: SupDashboardData) => void, refresh = false): Promise<SupDashboardData> {
     const data: SupDashboardData = { asOf: null, projects: [], overviews: {}, summaries: {}, activities: [], errors: {} }
 
     try {
@@ -88,7 +89,7 @@ export const supDashboardService = {
     const timelineErrors: string[] = []
     await mapConcurrent(data.projects, 3, async (p) => {
         const [sum, tl] = await Promise.allSettled([
-          projectReportingService.summary(p.projectId, {}, signal),
+          readProjectSummary(p.projectId, {}, signal, refresh),
           apiClient.get<{ items?: TimelineItem[] }>(`/projects/${p.projectId}/reports/timeline`, {
             params: { aggregateType: 'Project', aggregateId: p.projectId, pageSize: TIMELINE_PAGE_SIZE },
             signal,

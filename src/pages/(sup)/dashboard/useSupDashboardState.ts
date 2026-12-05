@@ -20,7 +20,7 @@ export function useSupDashboardState() {
     setDashboardData(null)
     setLoadError(null)
     supDashboardService
-      .load(controller.signal, data => { if (current()) setDashboardData(data) })
+      .load(controller.signal, data => { if (current()) setDashboardData(data) }, reloadKey > 0)
       .then((d) => { if (!current()) return; setDashboardData(d); setIsLoading(false); setIsRefreshing(false) })
       .catch((e) => { if (!current()) return; setLoadError(dashboardErrorText(e)); setIsLoading(false); setIsRefreshing(false) })
     return () => controller.abort()
