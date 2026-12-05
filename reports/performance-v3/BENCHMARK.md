@@ -1,5 +1,16 @@
 # Benchmark
 
+## P04-B · Chi tiết dự án → Tim tuyến Sup
+
+Ba lượt mỗi bundle qua Chrome localhost 4406, cùng dự án Sup và upstream Ubuntu. Điều hướng trong cùng phiên trình duyệt bằng History API. Đo từ chuyển route đến response `/work-package`.
+
+| Bản | p50/p95 (ms) | GET `/projects` sau khi chuyển route |
+| --- | ---: | ---: |
+| `a4272b0` | 2.261 / 2.276 | 1 |
+| `cfa93db` | 1.491 / 1.534 | 0 |
+
+Cả sáu lượt `/work-package` trả 200. Mốc này đo phạm vi tuyến đọc từ Backend. Cần đo riêng render bản đồ, bộ phân đoạn, đổi phiên bản và vai trò PM. Trace `%TEMP%/roadguard-v3-alignment-catalog.jsonl`.
+
 ## P04-A · Chi tiết nhân sự dự án Sup qua deep link
 
 Ba lượt mỗi bundle, cùng dự án, tài khoản Sup, preview localhost 4406 và Backend Ubuntu. Mốc đo từ mở deep link đến khi dữ liệu thành viên hiển thị cùng điều khiển lịch sử.

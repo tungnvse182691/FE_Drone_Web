@@ -1,5 +1,7 @@
 # API Read Matrix
 
+Tim tuyến (`cfa93db`) dùng chung `/projects` với query theo phiên. Retry yêu cầu đọc mới và `/work-package` vẫn kiểm đúng project trước khi chọn tuyến. GET hình học theo cặp roadSection/routeVersion và các đọc xác minh trước/sau lệnh vẫn đi qua reader hiện hành. Khảo sát dùng GET record theo ID rồi GET `/work-package`, GET `/geometry-package` theo các pin đã lưu và GET `/members` cho TASK.
+
 Chi tiết dự án (`a4272b0`) dùng chung query `/projects` theo epoch, actor và role với service tổng hợp. Khi ID khớp danh mục hiện tại, `/projects/{projectId}/members` và `/projects/{projectId}/lifecycle` có thể chạy cùng phần tổng hợp. Query thành viên giữ khóa includeHistory. Query lifecycle giữ validation ETag và TTL hiện có.
 
 Dashboard Sup (`cb86a93`) lấy ID từ GET `/projects`, sau đó khởi động GET `/projects/overviews` cùng nhóm `/projects/{projectId}/reports/{summary,timeline}`. Overview đọc theo lô tối đa 100 ID. Báo cáo giữ pool ba dự án. Dashboard PM lấy số chờ thẩm định qua các run `SUCCEEDED` và kết quả từng run. Chưa xác minh được projection tương đương cho KPI này.
