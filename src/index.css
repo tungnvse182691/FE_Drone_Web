@@ -430,19 +430,27 @@
     background: #22c55e;
   }
 
-  .rg-field {
+  .rg-field,
+  .rg-input {
     @apply px-3 py-2 text-xs rounded-lg focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed;
     background: var(--rg-surface-strong);
     color: var(--rg-text);
     border: 1px solid var(--rg-border);
-    transition: border-color 140ms ease, box-shadow 140ms ease;
+    transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
   }
-  .rg-field::placeholder {
+  .rg-field::placeholder,
+  .rg-input::placeholder {
     color: var(--rg-text-muted);
   }
-  .rg-field:focus {
-    border-color: #f97316;
+  .rg-field:focus,
+  .rg-input:focus {
+    border-color: var(--accent, #f97316);
     box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.18);
+  }
+  .rg-field[aria-invalid="true"],
+  .rg-input[aria-invalid="true"] {
+    border-color: var(--danger, #e11d48);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger, #e11d48) 18%, transparent);
   }
   .rg-btn {
     @apply inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed;

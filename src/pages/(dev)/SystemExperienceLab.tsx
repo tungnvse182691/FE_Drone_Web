@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Moon, RefreshCw, Sparkles, Sun, Zap, AlertTriangle } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Moon, RefreshCw, Sparkles, Sun, Zap, AlertTriangle, Layers } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { ActionButton } from '@/components/arc/action-button/action-button'
 import { ConfirmMorph } from '@/components/arc/confirm-morph/confirm-morph'
@@ -153,6 +154,13 @@ export const SystemExperienceLab: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/component-lab"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--rg-border)] bg-[var(--rg-surface)] px-3 text-xs font-medium text-[var(--rg-text)] hover:bg-[var(--rg-surface-muted)]"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Forms &amp; Controls Lab</span>
+            </Link>
             <ArcButton
               variant={theme === 'light' ? 'primary' : 'secondary'}
               size="sm"

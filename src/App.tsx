@@ -57,6 +57,9 @@ const SYSTEM_LAB_ENABLED = import.meta.env.DEV || import.meta.env.VITE_ENABLE_SY
 const SystemExperienceLab = lazy(() =>
   import('./pages/(dev)/SystemExperienceLab').then(module => ({ default: module.SystemExperienceLab })),
 )
+const FormsControlsLab = lazy(() =>
+  import('./pages/(dev)/FormsControlsLab').then(module => ({ default: module.FormsControlsLab })),
+)
 
 export const App: React.FC = () => {
   const user = useAuthStore((s) => s.user)
@@ -239,16 +242,28 @@ export const App: React.FC = () => {
 
         {/* Dev/Preview System Experience Lab (excluded from normal production builds) */}
         {SYSTEM_LAB_ENABLED && (
-          <Route
-            path="/system-lab"
-            element={
-              <React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}>
-                <RouteErrorBoundary>
-                  <SystemExperienceLab />
-                </RouteErrorBoundary>
-              </React.Suspense>
-            }
-          />
+          <>
+            <Route
+              path="/system-lab"
+              element={
+                <React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}>
+                  <RouteErrorBoundary>
+                    <SystemExperienceLab />
+                  </RouteErrorBoundary>
+                </React.Suspense>
+              }
+            />
+            <Route
+              path="/component-lab"
+              element={
+                <React.Suspense fallback={<RouteSuspenseFallback variant="dashboard" />}>
+                  <RouteErrorBoundary>
+                    <FormsControlsLab />
+                  </RouteErrorBoundary>
+                </React.Suspense>
+              }
+            />
+          </>
         )}
 
         {/* Catch-all 404 */}
