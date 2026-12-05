@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
+import { RgInput, StickyFormFooter } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
 import { SystemUserAccount } from '../../../types/domain'
 
@@ -87,15 +88,15 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
               </p>
             </div>
 
-            <div className="p-3.5 bg-white/[0.04] border border-white/10 rounded-xl text-left space-y-2">
-              <span className="text-[11px] font-semibold opacity-75 block">
+            <div className="p-3.5 bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl text-left space-y-2">
+              <span className="text-[11px] font-semibold text-[var(--text-secondary)] block">
                 Mật khẩu tạm thời cấp cho nhân sự:
               </span>
-              <div className="flex items-center justify-between gap-2 bg-black/30 px-3 py-2 rounded-lg border border-white/10 font-mono text-sm font-bold">
+              <div className="flex items-center justify-between gap-2 bg-[var(--surface-raised)] px-3 py-2 rounded-lg border border-[var(--border)] font-mono text-sm font-bold text-[var(--foreground)]">
                 <span>{tempPassword}</span>
                 <CopyButton value={tempPassword} label="Sao chép" />
               </div>
-              <p className="text-[10px] opacity-65 italic">
+              <p className="text-[10px] text-[var(--text-muted)] italic">
                 Hãy gửi mật khẩu này qua kênh nội bộ an toàn. Người dùng bắt buộc phải đổi mật khẩu ngay ở lần đăng nhập tiếp theo.
               </p>
             </div>
@@ -108,16 +109,16 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="p-6 space-y-4">
-            {blockedReason && <p role="status" className="text-xs text-rose-400">{blockedReason}</p>}
+            {blockedReason && <p role="status" className="text-xs text-[var(--danger)]">{blockedReason}</p>}
             {/* THÔNG TIN NHÂN SỰ */}
-            <div className="p-3.5 bg-white/[0.04] rounded-xl border border-white/10 text-xs space-y-1.5">
+            <div className="p-3.5 bg-[var(--surface-muted)] rounded-xl border border-[var(--border)] text-xs space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-sm">{user.full_name}</span>
-                <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-white/10 font-medium">
+                <span className="font-bold text-sm text-[var(--foreground)]">{user.full_name}</span>
+                <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-[var(--surface-raised)] border border-[var(--border)] font-medium text-[var(--foreground)]">
                   {user.role_label}
                 </span>
               </div>
-              <div className="opacity-75 text-[11px] flex items-center gap-1 font-mono">
+              <div className="text-[var(--text-secondary)] text-[11px] flex items-center gap-1 font-mono">
                 <Icon name="mail" size={14} />
                 <span>{user.email}</span>
               </div>
@@ -126,38 +127,39 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
             {/* NHẬP / TẠO MẬT KHẨU TẠM THỜI */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold">
-                  Mật khẩu tạm thời an toàn: <span className="text-rose-400">*</span>
-                </label>
+                <span className="text-xs font-semibold text-[var(--foreground)]">
+                  Mật khẩu tạm thời an toàn: <span className="text-[var(--danger)]">*</span>
+                </span>
                 <ArcButton
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={handleGenerateRandom}
-                  className="text-[11px] h-7 gap-1 text-orange-400"
+                  className="text-[11px] h-7 gap-1 text-[var(--accent-ink)]"
                 >
                   <Icon name="autorenew" size={13} />
                   <span>Tạo ngẫu nhiên</span>
                 </ArcButton>
               </div>
               <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  required
-                  value={tempPassword}
-                  onChange={(e) => setTempPassword(e.target.value)}
-                  className="rg-input flex-1 h-9 px-3 rounded-lg font-mono text-xs"
-                  disabled={isSubmitting}
-                />
+                <div className="flex-1 min-w-0">
+                  <RgInput
+                    required
+                    value={tempPassword}
+                    onValueChange={setTempPassword}
+                    aria-label="Mật khẩu tạm thời an toàn"
+                    className="font-mono"
+                    disabled={isSubmitting}
+                  />
+                </div>
                 {tempPassword && <CopyButton value={tempPassword} label="Chép" />}
               </div>
-              <p className="text-[10px] opacity-65">
+              <p className="text-[10px] text-[var(--text-muted)]">
                 Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và ký tự đặc biệt.
               </p>
             </div>
 
-            {/* FOOTER */}
-            <div className="pt-3 flex items-center justify-end gap-2 border-t border-white/10">
+            <StickyFormFooter>
               <ArcButton
                 type="button"
                 variant="secondary"
@@ -177,7 +179,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                 <Icon name="lock_reset" size={16} />
                 <span>{isSubmitting ? 'Đang cấp mật khẩu...' : 'Xác nhận đặt lại (CN10)'}</span>
               </ArcButton>
-            </div>
+            </StickyFormFooter>
           </form>
         )}
       </div>

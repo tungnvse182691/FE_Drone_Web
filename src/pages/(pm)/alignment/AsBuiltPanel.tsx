@@ -1,9 +1,10 @@
 import type { usePavementWorkflow } from './usePavementWorkflow'
 import type { AsBuiltForm } from './useAsBuiltWorkflow'
+import { RgSelect } from '../../../components/ui/FormControls'
 
 export function AsBuiltPanel({ workflow, readOnly }: { workflow: ReturnType<typeof usePavementWorkflow>; readOnly: boolean }) {
   const w = workflow.asBuilt
-  if (readOnly) return workflow.snapshot?.kind === 'AS_BUILT' ? <p className="text-xs text-slate-600">Tấm thực tế từ hồ sơ hoàn công — chỉ đọc.</p> : null
+  if (readOnly) return workflow.snapshot?.kind === 'AS_BUILT' ? <p className="text-xs text-[var(--text-secondary)]">Tấm thực tế từ hồ sơ hoàn công — chỉ đọc.</p> : null
   const inputClass = 'w-full min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2 text-xs text-[var(--foreground)]'
   const field = (key: keyof AsBuiltForm, title: string) => <label className="min-w-0 text-xs text-[var(--text-secondary)]">{title}<input aria-label={title} value={w.form[key]} onChange={e => w.setField(key, e.target.value)} className={inputClass} /></label>
   return <details className="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-subtle)] p-3">
@@ -21,9 +22,23 @@ export function AsBuiltPanel({ workflow, readOnly }: { workflow: ReturnType<type
       </div>
       <fieldset disabled={w.busy || !!w.pending} className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
         <label className="text-xs text-[var(--text-secondary)]">Nguồn ghi nhận chung *<input aria-label="Nguồn ghi nhận chung" value={w.captureSource} onChange={e=>w.setCaptureSource(e.target.value)} className={inputClass} /></label>
-        <label className="text-xs text-[var(--text-secondary)]">Tấm thiết kế để xem<select aria-label="Tấm thiết kế để xem" value={w.focusedPlanKey} onChange={e=>w.focusDesign(e.target.value)} className={inputClass}><option value="">Chọn tấm trên bản đồ hoặc danh sách</option>{w.plannedSlabs.map(s=><option key={s.key} value={s.key}>{s.key} · {s.lengthMeters ?? 'chưa có'} × {s.widthMeters ?? 'chưa có'} m</option>)}</select></label>
+        <RgSelect
+          label="Tấm thiết kế để xem"
+          aria-label="Tấm thiết kế để xem"
+          placeholder="Chọn tấm trên bản đồ hoặc danh sách"
+          value={w.focusedPlanKey}
+          onValueChange={w.focusDesign}
+          options={w.plannedSlabs.map(s => ({ value: s.key, label: `${s.key} · ${s.lengthMeters ?? 'chưa có'} × ${s.widthMeters ?? 'chưa có'} m` }))}
+        />
         <div className="flex flex-wrap gap-2"><button type="button" disabled={!w.focusedPlanKey} onClick={()=>w.toggleDesign(w.focusedPlanKey)} className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-[var(--foreground)] p-2 text-xs">{w.selectedKeys.includes(w.focusedPlanKey)?'Bỏ chọn tấm đang xem':'Chọn tấm đang xem'}</button><button type="button" onClick={w.chooseAll} className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-[var(--foreground)] p-2 text-xs">Chọn toàn bộ thiết kế nguồn</button><button type="button" onClick={w.clearSelection} className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-[var(--foreground)] p-2 text-xs">Bỏ chọn tất cả</button></div>
-        <select aria-label="Chọn theo phân đoạn server" defaultValue="" disabled={!w.ranges?.length} onChange={e=>{if(e.target.value)w.chooseSegment(e.target.value);e.target.value=''}} className={inputClass}><option value="">Chọn tấm nằm trọn trong phân đoạn</option>{w.ranges?.map(s=><option key={s.id} value={s.id}>Đoạn {s.sequence} · offset {s.fromOffsetMeters}–{s.toOffsetMeters} m</option>)}</select>
+        <RgSelect
+          aria-label="Chọn theo phân đoạn server"
+          placeholder="Chọn tấm nằm trọn trong phân đoạn"
+          value=""
+          disabled={!w.ranges?.length}
+          onValueChange={(val) => { if (val) w.chooseSegment(val) }}
+          options={(w.ranges ?? []).map(s => ({ value: s.id, label: `Đoạn ${s.sequence} · offset ${s.fromOffsetMeters}–${s.toOffsetMeters} m` }))}
+        />
         {!w.ranges?.length&&<p className="text-xs text-[var(--text-muted)]">Chưa có quan hệ phân đoạn server để chọn theo phạm vi; không suy lý trình từ WGS84.</p>}
         <p className="text-xs font-semibold">Đang chọn {w.selectedKeys.length} tấm thiết kế. Chưa xác nhận thì chưa thêm vào hoàn công.</p>
         {w.selectedKeys.length>0&&<details className="text-xs"><summary>Xem {w.selectedKeys.length} tấm đã chọn</summary><div className="max-h-24 overflow-auto break-words">{w.selectedKeys.join(', ')}</div></details>}
@@ -37,7 +52,15 @@ export function AsBuiltPanel({ workflow, readOnly }: { workflow: ReturnType<type
           <p>Đường bao trên bản đồ · EPSG:{w.mapCrs ?? 'chưa đọc'} · {w.drawing?w.candidatePoints.length:Math.max(0,w.candidatePoints.length-1)} đỉnh. Chưa Áp dụng thì chưa thay tấm đã ghi nhận.</p>
           {!w.mapSupported&&<p>Chưa hỗ trợ vẽ/chỉnh CRS này; không dùng longitude/latitude làm footprint X/Y.</p>}
           <div className="flex flex-wrap gap-2"><button type="button" disabled={!w.mapSupported} onClick={w.beginDraw} className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-[var(--foreground)] p-2">Vẽ tấm phát sinh trên bản đồ</button><button type="button" disabled={!w.mapSupported || w.candidatePoints.length<4 || w.drawing} onClick={w.beginVertices} className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-[var(--foreground)] p-2">Chỉnh đỉnh trên bản đồ</button>{w.drawing&&<button type="button" onClick={w.finishDraw} className="rounded-lg border border-[var(--accent-border)] bg-[var(--surface-raised)] text-[var(--accent-ink)] p-2">Kết thúc đường bao</button>}{w.vertexEditing&&<button type="button" onClick={w.stopMapEdit} className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-[var(--foreground)] p-2">Dừng chỉnh bản đồ</button>}</div>
-          {w.vertexEditing&&<label>Đỉnh cần chỉnh<select aria-label="Đỉnh cần chỉnh" value={w.activeVertex} onChange={e=>w.selectVertex(Number(e.target.value))} className={inputClass}>{w.candidatePoints.slice(0,-1).map((_,i)=><option key={i} value={i}>Đỉnh {i+1}</option>)}</select></label>}
+          {w.vertexEditing && (
+            <RgSelect
+              label="Đỉnh cần chỉnh"
+              aria-label="Đỉnh cần chỉnh"
+              value={String(w.activeVertex)}
+              onValueChange={(v) => w.selectVertex(Number(v))}
+              options={w.candidatePoints.slice(0, -1).map((_, i) => ({ value: String(i), label: `Đỉnh ${i + 1}` }))}
+            />
+          )}
           <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">{field('lengthMeters','Chiều dài thực tế (m)')}{field('widthMeters','Chiều rộng thực tế (m)')}</div>
           {field('dimensionUnknownReason','Lý do chưa biết kích thước (nếu thiếu số đo)')}
           <details><summary>Tham chiếu tùy chọn</summary><div className="mt-2 flex flex-col gap-2">{field('plannedSequence','Sequence tấm thiết kế (tùy chọn)')}{field('sourceFileId','ID tệp nguồn đã VERIFIED (tùy chọn)')}</div></details>

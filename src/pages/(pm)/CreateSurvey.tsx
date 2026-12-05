@@ -13,6 +13,7 @@ import { FlightCorridorMap } from './create-survey/FlightCorridorMap'
 import { ProjectRouteConfig, AvailablePilot } from './create-survey/types'
 import { Icon } from '../../components/ui/Icon'
 import { useToastStore } from '../../store/toastStore'
+import { FormField, RgSelect } from '../../components/ui/FormControls'
 
 const bandLabels: Record<SurveyScope['targetBand'], string> = {
   SURFACE: 'Mặt đường', LEFT_EDGE: 'Mép trái', RIGHT_EDGE: 'Mép phải',
@@ -272,8 +273,20 @@ export const CreateSurvey: React.FC = () => {
     )
   }
 
-  const projectSelect=<label className="text-xs text-[var(--text-secondary)] block">Dự án server<select aria-label="Dự án khảo sát server" value={projectCatalogue.find(p=>p.projectId===queryProject||p.projectCode===queryProject)?.projectId||''} onChange={e=>navigate(`/pm/surveys/create${e.target.value?`?projectId=${encodeURIComponent(e.target.value)}`:''}`)} className="rg-field ml-2 max-w-full"><option value="">Chọn dự án được phép đọc</option>{projectCatalogue.map(p=><option key={p.projectId} value={p.projectId}>{p.projectCode} · {p.name}</option>)}</select></label>
-  if (readError) return <div>{projectSelect}<div role="alert" className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-6 text-sm text-[var(--foreground)]">{readError}<button type="button" onClick={()=>setReload(n=>n+1)} className="ml-3 underline">Thử lại</button></div></div>
+  const selectedCatalogueProjectId = projectCatalogue.find(p => p.projectId === queryProject || p.projectCode === queryProject)?.projectId || ''
+  const projectSelect = (
+    <div className="max-w-md">
+      <RgSelect
+        label="Dự án server"
+        aria-label="Dự án khảo sát server"
+        placeholder="Chọn dự án được phép đọc"
+        value={selectedCatalogueProjectId}
+        onValueChange={(val) => navigate(`/pm/surveys/create${val ? `?projectId=${encodeURIComponent(val)}` : ''}`)}
+        options={projectCatalogue.map(p => ({ value: p.projectId, label: `${p.projectCode} · ${p.name}` }))}
+      />
+    </div>
+  )
+  if (readError) return <div className="space-y-4">{projectSelect}<div role="alert" className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-6 text-sm text-[var(--foreground)]">{readError}<button type="button" onClick={()=>setReload(n=>n+1)} className="ml-3 underline cursor-pointer">Thử lại</button></div></div>
 
   if (!currentProject) {
     return (
@@ -283,8 +296,17 @@ export const CreateSurvey: React.FC = () => {
         <p className="text-xs text-[var(--text-muted)] max-w-md">
           Theo quy chuẩn kỹ thuật bay trắc địa mặt đường UAV, dự án cần được Chỉ huy trưởng (PM) lập tim tuyến và được Giám sát (Supervisor) phê duyệt trước khi ban hành lệnh bay.
         </p>
-        {projectSelect}
-        <select aria-label="Chọn tuyến server" value={projectId} onChange={e=>handleProjectChange(e.target.value)} className="rg-field max-w-full"><option value="">{routes.length ? 'Chọn tuyến' : queryProject ? 'Chưa có route đã xác nhận trong dự án' : 'Chọn dự án trước'}</option>{routes.map(r=><option key={r.id} value={r.id}>{r.parentProjectCode} · {r.code} · {r.name}</option>)}</select>
+        <div className="w-full max-w-md text-left space-y-3">
+          {projectSelect}
+          <RgSelect
+            label="Tuyến đường server"
+            aria-label="Chọn tuyến server"
+            placeholder={routes.length ? 'Chọn tuyến' : queryProject ? 'Chưa có route đã xác nhận trong dự án' : 'Chọn dự án trước'}
+            value={projectId}
+            onValueChange={handleProjectChange}
+            options={routes.map(r => ({ value: r.id, label: `${r.parentProjectCode} · ${r.code} · ${r.name}` }))}
+          />
+        </div>
         <div className="flex items-center gap-3 mt-4">
           <button
             onClick={() => navigate('/pm/projects')}
@@ -309,7 +331,7 @@ export const CreateSurvey: React.FC = () => {
       {/* 1. Header */}
       <CreateSurveyHeader onBack={() => navigate('/pm/surveys')} />
       {projectSelect}
-      {skippedRoutes.length>0&&<p role="status" className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Một số tuyến chưa có đủ dữ liệu hình học để lập kế hoạch.</p>}
+      {skippedRoutes.length>0&&<p role="status" className="text-xs text-[var(--warning)] bg-amber-500/12 border border-amber-500/30 rounded-lg px-3 py-2">Một số tuyến chưa có đủ dữ liệu hình học để lập kế hoạch.</p>}
       {pendingCommand?.phase==='DONE'&&<button type="button" onClick={()=>{surveyCreateCommands.newRequest(pendingCommand!.projectId);setCommandReload(n=>n+1);setVerified(null);setShowResult(false);setDate('');setDueAt('');setSurveyType('');setPilotId('');setTargetBand('');setStartKm('');setEndKm('')}} className="text-xs underline">Tạo yêu cầu mới</button>}
 
       <div className="min-w-0">
@@ -372,23 +394,36 @@ export const CreateSurvey: React.FC = () => {
             scheduleFieldError={submitError}
             usesSelectedWarranty={!!selectedWarranty}
             scheduleControls={surveyType === 'PERIODIC' && <>
-              <label className="grid gap-1 text-xs">Chu kỳ
-                <select className="rg-field" value={frequency} aria-invalid={scheduleField === 'recurrence'} aria-describedby={scheduleField === 'recurrence' ? 'survey-create-recurrence-error' : undefined} onChange={e => setFrequency(e.target.value as typeof frequency)}>
-                  <option value="NONE">Một lượt</option><option value="WEEKLY">Hằng tuần đến hết bảo hành</option>
-                  <option value="MONTHLY">Hằng tháng đến hết bảo hành</option>
-                </select>
-                {scheduleField === 'recurrence' && <small role="alert" className="text-rose-700" id="survey-create-recurrence-error">{submitError}</small>}
-              </label>
-              <label className="grid gap-1 text-xs">Hồ sơ bảo hành
-                <select className="rg-field" value={selectedWarranty?.warrantyId ?? ''} aria-invalid={scheduleField === 'warrantyId'} aria-describedby={scheduleField === 'warrantyId' ? 'survey-create-warrantyId-error' : undefined} onChange={e => setWarrantyChoice({route:currentProject.id,id:e.target.value})}>
-                  <option value="">Chọn hồ sơ bảo hành áp dụng</option>
-                  {eligibleWarranties.map(w => <option key={w.warrantyId} value={w.warrantyId}>{w.warrantyStartDate} – {w.warrantyEndDate} · {w.scope === 'PROJECT' ? 'Dự án' : 'Tuyến'}</option>)}
-                </select>
-                {scheduleField === 'warrantyId' && <small role="alert" className="text-rose-700" id="survey-create-warrantyId-error">{submitError}</small>}
-                {warrantyQuery.isFetching && <small>Đang đọc hồ sơ bảo hành…</small>}
-                {warrantyQuery.error && <small role="alert">Không đọc được hồ sơ bảo hành.</small>}
-                {warrantyQuery.isSuccess && !eligibleWarranties.length && <small>Máy chủ chưa trả hồ sơ bảo hành áp dụng cho tuyến này.</small>}
-              </label>
+              <div className="space-y-1">
+                <RgSelect
+                  label="Chu kỳ"
+                  value={frequency}
+                  aria-invalid={scheduleField === 'recurrence'}
+                  aria-describedby={scheduleField === 'recurrence' ? 'survey-create-recurrence-error' : undefined}
+                  onValueChange={(v) => setFrequency(v as typeof frequency)}
+                  options={[
+                    { value: 'NONE', label: 'Một lượt' },
+                    { value: 'WEEKLY', label: 'Hằng tuần đến hết bảo hành' },
+                    { value: 'MONTHLY', label: 'Hằng tháng đến hết bảo hành' },
+                  ]}
+                />
+                {scheduleField === 'recurrence' && <small role="alert" className="block text-[var(--danger)] text-xs" id="survey-create-recurrence-error">{submitError}</small>}
+              </div>
+              <div className="space-y-1">
+                <RgSelect
+                  label="Hồ sơ bảo hành"
+                  placeholder="Chọn hồ sơ bảo hành áp dụng"
+                  value={selectedWarranty?.warrantyId ?? ''}
+                  aria-invalid={scheduleField === 'warrantyId'}
+                  aria-describedby={scheduleField === 'warrantyId' ? 'survey-create-warrantyId-error' : undefined}
+                  onValueChange={(v) => setWarrantyChoice({ route: currentProject.id, id: v })}
+                  options={eligibleWarranties.map(w => ({ value: w.warrantyId, label: `${w.warrantyStartDate} – ${w.warrantyEndDate} · ${w.scope === 'PROJECT' ? 'Dự án' : 'Tuyến'}` }))}
+                />
+                {scheduleField === 'warrantyId' && <small role="alert" className="block text-[var(--danger)] text-xs" id="survey-create-warrantyId-error">{submitError}</small>}
+                {warrantyQuery.isFetching && <small className="block text-[var(--text-muted)] text-xs">Đang đọc hồ sơ bảo hành…</small>}
+                {warrantyQuery.error && <small role="alert" className="block text-[var(--danger)] text-xs">Không đọc được hồ sơ bảo hành.</small>}
+                {warrantyQuery.isSuccess && !eligibleWarranties.length && <small className="block text-[var(--text-muted)] text-xs">Máy chủ chưa trả hồ sơ bảo hành áp dụng cho tuyến này.</small>}
+              </div>
             </>}
             dueAt={dueAt}
             setDueAt={setDueAt}
@@ -399,25 +434,34 @@ export const CreateSurvey: React.FC = () => {
             conflictReason={conflictReason}
             errorMessage={['plannedAt','dueAt','operatorId','recurrence','warrantyId'].includes(scheduleField) ? null : submitError}
             onClearError={() => { setSubmitError(null); setScheduleField(''); setConflict(null) }}
-            errorActions={conflict&&conflict.plans.length?<div className="flex flex-wrap gap-2">{conflict.plans.map(p=><button key={p.id} type="button" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(p.id)}&surveyRecordKind=PLAN`)} className="text-xs underline text-brand-navy cursor-pointer">Xem kế hoạch hiện có</button>)}</div>:undefined}
+            errorActions={conflict&&conflict.plans.length?<div className="flex flex-wrap gap-2">{conflict.plans.map(p=><button key={p.id} type="button" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(p.id)}&surveyRecordKind=PLAN`)} className="text-xs underline text-[var(--accent-ink)] cursor-pointer">Xem kế hoạch hiện có</button>)}</div>:undefined}
             onSubmit={handleSubmit}
             onCancel={() => { void handleCancel() }}
           />
-          {pendingCommand?.taskRejected && <section className="mt-4 grid gap-2 rounded-xl border border-[#E2E5E9] bg-white p-4 text-xs sm:grid-cols-2">
-            <h2 className="font-bold sm:col-span-2">Cập nhật giao nhiệm vụ cho kế hoạch đã lưu</h2>
-            <label>Người điều khiển thiết bị bay
-              <select className="rg-field w-full" value={pilotId} disabled={commandBusy} onChange={event => setPilotId(event.target.value)}>
-                <option value="">Chọn người điều khiển</option>
-                {pilots.map(pilot => <option key={pilot.id} value={pilot.id}>{pilot.name}</option>)}
-              </select>
-            </label>
-            <label>Hạn hoàn thành (UTC+07:00)
-              <input className="rg-field w-full" type="datetime-local" value={dueAt} disabled={commandBusy}
-                onChange={event => setDueAt(event.target.value)} />
-              {scheduleField === 'dueAt' && submitError && <span role="alert" className="text-rose-700">{submitError}</span>}
-            </label>
+          {pendingCommand?.taskRejected && <section className="mt-4 grid gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 text-xs sm:grid-cols-2">
+            <h2 className="font-bold text-[var(--foreground)] sm:col-span-2">Cập nhật giao nhiệm vụ cho kế hoạch đã lưu</h2>
+            <RgSelect
+              label="Người điều khiển thiết bị bay"
+              placeholder="Chọn người điều khiển"
+              value={pilotId}
+              disabled={commandBusy}
+              onValueChange={setPilotId}
+              options={pilots.map(pilot => ({ value: pilot.id, label: pilot.name }))}
+            />
+            <FormField
+              label="Hạn hoàn thành (UTC+07:00)"
+              error={scheduleField === 'dueAt' && submitError ? submitError : undefined}
+            >
+              <input
+                className="rg-input w-full"
+                type="datetime-local"
+                value={dueAt}
+                disabled={commandBusy}
+                onChange={event => setDueAt(event.target.value)}
+              />
+            </FormField>
           </section>}
-          {showResult&&verifiedResult&&<section aria-label="Kết quả kế hoạch và nhiệm vụ" className="mt-4 rounded-xl border border-[#E2E5E9] bg-white p-4 space-y-2 text-xs break-words"><h2 className="font-bold">Kế hoạch và nhiệm vụ đã tạo</h2><p>Kế hoạch: {surveyStatusLabel(verifiedResult.plan.status)}</p><p>Nhiệm vụ: {surveyStatusLabel(verifiedResult.task.status)}</p><p>Người điều khiển: {pilots.find(p=>p.id===verifiedResult.task.operatorId)?.name || 'Chưa có thông tin tên'}</p><div className="flex flex-wrap gap-3"><button type="button" className="underline" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(verifiedResult.plan.id)}&surveyRecordKind=PLAN`)}>Chi tiết kế hoạch</button><button type="button" className="underline" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(verifiedResult.task.id)}&surveyRecordKind=TASK`)}>Chi tiết nhiệm vụ</button></div></section>}
+          {showResult&&verifiedResult&&<section aria-label="Kết quả kế hoạch và nhiệm vụ" className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2 text-xs text-[var(--foreground)] break-words"><h2 className="font-bold">Kế hoạch và nhiệm vụ đã tạo</h2><p>Kế hoạch: {surveyStatusLabel(verifiedResult.plan.status)}</p><p>Nhiệm vụ: {surveyStatusLabel(verifiedResult.task.status)}</p><p>Người điều khiển: {pilots.find(p=>p.id===verifiedResult.task.operatorId)?.name || 'Chưa có thông tin tên'}</p><div className="flex flex-wrap gap-3"><button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(verifiedResult.plan.id)}&surveyRecordKind=PLAN`)}>Chi tiết kế hoạch</button><button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(verifiedResult.task.id)}&surveyRecordKind=TASK`)}>Chi tiết nhiệm vụ</button></div></section>}
       </div>
     </div>
   )

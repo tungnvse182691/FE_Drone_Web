@@ -3,6 +3,7 @@ import React from 'react'
 import { AlertOctagon, Lock } from 'lucide-react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { SystemUserAccount } from '../../../types/domain'
 
 export interface SuspendUserModalProps {
@@ -63,40 +64,34 @@ export const SuspendUserModal: React.FC<SuspendUserModalProps> = ({
             <strong>{userToSuspend.full_name}</strong> ({userToSuspend.email}).
           </p>
 
-          <div className="p-3 bg-white/[0.04] border border-white/10 rounded-xl flex items-center justify-between text-xs">
-            <span className="opacity-70">Vai trò tài khoản:</span>
-            <span className="font-bold px-2.5 py-0.5 bg-white/10 rounded-md">
+          <div className="p-3 bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl flex items-center justify-between text-xs">
+            <span className="text-[var(--text-secondary)]">Vai trò tài khoản:</span>
+            <span className="font-bold px-2.5 py-0.5 bg-[var(--surface-raised)] border border-[var(--border)] rounded-md text-[var(--foreground)]">
               {userToSuspend.role}
             </span>
           </div>
 
-          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-300 space-y-1">
-            <div className="font-bold flex items-center gap-1.5 text-rose-400">
+          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-[var(--danger)] space-y-1">
+            <div className="font-bold flex items-center gap-1.5">
               <Lock className="w-4 h-4" />
               {action === 'ACTIVE' ? 'Khôi phục trạng thái tài khoản (API-239):' : 'Quy trình thu hồi token trên CSDL Backend (API-239):'}
             </div>
-            <p className="text-[11px] leading-relaxed">
+            <p className="text-[11px] leading-relaxed text-[var(--foreground)]">
               {action === 'ACTIVE' ? 'Trạng thái sẽ chuyển thành ACTIVE. Tài khoản cần đăng nhập lại; lịch sử và phân công dự án được giữ nguyên.' : 'Trạng thái sẽ chuyển thành SUSPENDED trên Backend. Các phiên làm việc bị thu hồi; lịch sử thao tác và phân công được giữ nguyên.'}
             </p>
           </div>
 
-          {/* Lý do đình chỉ */}
-          <div className="space-y-1.5">
-            <label className="font-semibold block">
-              Lý do {action === 'ACTIVE' ? 'khôi phục' : 'đình chỉ'} tài khoản:
-            </label>
-            <textarea
-              disabled={busy || pending}
-              rows={2}
-              value={suspendReason}
-              onChange={(e) => setSuspendReason?.(e.target.value)}
-              placeholder={action === 'ACTIVE' ? 'Nhập lý do khôi phục tài khoản...' : 'Nhập lý do đình chỉ tài khoản...'}
-              className="rg-input w-full px-3 py-2 rounded-lg text-xs resize-none"
-            />
-          </div>
+          <RgTextarea
+            label={`Lý do ${action === 'ACTIVE' ? 'khôi phục' : 'đình chỉ'} tài khoản`}
+            disabled={busy || pending}
+            rows={2}
+            value={suspendReason}
+            onValueChange={(v) => setSuspendReason?.(v)}
+            placeholder={action === 'ACTIVE' ? 'Nhập lý do khôi phục tài khoản...' : 'Nhập lý do đình chỉ tài khoản...'}
+          />
         </div>
 
-        <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
+        <StickyFormFooter>
           <ArcButton
             type="button"
             variant="secondary"
@@ -116,7 +111,7 @@ export const SuspendUserModal: React.FC<SuspendUserModalProps> = ({
           >
             {conflict ? compared ? 'Dùng snapshot mới' : 'Đọc snapshot để đối chiếu' : rejected ? 'Sửa yêu cầu đã từ chối' : pending ? 'Thử lại đúng yêu cầu' : action === 'ACTIVE' ? 'Xác nhận khôi phục tài khoản' : 'Xác nhận đình chỉ tài khoản'}
           </ArcButton>
-        </div>
+        </StickyFormFooter>
       </div>
       )}
     </PageModalSlot>

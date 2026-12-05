@@ -2,6 +2,7 @@ import React from 'react'
 import { Plus, Sliders } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { RgInput, RgNumberField, StickyFormFooter } from '../../../components/ui/FormControls'
 
 export interface AlignmentAddModalProps {
   isOpen: boolean
@@ -43,79 +44,69 @@ export const AlignmentAddModal: React.FC<AlignmentAddModalProps> = ({
       backLabel="Quay lại"
     >
       <form onSubmit={onCreateNewSegment} className="max-w-xl rg-holo-card p-6 space-y-4 text-xs">
-        <div>
-          <label className="rg-label">Mã / Tên phân đoạn</label>
-          <input
-            type="text"
-            placeholder={`Phân đoạn #${String(segmentsCount + 1).padStart(2, '0')}`}
-            value={newSegForm.code}
-            onChange={(e) => onChangeNewSegForm({ ...newSegForm, code: e.target.value })}
-            className="rg-field w-full font-semibold"
-          />
-        </div>
+        <RgInput
+          label="Mã / Tên phân đoạn"
+          placeholder={`Phân đoạn #${String(segmentsCount + 1).padStart(2, '0')}`}
+          value={newSegForm.code}
+          onValueChange={(val) => onChangeNewSegForm({ ...newSegForm, code: val })}
+          className="font-semibold"
+        />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="rg-label">Lý trình bắt đầu (Km)</label>
-            <input
-              type="number"
-              step="0.001"
-              value={Number.isFinite(newSegForm.startKm) ? newSegForm.startKm : ''}
-              onChange={(e) =>
-                onChangeNewSegForm({ ...newSegForm, startKm: parseFloat(e.target.value) })
-              }
-              className="rg-field w-full font-mono font-bold"
-              required
-            />
-          </div>
-          <div>
-            <label className="rg-label">Lý trình kết thúc (Km)</label>
-            <input
-              type="number"
-              step="0.001"
-              value={Number.isFinite(newSegForm.endKm) ? newSegForm.endKm : ''}
-              onChange={(e) =>
-                onChangeNewSegForm({ ...newSegForm, endKm: parseFloat(e.target.value) })
-              }
-              className="rg-field w-full font-mono font-bold"
-              required
-            />
-          </div>
+          <RgNumberField
+            mode="input"
+            label="Lý trình bắt đầu (Km)"
+            required
+            unit="Km"
+            step={0.001}
+            value={Number.isFinite(newSegForm.startKm) ? newSegForm.startKm : ''}
+            onValueChange={(val) =>
+              onChangeNewSegForm({ ...newSegForm, startKm: parseFloat(val) })
+            }
+          />
+          <RgNumberField
+            mode="input"
+            label="Lý trình kết thúc (Km)"
+            required
+            unit="Km"
+            step={0.001}
+            value={Number.isFinite(newSegForm.endKm) ? newSegForm.endKm : ''}
+            onValueChange={(val) =>
+              onChangeNewSegForm({ ...newSegForm, endKm: parseFloat(val) })
+            }
+          />
         </div>
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="text-xs font-semibold text-[var(--rg-text-secondary)] flex items-center gap-1.5">
-              <Sliders className="w-3.5 h-3.5 text-[#f97316]" />
+            <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+              <Sliders className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span>Bề rộng mặt đường (m)</span>
-            </label>
-            <span className="text-xs font-mono font-bold text-[#f97316]">
+            </span>
+            <span className="text-xs font-mono font-bold text-[var(--accent-ink)]">
               {Number.isFinite(newSegForm.roadWidthM) && newSegForm.roadWidthM > 0
                 ? `±${(newSegForm.roadWidthM / 2).toFixed(1)}m mỗi bên tim`
                 : 'Chưa có dữ liệu'}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 min-w-[140px]">
-              <input
-                type="number"
-                step="0.5"
-                min="2"
-                max="60"
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="flex-1 min-w-[140px]">
+              <RgNumberField
+                mode="input"
+                required
+                unit="mét"
+                step={0.5}
+                min={2}
+                max={60}
                 value={Number.isFinite(newSegForm.roadWidthM) ? newSegForm.roadWidthM : ''}
                 placeholder="Chưa có dữ liệu"
-                onChange={(e) =>
+                onValueChange={(val) =>
                   onChangeNewSegForm({
                     ...newSegForm,
-                    roadWidthM: parseFloat(e.target.value),
+                    roadWidthM: parseFloat(val),
                   })
                 }
-                className="rg-field w-full font-mono font-bold pr-12"
-                required
               />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[var(--rg-text-muted)] pointer-events-none">
-                mét
-              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -135,7 +126,7 @@ export const AlignmentAddModal: React.FC<AlignmentAddModalProps> = ({
         </div>
 
         <div>
-          <label className="rg-label mb-1.5">Màu sắc phân đoạn trên bản đồ</label>
+          <span className="rg-label mb-1.5 block">Màu sắc phân đoạn trên bản đồ</span>
           <div className="flex flex-wrap items-center gap-2.5">
             {colors.map((c) => (
               <button
@@ -146,7 +137,7 @@ export const AlignmentAddModal: React.FC<AlignmentAddModalProps> = ({
                 style={{ backgroundColor: c }}
                 className={`w-6 h-6 rounded-full transition-all cursor-pointer ${
                   newSegForm.color === c
-                    ? 'ring-2 ring-offset-2 ring-[#f97316] scale-110'
+                    ? 'ring-2 ring-offset-2 ring-[var(--accent)] scale-110'
                     : 'hover:scale-105 opacity-80 hover:opacity-100'
                 }`}
               />
@@ -154,7 +145,7 @@ export const AlignmentAddModal: React.FC<AlignmentAddModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--rg-border)]">
+        <StickyFormFooter>
           <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
             Hủy bỏ
           </ArcButton>
@@ -162,7 +153,7 @@ export const AlignmentAddModal: React.FC<AlignmentAddModalProps> = ({
             <Plus className="w-3.5 h-3.5" />
             <span>Thêm phân đoạn</span>
           </ArcButton>
-        </div>
+        </StickyFormFooter>
       </form>
     </PageModalSlot>
   )

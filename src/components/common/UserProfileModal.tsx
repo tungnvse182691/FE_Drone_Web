@@ -2,6 +2,9 @@ import { ProfilePasswordRecovery, useProfilePasswordState } from './ProfilePassw
 import React, { useState, useEffect } from 'react'
 import { PageModalSlot } from '../ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/arc/tabs/tabs'
+import { FormSection, RgInput, RgPasswordField, StickyFormFooter } from '../ui/FormControls'
+import { SkeletonLayout } from '../ui/StateBlocks'
 import { RoleCode } from '../../types/enums'
 import { User } from '../../types/domain'
 import { profileService, selfPhoneService, UserProfileFact } from '../../api/services/profileService'
@@ -37,8 +40,6 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [currentPassword, setCurrentPassword] = useState<string>('')
   const [newPassword, setNewPassword] = useState<string>('')
   const [confirmPassword, setConfirmPassword] = useState<string>('')
-  const [showCurrentPass, setShowCurrentPass] = useState<boolean>(false)
-  const [showNewPass, setShowNewPass] = useState<boolean>(false)
 
   // Thông báo phản hồi
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
@@ -204,39 +205,33 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     >
       <div className="rg-holo-card max-w-2xl w-full flex flex-col overflow-hidden">
         {/* Tab chuyển đổi: Hồ sơ & Bảo mật */}
-        <div className="flex border-b border-white/10 px-6 py-3">
-          <div className="inline-flex items-center gap-1.5 flex-wrap">
-            <ArcButton
-              type="button"
-              size="sm"
-              variant={activeTab === 'profile' ? 'primary' : 'secondary'}
-              onClick={() => setActiveTab('profile')}
-              className="gap-1.5"
-            >
-              <span className="material-symbols-outlined text-[16px]">badge</span>
-              <span>Hồ sơ cá nhân</span>
-            </ArcButton>
-
-            <ArcButton
-              type="button"
-              size="sm"
-              variant={activeTab === 'security' ? 'primary' : 'secondary'}
-              onClick={() => setActiveTab('security')}
-              className="gap-1.5"
-            >
-              <span className="material-symbols-outlined text-[16px]">lock_reset</span>
-              <span>Đổi mật khẩu</span>
-            </ArcButton>
-          </div>
+        <div className="border-b border-[var(--border-subtle)] px-6 py-3">
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'profile' | 'security')}>
+            <TabsList>
+              <TabsTrigger value="profile">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[16px]">badge</span>
+                  <span>Hồ sơ cá nhân</span>
+                </span>
+              </TabsTrigger>
+              <TabsTrigger value="security">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[16px]">lock_reset</span>
+                  <span>Đổi mật khẩu</span>
+                </span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
         </div>
 
         {/* Thông báo Alert */}
         {notice && (
           <div
-            className={`mx-5 mt-4 p-3 rounded-lg text-xs flex items-center gap-2 border animate-in fade-in duration-150 ${
+            role={notice.type === 'error' ? 'alert' : 'status'}
+            className={`mx-5 mt-4 p-3 rounded-lg text-xs flex items-center gap-2 border ${
               notice.type === 'success'
-                ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
-                : 'bg-rose-50 text-rose-900 border-rose-200'
+                ? 'bg-emerald-500/12 text-[var(--success)] border-emerald-500/30'
+                : 'bg-rose-500/12 text-[var(--danger)] border-rose-500/30'
             }`}
           >
             <span className="material-symbols-outlined text-[16px] shrink-0">
@@ -249,126 +244,106 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         {/* Nội dung Modal */}
         <div className="p-5 overflow-y-auto flex-1">
           {loading ? (
-            <div className="py-12 flex flex-col items-center justify-center text-slate-400 gap-2">
-              <span className="material-symbols-outlined text-[32px] animate-spin text-brand-gold">
-                progress_activity
-              </span>
-              <span className="text-xs">Đang tải hồ sơ từ CSDL Backend...</span>
-            </div>
+            <SkeletonLayout variant="detail" />
           ) : activeTab === 'profile' ? (
             /* TAB 1: THÔNG TIN CÁ NHÂN */
             <form onSubmit={handleSaveProfile} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {/* Họ và tên (Cho phép chỉnh sửa để cập nhật database) */}
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Họ và tên hiển thị trong hệ thống <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold/30"
-                    placeholder="Nhập họ và tên thật của bạn..."
-                  />
-                  <p className="text-[10px] text-slate-400 mt-1">
-                    Tên này sẽ hiển thị trên góc Header, biên bản nghiệm thu và nhật ký hoạt động dự án.
-                  </p>
-                </div>
+              <FormSection
+                title="Thông tin nhân sự & Phân quyền"
+                subtitle="Hồ sơ được đồng bộ trực tiếp với CSDL Backend."
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="sm:col-span-2">
+                    <RgInput
+                      label="Họ và tên hiển thị trong hệ thống"
+                      required
+                      value={fullName}
+                      onValueChange={setFullName}
+                      placeholder="Nhập họ và tên thật của bạn..."
+                      description="Tên này sẽ hiển thị trên góc Header, biên bản nghiệm thu và nhật ký hoạt động dự án."
+                    />
+                  </div>
 
-                {/* Email hệ thống */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Email đăng nhập (Chỉ đọc)
-                  </label>
-                  <input
+                  <RgInput
+                    label="Email đăng nhập (Chỉ đọc)"
                     type="email"
                     disabled
                     value={profile?.email || currentUser?.email || ''}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-500 bg-slate-100 font-mono cursor-not-allowed"
+                    className="font-mono"
                   />
-                </div>
 
-                {/* Số điện thoại liên hệ */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Số điện thoại liên hệ (Chỉ đọc)
-                  </label>
-                  <input
-                    type="text"
-                    disabled
-                    aria-label="Số điện thoại liên hệ"
-                    value={selfPhone.status === 'loading' ? 'Đang tải…' : selfPhone.status === 'error' ? 'Không đọc được' : selfPhone.phone || 'Chưa có thông tin'}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-700 bg-slate-100 font-mono cursor-not-allowed"
-                    title="Số điện thoại đọc từ máy chủ (GET /me/phone-number)"
-                  />
-                  {selfPhone.status === 'error' && <p role="alert" className="text-[11px] text-rose-700 mt-1">{selfPhone.error} <button type="button" className="underline" onClick={() => setPhoneReload(n => n + 1)}>Thử lại</button></p>}
-                  {selfPhone.status === 'ready' && selfPhone.phone && <p className="text-[11px] text-slate-500 mt-1">{selfPhone.confirmed ? 'Đã xác minh' : 'Chưa xác minh'}</p>}
-                </div>
+                  <div className="space-y-1">
+                    <RgInput
+                      label="Số điện thoại liên hệ (Chỉ đọc)"
+                      disabled
+                      aria-label="Số điện thoại liên hệ"
+                      value={selfPhone.status === 'loading' ? 'Đang tải…' : selfPhone.status === 'error' ? 'Không đọc được' : selfPhone.phone || 'Chưa có thông tin'}
+                      title="Số điện thoại đọc từ máy chủ (GET /me/phone-number)"
+                      className="font-mono"
+                    />
+                    {selfPhone.status === 'error' && (
+                      <p role="alert" className="text-[11px] text-[var(--danger)]">
+                        {selfPhone.error}{' '}
+                        <button type="button" className="underline cursor-pointer" onClick={() => setPhoneReload(n => n + 1)}>
+                          Thử lại
+                        </button>
+                      </p>
+                    )}
+                    {selfPhone.status === 'ready' && selfPhone.phone && (
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        {selfPhone.confirmed ? 'Đã xác minh' : 'Chưa xác minh'}
+                      </p>
+                    )}
+                  </div>
 
-                {/* Vai trò */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Vai trò nhiệm vụ
-                  </label>
-                  <input
-                    type="text"
+                  <RgInput
+                    label="Vai trò nhiệm vụ"
                     disabled
                     value={profile?.roleTitle || ''}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-700 bg-slate-100 cursor-not-allowed font-medium"
                   />
-                </div>
 
-                {/* Đơn vị công tác */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Đơn vị chủ quản
-                  </label>
-                  <input
-                    type="text"
+                  <RgInput
+                    label="Đơn vị chủ quản"
                     disabled
                     value="Công ty TNHH Xây dựng Bê tông Hoàng Hải"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-600 bg-slate-100 cursor-not-allowed"
                   />
-                </div>
 
-                {/* Trạng thái tài khoản (Chuẩn ngữ cảnh thực tế) */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Trạng thái tài khoản
-                  </label>
-                  <div className="flex items-center gap-2 h-9 px-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-emerald-700 font-bold">
-                    <span className={`w-2 h-2 rounded-full ${profile?.status === 'ACTIVE' ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
-                    <span>{profile?.status === 'ACTIVE' ? 'Đang hoạt động (Bình thường)' : 'Đã bị khóa / Đình chỉ'}</span>
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <span className="block text-xs font-medium text-[var(--foreground)]">
+                      Trạng thái tài khoản
+                    </span>
+                    <div className="flex items-center gap-2 h-10 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-xs text-[var(--foreground)] font-semibold">
+                      <span className={`w-2 h-2 rounded-full ${profile?.status === 'ACTIVE' ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
+                      <span>{profile?.status === 'ACTIVE' ? 'Đang hoạt động (Bình thường)' : 'Đã bị khóa / Đình chỉ'}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </FormSection>
 
               {/* Dự án đang phụ trách thật từ CSDL */}
-              <div className="pt-2 border-t border-slate-100 space-y-2">
-                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+              <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
+                <span className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                   Dự án &amp; Tuyến đường đang phụ trách ({profile?.assignedProjects.length || 0})
-                </label>
+                </span>
                 {profile?.assignedProjects && profile.assignedProjects.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
                     {profile.assignedProjects.map((proj) => (
                       <span
                         key={proj.id}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-xs font-medium"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)] text-xs font-medium"
                       >
-                        <span className="material-symbols-outlined text-[14px] text-brand-gold">
+                        <span className="material-symbols-outlined text-[14px]">
                           route
                         </span>
                         <span>{proj.name}</span>
                         {proj.code && (
-                          <span className="text-[10px] text-amber-700 font-mono">({proj.code})</span>
+                          <span className="text-[10px] opacity-80 font-mono">({proj.code})</span>
                         )}
                       </span>
                     ))}
                   </div>
                 ) : (
-                  <div className="p-3 rounded-lg border border-dashed border-slate-200 text-center text-xs text-slate-400 bg-slate-50/50">
+                  <div className="p-3 rounded-lg border border-dashed border-[var(--border)] text-center text-xs text-[var(--text-muted)] bg-[var(--surface-muted)]/50">
                     Tài khoản hiện chưa được phân công quản lý dự án nào trong CSDL.
                   </div>
                 )}
@@ -376,7 +351,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
               {/* Footer nút hành động */}
               <ProfilePasswordRecovery onResult={(success,message)=>{triggerNotice(success?'success':'error',message);if(success){setCurrentPassword('');setNewPassword('');setConfirmPassword('')}}} />
-              <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-white/10">
+              <StickyFormFooter>
                 <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
                   Đóng
                 </ArcButton>
@@ -390,13 +365,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <span className="material-symbols-outlined text-[16px]">save</span>
                   <span>{saving ? 'Đang lưu...' : 'Lưu Họ và Tên'}</span>
                 </ArcButton>
-              </div>
+              </StickyFormFooter>
             </form>
           ) : (
             /* TAB 2: ĐỔI MẬT KHẨU */
             <form onSubmit={handleChangePassword} className="space-y-4">
-              <div className="p-3 rounded-lg bg-blue-50/70 border border-blue-200 text-xs text-blue-900 flex items-start gap-2">
-                <span className="material-symbols-outlined text-[18px] text-blue-600 shrink-0 mt-0.5">
+              <div className="p-3 rounded-lg bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-xs text-[var(--foreground)] flex items-start gap-2">
+                <span className="material-symbols-outlined text-[18px] text-[var(--accent-ink)] shrink-0 mt-0.5">
                   info
                 </span>
                 <div className="leading-relaxed">
@@ -404,73 +379,34 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Mật khẩu hiện tại <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type={showCurrentPass ? 'text' : 'password'}
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="w-full px-3 py-2 pr-9 rounded-lg border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-brand-gold"
-                    placeholder="Nhập mật khẩu đang sử dụng..."
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowCurrentPass(!showCurrentPass)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                  >
-                    <span className="material-symbols-outlined text-[16px]">
-                      {showCurrentPass ? 'visibility_off' : 'visibility'}
-                    </span>
-                  </button>
-                </div>
-              </div>
+              <RgPasswordField
+                label="Mật khẩu hiện tại"
+                required
+                value={currentPassword}
+                onValueChange={setCurrentPassword}
+                placeholder="Nhập mật khẩu đang sử dụng..."
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Mật khẩu mới <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showNewPass ? 'text' : 'password'}
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      className="w-full px-3 py-2 pr-9 rounded-lg border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-brand-gold"
-                      placeholder="Tối thiểu 8 ký tự..."
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowNewPass(!showNewPass)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">
-                        {showNewPass ? 'visibility_off' : 'visibility'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
+                <RgPasswordField
+                  label="Mật khẩu mới"
+                  required
+                  value={newPassword}
+                  onValueChange={setNewPassword}
+                  placeholder="Tối thiểu 8 ký tự..."
+                />
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Xác nhận mật khẩu mới <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-brand-gold"
-                    placeholder="Nhập lại mật khẩu mới..."
-                    required
-                  />
-                </div>
+                <RgPasswordField
+                  label="Xác nhận mật khẩu mới"
+                  required
+                  value={confirmPassword}
+                  onValueChange={setConfirmPassword}
+                  placeholder="Nhập lại mật khẩu mới..."
+                  error={confirmPassword && newPassword !== confirmPassword ? 'Mật khẩu xác nhận không khớp.' : undefined}
+                />
               </div>
 
-              <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-white/10">
+              <StickyFormFooter>
                 <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
                   Đóng
                 </ArcButton>
@@ -484,7 +420,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <span className="material-symbols-outlined text-[16px]">key</span>
                   <span>{saving ? 'Đang cập nhật...' : 'Đổi mật khẩu'}</span>
                 </ArcButton>
-              </div>
+              </StickyFormFooter>
             </form>
           )}
         </div>

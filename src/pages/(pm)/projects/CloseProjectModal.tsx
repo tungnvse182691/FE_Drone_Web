@@ -4,6 +4,7 @@ import { Button as ArcButton } from '@/components/arc/button/button'
 import { HoldToConfirm } from '@/components/arc/hold-to-confirm/hold-to-confirm'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { ErrorState } from '../../../components/ui/StateBlocks'
+import { RgCheckbox, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { HubProject } from './types'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 
@@ -29,9 +30,11 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({
 
   if (!isOpen || !project) return null
 
-  const hasOpenDefects = (project.open_defects || 0) > 0
-  const isEarlyClose =
-    (project.days_remaining || 0) > 0 || (project.warranty_passed_percent || 0) < 100
+  const openDefectsCount = Number.isFinite(project.open_defects) ? project.open_defects : 0
+  const daysRemaining = Number.isFinite(project.days_remaining) ? project.days_remaining : 0
+  const warrantyPercent = Number.isFinite(project.warranty_passed_percent) ? project.warranty_passed_percent : 0
+  const hasOpenDefects = openDefectsCount > 0
+  const isEarlyClose = daysRemaining > 0 || warrantyPercent < 100
 
   const canSubmit =
     !hasOpenDefects &&
@@ -126,10 +129,10 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({
                   isEarlyClose ? 'text-amber-500' : 'text-[var(--rg-text)]'
                 }`}
               >
-                {project.warranty_passed_percent}%
+                {warrantyPercent}%
               </span>{' '}
               <span className="text-[var(--rg-text-muted)]">
-                {project.days_remaining > 0 ? `(còn ${project.days_remaining} ngày)` : '(Đã hết hạn)'}
+                {daysRemaining > 0 ? `(còn ${daysRemaining} ngày)` : '(Đã hết hạn)'}
               </span>
             </div>
             <div>
@@ -139,7 +142,9 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({
                   hasOpenDefects ? 'text-rose-500' : 'text-emerald-500'
                 }`}
               >
-                {project.open_defects} điểm {hasOpenDefects ? '(Chưa đạt)' : '(Đạt chuẩn)'}
+                {Number.isFinite(project.open_defects)
+                  ? `${openDefectsCount} điểm ${hasOpenDefects ? '(Chưa đạt)' : '(Đạt chuẩn)'}`
+                  : 'Chưa có dữ liệu điểm lỗi'}
               </span>
             </div>
           </div>
@@ -151,7 +156,7 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({
             <div className="leading-relaxed space-y-1">
               <strong className="font-bold block">VI PHẠM ĐIỀU KIỆN ĐÓNG BẢO HÀNH:</strong>
               <span>
-                Công trình còn <strong>{project.open_defects} điểm khiếm khuyết</strong> chưa hoàn
+                Công trình còn <strong>{openDefectsCount} điểm khiếm khuyết</strong> chưa hoàn
                 thành nghiệm thu đạt chuẩn. Không thể ký đóng dự án khi còn tồn đọng lỗi.
               </span>
             </div>
@@ -161,27 +166,20 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({
         {!hasOpenDefects && isEarlyClose && (
           <div className="p-3.5 bg-amber-500/12 rounded-xl border border-amber-500/35 text-[var(--rg-text)] flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-            <div className="leading-relaxed space-y-1.5">
+            <div className="leading-relaxed space-y-2">
               <strong className="font-bold block text-amber-500">
                 CẢNH BÁO ĐÓNG DỰ ÁN TRƯỚC THỜI HẠN:
               </strong>
-              <span className="text-[var(--rg-text-secondary)]">
-                Dự án mới trôi qua <strong>{project.warranty_passed_percent}%</strong> thời gian bảo
-                hành (còn lại {project.days_remaining} ngày). Cần có văn bản chấp thuận trước hạn.
+              <span className="text-[var(--rg-text-secondary)] block">
+                Dự án mới trôi qua <strong>{warrantyPercent}%</strong> thời gian bảo
+                hành (còn lại {daysRemaining} ngày). Cần có văn bản chấp thuận trước hạn.
               </span>
-              <label
-                htmlFor="chk-early-ack"
-                className="flex items-center gap-2 pt-1 font-semibold text-[var(--rg-text)] cursor-pointer select-none"
-              >
-                <input
-                  id="chk-early-ack"
-                  type="checkbox"
-                  checked={earlyAcknowledge}
-                  onChange={(e) => setEarlyAcknowledge(e.target.checked)}
-                  className="w-3.5 h-3.5 accent-[#f97316] cursor-pointer"
-                />
-                <span>Tôi xác nhận có văn bản đồng thuận kết thúc bảo hành trước hạn</span>
-              </label>
+              <RgCheckbox
+                id="chk-early-ack"
+                checked={earlyAcknowledge}
+                onCheckedChange={setEarlyAcknowledge}
+                label="Tôi xác nhận có văn bản đồng thuận kết thúc bảo hành trước hạn"
+              />
             </div>
           </div>
         )}
@@ -189,55 +187,42 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({
         {!hasOpenDefects && (
           <div className="p-3.5 bg-[var(--rg-surface-subtle)] rounded-xl border border-[var(--rg-border)] text-[var(--rg-text)] flex items-start gap-2.5">
             <Lock className="w-4 h-4 text-[#f97316] shrink-0 mt-0.5" />
-            <div className="leading-relaxed space-y-1.5">
+            <div className="leading-relaxed space-y-2">
               <strong className="font-bold block">
                 QUY CHẾ ĐÓNG BĂNG VĨNH VIỄN (KHÔNG THỂ MỞ LẠI):
               </strong>
-              <span className="text-[var(--rg-text-secondary)]">
+              <span className="text-[var(--rg-text-secondary)] block">
                 Hồ sơ kỹ thuật sẽ khóa chỉ đọc và lưu trữ tối thiểu <strong>5 năm</strong>.
               </span>
-              <label
-                htmlFor="chk-irrevocable-ack"
-                className="flex items-center gap-2 pt-1 font-semibold text-[var(--rg-text)] cursor-pointer select-none"
-              >
-                <input
-                  id="chk-irrevocable-ack"
-                  type="checkbox"
-                  checked={irrevocableAcknowledge}
-                  onChange={(e) => setIrrevocableAcknowledge(e.target.checked)}
-                  className="w-3.5 h-3.5 accent-[#f97316] cursor-pointer"
-                />
-                <span>Tôi hiểu rằng dự án đã đóng sẽ KHÔNG THỂ mở lại</span>
-              </label>
+              <RgCheckbox
+                id="chk-irrevocable-ack"
+                checked={irrevocableAcknowledge}
+                onCheckedChange={setIrrevocableAcknowledge}
+                label="Tôi hiểu rằng dự án đã đóng sẽ KHÔNG THỂ mở lại"
+              />
             </div>
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <label htmlFor="close-reason" className="rg-label">
-            Lý do / Kết luận nghiệm thu đóng bảo hành <span className="text-rose-500">*</span>
-          </label>
-          <textarea
-            id="close-reason"
-            rows={3}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            disabled={isSubmitting || hasOpenDefects}
-            placeholder={
-              hasOpenDefects
-                ? 'Bị khóa do công trình còn khiếm khuyết chưa khắc phục...'
-                : 'Nhập số biên bản nghiệm thu hết hạn bảo hành, quyết định giải tỏa bảo lãnh...'
-            }
-            className="rg-field w-full resize-none"
-          />
-          <p className="text-[11px] text-[var(--rg-text-muted)]">
-            Nội dung kết luận được lưu vĩnh viễn vào hồ sơ và nhật ký kiểm toán.
-          </p>
-        </div>
+        <RgTextarea
+          id="close-reason"
+          label="Lý do / Kết luận nghiệm thu đóng bảo hành"
+          required
+          rows={3}
+          value={reason}
+          onValueChange={setReason}
+          disabled={isSubmitting || hasOpenDefects}
+          placeholder={
+            hasOpenDefects
+              ? 'Bị khóa do công trình còn khiếm khuyết chưa khắc phục...'
+              : 'Nhập số biên bản nghiệm thu hết hạn bảo hành, quyết định giải tỏa bảo lãnh...'
+          }
+          description="Nội dung kết luận được lưu vĩnh viễn vào hồ sơ và nhật ký kiểm toán."
+        />
 
         {errorMsg && <ErrorState title="Không thể đóng dự án" message={errorMsg} />}
 
-        <div className="pt-3 flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--rg-border)]">
+        <StickyFormFooter>
           <ArcButton type="button" variant="secondary" size="sm" onClick={handleClose} disabled={isSubmitting}>
             Hủy bỏ
           </ArcButton>
@@ -262,7 +247,7 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({
               <span>Xác nhận đóng dự án</span>
             </ArcButton>
           )}
-        </div>
+        </StickyFormFooter>
       </div>
     </PageModalSlot>
   )

@@ -1,7 +1,8 @@
 import React from 'react'
 import { PasswordRules } from './types'
 import { Button } from '@/components/arc/button/button'
-import { ArrowRight, CheckCircle2, Circle, Eye, EyeOff, KeyRound, Lock, ShieldCheck, AlertCircle } from 'lucide-react'
+import { RgPasswordField } from '../../../components/ui/FormControls'
+import { ArrowRight, CheckCircle2, Circle, ShieldCheck } from 'lucide-react'
 
 export interface ForcePasswordFormProps {
   tempPassword: string
@@ -29,16 +30,16 @@ export interface ForcePasswordFormProps {
 export const ForcePasswordForm: React.FC<ForcePasswordFormProps> = ({
   tempPassword,
   setTempPassword,
-  showTempPassword,
-  setShowTempPassword,
+  showTempPassword: _showTempPassword,
+  setShowTempPassword: _setShowTempPassword,
   newPassword,
   setNewPassword,
-  showNewPassword,
-  setShowNewPassword,
+  showNewPassword: _showNewPassword,
+  setShowNewPassword: _setShowNewPassword,
   confirmPassword,
   setConfirmPassword,
-  showConfirmPassword,
-  setShowConfirmPassword,
+  showConfirmPassword: _showConfirmPassword,
+  setShowConfirmPassword: _setShowConfirmPassword,
   rules,
   rulesPassedCount,
   allRulesPassed,
@@ -65,80 +66,33 @@ export const ForcePasswordForm: React.FC<ForcePasswordFormProps> = ({
       </div>
 
       <form onSubmit={onSubmit} className="space-y-4">
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-[var(--rg-text-secondary)]">Mật khẩu hiện tại (Mật khẩu tạm)</label>
-          <div className="relative">
-            <KeyRound className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#f97316] pointer-events-none" />
-            <input
-              type={showTempPassword ? 'text' : 'password'}
-              value={tempPassword}
-              onChange={(e) => setTempPassword(e.target.value)}
-              placeholder="Nhập mật khẩu tạm đã được cấp"
-              required
-              className="aurora-input-field pr-10 font-mono"
-            />
-            <button
-              type="button"
-              onClick={() => setShowTempPassword(!showTempPassword)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--rg-text-muted)] hover:text-[var(--rg-text)] cursor-pointer"
-              aria-label={showTempPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-            >
-              {showTempPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
+        <RgPasswordField
+          label="Mật khẩu hiện tại (Mật khẩu tạm)"
+          required
+          value={tempPassword}
+          onValueChange={setTempPassword}
+          placeholder="Nhập mật khẩu tạm đã được cấp"
+          autoComplete="current-password"
+        />
 
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-[var(--rg-text-secondary)]">Mật khẩu mới</label>
-          <div className="relative">
-            <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#f97316] pointer-events-none" />
-            <input
-              type={showNewPassword ? 'text' : 'password'}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Tối thiểu 8 ký tự, chữ hoa, số & ký tự đặc biệt"
-              required
-              className="aurora-input-field pr-10 font-mono"
-            />
-            <button
-              type="button"
-              onClick={() => setShowNewPassword(!showNewPassword)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--rg-text-muted)] hover:text-[var(--rg-text)] cursor-pointer"
-              aria-label={showNewPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-            >
-              {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
+        <RgPasswordField
+          label="Mật khẩu mới"
+          required
+          value={newPassword}
+          onValueChange={setNewPassword}
+          placeholder="Tối thiểu 8 ký tự, chữ hoa, số & ký tự đặc biệt"
+          autoComplete="new-password"
+        />
 
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-[var(--rg-text-secondary)]">Xác nhận mật khẩu mới</label>
-          <div className="relative">
-            <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#f97316] pointer-events-none" />
-            <input
-              type={showConfirmPassword ? 'text' : 'password'}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Nhập lại mật khẩu mới vừa đặt"
-              required
-              className="aurora-input-field pr-10 font-mono"
-            />
-            <button
-              type="button"
-              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--rg-text-muted)] hover:text-[var(--rg-text)] cursor-pointer"
-              aria-label={showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-            >
-              {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-          {isConfirmMismatched && (
-            <p className="text-xs font-medium text-rose-400 flex items-center gap-1 mt-1">
-              <AlertCircle className="w-3.5 h-3.5" />
-              <span>Mật khẩu xác nhận không trùng khớp</span>
-            </p>
-          )}
-        </div>
+        <RgPasswordField
+          label="Xác nhận mật khẩu mới"
+          required
+          value={confirmPassword}
+          onValueChange={setConfirmPassword}
+          placeholder="Nhập lại mật khẩu mới vừa đặt"
+          autoComplete="new-password"
+          error={isConfirmMismatched ? 'Mật khẩu xác nhận không trùng khớp' : undefined}
+        />
 
         <div className="bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] rounded-xl p-3.5 space-y-2.5">
           <div className="flex items-center justify-between">

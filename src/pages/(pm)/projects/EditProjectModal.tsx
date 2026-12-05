@@ -3,6 +3,7 @@ import { RefreshCw, Save } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
+import { FormSection, RgInput, StickyFormFooter } from '../../../components/ui/FormControls'
 import { projectUpdateService, type EditableProject } from '../../../api/services/projectUpdateService'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
@@ -145,38 +146,32 @@ export function EditProjectModal({
             </p>
           )}
 
-          <label className="block space-y-1.5 font-medium text-[var(--rg-text-secondary)]">
-            <span>Mã dự án</span>
-            <input
+          <FormSection title="Thông tin cơ bản" subtitle="Cập nhật tên công trình và địa bàn phụ trách.">
+            <RgInput
+              label="Mã dự án"
               aria-label="Mã dự án"
               readOnly
               value={base?.projectCode || ''}
-              className="rg-field w-full font-mono opacity-80"
+              className="font-mono opacity-80"
             />
-          </label>
 
-          <fieldset disabled={busy || loading || !!held || !!journalError} className="space-y-4 min-w-0">
-            <label className="block space-y-1.5 font-medium text-[var(--rg-text-secondary)]">
-              <span>Tên dự án</span>
-              <input
+            <fieldset disabled={busy || loading || !!held || !!journalError} className="space-y-4 min-w-0">
+              <RgInput
+                label="Tên dự án"
                 aria-label="Tên dự án"
                 required
                 maxLength={255}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="rg-field w-full"
+                onValueChange={setName}
               />
-            </label>
-            <label className="block space-y-1.5 font-medium text-[var(--rg-text-secondary)]">
-              <span>Địa bàn</span>
-              <input
+              <RgInput
+                label="Địa bàn"
                 aria-label="Địa bàn"
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="rg-field w-full"
+                onValueChange={setDescription}
               />
-            </label>
-          </fieldset>
+            </fieldset>
+          </FormSection>
 
           {conflict && (
             <p className="text-amber-500 font-medium">
@@ -189,19 +184,22 @@ export function EditProjectModal({
             </p>
           )}
 
-          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--rg-border)] pt-4">
-            {!held && (error || conflict) && (
-              <ArcButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={busy || loading}
-                onClick={() => setReload((n) => n + 1)}
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Tải lại dữ liệu</span>
-              </ArcButton>
-            )}
+          <StickyFormFooter
+            left={
+              !held && (error || conflict) ? (
+                <ArcButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy || loading}
+                  onClick={() => setReload((n) => n + 1)}
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Tải lại dữ liệu</span>
+                </ArcButton>
+              ) : undefined
+            }
+          >
             <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={onClose}>
               Hủy bỏ
             </ArcButton>
@@ -221,7 +219,7 @@ export function EditProjectModal({
                   : 'Lưu thay đổi'}
               </span>
             </ArcButton>
-          </div>
+          </StickyFormFooter>
         </form>
       )}
     </PageModalSlot>

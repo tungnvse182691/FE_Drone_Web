@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { retentionService } from '../../../api/services/retentionService'
-import { Empty, Feedback, Field, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
+import { Empty, Feedback, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
+import { RgCheckbox, RgTextarea } from '../../../components/ui/FormControls'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 
 interface Obligation { id?: string; warrantyId?: string; [key: string]: unknown }
@@ -43,10 +44,28 @@ export const RetentionBasisForm: React.FC<{ projectId: string; fileId: string }>
       {obligations.length === 0 && <Empty icon="shield">Tệp không có nghĩa vụ bảo hành áp dụng; xác nhận với danh sách rỗng.</Empty>}
       {obligations.length > 0 && (
         <div className="space-y-1.5">
-          {obligations.map((o) => (<label key={o.id} className={`rg-row flex cursor-pointer items-start gap-2 !py-2 ${chosen.includes(o.id) ? '!border-brand-navy' : ''}`}><input type="checkbox" className="mt-0.5 accent-brand-navy" disabled={busy} checked={chosen.includes(o.id)} onChange={() => toggle(o.id)} /><span className="break-all font-mono">{o.id}</span></label>))}
+          {obligations.map((o) => (
+            <div key={o.id} className={`rg-row rounded-lg border p-2 ${chosen.includes(o.id) ? '!border-[var(--accent)] bg-[var(--accent-subtle)]' : 'border-[var(--border)]'}`}>
+              <RgCheckbox
+                disabled={busy}
+                checked={chosen.includes(o.id)}
+                onCheckedChange={() => toggle(o.id)}
+                label={o.id}
+              />
+            </div>
+          ))}
         </div>
       )}
-      <Field label="Lý do xác nhận căn cứ lưu trữ"><textarea aria-label="Lý do xác nhận căn cứ lưu trữ" rows={2} maxLength={1000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" className="rg-field w-full" /></Field>
+      <RgTextarea
+        aria-label="Lý do xác nhận căn cứ lưu trữ"
+        label="Lý do xác nhận căn cứ lưu trữ"
+        rows={2}
+        maxLength={1000}
+        disabled={busy}
+        value={reason}
+        onValueChange={setReason}
+        placeholder="Lý do"
+      />
       <Feedback error={error} message={message} />
       <div className="rg-footer">
         <PanelButton variant="primary" loading={busy} disabled={busy || !reason.trim()} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận căn cứ'}</PanelButton>

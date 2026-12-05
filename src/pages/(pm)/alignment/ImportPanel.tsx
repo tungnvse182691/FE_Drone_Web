@@ -1,5 +1,8 @@
 import React from 'react'
 import { FileUp, FileText, Sparkles } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/arc/tabs/tabs'
+import { RgTextarea } from '../../../components/ui/FormControls'
 import { AssignedProjectOption } from './types'
 import { RgFileDropzone } from '../../../components/ui/RgFileDropzone'
 
@@ -17,7 +20,7 @@ export interface ImportPanelProps {
 export const ImportPanel: React.FC<ImportPanelProps> = ({
   importTab,
   onSetImportTab,
-  onLoadPreset,
+  onLoadPreset: _onLoadPreset,
   onProcessGeoJsonFile,
   manualCoordsText,
   onSetManualCoordsText,
@@ -26,32 +29,23 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
 }) => {
   return (
     <div className="flex flex-col gap-4">
-      {/* Tab navigation */}
-      <div className="flex border-b border-slate-200">
-        <button
-          type="button"
-          onClick={() => onSetImportTab('FILE')}
-          className={`pb-2.5 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
-            importTab === 'FILE'
-              ? 'border-[var(--accent)] text-[var(--accent-ink)]'
-              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--foreground)]'
-          }`}
-        >
-          <FileUp className="w-4 h-4" />
-          <span>Tải tệp tin (GeoJSON / KML / GPX)</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onSetImportTab('MANUAL')}
-          className={`pb-2.5 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
-            importTab === 'MANUAL'
-              ? 'border-[var(--accent)] text-[var(--accent-ink)]'
-              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--foreground)]'
-          }`}
-        >
-          <FileText className="w-4 h-4" />
-          <span>Dán chuỗi tọa độ (Manual Polyline)</span>
-        </button>
+      <div className="border-b border-[var(--border-subtle)] pb-3">
+        <Tabs value={importTab} onValueChange={(v) => onSetImportTab(v as 'FILE' | 'MANUAL')}>
+          <TabsList>
+            <TabsTrigger value="FILE">
+              <span className="inline-flex items-center gap-1.5">
+                <FileUp className="w-4 h-4" />
+                <span>Tải tệp tin (GeoJSON / KML / GPX)</span>
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="MANUAL">
+              <span className="inline-flex items-center gap-1.5">
+                <FileText className="w-4 h-4" />
+                <span>Dán chuỗi tọa độ (Manual Polyline)</span>
+              </span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       {/* TAB 1: FILE UPLOAD & PRESET */}
@@ -78,9 +72,9 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
       {importTab === 'MANUAL' && (
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-bold text-[var(--text-secondary)]">
+            <span className="text-xs font-bold text-[var(--text-secondary)]">
               Nhập tọa độ nguồn [X, Y]:
-            </label>
+            </span>
             <button
               type="button"
               onClick={() => onSetManualCoordsText(activeProject.defaultManualText)}
@@ -91,23 +85,25 @@ export const ImportPanel: React.FC<ImportPanelProps> = ({
             </button>
           </div>
 
-          <textarea
+          <RgTextarea
+            aria-label="Nhập tọa độ nguồn [X, Y]"
             rows={7}
             value={manualCoordsText}
-            onChange={(e) => onSetManualCoordsText(e.target.value)}
-            className="w-full font-mono text-xs p-3 rounded-xl border border-[var(--border)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] bg-[var(--surface-subtle)] text-[var(--foreground)]"
+            onValueChange={onSetManualCoordsText}
+            className="font-mono text-xs"
             placeholder="Mỗi dòng: X, Y theo hệ tọa độ nguồn"
           />
 
           <div className="flex justify-end">
-            <button
+            <ArcButton
               type="button"
+              size="sm"
               onClick={() => onProcessManualCoordinates(manualCoordsText)}
-              className="px-4 py-2 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+              className="gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Giữ bản nhập tọa độ</span>
-            </button>
+            </ArcButton>
           </div>
         </div>
       )}

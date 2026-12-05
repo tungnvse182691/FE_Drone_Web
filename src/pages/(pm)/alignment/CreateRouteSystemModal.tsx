@@ -3,6 +3,7 @@ import { Route } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { ErrorState } from '../../../components/ui/StateBlocks'
+import { RgInput, StickyFormFooter } from '../../../components/ui/FormControls'
 import { routeSystemCommands } from '../../../api/services/routeSystemCommands'
 import { useAuthStore } from '../../../store/authStore'
 import type { RouteSystemView } from '../../../api/services/alignmentService'
@@ -100,26 +101,21 @@ export function CreateRouteSystemModal({
           </p>
         )}
         <fieldset disabled={busy || !!held || !!journalError} className="space-y-4">
-          <label className="block space-y-1.5 text-[var(--rg-text-secondary)]">
-            <span className="font-semibold">Mã hệ tuyến</span>
-            <input
-              aria-label="Mã hệ tuyến"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              className="rg-field w-full font-mono"
-            />
-          </label>
-          <label className="block space-y-1.5 text-[var(--rg-text-secondary)]">
-            <span className="font-semibold">Tên hệ tuyến</span>
-            <input
-              aria-label="Tên hệ tuyến"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="rg-field w-full"
-            />
-          </label>
+          <RgInput
+            aria-label="Mã hệ tuyến"
+            label="Mã hệ tuyến"
+            value={code}
+            onValueChange={setCode}
+            className="font-mono"
+          />
+          <RgInput
+            aria-label="Tên hệ tuyến"
+            label="Tên hệ tuyến"
+            value={name}
+            onValueChange={setName}
+          />
         </fieldset>
-        <footer className="border-t border-[var(--rg-border)] pt-4 flex justify-end gap-2.5">
+        <StickyFormFooter>
           <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={onClose}>
             Hủy bỏ
           </ArcButton>
@@ -133,7 +129,7 @@ export function CreateRouteSystemModal({
                 : 'Tạo hệ tuyến'}
             </span>
           </ArcButton>
-        </footer>
+        </StickyFormFooter>
       </form>
     </PageModalSlot>
   )

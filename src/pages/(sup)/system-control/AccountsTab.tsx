@@ -1,7 +1,8 @@
 import React from 'react'
-import { Ban, Eye, KeyRound, Mail, Pencil, Phone, RotateCcw, Search, Users } from 'lucide-react'
+import { Ban, Eye, KeyRound, Mail, Pencil, Phone, RotateCcw, Users } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
+import { RgSearchField, RgSelect } from '../../../components/ui/FormControls'
 import { RoleCode } from '../../../types/enums'
 import { SystemUserAccount } from '../../../types/domain'
 import { mapBackendRoleToRoleCode } from '../../../api/services/personnelService'
@@ -63,29 +64,31 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-64">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-60 pointer-events-none" />
-            <input
-              type="text"
+          <div className="w-64">
+            <RgSearchField
+              label="Tìm kiếm nhân sự"
               value={userSearchTerm}
-              onChange={(e) => setUserSearchTerm(e.target.value)}
+              onValueChange={setUserSearchTerm}
               placeholder="Tìm tên, email, dự án..."
-              className="rg-input w-full pl-9 pr-3 py-1.5 rounded-[10px] text-xs"
             />
           </div>
 
-          <select
-            value={userRoleFilter}
-            onChange={(e) => setUserRoleFilter(e.target.value)}
-            className="rg-input px-3 py-1.5 rounded-[10px] text-xs font-semibold cursor-pointer"
-          >
-            <option value="all">Tất cả vai trò</option>
-            <option value={RoleCode.SUPERVISOR}>Giám sát (Supervisor)</option>
-            <option value={RoleCode.PROJECT_MANAGER}>Chỉ huy trưởng</option>
-            <option value={RoleCode.DRONE_OPERATOR}>Kỹ sư Drone</option>
-            <option value={RoleCode.REPAIR_CREW}>Đội trưởng thi công</option>
-            <option value={RoleCode.REPORTER}>Người phản ánh</option>
-          </select>
+          <div className="w-52">
+            <RgSelect
+              label="Lọc theo vai trò"
+              hideLabel
+              value={userRoleFilter}
+              onValueChange={setUserRoleFilter}
+              options={[
+                { value: 'all', label: 'Tất cả vai trò' },
+                { value: RoleCode.SUPERVISOR, label: 'Giám sát (Supervisor)' },
+                { value: RoleCode.PROJECT_MANAGER, label: 'Chỉ huy trưởng' },
+                { value: RoleCode.DRONE_OPERATOR, label: 'Kỹ sư Drone' },
+                { value: RoleCode.REPAIR_CREW, label: 'Đội trưởng thi công' },
+                { value: RoleCode.REPORTER, label: 'Người phản ánh' },
+              ]}
+            />
+          </div>
         </div>
       </div>
 

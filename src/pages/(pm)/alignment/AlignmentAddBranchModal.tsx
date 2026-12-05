@@ -3,6 +3,7 @@ import { FileCode2, MapPin, Save } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { ErrorState } from '../../../components/ui/StateBlocks'
+import { RgInput, RgNumberField, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { BranchItem } from './types'
 import {
   parseBranchCoordinates,
@@ -107,22 +108,18 @@ export const AlignmentAddBranchModal: React.FC<AlignmentAddBranchModalProps> = (
         {errorMessage && <ErrorState title="Dữ liệu tuyến nhánh" message={errorMessage} />}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div>
-            <label className="rg-label">Tên tuyến nhánh *</label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="rg-field w-full font-medium"
-              placeholder="Ví dụ: Tuyến nhánh kết nối ĐT.725..."
-            />
-          </div>
+          <RgInput
+            label="Tên tuyến nhánh"
+            required
+            value={name}
+            onValueChange={setName}
+            placeholder="Ví dụ: Tuyến nhánh kết nối ĐT.725..."
+          />
 
-          <div className="p-4 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] space-y-2.5">
+          <div className="p-4 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-bold text-[var(--rg-text)] flex items-center gap-1.5 text-xs">
-                <MapPin className="w-4 h-4 text-[#f97316]" />
+              <span className="font-bold text-[var(--foreground)] flex items-center gap-1.5 text-xs">
+                <MapPin className="w-4 h-4 text-[var(--accent)]" />
                 <span>Danh sách tọa độ GPS [Kinh độ, Vĩ độ] *</span>
               </span>
               <ArcButton type="button" variant="ghost" size="sm" onClick={handleLoadSampleCoords}>
@@ -131,22 +128,23 @@ export const AlignmentAddBranchModal: React.FC<AlignmentAddBranchModalProps> = (
               </ArcButton>
             </div>
 
-            <textarea
+            <RgTextarea
+              aria-label="Danh sách tọa độ GPS"
               rows={5}
               required
               value={branchCoordsText}
-              onChange={(e) => setBranchCoordsText(e.target.value)}
+              onValueChange={setBranchCoordsText}
               placeholder={`Dán danh sách tọa độ (mỗi dòng 1 điểm [Kinh độ, Vĩ độ]):\n108.105400, 16.258900\n108.112000, 16.264000\n108.118500, 16.269500`}
-              className="rg-field w-full font-mono text-[11px]"
+              className="font-mono text-[11px]"
             />
 
             {parsedPoints.length >= 2 ? (
-              <div className="space-y-1.5 bg-[#f97316]/10 border border-[#f97316]/35 p-3 rounded-xl text-xs">
+              <div className="space-y-1.5 bg-[var(--accent-subtle)] border border-[var(--accent-border)] p-3 rounded-xl text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-[var(--rg-text)]">
+                  <span className="font-bold text-[var(--foreground)]">
                     Đã nhận diện {parsedPoints.length} điểm GPS
                   </span>
-                  <span className="font-mono font-bold text-[#f97316]">
+                  <span className="font-mono font-bold text-[var(--accent-ink)]">
                     Chiều dài:{' '}
                     {autoCalculatedLengthKm >= 1
                       ? `${autoCalculatedLengthKm.toFixed(2)} km`
@@ -154,68 +152,60 @@ export const AlignmentAddBranchModal: React.FC<AlignmentAddBranchModalProps> = (
                   </span>
                 </div>
                 {detectedStation && (
-                  <div className="flex items-center justify-between text-[var(--rg-text-secondary)] text-[11px]">
+                  <div className="flex items-center justify-between text-[var(--text-secondary)] text-[11px]">
                     <span>Điểm rẽ từ tim trục chính:</span>
-                    <strong className="text-[var(--rg-text)] font-mono">
+                    <strong className="text-[var(--foreground)] font-mono">
                       {detectedStation.stationText} (cách {detectedStation.distanceMeters}m)
                     </strong>
                   </div>
                 )}
               </div>
             ) : (
-              <span className="text-[11px] text-[var(--rg-text-muted)] block">
+              <span className="text-[11px] text-[var(--text-muted)] block">
                 Nhập tối thiểu 2 điểm tọa độ để tự động tính chiều dài và vị trí tách làn.
               </span>
             )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="rg-label">Bề rộng W (m) *</label>
-              <input
-                type="number"
-                step="0.5"
-                min="3.0"
-                max="60.0"
-                required
-                value={roadWidthMText}
-                onChange={(e) => {
-                  setRoadWidthMText(e.target.value)
-                  const v = parseFloat(e.target.value)
-                  if (!isNaN(v)) setRoadWidthM(v)
-                }}
-                className="rg-field w-full font-mono font-bold"
-              />
-            </div>
-            <div>
-              <label className="rg-label">Số làn xe *</label>
-              <input
-                type="number"
-                min="1"
-                max="8"
-                required
-                value={laneCountText}
-                onChange={(e) => {
-                  setLaneCountText(e.target.value)
-                  const v = parseInt(e.target.value)
-                  if (!isNaN(v)) setLaneCount(v)
-                }}
-                className="rg-field w-full font-mono font-bold"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="rg-label">Vật liệu mặt đường</label>
-            <input
-              type="text"
-              value={surfaceMaterial}
-              onChange={(e) => setSurfaceMaterial(e.target.value)}
-              className="rg-field w-full"
+            <RgNumberField
+              mode="input"
+              label="Bề rộng W (m)"
+              required
+              unit="m"
+              step={0.5}
+              min={3.0}
+              max={60.0}
+              value={roadWidthMText}
+              onValueChange={(raw) => {
+                setRoadWidthMText(raw)
+                const v = parseFloat(raw)
+                if (!isNaN(v)) setRoadWidthM(v)
+              }}
+            />
+            <RgNumberField
+              mode="input"
+              label="Số làn xe"
+              required
+              unit="làn"
+              min={1}
+              max={8}
+              value={laneCountText}
+              onValueChange={(raw) => {
+                setLaneCountText(raw)
+                const v = parseInt(raw)
+                if (!isNaN(v)) setLaneCount(v)
+              }}
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--rg-border)]">
+          <RgInput
+            label="Vật liệu mặt đường"
+            value={surfaceMaterial}
+            onValueChange={setSurfaceMaterial}
+          />
+
+          <StickyFormFooter>
             <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
               Hủy
             </ArcButton>
@@ -223,7 +213,7 @@ export const AlignmentAddBranchModal: React.FC<AlignmentAddBranchModalProps> = (
               <Save className="w-3.5 h-3.5" />
               <span>Thêm nhánh xem trước (chưa lưu)</span>
             </ArcButton>
-          </div>
+          </StickyFormFooter>
         </form>
       </div>
     </PageModalSlot>

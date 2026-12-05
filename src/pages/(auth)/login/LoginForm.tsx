@@ -3,7 +3,8 @@ import { useToastStore } from '../../../store/toastStore'
 import { requestPasswordRecoveryApi } from '../../../api/auth'
 import { Button } from '@/components/arc/button/button'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
-import { ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react'
+import { RgCheckbox, RgInput, RgPasswordField } from '../../../components/ui/FormControls'
+import { ArrowRight, KeyRound } from 'lucide-react'
 
 export interface LoginFormProps {
   email: string
@@ -27,8 +28,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   setEmail,
   password,
   setPassword,
-  showPassword,
-  setShowPassword,
+  showPassword: _showPassword,
+  setShowPassword: _setShowPassword,
   rememberMe,
   setRememberMe,
   loginError,
@@ -77,61 +78,38 @@ export const LoginForm: React.FC<LoginFormProps> = ({
       </ArcAlert>
 
       <form onSubmit={onSubmit} className="space-y-4">
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-[var(--rg-text-secondary)]">Email công vụ</label>
-          <div className="relative">
-            <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#f97316] pointer-events-none" />
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Nhập email tài khoản"
-              required
-              className="aurora-input-field"
-            />
-          </div>
-        </div>
+        <RgInput
+          label="Email công vụ"
+          type="email"
+          value={email}
+          onValueChange={setEmail}
+          placeholder="Nhập email tài khoản"
+          autoComplete="username"
+          required
+        />
 
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-[var(--rg-text-secondary)]">Mật khẩu</label>
-          <div className="relative">
-            <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#f97316] pointer-events-none" />
-            <input
-              type={showPassword ? 'text' : 'password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Nhập mật khẩu truy cập"
-              required
-              className="aurora-input-field pr-10 font-mono"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--rg-text-muted)] hover:text-[var(--rg-text)] transition-colors cursor-pointer"
-              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-            >
-              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
+        <RgPasswordField
+          label="Mật khẩu"
+          value={password}
+          onValueChange={setPassword}
+          placeholder="Nhập mật khẩu truy cập"
+          autoComplete="current-password"
+          required
+        />
 
         <div className="flex items-center justify-between pt-1">
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="w-4 h-4 rounded accent-[#f97316] cursor-pointer"
-            />
-            <span className="text-xs text-[var(--rg-text-secondary)]">Ghi nhớ phiên làm việc</span>
-          </label>
+          <RgCheckbox
+            checked={rememberMe}
+            onCheckedChange={setRememberMe}
+            label="Ghi nhớ phiên làm việc"
+          />
 
           <button
             type="button"
             onClick={() => {
               void requestRecovery()
             }}
-            className="text-xs font-semibold text-[var(--rg-brand-text)] hover:underline transition-colors cursor-pointer"
+            className="text-xs font-semibold text-[var(--rg-brand-text)] hover:underline transition-colors cursor-pointer shrink-0"
           >
             Quên mật khẩu?
           </button>

@@ -12,6 +12,13 @@ import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { ErrorState } from '../../../components/ui/StateBlocks'
 import { validateHandoverFile } from '../../../api/services/handoverUploadService'
 import { RgFileDropzone } from '../../../components/ui/RgFileDropzone'
+import {
+  FormSection,
+  RgDatePicker,
+  RgInput,
+  RgSelect,
+  StickyFormFooter,
+} from '../../../components/ui/FormControls'
 
 export interface PmOption {
   id: string
@@ -163,180 +170,138 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
         )}
 
         <fieldset disabled={busy} className="space-y-4 border-0 p-0 m-0 min-w-0">
-          <section className="rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] p-4 space-y-3">
-            <div className="flex items-center gap-2 font-display font-bold text-sm text-[var(--rg-text)]">
-              <FolderPlus className="w-4 h-4 text-[#f97316]" />
-              <span>Thông tin dự án</span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div>
-                <label className="rg-label" htmlFor="project-code">
-                  Mã dự án <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  id="project-code"
-                  type="text"
-                  required
-                  maxLength={50}
-                  value={projectCode}
-                  onChange={handleCodeChange}
-                  placeholder="VD: PRJ-QL1A-03"
-                  aria-invalid={codeError}
-                  className={`rg-field w-full font-mono font-bold ${codeError ? 'border-rose-500' : ''}`}
-                />
-              </div>
+          <FormSection
+            title="Thông tin dự án"
+            subtitle="Khai báo mã hiệu, tên công trình và địa bàn phụ trách."
+            icon={<FolderPlus className="w-4 h-4" />}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              <RgInput
+                id="project-code"
+                label="Mã dự án"
+                required
+                maxLength={50}
+                value={projectCode}
+                onChange={handleCodeChange}
+                placeholder="VD: PRJ-QL1A-03"
+                error={codeError ? 'Kiểm tra lại mã dự án.' : undefined}
+                className="font-mono font-bold"
+              />
               <div className="md:col-span-2">
-                <label className="rg-label" htmlFor="project-name">
-                  Tên công trình dự án <span className="text-rose-500">*</span>
-                </label>
-                <input
+                <RgInput
                   id="project-name"
-                  type="text"
+                  label="Tên công trình dự án"
                   required
                   maxLength={255}
                   value={projectName}
-                  onChange={(e) => onChangeProjectName(e.target.value)}
+                  onValueChange={onChangeProjectName}
                   placeholder="VD: Quốc lộ 1A - Đoạn Diễn Châu"
-                  className="rg-field w-full"
                 />
               </div>
               <div className="md:col-span-3">
-                <label className="rg-label" htmlFor="project-region">
-                  Khu vực địa bàn quản lý
-                </label>
-                <input
+                <RgInput
                   id="project-region"
-                  type="text"
+                  label="Khu vực địa bàn quản lý"
                   value={projectRegion}
-                  onChange={(e) => onChangeProjectRegion(e.target.value)}
+                  onValueChange={onChangeProjectRegion}
                   placeholder="VD: Nghệ An - Hà Tĩnh"
-                  className="rg-field w-full"
                 />
               </div>
             </div>
-          </section>
+          </FormSection>
 
-          <section className="rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] p-4 space-y-3">
-            <div className="flex items-center gap-2 font-display font-bold text-sm text-[var(--rg-text)]">
-              <UserCog className="w-4 h-4 text-[#f97316]" />
-              <span>Phụ trách &amp; hệ tọa độ</span>
+          <FormSection
+            title="Phụ trách & hệ tọa độ"
+            subtitle="Chọn Chỉ huy trưởng PM chính và chuẩn CRS kỹ thuật cho tim tuyến."
+            icon={<UserCog className="w-4 h-4" />}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <RgSelect
+                id="project-pm"
+                label="Chỉ định 1 PM chính"
+                required
+                disabled={busy}
+                value={projectPM}
+                onValueChange={onChangeProjectPM}
+                placeholder="Chọn PM chính"
+                options={[
+                  {
+                    value: '',
+                    label:
+                      pmOptions.length === 0
+                        ? pmLoading
+                          ? 'Đang tải danh sách PM...'
+                          : 'Không có PM đủ điều kiện'
+                        : 'Chọn PM chính',
+                  },
+                  ...(pendingCreate &&
+                  projectPM &&
+                  !pmOptions.some((option) => option.id === projectPM)
+                    ? [{ value: projectPM, label: 'PM của yêu cầu đang đối chiếu' }]
+                    : []),
+                  ...pmOptions.map((pm) => ({
+                    value: pm.id,
+                    label: `${pm.name} (${pm.email})`,
+                  })),
+                ]}
+              />
+              <RgSelect
+                id="project-crs"
+                label="CRS kỹ thuật dự án"
+                required
+                disabled={busy}
+                value={engineeringCrs}
+                onValueChange={(val) => onChangeEngineeringCrs?.(val)}
+                placeholder="Chọn CRS theo hồ sơ tọa độ"
+                error={crsInvalid ? 'Bắt buộc chọn CRS kỹ thuật trước khi tạo dự án.' : undefined}
+                options={[
+                  { value: '', label: 'Chọn CRS theo hồ sơ tọa độ' },
+                  { value: '32648', label: 'WGS 84 / UTM múi 48 Bắc — EPSG:32648' },
+                  { value: '32649', label: 'WGS 84 / UTM múi 49 Bắc — EPSG:32649' },
+                ]}
+              />
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="rg-label" htmlFor="project-pm">
-                  Chỉ định 1 PM chính <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  id="project-pm"
-                  required
-                  value={projectPM}
-                  onChange={(e) => onChangeProjectPM(e.target.value)}
-                  className="rg-field w-full font-medium"
-                >
-                  <option value="">Chọn PM chính</option>
-                  {pendingCreate &&
-                    projectPM &&
-                    !pmOptions.some((option) => option.id === projectPM) && (
-                      <option value={projectPM}>PM của yêu cầu đang đối chiếu</option>
-                    )}
-                  {pmOptions.length === 0 ? (
-                    <option value="">
-                      {pmLoading ? 'Đang tải danh sách PM...' : 'Không có PM đủ điều kiện'}
-                    </option>
-                  ) : (
-                    pmOptions.map((pm) => (
-                      <option key={pm.id} value={pm.id}>
-                        {pm.name} ({pm.email})
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-              <div>
-                <label className="rg-label" htmlFor="project-crs">
-                  CRS kỹ thuật dự án <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  id="project-crs"
-                  required
-                  aria-label="CRS kỹ thuật dự án"
-                  aria-invalid={crsInvalid}
-                  aria-describedby="project-crs-error"
-                  value={engineeringCrs}
-                  onChange={(event) => onChangeEngineeringCrs?.(event.target.value)}
-                  className={`rg-field w-full ${crsInvalid ? 'border-rose-500' : ''}`}
-                >
-                  <option value="">Chọn CRS theo hồ sơ tọa độ</option>
-                  <option value="32648">WGS 84 / UTM múi 48 Bắc — EPSG:32648</option>
-                  <option value="32649">WGS 84 / UTM múi 49 Bắc — EPSG:32649</option>
-                </select>
-              </div>
-            </div>
-            {crsInvalid && (
-              <p id="project-crs-error" role="alert" className="text-[11px] font-medium text-rose-500">
-                Bắt buộc chọn CRS kỹ thuật trước khi tạo dự án.
-              </p>
-            )}
-          </section>
+          </FormSection>
 
-          <section className="rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] p-4 space-y-3">
-            <div className="flex items-center gap-2 font-display font-bold text-sm text-[var(--rg-text)]">
-              <Calendar className="w-4 h-4 text-[#f97316]" />
-              <span>Thời hạn nghiệm thu &amp; hiệu lực bảo hành</span>
+          <FormSection
+            title="Thời hạn nghiệm thu & hiệu lực bảo hành"
+            icon={<Calendar className="w-4 h-4" />}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <RgDatePicker
+                id="project-handover"
+                label="Ngày bàn giao đưa vào sử dụng"
+                required
+                disabled={busy}
+                value={startDate}
+                onValueChange={onChangeStartDate}
+              />
+              <RgDatePicker
+                id="project-warranty-end"
+                label="Ngày hết hạn bảo hành"
+                required
+                disabled={busy}
+                value={endDate}
+                onValueChange={onChangeEndDate}
+                minDate={startDate || undefined}
+                error={
+                  isDateInvalid
+                    ? `Ngày hết hạn (${endDate}) không được nhỏ hơn ngày bàn giao (${startDate}).`
+                    : undefined
+                }
+              />
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="rg-label" htmlFor="project-handover">
-                  Ngày bàn giao đưa vào sử dụng <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  id="project-handover"
-                  type="date"
-                  required
-                  value={startDate}
-                  onChange={(e) => onChangeStartDate(e.target.value)}
-                  className="rg-field w-full"
-                />
-              </div>
-              <div>
-                <label className="rg-label" htmlFor="project-warranty-end">
-                  Ngày hết hạn bảo hành <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  id="project-warranty-end"
-                  type="date"
-                  required
-                  value={endDate}
-                  onChange={(e) => onChangeEndDate(e.target.value)}
-                  aria-invalid={isDateInvalid}
-                  className={`rg-field w-full ${isDateInvalid ? 'border-rose-500' : ''}`}
-                />
-              </div>
-            </div>
-            {isDateInvalid && (
-              <div
-                className="p-3 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-500 flex items-start gap-2"
-                role="alert"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>
-                  Ngày hết hạn bảo hành (<code className="font-mono">{endDate}</code>) không được nhỏ
-                  hơn ngày nghiệm thu bàn giao (<code className="font-mono">{startDate}</code>).
-                </span>
-              </div>
-            )}
-          </section>
+          </FormSection>
 
-          <section className="rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-display font-bold text-sm text-[var(--rg-text)]">
-                <Paperclip className="w-4 h-4 text-[#f97316]" />
-                <span>Tài liệu / Biên bản bàn giao ban đầu</span>
-              </div>
+          <FormSection
+            title="Tài liệu / Biên bản bàn giao ban đầu"
+            icon={<Paperclip className="w-4 h-4" />}
+            badge={
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/35">
                 Bắt buộc
               </span>
-            </div>
+            }
+          >
             <RgFileDropzone
               label="Biên bản bàn giao (PDF)"
               description="Kéo thả hoặc nhấn để chọn tệp biên bản bàn giao"
@@ -369,10 +334,10 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 {stepLabel}
               </p>
             )}
-          </section>
+          </FormSection>
         </fieldset>
 
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--rg-border)]">
+        <StickyFormFooter>
           <ArcButton type="button" variant="secondary" size="sm" disabled={isSubmitting} onClick={onClose}>
             Hủy bỏ
           </ArcButton>
@@ -386,7 +351,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 : 'Khởi tạo dự án'}
             </span>
           </ArcButton>
-        </div>
+        </StickyFormFooter>
       </form>
     </PageModalSlot>
   )

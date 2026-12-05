@@ -8,6 +8,7 @@ import type { AvailablePilot } from '../create-survey/types'
 import { useToastStore } from '../../../store/toastStore'
 import { surveyPlanPrimaryClass } from './surveyPlanAppearance'
 import { Feedback, Field, PanelButton, PanelShell, SectionTitle } from '../../../components/ui/PanelKit'
+import { RgCheckbox, RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { canPostpone, taskActions, type TaskAct } from './surveyActionAvailability'
@@ -114,17 +115,29 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; onDone: () =>
       <div className="rg-grid">
         {isTask && (
           <Field label="Thao tác nhiệm vụ khảo sát" span="col-span-12 md:col-span-6">
-            <select aria-label="Thao tác nhiệm vụ khảo sát" disabled={busy} value={act} onChange={(e) => setAct(e.target.value as TaskAct)} className={cls}>
-              {allowed.map(action => <option key={action} value={action}>{TASK_LABEL[action]}</option>)}
-            </select>
+            <RgSelect
+              hideLabel
+              aria-label="Thao tác nhiệm vụ khảo sát"
+              disabled={busy}
+              value={act}
+              onValueChange={(v) => setAct(v as TaskAct)}
+              options={allowed.map(action => ({ value: action, label: TASK_LABEL[action] }))}
+            />
           </Field>
         )}
         {needOperator && (
           <Field label="Người điều khiển thiết bị bay nhận nhiệm vụ" span="col-span-12 md:col-span-6">
-            <select aria-label="Người điều khiển thiết bị bay nhận nhiệm vụ" disabled={busy} {...fieldAttributes('operatorId')} value={operatorId} onChange={(e) => setOperatorId(e.target.value)} className={cls}>
-              <option value="">Chọn người điều khiển thiết bị bay</option>
-              {candidates.map((o) => (<option key={o.id} value={o.id}>{o.name}</option>))}
-            </select>{fieldFeedback('operatorId')}
+            <RgSelect
+              hideLabel
+              aria-label="Người điều khiển thiết bị bay nhận nhiệm vụ"
+              disabled={busy}
+              {...fieldAttributes('operatorId')}
+              placeholder="Chọn người điều khiển thiết bị bay"
+              value={operatorId}
+              onValueChange={setOperatorId}
+              options={candidates.map((o) => ({ value: o.id, label: o.name }))}
+            />
+            {fieldFeedback('operatorId')}
           </Field>
         )}
         {reschedule && <Field label="Lịch mới (UTC+07:00)" span="col-span-12 md:col-span-6">
@@ -141,16 +154,43 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; onDone: () =>
         <div className="rg-subcard" data-testid="supplement-scope">
           <SectionTitle icon="route">Phạm vi cần bổ sung (chọn phân đoạn của nhiệm vụ gốc)</SectionTitle>
           {(record.scope || []).map((s, i) => (
-            <div key={i} className="rounded-lg border border-brand-border bg-white p-3 space-y-2">
-              <p>Dải khảo sát: <b>{BAND_LABEL[s.targetBand] || s.targetBand}</b></p>
+            <div key={i} className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 space-y-2">
+              <p className="text-[var(--foreground)]">Dải khảo sát: <b>{BAND_LABEL[s.targetBand] || s.targetBand}</b></p>
               <div className="flex flex-wrap gap-2">
-                {s.segmentIds.map((id) => (<label key={id} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors ${picked[`${i}:${id}`] ? 'border-brand-navy bg-brand-navy/5 text-brand-navy' : 'border-brand-border hover:bg-brand-surfaceAlt'}`}><input type="checkbox" className="accent-brand-navy" disabled={busy} checked={!!picked[`${i}:${id}`]} onChange={() => setPicked((p) => ({ ...p, [`${i}:${id}`]: !p[`${i}:${id}`] }))} />Chưa có thông tin tên</label>))}
+                {s.segmentIds.map((id) => (
+                  <div
+                    key={id}
+                    className={`rounded-full border px-2.5 py-1 transition-colors ${
+                      picked[`${i}:${id}`]
+                        ? 'border-[var(--accent)] bg-[var(--accent-subtle)] text-[var(--accent-ink)]'
+                        : 'border-[var(--border)] hover:bg-[var(--surface-muted)]'
+                    }`}
+                  >
+                    <RgCheckbox
+                      disabled={busy}
+                      checked={!!picked[`${i}:${id}`]}
+                      onCheckedChange={() => setPicked((p) => ({ ...p, [`${i}:${id}`]: !p[`${i}:${id}`] }))}
+                      label="Chưa có thông tin tên"
+                    />
+                  </div>
+                ))}
               </div>
             </div>
           ))}
         </div>
       )}
-      <Field label="Lý do thao tác khảo sát"><textarea aria-label="Lý do thao tác khảo sát" rows={2} maxLength={2000} disabled={busy || !!priorSchedule} {...fieldAttributes('reason')} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" className={cls} />{fieldFeedback('reason')}</Field>
+      <RgTextarea
+        aria-label="Lý do thao tác khảo sát"
+        label="Lý do thao tác khảo sát"
+        rows={2}
+        maxLength={2000}
+        disabled={busy || !!priorSchedule}
+        {...fieldAttributes('reason')}
+        value={reason}
+        onValueChange={setReason}
+        placeholder="Lý do"
+      />
+      {fieldFeedback('reason')}
       {noOtherOperator && <p role="alert" className="rg-alert rg-alert-warn text-xs">Không có người điều khiển thiết bị bay nào khác trong dự án để giao lại. Nhiệm vụ vẫn giữ người điều khiển hiện tại; không thể xác nhận giao lại.</p>}
       <Feedback error={errorField ? undefined : error} message={message} />
       <div className="rg-footer">
