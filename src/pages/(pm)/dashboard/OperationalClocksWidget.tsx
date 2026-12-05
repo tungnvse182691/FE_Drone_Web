@@ -164,7 +164,7 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
     <div className="min-w-0 rg-holo-card overflow-hidden h-full flex flex-col">
       <div className="px-5 py-4 border-b border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-amber-500/12 border border-amber-500/30 text-amber-500 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text-secondary)] flex items-center justify-center shrink-0">
             <Clock className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -202,6 +202,7 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
         )}
         {!error && evaluatedClocks.length === 0 && (
           <EmptyState
+            embedded
             title="Không có đồng hồ thời hạn"
             description="Hiện không có nhiệm vụ giới hạn SLA đang mở."
           />

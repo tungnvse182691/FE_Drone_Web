@@ -183,7 +183,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                             <DropdownPrimitive.Content
                               side="right"
                               align="start"
-                              sideOffset={10}
+                              sideOffset={18}
                               collisionPadding={12}
                               loop
                               className="rg-rail-flyout z-[70]"

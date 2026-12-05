@@ -188,14 +188,13 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
       </div>
 
       {/* Row 2: Unified Single Command Bar (Route select + Workflows + Segment Actions + Recovery) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {routeAction && (
-            <div role="group" aria-label="Chọn tuyến" className={actionGroup}>
-              {routeAction}
-            </div>
-          )}
-          <div role="group" aria-label="Thao tác tim tuyến" className={actionGroup}>
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-2">
+        {routeAction && (
+          <div role="group" aria-label="Chọn tuyến" className={actionGroup}>
+            {routeAction}
+          </div>
+        )}
+        <div role="group" aria-label="Thao tác tim tuyến" className={actionGroup}>
             {!isSupervisor && ['DRAFT', 'REJECTED'].includes(alignmentStatus) && (
               <ArcButton variant="secondary" size="sm" onClick={onOpenImportModal}>
                 <Upload className="w-3.5 h-3.5" />
@@ -274,12 +273,11 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
             )}
             {alignmentActions}
           </div>
-          {segmentActions && (
-            <div role="group" aria-label="Thao tác phân đoạn" className={actionGroup}>
-              {segmentActions}
-            </div>
-          )}
-        </div>
+        {segmentActions && (
+          <div role="group" aria-label="Thao tác phân đoạn" className={actionGroup}>
+            {segmentActions}
+          </div>
+        )}
 
         <div role="group" aria-label="Tải lại và đối chiếu" className={`${actionGroup} ml-auto`}>
           {recoveryActions}
