@@ -50,37 +50,37 @@ export const ValidationMetricsCards: React.FC<ValidationMetricsCardsProps> = ({
       {/* Bộ 4 thẻ chỉ số sai số kỹ thuật MET-12 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Số mẫu hợp lệ */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
-            <span className="font-semibold text-slate-700">Mẫu hợp lệ kiểm định</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
+        <div className="rg-holo-card bg-[var(--surface-raised)] p-4 rounded-xl border border-[var(--border)] shadow-2xs">
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-1">
+            <span className="font-semibold text-[var(--text-secondary)]">Mẫu hợp lệ kiểm định</span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-[var(--success)] font-bold border border-emerald-500/30">
               {validCount}/{totalCount} cặp mẫu
             </span>
           </div>
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold text-slate-900 font-sansation">
+            <span className="text-2xl font-bold text-[var(--foreground)] font-sansation">
               {validRatio}%
             </span>
-            <span className="text-xs text-slate-500 font-medium">tỷ lệ hợp lệ</span>
+            <span className="text-xs text-[var(--text-muted)] font-medium">tỷ lệ hợp lệ</span>
           </div>
-          <div className="text-[11px] text-slate-400 mt-2 flex items-center justify-between">
+          <div className="text-[11px] text-[var(--text-muted)] mt-2 flex items-center justify-between">
             <span>Bị loại: {excludedCount} mẫu</span>
-            <span className="text-slate-600 font-medium">Quy chuẩn DD-C09</span>
+            <span className="text-[var(--text-secondary)] font-medium">Quy chuẩn DD-C09</span>
           </div>
         </div>
 
         {/* Card 2: Bias */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
-            <span className="font-semibold text-slate-700">Độ lệch trung bình (Bias)</span>
+        <div className="rg-holo-card bg-[var(--surface-raised)] p-4 rounded-xl border border-[var(--border)] shadow-2xs">
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-1">
+            <span className="font-semibold text-[var(--text-secondary)]">Độ lệch trung bình (Bias)</span>
           </div>
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold text-slate-900 font-sansation">
+            <span className="text-2xl font-bold text-[var(--foreground)] font-sansation">
               {bias > 0 ? `+${bias.toFixed(1)}` : bias.toFixed(1)}
             </span>
-            <span className="text-xs text-slate-500 font-bold font-mono">mm</span>
+            <span className="text-xs text-[var(--text-muted)] font-bold font-mono">mm</span>
           </div>
-          <div className="text-[11px] text-slate-500 mt-2">
+          <div className="text-[11px] text-[var(--text-muted)] mt-2">
             <span>
               {bias > 0
                 ? `Ước lượng sâu hơn thực tế ${Math.abs(bias).toFixed(1)} mm`
@@ -90,36 +90,36 @@ export const ValidationMetricsCards: React.FC<ValidationMetricsCardsProps> = ({
         </div>
 
         {/* Card 3: MAE */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
-            <span className="font-semibold text-slate-700">Sai số tuyệt đối trung bình (MAE)</span>
+        <div className="rg-holo-card bg-[var(--surface-raised)] p-4 rounded-xl border border-[var(--border)] shadow-2xs">
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-1">
+            <span className="font-semibold text-[var(--text-secondary)]">Sai số tuyệt đối trung bình (MAE)</span>
           </div>
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold text-slate-900 font-sansation">
+            <span className="text-2xl font-bold text-[var(--foreground)] font-sansation">
               {mae.toFixed(1)}
             </span>
-            <span className="text-xs text-slate-500 font-bold font-mono">mm</span>
+            <span className="text-xs text-[var(--text-muted)] font-bold font-mono">mm</span>
           </div>
-          <div className="text-[11px] text-emerald-600 mt-2 font-medium flex items-center gap-1">
+          <div className="text-[11px] text-[var(--success)] mt-2 font-medium flex items-center gap-1">
             <span className="material-symbols-outlined text-[14px]">check_circle</span>
             <span>Đạt yêu cầu nghiệm thu (&lt; 5.0 mm)</span>
           </div>
         </div>
 
         {/* Card 4: RMSE & Uncertainty */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
-            <span className="font-semibold text-slate-700">Căn sai số toàn phương (RMSE)</span>
+        <div className="rg-holo-card bg-[var(--surface-raised)] p-4 rounded-xl border border-[var(--border)] shadow-2xs">
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-1">
+            <span className="font-semibold text-[var(--text-secondary)]">Căn sai số toàn phương (RMSE)</span>
           </div>
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold text-slate-900 font-sansation">
+            <span className="text-2xl font-bold text-[var(--foreground)] font-sansation">
               {rmse.toFixed(1)}
             </span>
-            <span className="text-xs text-slate-500 font-bold font-mono">mm</span>
+            <span className="text-xs text-[var(--text-muted)] font-bold font-mono">mm</span>
           </div>
-          <div className="text-[11px] text-slate-500 mt-2 flex items-center justify-between">
+          <div className="text-[11px] text-[var(--text-muted)] mt-2 flex items-center justify-between">
             <span>Độ không đảm bảo đo:</span>
-            <span className="font-bold text-slate-700 font-mono">±{activeRun.uncertainty_value} mm</span>
+            <span className="font-bold text-[var(--foreground)] font-mono">±{activeRun.uncertainty_value} mm</span>
           </div>
         </div>
       </div>

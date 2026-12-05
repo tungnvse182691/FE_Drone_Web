@@ -19,20 +19,20 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
   onViewProjectDetail
 }) => {
   return (
-    <div className="lg:col-span-5 bg-white border-[1.5px] border-[#E2E5E9] rounded-[20px] p-5 flex flex-col gap-4 shadow-2xs relative overflow-hidden">
-      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-600 to-rose-200" />
-      <div className="flex items-center justify-between pb-3 border-b border-[#EDEFF2]">
+    <div className="lg:col-span-5 rg-holo-card border border-[var(--border)] bg-[var(--surface-raised)] rounded-[20px] p-5 flex flex-col gap-4 shadow-2xs relative overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-600 to-rose-400" />
+      <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-[10px] bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
+          <div className="w-8 h-8 rounded-[10px] bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-[var(--danger)] shrink-0">
             <span className="material-symbols-outlined text-[18px]">gavel</span>
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-900">
+            <h2 className="text-sm font-bold text-[var(--foreground)]">
               Cơ Chế Phong Tỏa Pháp Lý
             </h2>
           </div>
         </div>
-        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold border border-slate-200 whitespace-nowrap shrink-0">
+        <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-[11px] font-bold border border-[var(--border)] whitespace-nowrap shrink-0">
           Lưu trữ bảo hành
         </span>
       </div>
@@ -48,8 +48,8 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
             onClick={() => onViewProjectDetail?.(proj)}
             className={`p-3.5 rounded-[14px] border transition-all cursor-pointer hover:shadow-2xs ${
               proj.is_legal_hold
-                ? 'bg-rose-50/50 border-rose-200 hover:bg-rose-50/70'
-                : 'bg-[#F8F9FA] border-[#E2E5E9] hover:bg-slate-100/70'
+                ? 'bg-rose-500/10 border-rose-500/30 hover:bg-rose-500/15'
+                : 'bg-[var(--surface-subtle)] border-[var(--border)] hover:border-[#f97316]/50'
             }`}
             title="Nhấp để xem chi tiết hồ sơ lưu trữ và quyết định phong tỏa pháp lý"
           >
@@ -59,13 +59,13 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
                   <span className="font-bold text-xs text-[var(--foreground)] hover:text-[var(--accent-ink)] transition-colors">
                     {proj.project_name}
                   </span>
-                  <span className="material-symbols-outlined text-[14px] text-slate-400">
+                  <span className="material-symbols-outlined text-[14px] text-[var(--text-muted)]">
                     info
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-500">
-                  Hạn bảo hành: <span className="font-semibold text-slate-800">{proj.warranty_end_date}</span>{' '}
-                  <span className="text-slate-600 font-medium">· {warrantyStatus(proj.warranty_end_iso)}</span>
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  Hạn bảo hành: <span className="font-semibold text-[var(--foreground)]">{proj.warranty_end_date}</span>{' '}
+                  <span className="text-[var(--text-secondary)] font-medium">· {warrantyStatus(proj.warranty_end_iso)}</span>
                 </div>
               </div>
 
@@ -79,26 +79,26 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenLegalHoldModal ? onOpenLegalHoldModal(proj) : handleToggleLegalHold(proj.project_id)}
-                      className="rounded-lg border border-brand-border bg-white px-2.5 py-1 text-xs font-semibold text-brand-navy hover:bg-amber-50"
+                      className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-2.5 py-1 text-xs font-semibold text-[var(--foreground)] hover:border-[#f97316]/60 cursor-pointer"
                     >
                       {pending ? 'Đối chiếu yêu cầu' : proj.is_legal_hold ? 'Giải tỏa lệnh' : 'Thiết lập phong tỏa'}
                     </button>
                     {proj.is_legal_hold && !pending && <button
                       type="button"
                       onClick={() => onOpenLegalHoldModal?.(proj, true)}
-                      className="text-xs font-semibold text-brand-navy underline"
+                      className="text-xs font-semibold text-[var(--accent-ink)] underline cursor-pointer"
                     >Thêm lệnh</button>}
-                    <span className="text-[10px] font-semibold text-slate-600">
+                    <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
                       {proj.is_legal_hold ? 'Đang phong tỏa' : proj.hold_read_error ? 'Không đọc được lệnh' : 'Chưa xác định'}
                     </span>
-                    {proj.is_legal_hold && proj.hold_read_error && <span className="text-[10px] text-slate-600">Có lệnh chưa đọc được</span>}
+                    {proj.is_legal_hold && proj.hold_read_error && <span className="text-[10px] text-[var(--text-muted)]">Có lệnh chưa đọc được</span>}
                   </>
                 ) : (
                   <span
                     className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap shrink-0 ${
                       proj.is_legal_hold
-                        ? 'bg-rose-100 text-rose-800 border-rose-200'
-                        : 'bg-slate-200/70 text-slate-600 border-slate-300'
+                        ? 'bg-rose-500/15 text-[var(--danger)] border-rose-500/30'
+                        : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border)]'
                     }`}
                   >
                     <span className="material-symbols-outlined text-[13px]">

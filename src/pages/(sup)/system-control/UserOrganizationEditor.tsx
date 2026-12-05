@@ -41,10 +41,10 @@ export const UserOrganizationEditor: React.FC<{ userId: string }> = ({ userId })
   }
 
   return (
-    <div className="space-y-2 rounded-lg border border-slate-200 p-3" data-testid="user-organization">
-      <label className="font-semibold text-slate-700 block">Đơn vị công tác (tối đa 255 ký tự)</label>
-      <input aria-label="Đơn vị công tác" className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs" maxLength={255} value={value} disabled={busy || !loaded} onChange={(e) => setValue(e.target.value)} />
-      <input aria-label="Lý do cập nhật đơn vị" placeholder="Lý do cập nhật" className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs" maxLength={1000} value={reason} disabled={busy || !loaded} onChange={(e) => setReason(e.target.value)} />
+    <div className="rg-holo-card space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5" data-testid="user-organization">
+      <label className="rg-label block">Đơn vị công tác (tối đa 255 ký tự)</label>
+      <input aria-label="Đơn vị công tác" className="rg-field w-full h-9 text-xs" maxLength={255} value={value} disabled={busy || !loaded} onChange={(e) => setValue(e.target.value)} />
+      <input aria-label="Lý do cập nhật đơn vị" placeholder="Lý do cập nhật" className="rg-field w-full h-9 text-xs" maxLength={1000} value={reason} disabled={busy || !loaded} onChange={(e) => setReason(e.target.value)} />
       <Feedback error={error} message={message} />
       <PanelButton variant="primary" loading={busy} disabled={busy || !loaded || !reason.trim() || value.trim() === (loaded?.organization ?? '')} onClick={() => { void save() }}>{busy ? 'Đang gửi…' : 'Lưu đơn vị công tác'}</PanelButton>
     </div>

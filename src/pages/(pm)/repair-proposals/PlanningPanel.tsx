@@ -4,6 +4,7 @@ import { apiClient } from '../../../api/client'
 import { exportError } from '../../../api/services/projectExportService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { Feedback, Field, Loading, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
+import { RgDatePicker } from '../../../components/ui/FormControls'
 import type { RepairItem } from '../../../api/services/repairWorkflowService'
 
 /**
@@ -89,7 +90,7 @@ export const PlanningPanel: React.FC<{ projectId: string; packageId: string; ite
             <>
               <Field label="Tên gói" span=""><input aria-label="Tên gói" className="rg-field" maxLength={255} value={name} disabled={busy} onChange={(e) => setName(e.target.value)} /></Field>
               <Field label="Mô tả" span=""><textarea aria-label="Mô tả gói" className="rg-field" rows={2} maxLength={4000} value={description} disabled={busy} onChange={(e) => setDescription(e.target.value)} /></Field>
-              <Field label="Hạn kế hoạch" span=""><input aria-label="Hạn kế hoạch" type="date" className="rg-field" value={due} disabled={busy} onChange={(e) => setDue(e.target.value)} /></Field>
+              <RgDatePicker label="Hạn kế hoạch" aria-label="Hạn kế hoạch" value={due} disabled={busy} onValueChange={setDue} />
             </>
           ) : (
             <>

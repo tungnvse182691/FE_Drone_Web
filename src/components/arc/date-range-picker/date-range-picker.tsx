@@ -227,7 +227,11 @@ function Month({ month, range, tabbable, today, minDate, maxDate, weekStartsOn, 
     <p id={titleId} className={styles.monthTitle}>{formatters.title.format(month)}</p>
     <div role="grid" aria-labelledby={titleId} className={styles.grid}>
       <div role="row" className={styles.weekdays}>
-        {rows[0]!.map(date => <span key={date.getDay()} role="columnheader" aria-label={formatters.weekdayLong.format(date)}>{formatters.weekday.format(date).slice(0, 2)}</span>)}
+        {rows[0]!.map(date => {
+          const raw = formatters.weekday.format(date);
+          const vn = raw.match(/^Th[^\d]*(\d)/i);
+          return <span key={date.getDay()} role="columnheader" aria-label={formatters.weekdayLong.format(date)}>{vn ? `T${vn[1]}` : raw.slice(0, 2)}</span>;
+        })}
       </div>
       <div className={styles.weeks}>
         <span className={styles.layer} aria-hidden="true">

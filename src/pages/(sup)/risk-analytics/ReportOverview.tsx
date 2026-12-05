@@ -30,39 +30,39 @@ export function ReportOverview({ metrics, hasPeriod }: { metrics: Metric[]; hasP
   return <>
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6" aria-label="Chỉ số chính">
       {cards.map(({ title, scope, value, suffix, detail, metric }) => (
-        <div key={title} className="min-w-0 rounded-xl border border-brand-border bg-brand-surfaceAlt px-4 py-3">
-          <dt className="text-sm font-semibold text-brand-navy">{title}</dt>
-          <dd className={value == null ? 'mt-2 text-sm font-semibold text-slate-600' : 'mt-1 font-sansation text-3xl font-bold tabular-nums text-brand-dark'}
+        <div key={title} className="rg-holo-card min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3">
+          <dt className="text-sm font-semibold text-[var(--text-secondary)]">{title}</dt>
+          <dd className={value == null ? 'mt-2 text-sm font-semibold text-[var(--text-muted)]' : 'mt-1 font-sansation text-3xl font-bold tabular-nums text-[var(--foreground)]'}
             title={detail || (metric?.reasonCodes.length ? explainReasons(metric.reasonCodes) : undefined)}>
             {formatQuantity(metric?.availability === 'UNAVAILABLE' ? null : value)}{value != null && suffix}
           </dd>
-          <p className="mt-1 text-xs text-slate-600">{scope}</p>
-          {metric?.availability === 'PARTIAL' && <p className="mt-1 text-xs text-amber-800">{availabilityLabel(metric.availability)}</p>}
+          <p className="mt-1 text-xs text-[var(--text-muted)]">{scope}</p>
+          {metric?.availability === 'PARTIAL' && <p className="mt-1 text-xs text-amber-500">{availabilityLabel(metric.availability)}</p>}
         </div>
       ))}
     </dl>
     <div className="grid items-start gap-3 lg:grid-cols-2">
-      <section className="min-w-0 rounded-xl border border-brand-border bg-brand-surface p-4">
-        <h2 className="font-sansation text-base font-bold text-brand-dark">Tình trạng khiếm khuyết</h2>
+      <section className="rg-holo-card min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4">
+        <h2 className="font-sansation text-base font-bold text-[var(--foreground)]">Tình trạng khiếm khuyết</h2>
         {bars.length ? <ul className="mt-3 space-y-3">
           {bars.map((row, index) => <li key={index}>
             <div className="mb-1 flex justify-between gap-2 text-sm">
-              <span className="text-brand-navy">{label(row.dimensions.status)}</span>
-              <span className="font-semibold tabular-nums">{formatQuantity(row.value)}</span>
+              <span className="text-[var(--text-secondary)]">{label(row.dimensions.status)}</span>
+              <span className="font-semibold tabular-nums text-[var(--foreground)]">{formatQuantity(row.value)}</span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-brand-surfaceAlt" aria-hidden="true">
-              <div className="h-full rounded-full bg-brand-gold" style={{ width: `${(row.value ?? 0) / maxCount * 100}%` }} />
+            <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]" aria-hidden="true">
+              <div className="h-full rounded-full bg-[#f97316]" style={{ width: `${(row.value ?? 0) / maxCount * 100}%` }} />
             </div>
           </li>)}
-        </ul> : <p className="mt-2 text-sm text-slate-600">{hasEmptyInventory ? 'Chưa có khiếm khuyết trong phạm vi này.' : 'Chưa có dữ liệu theo trạng thái.'}</p>}
-        {incompleteDefects && <p className="mt-2 text-xs text-amber-800">{explainReasons(incompleteDefects.reasonCodes) || availabilityLabel(incompleteDefects.availability)}</p>}
+        </ul> : <p className="mt-2 text-sm text-[var(--text-secondary)]">{hasEmptyInventory ? 'Chưa có khiếm khuyết trong phạm vi này.' : 'Chưa có dữ liệu theo trạng thái.'}</p>}
+        {incompleteDefects && <p className="mt-2 text-xs text-amber-500">{explainReasons(incompleteDefects.reasonCodes) || availabilityLabel(incompleteDefects.availability)}</p>}
       </section>
-      <section className="min-w-0 rounded-xl border border-brand-border bg-brand-surface p-4">
-        <h2 className="font-sansation text-base font-bold text-brand-dark">Tiến độ nghiệm thu</h2>
+      <section className="rg-holo-card min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4">
+        <h2 className="font-sansation text-base font-bold text-[var(--foreground)]">Tiến độ nghiệm thu</h2>
         {rate != null ? <>
-          <p className="mt-2 text-xs text-slate-600">{period}</p>
-          <progress className="mt-2 h-2 w-full accent-brand-gold" aria-label="Tỷ lệ nghiệm thu" max={100} value={rate} />
-        </> : <p className="mt-2 text-sm text-slate-600">{acceptance?.reasonCodes.length ? explainReasons(acceptance.reasonCodes) : 'Chưa có dữ liệu nghiệm thu.'}</p>}
+          <p className="mt-2 text-xs text-[var(--text-secondary)]">{period}</p>
+          <progress className="mt-2 h-2 w-full accent-[#f97316]" aria-label="Tỷ lệ nghiệm thu" max={100} value={rate} />
+        </> : <p className="mt-2 text-sm text-[var(--text-secondary)]">{acceptance?.reasonCodes.length ? explainReasons(acceptance.reasonCodes) : 'Chưa có dữ liệu nghiệm thu.'}</p>}
       </section>
     </div>
   </>

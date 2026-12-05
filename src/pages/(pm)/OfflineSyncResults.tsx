@@ -118,7 +118,7 @@ export function OfflineSyncResults({ projectId, isPM }: { projectId: string; isP
       <PanelButton type="submit" variant="primary" loading={loading} disabled={!validId || loading}>Tra cứu</PanelButton>
     </form>
     {resource === 'artifacts' && <details>
-      <summary className="cursor-pointer text-sm font-semibold text-brand-navy">Đăng ký tệp ngoại tuyến</summary>
+      <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">Đăng ký tệp ngoại tuyến</summary>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1 basis-64">
           <span className="rg-label">Tệp minh chứng mã hóa đã ký</span>
@@ -136,17 +136,17 @@ export function OfflineSyncResults({ projectId, isPM }: { projectId: string; isP
       <div><dt className="rg-label">Phần tệp</dt><dd>{artifact.chunkIndex + 1}</dd></div>
     </dl>}
     {items?.length === 0 && <Empty>Chưa có kết quả xử lý trong lô.</Empty>}
-    {!!items?.length && <ul className="divide-y divide-brand-border">
+    {!!items?.length && <ul className="divide-y divide-[var(--border)]">
       {items.map(item => {
         const [label, tone] = statuses[item.state] ?? ['Chưa xác định kết quả', 'warn']
         const reason = offlineResultReason(item.code)
         return <li key={item.originId} className="space-y-1 py-2 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone={item.durableAcknowledgment ? tone : tone === 'ok' ? 'warn' : tone}>{tone === 'ok' && !item.durableAcknowledgment ? 'Chưa xác nhận ghi nhận' : label}</Pill>
-            <span className="text-slate-600">{new Date(item.serverReceivedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
+            <span className="text-[var(--text-secondary)]">{new Date(item.serverReceivedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
           </div>
-          {reason && <p className="text-slate-600">{reason}</p>}
-          <details className="text-xs text-slate-600">
+          {reason && <p className="text-[var(--text-secondary)]">{reason}</p>}
+          <details className="text-xs text-[var(--text-muted)]">
             <summary className="cursor-pointer">Mã đối chiếu</summary>
             <p className="break-all">{item.originId}</p>
           </details>

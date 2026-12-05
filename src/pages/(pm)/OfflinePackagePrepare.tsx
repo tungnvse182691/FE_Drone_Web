@@ -45,12 +45,12 @@ export function OfflinePackagePrepare({ projectId, onPrepared }: {
     }
   }
 
-  return <details className="rounded-xl border border-brand-border bg-white">
-    <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-brand-navy">Chuẩn bị gói ngoại tuyến</summary>
-    <div className="space-y-3 border-t border-brand-border p-4">
+  return <details className="rg-holo-card rounded-xl border border-[var(--border)] bg-[var(--surface-raised)]">
+    <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[var(--foreground)]">Chuẩn bị gói ngoại tuyến</summary>
+    <div className="space-y-3 border-t border-[var(--border)] p-4">
       {journalError ? <Feedback error="Không đọc được yêu cầu đang chờ." /> : <>
         {pending?.hasReceipt
-          ? <p className="text-xs text-slate-600">Máy chủ đã nhận yêu cầu. Đọc lại để xác nhận kết quả.</p>
+          ? <p className="text-xs text-[var(--text-secondary)]">Máy chủ đã nhận yêu cầu. Đọc lại để xác nhận kết quả.</p>
           : <Field label={pending ? 'Chọn lại tệp ban đầu' : 'Tệp gói mã hóa đã ký'}>
               <input key={message} type="file" accept=".json,application/json" aria-label="Tệp gói mã hóa đã ký"
                 disabled={busy} className="rg-field w-full" onChange={event => { setFile(event.target.files?.[0] ?? null); setError('') }} />
