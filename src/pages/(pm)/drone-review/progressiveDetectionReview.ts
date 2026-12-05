@@ -23,22 +23,9 @@ const errorText = (error: unknown) => {
     e.response?.headers?.['x-correlation-id']].filter(Boolean).join(' · ')
 }
 
-function waitForBufferGrace(signal: AbortSignal): Promise<void> {
-  return new Promise(resolve => {
-    if (signal.aborted) { resolve(); return }
-    const finish = () => {
-      clearTimeout(timer)
-      signal.removeEventListener('abort', finish)
-      resolve()
-    }
-    const timer = setTimeout(finish, 2000)
-    signal.addEventListener('abort', finish, { once: true })
-  })
-}
-
 /** One cancellable review scope; background pages never own selection or native player state. */
 export function startMissionDetectionReview(mission: SurveyMissionItem, scope: ReviewDetectionScope,
-  signal: AbortSignal, onChange: (state: ProgressiveReviewState) => void, wantedId = '', waitForBackground = waitForBufferGrace) {
+  signal: AbortSignal, onChange: (state: ProgressiveReviewState) => void, wantedId = '') {
   let work: ReviewVideoWork | undefined
   let offset = 0, pageBusy = false, blocked = false, selectedId = wantedId
   let listComplete = false, pageError = '', videoError = '', selectionError = '', videoSourceItem: AIDetectionItem | null = null
@@ -46,7 +33,6 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
   const pending = new Map<string, Promise<void>>(), visible = new Set<string>()
   let visibleBusy = false, initialLoading = true
   let publishing = false
-  let waitingForBuffer = false
   const live = () => !signal.aborted
   const publish = () => {
     if (publishing || !live()) return
@@ -94,33 +80,22 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
       }
     } finally { visibleBusy = false }
   }
-  const readPages = async (onePageDuringBuffering = false) => {
+  const readPages = async () => {
     if (!work || pageBusy || listComplete || pageError || !live()) return
-    if (blocked && !initialLoading && !onePageDuringBuffering) {
-      if (!waitingForBuffer) {
-        waitingForBuffer = true
-        void waitForBackground(signal).then(() => {
-          waitingForBuffer = false
-          // Let video recover first. Under sustained buffering allow one lightweight page per grace period.
-          void readPages(true)
-        })
-      }
-      return
-    }
     pageBusy = true
     publish()
     try {
       do {
         const page = await surveyService.getReviewDetectionPage(mission, scope, work, offset, signal)
         if (!live()) return
-        let added = 0
+        if (page.items.some(item => listIds.has(item.id))) {
+          throw new Error('Phân trang AI có ID trùng với trang trước.')
+        }
         for (const item of page.items) {
-          if (listIds.has(item.id)) continue
-          listIds.add(item.id); order.push(item.id); added++
+          listIds.add(item.id); order.push(item.id)
           // A selected deep link can already have verified facts; keep them.
           if (!rows.has(item.id)) rows.set(item.id, item)
         }
-        if (page.hasMore && !added) throw new Error('Phân trang AI không tiến triển: toàn bộ ID bị trùng.')
         offset += 10
         listComplete = !page.hasMore
         initialLoading = false
@@ -133,13 +108,12 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
         }
         // Yield one paint; page one must be visible before subsequent work is scheduled.
         await new Promise<void>(resolve => setTimeout(resolve, 0))
-      } while (!listComplete && !blocked && live())
+      } while (!listComplete && live())
     } catch (error) {
       if (live()) { pageError = errorText(error); initialLoading = false }
     } finally {
       pageBusy = false
       publish()
-      if (blocked) void readPages()
     }
   }
   const initialize = async () => {
@@ -188,7 +162,7 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
     },
     setBuffering(value: boolean) {
       blocked = value
-      if (!blocked) { void readPages(); void pumpVisible() }
+      if (!blocked) void pumpVisible()
     },
   }
 }

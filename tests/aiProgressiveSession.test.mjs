@@ -12,7 +12,7 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 5))
 const until = async check => { for (let i=0;i<100&&!check();i++) await tick(); assert.ok(check(), 'condition did not settle') }
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
 const row = id => ({ id, status: 'UNKNOWN', stateUnknown: true, detailState: 'unloaded' })
-function setup(pageRead, waitForBackground) {
+function setup(pageRead) {
   const calls = [], snapshots = [], candidate = deferred(), video = deferred(), controller = new AbortController()
   Object.assign(globalThis.sessionService, {
     async getReviewWork() { calls.push('work'); return { currentAttemptId: 'attempt', sourceVideoFileId: 'video' } },
@@ -20,7 +20,7 @@ function setup(pageRead, waitForBackground) {
     async getReviewDetectionPage(mission, scope, work, offset) { calls.push(offset); return pageRead(offset) },
     getReviewCandidate(mission, scope, work, id) { calls.push('candidate:' + id); return candidate.promise.then(() => ({ ...row(id), detailState: 'ready', stateUnknown: false, status: 'PENDING' })) },
   })
-  const session = startMissionDetectionReview({}, {}, controller.signal, value => snapshots.push(value), '', waitForBackground)
+  const session = startMissionDetectionReview({}, {}, controller.signal, value => snapshots.push(value))
   return { session, calls, snapshots, candidate, video, controller, get state() { return snapshots.at(-1) } }
 }
 
@@ -51,15 +51,13 @@ test('failed next page retains first ten and retry resumes the failed offset onl
   s.controller.abort()
 })
 
-test('buffer gate stops only background reads, selection remains available, and abort drops late rows', async () => {
+test('buffering allows the next page and selection, and abort drops late rows', async () => {
   const next = deferred()
   const s = setup(offset => offset ? next.promise : { items: [row('first')], hasMore: true })
-  // Set the gate before the verified work resolves; first page stays P0.
-  s.session.setBuffering(true); await tick()
-  assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0])
+  s.session.setBuffering(true)
+  await until(() => s.calls.includes(10))
   s.session.select('outside-first-page'); await tick()
   assert.ok(s.calls.includes('candidate:outside-first-page'))
-  s.session.setBuffering(false); await tick()
   assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0, 10])
   s.controller.abort(); const count = s.snapshots.length
   next.resolve({ items: [row('late')], hasMore: false }); await tick()
@@ -75,14 +73,21 @@ test('deduplicates pages and rejects a repeating non-progressing page instead of
   s.controller.abort()
 })
 
-test('persistent video buffering delays pages without starving the lightweight list', async () => {
-  const grace = deferred()
-  const s = setup(offset => ({ items: [row('d' + offset)], hasMore: !offset }), () => grace.promise)
+test('the full list settles while video remains buffering', async () => {
+  const s = setup(offset => ({ items: [row('d' + offset)], hasMore: !offset }))
   s.session.setBuffering(true)
-  await until(() => s.state?.items.length === 1)
-  assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0])
-  grace.resolve()
   await until(() => s.state?.listComplete)
   assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0, 10])
+  s.controller.abort()
+})
+
+test('a terminal page with an ID from a prior page must not mark the list complete', async () => {
+  const s = setup(offset => offset
+    ? { items: [row('new'), row('first')], hasMore: false }
+    : { items: [row('first')], hasMore: true })
+  await until(() => Boolean(s.state?.error || s.state?.listComplete))
+  assert.equal(s.state.listComplete, false)
+  assert.deepEqual(s.state.items.map(item => item.id), ['first'])
+  assert.match(s.state.error, /trùng/)
   s.controller.abort()
 })
