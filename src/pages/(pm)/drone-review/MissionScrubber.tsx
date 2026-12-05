@@ -33,6 +33,26 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
   statisticsComplete = true,
   onSelectDetection
 }) => {
+  const markers = React.useMemo(() => detections.filter(d => Number.isFinite(d.timestampMs) && d.timestampMs! >= 0 && totalFrames > 0).map((d) => {
+    const percent = Math.max(0, Math.min(100, d.timestampMs! / totalFrames * 100))
+    const dotColor = d.status === 'APPROVED' ? 'bg-emerald-500'
+      : d.status === 'REJECTED' ? 'bg-slate-400'
+      : d.confidence >= 90 ? 'bg-red-500' : 'bg-amber-500'
+
+    return (
+      <div
+        key={d.id}
+        onClick={(e) => {
+          e.stopPropagation()
+          onSelectDetection(d)
+        }}
+        style={{ left: `${percent}%` }}
+        className={`absolute top-0 bottom-0 w-2 ${dotColor} rounded-full transition-transform hover:scale-150`}
+        title={[`${d.code}: ${d.type}`, detectionLocation(d)].filter(Boolean).join(" · ")}
+      ></div>
+    )
+  }), [detections, totalFrames, onSelectDetection])
+
   return (
     <div className="p-3 bg-white flex flex-col gap-2 border-t border-slate-200">
       <div className="flex items-center justify-between font-mono text-xs text-slate-600">
@@ -60,29 +80,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
         ></div>
 
         {/* Defect marker dots along timeline */}
-        {detections.filter(d => Number.isFinite(d.timestampMs) && d.timestampMs! >= 0 && totalFrames > 0).map((d) => {
-          const percent = Math.max(0, Math.min(100, d.timestampMs! / totalFrames * 100))
-          const dotColor =
-            d.status === 'APPROVED'
-              ? 'bg-emerald-500'
-              : d.status === 'REJECTED'
-              ? 'bg-slate-400'
-              : d.confidence >= 90
-              ? 'bg-red-500'
-              : 'bg-amber-500'
-          return (
-            <div
-              key={d.id}
-              onClick={(e) => {
-                e.stopPropagation()
-                onSelectDetection(d)
-              }}
-              style={{ left: `${percent}%` }}
-              className={`absolute top-0 bottom-0 w-2 ${dotColor} rounded-full transition-transform hover:scale-150`}
-              title={[`${d.code}: ${d.type}`, detectionLocation(d)].filter(Boolean).join(" · ")}
-            ></div>
-          )
-        })}
+        {markers}
 
         {/* Scrubber thumb */}
         <div
