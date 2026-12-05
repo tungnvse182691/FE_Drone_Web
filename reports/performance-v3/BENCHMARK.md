@@ -1,5 +1,7 @@
 # Benchmark
 
+P01-D `efe6ffd`. Test tái hiện hai current decision cùng Defect với 2 GET trùng trước sửa, 1 GET dùng chung sau sửa. Lần đọc sau khi GET đã hoàn tất phát request mới. Đây là số lần gọi trong regression test. Thiếu fixture liên kết để đo p50/p95 runtime.
+
 | Run | SHA / môi trường | Fixture | Cache | T1–T5 | T6 | GET | Kết quả |
 | --- | --- | --- | --- | --- | --- | ---: | --- |
 | v3-p00-0d5dc23 / 1 | 0d5dc23, preview HTTPS 4405, Ubuntu proxy, Chrome headless 1920×1080 | PM, deep link từ fixture lịch sử | HTTP cache disabled | Chưa có mốc sẵn sàng nào, 0 card sau 90 s | Chưa đo | 8 | GET dataset HTTP 404 |

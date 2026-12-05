@@ -41,4 +41,6 @@
 
 Fixture lịch sử trả 404 trước AI review. Xem BLOCKERS. Mỗi ca cần expected/actual, vai trò, fixture, SHA và bằng chứng khi chạy.
 
+T15 có regression test cho hai current decision PM trỏ vào cùng Defect. Cả hai decision ID được giữ và GET Defect in-flight giảm từ 2 xuống 1. Lần đọc tiếp theo gọi lại GET. Kiểm thực tế PM/Sup vẫn mở.
+
 T11 có 20 mẫu GET facts toàn job Sup theo cap 4/6/8/12. Cần thêm mẫu cap 2 và kiểm khi phát video/đọc state song song để đóng ca. Cache Back giảm GET page trong lượt đo danh sách. Chưa nghiệm thu Full Data Ready cho toàn bộ facts/state hay Functional Ready PM.

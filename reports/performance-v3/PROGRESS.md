@@ -12,6 +12,11 @@
 | P01-G/H | PARTIAL | Build repo đối chứng tại pin Master thành công. Một lượt Sup đọc 50 dòng và gặp 3 HTTP 500 ở facts. | Đo cùng mốc 50/50 và đủ job, kiểm role PM trên fixture được cấp và hoàn thiện T1–T6. |
 | P02–P11 | NOT_STARTED | | Thực hiện theo Master sau checkpoint AI |
 
+### Checkpoint `efe6ffd`
+
+- P01-D `IMPLEMENTED_UNVERIFIED` cho đọc khiếm khuyết liên kết đồng thời. Hai candidate cùng project, review và Defect giảm từ hai GET Defect xuống một trong test. Hai current decision vẫn đọc độc lập. GET sau khi lượt chung hoàn tất xác minh lại Defect. Build gồm typecheck và 224 regression test qua. Chưa có số đo runtime do thiếu fixture có quyết định liên kết thuộc quyền đọc.
+- P02 `AUDITED` đối với summary. Dashboard Sup, Báo cáo và RiskAnalytics gọi cùng contract `reports/summary`. Dashboard truyền filter rỗng và hai màn Báo cáo có filter riêng. Cả ba có thao tác đọc lại. NEXT đo giao cắt Dashboard → Báo cáo và làm chung query theo scope, giữ đọc mới khi refresh.
+
 ### Checkpoint `f43ebc8`
 
 - P01-C vẫn `TARGET_NOT_MET`. Probe đủ 20 lượt trên job 156. Giữ cap 4 dựa trên latency của mục ưu tiên và tỷ lệ lỗi. NEXT đo chung state/video khi có fixture phù hợp.

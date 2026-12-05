@@ -1,5 +1,9 @@
 # API Read Matrix
 
+`efe6ffd` dùng chung GET `/api/v1/projects/{projectId}/defects/{defectId}` khi các candidate cùng AbortSignal của phiên review, auth epoch, project và defect ID. Chỉ dùng chung lúc in-flight. Reader vẫn xác minh project, ID và ETag. GET current decision PM, đọc lại sau ghi và các lần GET Defect về sau vẫn theo kiểm tra hiện có.
+
+P02 có ba consumer của GET `/api/v1/projects/{projectId}/reports/summary` theo contract PM/Sup. Dashboard Sup đọc filter rỗng cho từng project. ReportingMenu dùng query `report-menu` theo epoch/project/filter và có refetch. ReportingMetricsPanel dùng state cục bộ theo epoch/actor/role/project/filter và revision để đọc lại. Có thể tái sử dụng khi bộ lọc và phạm vi phiên trùng nhau. Chưa có trace cặp điều hướng.
+
 | Phase | Reader | Method và path | Phạm vi và dependency | Kiểm tra / reuse |
 | --- | --- | --- | --- | --- |
 | P00/P03 | WebSession | GET /api/v1/auth/web/session | Cookie WebSession trước khi render các reader được bảo vệ | Giữ renew và scope theo auth epoch |
