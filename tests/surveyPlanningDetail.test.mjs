@@ -56,3 +56,29 @@ test('survey presentation retains the verified historical segment identity and u
   assert.equal(scopes[0].segmentSetId, 'set')
   assert.deepEqual(scopes[0].segments, [{ id: 'segment', sequence: 7, startStationMeters: 123.456, endStationMeters: 245.678 }])
 })
+
+test('task presentation reads operator membership while the pinned geometry is pending', async () => {
+  const get = fixture.apiClient.get
+  let finishGeometry
+  const geometryPending = new Promise(resolve => { finishGeometry = resolve })
+  const paths = []
+  fixture.apiClient.get = async (path, options) => {
+    paths.push(path)
+    if (path.endsWith('/geometry-package')) await geometryPending
+    if (path.endsWith('/members')) {
+      return { data: { items: [{ userId: 'pilot', role: 'OPERATOR', displayName: 'Operator' }], nextCursor: null } }
+    }
+    return get(path, options)
+  }
+  const result = surveyPlanningService.describe({ ...data, recordKind: 'TASK' })
+  try {
+    await new Promise(setImmediate)
+    assert.ok(paths.includes('/projects/project/geometry-package'))
+    assert.ok(paths.includes('/projects/project/members'))
+  } finally {
+    finishGeometry()
+    fixture.apiClient.get = get
+    await result
+  }
+  assert.equal((await result).operatorName, 'Operator')
+})

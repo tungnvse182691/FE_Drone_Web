@@ -180,8 +180,27 @@ export const surveyPlanningService = {
     return {...data,recordKind:kind}
   },
   async describe(record: SurveyRecord, signal?: AbortSignal): Promise<SurveyPresentation> {
-    const current=session(), scopes: SurveyPresentation['scopes']=[]
+    const current = session()
     validateScope(record.scope!)
+    signal?.throwIfAborted()
+    const readOperator = async () => {
+      if (record.recordKind !== 'TASK') return undefined
+      const members = await this.page<{userId:string;role:string;displayName?:string}>(`/projects/${record.projectId}/members`, signal)
+      current()
+      const names = [...new Set(members.filter(m => m.userId === record.operatorId && m.role === 'OPERATOR' && m.displayName?.trim()).map(m => m.displayName!.trim()))]
+      if (names.length > 1) throw new Error('Tên Operator không nhất quán trong membership dự án.')
+      return names[0] || 'Chưa tải được thông tin người được giao'
+    }
+    const [scopes, operatorName] = await Promise.all([
+      this.describeScopes(record, current, signal),
+      readOperator(),
+    ])
+    current()
+    signal?.throwIfAborted()
+    return { scopes, operatorName }
+  },
+  async describeScopes(record: SurveyRecord, current: () => void, signal?: AbortSignal): Promise<SurveyPresentation['scopes']> {
+    const scopes: SurveyPresentation['scopes'] = []
     const context=await alignmentService.readProjectContext(record.projectId, signal);current()
     if(context.projectId!==record.projectId)throw new Error('Không đọc được tên tuyến đúng dự án.')
     for(const scope of record.scope!){
@@ -203,15 +222,7 @@ export const surveyPlanningService = {
       const km=(meters:number)=>(meters/1000).toLocaleString('vi-VN',{minimumFractionDigits:5,maximumFractionDigits:5})
       scopes.push({routeVersionId:scope.routeVersionId,segmentSetId:scope.segmentSetId,segments:selected,routeDisplayName:road.name,routeName:road.name?`${road.code} — ${road.name}`:road.code,band:{SURFACE:'Mặt đường',LEFT_EDGE:'Mép trái',RIGHT_EDGE:'Mép phải'}[scope.targetBand],ranges:ranges.map(r=>`Km ${km(r.start)} → Km ${km(r.end)}`).join('; '),historical:p.segmentSet.status==='SUPERSEDED'||p.route.isCurrent===false})
     }
-    let operatorName: string | undefined
-    if(record.recordKind==='TASK'){
-      signal?.throwIfAborted()
-      const members=await this.page<{userId:string;role:string;displayName?:string}>(`/projects/${record.projectId}/members`,signal);current()
-      const names=[...new Set(members.filter(m=>m.userId===record.operatorId&&m.role==='OPERATOR'&&m.displayName?.trim()).map(m=>m.displayName!.trim()))]
-      if(names.length>1)throw new Error('Tên Operator không nhất quán trong membership dự án.')
-      operatorName=names[0]||'Chưa tải được thông tin người được giao'
-    }
-    return {scopes,operatorName}
+    return scopes
   },
   async missions(projects: SurveyProject[], signal?: AbortSignal): Promise<SurveyMissionItem[]> {
     const current = session()
