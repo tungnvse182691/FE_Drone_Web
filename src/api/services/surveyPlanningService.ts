@@ -10,7 +10,7 @@ import type { ProjectRouteConfig, AvailablePilot } from '../../pages/(pm)/create
 import type { SurveyMissionItem } from './surveyService'
 import { readProjectCatalog } from './projectCatalog'
 import { webQueryClient } from '../queryClient'
-import { isOfficeRead, warmOfficeQuery } from '../officeWarmup'
+import { fetchForegroundOfficeQuery, isOfficeRead, warmOfficeQuery } from '../officeWarmup'
 
 // Web mutations use the shared cookie/CSRF client, per BE b89a52f handoff.
 export interface SurveyScope { routeVersionId: string; segmentSetId: string; segmentIds: string[]; targetBand: 'SURFACE' | 'LEFT_EDGE' | 'RIGHT_EDGE' }
@@ -164,7 +164,7 @@ export const surveyPlanningService = {
     }
     const rows = await (signal && isOfficeRead(signal)
       ? warmOfficeQuery(options, signal)
-      : webQueryClient.fetchQuery(options))
+      : fetchForegroundOfficeQuery(options))
     signal?.throwIfAborted()
     current()
     return rows

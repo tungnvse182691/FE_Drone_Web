@@ -227,3 +227,5 @@ Gói sửa chữa PM/Sup, tab Hồ sơ nhận chuyển. Sup mở panel và đọ
 R57/R106, nhóm 49. Regression xác minh modal từ header có thể mở dữ liệu dù prefetch của trang Hồ sơ đang chờ. Ca runtime PM trên build mới đã mở modal nhưng GET hồ sơ và điện thoại gặp lỗi preview. Các nhánh lưu hồ sơ và đổi mật khẩu vẫn theo tiêu chí fixture ghi. [Acceptance](ACCEPTANCE.md)
 
 P04 `/pm/projects/:id/alignment` và `/sup/projects/:id/alignment` dùng cùng vòng đời GET CRS và work-package. Đã xác minh chuyển phạm vi trên Sup và regression đổi phiên. Ca đọc đầy đủ Tim tuyến trên PM và công bố vẫn mở. [Acceptance](ACCEPTANCE.md)
+
+P05 R14/R67: Playwright đối chiếu 21 ID trên Danh sách và bộ lọc TASK với API tại 8 dự án. PM và Sup đã kiểm lúc vào ngay và quay lại. Sup đã kiểm F5. PM F5, ô ngày theo timezone, các nhánh assessment và luồng ghi còn mở. [Benchmark](BENCHMARK.md)

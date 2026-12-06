@@ -163,3 +163,8 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 
 - Effect của Tim tuyến hủy GET CRS và phạm vi tuyến khi đổi dự án, đổi phiên, đọc lại hoặc rời màn. Regression xác nhận đổi draft vẫn giữ lượt đọc CRS của dự án hiện hành.
 - TypeScript, build Ubuntu (22,23 s), regression 277/277, kiểm viewport video và diff check đạt. Sup đọc được tim tuyến trên Ubuntu và xác minh hủy cả hai loại GET khi chuyển dự án. PM Kênh Đông xác minh WebSession và danh mục 8 dự án, sau đó timeout ở màn Tim tuyến.
+
+## P05/P09 — Ưu tiên lượt đọc danh sách Đợt bay
+
+- Lượt đọc PLAN/TASK của màn đang mở có thể tiếp tục một GET đang chờ warm-up từ cùng query. Regression tái hiện số GET 0 trước sửa và 1 sau sửa. Hai consumer nhận cùng dữ liệu.
+- Typecheck, Ubuntu build (22,41 s), 278/278 regression và diff check đạt. Playwright xác minh đủ 21 ID trên cả PM Kênh Đông và Sup khi vào lịch ngay và quay lại. F5 Sup đạt mốc đối chiếu ID. F5 PM timeout ở bước chờ lịch. T23 giữ PARTIAL. [Benchmark](BENCHMARK.md)

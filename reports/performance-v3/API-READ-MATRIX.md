@@ -97,3 +97,5 @@ P02/P09 giữ cùng key `project-catalog` theo epoch, actor, role và hợp đ�
 P08/P09 `/profile`. Trang và modal tài khoản dùng key hồ sơ hiện có theo epoch, actor và role. Khi modal mở, reader foreground ưu tiên query đang chờ và giữ dùng chung GET. Reader điện thoại `/me/phone-number`, hồ sơ chỉnh sửa và các bước xác minh phiên tiếp tục độc lập.
 
 P04/P10 truyền tín hiệu hủy của effect Tim tuyến vào `GET /projects/{projectId}/crs-profiles` và `GET /projects/{projectId}/work-package`. Lượt kiểm điều kiện lập nháp tiếp tục đọc mới riêng trước khi mở form.
+
+P05/P09: `GET /projects/{projectId}/survey-plans` và `GET /projects/{projectId}/survey-tasks` dùng chung query theo phiên, tài khoản, vai trò, dự án và loại bản ghi. Khi đang chờ scheduler, lượt đọc của màn đang mở nâng mức ưu tiên trên query đang chạy và dùng chung promise. Giữ phân trang và invalidation sau ghi.

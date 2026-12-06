@@ -56,3 +56,5 @@ P10 bổ sung phép kiểm vòng đời GET của hồ sơ nghĩa vụ trong FE_
 P08/P09 đã đối chiếu regression modal hồ sơ giữa hai bản FE khi GET nền còn chờ. Lượt Chrome trên dữ liệu thật bị reset trước TLS nên chưa đủ mẫu đối chứng để tính thời gian modal. Kết quả AI mới nhận 100 hàng của job 252. Chưa có cặp đủ khối lượng cho Full Data Ready. [Benchmark](BENCHMARK.md)
 
 P04/P10 đã tái hiện việc các GET cũ thiếu tín hiệu hủy trên bản trước bằng regression. Bản sau ghi nhận hủy đúng hai endpoint trong Playwright Sup. Chưa có mẫu đối chứng cùng thao tác từ repo tham chiếu.
+
+P05/P09: regression trước/sau xác minh 0 → 1 GET cho danh sách PLAN khi lượt tải nền đang chờ. Playwright trên hai vai trò xác nhận cùng 21 ID và 0 GET danh mục/PLAN/TASK khi quay lại. Hiện có một mẫu mỗi vai trò trên bản sau. [Benchmark](BENCHMARK.md)

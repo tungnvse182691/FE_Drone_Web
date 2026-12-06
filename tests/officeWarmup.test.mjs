@@ -357,6 +357,50 @@ test('seeking keeps an in-flight GET and defers the next background GET', async 
   assert.deepEqual(started, ['next'])
 })
 
+test('an active reader can use a survey plan list queued by survey warm-up', async t => {
+  const { scheduler, queryClient, document, tick } = fixture(t)
+  const path = '../src/api/services/surveyPlanningService.ts'
+  const source = await readFile(new URL(path, import.meta.url), 'utf8')
+  const { code } = await transform(source.replace(/^import .+$/gm, ''), { loader: 'ts', format: 'cjs' })
+  const module = { exports: {} }
+  const actor = { authEpoch: 1, isAuthenticated: true, user: { id: 'pm', role: 'PM' } }
+  const reads = []
+  const video = { paused: true, seeking: false }
+  document.querySelectorAll = () => [video]
+  const bindings = {
+    ...scheduler,
+    webQueryClient: queryClient,
+    RoleCode: { PROJECT_MANAGER: 'PM', SUPERVISOR: 'SUPERVISOR' },
+    useAuthStore: { getState: () => actor },
+    apiClient: {
+      get: (path, { signal }) => scheduler.runOfficeRead(signal, async () => {
+        reads.push(path)
+        return { data: { items: [{ id: 'plan', status: 'PLANNED', projectId: 'project', version: 'v1' }], nextCursor: null } }
+      }),
+    },
+  }
+  new Function('module', ...Object.keys(bindings), code)(module, ...Object.values(bindings))
+  const { surveyPlanningService } = module.exports
+  scheduler.registerOfficeMenu(['/pm/surveys'], async () => ({
+    warmOfficeMenu: signal => scheduler.warmOfficeQuery({
+      queryKey: ['survey-missions'],
+      queryFn: ({ signal }) => {
+        video.seeking = true
+        return surveyPlanningService.readRecords('project', 'PLAN', signal)
+      },
+    }, signal),
+  }))
+  scheduler.startOfficeWarmup()
+  await tick()
+  assert.deepEqual(reads, [])
+  const foreground = surveyPlanningService.readRecords('project', 'PLAN', new AbortController().signal)
+  void foreground.catch(() => {})
+  await tick()
+  assert.deepEqual(reads, ['/projects/project/survey-plans'])
+  assert.deepEqual((await foreground).map(plan => plan.id), ['plan'])
+  assert.deepEqual(queryClient.getQueryData(['survey-missions']).map(plan => plan.id), ['plan'])
+})
+
 test('a completed read from the previous session cannot repopulate the cache', async t => {
   const { scheduler, queryClient, tick } = fixture(t)
   let release

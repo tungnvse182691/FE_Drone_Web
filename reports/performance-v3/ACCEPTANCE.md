@@ -145,3 +145,5 @@ P02/P09 T04 có regression tái hiện foreground bị chặn cùng GET prefetch
 - T01/T35 Sup giữ mở. Lượt mới qua login và WebSession, dừng ở `/projects` 500 từ proxy. Chưa có mẫu mới đủ toàn phạm vi cho KPI hạng mục và chiều dài. T05 vẫn chưa qua lượt logout/đăng nhập PM trên cùng browser context. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
 
 P04/T06/T22 giữ `PARTIAL`. Playwright Sup ghi nhận hủy hai loại GET cũ khi chuyển dự án và dropdown trở về đúng dự án đã chọn. Ca PM timeout sau WebSession và tải danh mục. Ca publish/version cần fixture được phép ghi. [Benchmark](BENCHMARK.md)
+
+P05/P09 T23 tiếp tục PARTIAL. PM Kênh Đông và Sup đối chiếu đủ 7 PLAN và 14 TASK khi vào ngay và quay lại, rồi lọc đúng 14 TASK. F5 Sup đọc đủ danh sách, F5 PM timeout. Ca lịch theo ngày, assessment, AI handoff và fixture ghi vẫn mở. [Benchmark](BENCHMARK.md)

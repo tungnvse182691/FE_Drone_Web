@@ -93,3 +93,5 @@ P05: loạt A/B dùng chung runner Sup timeout ở selector đăng nhập trên 
 - Lượt Sup lặp ca đổi phiên xác minh Research và RPT-09 có đủ tám dự án. Runner dừng khi chờ response POST logout. Trace này không có response logout hoặc correlation ID cho request đó. Chưa có bằng chứng PM sau logout trong cùng browser context.
 
 - PM Kênh Đông có WebSession và GET danh mục HTTP 200, sau đó hết thời gian đợi selector Tim tuyến. Một GET geometry trong ca đổi dự án Sup trả 404 với correlation ID `e9bdf998-fbda-4b1e-af2e-2318a7159e5e`. Trace đầu ẩn các reference. Lượt kiểm riêng quan hệ ID timeout tại login. Nguyên nhân của 404 còn mở.
+
+P05 F5 PM: runner phát sinh một GET sau reload và không phát sinh GET danh sách khảo sát trước timeout ở bước chờ lịch. Mẫu hiện tại chưa xác định được nguyên nhân. PM vào ngay và quay lại đọc đủ 21 hồ sơ. [Benchmark](BENCHMARK.md)

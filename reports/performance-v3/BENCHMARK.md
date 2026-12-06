@@ -384,3 +384,18 @@ Regression tái hiện query hồ sơ đã xếp hàng, video hết seek và dia
 Preview 4484, PM Kênh Đông, job 252. Session 200, trang detection đầu 200 với TTFB proxy 282 ms và socket tái sử dụng, correlation ID `87c366d7-b3e0-440f-9079-2776c4063df8`. Trang kế tiếp gặp reset trước TLS. Chrome ghi 100 hàng, 26 hàng lỗi, video `readyState=3` và timeout trước mốc list-and-facts. Chưa đo được seek hoặc Full Data Ready ở lượt này. Trace `artifacts/v3-p09-playwright-ai.jsonl` và `artifacts/v3-p09-transport.jsonl`.
 
 P04/P10 · Preview Chrome đọc dữ liệu Ubuntu. Sup đọc được catalog 8 dự án, work-package, hồ sơ trình, CRS, geometry và danh sách bộ phân đoạn đều HTTP 200. Mốc DOM 3.178 ms có bản đồ và một tuyến, còn một GET pending. Playwright giữ request CRS và work-package của dự án B ở trình duyệt. Khi chọn lại A, cả hai endpoint ghi `net::ERR_ABORTED` trong phép đo 413 ms kể từ lúc chọn B. PM mở Tim tuyến timeout sau khi catalog HTTP 200. Raw cục bộ `artifacts/v3-p04-cancel-runtime.jsonl` và `artifacts/v3-p04-cancel-transport.jsonl`.
+
+## P05/P09 — Danh sách Đợt bay trên Ubuntu
+
+Một mẫu Playwright mỗi vai trò, Chrome 1920×1080, HTTPS preview nối Ubuntu, 8 dự án. Đối chiếu từng ID trong Danh sách với các trang API đã hoàn tất: 7 PLAN và 14 TASK. Lọc TASK giữ đúng 14 ID.
+
+| Vai trò | Lượt | Tổng lịch | Đủ ID trong Danh sách | Lọc TASK | GET catalog/PLAN/TASK |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Sup | Vào ngay sau login | 2476 ms | 2598 ms | 2783 ms | 17 |
+| Sup | Quay lại | 103 ms | 292 ms | 401 ms | 0 |
+| Sup | F5 | 2538 ms | 2659 ms | 2770 ms | 17 |
+| PM Kênh Đông | Vào ngay sau login | 2911 ms | 3022 ms | 3169 ms | 17 |
+| PM Kênh Đông | Quay lại | 187 ms | 326 ms | 451 ms | 0 |
+| PM Kênh Đông | F5 | timeout | — | — | 0 |
+
+Mốc tính từ thao tác điều hướng hoặc reload. Hai lượt 401 lúc bootstrap ẩn danh trước đăng nhập và timeout F5 PM được giữ trong trace. Mẫu warm xác nhận dùng lại dữ liệu khi quay lại, chưa đủ để ước lượng p50/p95 hay xác nhận mục tiêu dưới 200 ms cho đủ danh sách. Regression trước/sau tái hiện 0 → 1 GET khi lượt nền bị hoãn. [Trace cục bộ](../../artifacts/v3-p05-foreground-network-runtime.jsonl)
