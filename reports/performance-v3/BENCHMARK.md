@@ -317,3 +317,13 @@ Regression runner tái hiện lỗi trước sửa và PASS sau `ea95e39` với 
 P01 Full Data Ready đã đo trước đó 252 facts/34,856 s, throughput hiệu dụng 7,23 facts/s. Mục tiêu 5 s cần tối thiểu 50,4 facts/s cho riêng lượng facts; discovery, decision, parse và render còn dùng ngân sách đó. Probe Sup 156 trước đây ở cap 4–12 chỉ đạt 2,5–5,9 facts/s và có lỗi. Giữ giới hạn hiện tại. Chưa có bằng chứng warm/F5 đạt 5 s.
 
 Dashboard Sup `76c46fd`: kiểm thử dữ liệu AVAILABLE, thiếu metric, PARTIAL và status trùng. Chưa có mẫu timing hợp lệ sau sửa.
+
+## Runtime bổ sung 06/12/2026 (`76c46fd`)
+
+| Role | Mốc | Kết quả |
+| --- | --- | --- |
+| Sup | Login / T1 | 569 / 2247 ms |
+| Sup | T2 | timeout 30 s; 8 dự án, catalog/active/warranty/openDefects/activities true, length/repair false, sourceError false |
+| PM | AI 252 | session 200, route /pm/drone-mission/{id}, timeout 120 s tại list-and-facts; 0 hàng, video chưa mount |
+
+Trace `artifacts/v3-sup-acceptance-final.jsonl` và `artifacts/v3-ai-final-runtime.jsonl`. Giữ lỗi lần đầu sandbox EACCES và lần nhập sai cột đăng nhập (email chưa hợp lệ) riêng, không dùng làm mẫu latency. Tập trace proxy tích lũy có 1103 HTTP 200 dùng socket lại, 447 socket không dùng lại, 19 HTTP 206 và hai EACCES tại thời điểm kiểm kê; không thể quy toàn bộ ERR_ABORTED cho TLS hoặc Backend. Các số liệu chưa đủ p95 mới.

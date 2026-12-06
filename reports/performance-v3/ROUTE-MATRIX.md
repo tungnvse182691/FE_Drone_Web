@@ -205,3 +205,8 @@ Mỗi mã R ở cột đầu giữ nguyên URL và vai trò trong bảng đăng 
 R28/R77 đã đo mở ngay, đổi dự án, quay lại, F5 và 5 lần vào lại qua sidebar cho mỗi role trên hai build. Fixture trả danh sách thiết bị rỗng. Alias, conflict và thiết bị có dữ liệu vẫn mở. Dashboard hai role và chọn detection đã có mẫu scope thật. [Benchmark](BENCHMARK.md)
 
 AI Review PM/Sup dùng chung MissionViewport tại `ea95e39`; kiểm thử logic trình bày frame đã đạt, runtime PM/Sup còn mở. Dashboard Sup tại `76c46fd` hiển thị chỉ số hạng mục đầy đủ theo phạm vi hoặc trạng thái không khả dụng. [Acceptance](ACCEPTANCE.md)
+
+## Runtime follow-up 06/12/2026
+
+- Dashboard Sup: catalog có 8 dự án, KPI hạng mục và chiều dài không sẵn sàng đầy đủ. T1 2247 ms. Route đã vào và xác minh một phần runtime.
+- AI PM deep link `/pm/drone-mission/:id`: xác minh session 200 và đúng pathname. Timeout khi danh sách chưa xuất hiện, chưa nghiệm thu video/selection. Các route, tab/modal còn mở được giữ nguyên trạng thái phía trên.

@@ -108,3 +108,10 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 - `ea95e39` P01/P10: tái hiện frame đúng bị xóa khi `seeking` đến muộn và khóa timestamp đang chọn qua `seeked`. Kiểm thử callback cũ, chọn nhanh, tiếp tục phát và mục chưa hydrate đạt. Runtime T19 còn mở.
 - `76c46fd` P03: Dashboard Sup chỉ tổng hợp số hạng mục khi mọi dự án trong phạm vi có metric đầy đủ, AVAILABLE và không trùng status. Regression 270/270, typecheck, Ubuntu build và diff check đạt. Chưa xác định được đầy đủ chiều dài từ API.
 - NEXT: đo video cả hai role với runner đã sửa route PM, hoàn thiện P01 Full Data Ready và transport. P00–P11/T01–T36 còn các ca runtime mở theo ACCEPTANCE. Không có kết luận nghiệm thu toàn V3.
+
+## Runtime follow-up sau `89eb9bd` (06/12/2026)
+
+- P01/P10: runner AI ghi stage và trạng thái DOM/video tại timeout. PM có session 200, route đúng, 0 candidate sau 120 s. `IMPLEMENTED_UNVERIFIED` cho video; tiếp tục kiểm bootstrap/deep link và PM/Sup frame, GPS.
+- P03: Runtime Sup đủ catalog 8 dự án, T1 2247 ms. `TARGET_NOT_MET` cho toàn bộ số liệu; sửa runner ghi riêng availability/giá trị của từng project và DOM hiển thị. Lượt kiểm chi tiết bị timeout login.
+- P01: kiểm lại contract facts theo detectionId, chứa disposition mutable. Chưa có căn cứ dùng lại toàn response qua route với trạng thái cũ; giữ giải pháp hiện tại. Còn cold/warm/F5/Back/Forward và chọn trong lúc tải.
+- P11: regression 270/270, viewport PASS, typecheck, build Ubuntu (24,16 s), diff check PASS. Chưa nghiệm thu toàn bộ P00–P11/T01–T36. NEXT các route đọc độc lập và phép đo runtime còn mở trong ACCEPTANCE.

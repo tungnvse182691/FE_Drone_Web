@@ -70,6 +70,8 @@ function observeDashboard({ role, projects, action }) {
       const projectCount = root.querySelector('select')?.options.length - 1
       const activity = [...root.querySelectorAll('h3')].find(el => el.textContent === 'Hoạt động gần đây')?.parentElement.nextElementSibling
       const repairRows = [...root.querySelectorAll('span')].filter(el => /^\d+ hạng mục$/.test(el.textContent))
+      state.repairDisplays = ['Đã nghiệm thu đóng hồ sơ', 'Đang xử lý / Chờ nghiệm thu']
+        .map(label => labels.find(el => el.textContent === label)?.nextElementSibling?.textContent.trim() ?? null)
       const catalog = projectCount === projects && (projectCount > 0 || text.includes('Dữ liệu cập nhật lúc') || repairRows.length === 2)
       sections = {
         catalog, active: numeric(metric('Dự án đang bảo hành')), warranty: numeric(metric('Dự án sắp hết hạn (≤30 ngày)')),
@@ -142,6 +144,8 @@ try {
   const packagePages = new Map()
   const itemPages = new Map()
   const partialResponses = new Set()
+  const dashboardOverview = new Map()
+  const dashboardRepair = new Map()
   let collectDashboardSources = true
   page.on('response', response => {
     const url = new URL(response.url())
@@ -157,6 +161,9 @@ try {
     reads.push(response.json().then(async body => {
       if (overview) {
         const expected = url.searchParams.getAll('ids')
+        if (Array.isArray(body)) for (const row of body) dashboardOverview.set(hash(row.projectId), {
+          lengthAvailability: row.lengthAvailability ?? null, lengthPresent: Number.isFinite(row.totalLengthMeters),
+        })
         if (!Array.isArray(body) || body.length !== expected.length || expected.some(id => !body.some(row =>
           row.projectId === id && Array.isArray(row.warranties) && row.lengthAvailability === 'AVAILABLE' &&
           Number.isFinite(row.totalLengthMeters) && row.openDefects?.availability === 'AVAILABLE' && Number.isFinite(row.openDefects.value)))) {
@@ -165,6 +172,9 @@ try {
         return
       }
       if (summary) {
+        if (Array.isArray(body.metrics)) dashboardRepair.set(hash(body.projectId), body.metrics
+          .filter(metric => metric.code === 'repairItemsByStatus')
+          .map(metric => ({ availability: metric.availability, status: metric.dimensions?.status ?? null, value: metric.value ?? null })))
         if (body.projectId !== url.pathname.split('/')[4]) partialResponses.add('summary-project-mismatch')
         if (!Array.isArray(body.metrics)) partialResponses.add('summary-metrics-missing')
         else if (body.metrics.some(metric => metric.code === 'repairItemsByStatus' && !Number.isFinite(metric.value))) partialResponses.add('repair-summary-unavailable')
@@ -217,6 +227,8 @@ try {
   finally { measurement = await page.evaluate(() => window.rgDashboard) }
   await Promise.all(reads)
   result.scope = { count: catalogIds.size, fingerprint: hash([...catalogIds].sort().join(',')) }
+  if (role === 'sup') result.scopeMetrics = [...catalogIds].sort().map(project => ({ project,
+    overview: dashboardOverview.get(project) ?? null, repair: dashboardRepair.get(project) ?? null }))
   const issues = [...partialResponses]
   if (role === 'pm' && measurement.generatedRepairRows) issues.push('repair-item-count-generated')
   if (role === 'pm' && measurement.T2) {

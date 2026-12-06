@@ -72,3 +72,9 @@ Dashboard PM và Gói sửa chữa dùng chung query đọc package/item theo ac
 [Benchmark](BENCHMARK.md)
 
 P01/P10 `ea95e39` giữ GET Range video, ảnh gốc và scope của từng candidate. Khóa timestamp trình bày không thay API hoặc contract. P03 `76c46fd` đọc `repairItemsByStatus` từ summary hiện có, yêu cầu metric đầy đủ/AVAILABLE trên toàn phạm vi và kiểm status trùng. Không phát sinh GET.
+
+## Kiểm tra contract facts và Sup (06/12/2026)
+
+- `GET /projects/{projectId}/ai-candidates/{detectionId}` có facts theo từng ID (attempt/job/dataset/source/frame/version) và disposition/dispositionVersion mutable. Không tìm thấy reader facts theo batch trong contract đã kiểm. `getReviewCandidate` vẫn kiểm scope, bbox/timestamp và đọc decision đúng quyền.
+- `aiReviewMissionQuery` chia sẻ mission/work/page giữa các màn; work staleTime 0 xác minh attempt hiện hành, page 30 s theo attempt/source. Chưa có chứng cứ cho phép reuse toàn facts response có disposition cũ mà vẫn giữ đầy đủ trạng thái hiện hành.
+- `/projects/overviews` và `/projects/{projectId}/reports/summary`: runtime Sup đủ 8 dự án nhưng metric length/repair chưa đầy đủ. Runner mới lưu availability và giá trị theo fingerprint project khi đọc thành công.

@@ -118,3 +118,9 @@ PM trước hiển thị số lượng 1 hạng mục được gán cứng cho t
 | T01/T35 Sup | PARTIAL | `76c46fd` kiểm thử tổng hạng mục chỉ dùng dữ liệu đầy đủ. Chiều dài và tổng hạng mục còn cần API cung cấp đủ dữ liệu. |
 
 Regressions 270/270, check viewport, typecheck, Ubuntu build và diff check đạt. Các ca chưa nghiệm thu giữ trạng thái trong bảng T01–T36.
+
+## Runtime trên `76c46fd` (06/12/2026)
+
+- T19 `IMPLEMENTED_UNVERIFIED`: session PM 200, route đúng, tại mốc chờ 120 s có 0 hàng và không có video. 15 request bị `net::ERR_ABORTED` trong đó có WebSession; không đủ chứng cứ decoded frame/bbox/GPS.
+- T01/T35 Sup `TARGET_NOT_MET`: Login 569 ms, T1 2247 ms, đủ catalog 8 dự án; length/repair chưa đủ. Timeout tại điều kiện Dashboard T2, không phải login. Sau đó một lượt khác timeout tại login, không có số liệu hợp lệ mới.
+- T13 `TARGET_NOT_MET`: mẫu hoàn chỉnh gần nhất 34,856 s cho 252 facts; cold 5 s chưa đạt. Những ca T01–T36 khác giữ trạng thái hiện hành, cần nghiệm thu runtime/fixture theo bảng phía trên.

@@ -27,6 +27,8 @@ const { chromium } = await import(process.env.RG_PLAYWRIGHT_MODULE ? pathToFileU
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const result = { ui: args.ui, base: base.origin, build: args.build, fixture: hash([project, task, dataset, work, job].join('/')),
   at: new Date().toISOString(), browser: browser.version(), fullJobSize: count, httpCache: 'disabled', selections: [], errors: [] }
+let stage = 'login'
+let diagnosticPage
 
 // Capture the paused demuxer origin before either player can seek; a still image cannot emit a video frame.
 function observeMedia() {
@@ -114,6 +116,7 @@ function armSelection({ reference, id, timestampMs, bbox, role }) {
 try {
   const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, ignoreHTTPSErrors: true, storageState: args['storage-state'] })
   const page = await ctx.newPage()
+  diagnosticPage = page
   const cdp = await ctx.newCDPSession(page)
   await cdp.send('Network.enable')
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true })
@@ -132,8 +135,10 @@ try {
     await page.locator('input[type=email]').waitFor({ state: 'hidden' })
   }
   const session = await page.request.get(base.origin + '/api/v1/auth/web/session')
+  result.sessionStatus = session.status()
   const identity = session.ok() && await session.json()
   if (!identity || !['SUPERVISOR', 'PROJECT_MANAGER', 'PM'].includes(identity.user?.role) || identity.mustChangePassword || identity.user?.mustChangePassword) throw Error('Office session unavailable.')
+  stage = 'route'
 
   let bound, listAttempt
   const navStart = performance.now()
@@ -184,6 +189,7 @@ try {
   }
   const expected = reference ? 50 : count
   const rowSelector = reference ? '.analysisItemBtn' : '[data-detection-id]'
+  stage = 'list-and-facts'
   await page.waitForFunction(({ rowSelector, expected, reference }) => {
     const rows = document.querySelectorAll(rowSelector)
     return rows.length === expected && (reference ? !document.body.innerText.includes('Đang sắp xếp theo thời gian') :
@@ -220,6 +226,7 @@ try {
     return Number.isFinite(ts) ? ts : Infinity
   }
   const referenceOrder = [...ids].sort((a, b) => referenceTimestamp(a) - referenceTimestamp(b))
+  stage = 'selection-and-video'
   // Change selection first so ordinal zero is an actual switch. Target also exercises the whole-job middle and end.
   for (const ordinal of new Set(reference ? [25, 0, 49] : [25, 0, 49, Math.floor(count / 2), count - 1])) {
     const id = ids[ordinal], f = verified(id)
@@ -241,7 +248,16 @@ try {
   }
   result.selectionFramesComplete = result.selections.every(row => row.t4Ms != null && row.overlayMs != null)
 } catch (error) {
-  result.failure = { name: error.name, message: error.name === 'TimeoutError' ? 'Timed out waiting for browser state' : String(error.message).split('\n')[0] }
+  result.failure = { stage, name: error.name, message: error.name === 'TimeoutError' ? 'Timed out waiting for browser state' : String(error.message).split('\n')[0] }
+  result.partial = await diagnosticPage?.evaluate(() => {
+    const rows = [...document.querySelectorAll('[data-detection-id], .analysisItemBtn')]
+    const video = document.querySelector('video')
+    return { route: location.pathname.replace(/[a-f0-9-]{36}/gi, '{id}'), listed: rows.length,
+      unsettled: rows.filter(row => /Chưa đọc chi tiết|Đang đọc chi tiết/.test(row.textContent)).length,
+      failed: rows.filter(row => /Lỗi đọc chi tiết|Cần đối soát|Chưa xác định/.test(row.textContent)).length,
+      video: video ? { readyState: video.readyState, networkState: video.networkState, seeking: video.seeking,
+        paused: video.paused, error: video.error?.code ?? null } : null }
+  }).catch(() => null)
   process.exitCode = 1
 } finally {
   await browser.close()

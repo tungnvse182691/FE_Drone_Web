@@ -64,3 +64,9 @@ R47 trả timeline `PARTIAL` với 28 sự kiện ở lượt thành công. Cầ
 
 - T19 PM 252: lượt Playwright đúng route bị timeout khi chờ danh sách và facts. Trace ghi `net::ERR_ABORTED` ở client, thiếu HTTP status/correlation ID; chưa thể quy cho Backend. T19 còn cần frame, bbox, GPS và auto-pause trên PM/Sup.
 - P03 Sup: GET `/projects/overviews` trả 200 nhưng mốc trước đó thiếu chiều dài đủ phạm vi. Contract ProjectOverview cho phép `totalLengthMeters` và `lengthAvailability` nullable. GET `/projects/{projectId}/reports/summary` trả metric `repairItemsByStatus` với `availability`; nếu thiếu hoặc PARTIAL/UNAVAILABLE không thể tính tổng toàn phạm vi. FE `76c46fd` hiển thị trạng thái thiếu dữ liệu thay vì tính phần có sẵn thành tổng. Cần response đầy đủ để nghiệm thu KPI Sup.
+
+## Runtime follow-up trên `76c46fd`
+
+- AI Review: PM session 200 nhưng hard navigation vào route thật kết thúc ở 0 hàng, không mount video; WebSession và các GET từ Dashboard bị hủy. Chưa xác định được nguyên nhân route/bootstrap, không quy cho player hoặc Backend. Trace `artifacts/v3-ai-final-runtime.jsonl`.
+- Dashboard Sup: 8 dự án; `GET /projects/overviews` thiếu chiều dài đầy đủ và `/projects/{projectId}/reports/summary` thiếu metric khả dụng. T2 không đạt. Chưa có phân loại per-project đầy đủ do lượt runner bổ sung bị timeout tại login. Contract cho phép nullable và PARTIAL/UNAVAILABLE.
+- Transport: preview chạy trong sandbox có `EACCES` ở WebSession, chạy được khi có quyền mạng. Không phải bằng chứng lỗi TLS của Backend. Các ca mutation còn cần fixture ghi được chỉ định.
