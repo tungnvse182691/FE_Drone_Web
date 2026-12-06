@@ -165,3 +165,43 @@ Một lượt sau timeout khi chờ form login. `%TEMP%/roadguard-v3-p06-report-
 ## P07-B · Nguồn Defect và FIELD
 
 Probe Chrome Sup, Ubuntu, sáu lượt xen kẽ hai thứ tự. GET Defect trả 403 trong cả sáu lượt. Ở hai lượt song song, GET FIELD bắt đầu tại 0–1 ms và đọc thành công JSON tại 834 và 1.708 ms. Lượt song song còn lại kết thúc phép đo trước khi thu được response FIELD. Hai lần chạy trước đó gặp lỗi kết nối localhost và form login chưa xuất hiện. Trace `%TEMP%/roadguard-v3-p07-source.jsonl`. Chưa có mẫu cùng hoàn thành hai nhánh hoặc mốc sẵn sàng của modal.
+
+## P08 · Chuông thông báo → Hộp thư thông báo Sup
+
+Chrome, preview HTTPS qua Ubuntu, phiên mới, HTTP cache tắt. Mỗi cặp mở chuông rồi bấm “Xem tất cả thông báo”. Mốc feed đợi bộ đếm sau khi GET đầu trang thành công. Mốc tiếp nhận/thời hạn đợi cả hai panel hiển thị số dòng hoặc trạng thái rỗng do API xác nhận.
+
+| Build | Feed, 5 mẫu (ms) | p50 | Tiếp nhận và thời hạn, 5 mẫu (ms) | p50 |
+| --- | --- | ---: | --- | ---: |
+| `10b133d` | 663, 877, 828, 804, 904 | 828 | 1977, 2120, 2127, 1964, 2260 | 2120 |
+| `04af850` | 718, 814, 723, 793, 951 | 793 | 1803, 2058, 1899, 2154, 2202 | 2058 |
+
+Mỗi lượt có 0 yêu cầu, 1 thời hạn, 6 GET thuộc chữ ký theo dõi và 6 HTTP 200. Chưa đạt 200–300 ms. Ít mẫu để kết luận p95. Trace tạm `roadguard-v3-p08-paired.jsonl`. Probe cũ `roadguard-v3-p08-notifications.jsonl` có bốn lỗi selector và một mẫu 416 ms chỉ đo feed. Chi tiết, phân công và PM cần đo riêng.
+
+## P01, P07, P09, P10 · Kiểm thử có đếm lượt đọc
+
+| Phép thử | Trước | Sau | Điều kiện |
+| --- | ---: | ---: | --- |
+| Tracker AI, 5 work | 246 ms | 139 ms | p50 trên 5 cặp tại service, transport giả lập độ trễ 30 ms, 7 GET, giữ thứ tự. |
+| Resume PDF đã VERIFIED | 2 GET | 1 GET | Kiểm tra cùng file/session, không POST, trả ETag đã xác minh. |
+| Nhấp hai lần ảnh nghĩa vụ | 2 GET | 1 GET | Cùng evidenceId trong hạng mục đang mở. Blob URL còn sau khi đóng giảm từ 3 xuống 0. |
+| Hover chi tiết A rồi điều hướng B | 2 reads | 0 reads | QueryClient thực, với PM và Sup, cả trường hợp module đang import. |
+| Gói sửa chữa → Nghiệm thu | 2 GET members | 1 GET | Cùng project và role, HTTP fixture. Item/history đọc mới trong cả ba lượt mở. |
+
+Các phép đếm trên dùng dữ liệu kiểm thử tại service/component. Tốc độ qua Ubuntu và bộ nhớ trình duyệt là các mốc riêng.
+
+## PM Kênh Đông, Dashboard và Ngoại tuyến
+
+Chrome 1920×1080 trên preview local, API Ubuntu. Trong bảng, mỗi mốc tính từ điều hướng trừ khi ghi rõ. Các lần đăng nhập mới, lỗi HTTP, lỗi transport và lượt không hoàn tất được giữ riêng. [Mẫu theo lần chạy](runtime-samples.jsonl)
+
+| Phép đo | Kết quả thực tế |
+| --- | --- |
+| AI PM, job 252, hai lần mở | Dòng đầu 4.162 / 4.339 ms. Đủ danh sách 5.868 / 6.681 ms. Lượt đầu một GET current decision bị hủy tại trình duyệt, 251 đủ và một dòng lỗi sau 163.269 ms. Lượt hai đủ 252 sau 165.730 ms, gồm 245 chờ duyệt, 5 đã xác minh, 2 báo sai. 3 GET trang, 252 facts, 252 current decision, 5 Defect. Mở giữa/đầu/cuối 81/72/133 ms, 0 GET facts hoặc decision bổ sung. |
+| AI PM T14, job 41 | Chủ động ngắt một GET current decision tại client. 40 dòng đủ và một dòng báo lỗi. Bấm Thử lại thêm 1 facts, 1 current decision, 1 catalog, 0 GET danh sách. Sau 1.680 ms, đủ 41/41. Mốc từ đầu trang 31.465 ms. Lượt đầu retry trong 1.984 ms nhưng runner đợi 252 dòng với fixture 41, loại mốc list/full của lượt đầu. |
+| AI Sup T19, 5 lượt chọn trên job 156 | Sau `5ddc8c0`, khung giải mã và bbox khớp 5/5, trước 3/5. T4 lần lượt 25,1 / 24,5 / 19,7 / 19,5 / 121,9 ms. Frame+bbox 2.811 / 1.569 / 2.634 / 7.234 / 261 ms. |
+| Dashboard → Gói sửa chữa | Năm cặp mỗi role, 8 dự án. PM trước 0/5 đủ T2 do gán cứng số hạng mục. Sau 3/5 đủ, T2 p50 13.586 ms và T3 p50 13.659 ms. Có 1 lỗi transport GET packages và 1 timeout login. Sup 0/5 cả hai bản, thiếu chiều dài/số liệu tổng hợp. |
+| Dashboard build cuối `1e52f5b` | PM login response 1.772 ms, T1 8.334 ms, T2 13.043 ms, T3 13.103 ms, 60 GET trước click. Sup login response 1.658 ms, T1 5.970 ms, thiếu T2/T3 trên cùng phạm vi. |
+| Ngoại tuyến PM trước/sau | Mở ngay 2.027/1.928 ms, đổi dự án 1.131/848 ms, quay lại 22/37 ms, F5 4.628/3.415 ms. 5 lượt ấm sau 101/61/85/80/85 ms. |
+| Ngoại tuyến Sup trước/sau | Mở ngay 2.080/2.170 ms, đổi dự án 754/865 ms, quay lại 15/12 ms, F5 3.607/3.668 ms. 5 lượt ấm sau 64/67/128/78/59 ms. |
+| Dự án Sup → Báo cáo rủi ro | Mốc đủ lựa chọn dự án p50 7.150 → 491 ms, 3 cặp, 8 dự án cùng digest. Phần KPI theo dự án cần đo riêng. |
+
+Ngoại tuyến so bản `10b133d` với build `BaBGGgio`. Mỗi lần mở mới, đổi dự án lần đầu hoặc F5 có một GET devices. Quay lại và 5 lượt ấm có 0 GET devices. Cả hai dự án trả 0 thiết bị cho các lượt đo. Runner đối chiếu cursor cuối, lựa chọn dự án, số dòng, trạng thái rỗng và điều khiển theo vai trò. Các mẫu nhỏ chưa đủ kết luận p95.

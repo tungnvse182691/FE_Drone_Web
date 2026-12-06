@@ -15,3 +15,11 @@ Phép đo chi tiết TASK sử dụng hai bản dựng FE_Drone_Web `bc65740` v�
 Các phép đo P06-A và P07-A so sánh hai thứ tự đọc của FE_Drone_Web trên cùng fixture Sup. Đối chứng P06/P07 với repository Sup còn thiếu fixture tương đương và mốc sẵn sàng trên giao diện. Xem [Benchmark](BENCHMARK.md).
 
 P07-B giữ cả sáu lượt đối chứng HTTP giữa hai thứ tự đọc của FE_Drone_Web. Defect 403 chặn mốc sẵn sàng dùng chung trên fixture Sup đã dò. Xem [Benchmark](BENCHMARK.md).
+
+## P01 · Cùng role, video, attempt và 50 ID đầu
+
+Lượt Chrome Sup đã đối chiếu digest của fixture, attempt, source và 50 ID đầu giữa FE và pin `916e665`. Thứ tự click chung theo ordinal API là 25, 0, 49. T4 từ DOM click đến hiển thị đối tượng được chọn là **19,0 / 21,9 / 23,4 ms** trên FE và **10,3 / 12,4 / 8,9 ms** trên bản đối chứng. Mỗi ứng dụng phát sinh 0 GET facts/decision lại cho ba lựa chọn. Mốc player ghép thời điểm khung hình thật với đúng bbox là **5254,5 / 2279,2 / chưa xác minh trong 12 giây** trên FE (source), **725,4 / 1416 / 1243,3 ms** trên đối chứng (preview). Hai ứng dụng dùng hai representation của cùng video.
+
+Ở hai ordinal bổ sung 78 và 155 của danh sách đầy đủ trên FE, T4 là 24,8 và 116 ms. Mốc frame+bbox là chưa xác minh trong 12 giây và 255 ms. Trace chỉ có một cặp. Host, HTTP cache, role và fixture trùng. FE mở bằng document deep link, đối chứng bằng hash route. FE kiểm đủ facts của 49/50 trong nhóm chung theo điều kiện của runner, đối chứng 50/50. Chi phí hàng đợi 156 và 50 khác nhau. Cần nhiều mẫu tương đương để kết luận. [Runner](../../tools/benchmark-v3-ai-selection.mjs)
+
+Trên FE sau `5ddc8c0`, năm lượt chọn Sup đều khớp frame và bbox trên nguồn gốc. Ba mốc của 50 ID chung có thời gian 2.811 / 1.569 / 2.634 ms. Build đối chứng dùng preview, có một cặp được đo. Mốc đủ 252 của PM là 165.730 ms. Chưa có mốc đối chứng xử lý đủ 252 current decision PM. [Mẫu runtime](runtime-samples.jsonl)

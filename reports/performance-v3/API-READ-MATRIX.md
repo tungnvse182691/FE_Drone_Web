@@ -45,3 +45,14 @@ P02 dùng chung `project-members` theo epoch, tài khoản, role, project và `i
 | P06-A | `GET /cases/{caseId}` → `GET /projects/{projectId}/defects/{id}` | Phân loại dùng `defectIds` từ snapshot chi tiết đã xác minh trong phiên. Đọc lại Case nếu snapshot thiếu dấu xác minh hoặc khác phiên. Lỗi từng Defect giữ riêng. |
 | P07-A | `GET /projects/{projectId}/field-inspection-tasks/{taskId}` → `/history` và `/submissions/{submissionId}` song song | Project/task/version/ETag xác minh trước, bản nộp pin bằng `latestSubmissionId`. Mỗi lệnh review vẫn đọc mới trước lệnh và sau receipt. |
 | P07-B | `GET /projects/{projectId}/defects/{defectId}` và danh sách `/field-inspection-tasks` song song | Tuyến tiếp tục đợi kiểm ID/project của Defect. FIELD giữ scope, cursor và quan hệ Defect. Đóng modal hoặc đổi hồ sơ sẽ hủy các reader. |
+
+| Thay đổi | Reader và phạm vi | Hành vi khi đọc lại |
+| --- | --- | --- |
+| P01 tracker | Dataset phải khớp project/task trước khi đọc work theo trang. Tối đa 3 GET /processing-jobs/{jobId} cùng lúc trên một trang. | Mỗi job xác minh ID và status. Giữ nguyên thứ tự Backend. |
+| P02/P04/P08 | Danh sách dự án và RiskAnalytics dùng `project-list` theo epoch/actor/role, gồm length_km và stationing_text. | Freshness 60 s sẵn có. List refetch và invalidation cập nhật sau lệnh như trước. |
+| P07 crew | Đề xuất và nghiệm thu dùng `project-members` theo project, actor, epoch, role và lịch sử hiệu lực. | Invalidate đọc lại tên. Item và history tiếp tục qua reader riêng. |
+| P08 | Badge và inbox dùng đầu trang thông báo. Tab tiếp nhận đọc catalog dự án theo actor và sau đó receiving-requests, clocks. | Kiểm filter, cursor và role mỗi lần truy vấn. |
+| P09 | Hover dự án, tra route hiện tại khi queue cấp request. | Giữ lượt đã gửi khi bắt đầu phát/tua. Bỏ lượt hover đang đợi nếu chuyển sang dự án khác. |
+| P10 | GET /uploads/{id} dùng no-store, đối chiếu session/file/version/ETag. GET ảnh từ contentPath của evidence hạng mục được chọn. | VERIFIED trả readback hiện có. VERIFYING tiếp tục poll. Đổi nghĩa vụ/đóng màn thì hủy đọc ảnh và thu hồi URL. |
+
+Dashboard PM và Gói sửa chữa dùng chung query đọc package/item theo actor và phạm vi dự án. Query planning gồm ID/version gói của từng dòng. Dashboard thu gọn đọc planning của 3 thẻ hiển thị, mở rộng đọc các thẻ còn lại theo danh sách. Lỗi planning giữ số hạng mục đã xác minh. Khi mở lại Ngoại tuyến, GET devices dùng lại dữ liệu của đúng dự án. F5 đọc mới. [Benchmark](BENCHMARK.md)

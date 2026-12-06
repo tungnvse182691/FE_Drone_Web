@@ -1,5 +1,26 @@
 # Progress
 
+## Trạng thái phục hồi ngày 06/12/2026
+
+| Task | Đã thực hiện và kiểm chứng | Còn cần nghiệm thu |
+| --- | --- | --- |
+| P00 | Kiểm kê 111 entry và 50 nhóm use case, pin đối chứng 916e665. | Gắn runtime từng route, alias và thao tác. |
+| P01 | PM Kênh Đông đủ 252 list/facts/state, T14 retry đúng dòng. Sup 156 khớp frame+bbox 5/5 sau `5ddc8c0`. Tracker `ac0aaf7`. | TARGET_NOT_MET 165,73 s đủ facts/state PM. Kiểm decision ghi trên fixture cho phép, media, role và số mẫu. |
+| P02 | Chia sẻ summary, project list `dfb4595`, project members `8b099aa`, package và planning `1e52f5b`. | Đo các consumer còn lại, đổi scope, revoke và stale. |
+| P03 | Dashboard PM dùng số hạng mục thật. PM 13,10 s tới T3 ở bản cuối. Sup thiếu số liệu trên phạm vi 8 dự án. | TARGET_NOT_MET. Kiểm bootstrap/đăng nhập rồi mở từng route, guards và đổi phiên. |
+| P04 | Thành viên, lifecycle, catalog và work-package có đo chi tiết. | Còn đủ dữ liệu bản đồ/phân đoạn, chuyển scope và publish có quyền. |
+| P05 | TASK đọc song song thành viên và hình học sau khi xác minh scope. | Lịch/PLAN/dataset, bàn giao sang AI cả hai role và nhiều fixture. |
+| P06 | Case đã xác minh dùng cho GET phân loại, giữ lỗi riêng cho Defect. | Ảnh, matching và Case có Defect đọc được. |
+| P07 | FIELD history, nguồn Defect/FIELD, thành viên nghiệm thu, ảnh nghĩa vụ `5d5b7b0`. Ngoại tuyến PM/Sup qua hai build, runner `9461412`. | Cần thiết bị có dữ liệu, xung đột, nguồn FIELD đủ quyền, lệnh Normal/Fast Track/acceptance. |
+| P08 | Thông báo Sup 5 cặp, danh mục Dự án → Rủi ro Sup 3 cặp. | Profile/nhân sự, nhật ký, retention, nghiên cứu, báo cáo chi tiết. |
+| P09 | `58097c7` bỏ hover sai dự án, `e33c763` duy trì độ ưu tiên khi đọc catalog trong query con. | Full/Functional Ready tức thì trên các menu còn lại. |
+| P10 | Native Range, decoded frame/bbox, PDF resume `cbae586`, thu hồi Blob URL. | Buffering, GPS và bộ nhớ player/map nhiều chu kỳ, upload trên fixture cho phép. |
+| P11 | Build gồm typecheck, 248/248 regression, check viewport streaming đạt ở bản Dashboard. | 36 ca có trạng thái riêng trong ACCEPTANCE, các mục còn mở chưa nghiệm thu. |
+
+Số liệu và các lần timeout có trong [Benchmark](BENCHMARK.md) và [mẫu theo lần chạy](runtime-samples.jsonl). Quyền đọc PM 252 đã xác minh. Quyền ghi fixture vẫn chờ chỉ định.
+
+## Tiến độ các checkpoint trước
+
 | Phase | Trạng thái | Phần đã thực hiện | NEXT |
 | --- | --- | --- | --- |
 | P00 | IN_PROGRESS | Pin 2 repo, path/index inventory, API graph ban đầu, đọc source đối chứng, 1 lượt AI bị 404 | Hoàn thiện inventory màn hình con và baseline PM/Sup. Dò fixture hiện hành |

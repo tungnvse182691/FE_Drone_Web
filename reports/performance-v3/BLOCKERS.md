@@ -27,3 +27,13 @@ Job Sup 156 vẫn có thể dùng cho phần P01 độc lập. Nghiệm thu 252 
 P06-A chưa tìm thấy Case Sup có đồng thời `reportIds` và `defectIds` ở các trang đầu được dò bằng `GET /api/v1/cases?pageSize=100&projectId=…`. Cả tám scope trả HTTP 200. Fixture có phản ánh và chưa liên kết Defect dùng được cho phép đo loại GET trùng. Cần Case đọc được với ít nhất một Defect đã liên kết để đo phân loại có dữ liệu trên cả hai role.
 
 P07-B: `GET /api/v1/projects/{projectId}/defects/{defectId}` trả 403 trên fixture Sup tìm từ danh sách nhiệm vụ FIELD. Trace thiếu error code và correlation ID. Cần fixture mà cùng vai trò đọc được cả Defect lẫn các nhiệm vụ FIELD để đo đầy đủ modal.
+
+## Kiểm tra lại tài khoản PM trên Ubuntu
+
+V3-B01 đã gỡ cho **quyền đọc 252**. Với tài khoản PM Kênh Đông được chỉ định, GET danh mục trả 8 dự án, 5 dự án có tên/mã khớp Kênh Đông. Trong phạm vi đó đã đọc 11 task, 8 dataset và 8 work. Đếm ID duy nhất theo trang, sau khi đối chiếu jobId và currentAttemptId, lần lượt được 156, 61, 157, **252**, 156, 56, 41 và 83. Cả 38 GET trả 200. Các 404 trước đó thuộc fixture cũ và lần đọc bằng PM khác. T16/T17 ghi nghiệp vụ thật vẫn cần một hạng mục được phép thay đổi, tài khoản PM được chỉ định cho kiểm tra đọc.
+
+Job 252 thuộc dataset có một work. Thời gian cải thiện của tracker đọc nhiều work còn cần dataset có ít nhất hai work. Resume upload trên dữ liệu thật cần tệp PDF và journal VERIFYING/VERIFIED tương ứng. Mở ảnh nghĩa vụ cần item nhận chuyển có evidence khả dụng cho cùng role. Trace đã lưu trong thư mục tạm của máy.
+
+PM Kênh Đông đã đọc đủ 252 facts và 252 current decision trên cùng một lượt. Phần chờ fixture ở các checkpoint trước chỉ còn áp dụng cho ca ghi T16/T17 và đối chiếu quyền trên cùng đối tượng. Ca đọc mất một response ở lượt đầu có `net::ERR_ABORTED` tại client, không có HTTP status/correlation ID để quy lỗi server.
+
+Dashboard Sup có HTTP thành công nhưng thiếu chiều dài ở overview và một phần `repairItemsByStatus` trong phạm vi 8 dự án. PM có lượt GET packages lỗi transport. Ngoại tuyến cần dự án có thiết bị, hồ sơ đồng bộ và xung đột được cấp cho đúng role để kiểm phần chi tiết. [Mẫu đã lược định danh](runtime-samples.jsonl)
