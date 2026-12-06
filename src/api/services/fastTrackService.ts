@@ -28,6 +28,9 @@ type HeldPackage = {
   defectId: string; reason: string
   obligations: Array<{ scope: Omit<RepairPreparationInput, 'repairPlan' | 'checklistVersion' | 'reason'> & { physicalRoadId: string; routeVersionId: string } }>
 }
+type DispatchRepairItem = RepairItem & {
+  currentBinding?: { taskId: string; assignmentId: string; policyRevisionId?: string } | null
+}
 function linkPolicyRevision(draft: RepairPolicyView, revision: RepairPolicyView): RepairPolicyView {
   if (draft.projectId !== revision.projectId || draft.publishedRevisionId !== revision.id || revision.revision == null) {
     throw new Error('Phiên bản chính sách không khớp tham chiếu của dự thảo.')
@@ -267,6 +270,7 @@ export const fastTrackService = {
       }
     }
     let transferReadFailed = false
+    const transferredDetails = new Map<DefectItem, DispatchRepairItem>()
     // Nghĩa vụ đã tiếp nhận từ dự án khác: packageId/currentRepairItemId từ lifecycle (gói không nằm trong collection package của dự án nhận).
     if(!supervisor){
       let transferred:Awaited<ReturnType<typeof repairWorkflowService.transferredIn>>=[]
@@ -278,7 +282,9 @@ export const fastTrackService = {
           if(i.mode!=='FastTrack')continue
           let typeCode='',version=i.version
           try{const sd=(await apiClient.get<{defectTypeCode?:string;version?:string}>(`/projects/${p}/repair-packages/${t.packageId}/items/${i.id}/source-defect`, {signal})).data;typeCode=sd.defectTypeCode||'';version=sd.version||version}catch(error){if(signal?.aborted)throw error}
-          result.push({id:i.id,defectId:i.defectId,code:`DEF-${i.defectId.slice(0,8)} · FT · nhận chuyển`,projectId:p,originProjectId:t.originProjectId,defectTypeCode:typeCode,severity:'Nhận chuyển từ dự án khác',status:i.state,version,packageId:t.packageId,itemId:i.id,obligationId:i.obligationId,repairProfiles:[{packageId:t.packageId,items:[i]}],repairProfilesIncomplete:true,checklistVersion:proposalChecklist(p,t.packageId,i),checklistSource:proposalChecklist(p,t.packageId,i)?'Chi tiết hạng mục đã GET đối chiếu':undefined,canAssign:i.state==='ReadyToAssign' || !!fastTrackPending(p,`assign:${i.id}`),eligibilityKnown:false,isFastTrackEligible:false,violationReason:'Nghĩa vụ nhận chuyển: Crew, chính sách và nguồn thuộc dự án gốc; giao việc cần Crew còn quyền ở dự án gốc.'})
+          const row: DefectItem = {id:i.id,defectId:i.defectId,code:`DEF-${i.defectId.slice(0,8)} · FT · nhận chuyển`,projectId:p,originProjectId:t.originProjectId,defectTypeCode:typeCode,severity:'Nhận chuyển từ dự án khác',status:i.state,version,packageId:t.packageId,itemId:i.id,obligationId:i.obligationId,repairProfiles:[{packageId:t.packageId,items:[i]}],repairProfilesIncomplete:true,checklistVersion:proposalChecklist(p,t.packageId,i),checklistSource:proposalChecklist(p,t.packageId,i)?'Chi tiết hạng mục đã GET đối chiếu':undefined,canAssign:i.state==='ReadyToAssign' || !!fastTrackPending(p,`assign:${i.id}`),eligibilityKnown:false,isFastTrackEligible:false,violationReason:'Nghĩa vụ nhận chuyển: Crew, chính sách và nguồn thuộc dự án gốc; giao việc cần Crew còn quyền ở dự án gốc.'}
+          transferredDetails.set(row, i)
+          result.push(row)
         }catch(e:any){if(signal?.aborted)throw e;result.push({id:t.currentRepairItemId,defectId:'',code:'Nhận chuyển · không đọc được',projectId:p,originProjectId:t.originProjectId,defectTypeCode:'',severity:'',status:'',isFastTrackEligible:false,canAssign:false,violationReason:`Không đọc được hạng mục nhận chuyển: ${e?.response?.status?'HTTP '+e.response.status+' '+(e.response.data?.code||''):e?.message||'lỗi'}`})}
       }
     }
@@ -286,7 +292,8 @@ export const fastTrackService = {
     const taskPages = new Map<string, Promise<FieldTaskDetail[]>>()
     for (const row of result.filter(r => r.itemId && r.packageId && !['ReadyToAssign','Cancelled'].includes(r.status))) {
       try {
-        const item = await repairWorkflowService.detail(p, row.packageId!, row.itemId!, signal) as Awaited<ReturnType<typeof repairWorkflowService.detail>> & { currentBinding?: { taskId: string; assignmentId: string; policyRevisionId?: string } | null }
+        signal?.throwIfAborted()
+        const item: DispatchRepairItem = transferredDetails.get(row) ?? await repairWorkflowService.detail(p, row.packageId!, row.itemId!, signal)
         row.assignedCrewId = undefined
         if (!item.currentBinding) { row.crewReadState = 'missing'; continue }
         const sourceProject = row.originProjectId || p

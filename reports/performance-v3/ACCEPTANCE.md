@@ -167,3 +167,5 @@ P05/T05/T06/T23 có runtime A → B → A, rời form và đổi PM → Sup vớ
 - T28/T29 vẫn theo trạng thái của ma trận. Cả hai vai trò đã thử đọc Thông báo và profile. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
 
 P07/T26 vẫn `PARTIAL`. PM và Sup rời chi tiết nghiệm thu khi response danh sách gói HTTP 200 đang chờ Chromium. Mỗi role hủy đúng một GET và không bắt đầu GET hạng mục. Regression trả lịch sử muộn sau abort và xác minh không GET lịch sử hạng mục thứ hai. Các ca quyền trên hồ sơ đủ điều kiện, ghi và đối soát vẫn mở. [Benchmark](BENCHMARK.md)
+
+P07/T25 vẫn PARTIAL. Fast Track hiển thị danh sách trên hai role, FIELD đối chiếu 8 nhiệm vụ, đúng ID chi tiết và GET history HTTP 200. Nhánh Crew của hạng mục nhận chuyển có regression, runtime cần fixture có binding hợp lệ. P08/T29 vẫn PARTIAL. PM đã đổi kỳ, mở chi tiết và đổi dự án, Sup còn thiếu lượt xác minh response đến trình duyệt. T26 giữ bằng chứng hủy khi rời chi tiết và ca ghi tiếp tục cần fixture được phép. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)

@@ -433,3 +433,15 @@ Hai lượt trên preview cũ dừng tại locator form login. Lượt trên pre
 ## P07 — Rời chi tiết nghiệm thu khi đang đọc
 
 PM và Sup thử một lần mỗi role trên preview HTTPS local với Backend Ubuntu. Chromium giữ response thật HTTP 200 của `GET /projects/99e3994c-353a-4363-8ffc-a40fe4c138e3/repair-packages`. Chuyển sang Hồ sơ cá nhân phát sinh một abort sau 12 ms ở PM và 22 ms ở Sup. Mỗi lượt gửi đúng một GET gói trong cửa sổ đo, không gửi GET hạng mục sau khi response đã bị hủy. Số lệnh ghi nghiệp vụ bằng 0. Hai lượt đầu không đến bước đăng nhập vì proxy báo `EACCES` khi đọc WebSession. Các mẫu chỉ đo hủy request. [Trace](../../artifacts/v3-acceptance-abort-runtime.jsonl)
+
+## P07/P08 — Fast Track, FIELD và Nhật ký
+
+Mỗi role có một mẫu Playwright trên build Ubuntu qua preview HTTPS local, dự án `99e3994c-353a-4363-8ffc-a40fe4c138e3`. Mốc tính từ điều hướng đến khi kiểm được dữ liệu. Tổng số lệnh ghi nghiệp vụ bằng 0.
+
+| Luồng | PM | Sup |
+|---|---|---|
+| Danh sách Fast Track | 7 hồ sơ, 8.623 ms | 6 hồ sơ, 7.068 ms |
+| FIELD | 8 nhiệm vụ, chi tiết 2.716 ms | 8 nhiệm vụ, chi tiết 2.781 ms |
+| Nhật ký | Đổi kỳ, mở sự kiện và đổi dự án trong 1.934 ms. Hai trang có 24 và 28 sự kiện, phạm vi PARTIAL. | Lượt đổi sang dự án đích chưa có response trình duyệt trong 16 giây. |
+
+FIELD đối chiếu số dòng với HTTP 200 và xác minh cùng nhiệm vụ `9c0a83cd-c26a-42a3-baae-00d82c8d506e`, detail và history HTTP 200. Giảm GET chi tiết Fast Track nhận chuyển 2 → 1 có bằng chứng regression. Mẫu runtime PM nhận lifecycle HTTP 200 với 0 hạng mục nhận chuyển. Các mẫu đơn chưa đủ tính p50/p95 hay thay đổi độ trễ. [Trace](../../artifacts/v3-office-workflow-reads.jsonl)

@@ -72,3 +72,5 @@ So với `af3ca62`, form FE_Drone_Web bỏ ba GET phục vụ ngữ cảnh tổn
 So với `f48a40a`, regression cùng bộ dữ liệu và cursor giảm 5 → 3 GET cho mỗi collection hai trang. Đối chứng runtime chỉ có gói thuộc dự án hiện hành. Chưa có cặp runtime hồ sơ nhận chuyển hoặc mẫu tương đương từ repo tham chiếu. [Benchmark](BENCHMARK.md)
 
 P07/T26 xác minh hủy chi tiết trên preview FE_Drone_Web với dữ liệu thật cho PM/Sup. Regression đối chiếu luồng trả lịch sử muộn. Chưa có mẫu thời gian mở đầy đủ hồ sơ nghiệm thu cùng fixture trên repo tham chiếu. [Benchmark](BENCHMARK.md)
+
+P07/T25 xác minh 2 → 1 GET detail cho hạng mục Fast Track nhận chuyển bằng cùng fixture regression. PM/Sup có mẫu Playwright đọc Fast Track và FIELD trên FE_Drone_Web. Phép đối chứng repo tham chiếu còn thiếu fixture nhận chuyển có Crew khớp và cùng quyền đọc. [Benchmark](BENCHMARK.md)

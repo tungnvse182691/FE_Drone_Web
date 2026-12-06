@@ -194,3 +194,7 @@ Reader xác minh lifecycle trên trang đã nhận và tiếp tục cursor. Regr
 ## P07 — Hủy lượt đọc chi tiết nghiệm thu
 
 Truyền `AbortSignal` qua các GET chỉ thuộc lượt đọc chi tiết và giữ quyền sở hữu của query thành viên dùng chung. Typecheck, build 10,83 s, regression 287/287 và diff check đạt. Chromium xác minh PM và Sup rời trang khi response gói còn chờ. T26 `PARTIAL` vì còn ca hồ sơ đủ điều kiện và lệnh ghi. [Acceptance](ACCEPTANCE.md)
+
+## P07 — Dùng lại chi tiết Fast Track nhận chuyển
+
+Chi tiết hạng mục đã xác minh được dùng để đối chiếu Crew trong cùng lượt đọc danh sách. Regression ghi nhận 2 → 1 GET chi tiết, xác minh đọc mới ở lượt sau và từ chối Crew khi assignmentId sai. Typecheck, build Ubuntu 25,38 s, regression 288/288 và diff check đạt. Playwright đọc danh sách Fast Track và chi tiết, lịch sử FIELD trên PM/Sup. Nhật ký PM đổi kỳ, mở sự kiện và đổi dự án thành công. T25/T29 còn PARTIAL. NEXT kiểm lại Nhật ký Sup, tiếp tục các ca đọc độc lập và đối chiếu validation các lệnh trên fixture được cấp. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
