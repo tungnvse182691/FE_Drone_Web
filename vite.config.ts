@@ -1,5 +1,7 @@
 import path from 'node:path'
 import { existsSync, readFileSync } from 'node:fs'
+import { Agent as HttpAgent } from 'node:http'
+import { Agent as HttpsAgent } from 'node:https'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -7,6 +9,10 @@ const resolveRadixSingleton = (pkg: string) => {
   const nested = path.resolve(__dirname, 'node_modules/@radix-ui/react-dialog/node_modules', pkg)
   return existsSync(nested) ? nested : path.resolve(__dirname, 'node_modules', pkg)
 }
+
+// Reuse upstream TCP/TLS connections across API reads; credentials remain per request.
+const upstreamHttpAgent = new HttpAgent({ keepAlive: true, maxSockets: 16, maxFreeSockets: 8 })
+const upstreamHttpsAgent = new HttpsAgent({ keepAlive: true, maxSockets: 16, maxFreeSockets: 8 })
 
 const ubuntuDevServer = () => ({
   host: 'localhost',
@@ -19,6 +25,7 @@ const ubuntuDevServer = () => ({
   proxy: {
     '/api/v1': {
       target: 'https://roadguardsystem.tail79aea8.ts.net',
+      agent: upstreamHttpsAgent,
       changeOrigin: true,
       secure: true,
     },
@@ -32,6 +39,7 @@ const createApiProxy = () => ({
   '/api': {
     rewrite: (reqPath: string) => (reqPath === '/api/swagger/v1/swagger.json' ? '/swagger/v1/swagger.json' : reqPath),
     target: proxyTarget,
+    agent: proxyTarget.startsWith('https:') ? upstreamHttpsAgent : upstreamHttpAgent,
     changeOrigin: true,
     secure: !isLocalTarget,
     cookieDomainRewrite: '',

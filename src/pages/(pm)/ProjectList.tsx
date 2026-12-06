@@ -3,13 +3,15 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import {
+  applyProjectOverviewToHub,
   projectCatalogQuery,
   projectListKey,
   projectOverviewsQuery,
 } from '../../api/services/projectQueries'
+import { staffDirectoryQuery } from '../../api/services/personnelQueries'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
-import { projectService, personnelService } from '../../api/services'
+import { projectService } from '../../api/services'
 import { useToastStore } from '../../store/toastStore'
 import {
   BackgroundRefreshPill,
@@ -23,7 +25,6 @@ import {
   HubProject,
   ProjectFilterTab,
   ProjectViewMode,
-  ProjectKpiStats
 } from './projects/types'
 import { ProjectListHeader } from './projects/ProjectListHeader'
 import { ProjectListKpis } from './projects/ProjectListKpis'
@@ -33,6 +34,7 @@ import { ProjectTableView } from './projects/ProjectTableView'
 import { CreateProjectModal, PmOption } from './projects/CreateProjectModal'
 import { CloseProjectModal } from './projects/CloseProjectModal'
 import { projectClosureQuery } from './projects/projectClosureQuery'
+import { projectSubmissionQuery } from './projects/projectSubmissionQuery'
 import { EditProjectModal } from './projects/EditProjectModal'
 
 export type { HubProject }
@@ -47,8 +49,9 @@ export const ProjectList: React.FC = () => {
 
   const queryClient = useQueryClient()
   const projectKey = projectListKey(authEpoch, user?.id, user?.role)
+  const catalogKey = ['project-catalog', authEpoch, user?.id, user?.role] as const
 
-  // 1. Instant lightweight project catalog (shared cache with Dashboard, Proposals, AI Inbox, Prefetch)
+  // 1. Danh mục dự án nhẹ dùng chung cache toàn ứng dụng
   const catalogQuery = useQuery({
     ...projectCatalogQuery(authEpoch, user?.id, user?.role),
     enabled: !!user,
@@ -58,79 +61,37 @@ export const ProjectList: React.FC = () => {
     [catalogQuery.data],
   )
 
-  // 2. Shared batch project overviews (1 request for up to 100 projects; shared with SupDashboard)
+  // 2. Tổng quan dự án theo lô (1 request cho tối đa 100 dự án; không gọi N+1 work-package/geometry/users)
   const overviewsQuery = useQuery({
     ...projectOverviewsQuery(authEpoch, user?.id, user?.role, catalogIds),
     enabled: !!user && catalogIds.length > 0,
   })
 
-  // 3. Non-blocking background enrichment (work-package, geometry, PM, repair packages)
-  // Never blocks initial project cards when catalogQuery is already available.
-  const list = useQuery({
-    queryKey: projectKey,
-    queryFn: ({ signal }) => projectService.fetchProjectsUncached(undefined, signal),
-    enabled: !!user && catalogQuery.data !== undefined,
-  })
-
   const projects: HubProject[] = useMemo(() => {
-    if (list.data) return list.data
     if (!catalogQuery.data) return []
     const overviews = overviewsQuery.data ?? {}
-    return catalogQuery.data.map((base) => {
-      const ov = overviews[base.id]
-      if (!ov) return base
-      const lengthKm =
-        ov.lengthAvailability === 'AVAILABLE' && typeof ov.totalLengthMeters === 'number'
-          ? Math.round((ov.totalLengthMeters / 1000) * 100) / 100
-          : base.length_km
-      const openDefects =
-        ov.openDefects?.availability === 'AVAILABLE' && typeof ov.openDefects.value === 'number'
-          ? ov.openDefects.value
-          : base.open_defects
-      const locality =
-        typeof ov.locality === 'string' && ov.locality.trim() ? ov.locality.trim() : base.region
-      const activeWarranty = (ov.warranties || []).find((w) => w.endDate)
-      return {
-        ...base,
-        region: locality,
-        engineering_utm_srid: ov.engineeringUtmSrid ?? base.engineering_utm_srid,
-        length_km: lengthKm,
-        open_defects: openDefects,
-        handover_date: activeWarranty?.handoverDate || base.handover_date,
-        warranty_start_date: activeWarranty?.startDate || base.warranty_start_date,
-        warranty_end_date: activeWarranty?.endDate || base.warranty_end_date,
-      }
-    })
-  }, [list.data, catalogQuery.data, overviewsQuery.data])
+    return catalogQuery.data.map((base) => applyProjectOverviewToHub(base, overviews[base.id]))
+  }, [catalogQuery.data, overviewsQuery.data])
 
-  const isLoading = catalogQuery.isPending && !list.data
+  const isLoading = catalogQuery.isPending
   const loadError =
-    catalogQuery.isError && !list.data
+    catalogQuery.isError && !catalogQuery.data
       ? 'Không thể tải danh sách dự án. Vui lòng thử lại.'
       : null
-  const loadProjects = useCallback(() => {
-    void catalogQuery.refetch()
-    return list.refetch()
-  }, [catalogQuery, list])
-  const refreshCatalog = () => {
-    const queryKey = ['project-catalog', authEpoch, user?.id, user?.role]
-    void queryClient.cancelQueries({ queryKey })
-    void queryClient.invalidateQueries({ queryKey })
+  const loadProjects = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: projectKey, refetchType: 'none' })
+    await catalogQuery.refetch()
+    return overviewsQuery.refetch()
+  }, [queryClient, projectKey, catalogQuery, overviewsQuery])
+  const refreshCatalog = useCallback(() => {
+    void queryClient.cancelQueries({ queryKey: catalogKey })
+    void queryClient.invalidateQueries({ queryKey: catalogKey })
     void queryClient.invalidateQueries({ queryKey: ['project-overviews', authEpoch, user?.id, user?.role] })
-  }
+    void queryClient.invalidateQueries({ queryKey: projectKey, refetchType: 'none' })
+  }, [queryClient, catalogKey, authEpoch, user?.id, user?.role, projectKey])
 
   const mounted = useRef(true)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
-
-  // Đồng bộ reactive qua Event Bus (invalidate có kiểm soát thay vì ép refetch liên tục)
-  useEffect(() => {
-    const handleStateChange = () => {
-      void queryClient.invalidateQueries({ queryKey: ['project-catalog', authEpoch, user?.id, user?.role] })
-      void queryClient.invalidateQueries({ queryKey: projectKey })
-    }
-    window.addEventListener('roadguard_state_change', handleStateChange)
-    return () => window.removeEventListener('roadguard_state_change', handleStateChange)
-  }, [queryClient, authEpoch, user?.id, user?.role, projectKey])
 
   const [filterTab, setFilterTab] = useState<ProjectFilterTab>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
@@ -141,35 +102,27 @@ export const ProjectList: React.FC = () => {
     useToastStore.getState().success(msg)
   }, [])
 
-  // Danh mục PM thật lấy trực tiếp từ CSDL Backend Candidate3
-  const [dbPms, setDbPms] = useState<PmOption[]>([])
-
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const [pmLoading, setPmLoading] = useState(true)
-  const [pmError, setPmError] = useState<string | null>(null)
-  const pmRequest = useRef(0)
-  const loadPms = useCallback(async () => {
-    const request = ++pmRequest.current
-    const current = () => request === pmRequest.current && useAuthStore.getState().authEpoch === authEpoch
-    if (!isSupervisor) { setDbPms([]); return }
-    setPmLoading(true)
-    setPmError(null)
-    try {
-      const users = await personnelService.fetchStaffDirectory({ role: 'PM', status: 'ACTIVE' })
-      if (current()) setDbPms(users.filter(u => (u.role === 'PM' || u.role === 'PROJECT_MANAGER') && u.status === 'ACTIVE').map(u => ({
-        id: u.userId, name: u.displayName || 'Chưa cập nhật tên', email: u.email || '', status: u.status!
-      })))
-    } catch {
-      if (current()) { setDbPms([]); setPmError('Không tải được danh sách PM đủ điều kiện. Vui lòng thử lại.') }
-    } finally { if (current()) setPmLoading(false) }
-  }, [authEpoch, isSupervisor])
-  useEffect(() => {
-    setDbPms([])
-    if (!isModalOpen || !isSupervisor) return
-    void loadPms()
-    return () => { pmRequest.current++ }
-  }, [isModalOpen, isSupervisor, loadPms])
-  const availablePms = dbPms
+  const pmDirectoryQuery = useQuery({
+    ...staffDirectoryQuery(authEpoch, user?.id, user?.role, { role: 'PM', status: 'ACTIVE' }),
+    enabled: !!user && isModalOpen && isSupervisor,
+  })
+  const pmLoading = pmDirectoryQuery.isPending
+  const pmError = pmDirectoryQuery.isError
+    ? 'Không tải được danh sách PM đủ điều kiện. Vui lòng thử lại.'
+    : null
+  const availablePms: PmOption[] = useMemo(
+    () =>
+      (pmDirectoryQuery.data ?? [])
+        .filter((u) => (u.role === 'PM' || u.role === 'PROJECT_MANAGER') && u.status === 'ACTIVE')
+        .map((u) => ({
+          id: u.userId,
+          name: u.displayName || 'Chưa cập nhật tên',
+          email: u.email || '',
+          status: u.status!,
+        })),
+    [pmDirectoryQuery.data],
+  )
 
   // Modal Khởi tạo dự án mới (Bước SUP-01: DA01, BR-01, FR-04)
   const [newProjectName, setNewProjectName] = useState('')
@@ -251,8 +204,8 @@ export const ProjectList: React.FC = () => {
       if (!current()) return
       setPendingCreate(false)
       setReceivedCreate(false)
-      void queryClient.cancelQueries({ queryKey: projectKey, exact: true })
-      queryClient.setQueryData<HubProject[]>(projectKey, previous => previous && [...previous.filter(p => p.id !== created.id), created])
+      void queryClient.cancelQueries({ queryKey: catalogKey, exact: true })
+      queryClient.setQueryData<HubProject[]>(catalogKey, previous => previous && [...previous.filter(p => p.id !== created.id), created])
       refreshCatalog()
       setIsModalOpen(false)
       showToast(`Đã tạo dự án [${created.code}]. Phân công PM được đọc từ máy chủ.`)
@@ -276,16 +229,50 @@ export const ProjectList: React.FC = () => {
   const [closingProject, setClosingProject] = useState<HubProject | null>(null)
   const [editingProjectId,setEditingProjectId]=useState('')
 
-  // Lọc danh sách dự án dựa theo vai trò (Role-based Project Scope - BR-02)
-  // GET /projects is scoped by server effective membership, not primary PM/name.
+  // Chỉ đọc /lifecycle và /road-geometry-submission khi người dùng lọc đúng tab cần kiểm tra (hoặc đã có sẵn trong cache).
   const currentProjects = projects
-  const closures = useQueries({ queries: currentProjects.map(project => projectClosureQuery(authEpoch, project.id)) })
-  const scopedProjects = currentProjects.map((project, index) => ({
-    ...project, operationalClosure: closures[index].data?.data.operationalClosure,
-  }))
-  const closureErrors = closures.filter(query => query.isError)
-  const loadingClosures = closures.some(query => query.isPending)
-  const statusFilterLoading = (filterTab === 'ACTIVE' || filterTab === 'CLOSED') && closures.some(query => query.isPending)
+  const needClosureStatus = filterTab === 'ACTIVE' || filterTab === 'CLOSED'
+  const needSubmissionStatus = filterTab === 'PENDING_ALIGNMENT'
+
+  const closures = useQueries({
+    queries: currentProjects.map((project) => ({
+      ...projectClosureQuery(authEpoch, project.id),
+      enabled: !!user && needClosureStatus,
+    })),
+  })
+  const submissions = useQueries({
+    queries: currentProjects.map((project) => ({
+      ...projectSubmissionQuery(authEpoch, project.id),
+      enabled: !!user && needSubmissionStatus,
+    })),
+  })
+
+  const scopedProjects = useMemo(
+    () =>
+      currentProjects.map((project, index) => {
+        const closureQuery = closures[index]
+        const submissionQuery = submissions[index]
+        return {
+          ...project,
+          operationalClosure: closureQuery?.data?.data.operationalClosure,
+          geometry_submission: submissionQuery?.isSuccess ? submissionQuery.data : undefined,
+          geometry_submission_error: submissionQuery?.isError
+            ? 'Chưa đọc được hồ sơ trình duyệt tuyến.'
+            : undefined,
+        }
+      }),
+    [currentProjects, closures, submissions],
+  )
+
+  const closureErrors = closures.filter((query) => query.isError)
+  const submissionErrors = submissions.filter((query) => query.isError)
+  const loadingClosures = needClosureStatus && closures.some((query) => query.isPending)
+  const loadingSubmissions = needSubmissionStatus && submissions.some((query) => query.isPending)
+  const allClosuresResolved =
+    currentProjects.length === 0 || closures.every((query) => query.isSuccess || query.isError)
+  const allSubmissionsResolved =
+    currentProjects.length === 0 || submissions.every((query) => query.isSuccess || query.isError)
+  const statusFilterLoading = loadingClosures || loadingSubmissions
 
   // Filter projects logic
   const filteredProjects = useMemo(() => {
@@ -313,8 +300,10 @@ export const ProjectList: React.FC = () => {
   // KPI Metrics Calculation
   const kpiStats=useMemo(()=>projectListMetrics(scopedProjects),[scopedProjects])
   const {activeCount,nearExpiryCount,pendingAlignmentCount,closedCount}=kpiStats
-  const showCounts = catalogQuery.data !== undefined || list.data !== undefined
-  const showClosureCounts = showCounts && !loadingClosures && closureErrors.length === 0
+  const showCounts = catalogQuery.data !== undefined
+  const showClosureCounts = showCounts && allClosuresResolved && closureErrors.length === 0
+  const showPendingAlignmentCount =
+    showCounts && allSubmissionsResolved && submissionErrors.length === 0
 
   const handleNavigateHome = () => {
     navigate(`${basePath}/dashboard`)
@@ -336,7 +325,13 @@ export const ProjectList: React.FC = () => {
         onOpenCreateModal={handleOpenCreateModal}
       />
 
-      {showCounts && <ProjectListKpis kpiStats={kpiStats} showClosureCounts={showClosureCounts} />}
+      {showCounts && (
+        <ProjectListKpis
+          kpiStats={kpiStats}
+          showClosureCounts={showClosureCounts}
+          showPendingAlignmentCount={showPendingAlignmentCount}
+        />
+      )}
 
       <ProjectListFilters
         filterTab={filterTab}
@@ -344,7 +339,7 @@ export const ProjectList: React.FC = () => {
         scopedCount={showCounts ? scopedProjects.length : undefined}
         activeCount={showClosureCounts ? activeCount : undefined}
         nearExpiryCount={showCounts ? nearExpiryCount : undefined}
-        pendingAlignmentCount={showCounts ? pendingAlignmentCount : undefined}
+        pendingAlignmentCount={showPendingAlignmentCount ? pendingAlignmentCount : undefined}
         closedCount={showClosureCounts ? closedCount : undefined}
         searchQuery={searchQuery}
         onChangeSearchQuery={setSearchQuery}
@@ -360,39 +355,33 @@ export const ProjectList: React.FC = () => {
         />
       )}
 
-      {(list.isFetching || catalogQuery.isFetching || overviewsQuery.isFetching) && !isLoading && projects.length > 0 && (
+      {(catalogQuery.isFetching || overviewsQuery.isFetching) && !isLoading && projects.length > 0 && (
         <div className="flex justify-end">
-          <BackgroundRefreshPill
-            label={
-              !list.data && list.isFetching
-                ? 'Đang tải chi tiết tuyến & nhân sự...'
-                : 'Đang cập nhật danh sách dự án...'
-            }
-          />
+          <BackgroundRefreshPill label="Đang cập nhật danh sách dự án..." />
         </div>
       )}
 
-      {!loadError && list.isError && projects.length > 0 && (
+      {!loadError && overviewsQuery.isError && projects.length > 0 && (
         <PartialFailureBanner
-          title="Chưa tải đầy đủ chi tiết bổ sung của dự án"
-          message="Danh mục dự án cơ bản đã hiển thị. Bấm thử lại để tải lại chi tiết tuyến và nhân sự."
-          onRetry={() => { void list.refetch() }}
+          title="Chưa tải đầy đủ số liệu tổng quan của dự án"
+          message="Danh mục dự án cơ bản đã hiển thị. Bấm thử lại để tải lại số liệu chiều dài, bảo hành và lỗi mở."
+          onRetry={() => { void overviewsQuery.refetch() }}
         />
       )}
 
-      {!loadError && currentProjects.some((p) => p.stats_error) && (
-        <PartialFailureBanner
-          title="Thiếu một phần dữ liệu thống kê"
-          message="Một phần thông tin nhân sự hoặc thống kê chưa tải được. Dữ liệu dự án đã tải vẫn được giữ."
-          onRetry={() => { void loadProjects() }}
-        />
-      )}
-
-      {closureErrors.length > 0 && (
+      {needClosureStatus && closureErrors.length > 0 && (
         <PartialFailureBanner
           title="Chưa tải được trạng thái đóng vận hành của một số dự án"
           message="Một số yêu cầu đọc trạng thái đóng vận hành không thành công."
           onRetry={() => closureErrors.forEach((query) => { void query.refetch() })}
+        />
+      )}
+
+      {needSubmissionStatus && submissionErrors.length > 0 && (
+        <PartialFailureBanner
+          title="Chưa đọc được hồ sơ trình duyệt tuyến của một số dự án"
+          message="Một số yêu cầu đọc trạng thái xét duyệt tuyến không thành công."
+          onRetry={() => submissionErrors.forEach((query) => { void query.refetch() })}
         />
       )}
 
@@ -417,7 +406,13 @@ export const ProjectList: React.FC = () => {
         <div className="space-y-3">
           {statusFilterLoading && !isLoading && (
             <div className="flex justify-end">
-              <BackgroundRefreshPill label="Đang đọc trạng thái đóng vận hành..." />
+              <BackgroundRefreshPill
+                label={
+                  loadingSubmissions
+                    ? 'Đang đọc trạng thái xét duyệt tim tuyến...'
+                    : 'Đang đọc trạng thái đóng vận hành...'
+                }
+              />
             </div>
           )}
           <SkeletonLayout variant={viewMode === 'table' ? 'table' : 'grid'} />
@@ -443,10 +438,10 @@ export const ProjectList: React.FC = () => {
         />
       )}
 
-      {/* MODAL KHỞI TẠO DỰ ÁN (BƯỚC SUP-01: DA01, BR-01, FR-04) */}
+      {/* MODAL SỬA / KHỞI TẠO DỰ ÁN */}
       {isSupervisor && editingProjectId && <EditProjectModal key={`${authEpoch}:${editingProjectId}`} projectId={editingProjectId} onClose={() => setEditingProjectId('')} onSaved={read => {
-        void queryClient.cancelQueries({ queryKey: projectKey, exact: true })
-        queryClient.setQueryData<HubProject[]>(projectKey, rows => rows?.map(p => p.id === read.projectId ? { ...p, name: read.name, region: read.description ?? '', location_detail: '' } : p))
+        void queryClient.cancelQueries({ queryKey: catalogKey, exact: true })
+        queryClient.setQueryData<HubProject[]>(catalogKey, rows => rows?.map(p => p.id === read.projectId ? { ...p, name: read.name, region: read.description ?? '', location_detail: '' } : p))
         setEditingProjectId('')
         showToast('Đã cập nhật dự án')
         const queryKey = ['project-detail', authEpoch, user?.id, user?.role, read.projectId]
@@ -480,7 +475,7 @@ export const ProjectList: React.FC = () => {
         pmOptions={availablePms}
         pmLoading={pmLoading}
         pmError={pmError}
-        onRetryPms={() => { void loadPms() }}
+        onRetryPms={() => { void pmDirectoryQuery.refetch() }}
         pendingCreate={pendingCreate}
         receivedCreate={receivedCreate}
         startDate={newStartDate}
@@ -500,7 +495,10 @@ export const ProjectList: React.FC = () => {
           key={`${authEpoch}:${closingProject.id}`}
           project={closingProject}
           onClose={() => setClosingProject(null)}
-          onConfirmed={() => showToast(`Đã xác nhận đóng vận hành dự án [${closingProject.code}].`)}
+          onConfirmed={() => {
+            showToast(`Đã xác nhận đóng vận hành dự án [${closingProject.code}].`)
+            refreshCatalog()
+          }}
         />
       )}
 

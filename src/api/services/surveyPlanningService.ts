@@ -58,6 +58,13 @@ function session() {
 
 const projectReads = new Map<string, Promise<SurveyProject[]>>()
 const projectReadCache = new Map<string, { rows: SurveyProject[]; expiresAt: number }>()
+if (typeof (useAuthStore as { subscribe?: unknown } | undefined)?.subscribe === 'function') {
+  useAuthStore.subscribe((state, previous) => {
+    if (state.authEpoch !== previous.authEpoch || state.user?.id !== previous.user?.id || !state.isAuthenticated) {
+      projectReadCache.clear()
+    }
+  })
+}
 
 export function scopeForStations(route: ProjectRouteConfig, startKm: string, endKm: string, targetBand: string): SurveyScope {
   if (!route.serverSet || route.serverSet.status !== 'PUBLISHED' || route.serverSet.routeVersionId !== route.routeVersionId || !route.routeVersionId || !['SURFACE','LEFT_EDGE','RIGHT_EDGE'].includes(targetBand)) throw new Error('Chọn route, segment set PUBLISHED và dải khảo sát từ máy chủ.')

@@ -243,19 +243,18 @@
 .rg-holo-surface::before {
   content: '';
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: radial-gradient(
-    340px circle at var(--mx, 18%) var(--my, 12%),
-    rgba(255, 255, 255, calc(0.55 * var(--rg-holo-opacity))),
-    rgba(251, 146, 60, calc(0.45 * var(--rg-holo-opacity))) 36%,
-    rgba(249, 115, 22, calc(0.28 * var(--rg-holo-opacity))) 62%,
-    transparent 90%
+  top: 0;
+  left: 12px;
+  right: 12px;
+  height: 1px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(251, 146, 60, calc(0.45 * var(--rg-holo-opacity))),
+    rgba(255, 255, 255, calc(0.35 * var(--rg-holo-opacity))),
+    transparent
   );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
   pointer-events: none;
   opacity: 0.85;
   transition: opacity 160ms ease;
@@ -405,7 +404,6 @@
     background: var(--rg-surface);
     border: 1px solid var(--rg-border);
     box-shadow: var(--rg-shadow);
-    backdrop-filter: blur(18px);
     transition: box-shadow 0.16s ease-out, border-color 0.16s ease-out, transform 0.16s ease-out;
   }
   .pm-kpi-card::after {
@@ -485,7 +483,6 @@
     color: var(--rg-text);
     border: 1px solid var(--rg-border);
     box-shadow: var(--rg-shadow);
-    backdrop-filter: blur(18px);
   }
   .rg-panel-head {
     @apply flex flex-wrap items-center gap-x-3 gap-y-2 pb-3;
@@ -667,12 +664,10 @@
 @keyframes rg-reveal-in {
   from {
     opacity: 0;
-    filter: blur(5px);
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    filter: blur(0);
     transform: translateY(0);
   }
 }
@@ -707,7 +702,7 @@
   animation: rg-shimmer 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 .rg-reveal {
-  animation: rg-reveal-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: rg-reveal-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: var(--rg-stagger, 0ms);
 }
 .rg-chart-draw {

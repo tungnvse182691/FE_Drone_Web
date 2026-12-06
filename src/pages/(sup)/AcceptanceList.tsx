@@ -29,7 +29,7 @@ export const AcceptanceList: React.FC = () => {
   }
   const list = useQuery({
     queryKey: ['acceptance-packages', authEpoch, user?.id, user?.role],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const assertCurrent = () => {
         const state = useAuthStore.getState()
         if (!state.isAuthenticated || state.authEpoch !== authEpoch ||
@@ -39,7 +39,7 @@ export const AcceptanceList: React.FC = () => {
       }
       try {
         assertCurrent()
-        return await acceptanceService.getAcceptancePackages(undefined, assertCurrent)
+        return await acceptanceService.getAcceptancePackages(undefined, assertCurrent, signal)
       } catch (error) {
         console.error('Lỗi khi tải danh sách nghiệm thu', error)
         throw error

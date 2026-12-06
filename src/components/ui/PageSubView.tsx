@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { useInRouterContext, useLocation } from 'react-router-dom'
 import { PageHeader, type BreadcrumbItem } from './PageHeader'
 import { AppDialog, AppDrawer, type OverlaySize } from './OverlayKit'
 
@@ -76,10 +77,9 @@ export interface PageModalSlotProps {
   children: React.ReactNode
 }
 
-/**
- * Hiển thị form/chi tiết trong #rg-main-subview (mặc định) hoặc tùy chọn dạng dialog/drawer.
- */
-export const PageModalSlot: React.FC<PageModalSlotProps> = ({
+const PageModalSlotInner: React.FC<
+  PageModalSlotProps & { currentPathname: string | null }
+> = ({
   isOpen,
   onClose,
   breadcrumbs,
@@ -93,8 +93,31 @@ export const PageModalSlot: React.FC<PageModalSlotProps> = ({
   preventClose = false,
   footer,
   children,
+  currentPathname,
 }) => {
-  if (!isOpen) return null
+  const openedPathRef = useRef<string | null>(null)
+  if (!isOpen) {
+    openedPathRef.current = null
+  } else if (openedPathRef.current === null && currentPathname !== null) {
+    openedPathRef.current = currentPathname
+  }
+
+  const pathChanged = Boolean(
+    isOpen &&
+      currentPathname !== null &&
+      openedPathRef.current !== null &&
+      openedPathRef.current !== currentPathname,
+  )
+
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  useEffect(() => {
+    if (pathChanged) {
+      onCloseRef.current()
+    }
+  }, [pathChanged])
+
+  if (!isOpen || pathChanged) return null
 
   const titleText = typeof title === 'string' ? title : 'Chi tiết'
 
@@ -153,4 +176,19 @@ export const PageModalSlot: React.FC<PageModalSlotProps> = ({
   )
 
   return slot ? createPortal(content, slot) : content
+}
+
+const RouterAwarePageModalSlot: React.FC<PageModalSlotProps> = (props) => {
+  const { pathname } = useLocation()
+  return <PageModalSlotInner {...props} currentPathname={pathname} />
+}
+
+/**
+ * Hiển thị form/chi tiết trong #rg-main-subview (mặc định) hoặc tùy chọn dạng dialog/drawer.
+ */
+export const PageModalSlot: React.FC<PageModalSlotProps> = (props) => {
+  const inRouter = useInRouterContext()
+  return inRouter
+    ? <RouterAwarePageModalSlot {...props} />
+    : <PageModalSlotInner {...props} currentPathname={null} />
 }

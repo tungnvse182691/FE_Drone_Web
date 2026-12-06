@@ -16,6 +16,7 @@ import { useToastStore } from '../../store/toastStore'
 import { SurveyRecordDetailModal } from './surveys/SurveyRecordDetailModal'
 import type { SurveyCalendarView } from './surveys/SurveyCalendar'
 import { surveyPlanRelations } from './surveys/surveyCalendarDates'
+import { projectCatalogQuery } from '../../api/services/projectQueries'
 import { surveyMissionQuery } from './surveys/surveyMissionQuery'
 import { surveyListView, surveyListSearch } from './surveys/surveyListNavigation'
 import { surveyTaskDisplayCodes } from './surveys/surveyTaskDisplayCodes'
@@ -49,9 +50,18 @@ const SurveyRequestsContent: React.FC = () => {
     setSearchParams(next, { replace: true, state: location.state })
   }
   const setCalendarView = (view: SurveyCalendarView | null) => updateFilter('flightView', view === 'WEEK' ? '' : view ?? 'list')
-  const list = useQuery({
-    ...surveyMissionQuery({ authEpoch, userId: user?.id, role: user?.role }),
+  const catalog = useQuery({
+    ...projectCatalogQuery(authEpoch, user?.id, user?.role),
     enabled: Boolean(user?.id && (isPM || isSupervisor)),
+  })
+  const list = useQuery({
+    ...surveyMissionQuery({
+      authEpoch,
+      userId: user?.id,
+      role: user?.role,
+      catalogProjects: catalog.data,
+    }),
+    enabled: Boolean(user?.id && (isPM || isSupervisor) && catalog.data !== undefined),
   })
   const missions = list.data?.missions ?? emptyMissions
   const relations = useMemo(() => surveyPlanRelations(missions), [missions])
@@ -62,9 +72,14 @@ const SurveyRequestsContent: React.FC = () => {
     id: p.projectId, code: p.projectCode, name: p.name, status: p.status,
   } as HubProject)), [list.data?.projects])
   const selectedRouteFilter = projects.some(project => project.id === requestedProject) ? requestedProject : 'ALL'
-  const isLoading = list.isLoading
-  const readError = list.isError && !list.data ? 'Không đọc được danh sách khảo sát.' : ''
-  const fetchMissions = list.refetch
+  const isLoading = catalog.isLoading || list.isLoading
+  const readError = (catalog.isError && !catalog.data) || (list.isError && !list.data)
+    ? 'Không đọc được danh sách khảo sát.'
+    : ''
+  const fetchMissions = async () => {
+    await catalog.refetch()
+    return list.refetch()
+  }
 
   useEffect(() => {
     if (list.error) console.warn('[Đợt bay Drone] Không đọc được danh sách khảo sát', list.error)

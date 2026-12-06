@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { projectReportingService, type Metric, type ReportingFilters, type ReportingGeometry } from '../../../api/services/projectReportingService'
 import { reportingMenuService } from '../../../api/services/reportingMenuService'
+import { projectCatalogQuery } from '../../../api/services/projectQueries'
 import { exportPeriod } from '../../../api/services/projectExportService'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { Empty, Feedback, Loading, PanelButton, PanelShell, Pill } from '../../../components/ui/PanelKit'
@@ -336,13 +337,17 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
 }
 
 export function ReportingMenu() {
-  const role = useAuthStore(s => s.user?.role), epoch = useAuthStore(s => s.authEpoch)
+  const userId = useAuthStore(s => s.user?.id), role = useAuthStore(s => s.user?.role), epoch = useAuthStore(s => s.authEpoch)
   const isPM = role === RoleCode.PROJECT_MANAGER
   const [selected, setSelected] = useState('')
-  const projects = useQuery({ queryKey: ['report-menu-projects', epoch, role], queryFn: ({ signal }) => reportingMenuService.projects(signal),
-    enabled: isPM || role === RoleCode.SUPERVISOR, retry: false })
+  const projects = useQuery({
+    ...projectCatalogQuery(epoch, userId, role),
+    enabled: Boolean(userId && (isPM || role === RoleCode.SUPERVISOR)),
+    retry: false,
+  })
+  const projectRows = projects.data?.map((row) => ({ projectId: row.id, name: row.name })) ?? []
   const projectId = projects.isSuccess
-    ? projects.data.find(row => row.projectId === selected)?.projectId ?? projects.data[0]?.projectId : undefined
+    ? projectRows.find(row => row.projectId === selected)?.projectId ?? projectRows[0]?.projectId : undefined
 
   const heading = <>
     <div className="min-w-0 flex-[1_1_12rem]">
@@ -359,7 +364,7 @@ export function ReportingMenu() {
           onValueChange={setSelected}
           options={[
             ...(!projectId ? [{ value: '', label: 'Chọn dự án' }] : []),
-            ...(projects.data?.map(row => ({ value: row.projectId, label: row.name })) ?? []),
+            ...projectRows.map(row => ({ value: row.projectId, label: row.name })),
           ]}
         />
       </div>
@@ -372,6 +377,6 @@ export function ReportingMenu() {
     {projects.error && <Feedback error={aiApiErrorText(projects.error, 'Không đọc được dự án')} />}
     {projects.isSuccess && !projectId && <Empty>Chưa có dự án trong phạm vi tài khoản.</Empty>}
     {projectId && <ProjectReport key={`${epoch}:${role}:${projectId}`} projectId={projectId}
-      projectName={projects.data?.find(row => row.projectId === projectId)?.name || ''} isPM={isPM} epoch={epoch} pageHeading={heading} />}
+      projectName={projectRows.find(row => row.projectId === projectId)?.name || ''} isPM={isPM} epoch={epoch} pageHeading={heading} />}
   </div>
 }

@@ -189,45 +189,56 @@ function OriginalHandover({ projectId, reload, supervisor, coverage, coverageErr
 export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string;onOpenCoverage:()=>void}){
   const authUser=useAuthStore((s)=>s.user),authEpoch=useAuthStore((s)=>s.authEpoch),auth={user:authUser,authEpoch},scope=`${auth.authEpoch}:${auth.user?.id}:${auth.user?.role}:${projectId}`,latest=useRef(scope);latest.current=scope
   const queryClient = useQueryClient()
-  const [reload,setReload]=useState(0),[error,setError]=useState(''),[loading,setLoading]=useState(false),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[form,setForm]=useState(empty)
+  const [reload,setReload]=useState(0),[error,setError]=useState(''),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[form,setForm]=useState(empty)
   const [reviewedSource, setReviewedSource] = useState('')
-  const [work, setWork] = useState<Pick<WarrantySources, 'warranties' | 'roads'> | null>(null)
-  const [coverage, setCoverage] = useState<WarrantySources['coverage']>()
   const [workError, setWorkError] = useState('')
   const [coverageError, setCoverageError] = useState('')
   const coverageGeneration = useRef(0)
   const supervisor = auth.user?.role === 'SUPERVISOR'
-  const retrySources = () => setReload(n => n + 1)
   let held:ReturnType<typeof projectWarrantyService.pending>=null,journalError=''
   try{held=projectWarrantyService.pending(projectId)}catch(e){journalError=exportError(e)}
   useEffect(()=>{setOpen(false);setForm(empty);setReviewedSource('');setNotice('');setError('');setBusy(false);try{if(projectWarrantyService.pending(projectId))setOpen(true)}catch(e){setError(exportError(e))}},[scope])
-  useLayoutEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    const generation = coverageGeneration.current
-    setWork(null)
-    setCoverage(undefined)
-    setWorkError('')
-    setCoverageError('')
-    setLoading(true)
-    const report = async (error: unknown, setMessage: (message: string) => void) => {
-      const message = await handoverError(error)
-      if (!signal.aborted) setMessage(message)
-    }
-    void Promise.all([
-      projectWarrantyService.readWorkPackage(projectId, signal).then(result => {
-        if (!signal.aborted) setWork(result)
-      }).catch(error => report(error, setWorkError)),
-      projectWarrantyService.readCoverage(projectId, signal).then(result => {
-        if (!signal.aborted && generation === coverageGeneration.current) setCoverage(result)
-      }).catch(error => report(error, message => {
-        if (generation === coverageGeneration.current) setCoverageError(message)
-      })),
-    ]).finally(() => {
-      if (!signal.aborted) setLoading(false)
+
+  const workQuery = useQuery({
+    queryKey: ['project-warranty-bundle', auth.authEpoch, projectId, 'work'] as const,
+    enabled: !!auth.user?.id && !!projectId,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: ({ signal }) => projectWarrantyService.readWorkPackage(projectId, signal),
+  })
+  const coverageQuery = useQuery({
+    queryKey: ['project-warranty-bundle', auth.authEpoch, projectId, 'coverage'] as const,
+    enabled: !!auth.user?.id && !!projectId,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: ({ signal }) => projectWarrantyService.readCoverage(projectId, signal),
+  })
+
+  useEffect(() => {
+    if (!workQuery.isError) { setWorkError(''); return }
+    let cancelled = false
+    void handoverError(workQuery.error).then((msg) => { if (!cancelled) setWorkError(msg) })
+    return () => { cancelled = true }
+  }, [workQuery.isError, workQuery.error])
+
+  useEffect(() => {
+    if (!coverageQuery.isError) { setCoverageError(''); return }
+    let cancelled = false
+    const gen = coverageGeneration.current
+    void handoverError(coverageQuery.error).then((msg) => {
+      if (!cancelled && gen === coverageGeneration.current) setCoverageError(msg)
     })
-    return () => controller.abort()
-  }, [scope, projectId, reload])
+    return () => { cancelled = true }
+  }, [coverageQuery.isError, coverageQuery.error])
+
+  const work = workQuery.data ?? null
+  const coverage = coverageQuery.data
+  const loading = workQuery.isPending || coverageQuery.isPending
+  const retrySources = () => {
+    setReload(n => n + 1)
+    void workQuery.refetch()
+    void coverageQuery.refetch()
+  }
   const maintenanceCount=coverage?.sources.filter(r=>r.kind==='MAINTENANCE_BASIS').length ?? 0
   const handovers = warrantyHandovers(coverage)
   const selectedHandover = handovers.find(row => row.id === form.handoverDocumentId)
@@ -283,6 +294,7 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
       setOpen(false)
       setForm(empty)
       setReviewedSource('')
+      void queryClient.invalidateQueries({ queryKey: ['project-warranty-bundle', auth.authEpoch, projectId] })
       setReload(n => n + 1)
     } catch (error) {
       if (latest.current === start) setError(exportError(error))
@@ -300,8 +312,8 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
       warrantyHandover={open && supervisor && !held ? selectedHandover : undefined} />}
     {supervisor && <CoverageDocumentUpload key={scope} projectId={projectId} onUploaded={({ coverage }) => {
       if (latest.current !== scope) return
-      coverageGeneration.current++
-      setCoverage(coverage)
+      ++coverageGeneration.current
+      queryClient.setQueryData(['project-warranty-bundle', auth.authEpoch, projectId, 'coverage'], coverage)
       setCoverageError('')
     }} />}
     <div className="flex gap-2 flex-wrap text-xs"><button type="button" onClick={onOpenCoverage} className="rg-btn">Mở độ phủ &amp; Điều phối nhanh</button>{auth.user?.role==='SUPERVISOR' && <button type="button" onClick={()=>setOpen(v=>!v)} className="rg-btn text-[var(--accent-ink)] font-semibold">{held?'Đối chiếu bảo hành đang chờ':'Lập bảo hành hiệu lực'}</button>}</div>

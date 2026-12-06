@@ -28,6 +28,13 @@ export function verifySubmission(value: GeometrySubmission, projectId: string) {
 // Gộp các lần đọc cùng dự án trong vài giây (nhiều màn/hook đọc cùng lúc) để không gọi lặp; khóa theo người dùng + epoch phiên.
 const READ_TTL_MS = 4000;
 const readCache = new Map<string, { at: number; p: Promise<GeometrySubmission | null> }>();
+if (typeof (useAuthStore as { subscribe?: unknown } | undefined)?.subscribe === 'function') {
+  useAuthStore.subscribe((state, previous) => {
+    if (state.authEpoch !== previous.authEpoch || state.user?.id !== previous.user?.id || !state.isAuthenticated) {
+      readCache.clear();
+    }
+  });
+}
 export const geometrySubmissionService = {
   async read(projectId: string, opts?: { fresh?: boolean; signal?: AbortSignal }): Promise<GeometrySubmission | null> {
     const st = useAuthStore.getState();

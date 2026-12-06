@@ -1,6 +1,6 @@
 // @refresh reset
 // Custom hooks in .ts are not signature-instrumented; remount this boundary after edits.
-import React, { useLayoutEffect, useRef } from 'react'
+import React, { useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -74,6 +74,16 @@ function InboxContent() {
     handleResetConclusion, handleOpenPublishModal, handleConfirmPublishResult,
     handleExecuteMerge
   } = state
+
+  useEffect(() => {
+    setIsLinkReportsModalOpen(false)
+    setIsTriageProjectModalOpen(false)
+    setIsNoDefectModalOpen(false)
+    setIsPublishModalOpen(false)
+    setIsRequestSurveyModalOpen(false)
+    setIsMergeModalOpen(false)
+    setIsPhotoZoomModalOpen(false)
+  }, [caseId])
 
   return (
     <CaseReportMediaProvider caseId={state.intake.selected?.id || ''} caseVersion={state.intake.selected?.version}>

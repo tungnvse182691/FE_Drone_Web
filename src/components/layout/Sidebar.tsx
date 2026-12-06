@@ -5,6 +5,7 @@ import * as DropdownPrimitive from '@radix-ui/react-dropdown-menu'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { prefetchRouteIntent } from '../../utils/routePrefetch'
+import { useNavigationIntent } from './navigationIntent'
 import brandLogoUrl from '@/assets/brand-logo.webp'
 import { ScrollArea } from '@/components/arc/scroll-area/scroll-area'
 import { ChevronIcon } from '@/components/arc/icon-morph/icon-morph'
@@ -43,6 +44,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const { state, isMobile, setOpenMobile } = useSidebar()
+  const { pendingPath, markNavigating } = useNavigationIntent()
+  const effectivePath = pendingPath ?? pathname
   const handlePrefetch = (path: string) => prefetchRouteIntent(path, queryClient)
 
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
@@ -62,7 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
 
   useEffect(() => {
     const matchingGroup = navGroups.find((group) =>
-      group.items?.some((item) => isSubItemActive(pathname, item)),
+      group.items?.some((item) => isSubItemActive(effectivePath, item)),
     )
     if (matchingGroup) {
       setOpenGroups((prev) =>
@@ -70,7 +73,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
       )
     }
     setOpenFlyoutId(null)
-  }, [pathname, user?.role])
+  }, [effectivePath, pathname, user?.role])
 
   useEffect(() => {
     if (!isCollapsed) setOpenFlyoutId(null)
@@ -98,9 +101,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
       <SidebarHeader className="h-16 flex justify-center border-b border-sidebar-border px-3 py-0 group-data-[collapsible=icon]:px-2">
         <button
           type="button"
+          onPointerDown={() => handlePrefetch(`${basePath}/dashboard`)}
           onMouseEnter={() => handlePrefetch(`${basePath}/dashboard`)}
           onFocus={() => handlePrefetch(`${basePath}/dashboard`)}
           onClick={() => {
+            markNavigating(`${basePath}/dashboard`)
             navigate(`${basePath}/dashboard`)
             closeMobileIfNeeded()
           }}
@@ -142,7 +147,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                   const GroupIcon = group.icon
 
                   if (group.directPath) {
-                    const directActive = isDirectPathActive(pathname, group.directPath)
+                    const directActive = isDirectPathActive(effectivePath, group.directPath)
                     return (
                       <SidebarMenuItem key={group.id}>
                         <SidebarMenuButton
@@ -153,9 +158,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                         >
                           <NavLink
                             to={group.directPath}
+                            onPointerDown={() => handlePrefetch(group.directPath!)}
                             onMouseEnter={() => handlePrefetch(group.directPath!)}
                             onFocus={() => handlePrefetch(group.directPath!)}
-                            onClick={closeMobileIfNeeded}
+                            onClick={() => {
+                              markNavigating(group.directPath!)
+                              closeMobileIfNeeded()
+                            }}
                           >
                             <GroupIcon className="size-4 shrink-0" />
                             <span>{group.title}</span>
@@ -167,7 +176,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
 
                   const isOpen = Boolean(openGroups[group.id])
                   const hasActiveChild = Boolean(
-                    group.items?.some((item) => isSubItemActive(pathname, item)),
+                    group.items?.some((item) => isSubItemActive(effectivePath, item)),
                   )
                   const flyoutOpen = isCollapsed && openFlyoutId === group.id
 
@@ -210,15 +219,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                               <div className="space-y-0.5">
                                 {group.items.map((subItem) => {
                                   const SubIcon = subItem.icon
-                                  const active = isSubItemActive(pathname, subItem)
+                                  const active = isSubItemActive(effectivePath, subItem)
                                   return (
                                     <DropdownPrimitive.Item
                                       key={subItem.path}
                                       data-active={active ? 'true' : undefined}
+                                      onPointerDown={() => handlePrefetch(subItem.path)}
                                       onMouseEnter={() => handlePrefetch(subItem.path)}
                                       onFocus={() => handlePrefetch(subItem.path)}
                                       onSelect={() => {
                                         setOpenFlyoutId(null)
+                                        markNavigating(subItem.path)
                                         navigate(subItem.path)
                                       }}
                                       className="rg-rail-flyout-item"
@@ -274,7 +285,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                             <SidebarMenuSub className="ml-3.5 mr-0 border-l border-sidebar-border pl-2.5 pr-0.5 py-1">
                               {group.items.map((subItem) => {
                                 const SubIcon = subItem.icon
-                                const active = isSubItemActive(pathname, subItem)
+                                const active = isSubItemActive(effectivePath, subItem)
                                 return (
                                   <SidebarMenuSubItem key={subItem.path}>
                                     <SidebarMenuSubButton
@@ -285,9 +296,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                                       <NavLink
                                         to={subItem.path}
                                         tabIndex={isOpen && !isCollapsed ? undefined : -1}
+                                        onPointerDown={() => handlePrefetch(subItem.path)}
                                         onMouseEnter={() => handlePrefetch(subItem.path)}
                                         onFocus={() => handlePrefetch(subItem.path)}
-                                        onClick={closeMobileIfNeeded}
+                                        onClick={() => {
+                                          markNavigating(subItem.path)
+                                          closeMobileIfNeeded()
+                                        }}
                                       >
                                         <SubIcon className="size-3.5 shrink-0" />
                                         <span>{subItem.label}</span>

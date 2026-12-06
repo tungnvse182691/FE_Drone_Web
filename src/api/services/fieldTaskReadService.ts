@@ -70,8 +70,7 @@ export function fieldSubmissionQuery(epoch: number, projectId: string, taskId: s
   return {
     queryKey: ['field-current-submission', epoch, projectId, taskId, submissionId] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) => fieldTaskReadService.submission(projectId, taskId, submissionId, signal),
-    staleTime: 0,
-    refetchOnMount: 'always' as const,
+    staleTime: 30_000,
     retry: false,
   }
 }

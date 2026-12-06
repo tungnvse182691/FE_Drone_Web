@@ -11,7 +11,7 @@
 .labelPhase { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); white-space: nowrap; }
 .labelPhase svg { flex: none; }
 .primary { color: var(--cta-fg, var(--accent-foreground)); background: var(--cta-bg); border-color: color-mix(in oklab, var(--accent) 45%, transparent); box-shadow: 0 4px 14px -4px rgba(249, 115, 22, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.24); }
-.secondary { color: var(--foreground); background: var(--surface); border-color: var(--border); backdrop-filter: blur(12px); }
+.secondary { color: var(--foreground); background: var(--surface); border-color: var(--border); }
 .ghost { color: var(--text-secondary); background: transparent; border-color: transparent; }
 .danger { color: var(--danger); background: var(--surface); border-color: color-mix(in oklab, var(--danger) 35%, var(--border)); }
 /* A disabled outlined button keeps its shape and fades only its label, so it still reads as a button that is off, not as plain text. */

@@ -12,6 +12,7 @@ Verifies:
 import asyncio
 import json
 import math
+import os
 import socket
 import statistics
 import subprocess
@@ -22,9 +23,10 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 WORKDIR = Path(r"F:\FE_web\FE_Drone_Web")
-OUT_PATH = WORKDIR / "artifacts" / "p0-cache-nav-2026-12-06" / "p0-acceptance-report.json"
-PORT = 4199
+OUT_PATH = Path(os.environ.get("BENCH_OUT", str(WORKDIR / "artifacts" / "p0-cache-nav-2026-12-06" / "p0-acceptance-report.json")))
+PORT = int(os.environ.get("BENCH_PORT", "4199"))
 BASE64_V1 = "AAAAAAAAAAA="
+STRONG_ETAG_HEX = '"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"'
 
 
 def p95(values: list[float]) -> float:
@@ -109,11 +111,60 @@ def make_async_router(role: str, num_projects: int = 6, api_delay_ms: float = 25
             return
         if path.endswith("/api/v1/projects/overviews"):
             await route.fulfill(status=200, content_type="application/json", body=json.dumps([
-                {"projectId": p["projectId"], "locality": p["description"], "totalLengthMeters": 4200, "lengthAvailability": "AVAILABLE",
-                 "warranties": [{"id": f"w-{p['projectId'][-4:]}", "handoverDate": "2025-03-01", "startDate": "2025-03-01", "endDate": "2027-03-01", "status": "ACTIVE"}],
-                 "openDefects": {"value": 2, "availability": "AVAILABLE"}}
+                {
+                    "projectId": p["projectId"],
+                    "name": p["name"],
+                    "locality": p["description"],
+                    "engineeringUtmSrid": 32648,
+                    "version": BASE64_V1,
+                    "totalLengthMeters": 4200,
+                    "lengthAvailability": "AVAILABLE",
+                    "routes": [{"roadSectionId": f"rs-{p['projectId'][-4:]}"}],
+                    "warranties": [{
+                        "id": f"w-{p['projectId'][-4:]}",
+                        "scope": "PROJECT",
+                        "roadSectionId": None,
+                        "handoverDate": "2025-03-01",
+                        "startDate": "2025-03-01",
+                        "endDate": "2027-03-01",
+                        "status": "ACTIVE",
+                    }],
+                    "openDefects": {"value": 2, "availability": "AVAILABLE"},
+                }
                 for p in projects
             ]))
+            return
+        if path.endswith("/lifecycle"):
+            pid = path.split("/")[-2]
+            await route.fulfill(
+                status=200,
+                content_type="application/json",
+                headers={"ETag": STRONG_ETAG_HEX, "Access-Control-Expose-Headers": "ETag"},
+                body=json.dumps({
+                    "projectId": pid,
+                    "status": "ACTIVE",
+                    "version": BASE64_V1,
+                    "operationalClosureEligibility": "ELIGIBLE",
+                    "obligationInventory": "COMPLETE",
+                    "missingReasons": [],
+                    "outstandingMandatoryObligationIds": [],
+                    "warrantyRecorded": True,
+                    "acceptsNewReports": True,
+                }),
+            )
+            return
+        if path.endswith("/road-geometry-submission"):
+            pid = path.split("/")[-2]
+            await route.fulfill(
+                status=200,
+                content_type="application/json",
+                headers={"ETag": STRONG_ETAG_HEX, "Access-Control-Expose-Headers": "ETag"},
+                body=json.dumps({
+                    "projectId": pid,
+                    "status": "CONFIRMED",
+                    "version": BASE64_V1,
+                }),
+            )
             return
         if path.endswith("/work-package"):
             pid = path.split("/")[-2]
@@ -178,6 +229,14 @@ def make_async_router(role: str, num_projects: int = 6, api_delay_ms: float = 25
             await route.fulfill(status=200, content_type="application/json", body=json.dumps({
                 "schemaVersion": "anh02.reporting.v1", "projectId": pid, "readAt": "2026-12-06T00:00:00Z", "definitionVersion": "1.0",
                 "filters": {}, "warnings": [], "isolation": "PROJECT", "metrics": []
+            }))
+            return
+        if path.endswith("/reports/timeline"):
+            await route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                "schemaVersion": "anh02.reporting.v1",
+                "items": [],
+                "nextCursor": None,
+                "availability": {"availability": "AVAILABLE", "reasonCodes": []},
             }))
             return
         await route.fulfill(status=200, content_type="application/json", body=json.dumps({"items": [], "nextCursor": None, "total": 0}))

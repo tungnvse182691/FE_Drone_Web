@@ -75,6 +75,20 @@ export const INITIAL_PACKAGES: ProposalWorkPackage[] = []
 let apiPackages: ProposalWorkPackage[] = []
 let apiItemsByPackage: Record<string, RepairItemDetail[]> = {}
 
+if (typeof (useAuthStore as { subscribe?: unknown } | undefined)?.subscribe === 'function') {
+  useAuthStore.subscribe((state, previous) => {
+    if (
+      state.authEpoch !== previous.authEpoch ||
+      state.user?.id !== previous.user?.id ||
+      state.user?.role !== previous.user?.role ||
+      !state.isAuthenticated
+    ) {
+      apiPackages = []
+      apiItemsByPackage = {}
+    }
+  })
+}
+
 export function dispatchMockChangeEvent() {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('roadguard_state_change'))
@@ -426,7 +440,6 @@ export const repairService = {
   async fetchPackagesFromApi(projectId: string, signal?: AbortSignal): Promise<ProposalWorkPackage[]> {
     if (!projectId || projectId === 'ALL') {
       apiPackages = []
-      dispatchMockChangeEvent()
       return []
     }
     const res = await apiClient.get<CollectionPageDto<RepairPackageSummaryDto>>(
@@ -462,7 +475,6 @@ export const repairService = {
     }))
 
     apiPackages = mappedList
-    dispatchMockChangeEvent()
     return mappedList
   },
 

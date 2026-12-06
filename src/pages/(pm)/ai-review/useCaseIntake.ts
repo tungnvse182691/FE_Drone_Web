@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { discardCaseReports } from '../../../api/queryClient'
+import { projectCatalogQuery } from '../../../api/services/projectQueries'
 import { useCaseReporterInfo } from './useCaseReporterInfo'
 import { caseScopeService } from '../../../api/services/caseScopeService'
 import { refreshCaseInbox } from '../../../api/services/caseReportQueries'
@@ -42,19 +43,31 @@ export function useCaseIntake(defaultProjectFilter = 'UNASSIGNED') {
   const confirmedCase = useRef<{ scope: string; value: TriageCase } | null>(null)
   const detailRead = useRef<AbortController | null>(null)
   const [detailReload,setDetailReload] = useState(0)
-  const catalog = useQuery({
-    queryKey: ['case-inbox-projects', actorScope],
-    queryFn: ({ signal }) => triageService.getTriageProjects(signal),
+  const catalogQuery = useQuery({
+    ...projectCatalogQuery(auth.authEpoch, auth.user?.id, auth.user?.role),
     enabled: isSupervisor || isProjectManager,
   })
-  const projectIds = catalog.data?.map(project => project.id).sort()
+  const catalogProjects: CaseProjectOption[] | undefined = useMemo(
+    () =>
+      catalogQuery.data?.map((p) => ({
+        id: p.id,
+        code: p.code,
+        name: p.name,
+      })),
+    [catalogQuery.data],
+  )
+  const catalog = {
+    ...catalogQuery,
+    data: catalogProjects,
+  }
+  const projectIds = catalogProjects?.map((project) => project.id).sort()
   const listKey = [...listPrefix, projectFilter, statusFilter, projectIds] as const
   const list = useQuery({
     queryKey: listKey,
-    enabled: !!catalog.data,
+    enabled: !!catalogProjects,
     queryFn: async ({ signal }) => {
       if (statusFilter !== 'ALL' && !CASE_STATUSES.includes(statusFilter)) throw new Error('Bộ lọc trạng thái không hợp lệ.')
-      const projects = catalog.data!
+      const projects = catalogProjects!
       try {
         const items = await triageService.getCases({ projectId: projectFilter, status: statusFilter }, signal, projects, false)
         return { items, projects, partial: false }

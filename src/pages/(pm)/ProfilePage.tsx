@@ -1,5 +1,6 @@
 import { ProfilePasswordRecovery, useProfilePasswordState } from '../../components/common/ProfilePasswordRecovery'
 import React, { useState, useEffect } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { profileService, UserProfileFact } from '../../api/services/profileService'
@@ -16,14 +17,22 @@ export const ProfilePage: React.FC = () => {
   const user = useAuthStore((s) => s.user)
   const updateUser = useAuthStore((s) => s.updateUser)
   const authEpoch = useAuthStore((s) => s.authEpoch)
+  const queryClient = useQueryClient()
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
 
   const passwordState = useProfilePasswordState()
   const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile')
-  const [loading, setLoading] = useState<boolean>(false)
   const [saving, setSaving] = useState<boolean>(false)
-  const [profileRead, setProfile] = useState<{ epoch: number; value: UserProfileFact } | null>(null)
-  const profile = profileRead?.epoch === authEpoch && profileRead.value.userId === user?.id ? profileRead.value : null
+  const profileKey = ['profile-me', authEpoch, user?.id, user?.role] as const
+  const profileQuery = useQuery({
+    queryKey: profileKey,
+    enabled: !!user?.id,
+    staleTime: 60_000,
+    queryFn: () => profileService.getProfile(),
+  })
+  const loading = profileQuery.isPending
+  const profile =
+    profileQuery.data && profileQuery.data.userId === user?.id ? profileQuery.data : null
   // Đơn vị công tác: GET /users/{id}/organization (BE; null = chưa nhập). Không dùng chuỗi cố định.
   const [organizationRead, setOrganization] = useState<{ profile: UserProfileFact; value: string | null; error: string } | null>(null)
   const organization = organizationRead?.profile === profile ? organizationRead : null
@@ -67,30 +76,17 @@ export const ProfilePage: React.FC = () => {
   }
 
   useEffect(() => {
-    let isMounted = true
-    setLoading(true)
-
-    profileService
-      .getProfile()
-      .then((prof) => {
-        if (!isMounted || useAuthStore.getState().authEpoch !== authEpoch) return
-        setProfile({ epoch: authEpoch, value: prof })
-        setFullName(prof.displayName)
-      })
-      .catch((err) => {
-        if (!isMounted) return
-        console.error('Lỗi khi tải thông tin profile từ Backend:', err)
-        setProfile(null)
-        triggerNotice('error','Không tải được hồ sơ từ máy chủ. Hãy tải lại trước khi sửa.')
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false)
-      })
-
-    return () => {
-      isMounted = false
+    if (profile) {
+      setFullName(profile.displayName)
     }
-  }, [user, authEpoch])
+  }, [profile?.userId, profile?.displayName])
+
+  useEffect(() => {
+    if (profileQuery.isError) {
+      console.error('Lỗi khi tải thông tin profile từ Backend:', profileQuery.error)
+      triggerNotice('error', 'Không tải được hồ sơ từ máy chủ. Hãy tải lại trước khi sửa.')
+    }
+  }, [profileQuery.isError, profileQuery.error])
 
   // Lưu thông tin cá nhân lên CSDL Backend (API-048)
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -111,7 +107,7 @@ export const ProfilePage: React.FC = () => {
         expectedRowVersion: profile.rowVersion
       })
       if (useAuthStore.getState().authEpoch !== authEpoch) return
-      setProfile({ epoch: authEpoch, value: updated })
+      queryClient.setQueryData(profileKey, updated)
       setFullName(updated.displayName)
 
       updateUser({

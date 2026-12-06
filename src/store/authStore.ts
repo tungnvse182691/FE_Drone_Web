@@ -19,6 +19,7 @@ interface AuthState {
   checkSession: () => Promise<boolean>
   recoverSession: () => Promise<void>
   ensureCsrfToken: () => Promise<string>
+  prefetchAnonymousCsrf: () => Promise<string | null>
   logout: () => Promise<void>
   expireSession: (message: string | null) => void
   clearAuthError: () => void
@@ -87,25 +88,46 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return promise
   },
 
+  prefetchAnonymousCsrf: async () => {
+    const state = get()
+    if (state.status !== 'anonymous' || state.isAuthenticated) return null
+    try {
+      return await state.ensureCsrfToken()
+    } catch {
+      return null
+    }
+  },
+
   loginWithCredentials: async (email, password) => {
-    if (get().status === 'logging-out' || get().status === 'authenticating') throw new Error('Đang xử lý xác thực; vui lòng chờ.')
-    const epoch = get().authEpoch + 1
-    set({ authEpoch: epoch, user: null, csrfToken: null, isAuthenticated: false, mustChangePassword: false, status: 'authenticating', authError: null })
+    const prevState = get()
+    if (prevState.status === 'logging-out' || prevState.status === 'authenticating') throw new Error('Đang xử lý xác thực; vui lòng chờ.')
+    const prefetchedToken = !prevState.isAuthenticated && prevState.status === 'anonymous' ? prevState.csrfToken : null
+    const epoch = prevState.authEpoch + 1
+    set({ authEpoch: epoch, user: null, csrfToken: prefetchedToken, isAuthenticated: false, mustChangePassword: false, status: 'authenticating', authError: null })
     sessionEvents?.postMessage('invalidate')
     await serializeAuth(async () => {
       let readingSession = false
       try {
         assertEpoch(epoch)
-        const token = await get().ensureCsrfToken()
+        const token = prefetchedToken || (await get().ensureCsrfToken())
         assertEpoch(epoch)
         try { await loginApi({ email, password }, token) }
         catch(error:any) {
           if(error?.response?.status!==403 || error.response.data?.code!=='csrf_failed')throw error
-          // Bootstrap can bind to a still-valid cookie after local invalidation/HMR. End that Web session
-          // through its guarded logout, then get an anonymous CSRF token; never weaken the BE check.
-          await getSessionApi();assertEpoch(epoch)
-          set({csrfToken:null});const previousSubjectToken=await get().ensureCsrfToken();assertEpoch(epoch)
-          await logoutApi(previousSubjectToken);assertEpoch(epoch)
+          // Bootstrap can bind to a still-valid cookie after local invalidation/HMR, or a prefetched
+          // anonymous CSRF token may have rotated. If a session exists, end it via guarded logout first.
+          let hasActiveSession = false
+          try {
+            await getSessionApi(); assertEpoch(epoch)
+            hasActiveSession = true
+          } catch (sessionErr: any) {
+            assertEpoch(epoch)
+            if (!prefetchedToken || sessionErr?.response?.status !== 401) throw sessionErr
+          }
+          if (hasActiveSession) {
+            set({csrfToken:null});const previousSubjectToken=await get().ensureCsrfToken();assertEpoch(epoch)
+            await logoutApi(previousSubjectToken);assertEpoch(epoch)
+          }
           set({csrfToken:null});const anonymousToken=await get().ensureCsrfToken();assertEpoch(epoch)
           await loginApi({email,password},anonymousToken)
         }

@@ -382,8 +382,8 @@ const pick = (o: any, k: string) => (o && typeof o === 'object' ? (o[k] ?? o[k[0
 
 export const offlineGrantService = {
   /** GET …/offline/packages/{id}: đọc manifest đã ký + danh sách người nhận được mã hóa. Lỗi/thiếu cấu trúc → ném lỗi (không coi là rỗng). */
-  async packageView(projectId: string, packageId: string): Promise<GrantPackageView> {
-    const { data } = await apiClient.get<Record<string, unknown>>(`/projects/${projectId}/offline/packages/${packageId}`)
+  async packageView(projectId: string, packageId: string, signal?: AbortSignal): Promise<GrantPackageView> {
+    const { data } = await apiClient.get<Record<string, unknown>>(`/projects/${projectId}/offline/packages/${packageId}`, { signal })
     if (pick(data, 'id') !== packageId) throw new Error('BE trả gói ngoại tuyến không khớp mã đã chọn.')
     let manifest: any, cipher: any
     try { manifest = JSON.parse(String(pick(data, 'signedManifestJson'))); cipher = JSON.parse(String(pick(data, 'cipherPackageJson'))) } catch { throw new Error('Không đọc được manifest/gói mã hóa của gói ngoại tuyến (sai cấu trúc).') }

@@ -69,6 +69,13 @@ export function routingError(error: any): string {
 }
 
 const mapCache = new Map<string, { etag: string; data: any }>()
+if (typeof (useAuthStore as { subscribe?: unknown } | undefined)?.subscribe === 'function') {
+  useAuthStore.subscribe((state, previous) => {
+    if (state.authEpoch !== previous.authEpoch || state.user?.id !== previous.user?.id || !state.isAuthenticated) {
+      mapCache.clear()
+    }
+  })
+}
 const actorScope = () => { const s = useAuthStore.getState(); return `${s.authEpoch}:${s.user?.id}` }
 const assertActive = (scope: string, signal?: AbortSignal) => { if (signal?.aborted || actorScope() !== scope) throw new Error('Phiên hoặc ngữ cảnh đã đổi; bỏ kết quả cũ.') }
 

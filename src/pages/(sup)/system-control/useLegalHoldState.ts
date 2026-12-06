@@ -1,63 +1,90 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { LegalHoldProject } from '../../../types/domain'
 import { retentionService } from '../../../api/services/retentionService'
+import { projectCatalogQuery, projectOverviewsQuery } from '../../../api/services/projectQueries'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
-import { useQueries, useQueryClient } from '@tanstack/react-query'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { projectLegalHoldQuery } from '../../(pm)/projects/ProjectLegalHoldBadge'
 import type { ProjectLegalHold } from '../../../types/domain'
 
 export function useLegalHoldState(
-  currentUser: { id?: string; full_name?: string } | null,
+  currentUser: { id?: string; full_name?: string; role?: string } | null,
   isSupervisor: boolean,
   triggerNotice: (msg: string) => void
 ) {
-  const [projects, setLegalHoldProjects] = useState<LegalHoldProject[]>([])
-  const [isLoading, setIsLoading] = useState<boolean>(true)
-  const [readError, setReadError] = useState('')
   const writeGuard = useSubmitGuard()
   const authEpoch = useAuthStore(state => state.authEpoch)
+  const storeRole = useAuthStore(state => state.user?.role)
+  const effectiveRole = currentUser?.role ?? storeRole
   const queryClient = useQueryClient()
+
+  const catalogQuery = useQuery({
+    ...projectCatalogQuery(authEpoch, currentUser?.id, effectiveRole),
+    enabled: !!currentUser?.id,
+  })
+  const projectIds = useMemo(
+    () => (catalogQuery.data ?? []).map((p) => p.id),
+    [catalogQuery.data],
+  )
+  const overviewsQuery = useQuery({
+    ...projectOverviewsQuery(authEpoch, currentUser?.id, effectiveRole, projectIds),
+    enabled: !!currentUser?.id && projectIds.length > 0,
+  })
+
+  const projects: LegalHoldProject[] = useMemo(() => {
+    const overviews = overviewsQuery.data ?? {}
+    return (catalogQuery.data ?? []).map((p) => {
+      const ov = overviews[p.id]
+      const ends = (ov?.warranties ?? [])
+        .map((w) => w.endDate)
+        .filter((d): d is string => Boolean(d))
+        .sort()
+      const end = ends.at(-1)
+      const endMs = end ? Date.parse(end) : NaN
+      const expired = Number.isFinite(endMs) && endMs < Date.now()
+      return {
+        project_id: p.id,
+        project_code: p.code,
+        project_name: p.name,
+        warranty_end_date: end ? new Date(end).toLocaleDateString('vi-VN') : '—',
+        warranty_end_iso: end,
+        is_warranty_expired: expired,
+        years_since_warranty_end: expired ? Math.floor((Date.now() - endMs) / (365.25 * 86400000)) : 0,
+      }
+    })
+  }, [catalogQuery.data, overviewsQuery.data])
+
+  const setLegalHoldProjects = useCallback(() => {}, [])
+  const isLoading = catalogQuery.isPending || (projectIds.length > 0 && overviewsQuery.isPending)
+  const readError = catalogQuery.isError
+    ? ((catalogQuery.error as { response?: { status?: number } })?.response?.status === 403
+        ? 'Không có quyền xem dữ liệu lưu trữ hồ sơ.'
+        : 'Không tải được dữ liệu lưu trữ hồ sơ.')
+    : ''
+
   const holds = useQueries({ queries: projects.map(project => projectLegalHoldQuery(authEpoch, project.project_id)) })
   const legalHoldProjects = projects.map((project, index) => {
     const query = holds[index]
     const active = query?.data?.holds.filter(hold => hold.state === 'ACTIVE')
     return { ...project, active_holds: active, is_legal_hold: !!active?.length, hold_read_error: query?.isError || query?.data?.readError }
   })
-  const readController = useRef<AbortController | null>(null)
 
   // Modal xem chi tiết dự án & quyết định phong tỏa pháp lý
   const [selectedProjectId, setSelectedProjectForDetail] = useState<string | null>(null)
   const selectedProjectForDetail = legalHoldProjects.find(project => project.project_id === selectedProjectId) ?? null
   const [showProjectDetailModal, setShowProjectDetailModal] = useState<boolean>(false)
 
-  // Tải dữ liệu bất đồng bộ từ In-Memory API Service
   const reloadData = useCallback(async () => {
-    if (useAuthStore.getState().authEpoch !== authEpoch) return
-    readController.current?.abort()
-    const controller = new AbortController()
-    readController.current = controller
-    const current = () => !controller.signal.aborted && useAuthStore.getState().authEpoch === authEpoch
-    try {
-      setIsLoading(true)
-      setReadError('')
-      const rows = await retentionService.getRetentionProjects(controller.signal)
-      if (current()) setLegalHoldProjects(rows)
-    } catch (error: any) {
-      if (current()) setReadError(error?.response?.status === 403 ? 'Không có quyền xem dữ liệu lưu trữ hồ sơ.' : 'Không tải được dữ liệu lưu trữ hồ sơ.')
-    } finally {
-      if (current()) setIsLoading(false)
-    }
-  }, [authEpoch, currentUser?.id])
+    await catalogQuery.refetch()
+    if (projectIds.length > 0) await overviewsQuery.refetch()
+  }, [catalogQuery, overviewsQuery, projectIds.length])
 
   useEffect(() => {
-    setLegalHoldProjects([])
     setSelectedProjectForDetail(null)
     setShowProjectDetailModal(false)
-    void reloadData()
-    return () => readController.current?.abort()
-  }, [reloadData])
+  }, [authEpoch, currentUser?.id])
 
   const activeLegalHoldProject = legalHoldProjects.find((p) => p.is_legal_hold)
 

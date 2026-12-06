@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { DefectRecurrenceHistory } from './defect-verify/DefectRecurrenceHistory'
 import { DefectSourcesPanel } from './defect-verify/DefectSourcesPanel'
@@ -16,7 +16,8 @@ import {
   formatDefectTypeLabel
 } from '../../api/services/surveyService'
 import { apiClient } from '../../api/client'
-import { projectService } from '../../api/services/projectService'
+import { projectCatalogQuery } from '../../api/services/projectQueries'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { aiApiErrorText } from '../../api/services/aiRunDetailService'
 import { triageService } from '../../api/services/triageService'
 import { defectTypeCatalog, type DefectTypeOption } from '../../api/services/defectTypeCatalog'
@@ -34,7 +35,9 @@ import { Icon } from '../../components/ui/Icon'
 import { DefectVerifyHeader } from './defect-verify/DefectVerifyHeader'
 import { DefectBoundingBoxViewer } from './defect-verify/DefectBoundingBoxViewer'
 import { DefectTemporalComparison } from './defect-verify/DefectTemporalComparison'
-import { DefectGisMapViewer } from './defect-verify/DefectGisMapViewer'
+const DefectGisMapViewer = React.lazy(() =>
+  import('./defect-verify/DefectGisMapViewer').then((m) => ({ default: m.DefectGisMapViewer })),
+)
 import { DefectVerifyForm } from './defect-verify/DefectVerifyForm'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
 
@@ -177,6 +180,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   const location = useLocation()
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
+  const queryClient = useQueryClient()
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
   const fallbackReturnUrl = isSupervisor ? '/sup/ai-inbox' : '/pm/ai-inbox'
@@ -234,10 +238,8 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
         if (current()) setAllDetections([{ item, projectId, projectName: '' }])
         return
       }
-      let projects = projectService.getProjects()
-      if (!projects || projects.length === 0) {
-        projects = await projectService.fetchProjects()
-      }
+      const projects = await queryClient.fetchQuery(projectCatalogQuery(authEpoch, user?.id, user?.role))
+      signal.throwIfAborted()
 
       const scopedProjects = isSupervisor
         ? projects
@@ -254,33 +256,50 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
           })
 
       const targetProjects = scopedProjects.length > 0 ? scopedProjects : projects
+      const rawTargetId = (id || '').toLowerCase()
 
       const detEntries: Array<{ item: AIDetectionItem; projectId: string; projectName: string }> = []
       const defEntries: Array<{ dto: BackendDefectDto; projectId: string; projectName: string }> = []
+      let foundDirect = false
 
-      for (const proj of targetProjects) {
-        if (!current()) return
-        try {
-          const dets = await surveyService.getAllProjectAiDetections(proj.id)
-          for (const d of dets) {
-            detEntries.push({ item: d, projectId: proj.id, projectName: proj.name })
+      await mapConcurrent(
+        targetProjects,
+        3,
+        async (proj) => {
+          if (!current() || foundDirect) return
+          const [detsRes, defsRes] = await Promise.allSettled([
+            surveyService.getAllProjectAiDetections(proj.id),
+            surveyService.getProjectDefects(proj.id),
+          ])
+          if (!current()) return
+          if (detsRes.status === 'fulfilled') {
+            for (const d of detsRes.value) {
+              detEntries.push({ item: d, projectId: proj.id, projectName: proj.name })
+              if (
+                rawTargetId &&
+                (d.id.toLowerCase() === rawTargetId ||
+                  ((d as any).legacyId && String((d as any).legacyId).toLowerCase() === rawTargetId) ||
+                  d.code.toLowerCase() === rawTargetId)
+              ) {
+                foundDirect = true
+              }
+            }
+          } else {
+            console.warn(`Không thể tải AI detections của dự án ${proj.id}:`, detsRes.reason)
+            if (current()) setApiError(aiApiErrorText(detsRes.reason, `Không tải được phát hiện AI của dự án ${proj.name}`))
           }
-        } catch (err) {
-          console.warn(`Không thể tải AI detections của dự án ${proj.id}:`, err)
-          if (current()) setApiError(aiApiErrorText(err, `Không tải được phát hiện AI của dự án ${proj.name}`))
-        }
-
-        try {
-          const defs = await surveyService.getProjectDefects(proj.id)
-          for (const df of defs) {
-            defEntries.push({ dto: df, projectId: proj.id, projectName: proj.name })
+          if (defsRes.status === 'fulfilled') {
+            for (const df of defsRes.value) {
+              defEntries.push({ dto: df, projectId: proj.id, projectName: proj.name })
+              if (rawTargetId && df.id.toLowerCase() === rawTargetId) foundDirect = true
+            }
+          } else {
+            console.warn(`Không thể tải Defects của dự án ${proj.id}:`, defsRes.reason)
           }
-        } catch (err) {
-          console.warn(`Không thể tải Defects của dự án ${proj.id}:`, err)
-        }
-      }
+        },
+        signal,
+      )
 
-      const rawTargetId = (id || '').toLowerCase()
       const isDirectDet = detEntries.some(
         (e) =>
           e.item.id.toLowerCase() === rawTargetId ||
@@ -292,25 +311,32 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       if (!current()) return
       if (rawTargetId && !isDirectDet && !isDirectDef) {
         let lookupErr = ''
+        let foundSurveyMatch = false
         try {
           const allSurveys = await surveyService.getSurveys().catch((e) => { lookupErr = e instanceof Error ? e.message : 'Không tải được danh sách khảo sát'; return [] })
-          for (const srv of allSurveys) {
-            const srvDets = await surveyService.getSurveyDetections(srv.id).catch((e) => { lookupErr = lookupErr || (e instanceof Error ? e.message : 'Không tải được phát hiện AI'); return [] })
-            const matched = srvDets.find(
-              (sd) =>
-                sd.id.toLowerCase() === rawTargetId ||
-                ((sd as any).legacyId && (sd as any).legacyId.toLowerCase() === rawTargetId) ||
-                sd.code.toLowerCase() === rawTargetId
-            )
-            if (matched) {
-              detEntries.push({
-                item: matched,
-                projectId: srv.project_id,
-                projectName: srv.project_name
-              })
-              break
-            }
-          }
+          await mapConcurrent(
+            allSurveys,
+            3,
+            async (srv) => {
+              if (!current() || foundSurveyMatch) return
+              const srvDets = await surveyService.getSurveyDetections(srv.id).catch((e) => { lookupErr = lookupErr || (e instanceof Error ? e.message : 'Không tải được phát hiện AI'); return [] })
+              const matched = srvDets.find(
+                (sd) =>
+                  sd.id.toLowerCase() === rawTargetId ||
+                  ((sd as any).legacyId && (sd as any).legacyId.toLowerCase() === rawTargetId) ||
+                  sd.code.toLowerCase() === rawTargetId
+              )
+              if (matched && !foundSurveyMatch) {
+                foundSurveyMatch = true
+                detEntries.push({
+                  item: matched,
+                  projectId: srv.project_id,
+                  projectName: srv.project_name
+                })
+              }
+            },
+            signal,
+          )
           if (current() && lookupErr && !detEntries.some((e) => e.item.id.toLowerCase() === rawTargetId)) setApiError(`Không tra cứu được phát hiện AI từ máy chủ: ${lookupErr}`)
         } catch {}
       }
@@ -839,8 +865,17 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
           <Card>
-            {viewMode === 'GIS_MAP' && <DefectGisMapViewer defect={defect} severity={severity || defect.severity}
-              segmentSetId={activeRecord?.segmentSetId} droneGps={droneGps} loadingGps={droneTelemetry.isFetching} />}
+            {viewMode === 'GIS_MAP' && (
+              <React.Suspense fallback={<SkeletonLayout variant="detail" />}>
+                <DefectGisMapViewer
+                  defect={defect}
+                  severity={severity || defect.severity}
+                  segmentSetId={activeRecord?.segmentSetId}
+                  droneGps={droneGps}
+                  loadingGps={droneTelemetry.isFetching}
+                />
+              </React.Suspense>
+            )}
 
             {viewMode === 'SINGLE' && (
               <DefectBoundingBoxViewer

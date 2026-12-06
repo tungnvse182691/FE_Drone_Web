@@ -1,3 +1,5 @@
+import type { QueryClient } from '@tanstack/react-query'
+import type { ProjectOverviewDto } from './projectQueries'
 import { readProjectServerFacts, readProjectWorkPackage, type ProjectServerFacts } from './projectServerFacts'
 import { mapConcurrent } from '../../utils/mapConcurrent'
 import { validWarrantyDates } from '../../utils/projectWarranty'
@@ -311,7 +313,12 @@ export const projectService = {
     projectCatalogReads.set(scope, request)
     return request
   },
-  async fetchProjectsUncached(projectKey?: string, signal?: AbortSignal): Promise<HubProject[]> {
+  async fetchProjectsUncached(projectKey?: string, signal?: AbortSignal, source?: {
+    catalog: readonly HubProject[]
+    overviews: Record<string, ProjectOverviewDto>
+    client: QueryClient
+    queryKey: readonly unknown[]
+  }): Promise<HubProject[]> {
     const scope = projectSession()
     const assertCurrent = () => {
       signal?.throwIfAborted()
@@ -320,13 +327,17 @@ export const projectService = {
     {
       try {
         console.log('🚀 [CANDIDATE3 BE] Gọi GET /api/v1/projects...')
-        const catalog = await readProjectCatalog(signal)
+        const catalog: readonly any[] = source ? source.catalog : await readProjectCatalog(signal)
         assertCurrent()
         const rawItems = projectKey === undefined ? catalog : catalog.filter(item =>
           (item.projectId || item.id) === projectKey || (item.projectCode || item.code) === projectKey)
         if (!rawItems.length && projectKey !== undefined) return []
         let directoryError = ''
-        const users = getUsersLookup().catch(() => {
+        // Independent resources survive an abandoned list observer once started; identity
+        // changes clear the scoped QueryClient and cancel these reads.
+        const users = (source
+          ? source.client.fetchQuery({ queryKey: [...source.queryKey, 'directory'], queryFn: getUsersLookup, staleTime: 60_000 })
+          : getUsersLookup()).catch(() => {
           directoryError = 'Chưa tải được thông tin danh bạ nhân sự.'
           return new Map<string, UserLookupInfo>()
         })
@@ -339,9 +350,9 @@ export const projectService = {
         const serverFacts = new Map<string, ProjectServerFacts>()
         const factErrors = new Map<string, string>()
         // BE bản mới: GET /projects/overviews gộp địa bàn (locality), số lỗi mở (OpenDefectMetric), chiều dài, bảo hành cho nhiều dự án.
-        const overviews = new Map<string, any>()
+        const overviews = new Map<string, any>(Object.entries(source?.overviews ?? {}).map(([id, value]) => [id.toLowerCase(), value]))
         const allIds = [...new Set(rawItems.map(item => String(item.projectId || item.id)))]
-        for (let i = 0; i < allIds.length; i += 100) {
+        for (let i = 0; !source && i < allIds.length; i += 100) {
           assertCurrent()
           try {
             const { data } = await apiClient.get('/projects/overviews', { params: { ids: allIds.slice(i, i + 100) }, paramsSerializer: { indexes: null }, signal })
@@ -351,7 +362,14 @@ export const projectService = {
         const factsRead = mapConcurrent(allIds, 4, async id => {
           assertCurrent()
           try {
-            const facts = await readProjectServerFacts(id, signal)
+            const facts = source
+              ? await source.client.fetchQuery({
+                  queryKey: [...source.queryKey, 'facts', id],
+                  queryFn: ({ signal: resourceSignal }) => readProjectServerFacts(id, resourceSignal),
+                  staleTime: 60_000,
+                })
+              : await readProjectServerFacts(id, signal)
+            assertCurrent()
             serverFacts.set(id.toLowerCase(), facts)
             const locality = overviews.get(id.toLowerCase())?.locality
             descriptions.set(id.toLowerCase(), typeof locality === 'string' && locality.trim() ? locality.trim() : facts.description)
@@ -369,10 +387,12 @@ export const projectService = {
             if (!pId) return
             const metric = overviews.get(String(pId).toLowerCase())?.openDefects
             const available = metric?.availability === 'AVAILABLE' && Number.isFinite(metric.value)
+            const readStats = async (resourceSignal?: AbortSignal) => {
             const [defects, packages] = await Promise.allSettled([
-              available ? null : apiClient.get<any>(`/projects/${pId}/${isPM ? 'defects' : 'defect-statistics'}`, { signal }),
-              apiClient.get<any>(`/projects/${pId}/repair-packages`, { signal })
+              available ? null : apiClient.get<any>(`/projects/${pId}/${isPM ? 'defects' : 'defect-statistics'}`, { signal: resourceSignal }),
+              apiClient.get<any>(`/projects/${pId}/repair-packages`, { signal: resourceSignal })
             ])
+            resourceSignal?.throwIfAborted()
             let openDefects = Number.NaN
             let repairPackages = Number.NaN
             const errors: string[] = []
@@ -392,15 +412,32 @@ export const projectService = {
               repairPackages = packages.value.data.items.length
             }
             if (!Number.isFinite(repairPackages)) errors.push('Chưa tải đầy đủ số gói sửa.')
-            statsMap.set(pId.toLowerCase(), { openDefects, repairPackages })
-            if (errors.length) statsErrors.set(pId.toLowerCase(), errors.join(' '))
+            return { openDefects, repairPackages, errors }
+            }
+            const stats = source
+              ? await source.client.fetchQuery({
+                  queryKey: [...source.queryKey, 'stats', pId, available, metric?.value ?? null],
+                  queryFn: ({ signal: resourceSignal }) => readStats(resourceSignal),
+                  staleTime: 60_000,
+                })
+              : await readStats(signal)
+            assertCurrent()
+            statsMap.set(pId.toLowerCase(), { openDefects: stats.openDefects, repairPackages: stats.repairPackages })
+            if (stats.errors.length) statsErrors.set(pId.toLowerCase(), stats.errors.join(' '))
         })
 
         await Promise.all([factsRead, statsRead])
         const usersMap = await users
         const mapped = rawItems.map((item) => {
           const id = (item.projectId || item.id).toLowerCase()
-          const project = mapBackendProjectToHub(item, usersMap, statsMap)
+          const stats = statsMap.get(id)
+          const base = source ? item as HubProject : mapBackendProjectToHub(item, usersMap, statsMap)
+          const userLookup = base.pm_user_id ? usersMap.get(base.pm_user_id.toLowerCase()) : undefined
+          const project = source ? {
+            ...base, pm_email: userLookup?.email || base.pm_email,
+            open_defects: stats?.openDefects ?? Number.NaN,
+            repair_packages: stats?.repairPackages ?? Number.NaN,
+          } : base
           const facts = serverFacts.get(id), readError = factErrors.get(id)
           return { ...project, engineering_utm_srid: overviews.get(id)?.engineeringUtmSrid ?? null, server_data_loaded: true, server_facts: facts,
             region: descriptionErrors.has(id) ? 'Chưa tải được địa bàn' : descriptions.get(id)!, location_detail: '',

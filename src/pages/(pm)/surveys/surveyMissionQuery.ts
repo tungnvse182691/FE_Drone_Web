@@ -1,17 +1,19 @@
 import { queryOptions } from '@tanstack/react-query'
 import { surveyPlanningService } from '../../../api/services/surveyPlanningService'
 import { useAuthStore } from '../../../store/authStore'
+import type { HubProject } from '../../../types/domain'
 
 interface SurveySession {
   authEpoch: number
   userId?: string
   role?: string
+  catalogProjects?: readonly HubProject[]
 }
 
 export const surveyWarrantyKey = (authEpoch: number, projectId: string) => ['survey-warranty', authEpoch, projectId] as const
 export const surveyBaselineKey = (authEpoch: number, projectId: string | undefined) => ['ai-review-baseline', authEpoch, projectId] as const
 
-export function surveyMissionQuery({ authEpoch, userId, role }: SurveySession) {
+export function surveyMissionQuery({ authEpoch, userId, role, catalogProjects }: SurveySession) {
   return queryOptions({
     queryKey: ['survey-missions', authEpoch, userId, role],
     staleTime: 30_000,
@@ -28,7 +30,14 @@ export function surveyMissionQuery({ authEpoch, userId, role }: SurveySession) {
         }
       }
       checkScope()
-      const projects = await surveyPlanningService.projects(signal)
+      const projects = catalogProjects
+        ? catalogProjects.map((p) => ({
+            projectId: p.id,
+            projectCode: p.code,
+            name: p.name,
+            status: p.status,
+          }))
+        : await surveyPlanningService.projects(signal)
       checkScope()
       const missions = await surveyPlanningService.missions(projects, signal)
       checkScope()

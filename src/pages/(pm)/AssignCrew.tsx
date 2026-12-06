@@ -66,23 +66,25 @@ export const AssignCrew: React.FC = () => {
     }
   }
 
-  const loadItems = async () => {
+  const loadItems = async (isCancelled?: () => boolean) => {
     try {
       setIsLoading(true)
       setLoadError(null)
-      setItems(await repairService.fetchAssignableItems())
+      const rows = await repairService.fetchAssignableItems()
+      if (!isCancelled?.() && mounted.current) setItems(rows)
     } catch (err) {
-      setLoadError(errText(err))
+      if (!isCancelled?.() && mounted.current) setLoadError(errText(err))
     } finally {
-      setIsLoading(false)
+      if (!isCancelled?.() && mounted.current) setIsLoading(false)
     }
   }
 
   useEffect(() => {
     mounted.current = true
-    loadItems()
-    return () => { mounted.current = false }
-  }, [])
+    let cancelled = false
+    void loadItems(() => cancelled)
+    return () => { cancelled = true; mounted.current = false }
+  }, [authEpoch])
 
   useEffect(() => {
     if (isLoading || preselected.current) return

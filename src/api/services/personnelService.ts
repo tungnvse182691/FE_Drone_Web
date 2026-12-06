@@ -118,6 +118,13 @@ export interface UpdateUserPayload {
 
 const invitationWrites = new Set<string>()
 const invitationCommands = new Map<string, { fingerprint: string; key: string }>()
+if (typeof (useAuthStore as { subscribe?: unknown } | undefined)?.subscribe === 'function') {
+  useAuthStore.subscribe((state, previous) => {
+    if (state.authEpoch !== previous.authEpoch || state.user?.id !== previous.user?.id || !state.isAuthenticated) {
+      invitationCommands.clear()
+    }
+  })
+}
 
 // Chuyển role từ wire format (Candidate3) sang RoleCode FE
 export function mapBackendRoleToRoleCode(rawRole?: string | null): RoleCode {
@@ -236,7 +243,7 @@ export const personnelService = {
     let userProjectMap: Record<string, string[]> = {}
     let userProjectIdsMap: Record<string, string[]> = {}
 
-    const projects = await projectService.fetchProjects()
+    const projects = await projectService.fetchProjectCatalog()
     projects.forEach((prj) => {
       projectMap[prj.id] = prj.name
     })

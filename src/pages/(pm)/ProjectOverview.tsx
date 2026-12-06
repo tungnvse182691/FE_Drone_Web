@@ -98,12 +98,6 @@ export const ProjectOverview: React.FC = () => {
     return result.isSuccess
   }
 
-  useEffect(() => {
-    const refresh = () => { void loadProjectData() }
-    window.addEventListener('roadguard_state_change', refresh)
-    return () => window.removeEventListener('roadguard_state_change', refresh)
-  }, [loadProjectData])
-
   if (projectError && !project) {
     return (
       <ErrorState

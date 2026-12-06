@@ -21,7 +21,7 @@ export interface SupDashboardOverview {
   projectId: string
   totalLengthMeters?: number | null
   lengthAvailability?: string | null
-  warranties?: Array<{ id: string; roadSectionId?: string | null; handoverDate?: string; startDate?: string; endDate?: string; status?: string }> | null
+  warranties?: Array<{ id: string; roadSectionId?: string | null; handoverDate?: string; startDate?: string; endDate?: string; status?: string | null }> | null
   openDefects?: { value?: number | null; availability?: string | null } | null
 }
 
@@ -73,6 +73,67 @@ export const supDashboardService = {
       for (const o of res.data) if (o?.projectId) overviews[o.projectId] = o
     }
     return overviews
+  },
+
+  /** Độc lập tải báo cáo tổng hợp theo từng dự án (concurrency = 3). */
+  async loadSummaries(
+    projects: SupDashboardProject[],
+    signal?: AbortSignal,
+  ): Promise<{ summaries: Record<string, Summary>; error?: string }> {
+    const summaries: Record<string, Summary> = {}
+    const errors: string[] = []
+    await mapConcurrent(
+      projects,
+      3,
+      async (p) => {
+        try {
+          summaries[p.projectId] = await projectReportingService.summary(p.projectId, {}, signal)
+        } catch (err) {
+          if (signal?.aborted) throw err
+          errors.push(`${p.projectCode}: ${dashboardErrorText(err)}`)
+        }
+      },
+      signal,
+    )
+    return {
+      summaries,
+      ...(errors.length ? { error: errors.join(' | ') } : {}),
+    }
+  },
+
+  /** Độc lập tải timeline hoạt động gần đây theo từng dự án (concurrency = 3). */
+  async loadTimeline(
+    projects: SupDashboardProject[],
+    signal?: AbortSignal,
+  ): Promise<{ activities: SupDashboardActivity[]; error?: string }> {
+    const activities: SupDashboardActivity[] = []
+    const errors: string[] = []
+    await mapConcurrent(
+      projects,
+      3,
+      async (p) => {
+        try {
+          const tl = await apiClient.get<{ items?: TimelineItem[] }>(
+            `/projects/${p.projectId}/reports/timeline`,
+            {
+              params: { aggregateType: 'Project', aggregateId: p.projectId, pageSize: TIMELINE_PAGE_SIZE },
+              signal,
+            },
+          )
+          for (const it of tl.data?.items || []) {
+            activities.push({ ...it, projectId: p.projectId, projectCode: p.projectCode })
+          }
+        } catch (err) {
+          if (signal?.aborted) throw err
+          errors.push(`${p.projectCode}: ${dashboardErrorText(err)}`)
+        }
+      },
+      signal,
+    )
+    return {
+      activities,
+      ...(errors.length ? { error: errors.join(' | ') } : {}),
+    }
   },
 
   /** Independent secondary summaries + activity timeline with bounded concurrency (3). */

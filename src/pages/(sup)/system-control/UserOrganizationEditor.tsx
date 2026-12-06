@@ -15,17 +15,17 @@ export const UserOrganizationEditor: React.FC<{ userId: string }> = ({ userId })
   const [message, setMessage] = useState('')
   const guard = useSubmitGuard()
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     setLoaded(null)
     try {
-      const r = await apiClient.get<{ userId: string; organization?: string | null; version?: string }>(`/users/${userId}/organization`)
+      const r = await apiClient.get<{ userId: string; organization?: string | null; version?: string }>(`/users/${userId}/organization`, { signal })
       const rowVersion = r.data.version
       const version = r.headers.etag == null ? `"${rowVersion}"` : verifiedVersionEtag(r.headers.etag, rowVersion)
       if (r.data.userId?.toLowerCase() !== userId.toLowerCase() || !version || !/^"[A-Za-z0-9+/]{11}="$/.test(version)) throw new Error('BE trả đơn vị công tác sai tài khoản/thiếu phiên bản.')
-      setLoaded({ organization: r.data.organization ?? null, version }); setValue(r.data.organization ?? ''); setError('')
-    } catch (e) { setError(`Không đọc được đơn vị công tác: ${exportError(e)}`) }
+      if (!signal?.aborted) { setLoaded({ organization: r.data.organization ?? null, version }); setValue(r.data.organization ?? ''); setError('') }
+    } catch (e) { if (!signal?.aborted) setError(`Không đọc được đơn vị công tác: ${exportError(e)}`) }
   }, [userId])
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { const controller = new AbortController(); void load(controller.signal); return () => controller.abort() }, [load])
 
   const save = async () => {
     if (!loaded || !guard.acquire()) return

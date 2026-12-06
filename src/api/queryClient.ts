@@ -41,10 +41,10 @@ export function createWebQueryClient() {
     },
   })
 
-  for (const resource of ['project-list', 'project-detail', 'project-catalog', 'project-overviews', 'case-inbox-projects', 'pm-dashboard', 'sup-dashboard', 'activity-history', 'report-menu', 'survey-warranty']) {
+  for (const resource of ['project-list', 'project-detail', 'project-catalog', 'project-overviews', 'project-work-package', 'project-warranty-bundle', 'project-construction', 'project-geometry-submission', 'project-closure', 'case-inbox-projects', 'pm-dashboard', 'sup-dashboard', 'activity-history', 'report-menu', 'survey-warranty', 'profile-me', 'audit-trail-timeline', 'risk-analytics-exports']) {
     client.setQueryDefaults([resource], { staleTime: 60_000 })
   }
-  for (const resource of ['drone-registry', 'drone-registry-detail', 'survey-occurrence-operators', 'field-action-crews', 'field-create-crews', 'project-members', 'project-primary-pm', 'staff-directory']) {
+  for (const resource of ['drone-registry', 'drone-registry-detail', 'survey-occurrence-operators', 'field-action-crews', 'field-create-crews', 'project-members', 'project-primary-pm', 'staff-directory', 'personnel-project-members', 'defect-type-admin']) {
     client.setQueryDefaults([resource], { staleTime: 120_000 })
   }
   for (const resource of ['ai-defect-type-catalog', 'route-geometry-version']) {

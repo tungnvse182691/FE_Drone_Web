@@ -39,11 +39,13 @@ export function useSupDashboardState() {
         projectCode: p.code,
         name: p.name,
         status: p.status,
+        primaryProjectManagerName: p.is_assigned ? p.pm_name : null,
       })),
     [catalogQuery.data],
   )
 
   const projectIds = useMemo(() => projects.map((p) => p.projectId), [projects])
+  const sortedProjectIds = useMemo(() => [...projectIds].sort(), [projectIds])
   const hasProjects = !!catalogQuery.data
 
   const overviewsQuery = useQuery({
@@ -51,11 +53,18 @@ export function useSupDashboardState() {
     enabled: enabled && hasProjects,
   })
 
-  const detailsQuery = useQuery({
-    queryKey: [...scopeKey, 'details', projectIds],
-    enabled: enabled && hasProjects,
+  const summariesQuery = useQuery({
+    queryKey: [...scopeKey, 'summaries', sortedProjectIds],
+    enabled: enabled && hasProjects && projects.length > 0,
     staleTime: 60_000,
-    queryFn: ({ signal }) => supDashboardService.loadSummariesAndTimeline(projects, signal),
+    queryFn: ({ signal }) => supDashboardService.loadSummaries(projects, signal),
+  })
+
+  const timelineQuery = useQuery({
+    queryKey: [...scopeKey, 'timeline', sortedProjectIds],
+    enabled: enabled && hasProjects && projects.length > 0,
+    staleTime: 60_000,
+    queryFn: ({ signal }) => supDashboardService.loadTimeline(projects, signal),
   })
 
   const dashboardData: SupDashboardData | null = useMemo(() => {
@@ -63,20 +72,17 @@ export function useSupDashboardState() {
     const errors: SupDashboardData['errors'] = {}
     if (catalogQuery.isError) errors.projects = dashboardErrorText(catalogQuery.error)
     if (overviewsQuery.isError) errors.overviews = dashboardErrorText(overviewsQuery.error)
-    if (detailsQuery.data?.errors.summaries) errors.summaries = detailsQuery.data.errors.summaries
-    if (detailsQuery.data?.errors.timeline) errors.timeline = detailsQuery.data.errors.timeline
-    if (detailsQuery.isError) {
-      const msg = dashboardErrorText(detailsQuery.error)
-      errors.summaries = errors.summaries || msg
-      errors.timeline = errors.timeline || msg
-    }
+    if (summariesQuery.data?.error) errors.summaries = summariesQuery.data.error
+    if (summariesQuery.isError) errors.summaries = errors.summaries || dashboardErrorText(summariesQuery.error)
+    if (timelineQuery.data?.error) errors.timeline = timelineQuery.data.error
+    if (timelineQuery.isError) errors.timeline = errors.timeline || dashboardErrorText(timelineQuery.error)
 
     return {
       asOf: catalogQuery.dataUpdatedAt ? new Date(catalogQuery.dataUpdatedAt).toISOString() : null,
       projects,
       overviews: overviewsQuery.data ?? {},
-      summaries: detailsQuery.data?.summaries ?? {},
-      activities: detailsQuery.data?.activities ?? [],
+      summaries: summariesQuery.data?.summaries ?? {},
+      activities: timelineQuery.data?.activities ?? [],
       errors,
     }
   }, [
@@ -88,15 +94,21 @@ export function useSupDashboardState() {
     overviewsQuery.data,
     overviewsQuery.isError,
     overviewsQuery.error,
-    detailsQuery.data,
-    detailsQuery.isError,
-    detailsQuery.error,
+    summariesQuery.data,
+    summariesQuery.isError,
+    summariesQuery.error,
+    timelineQuery.data,
+    timelineQuery.isError,
+    timelineQuery.error,
   ])
 
   const isLoading = catalogQuery.isLoading
   const isRefreshing =
     !isLoading &&
-    (catalogQuery.isFetching || overviewsQuery.isFetching || detailsQuery.isFetching)
+    (catalogQuery.isFetching ||
+      overviewsQuery.isFetching ||
+      summariesQuery.isFetching ||
+      timelineQuery.isFetching)
   const loadError =
     catalogQuery.isError && !dashboardData?.projects.length
       ? dashboardErrorText(catalogQuery.error)
@@ -112,6 +124,7 @@ export function useSupDashboardState() {
 
   const handleRefresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ['project-catalog', authEpoch, user?.id, user?.role] })
+    void queryClient.invalidateQueries({ queryKey: ['project-overviews', authEpoch, user?.id, user?.role] })
     void queryClient.invalidateQueries({ queryKey: scopeKey })
   }, [queryClient, authEpoch, user?.id, user?.role])
 

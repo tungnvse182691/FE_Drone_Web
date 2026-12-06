@@ -1,9 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
-import { projectService } from '../../api/services/projectService'
+import { projectCatalogQuery } from '../../api/services/projectQueries'
 import { projectReportingService, type TimelineItem } from '../../api/services/projectReportingService'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { exportError } from '../../api/services/projectExportService'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill } from '../../components/ui/PanelKit'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -25,47 +27,68 @@ const LegacyAuditTrail: React.FC = () => {
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const scopeLabel = user?.role === RoleCode.SUPERVISOR ? 'Toàn bộ dự án' : 'Dự án thuộc phạm vi PM'
-  const [projects, setProjects] = useState<Array<{ id: string; name: string; code: string }>>([])
   const [projectId, setProjectId] = useState('all')
   const [win, setWin] = useState<Win>('30d')
   const [keyword, setKeyword] = useState('')
-  const [rows, setRows] = useState<Row[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [notes, setNotes] = useState<string[]>([])
   const [selectedId, setSelectedId] = useState('')
-  const [reload, setReload] = useState(0)
 
-  useEffect(() => {
-    setProjects([])
-    setRows([])
-    setSelectedId('')
-  }, [authEpoch])
+  const catalogQuery = useQuery({
+    ...projectCatalogQuery(authEpoch, user?.id, user?.role),
+    enabled: !!user?.id,
+  })
+  const projects = useMemo(
+    () => (catalogQuery.data ?? []).map(({ id, name, code }) => ({ id, name, code })),
+    [catalogQuery.data],
+  )
+  const projectIdsKey = useMemo(() => projects.map((p) => p.id).sort(), [projects])
 
-  const load = useCallback(async (signal: AbortSignal) => {
-    const current = () => !signal.aborted && useAuthStore.getState().authEpoch === authEpoch
-    setLoading(true); setError(''); setNotes([]); setRows([]); setSelectedId('')
-    try {
-      const all = await projectService.fetchProjectCatalog(signal)
-      if (!current()) return
-      setProjects(all.map(({ id, name, code }) => ({ id, name, code })))
-      const targets = all.filter((p) => projectId === 'all' || p.id === projectId)
+  const timelineQuery = useQuery({
+    queryKey: ['audit-trail-timeline', authEpoch, user?.id, user?.role, projectId, win, projectIdsKey] as const,
+    enabled: !!user?.id && !!catalogQuery.data,
+    queryFn: async ({ signal }) => {
+      const targets = projects.filter((p) => projectId === 'all' || p.id === projectId)
       const hours = win === '24h' ? 24 : win === '7d' ? 168 : win === '30d' ? 720 : 0
-      const filters = hours ? { from: new Date(Date.now() - hours * 3600000).toISOString(), to: new Date().toISOString() } : {}
+      const filters = hours
+        ? { from: new Date(Date.now() - hours * 3600000).toISOString(), to: new Date().toISOString() }
+        : {}
       const out: Row[] = []
       const warn: string[] = []
-      const results = await Promise.allSettled(targets.map((p) => projectReportingService.timeline(p.id, filters, signal)))
-      results.forEach((r, i) => {
-        if (r.status === 'rejected') { warn.push(`${targets[i].code}: ${exportError(r.reason)}`); return }
-        if (r.value.availability.availability !== 'AVAILABLE') warn.push(`${targets[i].code}: nguồn ${r.value.availability.availability}${r.value.availability.reasonCodes.length ? ` (${r.value.availability.reasonCodes.join(', ')})` : ''}`)
-        for (const it of r.value.items) out.push({ ...it, projectId: targets[i].id, projectName: targets[i].name })
-      })
+      await mapConcurrent(
+        targets,
+        3,
+        async (p) => {
+          try {
+            const val = await projectReportingService.timeline(p.id, filters, signal)
+            if (val.availability.availability !== 'AVAILABLE') {
+              warn.push(
+                `${p.code}: nguồn ${val.availability.availability}${
+                  val.availability.reasonCodes.length ? ` (${val.availability.reasonCodes.join(', ')})` : ''
+                }`,
+              )
+            }
+            for (const it of val.items) {
+              out.push({ ...it, projectId: p.id, projectName: p.name })
+            }
+          } catch (reason) {
+            if (signal?.aborted) throw reason
+            warn.push(`${p.code}: ${exportError(reason)}`)
+          }
+        },
+        signal,
+      )
       out.sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
-      if (!current()) return
-      setRows(out); setNotes(warn)
-    } catch (e) { if (current()) { setProjects([]); setRows([]); setError(exportError(e)) } } finally { if (current()) setLoading(false) }
-  }, [authEpoch, projectId, win])
-  useEffect(() => { const c = new AbortController(); void load(c.signal); return () => c.abort() }, [load, reload, authEpoch])
+      return { rows: out, notes: warn }
+    },
+  })
+
+  const rows = timelineQuery.data?.rows ?? []
+  const notes = timelineQuery.data?.notes ?? []
+  const loading = catalogQuery.isPending || timelineQuery.isPending
+  const error = catalogQuery.isError
+    ? exportError(catalogQuery.error)
+    : timelineQuery.isError
+    ? exportError(timelineQuery.error)
+    : ''
 
   const filtered = useMemo(() => {
     const k = keyword.trim().toLowerCase()
@@ -113,7 +136,7 @@ const LegacyAuditTrail: React.FC = () => {
           icon="history"
           title="Sự kiện nghiệp vụ"
           subtitle="Chỉ hiển thị các trường máy chủ trả về"
-          actions={<ArcButton type="button" variant="secondary" size="sm" onClick={() => setReload((n) => n + 1)} disabled={loading}>Tải lại</ArcButton>}
+          actions={<ArcButton type="button" variant="secondary" size="sm" onClick={() => { void catalogQuery.refetch(); void timelineQuery.refetch() }} disabled={loading || timelineQuery.isFetching}>Tải lại</ArcButton>}
         >
           <div className="flex flex-wrap items-center gap-2">
             <div className="min-w-[12rem]">

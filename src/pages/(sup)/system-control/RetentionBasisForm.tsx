@@ -7,10 +7,17 @@ import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 interface Obligation { id?: string; warrantyId?: string; [key: string]: unknown }
 
 /** Xác nhận căn cứ lưu trữ của một tệp: chọn nghĩa vụ bảo hành áp dụng (từ BE), nhập lý do, PUT …/retention/files/{id}/basis. */
-export const RetentionBasisForm: React.FC<{ projectId: string; fileId: string }> = ({ projectId, fileId }) => {
-  const [obligations, setObligations] = useState<{ id: string; label: string }[]>([])
+export const RetentionBasisForm: React.FC<{
+  projectId: string
+  fileId: string
+  initialFile?: { basisSnapshot?: RetentionBasisSnapshot | null; applicableObligations?: Obligation[] } | null
+}> = ({ projectId, fileId, initialFile }) => {
+  const [obligations, setObligations] = useState<{ id: string; label: string }[]>(() => {
+    const rows = (initialFile?.applicableObligations || []) as Obligation[]
+    return rows.map((o) => ({ id: String(o.warrantyId || o.id || ''), label: JSON.stringify(o) })).filter((o) => o.id)
+  })
   const [chosen, setChosen] = useState<string[]>([])
-  const [basisSnapshot, setBasisSnapshot] = useState<RetentionBasisSnapshot | null>(null)
+  const [basisSnapshot, setBasisSnapshot] = useState<RetentionBasisSnapshot | null>(() => initialFile?.basisSnapshot ?? null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const guard = useSubmitGuard()
@@ -18,15 +25,21 @@ export const RetentionBasisForm: React.FC<{ projectId: string; fileId: string }>
   const [message, setMessage] = useState('')
 
   useEffect(() => {
-    let alive = true
-    retentionService.getRetentionFile(projectId, fileId).then((f) => {
-      if (!alive) return
+    if (initialFile) {
+      setBasisSnapshot(initialFile.basisSnapshot ?? null)
+      const rows = (initialFile.applicableObligations || []) as Obligation[]
+      setObligations(rows.map((o) => ({ id: String(o.warrantyId || o.id || ''), label: JSON.stringify(o) })).filter((o) => o.id))
+      return
+    }
+    const controller = new AbortController()
+    retentionService.getRetentionFile(projectId, fileId, controller.signal).then((f) => {
+      if (controller.signal.aborted) return
       setBasisSnapshot(f.basisSnapshot)
       const rows = (f.applicableObligations || []) as Obligation[]
       setObligations(rows.map((o) => ({ id: String(o.warrantyId || o.id || ''), label: JSON.stringify(o) })).filter((o) => o.id))
-    }).catch((e) => { if (alive) setError(e?.response ? `HTTP ${e.response.status} ${e.response.data?.code || ''}` : e.message) })
-    return () => { alive = false }
-  }, [projectId, fileId])
+    }).catch((e) => { if (!controller.signal.aborted) setError(e?.response ? `HTTP ${e.response.status} ${e.response.data?.code || ''}` : e.message) })
+    return () => controller.abort()
+  }, [projectId, fileId, initialFile])
 
   const submit = async () => {
     if (!guard.acquire()) return

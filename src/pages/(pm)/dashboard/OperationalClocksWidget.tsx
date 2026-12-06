@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
@@ -83,14 +83,36 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
   const [extensionSubmitting, setExtensionSubmitting] = useState<boolean>(false)
   const extensionGuard = useSubmitGuard()
 
-  const [now, setNow] = useState<Date>(new Date())
+  const [now, setNow] = useState<Date>(() => new Date())
+  const extensionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const needsSecondTick = useMemo(() => {
+    if (!clocks.length) return false
+    const currentMs = Date.now()
+    return clocks.some((c) => {
+      const dueMs = Date.parse(c.currentDueAt)
+      if (!Number.isFinite(dueMs)) return false
+      const diffMs = dueMs - currentMs
+      // Chỉ tick mỗi giây khi hiển thị thực sự có thành phần giây (< 30 phút tới hạn hoặc quá hạn < 24 giờ)
+      return diffMs <= 30 * 60 * 1000 && diffMs >= -24 * 60 * 60 * 1000
+    })
+  }, [clocks])
 
   useEffect(() => {
+    if (!clocks.length) return
+    const intervalMs = needsSecondTick ? 1000 : 30_000
     const timer = setInterval(() => {
       setNow(new Date())
-    }, 1000)
+    }, intervalMs)
     return () => clearInterval(timer)
-  }, [])
+  }, [clocks.length, needsSecondTick])
+
+  useEffect(
+    () => () => {
+      if (extensionTimerRef.current) clearTimeout(extensionTimerRef.current)
+    },
+    [],
+  )
 
   const evaluatedClocks = clocks.map((c) => {
     const deadline = formatRealtimeDeadline(c.currentDueAt, now)
@@ -141,7 +163,8 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
       await dashboardService.extendClock(extendingClock, extensionHours, extensionReason)
       setExtensionSuccess(true)
       onChanged?.()
-      setTimeout(() => {
+      if (extensionTimerRef.current) clearTimeout(extensionTimerRef.current)
+      extensionTimerRef.current = setTimeout(() => {
         setExtensionSuccess(false)
         setExtendingClock(null)
         setExtensionReason('')

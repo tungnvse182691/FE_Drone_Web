@@ -6,8 +6,13 @@ export function nearWarrantyEnd(project:HubProject,now=Date.now()):boolean|null{
   return Number.isFinite(end)?end>=now&&end-now<30*86400000:null
 }
 export function pendingRouteReview(project:HubProject):boolean|null{
-  if(!project.server_facts||project.server_facts.submissionError)return null
-  return project.server_facts.submission?.status==='SUBMITTED'
+  if(project.server_facts){
+    if(project.server_facts.submissionError)return null
+    return project.server_facts.submission?.status==='SUBMITTED'
+  }
+  if(project.geometry_submission_error)return null
+  if(project.geometry_submission===undefined)return null
+  return project.geometry_submission?.status==='SUBMITTED'
 }
 export function projectListMetrics(projects:HubProject[]){
   const known=projects.filter(p=>Number.isFinite(p.length_km)),missing=projects.length-known.length

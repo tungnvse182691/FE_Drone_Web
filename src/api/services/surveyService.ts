@@ -1021,7 +1021,7 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
     if (projectId) {
       targetProjects = [{ id: projectId }]
     } else {
-      const projects = await projectService.fetchProjects().catch(() => projectService.getProjects())
+      const projects = await projectService.fetchProjectCatalog().catch(() => projectService.getProjects())
       targetProjects = projects.length > 0 ? projects : []
     }
 

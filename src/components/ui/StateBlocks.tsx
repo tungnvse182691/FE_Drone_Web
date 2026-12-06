@@ -33,6 +33,11 @@ function ensureNProgress() {
   }
 }
 
+export function startRouteProgress() {
+  ensureNProgress()
+  NProgress.start()
+}
+
 export function finishRouteProgress() {
   ensureNProgress()
   NProgress.done()
@@ -722,7 +727,7 @@ export const StaggerReveal: React.FC<{
 }> = ({ index = 0, children, className = '' }) => (
   <div
     className={`rg-reveal ${className}`}
-    style={{ '--rg-stagger': `${Math.min(index, 8) * 60}ms` } as React.CSSProperties}
+    style={{ '--rg-stagger': `${Math.min(index, 6) * 18}ms` } as React.CSSProperties}
   >
     {children}
   </div>
@@ -743,7 +748,7 @@ export const CountUpNumber: React.FC<{
       setDisplay(value)
       return
     }
-    const duration = 560
+    const duration = 200
     const start = performance.now()
     let raf = 0
     const step = (now: number) => {

@@ -61,6 +61,10 @@ function readCommand(key: string): HoldCommand | null {
 }
 
 export const retentionService = {
+  hasKnownHoldIds(projectId: string): boolean {
+    return knownHoldIds(projectId).length > 0
+  },
+
   async readProjectHolds(projectId: string, signal?: AbortSignal) {
     const holds: ProjectLegalHold[] = []
     let readError = false

@@ -66,7 +66,12 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({ project, o
         return
       }
       try {
-        const result = await queryClient.fetchQuery({ ...projectClosureQuery(authEpoch, project.id), staleTime: 0 })
+        const result = await queryClient.fetchQuery({
+          queryKey: projectClosureQuery(authEpoch, project.id).queryKey,
+          staleTime: 0,
+          retry: false,
+          queryFn: () => projectService.readProjectClosure(project.id, controller.signal),
+        })
         if (!controller.signal.aborted) setSnapshot(result)
       } catch (err) {
         if (controller.signal.aborted) return

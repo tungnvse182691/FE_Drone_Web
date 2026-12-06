@@ -2,7 +2,8 @@ import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { useToastStore } from '../../store/toastStore'
 import { notificationTitle, notificationTime, notificationLink } from './notifications/notificationLabels'
 import { RoleCode } from '../../types/enums'
-import { reportingMenuService } from '../../api/services/reportingMenuService'
+import { projectCatalogQuery } from '../../api/services/projectQueries'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { useAuthStore } from '../../store/authStore'
 import { NotificationItem, NotificationPriorityFilter } from './notifications/types'
 import { notificationService, notificationError, type NotificationDto } from '../../api/services/notificationService'
@@ -70,12 +71,15 @@ const NotificationInbox: React.FC = () => {
   const role = user?.role
   const basePath = role === RoleCode.SUPERVISOR ? '/sup' : '/pm'
   const projectQuery = useQuery({
-    queryKey: ['notification-projects', sessionScope], staleTime: 30_000, retry: false,
-    queryFn: ({ signal }) => reportingMenuService.projects(signal, { requireName: false }),
-    refetchOnMount: 'always',
+    ...projectCatalogQuery(epoch, user?.id, user?.role),
+    enabled: !!user?.id,
+    retry: false,
   })
-  const projectCatalog = projectQuery.isFetchedAfterMount && projectQuery.isSuccess ? projectQuery.data : undefined
-  const projectNames = new Map(projectCatalog?.map(project => [project.projectId, project.name]))
+  const projectCatalog = useMemo(
+    () => projectQuery.data?.map((project) => ({ projectId: project.id, name: project.name })),
+    [projectQuery.data],
+  )
+  const projectNames = new Map(projectCatalog?.map((project) => [project.projectId, project.name]))
   const mapNotification = (n: NotificationDto, detail?: typeof details[string]): NotificationItem => {
     const identity = detail?.scope ?? n.metadata ?? undefined
     const projectName = n.metadata?.projectId ? projectNames.get(n.metadata.projectId) : undefined
@@ -158,10 +162,11 @@ const NotificationInbox: React.FC = () => {
       }
       setDetails(previous => ({ ...previous, [item.id]: detail }))
       const [projectResult, taskResult, safetyResult] = await Promise.allSettled([
-        scope.projectId ? client.fetchQuery({
-          queryKey: ['notification-projects', sessionScope], staleTime: 30_000, retry: false,
-          queryFn: ({ signal: querySignal }) => reportingMenuService.projects(querySignal, { requireName: false }),
-        }) : undefined,
+        scope.projectId
+          ? client
+              .fetchQuery(projectCatalogQuery(epoch, user?.id, user?.role))
+              .then((rows) => rows.map((p) => ({ projectId: p.id, name: p.name })))
+          : undefined,
         !metadata && scope.taskId && scope.taskProjectId && ['FieldTask','FieldInspectionTask','RepairWork'].includes(scope.sourceKind || '')
           ? fieldTaskReadService.detail(scope.taskProjectId, scope.taskId, signal) : undefined,
         scope.sourceKind === 'TemporarySafetyMeasure' && scope.projectId
@@ -209,18 +214,30 @@ const NotificationInbox: React.FC = () => {
           const transferred = await repairWorkflowService.transferredIn(project, signal)
           const transfer = transferred.find(row => row.currentRepairItemId === scope.sourceId)
           const packages = transfer ? [{id: transfer.packageId}] : await repairWorkflowService.packages(project, signal)
-          for (const pkg of packages) {
-            if (!current()) return
-            const rows = await repairWorkflowService.items(project, pkg.id, signal)
-            const target = rows.find(row => row.id === scope.sourceId)
-            if (!target) continue
+          let matchedPkgId: string | null = null
+          let matchedTarget: { id: string; state: string } | null = null
+          await mapConcurrent(
+            packages,
+            3,
+            async (pkg) => {
+              if (!current() || matchedTarget) return
+              const rows = await repairWorkflowService.items(project, pkg.id, signal)
+              const target = rows.find((row) => row.id === scope.sourceId)
+              if (target && !matchedTarget) {
+                matchedPkgId = pkg.id
+                matchedTarget = target
+              }
+            },
+            signal,
+          )
+          if (matchedTarget && matchedPkgId) {
+            const target: { id: string; state: string } = matchedTarget
             const approval = scope.eventCode === 'review.supervisor_required.v1' && target.state === 'AwaitingApproval'
             const path = approval ? 'proposals' : 'acceptance'
             if (approval || ['Submitted','Reviewed','Confirmed','CorrectionRequired'].includes(target.state)) {
-              resolved.actionUrl = `${basePath}/${path}/${pkg.id}?${new URLSearchParams({projectId:project,itemId:target.id})}`
+              resolved.actionUrl = `${basePath}/${path}/${matchedPkgId}?${new URLSearchParams({projectId:project,itemId:target.id})}`
               resolved.actionLabel = approval ? 'Mở đề xuất hạng mục' : 'Mở hạng mục nghiệm thu'
             }
-            break
           }
           if (resolved.actionUrl === actionUrl) notes.push('Chưa tìm thấy hạng mục ở trạng thái có thể mở từ thông báo.')
         } catch (error) {

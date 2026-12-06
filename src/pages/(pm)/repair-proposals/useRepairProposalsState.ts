@@ -71,7 +71,7 @@ export function useRepairProposalsState(){
   const [formContractor,setFormContractor]=useState(''),[formDurationDays,setFormDurationDays]=useState(Number.NaN)
   const show = useToastStore(state => state.show)
   const showToast = (message: string) => show('info', message, 'amber')
-  useEffect(()=>{setOpen(false)},[actor,requested])
+  useEffect(()=>{setOpen(false);setIsPDFPreviewModalOpen(false)},[actor,requested])
   let pending:ReturnType<typeof repairWorkflowService.pendingCreation>=null,journalError='';try{if(isPM&&formRouteId)pending=repairWorkflowService.pendingCreation(formRouteId)}catch(e){journalError=exportError(e)}
   const handleRouteChange=(id:string)=>{hydrate.current=true;wantedDefect.current='';setFormRouteId(id);setFormSegmentId('');setSelectedDefect(null);setDefsEmpty();setApiForm(blank);setCreateError('');const saved=id&&auth.user?JSON.parse(localStorage.getItem(uiKey(auth.user.id,auth.user.role,id))||'null'):null;if(saved){setApiForm(saved.form);setFormPackageName(saved.reason);setFormTechnicalMethod(saved.plan);setFormSegmentId(saved.setId);wantedDefect.current=saved.defectId || ''}let held:typeof pending=null;try{held=isPM&&id?repairWorkflowService.pendingCreation(id):null}catch(e){setCreateError(exportError(e))}if(held){const f=held.input;setApiForm({...blank,fromMeters:String(f.fromMeters),toMeters:String(f.toMeters),offsetFromMeters:String(f.offsetFromMeters),offsetToMeters:String(f.offsetToMeters),checklistVersion:f.checklistVersion});setFormPackageName(f.reason);setFormTechnicalMethod(f.repairPlan);setFormSegmentId(f.segmentSetId||'')}}
   const setDefsEmpty=()=>{setDefects([]);setDefectRead(undefined)}

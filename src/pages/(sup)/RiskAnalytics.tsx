@@ -1,7 +1,6 @@
 import {ReportingMetricsPanel,useProjectReporting} from './risk-analytics/ReportingMetricsPanel'
 // @refresh reset
 import React from 'react'
-import 'maplibre-gl/dist/maplibre-gl.css'
 import { useRiskAnalyticsState } from './risk-analytics/useRiskAnalyticsState'
 import { RiskHeader } from './risk-analytics/RiskHeader'
 import { AsyncExportWorkerCard } from './risk-analytics/AsyncExportWorkerCard'

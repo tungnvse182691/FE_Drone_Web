@@ -41,17 +41,17 @@ export function EditProjectModal({
   }
 
   useEffect(() => {
-    let active = true
+    const controller = new AbortController()
     setLoading(true)
     setError('')
     if (!allowed) {
       setLoading(false)
-      return
+      return () => controller.abort()
     }
     projectUpdateService
-      .read(projectId)
+      .read(projectId, controller.signal)
       .then((read) => {
-        if (!active) return
+        if (controller.signal.aborted) return
         const pending = projectUpdateService.pending(projectId)
         setBase(read)
         if (pending) {
@@ -64,13 +64,15 @@ export function EditProjectModal({
         setConflict(false)
       })
       .catch((e) => {
-        if (active) setError(`Không đọc được dự án: ${e?.response?.data?.code || e.message}`)
+        if (!controller.signal.aborted) {
+          setError(`Không đọc được dự án: ${e?.response?.data?.code || e.message}`)
+        }
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       })
     return () => {
-      active = false
+      controller.abort()
     }
   }, [projectId, authEpoch, allowed, reload])
 

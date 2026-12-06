@@ -1,5 +1,6 @@
 import React, { lazy, useEffect } from 'react'
 import { STORAGE_KEYS, removeFromStorage } from './api/services/storageHelper'
+import { attachSelectiveStaticPersistence, hydrateVerifiedStaticCache, purgePersistedStaticCache } from './api/queryPersistence'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   createBrowserRouter,
@@ -245,16 +246,26 @@ export const App: React.FC = () => {
   const queryClient = useQueryClient()
   useHoloSpotlight()
   useEffect(() => {
+    const detachPersistence = attachSelectiveStaticPersistence(queryClient, () => useAuthStore.getState())
     const unsubscribe = useAuthStore.subscribe((state, previous) => {
-      if (
+      const identityChanged =
         state.authEpoch !== previous.authEpoch ||
         state.user?.id !== previous.user?.id ||
         state.user?.role !== previous.user?.role ||
         (previous.isAuthenticated && !state.isAuthenticated)
-      ) {
+      if (identityChanged) {
         queryClient.clear()
         useToastStore.getState().clearAll()
         Object.values(STORAGE_KEYS).forEach(removeFromStorage)
+        void purgePersistedStaticCache()
+      }
+      if (
+        state.status === 'authenticated' &&
+        state.isAuthenticated &&
+        state.user?.id &&
+        (previous.status !== 'authenticated' || identityChanged)
+      ) {
+        void hydrateVerifiedStaticCache(queryClient, state)
       }
     })
     const unsubscribeRouter = router.subscribe(() => {
@@ -262,6 +273,7 @@ export const App: React.FC = () => {
     })
     void useAuthStore.getState().checkSession()
     return () => {
+      detachPersistence()
       unsubscribe()
       unsubscribeRouter()
     }

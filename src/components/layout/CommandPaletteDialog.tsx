@@ -5,6 +5,7 @@ import { CommandPalette, type CommandItem } from '@/components/arc/command-palet
 import { useAuthStore } from '../../store/authStore'
 import { useThemeStore } from '../../store/themeStore'
 import { useSidebar } from '../ui/sidebar'
+import { useNavigationIntent } from './navigationIntent'
 import { getAuthorizedCommands, type CommandSpec } from '../../config/navigation'
 
 export interface CommandPaletteDialogProps {
@@ -19,6 +20,7 @@ export const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
   const user = useAuthStore((s) => s.user)
   const toggleTheme = useThemeStore((s) => s.toggleTheme)
   const { toggleSidebar } = useSidebar()
+  const { markNavigating } = useNavigationIntent()
   const navigate = useNavigate()
 
   const commandSpecs = useMemo(
@@ -54,6 +56,7 @@ export const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
     if (!spec) return
     onOpenChange(false)
     if (spec.path) {
+      markNavigating(spec.path)
       navigate(spec.path)
       return
     }
@@ -69,7 +72,7 @@ export const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/50 backdrop-blur-sm transition-opacity" />
+        <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/55 transition-opacity" />
         <Dialog.Content className="fixed left-1/2 top-[min(14vh,7rem)] z-[81] w-[calc(100vw-2rem)] max-w-[600px] -translate-x-1/2 outline-none">
           <Dialog.Title className="sr-only">Tìm nhanh chức năng RoadGuard</Dialog.Title>
           <Dialog.Description className="sr-only">

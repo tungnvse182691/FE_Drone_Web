@@ -69,16 +69,16 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
 
   // Tải dữ liệu thật từ BE (gói + hạng mục + bản nộp hiện hành). keepSelection: giữ hạng mục đang xem sau khi ghi.
   const [reloadTick, setReloadTick] = useState(0)
-  const reload = useCallback(async (keepSelection: boolean): Promise<CaseItem[]> => {
+  const reload = useCallback(async (keepSelection: boolean, signal?: AbortSignal): Promise<CaseItem[]> => {
     const sequence = ++readSequence.current
     const assertCurrent = () => {
-      if (!isCurrentSession() || sequence !== readSequence.current) throw new CloseoutReadSuperseded()
+      if (signal?.aborted || !isCurrentSession() || sequence !== readSequence.current) throw new CloseoutReadSuperseded()
     }
     assertCurrent()
-    const pkg = await acceptanceService.getAcceptancePackageById(packageId, requestedProject || undefined, assertCurrent)
+    const pkg = await acceptanceService.getAcceptancePackageById(packageId, requestedProject || undefined, assertCurrent, signal)
     assertCurrent()
     if (requestedProject && pkg?.project_id !== requestedProject) throw new Error('Dự án không khớp thông báo.')
-    const items = pkg ? await acceptanceService.getCloseoutItems(pkg, assertCurrent) : []
+    const items = pkg ? await acceptanceService.getCloseoutItems(pkg, assertCurrent, signal) : []
     assertCurrent()
     if (requestedItem && !items.some(item => item.id === requestedItem)) throw new Error('Không tìm thấy hạng mục từ thông báo.')
     const statusInfo = await acceptanceService.getCaseCloseoutStatus(packageId)
@@ -96,16 +96,22 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
   }, [packageId, requestedItem, requestedProject, isCurrentSession, queryClient, authEpoch, user?.id, user?.role])
 
   useEffect(() => {
+    const controller = new AbortController()
     let isMounted = true
     setIsLoading(true)
     setLoadError(null)
-    reload(false)
+    reload(false, controller.signal)
       .catch((err) => {
-        if (isMounted && isCurrentSession() && !(err instanceof CloseoutReadSuperseded)) setLoadError(beErrorText(err))
+        if (!controller.signal.aborted && isMounted && isCurrentSession() && !(err instanceof CloseoutReadSuperseded)) {
+          setLoadError(beErrorText(err))
+        }
       })
-      .finally(() => { if (isMounted && isCurrentSession()) setIsLoading(false) })
+      .finally(() => {
+        if (!controller.signal.aborted && isMounted && isCurrentSession()) setIsLoading(false)
+      })
     return () => {
       isMounted = false
+      controller.abort()
     }
   }, [reload, reloadTick, isCurrentSession])
 

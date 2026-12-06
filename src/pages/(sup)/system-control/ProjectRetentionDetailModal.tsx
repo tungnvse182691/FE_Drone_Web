@@ -25,6 +25,7 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
   const [evalError, setEvalError] = useState<string | null>(null)
   const [evalLoading, setEvalLoading] = useState(false)
   const [fileInfo, setFileInfo] = useState<Record<string, string>>({})
+  const [fileDetails, setFileDetails] = useState<Record<string, any>>({})
   const [fileReasons, setFileReasons] = useState<Record<string, string[]>>({})
   const [reloadTick, setReloadTick] = useState(0)
   const [evalBusy, setEvalBusy] = useState(false)
@@ -38,7 +39,7 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
   useEffect(() => {
     if (!isOpen || !project) return
     const controller = new AbortController()
-    setEvalItems([]); setEvalMeta(null); setEvalError(null); setFileInfo({}); setFileReasons({}); setEvalLoading(true)
+    setEvalItems([]); setEvalMeta(null); setEvalError(null); setFileInfo({}); setFileDetails({}); setFileReasons({}); setEvalLoading(true)
     ;(async () => {
       try {
         const list = await retentionService.getRetentionEvaluations(project.project_id, controller.signal)
@@ -84,6 +85,7 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
     if (!project) return
     try {
       const f = await retentionService.getRetentionFile(project.project_id, fileId)
+      setFileDetails((prev) => ({ ...prev, [fileId]: f }))
       setFileReasons((prev) => ({ ...prev, [fileId]: Array.isArray(f.inventoryReasonCodes) ? f.inventoryReasonCodes : [] }))
       setFileInfo((prev) => ({
         ...prev,
@@ -195,7 +197,7 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
                       ) })}
                     </ul>
                   )}
-                  {fileInfo[it.fileId] && !fileInfo[it.fileId].startsWith('Không đọc được') && <RetentionBasisForm projectId={project.project_id} fileId={it.fileId} />}
+                  {fileInfo[it.fileId] && !fileInfo[it.fileId].startsWith('Không đọc được') && <RetentionBasisForm projectId={project.project_id} fileId={it.fileId} initialFile={fileDetails[it.fileId]} />}
                 </div>
               ))}
             </div>

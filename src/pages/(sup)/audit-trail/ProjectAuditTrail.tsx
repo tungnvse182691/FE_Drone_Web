@@ -2,7 +2,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { isAxiosError } from 'axios'
 import { useQuery } from '@tanstack/react-query'
 import { projectReportingService, type TimelineItem } from '../../../api/services/projectReportingService'
-import { reportingMenuService } from '../../../api/services/reportingMenuService'
+import { projectCatalogQuery } from '../../../api/services/projectQueries'
 import { Empty, Feedback, KV, Loading, PanelButton, Pill } from '../../../components/ui/PanelKit'
 import { PageHeader } from '../../../components/ui/PageHeader'
 import { useAuthStore } from '../../../store/authStore'
@@ -226,13 +226,15 @@ function ProjectHistory({ projectId, projectName, session, projectPicker }: {
 }
 
 function ProjectPicker({ session }: { session: string }) {
+  const user = useAuthStore((state) => state.user)
+  const epoch = useAuthStore((state) => state.authEpoch)
   const [selectedProject, setSelectedProject] = useState('')
   const projects = useQuery({
-    queryKey: ['activity-history-projects', session],
-    queryFn: ({ signal }) => reportingMenuService.projects(signal),
-    retry: false, refetchOnWindowFocus: false,
+    ...projectCatalogQuery(epoch, user?.id, user?.role),
+    retry: false,
+    refetchOnWindowFocus: false,
   })
-  const catalog = projects.isSuccess ? projects.data : []
+  const catalog = projects.isSuccess ? projects.data.map((p) => ({ projectId: p.id, name: p.name })) : []
   const project = catalog.find(row => row.projectId === selectedProject) ?? catalog[0]
 
   return <section className="rg-holo-card min-w-0 rounded-2xl overflow-hidden">

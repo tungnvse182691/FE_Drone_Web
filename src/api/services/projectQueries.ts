@@ -1,22 +1,139 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { apiClient } from '../client'
 import { projectService } from './projectService'
+import type { HubProject } from '../../types/domain'
+
+export interface ProjectOverviewRouteDto {
+  roadSectionId: string
+  routeVersionId: string
+  versionNo: number
+  sourceSrid?: number
+  crsProfileRevisionId?: string | null
+  lengthMeters?: number | null
+}
+
+export interface ProjectOverviewWarrantyDto {
+  id: string
+  roadSectionId?: string | null
+  handoverDate?: string
+  startDate?: string
+  endDate?: string
+  status?: string | null
+}
 
 export interface ProjectOverviewDto {
   projectId: string
+  name?: string | null
   locality?: string | null
   engineeringUtmSrid?: number | null
+  routes?: ProjectOverviewRouteDto[] | null
   totalLengthMeters?: number | null
   lengthAvailability?: string | null
-  warranties?: Array<{
-    id: string
-    roadSectionId?: string | null
-    handoverDate?: string
-    startDate?: string
-    endDate?: string
-    status?: string
-  }> | null
-  openDefects?: { value?: number | null; availability?: string | null } | null
+  warranties?: ProjectOverviewWarrantyDto[] | null
+  openDefects?: { definitionVersion?: string | null; includedStatuses?: string[] | null; value?: number | null; availability?: string | null; unknownCount?: number } | null
+  version?: string | null
+}
+
+function isIsoDate(value?: string): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
+}
+
+function hasValidDateSpan(start?: string, end?: string): boolean {
+  return isIsoDate(start) && isIsoDate(end) && end >= start
+}
+
+/**
+ * Hợp nhất dữ liệu từ GET /projects/overviews vào HubProject cơ sở mà KHÔNG gọi thêm N+1 request.
+ * Tuyệt đối không bịa 0 khi UNAVAILABLE và không chọn bừa bảo hành cấp tuyến cho cấp dự án.
+ */
+export function applyProjectOverviewToHub(base: HubProject, ov?: ProjectOverviewDto | null, nowMs = Date.now()): HubProject {
+  if (!ov) return base
+
+  const lengthKm =
+    ov.lengthAvailability === 'AVAILABLE' && typeof ov.totalLengthMeters === 'number' && Number.isFinite(ov.totalLengthMeters)
+      ? Math.round((ov.totalLengthMeters / 1000) * 100) / 100
+      : ov.lengthAvailability === 'UNAVAILABLE'
+        ? Number.NaN
+        : base.length_km
+
+  const openDefects =
+    ov.openDefects?.availability === 'AVAILABLE' && typeof ov.openDefects.value === 'number' && Number.isFinite(ov.openDefects.value)
+      ? ov.openDefects.value
+      : Number.NaN
+
+  const locality = typeof ov.locality === 'string' && ov.locality.trim() ? ov.locality.trim() : base.region
+  const name = base.name && base.name !== 'Chưa cập nhật' ? base.name : (typeof ov.name === 'string' && ov.name.trim() ? ov.name.trim() : base.name)
+
+  let stationingText = base.stationing_text
+  let kmlStatus = base.kml_status
+  if (Array.isArray(ov.routes)) {
+    if (ov.routes.length > 0) {
+      stationingText = `${ov.routes.length} tuyến đã khai báo`
+      kmlStatus = `${ov.routes.length} tim tuyến`
+    } else {
+      stationingText = 'Chưa có tim tuyến'
+      kmlStatus = 'Chưa có tim tuyến'
+    }
+  }
+
+  let handoverDate = base.handover_date
+  let warrantyStartDate = base.warranty_start_date
+  let warrantyEndDate = base.warranty_end_date
+  let warrantyDataMissing = true
+  let warrantyReadError: string | undefined = base.warranty_read_error
+  let warrantyMessage = base.warranty_message
+  let warrantyPassedPercent = Number.NaN
+  let daysRemaining = Number.NaN
+
+  if (Array.isArray(ov.warranties)) {
+    const projectWarranties = ov.warranties.filter((w) => w && (w.roadSectionId === null || w.roadSectionId === undefined))
+    if (projectWarranties.length > 1) {
+      warrantyReadError = undefined
+      warrantyMessage = 'Nhiều hồ sơ bảo hành cấp dự án; chưa có quy tắc chọn bản hiển thị.'
+    } else if (projectWarranties.length === 0) {
+      warrantyReadError = undefined
+      warrantyMessage = ov.warranties.length
+        ? 'Chưa có hồ sơ bảo hành cấp dự án; không gộp thời hạn các tuyến.'
+        : 'Chưa có hồ sơ bảo hành'
+    } else {
+      const w = projectWarranties[0]
+      if (!w.id || !hasValidDateSpan(w.startDate, w.endDate) || !hasValidDateSpan(w.handoverDate, w.endDate)) {
+        warrantyReadError = 'Hồ sơ bảo hành thiếu ID hoặc thời hạn hợp lệ.'
+        warrantyMessage = ''
+      } else {
+        handoverDate = w.handoverDate
+        warrantyStartDate = w.startDate
+        warrantyEndDate = w.endDate
+        warrantyDataMissing = false
+        warrantyReadError = undefined
+        warrantyMessage = ''
+        const start = Date.parse(w.startDate!)
+        const end = Date.parse(w.endDate!)
+        daysRemaining = Math.max(0, Math.ceil((end - nowMs) / 86400000))
+        warrantyPassedPercent =
+          end === start ? (nowMs >= end ? 100 : 0) : Math.max(0, Math.min(100, Math.round(((nowMs - start) / (end - start)) * 100)))
+      }
+    }
+  }
+
+  return {
+    ...base,
+    name,
+    region: locality,
+    engineering_utm_srid: ov.engineeringUtmSrid ?? base.engineering_utm_srid,
+    length_km: lengthKm,
+    open_defects: openDefects,
+    stationing_text: stationingText,
+    kml_status: kmlStatus,
+    handover_date: handoverDate,
+    warranty_start_date: warrantyStartDate,
+    warranty_end_date: warrantyEndDate,
+    warranty_data_missing: warrantyDataMissing,
+    warranty_read_error: warrantyReadError,
+    warranty_message: warrantyMessage,
+    warranty_passed_percent: warrantyPassedPercent,
+    days_remaining: daysRemaining,
+  }
 }
 
 export async function fetchProjectOverviewsBatch(
@@ -70,9 +187,13 @@ export function refreshProjectFacts(
   for (const queryKey of [
     projectListKey(epoch, id, role),
     ['project-detail', epoch, id, role, projectId],
+    ['project-work-package', epoch, projectId],
+    ['project-warranty-bundle', epoch, projectId],
+    ['project-geometry-submission', epoch, projectId],
   ]) {
     void client.cancelQueries({ queryKey, exact: true })
-    void client.invalidateQueries({ queryKey, exact: true })
+    void client.invalidateQueries({ queryKey, exact: queryKey[0] !== 'project-list' })
   }
   void client.invalidateQueries({ queryKey: ['project-overviews', epoch, id, role] })
+  void client.invalidateQueries({ queryKey: ['project-catalog', epoch, id, role] })
 }

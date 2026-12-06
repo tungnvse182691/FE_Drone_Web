@@ -1,10 +1,12 @@
-import React, { Suspense, lazy, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { authService } from '../../api/services/authService'
 import { webLoginErrorMessage, webSessionErrorMessage } from '../../api/auth'
 import { normalizeAppError } from '../../utils/errorNormalizer'
+import { prefetchRouteIntent } from '../../utils/routePrefetch'
 import { LoginViewMode } from './login/types'
 import { LoginForm } from './login/LoginForm'
 import { LoginHeader, LoginFooter } from './login/LoginHeader'
@@ -20,8 +22,17 @@ import './auth-light-aurora.css'
 export const Login: React.FC = () => {
   const toast = useToastStore.getState()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const authStatus = useAuthStore((state) => state.status)
+  const prefetchAnonymousCsrf = useAuthStore((state) => state.prefetchAnonymousCsrf)
   const authError = useAuthStore((state) => state.authError)
   const clearAuthError = useAuthStore((state) => state.clearAuthError)
+
+  useEffect(() => {
+    if (authStatus === 'anonymous') {
+      void prefetchAnonymousCsrf()
+    }
+  }, [authStatus, prefetchAnonymousCsrf])
 
   const [viewMode, setViewMode] = useState<LoginViewMode>('login')
 
@@ -68,6 +79,7 @@ export const Login: React.FC = () => {
         setViewMode('force')
       } else {
         const dest = res.user.role === RoleCode.SUPERVISOR ? '/sup/dashboard' : '/pm/dashboard'
+        prefetchRouteIntent(dest, queryClient)
         navigate(dest)
       }
     } catch (err: any) {

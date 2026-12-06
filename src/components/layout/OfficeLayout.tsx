@@ -1,6 +1,10 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { ArcProvider, type ArcLinkProps } from '@/components/arc/lib/arc-provider'
+import { useAuthStore } from '../../store/authStore'
+import { scheduleAuthenticatedPreload } from '../../utils/appPreloader'
+import { NavigationIntentContext } from './navigationIntent'
 import { SidebarInset, SidebarProvider } from '../ui/sidebar'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
@@ -10,6 +14,7 @@ const CommandPaletteDialog = lazy(() =>
 import {
   RouteSuspenseFallback,
   finishRouteProgress,
+  startRouteProgress,
   type SkeletonVariant,
 } from '../ui/StateBlocks'
 import { RouteErrorBoundary } from '../ui/ErrorBoundaries'
@@ -55,32 +60,41 @@ function initialSidebarOpen(): boolean {
 
 export function OfficeLayout() {
   const { pathname } = useLocation()
+  const queryClient = useQueryClient()
+  const authStatus = useAuthStore((s) => s.status)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
+  const userId = useAuthStore((s) => s.user?.id)
+  const userRole = useAuthStore((s) => s.user?.role)
+  const mustChangePassword = useAuthStore((s) => s.mustChangePassword)
   const [sidebarOpen, setSidebarOpen] = useState(initialSidebarOpen)
   const [commandOpen, setCommandOpen] = useState(false)
   const [commandMounted, setCommandMounted] = useState(false)
+  const [pendingPath, setPendingPath] = useState<string | null>(null)
+
+  const markNavigating = useCallback(
+    (targetPath: string) => {
+      const next = targetPath.split('?')[0]
+      if (!next || next === pathname) return
+      setPendingPath(next)
+      startRouteProgress()
+    },
+    [pathname],
+  )
+
+  const navIntentValue = useMemo(
+    () => ({ pendingPath, markNavigating }),
+    [pendingPath, markNavigating],
+  )
 
   const handleCommandOpenChange = useCallback((nextOpen: boolean) => {
     if (nextOpen) setCommandMounted(true)
     setCommandOpen(nextOpen)
   }, [])
 
-  // Preload CommandPaletteDialog chunk when idle inside authenticated Office shell
-  // so Ctrl+K opens in <100ms without adding it to the public /login bundle.
+  // Controlled idle preloading of lightweight chunks & shared project catalog inside authenticated shell
   useEffect(() => {
-    const preload = () => {
-      void import('./CommandPaletteDialog').catch(() => {})
-    }
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
-      cancelIdleCallback?: (id: number) => void
-    }
-    if (typeof win.requestIdleCallback === 'function') {
-      const id = win.requestIdleCallback(preload, { timeout: 1200 })
-      return () => win.cancelIdleCallback?.(id)
-    }
-    const timer = globalThis.setTimeout(preload, 600)
-    return () => globalThis.clearTimeout(timer)
-  }, [])
+    return scheduleAuthenticatedPreload(queryClient)
+  }, [queryClient, authStatus, authEpoch, userId, userRole, mustChangePassword])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -95,8 +109,9 @@ export function OfficeLayout() {
     return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [])
 
-  // Settle top route progress bar smoothly on navigation without remounting App Shell
+  // Settle top route progress bar & clear pending navigation state once route settles
   useEffect(() => {
+    setPendingPath(null)
     finishRouteProgress()
   }, [pathname])
 
@@ -113,7 +128,8 @@ export function OfficeLayout() {
   const isFullBleed = isFullBleedWorkspace(pathname)
 
   return (
-    <ArcProvider link={ArcRouterLink}>
+    <NavigationIntentContext.Provider value={navIntentValue}>
+      <ArcProvider link={ArcRouterLink}>
       <div className="rg-office-layout min-h-svh relative">
         {/* Ambient Holographic Stage */}
         <div className="rg-ambient-stage" aria-hidden="true">
@@ -176,5 +192,6 @@ export function OfficeLayout() {
         </SidebarProvider>
       </div>
     </ArcProvider>
+    </NavigationIntentContext.Provider>
   )
 }

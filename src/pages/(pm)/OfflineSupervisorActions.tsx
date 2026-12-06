@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { deviceState, grantEffect, GRANT_EFFECT_LABEL, grantReadbackMismatch, intentJournal, isUnknownOutcome, offlineCoordinationService, offlineError, offlineGrantService, recipientKeyFingerprint, type GrantItemScope, type GrantPackageView, type OfflineRow } from '../../api/services/offlineCoordinationService'
 import { useAuthStore } from '../../store/authStore'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
@@ -40,41 +41,55 @@ export const OfflineSupervisorActions: React.FC<{ projectId: string; onChanged: 
   const guard = useSubmitGuard()
   const toast = useToastStore.getState()
   const seq = useRef(0)
+  const activeAbort = useRef<AbortController | null>(null)
 
-  const loadSources = useCallback(async () => {
+  const loadSources = useCallback(async (signal?: AbortSignal) => {
     const my = ++seq.current, c = ctxRef.current
     setSrc({ status: 'loading', packages: [], devices: [] }); setPackageId(''); setDeviceId(''); setPkg({ status: 'idle' }); setRec({ status: 'idle', checks: {} }); setConfirming(false)
     try {
-      const [packages, devices] = await Promise.all([offlineCoordinationService.list(projectId, 'packages'), offlineCoordinationService.list(projectId, 'devices')])
-      if (seq.current === my && ctxRef.current === c) setSrc({ status: 'ready', packages, devices })
-    } catch (e) { if (seq.current === my && ctxRef.current === c) setSrc({ status: 'error', packages: [], devices: [], error: offlineError(e) }) }
+      const [packages, devices] = await Promise.all([offlineCoordinationService.list(projectId, 'packages', signal), offlineCoordinationService.list(projectId, 'devices', signal)])
+      if (!signal?.aborted && seq.current === my && ctxRef.current === c) setSrc({ status: 'ready', packages, devices })
+    } catch (e) { if (!signal?.aborted && seq.current === my && ctxRef.current === c) setSrc({ status: 'error', packages: [], devices: [], error: offlineError(e) }) }
   }, [projectId])
-  useEffect(() => { void loadSources(); setError(''); setMessage('') }, [loadSources])
+  useEffect(() => {
+    const controller = new AbortController()
+    activeAbort.current?.abort()
+    activeAbort.current = controller
+    void loadSources(controller.signal)
+    setError(''); setMessage('')
+    return () => { controller.abort() }
+  }, [loadSources])
 
   const choosePackage = async (id: string) => {
     const my = ++seq.current, c = ctxRef.current
+    activeAbort.current?.abort()
+    const controller = new AbortController()
+    activeAbort.current = controller
     setPackageId(id); setDeviceId(''); setConfirming(false); setError(''); setRec({ status: 'idle', checks: {} })
     if (!id) { setPkg({ status: 'idle' }); return }
     setPkg({ status: 'loading' })
     try {
-      const view = await offlineGrantService.packageView(projectId, id)
-      if (seq.current !== my || ctxRef.current !== c) return
+      const view = await offlineGrantService.packageView(projectId, id, controller.signal)
+      if (controller.signal.aborted || seq.current !== my || ctxRef.current !== c) return
       setPkg({ status: 'ready', view })
       // Đối chiếu fingerprint khóa mã hóa của từng ứng viên (actor+device khớp wrap, chưa thu hồi) với wrap trong gói.
       const cands = src.devices.filter((d) => deviceState(d) === 'NOT_REVOKED' && d.id !== view.sourceDeviceRegistrationId && view.recipients.some((r) => same(r.actorId, d.actorId) && same(r.deviceId, d.deviceId)))
       setRec({ status: 'loading', checks: {} })
       const checks: Record<string, RecipientCheck> = {}
-      await Promise.all(cands.map(async (d) => {
+      await mapConcurrent(cands, 4, async (d) => {
         try {
-          const detail = await offlineCoordinationService.detail(projectId, 'devices', d.id)
+          const detail = await offlineCoordinationService.detail(projectId, 'devices', d.id, controller.signal)
           const key = detail.data.encryptionPublicKey
           if (typeof key !== 'string' || !key) { checks[d.id] = 'unverified'; return }
           const fp = await recipientKeyFingerprint(key)
           checks[d.id] = view.recipients.some((r) => same(r.actorId, d.actorId) && same(r.deviceId, d.deviceId) && r.fingerprint.toLowerCase() === fp) ? 'match' : 'mismatch'
-        } catch { checks[d.id] = 'unverified' }
-      }))
-      if (seq.current === my && ctxRef.current === c) setRec({ status: 'ready', checks })
-    } catch (e) { if (seq.current === my && ctxRef.current === c) setPkg({ status: 'error', error: offlineError(e) }) }
+        } catch (err) {
+          if (controller.signal.aborted) throw err
+          checks[d.id] = 'unverified'
+        }
+      }, controller.signal)
+      if (!controller.signal.aborted && seq.current === my && ctxRef.current === c) setRec({ status: 'ready', checks })
+    } catch (e) { if (!controller.signal.aborted && seq.current === my && ctxRef.current === c) setPkg({ status: 'error', error: offlineError(e) }) }
   }
 
   const candidates = pkg.view ? src.devices.filter((d) => deviceState(d) === 'NOT_REVOKED' && d.id !== pkg.view!.sourceDeviceRegistrationId && pkg.view!.recipients.some((r) => same(r.actorId, d.actorId) && same(r.deviceId, d.deviceId))) : []

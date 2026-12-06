@@ -38,11 +38,14 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
   const [read,setRead]=useState<{scope:string;value?:PersonnelDetailRead;error?:string}|null>(null)
   const [reload,setReload]=useState(0)
   useEffect(()=>{
-    let active=true;setRead(null)
-    if(!selectedUserDetail)return
-    if(!isSupervisor){setRead({scope,error:'Chỉ Giám sát được đọc hồ sơ tài khoản.'});return}
-    readPersonnelDetail(selectedUserDetail.id).then(value=>{if(active)setRead({scope,value})}).catch(()=>{if(active)setRead({scope,error:'Không tải được chi tiết tài khoản. Vui lòng thử lại.'})})
-    return()=>{active=false}
+    const controller = new AbortController()
+    setRead(null)
+    if(!selectedUserDetail)return () => controller.abort()
+    if(!isSupervisor){setRead({scope,error:'Chỉ Giám sát được đọc hồ sơ tài khoản.'});return () => controller.abort()}
+    readPersonnelDetail(selectedUserDetail.id, controller.signal)
+      .then(value=>{if(!controller.signal.aborted)setRead({scope,value})})
+      .catch(()=>{if(!controller.signal.aborted)setRead({scope,error:'Không tải được chi tiết tài khoản. Vui lòng thử lại.'})})
+    return()=>{controller.abort()}
   },[scope,isSupervisor,reload])
   if (!selectedUserDetail) return null
   const current=read?.scope===scope?read:null,detail=current?.value,loading=!current

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { projectCatalogQuery } from '../../../api/services/projectQueries'
 import { researchSourceService } from '../../../api/services/researchSourceService'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { defectTypeLabel, useDefectTypeNames } from '../../../api/services/defectTypeNames'
@@ -145,13 +146,18 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
 
 export function ResearchWorkspace() {
   const role = useAuthStore(s => s.user?.role)
+  const userId = useAuthStore(s => s.user?.id)
   const epoch = useAuthStore(s => s.authEpoch)
   const isPM = role === RoleCode.PROJECT_MANAGER
   const [selection, setSelection] = useState('')
-  const projects = useQuery({ queryKey: ['research-projects', epoch, role], queryFn: ({ signal }) => researchSourceService.projects(signal),
-    enabled: isPM || role === RoleCode.SUPERVISOR, retry: false })
+  const projects = useQuery({
+    ...projectCatalogQuery(epoch, userId, role),
+    enabled: isPM || role === RoleCode.SUPERVISOR,
+    retry: false,
+  })
+  const projectList = projects.data ?? []
   const projectId = projects.isSuccess
-    ? projects.data.find(project => project.projectId === selection)?.projectId ?? projects.data[0]?.projectId
+    ? projectList.find(project => project.id === selection)?.id ?? projectList[0]?.id
     : undefined
 
   return <div className="mx-auto min-w-0 max-w-screen-2xl space-y-4 pb-16 text-[var(--foreground)]">
@@ -173,7 +179,7 @@ export function ResearchWorkspace() {
             onValueChange={setSelection}
             options={[
               ...(!projectId ? [{ value: '', label: 'Chọn dự án' }] : []),
-              ...(projects.data?.map(project => ({ value: project.projectId, label: project.name })) ?? []),
+              ...(projectList.map(project => ({ value: project.id, label: project.name }))),
             ]}
           />
         </div>

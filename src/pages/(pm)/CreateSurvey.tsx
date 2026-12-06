@@ -6,11 +6,16 @@ import { utm48NToWgs84 } from '../../api/services/alignmentService'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { surveyPlanningService, scopeForStations, surveyStatusLabel, type SurveyProject, type SurveyScope } from '../../api/services/surveyPlanningService'
+import { projectCatalogQuery } from '../../api/services/projectQueries'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { useAuthStore } from '../../store/authStore'
 import { CreateSurveyHeader } from './create-survey/CreateSurveyHeader'
 import { CreateSurveyForm } from './create-survey/CreateSurveyForm'
-import { FlightCorridorMap } from './create-survey/FlightCorridorMap'
 import { ProjectRouteConfig, AvailablePilot } from './create-survey/types'
+
+const FlightCorridorMap = React.lazy(() =>
+  import('./create-survey/FlightCorridorMap').then(m => ({ default: m.FlightCorridorMap })),
+)
 import { Icon } from '../../components/ui/Icon'
 import { useToastStore } from '../../store/toastStore'
 import { FormField, RgSelect } from '../../components/ui/FormControls'
@@ -46,11 +51,7 @@ export const CreateSurvey: React.FC = () => {
   const queryStartKm = searchParams.get('startKm')
   const queryEndKm = searchParams.get('endKm')
 
-  // State nạp trực tiếp 100% từ CSDL Backend Candidate3 Docker
-  const [projectCatalogue, setProjectCatalogue] = useState<SurveyProject[]>([])
-  const [routes, setRoutes] = useState<ProjectRouteConfig[]>([])
-  const [pilots, setPilots] = useState<AvailablePilot[]>([])
-  const [isLoading, setIsLoading] = useState<boolean>(true)
+  // State nạp trực tiếp 100% từ CSDL Backend Candidate3 Docker (dùng shared TanStack Query cache)
 
   // State dự án và lý trình
   const [projectId, setProjectId] = useState<string>('')
@@ -62,7 +63,6 @@ export const CreateSurvey: React.FC = () => {
   const [date, setDate] = useState<string>('')
   const [dueAt,setDueAt]=useState('')
   const [commandBusy,setCommandBusy]=useState(false),[commandReload,setCommandReload]=useState(0)
-  const [skippedRoutes,setSkippedRoutes]=useState<string[]>([])
   const [conflict,setConflict]=useState<{plans:{id:string;status:string;plannedAt?:string}[];correlationId?:string}|null>(null)
   const [verified,setVerified]=useState<{scope:string;result:Awaited<ReturnType<typeof surveyCreateCommands.run>>}|null>(null)
   const [showResult,setShowResult]=useState(false)
@@ -90,43 +90,107 @@ export const CreateSurvey: React.FC = () => {
   const [notes, setNotes] = useState('')
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const user = useAuthStore((s) => s.user)
-  const [readError, setReadError] = useState(''), [operatorError, setOperatorError] = useState(''), [reload, setReload] = useState(0)
   const [targetBand, setTargetBand] = useState('')
-  const [operatorReload,setOperatorReload]=useState(0),[operatorLoading,setOperatorLoading]=useState(false)
+  const catalogQuery = useQuery({
+    ...projectCatalogQuery(authEpoch, user?.id, user?.role),
+    retry: false,
+  })
+  const projectCatalogue = useMemo<SurveyProject[]>(
+    () => (catalogQuery.data ?? []).map(p => ({ projectId: p.id, projectCode: p.code, name: p.name, status: p.status })),
+    [catalogQuery.data],
+  )
+  const candidates = useMemo(
+    () => (queryProject ? projectCatalogue.filter(p => p.projectId === queryProject || p.projectCode === queryProject) : []),
+    [projectCatalogue, queryProject],
+  )
+  const candidateKey = candidates.map(c => c.projectId).join(',')
+  const routesQuery = useQuery({
+    queryKey: ['survey-create-routes', authEpoch, user?.id, candidateKey],
+    enabled: catalogQuery.isSuccess && candidates.length > 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const skipped: string[] = []
+      const grouped = await mapConcurrent(
+        candidates,
+        3,
+        async (project) => {
+          if (signal?.aborted) throw new Error('Đã hủy đọc phạm vi khảo sát.')
+          return surveyPlanningService.routes(project, m => skipped.push(m))
+        },
+        signal,
+      )
+      return { routes: grouped.flat(), skipped }
+    },
+  })
+  const routes = useMemo<ProjectRouteConfig[]>(() => routesQuery.data?.routes ?? [], [routesQuery.data])
+  const skippedRoutes = routesQuery.data?.skipped ?? []
+  const matching = useMemo(
+    () => routes.filter(r => r.parentProjectId === queryProject || r.parentProjectCode === queryProject),
+    [routes, queryProject],
+  )
+  const isLoading = catalogQuery.isPending || (candidates.length > 0 && routesQuery.isPending)
+  const scopeFetchError = catalogQuery.error || routesQuery.error
+  const readError = scopeFetchError
+    ? 'Không đọc được phạm vi khảo sát.'
+    : !isLoading && queryProject && catalogQuery.isSuccess && (candidates.length === 0 || (routesQuery.isSuccess && !matching.length))
+      ? 'Dự án đã chọn chưa có tuyến được xác nhận trong phạm vi được phép đọc.'
+      : ''
+
   useEffect(() => {
-    let active = true
-    setIsLoading(true); setReadError(''); setRoutes([]); setProjectCatalogue([]); setProjectId(''); setStartKm(queryStartKm || ''); setEndKm(queryEndKm || '')
-    setTargetBand('');setPilotId('');setPilots([]);setDate('');setDueAt('');setSurveyType('');setCommandBusy(false);setSubmitError(null);setConflict(null);setVerified(null);setShowResult(false)
-    ;(async()=>{
-      const projects = await surveyPlanningService.projects()
-      if (!active) return
-      setProjectCatalogue(projects)
-      const candidates = queryProject ? projects.filter(p=>p.projectId===queryProject||p.projectCode===queryProject) : []
-      const result: ProjectRouteConfig[] = []
-      const skipped:string[]=[]
-      for (const project of candidates) result.push(...await surveyPlanningService.routes(project,m=>skipped.push(m)))
-      if(active)setSkippedRoutes(skipped)
-      if (!active) return
-      setRoutes(result)
-      const matching = result.filter(r => r.parentProjectId === queryProject || r.parentProjectCode === queryProject)
-      // Do not silently substitute another project if the URL has an unmatched project.
-      const saved = candidates.length === 1 ? surveyCreateCommands.pending(candidates[0].projectId) : null
-      const savedRoute = saved ? matching.find(r=>r.routeVersionId===saved.input.scope[0].routeVersionId && r.serverSet?.id===saved.input.scope[0].segmentSetId) : null
-      const selected = saved ? savedRoute : queryProject ? matching.length === 1 ? matching[0] : null : result.length === 1 ? result[0] : null
-      if (selected) setProjectId(selected.id)
-      if (queryProject && !matching.length) setReadError('Dự án đã chọn chưa có tuyến được xác nhận trong phạm vi được phép đọc.')
-    })().catch(e=>{if(active){reportSurveyCreateError('Đọc phạm vi',e);setReadError('Không đọc được phạm vi khảo sát.')}}).finally(()=>{if(active)setIsLoading(false)})
-    return()=>{active=false}
-  },[authEpoch,queryProject,queryStartKm,queryEndKm,reload])
-  const currentProject = useMemo(()=>routes.find(r=>r.id===projectId && (!queryProject || r.parentProjectId===queryProject || r.parentProjectCode===queryProject)),[routes,projectId,queryProject])
-  useEffect(()=>{
-    let active=true
-    setPilots([]);setPilotId('');setOperatorError('');setOperatorLoading(false)
-    if (!currentProject || queryProject && currentProject.parentProjectId !== queryProject && currentProject.parentProjectCode !== queryProject) return
-    setOperatorLoading(true)
-    surveyPlanningService.operators(currentProject.parentProjectId).then(rows=>{if(active){setPilots(rows);if(!rows.length)setOperatorError('Dự án chưa có phi công được phân công hợp lệ.')}}).catch(e=>{if(active){reportSurveyCreateError('Đọc danh sách phi công',e);setOperatorError('Không đọc được danh sách phi công.')}}).finally(()=>{if(active)setOperatorLoading(false)})
-    return()=>{active=false}
-  },[currentProject?.parentProjectId,authEpoch,queryProject,reload,operatorReload])
+    setProjectId('')
+    setStartKm(queryStartKm || '')
+    setEndKm(queryEndKm || '')
+    setTargetBand('')
+    setPilotId('')
+    setDate('')
+    setDueAt('')
+    setSurveyType('')
+    setCommandBusy(false)
+    setSubmitError(null)
+    setConflict(null)
+    setVerified(null)
+    setShowResult(false)
+  }, [authEpoch, queryProject, queryStartKm, queryEndKm])
+
+  useEffect(() => {
+    if (!routesQuery.isSuccess || projectId) return
+    // Do not silently substitute another project if the URL has an unmatched project.
+    const saved = candidates.length === 1 ? surveyCreateCommands.pending(candidates[0].projectId) : null
+    const savedRoute = saved ? matching.find(r => r.routeVersionId === saved.input.scope[0].routeVersionId && r.serverSet?.id === saved.input.scope[0].segmentSetId) : null
+    const selected = saved ? savedRoute : queryProject ? (matching.length === 1 ? matching[0] : null) : (routes.length === 1 ? routes[0] : null)
+    if (selected) setProjectId(selected.id)
+  }, [routesQuery.isSuccess, candidates, matching, routes, queryProject, projectId])
+
+  useEffect(() => {
+    if (scopeFetchError) reportSurveyCreateError('Đọc phạm vi', scopeFetchError)
+  }, [scopeFetchError])
+
+  const currentProject = useMemo(
+    () => routes.find(r => r.id === projectId && (!queryProject || r.parentProjectId === queryProject || r.parentProjectCode === queryProject)),
+    [routes, projectId, queryProject],
+  )
+  const operatorsEnabled = !!currentProject && (!queryProject || currentProject.parentProjectId === queryProject || currentProject.parentProjectCode === queryProject)
+  const operatorsQuery = useQuery<AvailablePilot[]>({
+    queryKey: ['survey-occurrence-operators', authEpoch, currentProject?.parentProjectId],
+    enabled: operatorsEnabled,
+    retry: false,
+    queryFn: ({ signal }) => surveyPlanningService.operators(currentProject!.parentProjectId, signal),
+  })
+  const pilots = useMemo(() => operatorsQuery.data ?? [], [operatorsQuery.data])
+  const operatorLoading = operatorsQuery.isFetching
+  const operatorError = operatorsQuery.error
+    ? 'Không đọc được danh sách phi công.'
+    : operatorsQuery.isSuccess && !pilots.length
+      ? 'Dự án chưa có phi công được phân công hợp lệ.'
+      : ''
+
+  useEffect(() => {
+    setPilotId('')
+  }, [currentProject?.parentProjectId, authEpoch, queryProject])
+
+  useEffect(() => {
+    if (operatorsQuery.error) reportSurveyCreateError('Đọc danh sách phi công', operatorsQuery.error)
+  }, [operatorsQuery.error])
   const handleProjectChange=(id:string)=>{setProjectId(id);setStartKm('');setEndKm('');setTargetBand('');setPilotId('')}
   let scopeError='', scopeSummary=''
   try {
@@ -300,7 +364,7 @@ export const CreateSurvey: React.FC = () => {
       />
     </div>
   )
-  if (readError) return <div className="space-y-4">{projectSelect}<div role="alert" className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-6 text-sm text-[var(--foreground)]">{readError}<button type="button" onClick={()=>setReload(n=>n+1)} className="ml-3 underline cursor-pointer">Thử lại</button></div></div>
+  if (readError) return <div className="space-y-4">{projectSelect}<div role="alert" className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-6 text-sm text-[var(--foreground)]">{readError}<button type="button" onClick={() => { void catalogQuery.refetch(); void routesQuery.refetch() }} className="ml-3 underline cursor-pointer">Thử lại</button></div></div>
 
   if (!currentProject) {
     return (
@@ -354,7 +418,7 @@ export const CreateSurvey: React.FC = () => {
             projectId={projectId}
             onProjectChange={handleProjectChange}
             currentProject={currentProject}
-            corridorMap={<FlightCorridorMap
+            corridorMap={<React.Suspense fallback={<div className="h-[260px] rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] animate-pulse" aria-label="Đang tải bản đồ hành lang bay" />}><FlightCorridorMap
               targetBand={targetBand}
               currentProject={currentProject}
               fullRouteCoords={fullRouteCoords}
@@ -362,7 +426,7 @@ export const CreateSurvey: React.FC = () => {
               sKm={sKm}
               eKm={eKm}
               flightDistanceKm={flightDistanceKm}
-            />}
+            /></React.Suspense>}
             startKm={startKm}
             setStartKm={setStartKm}
             endKm={endKm}
@@ -444,7 +508,7 @@ export const CreateSurvey: React.FC = () => {
             scopeError={scopeError}
             operatorError={operatorError}
             operatorLoading={operatorLoading}
-            onRetryOperators={()=>setOperatorReload(n=>n+1)}
+            onRetryOperators={() => { void operatorsQuery.refetch() }}
             conflictReason={conflictReason}
             errorMessage={['plannedAt','dueAt','operatorId','recurrence','warrantyId'].includes(scheduleField) ? null : submitError}
             onClearError={() => { setSubmitError(null); setScheduleField(''); setConflict(null) }}

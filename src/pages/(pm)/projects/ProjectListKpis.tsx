@@ -6,6 +6,7 @@ import { ProjectKpiStats } from './types'
 interface ProjectListKpisProps {
   kpiStats: ProjectKpiStats
   showClosureCounts: boolean
+  showPendingAlignmentCount?: boolean
 }
 
 interface KpiCardProps {
@@ -58,7 +59,11 @@ const KpiCard: React.FC<KpiCardProps> = ({
   </StaggerReveal>
 )
 
-export const ProjectListKpis: React.FC<ProjectListKpisProps> = ({ kpiStats, showClosureCounts }) => {
+export const ProjectListKpis: React.FC<ProjectListKpisProps> = ({
+  kpiStats,
+  showClosureCounts,
+  showPendingAlignmentCount = false,
+}) => {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
       <KpiCard
@@ -97,10 +102,16 @@ export const ProjectListKpis: React.FC<ProjectListKpisProps> = ({ kpiStats, show
         icon={<Clock3 className="w-4 h-4" />}
         iconBox="bg-amber-500/12 border-amber-500/30 text-amber-500"
         valueClass="text-amber-500"
-        value={kpiStats.pendingAlignmentCount}
-        numericValue={kpiStats.pendingAlignmentCount}
-        unit="dự án"
-        note={kpiStats.missingSubmission ? `${kpiStats.missingSubmission} dự án chưa đọc hồ sơ` : undefined}
+        value={showPendingAlignmentCount ? kpiStats.pendingAlignmentCount : '—'}
+        numericValue={showPendingAlignmentCount ? kpiStats.pendingAlignmentCount : undefined}
+        unit={showPendingAlignmentCount ? 'dự án' : undefined}
+        note={
+          showPendingAlignmentCount
+            ? kpiStats.missingSubmission
+              ? `${kpiStats.missingSubmission} dự án chưa đọc hồ sơ`
+              : undefined
+            : 'Mở tab Chờ duyệt tuyến để đối chiếu'
+        }
       />
       <KpiCard
         index={4}
