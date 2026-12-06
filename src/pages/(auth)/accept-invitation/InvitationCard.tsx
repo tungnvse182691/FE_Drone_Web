@@ -1,5 +1,6 @@
 import React from 'react'
 import { Check, Mail, FolderKanban, ShieldCheck, Lock, Timer } from 'lucide-react'
+import brandLogoUrl from '@/assets/brand-logo.webp'
 
 export interface InvitationCardProps {
   token?: string
@@ -27,9 +28,12 @@ export const InvitationCard: React.FC<InvitationCardProps> = ({ projectName, pre
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-[var(--accent-subtle)] p-1 flex items-center justify-center border border-[var(--accent-border)]">
             <img
-              src="/logo.png"
+              src={brandLogoUrl}
               alt="Hoàng Hải"
-              className="w-10 h-10 rounded-xl object-contain"
+              width={40}
+              height={40}
+              decoding="async"
+              className="w-10 h-10 rounded-xl object-contain bg-white"
               onError={(e) => {
                 // Fallback nếu chưa tải được logo
                 e.currentTarget.style.display = 'none'

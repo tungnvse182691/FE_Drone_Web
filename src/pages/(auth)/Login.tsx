@@ -4,23 +4,25 @@ import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { authService } from '../../api/services/authService'
 import { webLoginErrorMessage, webSessionErrorMessage } from '../../api/auth'
+import { normalizeAppError } from '../../utils/errorNormalizer'
 import { LoginViewMode } from './login/types'
 import { LoginForm } from './login/LoginForm'
 import { LoginHeader, LoginFooter } from './login/LoginHeader'
+import brandLogoUrl from '@/assets/brand-logo.webp'
+import loginDroneBg from '@/assets/login-drone-bg.webp'
 
 const ForcePasswordSection = lazy(() =>
   import('./login/ForcePasswordSection').then((m) => ({ default: m.ForcePasswordSection })),
 )
 import { useToastStore } from '../../store/toastStore'
-import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import './auth-light-aurora.css'
 
 export const Login: React.FC = () => {
   const toast = useToastStore.getState()
   const navigate = useNavigate()
-  const authError = useAuthStore(state => state.authError)
+  const authError = useAuthStore((state) => state.authError)
+  const clearAuthError = useAuthStore((state) => state.clearAuthError)
 
-  // Chế độ xem: 'login' (Form Đăng nhập chính) hoặc 'force' (Chặn đổi mật khẩu lần đầu)
   const [viewMode, setViewMode] = useState<LoginViewMode>('login')
 
   // State cho Form Đăng nhập
@@ -41,7 +43,6 @@ export const Login: React.FC = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isForceSuccess, setIsForceSuccess] = useState(false)
 
-  // Validation quy tắc mật khẩu
   const rules = {
     length: newPassword.length >= 8,
     case: /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword),
@@ -58,24 +59,30 @@ export const Login: React.FC = () => {
     setIsLoading(true)
     setLoginError(false)
     setLoginErrorMessage('')
+    clearAuthError()
 
     try {
       const res = await authService.login({ email, password })
 
       if (res.user.must_change_password) {
-        toast.error('Bạn phải đổi mật khẩu trước khi tiếp tục.')
         setViewMode('force')
       } else {
         const dest = res.user.role === RoleCode.SUPERVISOR ? '/sup/dashboard' : '/pm/dashboard'
         navigate(dest)
       }
     } catch (err: any) {
+      // ONE ERROR — ONE OWNER — ONE NOTIFICATION:
+      // Login form inline alert is the sole owner of login failure presentation.
+      const detailMsg =
+        err?.authContext === 'session' ? webSessionErrorMessage(err) : webLoginErrorMessage(err)
+      console.warn('[Web login]', {
+        status: err?.response?.status,
+        code: err?.response?.data?.code,
+        correlationId:
+          err?.response?.data?.correlationId || err?.response?.headers?.['x-correlation-id'],
+      })
       setLoginError(true)
-      const detailMsg = err?.authContext === 'session' ? webSessionErrorMessage(err) : webLoginErrorMessage(err)
-      console.warn('[Web login]', { status: err?.response?.status, code: err?.response?.data?.code,
-        correlationId: err?.response?.data?.correlationId || err?.response?.headers?.['x-correlation-id'] })
       setLoginErrorMessage(detailMsg)
-      toast.error(detailMsg)
     } finally {
       setIsLoading(false)
     }
@@ -87,43 +94,45 @@ export const Login: React.FC = () => {
 
     try {
       const res = await authService.changePassword({ tempPassword, newPassword })
-      if (res.requiresLogin || !res.user) { navigate('/login', { replace: true }); return }
+      if (res.requiresLogin || !res.user) {
+        navigate('/login', { replace: true })
+        return
+      }
       const currentUser = res.user
       setIsForceSuccess(true)
       navigate(currentUser.role === RoleCode.SUPERVISOR ? '/sup/dashboard' : '/pm/dashboard')
     } catch (err: any) {
-      const detailMsg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.title ||
-        err?.message ||
-        'Đổi mật khẩu thất bại, vui lòng kiểm tra lại mật khẩu hiện tại.'
-      toast.error(detailMsg)
+      const normalized = normalizeAppError(err, {
+        operation: 'auth:change-password',
+        fallbackMessage: 'Đổi mật khẩu thất bại. Vui lòng kiểm tra lại mật khẩu hiện tại.',
+      })
+      toast.error(normalized.message, {
+        id: 'auth:change-password',
+        title: normalized.title,
+        correlationId: normalized.correlationId,
+      })
     }
   }
 
+  // Single unified inline alert inside the Login card (never above Header, never duplicated)
+  const hasInlineError = loginError || Boolean(authError)
+  const inlineErrorTitle = loginError ? 'Đăng nhập không thành công' : 'Trạng thái phiên làm việc'
+  const inlineErrorMessage = loginError ? loginErrorMessage : authError || ''
+  const showRetryLogout =
+    !loginError && Boolean(authError && authError.includes('chưa xác nhận thu hồi'))
+
   return (
-    <div className="min-h-screen bg-[var(--rg-canvas)] text-[var(--rg-text)] flex flex-col justify-between relative overflow-x-hidden">
-      {authError && (
-        <div className="relative z-20 max-w-5xl mx-auto w-full px-4 pt-3">
-          <ArcAlert tone="danger" title="Trạng thái phiên đăng nhập">
-            <span>{authError}</span>
-            {authError.includes('chưa xác nhận thu hồi') && (
-              <button
-                type="button"
-                className="ml-2 font-semibold underline cursor-pointer"
-                onClick={() => useAuthStore.getState().logout()}
-              >
-                Thử đăng xuất lại
-              </button>
-            )}
-          </ArcAlert>
-        </div>
-      )}
-      <div className="rg-ambient-stage" aria-hidden="true">
-        <div className="rg-orb rg-orb-1" />
-        <div className="rg-orb rg-orb-2" />
-        <div className="rg-orb rg-orb-3" />
-        <div className="rg-ambient-grid" />
+    <div className="min-h-screen bg-[#090c12] text-slate-100 flex flex-col justify-between relative overflow-x-hidden">
+      {/* Full-screen original drone-scanning-road visual layer (non-blocking, responsive cover) */}
+      <div className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden" aria-hidden="true">
+        <img
+          src={loginDroneBg}
+          alt=""
+          decoding="async"
+          fetchPriority="high"
+          className="w-full h-full object-cover object-[72%_center] md:object-center scale-[1.01]"
+        />
+        <div className="login-drone-scrim absolute inset-0" />
       </div>
 
       <LoginHeader />
@@ -131,46 +140,60 @@ export const Login: React.FC = () => {
       {viewMode === 'login' ? (
         <main className="w-full flex-1 relative z-10 flex items-center">
           <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-8 lg:px-10 py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-[1.05fr_1fr] gap-10 lg:gap-14 items-center">
-            <div className="flex flex-col justify-center items-center text-center">
-              <div className="w-full max-w-[540px] flex flex-col items-center mb-6">
-                <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-full border-4 border-[#f97316]/60 shadow-[0_20px_52px_rgba(249,115,22,0.28)] float-logo overflow-hidden bg-white mb-4">
+            <div className="flex flex-col justify-center items-center lg:items-start text-center lg:text-left">
+              <div className="w-full max-w-[540px] flex flex-col items-center lg:items-start mb-5">
+                <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full border-[3px] border-[#f97316]/75 shadow-[0_16px_44px_rgba(0,0,0,0.55)] overflow-hidden bg-white mb-4">
                   <img
-                    src="/logo.png"
+                    src={brandLogoUrl}
                     alt="Logo Hoàng Hải RoadGuard"
+                    width={144}
+                    height={144}
+                    decoding="async"
                     className="w-full h-full object-cover rounded-full"
                   />
                 </div>
 
-                <div className="text-xs sm:text-sm font-extrabold tracking-[0.34em] uppercase text-[#f97316] text-center pl-[0.34em]">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#f97316]/40 bg-[#0d111a]/70 px-3.5 py-1 text-[11px] sm:text-xs font-extrabold tracking-[0.26em] uppercase text-[#fb923c] backdrop-blur-md">
                   HOÀNG HẢI ROADGUARD
                 </div>
               </div>
 
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--rg-text)] leading-[1.15] mb-4 text-center">
+              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight text-white leading-[1.14] mb-4 drop-shadow-[0_2px_14px_rgba(0,0,0,0.6)]">
                 Nền tảng số quản lý{' '}
                 <span className="orange-gradient-text">bảo hành hạ tầng đường bộ</span>
               </h1>
 
-              <p className="text-sm sm:text-[15px] text-[var(--rg-text-secondary)] leading-relaxed mb-6 max-w-[520px] text-center mx-auto">
-                Từ khảo sát trên không, trí tuệ nhân tạo thẩm định hư hỏng đến điều phối thi công và nghiệm thu hiện trường — mọi nghiệp vụ bảo hành đường bộ trong một hệ thống duy nhất.
+              <p className="text-sm sm:text-[15px] text-slate-200/90 leading-relaxed mb-6 max-w-[520px] drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)]">
+                Từ khảo sát trên không bằng thiết bị bay, trí tuệ nhân tạo thẩm định hư hỏng đến điều phối thi công và nghiệm thu hiện trường — mọi nghiệp vụ bảo hành đường bộ trong một hệ thống duy nhất.
               </p>
             </div>
 
             <div className="flex justify-center lg:justify-end">
-              <div className="w-full max-w-[460px] card-border-animated">
-                <div className="glass-card-auth">
+              <div className="w-full max-w-[450px] login-laser-frame">
+                <div className="login-glass-card">
                   <LoginForm
                     email={email}
-                    setEmail={setEmail}
+                    setEmail={(val) => {
+                      setEmail(val)
+                      if (loginError) setLoginError(false)
+                    }}
                     password={password}
-                    setPassword={setPassword}
+                    setPassword={(val) => {
+                      setPassword(val)
+                      if (loginError) setLoginError(false)
+                    }}
                     showPassword={showPassword}
                     setShowPassword={setShowPassword}
                     rememberMe={rememberMe}
                     setRememberMe={setRememberMe}
-                    loginError={loginError}
+                    loginError={hasInlineError}
                     setLoginError={setLoginError}
-                    errorMessage={loginErrorMessage}
+                    errorTitle={inlineErrorTitle}
+                    errorMessage={inlineErrorMessage}
+                    onDismissError={clearAuthError}
+                    onRetryLogout={
+                      showRetryLogout ? () => void useAuthStore.getState().logout() : undefined
+                    }
                     isLoading={isLoading}
                     onSubmit={handleLoginSubmit}
                     onSwitchToForce={() => setViewMode('force')}
@@ -184,25 +207,28 @@ export const Login: React.FC = () => {
         <main className="w-full flex-1 flex items-center justify-center relative z-10 px-5 py-10 sm:py-12">
           <div className="w-full max-w-[540px]">
             <div className="flex flex-col items-center text-center mb-6">
-              <div className="w-24 h-24 rounded-full border-3 border-[#f97316]/60 shadow-[0_14px_40px_rgba(249,115,22,0.25)] float-logo mb-4 overflow-hidden bg-white">
+              <div className="w-24 h-24 rounded-full border-[3px] border-[#f97316]/75 shadow-[0_14px_38px_rgba(0,0,0,0.5)] mb-4 overflow-hidden bg-white">
                 <img
-                  src="/logo.png"
+                  src={brandLogoUrl}
                   alt="Logo Hoàng Hải RoadGuard"
+                  width={96}
+                  height={96}
+                  decoding="async"
                   className="w-full h-full object-cover rounded-full"
                 />
               </div>
 
-              <div className="text-xs font-bold tracking-[0.34em] uppercase text-[#f97316] mb-2">
+              <div className="text-xs font-bold tracking-[0.34em] uppercase text-[#fb923c] mb-2">
                 HOÀNG HẢI ROADGUARD
               </div>
 
-              <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--rg-text)] leading-tight">
+              <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
                 Thiết lập <span className="orange-gradient-text">mật khẩu mới</span>
               </h1>
             </div>
 
-            <div className="card-border-animated">
-              <div className="glass-card-auth">
+            <div className="login-laser-frame">
+              <div className="login-glass-card">
                 <Suspense fallback={null}>
                   <ForcePasswordSection
                     tempPassword={tempPassword}

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import brandLogoUrl from '@/assets/brand-logo.webp'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, UserCircle } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
@@ -106,9 +107,12 @@ export const Header: React.FC<HeaderProps> = ({
           aria-label="Về trang Tổng quan RoadGuard"
         >
           <img
-            src="/logo.png"
+            src={brandLogoUrl}
             alt="Logo Hoàng Hải"
-            className="w-8 h-8 rounded-full object-cover ring-2 ring-[var(--accent-border)] shrink-0"
+            width={32}
+            height={32}
+            decoding="async"
+            className="w-8 h-8 rounded-full object-cover ring-2 ring-[var(--accent-border)] shrink-0 bg-white"
           />
           <span className="hidden min-[400px]:inline font-extrabold text-[13px] tracking-tight text-[var(--accent-ink)] whitespace-nowrap">
             HOÀNG HẢI

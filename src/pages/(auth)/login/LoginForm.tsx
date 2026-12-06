@@ -1,6 +1,7 @@
 import React from 'react'
 import { useToastStore } from '../../../store/toastStore'
 import { requestPasswordRecoveryApi } from '../../../api/auth'
+import { normalizeAppError } from '../../../utils/errorNormalizer'
 import { Button } from '@/components/arc/button/button'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import { RgCheckbox, RgInput, RgPasswordField } from '../../../components/ui/BasicFormControls'
@@ -17,7 +18,10 @@ export interface LoginFormProps {
   setRememberMe: (val: boolean) => void
   loginError: boolean
   setLoginError: (val: boolean) => void
+  errorTitle?: string
   errorMessage?: string
+  onDismissError?: () => void
+  onRetryLogout?: () => void
   isLoading: boolean
   onSubmit: (e: React.FormEvent) => void
   onSwitchToForce?: () => void
@@ -34,7 +38,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   setRememberMe,
   loginError,
   setLoginError,
+  errorTitle,
   errorMessage,
+  onDismissError,
+  onRetryLogout,
   isLoading,
   onSubmit,
   onSwitchToForce,
@@ -43,19 +50,26 @@ export const LoginForm: React.FC<LoginFormProps> = ({
 
   const requestRecovery = async () => {
     if (!email.trim()) {
-      toast.info('Nhập email công vụ vào ô Email rồi bấm "Quên mật khẩu?" để gửi yêu cầu khôi phục.')
+      toast.info('Nhập email công vụ vào ô Email rồi bấm "Quên mật khẩu?" để gửi yêu cầu khôi phục.', {
+        id: 'auth:password-recovery',
+      })
       return
     }
     try {
       await requestPasswordRecoveryApi(email)
-      toast.success('Đã ghi nhận yêu cầu khôi phục mật khẩu. Nếu email thuộc tài khoản hợp lệ, hướng dẫn sẽ được gửi.')
+      toast.success('Đã ghi nhận yêu cầu khôi phục mật khẩu. Nếu email thuộc tài khoản hợp lệ, hướng dẫn sẽ được gửi.', {
+        id: 'auth:password-recovery',
+      })
     } catch (e) {
-      const err = e as { response?: { status?: number; data?: { code?: string; title?: string } }; message?: string }
-      toast.error(
-        err.response
-          ? `Không gửi được yêu cầu khôi phục: HTTP ${err.response.status} ${err.response.data?.code || err.response.data?.title || ''}`
-          : `Không gửi được yêu cầu khôi phục: ${err.message}`,
-      )
+      const normalized = normalizeAppError(e, {
+        operation: 'auth:password-recovery',
+        fallbackMessage: 'Không thể gửi yêu cầu khôi phục mật khẩu. Vui lòng thử lại.',
+      })
+      toast.error(normalized.message, {
+        id: 'auth:password-recovery',
+        title: normalized.title,
+        correlationId: normalized.correlationId,
+      })
     }
   }
 
@@ -71,10 +85,22 @@ export const LoginForm: React.FC<LoginFormProps> = ({
       <ArcAlert
         open={loginError}
         tone="danger"
-        title="Đăng nhập không thành công"
-        onDismiss={() => setLoginError(false)}
+        title={errorTitle || 'Đăng nhập không thành công'}
+        onDismiss={() => {
+          setLoginError(false)
+          onDismissError?.()
+        }}
       >
-        <span>{errorMessage || 'Email hoặc mật khẩu không đúng. Vui lòng kiểm tra lại.'}</span>
+        <span>{errorMessage || 'Email hoặc mật khẩu chưa chính xác.'}</span>
+        {onRetryLogout && (
+          <button
+            type="button"
+            className="ml-2 font-semibold underline cursor-pointer"
+            onClick={onRetryLogout}
+          >
+            Thử đăng xuất lại
+          </button>
+        )}
       </ArcAlert>
 
       <form onSubmit={onSubmit} className="space-y-4">

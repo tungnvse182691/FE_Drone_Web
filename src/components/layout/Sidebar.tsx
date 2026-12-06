@@ -5,6 +5,7 @@ import * as DropdownPrimitive from '@radix-ui/react-dropdown-menu'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { prefetchRouteIntent } from '../../utils/routePrefetch'
+import brandLogoUrl from '@/assets/brand-logo.webp'
 import { ScrollArea } from '@/components/arc/scroll-area/scroll-area'
 import { ChevronIcon } from '@/components/arc/icon-morph/icon-morph'
 import {
@@ -107,9 +108,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
           title="Về trang Tổng quan RoadGuard"
         >
           <img
-            src="/logo.png"
+            src={brandLogoUrl}
             alt="Logo Hoàng Hải"
-            className="size-9 shrink-0 rounded-full object-cover ring-2 ring-[#f97316]/55 shadow-sm"
+            width={36}
+            height={36}
+            decoding="async"
+            className="size-9 shrink-0 rounded-full object-cover ring-2 ring-[#f97316]/55 shadow-sm bg-white"
           />
           <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
             <span className="truncate text-[13.5px] font-extrabold tracking-[0.04em] text-sidebar-foreground">

@@ -64,7 +64,7 @@ export const ToastContainer: React.FC = () => (
     <ToastStoreBridge />
     <ToastStack
       position="bottom-right"
-      visibleToasts={3}
+      visibleToasts={1}
       hotkey
       label="Thông báo hệ thống RoadGuard"
     />

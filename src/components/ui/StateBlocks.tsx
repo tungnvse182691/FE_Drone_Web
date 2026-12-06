@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import brandLogoUrl from '@/assets/brand-logo.webp'
 import { useNavigate } from 'react-router-dom'
 import {
   FileQuestion,
@@ -550,8 +551,11 @@ export const SessionBootstrapSplash: React.FC<{
         <div className="flex items-center gap-3">
           {!logoFailed ? (
             <img
-              src="/logo.png"
+              src={brandLogoUrl}
               alt="Logo Hoàng Hải"
+              width={48}
+              height={48}
+              decoding="async"
               onError={() => setLogoFailed(true)}
               className="w-12 h-12 rounded-full object-cover ring-2 ring-[#f97316]/60 bg-white shrink-0"
             />

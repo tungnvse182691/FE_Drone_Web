@@ -21,6 +21,7 @@ interface AuthState {
   ensureCsrfToken: () => Promise<string>
   logout: () => Promise<void>
   expireSession: (message: string | null) => void
+  clearAuthError: () => void
   updateUser: (data: Partial<User>) => void
 }
 
@@ -121,8 +122,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         if (readingSession && error && typeof error === 'object') Object.assign(error, { authContext: 'session' })
         if (get().authEpoch === epoch) {
           lockReload()
-          set({ user: null, isAuthenticated: false, status: 'anonymous', authError: readingSession
-            ? webSessionErrorMessage(error as any) : webLoginErrorMessage(error as any) })
+          // Login form is the sole presentation owner of login submission failures.
+          // Do not mirror login errors into global authError to prevent duplicate notifications.
+          set({ user: null, isAuthenticated: false, status: 'anonymous', authError: null })
         }
         throw error
       }
@@ -163,8 +165,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         set({ csrfToken: null })
       } catch (error: any) {
         if (get().authEpoch === epoch) {
-          if (error?.response?.status === 401) get().expireSession(webSessionErrorMessage(error))
-          else set({ authError: webSessionErrorMessage(error) })
+          if (error?.response?.status === 401) {
+            // Only show session-expired notice if a previously authenticated user lost their session.
+            get().expireSession(expected ? webSessionErrorMessage(error) : null)
+          } else {
+            set({ authError: webSessionErrorMessage(error) })
+          }
         }
         throw error
       }
@@ -197,6 +203,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     lockReload()
     set({ authEpoch: get().authEpoch + 1, user: null, csrfToken: null, isAuthenticated: false, mustChangePassword: false, status: 'anonymous', authError })
   },
+
+  clearAuthError: () => set({ authError: null }),
 
   logout: async () => {
     if (get().status === 'logging-out') return

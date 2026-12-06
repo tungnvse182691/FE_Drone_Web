@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import brandLogoUrl from '@/assets/brand-logo.webp'
 import { useNavigate } from 'react-router-dom'
 import { RoleCode } from '../../types/enums'
 import { authService } from '../../api/services/authService'
@@ -71,8 +72,11 @@ export const ForceChangePassword: React.FC = () => {
         <div className="w-full max-w-[540px] flex flex-col items-center">
           <div className="w-24 h-24 rounded-full border-3 border-[#f97316]/60 shadow-[0_14px_40px_rgba(249,115,22,0.25)] float-logo mb-4 overflow-hidden bg-white shrink-0">
             <img
-              src="/logo.png"
+              src={brandLogoUrl}
               alt="Logo Hoàng Hải RoadGuard"
+              width={96}
+              height={96}
+              decoding="async"
               className="w-full h-full object-cover rounded-full"
             />
           </div>

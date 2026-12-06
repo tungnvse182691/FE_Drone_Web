@@ -9,7 +9,9 @@ import {
   Navigate,
 } from 'react-router-dom'
 import { useAuthStore } from './store/authStore'
+import { useToastStore } from './store/toastStore'
 import { ToastContainer, ToastSystemProvider } from './components/ui/ToastContainer'
+import { NetworkStatusBanner } from './components/ui/NetworkStatusBanner'
 import { NotFoundPage, RouteSuspenseFallback } from './components/ui/StateBlocks'
 import { RouteErrorBoundary } from './components/ui/ErrorBoundaries'
 import { useHoloSpotlight } from './hooks/useHoloSpotlight'
@@ -251,16 +253,24 @@ export const App: React.FC = () => {
         (previous.isAuthenticated && !state.isAuthenticated)
       ) {
         queryClient.clear()
+        useToastStore.getState().clearAll()
         Object.values(STORAGE_KEYS).forEach(removeFromStorage)
       }
     })
+    const unsubscribeRouter = router.subscribe(() => {
+      useToastStore.getState().clearRouteScoped()
+    })
     void useAuthStore.getState().checkSession()
-    return unsubscribe
+    return () => {
+      unsubscribe()
+      unsubscribeRouter()
+    }
   }, [queryClient])
 
   return (
     <ToastSystemProvider>
       <ToastContainer />
+      <NetworkStatusBanner />
       <RouterProvider router={router} />
     </ToastSystemProvider>
   )
