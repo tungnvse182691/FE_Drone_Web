@@ -55,3 +55,5 @@
 {"series":"pm-kd-preview","route":"R47","mode":"sidebar","sha":"2161bb1","rows":28,"status":200,"sourceAvailability":"PARTIAL","responseEndMs":1032,"transferBytes":14113,"firstEventExpanded":true}
 {"series":"pm-kd-preview","route":"R47","mode":"warm-return","sha":"2161bb1","rows":28,"completedApiInWindow":0,"observedMs":60,"pollIntervalMs":50}
 {"series":"pm-kd-preview","route":"R47","mode":"F5","sha":"2161bb1","status":200,"sourceAvailability":"PARTIAL","uniqueIds":28,"hasNext":false,"rows":28,"responseEndMs":3038,"renderMs":3047,"transferBytes":14113}
+{"series":"pm-kd-preview","route":"R14","mode":"list-filter","sha":"2161bb1","allUniqueIds":21,"taskUniqueIds":14,"taskIdsInAll":true,"filterRenderMs":7}
+{"series":"pm-kd-preview","route":"R14","mode":"F5-list-filter","sha":"2161bb1","flightView":"list","flightFilter":"TASK","taskUniqueIds":14,"renderMs":5375,"sourceStatus":{"200":16}}

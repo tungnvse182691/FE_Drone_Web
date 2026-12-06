@@ -7,7 +7,7 @@
 | T02, T32 | PARTIAL | 111 đầu vào route qua memory router, gồm alias, ID, history, guard và tài khoản có cờ đổi mật khẩu. Sáu lượt trình duyệt ẩn danh ở 1920/390 chuyển login và không gọi API nghiệp vụ. Còn cần lượt runtime cờ đổi mật khẩu và điều hướng đủ fixture có dữ liệu. |
 | T13, T14, T15 | PARTIAL | PM 252 ID duy nhất, hai mục lỗi chi tiết được retry riêng, bốn mục đã đọc mở lại không GET facts/current decision. Còn đối chứng đọc Defect liên kết và giới hạn hai role trên cùng nguồn. |
 | T19 | PARTIAL | PM telemetry 200, video Range 206 và có khung hình giải mã. Còn kiểm timestamp, bbox và GPS PM theo từng lựa chọn. |
-| T23 | PARTIAL | Lượt Lịch bay PM đầu ghi nhận lỗi nguồn tải. Lượt deep link tiếp theo hiện 14 nhiệm vụ và 7 kế hoạch trong 8 dự án. Chưa đối chiếu từng hồ sơ và lịch ở mọi chế độ. |
+| T23 | PARTIAL | Lượt Lịch bay PM đầu ghi nhận lỗi nguồn tải. Lượt deep link tiếp theo hiện 14 nhiệm vụ và 7 kế hoạch trong 8 dự án. Xác minh 21 ID duy nhất ở Danh sách, lọc còn 14 nhiệm vụ và F5 giữ bộ lọc. Chưa đối chiếu từng ID với Backend và vị trí ở các chế độ lịch. |
 | T29 | PARTIAL | Nhật ký PM có 28 sự kiện với coverage `PARTIAL`. Mở được chi tiết sự kiện, quay lại và F5 giữ số dòng. Còn đổi dự án, kỳ lọc, bộ lọc sự kiện và Sup. |
 | T34 | TARGET_NOT_MET | Lượt PM có mốc GET trang thứ ba 5.406 ms và đủ chi tiết sau retry. Chưa đủ mẫu A/B. |
 
