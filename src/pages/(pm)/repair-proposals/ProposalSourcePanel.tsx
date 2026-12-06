@@ -1,5 +1,5 @@
 import { fieldTaskCodeLabel, fieldTaskStatusLabel } from '../../../api/services/fieldTaskService'
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { apiClient } from '../../../api/client'
 import { exportError } from '../../../api/services/projectExportService'
 import { triageGeometryService } from '../../../api/services/triageGeometryService'
@@ -41,30 +41,35 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
   const [defect, setDefect] = useState<Section<DefectFacts>>({ status: 'loading' })
   const [route, setRoute] = useState<Section<string | null>>({ status: 'loading' })
   const [tasks, setTasks] = useState<Section<TaskFacts[]>>({ status: 'loading' })
-  const seq = useRef(0)
   const [retry, setRetry] = useState(0)
 
-  const load = useCallback(async () => {
-    const my = ++seq.current
-    const live = () => seq.current === my
+  const load = useCallback(async (signal: AbortSignal) => {
     setDefect({ status: 'loading' }); setRoute({ status: 'loading' }); setTasks({ status: 'loading' })
-    let d: DefectFacts | undefined
+    void apiClient.get<DefectFacts & { projectId?: string }>(`/projects/${projectId}/defects/${defectId}`, { signal })
+      .then(({ data }) => {
+        if (signal.aborted) return
+        if (data?.id !== defectId || data.projectId !== projectId) throw new Error('BE trả Defect sai mã/dự án.')
+        setDefect({ status: 'ready', data })
+        return triageGeometryService.routes(projectId, signal)
+          .then(routes => {
+            if (signal.aborted) return
+            const route = routes.find(row => row.currentVersionId === data.roadSectionVersionId)
+            setRoute({ status: 'ready', data: route?.name?.trim() || null })
+          })
+          .catch(e => { if (!signal.aborted) setRoute({ status: 'error', error: exportError(e) }) })
+      })
+      .catch(e => {
+        if (signal.aborted) return
+        setDefect({ status: 'error', error: exportError(e) })
+        setRoute({ status: 'error', error: 'Cần đọc được Defect trước.' })
+      })
     try {
-      const r = await apiClient.get<DefectFacts & { projectId?: string }>(`/projects/${projectId}/defects/${defectId}`)
-      if (r.data?.id !== defectId || r.data.projectId !== projectId) throw new Error('BE trả Defect sai mã/dự án.')
-      d = r.data
-      if (live()) setDefect({ status: 'ready', data: d })
-    } catch (e) { if (live()) { setDefect({ status: 'error', error: exportError(e) }); setRoute({ status: 'error', error: 'Cần đọc được Defect trước.' }) } }
-    if (d) {
-      triageGeometryService.routes(projectId).then((rs) => { if (live()) setRoute({ status: 'ready', data: (() => { const r = rs.find((x) => x.currentVersionId === d!.roadSectionVersionId); return r ? r.name?.trim() || null : null })() }) })
-        .catch((e) => { if (live()) setRoute({ status: 'error', error: exportError(e) }) })
-    }
-    try {
-      const rows = await workflowCollection<{ id: string; projectId: string; defectIds?: string[] | null; defectId?: string }>(`/projects/${projectId}/field-inspection-tasks`, projectId)
+      const rows = await workflowCollection<{ id: string; projectId: string; defectIds?: string[] | null; defectId?: string }>(`/projects/${projectId}/field-inspection-tasks`, projectId, signal)
       const mine = rows.filter((t) => t.defectId === defectId || t.defectIds?.includes(defectId)).slice(0, 5)
       const facts: TaskFacts[] = []
       for (const t of mine) {
-        const read = await fieldTaskReadService.read(projectId, t.id)
+        if (signal.aborted) return
+        const read = await fieldTaskReadService.read(projectId, t.id, signal)
         const task = read.task as unknown as TaskFacts & { latestSubmissionId?: string | null }
         const sub = read.submission
         const reviews = read.history.details?.reviews
@@ -80,12 +85,15 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
           submissionReview, reviewHistory,
         })
       }
-      if (live()) setTasks({ status: 'ready', data: facts })
-    } catch (e) { if (live()) setTasks({ status: 'error', error: exportError(e) }) }
+      if (!signal.aborted) setTasks({ status: 'ready', data: facts })
+    } catch (e) { if (!signal.aborted) setTasks({ status: 'error', error: exportError(e) }) }
   }, [projectId, defectId, fastTrackUi])
 
-  // Đổi Defect/dự án: bỏ dữ liệu cũ ngay (state về loading) và hủy phản hồi muộn bằng seq.
-  useEffect(() => { void load(); return () => { seq.current++ } }, [load, retry])
+  useEffect(() => {
+    const controller = new AbortController()
+    void load(controller.signal)
+    return () => controller.abort()
+  }, [load, retry])
 
   const err = (label: string, s: Section<unknown>) => s.status === 'error' && (
     <p role="alert" className="text-rose-700">{fastTrackUi ? (label === 'Defect' && /403|access_forbidden/.test(s.error || '') ? 'Bạn không có quyền xem hồ sơ khiếm khuyết này.' : `Không đọc được ${label === 'Defect' ? 'hồ sơ khiếm khuyết' : label}: ${defectNotice(s.error, label === 'Defect' ? 'defect' : 'read')}`) : <>Không đọc được {label}: {s.error}</>} <button type="button" onClick={() => setRetry((n) => n + 1)} className="underline font-semibold">Thử lại</button></p>
