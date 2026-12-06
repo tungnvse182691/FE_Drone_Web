@@ -130,12 +130,12 @@ export function useGeometryReadModel(projectId: string) {
     setParams(next, {replace: true})
   }, [activeContext, contextLoading, contextError, submissionLoading, submissionError, activeSubmission, explicitRoad, explicitVersion, explicitDraft, newSectionDraft])
   const invalidate = () => {attempt.current++;setGeometry(null);setGeometryError('');setGeometryLoading(false)}
-  const read = async (roadId: string, versionId: string) => {
+  const read = async (roadId: string, versionId: string, signal?: AbortSignal) => {
     const currentAttempt = ++attempt.current, actorEpoch = epoch, selectedProject = projectId, selectedDraft = draftId, selectedRoad = roadReference, selectedVersion = versionReference
-    const current = () => attempt.current === currentAttempt && selection.current.projectId === selectedProject && selection.current.epoch === actorEpoch && selection.current.draftId === selectedDraft && selection.current.roadReference === selectedRoad && selection.current.versionReference === selectedVersion
+    const current = () => !signal?.aborted && attempt.current === currentAttempt && selection.current.projectId === selectedProject && selection.current.epoch === actorEpoch && selection.current.draftId === selectedDraft && selection.current.roadReference === selectedRoad && selection.current.versionReference === selectedVersion
     setGeometry(null);setGeometryError('');setGeometryLoading(true)
     try {
-      const value = await alignmentService.readConfirmedGeometry(selectedProject, roadId, versionId)
+      const value = await alignmentService.readConfirmedGeometry(selectedProject, roadId, versionId, signal)
       if (!current()) return
       if (value.projectId !== selectedProject || value.routeVersionId !== versionId || value.roadSectionId !== roadId || selectedDraft && value.sourceDraftId !== selectedDraft) throw new Error('Sai reference')
       const currentRef = activeContext?.roadSections.find(section => section.roadSectionId === roadId && section.currentVersionId === versionId)
@@ -147,9 +147,10 @@ export function useGeometryReadModel(projectId: string) {
   useEffect(() => {
     if ((contextLoading || loading) && !historicalLayout || !activeContext && !explicitGeometry) { invalidate(); return }
     if (!!explicitRoad !== !!explicitVersion) { invalidate(); setGeometryError('Cần đủ cặp tuyến và phiên bản; không tự chọn thay reference thiếu.'); return }
-    if (projectId && roadReference && versionReference) void read(roadReference, versionReference)
-    else invalidate()
-    return () => { attempt.current++ }
+    if (!projectId || !roadReference || !versionReference) { invalidate(); return }
+    const controller = new AbortController()
+    void read(roadReference, versionReference, controller.signal)
+    return () => { attempt.current++; controller.abort() }
   }, [projectId, epoch, draftId, roadReference, versionReference, reload, activeContext, contextLoading, loading])
   const openDraft = (id: string) => {
     invalidate()
