@@ -221,3 +221,5 @@ P05 R67: thêm một lượt runtime Sup mở TASK và hiển thị phạm vi, A
 P07 R33/R35/R37 và R80/R82/R84 · Mục lượt thi công đã mở trên PM/Sup, đúng gói và history HTTP 200. Fixture trả 0 lượt, các modal khác và thao tác theo trạng thái tiếp tục theo nhóm 33–35.
 
 P08 R91 → R92 / Sup nhóm 41–42. Mở Research rồi RPT-09 xác minh cùng 8 project và trạng thái nguồn kết quả. Ca PM R45/R46 và các bước nguồn, chi tiết lượt, bảng mẫu, training/export còn mở.
+
+Gói sửa chữa PM/Sup, tab Hồ sơ nhận chuyển. Sup mở panel và đọc được lifecycle trên sáu dự án, trả rỗng hợp lệ. Hai lượt Sup và phiên PM gặp lỗi proxy. Ca chi tiết và ảnh của nghĩa vụ nhận chuyển giữ mở. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)

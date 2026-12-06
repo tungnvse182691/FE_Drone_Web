@@ -50,3 +50,5 @@ P05: kiểm chứng waterfall và GET trùng trong reader hiện tại. Mẫu Su
 P07 đã đối chiếu hai bản FE trên cùng fixture với PM/Sup. Mỗi lần mở lượt thi công giảm một GET. Chưa có cặp tương đương với repo tham chiếu. [Benchmark](BENCHMARK.md)
 
 P08 đã đối chứng hai bản FE trên cùng danh mục Sup. GET dư sau khi chuyển từ Research sang RPT-09 giảm một. Chưa có mẫu cùng nghiệp vụ từ repo đối chứng. [Benchmark](BENCHMARK.md)
+
+P10 bổ sung phép kiểm vòng đời GET của hồ sơ nghĩa vụ trong FE_Drone_Web. Môi trường hai vai trò chưa có cùng nghĩa vụ nhận chuyển có ảnh để so A/B hoặc đối chiếu repository. Các mốc WebSession ẩn danh đo transport, không tính vào số liệu sẵn sàng nghiệp vụ.

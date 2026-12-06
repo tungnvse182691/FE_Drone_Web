@@ -26,7 +26,7 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
   const user = useAuthStore((s) => s.user)
   const epoch = useAuthStore((s) => s.authEpoch)
   const { names: typeNames } = useDefectTypeNames()
-  const [rows, setRows] = useState<Section<Responsibility[]>>({ status: 'loading' })
+  const [lifecycle, setRows] = useState<Section<Responsibility[]> & { projectId?: string; epoch?: number }>({ status: 'loading' })
   const [picked, setPicked] = useState('')
   const [item, setItem] = useState<Section<any>>({ status: 'loading' })
   const [planning, setPlanning] = useState<Section<any>>({ status: 'loading' })
@@ -43,37 +43,45 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
     imageReads.current.clear()
   }, [])
   useEffect(() => releaseImages, [releaseImages])
-  const seq = useRef(0), itemSeq = useRef(0)
+  const rowsRead = useRef<AbortController | null>(null)
+  const itemRead = useRef<AbortController | null>(null)
   const allowed = user?.role === RoleCode.PROJECT_MANAGER || user?.role === RoleCode.SUPERVISOR
 
   const loadRows = useCallback(async () => {
-    const my = ++seq.current
+    rowsRead.current?.abort()
+    const controller = new AbortController()
+    rowsRead.current = controller
+    const { signal } = controller
     setPicked(''); setRows({ status: 'loading' })
-    if (!projectId) return
+    if (!projectId || !allowed) return
     try {
-      const { data } = await apiClient.get(`/projects/${projectId}/lifecycle`)
+      const { data } = await apiClient.get(`/projects/${projectId}/lifecycle`, { signal })
+      if (signal.aborted) return
       if (data?.projectId !== projectId || !Array.isArray(data.responsibilities)) throw new Error('BE trả lifecycle sai dự án hoặc thiếu responsibilities.')
       const mine = (data.responsibilities as Responsibility[]).filter((r) => r.currentProjectId === projectId && r.packageId && r.currentRepairItemId && r.originProjectId && r.originProjectId !== projectId)
-      if (seq.current === my) setRows({ status: 'ready', data: mine })
-    } catch (e) { if (seq.current === my) setRows({ status: 'error', error: exportError(e) }) }
-  }, [projectId])
-  useEffect(() => { void loadRows(); return () => { seq.current++; itemSeq.current++ } }, [loadRows, epoch])
+      setRows({ status: 'ready', data: mine, projectId, epoch })
+    } catch (e) { if (!signal.aborted) setRows({ status: 'error', error: exportError(e), projectId, epoch }) }
+  }, [projectId, allowed, epoch])
+  useEffect(() => { void loadRows(); return () => rowsRead.current?.abort() }, [loadRows])
 
-  const chosen = rows.data?.find((r) => r.obligationId === picked)
+  const rows = lifecycle.projectId === projectId && lifecycle.epoch === epoch ? lifecycle : { status: 'loading' as const, data: undefined, error: undefined }
+  const chosen = rows.data?.find((r) => r.obligationId === picked && r.currentProjectId === projectId)
+  const base = allowed && chosen ? `/projects/${projectId}/repair-packages/${chosen.packageId}/items/${chosen.currentRepairItemId}` : ''
   const loadItem = useCallback(async () => {
-    const my = ++itemSeq.current
+    itemRead.current?.abort()
+    const controller = new AbortController()
+    itemRead.current = controller
+    const { signal } = controller
     releaseImages(); setImages({}); setImgError('')
-    const base = chosen && projectId ? `/projects/${projectId}/repair-packages/${chosen.packageId}/items/${chosen.currentRepairItemId}` : ''
     const fresh = { status: 'loading' } as Section<any>
     setItem(fresh); setPlanning(fresh); setSource(fresh); setHistory(fresh)
     if (!base) return
     const get = async (suffix: string, set: (s: Section<any>) => void) => {
-      try { const { data } = await apiClient.get(`${base}${suffix}`); if (itemSeq.current === my) set({ status: 'ready', data }) } catch (e) { if (itemSeq.current === my) set({ status: 'error', error: exportError(e) }) }
+      try { const { data } = await apiClient.get(`${base}${suffix}`, { signal }); if (!signal.aborted) set({ status: 'ready', data }) } catch (e) { if (!signal.aborted) set({ status: 'error', error: exportError(e) }) }
     }
     await Promise.all([get('', setItem), get('/planning', setPlanning), get('/source-defect', setSource), get('/history', setHistory)])
-  }, [chosen?.obligationId, projectId, releaseImages])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void loadItem() }, [loadItem])
+  }, [base, releaseImages])
+  useEffect(() => { void loadItem(); return () => itemRead.current?.abort() }, [loadItem, epoch, picked])
 
   const openImage = async (ev: { evidenceId: string; contentPath: string }) => {
     if (imageReads.current.has(ev.evidenceId)) return

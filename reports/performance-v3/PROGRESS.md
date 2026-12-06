@@ -142,3 +142,8 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 
 - RPT-09 dùng chung reader danh mục dự án với Research và các màn văn phòng. Thao tác Thử lại yêu cầu Backend đọc mới. Reader kiểm phiên và đọc hết cursor.
 - Typecheck, Ubuntu build (21,72 s), regression 274/274 và diff check đạt. Sup hiển thị đúng cùng 8 dự án, GET thêm 1 → 0. T30 giữ `PARTIAL`. Ca PM bị gián đoạn ở GET danh mục bản trước và WebSession bản sau. NEXT P02/P09/P10.
+
+## P10 — Dừng lượt đọc của nghĩa vụ cũ
+
+- Đổi hạng mục, dự án hoặc phiên, hay rời màn Gói sửa chữa, hủy lượt GET thuộc phạm vi cũ. Dữ liệu vòng đời gắn với dự án và phiên đã đọc. Giữ cơ chế giải phóng URL ảnh và lượt xuất hồ sơ đang xử lý khi chuyển tab.
+- Typecheck, build Ubuntu (22,07 s), regression 276/276, kiểm viewport video và `git diff --check` đạt. Sup đọc sáu dự án thành công, cả sáu chưa có nghĩa vụ nhận chuyển. Hai lượt đọc Sup và WebSession PM gặp lỗi proxy. T20/T25 giữ mở. Tiếp theo kiểm điều hướng theo phiên và runtime AI khi đường đọc ổn định.
