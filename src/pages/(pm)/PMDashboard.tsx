@@ -3,7 +3,7 @@ import { Button } from '../../components/ui/Button'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Icon } from '../../components/ui/Icon'
 import { dashboardRepairBatch, dashboardService } from '../../api/services/dashboardService'
-import { repairPlanningQuery, repairPackageRowsQuery } from '../../api/services/proposalReadModel'
+import { repairPlanningQuery, repairPackageCatalogQuery, repairPackageItemsQuery } from '../../api/services/proposalReadModel'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { useQuery } from '@tanstack/react-query'
@@ -37,13 +37,20 @@ export const PMDashboard: React.FC = () => {
   })
   const caseError = caseProjects.isError || caseList.isError || caseList.data?.partial
   const retryCases = () => caseProjects.isError ? caseProjects.refetch() : caseList.refetch()
-  const repairList = useQuery({
-    ...repairPackageRowsQuery(caseActor, 'ALL', caseProjects.data ?? []),
+  const repairCatalog = useQuery({
+    ...repairPackageCatalogQuery(caseActor, 'ALL', caseProjects.data ?? []),
     enabled: !!caseProjects.data,
   })
-  const visibleRepairs = useMemo(() => repairList.data?.slice(0, expandedRepairs ? undefined : 3) ?? [], [repairList.data, expandedRepairs])
-  const repairPlanning = useQuery(repairPlanningQuery(caseActor, 'ALL', caseProjects.data ?? [], visibleRepairs))
-  const repairError = caseProjects.isError || repairList.isError
+  const visiblePackages = useMemo(() => repairCatalog.data?.slice(0, 3) ?? [], [repairCatalog.data])
+  const additionalPackages = useMemo(() => expandedRepairs ? repairCatalog.data?.slice(3) ?? [] : [], [repairCatalog.data, expandedRepairs])
+  const repairItems = useQuery(repairPackageItemsQuery(caseActor, 'ALL', caseProjects.data ?? [], visiblePackages))
+  const repairPlanning = useQuery(repairPlanningQuery(caseActor, 'ALL', caseProjects.data ?? [], visiblePackages))
+  const additionalItems = useQuery(repairPackageItemsQuery(caseActor, 'ALL', caseProjects.data ?? [], additionalPackages))
+  const additionalPlanning = useQuery(repairPlanningQuery(caseActor, 'ALL', caseProjects.data ?? [], additionalPackages))
+  const repairError = caseProjects.isError || repairCatalog.isError || repairItems.isError || additionalItems.isError
+  const retryRepairs = () => caseProjects.isError ? caseProjects.refetch()
+    : repairCatalog.isError ? repairCatalog.refetch()
+    : repairItems.isError ? repairItems.refetch() : additionalItems.refetch()
   const clockList = useQuery({
     queryKey: [...scope, 'clocks'], enabled: !!user,
     queryFn: ({ signal }) => dashboardService.getClocks(signal),
@@ -93,7 +100,7 @@ export const PMDashboard: React.FC = () => {
   const visibleCases = useMemo(() => caseList.data?.items.slice(0, expandedInbox ? undefined : 3), [caseList.data, expandedInbox])
   const citizenCases = useCaseReporterInfo(authEpoch, visibleCases, caseList.dataUpdatedAt) ?? []
   const citizenCaseCount = caseList.data?.partial ? undefined : caseList.data?.items.length
-  const repairBatches = repairList.data ?? []
+  const repairCount = repairCatalog.data?.length
   return (
     <div className="pm-dashboard min-w-0 space-y-5 break-words">
       {/* KPI layout uses shared Warm Minimalism tokens. */}
@@ -215,7 +222,7 @@ export const PMDashboard: React.FC = () => {
               Đợt Sửa Chữa Đang Chạy
             </span>
             <div className="text-[36px] leading-[42px] font-extrabold text-[#1A1D20] pm-kpi-value transition-transform duration-250 origin-left">
-              {repairList.data?.length ?? '—'}
+              {repairCount ?? '—'}
             </div>
             <div className="text-[11px] text-emerald-700 font-medium flex items-center gap-1 pt-0.5">
               <Icon name="build" size={13} className="text-emerald-600" />
@@ -330,16 +337,17 @@ export const PMDashboard: React.FC = () => {
 
           <div className="p-4 sm:p-5">
             <div className="space-y-3">
-              {repairList.isPending && !repairError && <p role="status" className="p-3 text-xs text-slate-500">Đang tải đợt sửa chữa…</p>}
+              {(repairCatalog.isPending || repairItems.isLoading || additionalItems.isLoading) && !repairError && <p role="status" className="p-3 text-xs text-slate-500">Đang tải đợt sửa chữa…</p>}
               {repairError && (
-                <div role="alert" className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được đợt sửa chữa. <button type="button" className="underline" onClick={() => void (caseProjects.isError ? caseProjects.refetch() : repairList.refetch())}>Thử lại</button></div>
+                <div role="alert" className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được đợt sửa chữa. <button type="button" className="underline" onClick={() => void retryRepairs()}>Thử lại</button></div>
               )}
-              {repairList.isSuccess && repairBatches.length === 0 && (
+              {repairCatalog.isSuccess && repairCount === 0 && (
                 <div className="p-4 text-center text-xs text-slate-500">Không có đợt sửa chữa trong CSDL.</div>
               )}
-              {visibleRepairs.map((row, index) => {
+              {[...(repairItems.data ?? []), ...(additionalItems.data ?? [])].map((row, index) => {
                 const batch = dashboardRepairBatch(row)
-                const plan = repairPlanning.data?.[index]
+                const planning = index < (repairItems.data?.length ?? 0) ? repairPlanning : additionalPlanning
+                const plan = planning.data?.find(({ projectId, packageId }) => projectId === row.project.id && packageId === row.pkg.id)
                 return (
                 <div key={batch.id} className="p-4 bg-slate-50/70 rounded-xl border border-slate-200/80 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-center hover:border-slate-300 transition-colors">
                   <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 xl:col-span-2">
@@ -350,8 +358,8 @@ export const PMDashboard: React.FC = () => {
                     {renderBatchStatusBadge(batch.status, batch.status_label)}
                   </div>
                   <div className="text-xs text-slate-700 font-medium min-w-0 break-words">
-                    {plan?.planningError || repairPlanning.isError ? (
-                      <span role="alert">Không đọc được kế hoạch từ máy chủ. <button type="button" className="underline" onClick={() => void repairPlanning.refetch()}>Thử lại</button></span>
+                    {plan?.planningError || planning.isError ? (
+                      <span role="alert">Không đọc được kế hoạch từ máy chủ. <button type="button" className="underline" onClick={() => void planning.refetch()}>Thử lại</button></span>
                     ) : plan ? plan.planning?.name?.trim() || 'Chưa có tên kế hoạch' : <span role="status">Đang tải kế hoạch gói…</span>}
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
@@ -377,7 +385,7 @@ export const PMDashboard: React.FC = () => {
                 </div>
               )})}
             </div>
-            {repairBatches.length > 3 && <button type="button" aria-expanded={expandedRepairs} onClick={() => setExpandedRepairs(previous => !previous)} className="mt-3 text-xs font-semibold text-slate-600 underline cursor-pointer">{expandedRepairs ? 'Thu gọn' : 'Xem thêm'}</button>}
+            {(repairCount ?? 0) > 3 && <button type="button" aria-expanded={expandedRepairs} onClick={() => setExpandedRepairs(previous => !previous)} className="mt-3 text-xs font-semibold text-slate-600 underline cursor-pointer">{expandedRepairs ? 'Thu gọn' : 'Xem thêm'}</button>}
           </div>
         </div>
       </div>

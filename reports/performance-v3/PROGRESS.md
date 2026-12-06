@@ -17,6 +17,12 @@
 
 ## Trạng thái phục hồi ngày 06/12/2026
 
+### P03 · Dashboard PM package reads (local candidate)
+
+- Bản chưa commit đang tách catalog gói khỏi items và chỉ đọc items của ba gói đang hiển thị. Nút “Xem thêm” mới đọc phần còn lại, đồng thời giữ nguyên các dòng đầu và dùng cùng React Query scope với màn Gói sửa chữa.
+- Test unit `tests/proposalReadModel.test.mjs` đạt 7/7. Build Ubuntu và regression toàn repo đạt ở checkpoint này. Ba lượt đối chứng `d01b1d9` qua preview 4419 đạt T3 5.665–6.579 s với 60 GET. Preview candidate 4420 gặp lỗi proxy TLS ở GET WebSession trước khi dashboard mount, nên chưa có A/B hợp lệ để kết luận cải thiện.
+- Lỗi candidate được giữ lại trong benchmark. Không coi lượt timeout hoặc HTTP 500 rỗng của Vite proxy là dữ liệu Dashboard đầy đủ.
+
 | Task | Đã thực hiện và kiểm chứng | Còn cần nghiệm thu |
 | --- | --- | --- |
 | P00 | Kiểm kê 111 entry và 50 nhóm use case, pin đối chứng 916e665. | Gắn runtime từng route, alias và thao tác. |

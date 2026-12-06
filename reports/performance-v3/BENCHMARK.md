@@ -1,5 +1,16 @@
 # Benchmark
 
+## P03 · Dashboard PM package split · 06/12/2026
+
+Bản làm việc tách GET catalog khỏi GET items. Khi Dashboard chưa mở rộng, items chỉ được đọc cho ba gói hiển thị. Khi mở rộng, phần còn lại đọc theo query key riêng và không làm mất ba dòng đầu. Test model 7/7 và build Ubuntu qua.
+
+| Bản | Lượt hợp lệ | T3 Dashboard | GET tới T3 | Trạng thái |
+| --- | ---: | ---: | ---: | --- |
+| `d01b1d9`, preview 4419 | 3 | 5.665–6.579 s | 60 | Đối chứng |
+| candidate, preview 4420 | 0 | — | — | `BLOCKED_EXTERNAL`, Vite proxy lỗi TLS trước login |
+
+Preview candidate trả HTTP 500 `text/plain` hoặc timeout tại `/api/v1/auth/web/session`, trong khi Ubuntu trực tiếp trả 401 khi chưa có phiên. Vì vậy không dùng lượt candidate để báo giảm thời gian.
+
 ## P01 · Đọc đủ 252 phát hiện REAL của PM Kênh Đông
 
 Chrome chạy Vite preview HTTPS qua cùng Backend Ubuntu và cùng cấu hình pool. Mỗi bản có một lượt mở đầy đủ trong cùng vai trò và job `4ec6d5e5-6490-4356-84db-76bb770bb942`. Full Data Ready đợi toàn bộ facts và trạng thái được xác minh.

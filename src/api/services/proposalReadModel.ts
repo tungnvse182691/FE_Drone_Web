@@ -9,7 +9,8 @@ import type {ProposalWorkPackage} from '../../types/domain'
 
 export interface ProposalRead {view:ProposalWorkPackage;items:RepairItem[];raw:RepairPackage}
 type Project = { id: string; name: string }
-export type PackageRow = { project: Project; pkg: RepairPackage; items: RepairItem[] }
+type PackageReference = { project: Project; pkg: RepairPackage }
+export type PackageRow = PackageReference & { items: RepairItem[] }
 interface PackagePlanning {id:string;name?:string|null;description?:string|null;plannedDueAt?:string|null;createdBy?:string|null;createdAt?:string|null;version:string}
 interface ItemPlanning {id:string;plannedQuantity?:number|null;plannedUnit?:string|null;plannedMaterials?:string|null;version:string}
 type PlanningRead = { projectId: string; packageId: string; planning: PackagePlanning | null; planningError: string }
@@ -23,7 +24,7 @@ function readGuard(signal?: AbortSignal) {
   }
 }
 
-export async function readProposalPackageRows(projects: Project[], signal?: AbortSignal, packageId?: string) {
+async function readProposalPackageCatalog(projects: Project[], signal?: AbortSignal, packageId?: string) {
   const check = readGuard(signal)
   const catalogs = await mapConcurrent(projects, 3, async project => {
     check()
@@ -31,7 +32,14 @@ export async function readProposalPackageRows(projects: Project[], signal?: Abor
     return list.filter(pkg => packageId === undefined || pkg.id.toLowerCase() === packageId)
       .map(pkg => ({ project, pkg }))
   }, signal)
-  return mapConcurrent(catalogs.flat(), 3, async ({ project, pkg }) => {
+  check()
+  return catalogs.flat()
+}
+
+export async function readProposalPackageRows(projects: Project[], signal?: AbortSignal, packageId?: string) {
+  const check = readGuard(signal)
+  const catalog = await readProposalPackageCatalog(projects, signal, packageId)
+  return mapConcurrent(catalog, 3, async ({ project, pkg }) => {
     check()
     const items = await repairWorkflowService.items(project.id, pkg.id, signal)
     check()
@@ -39,14 +47,59 @@ export async function readProposalPackageRows(projects: Project[], signal?: Abor
   }, signal)
 }
 
-export function repairPackageRowsQuery(actor: string, requested: string, projects: Project[]) {
+function packageQueryScope(actor: string, requested: string, projects: Project[]) {
+  return ['repair-packages', actor, requested, projects.map(project => project.id).sort()] as const
+}
+
+export function repairPackageCatalogQuery(actor: string, requested: string, projects: Project[]) {
   return {
-    queryKey: ['repair-packages', actor, requested, projects.map(project => project.id).sort()] as const,
-    queryFn: ({ signal }: { signal: AbortSignal }) => readProposalPackageRows(projects, signal),
+    queryKey: [...packageQueryScope(actor, requested, projects), 'catalog'] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => readProposalPackageCatalog(projects, signal),
   }
 }
 
-export function repairPlanningQuery(actor: string, requested: string, projects: Project[], rows: PackageRow[]) {
+function readPackageQuery<T, K extends readonly unknown[]>(
+  options: { queryKey: K; queryFn: (context: { signal: AbortSignal }) => Promise<T> },
+  signal: AbortSignal,
+) {
+  return isOfficeRead(signal) ? warmOfficeQuery(options, signal) : webQueryClient.fetchQuery(options)
+}
+
+function readPackageItems(actor: string, catalog: PackageReference[], signal: AbortSignal) {
+  const check = readGuard(signal)
+  return mapConcurrent(catalog, 3, async ({ project, pkg }) => {
+    check()
+    const items = await readPackageQuery({
+      queryKey: ['repair-packages', actor, project.id, [project.id], 'items', pkg.id, pkg.version] as const,
+      queryFn: ({ signal: resourceSignal }) => repairWorkflowService.items(project.id, pkg.id, resourceSignal),
+    }, signal)
+    check()
+    return { project, pkg, items }
+  }, signal)
+}
+
+export function repairPackageItemsQuery(actor: string, requested: string, projects: Project[], catalog: PackageReference[]) {
+  return {
+    queryKey: [...packageQueryScope(actor, requested, projects), 'visible-items',
+      catalog.map(({ project, pkg }) => [project.id, pkg.id, pkg.version])] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => readPackageItems(actor, catalog, signal),
+    enabled: catalog.length > 0,
+  }
+}
+
+export function repairPackageRowsQuery(actor: string, requested: string, projects: Project[]) {
+  return {
+    queryKey: packageQueryScope(actor, requested, projects),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const check = readGuard(signal)
+      const catalog = await readPackageQuery(repairPackageCatalogQuery(actor, requested, projects), signal)
+      check()
+      return readPackageItems(actor, catalog, signal)
+    },
+  }
+}
+
+export function repairPlanningQuery(actor: string, requested: string, projects: Project[], rows: PackageReference[]) {
   return {
     queryKey: ['repair-package-planning', actor, requested, projects.map(project => project.id).sort(),
       rows.map(({ project, pkg }) => [project.id, pkg.id, pkg.version])] as const,
@@ -55,7 +108,7 @@ export function repairPlanningQuery(actor: string, requested: string, projects: 
   }
 }
 
-export function readProposalPlanning(rows: PackageRow[], signal?: AbortSignal) {
+export function readProposalPlanning(rows: PackageReference[], signal?: AbortSignal) {
   const check = readGuard(signal)
   return mapConcurrent(rows, 3, async ({ project, pkg }): Promise<PlanningRead> => {
     check()

@@ -57,6 +57,33 @@ test('the catalog exposes authoritative statuses and totals without waiting for 
   assert.equal(enriched.view.total_items, view.view.total_items)
 })
 
+test('Dashboard reads items of visible packages and shares those reads with the proposals list', async t => {
+  const dependencies = globalThis.proposalReadDependencies
+  const cache = new Map()
+  const run = options => options.queryFn({ signal: new AbortController().signal })
+  t.mock.method(dependencies.webQueryClient, 'fetchQuery', options => {
+    const key = JSON.stringify(options.queryKey)
+    if (!cache.has(key)) cache.set(key, run(options))
+    return cache.get(key)
+  })
+  const packages = t.mock.method(dependencies.repairWorkflowService, 'packages', async () =>
+    ['a', 'b', 'c', 'd'].map(id => ({ id, version: '1' })))
+  const items = t.mock.method(dependencies.repairWorkflowService, 'items', async (_project, id) => [{ id: 'item-' + id }])
+  const actor = '1:pm:PROJECT_MANAGER'
+  const projects = [{ id: 'project', name: 'Dự án' }]
+
+  const catalog = await dependencies.webQueryClient.fetchQuery(model.repairPackageCatalogQuery(actor, 'ALL', projects))
+  assert.equal(catalog.length, 4)
+  assert.equal(items.mock.callCount(), 0)
+  const visible = await run(model.repairPackageItemsQuery(actor, 'ALL', projects, catalog.slice(0, 3)))
+  assert.deepEqual(visible.map(row => row.items[0].id), ['item-a', 'item-b', 'item-c'])
+  assert.equal(items.mock.callCount(), 3)
+  const all = await run(model.repairPackageRowsQuery(actor, 'ALL', projects))
+  assert.deepEqual(all.map(row => row.items[0].id), ['item-a', 'item-b', 'item-c', 'item-d'])
+  assert.equal(items.mock.callCount(), 4)
+  assert.equal(packages.mock.callCount(), 1)
+})
+
 test('proposal catalog reads the package name and preserves state and scope without fetching item plan detail', async () => {
   const [row] = await readProposalPackages([{ id: 'project', name: 'Dự án' }], undefined, true)
   assert.equal(row.view.title, 'Gói thật')

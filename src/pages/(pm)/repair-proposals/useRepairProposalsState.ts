@@ -72,7 +72,15 @@ export function useRepairProposalsState(){
   const loading = catalog.isLoading || list.isLoading
   const reloadPackages = () => {
     if (catalog.isError) void catalog.refetch()
-    if (canReadList) void list.refetch()
+    if (canReadList) {
+      const projectIds = new Set(selection.map(project => project.id))
+      void queryClient.invalidateQueries({
+        queryKey: ['repair-packages', actor],
+        predicate: ({ queryKey: [, , scope, , resource] }) =>
+          (resource === 'catalog' && scope === requested) || (resource === 'items' && typeof scope === 'string' && projectIds.has(scope)),
+        refetchType: 'none',
+      }).then(() => list.refetch())
+    }
     if (sourceRows.length) {
       void planning.refetch()
       void coverage.refetch()
