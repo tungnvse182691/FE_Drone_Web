@@ -266,3 +266,5 @@ P08 R45/R49/R50 và R91/R97/R98. PM đọc được ba dataset Kênh Đông, đ�
 T32 · R31/R32 giữ cùng dự án và bảy hồ sơ qua canonical, alias, Back, Forward và F5. R74/R75 giữ sáu hồ sơ qua canonical, alias, Back và Forward. R75 F5 còn mở tại WebSession. [Benchmark](BENCHMARK.md)
 
 T32/T33/T36 trên `953eca8`. R74/R75 xác minh F5 Sup với hai hồ sơ trong cùng dự án Kênh Đông. R12 có ảnh hai viewport và năm vòng canvas PM, còn xác nhận đầy đủ phiên bản, geometry, phân đoạn và quyền thao tác. R65 thiếu lượt vòng đời bản đồ từ runner visual. R50 Phân tích rủi ro đọc danh mục export Kênh Đông rỗng, thao tác tải cần fixture đủ điều kiện. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
+
+R12/R65 · Reader geometry Tim tuyến có cleanup theo reference trên `8cf8e10`. Regression kiểm đổi phiên bản và rời màn. Runtime còn cần chọn phiên bản, phân đoạn, lớp công bố và đối chiếu canvas sau khi dữ liệu sẵn sàng. [Acceptance](ACCEPTANCE.md)
