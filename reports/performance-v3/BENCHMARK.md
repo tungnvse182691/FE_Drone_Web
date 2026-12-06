@@ -507,3 +507,14 @@ Playwright từ workspace đối chiếu HTML bản dựng `bb827e2` trên previ
 Regression T31 xác minh ba GET chia sẻ tín hiệu hủy. Khi hủy tại manifest, GET binary giảm từ một lượt dự kiến xuống không. Không có số đo byte hoặc heap cho tệp thật. Typecheck, Ubuntu build 23,18 s, regression 295/295 và diff check đạt. [Trace](../../artifacts/v3-reports-export-runtime.jsonl) · [Regression](../../tests/projectExportContent.test.mjs)
 
 T32 trên tiến trình preview mới `4553`, fixture dự án `99e3994c-353a-4363-8ffc-a40fe4c138e3`. PM đối chiếu 7/7/7/7/7 bản ghi qua canonical/alias/Back/Forward/F5. Sup đối chiếu 6/6/6/6 rồi dừng ở F5. PM có độ rộng panel 1.632 px và 496 px tại viewport 1.920 px và 768 px, không tràn chiều ngang của trang ở hai kích thước. Không ghi nghiệp vụ. [Trace](../../artifacts/v3-reports-export-runtime.jsonl)
+
+## T31–T36 · Phân tích rủi ro, Fast Track và vòng đời GIS
+
+`953eca8` qua typecheck, Ubuntu build 28,17 s, regression 296/296 và diff check. Playwright dùng module trong workspace và TLS được xác minh. PM Kênh Đông nhận HTTP 200 từ danh mục export với 0 bản ghi đủ điều kiện, không còn trang, correlation `3aae12a9-da76-48bd-94b2-7befc340774b`. Sup cùng dự án giữ 2/2/2/2/2 hồ sơ trên canonical, alias, Back, Forward và F5. Cả hai lượt có 0 lệnh ghi nghiệp vụ. [Trace](../../artifacts/v3-reports-export-runtime.jsonl)
+
+| Build · PM Kênh Đông | Canvas xuất hiện qua 5 vòng (ms) | Heap sau đóng và GC (MiB) | Listener sau đóng | GET cả phiên / abort / HTTP 500 |
+| --- | --- | --- | --- | --- |
+| `0d5dc23` | 899, 248, 347, 292, 286 | 11,57 / 12,58 / 13,50 / 13,72 / 13,34 | 300 / 311 / 316 / 328 / 317 | 186 / 28 / 5 |
+| `953eca8` | 985, 310, 276, 256, 276 | 11,70 / 11,98 / 12,32 / 12,52 / 12,68 | 315 / 323 / 327 / 325 / 321 | 103 / 42 / 0 |
+
+Giữ cùng dự án, role, Chromium, máy và Ubuntu qua hai preview cục bộ. Các cổng dùng origin riêng. Mỗi vòng có 1 canvas khi mở, 0 khi rời và 1 worker quan sát được trong CDP. Bảng chỉ đo vòng đời canvas, có hoạt động Dashboard và background xen giữa. Các lượt Fast Track của hai build hoàn tất khác nhau. Tỷ lệ lỗi và khối lượng dữ liệu khác nhau nên số GET, abort và heap chưa đủ kết luận hiệu năng nghiệp vụ hay leak. Các lượt Sup visual/GIS và lượt thử bổ sung Fast Track PM baseline dừng ở WebSession chờ quá 16 s, không nhận HTTP response. [Trace](../../artifacts/v3-t33-t36/runtime.jsonl) · [Ảnh đối chiếu](../../artifacts/v3-t33-t36/pm-alignment-pair.jpg)

@@ -90,3 +90,5 @@ P08/T29. So với `946df46`, form căn cứ dùng response của chi tiết tệ
 P06/T24. Kiểm cả hai phản ánh trên cùng Case bằng PM/Sup, có kích thước ảnh giải mã, GPS, người gửi và Blob URL. Đây là nghiệm thu chức năng một mẫu mỗi vai trò. [Benchmark](BENCHMARK.md)
 
 P08/P10 · So với `d286cfd`, `bb827e2` truyền tín hiệu hủy đến GET nội dung của hai luồng xuất đã đo bằng regression. Ca hủy tại manifest của bản trước vẫn khởi tạo GET binary. Bản mới dừng tại bước này. Còn thiếu cặp runtime tải cùng tệp thật trên hai bản và repo đối chứng. [Benchmark](BENCHMARK.md)
+
+T33/T36. Cặp ảnh Tim tuyến PM dùng baseline `0d5dc23` và `953eca8` với cùng dự án Kênh Đông và hai viewport. Baseline có lỗi đọc khi chụp. Hai bản cùng giữ canvas và sidebar công cụ. Các ảnh và số đo sau GC mô tả trạng thái từng lượt. Cần dữ liệu map đã sẵn sàng tương đương trên hai bản trước khi kết luận về visual regression hoặc heap. [Benchmark](BENCHMARK.md) · [Ảnh đối chiếu](../../artifacts/v3-t33-t36/pm-alignment-pair.jpg)
