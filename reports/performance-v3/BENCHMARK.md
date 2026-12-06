@@ -409,3 +409,7 @@ Mốc tính từ thao tác điều hướng hoặc reload. Hai lượt 401 lúc 
 
 - Regression theo cùng scope xác nhận số lượt gọi reader geometry giảm từ 2 xuống 1 khi đã prefetch, có lượt mới khi bấm Đọc lại và có lượt mới khi đổi epoch/tài khoản/vai trò.
 - Trên Chrome PM Kênh Đông, bản `03375c2` có bốn GET hoàn tất cho tuyến và phân đoạn ở Báo cáo. Lượt Phân tích rủi ro có work-package HTTP 500 từ preview giữa các lượt đọc phụ. Bản sau thiếu cặp runtime đến mốc xác nhận route ID và đọc lại, nên chưa tính chênh lệch độ trễ. [Trace cục bộ](../../artifacts/v3-p08-shared-geometry-runtime.jsonl)
+
+## P02/P05 — Form tạo khảo sát, hạn bảo hành
+
+Một cặp Chrome Playwright trên hai preview HTTPS local, cùng Ubuntu, tài khoản PM Kênh Đông, project `12753989-6f39-4bb7-9c8e-47b651360c2f` và bộ phân đoạn `6aaccdc9-7b2d-4a3d-a084-81f4f23e61a1`. Đo từ chuyển route đến lúc input hiện `max`. Bản `af3ca62` đạt 4.089 ms, 9 GET theo dự án. Bản sửa đạt 3.198 ms, 6 GET theo dự án. Cả hai có `max=2027-12-03T23:59`, các GET theo dự án đều HTTP 200 và không có request ghi nghiệp vụ. Ba lượt bỏ được gồm PM chính, hồ sơ trình geometry và geometry lặp. Hai lượt work-package vẫn có mặt. Raw ở `artifacts/v3-warranty-window-runtime.jsonl`.

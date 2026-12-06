@@ -103,3 +103,7 @@ P05/P09: `GET /projects/{projectId}/survey-plans` và `GET /projects/{projectId}
 P07-B panel lượt thi công đọc `GET /projects/{projectId}/repair-packages/{packageId}/items/{itemId}/history` với tối đa hai yêu cầu đồng thời, cùng signal và thứ tự từ danh sách item đã xác minh. P06 hai vai trò mỗi phiên gọi một GET nội dung ảnh của report theo Case. Popup ảnh gốc dùng cùng Blob URL. [Benchmark](BENCHMARK.md)
 
 P08-D. Báo cáo và Phân tích rủi ro dùng chung reader `projectReportingService.geometry` theo phiên, dự án, tài khoản và vai trò. Reader kiểm work-package, phiên bản tuyến, geometry và bộ phân đoạn `PUBLISHED`. Nút Đọc lại yêu cầu revalidation. Phạm vi `ALL` không gọi reader.
+
+## P02/P05 — Hạn hoàn thành trong form khảo sát
+
+`GET /api/v1/projects/{projectId}/work-package` cung cấp `warranties`, `scope`, `roadSectionId`, ngày bàn giao và hai mốc thời hạn. Deadline cấp dự án dùng đúng một hồ sơ scope `PROJECT`, `roadSectionId=null` và ngày hợp lệ. Reader gắn `AbortSignal`. Chọn hồ sơ định kỳ vẫn qua reader lịch khảo sát hiện hành.

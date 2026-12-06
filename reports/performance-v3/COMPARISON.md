@@ -62,3 +62,7 @@ P05/P09: regression trước/sau xác minh 0 → 1 GET cho danh sách PLAN khi l
 P06 xác minh thao tác ảnh thật trên cả hai vai trò. Chưa có mẫu ảnh tương đương từ repo đối chứng. P07 kiểm trước/sau trên cùng gói một item. Regression tái hiện đường đọc nhiều item và xác nhận giới hạn hai GET. Chưa có benchmark runtime nhiều item cùng dữ liệu. [Benchmark](BENCHMARK.md)
 
 P08 đối chứng hai bản FE cho reuse giữa Báo cáo và Phân tích rủi ro ở regression. Một lượt Chrome bản trước hoàn tất dữ liệu tuyến ở Báo cáo. Các lượt chuyển màn hoặc mở Báo cáo bản sau chưa đủ dữ liệu đối chứng do lỗi kết nối. [Benchmark](BENCHMARK.md)
+
+## P05 — Đọc đúng nguồn cho hạn bảo hành
+
+So với `af3ca62`, form FE_Drone_Web bỏ ba GET phục vụ ngữ cảnh tổng hợp của màn Dự án. Cặp runtime dùng chung Backend và cùng giá trị hạn. Chưa có số liệu tương ứng từ repo đối chứng cho form này. [Benchmark](BENCHMARK.md)

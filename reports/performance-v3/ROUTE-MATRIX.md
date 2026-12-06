@@ -231,3 +231,7 @@ P04 `/pm/projects/:id/alignment` và `/sup/projects/:id/alignment` dùng cùng v
 P05 R14/R67: Playwright đối chiếu 21 ID trên Danh sách và bộ lọc TASK với API tại 8 dự án. PM và Sup đã kiểm lúc vào ngay và quay lại. Sup đã kiểm F5. PM F5, ô ngày theo timezone, các nhánh assessment và luồng ghi còn mở. [Benchmark](BENCHMARK.md)
 
 P06 T24 trên `/pm/ai-inbox` và `/sup/cases` đã xác minh ảnh giải mã, GPS và thao tác phóng to. P07 mục lượt thi công trên Gói sửa chữa giữ đúng project/package/item và trạng thái chưa có lượt ở cả PM/Sup. [Acceptance](ACCEPTANCE.md)
+
+## P05 — Form tạo khảo sát PM
+
+`/pm/surveys/create?projectId=…` đã nghiệm thu đọc geometry, phân đoạn đã công bố và `max` của hạn hoàn thành trên dữ liệu Kênh Đông. Còn các thao tác chọn dải, nhập lý trình, lập lịch định kỳ và lệnh tạo thuộc T23. [Benchmark](BENCHMARK.md)

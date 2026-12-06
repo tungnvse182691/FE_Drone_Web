@@ -151,3 +151,7 @@ P05/P09 T23 tiếp tục PARTIAL. PM Kênh Đông và Sup đối chiếu đủ 7
 P06/T24 giữ `PARTIAL`. Ca giải mã, GPS, thông tin ảnh, dùng lại Blob URL và phóng to ảnh đã qua trên PM Kênh Đông và Sup. Còn Case có Defect, matching nhiều nguồn và fixture ghi. P07/T25 giữ `PARTIAL`. Có regression giới hạn hai GET history, giữ thứ tự và lọc attempt. Chrome hai vai trò mở đúng gói và hiển thị trạng thái rỗng hợp lệ. [Benchmark](BENCHMARK.md)
 
 P08/T30 giữ `PARTIAL`. Dùng chung query tuyến và phân đoạn giữa hai màn đã qua regression cho reuse, refresh và đổi scope. T03 vẫn mở cho trace trình duyệt của luồng này. Các lượt Playwright dừng trước khi đối chiếu route ID và đọc lại. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
+
+## P02/P05 — Mốc hạn hoàn thành của T23
+
+Playwright PM Kênh Đông đối chiếu cùng dự án, bộ phân đoạn và giá trị `max` trên hai bản. Typecheck, build và regression 281/281 đạt. T23 giữ `PARTIAL` cho toàn bộ chuỗi. [Benchmark](BENCHMARK.md)

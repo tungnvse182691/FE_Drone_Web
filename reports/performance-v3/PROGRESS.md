@@ -178,3 +178,7 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 
 - Hai màn dùng chung query geometry theo phiên, dự án, tài khoản và vai trò. Nút Đọc lại yêu cầu lượt đọc mới. Regression tái hiện hai lượt đọc trước sửa và một lượt sau sửa, đồng thời kiểm đọc mới và đổi phiên.
 - Typecheck, Ubuntu build 22,70 s, regression 280/280 và diff check đạt. Playwright bản trước đọc tuyến Kênh Đông ở Báo cáo, sau đó mất lượt đọc work-package của Phân tích rủi ro do lỗi proxy trước TLS. Bản sau có một lượt qua login rồi dừng ở danh mục Báo cáo và một lượt dừng ngay ở WebSession. T30 giữ `PARTIAL`. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
+
+## P02/P05 — Đọc hạn bảo hành khi tạo kế hoạch khảo sát
+
+Form dùng nguồn work-package để xác định hạn cấp dự án. Reader kiểm đúng dự án, phạm vi và ngày, đồng thời hủy lượt đọc khi đổi dự án, đổi phiên hoặc đóng form. Typecheck, build Ubuntu 23,30 s, regression 281/281 và diff check đạt. Playwright trên PM Kênh Đông cho cùng giá trị `max` với 9 → 6 GET theo dự án. T23 còn `PARTIAL`. [Benchmark](BENCHMARK.md)
