@@ -4,6 +4,7 @@ import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
 import { geometrySubmissionService, type GeometrySubmission } from './geometrySubmissionService'
 import { validWarrantyDates } from '../../utils/projectWarranty'
+import type { WarrantyWindow } from '../../utils/warrantyDeadline'
 import type { PrimaryProjectManagerReadDto } from './personnelService'
 
 export interface ProjectRouteFact {
@@ -33,6 +34,29 @@ export function readProjectWorkPackage(projectId: string, signal?: AbortSignal):
   }).finally(() => { if (packageReads.get(key) === request) packageReads.delete(key) })
   if (!signal) packageReads.set(key, request)
   return request
+}
+
+function projectWarrantyDates(warranties: unknown): Pick<ProjectServerFacts, 'warrantyError' | 'warrantyMessage' | 'handoverDate' | 'warrantyStartDate' | 'warrantyEndDate'> {
+  const error = (warrantyError: string) => ({ warrantyError, warrantyMessage: '' })
+  const missing = (warrantyMessage: string) => ({ warrantyError: '', warrantyMessage })
+  if (!Array.isArray(warranties) || warranties.some(w => !w || typeof w !== 'object')) {
+    return error('Work-package thiếu danh sách hồ sơ bảo hành.')
+  }
+  const projectWarranties = warranties.filter(w => w.scope === 'PROJECT' && w.roadSectionId === null)
+  if (projectWarranties.length > 1) return missing('Nhiều hồ sơ bảo hành cấp dự án; chưa có quy tắc chọn bản hiển thị.')
+  if (!projectWarranties.length) return missing(warranties.length ? 'Chưa có hồ sơ bảo hành cấp dự án; không gộp thời hạn các tuyến.' : 'Chưa có hồ sơ bảo hành')
+  const { warrantyId, handoverDate, warrantyStartDate, warrantyEndDate } = projectWarranties[0]
+  if (!warrantyId || !validWarrantyDates(warrantyStartDate, warrantyEndDate) || !validWarrantyDates(handoverDate, warrantyEndDate)) {
+    return error('Hồ sơ bảo hành thiếu ID hoặc thời hạn hợp lệ.')
+  }
+  return { warrantyError: '', warrantyMessage: '', handoverDate, warrantyStartDate, warrantyEndDate }
+}
+
+export function projectWarrantyWindow(warranties: unknown): WarrantyWindow {
+  const dates = projectWarrantyDates(warranties)
+  return dates.warrantyStartDate && dates.warrantyEndDate
+    ? { status: 'ready', startDate: dates.warrantyStartDate, endDate: dates.warrantyEndDate }
+    : { status: 'unknown', note: dates.warrantyError || dates.warrantyMessage || undefined }
 }
 
 export async function readProjectServerFacts(projectId: string, signal?: AbortSignal): Promise<ProjectServerFacts> {
@@ -101,21 +125,12 @@ export async function readProjectServerFacts(projectId: string, signal?: AbortSi
   if (!refs.length && facts.submissionError) {
     facts.geometryState = 'ERROR'; facts.geometryLabel = facts.stationing = 'Không đọc được hồ sơ tuyến'
   }
-  if (!Array.isArray(context.warranties)) facts.warrantyError = 'Work-package thiếu danh sách hồ sơ bảo hành.'
-  else {
-    const warranties = context.warranties.filter((w: any) => w.scope === 'PROJECT' && w.roadSectionId === null)
-    if (warranties.length > 1) facts.warrantyMessage = 'Nhiều hồ sơ bảo hành cấp dự án; chưa có quy tắc chọn bản hiển thị.'
-    else if (!warranties.length) facts.warrantyMessage = context.warranties.length ? 'Chưa có hồ sơ bảo hành cấp dự án; không gộp thời hạn các tuyến.' : 'Chưa có hồ sơ bảo hành'
-    else {
-      const warranty = warranties[0]
-      if (!warranty.warrantyId || !validWarrantyDates(warranty.warrantyStartDate, warranty.warrantyEndDate) || !validWarrantyDates(warranty.handoverDate, warranty.warrantyEndDate)) facts.warrantyError = 'Hồ sơ bảo hành thiếu ID hoặc thời hạn hợp lệ.'
-      else {
-        facts.handoverDate = warranty.handoverDate; facts.warrantyStartDate = warranty.warrantyStartDate; facts.warrantyEndDate = warranty.warrantyEndDate
-        const start = Date.parse(warranty.warrantyStartDate), end = Date.parse(warranty.warrantyEndDate), now = Date.now()
-        facts.daysRemaining = Math.max(0, Math.ceil((end - now) / 86400000))
-        facts.warrantyPercent = end === start ? now >= end ? 100 : 0 : Math.max(0, Math.min(100, Math.round((now - start) / (end - start) * 100)))
-      }
-    }
+  const dates = projectWarrantyDates(context.warranties)
+  Object.assign(facts, dates)
+  if (dates.warrantyStartDate && dates.warrantyEndDate) {
+    const start = Date.parse(dates.warrantyStartDate), end = Date.parse(dates.warrantyEndDate), now = Date.now()
+    facts.daysRemaining = Math.max(0, Math.ceil((end - now) / 86400000))
+    facts.warrantyPercent = end === start ? now >= end ? 100 : 0 : Math.max(0, Math.min(100, Math.round((now - start) / (end - start) * 100)))
   }
   active(); return facts
 }

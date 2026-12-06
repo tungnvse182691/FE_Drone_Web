@@ -8,6 +8,9 @@ import { alignmentService } from './alignmentService'
 import { publishedSetForRoute, segmentSetService } from './segmentSetService'
 import type { ProjectRouteConfig, AvailablePilot } from '../../pages/(pm)/create-survey/types'
 import type { SurveyMissionItem } from './surveyService'
+import { readProjectCatalog } from './projectCatalog'
+import { projectWarrantyWindow } from './projectServerFacts'
+import { webQueryClient } from '../queryClient'
 
 // Web mutations use the shared cookie/CSRF client, per BE b89a52f handoff.
 export interface SurveyScope { routeVersionId: string; segmentSetId: string; segmentIds: string[]; targetBand: 'SURFACE' | 'LEFT_EDGE' | 'RIGHT_EDGE' }
@@ -56,14 +59,14 @@ function session() {
   }
 }
 
-const projectReads = new Map<string, Promise<SurveyProject[]>>()
-const projectReadCache = new Map<string, { rows: SurveyProject[]; expiresAt: number }>()
-if (typeof (useAuthStore as { subscribe?: unknown } | undefined)?.subscribe === 'function') {
-  useAuthStore.subscribe((state, previous) => {
-    if (state.authEpoch !== previous.authEpoch || state.user?.id !== previous.user?.id || !state.isAuthenticated) {
-      projectReadCache.clear()
-    }
-  })
+export function invalidateSurveyLists(projectId: string) {
+  const { authEpoch, user } = useAuthStore.getState()
+  const scope = [authEpoch, user?.id, user?.role] as const
+  const records = { queryKey: ['survey-records', ...scope, projectId] }
+  void webQueryClient.cancelQueries(records)
+  void webQueryClient.invalidateQueries({ ...records, refetchType: 'none' })
+  void webQueryClient.invalidateQueries({ queryKey: ['survey-missions', ...scope], refetchType: 'none' })
+  void webQueryClient.invalidateQueries({ queryKey: ['pm-dashboard', ...scope, 'surveys'], exact: true, refetchType: 'none' })
 }
 
 export function scopeForStations(route: ProjectRouteConfig, startKm: string, endKm: string, targetBand: string): SurveyScope {
@@ -99,46 +102,38 @@ export const surveyPlanningService = {
     return all
   },
   async projects(signal?: AbortSignal) {
-    if (signal) {
-      const rows = await this.page<SurveyProject>('/projects', signal)
-      if (rows.some(p => !p.projectId || !p.projectCode || !p.name) || new Set(rows.map(p => p.projectId)).size !== rows.length) throw new Error('Danh sách dự án sai ID/contract.')
-      return rows
-    }
-    const state = useAuthStore.getState()
-    const key = `${state.authEpoch}:${state.user?.id || ''}:${state.user?.role || ''}`
-    const held = projectReads.get(key)
-    if (held) return held
-    const cached = projectReadCache.get(key)
-    if (cached && cached.expiresAt > Date.now()) return cached.rows
-    const request = (async () => {
-      const rows = await this.page<SurveyProject>('/projects')
-      if (rows.some(p => !p.projectId || !p.projectCode || !p.name) || new Set(rows.map(p => p.projectId)).size !== rows.length) throw new Error('Danh sách dự án sai ID/contract.')
-      projectReadCache.set(key, { rows, expiresAt: Date.now() + 30_000 })
-      return rows
-    })().finally(() => { if (projectReads.get(key) === request) projectReads.delete(key) })
-    projectReads.set(key, request)
-    return request
+    const current = session()
+    const { items } = await readProjectCatalog(signal)
+    current()
+    if (items.some(p => !p.projectCode || !p.name)) throw new Error('Danh sách dự án sai ID/contract.')
+    return items
   },
   /** onSkip: tuyến có hình học chưa COMPLETE (vd LEGACY_INCOMPLETE) không dùng được để lập khảo sát; bỏ qua và báo, không làm hỏng cả danh sách. */
-  async routes(project: SurveyProject, onSkip?: (message: string) => void): Promise<ProjectRouteConfig[]> {
-    const current = session(), context = await alignmentService.readProjectContext(project.projectId)
+  async routes(project: SurveyProject, onSkip?: (message: string) => void, signal?: AbortSignal): Promise<ProjectRouteConfig[]> {
+    signal?.throwIfAborted()
+    const current = session(), context = await alignmentService.readProjectContext(project.projectId, signal)
+    signal?.throwIfAborted()
     current()
     if (context.projectId !== project.projectId) throw new Error('Context trả sai dự án.')
+    const warrantyWindow = projectWarrantyWindow(context.warranties)
     const routes: ProjectRouteConfig[] = []
     for (const road of context.roadSections) {
       if (!road.currentVersionId) continue
-      const geometry = await alignmentService.readConfirmedGeometry(project.projectId, road.roadSectionId, road.currentVersionId)
+      const geometry = await alignmentService.readConfirmedGeometry(project.projectId, road.roadSectionId, road.currentVersionId, signal)
+      signal?.throwIfAborted()
       current()
       if (geometry.projectId !== project.projectId || geometry.roadSectionId !== road.roadSectionId || geometry.routeVersionId !== road.currentVersionId) throw new Error('Geometry sai project/section/version.')
       if (geometry.metadataStatus !== 'COMPLETE') { onSkip?.(`${road.code}: hình học ở trạng thái ${geometry.metadataStatus}, chưa đủ để lập khảo sát nên không được đưa vào danh sách tuyến.`); continue }
       const pins = {projectId: project.projectId, roadSectionId: road.roadSectionId, routeVersionId: road.currentVersionId}
-      const published = publishedSetForRoute(await segmentSetService.list(pins), road.currentVersionId)
+      const published = publishedSetForRoute(await segmentSetService.list(pins, signal), road.currentVersionId)
+      signal?.throwIfAborted()
       current()
-      const set = published ? (await segmentSetService.read(pins, published.id)).data : undefined
+      const set = published ? (await segmentSetService.read(pins, published.id, signal)).data : undefined
+      signal?.throwIfAborted()
       current()
       if (set && (set.status !== 'PUBLISHED' || set.segments.at(-1)?.toOffsetMeters !== geometry.lengthMeters)) throw new Error('Publication thay đổi hoặc không phủ đúng route server.')
       const coords = confirmedGeometryDisplay(geometry).coordinates
-      routes.push({id: road.currentVersionId, code: road.code, name: road.name || road.code, type: 'MAINLINE', parentProjectId: project.projectId, parentProjectCode: project.projectCode, parentProjectName: project.name, roadSectionId: road.roadSectionId, routeVersionId: road.currentVersionId,
+      routes.push({id: road.currentVersionId, code: road.code, name: road.name || road.code, type: 'MAINLINE', parentProjectId: project.projectId, parentProjectCode: project.projectCode, parentProjectName: project.name, roadSectionId: road.roadSectionId, routeVersionId: road.currentVersionId, warrantyWindow,
         serverGeometry: geometry, engineeringSrid: geometry.engineeringSrid, serverSet: set, startKm: set ? set.segments[0].startStationMeters / 1000 : Number.NaN, endKm: set ? set.segments.at(-1)!.endStationMeters / 1000 : Number.NaN,
         lengthKm: geometry.lengthMeters / 1000, defaultCoords: coords, defaultKmPoints: [], hasAlignment: !!set, alignmentStatusText: set ? `PUBLISHED ${set.id}` : 'PM chưa công bố phân đoạn' })
     }
@@ -165,6 +160,19 @@ export const surveyPlanningService = {
     if (rows.some(r => !r.id || r.projectId !== projectId || !r.status || !r.version || kind === 'TASK' && !r.operatorId) || new Set(rows.map(r => r.id)).size !== rows.length) throw new Error('Danh sách khảo sát sai ID/project/status/version.')
     return rows.map(r => ({...r,recordKind:kind}))
   },
+  async readRecords(projectId: string, kind: SurveyRecord['recordKind'], signal?: AbortSignal) {
+    signal?.throwIfAborted()
+    const current = session()
+    const { authEpoch, user } = useAuthStore.getState()
+    const options = {
+      queryKey: ['survey-records', authEpoch, user?.id, user?.role, projectId, kind] as const,
+      queryFn: ({ signal: resourceSignal }: { signal: AbortSignal }) => this.records(projectId, kind, resourceSignal),
+    }
+    const rows = await webQueryClient.fetchQuery(options)
+    signal?.throwIfAborted()
+    current()
+    return rows
+  },
   async detail(projectId: string, id: string, kind: SurveyRecord['recordKind'], signal?: AbortSignal): Promise<SurveyRecord> {
     const current = session(), {data,headers} = await apiClient.get(`/survey-${kind === 'PLAN' ? 'plans' : 'tasks'}/${id}`, {signal})
     current()
@@ -176,14 +184,46 @@ export const surveyPlanningService = {
     return {...data,recordKind:kind}
   },
   async describe(record: SurveyRecord, signal?: AbortSignal): Promise<SurveyPresentation> {
-    const current=session(), scopes: SurveyPresentation['scopes']=[]
+    const current = session()
     validateScope(record.scope!)
-    const context=await alignmentService.readProjectContext(record.projectId, signal);current()
+    signal?.throwIfAborted()
+    const readOperator = async () => {
+      if (record.recordKind !== 'TASK') return undefined
+      const members = await this.page<{userId:string;role:string;displayName?:string}>(`/projects/${record.projectId}/members`, signal)
+      current()
+      const names = [...new Set(members.filter(m => m.userId === record.operatorId && m.role === 'OPERATOR' && m.displayName?.trim()).map(m => m.displayName!.trim()))]
+      if (names.length > 1) throw new Error('Tên Operator không nhất quán trong membership dự án.')
+      return names[0] || 'Chưa tải được thông tin người được giao'
+    }
+    const [scopes, operatorName] = await Promise.all([
+      this.describeScopes(record, current, signal),
+      readOperator(),
+    ])
+    current()
+    signal?.throwIfAborted()
+    return { scopes, operatorName }
+  },
+  async describeScopes(record: SurveyRecord, current: () => void, signal?: AbortSignal): Promise<SurveyPresentation['scopes']> {
+    const scopes: SurveyPresentation['scopes'] = []
+    const pinKey = (scope: SurveyScope) => JSON.stringify([scope.routeVersionId, scope.segmentSetId])
+    const pins = [...new Map(record.scope!.map(scope => [pinKey(scope), scope])).values()]
+    const readPackages = async () => {
+      const packages = new Map<string, any>()
+      for (const scope of pins) {
+        signal?.throwIfAborted()
+        current()
+        const {data} = await apiClient.get(`/projects/${record.projectId}/geometry-package`, {params: {routeVersionId: scope.routeVersionId, segmentSetId: scope.segmentSetId}, signal})
+        current()
+        packages.set(pinKey(scope), data)
+      }
+      return packages
+    }
+    const [context, packages] = await Promise.all([alignmentService.readProjectContext(record.projectId, signal), readPackages()]);current()
     if(context.projectId!==record.projectId)throw new Error('Không đọc được tên tuyến đúng dự án.')
     for(const scope of record.scope!){
       // Explicit historical pins are read as saved, never replaced by today's publication.
       signal?.throwIfAborted()
-      const {data:p}=await apiClient.get(`/projects/${record.projectId}/geometry-package`,{params:{routeVersionId:scope.routeVersionId,segmentSetId:scope.segmentSetId},signal});current()
+      const p = packages.get(pinKey(scope))
       if(p?.projectId!==record.projectId||p.route?.projectId!==record.projectId||p.route.routeVersionId!==scope.routeVersionId||p.segmentSet?.id!==scope.segmentSetId||p.segmentSet.routeVersionId!==scope.routeVersionId||!['PUBLISHED','SUPERSEDED'].includes(p.segmentSet.status)||p.route.metadataStatus!=='COMPLETE'||p.segmentSet.metadataStatus!=='COMPLETE'||!Array.isArray(p.segmentSet.segments))throw new Error('Không đọc được phạm vi tuyến/phân đoạn đúng bản ghi khảo sát.')
       const road=context.roadSections.find(r=>r.roadSectionId===p.route.roadSectionId)
       if(!road)throw new Error('Tuyến tham chiếu không thuộc dự án đang đọc.')
@@ -199,20 +239,12 @@ export const surveyPlanningService = {
       const km=(meters:number)=>(meters/1000).toLocaleString('vi-VN',{minimumFractionDigits:5,maximumFractionDigits:5})
       scopes.push({routeVersionId:scope.routeVersionId,segmentSetId:scope.segmentSetId,segments:selected,routeDisplayName:road.name,routeName:road.name?`${road.code} — ${road.name}`:road.code,band:{SURFACE:'Mặt đường',LEFT_EDGE:'Mép trái',RIGHT_EDGE:'Mép phải'}[scope.targetBand],ranges:ranges.map(r=>`Km ${km(r.start)} → Km ${km(r.end)}`).join('; '),historical:p.segmentSet.status==='SUPERSEDED'||p.route.isCurrent===false})
     }
-    let operatorName: string | undefined
-    if(record.recordKind==='TASK'){
-      signal?.throwIfAborted()
-      const members=await this.page<{userId:string;role:string;displayName?:string}>(`/projects/${record.projectId}/members`,signal);current()
-      const names=[...new Set(members.filter(m=>m.userId===record.operatorId&&m.role==='OPERATOR'&&m.displayName?.trim()).map(m=>m.displayName!.trim()))]
-      if(names.length>1)throw new Error('Tên Operator không nhất quán trong membership dự án.')
-      operatorName=names[0]||'Chưa tải được thông tin người được giao'
-    }
-    return {scopes,operatorName}
+    return scopes
   },
   async missions(projects: SurveyProject[], signal?: AbortSignal): Promise<SurveyMissionItem[]> {
     const current = session()
     const projectRows = await mapConcurrent(projects, 3, async project => {
-      const [plans,tasks] = await Promise.all([this.records(project.projectId,'PLAN',signal),this.records(project.projectId,'TASK',signal)])
+      const [plans,tasks] = await Promise.all([this.readRecords(project.projectId,'PLAN',signal),this.readRecords(project.projectId,'TASK',signal)])
       const built: SurveyMissionItem[] = []
       // BE bản mới: list đã có summary (operatorDisplayName, scopeSummary[], datasetCount, plannedEndAt) → KHÔNG gọi detail từng bản ghi (hết N+1).
       // Phạm vi chi tiết (tên tuyến, lý trình) chỉ đọc khi mở chi tiết (describe trong SurveyRecordDetailModal).

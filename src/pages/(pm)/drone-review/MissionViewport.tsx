@@ -54,8 +54,10 @@ export const MissionViewport = React.memo(function MissionViewport({
   const videoId = mediaItem?.sourceVideoFileId
   const videoKey = JSON.stringify([epoch, actor, mediaItem?.projectId, mediaItem?.datasetVersionId, mediaItem?.jobId,
     mediaItem?.workId, mediaItem?.attemptId, mediaItem?.runId, videoId, mediaItem?.sourceVideoFileVersion])
+  const consumedDetectionSeek = useRef<typeof detectionSeek>(null)
+  const pendingSelection = !!detectionSeek && detectionSeek !== consumedDetectionSeek.current && detectionSeek.id === activeItem?.id
   const [missedFrame, setMissedFrame] = useState<{ key: string; item: AIDetectionItem } | null>(null)
-  const stillItem = missedFrame?.key === videoKey ? missedFrame.item : activeItem
+  const stillItem = !pendingSelection && missedFrame?.key === videoKey ? missedFrame.item : activeItem
   const fileId = stillItem?.frameFileId
   const fileVersion = stillItem?.frameFileVersion
   const imageKey = JSON.stringify([epoch, fileId, fileVersion])
@@ -100,7 +102,7 @@ export const MissionViewport = React.memo(function MissionViewport({
   const selectedFrameConfirmed = presented?.key === videoKey && presented.ms === activeItem?.timestampMs &&
     visibleDetections.some(item => item.id === activeItem?.id)
   const selectedStill = selectedFrame?.key === videoKey && selectedFrame.id === activeItem?.id && !selectedFrameConfirmed
-  const useStill = !videoId || !!videoError || (!isPlaying && (missedFrame?.key === videoKey || selectedStill))
+  const useStill = !videoId || !!videoError || pendingSelection || (!isPlaying && (missedFrame?.key === videoKey || selectedStill))
   const frame = useDetectionFrame(stillItem, viewerMode === 'ORTHO' && useStill)
   const frameUrl = frame.data || ''
   const frameError = frame.error?.message
@@ -192,7 +194,9 @@ export const MissionViewport = React.memo(function MissionViewport({
     let seekTimer: number | undefined
     const clearSeekTimer = () => window.clearTimeout(seekTimer)
     const seeking = () => {
-      clearFrame()
+      // The seek command already cleared the previous presentation. A queued
+      // seeking event may arrive after the decoder has delivered the new frame.
+      if (expectedDetectionMs === undefined) clearFrame()
       clearSeekTimer()
       setSlowSeek(false)
       seekTimer = window.setTimeout(() => {
@@ -223,8 +227,13 @@ export const MissionViewport = React.memo(function MissionViewport({
       stoppedAtMs = detection ? ms : undefined
       if (origin === undefined || element.readyState < 1) { pending = targetPosition; return }
       if (detection && lastFrameMs === ms && !element.seeking) return
-      const target = origin + ms / 1000
-      if (target === element.currentTime) return
+      // Candidate timestamps round the frame PTS to milliseconds. A seek at the
+      // center of that interval can decode the previous frame (77.035 vs 77.035292).
+      const target = origin + (detection ? ms + 0.5 : ms) / 1000
+      if (target === element.currentTime) {
+        expectedDetectionMs = detection && hasFrameClock ? ms : undefined
+        return
+      }
       clearFrame()
       expectedDetectionMs = detection && hasFrameClock ? ms : undefined
       element.currentTime = Math.min(Number.isFinite(element.duration) ? element.duration : target, target)
@@ -261,10 +270,11 @@ export const MissionViewport = React.memo(function MissionViewport({
       setMissedFrame({ key: videoKey, item })
       callbacks.current.setIsPlaying(false)
     }
-    const startPlayback = () => { lastPlaybackMs = positionMs(); bufferUpdate() }
+    const startPlayback = () => { expectedDetectionMs = undefined; lastPlaybackMs = positionMs(); bufferUpdate() }
     const present = (mediaTime: number) => {
       if (origin === undefined) return
       const ms = Math.round((mediaTime - origin) * 1000)
+      if (expectedDetectionMs !== undefined && ms !== expectedDetectionMs) return
       if (ms === lastFrameMs) return
       lastFrameMs = ms
       const hits = frameOptions.current.frames.get(ms)
@@ -302,7 +312,6 @@ export const MissionViewport = React.memo(function MissionViewport({
       const mediaTime = frameDuringSeek
       const expected = expectedDetectionMs
       frameDuringSeek = undefined
-      expectedDetectionMs = undefined
       // Chromium can present the target frame before it dispatches seeked.
       if (mediaTime !== undefined && origin !== undefined &&
           (expected === undefined || Math.round((mediaTime - origin) * 1000) === expected)) present(mediaTime)
@@ -310,7 +319,10 @@ export const MissionViewport = React.memo(function MissionViewport({
     const nextFrame: VideoFrameRequestCallback = (_, { mediaTime }) => {
       if (!alive || element !== video.current) return
       callback = element.requestVideoFrameCallback(nextFrame)
-      if (origin === undefined || element.seeking) { frameDuringSeek = mediaTime; return }
+      if (origin === undefined || element.seeking) {
+        if (expectedDetectionMs === undefined || origin === undefined || Math.round((mediaTime - origin) * 1000) === expectedDetectionMs) frameDuringSeek = mediaTime
+        return
+      }
       present(mediaTime)
     }
     element.addEventListener('loadedmetadata', metadata)
@@ -354,7 +366,6 @@ export const MissionViewport = React.memo(function MissionViewport({
     }
   }, [videoKey, videoRevision, hasFrameClock])
 
-  const consumedDetectionSeek = useRef<typeof detectionSeek>(null)
   useLayoutEffect(() => {
     if (!detectionSeek || detectionSeek === consumedDetectionSeek.current || viewerMode !== 'ORTHO' ||
         activeItem?.id !== detectionSeek.id || activeItem.timestampMs == null || !videoId) return

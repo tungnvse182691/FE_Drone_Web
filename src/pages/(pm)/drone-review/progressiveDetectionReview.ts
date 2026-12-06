@@ -1,4 +1,4 @@
-import { surveyService } from '../../../api/services/surveyService'
+import { AiReviewAttemptChanged, surveyService } from '../../../api/services/surveyService'
 import type { ReviewDetectionScope, ReviewVideoWork, SurveyMissionItem } from '../../../api/services/surveyService'
 import type { AIDetectionItem } from './types'
 
@@ -23,30 +23,25 @@ const errorText = (error: unknown) => {
     e.response?.headers?.['x-correlation-id']].filter(Boolean).join(' · ')
 }
 
-function waitForBufferGrace(signal: AbortSignal): Promise<void> {
-  return new Promise(resolve => {
-    if (signal.aborted) { resolve(); return }
-    const finish = () => {
-      clearTimeout(timer)
-      signal.removeEventListener('abort', finish)
-      resolve()
-    }
-    const timer = setTimeout(finish, 2000)
-    signal.addEventListener('abort', finish, { once: true })
-  })
-}
+const candidateConcurrency = 4
+
+type ReviewListReads = Pick<typeof surveyService, 'getReviewWork' | 'getReviewDetectionPage'>
 
 /** One cancellable review scope; background pages never own selection or native player state. */
 export function startMissionDetectionReview(mission: SurveyMissionItem, scope: ReviewDetectionScope,
-  signal: AbortSignal, onChange: (state: ProgressiveReviewState) => void, wantedId = '', waitForBackground = waitForBufferGrace) {
+  sessionSignal: AbortSignal, onChange: (state: ProgressiveReviewState) => void, wantedId = '', reads: ReviewListReads = surveyService) {
+  const attempt = new AbortController()
+  const signal = attempt.signal
+  if (sessionSignal.aborted) attempt.abort()
+  else sessionSignal.addEventListener('abort', () => attempt.abort(), { once: true, signal })
   let work: ReviewVideoWork | undefined
   let offset = 0, pageBusy = false, blocked = false, selectedId = wantedId
   let listComplete = false, pageError = '', videoError = '', selectionError = '', videoSourceItem: AIDetectionItem | null = null
   const order: string[] = [], listIds = new Set<string>(), rows = new Map<string, AIDetectionItem>()
   const pending = new Map<string, Promise<void>>(), visible = new Set<string>()
-  let visibleBusy = false, initialLoading = true
+  const failed = new Map<string, string>()
+  let nextBackgroundIndex = 0, initialLoading = true
   let publishing = false
-  let waitingForBuffer = false
   const live = () => !signal.aborted
   const publish = () => {
     if (publishing || !live()) return
@@ -64,97 +59,106 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
   const hydrate = (id: string, retry = false): Promise<void> => {
     if (!live() || !work || !id) return Promise.resolve()
     const current = rows.get(id)
-    if (!retry && (current?.detailState === 'ready' || current?.detailState === 'error')) return Promise.resolve()
+    if (!retry && (current?.detailState === 'ready' || current?.detailState === 'error' || failed.has(id))) return Promise.resolve()
     const inflight = pending.get(id)
     if (inflight) return inflight
-    if (current) rows.set(id, { ...current, detailState: 'loading' })
+    const loadingRow = current && { ...current, detailState: 'loading' as const }
+    if (loadingRow) rows.set(id, loadingRow)
+    const stillCurrent = () => {
+      const row = rows.get(id)
+      return live() && (loadingRow ? row === loadingRow : !row || row.detailState === 'unloaded')
+    }
     const request = surveyService.getReviewCandidate(mission, scope, work, id, signal)
       .then(item => {
-        if (!live()) return
+        if (!stillCurrent()) return
         rows.set(id, item)
+        failed.delete(id)
         if (selectedId === id) selectionError = ''
       }).catch(error => {
-        if (!live()) return
+        if (!stillCurrent()) return
+        const message = errorText(error)
+        failed.set(id, message)
         const item = rows.get(id)
-        if (item) rows.set(id, { ...item, status: 'UNKNOWN', stateUnknown: true, detailState: 'error', stateError: errorText(error) })
-        if (id === selectedId) selectionError = errorText(error)
-      }).finally(() => { pending.delete(id); publish() })
+        if (item) rows.set(id, { ...item, status: 'UNKNOWN', stateUnknown: true, detailState: 'error', stateError: message })
+        if (id === selectedId) selectionError = message
+      }).finally(() => { pending.delete(id); publish(); pumpCandidates() })
     pending.set(id, request)
     publish()
     return request
   }
-  const pumpVisible = async () => {
-    if (!work || visibleBusy || blocked || !live()) return
-    visibleBusy = true
-    try {
-      while (visible.size && !blocked && live()) {
-        const id = visible.values().next().value as string
-        visible.delete(id)
-        await hydrate(id)
+  const pumpCandidates = () => {
+    if (!work || !live()) return
+    if (pending.size < candidateConcurrency) void hydrate(selectedId)
+    // Reserve a slot for selection and reduce background work during video buffering.
+    const backgroundCap = blocked ? 1 : candidateConcurrency - 1
+    while (pending.size < backgroundCap) {
+      const preferred = visible.values().next().value
+      const id = preferred || order[nextBackgroundIndex++]
+      if (!id) {
+        nextBackgroundIndex = order.length
+        break
       }
-    } finally { visibleBusy = false }
-  }
-  const readPages = async (onePageDuringBuffering = false) => {
-    if (!work || pageBusy || listComplete || pageError || !live()) return
-    if (blocked && !initialLoading && !onePageDuringBuffering) {
-      if (!waitingForBuffer) {
-        waitingForBuffer = true
-        void waitForBackground(signal).then(() => {
-          waitingForBuffer = false
-          // Let video recover first. Under sustained buffering allow one lightweight page per grace period.
-          void readPages(true)
-        })
-      }
-      return
+      visible.delete(id)
+      void hydrate(id)
     }
+  }
+  const readPages = async () => {
+    if (!work || pageBusy || listComplete || pageError || !live()) return
     pageBusy = true
     publish()
     try {
       do {
-        const page = await surveyService.getReviewDetectionPage(mission, scope, work, offset, signal)
+        const page = await reads.getReviewDetectionPage(mission, scope, work, offset, signal)
         if (!live()) return
-        let added = 0
-        for (const item of page.items) {
-          if (listIds.has(item.id)) continue
-          listIds.add(item.id); order.push(item.id); added++
-          // A selected deep link can already have verified facts; keep them.
-          if (!rows.has(item.id)) rows.set(item.id, item)
+        if (page.items.some(item => listIds.has(item.id))) {
+          throw new Error('Phân trang AI có ID trùng với trang trước.')
         }
-        if (page.hasMore && !added) throw new Error('Phân trang AI không tiến triển: toàn bộ ID bị trùng.')
-        offset += 10
+        for (const item of page.items) {
+          listIds.add(item.id); order.push(item.id)
+          // A selected deep link can already have verified facts; keep them.
+          if (!rows.has(item.id)) {
+            const message = failed.get(item.id)
+            rows.set(item.id, message ? { ...item, detailState: 'error', stateError: message } : item)
+          }
+        }
+        offset += page.items.length
         listComplete = !page.hasMore
         initialLoading = false
         if (!selectedId && order.length) selectedId = order[0]
         publish()
-        if (selectedId) void hydrate(selectedId)
+        pumpCandidates()
         if (listComplete && selectedId && !listIds.has(selectedId) && !rows.has(selectedId)) {
           selectionError = 'Không tìm thấy phát hiện AI trong bản nộp đang xem.'
           publish()
         }
         // Yield one paint; page one must be visible before subsequent work is scheduled.
         await new Promise<void>(resolve => setTimeout(resolve, 0))
-      } while (!listComplete && !blocked && live())
+      } while (!listComplete && live())
     } catch (error) {
-      if (live()) { pageError = errorText(error); initialLoading = false }
+      if (!live()) return
+      pageError = errorText(error); initialLoading = false
+      if (error instanceof AiReviewAttemptChanged) {
+        attempt.abort()
+        onChange({ items: [], selectedId: '', videoSourceItem: null, initialLoading: false,
+          loadingNextBatch: false, listComplete: false, error: pageError, videoError: '', selectionError: '', candidateLoadingId: '' })
+      }
     } finally {
       pageBusy = false
       publish()
-      if (blocked) void readPages()
     }
   }
   const initialize = async () => {
     initialLoading = true; pageError = ''; publish()
     try {
-      work = await surveyService.getReviewWork(mission, scope, signal)
+      work = await reads.getReviewWork(mission, scope, signal)
       if (!live()) return
       // Independently verified file metadata and first page both start immediately.
       void surveyService.getReviewVideoSource(mission, scope, work, signal)
         .then(item => { if (live()) videoSourceItem = item })
         .catch(error => { if (live()) videoError = errorText(error) })
         .finally(publish)
-      if (selectedId) void hydrate(selectedId)
+      pumpCandidates()
       void readPages()
-      void pumpVisible()
     } catch (error) {
       if (live()) { pageError = errorText(error); initialLoading = false; publish() }
     }
@@ -163,20 +167,30 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
   return {
     select(id: string) {
       if (!live() || !id) return
-      selectedId = id; selectionError = ''; publish(); void hydrate(id)
+      selectedId = id; selectionError = failed.get(id) || ''; publish(); pumpCandidates()
     },
     visible(id: string) {
       if (!rows.has(id) || rows.get(id)?.detailState !== 'unloaded') return
-      visible.add(id); void pumpVisible()
+      visible.add(id); pumpCandidates()
     },
-    retryCandidate(id: string) { return hydrate(id, true) },
+    retryCandidate(id: string) {
+      if (!live() || pending.has(id)) return
+      if (pending.size < candidateConcurrency) return hydrate(id, true)
+      const row = rows.get(id)
+      if (row) rows.set(id, { ...row, detailState: 'unloaded' })
+      failed.delete(id)
+      visible.add(id)
+    },
     replace(item: AIDetectionItem) {
       if (!live() || !rows.has(item.id)) return
+      failed.delete(item.id)
       rows.set(item.id, { ...item, detailState: item.stateUnknown ? 'error' : 'ready', status: item.stateUnknown || item.decisionRestricted ? 'UNKNOWN' : item.status })
       publish()
     },
-    retryPage() {
-      if (!live() || pageBusy) return
+    retryPage(restartReview: () => void) {
+      if (sessionSignal.aborted) return
+      if (attempt.signal.aborted) { restartReview(); return }
+      if (pageBusy) return
       pageError = ''; if (work) void readPages(); else void initialize()
     },
     retryVideo() {
@@ -188,7 +202,7 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
     },
     setBuffering(value: boolean) {
       blocked = value
-      if (!blocked) { void readPages(); void pumpVisible() }
+      pumpCandidates()
     },
   }
 }
