@@ -2,7 +2,7 @@ import { useState, useCallback, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
-import { projectCatalogQuery } from '../../../api/services/projectQueries'
+import { projectCatalogQuery, projectOverviewsQuery } from '../../../api/services/projectQueries'
 import {
   supDashboardService,
   dashboardErrorText,
@@ -47,10 +47,8 @@ export function useSupDashboardState() {
   const hasProjects = !!catalogQuery.data
 
   const overviewsQuery = useQuery({
-    queryKey: [...scopeKey, 'overviews', projectIds],
+    ...projectOverviewsQuery(authEpoch, user?.id, user?.role, projectIds),
     enabled: enabled && hasProjects,
-    staleTime: 60_000,
-    queryFn: ({ signal }) => supDashboardService.loadOverviews(projectIds, signal),
   })
 
   const detailsQuery = useQuery({

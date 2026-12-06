@@ -1,8 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../store/authStore'
 import { RoleCode } from '../types/enums'
-import { projectCatalogQuery, projectListKey } from '../api/services/projectQueries'
-import { projectService } from '../api/services/projectService'
+import { projectCatalogQuery } from '../api/services/projectQueries'
 import { reportingMenuService } from '../api/services/reportingMenuService'
 
 type NetworkConnectionLike = {
@@ -93,20 +92,6 @@ export function prefetchRouteIntent(path: string, queryClient: QueryClient): voi
   void chunkLoader().catch(() => {})
 
   // 2. Warm canonical critical query only when stale/invalidated and within global concurrency budget
-  if (normalizedPath === '/pm/projects' || normalizedPath === '/sup/projects') {
-    const queryKey = projectListKey(authEpoch, user.id, user.role)
-    if (!isQueryFreshOrFetching(queryClient, queryKey)) {
-      runWithBudget(() =>
-        queryClient.prefetchQuery({
-          queryKey,
-          queryFn: ({ signal }) => projectService.fetchProjectsUncached(undefined, signal),
-          staleTime: DEFAULT_FRESH_MS,
-        }),
-      )
-    }
-    return
-  }
-
   if (normalizedPath === '/sup/risk-analytics') {
     const queryKey = ['report-menu-projects', authEpoch, user.role] as const
     if (!isQueryFreshOrFetching(queryClient, queryKey)) {
@@ -123,10 +108,12 @@ export function prefetchRouteIntent(path: string, queryClient: QueryClient): voi
 
   if (
     normalizedPath === '/pm/dashboard' ||
+    normalizedPath === '/pm/projects' ||
     normalizedPath === '/pm/proposals' ||
     normalizedPath === '/pm/ai-inbox' ||
     normalizedPath === '/pm/surveys' ||
     normalizedPath === '/sup/dashboard' ||
+    normalizedPath === '/sup/projects' ||
     normalizedPath === '/sup/proposals' ||
     normalizedPath === '/sup/ai-inbox' ||
     normalizedPath === '/sup/surveys'

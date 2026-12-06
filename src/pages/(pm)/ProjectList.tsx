@@ -2,7 +2,11 @@ import {projectListMetrics,nearWarrantyEnd,pendingRouteReview} from '../../utils
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { projectListKey } from '../../api/services/projectQueries'
+import {
+  projectCatalogQuery,
+  projectListKey,
+  projectOverviewsQuery,
+} from '../../api/services/projectQueries'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
@@ -43,32 +47,90 @@ export const ProjectList: React.FC = () => {
 
   const queryClient = useQueryClient()
   const projectKey = projectListKey(authEpoch, user?.id, user?.role)
+
+  // 1. Instant lightweight project catalog (shared cache with Dashboard, Proposals, AI Inbox, Prefetch)
+  const catalogQuery = useQuery({
+    ...projectCatalogQuery(authEpoch, user?.id, user?.role),
+    enabled: !!user,
+  })
+  const catalogIds = useMemo(
+    () => (catalogQuery.data ?? []).map((p) => p.id),
+    [catalogQuery.data],
+  )
+
+  // 2. Shared batch project overviews (1 request for up to 100 projects; shared with SupDashboard)
+  const overviewsQuery = useQuery({
+    ...projectOverviewsQuery(authEpoch, user?.id, user?.role, catalogIds),
+    enabled: !!user && catalogIds.length > 0,
+  })
+
+  // 3. Non-blocking background enrichment (work-package, geometry, PM, repair packages)
+  // Never blocks initial project cards when catalogQuery is already available.
   const list = useQuery({
     queryKey: projectKey,
     queryFn: ({ signal }) => projectService.fetchProjectsUncached(undefined, signal),
-    enabled: !!user,
+    enabled: !!user && catalogQuery.data !== undefined,
   })
-  const projects = list.data ?? []
-  const isLoading = list.isPending
-  const loadError = list.isError ? 'Không thể tải danh sách dự án. Vui lòng thử lại.' : null
-  const loadProjects = list.refetch
+
+  const projects: HubProject[] = useMemo(() => {
+    if (list.data) return list.data
+    if (!catalogQuery.data) return []
+    const overviews = overviewsQuery.data ?? {}
+    return catalogQuery.data.map((base) => {
+      const ov = overviews[base.id]
+      if (!ov) return base
+      const lengthKm =
+        ov.lengthAvailability === 'AVAILABLE' && typeof ov.totalLengthMeters === 'number'
+          ? Math.round((ov.totalLengthMeters / 1000) * 100) / 100
+          : base.length_km
+      const openDefects =
+        ov.openDefects?.availability === 'AVAILABLE' && typeof ov.openDefects.value === 'number'
+          ? ov.openDefects.value
+          : base.open_defects
+      const locality =
+        typeof ov.locality === 'string' && ov.locality.trim() ? ov.locality.trim() : base.region
+      const activeWarranty = (ov.warranties || []).find((w) => w.endDate)
+      return {
+        ...base,
+        region: locality,
+        engineering_utm_srid: ov.engineeringUtmSrid ?? base.engineering_utm_srid,
+        length_km: lengthKm,
+        open_defects: openDefects,
+        handover_date: activeWarranty?.handoverDate || base.handover_date,
+        warranty_start_date: activeWarranty?.startDate || base.warranty_start_date,
+        warranty_end_date: activeWarranty?.endDate || base.warranty_end_date,
+      }
+    })
+  }, [list.data, catalogQuery.data, overviewsQuery.data])
+
+  const isLoading = catalogQuery.isPending && !list.data
+  const loadError =
+    catalogQuery.isError && !list.data
+      ? 'Không thể tải danh sách dự án. Vui lòng thử lại.'
+      : null
+  const loadProjects = useCallback(() => {
+    void catalogQuery.refetch()
+    return list.refetch()
+  }, [catalogQuery, list])
   const refreshCatalog = () => {
     const queryKey = ['project-catalog', authEpoch, user?.id, user?.role]
     void queryClient.cancelQueries({ queryKey })
     void queryClient.invalidateQueries({ queryKey })
+    void queryClient.invalidateQueries({ queryKey: ['project-overviews', authEpoch, user?.id, user?.role] })
   }
 
   const mounted = useRef(true)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
 
-  // Đồng bộ reactive qua Event Bus
+  // Đồng bộ reactive qua Event Bus (invalidate có kiểm soát thay vì ép refetch liên tục)
   useEffect(() => {
     const handleStateChange = () => {
-      loadProjects()
+      void queryClient.invalidateQueries({ queryKey: ['project-catalog', authEpoch, user?.id, user?.role] })
+      void queryClient.invalidateQueries({ queryKey: projectKey })
     }
     window.addEventListener('roadguard_state_change', handleStateChange)
     return () => window.removeEventListener('roadguard_state_change', handleStateChange)
-  }, [loadProjects])
+  }, [queryClient, authEpoch, user?.id, user?.role, projectKey])
 
   const [filterTab, setFilterTab] = useState<ProjectFilterTab>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
@@ -251,7 +313,7 @@ export const ProjectList: React.FC = () => {
   // KPI Metrics Calculation
   const kpiStats=useMemo(()=>projectListMetrics(scopedProjects),[scopedProjects])
   const {activeCount,nearExpiryCount,pendingAlignmentCount,closedCount}=kpiStats
-  const showCounts = list.data !== undefined
+  const showCounts = catalogQuery.data !== undefined || list.data !== undefined
   const showClosureCounts = showCounts && !loadingClosures && closureErrors.length === 0
 
   const handleNavigateHome = () => {
@@ -298,10 +360,24 @@ export const ProjectList: React.FC = () => {
         />
       )}
 
-      {list.isFetching && !isLoading && projects.length > 0 && (
+      {(list.isFetching || catalogQuery.isFetching || overviewsQuery.isFetching) && !isLoading && projects.length > 0 && (
         <div className="flex justify-end">
-          <BackgroundRefreshPill label="Đang cập nhật danh sách dự án..." />
+          <BackgroundRefreshPill
+            label={
+              !list.data && list.isFetching
+                ? 'Đang tải chi tiết tuyến & nhân sự...'
+                : 'Đang cập nhật danh sách dự án...'
+            }
+          />
         </div>
+      )}
+
+      {!loadError && list.isError && projects.length > 0 && (
+        <PartialFailureBanner
+          title="Chưa tải đầy đủ chi tiết bổ sung của dự án"
+          message="Danh mục dự án cơ bản đã hiển thị. Bấm thử lại để tải lại chi tiết tuyến và nhân sự."
+          onRetry={() => { void list.refetch() }}
+        />
       )}
 
       {!loadError && currentProjects.some((p) => p.stats_error) && (

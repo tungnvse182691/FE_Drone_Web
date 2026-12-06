@@ -41,7 +41,7 @@ export function createWebQueryClient() {
     },
   })
 
-  for (const resource of ['project-list', 'project-detail', 'project-catalog', 'case-inbox-projects', 'pm-dashboard', 'activity-history', 'report-menu', 'survey-warranty']) {
+  for (const resource of ['project-list', 'project-detail', 'project-catalog', 'project-overviews', 'case-inbox-projects', 'pm-dashboard', 'sup-dashboard', 'activity-history', 'report-menu', 'survey-warranty']) {
     client.setQueryDefaults([resource], { staleTime: 60_000 })
   }
   for (const resource of ['drone-registry', 'drone-registry-detail', 'survey-occurrence-operators', 'field-action-crews', 'field-create-crews', 'project-members', 'project-primary-pm', 'staff-directory']) {
