@@ -109,21 +109,26 @@ export const surveyPlanningService = {
     return items
   },
   /** onSkip: tuyến có hình học chưa COMPLETE (vd LEGACY_INCOMPLETE) không dùng được để lập khảo sát; bỏ qua và báo, không làm hỏng cả danh sách. */
-  async routes(project: SurveyProject, onSkip?: (message: string) => void): Promise<ProjectRouteConfig[]> {
-    const current = session(), context = await alignmentService.readProjectContext(project.projectId)
+  async routes(project: SurveyProject, onSkip?: (message: string) => void, signal?: AbortSignal): Promise<ProjectRouteConfig[]> {
+    signal?.throwIfAborted()
+    const current = session(), context = await alignmentService.readProjectContext(project.projectId, signal)
+    signal?.throwIfAborted()
     current()
     if (context.projectId !== project.projectId) throw new Error('Context trả sai dự án.')
     const routes: ProjectRouteConfig[] = []
     for (const road of context.roadSections) {
       if (!road.currentVersionId) continue
-      const geometry = await alignmentService.readConfirmedGeometry(project.projectId, road.roadSectionId, road.currentVersionId)
+      const geometry = await alignmentService.readConfirmedGeometry(project.projectId, road.roadSectionId, road.currentVersionId, signal)
+      signal?.throwIfAborted()
       current()
       if (geometry.projectId !== project.projectId || geometry.roadSectionId !== road.roadSectionId || geometry.routeVersionId !== road.currentVersionId) throw new Error('Geometry sai project/section/version.')
       if (geometry.metadataStatus !== 'COMPLETE') { onSkip?.(`${road.code}: hình học ở trạng thái ${geometry.metadataStatus}, chưa đủ để lập khảo sát nên không được đưa vào danh sách tuyến.`); continue }
       const pins = {projectId: project.projectId, roadSectionId: road.roadSectionId, routeVersionId: road.currentVersionId}
-      const published = publishedSetForRoute(await segmentSetService.list(pins), road.currentVersionId)
+      const published = publishedSetForRoute(await segmentSetService.list(pins, signal), road.currentVersionId)
+      signal?.throwIfAborted()
       current()
-      const set = published ? (await segmentSetService.read(pins, published.id)).data : undefined
+      const set = published ? (await segmentSetService.read(pins, published.id, signal)).data : undefined
+      signal?.throwIfAborted()
       current()
       if (set && (set.status !== 'PUBLISHED' || set.segments.at(-1)?.toOffsetMeters !== geometry.lengthMeters)) throw new Error('Publication thay đổi hoặc không phủ đúng route server.')
       const coords = confirmedGeometryDisplay(geometry).coordinates

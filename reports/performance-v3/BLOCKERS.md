@@ -103,3 +103,5 @@ P08/T30. Preview ghi `ECONNRESET` trước khi hoàn tất TLS ở GET `/api/v1/
 ## P05 — Phạm vi nghiệm thu form khảo sát
 
 Đã xác minh mốc hạn bằng dữ liệu thật trên PM Kênh Đông. Ca lập kế hoạch, tạo TASK và kiểm readback của T23 cần fixture được phép ghi. [Acceptance](ACCEPTANCE.md)
+
+- `IMPLEMENTED_UNVERIFIED`: runtime đổi dự án/rời form tạo khảo sát chưa chạy được trên runner hiện tại vì Node không đọc được module Playwright ở thư mục TEMP (`EPERM lstat C:\Users\Admin\AppData`). Mã đã có regression signal/hủy request.

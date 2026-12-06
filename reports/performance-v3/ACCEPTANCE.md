@@ -155,3 +155,5 @@ P08/T30 giữ `PARTIAL`. Dùng chung query tuyến và phân đoạn giữa hai 
 ## P02/P05 — Mốc hạn hoàn thành của T23
 
 Playwright PM Kênh Đông đối chiếu cùng dự án, bộ phân đoạn và giá trị `max` trên hai bản. Typecheck, build và regression 281/281 đạt. T23 giữ `PARTIAL` cho toàn bộ chuỗi. [Benchmark](BENCHMARK.md)
+
+- P05 form tạo khảo sát: `IMPLEMENTED_UNVERIFIED`. Regression xác nhận hủy request theo effect khi đổi phạm vi. Runtime browser cần chạy lại trong môi trường cho phép Node đọc module Playwright.

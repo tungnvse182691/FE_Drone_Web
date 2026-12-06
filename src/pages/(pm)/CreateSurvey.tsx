@@ -91,19 +91,19 @@ export const CreateSurvey: React.FC = () => {
   const [targetBand, setTargetBand] = useState('')
   const [operatorReload,setOperatorReload]=useState(0),[operatorLoading,setOperatorLoading]=useState(false)
   useEffect(() => {
-    let active = true
+    const controller = new AbortController(), { signal } = controller
     setIsLoading(true); setReadError(''); setRoutes([]); setProjectCatalogue([]); setProjectId(''); setStartKm(queryStartKm || ''); setEndKm(queryEndKm || '')
     setTargetBand('');setPilotId('');setPilots([]);setDate('');setDueAt('');setSurveyType('');setCommandBusy(false);setSubmitError(null);setConflict(null);setVerified(null);setShowResult(false)
     ;(async()=>{
-      const projects = await surveyPlanningService.projects()
-      if (!active) return
+      const projects = await surveyPlanningService.projects(signal)
+      if (signal.aborted) return
       setProjectCatalogue(projects)
       const candidates = queryProject ? projects.filter(p=>p.projectId===queryProject||p.projectCode===queryProject) : []
       const result: ProjectRouteConfig[] = []
       const skipped:string[]=[]
-      for (const project of candidates) result.push(...await surveyPlanningService.routes(project,m=>skipped.push(m)))
-      if(active)setSkippedRoutes(skipped)
-      if (!active) return
+      for (const project of candidates) result.push(...await surveyPlanningService.routes(project,m=>skipped.push(m),signal))
+      if (signal.aborted) return
+      setSkippedRoutes(skipped)
       setRoutes(result)
       const matching = result.filter(r => r.parentProjectId === queryProject || r.parentProjectCode === queryProject)
       // Do not silently substitute another project if the URL has an unmatched project.
@@ -112,17 +112,17 @@ export const CreateSurvey: React.FC = () => {
       const selected = saved ? savedRoute : queryProject ? matching.length === 1 ? matching[0] : null : result.length === 1 ? result[0] : null
       if (selected) setProjectId(selected.id)
       if (queryProject && !matching.length) setReadError('Dự án đã chọn chưa có tuyến được xác nhận trong phạm vi được phép đọc.')
-    })().catch(e=>{if(active){reportSurveyCreateError('Đọc phạm vi',e);setReadError('Không đọc được phạm vi khảo sát.')}}).finally(()=>{if(active)setIsLoading(false)})
-    return()=>{active=false}
+    })().catch(e=>{if(!signal.aborted){reportSurveyCreateError('Đọc phạm vi',e);setReadError('Không đọc được phạm vi khảo sát.')}}).finally(()=>{if(!signal.aborted)setIsLoading(false)})
+    return()=>controller.abort()
   },[authEpoch,queryProject,queryStartKm,queryEndKm,reload])
   const currentProject = useMemo(()=>routes.find(r=>r.id===projectId && (!queryProject || r.parentProjectId===queryProject || r.parentProjectCode===queryProject)),[routes,projectId,queryProject])
   useEffect(()=>{
-    let active=true
     setPilots([]);setPilotId('');setOperatorError('');setOperatorLoading(false)
     if (!currentProject || queryProject && currentProject.parentProjectId !== queryProject && currentProject.parentProjectCode !== queryProject) return
+    const controller = new AbortController(), { signal } = controller
     setOperatorLoading(true)
-    surveyPlanningService.operators(currentProject.parentProjectId).then(rows=>{if(active){setPilots(rows);if(!rows.length)setOperatorError('Dự án chưa có phi công được phân công hợp lệ.')}}).catch(e=>{if(active){reportSurveyCreateError('Đọc danh sách phi công',e);setOperatorError('Không đọc được danh sách phi công.')}}).finally(()=>{if(active)setOperatorLoading(false)})
-    return()=>{active=false}
+    surveyPlanningService.operators(currentProject.parentProjectId,signal).then(rows=>{if(!signal.aborted){setPilots(rows);if(!rows.length)setOperatorError('Dự án chưa có phi công được phân công hợp lệ.')}}).catch(e=>{if(!signal.aborted){reportSurveyCreateError('Đọc danh sách phi công',e);setOperatorError('Không đọc được danh sách phi công.')}}).finally(()=>{if(!signal.aborted)setOperatorLoading(false)})
+    return()=>controller.abort()
   },[currentProject?.parentProjectId,authEpoch,queryProject,reload,operatorReload])
   const handleProjectChange=(id:string)=>{setProjectId(id);setStartKm('');setEndKm('');setTargetBand('');setPilotId('')}
   let scopeError='', scopeSummary=''

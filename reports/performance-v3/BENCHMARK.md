@@ -413,3 +413,5 @@ Mốc tính từ thao tác điều hướng hoặc reload. Hai lượt 401 lúc 
 ## P02/P05 — Form tạo khảo sát, hạn bảo hành
 
 Một cặp Chrome Playwright trên hai preview HTTPS local, cùng Ubuntu, tài khoản PM Kênh Đông, project `12753989-6f39-4bb7-9c8e-47b651360c2f` và bộ phân đoạn `6aaccdc9-7b2d-4a3d-a084-81f4f23e61a1`. Đo từ chuyển route đến lúc input hiện `max`. Bản `af3ca62` đạt 4.089 ms, 9 GET theo dự án. Bản sửa đạt 3.198 ms, 6 GET theo dự án. Cả hai có `max=2027-12-03T23:59`, các GET theo dự án đều HTTP 200 và không có request ghi nghiệp vụ. Ba lượt bỏ được gồm PM chính, hồ sơ trình geometry và geometry lặp. Hai lượt work-package vẫn có mặt. Raw ở `artifacts/v3-warranty-window-runtime.jsonl`.
+
+- P05 form tạo khảo sát: bản sửa truyền AbortSignal qua toàn bộ chuỗi đọc phạm vi và operator. Regression đạt 282/282. Chưa có số đo runtime đổi dự án do runner Playwright bị chặn ở loader TEMP (`EPERM lstat C:\Users\Admin\AppData`), không phải lỗi API.

@@ -106,3 +106,32 @@ test('presentation starts the pinned geometry read independently of route names 
   assert.equal(geometryReads, 1)
   assert.deepEqual((await result).scopes.map(scope => scope.band), ['Mặt đường', 'Mép trái'])
 })
+
+test('closing the create survey scope cancels pending geometry and skips the remaining route reads', async () => {
+  const service = fixture.alignmentService
+  const readContext = service.readProjectContext
+  const controller = new AbortController()
+  let geometrySignal
+  let geometryReads = 0
+  service.readProjectContext = async () => ({
+    projectId: 'project',
+    roadSections: [{ roadSectionId: 'road', currentVersionId: 'version' }],
+  })
+  service.readConfirmedGeometry = async (_project, _road, _version, signal) => {
+    geometryReads++
+    geometrySignal = signal
+    await new Promise(setImmediate)
+    return { projectId: 'project', roadSectionId: 'road', routeVersionId: 'version', metadataStatus: 'COMPLETE', engineeringSrid: 32648, lengthMeters: 1000, geometry: { type: 'LineString', coordinates: [[0, 0], [1, 1]] } }
+  }
+  try {
+    const result = surveyPlanningService.routes({ projectId: 'project' }, undefined, controller.signal)
+    await Promise.resolve()
+    controller.abort()
+    await assert.rejects(result, { name: 'AbortError' })
+    assert.equal(geometryReads, 1)
+    assert.equal(geometrySignal, controller.signal)
+  } finally {
+    service.readProjectContext = readContext
+    delete service.readConfirmedGeometry
+  }
+})
