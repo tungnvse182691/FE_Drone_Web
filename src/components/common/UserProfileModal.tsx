@@ -1,8 +1,9 @@
 import { ProfilePasswordRecovery, useProfilePasswordState } from './ProfilePasswordRecovery'
 import React, { useState, useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { RoleCode } from '../../types/enums'
 import { User } from '../../types/domain'
-import { profileService, selfPhoneService, UserProfileFact } from '../../api/services/profileService'
+import { profileQuery, profileService, selfPhoneService, UserProfileFact } from '../../api/services/profileService'
 import { useAuthStore } from '../../store/authStore'
 
 interface UserProfileModalProps {
@@ -18,7 +19,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   currentUser,
   onUpdateCurrentUser
 }) => {
-  const { updateUser } = useAuthStore()
+  const { updateUser, authEpoch } = useAuthStore()
+  const queryClient = useQueryClient()
   const passwordState = useProfilePasswordState()
   const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile')
   const [loading, setLoading] = useState<boolean>(false)
@@ -54,8 +56,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     setLoading(true)
     setNotice(null)
 
-    profileService
-      .getProfile()
+    queryClient.fetchQuery(profileQuery(authEpoch, currentUser?.id, currentUser?.role))
       .then((prof) => {
         if (!isMounted) return
         setProfile(prof)
@@ -74,7 +75,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     return () => {
       isMounted = false
     }
-  }, [isOpen, currentUser])
+  }, [isOpen, authEpoch, currentUser?.id, currentUser?.role, queryClient])
 
   useEffect(() => {
     if (!isOpen) return
@@ -107,6 +108,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         expectedRowVersion: profile.rowVersion
       })
 
+      const key = profileQuery(authEpoch, currentUser?.id, currentUser?.role).queryKey
+      if (useAuthStore.getState().authEpoch !== authEpoch) return
+      await queryClient.cancelQueries({ queryKey: key, exact: true })
+      if (useAuthStore.getState().authEpoch !== authEpoch) return
+      queryClient.setQueryData(key, updated)
       setProfile(updated)
       setFullName(updated.displayName)
 

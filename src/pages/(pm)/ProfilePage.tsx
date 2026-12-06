@@ -5,15 +5,10 @@ import { isOfficeRead, warmOfficeQuery } from '../../api/officeWarmup'
 import { webQueryClient } from '../../api/queryClient'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
-import { profileService, UserProfileFact } from '../../api/services/profileService'
+import { profileQuery, profileService, UserProfileFact } from '../../api/services/profileService'
 import { userDirectory } from '../../api/services/userDirectory'
 import { apiClient } from '../../api/client'
 import { projectContactsQuery } from '../../api/services/projectQueries'
-
-const profileQuery = (epoch: number, id?: string, role?: string) => ({
-  queryKey: ['user-profile', epoch, id, role] as const,
-  queryFn: ({ signal }: { signal: AbortSignal }) => profileService.getProfile(signal),
-})
 
 const organizationQuery = (actor: readonly [number, string | undefined, string | undefined], profile?: UserProfileFact | null) => ({
   queryKey: ['profile-organization', ...actor, profile?.assignedProjects.map(project => project.id)] as const,

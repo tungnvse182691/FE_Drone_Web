@@ -35,6 +35,20 @@ export interface UpdateProfilePayload {
   expectedRowVersion: string
 }
 
+export const profileQuery = (epoch: number, id?: string, role?: string) => ({
+  queryKey: ['user-profile', epoch, id, role] as const,
+  queryFn: async ({ signal }: { signal: AbortSignal }) => {
+    const current = () => {
+      const state = useAuthStore.getState()
+      return !!id && state.isAuthenticated && state.authEpoch === epoch && state.user?.id === id && state.user.role === role
+    }
+    if (!current()) throw new Error('Phiên đọc hồ sơ đã thay đổi.')
+    const profile = await profileService.getProfile(signal)
+    if (!current() || profile.userId !== id || profile.roleCode !== role) throw new Error('Hồ sơ trả về không khớp phiên hiện tại.')
+    return profile
+  },
+})
+
 let profileIntent: {actor:string;epoch:number;body:UpdateProfilePayload & {operationId:string};received:boolean}|null=null
 let profileBusy=false
 export const profileService = {
