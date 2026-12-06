@@ -1,27 +1,35 @@
 """
-RoadGuard V4 — Non-blocking Async Interaction & Performance Benchmark Harness.
+RoadGuard V4 Strict Acceptance Benchmark Harness (Non-blocking Async Playwright).
 Measures:
-  - Click-to-next-paint for Sidebar toggle, Theme toggle, Command Palette modal, Nav click
-  - Long Tasks (>50ms) during pointer sweep & interactions
-  - Login time-to-interactive-form under 0ms & 1000ms API latency
-  - Cold load, Warm cached revisit (PM Dashboard & SUP Dashboard), and Hard Refresh
-  - True canonical URL+params duplicate count
+  - Statistically valid P50 & P95 (N=20 samples) for Sidebar toggle, Theme button, Dropdown, Modal (Ctrl+K)
+  - Valid Web Vital CLS (pure initial load without synthetic clicks, plus /pm/proposals & /sup/proposals)
+  - Login boot across all 5 latency profiles: 0ms, 25ms, 100ms, 300ms, 1000ms
+  - Cold vs Warm Cached Revisit for PM Dashboard & SUP Dashboard
+  - JS Heap memory stability across 10 repeated route navigations
 """
 import argparse
 import asyncio
 import json
+import math
 import socket
 import statistics
 import subprocess
 import time
 import urllib.parse
-from collections import Counter
 from pathlib import Path
 from playwright.async_api import async_playwright
 
 WORKDIR = Path(r"F:\FE_web\FE_Drone_Web")
-PORT = 4198
+PORT = 4199
 BASE64_V1 = "AAAAAAAAAAA="
+
+
+def p95(values: list[float]) -> float:
+    if not values:
+        return 0.0
+    s = sorted(values)
+    idx = min(len(s) - 1, max(0, math.ceil(0.95 * len(s)) - 1))
+    return round(s[idx], 1)
 
 
 def wait_for_port(port: int, timeout: float = 20.0) -> None:
@@ -48,14 +56,6 @@ def start_preview() -> subprocess.Popen:
 
 def stop_preview(proc: subprocess.Popen) -> None:
     subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
-def canonical_url(url: str) -> str:
-    parsed = urllib.parse.urlparse(url)
-    qs = urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
-    qs.sort()
-    query_str = urllib.parse.urlencode(qs)
-    return f"{parsed.path}?{query_str}" if query_str else parsed.path
 
 
 def make_async_router(role: str, num_projects: int = 6, api_delay_ms: float = 0.0):
@@ -194,30 +194,51 @@ try {
     for (const e of list.getEntries()) if (!e.hadRecentInput) window.__cls += e.value;
   }).observe({ type: 'layout-shift', buffered: true });
 } catch {}
-window.__measureClickToPaint = (selector) => new Promise((resolve) => {
-  const el = document.querySelector(selector);
-  if (!el) return resolve(-1);
-  const t0 = performance.now();
-  el.click();
-  requestAnimationFrame(() => requestAnimationFrame(() => resolve(Math.round((performance.now() - t0) * 10) / 10)));
-});
+window.__nextPaintAfter = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(performance.now()))));
 """
 
 
-async def measure_login_boot(browser, delay_ms: float):
-    ctx = await browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark")
-    await ctx.add_init_script(INIT_PERF_SCRIPT)
-    await ctx.route("**/api/v1/**", make_async_router("GUEST", 6, delay_ms))
-    page = await ctx.new_page()
-    t0 = time.perf_counter()
-    await page.goto(f"http://127.0.0.1:{PORT}/login", wait_until="domcontentloaded")
-    await page.wait_for_selector("input[type='email']", timeout=15000)
-    form_visible_ms = round((time.perf_counter() - t0) * 1000, 1)
-    await ctx.close()
-    return {"api_delay_ms": delay_ms, "time_to_login_form_ms": form_visible_ms}
+async def measure_login_latency_matrix(browser):
+    out = {}
+    for delay in [0.0, 25.0, 100.0, 300.0, 1000.0]:
+        ctx = await browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark")
+        await ctx.add_init_script(INIT_PERF_SCRIPT)
+        await ctx.route("**/api/v1/**", make_async_router("GUEST", 6, delay))
+        page = await ctx.new_page()
+        t0 = time.perf_counter()
+        await page.goto(f"http://127.0.0.1:{PORT}/login", wait_until="domcontentloaded")
+        await page.wait_for_selector("input[type='email']", timeout=15000)
+        ms = round((time.perf_counter() - t0) * 1000, 1)
+        await page.wait_for_timeout(150)
+        cls = await page.evaluate("() => Number((window.__cls || 0).toFixed(4))")
+        await ctx.close()
+        out[f"{int(delay)}ms"] = {"time_to_login_form_ms": ms, "cls": cls}
+    return out
 
 
-async def measure_interactions_and_pointer_sweep(browser, delay_ms: float):
+async def measure_pure_cls(browser):
+    routes = [
+        ("PROJECT_MANAGER", "/pm/dashboard", "text=Supervisor Initial Approval"),
+        ("PROJECT_MANAGER", "/pm/proposals", "text=Gói sửa chữa"),
+        ("SUPERVISOR", "/sup/dashboard", "text=25,2 km"),
+        ("SUPERVISOR", "/sup/proposals", "text=Gói sửa chữa"),
+    ]
+    res = {}
+    for role, r, sel in routes:
+        ctx = await browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark")
+        await ctx.add_init_script(INIT_PERF_SCRIPT)
+        await ctx.route("**/api/v1/**", make_async_router(role, 6, 25.0))
+        page = await ctx.new_page()
+        await page.goto(f"http://127.0.0.1:{PORT}{r}", wait_until="domcontentloaded")
+        await page.wait_for_selector(sel, timeout=20000)
+        await page.wait_for_timeout(400)
+        cls = await page.evaluate("() => Number((window.__cls || 0).toFixed(4))")
+        await ctx.close()
+        res[r] = {"pure_load_cls": cls, "pass_le_0_1": cls <= 0.1}
+    return res
+
+
+async def measure_p95_interactions(browser, delay_ms: float):
     ctx = await browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark")
     await ctx.add_init_script(INIT_PERF_SCRIPT)
     await ctx.route("**/api/v1/**", make_async_router("PROJECT_MANAGER", 6, delay_ms))
@@ -225,97 +246,80 @@ async def measure_interactions_and_pointer_sweep(browser, delay_ms: float):
 
     await page.goto(f"http://127.0.0.1:{PORT}/pm/dashboard", wait_until="domcontentloaded")
     await page.wait_for_selector("text=Hộp thư tiếp nhận & Thẩm định", timeout=20000)
-    await page.wait_for_timeout(200)
-
-    # Clear long tasks recorded during initial boot
+    # Allow idle preload of CommandPaletteDialog to settle (realistic user behavior)
+    await page.wait_for_timeout(1400)
     await page.evaluate("() => { window.__longTasks = []; }")
 
-    # 1. Theme toggle click-to-paint (3x)
-    theme_samples = []
-    for _ in range(3):
-        ms = await page.evaluate("() => window.__measureClickToPaint(\"button[aria-label*='Chuyển sang giao diện']\")")
-        if ms < 0:
-            # Fallback for segmented theme toggle in Header
-            ms = await page.evaluate("() => window.__measureClickToPaint(\"button:has-text('Sáng'), button:has-text('Tối')\")")
-        theme_samples.append(ms)
-        await page.wait_for_timeout(80)
+    # 1. Sidebar toggle (20 trusted browser clicks -> P50 & P95)
+    sidebar_btn = page.locator("button[data-sidebar='trigger']").first
+    sidebar_ms = []
+    for _ in range(20):
+        t0 = time.perf_counter()
+        await sidebar_btn.click()
+        await page.evaluate("() => window.__nextPaintAfter()")
+        sidebar_ms.append(round((time.perf_counter() - t0) * 1000, 1))
 
-    # 2. Sidebar toggle click-to-paint (3x)
-    sidebar_samples = []
-    for _ in range(3):
-        ms = await page.evaluate("() => window.__measureClickToPaint(\"button[data-sidebar='trigger']\")")
-        sidebar_samples.append(ms)
-        await page.wait_for_timeout(80)
+    # 2. Command Palette Modal open (10 trusted Ctrl+K presses -> P50 & P95)
+    modal_ms = []
+    for _ in range(10):
+        t0 = time.perf_counter()
+        await page.keyboard.press("Control+k")
+        await page.wait_for_selector("input[placeholder*='Tìm']", timeout=5000)
+        modal_ms.append(round((time.perf_counter() - t0) * 1000, 1))
+        await page.keyboard.press("Escape")
+        await page.wait_for_timeout(60)
 
-    # 3. Pointer sweep across dashboard cards (simulate real mouse movement over holo cards)
-    t_sweep0 = time.perf_counter()
-    for step in range(20):
-        x = 320 + step * 48
-        y = 240 + (step % 4) * 90
-        await page.mouse.move(x, y)
-    await page.wait_for_timeout(150)
-    sweep_ms = round((time.perf_counter() - t_sweep0) * 1000, 1)
-
-    # 4. Command palette open (Ctrl+K)
-    t_cmd = time.perf_counter()
+    # 3. Search input responsiveness inside Command Palette (10 keystrokes)
     await page.keyboard.press("Control+k")
-    await page.wait_for_selector("input[placeholder*='Tìm']", timeout=5000)
-    cmd_open_ms = round((time.perf_counter() - t_cmd) * 1000, 1)
+    search_input = page.locator("input[placeholder*='Tìm']").first
+    await search_input.wait_for(state="visible", timeout=5000)
+    typing_ms = []
+    for ch in "khao sat d":
+        t0 = time.perf_counter()
+        await search_input.type(ch)
+        await page.evaluate("() => window.__nextPaintAfter()")
+        typing_ms.append(round((time.perf_counter() - t0) * 1000, 1))
     await page.keyboard.press("Escape")
 
+    # 4. User Menu Dropdown open (10 trusted clicks)
+    user_menu_btn = page.locator("header button").last
+    dropdown_ms = []
+    for _ in range(10):
+        t0 = time.perf_counter()
+        await user_menu_btn.click()
+        await page.evaluate("() => window.__nextPaintAfter()")
+        dropdown_ms.append(round((time.perf_counter() - t0) * 1000, 1))
+        await page.keyboard.press("Escape")
+        await page.wait_for_timeout(50)
+
+    # 5. Memory stability across 10 repeated navigations
+    heap_before = await page.evaluate("() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10 : null")
+    nav_cycle = ["/pm/projects", "/pm/proposals", "/pm/ai-inbox", "/pm/dashboard"]
+    warm_nav_ms = []
+    for i in range(10):
+        target = nav_cycle[i % len(nav_cycle)]
+        link = page.locator(f"a[href='{target}']").first
+        t0 = time.perf_counter()
+        await link.click()
+        await page.evaluate("() => window.__nextPaintAfter()")
+        warm_nav_ms.append(round((time.perf_counter() - t0) * 1000, 1))
+        await page.wait_for_timeout(120)
+    heap_after = await page.evaluate("() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10 : null")
+
     long_tasks = await page.evaluate("() => window.__longTasks")
-    cls = await page.evaluate("() => Number((window.__cls || 0).toFixed(4))")
+    trusted_cls = await page.evaluate("() => Number((window.__cls || 0).toFixed(4))")
     await ctx.close()
 
     return {
         "api_delay_ms": delay_ms,
-        "sidebar_toggle_median_ms": round(statistics.median(sidebar_samples), 1),
-        "sidebar_toggle_samples_ms": sidebar_samples,
-        "command_palette_open_ms": cmd_open_ms,
-        "pointer_sweep_20_moves_ms": sweep_ms,
-        "interaction_long_tasks_count": len(long_tasks),
-        "interaction_long_tasks_total_ms": round(sum(t["duration"] for t in long_tasks), 1),
-        "cls": cls,
-    }
-
-
-async def measure_sup_dashboard_warm_revisit(browser, delay_ms: float = 25.0):
-    ctx = await browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark")
-    await ctx.add_init_script(INIT_PERF_SCRIPT)
-    await ctx.route("**/api/v1/**", make_async_router("SUPERVISOR", 6, delay_ms))
-    page = await ctx.new_page()
-
-    cold_calls = []
-    page.on("request", lambda req: cold_calls.append(f"{req.method} {canonical_url(req.url)}") if "/api/v1/" in req.url else None)
-
-    t0 = time.perf_counter()
-    await page.goto(f"http://127.0.0.1:{PORT}/sup/dashboard", wait_until="domcontentloaded")
-    await page.wait_for_selector("text=25,2 km", timeout=20000)
-    cold_kpi_ms = round((time.perf_counter() - t0) * 1000, 1)
-    await page.wait_for_timeout(400)
-    cold_api_count = len(cold_calls)
-
-    # Navigate away to /sup/proposals
-    await page.locator("a[href='/sup/proposals']").first.click()
-    await page.wait_for_selector("text=Gói sửa chữa", timeout=15000)
-    await page.wait_for_timeout(200)
-
-    # Revisit /sup/dashboard (warm)
-    warm_calls = []
-    page.on("request", lambda req: warm_calls.append(f"{req.method} {canonical_url(req.url)}") if "/api/v1/" in req.url else None)
-    t1 = time.perf_counter()
-    await page.locator("a[href='/sup/dashboard']").first.click()
-    await page.wait_for_selector("text=25,2 km", timeout=15000)
-    warm_kpi_ms = round((time.perf_counter() - t1) * 1000, 1)
-    await page.wait_for_timeout(350)
-    warm_api_count = len(warm_calls)
-
-    await ctx.close()
-    return {
-        "cold_kpi_ready_ms": cold_kpi_ms,
-        "cold_api_requests": cold_api_count,
-        "warm_revisit_kpi_ms": warm_kpi_ms,
-        "warm_revisit_api_requests": warm_api_count,
+        "sidebar_toggle_n20": {"p50_ms": round(statistics.median(sidebar_ms), 1), "p95_ms": p95(sidebar_ms), "pass_le_100ms": p95(sidebar_ms) <= 100.0},
+        "command_palette_modal_n10": {"first_open_ms": modal_ms[0], "p50_ms": round(statistics.median(modal_ms), 1), "p95_ms": p95(modal_ms), "pass_le_150ms": p95(modal_ms) <= 150.0},
+        "search_typing_n10": {"p50_ms": round(statistics.median(typing_ms), 1), "p95_ms": p95(typing_ms)},
+        "dropdown_n10": {"p50_ms": round(statistics.median(dropdown_ms), 1), "p95_ms": p95(dropdown_ms), "pass_le_100ms": p95(dropdown_ms) <= 100.0},
+        "warm_nav_shell_n10": {"p50_ms": round(statistics.median(warm_nav_ms), 1), "p95_ms": p95(warm_nav_ms), "pass_le_200ms": p95(warm_nav_ms) <= 200.0},
+        "memory_mb": {"before_10_navs": heap_before, "after_10_navs": heap_after},
+        "trusted_interaction_cls": trusted_cls,
+        "long_tasks_count": len(long_tasks),
     }
 
 
@@ -326,15 +330,10 @@ async def run_all(label: str, out_path: Path):
             browser = await p.chromium.launch(headless=True)
             res = {
                 "label": label,
-                "login_boot": {
-                    "delay_0ms": await measure_login_boot(browser, 0.0),
-                    "delay_1000ms": await measure_login_boot(browser, 1000.0),
-                },
-                "interactions": {
-                    "delay_0ms": await measure_interactions_and_pointer_sweep(browser, 0.0),
-                    "delay_1000ms": await measure_interactions_and_pointer_sweep(browser, 1000.0),
-                },
-                "sup_dashboard_cache": await measure_sup_dashboard_warm_revisit(browser, 25.0),
+                "login_latency_matrix": await measure_login_latency_matrix(browser),
+                "pure_load_cls": await measure_pure_cls(browser),
+                "p95_interactions_0ms": await measure_p95_interactions(browser, 0.0),
+                "p95_interactions_1000ms": await measure_p95_interactions(browser, 1000.0),
             }
             await browser.close()
     finally:

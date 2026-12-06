@@ -180,12 +180,25 @@ function RepairProposalsContent() {
         projectCode={currentProject?.code}
       />
 
-      {/* 2. STATS SUMMARY CARDS */}
-      {!loading && !apiError && <ProposalStats
-        stats={stats}
-        activeFilterTab={activeFilterTab}
-        onTabChange={handleTabChange}
-      />}
+      {/* 2. STATS SUMMARY CARDS (reserve height during initial load to prevent CLS) */}
+      {loading && !apiError ? (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5" aria-hidden="true">
+          {[0, 1, 2, 3].map((idx) => (
+            <div
+              key={idx}
+              className="h-[88px] rounded-2xl border border-[var(--border)] bg-[var(--surface-subtle)] animate-pulse"
+            />
+          ))}
+        </div>
+      ) : (
+        !apiError && (
+          <ProposalStats
+            stats={stats}
+            activeFilterTab={activeFilterTab}
+            onTabChange={handleTabChange}
+          />
+        )
+      )}
 
       {/* 3. PACKAGES TABLE & ACTION HUB */}
       <ProposalTable

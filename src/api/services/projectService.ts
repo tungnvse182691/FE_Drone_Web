@@ -341,14 +341,14 @@ export const projectService = {
         // BE bản mới: GET /projects/overviews gộp địa bàn (locality), số lỗi mở (OpenDefectMetric), chiều dài, bảo hành cho nhiều dự án.
         const overviews = new Map<string, any>()
         const allIds = [...new Set(rawItems.map(item => String(item.projectId || item.id)))]
-        for (let i = 0; i < allIds.length; i += 20) {
+        for (let i = 0; i < allIds.length; i += 100) {
           assertCurrent()
           try {
-            const { data } = await apiClient.get('/projects/overviews', { params: { ids: allIds.slice(i, i + 20) }, paramsSerializer: { indexes: null }, signal })
+            const { data } = await apiClient.get('/projects/overviews', { params: { ids: allIds.slice(i, i + 100) }, paramsSerializer: { indexes: null }, signal })
             if (Array.isArray(data)) for (const o of data) if (o?.projectId) overviews.set(String(o.projectId).toLowerCase(), o)
           } catch (e: any) { console.warn('Không đọc được /projects/overviews:', e?.response?.status, e?.response?.data?.code) }
         }
-        const factsRead = mapConcurrent(allIds, 3, async id => {
+        const factsRead = mapConcurrent(allIds, 4, async id => {
           assertCurrent()
           try {
             const facts = await readProjectServerFacts(id, signal)
@@ -363,7 +363,7 @@ export const projectService = {
         })
         const statsMap = new Map<string, { openDefects: number; repairPackages: number }>()
         // The list statistics and project facts both depend on the catalog and overview.
-        const statsRead = mapConcurrent(rawItems, 2, async item => {
+        const statsRead = mapConcurrent(rawItems, 4, async item => {
             assertCurrent()
             const pId = item.projectId || item.id
             if (!pId) return

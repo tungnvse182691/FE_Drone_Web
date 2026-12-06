@@ -8,7 +8,6 @@ const CommandPaletteDialog = lazy(() =>
   import('./CommandPaletteDialog').then((m) => ({ default: m.CommandPaletteDialog })),
 )
 import {
-  OfflineBanner,
   RouteSuspenseFallback,
   finishRouteProgress,
   type SkeletonVariant,
@@ -59,11 +58,28 @@ export function OfficeLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(initialSidebarOpen)
   const [commandOpen, setCommandOpen] = useState(false)
   const [commandMounted, setCommandMounted] = useState(false)
-  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true))
 
   const handleCommandOpenChange = useCallback((nextOpen: boolean) => {
     if (nextOpen) setCommandMounted(true)
     setCommandOpen(nextOpen)
+  }, [])
+
+  // Preload CommandPaletteDialog chunk when idle inside authenticated Office shell
+  // so Ctrl+K opens in <100ms without adding it to the public /login bundle.
+  useEffect(() => {
+    const preload = () => {
+      void import('./CommandPaletteDialog').catch(() => {})
+    }
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(preload, { timeout: 1200 })
+      return () => win.cancelIdleCallback?.(id)
+    }
+    const timer = globalThis.setTimeout(preload, 600)
+    return () => globalThis.clearTimeout(timer)
   }, [])
 
   useEffect(() => {
@@ -77,17 +93,6 @@ export function OfficeLayout() {
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [])
-
-  useEffect(() => {
-    const onOnline = () => setIsOnline(true)
-    const onOffline = () => setIsOnline(false)
-    window.addEventListener('online', onOnline)
-    window.addEventListener('offline', onOffline)
-    return () => {
-      window.removeEventListener('online', onOnline)
-      window.removeEventListener('offline', onOffline)
-    }
   }, [])
 
   // Settle top route progress bar smoothly on navigation without remounting App Shell
@@ -151,7 +156,6 @@ export function OfficeLayout() {
               }
             >
               <div id="rg-main-stage" className="min-w-0 space-y-5">
-                {!isOnline && <OfflineBanner />}
                 <div id="rg-main-subview" className="min-w-0" />
                 <div id="rg-main-content" className="min-w-0">
                   <RouteErrorBoundary resetKeys={[pathname]}>
