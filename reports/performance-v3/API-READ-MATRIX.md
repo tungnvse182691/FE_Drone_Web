@@ -80,3 +80,5 @@ P01/P10 `ea95e39` giữ GET Range video, ảnh gốc và scope của từng cand
 - `/projects/overviews` và `/projects/{projectId}/reports/summary`: runtime Sup đủ 8 dự án nhưng metric length/repair chưa đầy đủ. Runner mới lưu availability và giá trị theo fingerprint project khi đọc thành công.
 
 P04 `GET /projects/{projectId}/crs-profiles`: độ phụ thuộc đọc CRS theo project/epoch/reload, độc lập với `GET .../geometry-drafts/{draftId}` và readiness. Contract API-065 giữ nguyên, đọc draft/ETag/readiness và kiểm trước mutation vẫn riêng.
+
+P05: detail giữ GET PLAN/TASK và ETag trước `describeScopes`. Sau đó `/work-package`, `/members` (chỉ TASK) và `/geometry-package` theo cặp routeVersionId/segmentSetId độc lập. Gói hình học dùng chung trong lượt đọc theo đúng cặp pin, vẫn xác minh `PUBLISHED`/`SUPERSEDED`, metadata và từng segment.

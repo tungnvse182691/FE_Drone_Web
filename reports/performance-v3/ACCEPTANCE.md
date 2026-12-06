@@ -126,3 +126,5 @@ Regressions 270/270, check viewport, typecheck, Ubuntu build và diff check đ�
 - T13 `TARGET_NOT_MET`: mẫu hoàn chỉnh gần nhất 34,856 s cho 252 facts; cold 5 s chưa đạt. Những ca T01–T36 khác giữ trạng thái hiện hành, cần nghiệm thu runtime/fixture theo bảng phía trên.
 
 P04 T21/T22 giữ `PARTIAL`. Regression mới xác minh CRS không đọc lặp khi đổi draft và vẫn đọc mới khi retry, đổi project/epoch. Sup thực tế mở hai scope đúng project, có canvas MapLibre, các GET chính 200. PM Kênh Đông mở đúng scope project đầu; project thứ hai timeout. Pending GET chưa hoàn tất, chưa đủ bằng chứng map/segment/version và thao tác ghi.
+
+P05 T23 giữ `PARTIAL`. Runtime Sup xác minh một TASK hiển thị phạm vi trên pin đã xác minh từ API, GET datasets và dataset detail HTTP 200. Loạt A/B chưa đủ mẫu hợp lệ. Chưa đóng ca PLAN, lịch, PM, assessment và AI handoff.

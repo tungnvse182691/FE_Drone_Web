@@ -72,3 +72,5 @@ R47 trả timeline `PARTIAL` với 28 sự kiện ở lượt thành công. Cầ
 - Transport: preview chạy trong sandbox có `EACCES` ở WebSession, chạy được khi có quyền mạng. Không phải bằng chứng lỗi TLS của Backend. Các ca mutation còn cần fixture ghi được chỉ định.
 
 P04 runtime (06/12): PM Kênh Đông login và catalog HTTP 200, 8 project; lần mở project tiếp theo timeout trong runner. Chưa đủ căn cứ quy lỗi Backend. Đợt đo đầu báo proxy EACCES do sandbox; đã khôi phục kết nối trên preview được phép. T22 ghi cần fixture có quyền nhập/lưu/trình/công bố và dữ liệu version/segment phù hợp.
+
+P05: loạt A/B dùng chung runner Sup timeout ở selector đăng nhập trên preview bản trước và điều kiện hiển thị chi tiết trên bản sau. Một lượt riêng trên bản sau đã hiển thị phạm vi và đọc thành công các endpoint chính. Chưa có bằng chứng để quy lỗi Backend hoặc lấy mẫu đơn làm p50.

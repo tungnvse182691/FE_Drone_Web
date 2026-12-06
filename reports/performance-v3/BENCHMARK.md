@@ -337,3 +337,9 @@ Trace `artifacts/v3-sup-acceptance-final.jsonl` và `artifacts/v3-ai-final-runti
 | PM Kênh Đông catalog 8 project, mở tim tuyến | — | 1.756 ms | Mốc DOM đúng scope, canvas; 3 GET pending. Lượt project kế timeout |
 
 Mẫu runtime tại `artifacts/v3-p04-runtime.jsonl`, preview localhost HTTPS nối Ubuntu. Sup CRS mỗi lượt HTTP 200, work-package/geometry/segment-sets HTTP 200. Không dùng thời điểm DOM để kết luận Full Data Ready hoặc p95. Lượt sandbox đầu bị EACCES, đã chạy lại bằng preview được phép kết nối. Lượt PM Đường Số 2 có catalog rỗng 200; lượt đúng PM Kênh Đông có 8 project.
+
+## P05 — Song song work-package và gói hình học đã pin
+
+Một lượt Sup trên bản P05 qua HTTPS preview nối Ubuntu hiển thị phạm vi TASK sau 809 ms. Trace `/survey-tasks/{id}` HTTP 200 rồi work-package, geometry-package, members bắt đầu trong 21 ms, đều HTTP 200. GET dataset list và dataset detail cũng HTTP 200. Regression xác minh hai dải chung pin gọi một GET geometry-package, trước đây đọc hai lần.
+
+Loạt A/B 3 lượt mỗi bản thiếu mẫu hợp lệ: bản trước timeout ở selector đăng nhập 3/3, bản sau qua đăng nhập nhưng timeout chờ điều kiện hiển thị chi tiết 3/3. Chưa có p50/p95 hoặc mức cải thiện A/B xác minh được. Mẫu tại `%TEMP%/roadguard-v3-p05-task-paired.jsonl` và `artifacts/v3-p05-transport.jsonl`.

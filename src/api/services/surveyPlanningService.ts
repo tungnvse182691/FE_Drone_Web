@@ -201,12 +201,25 @@ export const surveyPlanningService = {
   },
   async describeScopes(record: SurveyRecord, current: () => void, signal?: AbortSignal): Promise<SurveyPresentation['scopes']> {
     const scopes: SurveyPresentation['scopes'] = []
-    const context=await alignmentService.readProjectContext(record.projectId, signal);current()
+    const pinKey = (scope: SurveyScope) => JSON.stringify([scope.routeVersionId, scope.segmentSetId])
+    const pins = [...new Map(record.scope!.map(scope => [pinKey(scope), scope])).values()]
+    const readPackages = async () => {
+      const packages = new Map<string, any>()
+      for (const scope of pins) {
+        signal?.throwIfAborted()
+        current()
+        const {data} = await apiClient.get(`/projects/${record.projectId}/geometry-package`, {params: {routeVersionId: scope.routeVersionId, segmentSetId: scope.segmentSetId}, signal})
+        current()
+        packages.set(pinKey(scope), data)
+      }
+      return packages
+    }
+    const [context, packages] = await Promise.all([alignmentService.readProjectContext(record.projectId, signal), readPackages()]);current()
     if(context.projectId!==record.projectId)throw new Error('Không đọc được tên tuyến đúng dự án.')
     for(const scope of record.scope!){
       // Explicit historical pins are read as saved, never replaced by today's publication.
       signal?.throwIfAborted()
-      const {data:p}=await apiClient.get(`/projects/${record.projectId}/geometry-package`,{params:{routeVersionId:scope.routeVersionId,segmentSetId:scope.segmentSetId},signal});current()
+      const p = packages.get(pinKey(scope))
       if(p?.projectId!==record.projectId||p.route?.projectId!==record.projectId||p.route.routeVersionId!==scope.routeVersionId||p.segmentSet?.id!==scope.segmentSetId||p.segmentSet.routeVersionId!==scope.routeVersionId||!['PUBLISHED','SUPERSEDED'].includes(p.segmentSet.status)||p.route.metadataStatus!=='COMPLETE'||p.segmentSet.metadataStatus!=='COMPLETE'||!Array.isArray(p.segmentSet.segments))throw new Error('Không đọc được phạm vi tuyến/phân đoạn đúng bản ghi khảo sát.')
       const road=context.roadSections.find(r=>r.roadSectionId===p.route.roadSectionId)
       if(!road)throw new Error('Tuyến tham chiếu không thuộc dự án đang đọc.')

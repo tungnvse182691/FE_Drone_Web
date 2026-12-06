@@ -82,3 +82,27 @@ test('task presentation reads operator membership while the pinned geometry is p
   }
   assert.equal((await result).operatorName, 'Operator')
 })
+
+test('presentation starts the pinned geometry read independently of route names and shares identical pins across bands', async () => {
+  const get = fixture.apiClient.get, readContext = fixture.alignmentService.readProjectContext
+  let finishContext
+  const pendingContext = new Promise(resolve => { finishContext = resolve })
+  let geometryReads = 0
+  fixture.alignmentService.readProjectContext = () => pendingContext
+  fixture.apiClient.get = async (path, options) => {
+    if (path.endsWith('/geometry-package')) geometryReads++
+    return get(path, options)
+  }
+  const result = surveyPlanningService.describe({ ...data, recordKind: 'TASK', scope: [data.scope[0], { ...data.scope[0], targetBand: 'LEFT_EDGE' }] })
+  try {
+    await new Promise(setImmediate)
+    assert.equal(geometryReads, 1)
+  } finally {
+    finishContext(await readContext())
+    await result
+    fixture.apiClient.get = get
+    fixture.alignmentService.readProjectContext = readContext
+  }
+  assert.equal(geometryReads, 1)
+  assert.deepEqual((await result).scopes.map(scope => scope.band), ['Mặt đường', 'Mép trái'])
+})

@@ -121,3 +121,8 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 - `useGeometryReadModel` tách effect CRS khỏi draft/readiness. Đổi draft hoặc nhận hồ sơ trình không kích hoạt lại GET CRS. Đổi project, epoch và tải lại chủ động vẫn đọc mới. Regression tái hiện 2 GET CRS trước sửa và 1 GET sau sửa cho cùng project khi đổi draft.
 - Typecheck, Ubuntu build (22,13 s), regression 271/271 và `git diff --check` đạt. Runtime Sup đọc catalog đủ 8 dự án, mở tim tuyến hai project có đúng ID và canvas. PM Kênh Đông login 200 và catalog đủ 8, mở project đầu đúng scope nhưng lượt project thứ hai timeout. Còn request đang chạy tại mốc DOM nên T21/T22 giữ `PARTIAL`.
 - NEXT P05: lịch, chi tiết khảo sát, PLAN/TASK, dataset và assessment. P04-C còn nghiệm thu đầy đủ phiên bản, phân đoạn, GIS và fixture ghi được phép.
+
+## P05 — Đọc chi tiết phạm vi khảo sát
+
+- Sau khi xác minh PLAN/TASK và ETag, `describeScopes` đọc work-package song song với gói hình học theo pin. Các dải cùng routeVersionId/segmentSetId chia sẻ một GET trong lượt mở. Pin lịch sử và kiểm tra metadata, phân đoạn, lý trình và tên tuyến vẫn áp dụng trước khi hiển thị.
+- Typecheck, Ubuntu build (25,94 s), regression 272/272 và `git diff --check` đạt. Runtime Sup có một lượt hiển thị phạm vi trên TASK thật, 809 ms. Loạt A/B sau đó timeout cả hai bản ở các mốc khác nhau. T23 giữ `PARTIAL`. NEXT P06 Hộp thư, ảnh, vị trí và phân loại.
