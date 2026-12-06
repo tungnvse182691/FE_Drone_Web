@@ -12,13 +12,17 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 5))
 const until = async check => { for (let i=0;i<100&&!check();i++) await tick(); assert.ok(check(), 'condition did not settle') }
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
 const row = id => ({ id, status: 'UNKNOWN', stateUnknown: true, detailState: 'unloaded' })
-function setup(pageRead) {
+function setup(pageRead, candidateRead) {
   const calls = [], snapshots = [], candidate = deferred(), video = deferred(), controller = new AbortController()
   Object.assign(globalThis.sessionService, {
     async getReviewWork() { calls.push('work'); return { currentAttemptId: 'attempt', sourceVideoFileId: 'video' } },
     getReviewVideoSource() { calls.push('video'); return video.promise },
     async getReviewDetectionPage(mission, scope, work, offset) { calls.push(offset); return pageRead(offset) },
-    getReviewCandidate(mission, scope, work, id) { calls.push('candidate:' + id); return candidate.promise.then(() => ({ ...row(id), detailState: 'ready', stateUnknown: false, status: 'PENDING' })) },
+    getReviewCandidate(mission, scope, work, id) {
+      calls.push('candidate:' + id)
+      if (candidateRead) return candidateRead(id)
+      return candidate.promise.then(() => ({ ...row(id), detailState: 'ready', stateUnknown: false, status: 'PENDING' }))
+    },
   })
   const session = startMissionDetectionReview({}, {}, controller.signal, value => snapshots.push(value))
   return { session, calls, snapshots, candidate, video, controller, get state() { return snapshots.at(-1) } }
@@ -105,4 +109,48 @@ test('hydrates all listed IDs within the cap and admits selection ahead of offsc
   assert.equal(s.calls.filter(call => call === 'candidate:d5').length, 1)
   assert.equal(s.calls.filter(call => String(call).startsWith('candidate:')).length, 12)
   s.controller.abort()
+})
+
+test('252 projections stay ordered, a failed candidate retries alone, and hydrated selections reuse the verified rows', async () => {
+  const ids = Array.from({ length: 252 }, (_, i) => 'd' + i)
+  const failedId = ids[126]
+  let fail = true
+  const s = setup(offset => ({
+    items: ids.slice(offset, offset + 100).map(row),
+    hasMore: offset + 100 < ids.length,
+  }), async id => {
+    if (id === failedId && fail) throw new Error('HTTP 503')
+    return { ...row(id), detailState: 'ready', stateUnknown: false, status: 'PENDING' }
+  })
+  try {
+    await until(() => s.state?.listComplete && s.state.items.filter(item => item.detailState === 'ready').length === 251)
+    assert.deepEqual(s.state.items.map(item => item.id), ids)
+    assert.equal(s.state.items[126].status, 'UNKNOWN')
+    assert.match(s.state.items[126].stateError, /503/)
+    fail = false
+    await s.session.retryCandidate(failedId)
+    await until(() => s.state.items.every(item => item.detailState === 'ready'))
+    for (const index of [0, 31, 126, 193, 251]) {
+      s.session.select(ids[index])
+      await until(() => s.state.selectedItem?.id === ids[index])
+    }
+    const reads = s.calls.filter(call => String(call).startsWith('candidate:'))
+    assert.equal(reads.length, 253)
+    assert.equal(new Set(reads).size, 252)
+    assert.equal(reads.filter(call => call === 'candidate:' + failedId).length, 2)
+    assert.deepEqual(s.calls.filter(call => typeof call === 'number'), [0, 100, 200])
+  } finally { s.controller.abort() }
+})
+
+test('a late hydration cannot replace a decision already verified for the same row', async () => {
+  const s = setup(() => ({ items: [row('d')], hasMore: false }))
+  try {
+    await until(() => s.state?.selectedItem?.detailState === 'loading')
+    const decision = { ...s.state.selectedItem, status: 'REJECTED', stateUnknown: false, disposition: { decisionId: 'new', version: 'v2' } }
+    s.session.replace(decision)
+    s.candidate.resolve()
+    await until(() => s.state.selectedItem.detailState === 'ready' && !s.state.candidateLoadingId)
+    assert.equal(s.state.selectedItem.status, 'REJECTED')
+    assert.deepEqual(s.state.selectedItem.disposition, decision.disposition)
+  } finally { s.controller.abort() }
 })
