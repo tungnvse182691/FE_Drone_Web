@@ -1,7 +1,7 @@
 import { apiClient } from '../client'
 import { surveyService } from './surveyService'
 import { surveyPlanningService } from './surveyPlanningService'
-import { repairService } from './repairService'
+import { presentProposalPackage, type PackageRow } from './proposalReadModel'
 import { mapConcurrent } from '../../utils/mapConcurrent'
 import { useAuthStore } from '../../store/authStore'
 import { projectService } from './projectService'
@@ -25,13 +25,15 @@ export interface H6ClockItem {
   version: string
 }
 
-export interface DashboardRepairRow {
-  id: string
-  code: string
-  name: string
-  status: string
-  defect_count: number
-  item_count: number
+export function dashboardRepairBatch(row: PackageRow) {
+  const { view } = presentProposalPackage(row, true)
+  return {
+    id: row.pkg.id,
+    status: view.status,
+    status_label: view.status_label,
+    defect_count: new Set([row.pkg.defectId, ...row.items.map(item => item.defectId)].filter(Boolean)).size,
+    item_count: row.items.length,
+  }
 }
 
 interface ClockViewDto {
@@ -83,20 +85,6 @@ export const dashboardService = {
       const counts = await mapConcurrent(projects, 3, async project =>
         (await surveyPlanningService.readRecords(project.id, 'PLAN', signal)).length, signal)
       return counts.reduce((total, count) => total + count, 0)
-    }, signal)
-  },
-
-  getRepairBatches(signal?: AbortSignal) {
-    return readProjectSection(async projects => {
-      const lists = await mapConcurrent(projects, 3, project => repairService.fetchPackagesFromApi(project.id, signal), signal)
-      return lists.flat().map((pkg): DashboardRepairRow => ({
-        id: pkg.id,
-        code: pkg.code,
-        name: pkg.title,
-        status: pkg.status,
-        defect_count: pkg.defect_count,
-        item_count: pkg.total_items,
-      }))
     }, signal)
   },
 

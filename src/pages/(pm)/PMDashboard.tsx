@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Icon } from '../../components/ui/Icon'
-import { dashboardService } from '../../api/services/dashboardService'
+import { dashboardRepairBatch, dashboardService } from '../../api/services/dashboardService'
+import { repairPlanningQuery, repairPackageRowsQuery } from '../../api/services/proposalReadModel'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { useQuery } from '@tanstack/react-query'
@@ -37,9 +38,12 @@ export const PMDashboard: React.FC = () => {
   const caseError = caseProjects.isError || caseList.isError || caseList.data?.partial
   const retryCases = () => caseProjects.isError ? caseProjects.refetch() : caseList.refetch()
   const repairList = useQuery({
-    queryKey: [...scope, 'repair-batches'], enabled: !!user,
-    queryFn: ({ signal }) => dashboardService.getRepairBatches(signal),
+    ...repairPackageRowsQuery(caseActor, 'ALL', caseProjects.data ?? []),
+    enabled: !!caseProjects.data,
   })
+  const visibleRepairs = useMemo(() => repairList.data?.slice(0, expandedRepairs ? undefined : 3) ?? [], [repairList.data, expandedRepairs])
+  const repairPlanning = useQuery(repairPlanningQuery(caseActor, 'ALL', caseProjects.data ?? [], visibleRepairs))
+  const repairError = caseProjects.isError || repairList.isError
   const clockList = useQuery({
     queryKey: [...scope, 'clocks'], enabled: !!user,
     queryFn: ({ signal }) => dashboardService.getClocks(signal),
@@ -68,22 +72,22 @@ export const PMDashboard: React.FC = () => {
     return <StatusBadge status={severity} />
   }
 
-  const renderBatchStatusBadge = (status: string) => {
+  const renderBatchStatusBadge = (status: string, label: string) => {
     if (status === 'APPROVED' || status === 'DECIDED') {
       return (
         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#D1FAE5] text-[#047857] border border-[#A7F3D0]">
-          Đã phê duyệt
+          {label}
         </span>
       )
     }
     if (status === 'IN_PROGRESS' || status === 'ASSIGNED') {
       return (
         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#E0E7FF] text-[#4338CA] border border-[#C7D2FE]">
-          Đang thi công
+          {label}
         </span>
       )
     }
-    return <StatusBadge status={status} />
+    return <StatusBadge status={status} label={label} />
   }
 
   const visibleCases = useMemo(() => caseList.data?.items.slice(0, expandedInbox ? undefined : 3), [caseList.data, expandedInbox])
@@ -326,23 +330,30 @@ export const PMDashboard: React.FC = () => {
 
           <div className="p-4 sm:p-5">
             <div className="space-y-3">
-              {repairList.isPending && <p role="status" className="p-3 text-xs text-slate-500">Đang tải đợt sửa chữa…</p>}
-              {repairList.isError && (
-                <div role="alert" className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được đợt sửa chữa. <button type="button" className="underline" onClick={() => void repairList.refetch()}>Thử lại</button></div>
+              {repairList.isPending && !repairError && <p role="status" className="p-3 text-xs text-slate-500">Đang tải đợt sửa chữa…</p>}
+              {repairError && (
+                <div role="alert" className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được đợt sửa chữa. <button type="button" className="underline" onClick={() => void (caseProjects.isError ? caseProjects.refetch() : repairList.refetch())}>Thử lại</button></div>
               )}
               {repairList.isSuccess && repairBatches.length === 0 && (
                 <div className="p-4 text-center text-xs text-slate-500">Không có đợt sửa chữa trong CSDL.</div>
               )}
-              {repairBatches.slice(0, expandedRepairs ? undefined : 3).map((batch) => (
+              {visibleRepairs.map((row, index) => {
+                const batch = dashboardRepairBatch(row)
+                const plan = repairPlanning.data?.[index]
+                return (
                 <div key={batch.id} className="p-4 bg-slate-50/70 rounded-xl border border-slate-200/80 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-center hover:border-slate-300 transition-colors">
                   <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 xl:col-span-2">
                     <div className="flex items-center gap-2">
                       <Icon name="description" className="text-slate-500" size={18} />
-                      <span className="font-semibold text-sm text-brand-dark font-mono break-all">{batch.code}</span>
+                      <span className="font-semibold text-sm text-brand-dark font-mono break-all">{batch.id}</span>
                     </div>
-                    {renderBatchStatusBadge(batch.status)}
+                    {renderBatchStatusBadge(batch.status, batch.status_label)}
                   </div>
-                  <div className="text-xs text-slate-700 font-medium min-w-0 break-words">{batch.name}</div>
+                  <div className="text-xs text-slate-700 font-medium min-w-0 break-words">
+                    {plan?.planningError || repairPlanning.isError ? (
+                      <span role="alert">Không đọc được kế hoạch từ máy chủ. <button type="button" className="underline" onClick={() => void repairPlanning.refetch()}>Thử lại</button></span>
+                    ) : plan ? plan.planning?.name?.trim() || 'Chưa có tên kế hoạch' : <span role="status">Đang tải kế hoạch gói…</span>}
+                  </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                     <span>Quy mô kỹ thuật:</span>
                     <span className="font-semibold text-slate-800 font-mono text-[11px]">
@@ -356,17 +367,15 @@ export const PMDashboard: React.FC = () => {
                   >
                     <Icon name="open_in_new" size={15} className="text-slate-500" />
                     <span>
-                      {batch.status === 'APPROVED'
-                        ? 'Xem Hồ Sơ Đã Duyệt'
-                        : batch.status === 'IN_PROGRESS'
+                      {batch.status === 'DISPATCHED'
                         ? 'Xem Tiến Độ Thi Công'
-                        : batch.status === 'PENDING_APPROVAL'
+                        : batch.status === 'SUBMITTED'
                         ? 'Xem Hồ Sơ Chờ Duyệt'
                         : 'Xem Chi Tiết Đợt Sửa Chữa'}
                     </span>
                   </button>
                 </div>
-              ))}
+              )})}
             </div>
             {repairBatches.length > 3 && <button type="button" aria-expanded={expandedRepairs} onClick={() => setExpandedRepairs(previous => !previous)} className="mt-3 text-xs font-semibold text-slate-600 underline cursor-pointer">{expandedRepairs ? 'Thu gọn' : 'Xem thêm'}</button>}
           </div>

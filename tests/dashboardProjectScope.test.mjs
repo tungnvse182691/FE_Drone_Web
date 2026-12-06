@@ -5,7 +5,7 @@ import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/api/services/dashboardService.ts', import.meta.url), 'utf8')
 const { code } = await transform(source.replace(/^import .*$/gm, ''), { loader: 'ts', format: 'esm' })
-const bindings = 'const { apiClient, surveyService, surveyPlanningService, repairService, triageService, hasCitizenIntake, useAuthStore, projectService, mapConcurrent } = globalThis.dashboardDependencies\n'
+const bindings = 'const { apiClient, surveyService, surveyPlanningService, presentProposalPackage, useAuthStore, projectService, mapConcurrent } = globalThis.dashboardDependencies\n'
 const projects = [{ id: 'p1', name: 'Test road' }]
 let catalogReads = 0
 let authEpoch = 1
@@ -13,6 +13,9 @@ let catalogError
 let onCatalogRead
 const surveyScopes = []
 const surveyPlanReads = []
+const packageRows = [{ project: projects[0], pkg: { id: 'pkg1', defectId: 'd1' }, items: [
+  { id: 'i1', defectId: 'd1' }, { id: 'i2', defectId: 'd1' }, { id: 'i3', defectId: 'd1' },
+] }]
 globalThis.dashboardDependencies = {
   projectService: { async fetchProjectCatalog() {
     catalogReads++
@@ -29,12 +32,12 @@ globalThis.dashboardDependencies = {
   surveyPlanningService: {
     async readRecords(projectId, kind) { surveyPlanReads.push([projectId, kind]); return [{ id: 'survey' }] },
   },
-  repairService: { async fetchPackagesFromApi() { return [] } },
+  presentProposalPackage: () => ({ view: { status: 'SUBMITTED', status_label: 'Normal: chờ Giám sát duyệt' } }),
   triageService: { async getCases() { return [] } },
   apiClient: { async get() { return { data: { items: [] } } } },
   hasCitizenIntake: () => false,
 }
-const { dashboardService } = await import('data:text/javascript;base64,' + Buffer.from(bindings + code).toString('base64'))
+const { dashboardRepairBatch, dashboardService } = await import('data:text/javascript;base64,' + Buffer.from(bindings + code).toString('base64'))
 
 test('dashboard counts survey plans in the live catalog without loading enriched missions', async () => {
   const count = await dashboardService.getSurveyPlanCount()
@@ -55,7 +58,7 @@ test('catalog errors stay visible and do not fan out survey reads with an empty 
   surveyScopes.length = 0
   surveyPlanReads.length = 0
   try {
-    for (const read of [dashboardService.getSurveyPlanCount, dashboardService.getRepairBatches, dashboardService.getClocks]) {
+    for (const read of [dashboardService.getSurveyPlanCount, dashboardService.getClocks]) {
       await assert.rejects(read(), /Catalog read failed/)
     }
     assert.deepEqual(surveyScopes, [])
@@ -77,4 +80,12 @@ test('an account change invalidates catalog scope before the dashboard fans out'
   } finally {
     onCatalogRead = undefined
   }
+})
+
+test('dashboard shows persisted package identity and technical counts independently of optional planning', () => {
+  assert.deepEqual(dashboardRepairBatch(packageRows[0]), {
+    id: 'pkg1', status: 'SUBMITTED', status_label: 'Normal: chờ Giám sát duyệt',
+    item_count: 3, defect_count: 1,
+  })
+  assert.equal(dashboardRepairBatch({ ...packageRows[0], items: [] }).item_count, 0)
 })

@@ -46,6 +46,15 @@ export function repairPackageRowsQuery(actor: string, requested: string, project
   }
 }
 
+export function repairPlanningQuery(actor: string, requested: string, projects: Project[], rows: PackageRow[]) {
+  return {
+    queryKey: ['repair-package-planning', actor, requested, projects.map(project => project.id).sort(),
+      rows.map(({ project, pkg }) => [project.id, pkg.id, pkg.version])] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => readProposalPlanning(rows, signal),
+    enabled: rows.length > 0,
+  }
+}
+
 export function readProposalPlanning(rows: PackageRow[], signal?: AbortSignal) {
   const check = readGuard(signal)
   return mapConcurrent(rows, 3, async ({ project, pkg }): Promise<PlanningRead> => {

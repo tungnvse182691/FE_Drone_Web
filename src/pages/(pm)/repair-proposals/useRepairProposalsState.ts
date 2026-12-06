@@ -7,7 +7,7 @@ import {projectCatalogQuery} from '../../../api/services/projectQueries'
 import {warmOfficeQuery} from '../../../api/officeWarmup'
 import {repairWorkflowService} from '../../../api/services/repairWorkflowService'
 import {invalidateRepairWorkflow} from '../../../api/services/repairQueryInvalidation'
-import {presentProposalPackage,readProposalCoverage,readProposalPlanning,repairPackageRowsQuery,type PackageRow} from '../../../api/services/proposalReadModel'
+import {presentProposalPackage,readProposalCoverage,repairPlanningQuery,repairPackageRowsQuery,type PackageRow} from '../../../api/services/proposalReadModel'
 import {triageGeometryService} from '../../../api/services/triageGeometryService'
 import {useProposalChainage} from './useProposalChainage'
 import {fastTrackPending,fastTrackStorage} from '../../../api/services/fastTrackJournal'
@@ -21,11 +21,7 @@ function proposalSupplementQueries(actor: string, requested: string, projects: {
   const ids = projects.map(project => project.id).sort()
   const populated = projects.filter(project => rows.some(row => row.project.id === project.id))
   return {
-    planning: {
-      queryKey: ['repair-package-planning', actor, requested, ids, rows.map(row => [row.project.id, row.pkg.id])] as const,
-      queryFn: ({ signal }: { signal: AbortSignal }) => readProposalPlanning(rows, signal),
-      enabled: !!rows.length,
-    },
+    planning: repairPlanningQuery(actor, requested, projects, rows),
     coverage: {
       queryKey: ['repair-package-coverage', actor, requested, ids, populated.map(project => project.id)] as const,
       queryFn: ({ signal }: { signal: AbortSignal }) => readProposalCoverage(populated, signal),
