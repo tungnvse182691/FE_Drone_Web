@@ -8,6 +8,7 @@ import { useSupDashboardState } from './dashboard/useSupDashboardState'
 import { DashboardHeader } from './dashboard/DashboardHeader'
 import { DashboardTopMetrics } from './dashboard/DashboardTopMetrics'
 import { DashboardRightCards } from './dashboard/DashboardRightCards'
+import { readRepairItemCounts } from './risk-analytics/reportOverviewMetrics'
 
 export const SupDashboard: React.FC = () => {
   const navigate = useNavigate()
@@ -34,14 +35,12 @@ export const SupDashboard: React.FC = () => {
   const scopedIds = new Set(scopedProjects.map((p) => p.projectId))
   const totalActiveProjects = dashboardData ? scopedProjects.filter((p) => p.status === 'ACTIVE').length : null
 
-  const repairItems = { confirmed: 0, other: 0 }
-  scopedProjects.forEach((p) => {
-    dashboardData?.summaries[p.projectId]?.metrics.forEach((m) => {
-      if (m.code !== 'repairItemsByStatus' || m.value == null) return
-      if (m.dimensions.status === 'CONFIRMED') repairItems.confirmed += m.value
-      else repairItems.other += m.value
-    })
-  })
+  const projectRepairCounts = scopedProjects.map(p => readRepairItemCounts(
+    dashboardData?.summaries[p.projectId]?.metrics.filter(m => m.code === 'repairItemsByStatus') ?? []))
+  const repairItems = dashboardData && !dashboardData.errors.projects && projectRepairCounts.every(count => count !== null)
+    ? projectRepairCounts.reduce<{ confirmed: number; other: number }>((total, count) => ({
+      confirmed: total.confirmed + count!.confirmed, other: total.other + count!.other,
+    }), { confirmed: 0, other: 0 }) : null
 
   const activities = (dashboardData?.activities ?? [])
     .filter((a) => scopedIds.has(a.projectId))
