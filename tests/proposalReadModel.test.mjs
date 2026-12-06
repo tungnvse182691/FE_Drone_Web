@@ -10,7 +10,12 @@ const requests = []
 globalThis.proposalReadDependencies = {
   mapConcurrent,
   useAuthStore: { getState: () => ({ authEpoch: 1 }) },
-  projectService: { fetchProjectMembers: async () => [{ userId: 'pm', displayName: 'Người lập' }] },
+  projectMembersQuery: (actor, projectId) => ({
+    queryKey: ['project-members', ...actor, projectId, false],
+    queryFn: async () => [{ userId: 'pm', displayName: 'Người lập' }],
+  }),
+  webQueryClient: { fetchQuery: options => options.queryFn() },
+  isOfficeRead: () => false,
   repairWorkflowService: {
     packages: async () => [{ id: 'package', defectId: 'defect' }],
     coverage: async () => ({ scopes: [{ obligationId: 'obligation', from: 10, to: 20, offsetFrom: 0, offsetTo: 1 }] }),
@@ -25,7 +30,7 @@ globalThis.proposalReadDependencies = {
 }
 const source = await readFile(new URL('../src/api/services/proposalReadModel.ts', import.meta.url), 'utf8')
 const { code } = await transform(source.replace(/^import .*$/gm, ''), { loader: 'ts', format: 'esm' })
-const bindings = 'const { mapConcurrent, useAuthStore, projectService, repairWorkflowService, apiClient } = globalThis.proposalReadDependencies\n'
+const bindings = 'const { mapConcurrent, useAuthStore, projectMembersQuery, webQueryClient, isOfficeRead, warmOfficeQuery, repairWorkflowService, apiClient } = globalThis.proposalReadDependencies\n'
 const model = await import('data:text/javascript;base64,' + Buffer.from(bindings + code).toString('base64'))
 const { readProposalPackages } = model
 
@@ -50,6 +55,43 @@ test('the catalog exposes authoritative statuses and totals without waiting for 
   assert.equal(enriched.view.created_by_name, 'Người lập')
   assert.equal(enriched.view.status, view.view.status)
   assert.equal(enriched.view.total_items, view.view.total_items)
+})
+
+test('Dashboard reads items of visible packages and shares those reads with the proposals list', async t => {
+  const dependencies = globalThis.proposalReadDependencies
+  const cache = new Map()
+  const run = options => options.queryFn({ signal: new AbortController().signal })
+  t.mock.method(dependencies.webQueryClient, 'fetchQuery', options => {
+    const key = JSON.stringify(options.queryKey)
+    if (!cache.has(key)) cache.set(key, run(options))
+    return cache.get(key)
+  })
+  const packages = t.mock.method(dependencies.repairWorkflowService, 'packages', async () =>
+    ['a', 'b', 'c', 'd'].map(id => ({ id, version: '1' })))
+  const items = t.mock.method(dependencies.repairWorkflowService, 'items', async (_project, id) => [{ id: 'item-' + id }])
+  const actor = '1:pm:PROJECT_MANAGER'
+  const projects = [{ id: 'project', name: 'Dự án' }]
+
+  const catalog = await dependencies.webQueryClient.fetchQuery(model.repairPackageCatalogQuery(actor, 'ALL', projects))
+  assert.equal(catalog.length, 4)
+  assert.equal(items.mock.callCount(), 0)
+  const visible = await run(model.repairPackageItemsQuery(actor, 'ALL', projects, catalog.slice(0, 3)))
+  assert.deepEqual(visible.map(row => row.items[0].id), ['item-a', 'item-b', 'item-c'])
+  assert.equal(items.mock.callCount(), 3)
+  const all = await run(model.repairPackageRowsQuery(actor, 'ALL', projects))
+  assert.deepEqual(all.map(row => row.items[0].id), ['item-a', 'item-b', 'item-c', 'item-d'])
+  assert.equal(items.mock.callCount(), 4)
+  assert.equal(packages.mock.callCount(), 1)
+
+  const open = (scope = actor, project = 'project', version = '1') =>
+    dependencies.webQueryClient.fetchQuery(model.repairPackageItemListQuery(scope, project, 'a', version))
+  assert.equal(model.presentProposalPackage(all[0], true).view.package_version, '1')
+  assert.equal((await open())[0].id, 'item-a')
+  assert.equal(items.mock.callCount(), 4)
+  await open(actor, 'project', '2')
+  await open(actor, 'other', '1')
+  await open('2:sup:SUPERVISOR')
+  assert.equal(items.mock.callCount(), 7)
 })
 
 test('proposal catalog reads the package name and preserves state and scope without fetching item plan detail', async () => {
@@ -109,4 +151,13 @@ test('projects with packages read independent coverage in parallel and retain re
     for (const id of projectIds.toReversed()) pending.get(id).resolve({ scopes: [] })
     assert.deepEqual((await read).map(row => row.view.route_id), ['first', 'second'])
   }
+})
+
+test('package coverage reads active members through the shared actor and project query', async t => {
+  const dependencies = globalThis.proposalReadDependencies
+  t.mock.method(dependencies.useAuthStore, 'getState', () => ({ authEpoch: 12, user: { id: 'actor', role: 'SUPERVISOR' } }))
+  const fetch = t.mock.method(dependencies.webQueryClient, 'fetchQuery', options => options.queryFn())
+  const [coverage] = await model.readProposalCoverage([{ id: 'project', name: 'Dự án' }])
+  assert.deepEqual(fetch.mock.calls[0].arguments[0].queryKey, ['project-members', 12, 'actor', 'SUPERVISOR', 'project', false])
+  assert.equal(coverage.members[0].displayName, 'Người lập')
 })

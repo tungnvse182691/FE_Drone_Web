@@ -78,7 +78,7 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
 
       {/* Thời gian thi công */}
       <td>
-        <PackageExecutionTimes projectId={pkg.route_id} packageId={pkg.id} />
+        <PackageExecutionTimes projectId={pkg.route_id} packageId={pkg.id} packageVersion={pkg.package_version} />
       </td>
 
       {/* Người lập / Ngày trình */}

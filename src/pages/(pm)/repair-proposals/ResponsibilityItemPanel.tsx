@@ -26,81 +26,86 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
   const user = useAuthStore((s) => s.user)
   const epoch = useAuthStore((s) => s.authEpoch)
   const { names: typeNames } = useDefectTypeNames()
-  const [rows, setRows] = useState<Section<Responsibility[]>>({ status: 'loading' })
+  const [lifecycle, setRows] = useState<Section<Responsibility[]> & { projectId?: string; epoch?: number }>({ status: 'loading' })
   const [picked, setPicked] = useState('')
   const [item, setItem] = useState<Section<any>>({ status: 'loading' })
   const [planning, setPlanning] = useState<Section<any>>({ status: 'loading' })
   const [source, setSource] = useState<Section<any>>({ status: 'loading' })
   const [history, setHistory] = useState<Section<any>>({ status: 'loading' })
   const [images, setImages] = useState<Record<string, string>>({})
-  const imagesRef = useRef<Record<string, string>>({})
-  const mountedRef = useRef(true)
   const [imgError, setImgError] = useState('')
-  const seq = useRef(0), itemSeq = useRef(0)
+  const imageReads = useRef(new Map<string, { controller: AbortController; url: string }>())
+  const rowsRead = useRef<AbortController | null>(null)
+  const itemRead = useRef<AbortController | null>(null)
   const allowed = user?.role === RoleCode.PROJECT_MANAGER || user?.role === RoleCode.SUPERVISOR
 
-  const revokeAllImages = useCallback(() => {
-    Object.values(imagesRef.current).forEach((u) => URL.revokeObjectURL(u))
-    imagesRef.current = {}
+  const releaseImages = useCallback(() => {
+    for (const entry of imageReads.current.values()) {
+      entry.controller.abort()
+      if (entry.url) URL.revokeObjectURL(entry.url)
+    }
+    imageReads.current.clear()
   }, [])
 
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-      itemSeq.current++
-      revokeAllImages()
-    }
-  }, [revokeAllImages])
+  useEffect(() => () => {
+    rowsRead.current?.abort()
+    itemRead.current?.abort()
+    releaseImages()
+  }, [releaseImages])
 
   const loadRows = useCallback(async () => {
-    const my = ++seq.current
-    setPicked(''); setRows({ status: 'loading' })
-    if (!projectId) return
+    rowsRead.current?.abort()
+    const controller = new AbortController()
+    rowsRead.current = controller
+    const { signal } = controller
+    setPicked(''); setRows({ status: 'loading', projectId, epoch })
+    if (!projectId || !allowed) return
     try {
-      const { data } = await apiClient.get(`/projects/${projectId}/lifecycle`)
+      const { data } = await apiClient.get(`/projects/${projectId}/lifecycle`, { signal })
+      if (signal.aborted) return
       if (data?.projectId !== projectId || !Array.isArray(data.responsibilities)) throw new Error('BE trả lifecycle sai dự án hoặc thiếu responsibilities.')
       const mine = (data.responsibilities as Responsibility[]).filter((r) => r.currentProjectId === projectId && r.packageId && r.currentRepairItemId && r.originProjectId && r.originProjectId !== projectId)
-      if (seq.current === my) setRows({ status: 'ready', data: mine })
-    } catch (e) { if (seq.current === my) setRows({ status: 'error', error: exportError(e) }) }
-  }, [projectId])
-  useEffect(() => { void loadRows(); return () => { seq.current++; itemSeq.current++ } }, [loadRows, epoch])
+      setRows({ status: 'ready', data: mine, projectId, epoch })
+    } catch (e) { if (!signal.aborted) setRows({ status: 'error', error: exportError(e), projectId, epoch }) }
+  }, [projectId, allowed, epoch])
+  useEffect(() => { void loadRows(); return () => rowsRead.current?.abort() }, [loadRows])
 
-  const chosen = rows.data?.find((r) => r.obligationId === picked)
+  const rows = lifecycle.projectId === projectId && lifecycle.epoch === epoch ? lifecycle : { status: 'loading' as const, data: undefined, error: undefined }
+  const chosen = rows.data?.find((r) => r.obligationId === picked && r.currentProjectId === projectId)
+  const base = allowed && chosen ? `/projects/${projectId}/repair-packages/${chosen.packageId}/items/${chosen.currentRepairItemId}` : ''
   const loadItem = useCallback(async () => {
-    const my = ++itemSeq.current
-    revokeAllImages(); setImages({}); setImgError('')
-    const base = chosen && projectId ? `/projects/${projectId}/repair-packages/${chosen.packageId}/items/${chosen.currentRepairItemId}` : ''
+    itemRead.current?.abort()
+    const controller = new AbortController()
+    itemRead.current = controller
+    const { signal } = controller
+    releaseImages(); setImages({}); setImgError('')
     const fresh = { status: 'loading' } as Section<any>
     setItem(fresh); setPlanning(fresh); setSource(fresh); setHistory(fresh)
     if (!base) return
     const get = async (suffix: string, set: (s: Section<any>) => void) => {
-      try { const { data } = await apiClient.get(`${base}${suffix}`); if (mountedRef.current && itemSeq.current === my) set({ status: 'ready', data }) } catch (e) { if (mountedRef.current && itemSeq.current === my) set({ status: 'error', error: exportError(e) }) }
+      try { const { data } = await apiClient.get(`${base}${suffix}`, { signal }); if (!signal.aborted) set({ status: 'ready', data }) } catch (e) { if (!signal.aborted) set({ status: 'error', error: exportError(e) }) }
     }
     await Promise.all([get('', setItem), get('/planning', setPlanning), get('/source-defect', setSource), get('/history', setHistory)])
-  }, [chosen?.obligationId, projectId, revokeAllImages])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void loadItem() }, [loadItem])
+  }, [base, releaseImages])
+  useEffect(() => { void loadItem(); return () => itemRead.current?.abort() }, [loadItem, epoch, picked])
 
   const openImage = async (ev: { evidenceId: string; contentPath: string }) => {
-    const my = itemSeq.current
+    if (imageReads.current.has(ev.evidenceId)) return
+    const entry = { controller: new AbortController(), url: '' }
+    const { signal } = entry.controller
+    imageReads.current.set(ev.evidenceId, entry)
     setImgError('')
     try {
       const path = ev.contentPath.startsWith('/api/v1') ? ev.contentPath.slice('/api/v1'.length) : ev.contentPath
-      const r = await apiClient.get<Blob>(path, { responseType: 'blob' })
-      const nextUrl = URL.createObjectURL(r.data)
-      if (!mountedRef.current || itemSeq.current !== my) {
-        URL.revokeObjectURL(nextUrl)
-        return
-      }
-      const prev = imagesRef.current[ev.evidenceId]
-      if (prev && prev !== nextUrl) URL.revokeObjectURL(prev)
-      imagesRef.current = { ...imagesRef.current, [ev.evidenceId]: nextUrl }
-      setImages({ ...imagesRef.current })
+      const r = await apiClient.get<Blob>(path, { responseType: 'blob', signal })
+      if (signal.aborted) return
+      const url = URL.createObjectURL(r.data)
+      entry.url = url
+      setImages((m) => ({ ...m, [ev.evidenceId]: url }))
     } catch (e) {
-      if (mountedRef.current && itemSeq.current === my) {
-        setImgError(`Không mở được ảnh (quyền kiểm lại mỗi lần): ${exportError(e)}`)
-      }
+      if (signal.aborted) return
+      imageReads.current.delete(ev.evidenceId)
+      setImgError(`Không mở được ảnh (quyền kiểm lại mỗi lần): ${exportError(e)}`)
     }
   }
   const err = (label: string, s: Section<unknown>) => s.status === 'error' && (
