@@ -1,9 +1,10 @@
 import { mapConcurrent } from '../../utils/mapConcurrent'
 import { verifiedVersionEtag } from '../versionEtag'
 import { apiClient } from '../client'
+import { webQueryClient } from '../queryClient'
 import { taskAssigneeDisplayName } from './taskAssigneeService'
 import { useAuthStore } from '../../store/authStore'
-import { projectService } from './projectService'
+import { projectMembersQuery } from './projectQueries'
 import { triageGeometryService } from './triageGeometryService'
 import { fieldEvidenceReference, fieldTaskReadService } from './fieldTaskReadService'
 import { workflowCollection } from './workflowCollection'
@@ -417,7 +418,8 @@ async function postFinal(h: Head, reason: string) {
 
 async function crewNames(projectId: string): Promise<{ names: Map<string, string>; error: string | null }> {
   try {
-    const rows = await projectService.fetchProjectMembers(projectId)
+    const { authEpoch, user } = useAuthStore.getState()
+    const rows = await webQueryClient.fetchQuery(projectMembersQuery([authEpoch, user?.id, user?.role], projectId))
     return { names: new Map(rows.filter((r: any) => r.userId && r.displayName).map((r: any) => [String(r.userId), String(r.displayName)])), error: null }
   } catch (e) { return { names: new Map(), error: `Không đọc được danh sách nhân sự dự án: ${beErrorText(e)}` } }
 }
