@@ -35,10 +35,14 @@ export function TrainingExportPanel({ projectId, epoch }: { projectId: string; e
   const canCreate = useAuthStore(state => state.user?.role === 'PROJECT_MANAGER')
   const userId = useAuthStore(s => s.user?.id)
   const mounted = useRef(false)
+  const downloadController = useRef<AbortController | null>(null)
   useEffect(() => {
     mounted.current = true
-    return () => { mounted.current = false }
-  }, [])
+    return () => {
+      mounted.current = false
+      downloadController.current?.abort()
+    }
+  }, [epoch, projectId, userId])
   const active = () => mounted.current && useAuthStore.getState().authEpoch === epoch && useAuthStore.getState().user?.id === userId
   const storageKey = `rg_training_export_${userId}_${projectId}`
   const guard = useSubmitGuard()
@@ -108,18 +112,21 @@ export function TrainingExportPanel({ projectId, epoch }: { projectId: string; e
 
   async function download(id: string) {
     if (!active() || !guard.acquire()) return
+    const request = new AbortController()
+    downloadController.current = request
     setBusy(true); setError(''); setMessage('')
     try {
-      const { blob, fileName, manifest } = await projectExportService.content(projectId, id)
+      const { blob, fileName, manifest } = await projectExportService.content(projectId, id, request.signal)
       if (manifest.kind !== 'TRAINING' || manifest.format !== 'ZIP') throw new Error('Tệp không khớp gói nhãn huấn luyện.')
-      if (!active()) return
+      if (request.signal.aborted || !active()) return
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url; link.download = fileName; link.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (err) {
-      if (active()) setError(trainingError(err, 'Không tải được gói nhãn'))
+      if (!request.signal.aborted && active()) setError(trainingError(err, 'Không tải được gói nhãn'))
     } finally {
+      if (downloadController.current === request) downloadController.current = null
       if (active()) setBusy(false)
       guard.release()
     }

@@ -62,7 +62,11 @@ export function useLegalHoldState(
     ? ((catalogQuery.error as { response?: { status?: number } })?.response?.status === 403
         ? 'Không có quyền xem dữ liệu lưu trữ hồ sơ.'
         : 'Không tải được dữ liệu lưu trữ hồ sơ.')
-    : ''
+    : overviewsQuery.isError
+      ? ((overviewsQuery.error as { response?: { status?: number } })?.response?.status === 403
+          ? 'Không có quyền xem thời hạn bảo hành của dự án.'
+          : 'Không tải được tổng quan thời hạn bảo hành của dự án.')
+      : ''
 
   const holds = useQueries({ queries: projects.map(project => projectLegalHoldQuery(authEpoch, project.project_id)) })
   const legalHoldProjects = projects.map((project, index) => {

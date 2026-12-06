@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { projectReportingService, type Metric, type ReportingFilters, type ReportingGeometry } from '../../../api/services/projectReportingService'
 import { reportingMenuService } from '../../../api/services/reportingMenuService'
@@ -12,7 +12,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { StatisticsMenuPanel } from './StatisticsMenuPanel'
 import { DossierMenuPanel } from './DossierMenuPanel'
-import { ReportingGeometryMap } from './ReportingGeometryMap'
+const ReportingGeometryMap = lazy(() => import('./ReportingGeometryMap').then(m => ({ default: m.ReportingGeometryMap })))
 import { ReportOverview } from './ReportOverview'
 import { availabilityLabel, availabilityTone, dateLabel, explainReasons, label, matchedDefectsLabel, numberLabel, sourceTypeLabel, unitLabel } from './reportMenuLabels'
 
@@ -235,14 +235,16 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
         {metrics.length ? <ReportOverview metrics={metrics} hasPeriod={!!from} /> : <Empty>Chưa có chỉ số trong phạm vi này.</Empty>}
       </>}
     </section>
-    <ReportingGeometryMap projectName={projectName} geometry={geometry.data} filters={filters} loading={geometry.isLoading}
-      error={geometry.error ? aiApiErrorText(geometry.error) : undefined}
-      renderLayout={(map, segmentTable) => <div className="min-w-0 space-y-4">
-        <div className="space-y-3">
-          <section className="min-w-0 space-y-2">{map}</section>
-          {segmentTable}
-        </div>
-      </div>} />
+    <Suspense fallback={<Loading>Đang tải bản đồ báo cáo...</Loading>}>
+      <ReportingGeometryMap projectName={projectName} geometry={geometry.data} filters={filters} loading={geometry.isLoading}
+        error={geometry.error ? aiApiErrorText(geometry.error) : undefined}
+        renderLayout={(map, segmentTable) => <div className="min-w-0 space-y-4">
+          <div className="space-y-3">
+            <section className="min-w-0 space-y-2">{map}</section>
+            {segmentTable}
+          </div>
+        </div>} />
+    </Suspense>
     <details className="rg-holo-card rounded-xl px-4 py-3"
       onToggle={event => { if (event.currentTarget.open) setStatisticsOpened(true) }}>
       <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">Thống kê chi tiết và quan hệ nguồn</summary>

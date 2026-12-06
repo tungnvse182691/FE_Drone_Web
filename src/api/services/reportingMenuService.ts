@@ -1,9 +1,9 @@
 import { apiClient } from '../client'
+import { readProjectCatalog } from './projectCatalog'
 import { verifiedVersionEtag } from '../versionEtag'
 import type { Metric, ReportItem, ReportingFilters, TimelineItem } from './projectReportingService'
 import type { StatsMeasurement, StatsScope, StatsSegment, StatsSource } from './defectStatisticsService'
 
-interface ReportProject { projectId: string; projectCode: string; name: string }
 interface ReportPage<T> {
   schemaVersion: string
   readAt: string
@@ -48,21 +48,9 @@ function checkPage<T>(page: ReportPage<T>, cursor?: string) {
 
 export const reportingMenuService = {
   async projects(signal: AbortSignal, { requireName = true } = {}) {
-    const rows: ReportProject[] = [], cursors = new Set<string>(), ids = new Set<string>()
-    let cursor: string | undefined
-    do {
-      const { data } = await apiClient.get<{ items: ReportProject[]; nextCursor?: string | null }>('/projects', { params: { limit: 50, cursor }, signal })
-      if (!Array.isArray(data?.items) || (data.nextCursor != null && typeof data.nextCursor !== 'string')) throw new Error('Danh sách dự án sai cấu trúc.')
-      for (const row of data.items) {
-        if (!row.projectId || (requireName && !row.name) || ids.has(row.projectId)) throw new Error('Danh sách dự án thiếu hoặc trùng tham chiếu.')
-        ids.add(row.projectId)
-        rows.push(row)
-      }
-      cursor = data.nextCursor || undefined
-      if (cursor && cursors.has(cursor)) throw new Error('Máy chủ trả lặp trang dự án.')
-      if (cursor) cursors.add(cursor)
-    } while (cursor)
-    return rows
+    const { items } = await readProjectCatalog(signal)
+    if (requireName && items.some(row => !row.name)) throw new Error('Danh sách dự án thiếu tên.')
+    return items
   },
   async items(projectId: string, metric: string, filters: ReportingFilters, cursor: string | undefined, signal: AbortSignal) {
     const { data } = await apiClient.get<ReportPage<ReportItem> & { metric: string }>(`/projects/${projectId}/reports/items`,

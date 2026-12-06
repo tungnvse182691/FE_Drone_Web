@@ -24,8 +24,8 @@ export function useRiskAnalyticsState() {
 
   const epoch=useAuthStore(s=>s.authEpoch),userId=useAuthStore(s=>s.user?.id),role=useAuthStore(s=>s.user?.role),actorScope=`${epoch}:${userId}:${role}`
   const currentScope=useRef(`${actorScope}:${selectedProject}`);currentScope.current=`${actorScope}:${selectedProject}`
-  const detailId=useRef(0),exportController=useRef<AbortController|null>(null)
-  useEffect(()=>()=>exportController.current?.abort(),[actorScope,selectedProject])
+  const detailId=useRef(0),exportController=useRef<AbortController|null>(null),downloadController=useRef<AbortController|null>(null)
+  useEffect(()=>()=>{exportController.current?.abort();downloadController.current?.abort();downloadController.current=null},[actorScope,selectedProject])
   const [actionError,setActionError]=useState(''),[exportBusy,setExportBusy]=useState(false),[detailError,setDetailError]=useState('')
 
   const catalogQuery = useQuery({
@@ -522,8 +522,10 @@ export function useRiskAnalyticsState() {
   const handleDeleteRecord=()=>{setActionError('Chưa có lệnh xóa export trong contract hiện tại; hồ sơ vẫn được giữ.')}
   const handleRetryRecord=async(id:string)=>{const r=exportRecords.find(r=>r.id===id);if(r)await setSelectedRecordForDetail(r)}
   const handleDownloadFile=async(id:string)=>{
-    const scope=currentScope.current;setActionError('')
-    try{const r=exportRecords.find(r=>r.id===id);if(!r)throw new Error('Chọn export từ danh mục thật; không tải theo tên file mẫu.');const content=await projectExportService.content(r.project_id,r.id);if(currentScope.current!==scope)return;const url=URL.createObjectURL(content.blob);const a=document.createElement('a');a.href=url;a.download=content.fileName;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast(`Đã đối chiếu SHA-256 nội dung tải: ${content.checksum}`)}catch(e){if(currentScope.current===scope)setActionError(exportError(e))}
+    const scope=currentScope.current
+    const { signal } = downloadController.current ??= new AbortController()
+    setActionError('')
+    try{const r=exportRecords.find(r=>r.id===id);if(!r)throw new Error('Chọn export từ danh mục thật; không tải theo tên file mẫu.');const content=await projectExportService.content(r.project_id,r.id,signal);if(signal.aborted||currentScope.current!==scope)return;const url=URL.createObjectURL(content.blob);const a=document.createElement('a');a.href=url;a.download=content.fileName;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast(`Đã đối chiếu SHA-256 nội dung tải: ${content.checksum}`)}catch(e){if(!signal.aborted&&currentScope.current===scope)setActionError(exportError(e))}
   }
   const isRefreshing = catalogQuery.isFetching || overviewsQuery.isFetching || exportsQuery.isFetching
   const handleRefresh=async()=>{

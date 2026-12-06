@@ -72,7 +72,7 @@ export function DossierMenuPanel({ projectId, epoch, geometry }: { projectId: st
     controller.current = request
     setBusy(true); setError(''); setMessage('')
     try {
-      const file = await projectExportService.content(projectId, detail.id)
+      const file = await projectExportService.content(projectId, detail.id, request.signal)
       if (request.signal.aborted) return
       if (file.manifest.kind !== 'DOSSIER') throw new Error('Hồ sơ tải xuống khác loại đã chọn.')
       const url = URL.createObjectURL(file.blob)
