@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { useToastStore } from '../../store/toastStore'
 import { notificationTitle, notificationTime, notificationLink } from './notifications/notificationLabels'
 import { RoleCode } from '../../types/enums'
-import { reportingMenuService } from '../../api/services/reportingMenuService'
+import { projectCatalogOptions } from '../../api/services/projectCatalog'
 import { useAuthStore } from '../../store/authStore'
 import { NotificationItem, NotificationPriorityFilter } from './notifications/types'
 import { notificationService, notificationError, type NotificationDto } from '../../api/services/notificationService'
@@ -67,12 +67,9 @@ const NotificationInbox: React.FC = () => {
   const [expanded, setExpanded] = useState<string | null>(null)
   const role = user?.role
   const basePath = role === RoleCode.SUPERVISOR ? '/sup' : '/pm'
-  const projectQuery = useQuery({
-    queryKey: ['notification-projects', sessionScope], staleTime: 30_000, retry: false,
-    queryFn: ({ signal }) => reportingMenuService.projects(signal, { requireName: false }),
-    refetchOnMount: 'always',
-  })
-  const projectCatalog = projectQuery.isFetchedAfterMount && projectQuery.isSuccess ? projectQuery.data : undefined
+  const projects = projectCatalogOptions(epoch, user?.id, role)
+  const projectQuery = useQuery(projects)
+  const projectCatalog = projectQuery.isSuccess ? projectQuery.data.items : undefined
   const projectNames = new Map(projectCatalog?.map(project => [project.projectId, project.name]))
   const mapNotification = (n: NotificationDto, detail?: typeof details[string]): NotificationItem => {
     const identity = detail?.scope ?? n.metadata ?? undefined
@@ -154,10 +151,7 @@ const NotificationInbox: React.FC = () => {
       }
       setDetails(previous => ({ ...previous, [item.id]: detail }))
       const [projectResult, taskResult, safetyResult] = await Promise.allSettled([
-        scope.projectId ? client.fetchQuery({
-          queryKey: ['notification-projects', sessionScope], staleTime: 30_000, retry: false,
-          queryFn: ({ signal: querySignal }) => reportingMenuService.projects(querySignal, { requireName: false }),
-        }) : undefined,
+        scope.projectId ? client.fetchQuery(projects).then(catalog => catalog.items) : undefined,
         !metadata && scope.taskId && scope.taskProjectId && ['FieldTask','FieldInspectionTask','RepairWork'].includes(scope.sourceKind || '')
           ? fieldTaskReadService.detail(scope.taskProjectId, scope.taskId, signal) : undefined,
         scope.sourceKind === 'TemporarySafetyMeasure' && scope.projectId
