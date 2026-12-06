@@ -137,3 +137,8 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 
 - Danh sách và phần lượt thi công dùng chung query hạng mục theo phiên, vai trò, dự án, gói và phiên bản. Giữ đọc lịch sử từng hạng mục khi mở và invalidation sau lệnh.
 - Typecheck, Ubuntu build (22,36 s), regression 274/274 và `git diff --check` đạt. Chrome trên PM Kênh Đông và Sup chỉ phát sinh GET history HTTP 200 khi mở cùng gói. T25 giữ `PARTIAL` vì fixture có 0 lượt thi công và các ca ghi còn mở. NEXT P08.
+
+## P08 — Dùng lại danh mục dự án ở RPT-09
+
+- RPT-09 dùng chung reader danh mục dự án với Research và các màn văn phòng. Thao tác Thử lại yêu cầu Backend đọc mới. Reader kiểm phiên và đọc hết cursor.
+- Typecheck, Ubuntu build (21,72 s), regression 274/274 và diff check đạt. Sup hiển thị đúng cùng 8 dự án, GET thêm 1 → 0. T30 giữ `PARTIAL`. Ca PM bị gián đoạn ở GET danh mục bản trước và WebSession bản sau. NEXT P02/P09/P10.

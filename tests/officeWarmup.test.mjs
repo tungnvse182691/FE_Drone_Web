@@ -256,6 +256,17 @@ test('a nested project catalog read yields to video and shares its result with t
   assert.deepEqual(reads, ['/projects'])
   await readProjectCatalog(undefined, true)
   assert.deepEqual(reads, ['/projects', '/projects'])
+
+  const validationSource = await readFile(new URL('../src/api/services/validationService.ts', import.meta.url), 'utf8')
+  const validation = await transform(validationSource, { loader: 'ts', format: 'cjs' })
+  const validationModule = { exports: {} }
+  new Function('module', 'require', validation.code)(validationModule, key => key === './projectCatalog' ? { readProjectCatalog } : deps[key])
+  const { validationService } = validationModule.exports
+  const signal = new AbortController().signal
+  assert.deepEqual((await validationService.getValidationOverview(signal)).projects.map(project => project.id), ['project'])
+  assert.deepEqual(reads, ['/projects', '/projects'])
+  await validationService.getValidationOverview(signal, true)
+  assert.deepEqual(reads, ['/projects', '/projects', '/projects'])
 })
 
 test('seeking keeps an in-flight GET and defers the next background GET', async t => {

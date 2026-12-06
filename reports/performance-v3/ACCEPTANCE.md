@@ -133,3 +133,5 @@ P05 T23 giữ `PARTIAL`. Runtime Sup xác minh một TASK hiển thị phạm vi
 P06/T24 giữ `PARTIAL`. Chrome trên PM Kênh Đông và Sup nhận GET Case, báo cáo, ứng viên đúng scope và nội dung ảnh HTTP 200 qua điều hướng nội bộ. Regression 274/274 kiểm giới hạn hai GET matching, kết quả/lỗi theo report và bỏ kết quả về muộn. Ca hiển thị ảnh giải mã, nhiều phản ánh, Case có Defect và lệnh ghi vẫn mở. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
 
 P07/T25 `PARTIAL`. PM và Sup mở lịch sử thi công trên cùng gói thật, GET history HTTP 200 và kết quả rỗng hợp lệ. Không đọc lại hạng mục đã có. Regression kiểm phiên, project, version và invalidation. Chưa nghiệm thu nhiều lượt, các modal còn mở và ca ghi. [Benchmark](BENCHMARK.md)
+
+T30 `PARTIAL`. Research → RPT-09 Sup giữ đúng danh mục 8 dự án và trạng thái nguồn kết quả do contract hiện tại. Regression xác minh dùng chung query và đọc mới khi retry. PM, mẫu kết quả, export/training và các nhánh ghi còn mở. [Benchmark](BENCHMARK.md)

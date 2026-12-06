@@ -52,7 +52,7 @@ export const ResearchValidation: React.FC = () => {
     }, 3200)
   }, [])
 
-  // Tải dữ liệu bất đồng bộ từ validationService (In-Memory Mock API)
+  // Tải danh mục dự án thuộc phiên hiện tại.
   const [readError, setReadError] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   useEffect(() => {
@@ -62,7 +62,7 @@ export const ResearchValidation: React.FC = () => {
     setReadError(false)
     setSelectedProject('')
     setProjectOptions([])
-    validationService.getValidationOverview(controller.signal).then(res => {
+    validationService.getValidationOverview(controller.signal, reloadKey > 0).then(res => {
       if (!active()) return
       setActiveRun(res.activeRun)
       setSamples(res.samples)

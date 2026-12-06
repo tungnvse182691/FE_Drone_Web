@@ -358,3 +358,5 @@ Loạt A/B 3 lượt mỗi bản thiếu mẫu hợp lệ: bản trước timeou
 | PM Kênh Đông | 577 ms | 291 ms | `/items` và `/history` → chỉ `/history` |
 
 Chrome qua localhost HTTPS nối Ubuntu, cùng project `99e3994c-353a-4363-8ffc-a40fe4c138e3` và package `d114ec72-a071-494a-926e-bcf31e6c5699`. Bản trước mở danh sách toàn phạm vi, bản sau pin project trước khi mở mục lượt thi công. Số đo bắt đầu tại thao tác mở sau khi bảng đã tải. Lịch sử HTTP 200, 0 lượt ở cả hai bản. Hai lượt sau sửa trước khi pin project timeout tại bước tải bảng, trace proxy có `ECONNRESET` trước TLS. Mỗi ô có một mẫu thành công, chưa đủ p50/p95. Trace `artifacts/v3-p07-execution-runtime.jsonl` và `artifacts/v3-p07-paired-runtime.jsonl`.
+
+P08, Research → RPT-09 qua localhost HTTPS nối Ubuntu. Sup có 8 dự án trùng ID ở cả hai bản, GET danh mục sau chuyển màn giảm 1 → 0. Mốc dropdown và thông báo nguồn kiểm định xuất hiện giảm 1.241 → 393 ms (một lượt mỗi bản). PM bản trước đọc 8 dự án ở Research, GET danh mục RPT-09 bị hủy ở khoảng 15 s. Bản sau dừng ở login, proxy ghi `ECONNRESET` khi đọc WebSession. Chưa đủ mẫu PM, p50/p95 hoặc mốc kết quả kiểm định. Trace `artifacts/v3-p08-research-runtime.jsonl`.
