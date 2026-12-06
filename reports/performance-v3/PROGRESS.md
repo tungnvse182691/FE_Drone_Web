@@ -158,3 +158,8 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 - Modal PM/Sup dùng lại GET `/profile` đã được prefetch theo đúng key phiên/tài khoản/vai trò. Nếu GET còn chờ vì video hoặc modal, lượt đọc foreground có thể bắt đầu ngay. Regression từ 0 GET khi modal mở lên đúng 1 GET dùng chung cho trang và modal.
 - Typecheck, build Ubuntu (23,52 s), regression 277/277 và diff check đạt. Chrome đăng nhập PM và Sup thành công. GET hồ sơ PM và danh mục Dashboard Sup gặp `ECONNRESET` trước TLS. Chưa xác minh được form cuối hoặc KPI Sup trên build này.
 - P01/T13 giữ `TARGET_NOT_MET`. Một lượt PM mới hiển thị 100/252 phát hiện và video đạt `readyState=3`, sau đó trang detection kế tiếp và facts gặp reset trước TLS. P00/P11 đã đối chiếu phạm vi diff với `0d5dc23`. Ca runtime theo vai trò, đối chứng cùng khối lượng và các fixture ghi vẫn mở trong ACCEPTANCE.
+
+## P04/P10 — Dừng đọc CRS và phạm vi tuyến cũ
+
+- Effect của Tim tuyến hủy GET CRS và phạm vi tuyến khi đổi dự án, đổi phiên, đọc lại hoặc rời màn. Regression xác nhận đổi draft vẫn giữ lượt đọc CRS của dự án hiện hành.
+- TypeScript, build Ubuntu (22,23 s), regression 277/277, kiểm viewport video và diff check đạt. Sup đọc được tim tuyến trên Ubuntu và xác minh hủy cả hai loại GET khi chuyển dự án. PM Kênh Đông xác minh WebSession và danh mục 8 dự án, sau đó timeout ở màn Tim tuyến.

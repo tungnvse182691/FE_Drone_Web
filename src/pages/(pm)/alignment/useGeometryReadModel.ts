@@ -46,14 +46,15 @@ export function useGeometryReadModel(projectId: string) {
     return()=>{active=false}
   },[scope,reload])
   useEffect(() => {
-    let active = true
     setProfiles([]); setProfileError('')
     if (!projectId) { setProfilesLoading(false); return }
+    const controller = new AbortController()
+    const { signal } = controller
     setProfilesLoading(true)
-    alignmentService.fetchCrsProfiles(projectId).then(value => { if (active) setProfiles(value) })
-      .catch(() => { if (active) setProfileError('Không tải được hồ sơ CRS từ máy chủ.') })
-      .finally(() => { if (active) setProfilesLoading(false) })
-    return () => { active = false }
+    alignmentService.fetchCrsProfiles(projectId, signal).then(value => { if (!signal.aborted) setProfiles(value) })
+      .catch(() => { if (!signal.aborted) setProfileError('Không tải được hồ sơ CRS từ máy chủ.') })
+      .finally(() => { if (!signal.aborted) setProfilesLoading(false) })
+    return () => controller.abort()
   }, [projectId, epoch, reload])
   useEffect(() => {
     let active = true
@@ -98,18 +99,19 @@ export function useGeometryReadModel(projectId: string) {
     return () => controller.abort()
   }, [epoch, reload])
   useEffect(() => {
-    let active = true
+    const controller = new AbortController()
+    const { signal } = controller
     setContext(null); setContextScope(''); setContextError(''); setContextLoading(!!projectId)
     if (projectId && projects.some(project => project.projectId === projectId)) {
-      alignmentService.readProjectContext(projectId).then(value => {if (active) {
+      alignmentService.readProjectContext(projectId, signal).then(value => {if (!signal.aborted) {
         setContext(value); setContextScope(scope)
         setGeometryError(error => error === 'Không thể tải phạm vi tuyến. Vui lòng kiểm tra quyền đọc.' ? '' : error)
       }})
-        .catch(() => {if (active) setContextError('Không thể tải phạm vi tuyến. Vui lòng kiểm tra quyền đọc.')})
-        .finally(() => { if (active) setContextLoading(false) })
+        .catch(() => {if (!signal.aborted) setContextError('Không thể tải phạm vi tuyến. Vui lòng kiểm tra quyền đọc.')})
+        .finally(() => { if (!signal.aborted) setContextLoading(false) })
     }
     else if (!loading) { setContextLoading(false); if (projectId) setContextError('Dự án không thuộc danh sách server được phép đọc.') }
-    return () => { active = false }
+    return () => controller.abort()
   }, [projectId, epoch, projects, loading, reload])
   useEffect(() => {
     if (submissionLoading || submissionError || activeSubmission?.status !== 'CONFIRMED' || explicitDraft !== activeSubmission.draftId || explicitRoad || explicitVersion) return

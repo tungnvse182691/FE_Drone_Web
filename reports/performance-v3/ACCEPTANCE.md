@@ -143,3 +143,5 @@ P02/P09 T04 có regression tái hiện foreground bị chặn cùng GET prefetch
 - T04 và P08-A có regression modal hồ sơ đạt bằng một GET khi query prefetch đang chờ. `IMPLEMENTED_UNVERIFIED` cho trường hợp này trên trình duyệt. GET hồ sơ runtime PM bị proxy trả 500 trước TLS.
 - T13 `TARGET_NOT_MET`, T19 `PARTIAL`. Lượt PM mới nhận 100/252 hàng và video `readyState=3`, nhưng trang tiếp theo bị reset trước TLS. Chưa đo được khung hình, timestamp, bounding box hoặc GPS theo candidate trong lượt này.
 - T01/T35 Sup giữ mở. Lượt mới qua login và WebSession, dừng ở `/projects` 500 từ proxy. Chưa có mẫu mới đủ toàn phạm vi cho KPI hạng mục và chiều dài. T05 vẫn chưa qua lượt logout/đăng nhập PM trên cùng browser context. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
+
+P04/T06/T22 giữ `PARTIAL`. Playwright Sup ghi nhận hủy hai loại GET cũ khi chuyển dự án và dropdown trở về đúng dự án đã chọn. Ca PM timeout sau WebSession và tải danh mục. Ca publish/version cần fixture được phép ghi. [Benchmark](BENCHMARK.md)

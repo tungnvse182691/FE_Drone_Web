@@ -95,3 +95,5 @@ P10 tại hồ sơ nhận chuyển. GET lifecycle hủy khi đổi dự án, đ�
 P02/P09 giữ cùng key `project-catalog` theo epoch, actor, role và hợp đồng `/projects`. Foreground dùng chung query đang chạy, kể cả khi GET nền chưa được cấp. Thao tác retry vẫn yêu cầu dữ liệu mới theo reader hiện tại.
 
 P08/P09 `/profile`. Trang và modal tài khoản dùng key hồ sơ hiện có theo epoch, actor và role. Khi modal mở, reader foreground ưu tiên query đang chờ và giữ dùng chung GET. Reader điện thoại `/me/phone-number`, hồ sơ chỉnh sửa và các bước xác minh phiên tiếp tục độc lập.
+
+P04/P10 truyền tín hiệu hủy của effect Tim tuyến vào `GET /projects/{projectId}/crs-profiles` và `GET /projects/{projectId}/work-package`. Lượt kiểm điều kiện lập nháp tiếp tục đọc mới riêng trước khi mở form.

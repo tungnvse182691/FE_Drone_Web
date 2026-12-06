@@ -225,3 +225,5 @@ P08 R91 → R92 / Sup nhóm 41–42. Mở Research rồi RPT-09 xác minh cùng 
 Gói sửa chữa PM/Sup, tab Hồ sơ nhận chuyển. Sup mở panel và đọc được lifecycle trên sáu dự án, trả rỗng hợp lệ. Hai lượt Sup và phiên PM gặp lỗi proxy. Ca chi tiết và ảnh của nghĩa vụ nhận chuyển giữ mở. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
 
 R57/R106, nhóm 49. Regression xác minh modal từ header có thể mở dữ liệu dù prefetch của trang Hồ sơ đang chờ. Ca runtime PM trên build mới đã mở modal nhưng GET hồ sơ và điện thoại gặp lỗi preview. Các nhánh lưu hồ sơ và đổi mật khẩu vẫn theo tiêu chí fixture ghi. [Acceptance](ACCEPTANCE.md)
+
+P04 `/pm/projects/:id/alignment` và `/sup/projects/:id/alignment` dùng cùng vòng đời GET CRS và work-package. Đã xác minh chuyển phạm vi trên Sup và regression đổi phiên. Ca đọc đầy đủ Tim tuyến trên PM và công bố vẫn mở. [Acceptance](ACCEPTANCE.md)

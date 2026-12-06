@@ -324,8 +324,8 @@ export const alignmentService = {
   /**
    * API-065: Lấy danh sách hồ sơ hệ tọa độ CRS của dự án
    */
-  async fetchCrsProfiles(projectId: string): Promise<CrsProfileView[]> {
-    const response = await apiClient.get<CrsProfileView[]>(`/projects/${projectId}/crs-profiles`)
+  async fetchCrsProfiles(projectId: string, signal?: AbortSignal): Promise<CrsProfileView[]> {
+    const response = await apiClient.get<CrsProfileView[]>(`/projects/${projectId}/crs-profiles`, { signal })
     if (!Array.isArray(response.data) || response.data.some(profile => profile.projectId !== projectId)) throw new Error('Danh sách CRS trả sai contract hoặc dự án.')
     return response.data
   },
