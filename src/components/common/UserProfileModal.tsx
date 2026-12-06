@@ -1,6 +1,7 @@
 import { ProfilePasswordRecovery, useProfilePasswordState } from './ProfilePasswordRecovery'
 import React, { useState, useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { fetchForegroundOfficeQuery } from '../../api/officeWarmup'
 import { RoleCode } from '../../types/enums'
 import { User } from '../../types/domain'
 import { profileQuery, profileService, selfPhoneService, UserProfileFact } from '../../api/services/profileService'
@@ -56,7 +57,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     setLoading(true)
     setNotice(null)
 
-    queryClient.fetchQuery(profileQuery(authEpoch, currentUser?.id, currentUser?.role))
+    fetchForegroundOfficeQuery(profileQuery(authEpoch, currentUser?.id, currentUser?.role))
       .then((prof) => {
         if (!isMounted) return
         setProfile(prof)
@@ -75,7 +76,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     return () => {
       isMounted = false
     }
-  }, [isOpen, authEpoch, currentUser?.id, currentUser?.role, queryClient])
+  }, [isOpen, authEpoch, currentUser?.id, currentUser?.role])
 
   useEffect(() => {
     if (!isOpen) return

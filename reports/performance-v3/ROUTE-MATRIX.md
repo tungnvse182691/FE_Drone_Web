@@ -223,3 +223,5 @@ P07 R33/R35/R37 và R80/R82/R84 · Mục lượt thi công đã mở trên PM/Su
 P08 R91 → R92 / Sup nhóm 41–42. Mở Research rồi RPT-09 xác minh cùng 8 project và trạng thái nguồn kết quả. Ca PM R45/R46 và các bước nguồn, chi tiết lượt, bảng mẫu, training/export còn mở.
 
 Gói sửa chữa PM/Sup, tab Hồ sơ nhận chuyển. Sup mở panel và đọc được lifecycle trên sáu dự án, trả rỗng hợp lệ. Hai lượt Sup và phiên PM gặp lỗi proxy. Ca chi tiết và ảnh của nghĩa vụ nhận chuyển giữ mở. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
+
+R57/R106, nhóm 49. Regression xác minh modal từ header có thể mở dữ liệu dù prefetch của trang Hồ sơ đang chờ. Ca runtime PM trên build mới đã mở modal nhưng GET hồ sơ và điện thoại gặp lỗi preview. Các nhánh lưu hồ sơ và đổi mật khẩu vẫn theo tiêu chí fixture ghi. [Acceptance](ACCEPTANCE.md)

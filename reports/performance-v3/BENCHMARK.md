@@ -376,3 +376,9 @@ PM vào AI từ Dashboard qua cùng document, login và session 200. GET task nh
 Ở regression với TanStack Query thực và adapter kiểm thử, video đang phát giữ GET nền trong hàng đợi. Trước sửa, màn khác cần cùng danh mục nhưng 0 GET được cấp cho tới khi bỏ chặn nền. Sau sửa, đúng một GET bắt đầu ngay khi foreground tham gia. Các mốc này xác nhận thứ tự và dedupe, không đo latency Ubuntu.
 
 Playwright Chrome chạy trên preview 4484, Sup từ Research sang RPT-09 giữ cùng tám ID, 0 GET danh mục thêm, 431 ms tới dữ liệu. Một mẫu thông thường, chưa tái hiện cạnh tranh video trên trình duyệt. Trace `artifacts/v3-p09-session-runtime.jsonl`.
+
+## P08/P09 · Đọc hồ sơ từ modal và theo dõi lỗi upstream
+
+Regression tái hiện query hồ sơ đã xếp hàng, video hết seek và dialog vẫn mở. Bản trước phát 0 GET trong điều kiện này. Bản sửa phát đúng một GET và cả hai consumer nhận cùng dữ liệu. Lượt Chrome build mới đăng nhập được cả hai role. PM nhận HTTP 500 rỗng ở `/profile` và `/me/phone-number`, còn Sup gặp HTTP 500 ở `/projects` trước overview và summary. Chưa có số thời gian form hoặc Dashboard hợp lệ. Trace `artifacts/v3-profile-foreground-runtime.jsonl` và `artifacts/v3-profile-foreground-transport.jsonl`.
+
+Preview 4484, PM Kênh Đông, job 252. Session 200, trang detection đầu 200 với TTFB proxy 282 ms và socket tái sử dụng, correlation ID `87c366d7-b3e0-440f-9079-2776c4063df8`. Trang kế tiếp gặp reset trước TLS. Chrome ghi 100 hàng, 26 hàng lỗi, video `readyState=3` và timeout trước mốc list-and-facts. Chưa đo được seek hoặc Full Data Ready ở lượt này. Trace `artifacts/v3-p09-playwright-ai.jsonl` và `artifacts/v3-p09-transport.jsonl`.

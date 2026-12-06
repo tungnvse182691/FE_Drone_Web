@@ -152,3 +152,9 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 
 - Khi một màn dùng `readProjectCatalog` và danh mục đang chờ trong hàng prefetch, chuyển query đúng key sang ưu tiên foreground. Hai consumer nhận cùng response, vẫn đọc mới khi retry và giữ kiểm tra phiên. Prefetch khác vẫn chờ trong lúc video phát.
 - Typecheck, Ubuntu build (16,72 s), regression 276/276, kiểm viewport video và diff check đạt. Playwright Sup mở Research rồi RPT-09 thấy cùng 8 dự án. Ca đổi phiên dừng ở CSRF 500 của proxy. T04/T05/T35 vẫn mở theo bảng nghiệm thu.
+
+## P08/P09 — Ưu tiên hồ sơ khi mở modal tài khoản
+
+- Modal PM/Sup dùng lại GET `/profile` đã được prefetch theo đúng key phiên/tài khoản/vai trò. Nếu GET còn chờ vì video hoặc modal, lượt đọc foreground có thể bắt đầu ngay. Regression từ 0 GET khi modal mở lên đúng 1 GET dùng chung cho trang và modal.
+- Typecheck, build Ubuntu (23,52 s), regression 277/277 và diff check đạt. Chrome đăng nhập PM và Sup thành công. GET hồ sơ PM và danh mục Dashboard Sup gặp `ECONNRESET` trước TLS. Chưa xác minh được form cuối hoặc KPI Sup trên build này.
+- P01/T13 giữ `TARGET_NOT_MET`. Một lượt PM mới hiển thị 100/252 phát hiện và video đạt `readyState=3`, sau đó trang detection kế tiếp và facts gặp reset trước TLS. P00/P11 đã đối chiếu phạm vi diff với `0d5dc23`. Ca runtime theo vai trò, đối chứng cùng khối lượng và các fixture ghi vẫn mở trong ACCEPTANCE.

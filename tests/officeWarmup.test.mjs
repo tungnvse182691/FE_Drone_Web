@@ -33,6 +33,56 @@ function fixture(t, role = 'PM') {
   return { scheduler, queryClient, document, tick }
 }
 
+test('opening the account modal starts a profile read queued by page prefetch', async t => {
+  const { scheduler, queryClient, document, tick } = fixture(t)
+  const actor = { id: 'pm', role: 'PM' }
+  const profile = { userId: actor.id, displayName: 'PM' }
+  let dialogOpen = false
+  let videoSeeking = false
+  document.querySelector = () => dialogOpen ? {} : null
+  document.querySelectorAll = () => [{ paused: true, seeking: videoSeeking }]
+  let reads = 0
+  const profileQuery = (epoch, id, role) => ({
+    queryKey: ['user-profile', epoch, id, role],
+    queryFn: ({ signal }) => scheduler.runOfficeRead(signal, async () => { reads++; return profile }),
+  })
+  const options = profileQuery(1, actor.id, actor.role)
+  scheduler.registerOfficeMenu(['/pm/profile'], async () => ({
+    warmOfficeMenu(signal) {
+      videoSeeking = true
+      return scheduler.warmOfficeQuery(options, signal)
+    },
+  }))
+  scheduler.startOfficeWarmup()
+  await tick()
+  assert.equal(reads, 0)
+  assert.equal(queryClient.getQueryState(options.queryKey).fetchStatus, 'fetching')
+
+  const path = '../src/components/common/UserProfileModal.tsx'
+  const { code } = await transform(await readFile(new URL(path, import.meta.url), 'utf8'), { loader: 'tsx', format: 'cjs' })
+  const effects = []
+  const dependencies = {
+    react: { createElement() {}, useState: value => [value, () => {}], useEffect: effect => effects.push(effect) },
+    '@tanstack/react-query': { useQueryClient: () => queryClient },
+    './ProfilePasswordRecovery': { useProfilePasswordState: () => ({}) },
+    '../../types/enums': { RoleCode: { SUPERVISOR: 'SUPERVISOR' } },
+    '../../api/services/profileService': { profileQuery },
+    '../../api/officeWarmup': scheduler,
+    '../../store/authStore': { useAuthStore: () => ({ authEpoch: 1 }) },
+  }
+  const module = { exports: {} }
+  new Function('module', 'require', code)(module, key => dependencies[key])
+  videoSeeking = false
+  dialogOpen = true
+  module.exports.UserProfileModal({ isOpen: true, currentUser: actor, onClose() {} })
+  // The first effect owns the profile read. The phone effect is independent.
+  const close = effects[0]()
+  t.after(close)
+  await tick()
+  assert.equal(reads, 1, 'the dialog must not suspend its own data read')
+  assert.deepEqual(queryClient.getQueryData(options.queryKey), profile)
+})
+
 for (const [role, prefix] of [['PM', '/pm'], ['SUPERVISOR', '/sup']]) {
   test(role + ' navigation discards a scoped project hover before reads start', async t => {
     const { scheduler, tick } = fixture(t, role)

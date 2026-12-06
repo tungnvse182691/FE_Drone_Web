@@ -52,3 +52,5 @@ P07 đã đối chiếu hai bản FE trên cùng fixture với PM/Sup. Mỗi l�
 P08 đã đối chứng hai bản FE trên cùng danh mục Sup. GET dư sau khi chuyển từ Research sang RPT-09 giảm một. Chưa có mẫu cùng nghiệp vụ từ repo đối chứng. [Benchmark](BENCHMARK.md)
 
 P10 bổ sung phép kiểm vòng đời GET của hồ sơ nghĩa vụ trong FE_Drone_Web. Môi trường hai vai trò chưa có cùng nghĩa vụ nhận chuyển có ảnh để so A/B hoặc đối chiếu repository. Các mốc WebSession ẩn danh đo transport, không tính vào số liệu sẵn sàng nghiệp vụ.
+
+P08/P09 đã đối chiếu regression modal hồ sơ giữa hai bản FE khi GET nền còn chờ. Lượt Chrome trên dữ liệu thật bị reset trước TLS nên chưa đủ mẫu đối chứng để tính thời gian modal. Kết quả AI mới nhận 100 hàng của job 252. Chưa có cặp đủ khối lượng cho Full Data Ready. [Benchmark](BENCHMARK.md)

@@ -87,3 +87,7 @@ P05: loạt A/B dùng chung runner Sup timeout ở selector đăng nhập trên 
 
 - Playwright Sup dừng ca đổi tài khoản tại `GET /api/v1/auth/web/csrf` HTTP 500 khi logout, không có correlation ID upstream. Chưa gửi POST logout trong lượt này, chưa đủ kiểm cache cách ly qua hai tài khoản trong cùng browser context.
 - Ba runner CJS cũ `check-triage-project-eligibility`, `check-fasttrack-forms` và `check-case-intake` dừng vì loader kiểm thử thiếu module `../versionEtag`, vốn được service import trước checkpoint. Bộ `node --test tests/*.test.mjs` và kiểm chuyên biệt viewport chạy đạt. Kết quả runner CJS treo không được tính vào regression đạt.
+
+- `BLOCKED_EXTERNAL` cho lượt AI PM mở đúng workspace trên `17762bb`. GET detections đầu 200. GET trang kế tiếp và nhiều GET `/projects/{projectId}/ai-candidates/{detectionId}` nhận 500 từ preview. Log ghi `ECONNRESET` trước khi kết nối TLS hoàn tất. Các request reset thiếu HTTP status và correlation ID từ Ubuntu. T13 giữ `TARGET_NOT_MET` theo lượt đầy đủ 34,856 s.
+- `BLOCKED_EXTERNAL` cho lượt đối chiếu modal PM và Dashboard Sup trên build mới. Session cả hai HTTP 200. PM GET `/profile` và `/me/phone-number`, Sup GET `/projects` nhận 500 rỗng từ preview. Log xác nhận lỗi trước TLS. Chưa có overview và summary để phân loại thêm từng dự án trong lượt Sup này.
+- Lượt Sup lặp ca đổi phiên xác minh Research và RPT-09 có đủ tám dự án. Runner dừng khi chờ response POST logout. Trace này không có response logout hoặc correlation ID cho request đó. Chưa có bằng chứng PM sau logout trong cùng browser context.

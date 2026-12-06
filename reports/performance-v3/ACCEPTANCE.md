@@ -139,3 +139,7 @@ T30 `PARTIAL`. Research → RPT-09 Sup giữ đúng danh mục 8 dự án và tr
 - T05/T06 có regression mới dừng bốn GET chi tiết nghĩa vụ khi đổi scope. T20/T25 vẫn `PARTIAL`. Ca chuyển giữa nghĩa vụ thật và kiểm ảnh nhận chuyển cần fixture. T19 chưa xác minh decoded frame, bbox/GPS hoặc tốc độ seek trên cả hai vai trò trong lượt PM bị chặn tại GET task. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
 
 P02/P09 T04 có regression tái hiện foreground bị chặn cùng GET prefetch, và kiểm sửa bằng một GET cho cả hai consumer. Playwright Sup kiểm Research → RPT-09 với 8 dự án và 0 GET thêm. T05 tại logout dừng ở CSRF 500 từ proxy. Chưa đóng T04/T05/T35. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
+
+- T04 và P08-A có regression modal hồ sơ đạt bằng một GET khi query prefetch đang chờ. `IMPLEMENTED_UNVERIFIED` cho trường hợp này trên trình duyệt. GET hồ sơ runtime PM bị proxy trả 500 trước TLS.
+- T13 `TARGET_NOT_MET`, T19 `PARTIAL`. Lượt PM mới nhận 100/252 hàng và video `readyState=3`, nhưng trang tiếp theo bị reset trước TLS. Chưa đo được khung hình, timestamp, bounding box hoặc GPS theo candidate trong lượt này.
+- T01/T35 Sup giữ mở. Lượt mới qua login và WebSession, dừng ở `/projects` 500 từ proxy. Chưa có mẫu mới đủ toàn phạm vi cho KPI hạng mục và chiều dài. T05 vẫn chưa qua lượt logout/đăng nhập PM trên cùng browser context. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
