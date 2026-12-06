@@ -124,3 +124,5 @@ Regressions 270/270, check viewport, typecheck, Ubuntu build và diff check đ�
 - T19 `IMPLEMENTED_UNVERIFIED`: session PM 200, route đúng, tại mốc chờ 120 s có 0 hàng và không có video. 15 request bị `net::ERR_ABORTED` trong đó có WebSession; không đủ chứng cứ decoded frame/bbox/GPS.
 - T01/T35 Sup `TARGET_NOT_MET`: Login 569 ms, T1 2247 ms, đủ catalog 8 dự án; length/repair chưa đủ. Timeout tại điều kiện Dashboard T2, không phải login. Sau đó một lượt khác timeout tại login, không có số liệu hợp lệ mới.
 - T13 `TARGET_NOT_MET`: mẫu hoàn chỉnh gần nhất 34,856 s cho 252 facts; cold 5 s chưa đạt. Những ca T01–T36 khác giữ trạng thái hiện hành, cần nghiệm thu runtime/fixture theo bảng phía trên.
+
+P04 T21/T22 giữ `PARTIAL`. Regression mới xác minh CRS không đọc lặp khi đổi draft và vẫn đọc mới khi retry, đổi project/epoch. Sup thực tế mở hai scope đúng project, có canvas MapLibre, các GET chính 200. PM Kênh Đông mở đúng scope project đầu; project thứ hai timeout. Pending GET chưa hoàn tất, chưa đủ bằng chứng map/segment/version và thao tác ghi.

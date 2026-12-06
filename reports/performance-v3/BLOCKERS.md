@@ -70,3 +70,5 @@ R47 trả timeline `PARTIAL` với 28 sự kiện ở lượt thành công. Cầ
 - AI Review: PM session 200 nhưng hard navigation vào route thật kết thúc ở 0 hàng, không mount video; WebSession và các GET từ Dashboard bị hủy. Chưa xác định được nguyên nhân route/bootstrap, không quy cho player hoặc Backend. Trace `artifacts/v3-ai-final-runtime.jsonl`.
 - Dashboard Sup: 8 dự án; `GET /projects/overviews` thiếu chiều dài đầy đủ và `/projects/{projectId}/reports/summary` thiếu metric khả dụng. T2 không đạt. Chưa có phân loại per-project đầy đủ do lượt runner bổ sung bị timeout tại login. Contract cho phép nullable và PARTIAL/UNAVAILABLE.
 - Transport: preview chạy trong sandbox có `EACCES` ở WebSession, chạy được khi có quyền mạng. Không phải bằng chứng lỗi TLS của Backend. Các ca mutation còn cần fixture ghi được chỉ định.
+
+P04 runtime (06/12): PM Kênh Đông login và catalog HTTP 200, 8 project; lần mở project tiếp theo timeout trong runner. Chưa đủ căn cứ quy lỗi Backend. Đợt đo đầu báo proxy EACCES do sandbox; đã khôi phục kết nối trên preview được phép. T22 ghi cần fixture có quyền nhập/lưu/trình/công bố và dữ liệu version/segment phù hợp.

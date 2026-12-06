@@ -327,3 +327,13 @@ Dashboard Sup `76c46fd`: kiểm thử dữ liệu AVAILABLE, thiếu metric, PAR
 | PM | AI 252 | session 200, route /pm/drone-mission/{id}, timeout 120 s tại list-and-facts; 0 hàng, video chưa mount |
 
 Trace `artifacts/v3-sup-acceptance-final.jsonl` và `artifacts/v3-ai-final-runtime.jsonl`. Giữ lỗi lần đầu sandbox EACCES và lần nhập sai cột đăng nhập (email chưa hợp lệ) riêng, không dùng làm mẫu latency. Tập trace proxy tích lũy có 1103 HTTP 200 dùng socket lại, 447 socket không dùng lại, 19 HTTP 206 và hai EACCES tại thời điểm kiểm kê; không thể quy toàn bộ ERR_ABORTED cho TLS hoặc Backend. Các số liệu chưa đủ p95 mới.
+
+## P04 — Đọc CRS khi đổi bản nháp
+
+| Mẫu | Trước | Sau | Kết quả |
+| --- | ---: | ---: | --- |
+| Regression cùng project, chuyển sang draft | 2 GET CRS | 1 GET CRS | PASS test; không đo độ trễ giả lập |
+| Sup catalog 8 project, mở 2 tim tuyến | — | 2.727 / 2.202 ms | Mốc DOM đúng scope, canvas; còn 2/1 GET pending |
+| PM Kênh Đông catalog 8 project, mở tim tuyến | — | 1.756 ms | Mốc DOM đúng scope, canvas; 3 GET pending. Lượt project kế timeout |
+
+Mẫu runtime tại `artifacts/v3-p04-runtime.jsonl`, preview localhost HTTPS nối Ubuntu. Sup CRS mỗi lượt HTTP 200, work-package/geometry/segment-sets HTTP 200. Không dùng thời điểm DOM để kết luận Full Data Ready hoặc p95. Lượt sandbox đầu bị EACCES, đã chạy lại bằng preview được phép kết nối. Lượt PM Đường Số 2 có catalog rỗng 200; lượt đúng PM Kênh Đông có 8 project.

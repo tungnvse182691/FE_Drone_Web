@@ -210,3 +210,5 @@ AI Review PM/Sup dùng chung MissionViewport tại `ea95e39`; kiểm thử logic
 
 - Dashboard Sup: catalog có 8 dự án, KPI hạng mục và chiều dài không sẵn sàng đầy đủ. T1 2247 ms. Route đã vào và xác minh một phần runtime.
 - AI PM deep link `/pm/drone-mission/:id`: xác minh session 200 và đúng pathname. Timeout khi danh sách chưa xuất hiện, chưa nghiệm thu video/selection. Các route, tab/modal còn mở được giữ nguyên trạng thái phía trên.
+
+P04 R12/R65 (nhóm 12): Sup mở hai project có đúng scope, canvas và dữ liệu route; PM mở project đầu đúng scope. Chưa đủ Full Data Ready vì GET còn pending và lượt PM thứ hai timeout. R13/R66 và fixture version/publish vẫn mở.

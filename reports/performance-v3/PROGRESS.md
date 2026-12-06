@@ -115,3 +115,9 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 - P03: Runtime Sup đủ catalog 8 dự án, T1 2247 ms. `TARGET_NOT_MET` cho toàn bộ số liệu; sửa runner ghi riêng availability/giá trị của từng project và DOM hiển thị. Lượt kiểm chi tiết bị timeout login.
 - P01: kiểm lại contract facts theo detectionId, chứa disposition mutable. Chưa có căn cứ dùng lại toàn response qua route với trạng thái cũ; giữ giải pháp hiện tại. Còn cold/warm/F5/Back/Forward và chọn trong lúc tải.
 - P11: regression 270/270, viewport PASS, typecheck, build Ubuntu (24,16 s), diff check PASS. Chưa nghiệm thu toàn bộ P00–P11/T01–T36. NEXT các route đọc độc lập và phép đo runtime còn mở trong ACCEPTANCE.
+
+## P04 — CRS độc lập với lựa chọn hồ sơ tuyến (06/12/2026)
+
+- `useGeometryReadModel` tách effect CRS khỏi draft/readiness. Đổi draft hoặc nhận hồ sơ trình không kích hoạt lại GET CRS. Đổi project, epoch và tải lại chủ động vẫn đọc mới. Regression tái hiện 2 GET CRS trước sửa và 1 GET sau sửa cho cùng project khi đổi draft.
+- Typecheck, Ubuntu build (22,13 s), regression 271/271 và `git diff --check` đạt. Runtime Sup đọc catalog đủ 8 dự án, mở tim tuyến hai project có đúng ID và canvas. PM Kênh Đông login 200 và catalog đủ 8, mở project đầu đúng scope nhưng lượt project thứ hai timeout. Còn request đang chạy tại mốc DOM nên T21/T22 giữ `PARTIAL`.
+- NEXT P05: lịch, chi tiết khảo sát, PLAN/TASK, dataset và assessment. P04-C còn nghiệm thu đầy đủ phiên bản, phân đoạn, GIS và fixture ghi được phép.

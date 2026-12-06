@@ -39,3 +39,5 @@ Sau `9edd02c`, chưa có cặp benchmark PM/Sup video hợp lệ để đối ch
 ## Follow-up 06/12/2026
 
 Không có cặp benchmark mới cùng điều kiện đủ 252: PM session 200 nhưng runtime dừng trước khi danh sách mount. Số đo 34,856 s trước đó tiếp tục là mốc hoàn chỉnh; 252 GET facts còn cần khoảng 50,4 facts/s để đạt 5 s, chưa tính discovery và xử lý. Không tăng cap hoặc thay đổi nghiệp vụ chỉ dựa trên mẫu timeout. Dashboard Sup có mẫu T1 2247 ms, chưa đủ T2 để kết luận so với repo đối chứng.
+
+P04: lần này sửa GET CRS lặp đã tái hiện trực tiếp trên hook hiện tại. Chưa có mẫu A/B tương đương từ repository đối chứng cho chuyển bản nháp CRS. Không quy đổi số GET giảm thành số giây cải thiện trên mạng thật.

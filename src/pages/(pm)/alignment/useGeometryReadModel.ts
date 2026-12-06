@@ -47,12 +47,18 @@ export function useGeometryReadModel(projectId: string) {
   },[scope,reload])
   useEffect(() => {
     let active = true
-    setProfiles([]); setProfileError(''); setDraft(null); setReadiness(null); setDraftError(''); setDraftLoading(false)
+    setProfiles([]); setProfileError('')
     if (!projectId) { setProfilesLoading(false); return }
     setProfilesLoading(true)
     alignmentService.fetchCrsProfiles(projectId).then(value => { if (active) setProfiles(value) })
       .catch(() => { if (active) setProfileError('Không tải được hồ sơ CRS từ máy chủ.') })
       .finally(() => { if (active) setProfilesLoading(false) })
+    return () => { active = false }
+  }, [projectId, epoch, reload])
+  useEffect(() => {
+    let active = true
+    setDraft(null); setReadiness(null); setDraftError(''); setDraftLoading(false)
+    if (!projectId) return
     if (draftId) {
       if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(draftId)) { setDraftError('ID bản nháp không hợp lệ.'); return () => { active = false } }
       setDraftLoading(true)
