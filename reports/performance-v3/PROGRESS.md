@@ -132,3 +132,8 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 
 - Màn matching của PM đọc tối đa hai nguồn cùng lúc qua contract hiện có. Mỗi kết quả gắn với reportId. Lỗi một nguồn không loại dữ liệu của nguồn khác. Đóng màn hủy các GET đang chạy và ngăn GET còn chờ.
 - Typecheck, build Ubuntu (24,90 s), regression 274/274 và diff check đạt. Chrome mở cùng Case thật trên PM Kênh Đông và Sup bằng điều hướng nội bộ, GET Case, báo cáo nguồn, ứng viên tuyến và nội dung ảnh đều trả 200. Chưa xác minh ảnh đã giải mã trong lượt này hoặc fixture nhiều phản ánh ở màn matching. T24 giữ `PARTIAL`. NEXT P07 lịch sử thi công, nghiệm thu và luồng đọc ngoại tuyến.
+
+## P07 — Dùng lại danh sách hạng mục khi mở lượt thi công
+
+- Danh sách và phần lượt thi công dùng chung query hạng mục theo phiên, vai trò, dự án, gói và phiên bản. Giữ đọc lịch sử từng hạng mục khi mở và invalidation sau lệnh.
+- Typecheck, Ubuntu build (22,36 s), regression 274/274 và `git diff --check` đạt. Chrome trên PM Kênh Đông và Sup chỉ phát sinh GET history HTTP 200 khi mở cùng gói. T25 giữ `PARTIAL` vì fixture có 0 lượt thi công và các ca ghi còn mở. NEXT P08.

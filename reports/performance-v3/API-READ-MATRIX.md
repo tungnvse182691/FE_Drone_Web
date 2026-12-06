@@ -85,3 +85,5 @@ P05: detail giữ GET PLAN/TASK và ETag trước `describeScopes`. Sau đó `/w
 
 
 | P06-B | `GET /projects/{projectId}/reports/{reportId}/matching-location` | Đọc nhiều phản ánh độc lập với tối đa hai GET chạy đồng thời. Giữ kiểm tra reportId, sourceVersion, geometryVersion, evidence và lỗi từng nguồn. Quy trình lệnh tiếp tục đọc mới như trước. |
+
+| P07-B | `GET /projects/{projectId}/repair-packages/{packageId}/items`, `GET .../items/{itemId}/history` | Dùng lại query items của danh sách theo actor/project/package/version. Mở lượt thi công đọc history theo item ID. Gói thiếu version vẫn đọc items trực tiếp. Prefix invalidation lượt thi công giữ theo epoch/project. |

@@ -217,3 +217,5 @@ P05 R67: thêm một lượt runtime Sup mở TASK và hiển thị phạm vi, A
 
 
 - P06/T24 `/pm/ai-inbox` và `/sup/cases`: mở cùng Case trong phiên đã đăng nhập. Đối chiếu GET nguồn và quyền theo role. Chưa xác minh matching nhiều phản ánh, ảnh đã giải mã hoặc quyết định ghi trên fixture cho phép.
+
+P07 R33/R35/R37 và R80/R82/R84 · Mục lượt thi công đã mở trên PM/Sup, đúng gói và history HTTP 200. Fixture trả 0 lượt, các modal khác và thao tác theo trạng thái tiếp tục theo nhóm 33–35.

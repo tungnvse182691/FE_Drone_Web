@@ -46,3 +46,5 @@ P05: kiểm chứng waterfall và GET trùng trong reader hiện tại. Mẫu Su
 
 
 - P06 matching: bỏ chờ tuần tự giữa các GET độc lập trong cùng Case. Regression xác minh thứ tự và lỗi theo nguồn. Chưa có cặp đo cùng fixture nhiều phản ánh giữa hai bản FE hoặc với repo đối chứng.
+
+P07 đã đối chiếu hai bản FE trên cùng fixture với PM/Sup. Mỗi lần mở lượt thi công giảm một GET. Chưa có cặp tương đương với repo tham chiếu. [Benchmark](BENCHMARK.md)

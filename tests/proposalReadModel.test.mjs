@@ -82,6 +82,16 @@ test('Dashboard reads items of visible packages and shares those reads with the 
   assert.deepEqual(all.map(row => row.items[0].id), ['item-a', 'item-b', 'item-c', 'item-d'])
   assert.equal(items.mock.callCount(), 4)
   assert.equal(packages.mock.callCount(), 1)
+
+  const open = (scope = actor, project = 'project', version = '1') =>
+    dependencies.webQueryClient.fetchQuery(model.repairPackageItemListQuery(scope, project, 'a', version))
+  assert.equal(model.presentProposalPackage(all[0], true).view.package_version, '1')
+  assert.equal((await open())[0].id, 'item-a')
+  assert.equal(items.mock.callCount(), 4)
+  await open(actor, 'project', '2')
+  await open(actor, 'other', '1')
+  await open('2:sup:SUPERVISOR')
+  assert.equal(items.mock.callCount(), 7)
 })
 
 test('proposal catalog reads the package name and preserves state and scope without fetching item plan detail', async () => {

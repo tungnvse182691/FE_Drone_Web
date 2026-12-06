@@ -65,14 +65,18 @@ function readPackageQuery<T, K extends readonly unknown[]>(
   return isOfficeRead(signal) ? warmOfficeQuery(options, signal) : webQueryClient.fetchQuery(options)
 }
 
+export function repairPackageItemListQuery(actor: string, projectId: string, packageId: string, version: string) {
+  return {
+    queryKey: ['repair-packages', actor, projectId, [projectId], 'items', packageId, version] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => repairWorkflowService.items(projectId, packageId, signal),
+  }
+}
+
 function readPackageItems(actor: string, catalog: PackageReference[], signal: AbortSignal) {
   const check = readGuard(signal)
   return mapConcurrent(catalog, 3, async ({ project, pkg }) => {
     check()
-    const items = await readPackageQuery({
-      queryKey: ['repair-packages', actor, project.id, [project.id], 'items', pkg.id, pkg.version] as const,
-      queryFn: ({ signal: resourceSignal }) => repairWorkflowService.items(project.id, pkg.id, resourceSignal),
-    }, signal)
+    const items = await readPackageQuery(repairPackageItemListQuery(actor, project.id, pkg.id, pkg.version), signal)
     check()
     return { project, pkg, items }
   }, signal)
@@ -182,7 +186,7 @@ export function presentProposalPackage(
     : packageMenu ? 'Hồ sơ sửa chữa thông thường' : 'Hồ sơ sửa chữa Normal'
   const due = day(planning?.plannedDueAt)
   return { raw: pkg, items, view: {
-    id: pkg.id, code: '', defect_id: pkg.defectId, title: planning?.name?.trim() || fallbackTitle,
+    id: pkg.id, package_version: pkg.version, code: '', defect_id: pkg.defectId, title: planning?.name?.trim() || fallbackTitle,
     route_id: project.id, route_name: project.name, chainage_start: '', chainage_end: '',
     chainage_display: ranges.join('; ') || (coverage?.error ? 'Không thể tải phạm vi nghĩa vụ.'
       : coverage ? 'Chưa đọc được phạm vi nghĩa vụ; không suy toàn tuyến' : 'Đang tải phạm vi nghĩa vụ…'),

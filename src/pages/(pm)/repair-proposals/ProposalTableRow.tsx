@@ -89,7 +89,7 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
       </td>
 
       <td className="py-3 px-3 align-top">
-        <PackageExecutionTimes projectId={pkg.route_id} packageId={pkg.id} />
+        <PackageExecutionTimes projectId={pkg.route_id} packageId={pkg.id} packageVersion={pkg.package_version} />
       </td>
 
       {/* Cột 6: Người lập / Ngày trình */}

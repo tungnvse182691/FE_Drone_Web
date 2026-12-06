@@ -77,3 +77,5 @@ P05: loạt A/B dùng chung runner Sup timeout ở selector đăng nhập trên 
 
 
 - P06/T24 còn thiếu đo cùng Case có nhiều Report trong phần matching của PM, xác minh ảnh được giải mã và Defect liên kết. Fixture đọc trong lượt này đến được phần đối chiếu tuyến nhưng chưa kích hoạt form Sup chưa phân công. Chưa có căn cứ runtime để kết luận GET routing-candidates trùng. Hai lượt deep link sau login nhận 500 ở GET WebSession. Proxy ghi `ECONNRESET` trước khi hoàn tất TLS, không có HTTP status/correlation từ upstream cho request lỗi. Điều hướng nội bộ xác minh được các GET nghiệp vụ.
+
+- P07/T25 cần gói có lượt thi công được ghi nhận để kiểm đủ mốc bắt đầu/kết thúc và hiển thị nhiều lượt. Fixture đã đọc trả history HTTP 200 với 0 lượt. Các ca ghi ở T25/T26 cần fixture được phép. Hai timeout tải danh sách trước đó có lỗi proxy `ECONNRESET` trước hoàn tất TLS, lượt pin project đã đọc được.

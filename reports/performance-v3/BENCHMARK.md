@@ -349,3 +349,12 @@ Loạt A/B 3 lượt mỗi bản thiếu mẫu hợp lệ: bản trước timeou
 
 - Regression giữ GET nguồn A chưa hoàn tất, xác minh B bắt đầu ngay, lỗi của B được giữ riêng, C về trước A. Hủy nguồn đang chạy chặn phát hành C và bỏ kết quả về muộn. Đây là kiểm thử thứ tự, chưa có số liệu p50/p95 cho fixture matching nhiều phản ánh.
 - Chrome Ubuntu qua preview `4438`: Sup nhận đầu GET 200 cho Case/report/ứng viên/nội dung ảnh ở các mốc 3691/4491/4951/4974 ms từ lúc mở login. PM lần lượt 2751/4066/4637/4968 ms. Đây là mốc nhận header tính từ login, gồm các lượt đọc nền. Cả hai role đến được hồ sơ đối chiếu, mỗi role có một GET ứng viên cho fixture. PM có một GET report bị proxy trả 500 trước lần đọc 200. Log `artifacts/v3-p06-runtime.jsonl`, `artifacts/v3-p06-transport.jsonl`.
+
+## P07 — Mở lượt thi công của cùng gói
+
+| Role | Trước | Sau | GET phát sinh sau khi mở |
+| --- | ---: | ---: | --- |
+| Sup | 528 ms | 282 ms | `/items` và `/history` → chỉ `/history` |
+| PM Kênh Đông | 577 ms | 291 ms | `/items` và `/history` → chỉ `/history` |
+
+Chrome qua localhost HTTPS nối Ubuntu, cùng project `99e3994c-353a-4363-8ffc-a40fe4c138e3` và package `d114ec72-a071-494a-926e-bcf31e6c5699`. Bản trước mở danh sách toàn phạm vi, bản sau pin project trước khi mở mục lượt thi công. Số đo bắt đầu tại thao tác mở sau khi bảng đã tải. Lịch sử HTTP 200, 0 lượt ở cả hai bản. Hai lượt sau sửa trước khi pin project timeout tại bước tải bảng, trace proxy có `ECONNRESET` trước TLS. Mỗi ô có một mẫu thành công, chưa đủ p50/p95. Trace `artifacts/v3-p07-execution-runtime.jsonl` và `artifacts/v3-p07-paired-runtime.jsonl`.
