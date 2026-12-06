@@ -14,7 +14,12 @@
 | P03 | IN_PROGRESS | `cb86a93` đọc song song overview và báo cáo Dashboard Sup. Mốc KPI nghiệm thu p50/p95 giảm từ 7.513/7.800 xuống 6.826/7.290 ms. | Đo Full/Functional Ready, auth và bootstrap khi mở ngay từng route. Dashboard PM cần fixture có dữ liệu. |
 | P04 | IN_PROGRESS | `a4272b0` khởi động đọc thành viên và vòng đời sau khi danh mục xác nhận scope. Mốc nhân sự Sup giảm từ 5.720/5.790 xuống 4.024/4.084 ms p50/p95. Build gồm typecheck, 226 regression test và diff check qua. | Đo lifecycle và đổi scope, tiếp tục hình học P04-B/C và khảo sát P05. |
 | P05 | AUDITED | Lịch đã đọc song song PLAN/TASK theo project. Chi tiết đọc record có ETag trước khi đọc phạm vi. GET thành viên hiện đứng sau vòng đọc geometry-package. | Đo lượt mở chi tiết TASK Sup rồi đối chiếu việc chạy song song membership với phần hình học. |
-| P06–P11 | NOT_STARTED | | Tiếp tục theo Master. |
+| P06 | IN_PROGRESS | `5072c6f` dùng lại Case đã xác minh cho phân loại. | Đo hồ sơ có Defect, ảnh, matching và ca PM. |
+| P07 | IN_PROGRESS | `9a1d56a`, `5250204` chồng lấp các lượt đọc FIELD độc lập. | Đo modal có quyền đọc Defect, tiếp tục Normal/Fast Track/nghiệm thu/offline. |
+| P08 | AUDITED | Đã đối chiếu query đầu trang Thông báo giữa badge và inbox. | Đo lại scope và tên dự án, kiểm các màn còn lại. |
+| P09 | IN_PROGRESS | `cdcebef` giữ GET đang chạy khi tua và chặn cấp mới. | Kiểm hành vi bắt đầu phát, đo các route mở ngay sau đăng nhập. |
+| P10 | IN_PROGRESS | P01-E có phép đo nguồn và preview qua native Range. | Kiểm frame/bbox/GPS, bằng chứng ảnh, transfer và bộ nhớ. |
+| P11 | IN_PROGRESS | Build và 232 regression test qua ở `5250204`. | Nghiệm thu các ca chưa chạy và benchmark ngang khối lượng. |
 
 P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh mục từ một xuống không ở ba lượt chuyển từ chi tiết dự án sang tim tuyến. Explicit retry vẫn đọc mới. Build gồm typecheck, 226 regression test và diff check qua. NEXT kiểm chuyển scope, 404, publish/version và các mốc bản đồ/phân đoạn của P04-C.
 

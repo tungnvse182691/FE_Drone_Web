@@ -44,3 +44,4 @@ P02 dùng chung `project-members` theo epoch, tài khoản, role, project và `i
 | --- | --- | --- |
 | P06-A | `GET /cases/{caseId}` → `GET /projects/{projectId}/defects/{id}` | Phân loại dùng `defectIds` từ snapshot chi tiết đã xác minh trong phiên. Đọc lại Case nếu snapshot thiếu dấu xác minh hoặc khác phiên. Lỗi từng Defect giữ riêng. |
 | P07-A | `GET /projects/{projectId}/field-inspection-tasks/{taskId}` → `/history` và `/submissions/{submissionId}` song song | Project/task/version/ETag xác minh trước, bản nộp pin bằng `latestSubmissionId`. Mỗi lệnh review vẫn đọc mới trước lệnh và sau receipt. |
+| P07-B | `GET /projects/{projectId}/defects/{defectId}` và danh sách `/field-inspection-tasks` song song | Tuyến tiếp tục đợi kiểm ID/project của Defect. FIELD giữ scope, cursor và quan hệ Defect. Đóng modal hoặc đổi hồ sơ sẽ hủy các reader. |

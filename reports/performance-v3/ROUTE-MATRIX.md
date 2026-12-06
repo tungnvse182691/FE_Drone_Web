@@ -131,3 +131,4 @@ R67 có phép đo chi tiết TASK Sup đến khi phần hình học của bản 
 
 - Hộp thư Sup → drawer phản ánh → Phân loại kỹ thuật đã đo trên một Case có phản ánh và chưa liên kết Defect. Mở hồ sơ có Defect liên kết, ảnh và ca PM còn chờ nghiệm thu.
 - Nhiệm vụ đo hiện trường → chi tiết → lịch sử và bản nộp hiện hành đã đo chuỗi GET trên fixture Sup. Các mốc sẵn sàng của modal, ảnh và luồng PM còn mở. Xem [Benchmark](BENCHMARK.md).
+- Khối nguồn khiếm khuyết trong modal tạo gói Normal và chi tiết Fast Track dùng chung hai reader độc lập. Mốc modal còn chờ fixture đủ quyền. Xem [Blockers](BLOCKERS.md).

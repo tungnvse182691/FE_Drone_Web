@@ -161,3 +161,7 @@ Chrome headless qua HTTPS preview, Backend Ubuntu, HTTP cache tắt. So bản `b
 | Sau | 2/3 | 2.257, 2.272 | 1 |
 
 Một lượt sau timeout khi chờ form login. `%TEMP%/roadguard-v3-p06-report-case.jsonl` lưu trace và lượt lỗi. Mẫu này đo khối phân loại của hồ sơ chưa có Defect. Full Data Ready của drawer, ảnh và phân loại có Defect còn mở.
+
+## P07-B · Nguồn Defect và FIELD
+
+Probe Chrome Sup, Ubuntu, sáu lượt xen kẽ hai thứ tự. GET Defect trả 403 trong cả sáu lượt. Ở hai lượt song song, GET FIELD bắt đầu tại 0–1 ms và đọc thành công JSON tại 834 và 1.708 ms. Lượt song song còn lại kết thúc phép đo trước khi thu được response FIELD. Hai lần chạy trước đó gặp lỗi kết nối localhost và form login chưa xuất hiện. Trace `%TEMP%/roadguard-v3-p07-source.jsonl`. Chưa có mẫu cùng hoàn thành hai nhánh hoặc mốc sẵn sàng của modal.

@@ -51,3 +51,5 @@ P02 kiểm ca Dashboard Sup → Báo cáo KPI. Summary cùng project/filter dùn
 Checkpoint `4d9e12c` qua build gồm typecheck, 229 regression test và `git diff --check`. T03 xác minh gộp query thành viên PM và tách scope Sup, project, account, epoch. T10 xác minh tua không hủy GET đang chạy và hoãn lượt mới. T23 có ba mẫu mỗi bản ở chi tiết TASK Sup, giữ pin lịch sử trong regression test. Các ca trên vẫn cần phần nghiệm thu runtime còn mở trong bảng.
 
 `5072c6f` qua build gồm typecheck, 231 regression test và `git diff --check`. T24 xác minh một GET Case cho cả drawer và phân loại ở fixture Sup chưa có Defect. Service test giữ kết quả đọc thành công khi Defect khác lỗi và xác minh lại Case khi đổi phiên với HTTP 403. T25 xác minh GET bản nộp bắt đầu trước khi GET lịch sử kết thúc sau khi kiểm ETag nhiệm vụ. Đo HTTP FIELD 6/6, còn thiếu đủ thao tác PM/Sup và các bước ghi trên fixture được phép.
+
+`5250204` qua build gồm typecheck và 232 regression test. T25 xác minh FIELD bắt đầu khi Defect còn đang đọc và đóng modal sẽ dừng chuỗi đọc. Mốc UI P07-B chờ fixture đọc được Defect và FIELD cùng phạm vi.
