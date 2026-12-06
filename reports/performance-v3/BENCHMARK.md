@@ -499,3 +499,11 @@ Thử giới hạn ba work-package đồng thời bằng tiện ích đọc hi�
 ## P06/T24 — Hai phản ánh trong cùng Case
 
 PM và Sup dùng Case `035a38d1-ab95-42b0-b30b-5013356df5c8` tại dự án `99e3994c-353a-4363-8ffc-a40fe4c138e3`. Mỗi vai trò giải mã hai ảnh 1.864 × 4.032, nhận hai GET nội dung HTTP 200 và tái sử dụng Blob URL tương ứng khi phóng to. GPS và người gửi khớp phản ánh đang chọn. Mẫu PM nhận hai dòng matching và một trạng thái tại mốc lấy mẫu. Số trạng thái cuối của mẫu này chưa được đo. Các lượt chẩn đoán trước đó gặp nút overlay bị che và lỗi truyền biến vào ngữ cảnh trình duyệt của runner. Lượt cuối dùng nút phóng to trực tiếp và truyền Blob URL làm đối số. [Trace](../../artifacts/v3-office-fixture-reads.jsonl)
+
+## P08/P10 · Báo cáo, nghiên cứu và tải hồ sơ xuất
+
+Playwright từ workspace đối chiếu HTML bản dựng `bb827e2` trên preview HTTPS `4552` nối Ubuntu. PM xác minh ba dataset và cùng một ID tuyến Kênh Đông `f7965cae-d717-4d30-b88d-6ff48dee1bb5` trong hai màn báo cáo. Khi mở Phân tích rủi ro, template đo ghi thêm một GET work-package 248 ms và một GET geometry HTTP 500, nên mẫu chưa xác nhận cache hit. Bốn danh mục export HTTP 200 không có bản ghi và đã hết trang. Năm danh mục khác trả 500 qua preview. Sup dừng tại WebSession HTTP 500. Có 0 lệnh ghi nghiệp vụ.
+
+Regression T31 xác minh ba GET chia sẻ tín hiệu hủy. Khi hủy tại manifest, GET binary giảm từ một lượt dự kiến xuống không. Không có số đo byte hoặc heap cho tệp thật. Typecheck, Ubuntu build 23,18 s, regression 295/295 và diff check đạt. [Trace](../../artifacts/v3-reports-export-runtime.jsonl) · [Regression](../../tests/projectExportContent.test.mjs)
+
+T32 trên tiến trình preview mới `4553`, fixture dự án `99e3994c-353a-4363-8ffc-a40fe4c138e3`. PM đối chiếu 7/7/7/7/7 bản ghi qua canonical/alias/Back/Forward/F5. Sup đối chiếu 6/6/6/6 rồi dừng ở F5. PM có độ rộng panel 1.632 px và 496 px tại viewport 1.920 px và 768 px, không tràn chiều ngang của trang ở hai kích thước. Không ghi nghiệp vụ. [Trace](../../artifacts/v3-reports-export-runtime.jsonl)

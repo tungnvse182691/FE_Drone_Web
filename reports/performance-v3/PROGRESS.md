@@ -226,3 +226,9 @@ Trên build `8346a9a`, PM và Sup đã mở đúng bản nộp, giải mã ảnh
 ## P06/T24 — Ảnh từng phản ánh
 
 PM/Sup hoàn tất lượt đọc và phóng to ảnh của hai phản ánh. T24 giữ `PARTIAL` vì còn nhánh Defect và ca ghi. NEXT T30–T33, đồng thời kiểm các fixture còn thiếu theo ACCEPTANCE. [Acceptance](ACCEPTANCE.md)
+
+## P08/P10 · Hủy tải hồ sơ xuất khi rời phạm vi
+
+`bb827e2` nối tín hiệu hủy vào hai luồng tải hồ sơ và nhãn huấn luyện. Typecheck, Ubuntu build 23,18 s, 295/295 regression và diff check đạt. Playwright chạy từ workspace với kho TLS hiện có. PM đọc được Research và cùng ID tuyến trên hai màn báo cáo. T30/T31 còn `PARTIAL` do thiếu export còn hạn trong dữ liệu đọc thành công, và có request reset upstream. NEXT kiểm T32 bằng fixture Fast Track đã có kết quả, sau đó tiếp tục T33 và các ca độc lập còn mở. [Acceptance](ACCEPTANCE.md) · [Blockers](BLOCKERS.md)
+
+T32 bổ sung Fast Track bằng dữ liệu thật, gồm PM Back/Forward/F5 và Sup Back/Forward. T33 có kiểm DOM PM hai viewport. Rà phạm vi Git từ `0d5dc23` đến `bb827e2` gồm 83 commit và 117 file. Contract, spec, package/lockfile, client xác thực và auth store không có diff ở mốc này. `vite.config.ts` có Agent keep-alive cho preview Ubuntu với kiểm TLS hiện hành. Còn thiếu rà từng thay đổi theo use case, cặp ảnh T33, F5 Sup và các fixture T31. [Acceptance](ACCEPTANCE.md)

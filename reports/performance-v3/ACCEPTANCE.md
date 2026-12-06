@@ -183,3 +183,7 @@ T25 `PARTIAL`. PM/Sup mở đúng hồ sơ kết quả Fast Track, một lượt
 P08/T29 `PARTIAL`. PM và Sup mở cùng bản đánh giá, thấy 50 tệp và nhận đúng một GET chi tiết khi mở tệp đầu tiên. Form hiển thị một nghĩa vụ áp dụng theo response. Regression kiểm form dùng phiên bản kiểm kê và ETag đã đọc, giữ 412 khi snapshot cũ. Ca ghi và nhánh phong tỏa còn mở. [Benchmark](BENCHMARK.md)
 
 P06/T24 `PARTIAL`. Hai vai trò đã đọc Case có hai phản ánh, chuyển đúng ảnh gốc theo từng phản ánh, kiểm GPS và người gửi, giải mã ảnh phóng to và đối chiếu Blob URL với ảnh đang hiển thị. PM thấy hai dòng matching. Nhánh Case có Defect liên kết và ca ghi còn mở. [Benchmark](BENCHMARK.md)
+
+P08/P10 · T30–T33 trên `bb827e2`. PM qua WebSession, mở Research với ba dataset tại Kênh Đông, thấy panel xuất nhãn và đối chiếu cùng ID tuyến ở Báo cáo và Phân tích rủi ro. Nguồn Phân tích rủi ro phát sinh thêm một GET work-package. T31 có hai regression về truyền tín hiệu hủy và dừng trước GET binary. Ca manifest và tải thật giữ `PARTIAL`. T32 dừng trước khi xác minh danh sách Fast Track trong 16 giây. T33 còn `OPEN`. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
+
+T32 `PARTIAL` trên `bb827e2`. PM giữ bảy hồ sơ qua `/fast-track`, `/dispatch`, Back, Forward và F5. Sup giữ sáu hồ sơ qua hai URL và lịch sử trình duyệt. F5 của Sup dừng ở WebSession trong lượt này. T33 kiểm DOM PM ở 1920×1080 và 768×900, `scrollWidth` bằng viewport, còn thiếu cặp ảnh đối chứng và các modal. [Benchmark](BENCHMARK.md)

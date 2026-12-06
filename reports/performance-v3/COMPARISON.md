@@ -88,3 +88,5 @@ T25/T27 có bằng chứng chức năng từ cùng build local và cùng Backend
 P08/T29. So với `946df46`, form căn cứ dùng response của chi tiết tệp thay cho GET riêng lúc mount. `af174df` dùng một GET cho cùng tệp thật ở PM và Sup qua hai lượt mỗi vai trò. Còn thiếu cặp runtime trước bản sửa và repo đối chứng. Biến thể giới hạn work-package được đo và bỏ vì tăng thời gian sẵn sàng trong các mẫu thành công. [Benchmark](BENCHMARK.md)
 
 P06/T24. Kiểm cả hai phản ánh trên cùng Case bằng PM/Sup, có kích thước ảnh giải mã, GPS, người gửi và Blob URL. Đây là nghiệm thu chức năng một mẫu mỗi vai trò. [Benchmark](BENCHMARK.md)
+
+P08/P10 · So với `d286cfd`, `bb827e2` truyền tín hiệu hủy đến GET nội dung của hai luồng xuất đã đo bằng regression. Ca hủy tại manifest của bản trước vẫn khởi tạo GET binary. Bản mới dừng tại bước này. Còn thiếu cặp runtime tải cùng tệp thật trên hai bản và repo đối chứng. [Benchmark](BENCHMARK.md)
