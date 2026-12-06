@@ -820,6 +820,7 @@ export interface TriageCase {
 
 export interface ProposalWorkPackage {
   id: string
+  package_version?: string
   code: string
   title: string
   route_id: string

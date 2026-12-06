@@ -11,7 +11,12 @@ const sourceVideoSrc = await readFile(new URL('../src/api/services/sourceVideoSe
 // Build minimal zustand + authStore harness
 let refreshCalls = 0
 let sessionCalls = 0
+let csrfCalls = 0
+let logoutCalls = 0
+let loginCalls = 0
+let failLoginCsrfOnce = false
 let forceSession401 = false
+let forceSession401Once = false
 let refreshResolver = null
 let sessionUser = { id: 'u1', role: 'PROJECT_MANAGER', email: 'pm@rg.vn', fullName: 'PM' }
 
@@ -52,14 +57,30 @@ globalThis.authStoreTestDeps = {
   RoleCode: { PROJECT_MANAGER: 'PROJECT_MANAGER', SUPERVISOR: 'SUPERVISOR' },
   clearDevFileBearer: () => {},
   prepareDevFileBearer: async () => {},
-  fetchCsrfToken: async () => ({ requestToken: 'csrf-1', headerName: 'X-CSRF-TOKEN' }),
+  fetchCsrfToken: async () => {
+    csrfCalls++
+    return { requestToken: 'csrf-' + csrfCalls, headerName: 'X-CSRF-TOKEN' }
+  },
   getSessionApi: async () => {
     sessionCalls++
+    if (forceSession401Once) {
+      forceSession401Once = false
+      throw { response: { status: 401 } }
+    }
     if (forceSession401) throw { response: { status: 401 } }
     return { user: sessionUser, mustChangePassword: false }
   },
-  loginApi: async () => ({ user: sessionUser, mustChangePassword: false }),
-  logoutApi: async () => {},
+  loginApi: async () => {
+    loginCalls++
+    if (failLoginCsrfOnce) {
+      failLoginCsrfOnce = false
+      throw { response: { status: 403, data: { code: 'csrf_failed' } } }
+    }
+    return { user: sessionUser, mustChangePassword: false }
+  },
+  logoutApi: async () => {
+    logoutCalls++
+  },
   renewSessionApi: () => {
     refreshCalls++
     return new Promise(resolve => {
@@ -134,4 +155,30 @@ test('ProtectedRoute relogin handlers clear error status and sourceVideoService 
   const probeCalls = sourceVideoSrc.match(/await probeRangeZeroWithAuthRecovery\(/g) || []
   assert.equal(probeCalls.length, 2)
   assert.ok(sourceVideoSrc.includes('useAuthStore.getState().recoverSession()'))
+})
+
+test('prefetchAnonymousCsrf reuses token and recovers 403 csrf_failed without calling logoutApi when anonymous', async () => {
+  useAuthStore.getState().expireSession(null)
+  csrfCalls = 0
+  logoutCalls = 0
+  loginCalls = 0
+  sessionCalls = 0
+  forceSession401Once = true
+  failLoginCsrfOnce = true
+
+  await useAuthStore.getState().prefetchAnonymousCsrf()
+  assert.equal(csrfCalls, 1)
+
+  await useAuthStore.getState().loginWithCredentials('pm@rg.vn', 'secret')
+  assert.equal(loginCalls, 2)
+  assert.equal(csrfCalls, 2)
+  assert.equal(logoutCalls, 0)
+  assert.equal(useAuthStore.getState().isAuthenticated, true)
+})
+
+test('api/client.ts remains decoupled from officeWarmup and preserves WebSession CSRF contract', async () => {
+  const clientSrc = await readFile(new URL('../src/api/client.ts', import.meta.url), 'utf8')
+  assert.equal(/officeWarmup|runOfficeRead|runOfficeWrite/.test(clientSrc), false)
+  assert.ok(clientSrc.includes('withCredentials: true'))
+  assert.ok(clientSrc.includes('X-CSRF-TOKEN'))
 })
