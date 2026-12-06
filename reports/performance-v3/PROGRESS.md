@@ -126,3 +126,9 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 
 - Sau khi xác minh PLAN/TASK và ETag, `describeScopes` đọc work-package song song với gói hình học theo pin. Các dải cùng routeVersionId/segmentSetId chia sẻ một GET trong lượt mở. Pin lịch sử và kiểm tra metadata, phân đoạn, lý trình và tên tuyến vẫn áp dụng trước khi hiển thị.
 - Typecheck, Ubuntu build (25,94 s), regression 272/272 và `git diff --check` đạt. Runtime Sup có một lượt hiển thị phạm vi trên TASK thật, 809 ms. Loạt A/B sau đó timeout cả hai bản ở các mốc khác nhau. T23 giữ `PARTIAL`. NEXT P06 Hộp thư, ảnh, vị trí và phân loại.
+
+
+## P06 — Đọc vị trí các phản ánh đã liên kết
+
+- Màn matching của PM đọc tối đa hai nguồn cùng lúc qua contract hiện có. Mỗi kết quả gắn với reportId. Lỗi một nguồn không loại dữ liệu của nguồn khác. Đóng màn hủy các GET đang chạy và ngăn GET còn chờ.
+- Typecheck, build Ubuntu (24,90 s), regression 274/274 và diff check đạt. Chrome mở cùng Case thật trên PM Kênh Đông và Sup bằng điều hướng nội bộ, GET Case, báo cáo nguồn, ứng viên tuyến và nội dung ảnh đều trả 200. Chưa xác minh ảnh đã giải mã trong lượt này hoặc fixture nhiều phản ánh ở màn matching. T24 giữ `PARTIAL`. NEXT P07 lịch sử thi công, nghiệm thu và luồng đọc ngoại tuyến.

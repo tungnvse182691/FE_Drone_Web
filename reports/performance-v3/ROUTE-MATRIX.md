@@ -214,3 +214,6 @@ AI Review PM/Sup dùng chung MissionViewport tại `ea95e39`; kiểm thử logic
 P04 R12/R65 (nhóm 12): Sup mở hai project có đúng scope, canvas và dữ liệu route; PM mở project đầu đúng scope. Chưa đủ Full Data Ready vì GET còn pending và lượt PM thứ hai timeout. R13/R66 và fixture version/publish vẫn mở.
 
 P05 R67: thêm một lượt runtime Sup mở TASK và hiển thị phạm vi, API dataset phản hồi 200. R14/R67 chưa nghiệm thu đầy đủ lịch, PLAN, assessment, handoff và lượt PM.
+
+
+- P06/T24 `/pm/ai-inbox` và `/sup/cases`: mở cùng Case trong phiên đã đăng nhập. Đối chiếu GET nguồn và quyền theo role. Chưa xác minh matching nhiều phản ánh, ảnh đã giải mã hoặc quyết định ghi trên fixture cho phép.

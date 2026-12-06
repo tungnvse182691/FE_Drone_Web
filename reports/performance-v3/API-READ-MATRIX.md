@@ -82,3 +82,6 @@ P01/P10 `ea95e39` giữ GET Range video, ảnh gốc và scope của từng cand
 P04 `GET /projects/{projectId}/crs-profiles`: độ phụ thuộc đọc CRS theo project/epoch/reload, độc lập với `GET .../geometry-drafts/{draftId}` và readiness. Contract API-065 giữ nguyên, đọc draft/ETag/readiness và kiểm trước mutation vẫn riêng.
 
 P05: detail giữ GET PLAN/TASK và ETag trước `describeScopes`. Sau đó `/work-package`, `/members` (chỉ TASK) và `/geometry-package` theo cặp routeVersionId/segmentSetId độc lập. Gói hình học dùng chung trong lượt đọc theo đúng cặp pin, vẫn xác minh `PUBLISHED`/`SUPERSEDED`, metadata và từng segment.
+
+
+| P06-B | `GET /projects/{projectId}/reports/{reportId}/matching-location` | Đọc nhiều phản ánh độc lập với tối đa hai GET chạy đồng thời. Giữ kiểm tra reportId, sourceVersion, geometryVersion, evidence và lỗi từng nguồn. Quy trình lệnh tiếp tục đọc mới như trước. |

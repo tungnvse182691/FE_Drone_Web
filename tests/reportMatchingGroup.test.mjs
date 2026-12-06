@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises'
 import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/api/services/reportMatchingService.ts', import.meta.url), 'utf8')
-const { code } = await transform(source.replace(/^import .+$/gm, ''), { loader: 'ts', format: 'esm' })
+const helper = await readFile(new URL('../src/utils/mapConcurrent.ts', import.meta.url), 'utf8')
+const { code } = await transform(helper.replace('export async function', 'async function') + source.replace(/^import .+$/gm, ''), { loader: 'ts', format: 'esm' })
 const fixture = 'const { apiClient, useAuthStore, sessionStorage, assertCaseReportMember, runReportCaseCommand } = globalThis.reportMatchingFixture\n'
 const ids = [1, 2, 3, 4].map(n => '00000000-0000-0000-0000-00000000000' + n)
 const projectId = ids[3]
@@ -28,9 +29,9 @@ globalThis.reportMatchingFixture = {
     try { return await run() } finally { running = false }
   },
   apiClient: {
-    async get(url) {
+    async get(url, options) {
       const id = reportIdFrom(url)
-      return { data: onRead?.(id) ?? locations.get(id) }
+      return { data: await (onRead?.(id, options?.signal) ?? locations.get(id)) }
     },
     async post(url, body, options) {
       const reportId = reportIdFrom(url)
@@ -73,6 +74,52 @@ function reviewed(reportId) {
 }
 const confirm = sources => matching.confirmGroup(projectId, caseId, sources)
 const resume = () => confirm(undefined)
+
+test('matching reads overlap with a cap of two and preserve independent results', async () => {
+  reset()
+  const started = [], results = new Map()
+  let release
+  const slow = new Promise(resolve => { release = resolve })
+  onRead = async id => {
+    started.push(id)
+    if (id === ids[0]) await slow
+    if (id === ids[1]) throw new Error('Lỗi đọc nguồn riêng')
+    return locations.get(id)
+  }
+  const controller = new AbortController()
+  const read = matching.readGroupLocations(projectId, members, (id, value) => results.set(id, value), controller.signal)
+  try {
+    assert.deepEqual(started, ids.slice(0, 2))
+    await new Promise(setImmediate)
+    assert.equal(results.get(ids[1]).error, 'Lỗi đọc nguồn riêng')
+    assert.equal(results.get(ids[2]).data.reportId, ids[2])
+    assert.equal(results.has(ids[0]), false)
+  } finally {
+    release()
+    await read
+  }
+  assert.equal(results.get(ids[0]).data.reportId, ids[0])
+})
+
+test('leaving the matching panel prevents queued reads and late results', async () => {
+  reset()
+  const started = [], results = new Map()
+  let release
+  const pending = new Promise(resolve => { release = resolve })
+  const controller = new AbortController()
+  onRead = async (id, signal) => {
+    assert.equal(signal, controller.signal)
+    started.push(id)
+    await pending
+    return locations.get(id)
+  }
+  const read = matching.readGroupLocations(projectId, members, (id, value) => results.set(id, value), controller.signal)
+  controller.abort()
+  release()
+  await read
+  assert.deepEqual(started, ids.slice(0, 2))
+  assert.equal(results.size, 0)
+})
 
 test('one confirmation handles three distinct reports with their own versions and evidence', async () => {
   reset()

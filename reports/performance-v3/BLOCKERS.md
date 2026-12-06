@@ -74,3 +74,6 @@ R47 trả timeline `PARTIAL` với 28 sự kiện ở lượt thành công. Cầ
 P04 runtime (06/12): PM Kênh Đông login và catalog HTTP 200, 8 project; lần mở project tiếp theo timeout trong runner. Chưa đủ căn cứ quy lỗi Backend. Đợt đo đầu báo proxy EACCES do sandbox; đã khôi phục kết nối trên preview được phép. T22 ghi cần fixture có quyền nhập/lưu/trình/công bố và dữ liệu version/segment phù hợp.
 
 P05: loạt A/B dùng chung runner Sup timeout ở selector đăng nhập trên preview bản trước và điều kiện hiển thị chi tiết trên bản sau. Một lượt riêng trên bản sau đã hiển thị phạm vi và đọc thành công các endpoint chính. Chưa có bằng chứng để quy lỗi Backend hoặc lấy mẫu đơn làm p50.
+
+
+- P06/T24 còn thiếu đo cùng Case có nhiều Report trong phần matching của PM, xác minh ảnh được giải mã và Defect liên kết. Fixture đọc trong lượt này đến được phần đối chiếu tuyến nhưng chưa kích hoạt form Sup chưa phân công. Chưa có căn cứ runtime để kết luận GET routing-candidates trùng. Hai lượt deep link sau login nhận 500 ở GET WebSession. Proxy ghi `ECONNRESET` trước khi hoàn tất TLS, không có HTTP status/correlation từ upstream cho request lỗi. Điều hướng nội bộ xác minh được các GET nghiệp vụ.

@@ -128,3 +128,6 @@ Regressions 270/270, check viewport, typecheck, Ubuntu build và diff check đ�
 P04 T21/T22 giữ `PARTIAL`. Regression mới xác minh CRS không đọc lặp khi đổi draft và vẫn đọc mới khi retry, đổi project/epoch. Sup thực tế mở hai scope đúng project, có canvas MapLibre, các GET chính 200. PM Kênh Đông mở đúng scope project đầu; project thứ hai timeout. Pending GET chưa hoàn tất, chưa đủ bằng chứng map/segment/version và thao tác ghi.
 
 P05 T23 giữ `PARTIAL`. Runtime Sup xác minh một TASK hiển thị phạm vi trên pin đã xác minh từ API, GET datasets và dataset detail HTTP 200. Loạt A/B chưa đủ mẫu hợp lệ. Chưa đóng ca PLAN, lịch, PM, assessment và AI handoff.
+
+
+P06/T24 giữ `PARTIAL`. Chrome trên PM Kênh Đông và Sup nhận GET Case, báo cáo, ứng viên đúng scope và nội dung ảnh HTTP 200 qua điều hướng nội bộ. Regression 274/274 kiểm giới hạn hai GET matching, kết quả/lỗi theo report và bỏ kết quả về muộn. Ca hiển thị ảnh giải mã, nhiều phản ánh, Case có Defect và lệnh ghi vẫn mở. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)

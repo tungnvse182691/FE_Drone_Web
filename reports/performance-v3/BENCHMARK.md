@@ -343,3 +343,9 @@ Mẫu runtime tại `artifacts/v3-p04-runtime.jsonl`, preview localhost HTTPS n�
 Một lượt Sup trên bản P05 qua HTTPS preview nối Ubuntu hiển thị phạm vi TASK sau 809 ms. Trace `/survey-tasks/{id}` HTTP 200 rồi work-package, geometry-package, members bắt đầu trong 21 ms, đều HTTP 200. GET dataset list và dataset detail cũng HTTP 200. Regression xác minh hai dải chung pin gọi một GET geometry-package, trước đây đọc hai lần.
 
 Loạt A/B 3 lượt mỗi bản thiếu mẫu hợp lệ: bản trước timeout ở selector đăng nhập 3/3, bản sau qua đăng nhập nhưng timeout chờ điều kiện hiển thị chi tiết 3/3. Chưa có p50/p95 hoặc mức cải thiện A/B xác minh được. Mẫu tại `%TEMP%/roadguard-v3-p05-task-paired.jsonl` và `artifacts/v3-p05-transport.jsonl`.
+
+
+## P06 — Matching và dữ liệu nguồn
+
+- Regression giữ GET nguồn A chưa hoàn tất, xác minh B bắt đầu ngay, lỗi của B được giữ riêng, C về trước A. Hủy nguồn đang chạy chặn phát hành C và bỏ kết quả về muộn. Đây là kiểm thử thứ tự, chưa có số liệu p50/p95 cho fixture matching nhiều phản ánh.
+- Chrome Ubuntu qua preview `4438`: Sup nhận đầu GET 200 cho Case/report/ứng viên/nội dung ảnh ở các mốc 3691/4491/4951/4974 ms từ lúc mở login. PM lần lượt 2751/4066/4637/4968 ms. Đây là mốc nhận header tính từ login, gồm các lượt đọc nền. Cả hai role đến được hồ sơ đối chiếu, mỗi role có một GET ứng viên cho fixture. PM có một GET report bị proxy trả 500 trước lần đọc 200. Log `artifacts/v3-p06-runtime.jsonl`, `artifacts/v3-p06-transport.jsonl`.

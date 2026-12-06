@@ -1,11 +1,13 @@
 import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { assertCaseReportMember, runReportCaseCommand } from './caseReportService'
 
 // Contract: deploy/fe-handoff/WEB-B-READ-CONTRACTS.md §B1 — GET/POST /projects/{projectId}/reports/{reportId}/matching-location (PM).
 export interface MatchingEvidence { evidenceId: string; latitude: number | null; longitude: number | null; accuracyMeters: number | null; locationSource: string | null }
 export interface MatchingConfirmation { id: string; sequence: number; actorId: string; confirmedAt: string; reason: string; evidenceId: string | null; segmentIds: string[]; latitude: number | null; longitude: number | null; accuracyMeters: number | null }
 export interface MatchingLocationView { reportId: string; sourceVersion: string; geometryVersion: string; status: string; confirmation: MatchingConfirmation | null; evidence: MatchingEvidence[] }
+export type MatchingLocationRead = { data: MatchingLocationView } | { error: string }
 export interface MatchingConfirmInput { sourceVersion: string; geometryVersion: string; evidenceId: string | null; segmentIds: string[]; reason: string }
 interface PendingMatching { key: string; body: MatchingConfirmInput; fingerprint: string; receipt?: MatchingLocationView; received?: boolean; rejected?: boolean }
 export interface MatchingGroupSource {
@@ -81,6 +83,19 @@ export const reportMatchingService = {
     if (data?.reportId !== reportId || !Array.isArray(data.evidence) || !data.status ||
         !data.sourceVersion || !data.geometryVersion) throw new Error('Không xác minh được phiên bản vị trí phản ánh.')
     return data
+  },
+  async readGroupLocations(projectId: string, reportIds: readonly string[], onRead: (reportId: string, value: MatchingLocationRead) => void, signal: AbortSignal) {
+    await mapConcurrent(reportIds, 2, async reportId => {
+      if (signal.aborted) return
+      let value: MatchingLocationRead
+      try {
+        value = { data: await this.read(projectId, reportId, signal) }
+      } catch (error) {
+        if (signal.aborted) return
+        value = { error: matchingError(error) }
+      }
+      if (!signal.aborted) onRead(reportId, value)
+    })
   },
   pending(projectId: string, reportId: string): PendingMatching | null {
     const raw = sessionStorage.getItem(journal(projectId, reportId))

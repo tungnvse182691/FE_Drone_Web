@@ -1,12 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { currentMatchingConfirmation, matchingError, reportMatchingService, type MatchingGroupSource, type MatchingLocationView } from '../../../api/services/reportMatchingService'
+import { currentMatchingConfirmation, matchingError, reportMatchingService, type MatchingGroupSource, type MatchingLocationRead } from '../../../api/services/reportMatchingService'
 import { useAuthStore } from '../../../store/authStore'
 import { drawerReportLabel } from './drawerPresentation'
 import { useCaseReportMedia } from './useCaseReportMedia'
 
 const STATUS_LABEL: Record<string, string> = { GPS_MISSING: 'Ảnh thiếu GPS', GPS_UNCONFIRMED: 'Có GPS nhưng PM chưa xác nhận', GPS_CONFIRMED: 'PM đã xác nhận GPS ảnh', SCOPE_CONFIRMED: 'PM đã xác nhận phạm vi phân đoạn', MATCHING_LOCATION_STALE: 'Cần xác nhận lại vị trí' }
-
-type MatchingRead = { data: MatchingLocationView } | { error: string }
 
 export function ReportMatchingPanel({ projectId, disabled, onConfirming, onChanged }: {
   projectId: string
@@ -18,7 +16,7 @@ export function ReportMatchingPanel({ projectId, disabled, onConfirming, onChang
   const { caseId, reports, activeReportId } = media
   const epoch = useAuthStore(s => s.authEpoch)
   const mounted = useRef(false), sending = useRef(false)
-  const [reads, setReads] = useState<Record<string, MatchingRead>>({})
+  const [reads, setReads] = useState<Record<string, MatchingLocationRead>>({})
   const [choices, setChoices] = useState<Record<string, string>>({})
   const [single, setSingle] = useState(false)
   const [reload, setReload] = useState(0)
@@ -35,15 +33,9 @@ export function ReportMatchingPanel({ projectId, disabled, onConfirming, onChang
     const controller = new AbortController()
     setReads({})
     const ids: string[] = JSON.parse(memberIds)
-    const readSources = async () => {
-      for (const id of ids) {
-        if (controller.signal.aborted) break
-        const value = await reportMatchingService.read(projectId, id, controller.signal)
-          .then(data => ({ data })).catch(e => ({ error: matchingError(e) }))
-        if (!controller.signal.aborted) setReads(old => ({ ...old, [id]: value }))
-      }
-    }
-    void readSources()
+    void reportMatchingService.readGroupLocations(projectId, ids, (id, value) => {
+      setReads(old => ({ ...old, [id]: value }))
+    }, controller.signal)
     return () => controller.abort()
   }, [epoch, projectId, memberIds, reload])
 

@@ -43,3 +43,6 @@ Không có cặp benchmark mới cùng điều kiện đủ 252: PM session 200 
 P04: lần này sửa GET CRS lặp đã tái hiện trực tiếp trên hook hiện tại. Chưa có mẫu A/B tương đương từ repository đối chứng cho chuyển bản nháp CRS. Không quy đổi số GET giảm thành số giây cải thiện trên mạng thật.
 
 P05: kiểm chứng waterfall và GET trùng trong reader hiện tại. Mẫu Sup 809 ms là một lượt riêng cùng Backend Ubuntu, chưa có cặp đủ điều kiện để so hiệu năng với baseline hoặc repository đối chứng.
+
+
+- P06 matching: bỏ chờ tuần tự giữa các GET độc lập trong cùng Case. Regression xác minh thứ tự và lỗi theo nguồn. Chưa có cặp đo cùng fixture nhiều phản ánh giữa hai bản FE hoặc với repo đối chứng.
