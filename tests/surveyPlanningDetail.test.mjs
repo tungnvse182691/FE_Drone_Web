@@ -21,6 +21,9 @@ const fixture = {
     return { data, headers: { etag } }
   } },
   alignmentService: { readProjectContext: async () => ({ projectId: 'project', roadSections: [{ roadSectionId: 'road', code: 'R1', name: 'Tuyến 1' }] }) },
+  segmentSetService: { list: async () => [] },
+  publishedSetForRoute: () => null,
+  confirmedGeometryDisplay: () => ({ coordinates: [] }),
   RoleCode: { PROJECT_MANAGER: 'PM', SUPERVISOR: 'SUPERVISOR' },
   useAuthStore: { getState: () => ({ isAuthenticated: true, authEpoch: 1, user: { id: 'actor', role: 'PM' } }) },
 }
@@ -31,9 +34,39 @@ const data = {
 globalThis.surveyDetailFixture = fixture
 const imports = 'const { apiClient, alignmentService, RoleCode, useAuthStore } = globalThis.surveyDetailFixture\n'
 const etagSource = await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')
-const { code } = await transform(imports + etagSource + '\n' + source.replace(/^import .+$/gm, ''), { loader: 'ts', format: 'esm' })
+const factsSource = await readFile(new URL('../src/api/services/projectServerFacts.ts', import.meta.url), 'utf8')
+const warrantySource = await readFile(new URL('../src/utils/projectWarranty.ts', import.meta.url), 'utf8')
+const { code } = await transform([
+  imports, etagSource, warrantySource, factsSource, source,
+  'const { segmentSetService, publishedSetForRoute, confirmedGeometryDisplay } = globalThis.surveyDetailFixture',
+].map(part => part.replace(/^import .+$/gm, '')).join('\n'), { loader: 'ts', format: 'esm' })
 const { surveyPlanningService } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 let etag
+
+test('create survey reuses the route work-package for its warranty window', async () => {
+  const service = fixture.alignmentService
+  const readContext = service.readProjectContext
+  let contextReads = 0
+  const context = {
+    projectId: 'project', roadSections: [{ roadSectionId: 'road', currentVersionId: 'version' }],
+    warranties: [{ warrantyId: 'warranty', scope: 'PROJECT', roadSectionId: null,
+      handoverDate: '2026-10-01', warrantyStartDate: '2026-10-02', warrantyEndDate: '2027-10-02' }],
+  }
+  service.readProjectContext = async () => { contextReads++; return context }
+  service.readConfirmedGeometry = async () => ({ projectId: 'project', roadSectionId: 'road', routeVersionId: 'version', metadataStatus: 'COMPLETE', lengthMeters: 1000 })
+  try {
+    const [route] = await surveyPlanningService.routes({ projectId: 'project' })
+    assert.deepEqual(route.warrantyWindow, { status: 'ready', startDate: '2026-10-02', endDate: '2027-10-02' })
+    assert.equal(contextReads, 1)
+    context.warranties.push({ ...context.warranties[0], warrantyId: 'another' })
+    const [ambiguous] = await surveyPlanningService.routes({ projectId: 'project' })
+    assert.equal(ambiguous.warrantyWindow.status, 'unknown')
+    assert.match(ambiguous.warrantyWindow.note, /Nhiều hồ sơ bảo hành/)
+  } finally {
+    service.readProjectContext = readContext
+    delete service.readConfirmedGeometry
+  }
+})
 
 test('survey detail accepts equivalent weak response ETags and preserves the Backend row version', async () => {
   for (etag of [`"${data.version}"`, `W/"${data.version}"`]) {
@@ -133,5 +166,30 @@ test('closing the create survey scope cancels pending geometry and skips the rem
   } finally {
     service.readProjectContext = readContext
     delete service.readConfirmedGeometry
+  }
+})
+
+test('cancelled segment-set page cannot start the next cursor read', async () => {
+  const source = await readFile(new URL('../src/api/services/segmentSetService.ts', import.meta.url), 'utf8')
+  const segSource = `const { apiClient } = globalThis.surveyDetailFixture\n${source.replace(/^import .+$/gm, '')}`
+  const { code } = await transform(segSource, { loader: 'ts', format: 'esm' })
+  const { segmentSetService } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+  const controller = new AbortController()
+  const pending = Promise.withResolvers()
+  const requests = []
+  const get = fixture.apiClient.get
+  fixture.apiClient.get = async (_path, options) => {
+    requests.push(options)
+    return pending.promise
+  }
+  try {
+    const reading = segmentSetService.list({ projectId: 'project', roadSectionId: 'road', routeVersionId: 'version' }, controller.signal)
+    controller.abort()
+    pending.resolve({ data: { items: [], nextCursor: 'page-2' } })
+    await assert.rejects(reading, { name: 'AbortError' })
+    assert.equal(requests.length, 1)
+    assert.equal(requests[0].signal, controller.signal)
+  } finally {
+    fixture.apiClient.get = get
   }
 })

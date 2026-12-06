@@ -65,4 +65,4 @@ P08 đối chứng hai bản FE cho reuse giữa Báo cáo và Phân tích rủi
 
 ## P05 — Đọc đúng nguồn cho hạn bảo hành
 
-So với `af3ca62`, form FE_Drone_Web bỏ ba GET phục vụ ngữ cảnh tổng hợp của màn Dự án. Cặp runtime dùng chung Backend và cùng giá trị hạn. Chưa có số liệu tương ứng từ repo đối chứng cho form này. [Benchmark](BENCHMARK.md)
+So với `af3ca62`, form FE_Drone_Web bỏ ba GET phục vụ ngữ cảnh tổng hợp của màn Dự án. Cặp runtime dùng chung Backend và cùng giá trị hạn. So với `830cf47`, dùng lại một response work-package giảm thêm một GET theo dự án, giữ cùng hạn và số lựa chọn. Chưa có phép đo tương ứng trên repo đối chứng cho form này. [Benchmark](BENCHMARK.md)

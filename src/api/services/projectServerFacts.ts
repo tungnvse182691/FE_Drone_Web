@@ -39,7 +39,9 @@ export function readProjectWorkPackage(projectId: string, signal?: AbortSignal):
 function projectWarrantyDates(warranties: unknown): Pick<ProjectServerFacts, 'warrantyError' | 'warrantyMessage' | 'handoverDate' | 'warrantyStartDate' | 'warrantyEndDate'> {
   const error = (warrantyError: string) => ({ warrantyError, warrantyMessage: '' })
   const missing = (warrantyMessage: string) => ({ warrantyError: '', warrantyMessage })
-  if (!Array.isArray(warranties)) return error('Work-package thiếu danh sách hồ sơ bảo hành.')
+  if (!Array.isArray(warranties) || warranties.some(w => !w || typeof w !== 'object')) {
+    return error('Work-package thiếu danh sách hồ sơ bảo hành.')
+  }
   const projectWarranties = warranties.filter(w => w.scope === 'PROJECT' && w.roadSectionId === null)
   if (projectWarranties.length > 1) return missing('Nhiều hồ sơ bảo hành cấp dự án; chưa có quy tắc chọn bản hiển thị.')
   if (!projectWarranties.length) return missing(warranties.length ? 'Chưa có hồ sơ bảo hành cấp dự án; không gộp thời hạn các tuyến.' : 'Chưa có hồ sơ bảo hành')
@@ -50,18 +52,8 @@ function projectWarrantyDates(warranties: unknown): Pick<ProjectServerFacts, 'wa
   return { warrantyError: '', warrantyMessage: '', handoverDate, warrantyStartDate, warrantyEndDate }
 }
 
-export async function readProjectWarrantyWindow(projectId: string, signal: AbortSignal): Promise<WarrantyWindow> {
-  let context
-  try {
-    context = await readProjectWorkPackage(projectId, signal)
-  } catch (error) {
-    signal.throwIfAborted()
-    return { status: 'unknown', note: errorText(error) }
-  }
-  signal.throwIfAborted()
-  if (context?.projectId !== projectId) throw new Error('Work-package trả sai projectId.')
-  if (!Array.isArray(context.roadSections)) return { status: 'unknown', note: 'Chưa kiểm tra được hồ sơ bảo hành trong work-package.' }
-  const dates = projectWarrantyDates(context.warranties)
+export function projectWarrantyWindow(warranties: unknown): WarrantyWindow {
+  const dates = projectWarrantyDates(warranties)
   return dates.warrantyStartDate && dates.warrantyEndDate
     ? { status: 'ready', startDate: dates.warrantyStartDate, endDate: dates.warrantyEndDate }
     : { status: 'unknown', note: dates.warrantyError || dates.warrantyMessage || undefined }

@@ -234,4 +234,4 @@ P06 T24 trên `/pm/ai-inbox` và `/sup/cases` đã xác minh ảnh giải mã, G
 
 ## P05 — Form tạo khảo sát PM
 
-`/pm/surveys/create?projectId=…` đã nghiệm thu đọc geometry, phân đoạn đã công bố và `max` của hạn hoàn thành trên dữ liệu Kênh Đông. Còn các thao tác chọn dải, nhập lý trình, lập lịch định kỳ và lệnh tạo thuộc T23. [Benchmark](BENCHMARK.md)
+`/pm/surveys/create?projectId=…` đã nghiệm thu đọc geometry, phân đoạn đã công bố và `max` của hạn hoàn thành trên dữ liệu Kênh Đông. Có trace đổi A → B → A, rời form khi đọc phân đoạn và đổi PM → Sup khi Operator đang chờ. Còn các thao tác chọn dải, nhập lý trình, lập lịch định kỳ và lệnh tạo thuộc T23. [Benchmark](BENCHMARK.md)

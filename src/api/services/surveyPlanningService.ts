@@ -9,6 +9,7 @@ import { publishedSetForRoute, segmentSetService } from './segmentSetService'
 import type { ProjectRouteConfig, AvailablePilot } from '../../pages/(pm)/create-survey/types'
 import type { SurveyMissionItem } from './surveyService'
 import { readProjectCatalog } from './projectCatalog'
+import { projectWarrantyWindow } from './projectServerFacts'
 import { webQueryClient } from '../queryClient'
 import { fetchForegroundOfficeQuery, isOfficeRead, warmOfficeQuery } from '../officeWarmup'
 
@@ -115,6 +116,7 @@ export const surveyPlanningService = {
     signal?.throwIfAborted()
     current()
     if (context.projectId !== project.projectId) throw new Error('Context trả sai dự án.')
+    const warrantyWindow = projectWarrantyWindow(context.warranties)
     const routes: ProjectRouteConfig[] = []
     for (const road of context.roadSections) {
       if (!road.currentVersionId) continue
@@ -132,7 +134,7 @@ export const surveyPlanningService = {
       current()
       if (set && (set.status !== 'PUBLISHED' || set.segments.at(-1)?.toOffsetMeters !== geometry.lengthMeters)) throw new Error('Publication thay đổi hoặc không phủ đúng route server.')
       const coords = confirmedGeometryDisplay(geometry).coordinates
-      routes.push({id: road.currentVersionId, code: road.code, name: road.name || road.code, type: 'MAINLINE', parentProjectId: project.projectId, parentProjectCode: project.projectCode, parentProjectName: project.name, roadSectionId: road.roadSectionId, routeVersionId: road.currentVersionId,
+      routes.push({id: road.currentVersionId, code: road.code, name: road.name || road.code, type: 'MAINLINE', parentProjectId: project.projectId, parentProjectCode: project.projectCode, parentProjectName: project.name, roadSectionId: road.roadSectionId, routeVersionId: road.currentVersionId, warrantyWindow,
         serverGeometry: geometry, engineeringSrid: geometry.engineeringSrid, serverSet: set, startKm: set ? set.segments[0].startStationMeters / 1000 : Number.NaN, endKm: set ? set.segments.at(-1)!.endStationMeters / 1000 : Number.NaN,
         lengthKm: geometry.lengthMeters / 1000, defaultCoords: coords, defaultKmPoints: [], hasAlignment: !!set, alignmentStatusText: set ? `PUBLISHED ${set.id}` : 'PM chưa công bố phân đoạn' })
     }

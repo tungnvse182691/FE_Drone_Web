@@ -1,4 +1,5 @@
 export interface ProjectRouteConfig {
+  warrantyWindow: import('../../../utils/warrantyDeadline').WarrantyWindow
   serverGeometry?: import('../../../api/services/alignmentService').RoadGeometryVersionView
   engineeringSrid?: number
   roadSectionId?: string

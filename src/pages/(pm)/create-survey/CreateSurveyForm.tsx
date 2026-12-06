@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect } from 'react'
 import { Button } from '../../../components/ui/Button'
 import { Icon } from '../../../components/ui/Icon'
 import { ProjectRouteConfig, AvailablePilot } from './types'
-import { useWarrantyWindow } from '../../../hooks/useWarrantyWindow'
 import { warrantyDueError, warrantyHint, warrantyMaxDateTime } from '../../../utils/warrantyDeadline'
 
 interface CreateSurveyFormProps {
@@ -115,7 +114,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const warranty = useWarrantyWindow(currentProject?.parentProjectId)
+  const warranty = currentProject.warrantyWindow
   const dueWarrantyErr = usesSelectedWarranty ? '' : warrantyDueError(warranty, dueAt, 'Hạn hoàn thành nhiệm vụ')
   return (
     <form onSubmit={onSubmit} className="space-y-5 font-body">

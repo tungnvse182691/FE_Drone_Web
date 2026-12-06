@@ -156,4 +156,4 @@ P08/T30 giữ `PARTIAL`. Dùng chung query tuyến và phân đoạn giữa hai 
 
 Playwright PM Kênh Đông đối chiếu cùng dự án, bộ phân đoạn và giá trị `max` trên hai bản. Typecheck, build và regression 281/281 đạt. T23 giữ `PARTIAL` cho toàn bộ chuỗi. [Benchmark](BENCHMARK.md)
 
-- P05 form tạo khảo sát: `IMPLEMENTED_UNVERIFIED`. Regression xác nhận hủy request theo effect khi đổi phạm vi. Runtime browser cần chạy lại trong môi trường cho phép Node đọc module Playwright.
+P05/T05/T06/T23 có runtime A → B → A, rời form và đổi PM → Sup với response nguồn bị giữ tại Chromium. A khôi phục đúng lựa chọn lý trình, Operator và hạn. Không hiện lỗi đọc do hủy chủ động. Ca nhiều trang đã qua regression. Kiểm tra consumer danh mục đồng thời, dữ liệu canvas GIS từng frame và tạo PLAN/TASK/readback còn mở. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)

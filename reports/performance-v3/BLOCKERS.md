@@ -104,4 +104,6 @@ P08/T30. Preview ghi `ECONNRESET` trước khi hoàn tất TLS ở GET `/api/v1/
 
 Đã xác minh mốc hạn bằng dữ liệu thật trên PM Kênh Đông. Ca lập kế hoạch, tạo TASK và kiểm readback của T23 cần fixture được phép ghi. [Acceptance](ACCEPTANCE.md)
 
-- `IMPLEMENTED_UNVERIFIED`: runtime đổi dự án/rời form tạo khảo sát chưa chạy được trên runner hiện tại vì Node không đọc được module Playwright ở thư mục TEMP (`EPERM lstat C:\Users\Admin\AppData`). Mã đã có regression signal/hủy request.
+Loader Playwright từ TEMP gặp `EPERM lstat C:\Users\Admin\AppData`. Module có sẵn chạy được từ `scratch/v3-browser/node_modules`. Chromium giữ response thật tại CDP, dùng xác minh TLS hiện có của preview. Windows, manifest và lockfile giữ nguyên.
+
+`BLOCKED_FIXTURE` cho phân trang thực tế. GET segment-set list HTTP 200 trên Kênh Đông trả `nextCursor` rỗng, correlation ID `408c3539-8bd9-4a13-a371-64c04a7f8422`. Runtime kiểm hủy ở trang đầu. Regression có `nextCursor` xác nhận không GET trang kế. Ca T03 cần trace riêng cho consumer danh mục đang dùng chung request.

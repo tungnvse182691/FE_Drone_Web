@@ -301,6 +301,7 @@ export const alignmentService = {
   async readProjectContext(projectId: string, signal?: AbortSignal): Promise<{
     projectId: string; engineeringUtmSrid: number | null; accessRole?:string; status?:string;
     roadSections: Array<{ roadSectionId: string; code: string; name: string; currentVersionId: string; versionNo: number }>
+    warranties?: unknown
   }> {
     const response = await apiClient.get(`/projects/${projectId}/work-package`, { signal })
     if (response.data?.projectId !== projectId || !Array.isArray(response.data?.roadSections)) throw new Error('Phạm vi tuyến trả sai dự án hoặc contract.')
