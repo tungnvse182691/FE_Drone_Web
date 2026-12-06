@@ -182,12 +182,14 @@ function schedule(delay = 150) {
     const load = detail ? projectDetailLoader : menus.get(path)
     const prefix = officePrefix()
     if (!load || !prefix || !path.startsWith(prefix) || path === currentPath) { schedule(); return }
+    const originPath = currentPath
     const controller = new AbortController()
     let failed = false
     active = { path, controller }
     void load().then(async module => {
       controller.signal.throwIfAborted()
       if (!module.warmOfficeMenu) return
+      if (detail && currentPath !== originPath && currentPath !== path) return
       await module.warmOfficeMenu(controller.signal, detail?.[1])
       controller.signal.throwIfAborted()
       if (!detail) performance.mark(`roadguard:warm-ready:${path}`)
@@ -237,6 +239,9 @@ export function prioritizeOfficeMenu(path: string) {
 export function officeRouteChanged(path: string) {
   const previous = currentPath
   currentPath = path
+  if (previous !== path) {
+    for (const queued of pending) if (projectDetailPath.test(queued)) pending.delete(queued)
+  }
   if (enabled && previous !== path && previous.startsWith(officePrefix()) &&
     menus.has(previous) && !attempted.has(previous) && active?.path !== previous) pending.add(previous)
   pending.delete(path)

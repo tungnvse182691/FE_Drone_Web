@@ -7,7 +7,7 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query'
 const source = await readFile(new URL('../src/api/officeWarmup.ts', import.meta.url), 'utf8')
 const { code } = await transform(source.replace(/^import .+$/gm, ''), { loader: 'ts', format: 'cjs' })
 
-function fixture(t) {
+function fixture(t, role = 'PM') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const module = { exports: {} }
   const callbacks = new Map()
@@ -19,9 +19,9 @@ function fixture(t) {
   const document = new EventTarget()
   document.querySelector = () => null
   document.querySelectorAll = () => []
-  const auth = { isAuthenticated: true, user: { role: 'PM' } }
+  const auth = { isAuthenticated: true, user: { role } }
   new Function('module', 'useAuthStore', 'RoleCode', 'webQueryClient', 'window', 'document', code)(
-    module, { getState: () => auth }, { PROJECT_MANAGER: 'PM' }, queryClient, window, document,
+    module, { getState: () => auth }, { PROJECT_MANAGER: 'PM', SUPERVISOR: 'SUPERVISOR' }, queryClient, window, document,
   )
   const scheduler = module.exports
   t.after(() => { scheduler.resetOfficeWarmup(); queryClient.clear() })
@@ -31,6 +31,44 @@ function fixture(t) {
     await new Promise(resolve => setImmediate(resolve))
   }
   return { scheduler, queryClient, document, tick }
+}
+
+for (const [role, prefix] of [['PM', '/pm'], ['SUPERVISOR', '/sup']]) {
+  test(role + ' navigation discards a scoped project hover before reads start', async t => {
+    const { scheduler, tick } = fixture(t, role)
+    const projectA = '10000000-0000-0000-0000-000000000001'
+    const projectB = '10000000-0000-0000-0000-000000000002'
+    const list = prefix + '/projects'
+    const started = []
+    const detail = { warmOfficeMenu(signal, projectId) {
+      return Promise.all(['detail', 'members'].map(resource => scheduler.warmOfficeQuery({
+        queryKey: [resource, projectId],
+        queryFn: ({ signal }) => scheduler.runOfficeRead(signal, async () => { started.push([resource, projectId]); return projectId }),
+      }, signal)))
+    } }
+    for (const importing of [false, true]) {
+      let finishImport
+      const module = new Promise(resolve => { finishImport = resolve })
+      scheduler.registerOfficeProjectDetail(() => module)
+      scheduler.officeRouteChanged(list)
+      scheduler.prioritizeOfficeMenu(list + '/' + projectA)
+      if (importing) await tick()
+      scheduler.officeRouteChanged(list + '/' + projectB)
+      finishImport(detail)
+      await tick()
+      assert.deepEqual(started, [], importing ? 'navigated before import resolved' : 'navigated before scheduler started')
+    }
+    let finishSelectedImport
+    const selectedModule = new Promise(resolve => { finishSelectedImport = resolve })
+    scheduler.registerOfficeProjectDetail(() => selectedModule)
+    scheduler.officeRouteChanged(list)
+    scheduler.prioritizeOfficeMenu(list + '/' + projectA)
+    await tick()
+    scheduler.officeRouteChanged(list + '/' + projectA)
+    finishSelectedImport(detail)
+    await tick()
+    assert.deepEqual(started, [['detail', projectA], ['members', projectA]])
+  })
 }
 
 test('a visible query joins in-flight prefetch and can start a queued read immediately', async t => {
