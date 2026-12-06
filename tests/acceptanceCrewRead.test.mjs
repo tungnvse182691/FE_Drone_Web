@@ -68,3 +68,35 @@ test('proposal and acceptance share current crew names but refresh item history,
   assert.equal(memberReads.length, 3)
   assert.deepEqual(itemReads, Array(3).fill(['/projects/project/repair-packages/package/items', '/projects/project/repair-packages/package/items/item/history']).flat())
 })
+
+test('leaving acceptance detail cancels the private history read and skips the next item', async () => {
+  const controller = new AbortController()
+  const started = Promise.withResolvers()
+  const pending = Promise.withResolvers()
+  const requests = []
+  const { acceptanceService } = await load('api/services/acceptanceService', {
+    '../client': { apiClient: { async get(path, config) {
+      requests.push(path)
+      if (path.endsWith('/items')) {
+        return { data: { items: ['first', 'second'].map(id => ({ id, state: 'Confirmed', mode: 'Normal' })) } }
+      }
+      started.resolve(config?.signal)
+      return pending.promise
+    } } },
+    '../queryClient': { webQueryClient: { fetchQuery: async () => [] } },
+    './projectQueries': { projectMembersQuery: () => ({}) },
+    '../../store/authStore': { useAuthStore: { getState: () => ({ authEpoch: 1 }) } },
+    './triageGeometryService': { triageGeometryService: { routes: async () => [] } },
+    '../../pages/(sup)/evidence-closeout/acceptanceLabels': await load('pages/(sup)/evidence-closeout/acceptanceLabels'),
+  })
+  const result = acceptanceService.getCloseoutItems({ project_id: 'project', id: 'package' }, undefined, controller.signal)
+  const signal = await started.promise
+  controller.abort()
+  pending.resolve({ data: { attempts: [] } })
+  await assert.rejects(result, { name: 'AbortError' })
+  assert.equal(signal, controller.signal)
+  assert.deepEqual(requests, [
+    '/projects/project/repair-packages/package/items',
+    '/projects/project/repair-packages/package/items/first/history',
+  ])
+})

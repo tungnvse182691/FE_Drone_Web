@@ -42,9 +42,10 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
   const queryClient = useQueryClient()
   const mounted = useRef(false)
   const readSequence = useRef(0)
+  const pendingRead = useRef<AbortController | null>(null)
   useLayoutEffect(() => {
     mounted.current = true
-    return () => { mounted.current = false; readSequence.current++ }
+    return () => { mounted.current = false; readSequence.current++; pendingRead.current?.abort() }
   }, [])
   const isCurrentSession = useCallback(() => {
     const state = useAuthStore.getState()
@@ -68,14 +69,23 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
   const [reloadTick, setReloadTick] = useState(0)
   const reload = useCallback(async (keepSelection: boolean): Promise<CaseItem[]> => {
     const sequence = ++readSequence.current
+    pendingRead.current?.abort()
+    const controller = new AbortController()
+    pendingRead.current = controller
+    const signal = controller.signal
     const assertCurrent = () => {
-      if (!isCurrentSession() || sequence !== readSequence.current) throw new CloseoutReadSuperseded()
+      if (signal.aborted || !isCurrentSession() || sequence !== readSequence.current) throw new CloseoutReadSuperseded()
+    }
+    const preserveReadError = (error: unknown): never => {
+      assertCurrent()
+      throw error
     }
     assertCurrent()
-    const pkg = await acceptanceService.getAcceptancePackageById(packageId, requestedProject || undefined, assertCurrent)
+    const pkg = await acceptanceService.getAcceptancePackageById(packageId, requestedProject || undefined, assertCurrent, signal)
+      .catch(preserveReadError)
     assertCurrent()
     if (requestedProject && pkg?.project_id !== requestedProject) throw new Error('Dự án không khớp thông báo.')
-    const items = pkg ? await acceptanceService.getCloseoutItems(pkg, assertCurrent) : []
+    const items = pkg ? await acceptanceService.getCloseoutItems(pkg, assertCurrent, signal).catch(preserveReadError) : []
     assertCurrent()
     if (requestedItem && !items.some(item => item.id === requestedItem)) throw new Error('Không tìm thấy hạng mục từ thông báo.')
     const statusInfo = await acceptanceService.getCaseCloseoutStatus(packageId)

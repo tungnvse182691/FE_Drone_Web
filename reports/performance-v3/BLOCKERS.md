@@ -111,3 +111,5 @@ Loader Playwright từ TEMP gặp `EPERM lstat C:\Users\Admin\AppData`. Module c
 ## P06/P07 — Fixture liên kết và nhận chuyển
 
 Hai Case có nhiều phản ánh trong dữ liệu đọc được đều có `defectIds` rỗng. Các gói Normal đã mở có lịch sử HTTP 200 và 0 lượt. Cần Case có report và Defect cùng được phép đọc, hồ sơ nhận chuyển có bản ghi nguồn và trách nhiệm hợp lệ, cùng gói có lượt thi công và bản nộp để hoàn tất T24/T25. Ca ghi cần fixture được phép. [Benchmark](BENCHMARK.md)
+
+P07/T26 đã chạy được runtime chỉ đọc trên PM/Sup sau khi khởi chạy preview có quyền kết nối Ubuntu. Ca hủy khi đang đọc lịch sử có regression, còn thiếu fixture nghiệm thu để chạy nhánh lịch sử và bản nộp trên runtime. Các bước PM trình, Sup phê duyệt và nghiệm thu cần dữ liệu được phép ghi. [Acceptance](ACCEPTANCE.md)

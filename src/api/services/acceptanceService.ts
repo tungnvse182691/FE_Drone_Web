@@ -583,15 +583,15 @@ export const acceptanceService = {
   },
 
   /** Lấy chi tiết gói theo mã (id hoặc code). Luôn đọc lại BE (không dùng cache cũ). */
-  async getAcceptancePackageById(packageId: string, projectId?: string, assertCurrent?: () => void): Promise<AcceptancePackage | null> {
+  async getAcceptancePackageById(packageId: string, projectId?: string, assertCurrent?: () => void, signal?: AbortSignal): Promise<AcceptancePackage | null> {
     const exactId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(packageId) ? packageId.toLowerCase() : undefined
-    const packages = await acceptanceService.getAcceptancePackages({ projectId, packageId: exactId }, assertCurrent)
+    const packages = await acceptanceService.getAcceptancePackages({ projectId, packageId: exactId }, assertCurrent, signal)
     assertCurrent?.()
     const found = packages.find((p) => p.id === (exactId ?? packageId) || p.code === packageId || p.case_code === packageId)
     if (!found) return null
     const result = JSON.parse(JSON.stringify(found)) as AcceptancePackage
     try {
-      const { data } = await apiClient.get<{ id: string; name?: string | null }>(`/projects/${found.project_id}/repair-packages/${found.id}/planning`)
+      const { data } = await apiClient.get<{ id: string; name?: string | null }>(`/projects/${found.project_id}/repair-packages/${found.id}/planning`, { signal })
       result.title = data.id === found.id ? data.name?.trim() || 'Gói sửa chữa' : 'Gói sửa chữa'
     } catch {
       result.title = 'Gói sửa chữa'
@@ -604,24 +604,29 @@ export const acceptanceService = {
    * Hạng mục của gói với dữ liệu thật: GET items + history + task + bản nộp hiện hành (số đo, ảnh), tên Crew từ danh sách nhân sự.
    * Thiếu nguồn thì để trống, UI hiển thị "Chưa có dữ liệu". Lỗi từng khối được ghi vào load_notes (không nuốt lỗi).
    */
-  async getCloseoutItems(pkg: AcceptancePackage, assertCurrent?: () => void): Promise<CaseItem[]> {
+  async getCloseoutItems(pkg: AcceptancePackage, assertCurrent?: () => void, signal?: AbortSignal): Promise<CaseItem[]> {
+    const checkCurrent = () => {
+      signal?.throwIfAborted()
+      assertCurrent?.()
+    }
+    checkCurrent()
     const mapped: CaseItem[] = []
     {
       const [list, crew, routes] = await Promise.all([
-        apiClient.get<any>(`/projects/${pkg.project_id}/repair-packages/${pkg.id}/items`),
+        apiClient.get<any>(`/projects/${pkg.project_id}/repair-packages/${pkg.id}/items`, { signal }),
         crewNames(pkg.project_id),
-        triageGeometryService.routes(pkg.project_id)
+        triageGeometryService.routes(pkg.project_id, signal)
           .then(rows => ({ rows, error: '' }))
           .catch(e => ({ rows: [], error: e?.response?.status === 403 ? 'Bạn không có quyền đọc tên tuyến.' : 'Không tải được tên tuyến.' })),
       ])
-      assertCurrent?.()
+      checkCurrent()
       let itemNumber = 0
       for (const it of list.data?.items || []) {
         const status = STATE_STATUS[it.state]
         if (!status || (!ACCEPTANCE_STATES.includes(it.state) && it.state !== 'Cancelled')) continue
         itemNumber++
-        const hist = await apiClient.get<any>(`/projects/${pkg.project_id}/repair-packages/${pkg.id}/items/${it.id}/history`)
-        assertCurrent?.()
+        const hist = await apiClient.get<any>(`/projects/${pkg.project_id}/repair-packages/${pkg.id}/items/${it.id}/history`, { signal })
+        checkCurrent()
         const attempts: any[] = hist.data?.attempts || []
         const last = attempts[attempts.length - 1]
         const taskId: string | null = hist.data?.item?.currentBinding?.taskId ?? last?.taskId ?? null
@@ -632,16 +637,16 @@ export const acceptanceService = {
         const activeIntake = links.find((link: any) => link.effective && link.taskId === taskId)
         const [submission, task] = await Promise.all([
           taskId && activeIntake
-            ? readEffectiveRepairSubmission(pkg.project_id, pkg.id, it.id, taskId, hist.data)
+            ? readEffectiveRepairSubmission(pkg.project_id, pkg.id, it.id, taskId, hist.data, signal)
               .catch(e => { notes.push('Không đọc được bản nộp hiện hành: ' + beErrorText(e)); return null })
             : null,
           // Nguồn bản nộp có thể thuộc dự án gốc. Metadata nhiệm vụ là thông tin bổ sung.
           taskId
-            ? fieldTaskReadService.detail(pkg.project_id, taskId)
+            ? fieldTaskReadService.detail(pkg.project_id, taskId, signal)
               .catch(e => { notes.push('Không đọc được thông tin nhiệm vụ: ' + beErrorText(e)); return null })
             : null,
         ])
-        assertCurrent?.()
+        checkCurrent()
         const evidenceMatches = !!submission && submission.taskId === taskId &&
           activeIntake?.submissionId === submission.id
         if (submission && !evidenceMatches) notes.push('Không đọc được bản nộp ảnh: nguồn ảnh không khớp nhiệm vụ hoặc lượt nộp hiệu lực.')
@@ -730,7 +735,7 @@ export const acceptanceService = {
         } as CaseItem)
       }
     }
-    assertCurrent?.()
+    checkCurrent()
     for (const item of mapped) itemMeta.set(item.id, { projectId: pkg.project_id, packageId: pkg.id })
     return JSON.parse(JSON.stringify(mapped))
   },

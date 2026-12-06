@@ -242,3 +242,5 @@ P06 T24 trên `/pm/ai-inbox` và `/sup/cases` đã xác minh ảnh giải mã, G
 - Case PM/Sup đã mở fixture hai phản ánh. Luồng matching PM hiện kết quả cho hai phản ánh. Ca có Defect liên kết còn mở.
 - Gói sửa chữa PM/Sup đã đọc lịch sử gói Normal thuộc đúng dự án hiện hành. Nhánh nhận chuyển cần fixture riêng.
 - Thông báo và hồ sơ cá nhân đã đọc dữ liệu thật trên cả hai vai trò. Ca thao tác ghi vẫn theo ma trận nghiệm thu. [Acceptance](ACCEPTANCE.md) · [Benchmark](BENCHMARK.md)
+
+P07/T26. `/pm/acceptance/:batchId` và `/sup/acceptance/:batchId` hủy GET chi tiết khi rời sang Hồ sơ cá nhân và bỏ lượt tải kế tiếp. Đã xác minh trên hai role với response thật. [Benchmark](BENCHMARK.md)

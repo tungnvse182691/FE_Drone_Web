@@ -111,3 +111,5 @@ P08-D. Báo cáo và Phân tích rủi ro dùng chung reader `projectReportingSe
 ## P07 — Phân trang hồ sơ nhận chuyển
 
 `GET /projects/{projectId}/repair-packages` và `GET /projects/{projectId}/repair-packages/{packageId}/items` xác minh hàng khác project trên trang đã nhận bằng một lần đọc `GET /projects/{projectId}/lifecycle` cho mỗi lượt đọc collection. Gói đối chiếu ID và project gốc. Hạng mục đối chiếu nghĩa vụ và trách nhiệm hiện tại. Reader kiểm phiên sau lifecycle rồi tiếp tục đúng cursor.
+
+P07/T26 truyền signal theo lượt đọc chi tiết nghiệm thu qua danh mục dự án, danh sách gói/hạng mục, kế hoạch gói, lịch sử, tuyến, nhiệm vụ và bản nộp. GET thành viên tiếp tục do query dùng chung quản lý. Đọc mới trước lệnh, điều kiện ghi và readback giữ contract hiện tại.

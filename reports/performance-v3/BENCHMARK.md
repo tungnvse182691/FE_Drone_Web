@@ -429,3 +429,7 @@ A → B → A: B gửi một GET work-package rồi hủy, không khởi tạo g
 | P08 thông báo và profile | Một mẫu mỗi role. PM 357 ms với 24 chưa đọc trong 28 thông báo đã tải, Sup 358 ms với 0/0. Profile HTTP 200 ở cả hai role, chuyển sang profile phát sinh 0 GET catalog. |
 
 Hai lượt trên preview cũ dừng tại locator form login. Lượt trên preview đã xác minh đọc dữ liệu Backend thật và phát sinh 0 lệnh ghi nghiệp vụ. Các mẫu đơn chỉ xác minh runtime cho fixture đã đọc. [Trace nghiệp vụ](../../artifacts/v3-office-fixture-reads.jsonl)
+
+## P07 — Rời chi tiết nghiệm thu khi đang đọc
+
+PM và Sup thử một lần mỗi role trên preview HTTPS local với Backend Ubuntu. Chromium giữ response thật HTTP 200 của `GET /projects/99e3994c-353a-4363-8ffc-a40fe4c138e3/repair-packages`. Chuyển sang Hồ sơ cá nhân phát sinh một abort sau 12 ms ở PM và 22 ms ở Sup. Mỗi lượt gửi đúng một GET gói trong cửa sổ đo, không gửi GET hạng mục sau khi response đã bị hủy. Số lệnh ghi nghiệp vụ bằng 0. Hai lượt đầu không đến bước đăng nhập vì proxy báo `EACCES` khi đọc WebSession. Các mẫu chỉ đo hủy request. [Trace](../../artifacts/v3-acceptance-abort-runtime.jsonl)

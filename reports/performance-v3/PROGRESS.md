@@ -190,3 +190,7 @@ Form dùng nguồn work-package để xác định hạn cấp dự án. Reader 
 ## P07 — Dùng lại trang hồ sơ nhận chuyển
 
 Reader xác minh lifecycle trên trang đã nhận và tiếp tục cursor. Regression tái hiện GET lặp và xác nhận 5 → 3 GET, đồng thời dừng khi nghĩa vụ không khớp. Build gồm typecheck đạt trong 23,71 s, regression 286/286 và diff check đạt. Runtime bổ sung cho P05, P06, P07 và P08 đọc dữ liệu thật trên preview local. Các ca T23–T25 vẫn `PARTIAL`. NEXT kiểm các đường đọc FIELD/Normal/Fast Track và nghiệm thu, isolation giữa phiên cùng mutation invalidation trên các scope còn mở. [Acceptance](ACCEPTANCE.md) · [Benchmark](BENCHMARK.md)
+
+## P07 — Hủy lượt đọc chi tiết nghiệm thu
+
+Truyền `AbortSignal` qua các GET chỉ thuộc lượt đọc chi tiết và giữ quyền sở hữu của query thành viên dùng chung. Typecheck, build 10,83 s, regression 287/287 và diff check đạt. Chromium xác minh PM và Sup rời trang khi response gói còn chờ. T26 `PARTIAL` vì còn ca hồ sơ đủ điều kiện và lệnh ghi. [Acceptance](ACCEPTANCE.md)

@@ -165,3 +165,5 @@ P05/T05/T06/T23 có runtime A → B → A, rời form và đổi PM → Sup vớ
 - T24 vẫn `PARTIAL`. PM/Sup mở đúng Case có hai phản ánh. PM đọc hai dòng matching và hai trạng thái. Cần Case có Defect đọc được và fixture ghi.
 - T25 vẫn `PARTIAL`. PM/Sup đọc lịch sử gói Normal có 0 lượt thi công. Regression xác minh hồ sơ nhận chuyển qua phân trang, lịch sử trên dữ liệu nhận chuyển và ca lệnh ghi còn mở.
 - T28/T29 vẫn theo trạng thái của ma trận. Cả hai vai trò đã thử đọc Thông báo và profile. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
+
+P07/T26 vẫn `PARTIAL`. PM và Sup rời chi tiết nghiệm thu khi response danh sách gói HTTP 200 đang chờ Chromium. Mỗi role hủy đúng một GET và không bắt đầu GET hạng mục. Regression trả lịch sử muộn sau abort và xác minh không GET lịch sử hạng mục thứ hai. Các ca quyền trên hồ sơ đủ điều kiện, ghi và đối soát vẫn mở. [Benchmark](BENCHMARK.md)
