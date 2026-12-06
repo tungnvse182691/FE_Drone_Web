@@ -72,7 +72,8 @@ export const handoverUploadService = {
         return { data: r.data, etag }
       }
       const unsuccessful = (status: string) => ['FAILED', 'REJECTED', 'EXPIRED', 'CANCELLED'].includes(status)
-      let session = (await read()).data
+      let snapshot = await read()
+      const session = snapshot.data
       if (unsuccessful(session.status)) throw new Error('Phiên tải biên bản đã kết thúc mà chưa xác minh được tệp.')
       if (!journal.completion && !['VERIFYING', 'VERIFIED'].includes(session.status)) {
         if (!Number.isSafeInteger(session.partSizeBytes) || session.partSizeBytes <= 0) throw new Error('Chưa xác minh được kích thước phần tải.')
@@ -90,7 +91,10 @@ export const handoverUploadService = {
           }, active)
           let response: Response
           try {
-            response = await fetch(url, { method: 'PUT', credentials: 'omit', body: bytes.subarray((part - 1) * session.partSizeBytes, part * session.partSizeBytes) })
+            response = await fetch(url, {
+              method: 'PUT', credentials: 'omit',
+              body: bytes.subarray((part - 1) * session.partSizeBytes, part * session.partSizeBytes),
+            })
           } catch {
             active()
             throw new Error('Không kết nối được kho lưu trữ. Chọn lại cùng biên bản để tiếp tục.')
@@ -102,12 +106,12 @@ export const handoverUploadService = {
           journal.parts.push({ partNumber: part, eTag })
           save()
         }
-        session = (await read()).data
-        journal.completion = { key: crypto.randomUUID(), version: session.version }
+        snapshot = await read()
+        journal.completion = { key: crypto.randomUUID(), version: snapshot.data.version }
         save()
       }
       onStep?.('Đang hoàn tất và xác minh…')
-      if (journal.completion && !journal.completion.acknowledged && !['VERIFYING', 'VERIFIED'].includes(session.status)) {
+      if (journal.completion && !journal.completion.acknowledged && !['VERIFYING', 'VERIFIED'].includes(snapshot.data.status)) {
         await apiClient.post(uploadPath + '/complete', { parts: journal.parts, checksumSha256: sha }, {
           headers: { 'Idempotency-Key': journal.completion.key, 'If-Match': '"' + journal.completion.version + '"' },
         })
@@ -115,16 +119,15 @@ export const handoverUploadService = {
         save()
         active()
       }
-      for (let i = 0; i < 40; i++) {
-        const r = await read()
-        if (r.data.status === 'VERIFIED') {
-          sessionStorage.removeItem(storageKey)
-          return { fileId: created.fileId, etag: r.etag, sha256: sha, sizeBytes: file.size, fileName: file.name }
-        }
-        if (unsuccessful(r.data.status)) throw new Error('Tệp biên bản chưa qua xác minh.')
-        await sleep(1500)
+      for (let i = 0; i < 40 && snapshot.data.status !== 'VERIFIED'; i++) {
+        if (i) await sleep(1500)
+        snapshot = await read()
+        if (unsuccessful(snapshot.data.status)) throw new Error('Tệp biên bản chưa qua xác minh.')
       }
-      throw new Error('Chưa xác minh xong biên bản. Chọn lại cùng tệp để đọc tiếp.')
+      if (snapshot.data.status !== 'VERIFIED') throw new Error('Chưa xác minh xong biên bản. Chọn lại cùng tệp để đọc tiếp.')
+      active()
+      sessionStorage.removeItem(storageKey)
+      return { fileId: created.fileId, etag: snapshot.etag, sha256: sha, sizeBytes: file.size, fileName: file.name }
     } finally {
       pendingUploads.delete(storageKey)
     }
