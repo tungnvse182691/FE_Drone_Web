@@ -37,3 +37,9 @@ Job 252 thuộc dataset có một work. Thời gian cải thiện của tracker 
 PM Kênh Đông đã đọc đủ 252 facts và 252 current decision trên cùng một lượt. Phần chờ fixture ở các checkpoint trước chỉ còn áp dụng cho ca ghi T16/T17 và đối chiếu quyền trên cùng đối tượng. Ca đọc mất một response ở lượt đầu có `net::ERR_ABORTED` tại client, không có HTTP status/correlation ID để quy lỗi server.
 
 Dashboard Sup có HTTP thành công nhưng thiếu chiều dài ở overview và một phần `repairItemsByStatus` trong phạm vi 8 dự án. PM có lượt GET packages lỗi transport. Ngoại tuyến cần dự án có thiết bị, hồ sơ đồng bộ và xung đột được cấp cho đúng role để kiểm phần chi tiết. [Mẫu đã lược định danh](runtime-samples.jsonl)
+
+## Kết nối upstream của preview trong phiên PM Kênh Đông
+
+R19 có hai lượt bị chặn trước khi đọc danh sách. `GET /api/v1/survey-tasks/{taskId}` trả 500 với `text/plain`, body rỗng và không có correlation ID. Ở lượt F5, task trả 200 nhưng `GET /api/v1/datasets/{datasetId}` trả 500. Log Vite của đúng request dataset ghi `Client network socket disconnected before secure TLS connection was established`. Log tương tự xuất hiện trên các request khảo sát, Case, gói sửa chữa và Nhật ký. Các 500 rỗng này được ghi theo đường preview. Chưa có HTTP response từ ứng dụng Backend để suy nguyên nhân bên trong Backend. Lượt thứ ba mở được cùng task/dataset và đủ 252 ID. [Mẫu theo lần chạy](runtime-samples.jsonl)
+
+R47 trả timeline `PARTIAL` với 28 sự kiện ở lượt thành công. Cần dữ liệu có coverage đầy đủ để nghiệm thu toàn nguồn, đồng thời giữ nguyên hiển thị trạng thái giới hạn ở fixture này. [Benchmark](BENCHMARK.md)

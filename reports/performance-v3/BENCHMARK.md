@@ -1,5 +1,22 @@
 # Benchmark
 
+## PM Kênh Đông · Preview `2161bb1`
+
+Chrome trên HTTPS localhost 4412 với phiên người dùng đăng nhập sẵn, production asset `index-DnLYWXIh.js`, upstream Ubuntu. Mẫu chẩn đoán một phiên, chưa đủ mẫu A/B hoặc p50/p95.
+
+| Route và mode | Dữ liệu đã kiểm | Số đo |
+| --- | --- | --- |
+| R19 · Deep link AI và F5 | Hai lượt mở đầu bị chặn. Lượt đầu task 500, lượt thứ hai dataset 500. WebSession 200 mỗi lượt. | Chưa có T2/T3 trong hai lượt. |
+| R19 · Deep link thứ ba | Trang offset 0/100/200 đều 200. UI có 252/252 ID duy nhất. Tại 183.391 ms có 250 mục đã đọc và 2 lỗi chi tiết, đã retry đúng hai mục. | GET trang cuối kết thúc ở 5.406 ms từ document navigation. UI xác nhận đủ chi tiết tại lần quan sát 224.651 ms, gồm thời gian chờ thao tác retry. Hai lượt retry mất 1.443 và 1.415 ms, mỗi lượt 2 GET 200. |
+| R19 · Chọn mục đã đọc | Thứ tự ordinal giữa/đầu/cuối/73. Mã chi tiết khớp lựa chọn và không GET facts/decision lại. Telemetry 200, video native Range 206, trình phát đã giải mã frame. | T4 theo frame đầu báo đúng mã chi tiết 16/33/27/62 ms. Chưa đo T5 khớp frame, bbox và GPS trong lượt này. |
+| R14 · Mở Đợt bay từ sidebar | 6 GET nguồn mới gồm 2 HTTP 200 và 4 HTTP 500. UI báo lỗi tải dữ liệu. | GET nguồn cuối kết thúc sau 1.741 ms. T2/T3 chưa xác minh. |
+| R14 · Deep link Đợt bay | Lịch hiện 21 hồ sơ gồm 14 nhiệm vụ và 7 kế hoạch, danh mục có 8 dự án. Trace có GET thành công cho cả hai nguồn của 8 dự án. | 17 response nguồn trả 200. Response nguồn cuối trong cửa sổ quan sát ở 25.888 ms. Chưa đối chiếu đủ ID từng dòng và vị trí trên lịch. |
+| R47 · Mở Nhật ký từ sidebar | HTTP 200, 14.113 byte. UI có 28 dòng và mở được chi tiết sự kiện đầu. Backend báo nguồn chưa đầy đủ. | Response timeline sau 1.032 ms. |
+| R47 · Quay lại trong phiên | Thấy 28 dòng và 0 GET API hoàn tất trong cửa sổ quan sát. | 60 ms, polling 50 ms. |
+| R47 · F5 | 28 ID sự kiện duy nhất, hết cursor, 28 dòng UI, `PARTIAL`. | Timeline 200 ở 3.038 ms, UI đủ dòng ở 3.047 ms, 14.113 byte. |
+
+[Mẫu theo lần chạy](runtime-samples.jsonl) · [Lỗi môi trường](BLOCKERS.md)
+
 ## P04-B · Chi tiết dự án → Tim tuyến Sup
 
 Ba lượt mỗi bundle qua Chrome localhost 4406, cùng dự án Sup và upstream Ubuntu. Điều hướng trong cùng phiên trình duyệt bằng History API. Đo từ chuyển route đến response `/work-package`.

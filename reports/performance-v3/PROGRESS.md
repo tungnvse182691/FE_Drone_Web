@@ -1,5 +1,13 @@
 # Progress
 
+## Checkpoint sau `2161bb1`
+
+- P00/P03/P11 · `436a524` kiểm kê và chạy 111 entry, alias, redirect, tham số, quyền và Back/Forward trong memory router. Build gồm typecheck, 266/266 regression và diff check đã qua. Trình duyệt đã kiểm thêm 6 lượt deep link ẩn danh ở hai viewport.
+- P01 · PM Kênh Đông đọc lại job 252. Hai lượt bị chặn ở bước mở task/dataset. Lượt thứ ba nhận đủ 252 ID và cần retry hai chi tiết trước khi UI ghi nhận đủ. Bốn lựa chọn sau đó đọc từ dữ liệu đã xác minh, 16–62 ms. Mốc trước đó 165,73 s vẫn chưa đạt mục tiêu 5 s. NEXT đo lại đủ mẫu, kiểm media PM theo frame/GPS và quyết định trên fixture ghi được chỉ định.
+- P04 · `2a49d61` chia sẻ GET hình học theo project, phiên và bộ phân đoạn đã xác minh. NEXT đo thực tế đổi bộ phân đoạn, version, quyền và chu kỳ đóng mở bản đồ.
+- P05/P08 · Lượt đầu Đợt bay PM gặp lỗi transport. Deep link sau đó hiện 21 hồ sơ trong 8 dự án. Nhật ký PM mở được 28 sự kiện trong phạm vi Backend trả `PARTIAL`. NEXT đối chiếu ID và vị trí từng hồ sơ trong các chế độ lịch, đo bộ lọc nhật ký trên hai vai trò. [Benchmark](BENCHMARK.md)
+- P08 · `2161bb1` chia sẻ query trang và modal hồ sơ đúng phiên. Ba lượt mở modal mỗi role trên bản gần nhất trước checkpoint có 0 GET profile sau khi trang đã đọc, GET điện thoại giữ 1. NEXT nhân sự, lời mời và quyền đọc khi đổi phiên.
+
 ## Trạng thái phục hồi ngày 06/12/2026
 
 | Task | Đã thực hiện và kiểm chứng | Còn cần nghiệm thu |

@@ -56,3 +56,11 @@ P02 dùng chung `project-members` theo epoch, tài khoản, role, project và `i
 | P10 | GET /uploads/{id} dùng no-store, đối chiếu session/file/version/ETag. GET ảnh từ contentPath của evidence hạng mục được chọn. | VERIFIED trả readback hiện có. VERIFYING tiếp tục poll. Đổi nghĩa vụ/đóng màn thì hủy đọc ảnh và thu hồi URL. |
 
 Dashboard PM và Gói sửa chữa dùng chung query đọc package/item theo actor và phạm vi dự án. Query planning gồm ID/version gói của từng dòng. Dashboard thu gọn đọc planning của 3 thẻ hiển thị, mở rộng đọc các thẻ còn lại theo danh sách. Lỗi planning giữ số hạng mục đã xác minh. Khi mở lại Ngoại tuyến, GET devices dùng lại dữ liệu của đúng dự án. F5 đọc mới. [Benchmark](BENCHMARK.md)
+
+| Route | Nguồn đọc đã đối chiếu trong preview PM | Phạm vi và dữ liệu |
+| --- | --- | --- |
+| R19 | `GET /survey-tasks/{taskId}` và `GET /datasets/{datasetId}` trước ba trang detection. Sau đó `GET /projects/{projectId}/ai-candidates/{detectionId}` và `GET /projects/{projectId}/candidate-decisions?sourceKind=…&sourceId=…`. | Task và dataset xác định scope job/attempt. Chọn lại bốn mục đã đọc không gọi lại facts/current decision. Hai mục lỗi được đọc riêng khi retry. |
+| R14 | `GET /projects/{projectId}/survey-plans` và `GET /projects/{projectId}/survey-tasks` với `limit=100`. | Cần cả hai nguồn cho mỗi project trong bộ lọc hiện tại. Lượt có bốn GET lỗi chưa xác minh được tổng. |
+| R47 | `GET /projects/{projectId}/reports/timeline` với `aggregateType=Project`, `aggregateId=projectId`, khoảng 30 ngày và `pageSize=100`. | Query theo phiên, project và kỳ lọc. Sau F5, Backend trả 28 sự kiện duy nhất và hết cursor, coverage `PARTIAL`. Mở chi tiết dùng dòng đã đọc. |
+
+[Benchmark](BENCHMARK.md)

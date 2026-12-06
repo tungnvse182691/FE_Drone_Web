@@ -19,12 +19,12 @@
 | R11 | PM | `/pm/projects/:id` | ProjectOverview | 105 | AUDITED |
 | R12 | PM | `/pm/projects/:id/alignment` | AlignmentSegments | 106 | AUDITED |
 | R13 | PM | `/pm/alignment` | AlignmentSegments | 107 | AUDITED |
-| R14 | PM | `/pm/surveys` | SurveyRequests | 108 | AUDITED |
+| R14 | PM | `/pm/surveys` | SurveyRequests | 108 | PARTIAL · một lượt lỗi, một lượt đọc được 21 hồ sơ |
 | R15 | PM | `/pm/surveys/create` | CreateSurvey | 109 | AUDITED |
 | R16 | PM | `/pm/surveys/:id` | DroneMissionAIReview | 110 | AUDITED |
 | R17 | PM | `/pm/surveys/:id/review` | DroneMissionAIReview | 111 | AUDITED |
 | R18 | PM | `/pm/drone-mission` | DroneMissionAIReview | 112 | AUDITED |
-| R19 | PM | `/pm/drone-mission/:id` | DroneMissionAIReview | 113 | AUDITED |
+| R19 | PM | `/pm/drone-mission/:id` | DroneMissionAIReview | 113 | TARGET_NOT_MET · 252 ID/chi tiết sau retry |
 | R20 | PM | `/pm/ai-inbox` | AIReviewInbox | 114 | AUDITED |
 | R21 | PM | `/pm/defects/:id/verify` | DefectDetailVerify | 115 | AUDITED |
 | R22 | PM | `/pm/defects/:id/verify-a` | DefectDetailVerify | 116 | AUDITED |
@@ -52,7 +52,7 @@
 | R44 | PM | `/pm/acceptance/:batchId` | EvidenceCloseoutDetail | 138 | AUDITED |
 | R45 | PM | `/pm/research-validation` | ResearchWorkspace | 139 | AUDITED |
 | R46 | PM | `/pm/rpt-09` | ResearchValidation | 140 | AUDITED |
-| R47 | PM | `/pm/audit-trail` | AuditTrail | 141 | AUDITED |
+| R47 | PM | `/pm/audit-trail` | AuditTrail | 141 | PARTIAL · 28 sự kiện, chi tiết, quay lại và F5 |
 | R48 | PM | `/pm/rpt-10` | AuditTrail | 142 | AUDITED |
 | R49 | PM | `/pm/reports` | ReportingMenu | 143 | AUDITED |
 | R50 | PM | `/pm/risk-analytics` | RiskAnalytics | 144 | AUDITED |
@@ -159,7 +159,7 @@ Mỗi mã R ở cột đầu giữ nguyên URL và vai trò trong bảng đăng 
 | R14, R67 | 17 | P01/P05 | Bản nộp `datasetId`, `assessmentId`, tệp chứng cứ, thời đoạn, đánh giá/khóa baseline, cấu hình/lượt xử lý AI, mở kết quả. Xem/tải video nguồn. Tách ca PM xử lý dataset khỏi Sup chỉ xem nguồn. | Kiểm thử chia sẻ query PM (P01-F), UI mở | [SurveyDatasetPanel](../../src/pages/%28pm%29/surveys/SurveyDatasetPanel.tsx) · [AiRunTracker](../../src/pages/%28pm%29/surveys/AiRunTracker.tsx) · [SourceVideoPanel](../../src/pages/%28pm%29/surveys/SourceVideoPanel.tsx) · [SupSourceVideo](../../src/pages/%28pm%29/surveys/SupSourceVideo.tsx) |
 | R15 | 18 | P05 | Chọn dự án/tuyến, mốc phân đoạn, loại khảo sát, lịch một lần/định kỳ, bảo hành, người vận hành, hạn, bản đồ hành lang. Xử lý xung đột hoặc mở kế hoạch đã tồn tại, xem kết quả plan/task và deep link trở lại. Đầu vào `project`/`projectId`, `startKm`, `endKm`. | Mở | [CreateSurvey](../../src/pages/%28pm%29/CreateSurvey.tsx) · [CreateSurveyForm](../../src/pages/%28pm%29/create-survey/CreateSurveyForm.tsx) · [FlightCorridorMap](../../src/pages/%28pm%29/create-survey/FlightCorridorMap.tsx) |
 | R62 | 19 | P05 | Lọc thiết bị theo trạng thái, mở chi tiết hoặc form đăng ký/chỉnh sửa, kiểm tra phiên bản đọc, đối chiếu lệnh đang chờ. | Mở | [DroneRegistry](../../src/pages/%28sup%29/DroneRegistry.tsx) |
-| R16, R17, R18, R19, R68, R69, R70, R71 | 20 | P01/P05 | Mở route legacy với ID hoặc thiếu ID và deep link có `run`, `work`, `job`, `dataset`, `det`. Chọn/lọc detection, ưu tiên mục ngoài trang đầu, thử lại từng mục, Back và F5. | Một phần · Sup job 156, T2 và Back (P01-A/F). PM 252 chờ V3-B01 | [DroneMissionAIReview](../../src/pages/%28pm%29/DroneMissionAIReview.tsx) · [MissionTriageList](../../src/pages/%28pm%29/drone-review/MissionTriageList.tsx) · [useDroneMissionReview](../../src/pages/%28pm%29/drone-review/useDroneMissionReview.ts) |
+| R16, R17, R18, R19, R68, R69, R70, R71 | 20 | P01/P05 | Mở route legacy với ID hoặc thiếu ID và deep link có `run`, `work`, `job`, `dataset`, `det`. Chọn/lọc detection, ưu tiên mục ngoài trang đầu, thử lại từng mục, Back và F5. | Một phần · Sup job 156 và Back. PM job 252, retry chi tiết và chọn bốn mục. | [DroneMissionAIReview](../../src/pages/%28pm%29/DroneMissionAIReview.tsx) · [MissionTriageList](../../src/pages/%28pm%29/drone-review/MissionTriageList.tsx) · [Benchmark](BENCHMARK.md) |
 | R16, R17, R18, R19, R68, R69, R70, R71 | 21 | P01 | Phát/tua/tốc độ/toàn màn hình, overlay, GPS, bản đồ corridor, dialog ảnh gốc và retry. Thử chọn hai detection liên tiếp khi media/facts vẫn đang tải. | Một phần · probe Sup 3 frame, chưa đo toàn UI (P01-E) | [MissionViewer](../../src/pages/%28pm%29/drone-review/MissionViewer.tsx) · [MissionViewport](../../src/pages/%28pm%29/drone-review/MissionViewport.tsx) · [DetectionFrameDialog](../../src/pages/%28pm%29/drone-review/DetectionFrameDialog.tsx) |
 | R16, R17, R18, R19, R68, R69, R70, R71 | 22 | P01/P06 | Panel quyết định gắn với detection. PM mở đối chiếu, giữ mới/liên kết/từ chối, kiểm reason, đọc lại/khóa và chuyển sang verify-a. Sup kiểm trạng thái đọc và giới hạn quyền. | Chờ fixture quyền ghi PM và Sup có disposition/Defect liên kết | [DroneMissionAIReview](../../src/pages/%28pm%29/DroneMissionAIReview.tsx) · [DefectVerifyForm](../../src/pages/%28pm%29/defect-verify/DefectVerifyForm.tsx) · [CandidateComparison](../../src/pages/%28pm%29/ai-review/CandidateComparison.tsx) |
 | R20, R72, R73 | 23 | P06 | Nguồn hồ sơ, tabs tất cả/chờ/đã gộp/cần đo/nghiêm trọng, lọc phạm vi/dự án/ưu tiên, tìm kiếm, chọn nhiều. Hồ sơ `caseId` → drawer → chọn `reportId` và `evidenceId`, phóng to ảnh, xem GPS và phân loại. | Một phần · Sup Case chưa có Defect, chỉ mốc phân loại (P06-A) | [ReviewFilterBar](../../src/pages/%28pm%29/ai-review/ReviewFilterBar.tsx) · [ReviewCasesTable](../../src/pages/%28pm%29/ai-review/ReviewCasesTable.tsx) · [ReviewDetailDrawer](../../src/pages/%28pm%29/ai-review/ReviewDetailDrawer.tsx) · [useCaseReportMedia](../../src/pages/%28pm%29/ai-review/useCaseReportMedia.tsx) |

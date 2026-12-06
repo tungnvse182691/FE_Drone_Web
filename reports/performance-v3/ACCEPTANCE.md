@@ -1,5 +1,18 @@
 # Acceptance
 
+## Bằng chứng bổ sung trên `2161bb1` và `436a524`
+
+| Ca | Trạng thái | Kiểm chứng |
+| --- | --- | --- |
+| T02, T32 | PARTIAL | 111 đầu vào route qua memory router, gồm alias, ID, history, guard và tài khoản có cờ đổi mật khẩu. Sáu lượt trình duyệt ẩn danh ở 1920/390 chuyển login và không gọi API nghiệp vụ. Còn cần lượt runtime cờ đổi mật khẩu và điều hướng đủ fixture có dữ liệu. |
+| T13, T14, T15 | PARTIAL | PM 252 ID duy nhất, hai mục lỗi chi tiết được retry riêng, bốn mục đã đọc mở lại không GET facts/current decision. Còn đối chứng đọc Defect liên kết và giới hạn hai role trên cùng nguồn. |
+| T19 | PARTIAL | PM telemetry 200, video Range 206 và có khung hình giải mã. Còn kiểm timestamp, bbox và GPS PM theo từng lựa chọn. |
+| T23 | PARTIAL | Lượt Lịch bay PM đầu ghi nhận lỗi nguồn tải. Lượt deep link tiếp theo hiện 14 nhiệm vụ và 7 kế hoạch trong 8 dự án. Chưa đối chiếu từng hồ sơ và lịch ở mọi chế độ. |
+| T29 | PARTIAL | Nhật ký PM có 28 sự kiện với coverage `PARTIAL`. Mở được chi tiết sự kiện, quay lại và F5 giữ số dòng. Còn đổi dự án, kỳ lọc, bộ lọc sự kiện và Sup. |
+| T34 | TARGET_NOT_MET | Lượt PM có mốc GET trang thứ ba 5.406 ms và đủ chi tiết sau retry. Chưa đủ mẫu A/B. |
+
+[Benchmark](BENCHMARK.md) · [Route matrix](ROUTE-MATRIX.md)
+
 T34 đã có mẫu trước/sau từ đăng nhập đến Dashboard cho PM Kênh Đông và Sup, cùng các lượt đọc KPI nghiệm thu và nhân sự chi tiết dự án trước đó. Các mốc mới và số lượt lỗi nằm ở cuối trang. [Benchmark](BENCHMARK.md)
 
 Trong 36 ca theo Master, 1 PASS, 22 PARTIAL, 10 có test FE, 0 BLOCKED và 3 OPEN. Các liên kết tới test cho biết phạm vi assertion trong repo. Mốc build/test theo SHA và kết quả thực thi được ghi trong [Progress](PROGRESS.md) và [Benchmark](BENCHMARK.md).

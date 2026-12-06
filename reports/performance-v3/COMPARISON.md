@@ -23,3 +23,5 @@ Lượt Chrome Sup đã đối chiếu digest của fixture, attempt, source và
 Ở hai ordinal bổ sung 78 và 155 của danh sách đầy đủ trên FE, T4 là 24,8 và 116 ms. Mốc frame+bbox là chưa xác minh trong 12 giây và 255 ms. Trace chỉ có một cặp. Host, HTTP cache, role và fixture trùng. FE mở bằng document deep link, đối chứng bằng hash route. FE kiểm đủ facts của 49/50 trong nhóm chung theo điều kiện của runner, đối chứng 50/50. Chi phí hàng đợi 156 và 50 khác nhau. Cần nhiều mẫu tương đương để kết luận. [Runner](../../tools/benchmark-v3-ai-selection.mjs)
 
 Trên FE sau `5ddc8c0`, năm lượt chọn Sup đều khớp frame và bbox trên nguồn gốc. Ba mốc của 50 ID chung có thời gian 2.811 / 1.569 / 2.634 ms. Build đối chứng dùng preview, có một cặp được đo. Mốc đủ 252 của PM là 165.730 ms. Chưa có mốc đối chứng xử lý đủ 252 current decision PM. [Mẫu runtime](runtime-samples.jsonl)
+
+Lượt bổ sung trên `2161bb1` dùng PM Kênh Đông. Lượt đọc AI thứ ba đủ 252 ID sau ba trang và cần retry hai mục chi tiết. T4 từ click đến hiển thị đúng mã sau khi đọc đủ là 16–62 ms trong bốn lượt chọn. Các mẫu này ghi riêng khỏi cặp đối chứng Sup 50 mục. [Benchmark](BENCHMARK.md)
