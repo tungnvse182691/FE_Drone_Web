@@ -1,5 +1,9 @@
 # Đối chứng
 
+## Local proxy và production
+
+FE tại `e21cd4e` dùng Vite 6.4.3. Khi thiếu `agent`, thư viện proxy dùng `agent: false` và thêm `Connection: close`. Repo đối chứng `916e665` ở `tools/supervisor-server.mjs` truyền HTTPS Agent có `keepAlive` vào Vite preview. Trên Vercel, repo đối chứng dùng handler gọi `fetch`, còn FE RoadGuard tiếp tục rewrite trực tiếp tới Ubuntu theo `vercel.json`. Kết quả A/B transport áp dụng cho proxy Vite mode Ubuntu. [Benchmark](BENCHMARK.md)
+
 Hai phép đo Dashboard và chi tiết dự án Sup đối chiếu hai SHA của FE_Drone_Web cùng dữ liệu. Chưa có phép đo hai mốc này trên repo Sup đối chứng. Xem [Benchmark](BENCHMARK.md).
 
 - FE baseline `0d5dc235e253157854b8262f80d8de9c705d89d9`. Master tham chiếu FE `0080d1f`.

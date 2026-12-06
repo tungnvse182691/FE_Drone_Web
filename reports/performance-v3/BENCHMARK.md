@@ -1,5 +1,18 @@
 # Benchmark
 
+## Ubuntu transport · 06/12/2026
+
+Mỗi nhánh có 24 GET WebSession ẩn danh, 8 vòng xen kẽ và tối đa 3 request đồng thời. Cả 96 lượt nhận 401 như mong đợi, 0 timeout. Hai preview phục vụ cùng bundle. Node 22.16.0 dùng CA hệ điều hành để xác minh TLS localhost.
+
+| Đường đi | TTFB p50 / p95 | Min–max | Socket tái sử dụng |
+| --- | ---: | ---: | --- |
+| Node → Ubuntu, mô phỏng Vite mặc định `agent: false` | 726 / 1.026 ms | 599–1.157 ms | 0/24 |
+| Node → Ubuntu, HTTPS keep-alive | 207 / 795 ms | 164–803 ms | 14/24 |
+| Node → Vite preview baseline → Ubuntu | 808 / 1.094 ms | 714–1.106 ms | Đo ở hop localhost |
+| Node → Vite preview với pool → Ubuntu | 197 / 1.124 ms | 188–1.210 ms | Đo ở hop localhost |
+
+p95 preview tăng 30 ms dù p50 giảm 611 ms. Queue p95 direct là 6/5 ms. Mẫu direct dùng hai socket rảnh, cấu hình FE dùng bốn để giữ cả nhóm ba request trong phép đo preview. Dashboard, AI, media và Vercel cần phép đo riêng. [Mẫu thô](ubuntu-transport-samples.jsonl)
+
 ## PM Kênh Đông · Preview `2161bb1`
 
 Chrome trên HTTPS localhost 4412 với phiên người dùng đăng nhập sẵn, production asset `index-DnLYWXIh.js`, upstream Ubuntu. Mẫu chẩn đoán một phiên, chưa đủ mẫu A/B hoặc p50/p95.

@@ -1,5 +1,11 @@
 # Progress
 
+## Tiếp tục sau `e21cd4e`
+
+- Transport · Vite chế độ Ubuntu tái sử dụng HTTPS socket với tối đa 8 kết nối và 4 kết nối rảnh. Preview p50 WebSession ẩn danh giảm 808 → 197 ms. p95 1.094 → 1.124 ms, 48/48 lượt preview nhận đúng 401. Build gồm typecheck, 266/266 regression và `git diff --check` qua. [Benchmark](BENCHMARK.md)
+- P01 NEXT · Xác minh phạm vi và freshness của facts/decision REAL. Đo lại job PM 252 trên cùng hai preview sau thay đổi transport.
+- P10 · Hai PDF demo đọc được metadata, mỗi tệp một trang, PDF 1.4, không mã hóa. Hai geometry draft parse được JSON. Các ca tạo dự án, upload và publish real vẫn cần định danh fixture ghi. [Blockers](BLOCKERS.md)
+
 ## Checkpoint sau `2161bb1`
 
 - P00/P03/P11 · `436a524` kiểm kê và chạy 111 entry, alias, redirect, tham số, quyền và Back/Forward trong memory router. Build gồm typecheck, 266/266 regression và diff check đã qua. Trình duyệt đã kiểm thêm 6 lượt deep link ẩn danh ở hai viewport.

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { Agent } from 'node:https'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -15,6 +16,7 @@ const ubuntuDevServer = () => ({
       target: 'https://roadguardsystem.tail79aea8.ts.net',
       changeOrigin: true,
       secure: true,
+      agent: new Agent({ keepAlive: true, maxSockets: 8, maxFreeSockets: 4 }),
     },
   },
 })

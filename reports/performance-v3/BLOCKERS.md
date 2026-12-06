@@ -40,6 +40,8 @@ Dashboard Sup có HTTP thành công nhưng thiếu chiều dài ở overview và
 
 ## Kết nối upstream của preview trong phiên PM Kênh Đông
 
+Vite 6.4.3 tự tạo HTTP 500 rỗng `text/plain` khi proxy gặp lỗi trước response. Log TLS của request dataset ở R19 khớp nhánh này. Các HTTP 500 facts có correlation ID vẫn được theo dõi riêng tại V3-B02. Probe 96 lượt WebSession ẩn danh chưa tái hiện lỗi TLS, nên chưa đủ bằng chứng xác nhận pooling loại bỏ lỗi. [Benchmark](BENCHMARK.md)
+
 R19 có hai lượt bị chặn trước khi đọc danh sách. `GET /api/v1/survey-tasks/{taskId}` trả 500 với `text/plain`, body rỗng và không có correlation ID. Ở lượt F5, task trả 200 nhưng `GET /api/v1/datasets/{datasetId}` trả 500. Log Vite của đúng request dataset ghi `Client network socket disconnected before secure TLS connection was established`. Log tương tự xuất hiện trên các request khảo sát, Case, gói sửa chữa và Nhật ký. Các 500 rỗng này được ghi theo đường preview. Chưa có HTTP response từ ứng dụng Backend để suy nguyên nhân bên trong Backend. Lượt thứ ba mở được cùng task/dataset và đủ 252 ID. [Mẫu theo lần chạy](runtime-samples.jsonl)
 
 R47 trả timeline `PARTIAL` với 28 sự kiện ở lượt thành công. Cần dữ liệu có coverage đầy đủ để nghiệm thu toàn nguồn, đồng thời giữ nguyên hiển thị trạng thái giới hạn ở fixture này. [Benchmark](BENCHMARK.md)

@@ -1,5 +1,7 @@
 # Acceptance
 
+T34 có thêm A/B transport Vite preview với 24 GET WebSession ẩn danh mỗi nhánh. p50 giảm 808 → 197 ms và p95 tăng 1.094 → 1.124 ms. Trạng thái nghiệm thu nghiệp vụ T34 vẫn `TARGET_NOT_MET`. [Benchmark](BENCHMARK.md)
+
 ## Bằng chứng bổ sung trên `2161bb1` và `436a524`
 
 | Ca | Trạng thái | Kiểm chứng |
