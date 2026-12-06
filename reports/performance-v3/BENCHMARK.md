@@ -487,3 +487,7 @@ Cùng 15 tài khoản. Mỗi lượt mở modal đọc tám danh sách phân cô
 T25 dùng cùng hạng mục Fast Track của T26 trên preview Ubuntu local `8346a9a`. Mỗi role có 0 GET nội dung ảnh trước khi mở nhóm và ba GET ảnh HTTP 200 trong cả kịch bản. Ảnh trước thứ hai đọc đúng file sau khi chọn, đổi Blob URL và giải mã thành công. Correlation ảnh này ở PM `d5304ff5-9afc-4806-9c3a-7340fcc1c143`, Sup `c45a7ab3-4b4a-4ccd-9c2c-27fae8ec4c4e`. Kịch bản gồm phóng to, đổi ảnh và đối chiếu tham chiếu mất 18.948 ms PM và 17.681 ms Sup. Đây là thời gian toàn kịch bản từ lúc bấm mở và chỉ có một mẫu mỗi vai trò. Một lượt trước đó dừng ở bước hiển thị form login và được chạy lại trên preview mới cùng build.
 
 T27 dùng dự án `12753989-6f39-4bb7-9c8e-47b651360c2f`. Thời gian từ khi kết nối lại đến response cùng scope và danh sách rỗng hợp lệ là 271 ms PM và 471 ms Sup. Correlation PM `87f7d80a-0aaa-4f2f-bca8-af975d59fb1a`, Sup `aec38246-5d1e-4caa-8a75-39863a98cfc5`. Bộ đo ghi được 0 response thiết bị hoàn tất trong khi ngắt kết nối. Hai kịch bản có 0 lệnh ghi nghiệp vụ. [Trace](../../artifacts/v3-acceptance-fixtures.jsonl)
+
+## P08/T29 — Chi tiết tệp lưu trữ
+
+Đối chiếu source và regression của đường mở tệp ghi nhận hai nơi khởi tạo cùng GET trước sửa và một nơi sau sửa. Test mới thất bại trên baseline và qua trên bản sửa. Regression phiên bản xác nhận ETag yếu hợp lệ khi đọc, `If-Match` mạnh khi ghi và trả 412 cho snapshot cũ. Chưa có cặp runtime mở được tệp để đo GET hay độ trễ. [Trace](../../artifacts/v3-retention-file-runtime.jsonl)

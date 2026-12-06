@@ -256,3 +256,5 @@ P07/T26 · `/pm/acceptance/:batchId` và `/sup/acceptance/:batchId` đã hiển 
 P07/T26. `/pm/acceptance/:batchId` và `/sup/acceptance/:batchId` hiển thị lịch sử bản nộp Fast Track, một lượt thi công và đúng khóa vai trò trên hạng mục chờ PM xác nhận cuối. Cả hai qua ca “Đọc lại”. P08/T28. `/sup/personnel` đã mở modal chi tiết và hiển thị lịch sử phân công từ các GET thành công của cùng lượt mở. [Benchmark](BENCHMARK.md)
 
 T25. `/pm/proposals` và `/sup/proposals` mở modal hồ sơ kết quả, kiểm hai số đo, tham chiếu bản nộp và tải từng ảnh. T27. Alias `conflict-center` của hai vai trò áp dụng đúng quyền tra cứu. Trang `offline` đọc lại thiết bị ở cùng dự án khi kết nối lại. [Benchmark](BENCHMARK.md)
+
+P08/T29. `/pm/retention` và `/sup/retention` cùng dùng modal chi tiết hồ sơ lưu trữ. Form căn cứ dùng response tệp đã đọc trong modal. Kiểm runtime đến form vẫn mở. [Acceptance](ACCEPTANCE.md)

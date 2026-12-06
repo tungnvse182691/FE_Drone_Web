@@ -85,6 +85,18 @@ test('retention basis submits the reviewed versions after a weak read and propag
   assert.equal(writes, 1)
 })
 
+test('retention file details and the basis form use the same reviewed file response', async () => {
+  const [detail, form] = await Promise.all([
+    readFile(new URL('../src/pages/(sup)/system-control/ProjectRetentionDetailModal.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(sup)/system-control/RetentionBasisForm.tsx', import.meta.url), 'utf8'),
+  ])
+  assert.equal((detail.match(/retentionService\.getRetentionFile\(/g) ?? []).length, 1)
+  assert.doesNotMatch(form, /retentionService\.getRetentionFile\(/)
+  assert.match(detail, /initialFile=\{file\.data\}/)
+  assert.match(form, /\[reviewedFile\] = useState\(initialFile\)/)
+  assert.match(form, /confirmRetentionBasis\(projectId, fileId, chosen, reason, reviewedFile\.basisSnapshot\)/)
+})
+
 test('a lost POST response replays the original command only on explicit request', async () => {
   const { posts, interruptResponse } = setup()
   interruptResponse(true)

@@ -84,3 +84,5 @@ P07-D/T26 · So sánh nội bộ FE_Drone_Web trước/sau trên cùng hạng m�
 P07/T26 và P08/T28 đã có đối chứng nội bộ trên hai bản dựng local dùng cùng Backend và dữ liệu. Fast Track giảm hai GET mỗi role trong lượt mở. Lịch sử phân công Sup giảm tám GET khi mở phần lịch sử. Cả hai ca còn thiếu cặp runtime tương đương của repo tham chiếu. [Benchmark](BENCHMARK.md)
 
 T25/T27 có bằng chứng chức năng từ cùng build local và cùng Backend trên PM/Sup. Các mốc toàn kịch bản còn thiếu mẫu cùng fixture ở baseline và repo đối chứng. [Benchmark](BENCHMARK.md)
+
+P08/T29. So với `946df46`, form căn cứ dùng response của chi tiết tệp thay cho GET riêng lúc mount. Chưa có cặp runtime cùng tệp ở FE_Drone_Web hoặc repo đối chứng. [Benchmark](BENCHMARK.md)

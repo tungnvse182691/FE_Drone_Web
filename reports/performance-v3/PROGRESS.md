@@ -218,3 +218,7 @@ Detail và panel dùng cùng kết quả đã kiểm tra phạm vi trong lượt
 ## T25/T27 — Kết quả thi công và ngoại tuyến
 
 Trên build `8346a9a`, PM và Sup đã mở đúng bản nộp, giải mã ảnh trước/sau và chuyển sang ảnh thứ hai theo yêu cầu. Ca ngắt và kết nối lại đã giữ đúng scope và đối chiếu quyền trên alias. T25/T27 còn `PARTIAL`. NEXT kiểm T24 với ảnh từ nhiều phản ánh và xác minh các ca đọc P08–P10. [Acceptance](ACCEPTANCE.md) · [Benchmark](BENCHMARK.md)
+
+## P08/T29 — Dùng lại lượt đọc tệp lưu trữ
+
+Modal chuyển response đã đọc sang form căn cứ và hủy lượt đọc tệp khi rời scope. Form giữ snapshot lúc mở để thao tác đọc lại chi tiết không đổi phiên bản của ý định đang nhập. Typecheck, build Ubuntu 25,27 s và regression 293/293 đạt. Runtime tệp cần mẫu đọc tới form. NEXT kiểm tệp lưu trữ khi transport ổn định và tiếp tục T24, T30–T33. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
