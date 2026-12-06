@@ -59,27 +59,42 @@ test('a visible query joins in-flight prefetch and can start a queued read immed
   assert.equal(queryClient.getQueryData(['d']), 'd')
 })
 
-test('starting video cancels only background-owned queries and preserves a visible query', async t => {
+test('video playback preserves a running GET and defers the next background GET', async t => {
   const { scheduler, queryClient, document, tick } = fixture(t)
-  const signals = new Map()
-  const options = ['visible', 'background'].map(id => ({
-    queryKey: [id],
-    queryFn: ({ signal }) => {
-      signals.set(id, signal)
-      return new Promise(resolve => signal.addEventListener('abort', () => resolve(id), { once: true }))
-    },
-  }))
+  const video = { paused: true, seeking: false }
+  document.querySelectorAll = () => [video]
+  const started = []
+  let firstSignal, complete
   scheduler.registerOfficeMenu(['/pm/surveys'], async () => ({
-    warmOfficeMenu: signal => Promise.all(options.map(option => scheduler.warmOfficeQuery(option, signal))),
+    warmOfficeMenu: async signal => {
+      await scheduler.warmOfficeQuery({
+        queryKey: ['running'],
+        queryFn: ({ signal }) => scheduler.runOfficeRead(signal, () => {
+          firstSignal = signal
+          return new Promise(resolve => { complete = resolve })
+        }),
+      }, signal)
+      await scheduler.warmOfficeQuery({
+        queryKey: ['next'],
+        queryFn: ({ signal }) => scheduler.runOfficeRead(signal, async () => {
+          started.push('next')
+          return 'second'
+        }),
+      }, signal)
+    },
   }))
   scheduler.startOfficeWarmup()
   await tick()
-  const unobserve = new QueryObserver(queryClient, options[0]).subscribe(() => {})
-  t.after(unobserve)
+  video.paused = false
   document.dispatchEvent(new Event('play'))
+  assert.equal(firstSignal.aborted, false)
+  complete('first')
   await tick()
-  assert.equal(signals.get('background').aborted, true)
-  assert.equal(signals.get('visible').aborted, false)
+  assert.equal(queryClient.getQueryData(['running']), 'first')
+  assert.deepEqual(started, [])
+  video.paused = true
+  await tick()
+  assert.deepEqual(started, ['next'])
 })
 
 test('changing route and writing preserve in-flight prefetch and defer new background reads', async t => {
