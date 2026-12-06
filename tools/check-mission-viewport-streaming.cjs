@@ -100,6 +100,42 @@ const deep = setup()
 deep.render({ selectedItem: { id: 'deep', code: 'DEEP' }, detectionSeek: { id: 'deep' } })
 deep.render({ selectedItem: { ...deep.item, id: 'deep', timestampMs: 3000 } })
 assert.ok(deep.element.currentTime >= 3.000292 && deep.element.currentTime <= 3.0005, 'initial deep link seeks when facts arrive before playback')
+const race = setup()
+const second = { ...race.item, id: 'two', timestampMs: 2000, frameFileId: 'f2' }
+const third = { ...second, id: 'three', timestampMs: 3000, frameFileId: 'f3' }
+const visibleBox = (tree, id) => {
+  let found = false
+  function visit(node) {
+    if (!node || typeof node !== 'object') return
+    if (node.props?.['data-video-detection'] === id) found = true
+    React.Children.forEach(node.props?.children, visit)
+  }
+  visit(tree)
+  return found
+}
+race.render({ detections: [race.item, second, third], isAiOverlayVisible: true })
+race.render({ selectedItem: second, detectionSeek: { id: second.id } })
+race.element.seeking = true
+race.frame(2)
+race.listeners.get('seeking')()
+race.element.seeking = false
+race.listeners.get('seeked')()
+assert.equal(visibleBox(race.render(), second.id), true, 'target frame arriving before queued seeking event is retained')
+race.render({ selectedItem: third, detectionSeek: { id: third.id } })
+race.element.seeking = true
+race.listeners.get('seeking')()
+race.element.seeking = false
+race.listeners.get('seeked')()
+race.frame(2)
+assert.equal(visibleBox(race.render(), second.id), false, 'superseded frame cannot appear after seeked')
+race.frame(3)
+assert.equal(visibleBox(race.render(), third.id), true, 'new selection confirms only its exact presented frame')
+race.render({ isPlaying: true })
+race.listeners.get('playing')()
+race.frame(2)
+assert.equal(visibleBox(race.render(), second.id), true, 'resuming playback releases the selected timestamp guard')
+race.render({ isPlaying: false, selectedItem: { id: 'four', code: 'FOUR' }, detectionSeek: { id: 'four' } })
+assert.equal(visibleBox(race.render(), second.id), false, 'pending selection does not render a prior candidate overlay')
 const failed = setup(), failedTree = failed.render()
 let nativeVideo
 function findVideo(node) { if (!node || typeof node !== 'object') return; if (node.type === 'video') nativeVideo = node; React.Children.forEach(node.props?.children, findVideo) }

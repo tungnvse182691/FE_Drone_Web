@@ -66,7 +66,7 @@ function observeRows({ reference, count }) {
 }
 
 // Scope timing to the real DOM click. Observe renders on frame boundaries and record exact decoded PTS separately.
-function armSelection({ reference, id, timestampMs, bbox }) {
+function armSelection({ reference, id, timestampMs, bbox, role }) {
   const video = document.querySelector('video')
   const origin = video && window.rgOrigins.get(video)
   const metric = window.rgSelection = { t4Ms: null, targetFrameMs: null, overlayMs: null, seekedMs: null, origin: origin ?? null, mediaTime: null }
@@ -88,7 +88,8 @@ function armSelection({ reference, id, timestampMs, bbox }) {
       const panel = document.querySelector('.ai-review-decision')
       const selected = reference ? document.querySelector('.analysisThumbBtn img')?.dataset.detection === id
         : new URLSearchParams(location.search).get('det') === id && !!document.querySelector('[data-detection-id="' + id + '"] button[aria-pressed=true]') &&
-          panel?.querySelector('h2')?.textContent.includes('Thẩm tra kỹ thuật khiếm khuyết') && panel.textContent.includes((timestampMs / 1000).toFixed(2) + ' giây')
+          panel?.querySelector('h2')?.textContent.includes(role === 'SUPERVISOR' ? 'Thẩm tra kỹ thuật khiếm khuyết' : 'Quyết định thẩm định') &&
+          document.querySelector('.ai-review-media > div:first-child p')?.textContent.includes((timestampMs / 1000).toFixed(3) + ' giây trong video')
       if (selected) metric.t4Ms ??= performance.now() - start
       const box = reference ? document.querySelector('[data-testid="video-detection-box"] rect') : document.querySelector('[data-video-detection="' + id + '"]')
       if (selected && box && video && metric.targetFrameMs != null) {
@@ -132,7 +133,7 @@ try {
   }
   const session = await page.request.get(base.origin + '/api/v1/auth/web/session')
   const identity = session.ok() && await session.json()
-  if (!identity || identity.user?.role !== 'SUPERVISOR' || identity.mustChangePassword || identity.user?.mustChangePassword) throw Error('Supervisor session unavailable.')
+  if (!identity || !['SUPERVISOR', 'PROJECT_MANAGER', 'PM'].includes(identity.user?.role) || identity.mustChangePassword || identity.user?.mustChangePassword) throw Error('Office session unavailable.')
 
   let bound, listAttempt
   const navStart = performance.now()
@@ -228,7 +229,7 @@ try {
     if (await button.getAttribute(reference ? 'aria-current' : 'aria-pressed') === 'true') { record.error = 'already-selected'; continue }
     const { x, y, width, height } = f.boundingBox
     await button.scrollIntoViewIfNeeded()
-    await page.evaluate(armSelection, { reference, id, timestampMs: f.timestampMs, bbox: [x, y, width, height] })
+    await page.evaluate(armSelection, { reference, id, timestampMs: f.timestampMs, bbox: [x, y, width, height], role: identity.user.role })
     const firstRequest = requests.length
     await button.click()
     await page.waitForFunction(() => window.rgSelection.overlayMs != null, null, { timeout: 12000 }).catch(() => {})
