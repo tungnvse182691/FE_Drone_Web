@@ -1,5 +1,11 @@
 # Progress
 
+## Checkpoint `dbf15ab`
+
+- P03/P09 ưu tiên Gói sửa chữa trong hàng đợi PM Dashboard. Giữ điều kiện hoãn đọc nền và query in-flight hiện có. Cặp A/B T2 5153 → 4673 ms, đích 2714 → 1997 ms, tổng 7957 → 6730 ms. Kiểm thử regression 269/269, typecheck, Ubuntu build và diff check thành công. Cần thêm mẫu và kiểm F5/invalidation. [Benchmark](BENCHMARK.md)
+- P01 PM Kênh Đông đọc đủ 252 trong 34856 ms. 7 GET current decision, 252 GET facts. Lượt Playwright tiếp theo đủ 252 trong 48628 ms, 4/5 lần chọn khớp timestamp video, chưa xác minh overlay. Chưa đạt 5 s. NEXT xác minh overlay/GPS, warm/F5 và các ca còn mở.
+- Dashboard Sup runtime đạt T1 1810 ms nhưng dữ liệu chiều dài và chỉ số repairItemsByStatus chưa đầy đủ. NEXT tiếp tục kiểm phạm vi và các route có dữ liệu độc lập. T2/T3 chưa xác định.
+
 ## Checkpoint hiện hành `9fd9b22` — 06/12/2026
 
 - P03 `TARGET_NOT_MET` về tốc độ. Dashboard PM đã commit phần tách catalog/items. Hai cặp A/B cùng HTTPS origin và cùng 8 dự án xác minh KPI `[7,0,4,8]`, 3 dòng ban đầu, GET 60 → 55. T2 p50 (2 mẫu mỗi bản) 5.193 → 4.431 ms. Một lượt riêng mở rộng 3 → 8 gói trong 1.427 ms, thu gọn còn 3, KPI giữ nguyên. Mốc sẵn sàng màn Gói sửa chữa sau click chậm hơn 1.528 → 2.398 ms. Còn kiểm F5, quay lại, lỗi items và invalidation runtime.

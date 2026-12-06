@@ -1,5 +1,7 @@
 # API Read Matrix
 
+`dbf15ab` giữ khóa query và các API hiện hành. Hàng đợi PM Dashboard ưu tiên `/pm/proposals` sau khi foreground nhả ngân sách. Cặp A/B có 55 GET trước T2 trên cả hai bản, 61 → 58 GET tại mốc mount đích. [Benchmark](BENCHMARK.md)
+
 Dashboard PM `9fd9b22`: GET `/projects/{projectId}/repair-packages` đọc toàn bộ catalog theo actor/phạm vi. GET `/projects/{projectId}/repair-packages/{packageId}/items` dùng khóa chung actor/project/package/version với màn Gói sửa chữa. Dashboard bắt đầu với ba gói và chỉ đọc các gói còn lại khi mở rộng; KPI đếm catalog đầy đủ. Hai cặp runtime GET items 8 → 3, tổng GET trước T2 60 → 55. `invalidateRepairWorkflow` khớp cả query cha và items theo project khi thay đổi nghiệp vụ. Invalidation/lỗi items runtime còn mở. [Benchmark](BENCHMARK.md)
 
 P01 REAL PM dùng `GET /projects/{projectId}/ai-candidates/{detectionId}` vừa xác minh theo cùng project, job, attempt, dataset version và nguồn video. Với schema `anh02.ai-candidate.v1`, chỉ cặp `disposition: null` và `dispositionVersion: null` tường minh xác nhận không có quyết định tại thời điểm đọc. `RealAiCandidateRepository.cs` và `CandidateDecisionRepository.SourceReads.cs` đọc cùng `HuyCandidateSourceHead` và `SourceDecisions`. Tám cặp response trực tiếp đều HTTP 200. Hai cặp null khớp `UNDECIDED`, sáu cặp có head khớp ID và version của `DECIDED`. Field thiếu, dữ liệu không nhất quán hoặc có head vẫn đọc current decision riêng. GET Sup và đọc lại quyết định sau ghi vẫn theo reader tương ứng.

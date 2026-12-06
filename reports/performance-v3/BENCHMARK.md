@@ -1,5 +1,27 @@
 # Benchmark
 
+## P03/P09 · Ưu tiên Gói sửa chữa sau Dashboard PM tại `dbf15ab`
+
+Cùng preview HTTPS 4420, Chrome, pool 8/4, PM Kênh Đông và fingerprint phạm vi 8 dự án. KPI `[7,0,4,8]` và bảng 8 gói được xác minh trên cả ba lượt hợp lệ.
+
+| Build | T2 (ms) | T3 (ms) | GET trước T2 | Đích sau click (ms) | Login → đích (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| dbf15ab (lượt riêng) | 5065 | 5137 | 55 | 1898 | 7035 |
+| 9fd9b22 (A) | 5153 | 5243 | 55 | 2714 | 7957 |
+| dbf15ab (B) | 4673 | 4733 | 55 | 1997 | 6730 |
+
+Cặp A/B giảm 717 ms ở đích và 1227 ms trên toàn luồng. GET tại mốc mount đích 61 → 58, tại cuối cửa sổ đo 84 → 78. Hai mẫu ứng viên có p50 T2 4869 ms và p50 đích 1947,5 ms. Cỡ mẫu chưa đủ p95. Hai lượt trước bị loại vì preview chạy trong sandbox gặp EACCES và runner lấy nhầm cột email. Sau sửa môi trường và cột tài khoản, ba lượt trên hoàn tất. Trace `artifacts/v3-paired-dashboard-runtime.jsonl`.
+
+## P01 · PM 252 tại `dbf15ab`
+
+Một lượt deep link cold hoàn tất dòng đầu 1803 ms, danh sách đầy đủ 3147 ms, Full Data Ready 34856 ms. 252/252 phát hiện gồm 245 chờ duyệt, 5 đã xác minh, 2 báo sai. 3 GET danh sách, 252 GET facts và 7 GET current decision cùng HTTP 200. Ba lượt chọn giữa/đầu/cuối đạt 106/105/157 ms tới DOM, 0 GET facts/current decision thêm. TransferSize API 602689 byte. Full Data Ready vẫn `TARGET_NOT_MET`. Trace `%TEMP%/roadguard-v3-pm-252-singlepreview.jsonl`.
+
+Lượt Playwright độc lập đọc và xác minh 252/252 facts, mốc settle 48628 ms. Khung video giải mã khớp timestamp 4/5 lần chọn, 7617/2402/2097/124 ms. Một lần không quan sát được khung trong timeout. Runner chưa xác nhận overlay hoặc T4 ở cả 5 lượt, nên T19 vẫn chưa nghiệm thu. 0 GET facts hoặc decisions thêm khi chọn. Trace `artifacts/v3-ai-pm-verified.jsonl`.
+
+## P03 · Dashboard Supervisor tại `dbf15ab`
+
+Lượt Playwright cùng preview 4420: login response 689 ms, T1 1810 ms. Catalog, dự án hoạt động, bảo hành, khiếm khuyết đang mở, hoạt động gần đây và bảng hạng mục có phản hồi. Thiếu điều kiện tổng chiều dài đầy đủ và nguồn có chỉ số `repairItemsByStatus` không khả dụng. Runner kết thúc `incomplete-scope-or-overview`, T2/T3 chưa xác định. Trace `artifacts/v3-paired-dashboard-sup-runtime.jsonl`.
+
 ## P03 · A/B theo cùng HTTPS origin tại `9fd9b22`
 
 Chrome 158, PM Kênh Đông, viewport 1920×1080, HTTP cache tắt. Cùng preview 4420, pool 8/4, chứng chỉ TLS được xác minh, cùng fingerprint phạm vi `bc758b987620ad8a` (8 dự án), luân phiên A/B/B/A. Mỗi lượt đăng nhập mới. T1/T2/T3 tính từ submit login; kiểm count, pagination, số hạng mục từng gói hiện và người gửi. Cả bốn lượt có đủ KPI `[7,0,4,8]` và không có lỗi xác minh nguồn.

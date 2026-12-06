@@ -1,5 +1,7 @@
 # Route Matrix
 
+R09/R33 tại `dbf15ab` có thêm ba lượt runtime hợp lệ, đầy đủ Dashboard và bảng 8 gói. T2 4673–5065 ms và đích 1898–1997 ms ở hai lượt ứng viên. [Benchmark](BENCHMARK.md)
+
 R09 `/pm/dashboard` có hai cặp A/B hợp lệ trên `9fd9b22`, đủ KPI, 3 dòng đầu và mở rộng 8 dòng. `TARGET_NOT_MET` về thời gian T2. R33 `/pm/proposals` đọc đủ bảng đích và phạm vi nghĩa vụ ở cả bốn lượt, mốc click → đủ dữ liệu 1.374–2.435 ms. Còn các ca F5, quay lại, retry và phạm vi dự án. [Benchmark](BENCHMARK.md)
 
 Đã đo một mốc dữ liệu qua giao diện ở R61 (KPI nghiệm thu Sup) và R64 (nhân sự trong chi tiết dự án Sup). Nghiệm thu toàn route và ca tương ứng của PM còn mở. Xem [Benchmark](BENCHMARK.md).

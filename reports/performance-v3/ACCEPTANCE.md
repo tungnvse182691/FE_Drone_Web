@@ -1,5 +1,9 @@
 # Acceptance
 
+T01/T35 · `dbf15ab` có ba lượt PM hợp lệ với KPI đúng và đủ 8 gói. Cặp A/B tổng login đến đích 7957 → 6730 ms, GET trước T2 giữ 55. Trạng thái `TARGET_NOT_MET` đối với mục tiêu tức thì. T04 có regression test thứ tự warm-up và join in-flight. T13 xác minh lại 252/252 trong 34856 ms tại cùng build, vẫn `TARGET_NOT_MET`. [Benchmark](BENCHMARK.md)
+
+T19 · Playwright `dbf15ab` đo khung giải mã đạt 4/5 khớp timestamp, 0/5 xác minh overlay. Chưa đủ chứng cứ GPS, auto-pause và playback. `PARTIAL`. [Benchmark](BENCHMARK.md)
+
 | Ca tại `9fd9b22` | Trạng thái | Bằng chứng và phần còn mở |
 | --- | --- | --- |
 | Dashboard PM KPI, 3 dòng ban đầu, mở rộng/thu gọn | PASS | 4/4 lượt cặp A/B hợp lệ và 1 lượt riêng 3 → 8 → 3. KPI `[7,0,4,8]`. Không phát sinh lệnh ghi. |

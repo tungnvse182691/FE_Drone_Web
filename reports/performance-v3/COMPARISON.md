@@ -1,5 +1,7 @@
 # Đối chứng
 
+`9fd9b22` ↔ `dbf15ab` có thêm một cặp đo Dashboard PM → Gói sửa chữa với cùng role, dữ liệu và HTTPS origin. Tổng 7957 → 6730 ms. Đối chứng với repo Supervisor vẫn còn mở ở mốc đầy đủ dữ liệu. [Benchmark](BENCHMARK.md)
+
 Dashboard PM `d01b1d9` ↔ `9fd9b22` đã đối chứng qua cùng HTTPS preview/pool, cùng role và 8 dự án. T2 p50 (2 lượt mỗi build) 5.193 → 4.431 ms, số GET items 8 → 3; mốc Gói sửa chữa sau click 1.528 → 2.398 ms. Đây là hai SHA FE_Drone_Web, chưa phải so sánh runtime với repo Supervisor đối chứng. Giữ cả mốc đích và mốc Dashboard để đánh giá sự đánh đổi. [Benchmark](BENCHMARK.md)
 
 ## Local proxy và production

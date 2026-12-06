@@ -1,5 +1,9 @@
 # Blockers
 
+`dbf15ab`: Thử lại cùng preview 4420 bằng quyền mạng phù hợp đã hoàn tất ba lượt Dashboard hợp lệ và một lượt PM AI 252. Lỗi EACCES ở lần chạy sandbox được xác định là giới hạn môi trường local; timeout/ECONNRESET sau idle ở checkpoint trước chưa được cô lập. Full Data Ready AI vẫn 34856 ms với 252 GET facts theo contract hiện hành. [Benchmark](BENCHMARK.md)
+
+Dashboard Sup trên cùng build tái hiện `incomplete-overview` và `repair-summary-unavailable`. Thiếu giá trị nghiệp vụ ở nguồn tổng quan chiều dài và chỉ số hạng mục. T2/T3 vẫn chưa xác định. [Benchmark](BENCHMARK.md)
+
 ## Trạng thái kiểm chứng ngày 06/12/2026
 
 - Transport: 4420 hoàn thành 9 WebSession ẩn danh và 5 lượt Dashboard đúng TLS. Sau các lượt thành công, 2 GET `/api/v1/auth/web/session` qua preview timeout và `ECONNRESET` (client chủ động đóng sau 6/8 giây, không có response hoặc correlation ID). Ubuntu trực tiếp trả 401 `application/problem+json`, correlation ID `bf3a353c-0322-4cad-9a2f-5b2c65ac346a`. Chưa xác định nguyên nhân nội bộ upstream hoặc vòng đời agent. `BLOCKED_EXTERNAL` áp dụng cho các lượt timeout, không suy rộng sang lỗi Backend HTTP 500 có correlation ID.
