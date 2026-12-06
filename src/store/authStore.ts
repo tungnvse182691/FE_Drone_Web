@@ -20,7 +20,7 @@ interface AuthState {
   recoverSession: () => Promise<void>
   ensureCsrfToken: () => Promise<string>
   logout: () => Promise<void>
-  expireSession: (message: string) => void
+  expireSession: (message: string | null) => void
   updateUser: (data: Partial<User>) => void
 }
 

@@ -101,7 +101,7 @@ async function openPreview(ref: SourceVideoRef, signal: AbortSignal, retry = fal
         mediaType !== 'video/mp4' || typeof sizeBytes !== 'number' || sizeBytes <= 0) {
         throw new SourceVideoError('other', 'Metadata bản xem trước không hợp lệ.')
       }
-      const response = await fetch(contentPath, { credentials: 'same-origin', headers: { Range: 'bytes=0-0' }, signal })
+      const response = await probeRangeZeroWithAuthRecovery(contentPath, 'same-origin', epoch, signal)
       try {
         checkSession()
         if (response.ok) {
@@ -128,6 +128,31 @@ async function openPreview(ref: SourceVideoRef, signal: AbortSignal, retry = fal
   }
 }
 
+async function probeRangeZeroWithAuthRecovery(
+  url: string,
+  credentials: RequestCredentials,
+  epoch: number,
+  signal: AbortSignal,
+): Promise<Response> {
+  const response = await fetch(url, { credentials, headers: { Range: 'bytes=0-0' }, signal })
+  if (response.status !== 401) return response
+  await response.body?.cancel().catch(() => {})
+  if (signal.aborted) throw new SourceVideoError('aborted', 'Phiên đã thay đổi; bỏ kết quả.')
+  try {
+    await useAuthStore.getState().recoverSession()
+  } catch (error) {
+    if (!useAuthStore.getState().isAuthenticated) {
+      throw new SourceVideoError('auth', 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+    }
+    throw error
+  }
+  const now = useAuthStore.getState()
+  if (signal.aborted) throw new SourceVideoError('aborted', 'Phiên đã thay đổi; bỏ kết quả.')
+  if (!now.isAuthenticated) throw new SourceVideoError('auth', 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+  if (now.authEpoch !== epoch) throw new SourceVideoError('aborted', 'Phiên đã thay đổi; bỏ kết quả.')
+  return fetch(url, { credentials, headers: { Range: 'bytes=0-0' }, signal })
+}
+
 /** Kiểm metadata + thăm dò Range 0-0 (401/403/404/503 hiện đúng nguyên nhân), rồi trả URL same-origin để <video> tự gửi Range (BE hỗ trợ 206/416). */
 async function openStream(ref: SourceVideoRef, signal: AbortSignal): Promise<SourceVideoStream> {
   const epoch = useAuthStore.getState().authEpoch
@@ -142,7 +167,7 @@ async function openStream(ref: SourceVideoRef, signal: AbortSignal): Promise<Sou
     const mediaType = meta.mediaType || ref.mediaType || ''
     if (!/^video\//i.test(mediaType)) throw new SourceVideoError('mime', `Loại tệp ${mediaType || 'không rõ'} không phải video; không đưa vào trình phát.`)
     const url = `${apiClient.defaults.baseURL}/files/${ref.fileId}/content`
-    const probe = await fetch(url, { credentials: 'include', headers: { Range: 'bytes=0-0' }, signal })
+    const probe = await probeRangeZeroWithAuthRecovery(url, 'include', epoch, signal)
     try {
       if (stale()) throw new SourceVideoError('aborted', 'Phiên đã thay đổi; bỏ kết quả.')
       if (!probe.ok) { const body = await probe.blob().catch(() => null); throw await classify({ response: { status: probe.status, data: body } }) }

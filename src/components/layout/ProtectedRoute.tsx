@@ -37,7 +37,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRole }) =
         onRetry={() => {
           void checkSession()
         }}
-        onRelogin={() => navigate('/login', { replace: true })}
+        onRelogin={() => {
+          useAuthStore.getState().expireSession(null)
+          navigate('/login', { replace: true })
+        }}
       />
     )
   }
@@ -89,7 +92,10 @@ export const PublicAuthRoute: React.FC = () => {
         onRetry={() => {
           void checkSession()
         }}
-        onRelogin={() => navigate('/login', { replace: true })}
+        onRelogin={() => {
+          useAuthStore.getState().expireSession(null)
+          navigate('/login', { replace: true })
+        }}
       />
     )
   }
@@ -129,7 +135,10 @@ export const ForcePasswordRoute: React.FC = () => {
         onRetry={() => {
           void checkSession()
         }}
-        onRelogin={() => navigate('/login', { replace: true })}
+        onRelogin={() => {
+          useAuthStore.getState().expireSession(null)
+          navigate('/login', { replace: true })
+        }}
       />
     )
   }
