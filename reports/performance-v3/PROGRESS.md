@@ -102,3 +102,9 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 - P07-A `9a1d56a` đọc lịch sử và bản nộp đã pin song song sau khi xác minh chi tiết nhiệm vụ. Build gồm typecheck, 230 regression test và diff check qua. Probe Chrome Sup trên Ubuntu giảm p50 chuỗi GET từ 2.365 xuống 1.594 ms, 6/6 lượt thành công. P07 vẫn `IN_PROGRESS`. Đường đọc mới đã đo qua HTTP. Còn thiếu mốc modal, nghiệm thu PM và các nhánh Normal, Fast Track, nghiệm thu, ngoại tuyến.
 - P06-A `5072c6f` dùng lại Case vừa xác minh trong phiên để đọc Defect liên kết. Build gồm typecheck và 231 regression test đã qua. GET Case giảm 2 xuống 1 trong lượt mở Sup đã đo. `IN_PROGRESS`, cần fixture có Defect, kiểm ảnh, quyết định và quyền theo role.
 - NEXT P07 kiểm các nguồn đọc độc lập trong Fast Track/Normal, P08–P10 hoàn thiện dữ liệu route và video, P11 chạy lại nghiệm thu toàn Web. P00–P05 vẫn còn các mốc mở nêu phía trên.
+
+## Checkpoint sau `9edd02c`
+
+- `ea95e39` P01/P10: tái hiện frame đúng bị xóa khi `seeking` đến muộn và khóa timestamp đang chọn qua `seeked`. Kiểm thử callback cũ, chọn nhanh, tiếp tục phát và mục chưa hydrate đạt. Runtime T19 còn mở.
+- `76c46fd` P03: Dashboard Sup chỉ tổng hợp số hạng mục khi mọi dự án trong phạm vi có metric đầy đủ, AVAILABLE và không trùng status. Regression 270/270, typecheck, Ubuntu build và diff check đạt. Chưa xác định được đầy đủ chiều dài từ API.
+- NEXT: đo video cả hai role với runner đã sửa route PM, hoàn thiện P01 Full Data Ready và transport. P00–P11/T01–T36 còn các ca runtime mở theo ACCEPTANCE. Không có kết luận nghiệm thu toàn V3.

@@ -179,7 +179,8 @@ try {
     await page.evaluate(hash => { location.hash = hash }, '#/' + project + '/dataset/' + dataset + '/' + work)
   } else {
     await page.addInitScript(observeRows, { reference, count })
-    await page.goto(base.origin + '/sup/drone-mission/' + task + '?dataset=' + dataset + '&work=' + work + '&job=' + job, { waitUntil: 'domcontentloaded' })
+    const rolePath = identity.user.role === 'SUPERVISOR' ? '/sup' : '/pm'
+    await page.goto(base.origin + rolePath + '/drone-mission/' + task + '?dataset=' + dataset + '&work=' + work + '&job=' + job, { waitUntil: 'domcontentloaded' })
   }
   const expected = reference ? 50 : count
   const rowSelector = reference ? '.analysisItemBtn' : '[data-detection-id]'

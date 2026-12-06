@@ -203,3 +203,5 @@ Mỗi mã R ở cột đầu giữ nguyên URL và vai trò trong bảng đăng 
 - R20/R72/R73 còn có `RequestSurveyModal` trong `ReviewModals`. Cần chứng minh thao tác mở từ drawer với hồ sơ/role phù hợp. Với form đang sửa hoặc cập nhật, kiểm đóng/chuyển bản ghi/Back và logic xác nhận rời hồ sơ. [ReviewModals](../../src/pages/%28pm%29/ai-review/ReviewModals.tsx) · [CaseNavigationGuard](../../src/pages/%28pm%29/ai-review/CaseNavigationGuard.tsx)
 
 R28/R77 đã đo mở ngay, đổi dự án, quay lại, F5 và 5 lần vào lại qua sidebar cho mỗi role trên hai build. Fixture trả danh sách thiết bị rỗng. Alias, conflict và thiết bị có dữ liệu vẫn mở. Dashboard hai role và chọn detection đã có mẫu scope thật. [Benchmark](BENCHMARK.md)
+
+AI Review PM/Sup dùng chung MissionViewport tại `ea95e39`; kiểm thử logic trình bày frame đã đạt, runtime PM/Sup còn mở. Dashboard Sup tại `76c46fd` hiển thị chỉ số hạng mục đầy đủ theo phạm vi hoặc trạng thái không khả dụng. [Acceptance](ACCEPTANCE.md)

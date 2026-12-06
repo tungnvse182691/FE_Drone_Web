@@ -70,3 +70,5 @@ Dashboard PM và Gói sửa chữa dùng chung query đọc package/item theo ac
 | R47 | `GET /projects/{projectId}/reports/timeline` với `aggregateType=Project`, `aggregateId=projectId`, khoảng 30 ngày và `pageSize=100`. | Query theo phiên, project và kỳ lọc. Sau F5, Backend trả 28 sự kiện duy nhất và hết cursor, coverage `PARTIAL`. Mở chi tiết dùng dòng đã đọc. |
 
 [Benchmark](BENCHMARK.md)
+
+P01/P10 `ea95e39` giữ GET Range video, ảnh gốc và scope của từng candidate. Khóa timestamp trình bày không thay API hoặc contract. P03 `76c46fd` đọc `repairItemsByStatus` từ summary hiện có, yêu cầu metric đầy đủ/AVAILABLE trên toàn phạm vi và kiểm status trùng. Không phát sinh GET.

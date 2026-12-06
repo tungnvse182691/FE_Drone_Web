@@ -33,3 +33,5 @@ Lượt Chrome Sup đã đối chiếu digest của fixture, attempt, source và
 Trên FE sau `5ddc8c0`, năm lượt chọn Sup đều khớp frame và bbox trên nguồn gốc. Ba mốc của 50 ID chung có thời gian 2.811 / 1.569 / 2.634 ms. Build đối chứng dùng preview, có một cặp được đo. Mốc đủ 252 của PM là 165.730 ms. Chưa có mốc đối chứng xử lý đủ 252 current decision PM. [Mẫu runtime](runtime-samples.jsonl)
 
 Lượt bổ sung trên `2161bb1` dùng PM Kênh Đông. Lượt đọc AI thứ ba đủ 252 ID sau ba trang và cần retry hai mục chi tiết. T4 từ click đến hiển thị đúng mã sau khi đọc đủ là 16–62 ms trong bốn lượt chọn. Các mẫu này ghi riêng khỏi cặp đối chứng Sup 50 mục. [Benchmark](BENCHMARK.md)
+
+Sau `9edd02c`, chưa có cặp benchmark PM/Sup video hợp lệ để đối chứng repo tham chiếu. Hai lượt PM mới timeout. Mốc 252 đủ 34,856 s vẫn là mẫu thành công trước sửa. Các ca regression của player đã đạt. [Benchmark](BENCHMARK.md)

@@ -108,3 +108,13 @@ PM trước hiển thị số lượng 1 hạng mục được gán cứng cho t
 - `benchmark-r20-resume.mjs` có 16 đích chung, thêm 5 PM hoặc 3 Sup, trong đó project detail và alignment cần một project có quyền đọc. Có thể thu trạng thái hiển thị, lỗi GET, số request và pending theo route. Runner sử dụng cổng, file raw và logic skip của V2. Một lần đo V3 cần tập samples mới, nhãn SHA đúng và báo cáo rõ các route bị skip. `smoke-routes.mjs` còn dùng project ID cố định và điều kiện blank/5xx. Hai runner này chưa có selector nghiệp vụ cho đủ 111 route/alias. [Runner đối chiếu điều hướng](../../tools/benchmark-r20-resume.mjs) · [Smoke routes](../../tools/e2e/smoke-routes.mjs)
 - `benchmark-roadguard-responsive.mjs` kiểm RiskAnalytics và RPT-09 của mỗi role ở chiều rộng 1920/1366/390, ghi overflow và ảnh chụp, thử menu mobile. Cần mở rộng mẫu cho drawer, media, map và bàn phím. Mỗi cặp trước/sau dùng thư mục ảnh riêng vì runner hiện ghi đè cùng tên. [Runner responsive](../../tools/benchmark-roadguard-responsive.mjs)
 - Các runner trên điều hướng trong phiên đã đăng nhập hoặc đợi trang theo điều kiện riêng. T01/T35 cần một phiên mới cho **từng đích**, gắn click vào Dashboard T3, bắt network từ trước login và phân biệt prefetch còn chạy với cache hit. Cần giữ cả click trước khi prefetch xong và vết lỗi. T34 còn cần mốc dữ liệu cuối danh sách, mốc thao tác được và phép đo đối chứng cùng số bản ghi. [Benchmark](BENCHMARK.md) · [Đối chứng](COMPARISON.md)
+
+## Kết quả sau `9edd02c`
+
+| Ca | Trạng thái | Bằng chứng |
+|---|---|---|
+| T19 | PARTIAL | Regression `ea95e39` đạt với race condition frame/seek, nhưng 2 lượt Playwright PM timeout, lượt đầu runner sai route. Chưa có mẫu runtime sau sửa để xác nhận 100%. |
+| T13 | TARGET_NOT_MET | Mốc trước đó 34,856 s đủ job 252. Lượt đo mới timeout. |
+| T01/T35 Sup | PARTIAL | `76c46fd` kiểm thử tổng hạng mục chỉ dùng dữ liệu đầy đủ. Chiều dài và tổng hạng mục còn cần API cung cấp đủ dữ liệu. |
+
+Regressions 270/270, check viewport, typecheck, Ubuntu build và diff check đạt. Các ca chưa nghiệm thu giữ trạng thái trong bảng T01–T36.

@@ -309,3 +309,11 @@ Chrome 1920×1080 trên preview local, API Ubuntu. Trong bảng, mỗi mốc tí
 | Dự án Sup → Báo cáo rủi ro | Mốc đủ lựa chọn dự án p50 7.150 → 491 ms, 3 cặp, 8 dự án cùng digest. Phần KPI theo dự án cần đo riêng. |
 
 Ngoại tuyến so bản `10b133d` với build `BaBGGgio`. Mỗi lần mở mới, đổi dự án lần đầu hoặc F5 có một GET devices. Quay lại và 5 lượt ấm có 0 GET devices. Cả hai dự án trả 0 thiết bị cho các lượt đo. Runner đối chiếu cursor cuối, lựa chọn dự án, số dòng, trạng thái rỗng và điều khiển theo vai trò. Các mẫu nhỏ chưa đủ kết luận p95.
+
+## AI Video sau `9edd02c`
+
+Regression runner tái hiện lỗi trước sửa và PASS sau `ea95e39` với frame đúng đến trước `seeking`, callback candidate cũ đến sau `seeked`, phát tiếp và chọn mục chưa hydrate. Hai lượt Playwright job 252 chưa hoàn tất. Lượt đầu runner dùng route Sup với PM, đã sửa. Lượt thứ hai vào đúng route nhưng timeout trước khi đủ 252, có nhiều `net::ERR_ABORTED`. Không có mốc frame/overlay hợp lệ để so sánh. Trace `artifacts/v3-ai-video-race-runtime.jsonl`.
+
+P01 Full Data Ready đã đo trước đó 252 facts/34,856 s, throughput hiệu dụng 7,23 facts/s. Mục tiêu 5 s cần tối thiểu 50,4 facts/s cho riêng lượng facts; discovery, decision, parse và render còn dùng ngân sách đó. Probe Sup 156 trước đây ở cap 4–12 chỉ đạt 2,5–5,9 facts/s và có lỗi. Giữ giới hạn hiện tại. Chưa có bằng chứng warm/F5 đạt 5 s.
+
+Dashboard Sup `76c46fd`: kiểm thử dữ liệu AVAILABLE, thiếu metric, PARTIAL và status trùng. Chưa có mẫu timing hợp lệ sau sửa.

@@ -59,3 +59,8 @@ Vite 6.4.3 tự tạo HTTP 500 rỗng `text/plain` khi proxy gặp lỗi trướ
 R19 có hai lượt bị chặn trước khi đọc danh sách. `GET /api/v1/survey-tasks/{taskId}` trả 500 với `text/plain`, body rỗng và không có correlation ID. Ở lượt F5, task trả 200 nhưng `GET /api/v1/datasets/{datasetId}` trả 500. Log Vite của đúng request dataset ghi `Client network socket disconnected before secure TLS connection was established`. Log tương tự xuất hiện trên các request khảo sát, Case, gói sửa chữa và Nhật ký. Các 500 rỗng này được ghi theo đường preview. Chưa có HTTP response từ ứng dụng Backend để suy nguyên nhân bên trong Backend. Lượt thứ ba mở được cùng task/dataset và đủ 252 ID. [Mẫu theo lần chạy](runtime-samples.jsonl)
 
 R47 trả timeline `PARTIAL` với 28 sự kiện ở lượt thành công. Cần dữ liệu có coverage đầy đủ để nghiệm thu toàn nguồn, đồng thời giữ nguyên hiển thị trạng thái giới hạn ở fixture này. [Benchmark](BENCHMARK.md)
+
+## Cập nhật sau `9edd02c`
+
+- T19 PM 252: lượt Playwright đúng route bị timeout khi chờ danh sách và facts. Trace ghi `net::ERR_ABORTED` ở client, thiếu HTTP status/correlation ID; chưa thể quy cho Backend. T19 còn cần frame, bbox, GPS và auto-pause trên PM/Sup.
+- P03 Sup: GET `/projects/overviews` trả 200 nhưng mốc trước đó thiếu chiều dài đủ phạm vi. Contract ProjectOverview cho phép `totalLengthMeters` và `lengthAvailability` nullable. GET `/projects/{projectId}/reports/summary` trả metric `repairItemsByStatus` với `availability`; nếu thiếu hoặc PARTIAL/UNAVAILABLE không thể tính tổng toàn phạm vi. FE `76c46fd` hiển thị trạng thái thiếu dữ liệu thay vì tính phần có sẵn thành tổng. Cần response đầy đủ để nghiệm thu KPI Sup.
