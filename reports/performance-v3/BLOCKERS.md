@@ -1,5 +1,12 @@
 # Blockers
 
+## Trạng thái kiểm chứng ngày 06/12/2026
+
+- Transport: 4420 hoàn thành 9 WebSession ẩn danh và 5 lượt Dashboard đúng TLS. Sau các lượt thành công, 2 GET `/api/v1/auth/web/session` qua preview timeout và `ECONNRESET` (client chủ động đóng sau 6/8 giây, không có response hoặc correlation ID). Ubuntu trực tiếp trả 401 `application/problem+json`, correlation ID `bf3a353c-0322-4cad-9a2f-5b2c65ac346a`. Chưa xác định nguyên nhân nội bộ upstream hoặc vòng đời agent. `BLOCKED_EXTERNAL` áp dụng cho các lượt timeout, không suy rộng sang lỗi Backend HTTP 500 có correlation ID.
+- P03: đã có A/B hợp lệ của Dashboard PM, không còn blocker quyền đọc PM. Tốc độ vẫn `TARGET_NOT_MET`; F5, quay lại, retry và invalidation cần các ca độc lập.
+- P01: khởi động lại preview cùng port và đổi output sang file cho phép một lượt PM 252 hoàn tất, 252 facts HTTP 200, 7 current decision HTTP 200 và T2 facts/state 41,186 s. Lượt Playwright video kế tiếp timeout sau xác minh session; chưa đo được frame/GPS. Chưa xác định nguyên nhân timeout điều hướng.
+- T16/T17 và các lệnh ghi dự án, upload, geometry publish, FIELD/Normal/Fast Track/Sup nghiệm thu: `BLOCKED_FIXTURE` cho tới khi có định danh tài nguyên được phép ghi, trạng thái đủ điều kiện và đúng actor. Hai PDF demo và hai draft tim tuyến hợp lệ cục bộ chưa xác lập quyền ghi trên dự án đang dùng.
+
 P01 trên job PM Kênh Đông vẫn cần 252 GET facts qua API hiện có. Kết quả danh sách hiện chỉ có ID, loại, độ tin cậy và tham chiếu frame. Chưa xác minh được endpoint danh sách hoặc batch trả đủ scope, source version, geometry, bbox và state. Sau khi giảm current decision 252 → 7, Full Data Ready còn 33,794 s trong một lượt Chrome. Kết quả 5 giây vẫn `TARGET_NOT_MET`. Còn đo riêng mở lại và quyền truy cập xuyên vai trò. [Benchmark](BENCHMARK.md)
 
 V3-B01 cũng chặn benchmark P03/P04 PM với dữ liệu thật. Cần PM có ít nhất một dự án trong phạm vi và có dữ liệu khảo sát, kết quả AI hoặc gói sửa chữa để đo mốc Dashboard. Ca chi tiết dự án cần dự án có quyền đọc thành viên và vòng đời.

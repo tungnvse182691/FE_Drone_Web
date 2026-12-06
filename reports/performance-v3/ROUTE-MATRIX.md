@@ -1,5 +1,7 @@
 # Route Matrix
 
+R09 `/pm/dashboard` có hai cặp A/B hợp lệ trên `9fd9b22`, đủ KPI, 3 dòng đầu và mở rộng 8 dòng. `TARGET_NOT_MET` về thời gian T2. R33 `/pm/proposals` đọc đủ bảng đích và phạm vi nghĩa vụ ở cả bốn lượt, mốc click → đủ dữ liệu 1.374–2.435 ms. Còn các ca F5, quay lại, retry và phạm vi dự án. [Benchmark](BENCHMARK.md)
+
 Đã đo một mốc dữ liệu qua giao diện ở R61 (KPI nghiệm thu Sup) và R64 (nhân sự trong chi tiết dự án Sup). Nghiệm thu toàn route và ca tương ứng của PM còn mở. Xem [Benchmark](BENCHMARK.md).
 
 Đã đối chiếu lại 111 entry có path hoặc index tại `04af85020d3b4ed9263b5c13e266326248aa2ce8` trên `feature/roadguard-ui-performance`. Cột dòng trỏ đến khai báo route tại SHA này. `AUDITED` ghi nhận việc đối chiếu cấu hình route. [App.tsx](../../src/App.tsx)
@@ -14,7 +16,7 @@
 | R06 | PM/Sup | `/force-change-password` | loadForceChangePassword | 96 | AUDITED |
 | R07 | PM | `/pm` | PMLayout | 101 | AUDITED |
 | R08 | PM | `/pm` | Navigate → /pm/dashboard | 102 | AUDITED |
-| R09 | PM | `/pm/dashboard` | PMDashboard | 103 | AUDITED |
+| R09 | PM | `/pm/dashboard` | PMDashboard | 103 | TARGET_NOT_MET · 3/8 gói, KPI đã đối chiếu |
 | R10 | PM | `/pm/projects` | ProjectList | 104 | AUDITED |
 | R11 | PM | `/pm/projects/:id` | ProjectOverview | 105 | AUDITED |
 | R12 | PM | `/pm/projects/:id/alignment` | AlignmentSegments | 106 | AUDITED |
@@ -38,7 +40,7 @@
 | R30 | PM | `/pm/conflict-center` | OfflineCoordination | 124 | AUDITED |
 | R31 | PM | `/pm/fast-track` | FastTrackDispatch | 125 | AUDITED |
 | R32 | PM | `/pm/dispatch` | FastTrackDispatch | 126 | AUDITED |
-| R33 | PM | `/pm/proposals` | RepairProposals | 127 | AUDITED |
+| R33 | PM | `/pm/proposals` | RepairProposals | 127 | PARTIAL · 4 lượt từ Dashboard đủ bảng và phạm vi |
 | R34 | PM | `/pm/proposals/:id` | ProposalApprovalDetail | 128 | AUDITED |
 | R35 | PM | `/pm/work-packages` | RepairProposals | 129 | AUDITED |
 | R36 | PM | `/pm/work-packages/:id` | ProposalApprovalDetail | 130 | AUDITED |

@@ -1,5 +1,15 @@
 # Acceptance
 
+| Ca tại `9fd9b22` | Trạng thái | Bằng chứng và phần còn mở |
+| --- | --- | --- |
+| Dashboard PM KPI, 3 dòng ban đầu, mở rộng/thu gọn | PASS | 4/4 lượt cặp A/B hợp lệ và 1 lượt riêng 3 → 8 → 3. KPI `[7,0,4,8]`. Không phát sinh lệnh ghi. |
+| T01/T35 Dashboard → Gói sửa chữa ngay khi T2 hoàn tất | TARGET_NOT_MET | Cả 4 lượt đích đủ bảng và phạm vi nghĩa vụ. Dashboard T2 p50 candidate 4.431 ms; đích p50 2.398 ms. Các menu còn lại chưa có đủ mẫu. |
+| T06/T07/T17/T32 Dashboard | IMPLEMENTED_UNVERIFIED | Đọc source query scope và invalidation. Cần test đổi scope, F5, quay lại, timeout/retry items và mutation trên fixture được phép. |
+| T13 PM AI | TARGET_NOT_MET | 33,794 s ở `d01b1d9`; kiểm lại tại `9fd9b22` đủ 252 trong 41,186 s, 7 GET current decision và 3 lần chọn 45–64 ms. |
+| T19 PM AI | IMPLEMENTED_UNVERIFIED | Native Range trả 206; runner Playwright kiểm frame/GPS còn timeout điều hướng sau khi sửa CA và role guard. |
+
+[Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md).
+
 T13 và T15 có thêm mẫu A/B PM Kênh Đông cùng job 252. Full Data Ready 51,298 → 33,794 s, current decision 252 → 7 và giữ đủ 5 GET Defect. Bốn lần chọn trên bản ứng viên đạt 35–50 ms tới mốc DOM. T13 vẫn `PARTIAL` vì chưa đạt 5 giây và mới có một mẫu mỗi bản. T15 vẫn `PARTIAL` vì chưa đối chiếu Sup trên cùng nguồn. [Benchmark](BENCHMARK.md)
 
 T34 có thêm A/B transport Vite preview với 24 GET WebSession ẩn danh mỗi nhánh. p50 giảm 808 → 197 ms và p95 tăng 1.094 → 1.124 ms. Trạng thái nghiệm thu nghiệp vụ T34 vẫn `TARGET_NOT_MET`. [Benchmark](BENCHMARK.md)

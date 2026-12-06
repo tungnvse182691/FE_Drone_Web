@@ -1,5 +1,7 @@
 # Đối chứng
 
+Dashboard PM `d01b1d9` ↔ `9fd9b22` đã đối chứng qua cùng HTTPS preview/pool, cùng role và 8 dự án. T2 p50 (2 lượt mỗi build) 5.193 → 4.431 ms, số GET items 8 → 3; mốc Gói sửa chữa sau click 1.528 → 2.398 ms. Đây là hai SHA FE_Drone_Web, chưa phải so sánh runtime với repo Supervisor đối chứng. Giữ cả mốc đích và mốc Dashboard để đánh giá sự đánh đổi. [Benchmark](BENCHMARK.md)
+
 ## Local proxy và production
 
 FE tại `e21cd4e` dùng Vite 6.4.3. Khi thiếu `agent`, thư viện proxy dùng `agent: false` và thêm `Connection: close`. Repo đối chứng `916e665` ở `tools/supervisor-server.mjs` truyền HTTPS Agent có `keepAlive` vào Vite preview. Trên Vercel, repo đối chứng dùng handler gọi `fetch`, còn FE RoadGuard tiếp tục rewrite trực tiếp tới Ubuntu theo `vercel.json`. Kết quả A/B transport áp dụng cho proxy Vite mode Ubuntu. [Benchmark](BENCHMARK.md)

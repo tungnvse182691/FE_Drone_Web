@@ -1,5 +1,14 @@
 # Progress
 
+## Checkpoint hiện hành `9fd9b22` — 06/12/2026
+
+- P03 `TARGET_NOT_MET` về tốc độ. Dashboard PM đã commit phần tách catalog/items. Hai cặp A/B cùng HTTPS origin và cùng 8 dự án xác minh KPI `[7,0,4,8]`, 3 dòng ban đầu, GET 60 → 55. T2 p50 (2 mẫu mỗi bản) 5.193 → 4.431 ms. Một lượt riêng mở rộng 3 → 8 gói trong 1.427 ms, thu gọn còn 3, KPI giữ nguyên. Mốc sẵn sàng màn Gói sửa chữa sau click chậm hơn 1.528 → 2.398 ms. Còn kiểm F5, quay lại, lỗi items và invalidation runtime.
+- P01 `TARGET_NOT_MET`. Mốc A/B đủ 252 tại `d01b1d9` là 33,794 s, giảm từ 51,298 s. Lượt mới tại `9fd9b22` sau khởi động lại preview đạt 41,186 s, đủ 252 facts, 7 current decision, 5 Defect và 45–64 ms tới DOM của ba lần chọn. Frame, GPS, warm/F5, đổi job và thay đổi decision từ phiên khác chưa nghiệm thu. Lượt Playwright kiểm video sau cùng timeout tại điều hướng review.
+- Transport `BLOCKED_EXTERNAL` cho các lượt không có HTTP response. Preview chung hoàn thành 9 GET WebSession ẩn danh và 5 lượt Dashboard. Sau đó GET WebSession qua preview timeout/ECONNRESET trong khi Ubuntu trực tiếp trả 401. Chưa xác định được nguyên nhân vòng đời socket. Tái sử dụng pool chưa chứng minh loại bỏ lỗi TLS.
+- P00/P02/P04–P11 giữ toàn bộ kết quả và các ca còn mở ở bảng lịch sử bên dưới. Kiểm lại `npx tsc -b --pretty false`, `node --test tests/*.test.mjs` (268/268) và `node node_modules/vite/bin/vite.js build --mode ubuntu` thành công trên code `9fd9b22`. NEXT kiểm AI PM frame và cache, transport sau thời gian idle, Dashboard Sup và các route độc lập còn thiếu mẫu.
+
+Các mốc lịch sử 165,73 s (AI) và 13,10 s (Dashboard) vẫn có giá trị truy nguyên. [Benchmark](BENCHMARK.md) · [Acceptance](ACCEPTANCE.md).
+
 ## Tiếp tục sau `e21cd4e`
 
 - Transport · Vite chế độ Ubuntu tái sử dụng HTTPS socket với tối đa 8 kết nối và 4 kết nối rảnh. Preview p50 WebSession ẩn danh giảm 808 → 197 ms. p95 1.094 → 1.124 ms, 48/48 lượt preview nhận đúng 401. Build gồm typecheck, 266/266 regression và `git diff --check` qua. [Benchmark](BENCHMARK.md)

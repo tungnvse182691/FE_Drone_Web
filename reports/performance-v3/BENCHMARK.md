@@ -1,5 +1,32 @@
 # Benchmark
 
+## P03 · A/B theo cùng HTTPS origin tại `9fd9b22`
+
+Chrome 158, PM Kênh Đông, viewport 1920×1080, HTTP cache tắt. Cùng preview 4420, pool 8/4, chứng chỉ TLS được xác minh, cùng fingerprint phạm vi `bc758b987620ad8a` (8 dự án), luân phiên A/B/B/A. Mỗi lượt đăng nhập mới. T1/T2/T3 tính từ submit login; kiểm count, pagination, số hạng mục từng gói hiện và người gửi. Cả bốn lượt có đủ KPI `[7,0,4,8]` và không có lỗi xác minh nguồn.
+
+| SHA | Login response (ms) | T1 (ms) | T2 (ms) | T3 (ms) | GET trước T2 | Items | Bytes trước T2 | Gói sửa chữa sau click (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| d01b1d9 | 587 | 3308 | 4986 | 5052 | 60 | 8 | 79903 | 1374 |
+| 9fd9b22 | 766 | 3504 | 4490 | 4556 | 55 | 3 | 76451 | 2435 |
+| 9fd9b22 | 651 | 3407 | 4372 | 4468 | 55 | 3 | 76420 | 2361 |
+| d01b1d9 | 691 | 3553 | 5399 | 5466 | 60 | 8 | 79869 | 1682 |
+
+T2 p50 5.193 → 4.431 ms (−14,7%). T3 p50 5.259 → 4.512 ms. Mốc đích Gói sửa chữa p50 1.528 → 2.398 ms, do phần items chưa hiển thị được đọc khi chuyển màn. Cần cân nhắc cùng mốc người dùng thực tế, không báo cải thiện toàn luồng. Hai mẫu mỗi bản chưa đủ p95 có ý nghĩa. Dashboard vẫn `TARGET_NOT_MET` với mục tiêu 1–2 s.
+
+Một lượt riêng `9fd9b22-expand`: T2 5.769 ms; 3 → 8 dòng sau 1.427 ms, thu gọn 8 → 3, KPI `[7,0,4,8]`; Gói sửa chữa sau click 1.928 ms. Không đưa lượt có thêm thao tác mở rộng vào cặp A/B. Trace cục bộ `artifacts/v3-paired-dashboard-runtime.jsonl`.
+
+## Kiểm tra transport cùng preview
+
+Chín GET WebSession ẩn danh qua 4420 trả 401 `application/problem+json`. Ba lần đầu 799–838 ms, sáu lần dùng kết nối lại 170–190 ms. CA mkcert công khai đã được nạp cho Node sau khi probe đầu tiên trả `UNABLE_TO_VERIFY_LEAF_SIGNATURE`. Lookup chứng chỉ Windows và Chrome vẫn bật. Sau các lượt Dashboard, `/login` trả 200 nhưng hai lượt WebSession qua proxy chờ 6/8 giây rồi `ECONNRESET`; trực tiếp Ubuntu trả 401 với correlation ID `bf3a353c-0322-4cad-9a2f-5b2c65ac346a`. Các lượt AI sau Dashboard không có mốc 252 hợp lệ. Chưa đủ dữ kiện để kết luận lỗi thuộc stale socket, heartbeat hay stdout của runner.
+
+Khởi động lại cùng port 4420, ghi log proxy trực tiếp vào file thay cho stdout. Lượt PM 252 sau đó có 292 HTTP response qua proxy: 286 HTTP 200, 4 HTTP 206, 2 HTTP 401 ban đầu; 286 response dùng socket tái sử dụng. Trình duyệt ghi 3 Range 206 và 3 request Range bị hủy khi chuyển phát hiện. Không có HTTP 5xx trong lượt này. Thay đổi harness và việc khởi tạo pool mới diễn ra cùng lúc, nên chưa cô lập được nguồn lỗi timeout trước đó.
+
+## P01 · Lượt kiểm 252 tại `9fd9b22`
+
+Chrome, cùng PM, job và Backend, preview 4420 sau khởi động lại. Login → dashboard route 861 ms. Lần mở review có dòng đầu 2.648 ms; đủ danh sách 4.006 ms; đủ facts/state 41.186 ms gồm 245 chờ duyệt, 5 đã xác minh, 2 báo sai. 3 GET trang, 252 facts (200), 7 current decision (200), 5 Defect (200). Ba lượt chọn giữa/đầu/cuối 45/64/48 ms, mỗi lượt 0 GET facts/current decision. TransferSize API do Resource Timing ghi 602.719 byte; chưa tính toàn bộ video. Các mốc này đo DOM, không xác minh frame giải mã/GPS. `TARGET_NOT_MET` Full Data Ready 5 s.
+
+Runner video Playwright lần đầu thiếu CA của Node, hai lượt timeout login. Lần thử tiếp theo nhận session role PM nhưng runner kiểm duy nhất PROJECT_MANAGER; sửa cho chấp nhận cả hai giá trị theo `authStore.ts`. Lượt cuối xác thực đúng nhưng timeout điều hướng review, có ba request client abort. Lượt cuối chạy chồng với typecheck/regression nên không dùng vào so sánh thời gian. Trace cục bộ `artifacts/v3-ai-pm-verified.jsonl`, `artifacts/v3-paired-transport.jsonl`, `%TEMP%/roadguard-v3-pm-252-singlepreview.jsonl`.
+
 ## P03 · Dashboard PM package split · 06/12/2026
 
 Bản làm việc tách GET catalog khỏi GET items. Khi Dashboard chưa mở rộng, items chỉ được đọc cho ba gói hiển thị. Khi mở rộng, phần còn lại đọc theo query key riêng và không làm mất ba dòng đầu. Test model 7/7 và build Ubuntu qua.
