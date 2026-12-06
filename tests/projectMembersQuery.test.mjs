@@ -40,3 +40,34 @@ test('member queries join only identical effective project and history scopes', 
     client.clear()
   }
 })
+
+test('the enriched project list is reused across screens and isolated per verified actor and epoch', async () => {
+  const source = await readFile(new URL('../src/api/services/projectQueries.ts', import.meta.url), 'utf8')
+  const { code } = await transform(source.replace(/^import .*$/gm, ''), { loader: 'ts', format: 'cjs' })
+  const module = { exports: {} }
+  const rows = [{ id: 'p', stationing_text: 'Km1–Km2', length_km: 1 }]
+  let reads = 0
+  const projectService = { async fetchProjectsUncached(project, signal) {
+    assert.equal(project, undefined)
+    assert.ok(signal instanceof AbortSignal)
+    reads++
+    return rows
+  } }
+  new Function('module', 'queryOptions', 'projectService', code)(module, queryOptions, projectService)
+  const options = module.exports.projectListQuery
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } })
+  try {
+    const sup = [1, 'a', 'SUPERVISOR']
+    await Promise.all([client.fetchQuery(options(...sup)), client.fetchQuery(options(...sup))])
+    assert.deepEqual(await client.fetchQuery(options(...sup)), rows)
+    assert.equal(reads, 1)
+    for (const scope of [[1, 'b', 'SUPERVISOR'], [1, 'a', 'PROJECT_MANAGER'], [2, 'a', 'SUPERVISOR']]) {
+      await client.fetchQuery(options(...scope))
+    }
+    await client.invalidateQueries({ queryKey: options(...sup).queryKey, exact: true })
+    await client.fetchQuery(options(...sup))
+    assert.equal(reads, 5)
+  } finally {
+    client.clear()
+  }
+})

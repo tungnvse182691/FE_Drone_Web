@@ -1,14 +1,17 @@
 import type {ReportingGeometry} from '../../../api/services/projectReportingService'
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import * as maplibregl from 'maplibre-gl'
 import { getMapLibreStyle } from '../../../utils/maplibre'
 import { ExportRecord, AsyncExportJob, Rpt06RiskSegment, ProjectConfig } from './types'
 import {useAuthStore} from '../../../store/authStore'
 import {projectExportService,exportError,exportPeriod,type ExportJob,type ExportManifest} from '../../../api/services/projectExportService'
 import { filterAndSortRecords } from './riskAnalyticsCalculations'
-import { projectService, HubProject } from '../../../api/services/projectService'
+import type { HubProject } from '../../../api/services/projectService'
+import { projectListQuery } from '../../../api/services/projectQueries'
 
 export function useRiskAnalyticsState() {
+  const queryClient = useQueryClient()
   const [projects, setProjects] = useState<HubProject[]>([])
   const [projectsConfig, setProjectsConfig] = useState<Record<string, ProjectConfig>>({})
   const [selectedProject, setSelectedProject] = useState('ALL')
@@ -69,7 +72,22 @@ export function useRiskAnalyticsState() {
     setTimeout(() => setToastMessage(null), 3500)
   }, [])
 
-  useEffect(()=>{let live=true;setProjects([]);setProjectsConfig({});projectService.fetchProjects().then(rows=>{if(!live)return;setProjects(rows);setProjectsConfig(Object.fromEntries(rows.map(p=>[p.id,{...emptyProject,id:p.id,code:p.code,name:p.name,shortName:p.name,chainage:p.stationing_text||'Chưa có lý trình'}])))}).catch(e=>{if(live)setApiError(exportError(e))});return()=>{live=false}},[actorScope])
+  useEffect(() => {
+    let live = true
+    setProjects([])
+    setProjectsConfig({})
+    if (userId && role) {
+      queryClient.fetchQuery(projectListQuery(epoch, userId, role)).then(rows => {
+        if (!live) return
+        setProjects(rows)
+        setProjectsConfig(Object.fromEntries(rows.map(p => [p.id, {
+          ...emptyProject, id: p.id, code: p.code, name: p.name, shortName: p.name,
+          chainage: p.stationing_text || 'Chưa có lý trình',
+        }])))
+      }).catch(e => { if (live) setApiError(exportError(e)) })
+    }
+    return () => { live = false }
+  }, [queryClient, epoch, userId, role])
   const loadData=useCallback(async()=>{
     const scope=`${actorScope}:${selectedProject}`,n=++requestId.current
     setExportRecords([]);setActiveJob(null);setApiError('')

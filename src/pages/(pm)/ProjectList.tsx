@@ -2,7 +2,7 @@ import {projectListMetrics,nearWarrantyEnd,pendingRouteReview} from '../../utils
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { projectCatalogQuery, projectListKey } from '../../api/services/projectQueries'
+import { projectCatalogQuery, projectListQuery } from '../../api/services/projectQueries'
 import { warmOfficeQuery } from '../../api/officeWarmup'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -39,13 +39,10 @@ export const ProjectList: React.FC = () => {
   const basePath = isSupervisor ? '/sup' : '/pm'
 
   const queryClient = useQueryClient()
-  const projectKey = projectListKey(authEpoch, user?.id, user?.role)
+  const listOptions = projectListQuery(authEpoch, user?.id, user?.role)
+  const projectKey = listOptions.queryKey
   const catalog = useQuery(projectCatalogQuery(authEpoch, user?.id, user?.role))
-  const list = useQuery({
-    queryKey: projectKey,
-    queryFn: ({ signal }) => projectService.fetchProjectsUncached(undefined, signal),
-    enabled: !!user,
-  })
+  const list = useQuery(listOptions)
   const factsById = useMemo(() => new Map(list.data?.map(project => [project.id, project])), [list.data])
   const allFactsRead = !!list.data && (!catalog.data || catalog.data.every(project => factsById.has(project.id)))
   const waitingForFacts = !allFactsRead && list.isFetching

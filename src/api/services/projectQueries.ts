@@ -12,6 +12,12 @@ export const projectCatalogQuery = (epoch: number, id?: string, role?: string) =
 export const projectListKey = (epoch: number, id?: string, role?: string) =>
   ['project-list', epoch, id, role] as const
 
+export const projectListQuery = (epoch: number, id?: string, role?: string) => queryOptions({
+  queryKey: projectListKey(epoch, id, role),
+  queryFn: ({ signal }) => projectService.fetchProjectsUncached(undefined, signal),
+  enabled: !!id,
+})
+
 export const projectMembersQuery = (actor: readonly [number, string | undefined, string | undefined], projectId: string, includeHistory = false) => {
   const readHistory = includeHistory && actor[2] === RoleCode.SUPERVISOR
   return queryOptions({
