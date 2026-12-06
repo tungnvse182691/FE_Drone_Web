@@ -97,3 +97,5 @@ P05: loạt A/B dùng chung runner Sup timeout ở selector đăng nhập trên 
 P05 F5 PM: runner phát sinh một GET sau reload và không phát sinh GET danh sách khảo sát trước timeout ở bước chờ lịch. Mẫu hiện tại chưa xác định được nguyên nhân. PM vào ngay và quay lại đọc đủ 21 hồ sơ. [Benchmark](BENCHMARK.md)
 
 Preview P06 cũ timeout tại WebSession sau khoảng 15 giây, không có HTTP response tương ứng. Probe ẩn danh cùng endpoint trả 401 trực tiếp Ubuntu trong 764 ms với correlation ID `16b5eed6-231a-4370-9cea-80cf32e7ecc6`. Preview mới chạy cùng build P06 hoàn tất ca ảnh trên PM/Sup. Nguyên nhân của kết nối preview cũ còn mở. P07 còn cần gói nhiều hạng mục có lượt thi công thực tế để nghiệm thu đồng thời và đối chiếu thời điểm. [Benchmark](BENCHMARK.md)
+
+P08/T30. Preview ghi `ECONNRESET` trước khi hoàn tất TLS ở GET `/api/v1/projects/{projectId}/work-package` và GET `/api/v1/auth/web/session`. HTTP 500 do preview trả về thiếu correlation ID upstream. Chưa có cặp runtime chuyển cùng tuyến giữa Báo cáo và Phân tích rủi ro. [Benchmark](BENCHMARK.md)

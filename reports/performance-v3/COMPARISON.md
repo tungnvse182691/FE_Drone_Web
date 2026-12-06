@@ -60,3 +60,5 @@ P04/P10 đã tái hiện việc các GET cũ thiếu tín hiệu hủy trên b�
 P05/P09: regression trước/sau xác minh 0 → 1 GET cho danh sách PLAN khi lượt tải nền đang chờ. Playwright trên hai vai trò xác nhận cùng 21 ID và 0 GET danh mục/PLAN/TASK khi quay lại. Hiện có một mẫu mỗi vai trò trên bản sau. [Benchmark](BENCHMARK.md)
 
 P06 xác minh thao tác ảnh thật trên cả hai vai trò. Chưa có mẫu ảnh tương đương từ repo đối chứng. P07 kiểm trước/sau trên cùng gói một item. Regression tái hiện đường đọc nhiều item và xác nhận giới hạn hai GET. Chưa có benchmark runtime nhiều item cùng dữ liệu. [Benchmark](BENCHMARK.md)
+
+P08 đối chứng hai bản FE cho reuse giữa Báo cáo và Phân tích rủi ro ở regression. Một lượt Chrome bản trước hoàn tất dữ liệu tuyến ở Báo cáo. Các lượt chuyển màn hoặc mở Báo cáo bản sau chưa đủ dữ liệu đối chứng do lỗi kết nối. [Benchmark](BENCHMARK.md)

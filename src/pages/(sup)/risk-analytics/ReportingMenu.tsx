@@ -1,6 +1,6 @@
 import { lazy, Suspense, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { projectReportingService, type Metric, type ReportingFilters, type ReportingGeometry } from '../../../api/services/projectReportingService'
+import type { Metric, ReportingFilters, ReportingGeometry } from '../../../api/services/projectReportingService'
 import { projectSummaryOptions } from '../../../api/services/projectSummaryQuery'
 import { reportingMenuService } from '../../../api/services/reportingMenuService'
 import { exportPeriod } from '../../../api/services/projectExportService'
@@ -12,6 +12,7 @@ import { RoleCode } from '../../../types/enums'
 import { StatisticsMenuPanel } from './StatisticsMenuPanel'
 import { DossierMenuPanel } from './DossierMenuPanel'
 import { ReportOverview } from './ReportOverview'
+import { reportGeometryQuery } from './ReportingMetricsPanel'
 import { availabilityLabel, availabilityTone, dateLabel, explainReasons, label, matchedDefectsLabel, numberLabel, sourceTypeLabel, unitLabel } from './reportMenuLabels'
 
 const ReportingGeometryMap = lazy(() => import('./ReportingGeometryMap').then(module => ({ default: module.ReportingGeometryMap })))
@@ -157,12 +158,6 @@ const reportProjectsQuery = (epoch: number, role?: string) => ({
   retry: false,
 })
 
-const reportGeometryQuery = (epoch: number, projectId: string) => ({
-  queryKey: ['report-menu', epoch, projectId, 'geometry'] as const,
-  queryFn: ({ signal }: { signal: AbortSignal }) => projectReportingService.geometry(projectId, signal),
-  retry: false,
-})
-
 export async function warmOfficeMenu(signal: AbortSignal) {
   const { authEpoch, user } = useAuthStore.getState()
   const projects = await warmOfficeQuery(reportProjectsQuery(authEpoch, user?.role), signal)
@@ -170,7 +165,7 @@ export async function warmOfficeMenu(signal: AbortSignal) {
   if (useAuthStore.getState().authEpoch !== authEpoch) return
   if (projects[0]) await Promise.all([
     warmOfficeQuery(projectSummaryOptions(projects[0].projectId, {}), signal),
-    warmOfficeQuery(reportGeometryQuery(authEpoch, projects[0].projectId), signal),
+    warmOfficeQuery(reportGeometryQuery(authEpoch, projects[0].projectId, user?.id, user?.role), signal),
   ])
 }
 
@@ -187,7 +182,8 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
   const { from, to, ...spatial } = filters
   const key = ['report-menu', epoch, projectId]
   const summary = useQuery(projectSummaryOptions(projectId, filters))
-  const geometry = useQuery(reportGeometryQuery(epoch, projectId))
+  const user = useAuthStore(state => state.user)
+  const geometry = useQuery(reportGeometryQuery(epoch, projectId, user?.id, user?.role))
   const segmentName = (id: string) => geometry.data?.segments.find(row => row.id === id)?.name || 'Chưa có tên phân đoạn'
   const metrics = summary.isSuccess ? summary.data.metrics.filter(row => !auditOnly.has(row.code)) : []
   const metricCodes = [...new Set(metrics.map(row => row.code))].filter(code => code !== 'explicitSharedParts' && code !== 'segmentRelatedDefects')

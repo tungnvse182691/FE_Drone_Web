@@ -101,3 +101,5 @@ P04/P10 truyền tín hiệu hủy của effect Tim tuyến vào `GET /projects/
 P05/P09: `GET /projects/{projectId}/survey-plans` và `GET /projects/{projectId}/survey-tasks` dùng chung query theo phiên, tài khoản, vai trò, dự án và loại bản ghi. Khi đang chờ scheduler, lượt đọc của màn đang mở nâng mức ưu tiên trên query đang chạy và dùng chung promise. Giữ phân trang và invalidation sau ghi.
 
 P07-B panel lượt thi công đọc `GET /projects/{projectId}/repair-packages/{packageId}/items/{itemId}/history` với tối đa hai yêu cầu đồng thời, cùng signal và thứ tự từ danh sách item đã xác minh. P06 hai vai trò mỗi phiên gọi một GET nội dung ảnh của report theo Case. Popup ảnh gốc dùng cùng Blob URL. [Benchmark](BENCHMARK.md)
+
+P08-D. Báo cáo và Phân tích rủi ro dùng chung reader `projectReportingService.geometry` theo phiên, dự án, tài khoản và vai trò. Reader kiểm work-package, phiên bản tuyến, geometry và bộ phân đoạn `PUBLISHED`. Nút Đọc lại yêu cầu revalidation. Phạm vi `ALL` không gọi reader.
