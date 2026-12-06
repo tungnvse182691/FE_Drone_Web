@@ -117,31 +117,31 @@ const mapRepairRow = (p: {
 
 export const dashboardService = {
   /** Independent section fetchers for progressive PM Dashboard rendering. */
-  async getPMCitizenCases(authEpoch: number, sourceProjects?: HubProject[]): Promise<TriageCase[]> {
-    const cases = await triageService.getCases(undefined, undefined, sourceProjects)
+  async getPMCitizenCases(authEpoch: number, sourceProjects?: HubProject[], signal?: AbortSignal): Promise<TriageCase[]> {
+    const cases = await triageService.getCases(undefined, signal, sourceProjects)
     if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
     return cases.filter(hasCitizenIntake)
   },
 
-  async getPMSurveysCount(sourceProjects: HubProject[], authEpoch: number): Promise<number> {
+  async getPMSurveysCount(sourceProjects: HubProject[], authEpoch: number, signal?: AbortSignal): Promise<number> {
     if (!sourceProjects.length) return 0
     const counts = await mapConcurrent(sourceProjects, 4, async (project) =>
-      (await surveyService.readSurveyPage(`/projects/${project.id}/survey-plans`)).length)
+      (await surveyService.readSurveyPage(`/projects/${project.id}/survey-plans`, signal)).length, signal)
     if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
     return counts.reduce((total, count) => total + count, 0)
   },
 
-  async getPMPendingAIDefectsCount(sourceProjects: HubProject[], authEpoch: number): Promise<number> {
+  async getPMPendingAIDefectsCount(sourceProjects: HubProject[], authEpoch: number, signal?: AbortSignal): Promise<number> {
     if (!sourceProjects.length) return 0
-    const detections = await surveyService.getAllProjectAiDetections(undefined, sourceProjects)
+    const count = await surveyService.countPendingAiDetections(sourceProjects, signal)
     if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
-    return detections.filter((d) => d.status === 'PENDING').length
+    return count
   },
 
-  async getPMRepairBatches(sourceProjects: HubProject[], authEpoch: number): Promise<DashboardRepairRow[]> {
+  async getPMRepairBatches(sourceProjects: HubProject[], authEpoch: number, signal?: AbortSignal): Promise<DashboardRepairRow[]> {
     if (!sourceProjects.length) return []
     const lists = await mapConcurrent(sourceProjects, 4, (project) =>
-      repairService.fetchPackagesFromApi(project.id))
+      repairService.fetchPackagesFromApi(project.id, signal), signal)
     if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
     return lists.flat().map(mapRepairRow)
   },
@@ -149,14 +149,15 @@ export const dashboardService = {
   async getPMClocks(
     sourceProjects: HubProject[],
     authEpoch: number,
+    signal?: AbortSignal,
   ): Promise<{ clocks: H6ClockItem[]; clocksTruncated: boolean }> {
     if (!sourceProjects.length) return { clocks: [], clocksTruncated: false }
     let clocksTruncated = false
     const lists = await mapConcurrent(sourceProjects, 4, async (project) => {
-      const res = await apiClient.get<ClockPageDto>(`/projects/${project.id}/clocks`, { params: { limit: 100 } })
+      const res = await apiClient.get<ClockPageDto>(`/projects/${project.id}/clocks`, { params: { limit: 100 }, signal })
       if (res.data?.continuation) clocksTruncated = true
       return res.data?.items || []
-    })
+    }, signal)
     if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
     return { clocks: lists.flat().map(mapClockItem), clocksTruncated }
   },

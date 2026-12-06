@@ -133,10 +133,11 @@ export async function readProposalPackages(projects: Project[], signal?: AbortSi
   return mapConcurrent(rows, 3, async row => {
     check()
     const { project, pkg, items } = row
-    const itemPlans = packageMenu ? [] : await Promise.all(items.map(i =>
+    const itemPlans = packageMenu ? [] : await mapConcurrent(items, 4, i =>
       apiClient.get<ItemPlanning>(`/projects/${project.id}/repair-packages/${pkg.id}/items/${i.id}/planning`, { signal })
         .then(response => response.data).catch(() => null),
-    ))
+      signal,
+    )
     check()
     return presentProposalPackage(row, packageMenu,
       planning.find(plan => plan.projectId === project.id && plan.packageId === pkg.id),

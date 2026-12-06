@@ -6,6 +6,7 @@ import { defectTypeCatalog } from './defectTypeCatalog'
 import { apiClient } from '../client'
 import { verifiedVersionEtag } from '../versionEtag'
 import { parseFieldDueAt } from '../../utils/fieldDueAt'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { type FieldTaskDetail } from './fieldTaskReadService'
 import { workflowCollection } from './workflowCollection'
 import { useAuthStore } from '../../store/authStore'
@@ -242,7 +243,7 @@ export const fastTrackService = {
       : projectDefects
     const result: DefectItem[] = []
     for (const d of defects) {
-      const packageRows = await Promise.all(packages.filter(pkg=>pkg.defectId===d.id).map(async pkg=>({pkg, items: await repairWorkflowService.items(p,pkg.id,signal)})))
+      const packageRows = await mapConcurrent(packages.filter(pkg=>pkg.defectId===d.id), 4, async pkg=>({pkg, items: await repairWorkflowService.items(p,pkg.id,signal)}), signal)
       const repairProfiles: DefectRepairProfile[] = packageRows.map(({pkg, items}) => ({
         packageId: pkg.id, items, allMandatoryResolved: pkg.allMandatoryResolved,
       }))

@@ -53,31 +53,31 @@ export const PMDashboard: React.FC = () => {
   const surveysQuery = useQuery<number>({
     queryKey: [...scopeKey, 'surveys'],
     enabled: enabled && hasCatalog,
-    queryFn: () => dashboardService.getPMSurveysCount(sourceProjects!, authEpoch),
+    queryFn: ({ signal }) => dashboardService.getPMSurveysCount(sourceProjects!, authEpoch, signal),
   })
 
   const aiDefectsQuery = useQuery<number>({
     queryKey: [...scopeKey, 'defects'],
     enabled: enabled && hasCatalog,
-    queryFn: () => dashboardService.getPMPendingAIDefectsCount(sourceProjects!, authEpoch),
+    queryFn: ({ signal }) => dashboardService.getPMPendingAIDefectsCount(sourceProjects!, authEpoch, signal),
   })
 
   const citizenCasesQuery = useQuery<TriageCase[]>({
     queryKey: [...scopeKey, 'citizen-cases'],
     enabled: enabled && (hasCatalog || catalogQuery.isError),
-    queryFn: () => dashboardService.getPMCitizenCases(authEpoch, sourceProjects),
+    queryFn: ({ signal }) => dashboardService.getPMCitizenCases(authEpoch, sourceProjects, signal),
   })
 
   const repairBatchesQuery = useQuery<DashboardRepairRow[]>({
     queryKey: [...scopeKey, 'repair-batches'],
     enabled: enabled && hasCatalog,
-    queryFn: () => dashboardService.getPMRepairBatches(sourceProjects!, authEpoch),
+    queryFn: ({ signal }) => dashboardService.getPMRepairBatches(sourceProjects!, authEpoch, signal),
   })
 
   const clocksQuery = useQuery<{ clocks: H6ClockItem[]; clocksTruncated: boolean }>({
     queryKey: [...scopeKey, 'clocks'],
     enabled: enabled && hasCatalog,
-    queryFn: () => dashboardService.getPMClocks(sourceProjects!, authEpoch),
+    queryFn: ({ signal }) => dashboardService.getPMClocks(sourceProjects!, authEpoch, signal),
   })
 
   const isFetchingAny =

@@ -1232,4 +1232,50 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
     return Array.from(new Map(allItems.map(item => [`${item.projectId}:${item.id}`.toLowerCase(), item])).values())
   },
 
+  /**
+   * Lightweight pending AI candidate counter for PM Dashboard KPI.
+   * Skips full project defect catalog & per-defect lookups while preserving exact PENDING semantics
+   * and propagating AbortSignal end-to-end.
+   */
+  async countPendingAiDetections(sourceProjects?: HubProject[], signal?: AbortSignal): Promise<number> {
+    const actor = useAuthStore.getState().user
+    signal?.throwIfAborted()
+
+    const projects = sourceProjects ?? await projectService.fetchProjectCatalog(signal)
+    if (!projects || projects.length === 0) return 0
+
+    const perProjectCounts = await mapConcurrent(projects, 4, async (proj) => {
+      signal?.throwIfAborted()
+      const runs = await this.readSurveyPage(`/projects/${proj.id}/ai-mock-runs`, signal)
+      const succeededRuns = runs.filter((r) => r.status === 'SUCCEEDED')
+      if (!succeededRuns.length) return 0
+
+      const seenDetections = new Map<string, Promise<boolean>>()
+      await mapConcurrent(succeededRuns, 4, async (run) => {
+        signal?.throwIfAborted()
+        const resultRes = await apiClient.get<{ detections: RunDetection[] }>(
+          `/projects/${proj.id}/ai-mock-runs/${run.id}/result`,
+          { signal },
+        )
+        const detections = resultRes.data?.detections || []
+        await mapConcurrent(detections, 6, (d) => {
+          const key = `${proj.id}:${d.detectionId}`.toLowerCase()
+          const existing = seenDetections.get(key)
+          if (existing) return existing
+          const task = readCandidateState(proj.id, d.detectionId, undefined, signal, 'list').then(
+            (read) => !read.error && !read.restricted && !read.decision?.decision,
+          )
+          seenDetections.set(key, task)
+          return task
+        }, signal)
+      }, signal)
+
+      const outcomes = await Promise.all(seenDetections.values())
+      return outcomes.filter(Boolean).length
+    }, signal)
+
+    if (useAuthStore.getState().user !== actor) throw new Error('Phiên đã thay đổi; bỏ danh sách AI cũ.')
+    return perProjectCounts.reduce((total, n) => total + n, 0)
+  },
+
 }

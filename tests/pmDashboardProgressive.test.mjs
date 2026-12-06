@@ -41,7 +41,8 @@ globalThis.pmProgressiveDeps = {
     return out
   },
   surveyService: {
-    async readSurveyPage(path) {
+    async readSurveyPage(path, signal) {
+      signal?.throwIfAborted()
       return path.includes('/p2/') ? [{ id: 's2a' }, { id: 's2b' }] : [{ id: 's1' }]
     },
     async getAllProjectAiDetections(_, scope) {
@@ -50,6 +51,11 @@ globalThis.pmProgressiveDeps = {
         { id: 'd1', status: 'PENDING' },
         { id: 'd2', status: 'CONFIRMED' },
       ]
+    },
+    async countPendingAiDetections(scope, signal) {
+      signal?.throwIfAborted()
+      aiScopes.push(scope)
+      return 1
     },
   },
   repairService: {
@@ -142,4 +148,14 @@ test('PM section loaders fence stale authEpoch reads', async () => {
   const pending = dashboardService.getPMSurveysCount(projects, 1)
   authEpoch = 2
   await assert.rejects(pending, /stale|hết hạn|Phiên/i)
+})
+
+test('PM section loaders propagate AbortSignal end-to-end', async () => {
+  authEpoch = 1
+  const controller = new AbortController()
+  controller.abort()
+  await assert.rejects(
+    dashboardService.getPMPendingAIDefectsCount(projects, 1, controller.signal),
+    /AbortError/i,
+  )
 })

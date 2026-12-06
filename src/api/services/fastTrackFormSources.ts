@@ -71,14 +71,14 @@ export const fastTrackFormSources = {
   async list(project: string, defectIds: string[]) {
     const tasks=await workflowCollection<any>(`/projects/${project}/field-inspection-tasks`,project)
     const candidates=tasks.filter(t=>defectIds.includes(t.defectId) && t.mode==='MEASURE_ONLY' && t.status!=='Cancelled')
-    return Promise.all(candidates.map(t=>this.read(project,t.id,t.defectId)))
+    return mapConcurrent(candidates, 4, t=>this.read(project,t.id,t.defectId))
   },
 
   async listForDispatch(project: string, rows: DerivedRowRef[]): Promise<FastTrackDispatchSource[]> {
     const sources = await this.list(project, rows.map(row => row.defectId))
     if (!sources.length) return []
     const scopes = await repairWorkflowService.coverage(project).then(data => data.scopes).catch(() => undefined)
-    return Promise.all(sources.map(async source => {
+    return mapConcurrent(sources, 4, async source => {
       try {
         for (const row of rows.filter(row => row.defectId === source.defectId)) {
           const scope = scopes?.find(scope => scope.obligationId === row.obligationId)
@@ -88,7 +88,7 @@ export const fastTrackFormSources = {
       } catch (error) {
         return { ...source, frameError: error instanceof Error ? error.message : 'Không đối chiếu được khung phạm vi nguồn FIELD.' }
       }
-    }))
+    })
   },
 
   async assertDispatchFieldFrame(row: DerivedRowRef, frame: FieldDispatchFrame) {

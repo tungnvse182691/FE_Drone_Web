@@ -11,6 +11,7 @@
 
 import { apiClient } from '../client'
 import { verifiedVersionEtag } from '../versionEtag'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { RoleCode } from '../../types/enums'
 import { SystemUserAccount } from '../../types/domain'
 import { projectService } from './projectService'
@@ -240,24 +241,22 @@ export const personnelService = {
       projectMap[prj.id] = prj.name
     })
 
-    // Nạp members cho các dự án để map người dùng vào dự án
-    await Promise.all(
-      projects.map(async (prj) => {
-        const members = await projectService.fetchProjectMembers(prj.id)
-        members.forEach((m) => {
-          if (!userProjectMap[m.userId]) {
-            userProjectMap[m.userId] = []
-            userProjectIdsMap[m.userId] = []
-          }
-          if (!userProjectMap[m.userId].includes(prj.name)) {
-            userProjectMap[m.userId].push(prj.name)
-          }
-          if (!userProjectIdsMap[m.userId].includes(prj.id)) {
-            userProjectIdsMap[m.userId].push(prj.id)
-          }
-        })
+    // Nạp members cho các dự án với bounded concurrency để tránh storm khi có nhiều dự án
+    await mapConcurrent(projects, 4, async (prj) => {
+      const members = await projectService.fetchProjectMembers(prj.id)
+      members.forEach((m) => {
+        if (!userProjectMap[m.userId]) {
+          userProjectMap[m.userId] = []
+          userProjectIdsMap[m.userId] = []
+        }
+        if (!userProjectMap[m.userId].includes(prj.name)) {
+          userProjectMap[m.userId].push(prj.name)
+        }
+        if (!userProjectIdsMap[m.userId].includes(prj.id)) {
+          userProjectIdsMap[m.userId].push(prj.id)
+        }
       })
-    )
+    })
 
     // 3. Mapping sang SystemUserAccount cho UI
     return userItems.map((u) => {

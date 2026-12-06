@@ -545,9 +545,9 @@ export const acceptanceService = {
       if (!items.some(it => ACCEPTANCE_STATES.includes(it.state || ''))) return null
       const cores = new Map<string, ItemCore>()
       // Chỉ hạng mục Submitted cần đối chiếu bước chờ đánh giá hoặc bổ sung.
-      await Promise.all(items.filter(it => it.state === 'Submitted').map(async it => {
+      await mapConcurrent(items.filter(it => it.state === 'Submitted'), 4, async it => {
         cores.set(it.id, await readItemCore(projectId, pkg.id, it, true))
-      }))
+      })
       assertCurrent?.()
       if (!assertCurrent) for (const it of items) itemMeta.set(it.id, { projectId, packageId: pkg.id })
       return buildPackage(pkg, projectId, projectNames.get(projectId) || projectId, items, cores)
