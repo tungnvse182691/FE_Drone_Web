@@ -29,9 +29,10 @@ export const projectExportService={
   if(data?.schemaVersion!=='anh02.export.v1'||data.projectId!==p||data.snapshotId!==detail.snapshotId||data.snapshotHash!==detail.snapshotHash||data.kind!==detail.kind||data.format!==detail.format||!/^[0-9a-f]{64}$/.test(data.snapshotHash)||!verifiedVersionEtag(headers?.etag,data.snapshotHash)||!Array.isArray(data.files)||!Array.isArray(data.sections)||!Array.isArray(data.sourceRevisions))throw new Error('Manifest không khớp snapshot/hash của export.')
   return {detail,manifest:data}
  },
- async content(p:string,id:string){const s=actor(),{detail,manifest}=await this.manifest(p,id);active(s);if(detail.status!=='SUCCEEDED')throw new Error('Export chưa hoàn tất; chỉ đọc lại trạng thái, không tự retry.');if(!detail.expiresAt||!Number.isFinite(Date.parse(detail.expiresAt))||Date.parse(detail.expiresAt)<=Date.now())throw new Error('Export đã hết hạn hoặc thiếu hạn tải.');let r
-  try{r=await apiClient.get<Blob>(`/projects/${p}/exports/${id}/content`,{responseType:'blob'})}catch(e:any){if(e&&typeof e==='object')e.exportStep='content';if(e.response?.data?.type?.includes('json')){try{e.response.data=JSON.parse(await e.response.data.text())}catch{/* Retain binary ProblemDetails. */}}throw e}active(s)
-  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.data.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');active(s)
+ async content(p:string,id:string,signal?:AbortSignal){const s=actor();active(s,signal);const {detail,manifest}=await this.manifest(p,id,signal);active(s,signal);if(detail.status!=='SUCCEEDED')throw new Error('Export chưa hoàn tất; chỉ đọc lại trạng thái, không tự retry.');if(!detail.expiresAt||!Number.isFinite(Date.parse(detail.expiresAt))||Date.parse(detail.expiresAt)<=Date.now())throw new Error('Export đã hết hạn hoặc thiếu hạn tải.');let r
+  try{r=await apiClient.get<Blob>(`/projects/${p}/exports/${id}/content`,{responseType:'blob',signal})}catch(e:any){if(e&&typeof e==='object')e.exportStep='content';if(e.response?.data?.type?.includes('json')){try{e.response.data=JSON.parse(await e.response.data.text())}catch{/* Retain binary ProblemDetails. */}}throw e}active(s,signal)
+  const bytes=await r.data.arrayBuffer();active(s,signal)
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');active(s,signal)
   const expectedType=detail.format==='PDF'?'application/pdf':'application/zip';if(r.data.type.split(';')[0]!==expectedType||!verifiedVersionEtag(r.headers?.etag,digest))throw new Error('Nội dung tải không khớp mediaType/checksum từ máy chủ.')
   return {blob:r.data,fileName:`${detail.id}.${detail.format.toLowerCase()}`,checksum:digest,manifest}
  },
