@@ -82,7 +82,9 @@ export const PublicAuthRoute: React.FC = () => {
   const checkSession = useAuthStore((s) => s.checkSession)
   const navigate = useNavigate()
 
-  if (status === 'checking' || status === 'logging-out') {
+  // Render public Login form immediately during initial session check instead of blocking behind splash.
+  // If checkSession confirms an active session, PublicAuthRoute redirects immediately below.
+  if (status === 'logging-out') {
     return <SessionBootstrapSplash />
   }
   if (status === 'error') {

@@ -57,6 +57,70 @@ export const dashboardErrorText = (e: unknown): string => {
 const TIMELINE_PAGE_SIZE = 10
 
 export const supDashboardService = {
+  /** Batch project overviews (up to 100 IDs per request) for independent TanStack Query caching. */
+  async loadOverviews(
+    projectIds: string[],
+    signal?: AbortSignal,
+  ): Promise<Record<string, SupDashboardOverview>> {
+    const overviews: Record<string, SupDashboardOverview> = {}
+    for (let i = 0; i < projectIds.length; i += 100) {
+      const res = await apiClient.get<SupDashboardOverview[]>('/projects/overviews', {
+        params: { ids: projectIds.slice(i, i + 100) },
+        paramsSerializer: { indexes: null },
+        signal,
+      })
+      if (!Array.isArray(res.data)) throw new Error('Tổng quan dự án trả sai contract.')
+      for (const o of res.data) if (o?.projectId) overviews[o.projectId] = o
+    }
+    return overviews
+  },
+
+  /** Independent secondary summaries + activity timeline with bounded concurrency (3). */
+  async loadSummariesAndTimeline(
+    projects: SupDashboardProject[],
+    signal?: AbortSignal,
+  ): Promise<{
+    summaries: Record<string, Summary>
+    activities: SupDashboardActivity[]
+    errors: { summaries?: string; timeline?: string }
+  }> {
+    const summaries: Record<string, Summary> = {}
+    const activities: SupDashboardActivity[] = []
+    const summaryErrors: string[] = []
+    const timelineErrors: string[] = []
+
+    await mapConcurrent(
+      projects,
+      3,
+      async (p) => {
+        const [sum, tl] = await Promise.allSettled([
+          projectReportingService.summary(p.projectId, {}, signal),
+          apiClient.get<{ items?: TimelineItem[] }>(`/projects/${p.projectId}/reports/timeline`, {
+            params: { aggregateType: 'Project', aggregateId: p.projectId, pageSize: TIMELINE_PAGE_SIZE },
+            signal,
+          }),
+        ])
+        if (sum.status === 'fulfilled') summaries[p.projectId] = sum.value
+        else summaryErrors.push(`${p.projectCode}: ${dashboardErrorText(sum.reason)}`)
+        if (tl.status === 'fulfilled') {
+          for (const it of tl.value.data?.items || []) {
+            activities.push({ ...it, projectId: p.projectId, projectCode: p.projectCode })
+          }
+        } else timelineErrors.push(`${p.projectCode}: ${dashboardErrorText(tl.reason)}`)
+      },
+      signal,
+    )
+
+    return {
+      summaries,
+      activities,
+      errors: {
+        ...(summaryErrors.length ? { summaries: summaryErrors.join(' | ') } : {}),
+        ...(timelineErrors.length ? { timeline: timelineErrors.join(' | ') } : {}),
+      },
+    }
+  },
+
   /**
    * Dashboard Giám sát: 100% dữ liệu từ BE.
    * - GET /projects (danh sách dự án + asOf)

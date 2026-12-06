@@ -102,28 +102,28 @@
 .rg-orb {
   position: absolute;
   border-radius: 999px;
-  filter: blur(95px);
+  /* Static radial gradient replaces expensive GPU filter: blur(95px) pass */
 }
 .rg-orb-1 {
-  width: 560px;
-  height: 560px;
-  top: -140px;
-  left: -8%;
-  background: var(--rg-orb-1);
+  width: 720px;
+  height: 720px;
+  top: -220px;
+  left: -12%;
+  background: radial-gradient(circle, var(--rg-orb-1) 0%, transparent 68%);
 }
 .rg-orb-2 {
-  width: 620px;
-  height: 620px;
-  top: 10%;
-  right: -10%;
-  background: var(--rg-orb-2);
+  width: 780px;
+  height: 780px;
+  top: 4%;
+  right: -14%;
+  background: radial-gradient(circle, var(--rg-orb-2) 0%, transparent 68%);
 }
 .rg-orb-3 {
-  width: 420px;
-  height: 420px;
-  bottom: -140px;
-  left: 35%;
-  background: var(--rg-orb-3);
+  width: 580px;
+  height: 580px;
+  bottom: -200px;
+  left: 30%;
+  background: radial-gradient(circle, var(--rg-orb-3) 0%, transparent 68%);
 }
 .rg-ambient-grid {
   position: absolute;
@@ -203,8 +203,8 @@
 .rg-topbar-holo {
   background: var(--header-bg);
   border-bottom: 1px solid var(--header-border);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 .rg-topbar-holo::after {
   content: '';
@@ -227,13 +227,11 @@
 .rg-holo-interactive,
 .rg-holo-surface {
   position: relative;
-  background: var(--glass-bg);
-  backdrop-filter: blur(18px) saturate(135%);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  background: var(--rg-surface-strong, var(--glass-bg));
   border: 1px solid var(--border);
   border-radius: var(--radius-surface, 18px);
   box-shadow: var(--shadow-raised), var(--glass-specular);
-  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 200ms ease;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 .rg-holo-card:hover,
 .rg-holo-interactive:hover,
