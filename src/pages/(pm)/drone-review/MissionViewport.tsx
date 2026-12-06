@@ -223,7 +223,9 @@ export const MissionViewport = React.memo(function MissionViewport({
       stoppedAtMs = detection ? ms : undefined
       if (origin === undefined || element.readyState < 1) { pending = targetPosition; return }
       if (detection && lastFrameMs === ms && !element.seeking) return
-      const target = origin + ms / 1000
+      // Candidate timestamps round the frame PTS to milliseconds. A seek at the
+      // center of that interval can decode the previous frame (77.035 vs 77.035292).
+      const target = origin + (detection ? ms + 0.5 : ms) / 1000
       if (target === element.currentTime) return
       clearFrame()
       expectedDetectionMs = detection && hasFrameClock ? ms : undefined

@@ -14,11 +14,11 @@ function setup() {
     useState(v) { const i = slot++; if (!(i in values)) values[i] = v; return [values[i], next => { stateWrites++; values[i] = typeof next === 'function' ? next(values[i]) : next }] },
     useRef(v) { const i = slot++; return values[i] || (values[i] = { current: v }) },
     useMemo(fn, deps) { const i = slot++, old = values[i]; if (!old || deps.some((d, j) => d !== old.deps[j])) values[i] = { deps, value: fn() }; return values[i].value },
-    useEffect: effect, useLayoutEffect: effect,
+    useEffect: effect, useLayoutEffect: effect, useImperativeHandle() {}, memo: component => component,
   }
   const mod = { exports: {} }
   const code = ts.transpileModule(fs.readFileSync('src/pages/(pm)/drone-review/MissionViewport.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText
-  vm.runInNewContext(code, { module: mod, exports: mod.exports, navigator: { userAgent: 'Chrome/130' },
+  vm.runInNewContext(code, { module: mod, exports: mod.exports, navigator: { userAgent: 'Chrome/130' }, window: { setTimeout, clearTimeout },
     HTMLVideoElement: { prototype: { requestVideoFrameCallback() {} } }, AbortController, URL,
     ResizeObserver: class { observe() {} disconnect() {} }, require: n => {
       if (n === 'react') return { __esModule: true, default: hooks, ...hooks }
@@ -26,11 +26,12 @@ function setup() {
       if (n.endsWith('/authStore')) return { useAuthStore: fn => fn({ authEpoch: 1, user: { id: 'pm' } }) }
       if (n.endsWith('/client')) return { apiClient: { get: () => new Promise(() => {}) } }
       if (n.endsWith('/Icon')) return { Icon: () => null }
+      if (n === './DetectionFrame') return { useDetectionFrame: () => ({}) }
       if (n === './detectionLocation') return { detectionLocation: () => '' }
       throw Error(n)
     } })
   const item = { id: 'one', code: 'ONE', sourceVideoFileId: 'video', projectId: 'p', datasetVersionId: 'ds', workId: 'w', jobId: 'j', attemptId: 'a', timestampMs: 1000, frameFileId: 'f', frameFileVersion: 'v', rawBbox: { x: 0, y: 0, width: 1, height: 1 }, bbox: {} }
-  let props = { viewerMode: 'ORTHO', corridorMapContainerRef: { current: null }, detections: [item], selectedItem: item, sourceItem: item, isPlaying: false, playbackSpeed: 1, detectionSeek: 0, scrubSeek: null, pauseAtDetection: false, onTimeChange() {}, onDuration() {}, setIsPlaying() {}, onSelectDetection() {}, onBufferingChange: b => blockers.push(b) }
+  let props = { viewerMode: 'ORTHO', corridorMapContainerRef: { current: null }, detections: [item], selectedItem: item, sourceItem: item, isPlaying: false, playbackSpeed: 1, detectionSeek: null, scrubSeek: null, pauseAtDetection: false, onTimeChange() {}, onDuration() {}, setIsPlaying() {}, onSelectDetection() {}, onPlaybackDetection() {}, onBufferingChange: b => blockers.push(b) }
   function render(patch = {}) {
     props = { ...props, ...patch }; slot = 0
     const tree = mod.exports.MissionViewport(props)
@@ -78,9 +79,12 @@ hydration.element.currentTime = 4
 hydration.render({ selectedItem: hydration.item })
 assert.equal(hydration.element.paused, false, 'same selected item hydration does not pause playback')
 assert.equal(hydration.element.currentTime, 4, 'same selected item hydration does not seek playback')
-hydration.render({ selectedItem: { id: 'two', code: 'TWO' }, detectionSeek: 1, isPlaying: false })
+hydration.render({ selectedItem: { id: 'two', code: 'TWO' }, detectionSeek: { id: 'two' }, isPlaying: false })
 hydration.render({ selectedItem: { ...hydration.item, id: 'two', timestampMs: 2000 } })
-assert.equal(hydration.element.currentTime, 2, 'explicit unloaded selection defers seek until facts arrive')
+assert.ok(hydration.element.currentTime >= 2.000292 && hydration.element.currentTime <= 2.0005,
+  'deferred detection seek must reach a frame whose PTS rounded down to the reported millisecond')
+hydration.render({ scrubSeek: { ms: 2500 } })
+assert.equal(hydration.element.currentTime, 2.5, 'free scrubbing retains the exact requested time')
 hydration.element.currentTime = 4
 hydration.render({ selectedItem: { ...hydration.item, id: 'two', timestampMs: 2000, frameFileVersion: 'new' } })
 assert.equal(hydration.element.currentTime, 4, 'later facts updates do not replay consumed seek')
@@ -93,9 +97,9 @@ firstPage.render({ selectedItem: firstPage.item })
 assert.equal(firstPage.element.paused, false, 'automatic first page selection keeps an already playing source running')
 assert.equal(firstPage.element.currentTime, 4, 'automatic first page selection cannot seek an already playing source')
 const deep = setup()
-deep.render({ selectedItem: { id: 'deep', code: 'DEEP' } })
+deep.render({ selectedItem: { id: 'deep', code: 'DEEP' }, detectionSeek: { id: 'deep' } })
 deep.render({ selectedItem: { ...deep.item, id: 'deep', timestampMs: 3000 } })
-assert.equal(deep.element.currentTime, 3, 'initial deep link seeks when facts arrive before playback')
+assert.ok(deep.element.currentTime >= 3.000292 && deep.element.currentTime <= 3.0005, 'initial deep link seeks when facts arrive before playback')
 const failed = setup(), failedTree = failed.render()
 let nativeVideo
 function findVideo(node) { if (!node || typeof node !== 'object') return; if (node.type === 'video') nativeVideo = node; React.Children.forEach(node.props?.children, findVideo) }
