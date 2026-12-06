@@ -1,5 +1,6 @@
 import React from 'react'
 import { BarChart3, AlarmClock, TriangleAlert, Route as RouteIcon, TrendingUp, Bug } from 'lucide-react'
+import { CountUpNumber, StaggerReveal } from '../../../components/ui/StateBlocks'
 
 export interface DashboardTopMetricsProps {
   /** Số dự án ACTIVE (GET /projects); null khi chưa tải được. */
@@ -14,33 +15,87 @@ export interface DashboardTopMetricsProps {
   isLoading: boolean
 }
 
-const Card: React.FC<{ title: string; icon: React.ReactNode; tone: string; value: string; note: string; noteIcon: React.ReactNode }> = ({ title, icon, tone, value, note, noteIcon }) => (
-  <div className="bg-white rounded-2xl p-5 flex flex-col justify-between shadow-2xs border border-slate-200">
-    <div className="flex items-start justify-between">
-      <span className="text-xs font-bold text-slate-700">{title}</span>
-      <div className={`w-8 h-8 rounded-full flex items-center justify-center ${tone}`}>{icon}</div>
+const Card: React.FC<{
+  index: number
+  title: string
+  icon: React.ReactNode
+  tone: string
+  value: number | null
+  isLoading: boolean
+  note: string
+  noteIcon: React.ReactNode
+}> = ({ index, title, icon, tone, value, isLoading, note, noteIcon }) => (
+  <StaggerReveal index={index}>
+    <div className="rg-holo-card p-5 h-full flex flex-col justify-between transition-all hover:border-[#f97316]/50">
+      <div className="flex items-start justify-between gap-3">
+        <span className="text-xs font-bold uppercase tracking-wider text-[var(--rg-text-secondary)]">
+          {title}
+        </span>
+        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${tone}`}>
+          {icon}
+        </div>
+      </div>
+      <div className="mt-4">
+        <div className="font-display text-3xl font-extrabold text-[var(--rg-text)] tracking-tight">
+          {value != null ? (
+            <CountUpNumber value={value} />
+          ) : (
+            <span className="tabular-nums">{isLoading ? '…' : '—'}</span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5 mt-2 text-xs text-[var(--rg-text-muted)] font-medium leading-relaxed">
+          <span className="shrink-0">{noteIcon}</span>
+          <span>{note}</span>
+        </div>
+      </div>
     </div>
-    <div className="mt-4">
-      <div className="font-sansation text-3xl font-bold text-slate-900 tracking-tight">{value}</div>
-      <div className="flex items-center gap-1.5 mt-2 text-[11px] text-slate-600 font-medium">{noteIcon}<span>{note}</span></div>
-    </div>
-  </div>
+  </StaggerReveal>
 )
 
-export const DashboardTopMetrics: React.FC<DashboardTopMetricsProps> = ({ totalActiveProjects, totalLengthMeters, lengthIncomplete, expiringSoon, openDefects, isLoading }) => {
-  const dash = isLoading ? '…' : '—'
+export const DashboardTopMetrics: React.FC<DashboardTopMetricsProps> = ({
+  totalActiveProjects,
+  totalLengthMeters,
+  lengthIncomplete,
+  expiringSoon,
+  openDefects,
+  isLoading,
+}) => {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-      <Card title="Dự án đang bảo hành" icon={<BarChart3 className="w-4 h-4" />} tone="text-blue-600 bg-[#EAF4FB]"
-        value={totalActiveProjects != null ? String(totalActiveProjects) : dash}
-        note={totalLengthMeters != null ? `Tổng chiều dài tuyến hiện hành: ${(totalLengthMeters / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 3 })} km${lengthIncomplete ? ' (chưa đủ dự án)' : ''}` : 'Chưa có chiều dài tuyến từ máy chủ'}
-        noteIcon={<RouteIcon className="w-3 h-3 text-slate-400" />} />
-      <Card title="Dự án sắp hết hạn (≤30 ngày)" icon={<AlarmClock className="w-4 h-4" />} tone="text-rose-600 bg-red-50"
-        value={expiringSoon != null ? String(expiringSoon) : dash}
-        note="Theo ngày kết thúc hồ sơ bảo hành do máy chủ trả" noteIcon={<TriangleAlert className="w-3 h-3 text-slate-400" />} />
-      <Card title="Khiếm khuyết đang mở" icon={<Bug className="w-4 h-4" />} tone="text-[#92700C] bg-[#FEF9C3]"
-        value={openDefects != null ? String(openDefects) : dash}
-        note="Trạng thái OPEN/VERIFIED (defect.open.v2)" noteIcon={<TrendingUp className="w-3 h-3 text-slate-400" />} />
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <Card
+        index={0}
+        title="Dự án đang bảo hành"
+        icon={<BarChart3 className="w-4 h-4" />}
+        tone="text-[var(--accent-ink)] bg-[var(--accent-subtle)] border-[var(--accent-border)]"
+        value={totalActiveProjects}
+        isLoading={isLoading}
+        note={
+          totalLengthMeters != null
+            ? `Tổng chiều dài tuyến hiện hành: ${(totalLengthMeters / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 3 })} km${lengthIncomplete ? ' (chưa đủ dự án)' : ''}`
+            : 'Chưa có chiều dài tuyến từ máy chủ'
+        }
+        noteIcon={<RouteIcon className="w-3.5 h-3.5 text-[var(--accent-ink)]" />}
+      />
+      <Card
+        index={1}
+        title="Dự án sắp hết hạn (≤30 ngày)"
+        icon={<AlarmClock className="w-4 h-4" />}
+        tone="text-[var(--text-secondary)] bg-[var(--surface-subtle)] border-[var(--border)]"
+        value={expiringSoon}
+        isLoading={isLoading}
+        note="Theo ngày kết thúc hồ sơ bảo hành do máy chủ trả"
+        noteIcon={<TriangleAlert className="w-3.5 h-3.5 text-rose-500" />}
+      />
+      <Card
+        index={2}
+        title="Khiếm khuyết đang mở"
+        icon={<Bug className="w-4 h-4" />}
+        tone="text-[var(--text-secondary)] bg-[var(--surface-subtle)] border-[var(--border)]"
+        value={openDefects}
+        isLoading={isLoading}
+        note="Trạng thái OPEN/VERIFIED (defect.open.v2)"
+        noteIcon={<TrendingUp className="w-3.5 h-3.5 text-[var(--accent-ink)]" />}
+      />
     </div>
   )
 }

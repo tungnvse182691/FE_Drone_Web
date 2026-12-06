@@ -35,14 +35,14 @@ export const AfterViewer: React.FC<AfterViewerProps> = ({ currentItem }) => {
         <EvidencePhoto projectId={currentItem.project_id} photo={ref} alt="Mặt đường sau khi sửa chữa (ảnh AFTER của bản nộp)" emptyText="Chưa có ảnh sau: bản nộp hiện hành không có ảnh AFTER" fit="contain" />
 
         {/* HUD Crew */}
-        <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded-md text-xs text-slate-800 shadow-2xs flex items-center gap-1.5 border border-slate-200/80 font-medium max-w-[85%]">
-          <span className="material-symbols-outlined text-[15px] text-[#C9A227]">engineering</span>
+        <div className="absolute top-3 left-3 bg-[var(--surface-raised)]/95 backdrop-blur-xs px-2.5 py-1 rounded-md text-xs text-[var(--foreground)] shadow-2xs flex items-center gap-1.5 border border-[var(--border)] font-medium max-w-[85%]">
+          <span className="material-symbols-outlined text-[15px] text-[var(--accent-ink)]">engineering</span>
           <span className="truncate">{currentItem.after_crew}</span>
         </div>
       </div>
 
       {/* Thông tin đối chứng phẳng (Minimalist Grid) */}
-      <div className="p-4 space-y-3 text-xs bg-white">
+      <div className="p-4 space-y-3 text-xs bg-[var(--surface-raised)]">
         <div className="flex items-center gap-1.5 text-slate-600">
           <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">groups</span>
           <span>

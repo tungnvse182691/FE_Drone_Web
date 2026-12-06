@@ -15,11 +15,11 @@ export const TechnicalCriteriaCard: React.FC<TechnicalCriteriaCardProps> = ({
   const measurements = currentItem.measurements || []
   const supplement = currentItem.pending_step === 'SUPPLEMENT'
   return (
-    <section className="bg-white rounded-xl p-4 border border-slate-200 shadow-2xs space-y-3">
+    <section className="bg-[var(--surface-raised)] rounded-xl p-4 border border-[var(--border)] shadow-2xs space-y-3">
       {/* Tiêu đề: chỉ nêu dữ liệu đối chiếu có nguồn, không nêu kết luận đạt/không đạt */}
-      <div className="pb-2 border-b border-slate-100">
-        <h2 className="font-bold text-base text-slate-900 flex items-center gap-2 font-sansation">
-          <span className="material-symbols-outlined text-[20px] text-[#C9A227]">description</span>
+      <div className="pb-2 border-b border-[var(--border-subtle)]">
+        <h2 className="font-bold text-base text-[var(--foreground)] flex items-center gap-2 font-sansation">
+          <span className="material-symbols-outlined text-[20px] text-[var(--accent-ink)]">description</span>
           <span>Đối chiếu bản nộp &amp; hồ sơ nghiệm thu</span>
         </h2>
       </div>

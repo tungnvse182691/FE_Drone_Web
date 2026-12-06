@@ -1,5 +1,6 @@
 import React from 'react'
-import { Icon } from '../../../components/ui/Icon'
+import { Filter, RotateCcw, Search } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { HubProject } from '../../../api/services/projectService'
 
 export interface ProposalFilterBarProps {
@@ -7,7 +8,7 @@ export interface ProposalFilterBarProps {
   onSearchChange: (val: string) => void
   activeFilterTab: 'ALL' | 'SUBMITTED' | 'DECIDED' | 'DISPATCHED' | 'DRAFT'
   onTabChange: (tab: 'ALL' | 'SUBMITTED' | 'DECIDED' | 'DISPATCHED' | 'DRAFT') => void
-  stats: {
+  stats?: {
     total: number
     draft: number
     submitted: number
@@ -35,21 +36,27 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
   advRoute,
   onRouteFilterChange,
   advScale,
-  onScaleFilterChange,
   advContractor,
-  onContractorFilterChange,
   onResetFilters,
   projects = [],
 }) => {
+  const tabs: {
+    key: ProposalFilterBarProps['activeFilterTab']
+    label: string
+    count?: number
+  }[] = [
+    { key: 'ALL', label: 'Tất cả', count: stats?.total },
+    { key: 'SUBMITTED', label: 'Chờ duyệt', count: stats?.submitted },
+    { key: 'DECIDED', label: 'Có kết quả xử lý', count: stats?.decided },
+    { key: 'DISPATCHED', label: 'Đã giao việc', count: stats?.dispatched },
+    { key: 'DRAFT', label: 'Chờ chuẩn bị / giao', count: stats?.draft },
+  ]
+
   return (
-    <div className="space-y-3 font-body">
-      {/* Search & Filter Tab Row */}
+    <div className="space-y-3">
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        {/* Search Input */}
         <div className="relative w-full md:w-96">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 flex items-center">
-            <Icon name="search" size={16} />
-          </span>
+          <Search className="w-4 h-4 text-[var(--rg-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchTerm}
@@ -58,113 +65,64 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
               onSetPage(1)
             }}
             placeholder="Tìm theo mã gói, tên công việc hoặc lý trình..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#C9A227] transition-all"
+            aria-label="Tìm kiếm gói đề xuất"
+            className="rg-field w-full !pl-9"
           />
         </div>
 
-        {/* Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-          <button
-            onClick={() => onTabChange('ALL')}
-            type="button"
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-              activeFilterTab === 'ALL'
-                ? 'bg-[#C9A227] text-white shadow-2xs'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            Tất cả ({stats.total})
-          </button>
-          <button
-            onClick={() => onTabChange('SUBMITTED')}
-            type="button"
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-              activeFilterTab === 'SUBMITTED'
-                ? 'bg-[#B45309] text-white shadow-2xs'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            Chờ duyệt ({stats.submitted})
-          </button>
-          <button
-            onClick={() => onTabChange('DECIDED')}
-            type="button"
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-              activeFilterTab === 'DECIDED'
-                ? 'bg-[#047857] text-white shadow-2xs'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            Đã duyệt ({stats.decided})
-          </button>
-          <button
-            onClick={() => onTabChange('DISPATCHED')}
-            type="button"
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-              activeFilterTab === 'DISPATCHED'
-                ? 'bg-[#1E40AF] text-white shadow-2xs'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            Đã giao việc ({stats.dispatched})
-          </button>
-          <button
-            onClick={() => onTabChange('DRAFT')}
-            type="button"
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-              activeFilterTab === 'DRAFT'
-                ? 'bg-[#1A1D20] text-white shadow-2xs'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            Chờ chuẩn bị / giao ({stats.draft})
-          </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {tabs.map((t) => {
+            const active = activeFilterTab === t.key
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => onTabChange(t.key)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
+                  active
+                    ? 'bg-[#f97316] text-white border-[#ea580c] shadow-xs'
+                    : 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)] hover:border-[#f97316]/50'
+                }`}
+              >
+                {t.label}{t.count !== undefined && ` (${t.count})`}
+              </button>
+            )
+          })}
         </div>
       </div>
 
-      {/* INLINE BỘ LỌC TRỰC TIẾP */}
-      <div className="flex items-center gap-2 flex-wrap pt-0.5 text-xs">
-        <span className="text-slate-500 font-bold text-[11px] uppercase tracking-wider flex items-center gap-1.5 mr-1">
-          <Icon name="filter_alt" size={14} className="text-[#C9A227]" />
-          <span>Bộ lọc:</span>
+      <div className="flex items-center gap-2.5 flex-wrap text-xs">
+        <span className="text-[var(--rg-text-muted)] font-bold text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+          <Filter className="w-3.5 h-3.5 text-[#f97316]" />
+          <span>Dự án:</span>
         </span>
 
-        {/* Tuyến đường / Dự án lấy từ CSDL thật */}
-        <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
-          <span className="text-slate-400 text-[11px]">Dự án:</span>
-          <select
-            value={advRoute}
-            onChange={(e) => {
-              onRouteFilterChange(e.target.value)
-              onSetPage(1)
-            }}
-            className="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer text-xs"
-          >
-            <option value="ALL">Tất cả dự án</option>
-            {projects && projects.length > 0 ? (
-              projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))
-            ) : null}
-          </select>
-        </div>
+        <select
+          aria-label="Dự án"
+          value={advRoute}
+          onChange={(e) => {
+            onRouteFilterChange(e.target.value)
+            onSetPage(1)
+          }}
+          className="rg-field min-w-[200px]"
+        >
+          <option value="ALL">Tất cả dự án</option>
+          {projects?.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
 
-
-        {/* Nút reset nếu đang filter */}
         {(advRoute !== 'ALL' || advScale !== 'ALL' || advContractor !== 'ALL') && (
-          <button
-            onClick={onResetFilters}
-            type="button"
-            className="flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-red-600 transition-colors cursor-pointer px-2.5 py-1.5 rounded-lg hover:bg-red-50"
-          >
-            <Icon name="sync" size={13} />
+          <ArcButton variant="ghost" size="sm" onClick={onResetFilters}>
+            <RotateCcw className="w-3.5 h-3.5" />
             <span>Đặt lại</span>
-          </button>
+          </ArcButton>
         )}
       </div>
     </div>
   )
 }
+
 export default ProposalFilterBar

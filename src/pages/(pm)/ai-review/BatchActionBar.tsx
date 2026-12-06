@@ -1,5 +1,7 @@
 import React from 'react'
-import { Icon } from '../../../components/ui/Icon'
+import { Building2, CheckSquare, Link2 } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { FloatingButtonGroup } from '@/components/arc/floating-button-group/floating-button-group'
 import { TriageCase } from './types'
 
 export interface BatchActionBarProps {
@@ -17,51 +19,51 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
   isSupervisor = false,
   onOpenLinkReportsModal,
   onOpenTriageProject,
-  onClearSelectedReports
+  onClearSelectedReports,
 }) => {
   if (selectedReportIds.length === 0) return null
 
   return (
-    <div className="bg-amber-500 text-slate-950 px-4 py-2.5 rounded-xl flex flex-col sm:flex-row items-start sm:items-center gap-2 shadow-lg border border-amber-400 animate-in fade-in slide-in-from-top-2">
-      <div className="flex items-center gap-2">
-        <Icon name="check_box" size={16} className="text-slate-950 font-bold" />
-        <span className="text-xs font-bold">
-          Đã chọn {selectedReportIds.length} hồ sơ
-        </span>
+    <div className="rg-holo-card border-[#f97316]/60 bg-[#f97316]/12 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-2 text-xs font-bold text-[var(--rg-text)]">
+        <CheckSquare className="w-4 h-4 text-[#f97316]" />
+        <span>Đã chọn {selectedReportIds.length} hồ sơ</span>
       </div>
+
       <div className="flex items-center gap-2 flex-wrap">
-        {!isSupervisor && (
-          <button
-            type="button"
-            onClick={onOpenLinkReportsModal}
-            className="px-3 py-1.5 rounded-lg bg-slate-950 text-white hover:bg-slate-900 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
-            title="Liên kết các Case cùng dự án"
-          >
-            <Icon name="link" size={14} className="text-brand-gold" />
-            <span>Liên kết báo trùng</span>
-          </button>
-        )}
-        {isSupervisor && (
-          <button
-            type="button"
-            onClick={() => {
-              const first = cases.find((c) => selectedReportIds.includes(c.id))
-              if (first) onOpenTriageProject(first)
-            }}
-            className="px-3 py-1.5 rounded-lg bg-white text-slate-900 hover:bg-slate-100 text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors border border-amber-300"
-            title="Điều phối gán vào dự án"
-          >
-            <Icon name="domain" size={14} className="text-amber-700" />
-            <span>Điều phối vào dự án</span>
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={onClearSelectedReports}
-          className="px-2.5 py-1.5 rounded-lg text-slate-800 hover:bg-amber-400 text-xs font-semibold cursor-pointer"
-        >
+        <FloatingButtonGroup
+          label="Thao tác hàng loạt hồ sơ"
+          size="sm"
+          variant="muted"
+          items={[
+            ...(!isSupervisor
+              ? [
+                  {
+                    id: 'link',
+                    label: 'Liên kết báo trùng',
+                    icon: <Link2 />,
+                    onSelect: onOpenLinkReportsModal,
+                  },
+                ]
+              : []),
+            ...(isSupervisor
+              ? [
+                  {
+                    id: 'triage',
+                    label: 'Điều phối vào dự án',
+                    icon: <Building2 />,
+                    onSelect: () => {
+                      const first = cases.find((c) => selectedReportIds.includes(c.id))
+                      if (first) onOpenTriageProject(first)
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
+        <ArcButton type="button" variant="ghost" size="sm" onClick={onClearSelectedReports}>
           Bỏ chọn
-        </button>
+        </ArcButton>
       </div>
     </div>
   )

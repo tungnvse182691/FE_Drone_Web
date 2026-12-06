@@ -1,4 +1,6 @@
 import React from 'react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { DefectCatalogTab } from './system-control/DefectCatalogTab'
@@ -9,7 +11,8 @@ import { LegalHoldModal } from './system-control/LegalHoldModal'
 import { useSystemControlState } from './system-control/useSystemControlState'
 
 export const SystemControl: React.FC = () => {
-  const { user, authEpoch } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
   return <SystemControlWorkspace key={`${authEpoch}:${user?.id}:${user?.role}`} />
 }
 
@@ -22,74 +25,56 @@ const SystemControlWorkspace: React.FC = () => {
   const s = useSystemControlState(user, isSupervisor)
 
   return (
-    <div className="flex flex-col gap-5 max-w-[1720px] mx-auto w-full pb-16 bg-[#FEFAF7]">
+    <div className="flex flex-col gap-5 max-w-[1720px] mx-auto w-full pb-16">
       {/* 1. Header chuyên biệt cho Lưu trữ hồ sơ & Phong tỏa pháp lý */}
       <SystemControlHeader
         isSupervisor={isSupervisor}
       />
 
-      {/* 2. Tabs Navigation (Chỉ hiển thị cho Supervisor khi cần chuyển sang AI Models hoặc Danh mục khiếm khuyết) */}
+      {/* 2. Tabs Navigation */}
       {canSeeTabs && (
-        <div className="bg-white border border-brand-border px-4 pt-2 rounded-xl shadow-2xs flex items-center gap-2 overflow-x-auto select-none">
-          <button
-            type="button"
-            onClick={() => s.setActiveTab('retention-legal-hold')}
-            className={`pb-3 px-4 flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              s.activeTab === 'retention-legal-hold'
-                ? 'text-slate-900 font-bold border-b-2 border-[#F47C20]'
-                : 'border-b-2 border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <span
-              className={`material-symbols-outlined text-[18px] ${
-                s.activeLegalHoldProject
-                  ? 'text-rose-600'
-                  : s.activeTab === 'retention-legal-hold'
-                  ? 'text-[#A94109]'
-                  : 'text-slate-400'
-              }`}
+        <div className="rg-holo-card px-4 py-3 rounded-xl flex items-center gap-2 overflow-x-auto select-none">
+          <div className="inline-flex items-center gap-1.5 flex-wrap">
+            <ArcButton
+              type="button"
+              size="sm"
+              variant={s.activeTab === 'retention-legal-hold' ? 'primary' : 'secondary'}
+              onClick={() => s.setActiveTab('retention-legal-hold')}
+              className="gap-1.5 whitespace-nowrap"
             >
-              inventory_2
-            </span>
-            <span>Lưu trữ &amp; Phong tỏa pháp lý</span>
-          </button>
+              <span className="material-symbols-outlined text-[16px]">inventory_2</span>
+              <span>Lưu trữ &amp; Phong tỏa pháp lý</span>
+            </ArcButton>
 
-          <button
-            type="button"
-            onClick={() => s.setActiveTab('defect-catalog')}
-            className={`pb-3 px-4 flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              s.activeTab === 'defect-catalog'
-                ? 'text-slate-900 font-bold border-b-2 border-[#F47C20]'
-                : 'border-b-2 border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <span
-              className={`material-symbols-outlined text-[18px] ${
-                s.activeTab === 'defect-catalog' ? 'text-[#A94109]' : 'text-slate-400'
-              }`}
+            <ArcButton
+              type="button"
+              size="sm"
+              variant={s.activeTab === 'defect-catalog' ? 'primary' : 'secondary'}
+              onClick={() => s.setActiveTab('defect-catalog')}
+              className="gap-1.5 whitespace-nowrap"
             >
-              fact_check
-            </span>
-            <span>Danh mục khiếm khuyết TCVN</span>
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap shrink-0 ${
-                s.activeTab === 'defect-catalog'
-                  ? 'bg-amber-50 text-amber-900 border-amber-200 font-bold'
-                  : 'bg-slate-100 text-slate-600 border-transparent'
-              }`}
-            >
-              {isPM && s.activeTab === 'defect-catalog' && !s.defectCatalogLoading && !s.defectCatalogError ? `${s.defectCatalog.length} quy tắc` : '—'}
-            </span>
-          </button>
+              <span className="material-symbols-outlined text-[16px]">fact_check</span>
+              <span>Danh mục khiếm khuyết TCVN</span>
+              {isPM && s.activeTab === 'defect-catalog' && !s.defectCatalogLoading && !s.defectCatalogError && (
+                <span className="ml-1 px-2 py-0.2 rounded-full text-[10px] font-bold bg-black/20">
+                  {s.defectCatalog.length} quy tắc
+                </span>
+              )}
+            </ArcButton>
+          </div>
         </div>
       )}
 
       {/* 3. Nội dung trang */}
       <div className="w-full">
-        {s.activeTab === 'retention-legal-hold' && s.isLoading && <p role="status" className="text-xs text-slate-600">Đang tải hồ sơ lưu trữ…</p>}
-        {s.activeTab === 'retention-legal-hold' && s.readError && <p role="alert" className="text-xs text-rose-700">
-          {s.readError} <button type="button" className="underline" onClick={() => void s.reloadData()}>Thử lại</button>
-        </p>}
+        {s.activeTab === 'retention-legal-hold' && s.isLoading && <SkeletonLayout variant="table" />}
+        {s.activeTab === 'retention-legal-hold' && s.readError && (
+          <ErrorState
+            title="Không tải được dữ liệu kiểm soát hệ thống"
+            message={s.readError}
+            onRetry={() => { void s.reloadData() }}
+          />
+        )}
         {s.activeTab === 'retention-legal-hold' && !s.readError && !s.isLoading && (
           <RetentionLegalHoldTab
             legalHoldProjects={s.legalHoldProjects}
@@ -121,6 +106,7 @@ const SystemControlWorkspace: React.FC = () => {
       <LegalHoldModal
         isOpen={s.showLegalHoldModal}
         project={s.projectToSetLegalHold}
+        createHold={s.createHold}
         onClose={() => s.setShowLegalHoldModal(false)}
         onConfirm={s.handleConfirmLegalHold}
       />

@@ -5,7 +5,9 @@ import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/api/services/surveyService.ts', import.meta.url), 'utf8')
 const concurrency = await readFile(new URL('../src/utils/mapConcurrent.ts', import.meta.url), 'utf8')
+const etagSource = await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')
 const { code } = await transform(source
+  .replace("import { verifiedVersionEtag } from '../versionEtag'", etagSource)
   .replace("import { mapConcurrent } from '../../utils/mapConcurrent'", concurrency)
   .replace("import { apiClient } from '../client'", 'const apiClient = globalThis.progressiveClient')
   .replace("import { useAuthStore } from '../../store/authStore'", 'const useAuthStore = globalThis.progressiveAuth')
@@ -25,6 +27,10 @@ globalThis.progressiveClient = { async get(path, options) {
   if (path.endsWith('/ai-videos')) return { data: { items: [work], offset: 0, limit: 50, hasMore: false } }
   if (path.endsWith('/detections')) return { data: page }
   if (path.endsWith('/ai-candidates/detection-0')) return { data: facts }
+  if (path === '/projects/project/candidate-decisions') {
+    assert.deepEqual(options.params, { sourceKind: 'AI_DETECTION', sourceId: 'detection-0' })
+    return { data: { status: 'UNDECIDED', ...options.params } }
+  }
   if (path === '/files/video') return { data: { id: 'video', status: 'VERIFIED', mediaType: 'video/mp4', sizeBytes: 123, version: 'video-version' } }
   throw new Error('Unexpected request ' + path)
 } }
@@ -76,7 +82,9 @@ test('candidate hydration validates every identity and reads only the requested 
   assert.equal(row.detailState, 'ready')
   assert.equal(row.timestampMs, 1000)
   assert.deepEqual(row.rawBbox, facts.boundingBox)
-  assert.equal(calls.length, 1)
+  assert.deepEqual(calls.map(([path]) => path), [
+    '/projects/project/ai-candidates/detection-0', '/projects/project/candidate-decisions',
+  ])
   for (const key of ['jobId', 'runId', 'attemptId', 'datasetVersionId', 'sourceVideoFileId']) {
     reset(); facts[key] = 'wrong'
     await assert.rejects(surveyService.getReviewCandidate(mission, scope, work, 'detection-0'), /không thuộc/)

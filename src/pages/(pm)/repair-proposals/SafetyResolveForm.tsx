@@ -18,7 +18,7 @@ const OUTCOME: Record<string, string> = { REMOVED: 'Đã tháo dỡ (xác nhận
  */
 export const SafetyResolveForm: React.FC<{ projectId: string; packageId: string; itemId: string; measureId: string; onResolved?: () => void }> = ({ projectId, packageId, itemId, measureId, onResolved }) => {
   const user = useAuthStore((s) => s.user)
-  const toast = useToastStore()
+  const toast = useToastStore.getState()
   const [state, setState] = useState<{ status: 'loading' | 'error' | 'ready'; data?: SafetyMeasureDetail; etag?: string; error?: string }>({ status: 'loading' })
   const [outcome, setOutcome] = useState<'' | 'REMOVED' | 'REPLACED'>('')
   const [condition, setCondition] = useState(false)

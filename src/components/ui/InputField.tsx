@@ -19,23 +19,24 @@ export const InputField: React.FC<InputFieldProps> = ({
   return (
     <div className="w-full">
       {label && (
-        <label htmlFor={inputId} className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
+        <label htmlFor={inputId} className="block text-xs font-semibold text-[var(--rg-text-secondary)] uppercase tracking-wider mb-1.5">
           {label}
         </label>
       )}
       <input
         id={inputId}
-        className={`w-full px-3.5 py-2 text-sm bg-white border rounded-lg focus:outline-none focus:ring-2 transition-colors ${
+        aria-invalid={error ? true : props['aria-invalid']}
+        className={`w-full px-3.5 py-2.5 text-sm rounded-xl border transition-colors focus:outline-none focus:ring-2 bg-[var(--rg-surface-strong)] text-[var(--rg-text)] placeholder:text-[var(--rg-text-muted)] disabled:opacity-55 disabled:cursor-not-allowed ${
           error
-            ? 'border-brand-error focus:ring-brand-error/20 focus:border-brand-error'
-            : 'border-brand-border focus:ring-brand-navy/20 focus:border-brand-navy'
+            ? 'border-[var(--danger)] focus:ring-[var(--danger)]/25 focus:border-[var(--danger)]'
+            : 'border-[var(--rg-border)] focus:ring-[#f97316]/25 focus:border-[#f97316]'
         } ${className}`}
         {...props}
       />
       {error ? (
-        <p className="mt-1 text-xs text-brand-error">{error}</p>
+        <p role="alert" className="mt-1 text-xs text-[var(--danger)]">{error}</p>
       ) : helperText ? (
-        <p className="mt-1 text-xs text-slate-500">{helperText}</p>
+        <p className="mt-1 text-xs text-[var(--rg-text-muted)]">{helperText}</p>
       ) : null}
     </div>
   )

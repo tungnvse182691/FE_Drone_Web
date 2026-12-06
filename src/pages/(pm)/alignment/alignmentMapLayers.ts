@@ -165,7 +165,7 @@ export function setupAlignmentSourcesAndLayers(
       type: 'line',
       source: 'alignment-centerline-source',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#C9A227', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 16, 3, 20, 4] }
+      paint: { 'line-color': '#F97316', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 16, 3, 20, 4] }
     })
   }
   if (!map.getLayer('segments-glow-layer')) {
@@ -191,7 +191,7 @@ export function setupAlignmentSourcesAndLayers(
       filter: ['==', ['get', 'isLine'], true],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': '#C9A227',
+        'line-color': '#F97316',
         'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 16, 2.2, 20, 3],
         'line-dasharray': [3, 2]
       }

@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { isAxiosError } from 'axios'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -73,7 +74,7 @@ export const notificationService={
   }finally{busy.delete(key)}
  },
  hasPendingBatch(){return !!sessionStorage.getItem('rg_notification_batch_'+useAuthStore.getState().user?.id)},
- async detail(id:string,signal?:AbortSignal){const scope=actorScope(),r=await apiClient.get<NotificationDto>(`/notifications/${id}`,{signal});active(scope,signal);validate(r.data);if(r.data.id!==id||r.headers?.etag!==etag(r.data.version!))throw new Error('Chi tiết thông báo sai ID/ETag.');return r.data},
+ async detail(id:string,signal?:AbortSignal){const scope=actorScope(),r=await apiClient.get<NotificationDto>(`/notifications/${id}`,{signal});active(scope,signal);validate(r.data);if(r.data.id!==id||!verifiedVersionEtag(r.headers?.etag,etag(r.data.version!).slice(1,-1)))throw new Error('Chi tiết thông báo sai ID/ETag.');return r.data},
  async scope(id:string,signal?:AbortSignal):Promise<NotificationScopeDto>{const scope=actorScope(),{data}=await apiClient.get<NotificationScopeDto>(`/notifications/${id}/scope`,{signal});active(scope,signal);if(data?.notificationId!==id||!data.sourceId)throw new Error('Phạm vi thông báo sai reference.');return data},
  hasPendingRead(id:string){return !!sessionStorage.getItem('rg_notification_read_'+useAuthStore.getState().user?.id+'_'+id)},
  async markRead(id:string,version:string){

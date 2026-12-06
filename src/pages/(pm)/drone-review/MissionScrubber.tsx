@@ -34,17 +34,17 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
   onSelectDetection
 }) => {
   return (
-    <div className="p-3 bg-white flex flex-col gap-2 border-t border-slate-200">
-      <div className="flex items-center justify-between font-mono text-xs text-slate-600">
+    <div className="p-3 bg-[var(--surface-raised)] flex flex-col gap-2 border-t border-[var(--border)]">
+      <div className="flex items-center justify-between font-mono text-xs text-[var(--text-secondary)]">
         <span className="text-xs">
-          Đang xem: <strong>{selectedItem ? [`Mục ${selectedItem.code}`, detectionLocation(selectedItem)].filter(Boolean).join(" · ") : 'Toàn tuyến'}</strong>
+          Đang xem: <strong className="text-[var(--foreground)]">{selectedItem ? [`Mục ${selectedItem.code}`, detectionLocation(selectedItem)].filter(Boolean).join(" · ") : 'Toàn tuyến'}</strong>
         </span>
-        <span className="text-slate-400 text-[11px]">
+        <span className="text-[var(--text-muted)] text-[11px]">
           {selectedItem?.type || 'Trắc địa Drone'}
         </span>
       </div>
 
-      {!statisticsComplete && <p role="status" className="text-[11px] text-amber-700">Timeline và dừng tại phát hiện chưa đầy đủ: chỉ dùng thời điểm đã xác minh.</p>}
+      {!statisticsComplete && <p role="status" className="text-[11px] text-amber-600 dark:text-amber-400">Timeline và dừng tại phát hiện chưa đầy đủ: chỉ dùng thời điểm đã xác minh.</p>}
       {/* Scrubber track */}
       <div
         onClick={(e) => {
@@ -52,10 +52,10 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
           const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
           setCurrentFrame(Math.floor(ratio * totalFrames))
         }}
-        className="w-full bg-slate-100 h-2 rounded-full relative cursor-pointer group"
+        className="w-full bg-[var(--surface-muted)] h-2 rounded-full relative cursor-pointer group"
       >
         <div
-          className="bg-brand-gold h-full rounded-full transition-all"
+          className="bg-[var(--accent)] h-full rounded-full transition-all"
           style={{ width: `${(totalFrames > 0 ? currentFrame / totalFrames : 0) * 100}%` }}
         ></div>
 
@@ -87,7 +87,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
         {/* Scrubber thumb */}
         <div
           style={{ left: `${(totalFrames > 0 ? currentFrame / totalFrames : 0) * 100}%` }}
-          className="absolute top-1/2 -translate-y-1/2 -ml-2 w-4 h-4 bg-brand-gold rounded-full shadow border-2 border-white pointer-events-none"
+          className="absolute top-1/2 -translate-y-1/2 -ml-2 w-4 h-4 bg-[var(--accent)] rounded-full shadow border-2 border-[var(--surface-raised)] pointer-events-none"
         ></div>
       </div>
 
@@ -96,7 +96,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
         <div className="flex items-center gap-1.5">
           <button
             onClick={() => setCurrentFrame((prev) => Math.max(1, prev - 5000))}
-            className="p-1 rounded-lg hover:bg-slate-100 text-slate-700 cursor-pointer"
+            className="p-1 rounded-lg hover:bg-[var(--hover-bg)] text-[var(--foreground)] cursor-pointer"
             title="Lùi 5 giây"
             type="button"
           >
@@ -105,7 +105,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
 
           <button
             onClick={() => setIsPlaying(!isPlaying)}
-            className="p-1.5 rounded-full bg-brand-gold hover:bg-[#B38E1F] text-white shadow-xs flex items-center justify-center cursor-pointer transition-all"
+            className="p-1.5 rounded-full bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)] text-[var(--cta-fg)] shadow-xs flex items-center justify-center cursor-pointer transition-all"
             title={isPlaying ? 'Tạm dừng' : 'Phát'}
             type="button"
           >
@@ -114,7 +114,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
 
           <button
             onClick={() => setCurrentFrame((prev) => Math.min(totalFrames, prev + 5000))}
-            className="p-1 rounded-lg hover:bg-slate-100 text-slate-700 cursor-pointer"
+            className="p-1 rounded-lg hover:bg-[var(--hover-bg)] text-[var(--foreground)] cursor-pointer"
             title="Tiến 5 giây"
             type="button"
           >
@@ -124,7 +124,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
           {/* Speed toggle */}
           <button
             onClick={() => setPlaybackSpeed((s) => (s === 1.0 ? 2.0 : s === 2.0 ? 0.5 : 1.0))}
-            className="font-mono text-[11px] text-slate-500 hover:text-slate-800 ml-2 px-2 py-0.5 rounded bg-slate-100 cursor-pointer"
+            className="font-mono text-[11px] text-[var(--text-secondary)] hover:text-[var(--foreground)] ml-2 px-2 py-0.5 rounded bg-[var(--surface-muted)] cursor-pointer"
           >
             {playbackSpeed}x Speed
           </button>

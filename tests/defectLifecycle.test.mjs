@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { transform } from 'esbuild'
 
 const source = await readFile(new URL('../src/api/services/defectLifecycleService.ts', import.meta.url), 'utf8')
+const etagSource = await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')
 const project = '10000000-0000-0000-0000-000000000001', defect = '10000000-0000-0000-0000-000000000002'
 const pkg = '10000000-0000-0000-0000-000000000003', item = '10000000-0000-0000-0000-000000000004'
 const obligation = '10000000-0000-0000-0000-000000000005', action = '10000000-0000-0000-0000-000000000006'
@@ -17,7 +18,7 @@ globalThis.ld06Client = {
   async get(path) {
     if (path === lifecycle) {
       if (closed && failRead) throw new Error('Offline')
-      return { headers: { etag }, data: { projectId: project, version: etag.slice(1, -1), actions, transferableObligations: [{ id: obligation, defectId: defect, mandatory: true }], outstandingMandatoryObligationIds: blocked ? [obligation] : [] } }
+      return { headers: { etag: `W/${etag}` }, data: { projectId: project, version: etag.slice(1, -1), actions, transferableObligations: [{ id: obligation, defectId: defect, mandatory: true }], outstandingMandatoryObligationIds: blocked ? [obligation] : [] } }
     }
     if (path.endsWith('/source-defect')) return { data: { defectId: defect, status: closed ? 'CLOSED' : 'VERIFIED' } }
     throw new Error(`Unexpected GET ${path}`)
@@ -35,6 +36,7 @@ globalThis.ld06Auth = { getState: () => state }
 globalThis.ld06Packages = async () => [{ id: pkg, projectId: project, defectId: head, allMandatoryResolved: true }]
 const { code } = await transform(source
   .replace("import { apiClient } from '../client'", 'const apiClient = globalThis.ld06Client')
+  .replace("import { verifiedVersionEtag } from '../versionEtag'", etagSource)
   .replace("import { useAuthStore } from '../../store/authStore'", 'const useAuthStore = globalThis.ld06Auth')
   .replace("import { workflowCollection } from './workflowCollection'", 'const workflowCollection = globalThis.ld06Packages'), { loader: 'ts', format: 'esm' })
 const { defectLifecycleService: service } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))

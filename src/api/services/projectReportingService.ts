@@ -3,6 +3,7 @@ import {confirmedGeometryDisplay} from '../../pages/(pm)/alignment/confirmedGeom
 import {previewCenterlineCoordinates} from '../../pages/(pm)/alignment/alignmentImportHelpers'
 import {apiClient} from '../client'
 import {useAuthStore} from '../../store/authStore'
+import {mapConcurrent} from '../../utils/mapConcurrent'
 import {triageGeometryService} from './triageGeometryService'
 export const metricLabels:Record<string,string>={reportsReceived:'Phản ánh tiếp nhận',casesByStatus:'Case theo trạng thái',defectsByStatus:'Defect theo trạng thái',surveyTasksByStatus:'Nhiệm vụ khảo sát theo trạng thái',legacyUnclassified:'Nhiệm vụ cũ chưa phân loại',baselineCoverageByBand:'Độ phủ baseline theo dải',verifiedSourceBytes:'Dung lượng nguồn đã xác minh',repairItemsByStatus:'Hạng mục sửa chữa theo trạng thái',repairAcceptanceRate:'Tỷ lệ nghiệm thu sửa chữa',validationMetrics:'Kết quả kiểm định theo lần chạy',projectDistinctDefects:'Defect riêng biệt của dự án',matchedDistinctDefects:'Defect đối chiếu danh tính',explicitSharedParts:'Phần dùng chung được khai báo',segmentRelatedDefects:'Defect liên quan phân đoạn',sourcedAllocatedQuantity:'Khối lượng nguồn đã phân bổ',sourcedUnallocatedQuantity:'Khối lượng nguồn chưa phân bổ'}
 export interface ReportingFilters {from?:string;to?:string;routeVersionId?:string;segmentSetId?:string;segmentIds?:string[]}
@@ -72,8 +73,9 @@ export const projectReportingService={
   }while(cursor||!availabilityValue)
   return {items,availability:availabilityValue,geometryFiltered:!!(f.routeVersionId||f.segmentSetId||f.segmentIds?.length)}
  },
- async geometry(p:string,signal?:AbortSignal):Promise<ReportingGeometry>{const s=scope(),roads=await triageGeometryService.routes(p,signal);active(s,signal);const result:ReportingGeometry={routes:[],segments:[],warnings:[]}
-  for(const road of roads){
+ async geometry(p:string,signal?:AbortSignal):Promise<ReportingGeometry>{
+  const s=scope(),roads=await triageGeometryService.routes(p,signal);active(s,signal)
+  const roadResults=await mapConcurrent(roads,3,async road=>{
    const [geometryResponse, sets] = await Promise.all([
     apiClient.get(`/projects/${p}/road-sections/${road.roadSectionId}/versions/${road.currentVersionId}/geometry`, { signal }),
     triageGeometryService.sets(p, road, signal),
@@ -81,11 +83,23 @@ export const projectReportingService={
    active(s, signal)
    const route = geometryResponse.data
    if(route?.projectId!==p||route.roadSectionId!==road.roadSectionId||route.routeVersionId!==road.currentVersionId)throw new Error('Tuyến sai project/reference.')
-   result.routes.push({id:road.currentVersionId,name:road.name||road.code,coordinates:line({type:'LineString',coordinates:confirmedGeometryDisplay(route).coordinates})})
-   if(!result.routes.at(-1)!.coordinates.length)result.warnings.push(`Chưa thể định vị tuyến ${road.name||road.code} với hệ tọa độ hiện có.`)
-   for(const set of sets){const {data}=await apiClient.get(`/projects/${p}/road-sections/${road.roadSectionId}/versions/${road.currentVersionId}/segment-sets/${set.id}`,{signal});active(s,signal);if(data?.id!==set.id||data.routeVersionId!==road.currentVersionId||data.status!=='PUBLISHED'||!Array.isArray(data.segments))throw new Error('Bộ phân đoạn sai tuyến hoặc không còn PUBLISHED.')
+   const coordinates=line({type:'LineString',coordinates:confirmedGeometryDisplay(route).coordinates})
+   const warning=!coordinates.length?`Chưa thể định vị tuyến ${road.name||road.code} với hệ tọa độ hiện có.`:undefined
+   const setPayloads=await mapConcurrent(sets,3,async set=>{
+    const {data}=await apiClient.get(`/projects/${p}/road-sections/${road.roadSectionId}/versions/${road.currentVersionId}/segment-sets/${set.id}`,{signal});active(s,signal)
+    if(data?.id!==set.id||data.routeVersionId!==road.currentVersionId||data.status!=='PUBLISHED'||!Array.isArray(data.segments))throw new Error('Bộ phân đoạn sai tuyến hoặc không còn PUBLISHED.')
+    return {set,data}
+   },signal)
+   return {road,route,coordinates,warning,setPayloads}
+  },signal)
+  const result:ReportingGeometry={routes:[],segments:[],warnings:[]}
+  for(const {road,route,coordinates,warning,setPayloads} of roadResults){
+   result.routes.push({id:road.currentVersionId,name:road.name||road.code,coordinates})
+   if(warning)result.warnings.push(warning)
+   for(const {set,data} of setPayloads){
     for(const part of data.segments){if(!part.id||result.segments.some(x=>x.id===part.id)||![part.startStationMeters,part.endStationMeters,part.lengthMeters].every(Number.isFinite))throw new Error('Phân đoạn thiếu ID/lý trình/chiều dài.');result.segments.push({id:part.id,routeVersionId:road.currentVersionId,segmentSetId:set.id,roadSectionId:road.roadSectionId,name:`${road.name||road.code} · Đoạn ${part.sequence}`,from:part.startStationMeters,to:part.endStationMeters,length:part.lengthMeters,coordinates:part.wgs84Geometry?line(part.wgs84Geometry):route.engineeringSrid===32648?line({type:'LineString',coordinates:previewCenterlineCoordinates(part.metricGeometry?.coordinates,route.engineeringSrid)}):[]})}
    }
-  }return result
+  }
+  return result
  }
 }

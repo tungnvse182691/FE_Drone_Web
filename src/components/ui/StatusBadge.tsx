@@ -8,84 +8,56 @@ export interface StatusBadgeProps {
   className?: string
 }
 
+const STATUS_TONE: Record<string, string> = {
+  // Neutral
+  LOW: 'rg-badge-neutral',
+  DRAFT: 'rg-badge-neutral',
+  SUSPENDED: 'rg-badge-neutral line-through',
+
+  // Info (Discovery & Planning)
+  OPEN: 'rg-badge-info',
+  UPLOADED: 'rg-badge-info',
+  REQUEST_EVIDENCE: 'rg-badge-info',
+  PENDING_INSPECTION: 'rg-badge-info',
+  PLANNED: 'rg-badge-info',
+  APPROVAL_TRACK: 'rg-badge-info',
+  FAST_TRACK: 'rg-badge-info',
+
+  // Accent (Active Work & High Priority)
+  HIGH: 'rg-badge-accent',
+  ASSIGNED: 'rg-badge-accent',
+  IN_PROGRESS: 'rg-badge-accent',
+  DISPATCHED: 'rg-badge-accent',
+  IN_FLIGHT: 'rg-badge-accent',
+  PROCESSING: 'rg-badge-accent',
+
+  // Warning (Waiting Review)
+  MEDIUM: 'rg-badge-warning',
+  VERIFIED: 'rg-badge-warning',
+  PENDING_APPROVAL: 'rg-badge-warning',
+  PENDING: 'rg-badge-warning',
+  SUBMITTED: 'rg-badge-warning',
+  INVITED: 'rg-badge-warning',
+
+  // Success (Completed & Verified)
+  RESOLVED: 'rg-badge-success',
+  COMPLETED: 'rg-badge-success',
+  PASSED: 'rg-badge-success',
+  APPROVED: 'rg-badge-success font-medium',
+  DECIDED: 'rg-badge-success font-medium',
+  ACTIVE: 'rg-badge-success',
+
+  // Danger (Critical & Blocked)
+  CRITICAL: 'rg-badge-danger font-semibold',
+  REJECTED: 'rg-badge-danger',
+  REVISION_REQUIRED: 'rg-badge-danger',
+  REVISION_REQUIRED_WORK: 'rg-badge-danger',
+  REQUEST_RECONSIDER: 'rg-badge-danger',
+  DIRECT_DISPATCH: 'rg-badge-danger',
+}
+
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, label, className = '' }) => {
-  const getBadgeStyle = (val: string) => {
-    switch (val) {
-      // Defect Status
-      case 'OPEN':
-        return 'bg-blue-50 text-blue-700 border-blue-200'
-      case 'VERIFIED':
-        return 'bg-amber-50 text-amber-700 border-amber-300'
-      case 'REJECTED':
-        return 'bg-red-50 text-red-700 border-red-200'
-      case 'RESOLVED':
-      case 'COMPLETED':
-      case 'PASSED':
-        return 'bg-green-50 text-green-700 border-green-200'
-
-      // Severity
-      case 'CRITICAL':
-        return 'bg-red-100 text-red-800 border-red-300 font-semibold'
-      case 'HIGH':
-        return 'bg-orange-100 text-orange-800 border-orange-300'
-      case 'MEDIUM':
-        return 'bg-yellow-100 text-yellow-800 border-yellow-300'
-      case 'LOW':
-        return 'bg-slate-100 text-slate-700 border-slate-200'
-
-      // RepairBatchStatus & Approval
-      case 'DRAFT':
-        return 'bg-slate-100 text-slate-700 border-slate-300'
-      case 'PENDING_APPROVAL':
-      case 'PENDING':
-      case 'SUBMITTED':
-        return 'bg-amber-50 text-amber-800 border-amber-300'
-      case 'APPROVED':
-      case 'DECIDED':
-        return 'bg-emerald-50 text-emerald-800 border-emerald-300 font-medium'
-      case 'REVISION_REQUIRED':
-      case 'REVISION_REQUIRED_WORK':
-      case 'REQUEST_RECONSIDER':
-        return 'bg-rose-50 text-rose-800 border-rose-300'
-      case 'REQUEST_EVIDENCE':
-        return 'bg-sky-50 text-sky-800 border-sky-300'
-      case 'ASSIGNED':
-      case 'IN_PROGRESS':
-      case 'DISPATCHED':
-        return 'bg-indigo-50 text-indigo-800 border-indigo-300'
-      case 'PENDING_INSPECTION':
-        return 'bg-cyan-50 text-cyan-800 border-cyan-300'
-
-      // Survey Status
-      case 'PLANNED':
-        return 'bg-purple-50 text-purple-700 border-purple-200'
-      case 'IN_FLIGHT':
-        return 'bg-amber-50 text-amber-700 border-amber-200'
-      case 'UPLOADED':
-        return 'bg-blue-50 text-blue-700 border-blue-200'
-      case 'PROCESSING':
-        return 'bg-indigo-50 text-indigo-700 border-indigo-200'
-
-      // User Accounts
-      case 'ACTIVE':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200'
-      case 'SUSPENDED':
-        return 'bg-slate-100 text-slate-700 border-slate-300 line-through'
-      case 'INVITED':
-        return 'bg-amber-50 text-amber-800 border-amber-300'
-
-      // Tracks
-      case 'APPROVAL_TRACK':
-        return 'bg-purple-50 text-purple-800 border-purple-200'
-      case 'FAST_TRACK':
-        return 'bg-sky-50 text-sky-800 border-sky-200'
-      case 'DIRECT_DISPATCH':
-        return 'bg-rose-50 text-rose-800 border-rose-200'
-
-      default:
-        return 'bg-slate-50 text-slate-600 border-slate-200'
-    }
-  }
+  const getBadgeStyle = (val: string) => STATUS_TONE[val] || 'rg-badge-neutral'
 
   const getReadableLabel = (val: string) => {
     if (label) return label

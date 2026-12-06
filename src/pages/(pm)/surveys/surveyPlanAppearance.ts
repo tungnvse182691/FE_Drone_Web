@@ -1,4 +1,4 @@
-export const surveyPlanPrimaryClass = 'border-brand-gold bg-brand-gold text-brand-dark enabled:hover:bg-brand-gold/85 focus-visible:ring-2 focus-visible:ring-brand-goldMuted focus-visible:ring-offset-2 disabled:opacity-50'
+export const surveyPlanPrimaryClass = 'border-[var(--accent-border)] [background:var(--cta-bg)] text-[var(--cta-fg)] enabled:hover:[background:var(--cta-hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 disabled:opacity-50'
 
 export const surveyDetailLabel = (value?: string | null) => (({
   PASS: 'Đạt', PASSED: 'Đạt', FAIL: 'Không đạt', FAILED: 'Thất bại',

@@ -1,17 +1,18 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 
-const quote = (v: unknown) => { const t = String(v ?? ''); return t.startsWith('"') ? t : `"${t}"` }
 const base = (p: string, pkg: string, id: string) => `/projects/${p}/repair-packages/${pkg}/items/${id}`
 
 async function current(p: string, pkg: string, id: string) {
   const res = await apiClient.get<any>(base(p, pkg, id))
-  const version = res.headers?.['etag'] || res.data?.version
-  if (!version) throw new Error('BE không trả ETag/version của hạng mục.')
-  return { item: res.data, version: quote(version) }
+  const { data: item } = res
+  const version = verifiedVersionEtag(res.headers?.etag, item?.version)
+  if (item?.id !== id || !version || !/^"[A-Za-z0-9+/]{11}="$/.test(version)) throw new Error('BE trả sai hạng mục hoặc ETag/version.')
+  return { item, version }
 }
 
-async function post(p: string, pkg: string, id: string, suffix: string, body: unknown) {
-  const { version } = await current(p, pkg, id)
+async function post(p: string, pkg: string, id: string, suffix: string, body: unknown, version?: string) {
+  version ??= (await current(p, pkg, id)).version
   const res = await apiClient.post(`${base(p, pkg, id)}/${suffix}`, body, {
     headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': version },
   })
@@ -31,7 +32,7 @@ export const repairItemActions = {
 
   /** Giám sát/PM hiệu chỉnh quyết định hiệu lực: POST .../items/{id}/corrections (thay thế quyết định hiện hành). */
   async correct(p: string, pkg: string, id: string, input: { result: CorrectionResult; reason: string; basisText?: string }) {
-    const { item } = await current(p, pkg, id)
+    const { item, version } = await current(p, pkg, id)
     if (!item.effectiveDecisionId) throw new Error('Hạng mục chưa có quyết định hiệu lực để hiệu chỉnh.')
     // BE bắt buộc căn cứ (basis.text) và mảng tham chiếu bằng chứng (được phép rỗng).
     if (!input.basisText?.trim()) throw new Error('Cần nhập căn cứ hiệu chỉnh.')
@@ -40,7 +41,7 @@ export const repairItemActions = {
       result: input.result,
       reason: input.reason,
       basis: { text: input.basisText.trim(), evidenceReferenceIds: [] },
-    })
+    }, version)
   },
 
   /** PM yêu cầu xem xét lại kết quả: POST .../items/{id}/review-requests. */

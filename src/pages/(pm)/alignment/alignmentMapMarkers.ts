@@ -57,7 +57,7 @@ export function renderAlignmentMarkers(
     const endEl = document.createElement('div')
     endEl.className = 'flex flex-col items-center'
     endEl.innerHTML = `
-      <div style="background-color: #C9A227; border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.35);" 
+      <div style="background-color: #F97316; border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.35);" 
            class="w-4 h-4 rounded-full"></div>
       <div class="mt-1 px-1.5 py-0.5 rounded bg-slate-900/90 text-white text-[10px] font-mono font-bold shadow-md whitespace-nowrap">
         ${endStationText}

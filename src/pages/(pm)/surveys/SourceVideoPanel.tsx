@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { sourceVideoService, sourceVideosOf, SourceVideoError, type SourceVideoStream, type SourceVideoRef } from '../../../api/services/sourceVideoService'
+import { sourceVideoService, sourceVideosOf, SourceVideoError, type SourceVideoPreview, type SourceVideoStream, type SourceVideoRef } from '../../../api/services/sourceVideoService'
 import { Empty, Feedback, PanelButton, Pill, SectionTitle } from '../../../components/ui/PanelKit'
+import { BackgroundRefreshPill, MediaLoadingOverlay } from '../../../components/ui/StateBlocks'
 import { Icon } from '../../../components/ui/Icon'
 import { useAuthStore } from '../../../store/authStore'
+import { RoleCode } from '../../../types/enums'
 
 const videoErrorText = (error: SourceVideoError) => ({ pending: "Tệp chưa được xác minh.", forbidden: "Bạn không có quyền đọc video.", auth: "Phiên đăng nhập không còn hiệu lực.", "not-found": "Không tìm thấy video.", storage: "Kho lưu trữ video tạm thời không khả dụng.", integrity: "Tệp video không vượt qua kiểm tra tính toàn vẹn.", mime: "Tệp có định dạng không phù hợp.", size: "Tệp vượt giới hạn cho phép.", timeout: "Quá thời gian đọc video.", network: "Mất kết nối khi đọc video.", transport: "Chưa thể kết nối đến nguồn video.", aborted: "Đã dừng đọc video.", other: "Không đọc được video nguồn." }[error.kind])
 
@@ -11,54 +13,88 @@ const clock = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${Stri
 const MEDIA_ERROR: Record<number, string> = {
   1: 'Trình phát bị hủy tải.',
   2: 'Lỗi mạng khi trình phát đọc video.',
-  3: 'Trình duyệt không giải mã được video (hỏng dữ liệu hoặc codec không hỗ trợ).',
-  4: 'Trình duyệt không hỗ trợ định dạng/codec của video này (MIME video/mp4 không bảo đảm codec tương thích).',
+  3: 'Trình duyệt không giải mã được video.',
+  4: 'Trình phát không đọc được video này.',
 }
 
 /**
- * Video nguồn của bản nộp (SURVEY_VIDEO) — chỉ đọc. Không tạo dataset/job/đánh giá/baseline khi xem.
- * Phát bằng thẻ <video> thật, tải toàn tệp qua sourceVideoService khi người dùng chọn tải.
- * Dùng `key={datasetId}` ở nơi gọi để đổi bản nộp thì hủy tải và giải phóng ObjectURL.
+ * Phát bản xem trước của video khảo sát, với thao tác mở và tải tệp nguồn riêng.
+ * Dùng `key={datasetId}` ở nơi gọi để hủy tải khi đổi bản nộp.
  */
 export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; versionNo?: number | null }> = ({ sourceFiles, versionNo }) => {
   const videos = sourceVideosOf(sourceFiles)
   const [openId, setOpenId] = useState('')
   const [loading, setLoading] = useState(false)
-  const [progress, setProgress] = useState<{ loaded: number; total: number | null } | null>(null)
+  const [preview, setPreview] = useState<SourceVideoPreview | null>(null)
   const [loaded, setLoaded] = useState<SourceVideoStream | null>(null)
-  const [error, setError] = useState<SourceVideoError | null>(null)
+  const [error, setError] = useState('')
   const [mediaError, setMediaError] = useState('')
   const [duration, setDuration] = useState<number | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const loadedRef = useRef<SourceVideoStream | null>(null)
   const epoch = useAuthStore((s) => s.authEpoch)
+  const role = useAuthStore((s) => s.user?.role)
+  const canRetry = role === RoleCode.PROJECT_MANAGER || role === RoleCode.SUPERVISOR
+  const player = loaded ?? (preview?.status === 'READY' ? preview.stream : null)
+  const playerUrl = player?.url
+  const preparing = preview?.status === 'PENDING' || preview?.status === 'PROCESSING'
+  const activeVideo = videos.find((video) => video.fileId === openId)
 
   const release = useCallback(() => {
     abortRef.current?.abort(); abortRef.current = null
     loadedRef.current?.release(); loadedRef.current = null
   }, [])
   const close = useCallback(() => {
-    release(); setOpenId(''); setLoaded(null); setLoading(false); setProgress(null); setError(null); setMediaError(''); setDuration(null)
+    release(); setOpenId(''); setLoaded(null); setPreview(null); setLoading(false); setError(''); setMediaError(''); setDuration(null)
   }, [release])
   // Rời panel / đổi bản nộp (key) / đổi phiên đăng nhập: hủy request và giải phóng blob, không giữ video cũ.
   useEffect(() => () => release(), [release])
   useEffect(() => { close() }, [epoch, close])
 
-  const open = async (ref: SourceVideoRef) => {
-    release(); setLoaded(null); setError(null); setMediaError(''); setDuration(null); setProgress(null)
-    setOpenId(ref.fileId); setLoading(true)
-    const ctl = new AbortController(); abortRef.current = ctl
-    try {
-      const v = await sourceVideoService.openStream(ref, ctl.signal)
-      if (ctl.signal.aborted || useAuthStore.getState().authEpoch !== epoch) { v.release(); return }
-      loadedRef.current = v; setLoaded(v)
-    } catch (e) {
-      if (ctl.signal.aborted || useAuthStore.getState().authEpoch !== epoch) return
-      setError(e instanceof SourceVideoError ? e : new SourceVideoError('other', (e as Error).message))
-    } finally {
-      if (abortRef.current === ctl) setLoading(false)
+  const open = useCallback(async (ref: SourceVideoRef, mode: 'preview' | 'original' | 'retry' | 'refresh' = 'preview') => {
+    if (mode === 'retry' && abortRef.current) return
+    release()
+    if (mode !== 'refresh') {
+      if (mode !== 'retry') setPreview(null)
+      setLoaded(null); setMediaError(''); setDuration(null)
+      setLoading(true)
     }
-  }
+    setError(''); setOpenId(ref.fileId)
+    const ctl = new AbortController(); abortRef.current = ctl
+    const stale = () => ctl.signal.aborted || useAuthStore.getState().authEpoch !== epoch
+    try {
+      if (mode === 'original') {
+        const stream = await sourceVideoService.openStream(ref, ctl.signal)
+        if (stale()) { stream.release(); return }
+        loadedRef.current = stream; setLoaded(stream)
+      } else {
+        const result = await sourceVideoService.openPreview(ref, ctl.signal, mode === 'retry')
+        if (stale()) return
+        if (result.status !== 'READY') { setMediaError(''); setDuration(null) }
+        setPreview(result)
+      }
+    } catch (e) {
+      if (stale()) return
+      console.warn('Survey video playback:', e)
+      if (mode !== 'retry') setPreview(null)
+      setMediaError('')
+      setError(e instanceof SourceVideoError && e.kind !== 'other'
+        ? videoErrorText(e)
+        : mode === 'original' ? 'Không đọc được video nguồn.'
+          : mode === 'retry' ? 'Không thể yêu cầu tạo lại bản xem trước.' : 'Không đọc được bản xem trước.')
+    } finally {
+      if (abortRef.current === ctl) {
+        abortRef.current = null
+        setLoading(false)
+      }
+    }
+  }, [epoch, release])
+
+  useEffect(() => {
+    if (!activeVideo || !preparing) return
+    const timer = window.setTimeout(() => { void open(activeVideo, 'refresh') }, 5000)
+    return () => window.clearTimeout(timer)
+  }, [activeVideo, open, preparing, preview])
 
   // Tải toàn tệp và kiểm SHA-256 trước khi chuyển cho trình tải của trình duyệt.
   const [downloading, setDownloading] = useState('')
@@ -72,12 +108,14 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
     }
   }, [epoch])
   const attachVideo = useCallback((video: HTMLVideoElement | null) => {
-    if (!video) return
+    if (!video || !playerUrl) return
+    // React StrictMode may detach and reattach this ref without setting JSX props again.
+    video.src = playerUrl
     return () => {
       video.removeAttribute('src')
       video.load()
     }
-  }, [])
+  }, [playerUrl])
   const download = async (ref: SourceVideoRef) => {
     if (downloadAbortRef.current) return
     const ctl = new AbortController()
@@ -100,7 +138,6 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
       }
     }
   }
-  const pct = progress?.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null
   return (
     <div className="space-y-3" data-testid="source-video-panel">
       <SectionTitle icon="movie">Video nguồn của bản nộp{typeof versionNo === 'number' ? ` · bản ${versionNo}` : ''}</SectionTitle>
@@ -122,7 +159,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                       <span>{f.mediaType || 'MIME chưa rõ'}</span><span>·</span><span>{mb(f.sizeBytes)}</span>
                     </p>
                   </div>
-                  {active && (loading || loaded || error)
+                  {active
                     ? <PanelButton onClick={close} aria-label="Đóng video nguồn">{loading ? 'Hủy tải' : 'Đóng'}</PanelButton>
                     : <PanelButton variant="primary" disabled={loading} onClick={() => { void open(f) }} aria-label="Xem video nguồn">Xem video nguồn</PanelButton>}
                   <PanelButton disabled={!!downloading} onClick={() => { void download(f) }} aria-label="Tải tệp nguồn">{downloading === f.fileId ? 'Đang tải…' : 'Tải tệp nguồn'}</PanelButton>
@@ -130,28 +167,51 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                 {active && (
                   <div className="mt-3 space-y-2">
                     {loading && (
-                      <div role="status" className="space-y-1">
-                        <p className="text-[11px] text-slate-500">Đang kiểm tra quyền và mở luồng phát (HTTP Range)…</p>
+                      <MediaLoadingOverlay
+                        label="Đang kiểm tra quyền và mở luồng phát (HTTP Range)..."
+                        hint="Đang nạp siêu dữ liệu video nguồn"
+                        onCancel={close}
+                        cancelLabel="Hủy tải"
+                      />
+                    )}
+                    {error && <Feedback error={error} />}
+                    {preparing && <BackgroundRefreshPill label="Đang chuẩn bị bản xem trước video..." />}
+                    {preview?.status === 'ABSENT' && <p className="text-xs text-slate-500">Chưa có bản xem trước cho video này.</p>}
+                    {!loading && !error && preview?.status === 'FAILED' && <Feedback error="Không tạo được bản xem trước." />}
+                    {!loading && (player || preview?.status === 'ABSENT' || preview?.status === 'FAILED' || error) && (
+                      <div className="flex flex-wrap gap-2">
+                        {loaded
+                          ? <PanelButton onClick={() => { void open(f) }}>Mở bản xem trước</PanelButton>
+                          : <PanelButton onClick={() => { void open(f, 'original') }}>Mở video gốc</PanelButton>}
+                        {preview?.status === 'FAILED' && canRetry && <PanelButton onClick={() => { void open(f, 'retry') }}>Thử tạo lại bản xem trước</PanelButton>}
+                        {(error || (mediaError && !loaded)) && preview?.status !== 'FAILED' && <PanelButton onClick={() => { void open(f) }}>Đọc lại bản xem trước</PanelButton>}
                       </div>
                     )}
-                    {error && <Feedback error={videoErrorText(error)} />}
-                    {loaded && (
+                    {player && (
                       <>
                         <video
-                          key={loaded.url}
+                          key={player.url}
                           ref={attachVideo}
                           data-testid="source-video-player"
-                          src={loaded.url}
                           controls
                           preload="metadata"
                           playsInline
                           className="w-full max-h-[420px] rounded-lg bg-black"
-                          onLoadedMetadata={(e) => setDuration((e.currentTarget as HTMLVideoElement).duration)}
-                          onError={(e) => setMediaError(MEDIA_ERROR[(e.currentTarget as HTMLVideoElement).error?.code ?? 0] || 'Không phát được video.')}
+                          onLoadedMetadata={(e) => { setDuration(e.currentTarget.duration); setMediaError('') }}
+                          onError={(e) => {
+                            const playerError = e.currentTarget.error
+                            if (!playerError) return
+                            console.warn('Survey video media error:', playerError.code, playerError.message)
+                            setMediaError(MEDIA_ERROR[playerError.code] || 'Không phát được video.')
+                            // The media element does not expose the HTTP status. Recheck preview metadata and Range.
+                            if (!loaded && !abortRef.current) void open(f, 'refresh')
+                          }}
                         />
                         {mediaError && <Feedback error={mediaError} />}
                         <p className="text-[11px] text-slate-500" data-testid="source-video-info">
-                          {duration !== null ? `Thời lượng ${clock(duration)} · ` : ''}{mb(loaded.sizeBytes)} · {loaded.rangeSupported ? 'Phát dần qua HTTP Range.' : 'Máy chủ chưa xác nhận HTTP Range. Tua có thể phải chờ tải.'} Tua bằng thanh điều khiển của video (không phải timeline khung AI). Xem video không tạo đánh giá, baseline hay job. "Tải tệp nguồn" tải toàn tệp và kiểm tra tính toàn vẹn.</p>
+                          {loaded ? 'Video gốc' : 'Bản xem trước'} · {duration !== null ? `Thời lượng ${clock(duration)} · ` : ''}{mb(player.sizeBytes)}
+                          {!player.rangeSupported && ' · Tua có thể phải chờ tải.'}
+                        </p>
                       </>
                     )}
                   </div>

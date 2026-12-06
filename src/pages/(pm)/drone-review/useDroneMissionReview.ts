@@ -9,7 +9,8 @@ import { getMapLibreStyle } from '../../../utils/maplibre'
 import { fetchProjectGeo, geoErrorMessage, type ProjectGeo } from '../../../api/services/defectGeoService'
 import { AIDetectionItem } from './types'
 import { surveyService } from '../../../api/services'
-import { AiDecisionSourceChanged } from '../../../api/services/surveyService'
+import { AiDecisionSourceChanged, candidateDecisionErrorText } from '../../../api/services/surveyService'
+import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { gpsAtDetection, type DroneGps } from './droneTelemetry'
 import { RoleCode } from '../../../types/enums'
@@ -21,7 +22,7 @@ export function useDroneMissionReview(
   surveyId: string = '',
   currentSurvey?: SurveyMissionItem | null,
   // Ngữ cảnh từ "Mở kết quả" (lần chạy AI + bản nộp): chỉ đọc phát hiện của đúng lần chạy đó.
-  runScope?: { runId?: string; workId?: string; jobId?: string; datasetId?: string; detectionId?: string; onSelect?: (detectionId: string) => void }
+  runScope?: { runId?: string; workId?: string; jobId?: string; datasetId?: string; detectionId?: string; onSelect?: (detectionId: string) => void; canSelect?: (nextId: string, currentId: string) => boolean }
 ) {
   const scopeRunId = runScope?.runId || ''
   const scopeDatasetId = runScope?.datasetId || ''
@@ -86,7 +87,8 @@ export function useDroneMissionReview(
   useLayoutEffect(() => {
     const controller = new AbortController()
     setDetections([]); setReview(null); setSelectedDetectionId(''); setSelectionError('')
-    setDetectionSeek(null); setPlaybackDetectionId(null); setIsPlaying(false)
+    setDetectionSeek(runScope?.detectionId ? { id: runScope.detectionId } : null)
+    setPlaybackDetectionId(null); setIsPlaying(false)
     if (!surveyId || !currentSurvey || !runScope?.workId || !runScope.jobId || !scopeDatasetId) {
       reviewSession.current = null
       return () => controller.abort()
@@ -116,14 +118,25 @@ export function useDroneMissionReview(
 
 const isBaselineLocked = isLockedSuccess
 
+  const currentSelection = useRef(selectedDetectionId)
+  currentSelection.current = selectedDetectionId
   const handleSelectDetection = useCallback((item: AIDetectionItem) => {
+    if (runScope?.canSelect && !runScope.canSelect(item.id, currentSelection.current)) return false
+    currentSelection.current = item.id
     reviewSession.current?.select(item.id)
     setSelectedDetectionId(item.id)
     setSelectionError('')
     setIsPlaying(false)
     runScope?.onSelect?.(item.id)
     setDetectionSeek({ id: item.id })
-  }, [runScope?.onSelect])
+    return true
+  }, [runScope?.onSelect, runScope?.canSelect])
+
+  const updateDetection = useCallback((item: AIDetectionItem) => {
+    if (latestDecisionScope.current === decisionScope && useAuthStore.getState().authEpoch === epoch) {
+      reviewSession.current?.replace(item)
+    }
+  }, [decisionScope, epoch])
 
   // Hình học hành lang lấy từ BE (geometry-package theo routeVersionId/segmentSetId của phát hiện)
   const effProjectId = currentSurvey?.project_id || detections[0]?.projectId
@@ -175,15 +188,6 @@ const isBaselineLocked = isLockedSuccess
       }
     }
 
-    const located = detections.filter((d) => d.segmentId && geo.data?.segments[d.segmentId])
-    const note = document.createElement('div')
-    note.className =
-      'absolute bottom-3 left-3 z-10 bg-black/80 text-slate-200 text-[10px] px-2.5 py-1.5 rounded-lg pointer-events-none'
-    if (located.length < detections.length) {
-      note.textContent = `${detections.length - located.length}/${detections.length} phát hiện: máy chủ chưa cung cấp tọa độ`
-      container.appendChild(note)
-    }
-
     const map = new maplibregl.Map({
       container,
       style: getMapLibreStyle('SATELLITE'),
@@ -220,10 +224,37 @@ const isBaselineLocked = isLockedSuccess
         type: 'line',
         source: 'corridor-route',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#C9A227', 'line-width': 5 }
+        paint: { 'line-color': '#F97316', 'line-width': 5 }
       })
 
-      located.forEach((det) => {
+    })
+
+    corridorMapInstanceRef.current = map
+    const resize = new ResizeObserver(() => map.resize())
+    resize.observe(container)
+
+    return () => {
+      resize.disconnect()
+      map.remove()
+      corridorMapInstanceRef.current = null
+    }
+  }, [viewerMode, geo])
+
+  useEffect(() => {
+    const map = corridorMapInstanceRef.current
+    const container = corridorMapContainerRef.current
+    if (viewerMode !== 'GIS_MAP' || !map || !container || !geo.data) return
+
+    const located = detections.filter((d) => d.segmentId && geo.data?.segments[d.segmentId])
+    const note = document.createElement('div')
+    note.className =
+      'absolute bottom-3 left-3 z-10 bg-black/80 text-slate-200 text-[10px] px-2.5 py-1.5 rounded-lg pointer-events-none'
+    if (located.length < detections.length) {
+      note.textContent = `${detections.length - located.length}/${detections.length} phát hiện chưa có phân đoạn trên bản đồ`
+      container.appendChild(note)
+    }
+
+    const markers = located.map(det => {
         const pt = geo.data!.segments[det.segmentId as string].mid
         const isCurrent = det.id === selectedDetectionId
         const size = isCurrent ? 24 : 18
@@ -237,43 +268,38 @@ const isBaselineLocked = isLockedSuccess
         el.className = 'cursor-pointer'
         el.innerHTML = `
           <div style="position:relative; width:${size}px; height:${size}px; display:flex; align-items:center; justify-content:center;">
-            <div style="position:absolute; bottom:calc(100% + 5px); left:50%; transform:translateX(-50%); background:${isCurrent ? '#C9A227' : '#1E293B'}; color:#fff; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:4px; box-shadow:0 2px 4px rgba(0,0,0,0.4); white-space:nowrap; border:1px solid #fff; pointer-events:none; z-index:10;">
+            <div style="position:absolute; bottom:calc(100% + 5px); left:50%; transform:translateX(-50%); background:${isCurrent ? '#F97316' : '#1E293B'}; color:#fff; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:4px; box-shadow:0 2px 4px rgba(0,0,0,0.4); white-space:nowrap; border:1px solid #fff; pointer-events:none; z-index:10;">
               ${[det.code || det.type, detectionLocation(det)].filter(Boolean).join(" · ")}
             </div>
-            ${isCurrent ? `<div style="position:absolute; width:${size + 14}px; height:${size + 14}px; border-radius:50%; background:rgba(201,162,39,0.3); border:1.5px solid #C9A227; animation:ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>` : ''}
+            ${isCurrent ? `<div style="position:absolute; width:${size + 14}px; height:${size + 14}px; border-radius:50%; background:rgba(249,115,22,0.24); border:1.5px solid #F97316;"></div>` : ''}
             <div style="position:relative; width:${size}px; height:${size}px; background:${dotColor}; border:2.5px solid #FFFFFF; border-radius:50%; box-shadow:0 0 8px rgba(0,0,0,0.6); z-index:2;"></div>
           </div>
         `
         el.onclick = () => {
-          handleSelectDetection(det)
+          if (!handleSelectDetection(det)) return
           map.flyTo({ center: pt, zoom: 17.5, speed: 1.2 })
         }
 
-        new maplibregl.Marker({ element: el, anchor: 'center' })
+        return new maplibregl.Marker({ element: el, anchor: 'center' })
           .setLngLat(pt)
           .setPopup(
             new maplibregl.Popup({ offset: 25 }).setHTML(`
               <div style="font-family:sans-serif; font-size:12px; padding:4px;">
-                <strong style="color:#C9A227;">${det.code || det.id} - ${det.type}</strong><br/>
+                <strong style="color:#F97316;">${det.code || det.id} - ${det.type}</strong><br/>
                 ${detectionLocation(det) ? `<span style="color:#64748B;">${detectionLocation(det)}</span><br/>` : ""}
-                <span style="font-weight:bold;">Độ tin cậy AI: ${det.confidence}%</span>
+                <span>Vị trí hiển thị ở giữa phân đoạn</span>
+                ${Number.isFinite(det.confidence) ? `<br/><span style="font-weight:bold;">Độ tin cậy AI: ${det.confidence}%</span>` : ''}
               </div>
             `)
           )
           .addTo(map)
-      })
     })
-
-    corridorMapInstanceRef.current = map
-
     return () => {
       note.remove()
-      if (corridorMapInstanceRef.current) {
-        corridorMapInstanceRef.current.remove()
-        corridorMapInstanceRef.current = null
-      }
+      markers.forEach(marker => marker.remove())
     }
-  }, [viewerMode, selectedDetectionId, detections, geo])
+  }, [viewerMode, selectedDetectionId, detections, geo, handleSelectDetection])
+
 
   // Quyết định ứng viên AI = POST /projects/{p}/candidate-decisions (PM). BE không có thao tác "mở lại": muốn đổi thì ghi quyết định mới (supersedes) — ở màn chi tiết khiếm khuyết.
   const decide = async (detId: string, decision: 'KEEP_NEW' | 'REJECT', reason: string, typeCode?: 'POTHOLE' | 'CRACK', severityLevel?: string) => {
@@ -281,7 +307,9 @@ const isBaselineLocked = isLockedSuccess
     const projectId = det?.projectId || currentSurvey?.project_id
     if (!det || !projectId) throw new Error('Không xác định được dự án của phát hiện AI.')
     if (surveyService.hasPendingCandidate(projectId, det.id)) throw new Error('Hãy đối soát quyết định đang chờ trong danh sách.')
-    if (det.stateUnknown) throw new Error('Chưa xác định được trạng thái thẩm định của phát hiện này (không đọc được từ máy chủ). Bấm Thử lại trước khi ghi quyết định để tránh tạo trùng.')
+    if (det.stateUnknown || det.decisionRestricted || det.detailState !== 'ready' || det.status !== 'PENDING') {
+      throw new Error('Phát hiện chưa sẵn sàng để ghi quyết định mới. Hãy đối soát trạng thái thẩm định.')
+    }
     const payload: Parameters<typeof surveyService.decideCandidate>[1] = {
       sourceKind: 'AI_DETECTION', sourceId: det.id, decision, reason, segmentId: det.segmentId ?? null,
       sourceVersion: det.sourceVersion, geometryVersion: det.geometryVersion
@@ -296,47 +324,61 @@ const isBaselineLocked = isLockedSuccess
     return surveyService.decideCandidate(projectId, payload)
   }
 
-  const showDecisionError = (error: unknown, detectionId: string, fallback: string) => {
+  const showDecisionError = (error: unknown, detectionId: string) => {
     if (!decisionCurrent()) return
+    console.warn('Không hoàn tất được quyết định thẩm định AI', error)
+    const item = detections.find(row => row.id === detectionId) ?? review?.selectedItem
     if (error instanceof AiDecisionSourceChanged) {
-      const item = detections.find(row => row.id === detectionId) ?? review?.selectedItem
       if (item?.id === detectionId) reviewSession.current?.replace({ ...item, stateUnknown: true })
-      notify('error', 'Nguồn phát hiện đã thay đổi. Bấm Thử lại để đọc dữ liệu mới.', 'amber')
-    } else notify('error', fallback, 'amber')
+    }
+    const pending = !!item?.projectId && item.id === detectionId && surveyService.hasPendingCandidate(item.projectId, item.id)
+    notify('error', candidateDecisionErrorText(error, pending), 'amber')
   }
 
-  const handleApproveDetection = async (
+  const applyVerifiedDecision = async (
+    session: typeof reviewSession.current,
+    item: AIDetectionItem,
+    decision: Awaited<ReturnType<typeof surveyService.decideCandidate>>,
+    message: string,
+  ) => {
+    if (!decisionCurrent() || session !== reviewSession.current) return
+    const updating = surveyService.applyDetectionDecision(item, decision, updated => session?.replace(updated))
+    notify('success', message, 'amber')
+    try {
+      await updating
+    } catch (error) {
+      console.warn('Không tải được chi tiết khiếm khuyết liên quan', error)
+      if (decisionCurrent() && session === reviewSession.current) {
+        notify('error', 'Không tải được chi tiết khiếm khuyết liên quan.', 'amber')
+      }
+    }
+  }
+
+  const saveDetectionDecision = async (
     detId: string,
-    reason?: string,
+    decision: 'KEEP_NEW' | 'REJECT',
+    reason: string,
     customTypeCode?: 'POTHOLE' | 'CRACK',
     customSeverityLevel?: string
   ) => {
     if (!detectionGuard.acquire()) return
+    const session = reviewSession.current
     try {
       const targetDet = detections.find((d) => d.id === detId) ?? (review?.selectedItem?.id === detId ? review.selectedItem : undefined)
-      await decide(detId, 'KEEP_NEW', (reason || 'PM xác nhận phát hiện AI là khiếm khuyết').trim(), customTypeCode, customSeverityLevel || targetDet?.severityLevel)
-      const refreshed = await surveyService.refreshDetection(targetDet!)
-      if (!decisionCurrent()) return
-      reviewSession.current?.replace(refreshed)
-      notify('success', 'Đã lưu quyết định giữ phát hiện.', 'amber')
-    } catch (err: any) {
-      showDecisionError(err, detId, 'Chưa xác nhận được kết quả lưu quyết định.')
+      if (!targetDet) return
+      const saved = await decide(detId, decision, reason.trim(), customTypeCode, customSeverityLevel || targetDet.severityLevel)
+      await applyVerifiedDecision(session, targetDet, saved,
+        decision === 'KEEP_NEW' ? 'Đã lưu quyết định giữ phát hiện.' : 'Đã lưu quyết định bác bỏ phát hiện.')
+    } catch (err) {
+      showDecisionError(err, detId)
     } finally { detectionGuard.release(); if (decisionCurrent()) setDecisionReload(n => n + 1) }
   }
 
-  const handleRejectDetection = async (detId: string, reason?: string) => {
-    if (!detectionGuard.acquire()) return
-    try {
-      const target = detections.find(x => x.id === detId) ?? (review?.selectedItem?.id === detId ? review.selectedItem : undefined)
-      await decide(detId, 'REJECT', (reason || 'PM từ chối phát hiện AI').trim())
-      const refreshed = await surveyService.refreshDetection(target!)
-      if (!decisionCurrent()) return
-      reviewSession.current?.replace(refreshed)
-      notify('success', 'Đã lưu quyết định bác bỏ phát hiện.', 'amber')
-    } catch (err: any) {
-      showDecisionError(err, detId, 'Chưa xác nhận được kết quả bác bỏ phát hiện.')
-    } finally { detectionGuard.release(); if (decisionCurrent()) setDecisionReload(n => n + 1) }
-  }
+  const handleApproveDetection = (detId: string, reason?: string, type?: 'POTHOLE' | 'CRACK', severity?: string) =>
+    saveDetectionDecision(detId, 'KEEP_NEW', reason || 'PM xác nhận phát hiện AI là khiếm khuyết', type, severity)
+
+  const handleRejectDetection = (detId: string, reason?: string) =>
+    saveDetectionDecision(detId, 'REJECT', reason || 'PM từ chối phát hiện AI')
 
   const retryDetection = async (item: AIDetectionItem) => {
     if (item.detailState && item.detailState !== 'ready' && !surveyService.hasPendingCandidate(item.projectId || '', item.id)) {
@@ -344,10 +386,13 @@ const isBaselineLocked = isLockedSuccess
       return
     }
     if (!detectionGuard.acquire()) return
+    const session = reviewSession.current
     try {
       const projectId = item.projectId || currentSurvey?.project_id
       if (projectId && surveyService.hasPendingCandidate(projectId, item.id)) {
-        await surveyService.resumeCandidate(projectId, 'AI_DETECTION', item.id)
+        const decision = await surveyService.resumeCandidate(projectId, 'AI_DETECTION', item.id)
+        await applyVerifiedDecision(session, item, decision, 'Đã đối chiếu trạng thái phát hiện.')
+        return
       }
       if (!decisionCurrent()) return
       const fresh = await surveyService.refreshDetection(item)
@@ -355,7 +400,7 @@ const isBaselineLocked = isLockedSuccess
       reviewSession.current?.replace(fresh)
       showToast(fresh.stateUnknown ? 'Chưa đọc được trạng thái thẩm định.' : 'Đã đối chiếu trạng thái phát hiện.')
     } catch (error) {
-      showDecisionError(error, item.id, 'Chưa đối soát được phát hiện.')
+      showDecisionError(error, item.id)
     } finally {
       detectionGuard.release()
       if (decisionCurrent()) setDecisionReload(n => n + 1)
@@ -436,6 +481,7 @@ const isBaselineLocked = isLockedSuccess
     isLockedSuccess,
     lockedBaselineRange,
     handleSelectDetection,
+    updateDetection,
     handleApproveDetection,
     handleRejectDetection,
     selectedItem

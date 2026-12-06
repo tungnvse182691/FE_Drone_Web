@@ -1,0 +1,962 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f97316'/%3E%3C/svg%3E" />
+  <title>RoadGuard V2 — Component Lab &amp; System Experience Lab</title>
+  <link rel="stylesheet" href="./tokens.css" />
+  <script src="./holo-spotlight.js" defer></script>
+  <style>
+    .lab-wrap { max-width: 1360px; margin: 0 auto; padding: 24px 28px 96px; display: flex; flex-direction: column; gap: 40px; }
+    .lab-section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 78px; }
+    .lab-section-title { margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -0.015em; }
+    .lab-section-desc { margin: 0; font-size: 14px; color: var(--text-secondary); }
+    .swatch-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .swatch-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .swatch-chip { height: 48px; border-radius: calc(var(--radius-surface) - 8px); border: 1px solid var(--border); }
+    .lab-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .lab-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .lab-panel { padding: 22px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .lab-jumpbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--radius-panel); background: var(--surface-raised); border: 1px solid var(--border); }
+    .lab-jumpbar a { font-size: 13px; font-weight: 500; color: var(--text-secondary); text-decoration: none; padding: 5px 10px; border-radius: 8px; transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
+    .lab-jumpbar a:hover { background: var(--accent-subtle); color: var(--accent-ink); }
+    :root[data-theme="dark"] .lab-jumpbar a:hover { color: #fdba74; }
+    .splash-demo { min-height: 220px; border-radius: var(--radius-panel); border: 1px solid var(--border); background: var(--surface-subtle); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center; }
+    .video-stage-mini { position: relative; height: 180px; border-radius: var(--radius-panel); background: radial-gradient(circle at 48% 40%, #3a3430, #191615 72%); border: 1px solid rgba(255, 255, 255, 0.12); overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 12px; color: #f5f3f0; }
+    .map-stage-mini { position: relative; height: 180px; border-radius: var(--radius-panel); background: #14181b; border: 1px solid rgba(255, 255, 255, 0.12); overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 12px; color: #f5f3f0; }
+    .hud-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 11px; border-radius: 10px; background: rgba(18, 16, 17, 0.78); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.16); color: #f5f3f0; font-size: 12.5px; }
+    .timeline { display: flex; flex-direction: column; gap: 0; }
+    .tl-item { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border-subtle); align-items: start; }
+    .tl-item:last-child { border-bottom: 0; }
+    .tl-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--accent); margin-top: 7px; }
+    .compare-box { position: relative; height: 190px; border-radius: var(--radius-panel); overflow: hidden; border: 1px solid var(--border); user-select: none; }
+    .compare-layer { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: space-between; padding: 14px; font-size: 13px; font-weight: 500; }
+    .compare-before { background: linear-gradient(135deg, #4b423c, #2d2622); color: #f5f3f0; }
+    .compare-after { background: linear-gradient(135deg, #2d3b32, #18231c); color: #ecfdf5; clip-path: inset(0 0 0 50%); }
+    .compare-divider { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--accent); pointer-events: none; }
+    .compare-handle { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 32px; height: 32px; border-radius: 999px; background: var(--surface-raised); border: 2px solid var(--accent); display: grid; place-items: center; font-size: 12px; font-weight: 500; color: var(--foreground); box-shadow: var(--shadow-raised); pointer-events: none; }
+    @media (max-width: 1020px) { .lab-grid-3 { grid-template-columns: 1fr; } }
+    @media (max-width: 960px) { .swatch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lab-grid-2 { grid-template-columns: 1fr; } }
+    @media (max-width: 560px) { .swatch-grid { grid-template-columns: 1fr; } .lab-wrap { padding: 16px 16px 72px; } }
+  </style>
+</head>
+<body class="rg-ambient-canvas">
+  <div id="routeBar" class="rg-route-bar" hidden aria-hidden="true"></div>
+
+  <header class="rg-topbar">
+    <div style="display: flex; align-items: center; gap: 14px;">
+      <a class="arc-btn arc-btn-ghost arc-btn-sm" href="./index.html">&larr; Hub Preview</a>
+      <span style="font-weight: 500; font-size: 14px;">RoadGuard V2 · Component &amp; System Experience Lab</span>
+    </div>
+    <div class="rg-header-actions">
+      <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); cursor: pointer;">
+        <span>Giảm chuyển động</span>
+        <button id="motionToggle" class="arc-switch" type="button" role="switch" aria-checked="false" aria-label="Bật tắt giảm chuyển động">
+          <span class="arc-switch-thumb"></span>
+        </button>
+      </label>
+      <button id="themeToggle" class="arc-btn arc-btn-secondary arc-btn-sm" type="button">
+        <span id="themeLabel">Giao diện Tối</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="lab-wrap">
+    <div class="rg-page-header">
+      <div>
+        <div class="rg-breadcrumb">
+          <a href="./index.html">RoadGuard V2</a>
+          <span>/</span>
+          <span class="rg-breadcrumb-current">Component Lab + System Experience Lab</span>
+        </div>
+        <h1 class="rg-page-title">Thư viện Arc UI, System Experience &amp; Holographic</h1>
+        <p class="rg-page-subtitle">Trình diễn đầy đủ token Light Solar Orange / Dark Obsidian, tất cả trạng thái loading, rỗng, lỗi, khôi phục xung đột và hiệu ứng bề mặt trên hai theme.</p>
+      </div>
+      <div class="rg-header-actions">
+        <button id="openPaletteBtn" class="arc-btn arc-btn-secondary" type="button">Mở Command Palette (⌘K)</button>
+        <a class="arc-btn arc-btn-primary" href="./pilot-a-supervisor-dashboard.html">Xem Pilot A &rarr;</a>
+      </div>
+    </div>
+
+    <nav class="lab-jumpbar" aria-label="Điều hướng nhanh các mục Lab">
+      <a href="#sec-tokens">1. Tokens</a>
+      <a href="#sec-actions">2. Nút Arc UI</a>
+      <a href="#sec-overlays">3. Nhập liệu &amp; Compare</a>
+      <a href="#sec-tables">4. Metric &amp; Bảng</a>
+      <a href="#sec-loading">5. Loading &amp; Media</a>
+      <a href="#sec-empty">6. Empty, Null &amp; Read-only</a>
+      <a href="#sec-errors">7. Lỗi &amp; Phục hồi ETag</a>
+      <a href="#sec-holo">8. Toast &amp; Holo Spotlight</a>
+    </nav>
+
+    <!-- 1. Semantic Color Tokens -->
+    <section id="sec-tokens" class="lab-section">
+      <div>
+        <h2 class="lab-section-title">1. Material Ladder V2.1 &amp; Kiểm chứng Tương phản WCAG</h2>
+        <p class="lab-section-desc">Light Mode phá bỏ nền kem phẳng: ghép nền đá khoáng (#EFECE6), Sidebar Obsidian (#181411), bề mặt Solar Focal và nút CTA đạt chuẩn WCAG AA/AAA trên cả 2 theme.</p>
+      </div>
+      <div class="swatch-grid">
+        <div class="rg-surface swatch-card">
+          <div class="swatch-chip" style="background: var(--background);"></div>
+          <div>
+            <div style="font-weight: 500; font-size: 14px;">Canvas đá khoáng · #EFECE6</div>
+            <div class="mono" style="font-size: 12px; color: var(--text-muted);">Chữ chính 15.66:1 (AAA)</div>
+          </div>
+        </div>
+        <div class="rg-solar-focal rg-holo-interactive swatch-card" style="padding: 14px;">
+          <div class="swatch-chip" style="background: var(--rail-bg); border-color: rgba(249,115,22,0.45);"></div>
+          <div>
+            <div style="font-weight: 500; font-size: 14px; color: #faf6f0;">Obsidian Rail &amp; Focal</div>
+            <div class="mono" style="font-size: 12px; color: #ff9447;">Chữ #F5F1EB 16.27:1 (AAA)</div>
+          </div>
+        </div>
+        <div class="rg-holo-surface rg-holo-interactive swatch-card">
+          <div class="swatch-chip" style="background: var(--holo-prism);"></div>
+          <div>
+            <div style="font-weight: 500; font-size: 14px;">Kính &amp; Viền Holographic</div>
+            <div class="mono" style="font-size: 12px; color: var(--text-muted);">Đẹp tĩnh &amp; phản chiếu hover</div>
+          </div>
+        </div>
+        <div class="rg-solar-tint rg-holo-interactive swatch-card" style="padding: 14px;">
+          <div class="swatch-chip" style="background: var(--cta-bg); display: grid; place-items: center; color: var(--cta-fg); font-size: 12.5px; font-weight: 600;">CTA Đạt Chuẩn AA/AAA</div>
+          <div>
+            <div style="font-weight: 500; font-size: 14px;">Solar Orange · #F97316</div>
+            <div class="mono" style="font-size: 12px; color: var(--accent-ink);">Light 4.84–6.10:1 · Dark 6.75–7.93:1</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Actions Showcase (Arc UI Free MIT) -->
+    <section id="sec-actions" class="lab-section">
+      <div>
+        <h2 class="lab-section-title">2. Hệ thống nút bấm tương tác Arc UI (Free MIT)</h2>
+        <p class="lab-section-desc">Mọi hành động xác nhận tại chỗ theo trạng thái thực tế của Promise (chỉ chuyển Đã lưu sau khi phản hồi thành công, không tự báo thành công giả).</p>
+      </div>
+      <div class="lab-grid-2">
+        <div class="rg-surface lab-panel">
+          <div style="font-weight: 500;">Nút chuẩn &amp; ActionButton (Async 1 chạm)</div>
+          <div class="row-wrap">
+            <button class="arc-btn arc-btn-primary" type="button">Phê duyệt đợt sửa</button>
+            <button class="arc-btn arc-btn-secondary" type="button">Xuất biên bản PDF</button>
+            <button class="arc-btn arc-btn-ghost" type="button">Đặt lại bộ lọc</button>
+            <button class="arc-btn arc-btn-danger" type="button">Từ chối hồ sơ</button>
+            <button class="arc-btn arc-btn-secondary" type="button" disabled>Khóa (Approved)</button>
+          </div>
+          <div class="row-wrap" style="padding-top: 8px; border-top: 1px solid var(--border-subtle);">
+            <button id="demoActionBtn" class="arc-btn arc-btn-primary" type="button">
+              <span id="demoActionText">Gửi giám sát duyệt (ActionButton)</span>
+            </button>
+            <button id="demoCopyBtn" class="arc-btn arc-btn-secondary" type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span id="demoCopyText" class="mono">PKG-2026-014</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="rg-surface lab-panel">
+          <div style="font-weight: 500;">ConfirmMorph &amp; HoldToConfirm (Hành động nguy hiểm)</div>
+          <div class="row-wrap">
+            <button id="confirmMorphBtn" class="arc-btn arc-btn-danger" type="button">Hủy liên kết phản ánh</button>
+            <button id="confirmMorphCancel" class="arc-btn arc-btn-ghost" type="button" hidden>Hoàn tác</button>
+          </div>
+          <div class="row-wrap" style="padding-top: 8px; border-top: 1px solid var(--border-subtle);">
+            <button id="holdConfirmBtn" class="arc-btn arc-btn-danger arc-hold-btn" type="button">
+              <span id="holdFill" class="arc-hold-fill"></span>
+              <span id="holdLabel" style="position: relative; z-index: 1;">Giữ 1,2 giây để đóng hồ sơ bảo hành</span>
+            </button>
+          </div>
+          <div id="destructiveStatus" style="font-size: 13px; color: var(--text-muted);">Trạng thái: Chờ thao tác xác nhận hai bước hoặc giữ lâu.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Inputs, Segmented Control, Overlays & Image Compare -->
+    <section id="sec-overlays" class="lab-section">
+      <div>
+        <h2 class="lab-section-title">3. Nhập liệu, Bộ lọc, Overlay &amp; Đối chứng ảnh Trước/Sau</h2>
+        <p class="lab-section-desc">Dùng Drawer cho chi tiết nhanh bên cạnh bảng; dùng Dialog khi cần quyết định gián đoạn có focus trap và phím Escape; dùng ImageCompare cho nghiệm thu.</p>
+      </div>
+      <div class="lab-grid-2">
+        <div class="rg-surface lab-panel">
+          <div class="row-wrap" style="justify-content: space-between;">
+            <div class="arc-segmented" role="group" aria-label="Chế độ xem">
+              <button class="arc-segmented-btn" type="button" aria-pressed="true" data-seg="table">Bảng chi tiết</button>
+              <button class="arc-segmented-btn" type="button" aria-pressed="false" data-seg="grid">Lưới dự án</button>
+              <button class="arc-segmented-btn" type="button" aria-pressed="false" data-seg="map">Bản đồ tuyến</button>
+            </div>
+            <div class="row-wrap">
+              <span class="arc-badge" data-tone="accent">Chờ duyệt</span>
+              <span class="arc-badge" data-tone="success">Đã nghiệm thu</span>
+              <span class="arc-badge" data-tone="danger">Khẩn cấp</span>
+            </div>
+          </div>
+
+          <div class="row-wrap">
+            <div class="arc-input-wrap" style="flex: 1; min-width: 220px;">
+              <svg class="arc-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input class="arc-input with-icon" style="width: 100%;" placeholder="Tìm mã gói, tuyến đường hoặc lý trình Km..." />
+            </div>
+            <select class="arc-select" aria-label="Chọn dự án">
+              <option>Tất cả dự án (12)</option>
+              <option>PRJ-QL1A-01 · Cam Lộ - La Sơn</option>
+              <option>PRJ-CT03-03 · Cầu Rạch Tra</option>
+            </select>
+          </div>
+
+          <div class="row-wrap">
+            <button id="openDrawerBtn" class="arc-btn arc-btn-secondary" type="button">Mở thử Slide-over Drawer</button>
+            <button id="openDialogBtn" class="arc-btn arc-btn-secondary" type="button">Mở thử Focus Dialog</button>
+          </div>
+
+          <div class="arc-alert" data-tone="warning">
+            <div>
+              <div style="font-weight: 500;">Cảnh báo nguồn dữ liệu bán phần</div>
+              <div style="font-size: 13px; opacity: 0.9;">Lỗi API vẫn được hiển thị minh bạch; không thay thế bằng dữ liệu giả hoặc giá trị 0.</div>
+            </div>
+            <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Thử lại</button>
+          </div>
+        </div>
+
+        <div class="rg-surface lab-panel">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-weight: 500;">ImageCompare · Đối chứng trước/sau (WF08)</span>
+            <span class="mono" style="font-size: 12px; color: var(--text-muted);" id="comparePct">50%</span>
+          </div>
+          <div id="compareBox" class="compare-box">
+            <div class="compare-layer compare-before">
+              <span>Trước sửa chữa · Ổ gà sâu 6,2 cm (Km 14+320)</span>
+              <span class="mono">24/11/2026</span>
+            </div>
+            <div id="compareAfter" class="compare-layer compare-after">
+              <span>Sau cào bóc thảm BTN nóng · Đạt TCVN 8819</span>
+              <span class="mono">02/12/2026</span>
+            </div>
+            <div id="compareDivider" class="compare-divider"></div>
+            <div id="compareHandle" class="compare-handle">&harr;</div>
+          </div>
+          <input id="compareSlider" type="range" min="10" max="90" value="50" aria-label="Thanh trượt so sánh ảnh trước và sau" style="width: 100%; accent-color: var(--accent);" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Metric Band, Table & States -->
+    <section id="sec-tables" class="lab-section">
+      <div>
+        <h2 class="lab-section-title">4. Băng chỉ số kiến trúc, Bảng dữ liệu thoáng &amp; Skeleton/Timeline</h2>
+        <p class="lab-section-desc">Loại bỏ tile icon cầu vồng; tiêu đề cột bảng rõ ràng với đường nhấn cam 2px; ô tên công việc luôn có không gian thở cùng dòng phụ monospace.</p>
+      </div>
+
+      <div class="rg-metric-band">
+        <div class="rg-metric-cell">
+          <div class="rg-metric-head"><span>Tuyến đang bảo hành</span><span>km</span></div>
+          <div class="rg-metric-val">12</div>
+          <div class="rg-metric-note">Tổng chiều dài: 148,4 km</div>
+        </div>
+        <div class="rg-metric-cell">
+          <div class="rg-metric-head"><span>Hồ sơ sắp hết hạn</span><span class="arc-badge" data-tone="warning">&le;30 ngày</span></div>
+          <div class="rg-metric-val">2</div>
+          <div class="rg-metric-note">Tính từ ngày kết thúc bảo hành BE</div>
+        </div>
+        <div class="rg-metric-cell">
+          <div class="rg-metric-head"><span>Khiếm khuyết mở</span></div>
+          <div class="rg-metric-val">48</div>
+          <div class="rg-metric-note">Trạng thái OPEN / VERIFIED</div>
+        </div>
+        <div class="rg-metric-cell">
+          <div class="rg-metric-head"><span>Chỉ số SLA đúng hạn</span></div>
+          <div class="rg-metric-val">—</div>
+          <div class="rg-metric-note">Giá trị null hiển thị gạch ngang, không tự gán 0</div>
+        </div>
+      </div>
+
+      <div class="lab-grid-2">
+        <div class="rg-table-wrap">
+          <table class="rg-table">
+            <thead>
+              <tr>
+                <th style="width: 56px; text-align: center;">STT</th>
+                <th>Gói sửa chữa &amp; phạm vi lý trình</th>
+                <th>Trạng thái</th>
+                <th style="text-align: right;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono" style="text-align: center; color: var(--text-muted);">1</td>
+                <td>
+                  <div class="rg-row-title">Cào bóc tái sinh mặt đường BTXM đoạn A2</div>
+                  <div class="rg-row-meta">PKG-2026-014 · Km 12+100 &rarr; Km 12+900 · 4 phân đoạn</div>
+                </td>
+                <td><span class="arc-badge" data-tone="warning">Chờ Giám sát duyệt</span></td>
+                <td style="text-align: right;"><button class="arc-btn arc-btn-primary arc-btn-sm" type="button">Thẩm định</button></td>
+              </tr>
+              <tr>
+                <td class="mono" style="text-align: center; color: var(--text-muted);">2</td>
+                <td>
+                  <div class="rg-row-title">Bù lún đầu cầu Rạch Tra nhánh B2</div>
+                  <div class="rg-row-meta">PKG-2026-012 · Km 19+400 &rarr; Km 19+850 · 3 phân đoạn</div>
+                </td>
+                <td><span class="arc-badge" data-tone="success">Đã phê duyệt</span></td>
+                <td style="text-align: right;"><button class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Xem hồ sơ</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="rg-surface lab-panel">
+          <div style="font-weight: 500;">Timeline nhật ký &amp; Skeleton đồng dạng</div>
+          <div class="timeline">
+            <div class="tl-item">
+              <span class="tl-dot"></span>
+              <div>
+                <div style="font-size: 14px; font-weight: 500;">Phê duyệt phương án kỹ thuật #PKG-2026-012</div>
+                <div style="font-size: 12.5px; color: var(--text-muted);">Trần Gia Huy (USER · SUPERVISOR)</div>
+              </div>
+              <span class="mono" style="font-size: 12px; color: var(--text-muted);">14:22</span>
+            </div>
+            <div class="tl-item">
+              <span class="tl-dot" style="background: var(--text-muted);"></span>
+              <div>
+                <div style="font-size: 14px; font-weight: 500;">Hoàn tất xử lý AI Job #61da5352 (24 phát hiện)</div>
+                <div style="font-size: 12.5px; color: var(--text-muted);">Hệ thống kiểm định AI (SYSTEM)</div>
+              </div>
+              <span class="mono" style="font-size: 12px; color: var(--text-muted);">11:05</span>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 8px;">
+            <div class="arc-skeleton" style="height: 14px; width: 45%;"></div>
+            <div class="arc-skeleton" style="height: 36px; width: 100%;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. System Experience Lab: Loading, Background Refresh & Real Media Progress -->
+    <section id="sec-loading" class="lab-section">
+      <div>
+        <h2 class="lab-section-title">5. System Experience Lab · Loading, Background Refresh &amp; Media</h2>
+        <p class="lab-section-desc">Phân biệt rõ initial loading (skeleton đồng dạng), chuyển route (thanh trên + suspense), background refresh không xóa dữ liệu hợp lệ, và tiến độ thực (chỉ dùng % khi có byte stream thật).</p>
+      </div>
+
+      <div class="lab-grid-2">
+        <!-- 5A. Session Bootstrap Splash + Route Bar + Layout Skeleton -->
+        <div class="rg-surface lab-panel">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+            <span style="font-weight: 500;">Khởi tạo phiên WebSession &amp; Route Suspense</span>
+            <button id="triggerRouteBarBtn" class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Chạy thanh chuyển trang (1,2s)</button>
+          </div>
+          <div class="splash-demo" role="status" aria-label="Đang xác minh phiên WebSession">
+            <div class="rg-brand-mark" style="width: 42px; height: 42px; border-radius: 12px;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            </div>
+            <div style="font-weight: 500; font-size: 15px;">Đang xác minh phiên WebSession...</div>
+            <div style="font-size: 13px; color: var(--text-muted); max-width: 340px;">Thay thế dòng chữ thô trong <span class="mono">ProtectedRoute</span> bằng bề mặt ổn định, không giật layout.</div>
+            <div class="rg-progress-track" style="max-width: 220px;"><div class="rg-progress-indeterminate"></div></div>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+            <span style="font-size: 13.5px; font-weight: 500;">Skeleton theo bố cục trang</span>
+            <div class="arc-segmented" role="group" aria-label="Mẫu skeleton">
+              <button class="arc-segmented-btn" type="button" aria-pressed="true" data-skel-mode="dash">Dashboard</button>
+              <button class="arc-segmented-btn" type="button" aria-pressed="false" data-skel-mode="table">Bảng</button>
+              <button class="arc-segmented-btn" type="button" aria-pressed="false" data-skel-mode="split">Split 65/35</button>
+            </div>
+          </div>
+          <div id="skelPreview" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;">
+            <div class="arc-skeleton" style="height: 68px;"></div>
+            <div class="arc-skeleton" style="height: 68px;"></div>
+            <div class="arc-skeleton" style="height: 68px;"></div>
+            <div class="arc-skeleton" style="height: 82px; grid-column: 1 / -1;"></div>
+          </div>
+        </div>
+
+        <!-- 5B. Local Section Loading + Background Refresh + Determinate Upload vs Indeterminate AI -->
+        <div class="rg-surface lab-panel">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+            <div>
+              <div style="font-weight: 500;">Background Refresh &amp; Phạm vi cô lập</div>
+              <div style="font-size: 12.5px; color: var(--text-muted);">Giữ dữ liệu cũ hợp lệ cùng scope; xóa trắng ngay nếu đổi account/role/project (<span class="mono">authEpoch</span>).</div>
+            </div>
+            <span id="bgRefreshPill" class="arc-badge" data-tone="accent">
+              <span class="rg-spinner" style="width: 12px; height: 12px;"></span>
+              <span id="bgRefreshText">Đang làm mới nền...</span>
+            </span>
+          </div>
+
+          <div class="rg-dropzone">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+              <div>
+                <div style="font-weight: 500; font-size: 14px;">FileDropzone · Tải tài liệu PDF (Determinate thật theo byte)</div>
+                <div id="uploadByteLabel" class="mono" style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Ho_so_ban_giao_QL1A.pdf · 4,2 MB / 6,8 MB (62%)</div>
+              </div>
+              <div class="row-wrap">
+                <button id="simUploadBtn" class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Mô phỏng tải tệp</button>
+                <button id="cancelUploadBtn" class="arc-btn arc-btn-ghost arc-btn-sm" type="button">Hủy tải (Abort)</button>
+              </div>
+            </div>
+            <div class="rg-progress-track">
+              <div id="uploadFill" class="rg-progress-fill" style="width: 62%;"></div>
+            </div>
+          </div>
+
+          <div class="arc-alert" data-tone="warning">
+            <div style="display: flex; flex-direction: column; gap: 6px; flex: 1;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <span style="font-weight: 500;">Xử lý AI / Kiểm nghiệm nền · Không giả lập % hay ETA</span>
+                <span class="mono" style="font-size: 12px;">Indeterminate</span>
+              </div>
+              <div style="font-size: 13px; color: var(--text-secondary);">Thay thế badge <span class="mono">#VAL-2026-09</span> và % giả trong <span class="mono">AsyncValidationJobBanner</span>; chỉ poll <span class="mono">GET</span> theo job thật.</div>
+              <div class="rg-progress-track"><div class="rg-progress-indeterminate"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5C. Video Buffering + Map Loading -->
+      <div class="lab-grid-2">
+        <div class="video-stage-mini">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <span class="hud-pill"><span class="rg-spinner" style="width: 12px; height: 12px; color: #fb923c;"></span><span>Đang đệm khung hình HTTP Range (206)...</span></span>
+            <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Hủy luồng</button>
+          </div>
+          <div style="align-self: center; font-size: 13px; color: #d6cfc7;">Giữ nguyên khung ảnh gần nhất &amp; nút điều khiển, không che toàn màn hình.</div>
+          <div class="hud-pill" style="justify-content: space-between; width: 100%;">
+            <span class="mono">SourceVideoPanel · SURVEY_VIDEO</span>
+            <span class="mono" style="color: #fb923c;">6,4 MB / 24,0 MB</span>
+          </div>
+        </div>
+
+        <div class="map-stage-mini">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <span class="hud-pill"><span class="rg-spinner" style="width: 12px; height: 12px; color: #fb923c;"></span><span>RoutingMapView · Đã nạp 2 trang, 18 tuyến...</span></span>
+            <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Tải lại bản đồ</button>
+          </div>
+          <svg viewBox="0 0 560 90" style="width: 100%; height: 74px;">
+            <path d="M24 68 Q 160 22 290 48 T 536 22" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="6" stroke-linecap="round" />
+            <path d="M24 68 Q 160 22 290 48 T 536 22" fill="none" stroke="#f97316" stroke-width="2" stroke-dasharray="6 5" />
+          </svg>
+          <div class="mono" style="font-size: 12px; color: #b8b1ab;">Nền MapLibre sạch; hiển thị lỗi WebGL &amp; nút thử lại riêng khi context hỏng.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Empty, No Search Results, Unknown/Null & Read-Only States -->
+    <section id="sec-empty" class="lab-section">
+      <div>
+        <h2 class="lab-section-title">6. Empty State, Không khớp tìm kiếm, Null/Unknown &amp; Khóa Read-only</h2>
+        <p class="lab-section-desc">Phân biệt rạch ròi CSDL rỗng với không có kết quả lọc; giá trị thiếu từ BE luôn giữ gạch ngang <span class="mono">—</span>, không bao giờ tự quy về <span class="mono">0</span>.</p>
+      </div>
+
+      <div class="lab-grid-3">
+        <div class="rg-state-panel" data-variant="dashed">
+          <div class="rg-state-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>
+          </div>
+          <div style="font-weight: 500;">CSDL chưa có gói sửa chữa</div>
+          <div style="font-size: 13px; color: var(--text-secondary);">Hiển thị đúng Empty State khi API trả mảng rỗng, tuyệt đối không chèn mock data.</div>
+          <button class="arc-btn arc-btn-primary arc-btn-sm" type="button">+ Khởi tạo gói đầu tiên</button>
+        </div>
+
+        <div class="rg-state-panel" data-variant="dashed">
+          <div class="rg-state-icon" data-tone="warning">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </div>
+          <div style="font-weight: 500;">Không tìm thấy tuyến khớp bộ lọc</div>
+          <div style="font-size: 13px; color: var(--text-secondary);">Đang lọc: <span class="arc-badge" data-tone="accent">Sắp hết hạn</span> · <span class="mono">"QL99"</span></div>
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Đặt lại bộ lọc</button>
+        </div>
+
+        <div class="rg-surface lab-panel" style="justify-content: space-between;">
+          <div>
+            <div style="font-weight: 500; margin-bottom: 10px;">Trung thực Null (`—`) vs Số thật (`0`) &amp; Read-only</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+              <div style="padding: 12px; border-radius: 10px; background: var(--surface-subtle); border: 1px solid var(--border);">
+                <div style="font-size: 12px; color: var(--text-muted);">SLA từ BE (null)</div>
+                <div class="mono" style="font-size: 24px; font-weight: 500; margin-top: 2px;">—</div>
+              </div>
+              <div style="padding: 12px; border-radius: 10px; background: var(--surface-subtle); border: 1px solid var(--border);">
+                <div style="font-size: 12px; color: var(--text-muted);">Lỗi khẩn cấp (0 thật)</div>
+                <div class="mono" style="font-size: 24px; font-weight: 500; margin-top: 2px;">0</div>
+              </div>
+            </div>
+          </div>
+          <div style="padding-top: 10px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 8px;">
+            <span class="arc-badge">APPROVED · Đã khóa bất biến (Chỉ đọc)</span>
+            <input class="arc-input" value="PKG-2026-012 · Khối lượng 42,5 m²" disabled aria-label="Hồ sơ đã khóa" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Error Pages, Inline Validation, Offline & 409/412 Recovery -->
+    <section id="sec-errors" class="lab-section">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px;">
+        <div>
+          <h2 class="lab-section-title">7. Trạng thái Lỗi, Offline, Runtime Boundary &amp; Phục hồi 409/412</h2>
+          <p class="lab-section-desc">Tuân thủ <span class="mono">06_Web-Errors-and-State-Handling.md</span>: không lộ stack trace/secret, giữ draft người dùng, không tự gửi lại mutation chưa rõ kết quả.</p>
+        </div>
+        <div class="arc-segmented" role="group" aria-label="Chuyển xem mẫu trang lỗi">
+          <button class="arc-segmented-btn" type="button" aria-pressed="true" data-err-tab="session">401 Phiên</button>
+          <button class="arc-segmented-btn" type="button" aria-pressed="false" data-err-tab="forbidden">403 Quyền</button>
+          <button class="arc-segmented-btn" type="button" aria-pressed="false" data-err-tab="notfound">404 Route</button>
+          <button class="arc-segmented-btn" type="button" aria-pressed="false" data-err-tab="boundary">500 / Boundary</button>
+          <button class="arc-segmented-btn" type="button" aria-pressed="false" data-err-tab="conflict">409/412 ETag</button>
+        </div>
+      </div>
+
+      <!-- Interactive Focused Error Recovery Stage -->
+      <div id="errorScopeStage" class="rg-surface lab-panel"></div>
+
+      <!-- Multi-state Error & Validation Reference Grid -->
+      <div class="lab-grid-2">
+        <div class="rg-surface lab-panel">
+          <div style="font-weight: 500;">Network Disconnected &amp; Lỗi bán phần (Partial Failure)</div>
+          <div class="rg-offline-banner" role="status">
+            <span><strong>Mất kết nối mạng</strong> — Dữ liệu đang xem có thể chưa đồng bộ mới nhất; thao tác ghi bị tạm khóa.</span>
+            <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Kiểm tra kết nối</button>
+          </div>
+          <div class="arc-alert" data-tone="danger">
+            <div>
+              <div style="font-weight: 500;">Lỗi tải riêng khối Thống kê rủi ro (GET /risk-metrics · 502)</div>
+              <div style="font-size: 13px; margin-top: 3px;">Các khối dự án khác đã tải xong vẫn được giữ nguyên hiển thị bên cạnh.</div>
+            </div>
+            <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Thử lại khối này</button>
+          </div>
+          <div class="arc-alert" data-tone="warning">
+            <div>
+              <div style="font-weight: 500;">409 / 412 Conflict · ETag phiên bản hồ sơ đã thay đổi</div>
+              <div style="font-size: 13px; margin-top: 3px;">Không tự gửi lại lệnh ghi. Tải bản mới để đối chiếu với nháp hiện tại.</div>
+            </div>
+            <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Tải bản mới nhất</button>
+          </div>
+        </div>
+
+        <form class="rg-surface lab-panel" onsubmit="return false;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span style="font-weight: 500;">Field-Level Validation (400/422) · Giữ nguyên draft</span>
+            <span class="arc-badge">Thay thế alert()</span>
+          </div>
+          <div>
+            <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px;" for="valCodeInput">Mã dự án</label>
+            <input id="valCodeInput" class="arc-input" style="width: 100%;" value="PRJ QL1A!" aria-invalid="true" />
+            <div class="arc-field-error">Mã dự án chỉ gồm chữ in hoa, số và dấu gạch ngang (draft được giữ nguyên).</div>
+          </div>
+          <div>
+            <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px;" for="valDateInput">Ngày kết thúc bảo hành</label>
+            <input id="valDateInput" class="arc-input" style="width: 100%;" value="2025-01-10" aria-invalid="true" />
+            <div class="arc-field-error">Ngày kết thúc phải sau ngày bàn giao (<span class="mono">2026-06-01</span>).</div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- 8. Confirmed-Only Success, Stacked Toast & Holographic Spotlight Sandbox -->
+    <section id="sec-holo" class="lab-section">
+      <div>
+        <h2 class="lab-section-title">8. Confirmed-Only Success, Stacked Toast &amp; Holographic Reflective Border</h2>
+        <p class="lab-section-desc">Kế thừa <span class="mono">supervisor-roadguard-preview.html</span> bằng biến CSS <span class="mono">--mx / --my</span> (không React re-render, tắt sạch khi bật Giảm chuyển động, không áp blur/glow lên toàn bộ bảng dữ liệu).</p>
+      </div>
+
+      <div class="lab-grid-2">
+        <div class="rg-surface lab-panel">
+          <div style="font-weight: 500;">Phản hồi xác nhận thật &amp; Stacked Toast</div>
+          <div class="row-wrap">
+            <button id="confirmOkBtn" class="arc-btn arc-btn-primary" type="button">Lưu (BE xác nhận 200)</button>
+            <button id="confirmErrBtn" class="arc-btn arc-btn-danger" type="button">Lưu (BE lỗi 500 · Không chạy success)</button>
+          </div>
+          <div id="confirmResultNote" style="font-size: 13px; color: var(--text-secondary);">Chỉ chuyển trạng thái Đã lưu sau khi Promise từ API thực trả thành công.</div>
+          <div class="row-wrap" style="padding-top: 10px; border-top: 1px solid var(--border-subtle);">
+            <button id="toastPinnedBtn" class="arc-btn arc-btn-danger arc-btn-sm" type="button">Toast Lỗi / Đối soát (Ghim ưu tiên)</button>
+            <button id="toastOkBtn" class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Toast Thành công</button>
+            <button id="toastWarnBtn" class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Toast Cảnh báo</button>
+            <button id="toastErrBtn" class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Toast Mất kết nối</button>
+          </div>
+          <div style="font-size: 12.5px; color: var(--text-muted);">Quy tắc bảo toàn thông báo: Giới hạn 3 slot chỉ đẩy các toast thông tin/thành công cũ; toast lỗi nghiêm trọng hoặc đối soát ETag được ghim ưu tiên (không bao giờ bị ghi đè mất) và lỗi cấp màn hình leo thang thành Alert/Banner cố định.</div>
+        </div>
+
+        <div id="holoSandboxCard" class="rg-holo-interactive lab-panel" data-holo-readout="true">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+            <span style="font-weight: 500;">Bề mặt Holographic Reflective Border + Cursor Spotlight</span>
+            <span id="holoCoordBadge" class="arc-badge mono" data-tone="accent">--mx: 20.0% · --my: 14.0%</span>
+          </div>
+          <p style="margin: 0; font-size: 13.5px; color: var(--text-secondary);">Di chuột qua thẻ này để thấy viền lăng kính Solar Orange &amp; spotlight di chuyển mượt không re-render. Bảng dữ liệu giữ nền phẳng sạch để tối đa độ nét chữ số.</p>
+          <div class="rg-table-wrap">
+            <table class="rg-table">
+              <thead>
+                <tr><th>Thành phần</th><th>Hiệu ứng Holo</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Thẻ nổi / HUD / Drawer</td><td><span class="arc-badge" data-tone="accent">Reflective Border + Spotlight</span></td></tr>
+                <tr><td>Bảng dữ liệu đầy đủ</td><td><span class="arc-badge">Phẳng sạch · Zero Glow/Blur</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toastStack" class="rg-toast-stack" aria-live="polite" aria-label="Thông báo hệ thống"></div>
+
+  <!-- Slide-over Drawer -->
+  <div id="drawerBackdrop" class="arc-backdrop" data-open="false" aria-hidden="true">
+    <aside class="arc-drawer" role="dialog" aria-label="Chi tiết nhanh gói sửa chữa">
+      <div style="padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
+        <div>
+          <div class="mono" style="font-size: 12px; color: var(--accent-ink);">PKG-2026-014</div>
+          <h3 style="margin: 4px 0 0; font-size: 18px; font-weight: 500;">Chi tiết kiểm tra nhanh trong Drawer</h3>
+        </div>
+        <button id="closeDrawerBtn" class="arc-btn arc-btn-ghost arc-btn-sm" type="button">Đóng (Esc)</button>
+      </div>
+      <div style="padding: 24px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;">
+        <p style="margin: 0; font-size: 14px; color: var(--text-secondary);">Drawer giúp người dùng đối chiếu thông tin dự án ngay bên cạnh bảng danh sách mà không làm mất vị trí cuộn hoặc ngữ cảnh bộ lọc.</p>
+        <div class="rg-surface" style="padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 13.5px;">
+          <div><div style="color: var(--text-muted);">Phạm vi lý trình</div><div class="mono" style="margin-top: 4px;">Km 12+100 &rarr; Km 12+900</div></div>
+          <div><div style="color: var(--text-muted);">Tiêu chuẩn kỹ thuật</div><div style="margin-top: 4px;">TCVN 8819:2011</div></div>
+        </div>
+      </div>
+      <div style="padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px;">
+        <button id="closeDrawerFooter" class="arc-btn arc-btn-secondary" type="button">Đóng</button>
+        <button class="arc-btn arc-btn-primary" type="button">Mở toàn trang hồ sơ</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Focus Dialog & Command Palette -->
+  <div id="dialogBackdrop" class="arc-backdrop center" data-open="false" aria-hidden="true">
+    <div class="arc-dialog" role="dialog" aria-modal="true" aria-label="Hộp thoại xác nhận quyết định">
+      <h3 style="margin: 0 0 8px; font-size: 18px; font-weight: 500;">Xác nhận khóa bất biến hồ sơ đợt sửa</h3>
+      <p style="margin: 0 0 20px; font-size: 14px; color: var(--text-secondary);">Sau khi chuyển sang trạng thái APPROVED, toàn bộ hạng mục và khối lượng kỹ thuật trong gói này sẽ ở chế độ chỉ đọc theo quy tắc nghiệp vụ.</p>
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button id="closeDialogBtn" class="arc-btn arc-btn-secondary" type="button">Hủy bỏ</button>
+        <button id="confirmDialogBtn" class="arc-btn arc-btn-primary" type="button">Xác nhận phê duyệt</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="paletteBackdrop" class="arc-backdrop center" data-open="false" aria-hidden="true">
+    <div class="arc-dialog rg-holo-surface" style="width: min(560px, 100%); padding: 0; overflow: hidden;" role="dialog" aria-label="Bảng lệnh nhanh">
+      <div style="padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="paletteInput" style="border: 0; background: transparent; color: var(--foreground); font-size: 15px; width: 100%; outline: none;" placeholder="Đi tới màn hình, mã PRJ hoặc thao tác nhanh..." />
+        <button id="closePaletteBtn" class="arc-btn arc-btn-ghost arc-btn-sm" type="button">Esc</button>
+      </div>
+      <div style="padding: 8px; display: flex; flex-direction: column; gap: 2px;">
+        <a class="rg-nav-item" href="./pilot-a-supervisor-dashboard.html"><span>Pilot A: Dashboard Giám sát danh mục bảo hành</span><span class="mono" style="margin-left: auto; font-size: 12px;">/sup/dashboard</span></a>
+        <a class="rg-nav-item" href="./pilot-b-projects-workspace.html"><span>Pilot B: Quản lý dự án &amp; tìm tuyến</span><span class="mono" style="margin-left: auto; font-size: 12px;">/sup/projects</span></a>
+        <a class="rg-nav-item" href="./pilot-c-drone-ai-review.html"><span>Pilot C: Thẩm định Drone Video &amp; AI BBox</span><span class="mono" style="margin-left: auto; font-size: 12px;">/pm/drone-mission</span></a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const savedTheme = localStorage.getItem('roadguard.v2.theme');
+    if (savedTheme === 'dark' || savedTheme === 'light') root.setAttribute('data-theme', savedTheme);
+    const syncThemeUI = () => {
+      document.getElementById('themeLabel').textContent = root.getAttribute('data-theme') === 'dark' ? 'Giao diện Sáng' : 'Giao diện Tối';
+    };
+    syncThemeUI();
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      localStorage.setItem('roadguard.v2.theme', next);
+      syncThemeUI();
+    });
+
+    const motionBtn = document.getElementById('motionToggle');
+    motionBtn.addEventListener('click', () => {
+      const next = motionBtn.getAttribute('aria-checked') !== 'true';
+      motionBtn.setAttribute('aria-checked', String(next));
+      root.setAttribute('data-reduced-motion', String(next));
+    });
+
+    // ActionButton demo
+    const actionBtn = document.getElementById('demoActionBtn');
+    const actionTxt = document.getElementById('demoActionText');
+    actionBtn.addEventListener('click', () => {
+      actionBtn.disabled = true;
+      actionTxt.textContent = 'Đang gửi yêu cầu...';
+      setTimeout(() => {
+        actionTxt.textContent = 'Đã gửi thành công';
+        setTimeout(() => {
+          actionBtn.disabled = false;
+          actionTxt.textContent = 'Gửi giám sát duyệt (ActionButton)';
+        }, 1400);
+      }, 650);
+    });
+
+    // CopyButton demo
+    document.getElementById('demoCopyBtn').addEventListener('click', () => {
+      const el = document.getElementById('demoCopyText');
+      navigator.clipboard?.writeText('PKG-2026-014').catch(() => {});
+      el.textContent = 'Đã sao chép';
+      setTimeout(() => { el.textContent = 'PKG-2026-014'; }, 1200);
+    });
+
+    // ConfirmMorph demo
+    let confirmArmed = false;
+    const cmBtn = document.getElementById('confirmMorphBtn');
+    const cmCancel = document.getElementById('confirmMorphCancel');
+    const statusEl = document.getElementById('destructiveStatus');
+    cmBtn.addEventListener('click', () => {
+      if (!confirmArmed) {
+        confirmArmed = true;
+        cmBtn.textContent = 'Xác nhận hủy liên kết?';
+        cmCancel.hidden = false;
+      } else {
+        confirmArmed = false;
+        cmCancel.hidden = true;
+        cmBtn.textContent = 'Đã hủy liên kết';
+        statusEl.textContent = 'Trạng thái: ConfirmMorph đã hoàn tất thao tác an toàn.';
+        setTimeout(() => { cmBtn.textContent = 'Hủy liên kết phản ánh'; }, 1500);
+      }
+    });
+    cmCancel.addEventListener('click', () => {
+      confirmArmed = false;
+      cmCancel.hidden = true;
+      cmBtn.textContent = 'Hủy liên kết phản ánh';
+    });
+
+    // HoldToConfirm demo
+    const holdBtn = document.getElementById('holdConfirmBtn');
+    const holdFill = document.getElementById('holdFill');
+    const holdLabel = document.getElementById('holdLabel');
+    let holdTimer = null;
+    const startHold = () => {
+      holdFill.style.transition = 'transform 1200ms linear';
+      holdFill.style.transform = 'scaleX(1)';
+      holdTimer = setTimeout(() => {
+        holdLabel.textContent = 'Đã đóng hồ sơ thành công';
+        statusEl.textContent = 'Trạng thái: HoldToConfirm kích hoạt sau khi giữ đủ 1,2 giây.';
+      }, 1200);
+    };
+    const stopHold = () => {
+      clearTimeout(holdTimer);
+      holdFill.style.transition = 'transform 160ms ease';
+      holdFill.style.transform = 'scaleX(0)';
+    };
+    holdBtn.addEventListener('pointerdown', startHold);
+    holdBtn.addEventListener('pointerup', stopHold);
+    holdBtn.addEventListener('pointerleave', stopHold);
+
+    // Segmented control
+    document.querySelectorAll('[data-seg]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        btn.parentElement.querySelectorAll('[data-seg]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      });
+    });
+
+    // ImageCompare slider
+    const slider = document.getElementById('compareSlider');
+    slider.addEventListener('input', () => {
+      const v = slider.value;
+      document.getElementById('compareAfter').style.clipPath = `inset(0 0 0 ${v}%)`;
+      document.getElementById('compareDivider').style.left = `${v}%`;
+      document.getElementById('compareHandle').style.left = `${v}%`;
+      document.getElementById('comparePct').textContent = `${v}%`;
+    });
+
+    // Overlays
+    const bindOverlay = (id, openBtns, closeBtns) => {
+      const el = document.getElementById(id);
+      const setOpen = (open) => {
+        el.setAttribute('data-open', String(open));
+        el.setAttribute('aria-hidden', String(!open));
+      };
+      openBtns.forEach(b => document.getElementById(b)?.addEventListener('click', () => setOpen(true)));
+      closeBtns.forEach(b => document.getElementById(b)?.addEventListener('click', () => setOpen(false)));
+      el.addEventListener('click', (e) => { if (e.target === el) setOpen(false); });
+      return setOpen;
+    };
+    const setDrawer = bindOverlay('drawerBackdrop', ['openDrawerBtn'], ['closeDrawerBtn', 'closeDrawerFooter']);
+    const setDialog = bindOverlay('dialogBackdrop', ['openDialogBtn'], ['closeDialogBtn', 'confirmDialogBtn']);
+    const setPalette = bindOverlay('paletteBackdrop', ['openPaletteBtn'], ['closePaletteBtn']);
+    window.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(true); document.getElementById('paletteInput').focus(); }
+      if (e.key === 'Escape') { setDrawer(false); setDialog(false); setPalette(false); }
+    });
+
+    // ======================================================================
+    // System Experience Lab Interactions
+    // ======================================================================
+    // 1. Indeterminate top route bar
+    const routeBar = document.getElementById('routeBar');
+    let routeBarTimer = null;
+    document.getElementById('triggerRouteBarBtn')?.addEventListener('click', () => {
+      clearTimeout(routeBarTimer);
+      routeBar.hidden = false;
+      routeBarTimer = setTimeout(() => { routeBar.hidden = true; }, 1200);
+    });
+
+    // 2. Layout-matched skeleton switcher
+    const skelBox = document.getElementById('skelPreview');
+    const SKEL_TEMPLATES = {
+      dash: `<div class="arc-skeleton" style="height: 68px;"></div><div class="arc-skeleton" style="height: 68px;"></div><div class="arc-skeleton" style="height: 68px;"></div><div class="arc-skeleton" style="height: 82px; grid-column: 1 / -1;"></div>`,
+      table: `<div class="arc-skeleton" style="height: 34px; grid-column: 1 / -1;"></div><div class="arc-skeleton" style="height: 52px; grid-column: 1 / -1;"></div><div class="arc-skeleton" style="height: 52px; grid-column: 1 / -1;"></div>`,
+      split: `<div class="arc-skeleton" style="height: 146px; grid-column: span 2;"></div><div class="arc-skeleton" style="height: 146px;"></div>`
+    };
+    document.querySelectorAll('[data-skel-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        btn.parentElement.querySelectorAll('[data-skel-mode]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        skelBox.innerHTML = SKEL_TEMPLATES[btn.dataset.skelMode] || SKEL_TEMPLATES.dash;
+      });
+    });
+
+    // 3. Determinate Upload simulation + AbortController-style cancel
+    let uploadTimer = null;
+    const uploadFill = document.getElementById('uploadFill');
+    const uploadLabel = document.getElementById('uploadByteLabel');
+    document.getElementById('simUploadBtn')?.addEventListener('click', () => {
+      clearInterval(uploadTimer);
+      let pct = 12;
+      const runStep = () => {
+        uploadFill.style.width = `${pct}%`;
+        const mb = ((pct / 100) * 6.8).toFixed(1).replace('.', ',');
+        uploadLabel.textContent = pct >= 100
+          ? 'Ho_so_ban_giao_QL1A.pdf · Đã xác minh SHA-256 (6,8 MB)'
+          : `Ho_so_ban_giao_QL1A.pdf · ${mb} MB / 6,8 MB (${pct}%)`;
+      };
+      runStep();
+      uploadTimer = setInterval(() => {
+        pct = Math.min(100, pct + 22);
+        runStep();
+        if (pct >= 100) clearInterval(uploadTimer);
+      }, 280);
+    });
+    document.getElementById('cancelUploadBtn')?.addEventListener('click', () => {
+      clearInterval(uploadTimer);
+      uploadFill.style.width = '0%';
+      uploadLabel.textContent = 'Đã hủy tải lên qua AbortController (chưa ghi lên máy chủ).';
+    });
+
+    // 4. Error Scope Tabs
+    const ERROR_VIEWS = {
+      session: {
+        tone: 'warning',
+        code: 'HTTP 401 · WebSession Expired',
+        title: 'Phiên đăng nhập đã hết hạn hoặc bị thu hồi',
+        desc: 'Thay thế khung đỏ thô ở ProtectedRoute bằng panel khôi phục an toàn. Có thể thử khôi phục phiên hoặc quay lại trang đăng nhập mà không lộ dữ liệu của vai trò trước.',
+        actions: ['Thử khôi phục phiên', 'Đăng nhập lại']
+      },
+      forbidden: {
+        tone: 'danger',
+        code: 'HTTP 403 · Forbidden Role Guard',
+        title: 'Bạn không có quyền truy cập khu vực này',
+        desc: 'Tài khoản Chỉ huy trưởng (PM) không được mở đường dẫn quản trị hoặc phê duyệt của Giám sát (SUP). Bổ sung màn hình giải thích rõ thay vì redirect im lặng.',
+        actions: ['Quay về Dashboard của tôi']
+      },
+      notfound: {
+        tone: 'neutral',
+        code: 'HTTP 404 · Not Found',
+        title: 'Không tìm thấy trang hoặc hồ sơ yêu cầu',
+        desc: 'Hồ sơ không tồn tại hoặc nằm ngoài phạm vi dự án được phân công. Thay thế catch-all Navigate im lặng trong App.tsx.',
+        actions: ['Quay về Tổng quan']
+      },
+      boundary: {
+        tone: 'danger',
+        code: 'Runtime ErrorBoundary · Correlation ID: corr-8f2a9c',
+        title: 'Đã xảy ra sự cố hiển thị ngoài dự kiến',
+        desc: 'Bổ sung React ErrorBoundary còn thiếu ở src/main.tsx. Tuyệt đối ẩn stack trace, token và chi tiết nhạy cảm; cung cấp mã đối chiếu cho kỹ thuật.',
+        actions: ['Tải lại khu vực này', 'Sao chép mã đối chiếu']
+      },
+      conflict: {
+        tone: 'warning',
+        code: 'HTTP 409 / 412 · Precondition Failed (If-Match ETag)',
+        title: 'Dữ liệu trên máy chủ đã được người khác cập nhật',
+        desc: 'Theo 06_Web-Errors-and-State-Handling: giữ nguyên bản nháp trên form, không tự động gửi lại mutation trùng lặp; yêu cầu tải bản mới để đối chiếu.',
+        actions: ['Tải bản mới nhất để đối chiếu', 'Giữ nháp cục bộ']
+      }
+    };
+    const errStage = document.getElementById('errorScopeStage');
+    const renderErrorTab = (key) => {
+      const d = ERROR_VIEWS[key] || ERROR_VIEWS.session;
+      const badgeTone = d.tone === 'neutral' ? '' : ` data-tone="${d.tone}"`;
+      errStage.innerHTML = `
+        <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px;">
+          <div style="display: flex; flex-direction: column; gap: 8px; max-width: 780px;">
+            <div><span class="arc-badge mono"${badgeTone}>${d.code}</span></div>
+            <h3 style="margin: 0; font-size: 18px; font-weight: 500;">${d.title}</h3>
+            <p style="margin: 0; font-size: 14px; color: var(--text-secondary);">${d.desc}</p>
+          </div>
+          <div class="row-wrap">
+            ${d.actions.map((a, idx) => `<button class="arc-btn ${idx === 0 ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" type="button">${a}</button>`).join('')}
+          </div>
+        </div>
+      `;
+    };
+    renderErrorTab('session');
+    document.querySelectorAll('[data-err-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        btn.parentElement.querySelectorAll('[data-err-tab]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        renderErrorTab(btn.dataset.errTab);
+      });
+    });
+
+    // 5. Confirmed-Only Mutation + Stacked Toast
+    const confirmNote = document.getElementById('confirmResultNote');
+    document.getElementById('confirmOkBtn')?.addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Đang gửi tới API...';
+      confirmNote.textContent = 'Đang chờ xác nhận thật từ máy chủ (chưa chạy hiệu ứng thành công)...';
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.textContent = 'Đã lưu thành công ✓';
+        confirmNote.textContent = 'API trả HTTP 200 OK — Chỉ lúc này nút mới chuyển sang trạng thái Đã lưu.';
+        setTimeout(() => { btn.textContent = 'Lưu (BE xác nhận 200)'; }, 1600);
+      }, 450);
+    });
+    document.getElementById('confirmErrBtn')?.addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Đang gửi tới API...';
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.textContent = 'Lưu (BE lỗi 500 · Không chạy success)';
+        confirmNote.textContent = 'HTTP 500 Internal Error — Giữ nguyên dữ liệu đang nhập, tuyệt đối không phát hiệu ứng thành công.';
+      }, 400);
+    });
+
+    const toastStack = document.getElementById('toastStack');
+    const pushToast = (tone, title, msg, priority = 'normal') => {
+      const normalNodes = [...toastStack.children].filter((el) => el.dataset.priority === 'normal');
+      if (priority === 'normal') {
+        while (normalNodes.length >= 2) {
+          const oldest = normalNodes.shift();
+          oldest?.remove();
+        }
+      }
+      const item = document.createElement('div');
+      item.className = 'rg-toast';
+      item.setAttribute('data-tone', tone);
+      item.setAttribute('data-priority', priority);
+      item.innerHTML = `
+        <div style="min-width: 0; flex: 1;">
+          ${priority !== 'normal' ? '<div class="rg-toast-pin">Ghim ưu tiên · Không tự ẩn hay bị đẩy mất</div>' : ''}
+          <div style="font-weight: 500;">${title}</div>
+          <div style="font-size: 12.5px; color: var(--text-secondary); margin-top: 2px;">${msg}</div>
+        </div>
+        <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" aria-label="Đóng thông báo">✕</button>
+      `;
+      item.querySelector('button').addEventListener('click', () => item.remove());
+      if (priority === 'normal') toastStack.appendChild(item);
+      else toastStack.prepend(item);
+    };
+    document.getElementById('toastPinnedBtn')?.addEventListener('click', () => pushToast('danger', 'Cần đối soát ETag 412 (#PKG-2026-014)', 'Hồ sơ vừa đổi phiên bản trên máy chủ. Đã giữ nguyên nháp; bấm để tải bản mới đối chiếu.', 'critical'));
+    document.getElementById('toastOkBtn')?.addEventListener('click', () => pushToast('success', 'Đồng bộ nền hoàn tất', 'Đã cập nhật 12 bản ghi dự án từ Backend.', 'normal'));
+    document.getElementById('toastWarnBtn')?.addEventListener('click', () => pushToast('warning', 'Cảnh báo xung đột ETag', 'Gói #PKG-2026-014 vừa có chỉnh sửa mới trên máy chủ.', 'reconcile'));
+    document.getElementById('toastErrBtn')?.addEventListener('click', () => pushToast('danger', 'Mất kết nối API tạm thời', 'Không tải được nguồn thống kê rủi ro (HTTP 502).', 'critical'));
+
+    // 6. Holographic Pointer Readout Listener
+    const coordBadge = document.getElementById('holoCoordBadge');
+    window.addEventListener('roadguard:holo-pointer', (e) => {
+      if (coordBadge && e.detail) {
+        coordBadge.textContent = `--mx: ${e.detail.mx} · --my: ${e.detail.my}`;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,4 +1,6 @@
 import React from 'react'
+import { CheckCircle2, ClipboardCheck, Download, FilePlus2, RotateCcw, ShieldCheck, XCircle, Zap } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { CaseItem } from './types'
 import { repairStateLabel } from './acceptanceLabels'
 
@@ -8,7 +10,6 @@ export interface ActionButtonsProps {
   isPMView: boolean
   allItemsAccepted?: boolean
   isCaseClosed?: boolean
-  /** Đang gửi lệnh hoặc đang tải lại: khóa mọi nút ghi. */
   busy?: boolean
   onOpenExportModal: () => void
   onOpenReworkModal: () => void
@@ -18,9 +19,8 @@ export interface ActionButtonsProps {
   onOpenCloseCaseModal?: () => void
 }
 
-const primary = 'px-3.5 h-8 font-medium text-xs rounded-md shadow-xs transition flex items-center gap-1.5 bg-[#C9A227] hover:bg-[#8C6D1F] active:bg-[#6B5219] text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#C9A227]'
-const danger = 'px-3 h-8 bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 font-medium text-xs rounded-md shadow-2xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white'
-const doneChip = 'inline-flex items-center gap-1.5 px-3 h-8 rounded-md text-xs font-medium bg-[#E9F7EC] text-[#2F9E44] border border-[#C3E6CB]'
+const doneChip =
+  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/35'
 
 export const ActionButtons: React.FC<ActionButtonsProps> = ({
   currentItem,
@@ -41,146 +41,174 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
   const accepted = currentItem.status === 'ACCEPTED'
   const cancelled = currentItem.status === 'CANCELLED'
 
-  // Điều kiện bật từng thao tác theo trạng thái BE và bản nộp hiện hành (head). Lý do khóa luôn được nêu rõ.
   const pmReviewWhy: string | null =
-    cancelled ? 'Hạng mục đã hủy.'
-    : be !== 'Submitted' ? `Hạng mục đang ở "${repairStateLabel(be)}", không còn ở bước PM đánh giá.`
-    : !hasHead ? 'Chưa có bản nộp hiện hành của Crew để đánh giá.'
-    : step === 'SUPPLEMENT' ? 'Đã yêu cầu bổ sung; chờ Crew nộp bản bổ sung mới rồi mới đánh giá tiếp.'
-    : null
+    cancelled
+      ? 'Hạng mục đã hủy.'
+      : be !== 'Submitted'
+      ? `Hạng mục đang ở "${repairStateLabel(be)}", không còn ở bước PM đánh giá.`
+      : !hasHead
+      ? 'Chưa có bản nộp hiện hành của Crew để đánh giá.'
+      : step === 'SUPPLEMENT'
+      ? 'Đã yêu cầu bổ sung; chờ Crew nộp bản bổ sung mới rồi mới đánh giá tiếp.'
+      : null
   const ftCloseWhy: string | null = be === 'Reviewed' ? null : pmReviewWhy
   const supConfirmWhy: string | null =
-    cancelled ? 'Hạng mục đã hủy.'
-    : isFT ? 'Fast Track do PM xác nhận cuối, Giám sát không xác nhận ở nhánh này.'
-    : be === 'Reviewed' ? null
-    : be === 'Submitted' ? (step === 'SUPPLEMENT' ? 'PM đã yêu cầu bổ sung; chưa có bản nộp mới được PM chấp nhận.' : 'PM chưa chấp nhận hồ sơ (chưa có review ACCEPT) nên Giám sát chưa xác nhận được.')
-    : `Hạng mục đang ở "${repairStateLabel(be)}", chưa ở bước Giám sát xác nhận.`
+    cancelled
+      ? 'Hạng mục đã hủy.'
+      : isFT
+      ? 'Fast Track do PM xác nhận cuối, Giám sát không xác nhận ở nhánh này.'
+      : be === 'Reviewed'
+      ? null
+      : be === 'Submitted'
+      ? step === 'SUPPLEMENT'
+        ? 'PM đã yêu cầu bổ sung; chưa có bản nộp mới được PM chấp nhận.'
+        : 'PM chưa chấp nhận hồ sơ (chưa có review ACCEPT) nên Giám sát chưa xác nhận được.'
+      : `Hạng mục đang ở "${repairStateLabel(be)}", chưa ở bước Giám sát xác nhận.`
 
-  const lock = isSupervisorView ? (accepted ? null : supConfirmWhy) : isPMView ? (accepted ? null : isFT ? ftCloseWhy : pmReviewWhy) : null
+  const lock = isSupervisorView
+    ? accepted
+      ? null
+      : supConfirmWhy
+    : isPMView
+    ? accepted
+      ? null
+      : isFT
+      ? ftCloseWhy
+      : pmReviewWhy
+    : null
 
   return (
     <div className="flex flex-col items-end gap-1.5">
-    <div className="flex items-center flex-wrap gap-2 justify-end">
-      {/* Nút Xuất Hồ Sơ Bằng Chứng RPT-07 (Secondary CTA) */}
-      <button
-        onClick={onOpenExportModal}
-        type="button"
-        className="px-3 h-8 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-medium text-xs rounded-md shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
-        title="Kết xuất hồ sơ bằng chứng số (PDF hoặc ZIP)"
-      >
-        <span className="material-symbols-outlined text-[16px] text-slate-600">download</span>
-        <span>Xuất hồ sơ</span>
-      </button>
+      <div className="flex items-center flex-wrap gap-2 justify-end">
+        <ArcButton
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={onOpenExportModal}
+          title="Kết xuất hồ sơ bằng chứng số (PDF hoặc ZIP)"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>Xuất hồ sơ</span>
+        </ArcButton>
 
-      {cancelled && (
-        <span className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md text-xs font-medium bg-slate-100 text-slate-700 border border-slate-300">
-          <span className="material-symbols-outlined text-[16px]">cancel</span>
-          <span>Đã hủy</span>
-        </span>
-      )}
+        {cancelled && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] border border-[var(--rg-border)]">
+            <XCircle className="w-3.5 h-3.5" />
+            <span>Đã hủy</span>
+          </span>
+        )}
 
-      {/* SUPERVISOR ACTIONS */}
-      {isSupervisorView && !cancelled && (
-        <>
-          {/* Yêu cầu sửa lại sau quyết định là hiệu chỉnh (corrections) ở màn Đề xuất sửa chữa; review SUPPLEMENT chỉ dành cho PM. */}
-          {!isCaseClosed && (
-            <button
-              type="button"
-              disabled
-              className="px-3 h-8 font-medium text-xs rounded-md shadow-2xs flex items-center gap-1.5 border bg-white text-rose-700 border-rose-300 opacity-50 cursor-not-allowed"
-              title="Giám sát không gửi được review SUPPLEMENT (chỉ PM). Hiệu chỉnh/sửa lại sau quyết định thực hiện ở 'Xử lý ngoại lệ và hiệu chỉnh' của Đề xuất sửa chữa."
-            >
-              <span className="material-symbols-outlined text-[16px] text-rose-600">replay</span>
-              <span>Yêu cầu sửa lại</span>
-            </button>
-          )}
-
-          {!accepted ? (
-            <button
-              onClick={onAcceptItem}
-              type="button"
-              disabled={busy || !!supConfirmWhy}
-              title={supConfirmWhy || 'Giám sát xác nhận cuối (final-confirmation) cho hồ sơ PM đã chấp nhận'}
-              className={primary}
-            >
-              <span className="material-symbols-outlined text-[16px]">verified</span>
-              <span>Chấp thuận nghiệm thu</span>
-            </button>
-          ) : (
-            <span className={doneChip}>
-              <span className="material-symbols-outlined text-[16px]">check_circle</span>
-              <span>Đã nghiệm thu đạt</span>
-            </span>
-          )}
-        </>
-      )}
-
-      {/* PROJECT MANAGER ACTIONS */}
-      {isPMView && !cancelled && (
-        <>
-          {!isCaseClosed && !accepted && (
-            <button
-              onClick={onOpenReworkModal}
-              type="button"
-              disabled={busy || !!pmReviewWhy}
-              title={pmReviewWhy || 'PM review SUPPLEMENT: yêu cầu Crew bổ sung hồ sơ (không phải yêu cầu sửa chữa lại)'}
-              className={danger}
-            >
-              <span className="material-symbols-outlined text-[16px] text-rose-600">upload_file</span>
-              <span>Yêu cầu bổ sung hồ sơ</span>
-            </button>
-          )}
-
-          {isFT ? (
-            !accepted ? (
-              <button
-                onClick={onPMCloseFastTrack}
+        {isSupervisorView && !cancelled && (
+          <>
+            {!isCaseClosed && (
+              <ArcButton
                 type="button"
-                disabled={busy || !!ftCloseWhy}
-                title={ftCloseWhy || 'Chấp nhận hồ sơ (review ACCEPT nếu chưa có) rồi xác nhận cuối Fast Track'}
-                className={primary}
+                variant="danger"
+                size="sm"
+                disabled
+                title="Giám sát không gửi được review SUPPLEMENT (chỉ PM)."
               >
-                <span className="material-symbols-outlined text-[16px]">bolt</span>
-                <span>Chấp thuận &amp; Đóng Fast Track</span>
-              </button>
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Yêu cầu sửa lại</span>
+              </ArcButton>
+            )}
+
+            {!accepted ? (
+              <ArcButton
+                type="button"
+                variant="primary"
+                size="sm"
+                loading={busy}
+                disabled={busy || !!supConfirmWhy}
+                title={supConfirmWhy || 'Giám sát xác nhận cuối (final-confirmation)'}
+                onClick={onAcceptItem}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Chấp thuận nghiệm thu</span>
+              </ArcButton>
             ) : (
               <span className={doneChip}>
-                <span className="material-symbols-outlined text-[16px]">check_circle</span>
-                <span>Fast Track đã đóng (BR-25)</span>
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Đã nghiệm thu đạt</span>
               </span>
-            )
-          ) : !accepted ? (
-            be === 'Reviewed' ? (
-              <span className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md text-xs font-medium bg-[#FEF3E2] text-[#B45309] border border-[#FDE68A]">
-                <span className="material-symbols-outlined text-[16px]">hourglass_top</span>
-                <span>PM đã chấp nhận — chờ Giám sát xác nhận</span>
-              </span>
-            ) : (
-              <button
-                onClick={onPMSubmitToSupervisor}
+            )}
+          </>
+        )}
+
+        {isPMView && !cancelled && (
+          <>
+            {!isCaseClosed && !accepted && (
+              <ArcButton
                 type="button"
+                variant="danger"
+                size="sm"
                 disabled={busy || !!pmReviewWhy}
-                title={pmReviewWhy || 'PM review ACCEPT bản nộp hiện hành rồi chuyển Giám sát xác nhận cuối'}
-                className={primary}
+                title={pmReviewWhy || 'PM review SUPPLEMENT: yêu cầu Crew bổ sung hồ sơ'}
+                onClick={onOpenReworkModal}
               >
-                <span className="material-symbols-outlined text-[16px]">assignment_turned_in</span>
-                <span>Chấp nhận hồ sơ và trình Giám sát</span>
-              </button>
-            )
-          ) : (
-            <span className={doneChip}>
-              <span className="material-symbols-outlined text-[16px]">check_circle</span>
-              <span>Giám sát đã xác nhận</span>
-            </span>
-          )}
-        </>
+                <FilePlus2 className="w-3.5 h-3.5" />
+                <span>Yêu cầu bổ sung hồ sơ</span>
+              </ArcButton>
+            )}
+
+            {isFT ? (
+              !accepted ? (
+                <ArcButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  loading={busy}
+                  disabled={busy || !!ftCloseWhy}
+                  title={ftCloseWhy || 'Chấp nhận hồ sơ rồi xác nhận cuối Fast Track'}
+                  onClick={onPMCloseFastTrack}
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>Chấp thuận &amp; Đóng Fast Track</span>
+                </ArcButton>
+              ) : (
+                <span className={doneChip}>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Fast Track đã đóng (BR-25)</span>
+                </span>
+              )
+            ) : !accepted ? (
+              be === 'Reviewed' ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-500/15 text-amber-400 border border-amber-500/35">
+                  <span>PM đã chấp nhận — chờ Giám sát xác nhận</span>
+                </span>
+              ) : (
+                <ArcButton
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  loading={busy}
+                  disabled={busy || !!pmReviewWhy}
+                  title={pmReviewWhy || 'PM review ACCEPT bản nộp hiện hành rồi chuyển Giám sát'}
+                  onClick={onPMSubmitToSupervisor}
+                >
+                  <ClipboardCheck className="w-3.5 h-3.5" />
+                  <span>Chấp nhận hồ sơ và trình Giám sát</span>
+                </ArcButton>
+              )
+            ) : (
+              <span className={doneChip}>
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Giám sát đã xác nhận</span>
+              </span>
+            )}
+          </>
+        )}
+      </div>
+
+      {lock && !cancelled && (
+        <p
+          role="status"
+          data-testid="action-lock-reason"
+          className="text-[11px] text-amber-400 bg-amber-500/12 border border-amber-500/35 rounded-lg px-2.5 py-1 max-w-md text-right"
+        >
+          Chưa thao tác được: {lock}
+        </p>
       )}
-    </div>
-    {lock && !cancelled && (
-      <p role="status" data-testid="action-lock-reason" className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1 max-w-md text-right">
-        Chưa thao tác được: {lock}
-      </p>
-    )}
     </div>
   )
 }

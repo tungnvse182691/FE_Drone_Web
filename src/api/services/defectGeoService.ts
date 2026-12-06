@@ -1,5 +1,6 @@
 import { apiClient } from '../client'
 import { alignmentService, utm48NToWgs84 } from './alignmentService'
+import { useAuthStore } from '../../store/authStore'
 
 export type LngLat = [number, number]
 
@@ -52,7 +53,21 @@ function lineMidpoint(coords: LngLat[]): LngLat {
   return coords[0]
 }
 
+const MAX_GEO_CACHE = 16
 const cache = new Map<string, Promise<ProjectGeo | null>>()
+
+if (typeof (useAuthStore as { subscribe?: unknown } | undefined)?.subscribe === 'function') {
+  useAuthStore.subscribe((state, previous) => {
+    if (
+      state.authEpoch !== previous.authEpoch ||
+      state.user?.id !== previous.user?.id ||
+      state.user?.role !== previous.user?.role ||
+      !state.isAuthenticated
+    ) {
+      cache.clear()
+    }
+  })
+}
 
 async function load(projectId: string, routeVersionId: string, segmentSetId?: string | null): Promise<ProjectGeo | null> {
   let setId = segmentSetId || ''
@@ -121,9 +136,14 @@ export function fetchProjectGeo(
   segmentSetId?: string | null
 ): Promise<ProjectGeo | null> {
   if (!projectId || !routeVersionId) return Promise.resolve(null)
-  const key = `${projectId}|${routeVersionId}|${segmentSetId || ''}`
+  const { authEpoch, user } = useAuthStore.getState()
+  const key = `${authEpoch}:${user?.id ?? 'anon'}|${projectId}|${routeVersionId}|${segmentSetId || ''}`
   let p = cache.get(key)
   if (!p) {
+    if (cache.size >= MAX_GEO_CACHE) {
+      const oldest = cache.keys().next().value
+      if (oldest !== undefined) cache.delete(oldest)
+    }
     p = load(projectId, routeVersionId, segmentSetId)
     p.catch(() => cache.delete(key))
     cache.set(key, p)

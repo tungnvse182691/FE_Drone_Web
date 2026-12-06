@@ -21,7 +21,7 @@ export const RepairExportPanel: React.FC<{ projectId: string; items: RepairItem[
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const guard = useSubmitGuard()
-  const toast = useToastStore()
+  const toast = useToastStore.getState()
   const seq = useRef(0)
   useEffect(() => { setSelected([]); setError(''); setMessage(''); return () => { seq.current++ } }, [projectId])
   if (!items.length) return null

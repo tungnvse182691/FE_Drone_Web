@@ -1,9 +1,9 @@
 import { slabPopupValues } from './alignmentSlabPopup'
 import * as maplibregl from 'maplibre-gl'
+import { ALIGNMENT_FLIGHT_DURATION, flyToAlignmentBounds } from './alignmentSelection'
 
 // Biến lưu trữ marker ghim vị trí toàn cục trong tương tác bản đồ
 let activePinMarker: maplibregl.Marker | null = null
-let lastHandledClickTimestamp = 0
 
 export function setupAlignmentMapInteractions(
   map: maplibregl.Map,
@@ -12,7 +12,7 @@ export function setupAlignmentMapInteractions(
   isPickingRef?: React.RefObject<boolean>,
   onSelectSegmentRef?: React.RefObject<((id: string, branchId?: string, feature?: any) => void) | null>
 ) {
-  let lastPavementEvent: Event | undefined
+  let lastHandledClick: Event | undefined
   const triggerSelectSegment = (id: string, branchId?: string, feature?: any) => {
     if (onSelectSegmentRef?.current) {
       onSelectSegmentRef.current(id, branchId, feature)
@@ -28,7 +28,7 @@ export function setupAlignmentMapInteractions(
     labelCode: string,
     targetMaxZoom?: number
   ) => {
-    // 1. Cắm ghim Pin Marker nổi bật phong cách Hoàng Hải (Vàng đồng #C9A227 & Đỏ viền trắng)
+    // 1. Cắm ghim Pin Marker nổi bật phong cách Hoàng Hải (Solar Orange #F97316 & Đỏ viền trắng)
     if (activePinMarker) {
       activePinMarker.remove()
     }
@@ -37,10 +37,10 @@ export function setupAlignmentMapInteractions(
     pinEl.className = 'alignment-focus-pin group cursor-pointer'
     pinEl.innerHTML = `
       <div style="display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: auto;">
-        <div style="background: rgba(15, 23, 42, 0.92); color: #FEF08A; font-family: monospace; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 9999px; border: 1px solid rgba(201, 162, 39, 0.8); box-shadow: 0 4px 12px rgba(0,0,0,0.5); white-space: nowrap; margin-bottom: 2px;">
+        <div style="background: rgba(15, 23, 42, 0.92); color: #FED7AA; font-family: monospace; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 9999px; border: 1px solid rgba(249, 115, 22, 0.85); box-shadow: 0 4px 12px rgba(0,0,0,0.5); white-space: nowrap; margin-bottom: 2px;">
           📍 ${labelCode}
         </div>
-        <div style="width: 28px; height: 28px; border-radius: 50%; background: #C9A227; color: white; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.6); border: 2.5px solid #FFFFFF;">
+        <div style="width: 28px; height: 28px; border-radius: 50%; background: #F97316; color: white; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,0.6); border: 2.5px solid #FFFFFF;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 21s-6-5.33-6-10a6 6 0 0 1 12 0c0 4.67-6 10-6 10z"/>
             <circle cx="12" cy="11" r="2.5"/>
@@ -75,30 +75,24 @@ export function setupAlignmentMapInteractions(
         extractCoords(geom.coordinates)
       }
 
-      const sw = bounds.getSouthWest()
-      const ne = bounds.getNorthEast()
       const isSinglePointOrTiny =
         bounds.isEmpty() ||
-        (Math.abs(sw.lng - ne.lng) < 0.0003 && Math.abs(sw.lat - ne.lat) < 0.0003)
+        (bounds.getEast() - bounds.getWest() < 0.0003 && bounds.getNorth() - bounds.getSouth() < 0.0003)
 
-      if (!bounds.isEmpty() && !isSinglePointOrTiny) {
-        map.fitBounds(bounds, {
+      if (!isSinglePointOrTiny && flyToAlignmentBounds(map, bounds, {
           padding: { top: 70, bottom: 70, left: 80, right: 80 },
-          maxZoom: targetMaxZoom || 15.2,
-          duration: 700
-        })
-      } else {
-        map.flyTo({
-          center: lngLat,
-          zoom: targetMaxZoom || (isSinglePointOrTiny ? 16.5 : 14.8),
-          duration: 650
-        })
-      }
+          maxZoom: targetMaxZoom || 15.2
+      })) return
+      map.flyTo({
+        center: lngLat,
+        zoom: targetMaxZoom || (isSinglePointOrTiny ? 16.5 : 14.8),
+        duration: ALIGNMENT_FLIGHT_DURATION
+      })
     } catch {
       map.flyTo({
         center: lngLat,
         zoom: targetMaxZoom || 14.8,
-        duration: 650
+        duration: ALIGNMENT_FLIGHT_DURATION
       })
     }
   }
@@ -107,9 +101,7 @@ export function setupAlignmentMapInteractions(
   const handleFeatureClick = (e: maplibregl.MapLayerMouseEvent) => {
     if (isPickingRef?.current) return
     if (!e.features || e.features.length === 0) return
-    if (e.originalEvent && e.originalEvent === lastPavementEvent) return
-
-    lastHandledClickTimestamp = Date.now()
+    if (e.originalEvent && e.originalEvent === lastHandledClick) return
 
     const f = e.features[0]
     const p = f.properties || {}
@@ -125,6 +117,7 @@ export function setupAlignmentMapInteractions(
     const branchTitle = p.branchCode ? `[${p.branchCode}] ` : ''
 
     if (segId) {
+      lastHandledClick = e.originalEvent
       triggerSelectSegment(segId, branchId, f)
 
       // Cắm ghim và phóng to tới đoạn đường vừa click với maxZoom 15.2 hợp lý
@@ -192,15 +185,11 @@ export function setupAlignmentMapInteractions(
   }
 
   // Click vào tấm bê tông để kích hoạt chọn phân đoạn & xem popup kỹ thuật
-  let lastSlabEvent: Event | undefined
   const openSlabPopup = (e: maplibregl.MapLayerMouseEvent) => {
     if (isPickingRef?.current) return
     if (!e.features || e.features.length === 0) return
-    if (e.originalEvent && e.originalEvent === lastSlabEvent) return
-    lastSlabEvent = e.originalEvent
-    lastPavementEvent = e.originalEvent
-
-    lastHandledClickTimestamp = Date.now()
+    if (e.originalEvent && e.originalEvent === lastHandledClick) return
+    lastHandledClick = e.originalEvent
 
     const f = e.features[0]
     const p = f.properties || {}
@@ -235,24 +224,18 @@ export function setupAlignmentMapInteractions(
             ${p.layoutKind === 'AS_BUILT' ? `<div><strong>Nguồn ghi nhận:</strong> ${content.captureSource}</div><div><strong>Trạng thái nguồn từ máy chủ:</strong> ${content.provenance}</div>` : ''}
             ${p.layoutKind === 'AS_BUILT' && p.dimensionUnknownReason ? `<div><strong>Lý do chưa biết kích thước:</strong> ${content.dimensionReason}</div>` : ''}
             <div>🛣️ <strong>${content.lateralLabel}:</strong> <span class="font-mono text-sky-400 font-semibold">${content.edgeOffset}</span></div>
-            <div class="text-[11px] text-slate-400 pt-1 border-t border-slate-800">⚡ <strong>Khe co kề bên:</strong> Cự ly ${content.contraction}</div>
           </div>
         </div>
       `)
       .addTo(map)
   }
-  for (const layer of ['slabs-fill-layer', 'slabs-outline-layer', 'slabs-label-layer']) map.on('click', layer, openSlabPopup)
 
   // Popup cho feature khe co/khe giãn thực và nhãn tương ứng.
-  let lastJointEvent: Event | undefined
   const openJointPopup = (e: maplibregl.MapLayerMouseEvent) => {
     if (isPickingRef?.current) return
     if (!e.features || e.features.length === 0) return
-    if (e.originalEvent && e.originalEvent === lastJointEvent) return
-    lastJointEvent = e.originalEvent
-    lastPavementEvent = e.originalEvent
-
-    lastHandledClickTimestamp = Date.now()
+    if (e.originalEvent && e.originalEvent === lastHandledClick) return
+    lastHandledClick = e.originalEvent
 
     const f = e.features[0]
     const p = f.properties || {}
@@ -260,8 +243,9 @@ export function setupAlignmentMapInteractions(
 
     const targetSegId = p.segmentId || p.id
     const targetBranchId = p.branchId
+    const jointName = p.isExpansion ? 'Khe giãn' : 'Khe co'
     triggerSelectSegment(targetSegId, targetBranchId, f)
-    pinAndFocusFeature(e.lngLat, f, p.label || p.name || p.id, Math.max(map.getZoom(), 18.5))
+    pinAndFocusFeature(e.lngLat, f, p.code || p.id, Math.max(map.getZoom(), 18.5))
 
     if (popupRef.current) popupRef.current.remove()
     popupRef.current = new maplibregl.Popup({ offset: 14, closeButton: true, className: 'roadguard-maplibre-popup' })
@@ -270,13 +254,11 @@ export function setupAlignmentMapInteractions(
         <div class="bg-slate-900 text-slate-100 p-3 text-xs font-sans min-w-[240px]">
           <div class="font-bold ${p.isExpansion ? 'text-orange-400' : 'text-red-400'} flex items-center gap-1.5 border-b border-slate-700/80 pb-2 mb-2 text-sm">
             <span>⚡</span>
-            <span>${p.name} — ${p.code || p.id}</span>
+            <span>${jointName} — ${p.code || p.id}</span>
           </div>
           <div class="space-y-1.5 text-slate-300">
             <div class="text-sky-300">Preview — chưa lưu/chưa xác nhận</div>
             <div>📍 <strong>Vị trí:</strong> <span class="font-mono font-bold text-white">${p.station}</span></div>
-            <div>📏 <strong>Cự ly ${p.isExpansion ? 'khe giãn' : 'khe co'}:</strong> <span class="font-mono font-bold">${Number.isFinite(p.spacingMeters) ? p.spacingMeters + 'm' : 'Chưa có dữ liệu'}</span></div>
-            ${p.isExpansion ? `<div><strong>Độ hở:</strong> ${Number.isFinite(p.gapMm) ? p.gapMm + 'mm' : 'Chưa có dữ liệu'}</div>` : ''}
             <div class="text-[11px] text-slate-400 pt-1 border-t border-slate-800">🛣️ <strong>Bề rộng mặt đường tại khe:</strong> <span class="font-mono font-semibold text-sky-400">${p.roadWidthM}m</span></div>
           </div>
         </div>
@@ -284,12 +266,10 @@ export function setupAlignmentMapInteractions(
       .addTo(map)
   }
   for (const layer of ['joints-contraction-layer', 'joints-expansion-layer', 'joints-contraction-label-layer', 'joints-expansion-label-layer']) map.on('click', layer, openJointPopup)
+  for (const layer of ['slabs-fill-layer', 'slabs-outline-layer', 'slabs-label-layer']) map.on('click', layer, openSlabPopup)
 
   // Đăng ký sự kiện click cho Trục chính & Tuyến nhánh
-  map.on('click', 'segments-surface-layer', handleFeatureClick)
-  map.on('click', 'segments-dash-layer', handleFeatureClick)
-  map.on('click', 'branches-surface-layer', handleFeatureClick)
-  map.on('click', 'branches-line-layer', handleFeatureClick)
+  map.on('click', ['segments-surface-layer', 'segments-dash-layer', 'branches-surface-layer', 'branches-line-layer'], handleFeatureClick)
 
   // Cursor pointers
   map.on('mouseenter', 'segments-surface-layer', () => { map.getCanvas().style.cursor = 'pointer' })
@@ -309,7 +289,7 @@ export function setupAlignmentMapInteractions(
   map.on('click', (e) => {
     if (isPickingRef?.current) return
     // Nếu sự kiện click đã được xử lý bởi layer handler thì bỏ qua
-    if (Date.now() - lastHandledClickTimestamp < 150) return
+    if (e.originalEvent && e.originalEvent === lastHandledClick) return
 
     const bbox: [maplibregl.PointLike, maplibregl.PointLike] = [
       [e.point.x - 8, e.point.y - 8],

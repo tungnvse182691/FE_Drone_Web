@@ -34,8 +34,8 @@ export const DroneAiQueueView: React.FC<DroneAiQueueViewProps> = ({
               onClick={() => onSelectCase(item)}
               className={`p-3.5 rounded-xl cursor-pointer transition-all flex flex-col md:grid md:grid-cols-12 gap-3 items-start md:items-center border ${
                 isSelected
-                  ? 'bg-amber-50/60 border-brand-gold shadow-sm ring-1 ring-brand-gold/30'
-                  : 'bg-white hover:bg-slate-50/80 border-slate-200 shadow-2xs'
+                  ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] shadow-sm ring-1 ring-[var(--accent)]/25'
+                  : 'bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] border-[var(--border)] shadow-2xs'
               }`}
             >
               {/* Code */}
@@ -43,13 +43,13 @@ export const DroneAiQueueView: React.FC<DroneAiQueueViewProps> = ({
                 <span
                   className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                     isSelected
-                      ? 'bg-brand-gold'
+                      ? 'bg-[var(--accent)]'
                       : item.status === 'MERGED'
                       ? 'bg-blue-400'
                       : 'bg-slate-300'
                   }`}
                 />
-                <span className="font-mono font-bold text-xs text-brand-dark">{item.code}</span>
+                <span className="font-mono font-bold text-xs text-[var(--foreground)]">{item.code}</span>
               </div>
 
               {/* Source */}
@@ -57,10 +57,10 @@ export const DroneAiQueueView: React.FC<DroneAiQueueViewProps> = ({
                 <span
                   className={`inline-flex items-center gap-1 font-medium text-[11px] px-2.5 py-0.5 rounded-full ${
                     item.source === 'DRONE_AI'
-                      ? 'bg-slate-100 text-slate-700 border border-slate-200'
+                      ? 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border)]'
                       : item.source === 'CITIZEN'
                       ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                      : 'bg-amber-50 text-[#8F7212] border border-amber-200'
+                      : 'bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)]'
                   }`}
                 >
                   <Icon

@@ -145,10 +145,10 @@ export const Tooltip: React.FC<TooltipProps> = ({
   }
 
   const arrowClasses = {
-    top: `top-full ${hAlign === 'right-aligned' ? 'right-6' : hAlign === 'left-aligned' ? 'left-6' : 'left-1/2 -translate-x-1/2'} border-t-slate-900 border-x-transparent border-b-transparent border-t-[5px] border-x-[5px] border-b-0`,
-    bottom: `bottom-full ${hAlign === 'right-aligned' ? 'right-6' : hAlign === 'left-aligned' ? 'left-6' : 'left-1/2 -translate-x-1/2'} border-b-slate-900 border-x-transparent border-t-transparent border-b-[5px] border-x-[5px] border-t-0`,
-    left: 'left-full top-1/2 -translate-y-1/2 border-l-slate-900 border-y-transparent border-r-transparent border-l-[5px] border-y-[5px] border-r-0',
-    right: 'right-full top-1/2 -translate-y-1/2 border-r-slate-900 border-y-transparent border-l-transparent border-r-[5px] border-y-[5px] border-l-0'
+    top: `top-full ${hAlign === 'right-aligned' ? 'right-6' : hAlign === 'left-aligned' ? 'left-6' : 'left-1/2 -translate-x-1/2'} border-t-[#1b1614] border-x-transparent border-b-transparent border-t-[5px] border-x-[5px] border-b-0`,
+    bottom: `bottom-full ${hAlign === 'right-aligned' ? 'right-6' : hAlign === 'left-aligned' ? 'left-6' : 'left-1/2 -translate-x-1/2'} border-b-[#1b1614] border-x-transparent border-t-transparent border-b-[5px] border-x-[5px] border-t-0`,
+    left: 'left-full top-1/2 -translate-y-1/2 border-l-[#1b1614] border-y-transparent border-r-transparent border-l-[5px] border-y-[5px] border-r-0',
+    right: 'right-full top-1/2 -translate-y-1/2 border-r-[#1b1614] border-y-transparent border-l-transparent border-r-[5px] border-y-[5px] border-l-0'
   }[actualPosition]
 
   return (
@@ -172,7 +172,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
             ref={tooltipRef}
             role="tooltip"
             style={positionStyles}
-            className="px-3.5 py-1.5 text-xs font-medium leading-snug text-white bg-slate-900/95 backdrop-blur-md rounded-lg shadow-2xl border border-slate-700/60 w-max max-w-sm sm:max-w-md transition-opacity duration-150 animate-in fade-in-0 zoom-in-95 text-center break-words select-none"
+            className="px-3 py-1.5 text-xs font-medium leading-snug text-[#f5f1eb] bg-[#1b1614]/95 backdrop-blur-md rounded-lg shadow-2xl border border-white/12 w-max max-w-sm sm:max-w-md transition-opacity duration-150 animate-in fade-in-0 zoom-in-95 text-center break-words select-none"
           >
             {content}
             <div className={`absolute w-0 h-0 border-solid ${arrowClasses}`} />

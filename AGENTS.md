@@ -136,3 +136,21 @@ Phiên bản Web Dashboard phục vụ **2 vai trò chính tại văn phòng**:
 - **Báo lỗi minh bạch, cấm nuốt lỗi:** Nếu API gọi thất bại (400, 401, 403, 404, 422, 500, Network error), service PHẢI ném lỗi (throw error) hoặc UI PHẢI hiển thị thông báo lỗi rõ ràng (qua Toast / Error Alert / Banner) để Hoàng biết backend đang phản hồi lỗi gì và kịp thời sửa.
 - **TUYỆT ĐỐI CẤM fallback mock data:** Không bao giờ được dùng cú pháp `catch (err) { return mockData; }` để tạo cảm giác giả vờ thành công. 
 - **Database rỗng thì hiển thị Empty State:** Nếu CSDL thật chưa có bản ghi nào, UI phải hiển thị danh sách rỗng kèm trạng thái trống (ví dụ: "Chưa có dữ liệu trong CSDL"), tuyệt đối không được tự ý lấp đầy bằng mock data.
+
+---
+
+## ⚙️ PHẦN H: KIẾN TRÚC ROADGUARD V2 & KỶ LUẬT HIỆU NĂNG (POST-UPSTREAM SYNC)
+
+1. **Ranh giới Form Controls (`BasicFormControls.tsx` vs `FormControls.tsx`):**
+   - Các màn hình Auth (`src/pages/(auth)/`) chỉ được import `RgInput`, `RgTextarea`, `RgPasswordField`, `RgCheckbox`, `FormSection`, `FormField`, `StickyFormFooter` từ `src/components/ui/BasicFormControls.tsx`. Không import `FormControls.tsx` ở luồng Auth để tránh kéo Radix Popover/Calendar/DatePicker/Select vào bundle khởi đầu.
+   - `FormControls.tsx` re-export toàn bộ `BasicFormControls.tsx` để bảo toàn compatibility cho PM/Supervisor screens.
+2. **Code Splitting & Lazy Loading:**
+   - Giữ lazy-loading đối với các route shells & auth phụ (`PMLayout`, `SupLayout`, `ForceChangePassword`, `AcceptInvitation`) trong `src/App.tsx`, `ForcePasswordSection` trong `Login.tsx`, `CommandPaletteDialog` (listener `Ctrl/Cmd+K` nằm ở `OfficeLayout.tsx` và chỉ mount dialog khi mở lần đầu), và `RoutingMapView` trong `ReportRoutingPanel.tsx`.
+3. **Quy tắc `vite.config.ts` (`manualChunks` & Radix Singleton Alias):**
+   - `build.rollupOptions.output.manualChunks` chỉ gom nhóm core vendors (`vendor-react`, `vendor-query`, `vendor-motion`) — tuyệt đối **không** gộp `@radix-ui/*` hay `lucide-react` vào chunk eager chung để tránh Vite ép `<link rel="modulepreload">` trên `/login`.
+   - Bảo toàn `resolve.alias` cho `@radix-ui/react-dismissable-layer`, `@radix-ui/react-focus-scope`, `@radix-ui/react-focus-guards` (dùng 1 bản singleton duy nhất) để nested overlays (`DatePicker` / `Select` bên trong `Dialog`) giữ đúng stack phím `Escape` và `FocusScope`.
+4. **Cổng Production cho Dev Lab (`VITE_ENABLE_SYSTEM_LAB`):**
+   - Chỉ bật `/system-lab` và `/component-lab` khi `import.meta.env.DEV || import.meta.env.VITE_ENABLE_SYSTEM_LAB === 'true'`. Build production sạch mặc định (`VITE_ENABLE_SYSTEM_LAB` unset) bắt buộc có `0` chunk `FormsControlsLab` / `SystemExperienceLab`.
+5. **Zustand Selector Slicing & ObjectURL Cleanup:**
+   - Trong UI components thông thường, luôn dùng atomic selector (`useAuthStore((s) => s.user)`, `useThemeStore((s) => s.theme)`) hoặc `useToastStore.getState()` trong callbacks — ngoại trừ các module đang được mock `new Function` trong `tests/*.test.mjs` khi chưa có adapter selector.
+   - Mọi URL tạo từ `URL.createObjectURL` phải dùng `useBlobUrl` hoặc quản lý ref (`imagesRef`) thu hồi sạch khi đổi item/project và unmount.

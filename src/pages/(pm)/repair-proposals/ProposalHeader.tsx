@@ -1,10 +1,11 @@
 import React from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Icon } from '../../../components/ui/Icon'
+import { Plus } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { PageHeader } from '../../../components/ui/PageHeader'
 
 export interface ProposalHeaderProps {
   basePath: string
-  totalPackagesCount: number
+  totalPackagesCount?: number
   isPM: boolean
   onOpenCreateModal: () => void
   projectName?: string
@@ -19,46 +20,34 @@ export const ProposalHeader: React.FC<ProposalHeaderProps> = ({
   projectName,
   projectCode,
 }) => {
-  const navigate = useNavigate()
-
   return (
-    <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 font-body">
-      <div className="space-y-1">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-          <button onClick={() => navigate(`${basePath}/projects`)} className="hover:text-brand-gold cursor-pointer transition-colors">
-            Dự án
-          </button>
-          <Icon name="chevron_right" size={14} className="text-slate-400" />
-          <span className="hover:text-brand-gold cursor-pointer transition-colors">{projectName || 'Tất cả dự án'}</span>
-          <Icon name="chevron_right" size={14} className="text-slate-400" />
-          <span className="hover:text-brand-gold cursor-pointer transition-colors">Sửa chữa</span>
-          <Icon name="chevron_right" size={14} className="text-slate-400" />
-          <span className="text-[#A94109] font-semibold">Gói đề xuất kỹ thuật</span>
-        </nav>
-
-        <div className="flex items-center gap-3 pt-1 flex-wrap">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight font-headline">
-            Danh mục gói đề xuất sửa chữa kỹ thuật
-          </h1>
-          <span className="px-3.5 py-1.5 rounded-full bg-white border border-[#E2E5E9] text-slate-800 font-mono text-xs font-bold shadow-2xs">
-            {projectCode ? `${projectCode} • ` : ''}{totalPackagesCount} Gói công việc
-          </span>
-        </div>
-      </div>
-
-      {/* Action Buttons Top Bar */}
-      <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-        {isPM && (
-          <button
-            onClick={onOpenCreateModal}
-            type="button"
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#C44D0A] hover:bg-[#A83E08] text-white font-bold text-xs shadow-2xs transition-colors cursor-pointer"
+    <PageHeader
+      breadcrumbs={[
+        { label: 'Dự án', to: `${basePath}/projects` },
+        { label: projectName || 'Tất cả dự án' },
+        { label: 'Đề xuất sửa chữa' },
+      ]}
+      title="Danh mục gói đề xuất kỹ thuật"
+      subtitle="Tổng hợp hồ sơ đề xuất sửa chữa, thẩm định và theo dõi trạng thái xử lý."
+      badge={
+        totalPackagesCount !== undefined ? (
+          <span
+            title={projectCode}
+            className="px-3 py-1 rounded-full bg-[#f97316]/15 border border-[#f97316]/35 text-[#f97316] font-mono text-xs font-bold"
           >
-            <Icon name="add" size={17} />
+            {projectCode ? `${projectCode} · ` : ''}
+            {totalPackagesCount} gói sửa chữa
+          </span>
+        ) : undefined
+      }
+      actions={
+        isPM ? (
+          <ArcButton variant="primary" size="sm" onClick={onOpenCreateModal}>
+            <Plus className="w-4 h-4" />
             <span>Tạo gói đề xuất mới</span>
-          </button>
-        )}
-      </div>
-    </div>
+          </ArcButton>
+        ) : undefined
+      }
+    />
   )
 }

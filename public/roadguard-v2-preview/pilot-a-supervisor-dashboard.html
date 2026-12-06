@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f97316'/%3E%3C/svg%3E" />
+  <title>Pilot A: Supervisor Dashboard — RoadGuard V2</title>
+  <link rel="stylesheet" href="./tokens.css" />
+  <script src="./holo-spotlight.js" defer></script>
+  <style>
+    .dash-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; align-items: stretch; }
+    .panel-card { padding: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .panel-title { margin: 0; font-size: 17px; font-weight: 500; letter-spacing: -0.01em; }
+    .panel-sub { margin: 4px 0 0; font-size: 13.5px; color: var(--text-secondary); }
+    .bar-track { height: 8px; border-radius: 999px; background: var(--surface-muted); border: 1px solid var(--border-subtle); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width var(--duration-spring) var(--ease-smooth); }
+    .tl-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border-subtle); align-items: start; }
+    .tl-row:last-child { border-bottom: 0; }
+    @media (max-width: 960px) { .dash-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body class="rg-ambient-canvas">
+  <div class="rg-shell">
+    <!-- Unified V2 Sidebar -->
+    <aside id="sidebar" class="rg-sidebar" data-open="false" aria-label="Điều hướng Supervisor">
+      <a class="rg-brand" href="./index.html">
+        <span class="rg-brand-mark">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        </span>
+        <div>
+          <div class="rg-brand-name">RoadGuard</div>
+          <div class="rg-brand-sub">Giám sát · SUP</div>
+        </div>
+      </a>
+
+      <nav style="display: flex; flex-direction: column; gap: 6px;">
+        <a class="rg-nav-item" data-active="true" href="./pilot-a-supervisor-dashboard.html">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span>Tổng quan</span>
+        </a>
+
+        <div class="rg-nav-group">
+          <button class="rg-nav-group-btn" type="button" aria-expanded="true" data-group="projects">
+            <span class="rg-nav-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2Z"/></svg>
+              <span>Dự án &amp; Tim tuyến</span>
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="rg-nav-sublist" data-sublist="projects">
+            <a class="rg-nav-item" href="./pilot-b-projects-workspace.html">Danh mục dự án</a>
+            <a class="rg-nav-item" href="./pilot-b-projects-workspace.html">Thẩm duyệt tim tuyến</a>
+          </div>
+        </div>
+
+        <div class="rg-nav-group">
+          <button class="rg-nav-group-btn" type="button" aria-expanded="true" data-group="surveys">
+            <span class="rg-nav-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 12h20"/><path d="m13 5 7 7-7 7"/></svg>
+              <span>Khảo sát &amp; AI</span>
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="rg-nav-sublist" data-sublist="surveys">
+            <a class="rg-nav-item" href="./pilot-c-drone-ai-review.html">Giám sát Drone &amp; AI</a>
+            <a class="rg-nav-item" href="./pilot-c-drone-ai-review.html">Tiếp nhận phản ánh</a>
+            <a class="rg-nav-item" href="#queue">Xử lý cấp bách</a>
+          </div>
+        </div>
+
+        <div class="rg-nav-group">
+          <button class="rg-nav-group-btn" type="button" aria-expanded="true" data-group="approval">
+            <span class="rg-nav-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+              <span>Thẩm duyệt &amp; Nghiệm thu</span>
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="rg-nav-sublist" data-sublist="approval">
+            <a class="rg-nav-item" href="#queue">Phê duyệt gói</a>
+            <a class="rg-nav-item" href="#queue">Nghiệm thu đóng đợt</a>
+            <a class="rg-nav-item" href="#queue">Nghiệm thu hiện trường</a>
+          </div>
+        </div>
+
+        <div class="rg-nav-group">
+          <button class="rg-nav-group-btn" type="button" aria-expanded="false" data-group="admin">
+            <span class="rg-nav-left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+              <span>Báo cáo &amp; Quản trị</span>
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="rg-nav-sublist" data-sublist="admin" hidden>
+            <a class="rg-nav-item" href="#risk">Phân tích rủi ro</a>
+            <a class="rg-nav-item" href="#audit">Nhật ký hoạt động</a>
+            <a class="rg-nav-item" href="#drones">Quản lý thiết bị Drone (f2e2a69)</a>
+            <a class="rg-nav-item" href="./component-lab.html">Component &amp; System Lab</a>
+          </div>
+        </div>
+      </nav>
+
+      <div class="rg-rail-footer">
+        <div class="rg-rail-footer-title">Hoàng Hải Infrastructure</div>
+        <div style="margin-top: 2px;">TCVN 8819:2011 · Zero Money</div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="rg-main-wrap">
+      <header class="rg-topbar">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <button id="menuBtn" class="arc-btn arc-btn-ghost arc-btn-sm mobile-menu-btn" type="button" aria-label="Mở menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+          </button>
+          <a class="arc-btn arc-btn-ghost arc-btn-sm" href="./index.html">Pilot A / B / C</a>
+        </div>
+
+        <div class="rg-header-actions">
+          <div class="arc-segmented" role="group" aria-label="Mô phỏng trạng thái nguồn API">
+            <button id="stateOkBtn" class="arc-segmented-btn" type="button" aria-pressed="true">Dữ liệu đầy đủ</button>
+            <button id="statePartialBtn" class="arc-segmented-btn" type="button" aria-pressed="false">Lỗi bán phần</button>
+          </div>
+          <button id="themeToggle" class="arc-btn arc-btn-secondary arc-btn-sm" type="button">
+            <span id="themeLabel">Giao diện Tối</span>
+          </button>
+          <span class="arc-badge">Trần Gia Huy · Giám sát</span>
+        </div>
+      </header>
+
+      <main class="rg-content">
+        <!-- Partial API Failure Alert (Hidden in normal state, visible on toggle — no silent mock fallback) -->
+        <div id="partialErrorBanner" class="arc-alert" data-tone="danger" hidden>
+          <div>
+            <div style="font-weight: 500;">Một số nguồn dữ liệu Dashboard chưa phản hồi</div>
+            <div class="mono" style="font-size: 12.5px; margin-top: 4px;">GET /api/v1/projects/overviews (502 Bad Gateway) · Giá trị thiếu được giữ nguyên dấu gạch ngang, không tự gán 0.</div>
+          </div>
+          <button id="retryBannerBtn" class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Thử lại</button>
+        </div>
+
+        <!-- Open Canvas Page Header (One Breadcrumb, One H1, Single Primary CTA) -->
+        <header class="rg-page-header">
+          <div>
+            <div class="rg-breadcrumb">
+              <span>Tổng quan</span>
+              <span>/</span>
+              <span class="rg-breadcrumb-current">Danh mục bảo hành</span>
+            </div>
+            <h1 class="rg-page-title">Giám sát danh mục bảo hành</h1>
+            <p class="rg-page-subtitle">Theo dõi tuyến đường đang bảo hành, cảnh báo hết hạn và các gói chờ phê duyệt từ Chỉ huy trưởng.</p>
+          </div>
+          <div class="rg-header-actions">
+            <select id="projectScopeSelect" class="arc-select" aria-label="Phạm vi dự án">
+              <option value="ALL">Phạm vi: Tất cả dự án (12)</option>
+              <option value="PRJ-QL1A-01">PRJ-QL1A-01 · Cam Lộ - La Sơn</option>
+              <option value="PRJ-CT03-03">PRJ-CT03-03 · Cầu Rạch Tra</option>
+            </select>
+            <button id="refreshBtn" class="arc-btn arc-btn-secondary" type="button">Làm mới</button>
+            <a class="arc-btn arc-btn-primary" href="#queue">Thẩm duyệt đợt sửa</a>
+          </div>
+        </header>
+
+        <!-- Architectural Metric Band (Focal Solar Obsidian Cell + 3 Sculpted Crisp Cells, null = "—") -->
+        <section class="rg-metric-band" aria-label="Chỉ số tổng hợp thực tế">
+          <div class="rg-metric-cell rg-solar-focal rg-holo-interactive" data-focal="true">
+            <div class="rg-metric-head">
+              <span>Dự án đang bảo hành</span>
+              <span class="arc-badge" style="background: rgba(249, 115, 22, 0.22); color: #ffa35c; border-color: rgba(249, 115, 22, 0.45);">Hoạt động</span>
+            </div>
+            <div id="kpiActive" class="rg-metric-val">12</div>
+            <div id="kpiActiveNote" class="rg-metric-note">Tổng chiều dài tuyến: <span class="mono">148,4 km</span></div>
+          </div>
+          <div class="rg-metric-cell">
+            <div class="rg-metric-head">
+              <span>Sắp hết hạn (&le;30 ngày)</span>
+              <span class="arc-badge" data-tone="warning">Cần chú ý</span>
+            </div>
+            <div id="kpiExpiring" class="rg-metric-val">2</div>
+            <div class="rg-metric-note">Theo ngày kết thúc bảo hành từ máy chủ</div>
+          </div>
+          <div class="rg-metric-cell">
+            <div class="rg-metric-head">
+              <span>Khiếm khuyết đang mở</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+            </div>
+            <div id="kpiDefects" class="rg-metric-val">48</div>
+            <div class="rg-metric-note">Trạng thái OPEN / VERIFIED (<span class="mono">defect.open.v2</span>)</div>
+          </div>
+          <div class="rg-metric-cell">
+            <div class="rg-metric-head">
+              <span>Chỉ số SLA đúng hạn</span>
+              <span class="arc-badge">Chưa có</span>
+            </div>
+            <div class="rg-metric-val">—</div>
+            <div class="rg-metric-note">Máy chủ chưa cung cấp trường SLA</div>
+          </div>
+        </section>
+
+        <!-- Primary 60/40 Split (Glass Analytics + Architectural Timeline) -->
+        <section class="dash-grid">
+          <article class="rg-holo-surface rg-holo-interactive panel-card">
+            <div>
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Hiệu suất xử lý hạng mục sửa chữa</h2>
+                  <p class="panel-sub">Tổng hợp từ <span class="mono">repairItemsByStatus</span> theo phạm vi dự án đang chọn.</p>
+                </div>
+                <svg viewBox="0 0 84 84" width="76" height="76" style="flex-shrink: 0; transform: rotate(-90deg);" aria-label="Biểu đồ tỷ lệ nghiệm thu 68%">
+                  <circle cx="42" cy="42" r="34" fill="none" stroke="var(--surface-muted)" stroke-width="8" />
+                  <circle cx="42" cy="42" r="34" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="145.2 213.6" />
+                </svg>
+              </div>
+
+              <div style="display: flex; flex-direction: column; gap: 18px; margin-top: 22px;">
+                <div>
+                  <div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px;">
+                    <span>Đã nghiệm thu đóng hồ sơ (<span class="mono">CONFIRMED</span>)</span>
+                    <span class="mono" style="font-weight: 500;">64 / 94 hạng mục (68,1%)</span>
+                  </div>
+                  <div class="bar-track">
+                    <div class="bar-fill" style="width: 68.1%; background: var(--accent);"></div>
+                  </div>
+                </div>
+                <div>
+                  <div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px;">
+                    <span>Đang thi công hoặc chờ nghiệm thu cuối</span>
+                    <span class="mono" style="font-weight: 500; color: var(--text-secondary);">30 / 94 hạng mục (31,9%)</span>
+                  </div>
+                  <div class="bar-track">
+                    <div class="bar-fill" style="width: 31.9%; background: var(--text-secondary);"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style="padding-top: 16px; border-top: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+              <span style="font-size: 13px; color: var(--text-muted);">Cập nhật lúc <span class="mono">23:40:12 · 04/12/2026</span></span>
+              <a class="arc-btn arc-btn-ghost arc-btn-sm" href="./pilot-b-projects-workspace.html">Phân tích rủi ro chi tiết &rarr;</a>
+            </div>
+          </article>
+
+          <article class="rg-holo-interactive panel-card">
+            <div>
+              <div class="panel-head" style="margin-bottom: 12px;">
+                <div>
+                  <h2 class="panel-title">Hoạt động gần đây</h2>
+                  <p class="panel-sub">Chuỗi sự kiện thật theo <span class="mono">RPT-10</span> (không ẩn actor hệ thống).</p>
+                </div>
+                <span class="mono" style="font-size: 12px; color: var(--text-muted);">RPT-10</span>
+              </div>
+
+              <div>
+                <div class="tl-row">
+                  <span style="width: 8px; height: 8px; border-radius: 999px; background: var(--accent); margin-top: 7px;"></span>
+                  <div>
+                    <div style="font-size: 14px; font-weight: 500;">Trình phê duyệt gói #PKG-2026-014 (7 hạng mục)</div>
+                    <div style="font-size: 12.5px; color: var(--text-muted);">Nguyễn Văn Hùng · USER (PROJECT_MANAGER)</div>
+                  </div>
+                  <span class="mono" style="font-size: 12px; color: var(--text-muted);">21:14</span>
+                </div>
+                <div class="tl-row">
+                  <span style="width: 8px; height: 8px; border-radius: 999px; background: var(--success); margin-top: 7px;"></span>
+                  <div>
+                    <div style="font-size: 14px; font-weight: 500;">Ký nghiệm thu đóng đợt #PKG-2026-012</div>
+                    <div style="font-size: 12.5px; color: var(--text-muted);">Trần Gia Huy · USER (SUPERVISOR)</div>
+                  </div>
+                  <span class="mono" style="font-size: 12px; color: var(--text-muted);">16:40</span>
+                </div>
+                <div class="tl-row">
+                  <span style="width: 8px; height: 8px; border-radius: 999px; background: var(--text-muted); margin-top: 7px;"></span>
+                  <div>
+                    <div style="font-size: 14px; font-weight: 500;">Hoàn tất đối chiếu dữ liệu AI kỳ 2 · PRJ-QL1A-01</div>
+                    <div style="font-size: 12.5px; color: var(--text-muted);">Worker xử lý · SYSTEM</div>
+                  </div>
+                  <span class="mono" style="font-size: 12px; color: var(--text-muted);">11:05</span>
+                </div>
+              </div>
+            </div>
+
+            <div style="padding-top: 14px; border-top: 1px solid var(--border-subtle); display: flex; justify-content: flex-end;">
+              <a class="arc-btn arc-btn-ghost arc-btn-sm" href="#audit">Xem toàn bộ nhật ký hoạt động &rarr;</a>
+            </div>
+          </article>
+        </section>
+
+        <!-- Actionable Supervisor Queue -->
+        <section id="queue" style="display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <h2 style="margin: 0; font-size: 18px; font-weight: 500;">Hàng đợi cần Giám sát xử lý</h2>
+            <a class="arc-btn arc-btn-secondary arc-btn-sm" href="./pilot-b-projects-workspace.html">Mở danh mục dự án</a>
+          </div>
+
+          <div class="rg-table-wrap">
+            <table class="rg-table">
+              <thead>
+                <tr>
+                  <th style="width: 56px; text-align: center;">STT</th>
+                  <th>Gói đề xuất &amp; phạm vi lý trình</th>
+                  <th>Người trình</th>
+                  <th>Trạng thái</th>
+                  <th style="text-align: right;">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono" style="text-align: center; color: var(--text-muted);">1</td>
+                  <td>
+                    <div class="rg-row-title">Đợt sửa mặt đường BTXM phân đoạn A2</div>
+                    <div class="rg-row-meta">PKG-2026-014 · PRJ-QL1A-01 · Km 12+100 &rarr; Km 12+900 · 4 phân đoạn</div>
+                  </td>
+                  <td>
+                    <div style="font-weight: 500;">Nguyễn Văn Hùng</div>
+                    <div class="mono" style="font-size: 12px; color: var(--text-muted);">02/12/2026</div>
+                  </td>
+                  <td><span class="arc-badge" data-tone="warning">Chờ Giám sát duyệt</span></td>
+                  <td style="text-align: right;">
+                    <div style="display: inline-flex; gap: 8px;">
+                      <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Xem hạng mục</button>
+                      <button class="arc-btn arc-btn-primary arc-btn-sm" type="button">Thẩm định</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="mono" style="text-align: center; color: var(--text-muted);">2</td>
+                  <td>
+                    <div class="rg-row-title">Xử lý nứt góc tấm BTXM nút giao C2</div>
+                    <div class="rg-row-meta">PKG-2026-013 · PRJ-QL5B-02 · Km 05+200 &rarr; Km 05+650 · 2 phân đoạn</div>
+                  </td>
+                  <td>
+                    <div style="font-weight: 500;">Lê Hoàng Nam</div>
+                    <div class="mono" style="font-size: 12px; color: var(--text-muted);">01/12/2026</div>
+                  </td>
+                  <td><span class="arc-badge" data-tone="accent">Chờ nghiệm thu cuối</span></td>
+                  <td style="text-align: right;">
+                    <button class="arc-btn arc-btn-primary arc-btn-sm" type="button">Nghiệm thu</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const savedTheme = localStorage.getItem('roadguard.v2.theme');
+    if (savedTheme === 'dark' || savedTheme === 'light') root.setAttribute('data-theme', savedTheme);
+    const syncThemeUI = () => {
+      document.getElementById('themeLabel').textContent = root.getAttribute('data-theme') === 'dark' ? 'Giao diện Sáng' : 'Giao diện Tối';
+    };
+    syncThemeUI();
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      localStorage.setItem('roadguard.v2.theme', next);
+      syncThemeUI();
+    });
+
+    // Sidebar dropdowns
+    document.querySelectorAll('.rg-nav-group-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const expanded = btn.getAttribute('aria-expanded') === 'true';
+        btn.setAttribute('aria-expanded', String(!expanded));
+        const list = document.querySelector(`[data-sublist="${btn.dataset.group}"]`);
+        if (list) list.hidden = expanded;
+      });
+    });
+
+    // Mobile drawer
+    const sb = document.getElementById('sidebar');
+    document.getElementById('menuBtn').addEventListener('click', () => {
+      sb.setAttribute('data-open', sb.getAttribute('data-open') === 'true' ? 'false' : 'true');
+    });
+
+    // API Error/Partial state toggle demonstration
+    const okBtn = document.getElementById('stateOkBtn');
+    const errBtn = document.getElementById('statePartialBtn');
+    const banner = document.getElementById('partialErrorBanner');
+    const applyPartial = (isErr) => {
+      okBtn.setAttribute('aria-pressed', String(!isErr));
+      errBtn.setAttribute('aria-pressed', String(isErr));
+      banner.hidden = !isErr;
+      document.getElementById('kpiExpiring').textContent = isErr ? '—' : '2';
+      document.getElementById('kpiDefects').textContent = isErr ? '—' : '48';
+      document.getElementById('kpiActiveNote').innerHTML = isErr
+        ? 'Chưa đọc được tổng chiều dài từ máy chủ'
+        : 'Tổng chiều dài tuyến: <span class="mono">148,4 km</span>';
+    };
+    okBtn.addEventListener('click', () => applyPartial(false));
+    errBtn.addEventListener('click', () => applyPartial(true));
+    document.getElementById('retryBannerBtn').addEventListener('click', () => applyPartial(false));
+  </script>
+</body>
+</html>

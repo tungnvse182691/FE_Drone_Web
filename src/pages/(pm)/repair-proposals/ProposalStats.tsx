@@ -1,5 +1,6 @@
 import React from 'react'
-import { Icon } from '../../../components/ui/Icon'
+import { CheckCircle2, Clock3, FileEdit, Truck } from 'lucide-react'
+import { CountUpNumber, StaggerReveal } from '../../../components/ui/StateBlocks'
 
 export interface ProposalStatsProps {
   stats: {
@@ -12,108 +13,60 @@ export interface ProposalStatsProps {
   onTabChange: (tab: 'ALL' | 'SUBMITTED' | 'DECIDED' | 'DISPATCHED' | 'DRAFT') => void
 }
 
-interface KpiCardProps {
+interface StatCardProps {
+  index: number
   title: string
   count: number
   badgeLabel: string
-  icon: string
+  icon: React.ReactNode
   isActive: boolean
   onClick: () => void
-  cfg: {
-    border: string
-    activeBorder: string
-    gradient: string
-    dot: string
-    halo: string
-    bgTint: string
-    hoverShadow: string
-    badgeBg: string
-    badgeText: string
-    badgeBorder: string
-    iconBg: string
-    iconColor: string
-    numColor: string
-  }
+  accent: string
+  badgeClass: string
 }
 
-const KpiCard: React.FC<KpiCardProps> = ({
+const StatCard: React.FC<StatCardProps> = ({
+  index,
   title,
   count,
   badgeLabel,
   icon,
   isActive,
   onClick,
-  cfg
-}) => {
-  return (
-    <div
+  accent,
+  badgeClass,
+}) => (
+  <StaggerReveal index={index}>
+    <button
+      type="button"
+      aria-pressed={isActive}
       onClick={onClick}
-      style={{
-        border: `1.5px solid ${isActive ? cfg.activeBorder : cfg.border}`,
-        background: '#FFFFFF',
-        transform: 'none',
-        boxShadow: isActive ? `0 0 0 2px ${cfg.halo}` : '0 1px 3px rgba(36,29,25,0.05)',
-        transition: 'box-shadow 0.14s ease-out, border-color 0.14s ease-out'
-      }}
-      className="rounded-[20px] overflow-hidden cursor-pointer flex flex-col justify-between relative"
+      className={`w-full rg-holo-card p-4 cursor-pointer flex flex-col justify-between gap-2.5 h-full transition-all text-left ${
+        isActive ? 'border-[#f97316] ring-2 ring-[#f97316]/30' : 'hover:border-[#f97316]/50'
+      }`}
     >
-      {/* 4px top gradient line */}
-      <div className="h-1 w-full" style={{ background: cfg.dot }} />
-
-      <div className="p-4 sm:p-5 flex flex-col justify-between flex-1 gap-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2">
-              {/* Dot 10px + Halo 4px */}
-              <div className="relative flex items-center justify-center w-4 h-4 shrink-0">
-                <span
-                  className="w-2.5 h-2.5 rounded-full"
-                  style={{ backgroundColor: cfg.dot }}
-                />
-                <span
-                  className="absolute inset-0 rounded-full"
-                  style={{ backgroundColor: cfg.halo }}
-                />
-              </div>
-              <span className="font-bold text-xs uppercase tracking-wider text-slate-600 truncate">
-                {title}
-              </span>
-            </div>
-
-            <div className="pt-1">
-              <span
-                className="text-3xl font-bold font-sansation tracking-tight"
-                style={{ color: cfg.numColor }}
-              >
-                {count.toString().padStart(2, '0')}
-              </span>
-            </div>
-          </div>
-
-          <div
-            className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-2xs"
-            style={{ backgroundColor: cfg.iconBg, color: cfg.iconColor }}
-          >
-            <Icon name={icon} size={20} />
+      <div className="flex items-start justify-between gap-3">
+        <div className="space-y-1.5 min-w-0">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--rg-text-muted)] block truncate">
+            {title}
+          </span>
+          <div className={`font-display text-3xl font-extrabold tracking-tight ${accent}`}>
+            <CountUpNumber value={count} />
           </div>
         </div>
-
-        <div className="pt-2 border-t border-slate-100 flex items-center justify-end text-xs gap-2">
-          <span
-            className="px-[14px] py-[5px] rounded-full text-[11px] font-bold shrink-0 border"
-            style={{
-              backgroundColor: cfg.badgeBg,
-              color: cfg.badgeText,
-              borderColor: cfg.badgeBorder
-            }}
-          >
-            {badgeLabel}
-          </span>
+        <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${badgeClass}`}>
+          {icon}
         </div>
       </div>
-    </div>
-  )
-}
+
+      <div className="pt-2.5 border-t border-[var(--rg-border)] flex justify-end">
+        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeClass}`}>
+          {badgeLabel}
+        </span>
+      </div>
+    </button>
+  </StaggerReveal>
+)
 
 export const ProposalStats: React.FC<ProposalStatsProps> = ({
   stats,
@@ -121,105 +74,50 @@ export const ProposalStats: React.FC<ProposalStatsProps> = ({
   onTabChange,
 }) => {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 font-body">
-      {/* Stat 1: Draft */}
-      <KpiCard
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <StatCard
+        index={0}
         title="Gói chờ chuẩn bị / giao"
         count={stats.draft}
-        badgeLabel="Chờ chuẩn bị / giao"
-        icon="edit"
+        badgeLabel="Chờ chuẩn bị"
+        icon={<FileEdit className="w-4 h-4" />}
         isActive={activeFilterTab === 'DRAFT'}
         onClick={() => onTabChange(activeFilterTab === 'DRAFT' ? 'ALL' : 'DRAFT')}
-        cfg={{
-          border: '#E5D8B4',
-          activeBorder: '#C9A227',
-          gradient: 'linear-gradient(90deg, #C9A227 0%, #8C6D1F 100%)',
-          dot: '#C9A227',
-          halo: 'rgba(201, 162, 39, 0.2)',
-          bgTint: 'linear-gradient(180deg, #FFFDF5 0%, #ffffff 45%)',
-          hoverShadow: '0 12px 28px rgba(201, 162, 39, 0.15)',
-          badgeBg: '#FFFDF5',
-          badgeText: '#8C6D1F',
-          badgeBorder: '#E5D8B4',
-          iconBg: '#FFFDF5',
-          iconColor: '#C9A227',
-          numColor: '#1A1D20'
-        }}
+        accent="text-[var(--rg-text)]"
+        badgeClass="bg-[#f97316]/12 text-[#f97316] border-[#f97316]/30"
       />
-
-      {/* Stat 2: Submitted */}
-      <KpiCard
+      <StatCard
+        index={1}
         title="Gói chờ duyệt"
         count={stats.submitted}
         badgeLabel="Đã gửi"
-        icon="schedule"
+        icon={<Clock3 className="w-4 h-4" />}
         isActive={activeFilterTab === 'SUBMITTED'}
         onClick={() => onTabChange(activeFilterTab === 'SUBMITTED' ? 'ALL' : 'SUBMITTED')}
-        cfg={{
-          border: '#E3D3AC',
-          activeBorder: '#B45309',
-          gradient: 'linear-gradient(90deg, #B45309 0%, #92400E 100%)',
-          dot: '#B45309',
-          halo: 'rgba(180, 83, 9, 0.2)',
-          bgTint: 'linear-gradient(180deg, #FFFBEB 0%, #ffffff 45%)',
-          hoverShadow: '0 12px 28px rgba(180, 83, 9, 0.15)',
-          badgeBg: '#FFFBEB',
-          badgeText: '#B45309',
-          badgeBorder: '#E3D3AC',
-          iconBg: '#FFFBEB',
-          iconColor: '#B45309',
-          numColor: '#B45309'
-        }}
+        accent="text-amber-500"
+        badgeClass="bg-amber-500/12 text-amber-500 border-amber-500/30"
       />
-
-      {/* Stat 3: Decided */}
-      <KpiCard
+      <StatCard
+        index={2}
         title="Gói có kết quả xử lý"
         count={stats.decided}
-        badgeLabel="Đọc theo hạng mục"
-        icon="check_circle"
+        badgeLabel="Theo hạng mục"
+        icon={<CheckCircle2 className="w-4 h-4" />}
         isActive={activeFilterTab === 'DECIDED'}
         onClick={() => onTabChange(activeFilterTab === 'DECIDED' ? 'ALL' : 'DECIDED')}
-        cfg={{
-          border: '#A7C4B8',
-          activeBorder: '#047857',
-          gradient: 'linear-gradient(90deg, #047857 0%, #065F46 100%)',
-          dot: '#047857',
-          halo: 'rgba(4, 120, 87, 0.2)',
-          bgTint: 'linear-gradient(180deg, #F0FDF7 0%, #ffffff 45%)',
-          hoverShadow: '0 12px 28px rgba(4, 120, 87, 0.15)',
-          badgeBg: '#F0FDF7',
-          badgeText: '#047857',
-          badgeBorder: '#A7C4B8',
-          iconBg: '#F0FDF7',
-          iconColor: '#047857',
-          numColor: '#047857'
-        }}
+        accent="text-emerald-500"
+        badgeClass="bg-emerald-500/12 text-emerald-500 border-emerald-500/30"
       />
-
-      {/* Stat 4: Dispatched */}
-      <KpiCard
+      <StatCard
+        index={3}
         title="Gói đã giao việc"
         count={stats.dispatched}
         badgeLabel="Đã giao việc"
-        icon="local_shipping"
+        icon={<Truck className="w-4 h-4" />}
         isActive={activeFilterTab === 'DISPATCHED'}
         onClick={() => onTabChange(activeFilterTab === 'DISPATCHED' ? 'ALL' : 'DISPATCHED')}
-        cfg={{
-          border: '#B8C5D9',
-          activeBorder: '#1E40AF',
-          gradient: 'linear-gradient(90deg, #1E40AF 0%, #3B5BA9 100%)',
-          dot: '#1E40AF',
-          halo: 'rgba(30, 64, 175, 0.2)',
-          bgTint: 'linear-gradient(180deg, #F0F9FF 0%, #ffffff 45%)',
-          hoverShadow: '0 12px 28px rgba(30, 64, 175, 0.15)',
-          badgeBg: '#F0F9FF',
-          badgeText: '#1E40AF',
-          badgeBorder: '#B8C5D9',
-          iconBg: '#F0F9FF',
-          iconColor: '#1E40AF',
-          numColor: '#1E40AF'
-        }}
+        accent="text-sky-500"
+        badgeClass="bg-sky-500/12 text-sky-500 border-sky-500/30"
       />
     </div>
   )

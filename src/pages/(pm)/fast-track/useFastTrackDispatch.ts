@@ -1,7 +1,8 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import {
   DefectItem as DispatchDefectItem,
-  CrewTeam, FastTrackTaskInput
+  FastTrackTaskInput
 } from './types'
 import { useFastTrackPeople } from './useFastTrackPeople'
 import { useAuthStore } from '../../../store/authStore'
@@ -9,6 +10,7 @@ import { exportError } from '../../../api/services/projectExportService'
 import { fastTrackService } from '../../../api/services/fastTrackService'
 import { repairWorkflowService } from '../../../api/services/repairWorkflowService'
 import { fastTrackPending } from '../../../api/services/fastTrackJournal'
+import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
 
 export function useFastTrackDispatch(
   selectedProjectId: string,
@@ -16,11 +18,22 @@ export function useFastTrackDispatch(
 ) {
   const epoch=useAuthStore(s=>s.authEpoch)
   const actionBusy=useRef(false),scope=useRef({project:selectedProjectId,epoch});scope.current={project:selectedProjectId,epoch}
-  const [revision,setRevision]=useState(0)
-  const [dispatchLoading,setDispatchLoading]=useState(false)
-  const [dispatchError,setDispatchError]=useState('')
-  const [crewTeams, setCrewTeams] = useState<CrewTeam[]>([])
-  const [defects, setDefects] = useState<DispatchDefectItem[]>([])
+  const actor = useAuthStore(state => state.user)
+  const queryClient = useQueryClient()
+  const defectKey = ['fasttrack-defects', epoch, actor?.id, actor?.role, selectedProjectId] as const
+  const defectRead = useQuery({
+    queryKey: defectKey,
+    queryFn: ({ signal }) => fastTrackService.getDefects(selectedProjectId, signal),
+    enabled: !!actor && !!selectedProjectId,
+  })
+  const crews = useQuery({
+    queryKey: ['field-action-crews', epoch, actor?.id, actor?.role, selectedProjectId],
+    queryFn: ({ signal }) => fastTrackService.getCrews(selectedProjectId, signal),
+    enabled: !!actor && !!selectedProjectId,
+  })
+  const dispatchLoading = defectRead.isLoading
+  const [actionError, setDispatchError] = useState<{ project: string; epoch: number; message: string }>()
+  const dispatchError = actionError?.project === selectedProjectId && actionError.epoch === epoch ? actionError.message : ''
   const [selectedDefectIds, setSelectedDefectIds] = useState<string[]>([])
 
   const [crewFilter, setCrewFilter] = useState('ALL')
@@ -37,42 +50,28 @@ export function useFastTrackDispatch(
   const setDetailDefect = (defect: DispatchDefectItem | null) =>
     setDetailSelection(defect ? {projectId: selectedProjectId, epoch, defect} : null)
 
-  useEffect(()=>{const reload=()=>setRevision(n=>n+1);window.addEventListener('fasttrack-refresh',reload);return()=>window.removeEventListener('fasttrack-refresh',reload)},[])
-  // Tải dữ liệu thật từ CSDL Backend khi đổi dự án
   useEffect(() => {
-    let isMounted = true
-    setDefects([]);setCrewTeams([]);setSelectedDefectIds([]);setSelectedDispatchCrew('');setDispatchError('');setDetailSelection(null);setIsDispatchModalOpen(false);setDispatchLoading(!!selectedProjectId)
-    if (!selectedProjectId) return
-
-    const loadDispatchData = async () => {
-      try {
-        const [loadedDefects, loadedCrews] = await Promise.all([
-          fastTrackService.getDefects(selectedProjectId),
-          fastTrackService.getCrews(selectedProjectId)
-        ])
-        if (isMounted) {
-          if (loadedDefects) {
-            setDefects(loadedDefects.map(d=>({...d,assignedCrew:loadedCrews.find(c=>c.id===d.assignedCrewId)?.name})))
-            setSelectedDefectIds([])
-          }
-          if (loadedCrews) {
-            setCrewTeams(loadedCrews)
-
-          }
-        }
-      } catch (err: any) {
-        if(isMounted)setDispatchError(exportError(err))
-      } finally {if(isMounted)setDispatchLoading(false)}
+    const reload = (event: Event) => {
+      if (event instanceof CustomEvent && event.detail !== selectedProjectId) return
+      void queryClient.invalidateQueries(
+        { queryKey: ['fasttrack-defects', epoch, actor?.id, actor?.role, selectedProjectId] },
+        { cancelRefetch: false },
+      )
     }
+    window.addEventListener('fasttrack-refresh', reload)
+    return () => window.removeEventListener('fasttrack-refresh', reload)
+  }, [queryClient, epoch, actor?.id, actor?.role, selectedProjectId])
+  useEffect(() => {
+    setSelectedDefectIds([])
+    setSelectedDispatchCrew('')
+    setDispatchError(undefined)
+    setDetailSelection(null)
+    setIsDispatchModalOpen(false)
+  }, [selectedProjectId, epoch])
 
-    loadDispatchData()
-    return () => {
-      isMounted = false
-    }
-  }, [selectedProjectId, showToast, epoch, revision])
-
-  const people = useFastTrackPeople(defects.filter(d => d.assignedCrewId).map(d => d.originProjectId || d.projectId))
-  const namedDefects = defects.map(d => {
+  const currentDefects = defectRead.data ?? []
+  const people = useFastTrackPeople(currentDefects.filter(d => d.assignedCrewId).map(d => d.originProjectId || d.projectId))
+  const namedDefects = currentDefects.map(d => {
     const project = d.originProjectId || d.projectId
     const name = d.assignedCrewId ? people.name(project, d.assignedCrewId) : undefined
     const lookup = people.status(project)
@@ -89,14 +88,14 @@ export function useFastTrackDispatch(
   }, [namedDefects, crewFilter, statusFilter])
 
   const selectedItems = useMemo(() => {
-    return defects.filter((d) => selectedDefectIds.includes(d.id))
-  }, [defects, selectedDefectIds])
+    return currentDefects.filter((d) => selectedDefectIds.includes(d.id))
+  }, [currentDefects, selectedDefectIds])
 
   const openDispatch = (row: DispatchDefectItem) => {
     if (useAuthStore.getState().user?.role !== 'PROJECT_MANAGER' || dispatchLoading || row.projectId !== selectedProjectId ||
         !row.canAssign || !row.itemId || !row.packageId || !row.defectId) return
     if (!fastTrackPending(selectedProjectId, `assign:${row.itemId}`) && !row.checklistVersion) return
-    setDispatchError('')
+    setDispatchError(undefined)
     setSelectedDispatchCrew('')
     setSelectedDefectIds([row.id])
     setIsDispatchModalOpen(true)
@@ -120,32 +119,34 @@ export function useFastTrackDispatch(
     if (actionBusy.current || !isDispatchModalOpen || selectedItems.length !== 1 || row.projectId !== selectedProjectId) return
     actionBusy.current=true
     const project=selectedProjectId,version=epoch
-    setDispatchError('')
+    setDispatchError(undefined)
     try {
-      const res=await fastTrackService.executeDispatch({projectId:selectedProjectId,items:selectedItems,task,defectIds:selectedDefectIds,crewName:selectedDispatchCrew,notes:dispatchNotes})
+      await fastTrackService.executeDispatch({projectId:selectedProjectId,items:selectedItems,task,defectIds:selectedDefectIds,crewName:selectedDispatchCrew,notes:dispatchNotes})
+      if (useAuthStore.getState().authEpoch !== version) return
+      invalidateRepairWorkflow(queryClient, version, actor?.id, actor?.role, project)
       if(scope.current.project!==project || scope.current.epoch!==version)return
-      setIsDispatchModalOpen(false);setRevision(n=>n+1);showToast('Đã đối chiếu nhiệm vụ giao việc. Đội hiện trường vẫn cần kiểm tra điều kiện thi công.')
-    }catch(e){if(scope.current.project===project && scope.current.epoch===version)setDispatchError(exportError(e))}finally{actionBusy.current=false}
+      setIsDispatchModalOpen(false)
+      showToast('Đã đối chiếu nhiệm vụ giao việc. Đội hiện trường vẫn cần kiểm tra điều kiện thi công.')
+    }catch(e){if(scope.current.project===project && scope.current.epoch===version)setDispatchError({ project, epoch: version, message: exportError(e) })}finally{actionBusy.current=false}
   }
 
   return {
-    dispatchError,dispatchLoading,
-    crewTeams,
-    setCrewTeams,
-    defects,
-    setDefects,
+    dispatchError: dispatchError || (defectRead.error || crews.error ? exportError(defectRead.error ?? crews.error) : ''),
+    dispatchLoading,
+    crewTeams: crews.data ?? [],
+    defects: currentDefects,
     selectedDefectIds,
     crewFilter,
     setCrewFilter,
     statusFilter,
     setStatusFilter,
-    isDispatchModalOpen,
+    isDispatchModalOpen: isDispatchModalOpen,
     setIsDispatchModalOpen,
     selectedDispatchCrew,
     setSelectedDispatchCrew,
     dispatchNotes,
     setDispatchNotes,
-    detailDefect: detailDefect ? namedDefects.find(d => d.id === detailDefect.id) || detailDefect : null,
+    detailDefect: defectRead.data && detailDefect ? namedDefects.find(d => d.id === detailDefect.id) || detailDefect : null,
     setDetailDefect,
     filteredDefects,
     selectedItems,

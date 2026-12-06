@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import type { Metric, ReportItem, ReportingFilters, TimelineItem } from './projectReportingService'
 import type { StatsMeasurement, StatsScope, StatsSegment, StatsSource } from './defectStatisticsService'
 
@@ -82,12 +83,13 @@ export const reportingMenuService = {
   async statistics(projectId: string, filters: Omit<ReportingFilters, 'from' | 'to'>, signal: AbortSignal) {
     const { data, headers } = await apiClient.get<StatisticsRead>(`/projects/${projectId}/defect-statistics`,
       { params: filters, paramsSerializer: { indexes: null }, signal })
-    if (data?.statistics?.projectId !== projectId || !/^[a-f0-9]{64}$/.test(data.version) || headers.etag !== `"${data.version}"` ||
+    if (data?.statistics?.projectId !== projectId || !/^[a-f0-9]{64}$/.test(data.version) || !verifiedVersionEtag(headers.etag, data.version) ||
         ![data.scopes, data.segments, data.measurements, data.history, data.statistics.segments, data.statistics.quantities,
           data.statistics.missingReasons].every(Array.isArray)) throw new Error('Thống kê thiếu dữ liệu, ETag hoặc không khớp dự án.')
     return data
   },
   async confirmStatistics(projectId: string, body: StatisticsConfirmation, version: string, key: string) {
+    if (!/^[a-f0-9]{64}$/.test(version)) throw new Error('Phiên bản thống kê không hợp lệ.')
     await apiClient.post(`/projects/${projectId}/defect-statistics`, body, {
       headers: { 'Idempotency-Key': key, 'If-Match': `"${version}"` },
     })

@@ -4,7 +4,9 @@ import { attachHandoverDocument, listHandoverDocuments, validateHandoverFile, ty
 import { exportError } from '../../../api/services/projectExportService'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
-import { Feedback, Field, PanelButton, SectionTitle } from '../../../components/ui/PanelKit'
+import { Feedback, PanelButton, SectionTitle } from '../../../components/ui/PanelKit'
+import { RgFileDropzone } from '../../../components/ui/RgFileDropzone'
+import { RgDatePicker, RgInput, RgSelect } from '../../../components/ui/FormControls'
 
 /**
  * Giám sát bổ sung BIÊN BẢN BÀN GIAO cho dự án đã tồn tại nhưng chưa có nguồn HANDOVER có tệp
@@ -57,21 +59,51 @@ export function HandoverAttachCard({ projectId }: { projectId: string }) {
       {state === 'missing' && mode === 'attach' && <p className="rg-hint" data-testid="handover-mode-attach">Đã có bản ghi hồ sơ bàn giao nhưng thiếu tệp (chưa có nguồn HANDOVER đủ điều kiện). Chọn hồ sơ và gắn tệp biên bản; không tạo hồ sơ mới.</p>}
       {state === 'missing' && mode === 'blocked' && <p role="alert" className="rg-hint" data-testid="handover-mode-blocked">Đã có {docs.length} hồ sơ bàn giao nhưng không hồ sơ nào còn nhận tệp (đã có tệp hoặc đã ánh xạ). Nguồn HANDOVER vẫn chưa đủ điều kiện (ví dụ TEST_ONLY thay vì REAL_SOURCE): cần BE/đơn vị quản trị xử lý; Web không ghi đè tệp hay đổi provenance.</p>}
       {mode === 'attach' && (
-        <Field label="Hồ sơ bàn giao cần gắn tệp" span="">
-          <select aria-label="Hồ sơ bàn giao cần gắn tệp" className="rg-field" value={targetId} disabled={busy} onChange={(e) => setTargetId(e.target.value)}>
-            <option value="">Chọn hồ sơ bàn giao</option>
-            {attachable.map((x) => <option key={x.id} value={x.id}>{x.documentNo || 'Chưa có số hiệu'} · {x.handoverDate || 'chưa có ngày'}</option>)}
-          </select>
-        </Field>
+        <RgSelect
+          label="Hồ sơ bàn giao cần gắn tệp"
+          value={targetId}
+          disabled={busy}
+          onValueChange={setTargetId}
+          placeholder="Chọn hồ sơ bàn giao"
+          options={[
+            { value: '', label: 'Chọn hồ sơ bàn giao' },
+            ...attachable.map((x) => ({
+              value: x.id,
+              label: `${x.documentNo || 'Chưa có số hiệu'} · ${x.handoverDate || 'chưa có ngày'}`,
+            })),
+          ]}
+        />
       )}
       {mode === 'create' && (
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="Số hiệu văn bản" span=""><input aria-label="Số hiệu văn bản bàn giao" className="rg-field" maxLength={80} value={documentNo} disabled={busy} onChange={(e) => setDocumentNo(e.target.value)} /></Field>
-        <Field label="Ngày bàn giao thực tế" span=""><input aria-label="Ngày bàn giao thực tế" type="date" className="rg-field" value={handoverDate} disabled={busy} onChange={(e) => setHandoverDate(e.target.value)} /></Field>
+        <RgInput
+          label="Số hiệu văn bản"
+          aria-label="Số hiệu văn bản bàn giao"
+          maxLength={80}
+          value={documentNo}
+          disabled={busy}
+          onValueChange={setDocumentNo}
+        />
+        <RgDatePicker
+          label="Ngày bàn giao thực tế"
+          aria-label="Ngày bàn giao thực tế"
+          value={handoverDate}
+          disabled={busy}
+          onValueChange={setHandoverDate}
+        />
       </div>
       )}
-      <input aria-label="Tệp biên bản bàn giao" data-testid="handover-attach-file" type="file" accept="application/pdf,.pdf" disabled={busy} onChange={(e) => { setFile(e.target.files?.[0] || null); setErr(''); setDone('') }} className="rg-field" />
-      {file && problem && <Feedback error={problem} />}
+      <RgFileDropzone
+        label="Tệp biên bản bàn giao (PDF)"
+        inputAriaLabel="Tệp biên bản bàn giao"
+        inputTestId="handover-attach-file"
+        accept="application/pdf,.pdf"
+        maxSize={20 * 1024 * 1024}
+        disabled={busy}
+        file={file}
+        onFileSelect={(next) => { setFile(next); setErr(''); setDone('') }}
+        error={file ? problem || undefined : undefined}
+      />
       {err && <Feedback error={err} />}
       {done && <Feedback message={done} />}
       {busy && step && <p className="rg-hint" role="status">{step}</p>}

@@ -104,20 +104,20 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-brand-border space-y-5 animate-in fade-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+      <div className="bg-[var(--surface-raised)] text-[var(--foreground)] rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-[var(--border)] space-y-5 animate-in fade-in zoom-in-95 duration-200">
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-brand-gold">
               <Icon name="send" size={18} className="text-[#C9A227]" />
             </div>
             <div>
               <h3 className="text-base font-bold text-brand-dark">Phát Lệnh Xử Lý Nhanh Hiện Trường</h3>
-              <span className="text-[10px] text-slate-500">Chỉ huy trưởng (PM) điều phối nhân sự thi công</span>
+              <span className="text-[10px] text-[var(--text-secondary)]">Chỉ huy trưởng (PM) điều phối nhân sự thi công</span>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-lg hover:bg-slate-100 transition-colors"
+            className="text-slate-400 hover:text-[var(--foreground)] cursor-pointer p-1 rounded-lg hover:bg-slate-100 transition-colors"
           >
             <Icon name="close" size={18} />
           </button>
@@ -127,14 +127,14 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
           {/* Thông tin tóm tắt */}
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1">
             <div className="flex justify-between">
-              <span className="text-slate-500">Số lượng hạng mục:</span>
+              <span className="text-[var(--text-secondary)]">Số lượng hạng mục:</span>
               <strong className="text-slate-900">{selectedDefectIds.length} vị trí</strong>
             </div>
           </div>
 
           {/* Cảnh báo vi phạm */}
           {hasViolation || !selectedItems.length ? (
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 space-y-1">
+            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-700 dark:text-rose-300 space-y-1">
               <div className="flex items-center gap-1.5 font-bold">
                 <Icon name="error" size={16} className="text-rose-600" />
                 <span>Không thể phát lệnh: Có khiếm khuyết chưa có hạng mục sẵn sàng giao việc!</span>
@@ -152,13 +152,13 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
 
           {/* Chọn đội thi công */}
           <div className="space-y-1.5">
-            <label className="font-bold text-slate-700">Phân công nhân sự / tổ đội phụ trách *</label>
+            <label className="font-bold text-[var(--foreground)]">Phân công nhân sự / tổ đội phụ trách *</label>
             <select
               required aria-label="Đội hiện trường nhận việc"
               disabled={!!pending}
               value={selectedDispatchCrew}
               onChange={(e) => setSelectedDispatchCrew(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800"
+              className="w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)]"
             >
               <option value="">Chọn đội hiện trường</option>
               {crewTeams.map((c) => (
@@ -169,48 +169,65 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
             </select>
           </div>
 
-          {actionError && <p role="alert" className="text-red-800">{actionError}</p>}
-          {originCrewError && <p role="alert" className="text-amber-800 text-xs">{originCrewError}</p>}
-          {originProjectId && <p className="text-slate-500 text-xs">Nghĩa vụ nhận chuyển từ dự án khác: Đội hiện trường và chính sách lấy theo dự án gốc; lệnh vẫn gửi dưới dự án hiện tại. Giao thành công chưa đồng nghĩa đủ điều kiện thi công.</p>}
-          {!pending?.receipt && policyWarning && <p role="alert" className="text-amber-800 text-xs">{policyWarning}</p>}
-          <p className="text-slate-500 text-xs">Policy đang xem trên thẻ không tự ghim vào lệnh. Chỉ các revision phù hợp checklist phương án được chọn tại đây; BE còn kiểm lại điều kiện.</p>
-          {pending?.receipt && <p role="status" className="text-slate-500 text-xs">Đã nhận receipt. Chỉ đọc lại hạng mục và nhiệm vụ đã giao; không gửi thêm lệnh.</p>}
-          {!pending?.receipt && source?.frameError && <p role="alert" className="text-red-800">{source.frameError}</p>}
-          {!pending?.receipt && (sourceError || formError) && <p role="alert" className="text-red-800">{sourceError || formError}</p>}
+          {actionError && <p role="alert" className="text-rose-600 dark:text-rose-400">{actionError}</p>}
+          {originCrewError && <p role="alert" className="text-amber-700 dark:text-amber-400 text-xs">{originCrewError}</p>}
+          {originProjectId && <p className="text-[var(--text-secondary)] text-xs">Nghĩa vụ nhận chuyển từ dự án khác: Đội hiện trường và chính sách lấy theo dự án gốc; lệnh vẫn gửi dưới dự án hiện tại. Giao thành công chưa đồng nghĩa đủ điều kiện thi công.</p>}
+          {!pending?.receipt && policyWarning && <p role="alert" className="text-amber-700 dark:text-amber-400 text-xs">{policyWarning}</p>}
+          <p className="text-[var(--text-secondary)] text-xs">Policy đang xem trên thẻ không tự ghim vào lệnh. Chỉ các revision phù hợp checklist phương án được chọn tại đây; BE còn kiểm lại điều kiện.</p>
+          {pending?.receipt && <p role="status" className="text-[var(--text-secondary)] text-xs">Đã nhận receipt. Chỉ đọc lại hạng mục và nhiệm vụ đã giao; không gửi thêm lệnh.</p>}
+          {!pending?.receipt && source?.frameError && <p role="alert" className="text-rose-600 dark:text-rose-400">{source.frameError}</p>}
+          {!pending?.receipt && (sourceError || formError) && <p role="alert" className="text-rose-600 dark:text-rose-400">{sourceError || formError}</p>}
           <div className="grid grid-cols-2 gap-3">
-            <label className="col-span-2">Chính sách áp dụng cho lệnh mới *<select aria-label="Chính sách giao việc" required value={task.policyRevisionId} disabled={loading || !policies.length || !!pending} onChange={e=>update('policyRevisionId',e.target.value)} className="block w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800 mt-1"><option value="">{loading?'Đang đọc chính sách…':policies.length?'Chọn chính sách':'Chưa có chính sách phù hợp từ nguồn'}</option>{policies.map(p=><option key={p.id} value={p.id}>Chính sách · Lần ban hành {p.revision}</option>)}</select></label>
-            <label className="col-span-2">Hồ sơ nguồn của khiếm khuyết *<select aria-label="Hồ sơ nguồn giao việc" required value={task.sourceTaskId || ''} onChange={e=>chooseSource(e.target.value)} disabled={loading || !sources.length || !!pending} className="block w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800 mt-1"><option value="">{loading?'Đang xác thực hồ sơ…':sources.length?'Chọn hồ sơ nguồn':'Chưa có hồ sơ phù hợp'}</option>{applicableSources.map(r=><option key={r.id} value={r.id} disabled={!!r.frameError}>
+            <label className="col-span-2">Chính sách áp dụng cho lệnh mới *<select aria-label="Chính sách giao việc" required value={task.policyRevisionId} disabled={loading || !policies.length || !!pending} onChange={e=>update('policyRevisionId',e.target.value)} className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"><option value="">{loading?'Đang đọc chính sách…':policies.length?'Chọn chính sách':'Chưa có chính sách phù hợp từ nguồn'}</option>{policies.map(p=><option key={p.id} value={p.id}>Chính sách · Lần ban hành {p.revision}</option>)}</select></label>
+            <label className="col-span-2">Hồ sơ nguồn của khiếm khuyết *<select aria-label="Hồ sơ nguồn giao việc" required value={task.sourceTaskId || ''} onChange={e=>chooseSource(e.target.value)} disabled={loading || !sources.length || !!pending} className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"><option value="">{loading?'Đang xác thực hồ sơ…':sources.length?'Chọn hồ sơ nguồn':'Chưa có hồ sơ phù hợp'}</option>{applicableSources.map(r=><option key={r.id} value={r.id} disabled={!!r.frameError}>
               {r.derived
                 ? r.routeLabel + ' · ' + (r.pins.sourceKind === 'SURVEY' ? 'Đợt khảo sát Drone' : r.label)
                 : 'Phiếu đo hiện trường' + (r.fieldInstructions ? ' · ' + r.fieldInstructions : '')}
               {r.frameError ? ' · ' + r.frameError : ''}
             </option>)}</select></label>
-            <label>Nguồn khiếm khuyết<select aria-label="Nguồn khiếm khuyết giao việc" value={source?.pins.sourceKind || ''} disabled className="block w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800 mt-1"><option value="">Chọn hồ sơ nguồn trước</option>{source && <option value={source.pins.sourceKind}>{source.pins.sourceKind==='REPORTER'?'Phản ánh đã xác nhận':'Đợt khảo sát Drone'}</option>}</select></label>
-            <label>Loại đo yêu cầu{source?.derived ? ' *' : ''}<select aria-label="Loại số đo giao việc" value={source?.derived ? task.requiredMeasurementType : (source?.requiredMeasurementType || 0)} disabled={!source?.derived || !!pending} onChange={e=>update('requiredMeasurementType',Number(e.target.value))} className="block w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800 mt-1"><option value={0}>Chọn hồ sơ nguồn trước</option>{source && !source.derived && <option value={source.requiredMeasurementType}>{measurementTypeLabel(source.requiredMeasurementType)}</option>}{source?.derived && FIELD_MEASUREMENT_TYPES.map(t=><option key={t.code} value={t.code}>{t.label}</option>)}</select></label>
-            {(['surveyId','segmentSetId','layoutRevisionId','slabId','mapPublicationId','crsProfileRevisionId'] as const).map((key,i)=><label key={key}>{['Đợt khảo sát Drone','Bộ phân đoạn đã công bố','Bố trí mặt đường','Tấm','Bản đồ công bố','Hệ tọa độ'][i]}<select aria-label={`Nguồn ${key}`} value={source?.pins[key] || ''} disabled className="block w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800 mt-1">{source ? <option value={source.pins[key] || ''}>{source.pins[key] ? key==='slabId' ? `Tấm ${source.pins.slabId}` : 'Đã đối chiếu theo hồ sơ nguồn' : 'Không có trong hồ sơ nguồn'}</option> : <option value="">Chọn hồ sơ nguồn trước</option>}</select></label>)}
-            <label className="col-span-2">Hạn hoàn thành (UTC+07:00) *<input aria-label="Hạn hoàn thành giao việc" required type="datetime-local" value={fieldTimeInput(task.dueAt)} onChange={e=>update('dueAt',e.target.value)} disabled={!!pending} className="block w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800 mt-1"/></label>
-            <label className="col-span-2">Mô tả phạm vi đo *<textarea aria-label="Mô tả phạm vi giao việc" required value={task.measurementScope} onChange={e=>update('measurementScope',e.target.value)} disabled={!!pending} className="block w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800 mt-1"/></label>
-            <p className="col-span-2 text-slate-500">Nhập mô tả bằng văn bản thường. Phạm vi và chỉ đạo được giữ trong chỉ dẫn nhiệm vụ; tổng tối đa 1000 ký tự. Việc chọn hồ sơ không chứng minh đã đủ điều kiện thi công.</p>
+            <label>Nguồn khiếm khuyết<select aria-label="Nguồn khiếm khuyết giao việc" value={source?.pins.sourceKind || ''} disabled className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"><option value="">Chọn hồ sơ nguồn trước</option>{source && <option value={source.pins.sourceKind}>{source.pins.sourceKind==='REPORTER'?'Phản ánh đã xác nhận':'Đợt khảo sát Drone'}</option>}</select></label>
+            <label>Loại đo yêu cầu{source?.derived ? ' *' : ''}<select aria-label="Loại số đo giao việc" value={source?.derived ? task.requiredMeasurementType : (source?.requiredMeasurementType || 0)} disabled={!source?.derived || !!pending} onChange={e=>update('requiredMeasurementType',Number(e.target.value))} className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"><option value={0}>Chọn hồ sơ nguồn trước</option>{source && !source.derived && <option value={source.requiredMeasurementType}>{measurementTypeLabel(source.requiredMeasurementType)}</option>}{source?.derived && FIELD_MEASUREMENT_TYPES.map(t=><option key={t.code} value={t.code}>{t.label}</option>)}</select></label>
+            {([
+              ['surveyId', 'Đợt khảo sát Drone'],
+              ['segmentSetId', 'Bộ phân đoạn đã công bố'],
+              ['layoutRevisionId', 'Bố trí mặt đường'],
+              ['slabId', 'Tấm'],
+              ['mapPublicationId', 'Bản đồ công bố'],
+              ['crsProfileRevisionId', 'Hệ tọa độ'],
+            ] as const).map(([key, label]) => {
+              const value = source?.pins[key] || ''
+              if (!value && key !== 'surveyId' && key !== 'segmentSetId') return null
+              return <label key={key}>{label}
+                <select aria-label={`Nguồn ${key}`} value={value} disabled className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1">
+                  <option value={value}>{value
+                    ? key === 'slabId' ? `Tấm ${value}` : 'Đã đối chiếu theo hồ sơ nguồn'
+                    : source ? 'Không có trong hồ sơ nguồn' : 'Chọn hồ sơ nguồn trước'}</option>
+                </select>
+              </label>
+            })}
+            <label className="col-span-2">Hạn hoàn thành (UTC+07:00) *<input aria-label="Hạn hoàn thành giao việc" required type="datetime-local" value={fieldTimeInput(task.dueAt)} onChange={e=>update('dueAt',e.target.value)} disabled={!!pending} className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"/></label>
+            <label className="col-span-2">Mô tả phạm vi đo *<textarea aria-label="Mô tả phạm vi giao việc" required value={task.measurementScope} onChange={e=>update('measurementScope',e.target.value)} disabled={!!pending} className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"/></label>
+            <p className="col-span-2 text-[var(--text-secondary)]">Nhập mô tả bằng văn bản thường. Phạm vi và chỉ đạo được giữ trong chỉ dẫn nhiệm vụ; tổng tối đa 1000 ký tự. Việc chọn hồ sơ không chứng minh đã đủ điều kiện thi công.</p>
           </div>
           {/* Ghi chú */}
           <div className="space-y-1.5">
-            <label className="font-bold text-slate-700">Ghi chú chỉ đạo hiện trường</label>
+            <label className="font-bold text-[var(--foreground)]">Ghi chú chỉ đạo hiện trường</label>
             <textarea
               rows={2}
               aria-label="Chỉ đạo giao việc" required disabled={!!pending}
               value={dispatchNotes}
               onChange={(e) => setDispatchNotes(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 font-medium text-slate-800"
+              className="w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)]"
             />
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">
           <button
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 rounded-xl bg-slate-100 hover:bg-slate-200 cursor-pointer"
+            className="px-4 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--foreground)] rounded-xl bg-[var(--surface-subtle)] border border-[var(--border)] hover:bg-[var(--hover-bg)] cursor-pointer"
           >
             Hủy
           </button>
@@ -218,7 +235,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
             type="button"
             onClick={async()=>{if(submitting || !(validDate || pending))return;setSubmitting(true);try{await handleExecuteDispatch({...task,dueAt:pending ? task.dueAt : validDate ? new Date(due).toISOString() : task.dueAt})}finally{setSubmitting(false)}}}
             disabled={submitting || selectedDefectIds.length === 0 || (!pending?.receipt && (hasViolation || !!source?.frameError || !selectedDispatchCrew || (!pending && (loading || !!sourceError || !!formError || !validSource || !policies.some(p=>p.id===task.policyRevisionId) || !validDate || !task.measurementScope.trim() || !dispatchNotes.trim()))))}
-            className="px-5 py-2 text-xs font-bold text-white bg-[#C9A227] hover:bg-[#b08d20] rounded-xl shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            className="px-5 py-2 text-xs font-bold [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] rounded-xl shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             {submitting?'Đang đối chiếu…':pending ? 'Đối chiếu lệnh đã gửi' : 'Xác nhận phát lệnh'}
           </button>

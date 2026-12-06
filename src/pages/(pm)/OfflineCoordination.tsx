@@ -1,13 +1,23 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { projectService, type HubProject } from '../../api/services/projectService'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { type HubProject } from '../../api/services/projectService'
+import { projectCatalogQuery } from '../../api/services/projectQueries'
 import { GRANT_EFFECT_LABEL, deviceState, grantEffect, intentJournal, isUnknownOutcome, offlineCoordinationService, offlineError, type GrantEffect, type OfflineDetail, type OfflineKind, type OfflineRow } from '../../api/services/offlineCoordinationService'
 import { useAuthStore } from '../../store/authStore'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
 import { RoleCode } from '../../types/enums'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill } from '../../components/ui/PanelKit'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { PageSubView } from '../../components/ui/PageSubView'
+import { ConflictRecoveryBanner, ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { OfflineSupervisorActions } from './OfflineSupervisorActions'
+import { OfflinePackagePrepare } from './OfflinePackagePrepare'
+import { OfflineSyncResults } from './OfflineSyncResults'
 
 const KIND_LABEL: Record<OfflineKind, string> = { devices: 'Thiết bị', packages: 'Gói ngoại tuyến', grants: 'Cấp quyền bàn giao' }
+const TABS = { ...KIND_LABEL, sync: 'Trạng thái đồng bộ' }
 const when = (v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(v).toLocaleString('vi-VN') : '')
 const short = (v: unknown) => (typeof v === 'string' ? v.slice(0, 8) : '—')
 const NO_DATA = 'Chưa có dữ liệu'
@@ -29,16 +39,16 @@ const journalKey = (actor: string, project: string, kind: string, id: string) =>
  * PM-13 Điều phối ngoại tuyến (tài liệu BE 05_Web/03_PM-Screen-API-Matrix, API-114..130).
  * Web chỉ đọc + thu hồi (PM: đăng ký thiết bị của CHÍNH MÌNH; Giám sát: cấp quyền). Không có API xung đột ngoại tuyến; thao tác ký/mật mã thuộc app.
  */
-export const OfflineCoordination: React.FC = () => {
+export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initialSync = false }) => {
   const user = useAuthStore((s) => s.user)
   const role = user?.role, actorId = user?.id || ''
   const epoch = useAuthStore((s) => s.authEpoch)
+  const queryClient = useQueryClient()
   const isPM = role === RoleCode.PROJECT_MANAGER, isSup = role === RoleCode.SUPERVISOR
-  const [projects, setProjects] = useState<HubProject[] | null>(null)
-  const [projectId, setProjectId] = useState('')
+  const [selectedProjectId, setProjectId] = useState('')
   const [kind, setKind] = useState<OfflineKind>('devices')
-  const [rows, setRows] = useState<OfflineRow[] | null>(null)
-  const [error, setError] = useState('')
+  const [showSync, setShowSync] = useState(initialSync)
+  const [actionError, setError] = useState('')
   const [message, setMessage] = useState('')
   const [selected, setSelected] = useState<{ id: string; detail?: OfflineDetail; loading: boolean; error?: string } | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
@@ -46,32 +56,52 @@ export const OfflineCoordination: React.FC = () => {
   const [busy, setBusy] = useState(false)
   const guard = useSubmitGuard()
 
+  const catalogQuery = useQuery({
+    ...projectCatalogQuery(epoch, user?.id, role),
+    enabled: !!user?.id,
+  })
+  const projects: HubProject[] | null = catalogQuery.data ?? (catalogQuery.isError ? [] : null)
+  const projectId = useMemo(() => {
+    if (!projects?.length) return ''
+    if (selectedProjectId && projects.some((p) => p.id === selectedProjectId)) return selectedProjectId
+    return projects[0].id
+  }, [projects, selectedProjectId])
+
   // Ngữ cảnh của mọi lệnh bất đồng bộ: đổi phiên/tài khoản/dự án/tab → kết quả cũ bị bỏ.
-  const ctx = `${epoch}|${actorId}|${projectId}|${kind}`
+  const ctx = `${epoch}|${actorId}|${projectId}|${showSync ? 'sync' : kind}`
   const ctxRef = useRef(ctx); ctxRef.current = ctx
-  const loadSeq = useRef(0), openSeq = useRef(0)
-  const loadAbort = useRef<AbortController | null>(null)
+  const openSeq = useRef(0)
   const detailAbort = useRef<AbortController | null>(null)
 
+  const listQueryKey = ['offline-coordination', epoch, actorId, role, projectId, kind] as const
+  const listQuery = useQuery({
+    queryKey: listQueryKey,
+    enabled: !!user?.id && !!projectId && !showSync,
+    staleTime: 30_000,
+    queryFn: ({ signal }) => offlineCoordinationService.list(projectId, kind, signal),
+  })
+  const rows: OfflineRow[] | null = showSync
+    ? null
+    : listQuery.data ?? (listQuery.isError ? [] : null)
+  const error =
+    actionError ||
+    (catalogQuery.isError ? `Không đọc được danh sách dự án: ${offlineError(catalogQuery.error)}` : '') ||
+    (!showSync && listQuery.isError ? `Không đọc được ${KIND_LABEL[kind].toLowerCase()}: ${offlineError(listQuery.error)}` : '')
+
+  const load = async () => {
+    setError('')
+    await queryClient.invalidateQueries({ queryKey: listQueryKey, exact: true })
+    return listQuery.refetch()
+  }
+
   useEffect(() => {
-    let alive = true
-    const controller = new AbortController()
-    setProjects(null); setProjectId(''); setRows(null); setSelected(null); setPending(null); setError(''); setMessage(''); setReason('')
-    projectService.fetchProjectCatalog(controller.signal).then((p) => { if (alive) { setProjects(p); setProjectId(p[0]?.id || '') } }).catch((e) => { if (alive) { setProjects([]); setError(`Không đọc được danh sách dự án: ${offlineError(e)}`) } })
-    return () => { alive = false; controller.abort() }
+    setProjectId('')
   }, [epoch, actorId])
 
-  const load = useCallback(async () => {
-    if (!projectId) return
-    const c = ctxRef.current, seq = ++loadSeq.current
-    loadAbort.current?.abort(); const ac = new AbortController(); loadAbort.current = ac
-    setRows(null); setError('')
-    try { const r = await offlineCoordinationService.list(projectId, kind, ac.signal); if (loadSeq.current === seq && ctxRef.current === c) setRows(r) } catch (e) { if (loadSeq.current === seq && ctxRef.current === c && !ac.signal.aborted) { setRows([]); setError(`Không đọc được ${KIND_LABEL[kind].toLowerCase()}: ${offlineError(e)}`) } }
-  }, [projectId, kind, epoch, actorId])
   useEffect(() => {
-    setSelected(null); setPending(null); setReason(''); setMessage(''); void load()
-    return () => { loadAbort.current?.abort(); detailAbort.current?.abort() }
-  }, [load])
+    setSelected(null); setPending(null); setReason(''); setMessage(''); setError('')
+    return () => { detailAbort.current?.abort() }
+  }, [ctx])
 
   const readDetail = async (id: string): Promise<OfflineDetail | null> => {
     const c = ctxRef.current, seq = ++openSeq.current
@@ -115,12 +145,13 @@ export const OfflineCoordination: React.FC = () => {
       if (ctxRef.current !== c) return
       setPending(intent)
       if (out.data.id !== id) throw new Error('Phản hồi thu hồi không khớp tài nguyên đã chọn.')
-      await finishRevoked(id, `Đã thu hồi ${KIND_LABEL[k].toLowerCase()} ${short(id)}${out.status === 200 ? ' (máy chủ phát lại kết quả đã lưu của cùng yêu cầu)' : ''}. Đã đọc lại từ máy chủ và xác nhận đúng tài nguyên.`, c)
+      await finishRevoked(id, k === 'devices' ? 'Đã thu hồi thiết bị.' : 'Đã thu hồi quyền bàn giao.', c)
     } catch (e: any) {
       if (ctxRef.current !== c) return
       const code = e?.response?.data?.code
-      if (intent.phase === 'received') { setPending(intent); setError(`Máy chủ đã nhận lệnh (HTTP ${intent.status}) nhưng chưa đối chiếu xong: ${e?.message || offlineError(e)} Bấm "Đối soát"; không tạo lệnh mới.`) }
-      else if (isUnknownOutcome(e)) { setPending(intent); setError('Chưa nhận được phản hồi nên chưa biết lệnh đã được ghi hay chưa. Giữ nguyên khóa yêu cầu: bấm "Đối soát" hoặc "Gửi lại đúng yêu cầu".') }
+      if (intent.phase === 'received') { setPending(intent); setError(offlineError(e)) }
+      else if (isUnknownOutcome(e)) { setPending(intent); setError('Chưa nhận được phản hồi. Vui lòng đối soát yêu cầu.') }
+      else if (replay) { setPending(intent); setError(offlineError(e)) }
       else {
         intentJournal.clear(jk); setPending(null); setError(offlineError(e))
         if (code === 'offline_key_revoked' || code === 'handover_grant_revoked') { void load(); try { const d = await readDetail(id); if (d) setSelected({ id, loading: false, detail: d }) } catch { /* giữ lỗi hiện tại */ } }
@@ -132,7 +163,7 @@ export const OfflineCoordination: React.FC = () => {
     const c = ctxRef.current, id = selected.id
     setBusy(true); setError(''); setMessage('')
     try { await finishRevoked(id, `Đã đối soát: ${KIND_LABEL[kind].toLowerCase()} ${short(id)} đã bị thu hồi (đọc lại từ máy chủ).`, c) }
-    catch (e: any) { if (ctxRef.current === c) setError(`Chưa đối soát xong: ${e?.message || offlineError(e)} Lệnh vẫn được giữ nguyên khóa; chưa tạo lệnh mới.`) }
+    catch (e: any) { if (ctxRef.current === c) setError(offlineError(e)) }
     finally { setBusy(false); guard.release() }
   }
 
@@ -147,70 +178,217 @@ export const OfflineCoordination: React.FC = () => {
 
   return (
     <div className="space-y-4" data-testid="offline-coordination">
-      <div className={`grid min-w-0 items-start gap-4 ${selected ? 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : ''}`}>
-      <div className="min-w-0">
-      <PanelShell icon="sync_alt" title="Điều phối ngoại tuyến" subtitle="Đọc nguồn ngoại tuyến theo dự án và quyền hiện tại.">
-        <div className="flex flex-wrap items-end gap-2">
-          <select aria-label="Dự án" className="rg-field !w-auto" value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={!projects?.length}>
-            {(projects || []).map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
-          </select>
-          {(Object.keys(KIND_LABEL) as OfflineKind[]).map((k) => <PanelButton key={k} variant={k === kind ? 'primary' : 'secondary'} onClick={() => setKind(k)}>{KIND_LABEL[k]}</PanelButton>)}
-          <PanelButton onClick={() => { void load() }}>Tải lại</PanelButton>
-        </div>
-        <Feedback error={error} message={message} />
-        {projects === null && <Loading>Đang đọc dự án…</Loading>}
-        {projects && projects.length === 0 && !error && <Empty icon="folder_off">Chưa có dự án trong phạm vi của bạn.</Empty>}
-        {rows === null && projectId && <Loading>Đang đọc {KIND_LABEL[kind].toLowerCase()}…</Loading>}
-        {rows && rows.length === 0 && !error && <Empty icon="sync_disabled">Chưa có {KIND_LABEL[kind].toLowerCase()} nào ở dự án này.</Empty>}
-        {rows && rows.length > 0 && (
-          <ul className="space-y-2">
-            {rows.map((r) => {
-              const eff = grantEffect(r), dev = deviceState(r)
-              return (
-                <li key={r.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-3 ${selected?.id === r.id ? 'border-[#E9A77E] bg-[#FFF3E9]' : 'border-brand-border bg-white'}`}>
-                  <span className="font-mono text-xs font-semibold">{short(r.id)}</span>
-                  {kind === 'devices' && <span className="text-xs text-slate-600">Thiết bị {short(r.deviceId)} · vai trò {String(r.role || '—')} · rev {String(r.revision ?? '—')}{r.actorId === actorId ? ' · của bạn' : ''}</span>}
-                  {kind === 'packages' && <span className="text-xs text-slate-600">Nguồn: thiết bị {short(r.sourceDeviceRegistrationId)} · lô {short(r.sourceBatchId)}</span>}
-                  {kind === 'grants' && <span className="text-xs text-slate-600">Gói {short(r.packageId)} · cấp {when(r.issuedAt) || '—'} · hết hạn {when(r.expiresAt) || '—'}</span>}
-                  {kind === 'grants' && <Pill tone={effectTone(eff)}>{eff === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : GRANT_EFFECT_LABEL[eff]}</Pill>}
-                  {kind === 'devices' && <Pill tone={dev === 'REVOKED' ? 'bad' : dev === 'NOT_REVOKED' ? 'ok' : 'neutral'}>{dev === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : dev === 'NOT_REVOKED' ? 'Chưa thu hồi' : 'Thiếu thông tin'}</Pill>}
-                  <PanelButton className="ml-auto" onClick={() => { void open(r.id) }}>Chi tiết</PanelButton>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </PanelShell>
-      </div>
-      {selected && (
-        <aside aria-label="Chi tiết ngoại tuyến" className="min-w-0">
-        <PanelShell icon="info" title={`Chi tiết ${KIND_LABEL[kind].toLowerCase()} ${short(selected.id)}`} subtitle="Chỉ hiển thị các trường nghiệp vụ; payload mật mã, manifest, chữ ký và khóa không hiển thị. Trạng thái hiển thị không thay quyết định của máy chủ.">
-          {selected.loading && <Loading>Đang đọc chi tiết…</Loading>}
-          {selected.error && <div className="rg-alert rg-alert-error"><p role="alert" className="min-w-0 break-words">{selected.error}</p><PanelButton onClick={() => { void open(selected.id) }}>Thử lại</PanelButton></div>}
-          {detail && (
-            <div className="space-y-3">
-              <KV items={[...scalars, ...extra]} />
-              {pending && (
-                <div className="rg-alert rg-alert-warn" data-testid="revoke-pending">
-                  <p className="min-w-0 break-words">Lệnh thu hồi chưa được xác nhận kết quả (lý do đã gửi: “{pending.reason}”; {pending.phase === 'received' ? `máy chủ đã nhận, HTTP ${pending.status}` : 'chưa nhận được phản hồi'}). Khóa yêu cầu được giữ nguyên.</p>
-                  <PanelButton loading={busy} disabled={busy} onClick={() => { void reconcile() }}>Đối soát (đọc lại)</PanelButton>
-                  {pending.phase === 'sent' && <PanelButton variant="danger" disabled={busy} onClick={() => { void send(true) }}>Gửi lại đúng yêu cầu</PanelButton>}
-                </div>
-              )}
-              {canRevoke && !pending && (
-                <div className="rg-subcard space-y-2">
-                  <input aria-label="Lý do thu hồi" className="rg-field" placeholder="Lý do thu hồi" maxLength={1000} value={reason} disabled={busy} onChange={(e) => setReason(e.target.value)} />
-                  <PanelButton variant="danger" loading={busy} disabled={busy || !reason.trim()} onClick={() => { void send(false) }}>{kind === 'devices' ? 'Thu hồi thiết bị' : 'Thu hồi cấp quyền'}</PanelButton>
-                </div>
-              )}
-              {!canRevoke && !revoked && kind !== 'packages' && <p className="rg-hint" data-testid="revoke-hint">{kind === 'devices' ? (isPM ? 'Chỉ chủ đăng ký thiết bị (chính tài khoản PM đã đăng ký) mới thu hồi được; bạn xem được danh sách nhưng không có quyền thu hồi thiết bị này.' : 'Thu hồi đăng ký thiết bị do chính chủ (PM/Crew) thực hiện.') : 'Thu hồi cấp quyền do Giám sát thực hiện.'}</p>}
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Trang chủ', to: isSup ? '/sup/dashboard' : '/pm/dashboard' },
+          { label: 'Điều phối ngoại tuyến' }
+        ]}
+        title="Điều phối ngoại tuyến"
+        subtitle="Đọc nguồn ngoại tuyến theo dự án và quyền hiện tại"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Dự án"
+              className="rg-input !w-auto min-w-[200px]"
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+              disabled={!projects?.length}
+            >
+              {(projects || []).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.code} · {p.name}
+                </option>
+              ))}
+            </select>
+            <div className="inline-flex items-center gap-1.5 flex-wrap">
+              {(Object.keys(TABS) as (OfflineKind | 'sync')[]).map((k) => (
+                <ArcButton
+                  key={k}
+                  type="button"
+                  size="sm"
+                  variant={k === (showSync ? 'sync' : kind) ? 'primary' : 'secondary'}
+                  onClick={() => {
+                    setShowSync(k === 'sync')
+                    if (k !== 'sync') setKind(k)
+                  }}
+                >
+                  {TABS[k]}
+                </ArcButton>
+              ))}
             </div>
+            {!showSync && (
+              <ArcButton type="button" variant="secondary" size="sm" onClick={() => { void load() }}>
+                Tải lại
+              </ArcButton>
+            )}
+          </div>
+        }
+      />
+
+      {selected && !showSync ? (
+        <PageSubView
+          breadcrumbs={[
+            { label: 'Điều phối ngoại tuyến', onClick: () => setSelected(null) },
+            { label: `${KIND_LABEL[kind]} ${short(selected.id)}` }
+          ]}
+          title={`Chi tiết ${KIND_LABEL[kind].toLowerCase()} ${short(selected.id)}`}
+          subtitle="Chỉ hiển thị các trường nghiệp vụ; payload mật mã, manifest, chữ ký và khóa không hiển thị."
+          backLabel="Quay lại danh sách ngoại tuyến"
+          onBack={() => setSelected(null)}
+          actions={
+            detail ? (
+              <CopyButton value={selected.id} label="Sao chép" />
+            ) : undefined
+          }
+        >
+          <PanelShell
+            icon="info"
+            title={`Hồ sơ ${KIND_LABEL[kind].toLowerCase()} ${short(selected.id)}`}
+            subtitle="Trạng thái hiển thị không thay quyết định của máy chủ."
+          >
+            {selected.loading && <SkeletonLayout variant="detail" />}
+            {selected.error && (
+              <ErrorState
+                title="Không tải được chi tiết hồ sơ ngoại tuyến"
+                message={selected.error}
+                onRetry={() => { void open(selected.id) }}
+              />
+            )}
+            {detail && (
+              <div className="space-y-4">
+                {!!extra.length && <KV items={extra} />}
+                <details className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
+                  <summary className="cursor-pointer text-xs font-semibold text-[var(--accent-ink)]">
+                    Thông tin đối chiếu
+                  </summary>
+                  <div className="mt-2">
+                    <KV items={scalars} />
+                  </div>
+                </details>
+                {pending && (
+                  <div data-testid="revoke-pending">
+                    <ConflictRecoveryBanner
+                      title="Lệnh thu hồi chưa xác nhận kết quả"
+                      message={`Lý do đã gửi: “${pending.reason}” (${
+                        pending.phase === 'received'
+                          ? `máy chủ đã nhận, HTTP ${pending.status}`
+                          : 'chưa nhận được phản hồi'
+                      }). Khóa yêu cầu được giữ nguyên.`}
+                      onReload={() => { void reconcile() }}
+                      reloadLabel="Đối soát (đọc lại)"
+                      reloading={busy}
+                      secondaryAction={
+                        pending.phase === 'sent' ? (
+                          <PanelButton variant="danger" disabled={busy} onClick={() => { void send(true) }}>
+                            Gửi lại đúng yêu cầu
+                          </PanelButton>
+                        ) : undefined
+                      }
+                    />
+                  </div>
+                )}
+                {canRevoke && !pending && (
+                  <div className="rg-subcard space-y-3">
+                    <input
+                      aria-label="Lý do thu hồi"
+                      className="rg-input w-full"
+                      placeholder="Lý do thu hồi"
+                      maxLength={1000}
+                      value={reason}
+                      disabled={busy}
+                      onChange={(e) => setReason(e.target.value)}
+                    />
+                    <ArcButton
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      loading={busy}
+                      disabled={busy || !reason.trim()}
+                      onClick={() => { void send(false) }}
+                    >
+                      {kind === 'devices' ? 'Thu hồi thiết bị' : 'Thu hồi cấp quyền'}
+                    </ArcButton>
+                  </div>
+                )}
+                {!canRevoke && !revoked && kind !== 'packages' && (
+                  <p className="rg-hint" data-testid="revoke-hint">
+                    {kind === 'devices'
+                      ? isPM
+                        ? 'Chỉ chủ đăng ký thiết bị (chính tài khoản PM đã đăng ký) mới thu hồi được; bạn xem được danh sách nhưng không có quyền thu hồi thiết bị này.'
+                        : 'Thu hồi đăng ký thiết bị do chính chủ (PM/Crew) thực hiện.'
+                      : 'Thu hồi cấp quyền do Giám sát thực hiện.'}
+                  </p>
+                )}
+              </div>
+            )}
+          </PanelShell>
+        </PageSubView>
+      ) : (
+        <PanelShell icon="sync_alt" title={showSync ? 'Trạng thái đồng bộ ngoại tuyến' : `Danh sách ${KIND_LABEL[kind].toLowerCase()}`}>
+          <Feedback error={error} message={message} />
+          {projects === null && <SkeletonLayout variant="table" />}
+          {projects && projects.length === 0 && !error && <Empty icon="folder_off">Chưa có dự án trong phạm vi của bạn.</Empty>}
+          {showSync && projectId && <OfflineSyncResults key={ctx} projectId={projectId} isPM={isPM} />}
+          {!showSync && rows === null && projectId && <SkeletonLayout variant="table" />}
+          {!showSync && rows && rows.length === 0 && !error && (
+            <Empty icon="sync_disabled">
+              {kind === 'grants' ? 'Chưa có quyền bàn giao ở dự án này.' : `Chưa có ${KIND_LABEL[kind].toLowerCase()} ở dự án này.`}
+            </Empty>
+          )}
+          {!showSync && rows && rows.length > 0 && (
+            <ul className="space-y-2.5">
+              {rows.map((r, idx) => {
+                const eff = grantEffect(r)
+                const dev = deviceState(r)
+                return (
+                  <li
+                    key={r.id}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3.5"
+                  >
+                    <span className="font-mono text-xs opacity-60 w-7">{idx + 1}.</span>
+                    <span className="font-mono text-xs font-semibold text-orange-400">{short(r.id)}</span>
+                    {kind === 'devices' && (
+                      <span className="text-xs opacity-80">
+                        Thiết bị {short(r.deviceId)} · vai trò {String(r.role || '—')} · rev {String(r.revision ?? '—')}
+                        {r.actorId === actorId ? ' · của bạn' : ''}
+                      </span>
+                    )}
+                    {kind === 'packages' && (
+                      <span className="text-xs opacity-80">
+                        Nguồn: thiết bị {short(r.sourceDeviceRegistrationId)} · lô {short(r.sourceBatchId)}
+                      </span>
+                    )}
+                    {kind === 'grants' && (
+                      <span className="text-xs opacity-80">
+                        Gói {short(r.packageId)} · cấp {when(r.issuedAt) || '—'} · hết hạn {when(r.expiresAt) || '—'}
+                      </span>
+                    )}
+                    {kind === 'grants' && (
+                      <Pill tone={effectTone(eff)}>
+                        {eff === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : GRANT_EFFECT_LABEL[eff]}
+                      </Pill>
+                    )}
+                    {kind === 'devices' && (
+                      <Pill tone={dev === 'REVOKED' ? 'bad' : dev === 'NOT_REVOKED' ? 'ok' : 'neutral'}>
+                        {dev === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : dev === 'NOT_REVOKED' ? 'Chưa thu hồi' : 'Thiếu thông tin'}
+                      </Pill>
+                    )}
+                    <ArcButton type="button" variant="secondary" size="sm" className="ml-auto" onClick={() => { void open(r.id) }}>
+                      Chi tiết
+                    </ArcButton>
+                  </li>
+                )
+              })}
+            </ul>
           )}
         </PanelShell>
-        </aside>
       )}
-      </div>
-      {isSup && projectId && <OfflineSupervisorActions key={`${epoch}|${actorId}|${projectId}`} projectId={projectId} onChanged={() => { setKind('grants'); void load() }} />}
+      {isSup && projectId && !showSync && kind === 'packages' && (
+        <OfflinePackagePrepare key={ctx} projectId={projectId} onPrepared={() => { if (ctxRef.current === ctx) void load() }} />
+      )}
+      {isSup && projectId && !showSync && kind === 'grants' && (
+        <OfflineSupervisorActions key={ctx} projectId={projectId} onChanged={() => { if (ctxRef.current === ctx) void load() }} />
+      )}
     </div>
   )
 }

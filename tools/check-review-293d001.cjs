@@ -36,7 +36,7 @@ const response = data => ({ data, headers: { etag: '"AAAAAAAAAAE="' } })
 const failure = (status, code) => Object.assign(new Error(code), { response: { status, data: { code, detail: code } } })
 const json = value => JSON.parse(JSON.stringify(value))
 let passed = 0
-async function test(name, run) { if (process.env.RG_AUTH_ONLY === '1' && !/Web |session bootstrap|cross-tab invalidation|password change|password success|password HTTP|login401|session bootstrap and renew|auth route guards/.test(name)) return; await run(); passed++; console.log(`PASS ${name}`) }
+async function test(name, run) { if (process.env.RG_CLOSURE_ONLY === '1' && !/operational closure/.test(name)) return; if (process.env.RG_AUTH_ONLY === '1' && !/Web |session bootstrap|cross-tab invalidation|password change|password success|password HTTP|login401|session bootstrap and renew|auth route guards/.test(name)) return; await run(); passed++; console.log(`PASS ${name}`) }
 function triage(client) { return load('src/api/services/triageService.ts', { '../client': { apiClient: client } }).triageService }
 function reactMock() {
   const states = []
@@ -1338,22 +1338,63 @@ function caseLifecycleHarness() {
       assert.ok(html.includes('text-white')); assert.ok(html.includes('<button')); assert.ok(html.includes('Server'))
     }
   })
+  const closureMocks = client => ({
+    ...createMocks(client), './projectServerFacts': {}, '../../utils/mapConcurrent': {}, '../../utils/projectWarranty': {},
+    './personnelService': {}, './handoverUploadService': {}, '../versionEtag': load('src/api/versionEtag.ts')
+  })
+  await test('operational closure validates reason length separately from the reviewed version', async () => {
+    actor = { id:'sup', role:roles.SUPERVISOR }
+    const version = 'a'.repeat(64), etag = `"${version}"`, posts = []
+    const view = { projectId:'p', operationalClosure:'CONFIRMED', operationalClosureEligibility:'ELIGIBLE',
+      obligationInventory:'VERIFIED', warrantyRecorded:false, acceptsNewReports:true, missingReasons:[],
+      outstandingMandatoryObligationIds:[], history:[], version }
+    const { projectService: service } = load('src/api/services/projectService.ts', closureMocks({
+      get: async () => ({ data:view, headers:{ etag:`W/${etag}` } }),
+      post: async (url, body, { headers }) => { posts.push({ url, body, headers }); return { data:view } }
+    }))
+    for (const reason of ['', ' \t\n ']) {
+      await assert.rejects(service.closeProject('p', { reason, version:etag }), { message:'Vui lòng nhập lý do đóng vận hành.' })
+    }
+    for (const reason of ['a'.repeat(2001), 'a' + ' '.repeat(2000)]) {
+      await assert.rejects(service.closeProject('p', { reason, version:etag }), { message:'Lý do đóng vận hành không được vượt quá 2000 ký tự.' })
+    }
+    await assert.rejects(service.closeProject('p', { reason:'Đủ', version:'' }), { message:'Chưa tải được thông tin hồ sơ. Vui lòng thử lại.' })
+    assert.equal(posts.length, 0)
+    assert.equal(service.pendingProjectClosure('p'), null)
+
+    const snapshot = await service.readProjectClosure('p')
+    for (const length of [1, 2, 3, 4, 5, 6, 7, 8, 9, 2000]) {
+      const reason = 'a'.repeat(length)
+      await service.closeProject('p', { reason, version:snapshot.etag })
+      const { url, body, headers } = posts.at(-1)
+      assert.equal(url, '/projects/p/lifecycle/operational-closures')
+      assert.deepEqual(json(body), { reason, evidenceFileIds:[] })
+      assert.equal(headers['If-Match'], etag)
+      assert.ok(headers['Idempotency-Key'])
+    }
+    assert.equal(posts.length, 10)
+  })
   await test('Supervisor operational closure uses lifecycle hash/K and server readback, never local CLOSED', async () => {
     actor = { id: 'sup', role: roles.SUPERVISOR }
     const version = 'a'.repeat(64), posts = [], journal = new Map()
     let timeout = true, readFailure = true
-    const { projectService: service } = load('src/api/services/projectService.ts', {
-      ...createMocks({ post: async (url, body, config) => { posts.push(json({url,body,headers:config.headers}));if(timeout)throw new Error('timeout');return response({projectId:'p',operationalClosure:'CONFIRMED',version}) },
-        get: async () => {if(readFailure)throw failure(503,'read_failed');return {data:{projectId:'p',operationalClosure:'CONFIRMED',version},headers:{etag:`"${version}"`}} } }),
+    const confirmed = { projectId:'p', operationalClosure:'CONFIRMED', operationalClosureEligibility:'ELIGIBLE',
+      obligationInventory:'VERIFIED', warrantyRecorded:true, acceptsNewReports:true, missingReasons:[], outstandingMandatoryObligationIds:[], history:[], version }
+    const mocks = {
+      ...closureMocks({ post: async (url, body, config) => { posts.push(json({url,body,headers:config.headers}));if(timeout)throw new Error('timeout');return {data:confirmed} },
+        get: async () => {if(readFailure)throw failure(503,'read_failed');return {data:confirmed,headers:{etag:`W/"${version}"`}} } }),
       __sessionStorage:{getItem:k=>journal.get(k)||null,setItem:(k,v)=>journal.set(k,v),removeItem:k=>journal.delete(k)}
-    })
+    }
+    const { projectService: service } = load('src/api/services/projectService.ts', mocks)
     const input={reason:'Supervisor reason',version:`"${version}"`}
     await assert.rejects(service.closeProject('p',input),/timeout/)
     await assert.rejects(service.closeProject('p',{...input,reason:'changed'}),/Không đổi/)
     timeout=false
-    await assert.rejects(service.closeProject('p',input),e=>e.response.status===503)
+    const reopened = load('src/api/services/projectService.ts', mocks).projectService
+    assert.equal(reopened.pendingProjectClosure('p')?.reason, input.reason)
+    await assert.rejects(reopened.closeProject('p'),e=>e.response.status===503)
     readFailure=false
-    const result=await service.closeProject('p',input)
+    const result=await reopened.closeProject('p')
     assert.equal(result.operationalClosure,'CONFIRMED');assert.equal(result.status,undefined)
     assert.equal(posts.length,2);assert.deepEqual(posts[0],posts[1]);assert.deepEqual(posts[0].body,{reason:'Supervisor reason',evidenceFileIds:[]})
     assert.equal(posts[0].headers['If-Match'],`"${version}"`);assert.equal(journal.size,0)
@@ -1361,17 +1402,39 @@ function caseLifecycleHarness() {
     await assert.rejects(service.closeProject('p',input),/Giám sát/)
     assert.equal(posts.length,2)
   })
-  await test('closure read/error/conflict never synthesize missing lifecycle or success', async () => {
+  await test('operational closure read/error/conflict never synthesize missing lifecycle or success', async () => {
     actor={id:'sup',role:roles.SUPERVISOR}
     for(const status of [403,409,412,428,500]){
       let posts=0
-      const {projectService:service}=load('src/api/services/projectService.ts',createMocks({post:async()=>{posts++;throw failure(status,'original_code')}}))
+      const {projectService:service}=load('src/api/services/projectService.ts',closureMocks({post:async()=>{posts++;throw failure(status,'original_code')}}))
       await assert.rejects(service.closeProject('p',{reason:'reason',version:'"'+ 'a'.repeat(64)+'"'}),e=>e.response.status===status)
       assert.equal(posts,1)
     }
-    const {projectService:invalid}=load('src/api/services/projectService.ts',createMocks({get:async()=>response({projectId:'p',version:'rowversion'})}))
-    await assert.rejects(invalid.readProjectClosure('p'),/phiên bản/)
+    const {projectService:invalid}=load('src/api/services/projectService.ts',closureMocks({get:async()=>response({projectId:'p',version:'rowversion'})}))
+    await assert.rejects(invalid.readProjectClosure('p'), { message:'Chưa tải được thông tin hồ sơ. Vui lòng thử lại.' })
     actor={id:'pm',role:roles.PROJECT_MANAGER}
+  })
+  await test('operational closure clears known rejected versions and retains unresolved conflicts', async () => {
+    actor = { id:'sup', role:roles.SUPERVISOR }
+    for (const code of ['concurrency_conflict', 'obligation_inventory_incomplete', 'mandatory_obligations_unresolved', 'idempotency_key_reused']) {
+      const journal = new Map(), posts = []
+      const { projectService: service } = load('src/api/services/projectService.ts', {
+        ...closureMocks({post: async (url, body, config) => { posts.push(json(config.headers)); throw failure(409, code) }}),
+        __sessionStorage:{getItem:k=>journal.get(k)||null,setItem:(k,v)=>journal.set(k,v),removeItem:k=>journal.delete(k)}
+      })
+      await assert.rejects(service.closeProject('p', {reason:'old reason', version:`"${'a'.repeat(64)}"`}), e=>e.response?.status===409)
+      assert.equal(posts.length, 1)
+      if (code === 'idempotency_key_reused') {
+        assert.equal(journal.size, 1)
+        continue
+      }
+      assert.equal(journal.size, 0)
+      await assert.rejects(service.closeProject('p', {reason:'fresh confirmation', version:`"${'b'.repeat(64)}"`}), e=>e.response?.status===409)
+      assert.equal(posts.length, 2)
+      assert.notEqual(posts[0]['Idempotency-Key'], posts[1]['Idempotency-Key'])
+      assert.equal(posts[1]['If-Match'], `"${'b'.repeat(64)}"`)
+    }
+    actor = { id:'pm', role:roles.PROJECT_MANAGER }
   })
   await test('embedded geometry preserves server reader and dedicated draft/import entry without local geometry', async () => {
     const h=geometryWorkflowHarness(async()=>projectPage(),async()=>({...geometryFact('a','va'),metricCenterline:{type:'LineString',coordinates:[[100,200],[200,300]]},lengthMeters:141.4}));await h.flush();h.select('a');await h.click('Đọc geometry confirmed');await h.flush();assert.equal(h.model().geometry.lengthMeters,141.4);assert.deepEqual(json(h.model().geometry.metricCenterline.coordinates),[[100,200],[200,300]]);h.unmount();const source=fs.readFileSync('src/pages/(pm)/AlignmentSegments.tsx','utf8');assert.ok(source.includes('geometryRead.read'));assert.ok(source.includes('<AlignmentMap'));assert.ok(source.includes('<AlignmentImportModal')||source.includes('<AlignmentModals'));

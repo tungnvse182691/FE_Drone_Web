@@ -1,6 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '../../../api/client'
 import { exportError } from '../../../api/services/projectExportService'
+import { projectOverviewsQuery } from '../../../api/services/projectQueries'
+import { useAuthStore } from '../../../store/authStore'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { Feedback, Field, Loading, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
 
@@ -9,7 +12,9 @@ import { Feedback, Field, Loading, PanelButton, PanelShell } from '../../../comp
  * {locality (≤500, nullable), reason} với If-Match = version của overview. Reload đọc lại overview.
  */
 export const ProjectLocalityCard: React.FC<{ projectId: string; onSaved?: () => void }> = ({ projectId, onSaved }) => {
-  const [loaded, setLoaded] = useState<{ locality: string | null; version: string } | null>(null)
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
+  const queryClient = useQueryClient()
   const [locality, setLocality] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -17,15 +22,31 @@ export const ProjectLocalityCard: React.FC<{ projectId: string; onSaved?: () => 
   const [message, setMessage] = useState('')
   const guard = useSubmitGuard()
 
-  const load = useCallback(async () => {
-    try {
-      const { data } = await apiClient.get<Array<{ projectId: string; locality?: string | null; version: string }>>('/projects/overviews', { params: { ids: [projectId] }, paramsSerializer: { indexes: null } })
-      const o = Array.isArray(data) ? data.find((x) => x.projectId?.toLowerCase() === projectId.toLowerCase()) : null
-      if (!o?.version) throw new Error('BE trả overview thiếu dự án/version.')
-      setLoaded({ locality: o.locality ?? null, version: o.version }); setLocality(o.locality ?? ''); setError('')
-    } catch (e) { setError(`Không đọc được địa bàn: ${exportError(e)}`) }
-  }, [projectId])
-  useEffect(() => { void load() }, [load])
+  const overviewQuery = useQuery({
+    ...projectOverviewsQuery(authEpoch, user?.id, user?.role, [projectId]),
+    enabled: !!user?.id && !!projectId,
+  })
+  const rawOverview = overviewQuery.data?.[projectId] ?? Object.values(overviewQuery.data ?? {}).find((x) => x.projectId?.toLowerCase() === projectId.toLowerCase())
+  const loaded = rawOverview?.version ? { locality: rawOverview.locality ?? null, version: rawOverview.version } : null
+
+  useEffect(() => {
+    if (loaded) setLocality(loaded.locality ?? '')
+  }, [loaded?.locality, loaded?.version, projectId])
+
+  useEffect(() => {
+    if (overviewQuery.isError) {
+      setError(`Không đọc được địa bàn: ${exportError(overviewQuery.error)}`)
+    } else if (overviewQuery.isSuccess && !rawOverview?.version) {
+      setError('Không đọc được địa bàn: BE trả overview thiếu dự án/version.')
+    } else {
+      setError('')
+    }
+  }, [overviewQuery.isError, overviewQuery.error, overviewQuery.isSuccess, rawOverview?.version])
+
+  const load = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['project-overviews', authEpoch, user?.id, user?.role] })
+    return overviewQuery.refetch()
+  }
 
   const save = async () => {
     if (!loaded || !guard.acquire()) return

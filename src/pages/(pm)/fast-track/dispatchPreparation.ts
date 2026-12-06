@@ -1,12 +1,11 @@
-import { fastTrackPending, fastTrackStorage } from '../../../api/services/fastTrackJournal'
+import { fastTrackService } from '../../../api/services/fastTrackService'
 import type { DefectItem } from './types'
 
 export function dispatchPreparation(item: DefectItem) {
   if (!item.defectId || item.itemId) return { reason: 'Chưa có hồ sơ khiếm khuyết phù hợp để lập phương án.' }
   try {
-    const pending = fastTrackPending(item.projectId, `package:${item.defectId}`) ||
-      localStorage.getItem(fastTrackStorage(item.projectId, `prepare:${item.defectId}`))
-    if (pending) return { label: 'Tiếp tục phương án xử lý nhanh' }
+    const pending = fastTrackService.pendingPreparation(item.projectId, item.defectId)
+    if (pending.pipeline || pending.held) return { label: 'Tiếp tục phương án xử lý nhanh', pending }
   } catch {
     return { reason: 'Không đọc được lệnh lập phương án đang lưu.' }
   }

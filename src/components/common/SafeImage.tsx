@@ -58,18 +58,18 @@ export const SafeImage: React.FC<{
         className="absolute inset-0 opacity-15 pointer-events-none"
         style={{
           backgroundImage:
-            'radial-gradient(#C9A227 1px, transparent 1px), radial-gradient(#C9A227 1px, transparent 1px)',
+            'radial-gradient(#F97316 1px, transparent 1px), radial-gradient(#F97316 1px, transparent 1px)',
           backgroundSize: '16px 16px',
           backgroundPosition: '0 0, 8px 8px',
         }}
       />
-      <div className="w-10 h-10 rounded-xl bg-brand-gold/15 border border-brand-gold/30 flex items-center justify-center text-brand-gold mb-1.5 shadow-xs z-10">
+      <div className="w-10 h-10 rounded-xl bg-[#F97316]/15 border border-[#F97316]/35 flex items-center justify-center text-[#F97316] mb-1.5 shadow-xs z-10">
         <FallbackIcon className="w-5 h-5" />
       </div>
       <span className="text-[11px] font-bold text-white font-sansation z-10 tracking-wide uppercase">
         {fallbackLabel}
       </span>
-      <span className="text-[9px] font-mono text-[#F1E5C6]/70 z-10 mt-0.5">
+      <span className="text-[9px] font-mono text-slate-300/80 z-10 mt-0.5">
         HOÀNG HẢI ROADGUARD • CHỨNG CỨ SỐ
       </span>
     </div>

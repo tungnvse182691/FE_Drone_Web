@@ -3,9 +3,9 @@ import { Icon } from '../../../components/ui/Icon'
 
 export const OverlapHelpBox: React.FC = () => {
   return (
-    <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl text-xs text-slate-700 leading-relaxed space-y-1.5 animate-in fade-in duration-200">
-      <div className="font-bold text-[#8F7212] flex items-center gap-1.5">
-        <Icon name="photo_camera" size={16} className="text-[#C9A227]" />
+    <div className="p-3 bg-[var(--accent-subtle)] border border-[var(--accent-border)] rounded-xl text-xs text-[var(--text-secondary)] leading-relaxed space-y-1.5 animate-in fade-in duration-200">
+      <div className="font-bold text-[var(--accent-ink)] flex items-center gap-1.5">
+        <Icon name="photo_camera" size={16} className="text-[var(--accent-ink)]" />
         <span>Nguyên lý trắc địa ảnh UAV & Bóc tách hư hỏng AI:</span>
       </div>
       <p>

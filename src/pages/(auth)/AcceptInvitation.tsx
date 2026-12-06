@@ -6,7 +6,10 @@ import { ShieldCheck } from 'lucide-react'
 import { InvitationDemoState } from './accept-invitation/types'
 import { InvitationCard } from './accept-invitation/InvitationCard'
 import { AcceptForm } from './accept-invitation/AcceptForm'
+import { LoginHeader, LoginFooter } from './login/LoginHeader'
 import { ExpiredInvitationView } from './accept-invitation/ExpiredInvitationView'
+import { useToastStore } from '../../store/toastStore'
+import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 
 export const AcceptInvitation: React.FC = () => {
   const navigate = useNavigate()
@@ -87,7 +90,9 @@ export const AcceptInvitation: React.FC = () => {
     if (!isFormValid || isSubmitting) return
 
     if (!activeToken) {
-      alert('Không tìm thấy token kích hoạt trong đường dẫn thư mời.')
+      const msg = 'Không tìm thấy token kích hoạt trong đường dẫn thư mời.'
+      setStatusMessage(msg)
+      useToastStore.getState().warning(msg)
       return
     }
 
@@ -99,7 +104,7 @@ export const AcceptInvitation: React.FC = () => {
       await invitationAcceptService.accept({invitationToken:activeToken,displayName:fullName,password})
       if(currentToken.current!==startedToken)return
       setPassword('');setConfirmPassword('')
-      alert('Đã chấp nhận lời mời. Vui lòng đăng nhập bằng tài khoản được mời để xác minh vai trò và phân công.')
+      useToastStore.getState().success('Đã chấp nhận lời mời. Vui lòng đăng nhập bằng tài khoản được mời để xác minh vai trò và phân công.')
       navigate('/login')
     } catch (err: any) {
       if(currentToken.current!==startedToken)return
@@ -111,74 +116,36 @@ export const AcceptInvitation: React.FC = () => {
   }
 
   return (
-    <div
-      className="min-h-screen text-slate-800 flex flex-col justify-between relative selection:bg-brand-gold selection:text-white"
-      style={{ backgroundColor: '#F8F9FA' }}
-    >
-      {/* Background Dot & Vector Map Grid */}
-      <div className="pointer-events-none fixed inset-0 z-0 opacity-40 bg-[radial-gradient(#cac7b5_1px,transparent_1px)] [background-size:24px_24px]"></div>
-      <div className="pointer-events-none fixed inset-0 z-0 opacity-20 overflow-hidden flex items-center justify-center">
-        <svg className="w-full h-full text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 1200 800">
-          <path d="M-100,200 C300,100 600,450 1300,300" strokeDasharray="8 8"></path>
-          <path d="M-50,280 C320,180 620,530 1350,380"></path>
-          <path d="M-100,500 C400,650 700,200 1300,550" strokeDasharray="4 4"></path>
-          <circle cx="520" cy="380" fill="currentColor" r="4"></circle>
-          <circle cx="780" cy="290" fill="currentColor" r="4"></circle>
-        </svg>
+    <div className="min-h-screen bg-[var(--rg-canvas)] text-[var(--rg-text)] flex flex-col justify-between relative selection:bg-[#f97316] selection:text-white">
+      <div className="rg-ambient-stage" aria-hidden="true">
+        <div className="rg-orb rg-orb-1" />
+        <div className="rg-orb rg-orb-2" />
+        <div className="rg-orb rg-orb-3" />
+        <div className="rg-ambient-grid" />
       </div>
 
-      {/* Top Header */}
-      <header className="relative z-10 w-full px-6 md:px-10 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <img
-            src="/logo.png"
-            alt="Hoàng Hải"
-            className="w-[44px] h-[44px] rounded-full object-cover"
-          />
-          <div className="flex flex-col">
-            <span className="font-bold text-base text-slate-900 tracking-tight font-headline">Hoàng Hải RoadGuard</span>
-            <span className="text-[11px] text-slate-500 font-mono uppercase tracking-wider">Hạ tầng đường bộ &amp; Giám sát</span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-200/70 border border-slate-300/40 text-slate-700 text-xs font-mono">
-            <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
-            <span>NODE: VN-HAN-01</span>
-          </div>
-          <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-mono">
-            <ShieldCheck className="w-3.5 h-3.5 text-slate-500" />
-            <span>TLS 1.3 SECURE</span>
-          </div>
-        </div>
-      </header>
+      <LoginHeader />
 
       {/* Main Content */}
       <main className="relative z-10 w-full flex-1 flex flex-col items-center justify-center px-4 py-6">
         <div className="flex flex-col w-full items-center justify-center relative">
-          {/* Decorative Highway Stationing Watermark Badge */}
-          <div className="hidden lg:flex items-center gap-2 mb-4 px-3.5 py-1 bg-slate-200/70 rounded-full border border-slate-300/40 shadow-2xs">
-            <span className="w-2 h-2 rounded-full bg-brand-gold animate-pulse"></span>
-            <span className="text-[12px] font-mono text-slate-600 font-medium">HỆ THỐNG KIỂM SOÁT THI CÔNG &amp; HẠ TẦNG GIAO THÔNG SỐ</span>
-            <span className="text-slate-400">•</span>
-            <span className="text-[12px] font-mono text-brand-goldMuted font-bold">CỔNG TIẾP NHẬN AN TOÀN</span>
-          </div>
-
           {/* STATE A: VALID INVITATION CARD */}
           {demoState === 'valid' ? (
-            <div
-              className="w-full max-w-[580px] bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 relative border border-slate-200"
-              style={{ borderRadius: '16px', boxShadow: 'rgba(0, 0, 0, 0.05) 0px 4px 20px -2px' }}
-            >
-              <div
-                className="h-2 w-full"
-                style={{ background: 'linear-gradient(90deg, #C9A227 0%, #B38E1F 50%, #E8D385 100%)' }}
-              />
-              <div className="p-6 sm:p-8 md:p-9 flex flex-col">
-                {previewError && demoState === 'valid' && <div className="p-3 mb-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold" role="alert">{previewError}</div>}
+            <div className="w-full max-w-[580px] rg-holo-card overflow-hidden">
+              <div className="h-1.5 w-full bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
+              <div className="p-6 sm:p-8 flex flex-col">
+                {previewError && demoState === 'valid' && (
+                  <div className="mb-4">
+                    <ArcAlert tone="warning" title="Lưu ý mã lời mời">
+                      <span>{previewError}</span>
+                    </ArcAlert>
+                  </div>
+                )}
                 {statusMessage && (
-                  <div className="p-3 mb-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
-                    {statusMessage}
+                  <div className="mb-4">
+                    <ArcAlert tone="danger" title="Không thể chấp nhận lời mời">
+                      <span>{statusMessage}</span>
+                    </ArcAlert>
                   </div>
                 )}
                 <InvitationCard projectName={projectName} preview={preview} previewLoading={previewLoading} />
@@ -202,11 +169,7 @@ export const AcceptInvitation: React.FC = () => {
                   strength={strength}
                   onFillStrongPassword={handleFillStrongPassword}
                   onSubmit={handleSubmit}
-                  onReject={() => {
-                    if (window.confirm('Bạn có chắc chắn muốn từ chối lời mời tham gia dự án này?')) {
-                      navigate('/login')
-                    }
-                  }}
+                  onReject={() => navigate('/login')}
                 />
               </div>
             </div>
@@ -217,14 +180,9 @@ export const AcceptInvitation: React.FC = () => {
               reason={previewError}
             />
           )}
-
-          {/* Sub-footer Legal */}
-          <div className="w-full max-w-2xl text-center mt-6 space-y-1 px-4 pb-2 text-[11px] text-slate-400">
-            <p>Hệ thống bảo mật hạ tầng số RoadGuard • Nhà thầu Hoàng Hải • Tuân thủ TCVN 8819:2011 • Mã hóa End-to-End TLS 1.3 • Toàn vẹn SHA-256</p>
-            <p>© 2026 Hoàng Hải Infrastructure Management Group. Bảo lưu mọi quyền.</p>
-          </div>
         </div>
       </main>
+      <LoginFooter />
     </div>
   )
 }

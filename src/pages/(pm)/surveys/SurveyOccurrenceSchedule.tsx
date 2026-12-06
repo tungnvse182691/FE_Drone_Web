@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
 import { useQuery } from '@tanstack/react-query'
 import { canMoveUnmaterializedOccurrence, canRescheduleSurvey, pendingSurveyOccurrence, surveyActions, SurveyOccurrenceRefreshRequired } from '../../../api/services/surveyActions'
 import { surveyPlanningService, surveyPlannedAtLabel, surveyStatusLabel, type SurveyRecord } from '../../../api/services/surveyPlanningService'
@@ -7,6 +8,8 @@ import { projectWarrantyService } from '../../../api/services/projectWarrantySer
 import { useToastStore } from '../../../store/toastStore'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useAuthStore } from '../../../store/authStore'
+import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
+import { surveyWarrantyKey } from './surveyMissionQuery'
 
 export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record: SurveyRecord; editable: boolean; onDone: () => void }) {
   const [selection, setSelection] = useState<{ id: string; action: 'assign' | 'postpone' }>()
@@ -28,11 +31,11 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
   const epoch = useAuthStore(state => state.authEpoch)
   const operators = useQuery({
     queryKey: ['survey-occurrence-operators', epoch, record.projectId],
-    queryFn: () => surveyPlanningService.operators(record.projectId),
+    queryFn: ({ signal }) => surveyPlanningService.operators(record.projectId, signal),
     enabled: editable && selection?.action === 'assign', retry: false,
   })
   const warranties = useQuery({
-    queryKey: ['survey-warranty', epoch, record.projectId],
+    queryKey: surveyWarrantyKey(epoch, record.projectId),
     queryFn: ({ signal }) => projectWarrantyService.read(record.projectId, signal),
     enabled: editable && !!selection && !!record.warrantyId, retry: false,
   })
@@ -41,6 +44,7 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
   const selectedRow = record.occurrences?.find(row => row.id === selection?.id)
   const durationMs = selectedRow ? Date.parse(selectedRow.plannedEndAt) - Date.parse(selectedRow.plannedStartAt) : NaN
   const heldSelection = editable && selection && pendingSurveyOccurrence(record.projectId, record.id, selection.id, selection.action)
+  useCaseNavigationState(editable && !!selection && !heldSelection && !!(operator || dueAt || plannedAt || reason.trim()), busy)
   const outside = !heldSelection && inputAt && warranty?.warrantyStartDate && warranty.warrantyEndDate &&
     !warrantyScheduleContains(warranty.warrantyStartDate, warranty.warrantyEndDate, surveyTimeAtVietnam(inputAt),
       selection?.action === 'postpone' ? durationMs : 0)
@@ -107,23 +111,39 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
           </div>}
           {selection?.id === row.id && <div className="space-y-2 mt-2">
             {selection.action === 'assign' ? <>
-              <label className="grid gap-1">Người điều khiển thiết bị bay
-                <select className="rg-field" {...fieldAttributes('operatorId')} value={operator} disabled={busy || !!pendingAssign} onChange={event => setOperator(event.target.value)}>
-                  <option value="">Chọn người điều khiển</option>
-                  {operators.data?.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-                </select>{fieldFeedback('operatorId')}
-              </label>
+              <div className="grid gap-1">
+                <RgSelect
+                  label="Người điều khiển thiết bị bay"
+                  aria-label="Người điều khiển thiết bị bay"
+                  placeholder="Chọn người điều khiển"
+                  {...fieldAttributes('operatorId')}
+                  value={operator}
+                  disabled={busy || !!pendingAssign}
+                  onValueChange={setOperator}
+                  options={(operators.data ?? []).map(person => ({ value: person.id, label: person.name }))}
+                />
+                {fieldFeedback('operatorId')}
+              </div>
               {operators.error && <p role="alert">Không đọc được danh sách người điều khiển thiết bị bay.</p>}
               <label className="grid gap-1">Hạn hoàn thành (UTC+07:00)
-                <input className="rg-field" type="datetime-local" {...fieldAttributes('dueAt')} value={dueAt} disabled={busy || !!pendingAssign} onChange={event => setDueAt(event.target.value)} />{fieldFeedback('dueAt')}
+                <input className="rg-input" type="datetime-local" {...fieldAttributes('dueAt')} value={dueAt} disabled={busy || !!pendingAssign} onChange={event => setDueAt(event.target.value)} />{fieldFeedback('dueAt')}
               </label>
             </> : <>
               <label className="grid gap-1">Lịch mới (UTC+07:00)
-                <input className="rg-field" type="datetime-local" {...fieldAttributes('plannedAt')} value={plannedAt} disabled={busy || !!pendingPostpone} onChange={event => setPlannedAt(event.target.value)} />{fieldFeedback('plannedAt')}
+                <input className="rg-input" type="datetime-local" {...fieldAttributes('plannedAt')} value={plannedAt} disabled={busy || !!pendingPostpone} onChange={event => setPlannedAt(event.target.value)} />{fieldFeedback('plannedAt')}
               </label>
-              <label className="grid gap-1">Lý do dời lịch
-                <textarea className="rg-field" {...fieldAttributes('reason')} value={reason} disabled={busy || !!pendingPostpone} maxLength={2000} onChange={event => setReason(event.target.value)} />{fieldFeedback('reason')}
-              </label>
+              <div className="grid gap-1">
+                <RgTextarea
+                  label="Lý do dời lịch"
+                  rows={2}
+                  {...fieldAttributes('reason')}
+                  value={reason}
+                  disabled={busy || !!pendingPostpone}
+                  maxLength={2000}
+                  onValueChange={setReason}
+                />
+                {fieldFeedback('reason')}
+              </div>
             </>}
             {outside && <p role="alert">Thời gian vượt giới hạn của hồ sơ bảo hành đã gắn.</p>}
             {errorField === 'warrantyId' && <div>Hồ sơ bảo hành gắn với lượt{fieldFeedback('warrantyId')}</div>}

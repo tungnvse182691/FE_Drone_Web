@@ -1,19 +1,22 @@
-import React from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Icon } from '../../../components/ui/Icon'
+import React, { useId } from 'react'
+import { Building2, Lock, Send, Trash2, Upload, Verified, AlertCircle } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { HoldToConfirm } from '@/components/arc/hold-to-confirm/hold-to-confirm'
+import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
 import { AssignedProjectOption } from './types'
 
-const controlSize = 'inline-flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60'
-export const alignmentControl = `${controlSize} border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100`
-export const alignmentPrimary = `${controlSize} border-transparent bg-[#C44D0A] text-white hover:bg-[#A83E08]`
-const actionGroup = 'flex min-w-0 flex-wrap items-center gap-2 empty:hidden'
+const controlSize =
+  'inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer'
+export const alignmentControl = `${controlSize} border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--foreground)] hover:border-[var(--accent)] hover:bg-[var(--hover-bg)]`
+export const alignmentPrimary = `${controlSize} border-transparent [background:var(--cta-bg)] text-[var(--cta-fg)] hover:[background:var(--cta-hover-bg)]`
+const actionGroup = 'flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden'
 
 export interface AlignmentHeaderProps {
   routeAction?: React.ReactNode
   alignmentActions?: React.ReactNode
   segmentActions?: React.ReactNode
   recoveryActions?: React.ReactNode
-  statusMessage?: string
+  notices?: (string | false | null | undefined)[]
   serverDraftStatus?: string | null
   loading?: boolean
   commandBusy?: boolean
@@ -37,9 +40,14 @@ export interface AlignmentHeaderProps {
 }
 
 export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
-  basePath,
-  routeAction, alignmentActions, segmentActions, recoveryActions,
-  statusMessage = '', serverDraftStatus, loading = false,
+  basePath: _basePath,
+  routeAction,
+  alignmentActions,
+  segmentActions,
+  recoveryActions,
+  notices = [],
+  serverDraftStatus,
+  loading = false,
   commandBusy = false,
   saveDisabledReason = '',
   confirmDisabledReason = 'Chưa đọc điều kiện xác nhận.',
@@ -58,84 +66,81 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   onSubmitAlignment,
   onLockAlignment,
 }) => {
-  const navigate = useNavigate()
-  const displayTotalKm = totalProjectLengthKm !== undefined ? totalProjectLengthKm : importedLengthKm
-  const displayedMeters = (km: number) => Math.round((km >= 1 ? Number(km.toFixed(2)) : km) * 1000)
-  const showMainlineLength = displayedMeters(displayTotalKm) !== displayedMeters(importedLengthKm)
+  const saveReasonId = useId()
+  const saveBlocker =
+    saveDisabledReason || (commandBusy ? 'Đang lưu hoặc đọc lại hồ sơ; vui lòng chờ.' : '')
+  const displayTotalKm =
+    totalProjectLengthKm !== undefined ? totalProjectLengthKm : importedLengthKm
+  const showMainlineLength =
+    displayRouteDistance(displayTotalKm) !== displayRouteDistance(importedLengthKm)
+
+  const uniqueNotices = [...new Set(
+    [
+      loading ? 'Đang tải hồ sơ tuyến...' : '',
+      isSupervisor && confirmDisabledReason && alignmentStatus !== 'CONFIRMED' ? confirmDisabledReason : '',
+      ...notices,
+    ].filter((n): n is string => Boolean(n && typeof n === 'string' && n.trim())),
+  )]
 
   return (
-    <section className="bg-white rounded-xl px-5 py-3.5 shadow-2xs border border-brand-border flex flex-col gap-3">
-      <div className="flex flex-col gap-1 min-w-0 w-full">
-        {/* Breadcrumb & Status */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <nav aria-label="Breadcrumb" className="flex flex-wrap min-w-0 items-center gap-1.5 text-slate-500 font-medium">
-            <button
-              onClick={() => navigate(`${basePath}/dashboard`)}
-              className="hover:text-[#A94109] transition-colors cursor-pointer"
-            >
-              Trang chủ
-            </button>
-            <Icon name="chevron_right" size={14} className="text-slate-400" />
-            <button
-              onClick={() => navigate(`${basePath}/projects`)}
-              className="hover:text-[#A94109] transition-colors cursor-pointer"
-            >
-              Dự án
-            </button>
-            <Icon name="chevron_right" size={14} className="text-slate-400" />
-            <span className="text-slate-800 font-semibold truncate">Thiết lập tim tuyến &amp; Phân đoạn</span>
-          </nav>
+    <section className="rg-holo-surface px-4 py-3 flex flex-col gap-2">
+      {/* Row 1: Title + Status Badge + Project Selector + Length KPIs + Compact Notices */}
+      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <h1 className="text-base sm:text-lg font-bold font-display text-[var(--foreground)] tracking-tight">
+            Quản lý hình học tuyến &amp; phân đoạn
+          </h1>
 
-          <span className="text-slate-300">•</span>
-
-          {/* Trạng thái tim tuyến Badge */}
-          {!serverDraftStatus && alignmentStatus !== 'CONFIRMED' && displayTotalKm <= 0 && (!currentCoords || currentCoords.length === 0) ? (
-            <span className="inline-flex items-center gap-1.5 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200 text-slate-600 font-semibold text-[11px]">
+          {!serverDraftStatus &&
+          alignmentStatus !== 'CONFIRMED' &&
+          displayTotalKm <= 0 &&
+          (!currentCoords || currentCoords.length === 0) ? (
+            <span className="inline-flex items-center gap-1.5 rg-badge-neutral px-2.5 py-0.5 rounded-full border font-semibold text-[11px]">
               Chưa có tim tuyến
             </span>
           ) : (
-            <>
-              {alignmentStatus === 'REJECTED' && <span className="text-xs font-semibold text-rose-700">Đã từ chối — PM cần sửa hồ sơ và trình lại</span>}
-              {alignmentStatus === 'SUBMITTED' && <span className="text-xs font-semibold text-blue-700">Đã trình — chờ Giám sát xác nhận</span>}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {alignmentStatus === 'REJECTED' && (
+                <span className="inline-flex items-center gap-1 rg-badge-danger px-2.5 py-0.5 rounded-full border font-semibold text-[11px]">
+                  Đã từ chối — cần sửa &amp; trình lại
+                </span>
+              )}
+              {alignmentStatus === 'SUBMITTED' && (
+                <span className="inline-flex items-center gap-1 rg-badge-accent px-2.5 py-0.5 rounded-full border font-semibold text-[11px]">
+                  Đã trình — chờ Giám sát xác nhận
+                </span>
+              )}
               {alignmentStatus === 'DRAFT' && serverDraftStatus === 'DRAFT' && (
-                <span className="inline-flex items-center gap-1.5 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200 text-amber-800 font-semibold text-[11px]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                <span className="inline-flex items-center gap-1.5 rg-badge-warning px-2.5 py-0.5 rounded-full border font-semibold text-[11px]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                   Bản nháp
                 </span>
               )}
               {alignmentStatus === 'PENDING_APPROVAL' && (
-                <span className="inline-flex items-center gap-1.5 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 text-blue-800 font-semibold text-[11px]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>
+                <span className="inline-flex items-center gap-1.5 rg-badge-accent px-2.5 py-0.5 rounded-full border font-semibold text-[11px]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
                   Chờ duyệt
                 </span>
               )}
               {alignmentStatus === 'CONFIRMED' && (
-                <span className="inline-flex items-center gap-1.5 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 text-emerald-800 font-bold text-[11px]">
-                  <Icon name="verified_user" size={14} className="text-emerald-600" />
+                <span className="inline-flex items-center gap-1.5 rg-badge-success px-2.5 py-0.5 rounded-full border font-bold text-[11px]">
+                  <Verified className="w-3.5 h-3.5" />
                   Đã duyệt
                 </span>
               )}
-            </>
+            </div>
           )}
         </div>
 
-        {loading && <p role="status" className="text-xs text-slate-500">Đang tải hồ sơ tuyến...</p>}
-        {statusMessage && <p role="status" className="text-xs text-slate-600 break-words">{statusMessage}</p>}
-        {/* Project Title & Project Switcher */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-600">
-          <h1 className="w-full min-w-0 text-lg font-bold text-brand-dark tracking-tight">
-            Quản Lý Hình Học Tuyến &amp; Phân Đoạn Lý Trình
-          </h1>
-          <span className="hidden lg:inline text-slate-300">|</span>
-
-          {/* Dropdown chọn dự án PM phụ trách */}
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 bg-[#FFF3E9] border border-[#E9A77E] px-2.5 py-1 rounded-xl shadow-2xs">
-            <Icon name="domain" size={14} className="text-brand-gold shrink-0" />
-            <span className="text-[11px] font-semibold text-slate-600">Dự án phụ trách:</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex h-8 min-w-0 max-w-full items-center gap-1.5 bg-[var(--surface-subtle)] border border-[var(--border)] px-2.5 rounded-lg">
+            <Building2 className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
+            <span className="sr-only">Dự án phụ trách</span>
             <select
+              aria-label="Chọn dự án phụ trách"
               value={selectedProjectId}
               onChange={(e) => onSwitchProject(e.target.value)}
-              className="min-w-0 max-w-full flex-1 text-xs font-bold text-slate-900 bg-transparent outline-none cursor-pointer hover:text-[#8F7212] transition-colors"
+              className="h-full min-w-0 max-w-[230px] text-xs font-bold text-[var(--foreground)] bg-transparent outline-none cursor-pointer"
             >
               {assignedProjects.length === 0 ? (
                 <option value="">Đang tải dự án...</option>
@@ -147,117 +152,153 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
                 ))
               )}
             </select>
-          </div>
+          </label>
 
           {displayTotalKm > 0 ? (
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="flex items-center gap-1 text-[11px] font-mono font-bold text-amber-900 bg-amber-100/80 border border-amber-300/80 px-2 py-0.5 rounded shadow-2xs">
-                Tổng L = {displayTotalKm >= 1 ? `${displayTotalKm.toFixed(2)} km` : `${Math.round(displayTotalKm * 1000)} mét`}
+              <span className="text-xs font-mono font-bold text-[var(--accent-ink)] bg-[var(--accent-subtle)] border border-[var(--accent-border)] px-2.5 py-1 rounded-lg">
+                Tổng chiều dài {displayRouteDistance(displayTotalKm)}
               </span>
-              {showMainlineLength && <span className="flex items-center gap-1 text-[11px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
-                Trục chính: {importedLengthKm >= 1 ? `${importedLengthKm.toFixed(2)} km` : `${Math.round(importedLengthKm * 1000)} m`}
-                {branchesCount > 0 ? ` • ${branchesCount} nhánh phụ: ${branchesTotalLengthKm >= 1 ? `${branchesTotalLengthKm.toFixed(2)} km` : `${Math.round(branchesTotalLengthKm * 1000)} m`}` : ''}
-              </span>}
+              {showMainlineLength && (
+                <span className="text-xs font-mono text-[var(--text-secondary)] bg-[var(--surface-subtle)] border border-[var(--border)] px-2.5 py-1 rounded-lg">
+                  Trục chính: {displayRouteDistance(importedLengthKm)}
+                  {branchesCount > 0 ? ` • ${branchesCount} nhánh phụ: ${displayRouteDistance(branchesTotalLengthKm)}` : ''}
+                </span>
+              )}
             </div>
           ) : (
-            <span className="flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded">
+            <span className="text-xs font-semibold rg-badge-danger border px-2.5 py-1 rounded-lg">
               {serverDraftStatus ? 'Chưa có chiều dài đã xác nhận' : 'Chưa có dữ liệu chiều dài'}
             </span>
           )}
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-2.5 border-t border-brand-border pt-3">
-        {routeAction && <div role="group" aria-label="Chọn tuyến" className={actionGroup}>{routeAction}</div>}
+      {/* Row 2: Unified Single Command Bar (Route select + Workflows + Segment Actions + Recovery) */}
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-2">
+        {routeAction && (
+          <div role="group" aria-label="Chọn tuyến" className={actionGroup}>
+            {routeAction}
+          </div>
+        )}
         <div role="group" aria-label="Thao tác tim tuyến" className={actionGroup}>
-        {/* PM: Import Coordinates Button (Only allowed when in DRAFT) */}
-        {!isSupervisor && ['DRAFT','REJECTED'].includes(alignmentStatus) && (
-          <button
-            onClick={onOpenImportModal}
-            className={alignmentControl}
-            type="button"
-          >
-            <Icon name="upload_file" size={14} className="text-slate-500" />
-            <span>Nhập Tuyến / Tọa độ</span>
-          </button>
+            {!isSupervisor && ['DRAFT', 'REJECTED'].includes(alignmentStatus) && (
+              <ArcButton variant="secondary" size="sm" onClick={onOpenImportModal}>
+                <Upload className="w-3.5 h-3.5" />
+                <span>Nhập tuyến / Tọa độ</span>
+              </ArcButton>
+            )}
+
+            {!isSupervisor &&
+              ['DRAFT', 'REJECTED'].includes(alignmentStatus) &&
+              onClearMainline &&
+              (currentCoords.length > 0 || importedLengthKm > 0) && (
+                <HoldToConfirm
+                  label="Giữ để xóa tuyến"
+                  confirmedLabel="Đã xóa tuyến"
+                  icon={<Trash2 className="w-3.5 h-3.5" />}
+                  tone="danger"
+                  duration={1000}
+                  onConfirm={onClearMainline}
+                />
+              )}
+
+            {!isSupervisor && (
+              <span
+                className={saveBlocker ? 'inline-flex min-w-0 cursor-not-allowed' : 'inline-flex min-w-0'}
+                title={saveBlocker || undefined}
+                tabIndex={saveBlocker ? 0 : undefined}
+                aria-describedby={saveBlocker ? saveReasonId : undefined}
+              >
+                <ArcButton
+                  variant={
+                    alignmentStatus === 'CONFIRMED' || alignmentStatus === 'PENDING_APPROVAL'
+                      ? 'secondary'
+                      : 'primary'
+                  }
+                  size="sm"
+                  loading={commandBusy}
+                  disabled={commandBusy || !!saveDisabledReason}
+                  aria-describedby={saveBlocker ? saveReasonId : undefined}
+                  onClick={onSubmitAlignment}
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>
+                    {alignmentStatus === 'SUBMITTED'
+                      ? 'Đã trình Giám sát'
+                      : alignmentStatus === 'PENDING_APPROVAL'
+                      ? 'Đã trình duyệt tim tuyến'
+                      : alignmentStatus === 'CONFIRMED'
+                      ? 'Đã khóa tim tuyến'
+                      : 'Lưu bản nháp'}
+                  </span>
+                </ArcButton>
+                {saveBlocker && (
+                  <span id={saveReasonId} className="sr-only">
+                    {saveBlocker}
+                  </span>
+                )}
+              </span>
+            )}
+
+            {isSupervisor && (
+              <ArcButton
+                variant={alignmentStatus === 'CONFIRMED' ? 'secondary' : 'primary'}
+                size="sm"
+                loading={commandBusy}
+                disabled={commandBusy || !!confirmDisabledReason}
+                title={confirmDisabledReason || 'Xác nhận phiên bản bản nháp đã xem trước'}
+                onClick={onLockAlignment}
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>
+                  {alignmentStatus === 'CONFIRMED'
+                    ? 'Đã khóa tim tuyến'
+                    : 'Xác nhận & Khóa tim tuyến'}
+                </span>
+              </ArcButton>
+            )}
+            {alignmentActions}
+          </div>
+        {segmentActions && (
+          <div role="group" aria-label="Thao tác phân đoạn" className={actionGroup}>
+            {segmentActions}
+          </div>
         )}
 
-        {/* PM: Clear Mainline Button (Strictly only when DRAFT - never allowed when CONFIRMED) */}
-        {!isSupervisor && ['DRAFT','REJECTED'].includes(alignmentStatus) && onClearMainline && (currentCoords.length > 0 || importedLengthKm > 0) && (
-          <button
-            onClick={() => {
-              if (confirm('Bạn có chắc chắn muốn xóa toàn bộ tim tuyến trục chính và các mốc lý trình của dự án này không? Bản đồ sẽ trở về trạng thái trống để bạn nhập hoặc vẽ lại từ đầu.')) {
-                onClearMainline()
-              }
-            }}
-            className={`${controlSize} border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100`}
-            type="button"
-            title="Xóa toàn bộ tim tuyến trục chính để nhập hoặc vẽ lại từ đầu"
-          >
-            <Icon name="delete" size={14} className="text-rose-600" />
-            <span>Xóa tuyến</span>
-          </button>
-        )}
-
-        {/* PM: Submit Approval */}
-        {!isSupervisor && (
-          <>
-          <button
-            onClick={onSubmitAlignment}
-            disabled={commandBusy || !!saveDisabledReason}
-            title={saveDisabledReason}
-            aria-describedby={commandBusy || saveDisabledReason ? 'alignment-draft-save-reason' : undefined}
-            className={`${
-              alignmentStatus === 'CONFIRMED'
-                ? `${controlSize} border-slate-200 bg-slate-100 text-slate-400`
-                : alignmentStatus === 'PENDING_APPROVAL'
-                ? `${controlSize} border-blue-200 bg-blue-50 text-blue-700`
-                : commandBusy || saveDisabledReason ? alignmentControl : alignmentPrimary
-            }`}
-            type="button"
-          >
-            <Icon name="send" size={14} />
-            <span>
-              {alignmentStatus === 'SUBMITTED' ? 'Đã trình Giám sát' : alignmentStatus === 'PENDING_APPROVAL'
-                ? 'Đã trình duyệt tim tuyến'
-                : alignmentStatus === 'CONFIRMED'
-                ? 'Đã khóa tim tuyến'
-                : 'Lưu bản nháp'}
-            </span>
-          </button>
-          {(commandBusy || saveDisabledReason) && (
-            <p id="alignment-draft-save-reason" role="status" className="order-last basis-full text-xs text-slate-600 break-words">
-              {saveDisabledReason || 'Đang lưu hoặc đọc lại hồ sơ; vui lòng chờ.'}
-            </p>
-          )}
-          </>
-        )}
-
-        {/* Supervisor: Lock Baseline */}
-        {isSupervisor && (
-          <>
-          <button
-            onClick={onLockAlignment}
-            disabled={commandBusy || !!confirmDisabledReason}
-            title={confirmDisabledReason || 'Xác nhận phiên bản bản nháp đã xem trước'}
-            className={
-              alignmentStatus === 'CONFIRMED'
-                ? `${controlSize} border-transparent bg-emerald-600 text-white`
-                : commandBusy || confirmDisabledReason ? alignmentControl : alignmentPrimary
-            }
-            type="button"
-          >
-            <Icon name="lock" size={14} />
-            <span>{alignmentStatus === 'CONFIRMED' ? 'Đã khóa tim tuyến' : 'Xác nhận & Khóa tim tuyến'}</span>
-          </button>
-          {confirmDisabledReason && alignmentStatus !== 'CONFIRMED' && <p role="status" className="order-last basis-full text-xs text-slate-600 break-words">{confirmDisabledReason}</p>}
-          </>
-        )}
-          {alignmentActions}
+        <div role="group" aria-label="Tải lại và đối chiếu" className={`${actionGroup} ml-auto`}>
+          {recoveryActions}
         </div>
-        {segmentActions && <div role="group" aria-label="Thao tác phân đoạn" className={actionGroup}>{segmentActions}</div>}
-        <div role="group" aria-label="Tải lại và đối chiếu" className={actionGroup}>{recoveryActions}</div>
       </div>
+
+      {/* Collapsible single-line notice summary so alerts never push the map below the fold */}
+      {uniqueNotices.length > 0 && (
+        <details className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-xs">
+          <summary
+            role="status"
+            className="flex cursor-pointer items-center justify-between gap-2 font-medium text-[var(--text-secondary)] select-none"
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
+              <span className="truncate">{uniqueNotices[0]}</span>
+            </span>
+            {uniqueNotices.length > 1 && (
+              <span className="shrink-0 rounded-full bg-[var(--accent-subtle)] text-[var(--accent-ink)] px-2 py-0.5 text-[10px] font-bold">
+                +{uniqueNotices.length - 1} ghi chú
+              </span>
+            )}
+          </summary>
+          {uniqueNotices.length > 1 && (
+            <div className="mt-1.5 space-y-1 border-t border-[var(--border-subtle)] pt-1.5 text-[11px] text-[var(--text-secondary)]">
+              {uniqueNotices.map((notice) => (
+                <p key={notice} role="status" className="break-words">
+                  {notice}
+                </p>
+              ))}
+            </div>
+          )}
+        </details>
+      )}
     </section>
   )
 }

@@ -28,6 +28,7 @@ export interface UseAlignmentMapStateParams {
   expansionGapMm: number | string
   initialCoords: [number, number][]
   initialStationText: string
+  fitOnStyleLoad: boolean
   branches?: any[]
   onSelectSegmentRef?: React.RefObject<((id: string, branchId?: string, feature?: any) => void) | null>
 }
@@ -48,6 +49,7 @@ export function useAlignmentMapState({
   expansionGapMm,
   initialCoords,
   initialStationText,
+  fitOnStyleLoad,
   branches = [],
   onSelectSegmentRef
 }: UseAlignmentMapStateParams) {
@@ -82,8 +84,8 @@ export function useAlignmentMapState({
   const customCfg = { stripWidthMeters, slabLenM: slabLengthM, thicknessCm: slabThicknessCm, contractionSpacingM, expansionSpacingM, expansionGapMm }
   const pavementPreview = useMemo(() => savedPavement || buildSlabsAndJointsGeoJSON(segments, currentCoords, currentKmPoints, customCfg, branches),
     [savedPavement, segments, currentCoords, currentKmPoints, branches, stripWidthMeters, slabLengthM, slabThicknessCm, contractionSpacingM, expansionSpacingM, expansionGapMm])
-  const latestMapData = useRef({ segments, currentCoords, currentKmPoints, selectedSegmentId, branches, customCfg, pavementPreview })
-  latestMapData.current = { segments, currentCoords, currentKmPoints, selectedSegmentId, branches, customCfg, pavementPreview }
+  const latestMapData = useRef({ segments, currentCoords, currentKmPoints, selectedSegmentId, branches, customCfg, pavementPreview, fitOnStyleLoad })
+  latestMapData.current = { segments, currentCoords, currentKmPoints, selectedSegmentId, branches, customCfg, pavementPreview, fitOnStyleLoad }
 
   useEffect(() => {
     coordsRef.current = currentCoords
@@ -160,6 +162,7 @@ export function useAlignmentMapState({
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
+      trackResize: true,
       style: getMapLibreStyle(mapLayer === 'VECTOR' ? 'STREETS' : 'SATELLITE'),
       center: initialCenter,
       zoom: 11.2,
@@ -283,8 +286,8 @@ export function useAlignmentMapState({
         onSelectSegmentRef
       })
       setSlabGridVisibility(map, slabGridVisible.current)
-      const { selectedSegmentId, currentCoords } = latestMapData.current
-      if ((!selectedSegmentId || selectedSegmentId === 'ALL') && currentCoords.length) handleFitBounds(currentCoords)
+      const { selectedSegmentId, currentCoords, fitOnStyleLoad } = latestMapData.current
+      if (fitOnStyleLoad && (!selectedSegmentId || selectedSegmentId === 'ALL') && currentCoords.length) handleFitBounds(currentCoords)
     })
 
     mapRef.current = map

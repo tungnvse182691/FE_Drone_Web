@@ -142,8 +142,8 @@ export interface RoadCoverageFact {
   history?: Array<{id:string;projectId:string;scopeObligationId:string;supersedesId?:string|null;actorId:string;actorDisplay?:string|null;actorDisplaySemantics?:string|null;actorUnavailableReason?:string|null;roadSectionId?:string;locationVersion?:string;from:number;to:number;offsetFrom:number;offsetTo:number;applicableFromUtc:string;applicableToUtc:string;confirmedAtUtc:string;reason:string;provenance:string;sourceKind?:string;sourceId?:string;handoverDocumentId?:string}>
   provenance?: string
   blockers?: string[]
-  scopes?: Array<{obligationId: string; roadSectionId: string; locationVersion?: string; from: number; to: number; offsetFrom: number; offsetTo: number; scopeHash: string}>
-  sources?: Array<{kind: string; id: string; fileId?: string; version: string; from?: string; to?: string; provenance?: string}>
+  scopes?: Array<{obligationId: string; roadSectionId: string; locationVersion?: string; from: number; to: number; offsetFrom: number; offsetTo: number; scopeHash: string; packageId?: string | null; packageName?: string | null; defectId?: string | null; defectTypeCode?: string | null}>
+  sources?: Array<{kind: string; id: string; fileId?: string; version: string; from?: string; to?: string; provenance?: string; warranty?: { roadSectionId?: string | null; handoverDocumentId?: string | null; handoverDate: string; scope: string; status: string } | null}>
   etag?: string
 }
 

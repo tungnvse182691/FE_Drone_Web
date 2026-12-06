@@ -599,20 +599,31 @@ export interface DefectCatalogItem {
   is_active: boolean
 }
 
+export interface ProjectLegalHold {
+  id: string
+  scopeType: 'PROJECT'
+  scopeId: string
+  state: 'ACTIVE' | 'RELEASED'
+  createdBy: string
+  createdAt: string
+  reason: string
+  releasedBy?: string | null
+  releasedAt?: string | null
+  version: string
+  etag: string
+}
+
 export interface LegalHoldProject {
   project_id: string
   project_code: string
   project_name: string
   warranty_end_date: string
   warranty_end_iso?: string
-  hold_status_known?: boolean
   is_warranty_expired: boolean
   years_since_warranty_end: number
-  is_legal_hold: boolean
-  hold_reason?: string
-  hold_authority?: string // Cơ quan yêu cầu thanh tra (Bộ GTVT / Cục ĐBVN)
-  hold_reference?: string // Số công văn
-  hold_since?: string
+  is_legal_hold?: boolean
+  active_holds?: ProjectLegalHold[]
+  hold_read_error?: boolean
 }
 
 export interface DataDeletionRequest {
@@ -651,6 +662,8 @@ export interface HubProject {
   engineering_utm_srid?: number | null
   server_data_loaded?: boolean
   server_facts?: import('../api/services/projectServerFacts').ProjectServerFacts
+  geometry_submission?: import('../api/services/geometrySubmissionService').GeometrySubmission | null
+  geometry_submission_error?: string
   geometry_read_error?: string
   warranty_read_error?: string
   warranty_message?: string
@@ -664,6 +677,8 @@ export interface HubProject {
   end_km?: number
   stationing_text: string
   status: 'ACTIVE' | 'NEAR_EXPIRY' | 'PENDING_ALIGNMENT' | 'RESTRICTED' | 'CLOSED' | 'UNKNOWN'
+  /** Trạng thái đóng vận hành đọc riêng từ GET /projects/{id}/lifecycle. */
+  operationalClosure?: string
   status_label: string
   status_color: string
   pm_name: string

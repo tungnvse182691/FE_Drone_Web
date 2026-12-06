@@ -1,6 +1,7 @@
-import { useConfirmedReportLink } from './useCaseReportMedia'
+import { useReportLinkProgress } from './useCaseReportMedia'
 import React from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { RgCheckbox } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
 import { severityLabel } from '../../../utils/severity'
 import { TriageCase } from './types'
@@ -38,7 +39,8 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
   onOpenMergeModal,
   onUnlinkReport
 }) => {
-  const linkedReport = useConfirmedReportLink(item.id, item.report_ids)
+  const reportProgress = useReportLinkProgress(item.id, item.report_ids, item.version)
+  const linkedReport = reportProgress?.target
   const isSelected = item.id === selectedCaseId
   const isUnassigned = !item.project_id || item.project_id === ''
   const navigate = useNavigate()
@@ -61,23 +63,24 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
         onClick={handleOpenDetail}
         className={`cursor-pointer transition-colors ${
           isSelected
-            ? 'bg-amber-50/70 border-l-4 border-l-brand-gold'
+            ? 'bg-amber-500/12 border-l-4 border-l-[var(--accent)]'
             : isChecked
-            ? 'bg-amber-50/30'
+            ? 'bg-amber-500/8'
             : isMaster
-            ? 'bg-purple-50/20 hover:bg-purple-50/50'
-            : 'hover:bg-slate-50'
+            ? 'bg-purple-500/5 hover:bg-purple-500/10'
+            : 'hover:bg-[var(--hover-bg)]'
         }`}
       >
         {/* Checkbox (Chỉ dành cho PM để chọn xử lý hàng loạt) */}
         {!isSupervisor && (
           <td className="py-2.5 px-2.5 text-center" onClick={(e) => e.stopPropagation()}>
-            <input
-              type="checkbox"
-              checked={isChecked}
-              onChange={(e) => onToggleSelectReport(item.id, e as any)}
-              className="w-3.5 h-3.5 rounded text-brand-gold focus:ring-brand-gold accent-brand-gold cursor-pointer"
-            />
+            <div className="inline-flex items-center justify-center">
+              <RgCheckbox
+                aria-label={`Chọn hồ sơ ${item.code}`}
+                checked={isChecked}
+                onCheckedChange={() => onToggleSelectReport(item.id, { stopPropagation() {} } as any)}
+              />
+            </div>
           </td>
         )}
 
@@ -85,14 +88,14 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
         <td className="py-2.5 px-2.5">
           <div className="flex flex-col">
             <div className="flex items-center gap-1.5">
-              <span className="font-mono font-bold text-xs text-brand-dark">{item.code}</span>
+              <span className="font-mono font-bold text-xs text-[var(--foreground)]">{item.code}</span>
               {isMaster && (
-                <span className="text-[9px] font-medium px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                <span className="text-[9px] font-medium px-1.5 py-0.2 rounded bg-[var(--surface-muted)] text-[var(--text-secondary)] border border-[var(--border)]">
                   Nhóm gộp
                 </span>
               )}
             </div>
-            <span className="text-[11px] text-slate-600 flex items-center gap-1 mt-0.5 truncate max-w-[160px]">
+            <span className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1 mt-0.5 truncate max-w-[160px]">
               <Icon
                 name={
                   item.source === 'DRONE_AI'
@@ -104,10 +107,10 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
                 size={13}
                 className={
                   item.source === 'DRONE_AI'
-                    ? 'text-indigo-600 shrink-0'
+                    ? 'text-indigo-500 shrink-0'
                     : item.source === 'CITIZEN'
-                    ? 'text-blue-600 shrink-0'
-                    : 'text-amber-600 shrink-0'
+                    ? 'text-blue-500 shrink-0'
+                    : 'text-amber-500 shrink-0'
                 }
               />
               <span className="truncate">
@@ -122,13 +125,13 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
                   : 'Đội tuần đường'}
               </span>
             </span>
-            <span className="text-[10px] text-slate-400 mt-0.5">{item.time_ago}</span>
+            <span className="text-[10px] text-[var(--text-muted)] mt-0.5">{item.time_ago}</span>
           </div>
         </td>
 
         {/* 2. Ảnh hiện trường (GPS) */}
         <td className="py-2.5 px-2 text-center">
-          <div className="relative w-12 h-9 rounded overflow-hidden bg-slate-900 border border-slate-200 mx-auto group">
+          <div className="relative w-12 h-9 rounded overflow-hidden bg-slate-900 border border-[var(--border)] mx-auto group">
             <img
               src={item.image_url}
               alt={item.defect_title}
@@ -149,22 +152,22 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
                 <button
                   type="button"
                   onClick={(e) => onOpenTriageProject(item, e)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 transition-colors w-fit cursor-pointer shadow-2xs"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors w-fit cursor-pointer shadow-2xs"
                   title="Điều phối gán phản ánh vào dự án"
                 >
-                  <Icon name="domain" size={13} className="text-amber-800" />
+                  <Icon name="domain" size={13} className="text-amber-700 dark:text-amber-400" />
                   <span>Điều phối dự án</span>
                 </button>
               ) : (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200 w-fit select-none">
-                  <Icon name="hourglass_empty" size={12} className="text-slate-400" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-[var(--surface-muted)] text-[var(--text-secondary)] border border-[var(--border)] w-fit select-none">
+                  <Icon name="hourglass_empty" size={12} className="text-[var(--text-muted)]" />
                   <span>Chờ Giám sát điều phối</span>
                 </span>
               )
             ) : (
               <div className="flex items-center gap-1">
                 <span
-                  className="font-bold text-xs text-slate-900 truncate max-w-[200px]"
+                  className="font-bold text-xs text-[var(--foreground)] truncate max-w-[200px]"
                   title={item.project_name}
                 >
                   {item.project_name}
@@ -173,7 +176,7 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
                   <button
                     type="button"
                     onClick={(e) => onOpenTriageProject(item, e)}
-                    className="text-slate-400 hover:text-slate-700 p-0.5 rounded cursor-pointer"
+                    className="text-[var(--text-muted)] hover:text-[var(--foreground)] p-0.5 rounded cursor-pointer"
                     title="Giám sát điều phối lại dự án"
                   >
                     <Icon name="edit" size={12} />
@@ -189,13 +192,13 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
         <td className="py-2.5 px-2.5 max-w-[220px]">
           <div className="flex flex-col">
             <span
-              className="font-semibold text-xs text-slate-800 truncate"
+              className="font-semibold text-xs text-[var(--foreground)] truncate"
               title={item.defect_title}
             >
               {item.defect_title}
             </span>
             <p
-              className="text-[11px] text-slate-500 truncate mt-0.5"
+              className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5"
               title={item.description || item.defect_title}
             >
               {item.description || 'Chưa có mô tả chi tiết'}
@@ -204,9 +207,9 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
               <button
                 type="button"
                 onClick={(e) => onToggleExpandMaster(item.id, e)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-medium cursor-pointer transition-colors mt-1 w-fit border border-slate-200"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--surface-muted)] hover:bg-[var(--hover-bg)] text-[var(--foreground)] text-[10px] font-medium cursor-pointer transition-colors mt-1 w-fit border border-[var(--border)]"
               >
-                <Icon name="link" size={12} className="text-slate-500" />
+                <Icon name="link" size={12} className="text-[var(--text-muted)]" />
                 <span>
                   {isExpanded ? 'Ẩn' : 'Xem'} {item.linked_report_ids?.length} báo cáo đã gộp
                 </span>
@@ -221,10 +224,10 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
           <span
             className={`text-[10px] font-bold px-2 py-0.5 rounded border inline-block ${
               item.severity === 'CRITICAL'
-                ? 'bg-red-50 text-red-700 border-red-200'
+                ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/25'
                 : item.severity === 'HIGH'
-                ? 'bg-amber-50 text-amber-700 border-amber-200'
-                : 'bg-slate-50 text-slate-600 border-slate-200'
+                ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                : 'bg-[var(--surface-muted)] text-[var(--text-secondary)] border-[var(--border)]'
             }`}
           >
             {item.severity === 'UNKNOWN' ? '—' : severityLabel(item.severity)}
@@ -242,6 +245,10 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
             defectStatus={item.defect_status}
             decisionReadError={item.decision_read_error}
           />
+          {linkedReport && <div className="mt-1 text-xs text-slate-600">Đã liên kết · DEF-{linkedReport.slice(0, 8).toUpperCase()}</div>}
+          {!linkedReport && reportProgress && reportProgress.total > 1 && <div className="mt-1 text-xs text-slate-600">
+            Đã xử lý {reportProgress.recorded}/{reportProgress.total} phản ánh
+          </div>}
         </td>
 
         {/* 7. Thao tác */}
@@ -250,7 +257,7 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
             <button
               type="button"
               onClick={handleOpenDetail}
-              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-brand-gold hover:text-white text-slate-700 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
+              className="px-2.5 py-1 rounded-lg bg-[var(--surface-muted)] hover:bg-[var(--cta-bg)] hover:text-[var(--cta-fg)] text-[var(--foreground)] text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
             >
               <span>{isSupervisor || item.conclusion || linkedReport || (item.report_ids?.length===1&&item.decision_recorded&&item.decision_kind==='LINK_EXISTING') ? 'Xem chi tiết' : 'Thẩm định'}</span>
               <Icon name="arrow_forward" size={13} />
@@ -261,7 +268,7 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenMergeModal(item)}
-                  className="p-1 rounded-lg text-amber-700 hover:bg-amber-100 transition-colors cursor-pointer"
+                  className="p-1 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 transition-colors cursor-pointer"
                   title={`Có ${item.cluster_duplicates.length} báo trùng lân cận. Bấm để gộp.`}
                 >
                   <Icon name="call_merge" size={14} />

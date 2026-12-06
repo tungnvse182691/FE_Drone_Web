@@ -1,8 +1,9 @@
 import { isAxiosError } from 'axios'
+import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { surveyTimeAtVietnam } from './surveyWarrantySchedule'
 import { apiClient } from '../client'
-import { surveyPlanningService, type SurveyScope } from './surveyPlanningService'
+import { surveyPlanningService, type SurveyRecord, type SurveyScope } from './surveyPlanningService'
 import { canPostpone, taskActions } from '../../pages/(pm)/surveys/surveyActionAvailability'
 
 const quote = (v: string) => (v.startsWith('"') ? v : `"${v}"`)
@@ -59,6 +60,14 @@ export function pendingSurveyOccurrence(project: string, plan: string, occurrenc
 }
 
 const headers = (version: string) => ({ 'Idempotency-Key': crypto.randomUUID(), 'If-Match': quote(version) })
+
+export async function readAssignedSurveyPlanId(projectId: string, task: SurveyRecord) {
+  if (task.planId !== undefined) return task.planId
+  // Task detail can omit planId. The summary must match the same task version.
+  const tasks = await surveyPlanningService.records(projectId, 'TASK')
+  return tasks.find(summary => summary.id === task.id && summary.version === task.version &&
+    summary.operatorId === task.operatorId)?.planId
+}
 
 /**
  * Thao tác PM trên kế hoạch/nhiệm vụ khảo sát (spec PM-06). BE mới (deploy/fe-handoff/SURVEY-V2-WEB-ACTIONS.md) đã
@@ -159,7 +168,7 @@ export const surveyActions = {
       if (command.path === directPath) {
         const expectedAt = Date.parse((command.body as { plannedAt: string }).plannedAt)
         if (receipt.id !== occurrenceId || receipt.surveyPlanId !== null || receipt.status?.toUpperCase() !== 'SCHEDULED' ||
-            !receipt.version || receipt.etag !== quote(receipt.version) || Date.parse(receipt.plannedStartAt ?? '') !== expectedAt ||
+            !receipt.version || !verifiedVersionEtag(receipt.etag, quote(receipt.version).slice(1, -1)) || Date.parse(receipt.plannedStartAt ?? '') !== expectedAt ||
             !(Date.parse(receipt.plannedEndAt ?? '') > expectedAt)) throw new Error('Biên nhận dời lượt không khớp. Giữ lệnh để đọc lại.')
         const refreshed = await surveyPlanningService.detail(projectId, seriesId, 'PLAN')
         active()
@@ -179,17 +188,10 @@ export const surveyActions = {
       if (occurrenceId) {
         const fresh = await surveyPlanningService.detail(projectId, seriesId, 'PLAN')
         const linked = fresh.occurrences?.find(row => row.id === occurrenceId)
-        let assignedPlanId = confirmed.planId
-        if (!postpone && linked?.surveyPlanId && assignedPlanId === undefined) {
-          // The task summary carries planId. The task detail DTO may omit it.
-          const tasks = await surveyPlanningService.records(projectId, 'TASK')
-          const summary = tasks.find(task => task.id === confirmed.id && task.version === confirmed.version &&
-            task.operatorId === confirmed.operatorId)
-          assignedPlanId = summary?.planId
-        }
         if (!linked?.surveyPlanId || (postpone
           ? linked.surveyPlanId !== targetPlanId || Date.parse(linked.plannedStartAt) !== Date.parse(surveyTimeAtVietnam(input.plannedAt))
-          : assignedPlanId !== linked.surveyPlanId || linked.status.replace(/_/g, '').toUpperCase() !== 'INPROGRESS')) {
+          : linked.status.replace(/_/g, '').toUpperCase() !== 'INPROGRESS' ||
+            await readAssignedSurveyPlanId(projectId, confirmed) !== linked.surveyPlanId)) {
           throw new Error('GET chuỗi chưa xác nhận trạng thái của lượt khảo sát.')
         }
       }

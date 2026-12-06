@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios'
 import { useQuery } from '@tanstack/react-query'
 import { repairWorkflowService } from '../../../api/services/repairWorkflowService'
 import { useAuthStore } from '../../../store/authStore'
+import { mapConcurrent } from '../../../utils/mapConcurrent'
 import { fastTrackTime } from '../fast-track/defectPresentation'
 
 export function PackageExecutionTimes({ projectId, packageId }: { projectId: string; packageId: string }) {
@@ -14,14 +15,18 @@ export function PackageExecutionTimes({ projectId, packageId }: { projectId: str
     retry: false,
     queryFn: async ({ signal }) => {
       const items = await repairWorkflowService.items(projectId, packageId, signal)
-      const attempts = []
-      for (const [index, item] of items.entries()) {
-        const history = await repairWorkflowService.history(projectId, packageId, item.id, signal)
-        for (const attempt of history.attempts) {
-          if (attempt.performed && (attempt.startedAt || attempt.finishedAt)) attempts.push({ ...attempt, itemNumber: index + 1 })
-        }
-      }
-      return attempts
+      const histories = await mapConcurrent(
+        items.map((item, index) => ({ item, index })),
+        3,
+        async ({ item, index }) => {
+          const history = await repairWorkflowService.history(projectId, packageId, item.id, signal)
+          return history.attempts
+            .filter(attempt => attempt.performed && (attempt.startedAt || attempt.finishedAt))
+            .map(attempt => ({ ...attempt, itemNumber: index + 1 }))
+        },
+        signal,
+      )
+      return histories.flat()
     },
   })
   return (

@@ -4,6 +4,7 @@ import { projectExportService, exportPeriod, type ExportInput } from '../../../a
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import type { ReportingGeometry } from '../../../api/services/projectReportingService'
 import { Empty, Feedback, Loading, PanelButton, PanelShell, Pill } from '../../../components/ui/PanelKit'
+import { RgCheckbox, RgSelect } from '../../../components/ui/FormControls'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { availabilityLabel, dateLabel, explainReasons, label } from './reportMenuLabels'
 
@@ -96,38 +97,54 @@ export function DossierMenuPanel({ projectId, epoch, geometry }: { projectId: st
     </>}>
     {jobs.isLoading && <Loading>Đang kiểm quyền và tải danh sách hồ sơ…</Loading>}
     <Feedback error={error || pendingError || (jobs.error ? aiApiErrorText(jobs.error, 'Không đọc được danh sách hồ sơ') : '')} message={message} />
-    {pendingOther && <p className="text-xs text-slate-600">Dự án có yêu cầu xuất hạng mục hoặc gói sửa chữa đang chờ xử lý ở màn đã tạo yêu cầu.</p>}
-    {listed && create && !pendingOther && !pendingError && <form onSubmit={submit} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-      {pending ? <p className="text-xs text-slate-600">Đối chiếu lại yêu cầu đã lưu với đúng định dạng và phạm vi đã chọn.</p> :
-        <fieldset disabled={busy} className="grid gap-3 text-xs sm:grid-cols-2">
-          <label className="grid gap-1">Định dạng
-            <select aria-label="Định dạng" className="rg-field" value={format} onChange={e => { setFormat(e.target.value as ExportInput['format']); setOriginals(false) }}>
-              <option value="PDF">PDF</option><option value="ZIP">ZIP</option>
-            </select>
-          </label>
-          {!!geometry?.segments.length && <label className="grid gap-1">Phân đoạn xuất hồ sơ
-            <select className="rg-field" value={segment} onChange={e => setSegment(e.target.value)}>
-              <option value="">Toàn phạm vi được phép</option>
-              {geometry.segments.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
-            </select>
-          </label>}
+    {pendingOther && <p className="text-xs text-[var(--text-secondary)]">Dự án có yêu cầu xuất hạng mục hoặc gói sửa chữa đang chờ xử lý ở màn đã tạo yêu cầu.</p>}
+    {listed && create && !pendingOther && !pendingError && <form onSubmit={submit} className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
+      {pending ? <p className="text-xs text-[var(--text-secondary)]">Đối chiếu lại yêu cầu đã lưu với đúng định dạng và phạm vi đã chọn.</p> :
+        <fieldset disabled={busy} className="grid gap-3 text-xs sm:grid-cols-2 border-0 p-0 m-0 min-w-0">
+          <RgSelect
+            label="Định dạng"
+            value={format}
+            onValueChange={val => { setFormat(val as ExportInput['format']); setOriginals(false) }}
+            options={[
+              { value: 'PDF', label: 'PDF' },
+              { value: 'ZIP', label: 'ZIP' },
+            ]}
+          />
+          {!!geometry?.segments.length && (
+            <RgSelect
+              label="Phân đoạn xuất hồ sơ"
+              placeholder="Toàn phạm vi được phép"
+              value={segment}
+              onValueChange={setSegment}
+              options={[
+                { value: '', label: 'Toàn phạm vi được phép' },
+                ...geometry.segments.map(row => ({ value: row.id, label: row.name })),
+              ]}
+            />
+          )}
           <label className="grid gap-1">Dữ liệu xuất từ thời điểm<input className="rg-field" type="datetime-local" value={from} onChange={e => setFrom(e.target.value)} /></label>
           <label className="grid gap-1">Dữ liệu xuất đến trước thời điểm<input className="rg-field" type="datetime-local" value={to} onChange={e => setTo(e.target.value)} /></label>
-          {format === 'ZIP' && <label className="flex gap-2">
-            <input type="checkbox" checked={originals} onChange={e => setOriginals(e.target.checked)} />Kèm tệp gốc Backend cho phép đọc
-          </label>}
+          {format === 'ZIP' && (
+            <div className="sm:col-span-2">
+              <RgCheckbox
+                checked={originals}
+                onCheckedChange={checked => setOriginals(!!checked)}
+                label="Kèm tệp gốc Backend cho phép đọc"
+              />
+            </div>
+          )}
         </fieldset>}
       <PanelButton type="submit" disabled={busy} loading={busy}>{pending ? 'Đối chiếu yêu cầu đã lưu' : 'Gửi yêu cầu xuất'}</PanelButton>
     </form>}
     {listed && !jobs.data.length && <Empty>Chưa có hồ sơ kỹ thuật đã yêu cầu xuất.</Empty>}
-    {listed && jobs.data.map(row => <article key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+    {listed && jobs.data.map(row => <article key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs">
       <div className="space-y-1">
-        <p className="font-semibold text-slate-800">Hồ sơ {row.format} · {dateLabel(row.createdAt)}</p>
+        <p className="font-semibold text-[var(--foreground)]">Hồ sơ {row.format} · {dateLabel(row.createdAt)}</p>
         <div className="flex flex-wrap items-center gap-2">
           <Pill tone={row.status === 'FAILED' ? 'bad' : 'neutral'}>{label(row.status.toLowerCase())}</Pill>
           {row.completeness && <Pill tone={row.completeness === 'PARTIAL' ? 'warn' : 'neutral'}>{label(row.completeness)}</Pill>}
         </div>
-        {!!row.missingSections?.length && <p className="text-amber-800">Phần thiếu {row.missingSections.map(label).join(' · ')}</p>}
+        {!!row.missingSections?.length && <p className="text-amber-700 dark:text-amber-300">Phần thiếu {row.missingSections.map(label).join(' · ')}</p>}
         {row.errorCode && <Feedback error={explainReasons([row.errorCode])} />}
       </div>
       <PanelButton aria-expanded={selected === row.id} disabled={busy} onClick={() => { setError(''); setSelected(selected === row.id ? '' : row.id) }}>
@@ -136,11 +153,11 @@ export function DossierMenuPanel({ projectId, epoch, geometry }: { projectId: st
     </article>)}
     {current && manifest.isLoading && <Loading>Đang tải bản kê hồ sơ…</Loading>}
     {current && manifest.error && <Feedback error={aiApiErrorText(manifest.error, 'Không đọc được bản kê hồ sơ')} />}
-    {detail && manifest.data && <div className="space-y-2 rounded-xl border border-slate-200 p-3 text-xs">
+    {detail && manifest.data && <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-xs">
       <p className="font-semibold">Bản kê hồ sơ {detail.format}</p>
       <p>Thời điểm chốt dữ liệu {dateLabel(manifest.data.manifest.snapshotAt)} · Hạn tải {dateLabel(detail.expiresAt)}</p>
       {detail.completeness && <p>Mức đầy đủ {label(detail.completeness)}</p>}
-      {!!detail.missingSections?.length && <p className="text-amber-800">Phần thiếu {detail.missingSections.map(label).join(' · ')}</p>}
+      {!!detail.missingSections?.length && <p className="text-amber-700 dark:text-amber-300">Phần thiếu {detail.missingSections.map(label).join(' · ')}</p>}
       <details><summary className="cursor-pointer">Phiên bản và phạm vi bản kê</summary>
         <p className="break-all">Mã kiểm tra snapshot {manifest.data.manifest.snapshotHash}</p>
         <p>Số tham chiếu nguồn {manifest.data.manifest.sourceRevisions.length} · Số tệp kèm {manifest.data.manifest.files.filter(file => file.included).length}</p>

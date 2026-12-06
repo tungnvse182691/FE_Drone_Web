@@ -132,7 +132,7 @@ export const TrainingLabelsPanel: React.FC<{ projectId: string; researchCandidat
                   : <img src={frame} alt="Khung hình AI" className="w-full block" onError={() => setFrameRead({ key: frameKey, error: 'Trình duyệt không hiển thị được khung hình.' })} />
                 : <div className="p-3"><Loading>Đang tải khung hình…</Loading></div>}
               {!research && !frameError && frame && Number.isFinite(parsed.x + parsed.y + parsed.width + parsed.height) && (
-                <div className="absolute border-2 border-[#C9A227] pointer-events-none" style={{ left: `${parsed.x * 100}%`, top: `${parsed.y * 100}%`, width: `${parsed.width * 100}%`, height: `${parsed.height * 100}%` }} />
+                <div className="absolute border-2 border-[#F97316] pointer-events-none" style={{ left: `${parsed.x * 100}%`, top: `${parsed.y * 100}%`, width: `${parsed.width * 100}%`, height: `${parsed.height * 100}%` }} />
               )}
             </div>
             <div className="space-y-3">

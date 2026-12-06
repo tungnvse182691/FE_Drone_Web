@@ -1,6 +1,8 @@
 import { fastTrackTypeName, fastTrackCrewLabel } from './defectPresentation'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import React, { useState } from 'react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { Icon } from '../../../components/ui/Icon'
 import { DefectItem } from './types'
 import { defectNotice, defectSeverity, defectStatus } from './defectPresentation'
@@ -163,28 +165,34 @@ const DefectCard: React.FC<{
         </div>
       </div>
 
-      {!isSupervisor && defect.itemId && defect.packageId && <p className="mt-2 text-[11px] text-slate-600">
+      {!isSupervisor && defect.itemId && defect.packageId && <p className="mt-2 text-[11px] opacity-75">
         Hạng mục trong gói sửa chữa
       </p>}
-      {action?.reason && <p className="mt-2 text-xs text-amber-800">{action.reason}</p>}
-      {action?.kind && <button type="button" className="rg-btn mt-3 self-start" onClick={onAction}>{action.label}</button>}
+      {action?.reason && <p className="mt-2 text-xs text-amber-400">{action.reason}</p>}
+      {action?.kind && (
+        <ArcButton type="button" size="sm" variant="secondary" className="mt-3 self-start" onClick={onAction}>
+          {action.label}
+        </ArcButton>
+      )}
 
       {/* Footer thẻ */}
-      <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
-        <div className="text-[11px] text-slate-500 truncate">
-          Phụ trách: <strong className="text-slate-700">{fastTrackCrewLabel(defect)}</strong>
+      <div className="pt-3 mt-3 border-t border-white/10 flex items-center justify-between text-xs gap-2">
+        <div className="text-[11px] opacity-75 truncate">
+          Phụ trách: <strong>{fastTrackCrewLabel(defect)}</strong>
         </div>
-        <button
+        <ArcButton
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={(e) => {
             e.stopPropagation()
             onSetDetail()
           }}
-          className="text-[#C9A227] hover:text-[#b08d20] font-bold text-xs inline-flex items-center gap-1 shrink-0 cursor-pointer"
+          className="text-orange-400 font-bold text-xs gap-1 shrink-0"
         >
           <span>Chi tiết</span>
           <Icon name="chevron_right" size={14} />
-        </button>
+        </ArcButton>
       </div>
     </div>
   )
@@ -198,14 +206,18 @@ export const DispatchTable: React.FC<DispatchTableProps> = ({
   return (
     <div className="space-y-4">
       {/* Grid danh sách thẻ */}
-      {filteredDefects.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-2xl border border-slate-200 space-y-2">
-          <Icon name="inbox" size={36} className="text-slate-300 mx-auto" />
-          <h4 className="font-bold text-slate-700 text-sm">{loading ? 'Đang đọc hồ sơ…' : readError ? 'Không đọc được hồ sơ' : 'Không có dữ liệu khiếm khuyết trên dự án này'}</h4>
-          <p className="text-xs text-slate-400">
-            {loading ? 'Đang tải dữ liệu dự án đã chọn.' : readError ? 'Xem thông báo lỗi phía trên; không dùng dữ liệu thay thế.' : 'CSDL hiện tại chưa ghi nhận khiếm khuyết nào khớp với bộ lọc được chọn.'}
-          </p>
-        </div>
+      {loading ? (
+        <SkeletonLayout variant="grid" />
+      ) : filteredDefects.length === 0 ? (
+        <EmptyState
+          title={readError ? 'Không đọc được hồ sơ' : 'Không có dữ liệu khiếm khuyết trên dự án này'}
+          description={
+            readError
+              ? 'Xem thông báo lỗi phía trên; không dùng dữ liệu thay thế.'
+              : 'CSDL hiện tại chưa ghi nhận khiếm khuyết nào khớp với bộ lọc được chọn.'
+          }
+          icon="inbox"
+        />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredDefects.map((defect, index) => {

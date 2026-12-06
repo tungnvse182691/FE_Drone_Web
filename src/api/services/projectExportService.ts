@@ -1,4 +1,5 @@
 import {apiClient} from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import {useAuthStore} from '../../store/authStore'
 export interface ExportJob {id:string;projectId:string;kind:string;format:string;status:string;createdAt:string;completedAt?:string|null;expiresAt?:string|null;errorCode?:string|null;completeness?:string|null;missingSections?:string[]|null;version:string;snapshotId?:string;snapshotHash?:string;artifactId?:string|null}
 export interface ExportManifest {schemaVersion:string;snapshotId:string;projectId:string;kind:string;format:string;snapshotHash:string;createdAt:string;snapshotAt:string;requestedBy:string;filters:ExportInput;files:Array<{fileId:string;fileVersion:string;sha256:string;sizeBytes:number;mediaType:string;archivePath:string|null;included:boolean;reasonCode:string|null}>;sections:Array<{[key:string]:unknown}>;sourceRevisions:Array<{[key:string]:unknown}>;definitionVersions:string[];labels:Array<{[key:string]:unknown}>}
@@ -23,15 +24,15 @@ export const projectExportService={
    for(const r of data.items){job(r,p);if(rows.some(x=>x.id===r.id))throw new Error('Export trùng reference giữa các trang.');rows.push(r)}cursor=data.nextCursor||undefined;if(cursor&&seen.has(cursor))throw new Error('Cursor export lặp.');if(cursor)seen.add(cursor)
   }while(cursor);return rows
  },
- async detail(p:string,id:string,signal?:AbortSignal){const s=actor(),r=await apiClient.get<ExportJob>(`/projects/${p}/exports/${id}`,{signal});active(s,signal);const row=job(r.data,p,id);if(!row.snapshotId||!row.snapshotHash||r.headers?.etag!==`"${row.version}"`)throw new Error('Export thiếu snapshot/hash/ETag.');return row},
+ async detail(p:string,id:string,signal?:AbortSignal){const s=actor(),r=await apiClient.get<ExportJob>(`/projects/${p}/exports/${id}`,{signal});active(s,signal);const row=job(r.data,p,id);if(!row.snapshotId||!row.snapshotHash||!verifiedVersionEtag(r.headers?.etag, row.version))throw new Error('Export thiếu snapshot/hash/ETag.');return row},
  async manifest(p:string,id:string,signal?:AbortSignal){const s=actor(),detail=await this.detail(p,id,signal);const {data,headers}=await apiClient.get<ExportManifest>(`/projects/${p}/exports/${id}/manifest`,{signal});active(s,signal)
-  if(data?.schemaVersion!=='anh02.export.v1'||data.projectId!==p||data.snapshotId!==detail.snapshotId||data.snapshotHash!==detail.snapshotHash||data.kind!==detail.kind||data.format!==detail.format||headers?.etag!==`"${data.snapshotHash}"`||!Array.isArray(data.files)||!Array.isArray(data.sections)||!Array.isArray(data.sourceRevisions))throw new Error('Manifest không khớp snapshot/hash của export.')
+  if(data?.schemaVersion!=='anh02.export.v1'||data.projectId!==p||data.snapshotId!==detail.snapshotId||data.snapshotHash!==detail.snapshotHash||data.kind!==detail.kind||data.format!==detail.format||!/^[0-9a-f]{64}$/.test(data.snapshotHash)||!verifiedVersionEtag(headers?.etag,data.snapshotHash)||!Array.isArray(data.files)||!Array.isArray(data.sections)||!Array.isArray(data.sourceRevisions))throw new Error('Manifest không khớp snapshot/hash của export.')
   return {detail,manifest:data}
  },
  async content(p:string,id:string){const s=actor(),{detail,manifest}=await this.manifest(p,id);active(s);if(detail.status!=='SUCCEEDED')throw new Error('Export chưa hoàn tất; chỉ đọc lại trạng thái, không tự retry.');if(!detail.expiresAt||!Number.isFinite(Date.parse(detail.expiresAt))||Date.parse(detail.expiresAt)<=Date.now())throw new Error('Export đã hết hạn hoặc thiếu hạn tải.');let r
   try{r=await apiClient.get<Blob>(`/projects/${p}/exports/${id}/content`,{responseType:'blob'})}catch(e:any){if(e&&typeof e==='object')e.exportStep='content';if(e.response?.data?.type?.includes('json')){try{e.response.data=JSON.parse(await e.response.data.text())}catch{/* Retain binary ProblemDetails. */}}throw e}active(s)
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.data.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');active(s)
-  const expectedType=detail.format==='PDF'?'application/pdf':'application/zip';if(r.data.type.split(';')[0]!==expectedType||r.headers?.etag!==`"${digest}"`)throw new Error('Nội dung tải không khớp mediaType/checksum từ máy chủ.')
+  const expectedType=detail.format==='PDF'?'application/pdf':'application/zip';if(r.data.type.split(';')[0]!==expectedType||!verifiedVersionEtag(r.headers?.etag,digest))throw new Error('Nội dung tải không khớp mediaType/checksum từ máy chủ.')
   return {blob:r.data,fileName:`${detail.id}.${detail.format.toLowerCase()}`,checksum:digest,manifest}
  },
  async create(p:string,input:ExportInput,signal?:AbortSignal){const s=actor(),k=key(p),held=this.pending(p)

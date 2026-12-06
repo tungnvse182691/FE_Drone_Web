@@ -27,7 +27,7 @@ export const SimulatorTelemetryGrid: React.FC<SimulatorTelemetryGridProps> = ({
       </div>
       <div>
         <div className="text-[10px] text-slate-400 uppercase tracking-wider">Ảnh Thu Nạp</div>
-        <div className="text-base font-bold text-[#C9A227] mt-0.5">{photosCount} / 1,920</div>
+        <div className="text-base font-bold text-[#F97316] mt-0.5">{photosCount} / 1,920</div>
         <div className="text-[10px] text-slate-500 font-sans">GSD: 1.15 cm/pixel</div>
       </div>
       <div>

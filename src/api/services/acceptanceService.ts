@@ -1,4 +1,5 @@
 import { mapConcurrent } from '../../utils/mapConcurrent'
+import { verifiedVersionEtag } from '../versionEtag'
 import { apiClient } from '../client'
 import { taskAssigneeDisplayName } from './taskAssigneeService'
 import { useAuthStore } from '../../store/authStore'
@@ -6,7 +7,7 @@ import { projectService } from './projectService'
 import { triageGeometryService } from './triageGeometryService'
 import { fieldEvidenceReference, fieldTaskReadService } from './fieldTaskReadService'
 import { workflowCollection } from './workflowCollection'
-import type { FieldSubmission } from './fieldTaskReadService'
+import type { FieldHistory, FieldSubmission } from './fieldTaskReadService'
 import type { CaseItem, PendingStep, PhotoRef, SubmissionMeasurement } from '../../pages/(sup)/evidence-closeout/types'
 import { STEP_LABEL, repairStateLabel, beErrorText } from '../../pages/(sup)/evidence-closeout/acceptanceLabels'
 
@@ -104,6 +105,20 @@ let inMemoryPackages: AcceptancePackage[] = []
 // Metadata BE của từng hạng mục (phục vụ thao tác ghi): projectId, packageId.
 const itemMeta = new Map<string, { projectId: string; packageId: string }>()
 
+if (typeof (useAuthStore as { subscribe?: unknown } | undefined)?.subscribe === 'function') {
+  useAuthStore.subscribe((state, previous) => {
+    if (
+      state.authEpoch !== previous.authEpoch ||
+      state.user?.id !== previous.user?.id ||
+      state.user?.role !== previous.user?.role ||
+      !state.isAuthenticated
+    ) {
+      inMemoryPackages = []
+      itemMeta.clear()
+    }
+  })
+}
+
 const ACCEPTANCE_STATES = ['Submitted', 'Reviewed', 'CorrectionRequired', 'Confirmed']
 const STATE_STATUS: Record<string, CaseItem['status']> = {
   Submitted: 'PENDING_INSPECTION',
@@ -130,20 +145,20 @@ export function pendingStepOf(state: string, mode: string, taskStatus?: string |
 async function itemEtag(projectId: string, packageId: string, itemId: string): Promise<{ etag: string; state: string; mode: string }> {
   const res = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}`)
   const { id, version, state, mode } = res.data ?? {}
-  const etag = res.headers?.etag
-  if (id !== itemId || !version || etag !== quoted(version) || !state || !mode) {
+  const etag = typeof version === 'string' ? verifiedVersionEtag(res.headers?.etag, quoted(version).slice(1, -1)) : null
+  if (id !== itemId || !etag || !/^"[A-Za-z0-9+/]{11}="$/.test(etag) || !state || !mode) {
     throw new AcceptanceStaleError('Chưa xác minh được phiên bản hạng mục.')
   }
   return { etag, state, mode }
 }
 
 interface Head { itemId: string; projectId: string; packageId: string; taskId: string | null; submissionId: string | null; etag: string; state: string; mode: string; taskStatus: string | null }
-async function readEffectiveRepairSubmission(projectId: string, packageId: string, itemId: string, taskId: string, history: any) {
+async function readEffectiveRepairSubmission(projectId: string, packageId: string, itemId: string, taskId: string, history: any, signal?: AbortSignal) {
   const links = (Array.isArray(history?.intakeSubmissions) ? history.intakeSubmissions : [])
     .filter((link: { effective?: boolean; taskId?: string }) => link.effective === true && link.taskId === taskId)
   if (links.length === 0) return null
   if (links.length !== 1 || !links[0].submissionId) throw new AcceptanceStaleError('Chưa xác minh được bản nộp hiện hành của hạng mục.')
-  const submission = await fieldTaskReadService.submission(projectId, taskId, links[0].submissionId, undefined, { packageId, itemId })
+  const submission = await fieldTaskReadService.submission(projectId, taskId, links[0].submissionId, signal, { packageId, itemId })
   if (submission.currentRepair && (!submission.currentRepair.isEffectiveSubmission || submission.currentRepair.effectiveSubmissionId !== submission.id)) {
     throw new AcceptanceStaleError('Bản nộp hiện hành đã đổi. Hãy đọc lại hồ sơ.')
   }
@@ -291,8 +306,42 @@ async function postReview(h: Head, decision: 'ACCEPT' | 'SUPPLEMENT', reason?: s
   })
 }
 
-export interface SubmissionVersion { submissionId: string; revision: number | null; receivedAt: string | null; parentSubmissionId: string | null; effective: boolean; contentHash: string | null; review: { decision: string; reason: string | null; at: string | null; role: string | null; current: boolean } | null; evidence: PhotoRef[]; measurements: SubmissionMeasurement[] }
-export interface SubmissionLineage { taskId: string | null; versions: SubmissionVersion[]; attempts: Array<{ number: number; id: string; startedAt: string | null; finishedAt: string | null; serverReceivedAt: string | null; timeProvenance: string | null }>; notes: string[] }
+export interface SubmissionVersion {
+  submissionId: string
+  taskId: string | null
+  attemptId: string | null
+  revision: number | null
+  receivedAt: string | null
+  parentSubmissionId: string | null
+  effective: boolean
+  review: { decision: string; reason?: string | null; at?: string | null; role?: string | null; actorId?: string | null; current: boolean } | null
+  evidence: PhotoRef[]
+  measurements: SubmissionMeasurement[]
+}
+
+type RepairDecision = { id: string; itemId: string; result?: string | null; reason?: string | null; at?: string | null; actorId?: string | null; role?: string | null }
+type RepairAttempt = {
+  id: string; taskId: string; itemId: string; assignmentId?: string | null; crewId?: string | null; performed?: boolean
+  startedAt?: string | null; finishedAt?: string | null; unperformedReason?: string | null
+}
+type RepairLineageHistory = {
+  item: { id: string; projectId: string; currentBinding?: { taskId: string; assignmentId: string } | null }
+  attempts?: RepairAttempt[] | null
+  taskBindings?: Array<{ taskId: string }> | null
+  intakeSubmissions?: Array<{ submissionId: string; taskId?: string | null; attemptId?: string | null; effective: boolean }> | null
+  attemptReviews?: Array<RepairTaskReview & { role?: string | null }> | null
+  decisions?: RepairDecision[] | null
+}
+
+export interface SubmissionLineage {
+  originProjectId: string
+  currentBinding: NonNullable<RepairLineageHistory['item']['currentBinding']> | null
+  assignments: Array<FieldHistory['assignments'][number] & { taskId: string }>
+  versions: SubmissionVersion[]
+  attempts: Array<RepairAttempt & { number: number }>
+  decisions: RepairDecision[]
+  notes: string[]
+}
 
 /** Liên kết task FIELD sửa chữa với hạng mục (binding hiện hành) để dùng review sửa chữa thay review FIELD. */
 interface RepairTaskReview {
@@ -407,13 +456,13 @@ export async function loadAcceptancePhoto(projectId: string, ref: PhotoRef, sign
 }
 
 interface ItemCore { raw: any; taskId: string | null; taskStatus: string | null; attempts: any[] }
-async function readItemCore(projectId: string, packageId: string, it: any, withTask: boolean): Promise<ItemCore> {
-  const hist = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${it.id}/history`)
+async function readItemCore(projectId: string, packageId: string, it: any, withTask: boolean, signal?: AbortSignal): Promise<ItemCore> {
+  const hist = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${it.id}/history`, { signal })
   const attempts: any[] = hist.data?.attempts || []
   const taskId: string | null = hist.data?.item?.currentBinding?.taskId ?? attempts[attempts.length - 1]?.taskId ?? null
   let taskStatus: string | null = null
   if (withTask && taskId) {
-    const submission = await readEffectiveRepairSubmission(projectId, packageId, it.id, taskId, hist.data)
+    const submission = await readEffectiveRepairSubmission(projectId, packageId, it.id, taskId, hist.data, signal)
     taskStatus = submission?.currentRepair?.reviewDecision === 'SUPPLEMENT' ? 'SupplementRequired' : null
   }
   return { raw: it, taskId, taskStatus, attempts }
@@ -479,44 +528,42 @@ export const acceptanceService = {
   /**
    * Lấy danh sách các gói chờ nghiệm thu TRỰC TIẾP TỪ BE (GET repair-packages + items + history/task để biết bước đang chờ).
    */
-  async getAcceptancePackages(filter?: { status?: string; projectId?: string; query?: string; packageId?: string }, assertCurrent?: () => void): Promise<AcceptancePackage[]> {
+  async getAcceptancePackages(
+    filter?: { status?: string; projectId?: string; query?: string; packageId?: string },
+    assertCurrent?: () => void,
+    signal?: AbortSignal,
+  ): Promise<AcceptancePackage[]> {
     const wanted = filter?.projectId && filter.projectId !== 'ALL' && /^[0-9a-f-]{36}$/i.test(filter.projectId) ? filter.projectId : null
-    const projectNames = new Map<string, string>()
-    {
-      let cursor: string | null | undefined
-      for (let page = 0; page < 20; page++) {
-        const res = await apiClient.get<any>('/projects', { params: cursor ? { cursor } : undefined })
-        assertCurrent?.()
-        for (const p of res.data?.items || []) projectNames.set(p.projectId, p.name?.trim() || 'Chưa có thông tin tên dự án')
-        cursor = res.data?.nextCursor
-        if (!cursor) break
-      }
-    }
-    const projectIds = wanted ? [wanted] : [...projectNames.keys()]
+    const catalog = await projectService.fetchProjectCatalog(signal)
+    assertCurrent?.()
+    const projectNames = new Map<string, string>(
+      catalog.map((p) => [p.id, p.name?.trim() || 'Chưa có thông tin tên dự án']),
+    )
+    const projectIds = wanted ? [wanted] : catalog.map((p) => p.id)
     const projectPackages = await mapConcurrent(projectIds, 3, async projectId => {
       assertCurrent?.()
-      const { data } = await apiClient.get<any>(`/projects/${projectId}/repair-packages`)
+      const { data } = await apiClient.get<any>(`/projects/${projectId}/repair-packages`, { signal })
       assertCurrent?.()
       const items: any[] = data?.items || []
       return items
         .filter(pkg => !filter?.packageId || String(pkg.id).toLowerCase() === filter.packageId)
         .map(pkg => ({ projectId, pkg }))
-    })
+    }, signal)
     const reads = await mapConcurrent(projectPackages.flat(), 3, async ({ projectId, pkg }) => {
       assertCurrent?.()
-      const itemsRes = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${pkg.id}/items`)
+      const itemsRes = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${pkg.id}/items`, { signal })
       assertCurrent?.()
       const items: any[] = itemsRes.data?.items || []
       if (!items.some(it => ACCEPTANCE_STATES.includes(it.state || ''))) return null
       const cores = new Map<string, ItemCore>()
       // Chỉ hạng mục Submitted cần đối chiếu bước chờ đánh giá hoặc bổ sung.
-      await Promise.all(items.filter(it => it.state === 'Submitted').map(async it => {
-        cores.set(it.id, await readItemCore(projectId, pkg.id, it, true))
-      }))
+      await mapConcurrent(items.filter(it => it.state === 'Submitted'), 4, async it => {
+        cores.set(it.id, await readItemCore(projectId, pkg.id, it, true, signal))
+      }, signal)
       assertCurrent?.()
       if (!assertCurrent) for (const it of items) itemMeta.set(it.id, { projectId, packageId: pkg.id })
       return buildPackage(pkg, projectId, projectNames.get(projectId) || projectId, items, cores)
-    })
+    }, signal)
     assertCurrent?.()
     const packages = reads.filter((pkg): pkg is AcceptancePackage => pkg !== null)
     if (!assertCurrent && !filter?.packageId) inMemoryPackages = packages
@@ -534,15 +581,15 @@ export const acceptanceService = {
   },
 
   /** Lấy chi tiết gói theo mã (id hoặc code). Luôn đọc lại BE (không dùng cache cũ). */
-  async getAcceptancePackageById(packageId: string, projectId?: string, assertCurrent?: () => void): Promise<AcceptancePackage | null> {
+  async getAcceptancePackageById(packageId: string, projectId?: string, assertCurrent?: () => void, signal?: AbortSignal): Promise<AcceptancePackage | null> {
     const exactId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(packageId) ? packageId.toLowerCase() : undefined
-    const packages = await acceptanceService.getAcceptancePackages({ projectId, packageId: exactId }, assertCurrent)
+    const packages = await acceptanceService.getAcceptancePackages({ projectId, packageId: exactId }, assertCurrent, signal)
     assertCurrent?.()
     const found = packages.find((p) => p.id === (exactId ?? packageId) || p.code === packageId || p.case_code === packageId)
     if (!found) return null
     const result = JSON.parse(JSON.stringify(found)) as AcceptancePackage
     try {
-      const { data } = await apiClient.get<{ id: string; name?: string | null }>(`/projects/${found.project_id}/repair-packages/${found.id}/planning`)
+      const { data } = await apiClient.get<{ id: string; name?: string | null }>(`/projects/${found.project_id}/repair-packages/${found.id}/planning`, { signal })
       result.title = data.id === found.id ? data.name?.trim() || 'Gói sửa chữa' : 'Gói sửa chữa'
     } catch {
       result.title = 'Gói sửa chữa'
@@ -555,23 +602,25 @@ export const acceptanceService = {
    * Hạng mục của gói với dữ liệu thật: GET items + history + task + bản nộp hiện hành (số đo, ảnh), tên Crew từ danh sách nhân sự.
    * Thiếu nguồn thì để trống, UI hiển thị "Chưa có dữ liệu". Lỗi từng khối được ghi vào load_notes (không nuốt lỗi).
    */
-  async getCloseoutItems(pkg: AcceptancePackage, assertCurrent?: () => void): Promise<CaseItem[]> {
-    const mapped: CaseItem[] = []
-    {
-      const list = await apiClient.get<any>(`/projects/${pkg.project_id}/repair-packages/${pkg.id}/items`)
-      assertCurrent?.()
-      const crew = await crewNames(pkg.project_id)
-      assertCurrent?.()
-      const routes = await triageGeometryService.routes(pkg.project_id)
+  async getCloseoutItems(pkg: AcceptancePackage, assertCurrent?: () => void, signal?: AbortSignal): Promise<CaseItem[]> {
+    const [list, crew, routes] = await Promise.all([
+      apiClient.get<any>(`/projects/${pkg.project_id}/repair-packages/${pkg.id}/items`, { signal }),
+      crewNames(pkg.project_id),
+      triageGeometryService.routes(pkg.project_id, signal)
         .then(rows => ({ rows, error: '' }))
-        .catch(e => ({ rows: [], error: e?.response?.status === 403 ? 'Bạn không có quyền đọc tên tuyến.' : 'Không tải được tên tuyến.' }))
-      assertCurrent?.()
-      let itemNumber = 0
-      for (const it of list.data?.items || []) {
+        .catch(e => ({ rows: [], error: e?.response?.status === 403 ? 'Bạn không có quyền đọc tên tuyến.' : 'Không tải được tên tuyến.' })),
+    ])
+    assertCurrent?.()
+    const eligible = (list.data?.items || []).filter((it: any) => {
+      const status = STATE_STATUS[it.state]
+      return !!status && (ACCEPTANCE_STATES.includes(it.state) || it.state === 'Cancelled')
+    })
+    const mapped = await mapConcurrent<{ it: any; itemNumber: number }, CaseItem>(
+      eligible.map((it: any, idx: number) => ({ it, itemNumber: idx + 1 })),
+      3,
+      async ({ it, itemNumber }) => {
         const status = STATE_STATUS[it.state]
-        if (!status || (!ACCEPTANCE_STATES.includes(it.state) && it.state !== 'Cancelled')) continue
-        itemNumber++
-        const hist = await apiClient.get<any>(`/projects/${pkg.project_id}/repair-packages/${pkg.id}/items/${it.id}/history`)
+        const hist = await apiClient.get<any>(`/projects/${pkg.project_id}/repair-packages/${pkg.id}/items/${it.id}/history`, { signal })
         assertCurrent?.()
         const attempts: any[] = hist.data?.attempts || []
         const last = attempts[attempts.length - 1]
@@ -579,20 +628,19 @@ export const acceptanceService = {
         const notes: string[] = []
         if (crew.error) notes.push(crew.error)
         if (routes.error) notes.push(routes.error)
-        let task: any = null
-        let submission: FieldSubmission | null = null
         const links = Array.isArray(hist.data?.intakeSubmissions) ? hist.data.intakeSubmissions : []
         const activeIntake = links.find((link: any) => link.effective && link.taskId === taskId)
-        if (taskId && activeIntake) {
-          try { submission = await readEffectiveRepairSubmission(pkg.project_id, pkg.id, it.id, taskId, hist.data) }
-          catch (e) { notes.push('Không đọc được bản nộp hiện hành: ' + beErrorText(e)) }
-        }
-        assertCurrent?.()
-        if (taskId) {
-          // Task metadata is supplemental. Source-task authority governs the repair submission above.
-          try { task = await fieldTaskReadService.detail(pkg.project_id, taskId) }
-          catch (e) { notes.push('Không đọc được thông tin nhiệm vụ: ' + beErrorText(e)) }
-        }
+        const [submission, task] = await Promise.all([
+          taskId && activeIntake
+            ? readEffectiveRepairSubmission(pkg.project_id, pkg.id, it.id, taskId, hist.data, signal)
+              .catch(e => { notes.push('Không đọc được bản nộp hiện hành: ' + beErrorText(e)); return null })
+            : null,
+          // Nguồn bản nộp có thể thuộc dự án gốc. Metadata nhiệm vụ là thông tin bổ sung.
+          taskId
+            ? fieldTaskReadService.detail(pkg.project_id, taskId, signal)
+              .catch(e => { notes.push('Không đọc được thông tin nhiệm vụ: ' + beErrorText(e)); return null })
+            : null,
+        ])
         assertCurrent?.()
         const evidenceMatches = !!submission && submission.taskId === taskId &&
           activeIntake?.submissionId === submission.id
@@ -617,7 +665,7 @@ export const acceptanceService = {
         const crewId: string | null = attempt?.crewId ?? null
         const crewName = crewId ? crew.names.get(String(crewId)) ?? null : null
         const measurements: SubmissionMeasurement[] = (submission?.measurements || []).map((m: any) => ({ sampleId: m.sampleId, type: m.type, value: m.value, state: m.state, unit: m.unit, unknownReason: m.unknownReason }))
-        mapped.push({
+        return {
           id: it.id,
           package_id: pkg.id,
           package_code: pkg.code,
@@ -679,9 +727,10 @@ export const acceptanceService = {
           other_refs: others,
           attempts_count: attempts.length,
           load_notes: notes,
-        } as CaseItem)
-      }
-    }
+        } as CaseItem
+      },
+      signal,
+    )
     assertCurrent?.()
     for (const item of mapped) itemMeta.set(item.id, { projectId: pkg.project_id, packageId: pkg.id })
     return JSON.parse(JSON.stringify(mapped))
@@ -692,60 +741,118 @@ export const acceptanceService = {
    * Review gắn theo submissionId do BE trả (KHÔNG theo thời gian mới nhất); ảnh/số đo mỗi bản đọc từ GET submissions/{id}, không từ attempt.evidence.
    * Lỗi từng khối ghi vào notes (403 = không được phép đọc, khác với rỗng).
    */
-  async getSubmissionLineage(projectId: string, packageId: string, itemId: string): Promise<SubmissionLineage> {
+  async getSubmissionLineage(projectId: string, packageId: string, itemId: string, signal?: AbortSignal, includeSubmissionDetails = true): Promise<SubmissionLineage> {
     const notes: string[] = []
-    const hist = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}/history`)
-    const h = hist.data || {}
-    const attempts: any[] = h.attempts || []
-    const taskId: string | null = h.item?.currentBinding?.taskId ?? attempts[attempts.length - 1]?.taskId ?? null
-    const links: any[] = h.intakeSubmissions || []
-    const reviews: any[] = h.attemptReviews || []
-    let fieldHist: any = null
-    if (taskId) {
-      try { fieldHist = (await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}/source-tasks/${taskId}/history`)).data } catch (e) { notes.push(`Không đọc được lịch sử FIELD của nhiệm vụ: ${beErrorText(e)}`) }
-    }
-    const fsubs: any[] = fieldHist?.details?.submissions || []
-    const freviews: any[] = fieldHist?.details?.reviews || []
-    const ids = [...new Set<string>([...links.map((l) => l.submissionId), ...fsubs.map((x) => x.id)].filter(Boolean))]
-    const effectiveId: string | null = links.find((l) => l.effective)?.submissionId ?? null
-    const versions: SubmissionVersion[] = []
-    for (const id of ids) {
-      const fs_ = fsubs.find((x) => x.id === id)
-      const link = links.find((l) => l.submissionId === id)
-      const rv = reviews.find((r) => r.submissionId === id) ?? null
-      const fr = freviews.find((r) => r.submissionId === id) ?? null
+    const { data } = await apiClient.get<RepairLineageHistory>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}/history`, { signal })
+    if (data?.item?.id !== itemId || !data.item.projectId) throw new Error('Lịch sử sửa chữa không khớp hạng mục.')
+    const { item, attempts = [], intakeSubmissions = [], taskBindings = [], attemptReviews = [] } = data
+    const currentBinding = item.currentBinding ?? null
+    const taskIds = [...new Set([
+      currentBinding?.taskId,
+      ...(taskBindings ?? []).map(binding => binding.taskId),
+      ...(attempts ?? []).map(attempt => attempt.taskId),
+      ...(intakeSubmissions ?? []).map(link => link.taskId),
+    ].filter((id): id is string => !!id))]
+    const repair = { packageId, itemId }
+    const histories = new Map(await mapConcurrent(taskIds, 4, async taskId => {
+      try {
+        return [taskId, await fieldTaskReadService.history(projectId, taskId, signal, repair)] as const
+      } catch (error) {
+        signal?.throwIfAborted()
+        notes.push(`Không đọc được lịch sử nhiệm vụ ${short(taskId)}: ${beErrorText(error)}`)
+        return [taskId, null] as const
+      }
+    }, signal))
+    const fieldSubmissions = [...histories].flatMap(([taskId, history]) =>
+      (history?.details?.submissions ?? []).map(submission => ({ ...submission, taskId })))
+    const ids = new Set([
+      ...(intakeSubmissions ?? []).map(link => link.submissionId),
+      ...fieldSubmissions.map(submission => submission.id),
+      ...(attemptReviews ?? []).map(review => review.submissionId),
+    ].filter(Boolean))
+    const versions = await mapConcurrent([...ids], includeSubmissionDetails ? 3 : 1, async (id): Promise<SubmissionVersion> => {
+      const links = (intakeSubmissions ?? []).filter(link => link.submissionId === id)
+      const reviews = (attemptReviews ?? []).filter(review => review.submissionId === id)
+      const reviewAttempts = (attempts ?? []).filter(attempt => reviews.some(review => review.attemptId === attempt.id))
+      const fromIntake = [...new Set(links.flatMap(link => link.taskId ? [link.taskId] : []))]
+      const fromHistory = [...new Set([
+        ...fieldSubmissions.filter(submission => submission.id === id).map(submission => submission.taskId),
+        ...reviewAttempts.map(attempt => attempt.taskId),
+      ])]
+      const sources = fromIntake.length ? fromIntake : fromHistory
+      const taskId = sources.length === 1 ? sources[0] : null
+      const intakeAttemptIds = links.flatMap(link => link.attemptId ? [link.attemptId] : [])
+      const attemptIds = new Set([...intakeAttemptIds, ...reviews.map(review => review.attemptId).filter(Boolean)])
+      const candidateAttemptId = attemptIds.size === 1 ? [...attemptIds][0] : null
+      const candidateAttempts = (attempts ?? []).filter(attempt => attempt.id === candidateAttemptId)
+      const attemptId = taskId && fromHistory.every(sourceTaskId => sourceTaskId === taskId)
+        && (!intakeAttemptIds.length || links.some(link => link.taskId === taskId && link.attemptId === candidateAttemptId))
+        && candidateAttempts.length > 0 && candidateAttempts.every(attempt => attempt.itemId === itemId && attempt.taskId === taskId)
+        ? candidateAttemptId : null
+      const effective = !!taskId && links.some(link => link.effective && (!link.taskId || link.taskId === taskId))
+      const field = fieldSubmissions.find(submission => submission.id === id && submission.taskId === taskId)
+      const matchingReviews = taskId ? reviews.filter(review =>
+        !reviewAttempts.some(attempt => attempt.id === review.attemptId && attempt.taskId !== taskId)) : []
+      const repairReview = matchingReviews.find(review => review.current)
+        ?? matchingReviews.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0]
+      const fieldReview = taskId ? histories.get(taskId)?.details?.reviews?.filter(review => review.submissionId === id)
+        .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))[0] : undefined
       let detail: FieldSubmission | null = null
-      if (taskId) { try { detail = await fieldTaskReadService.submission(projectId, taskId, id, undefined, { packageId, itemId }) } catch (e) { notes.push(`Không đọc được bản nộp ${id.slice(0, 8)}: ${beErrorText(e)}`) } }
-      const toRef = (e: any): PhotoRef => ({ fileId: e.fileId, purpose: String(e.purpose || ''), taskId: taskId as string, checksum: fieldEvidenceReference(detail, e)?.checksumSha256 ?? e.checksumSha256, capturedAt: e.capturedAt ?? null, coordinates: e.coordinates, source: 'SUBMISSION', repair: { packageId, itemId } })
-      versions.push({
+      if (taskId && includeSubmissionDetails) {
+        try { detail = await fieldTaskReadService.submission(projectId, taskId, id, signal, repair) }
+        catch (error) {
+          signal?.throwIfAborted()
+          notes.push(`Không đọc được bản nộp ${short(id)}: ${beErrorText(error)}`)
+        }
+      }
+      if (!taskId) notes.push(`Chưa xác định được nhiệm vụ của bản nộp ${short(id)}.`)
+      return {
         submissionId: id,
-        revision: fs_?.revision ?? detail?.revision ?? null,
-        receivedAt: fs_?.serverReceivedAt ?? detail?.serverReceivedAt ?? null,
-        parentSubmissionId: fs_?.parentSubmissionId ?? detail?.parentId ?? null,
-        effective: effectiveId ? id === effectiveId : false,
-        contentHash: link?.contentHash ?? fs_?.contentHash ?? null,
-        review: rv ? { decision: rv.decision, reason: rv.reason ?? null, at: rv.at ?? null, role: rv.role ?? null, current: detail?.currentRepair === undefined ? !!rv.current : detail.currentRepair?.isEffectiveSubmission === true && detail.currentRepair.effectiveSubmissionId === id && detail.currentRepair.reviewId === rv.id } : fr ? { decision: fr.decision, reason: fr.reason ?? null, at: fr.occurredAt ?? null, role: null, current: false } : null,
-        evidence: ((detail?.evidence || []) as any[]).filter((e) => e.fileId).map(toRef),
-        measurements: ((detail?.measurements || []) as any[]).map((m) => ({ sampleId: m.sampleId, type: m.type, value: m.value, state: m.state, unit: m.unit, unknownReason: m.unknownReason })),
-      })
-    }
-    versions.sort((x, y) => (x.revision ?? 0) - (y.revision ?? 0))
+        taskId,
+        attemptId,
+        revision: field?.revision ?? detail?.revision ?? null,
+        receivedAt: field?.serverReceivedAt ?? detail?.serverReceivedAt ?? null,
+        parentSubmissionId: field?.parentSubmissionId ?? detail?.parentId ?? null,
+        effective,
+        review: repairReview ? {
+          decision: repairReview.decision, reason: repairReview.reason, at: repairReview.at,
+          role: repairReview.role, actorId: repairReview.actorId,
+          current: effective && (detail?.currentRepair === undefined ? !!repairReview.current
+            : detail.currentRepair?.isEffectiveSubmission === true && detail.currentRepair.effectiveSubmissionId === id && detail.currentRepair.reviewId === repairReview.id),
+        } : fieldReview ? {
+          decision: fieldReview.decision, reason: fieldReview.reason, at: fieldReview.occurredAt,
+          actorId: fieldReview.actorId, current: false,
+        } : null,
+        evidence: taskId ? (detail?.evidence ?? []).flatMap((photo): PhotoRef[] => photo.fileId ? [{
+          fileId: photo.fileId, purpose: photo.purpose ?? '', taskId,
+          checksum: fieldEvidenceReference(detail, photo)?.checksumSha256 ?? photo.checksumSha256 ?? undefined,
+          capturedAt: photo.capturedAt, coordinates: photo.coordinates, source: 'SUBMISSION', repair,
+        }] : []) : [],
+        measurements: detail?.measurements ?? [],
+      }
+    }, signal)
+    const timestamp = (value: string | null) => (value ? Date.parse(value) || 0 : 0)
+    versions.sort((a, b) => timestamp(a.receivedAt) - timestamp(b.receivedAt) || (a.revision ?? 0) - (b.revision ?? 0))
     return {
-      taskId,
+      originProjectId: item.projectId,
+      currentBinding,
+      assignments: [...histories].flatMap(([taskId, history]) =>
+        (history?.assignments ?? []).map(assignment => ({ ...assignment, taskId }))),
       versions,
-      attempts: attempts.map((a, i) => ({ number: i + 1, id: a.id, startedAt: a.startedAt ?? null, finishedAt: a.finishedAt ?? null, serverReceivedAt: a.serverReceivedAt ?? null, timeProvenance: a.timeProvenance ?? null })),
+      attempts: (attempts ?? []).map((attempt, index) => ({ ...attempt, number: index + 1 })),
+      decisions: (data.decisions ?? []).filter(decision => decision.itemId === itemId),
       notes,
     }
   },
 
   /** Ảnh thu nhỏ lấy từ đúng bản nộp hiện hành của hạng mục. */
-  async getItemPhotoRefs(projectId: string, packageId: string, itemId: string): Promise<PhotoRef[]> {
+  async getItemPhotoRefs(projectId: string, packageId: string, itemId: string, signal?: AbortSignal): Promise<PhotoRef[]> {
     const base = `/projects/${projectId}/repair-packages/${packageId}/items/${itemId}`
-    const { data: history } = await apiClient.get<any>(`${base}/history`)
+    const { data: history } = await apiClient.get<any>(`${base}/history`, { signal })
     const attempts: any[] = history?.attempts || []
     const taskId: string | null = history?.item?.currentBinding?.taskId ?? attempts[attempts.length - 1]?.taskId ?? null
     if (!taskId) return []
-    const sub = await readEffectiveRepairSubmission(projectId, packageId, itemId, taskId, history)
+    const sub = await readEffectiveRepairSubmission(projectId, packageId, itemId, taskId, history, signal)
     if (!sub) return []
     return (sub.evidence || []).flatMap((e): PhotoRef[] => e.fileId ? [{
       fileId: e.fileId, purpose: e.purpose || '', taskId, checksum: fieldEvidenceReference(sub, e)?.checksumSha256 ?? e.checksumSha256 ?? undefined,

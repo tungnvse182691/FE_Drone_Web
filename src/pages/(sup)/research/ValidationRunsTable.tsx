@@ -25,31 +25,33 @@ export const ValidationRunsTable: React.FC<ValidationRunsTableProps> = ({ runs }
       title="Lịch Sử Các Đợt Kiểm Định Thực Nghiệm (FR-31 / MET-12)"
       subtitle="Lưu vết đối soát số đo hình học theo từng phiên bản mô hình và đợt khảo sát hiện trường (BR-44)"
     >
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs text-left">
-          <thead className="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200">
+      <div className="rg-table-wrap overflow-x-auto">
+        <table className="rg-table w-full text-xs text-left">
+          <thead>
             <tr>
-              <th className="py-2.5 px-3">MÃ ĐỢT KIỂM ĐỊNH</th>
-              <th className="py-2.5 px-3">MÔ HÌNH &amp; PHƯƠNG PHÁP ĐO</th>
-              <th className="py-2.5 px-3">TẬP MẪU ĐỐI SOÁT</th>
-              <th className="py-2.5 px-3 text-center">NGUỒN DỮ LIỆU</th>
-              <th className="py-2.5 px-3 text-center">MẪU ĐẠT / LOẠI</th>
-              <th className="py-2.5 px-3 text-right">BIAS (MM)</th>
-              <th className="py-2.5 px-3 text-right">MAE (MM)</th>
-              <th className="py-2.5 px-3 text-right">RMSE (MM)</th>
-              <th className="py-2.5 px-3">NGƯỜI KÍCH HOẠT &amp; THỜI GIAN</th>
-              <th className="py-2.5 px-3 text-center">TRẠNG THÁI</th>
+              <th className="w-12 text-center">STT</th>
+              <th>MÃ ĐỢT KIỂM ĐỊNH</th>
+              <th>MÔ HÌNH &amp; PHƯƠNG PHÁP ĐO</th>
+              <th>TẬP MẪU ĐỐI SOÁT</th>
+              <th className="text-center">NGUỒN DỮ LIỆU</th>
+              <th className="text-center">MẪU ĐẠT / LOẠI</th>
+              <th className="text-right">BIAS (MM)</th>
+              <th className="text-right">MAE (MM)</th>
+              <th className="text-right">RMSE (MM)</th>
+              <th>NGƯỜI KÍCH HOẠT &amp; THỜI GIAN</th>
+              <th className="text-center">TRẠNG THÁI</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
-            {runs.map((r) => (
-              <tr key={r.id} className="hover:bg-slate-50/80 transition-colors">
-                <td className="py-2.5 px-3">
-                  <div className="font-mono font-bold text-slate-900 flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[14px] text-brand-gold">analytics</span>
+          <tbody>
+            {runs.map((r, idx) => (
+              <tr key={r.id} className="transition-colors">
+                <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
+                <td>
+                  <div className="font-mono font-bold text-orange-400 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[14px]">analytics</span>
                     <span>{r.run_code}</span>
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">
+                  <div className="text-[10px] opacity-70 mt-0.5">
                     {formatMeasurementType(r.measurement_type)}
                   </div>
                 </td>

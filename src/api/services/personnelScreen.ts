@@ -126,6 +126,14 @@ type StatusSnapshot = Awaited<ReturnType<typeof personnelSnapshot>>
 type StatusCommand = { userId: string; payload: import('./personnelService').UpdateUserPayload; etag: string; key: string; receipt?: { etag: string; id?: string; role?: string | null }; conflict?: boolean; rejected?: boolean; uncertain?: boolean; conflictStatus?: number }
 const statusWrites = new Set<string>(), statusMemory = new Map<string, StatusCommand>()
 const statusJournal = () => `rg_personnel_status_${useAuthStore.getState().user?.id}`
+if (typeof (useAuthStore as { subscribe?: unknown } | undefined)?.subscribe === 'function') {
+  useAuthStore.subscribe((state, previous) => {
+    if (state.authEpoch !== previous.authEpoch || state.user?.id !== previous.user?.id || !state.isAuthenticated) {
+      phoneMemory.clear()
+      statusMemory.clear()
+    }
+  })
+}
 export function pendingPersonnelStatus(): StatusCommand | null {
   const journal = statusJournal(), memory = statusMemory.get(journal)
   if (memory) return JSON.parse(JSON.stringify(memory))

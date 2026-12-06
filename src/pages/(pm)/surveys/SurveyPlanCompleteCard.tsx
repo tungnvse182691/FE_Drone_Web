@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
 import { surveyActions } from '../../../api/services/surveyActions'
 import { surveyDatasetService, type DatasetListItem } from '../../../api/services/surveyDatasetService'
 import { surveyPlanningService, surveyStatusLabel, type SurveyRecord } from '../../../api/services/surveyPlanningService'
@@ -39,6 +40,7 @@ type Pick = { datasetId: string; assessmentId: string; note: string }
  * Khi COMPLETED, hiển thị `completion` do BE lưu (audit bất biến).
  */
 export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks: { id: string; status: string }[]; onDone?: () => void }> = ({ record, planTasks, onDone }) => {
+  const [expanded, setExpanded] = useState(false)
   const [datasets, setDatasets] = useState<Record<string, DatasetListItem[]>>({})
   const [picks, setPicks] = useState<Record<string, Pick>>({})
   const [reason, setReason] = useState('')
@@ -48,15 +50,16 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
   const guard = useSubmitGuard()
   const showToast = useToastStore(s => s.show)
   const open = record.status === 'IN_PROGRESS'
+  useCaseNavigationState(open && (Object.keys(picks).length > 0 || !!reason.trim()), busy)
 
   useEffect(() => {
-    if (!open) return
+    if (!open || !expanded) return
     let alive = true
     Promise.all(planTasks.map(async (t) => [t.id, (await surveyDatasetService.listDatasets(t.id)).items] as const))
       .then((rows) => { if (alive) setDatasets(Object.fromEntries(rows)) })
       .catch((e) => { if (alive) setError(explain(e, 'Không đọc được bản nộp của các nhiệm vụ.')) })
     return () => { alive = false }
-  }, [open, record.id, planTasks.map((t) => t.id).join(',')])
+  }, [open, expanded, record.id, planTasks.map((t) => t.id).join(',')])
 
   async function choose(taskId: string, datasetId: string) {
     if (!datasetId) { setPicks((p) => { const n = { ...p }; delete n[taskId]; return n }); return }
@@ -91,7 +94,7 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
   if (record.status === 'COMPLETED' && record.completion) {
     const c = record.completion
     return (
-      <PanelShell icon="task_alt" title="Căn cứ đóng kế hoạch (BE đã lưu)" className="mt-4">
+      <PanelShell icon="task_alt" title="Kết quả hoàn tất kế hoạch">
         <div data-testid="plan-completion"><KV items={[
           { k: 'Thời điểm', v: new Date(c.at).toLocaleString('vi-VN') },
           { k: 'Lý do', v: c.reason },
@@ -102,9 +105,10 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
     )
   }
   if (!open) return null
+  if (!expanded) return <PanelButton onClick={() => setExpanded(true)}>Hoàn tất kế hoạch</PanelButton>
 
   return (
-    <PanelShell icon="task_alt" title="Xác nhận hoàn tất kế hoạch khảo sát" className="mt-4">
+    <PanelShell icon="task_alt" title="Xác nhận hoàn tất kế hoạch khảo sát">
       {planTasks.length === 0 && <p className="text-xs text-amber-800">Kế hoạch chưa có nhiệm vụ nào.</p>}
       <div className="space-y-3">
         {planTasks.map((t) => (
@@ -123,6 +127,7 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
       </Field>
       <Feedback error={error} message={message} />
       <div className="rg-footer">
+        <PanelButton disabled={busy} onClick={() => setExpanded(false)}>Thu gọn</PanelButton>
         <PanelButton className={surveyPlanPrimaryClass} loading={busy} disabled={busy || !ready} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận hoàn tất kế hoạch'}</PanelButton>
       </div>
     </PanelShell>

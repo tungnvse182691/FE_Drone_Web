@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 
 // Biện pháp an toàn thi công (spec PM-09): PM giao cho Crew phụ trách; lắp đặt/kiểm tra/xác nhận cảnh báo do Crew thực hiện (mobile, không thuộc web).
 export interface SafetyView {
@@ -31,7 +32,9 @@ export const repairSafetyService = {
     const d = r.data
     if (d?.itemId !== itemId || d.packageId !== packageId || !Array.isArray(d.items) || !d.formalScope || !d.itemVersion || !d.packageVersion) throw new Error('BE trả danh sách nghĩa vụ an toàn tạm thời sai hạng mục/gói hoặc thiếu version.')
     if (d.items.some((x) => x.itemId !== itemId || x.packageId !== packageId)) throw new Error('BE trả nghĩa vụ an toàn thuộc hạng mục/gói khác.')
-    return { data: d, etag: r.headers?.etag || quote(d.packageVersion) }
+    const etag = r.headers?.etag == null ? quote(d.packageVersion) : verifiedVersionEtag(r.headers.etag, quote(d.packageVersion).slice(1, -1))
+    if (!etag || !/^"[A-Za-z0-9+/]{11}="$/.test(etag)) throw new Error('BE trả sai phiên bản gói an toàn.')
+    return { data: d, etag }
   },
   /** Ghim hình học cho POST từ formalScope + binding (không suy ID). Trả lỗi tiếng Việt nếu thiếu hoặc ngoài phạm vi. */
   buildScope(src: TemporarySafetySources, v: { from: number; to: number; offFrom: number; offTo: number }): { scope?: unknown; error?: string } {
@@ -102,8 +105,9 @@ export const safetyResolutionService = {
   async read(projectId: string, packageId: string, itemId: string, measureId: string, signal?: AbortSignal): Promise<{ data: SafetyMeasureDetail; etag: string }> {
     if (!GUID.test(measureId.trim())) throw new Error('Mã biện pháp an toàn phải là GUID.')
     const r = await apiClient.get<SafetyMeasureDetail>(`${base(projectId, packageId, itemId)}/${measureId.trim()}`, { signal })
-    if (r.data?.id !== measureId.trim().toLowerCase() || !r.data.version) throw new Error('BE trả biện pháp an toàn sai ID/version.')
-    return { data: r.data, etag: r.headers?.etag || quote(r.data.version) }
+    const etag = verifiedVersionEtag(r.headers?.etag, r.data?.version)
+    if (r.data?.id !== measureId.trim().toLowerCase() || !etag || !/^"[A-Za-z0-9+/]{11}="$/.test(etag)) throw new Error('BE trả biện pháp an toàn sai ID/version/ETag.')
+    return { data: r.data, etag }
   },
   /** Điều kiện đọc được từ chính GET (chỉ để khóa/giải thích sớm; BE vẫn là nơi kiểm cuối). Trả '' nếu chưa thấy chặn. */
   blocker(m: SafetyMeasureDetail, projectId: string): string {
