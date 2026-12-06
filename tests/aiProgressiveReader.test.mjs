@@ -238,6 +238,22 @@ test('candidate hydration validates every identity and reads only the requested 
   }
 })
 
+test('REAL review uses explicit empty disposition and keeps the decision read for other facts', async () => {
+  for (const [disposition, dispositionVersion, expectedDecisionReads] of [
+    [null, null, 0],
+    [null, undefined, 1],
+    [undefined, null, 1],
+    [null, 'head-version', 1],
+    [{ decisionId: 'decision', version: 'head-version' }, 'head-version', 1],
+  ]) {
+    reset()
+    Object.assign(facts, { schemaVersion: 'anh02.ai-candidate.v1', disposition, dispositionVersion })
+    const row = await surveyService.getReviewCandidate(mission, scope, work, 'detection-0')
+    assert.equal(row.status, 'PENDING')
+    assert.equal(calls.filter(([path]) => path.endsWith('/candidate-decisions')).length, expectedDecisionReads)
+  }
+})
+
 test('old session and cancellation fail before issuing another request', async () => {
   reset(); epoch = 2
   await assert.rejects(surveyService.getReviewDetectionPage(mission, scope, work, 0), /Phiên/)

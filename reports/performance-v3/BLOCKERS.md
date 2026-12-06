@@ -1,5 +1,7 @@
 # Blockers
 
+P01 trên job PM Kênh Đông vẫn cần 252 GET facts qua API hiện có. Kết quả danh sách hiện chỉ có ID, loại, độ tin cậy và tham chiếu frame. Chưa xác minh được endpoint danh sách hoặc batch trả đủ scope, source version, geometry, bbox và state. Sau khi giảm current decision 252 → 7, Full Data Ready còn 33,794 s trong một lượt Chrome. Kết quả 5 giây vẫn `TARGET_NOT_MET`. Còn đo riêng mở lại và quyền truy cập xuyên vai trò. [Benchmark](BENCHMARK.md)
+
 V3-B01 cũng chặn benchmark P03/P04 PM với dữ liệu thật. Cần PM có ít nhất một dự án trong phạm vi và có dữ liệu khảo sát, kết quả AI hoặc gói sửa chữa để đo mốc Dashboard. Ca chi tiết dự án cần dự án có quyền đọc thành viên và vòng đời.
 
 | ID | Phạm vi | Endpoint | HTTP | Correlation ID |

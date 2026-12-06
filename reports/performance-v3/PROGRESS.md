@@ -3,7 +3,8 @@
 ## Tiếp tục sau `e21cd4e`
 
 - Transport · Vite chế độ Ubuntu tái sử dụng HTTPS socket với tối đa 8 kết nối và 4 kết nối rảnh. Preview p50 WebSession ẩn danh giảm 808 → 197 ms. p95 1.094 → 1.124 ms, 48/48 lượt preview nhận đúng 401. Build gồm typecheck, 266/266 regression và `git diff --check` qua. [Benchmark](BENCHMARK.md)
-- P01 NEXT · Xác minh phạm vi và freshness của facts/decision REAL. Đo lại job PM 252 trên cùng hai preview sau thay đổi transport.
+- P01 · Facts REAL vừa xác minh cho phép bỏ GET current decision riêng khi cả disposition và version đều là null tường minh. Chrome PM Kênh Đông, cùng job 252 và cùng cấu hình kết nối, giảm 252 → 7 GET current decision và 51,298 → 33,794 s tới Full Data Ready. Build Ubuntu gồm typecheck, 267/267 regression và diff check qua. P01 vẫn `TARGET_NOT_MET`.
+- NEXT · Đo AI mở lại, chọn khi đang tải và frame/GPS PM. Rà chuỗi đọc gói sửa chữa trên Dashboard PM, rồi tiếp tục các ca runtime P00–P11 còn mở.
 - P10 · Hai PDF demo đọc được metadata, mỗi tệp một trang, PDF 1.4, không mã hóa. Hai geometry draft parse được JSON. Các ca tạo dự án, upload và publish real vẫn cần định danh fixture ghi. [Blockers](BLOCKERS.md)
 
 ## Checkpoint sau `2161bb1`

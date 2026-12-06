@@ -1,5 +1,7 @@
 # Acceptance
 
+T13 và T15 có thêm mẫu A/B PM Kênh Đông cùng job 252. Full Data Ready 51,298 → 33,794 s, current decision 252 → 7 và giữ đủ 5 GET Defect. Bốn lần chọn trên bản ứng viên đạt 35–50 ms tới mốc DOM. T13 vẫn `PARTIAL` vì chưa đạt 5 giây và mới có một mẫu mỗi bản. T15 vẫn `PARTIAL` vì chưa đối chiếu Sup trên cùng nguồn. [Benchmark](BENCHMARK.md)
+
 T34 có thêm A/B transport Vite preview với 24 GET WebSession ẩn danh mỗi nhánh. p50 giảm 808 → 197 ms và p95 tăng 1.094 → 1.124 ms. Trạng thái nghiệm thu nghiệp vụ T34 vẫn `TARGET_NOT_MET`. [Benchmark](BENCHMARK.md)
 
 ## Bằng chứng bổ sung trên `2161bb1` và `436a524`

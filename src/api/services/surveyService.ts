@@ -319,7 +319,7 @@ export const detectionDisplayCode = (detectionId: string) => `DET-${String(detec
  * Đọc trạng thái thẩm định của một phát hiện khi cần chi tiết.
  * Lỗi của phát hiện này chỉ ảnh hưởng chính nó (không chặn cả phiên, không nhớ trạng thái "blocked"); tải lại là thử lại thật.
  */
-async function readCandidateState(projectId: string, detectionId: string, initialFacts?: AiCandidateFactsDto, signal?: AbortSignal, mode: 'detail' | 'list' = 'detail'): Promise<{ facts: AiCandidateFactsDto | null; decision: (CandidateDecisionDto & { reason?: string | null }) | CurrentCandidateDecision | null; error?: string; restricted?: boolean }> {
+async function readCandidateState(projectId: string, detectionId: string, initialFacts?: AiCandidateFactsDto, signal?: AbortSignal, mode: 'detail' | 'list' | 'real-review' = 'detail'): Promise<{ facts: AiCandidateFactsDto | null; decision: (CandidateDecisionDto & { reason?: string | null }) | CurrentCandidateDecision | null; error?: string; restricted?: boolean }> {
   const { authEpoch, user } = useAuthStore.getState()
   let facts: AiCandidateFactsDto
   try { facts = initialFacts || await surveyService.getAiCandidateFacts(projectId, detectionId, signal) } catch (e: any) {
@@ -333,6 +333,11 @@ async function readCandidateState(projectId: string, detectionId: string, initia
   const useDisposition = supervisor || mode === 'list'
   if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đã thay đổi; bỏ dữ liệu AI cũ.')
   if (useDisposition && !facts.disposition?.decisionId) return { facts, decision: null }
+  // REAL facts and current-decision read the same source head. Require both fields to be explicitly null.
+  if (mode === 'real-review' && user?.role === 'PROJECT_MANAGER' && facts.mode === 'REAL' &&
+      facts.schemaVersion === 'anh02.ai-candidate.v1' && facts.disposition === null && facts.dispositionVersion === null) {
+    return { facts, decision: null }
+  }
   try {
     const decision = useDisposition
       ? await surveyService.getCandidateDecision(projectId, facts.disposition!.decisionId, signal)
@@ -376,7 +381,7 @@ async function buildDetectionItem(
   defectMap: Map<string, BackendDefectDto>,
   initialFacts?: AiCandidateFactsDto,
   signal?: AbortSignal,
-  mode: 'detail' | 'list' = 'detail',
+  mode: 'detail' | 'list' | 'real-review' = 'detail',
 ): Promise<AIDetectionItem> {
   // Khi không đọc được ứng viên, dựng phần hiển thị từ chính kết quả run (loại, độ tin cậy, khung, ảnh) và đánh dấu stateUnknown — không coi là chưa duyệt.
   const read = await readCandidateState(projectId, d.detectionId, initialFacts, signal, mode)
@@ -535,7 +540,7 @@ export const surveyService = {
     const item = await buildDetectionItem(mission.project_id, facts.runId, {
       detectionId, typeCode: facts.typeCode, confidence: facts.confidence,
       bbox: [b.x, b.y, b.width, b.height], frameFileId: facts.frameFileId, timestampMs: facts.timestampMs,
-    }, new Map(), facts, signal)
+    }, new Map(), facts, signal, 'real-review')
     assertReviewScope(mission, scope, signal)
     return { ...item, sourceVideoFileVersion: facts.sourceVideoFileVersion,
       status: item.stateUnknown || item.decisionRestricted ? 'UNKNOWN' : item.status,

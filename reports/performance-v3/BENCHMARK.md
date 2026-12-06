@@ -1,5 +1,18 @@
 # Benchmark
 
+## P01 · Đọc đủ 252 phát hiện REAL của PM Kênh Đông
+
+Chrome chạy Vite preview HTTPS qua cùng Backend Ubuntu và cùng cấu hình pool. Mỗi bản có một lượt mở đầy đủ trong cùng vai trò và job `4ec6d5e5-6490-4356-84db-76bb770bb942`. Full Data Ready đợi toàn bộ facts và trạng thái được xác minh.
+
+| Build | Dòng đầu (ms) | Đủ 252 dòng (ms) | Full Data Ready (ms) | Trang | Facts | Current decision | Defect | Lỗi chi tiết |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `adc8fe3`, preview 4416 | 1.795 | 3.325 | 51.298 | 3 | 252 | 252 | 5 | 0 |
+| Bản đọc disposition REAL, preview 4417 | 2.796 | 4.299 | 33.794 | 3 | 252 | 7 | 5 | 0 |
+
+Bốn lượt chọn sau khi đọc đủ mất 50, 36, 37 và 35 ms tới mốc chọn trên DOM, thêm 0 GET facts/current decision. Cần đo riêng frame và GPS tương ứng. Dòng đầu và danh sách đủ chậm hơn ở lượt ứng viên. Một mẫu mỗi bản chưa đủ kết luận p95. Mục tiêu Full Data Ready 5 giây vẫn chưa đạt.
+
+Preview 4415 thiếu pool nhận đủ 252 ID sau 5.556 ms và có bốn lỗi chi tiết. Tám cặp GET thăm dò contract chạy xen vào lượt này, vì vậy số đếm request của lượt đó không dùng cho so sánh A/B.
+
 ## Ubuntu transport · 06/12/2026
 
 Mỗi nhánh có 24 GET WebSession ẩn danh, 8 vòng xen kẽ và tối đa 3 request đồng thời. Cả 96 lượt nhận 401 như mong đợi, 0 timeout. Hai preview phục vụ cùng bundle. Node 22.16.0 dùng CA hệ điều hành để xác minh TLS localhost.
