@@ -186,3 +186,7 @@ Form dùng nguồn work-package để xác định hạn cấp dự án. Reader 
 ## P05 — Hủy đọc khi rời form tạo khảo sát
 
 `CreateSurvey` truyền `AbortSignal` xuyên suốt project catalog, work-package, geometry, segment-set và operator membership. Khi đổi project, đổi phiên hoặc rời form, effect hủy request cũ, không cập nhật state sau hủy và không bắt đầu đọc tuyến/phân đoạn còn lại. Regression `surveyPlanningDetail.test.mjs` kiểm signal và dừng nhánh đọc sau abort. Playwright chạy lại từ workspace và xác minh hủy khi đổi dự án, rời form hoặc đăng xuất trước khi chuyển sang Sup. Form đọc hạn cấp dự án từ cùng work-package đã xác minh cho tuyến. Typecheck, build Ubuntu 23,43 s, regression 284/284 và diff check đạt. T23 còn PARTIAL. NEXT P06 kiểm Case có Defect liên kết, P07 kiểm fixture hạng mục có lượt thi công và các phần còn mở. [Benchmark](BENCHMARK.md)
+
+## P07 — Dùng lại trang hồ sơ nhận chuyển
+
+Reader xác minh lifecycle trên trang đã nhận và tiếp tục cursor. Regression tái hiện GET lặp và xác nhận 5 → 3 GET, đồng thời dừng khi nghĩa vụ không khớp. Build gồm typecheck đạt trong 23,71 s, regression 286/286 và diff check đạt. Runtime bổ sung cho P05, P06, P07 và P08 đọc dữ liệu thật trên preview local. Các ca T23–T25 vẫn `PARTIAL`. NEXT kiểm các đường đọc FIELD/Normal/Fast Track và nghiệm thu, isolation giữa phiên cùng mutation invalidation trên các scope còn mở. [Acceptance](ACCEPTANCE.md) · [Benchmark](BENCHMARK.md)

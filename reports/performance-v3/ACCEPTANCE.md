@@ -156,4 +156,12 @@ P08/T30 giữ `PARTIAL`. Dùng chung query tuyến và phân đoạn giữa hai 
 
 Playwright PM Kênh Đông đối chiếu cùng dự án, bộ phân đoạn và giá trị `max` trên hai bản. Typecheck, build và regression 281/281 đạt. T23 giữ `PARTIAL` cho toàn bộ chuỗi. [Benchmark](BENCHMARK.md)
 
-P05/T05/T06/T23 có runtime A → B → A, rời form và đổi PM → Sup với response nguồn bị giữ tại Chromium. A khôi phục đúng lựa chọn lý trình, Operator và hạn. Không hiện lỗi đọc do hủy chủ động. Ca nhiều trang đã qua regression. Kiểm tra consumer danh mục đồng thời, dữ liệu canvas GIS từng frame và tạo PLAN/TASK/readback còn mở. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
+P05/T05/T06/T23 có runtime A → B → A, rời form và đổi PM → Sup với response nguồn bị giữ tại Chromium. A khôi phục đúng lựa chọn lý trình, Operator và hạn. Không hiện lỗi đọc do hủy chủ động. Ca nhiều trang đã qua regression. Dữ liệu canvas GIS từng frame và tạo PLAN/TASK/readback còn mở. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
+
+## P05/P06/P07/P08 — Nghiệm thu đọc bổ sung
+
+- T03 xác minh runtime chia sẻ project catalog giữa form khảo sát và Dự án. Một GET hoàn thành cho cả hai consumer, 0 abort. T03 vẫn `PARTIAL` cho các query khác và force refresh.
+- T23 vẫn `PARTIAL`. A → B → A, rời form và đổi PM → Sup đã có trace. Segment-set phân trang bằng cursor thật, canvas GIS và lệnh PLAN/TASK còn mở.
+- T24 vẫn `PARTIAL`. PM/Sup mở đúng Case có hai phản ánh. PM đọc hai dòng matching và hai trạng thái. Cần Case có Defect đọc được và fixture ghi.
+- T25 vẫn `PARTIAL`. PM/Sup đọc lịch sử gói Normal có 0 lượt thi công. Regression xác minh hồ sơ nhận chuyển qua phân trang, lịch sử trên dữ liệu nhận chuyển và ca lệnh ghi còn mở.
+- T28/T29 vẫn theo trạng thái của ma trận. Cả hai vai trò đã thử đọc Thông báo và profile. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)

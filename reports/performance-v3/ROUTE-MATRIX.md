@@ -235,3 +235,10 @@ P06 T24 trên `/pm/ai-inbox` và `/sup/cases` đã xác minh ảnh giải mã, G
 ## P05 — Form tạo khảo sát PM
 
 `/pm/surveys/create?projectId=…` đã nghiệm thu đọc geometry, phân đoạn đã công bố và `max` của hạn hoàn thành trên dữ liệu Kênh Đông. Có trace đổi A → B → A, rời form khi đọc phân đoạn và đổi PM → Sup khi Operator đang chờ. Còn các thao tác chọn dải, nhập lý trình, lập lịch định kỳ và lệnh tạo thuộc T23. [Benchmark](BENCHMARK.md)
+
+## Runtime bổ sung P05–P08
+
+- Form khảo sát PM và Dự án dùng chung lượt đọc catalog khi điều hướng qua lại trong lúc GET còn chạy.
+- Case PM/Sup đã mở fixture hai phản ánh. Luồng matching PM hiện kết quả cho hai phản ánh. Ca có Defect liên kết còn mở.
+- Gói sửa chữa PM/Sup đã đọc lịch sử gói Normal thuộc đúng dự án hiện hành. Nhánh nhận chuyển cần fixture riêng.
+- Thông báo và hồ sơ cá nhân đã đọc dữ liệu thật trên cả hai vai trò. Ca thao tác ghi vẫn theo ma trận nghiệm thu. [Acceptance](ACCEPTANCE.md) · [Benchmark](BENCHMARK.md)

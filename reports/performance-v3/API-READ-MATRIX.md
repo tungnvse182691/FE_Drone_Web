@@ -107,3 +107,7 @@ P08-D. Báo cáo và Phân tích rủi ro dùng chung reader `projectReportingSe
 ## P02/P05 — Hạn hoàn thành trong form khảo sát
 
 `GET /api/v1/projects/{projectId}/work-package` cung cấp `warranties`, `scope`, `roadSectionId`, ngày bàn giao và hai mốc thời hạn. Deadline cấp dự án dùng đúng một hồ sơ scope `PROJECT`, `roadSectionId=null` và ngày hợp lệ. Luồng đọc tuyến gắn `AbortSignal` và đưa hạn cấp dự án vào cùng dữ liệu trả cho form, giảm một GET work-package. Route version, bộ phân đoạn đã công bố, membership và nguồn chọn hồ sơ định kỳ vẫn xác minh theo contract hiện hành.
+
+## P07 — Phân trang hồ sơ nhận chuyển
+
+`GET /projects/{projectId}/repair-packages` và `GET /projects/{projectId}/repair-packages/{packageId}/items` xác minh hàng khác project trên trang đã nhận bằng một lần đọc `GET /projects/{projectId}/lifecycle` cho mỗi lượt đọc collection. Gói đối chiếu ID và project gốc. Hạng mục đối chiếu nghĩa vụ và trách nhiệm hiện tại. Reader kiểm phiên sau lifecycle rồi tiếp tục đúng cursor.

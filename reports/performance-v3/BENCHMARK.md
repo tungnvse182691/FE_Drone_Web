@@ -417,3 +417,15 @@ Một cặp Chrome Playwright trên hai preview HTTPS local, cùng Ubuntu, tài 
 Playwright PM Kênh Đông qua HTTPS local, cùng Backend Ubuntu. Form trên `830cf47` sẵn sàng sau 3.605 ms. Bản mới có hai mẫu 3.563 và 2.356 ms, cùng bảy mốc bắt đầu, một Operator và hạn `2027-12-03T23:59`. GET work-package giảm 2 → 1, GET theo dự án giảm 6 → 5. Cỡ mẫu này chỉ đủ xác minh số GET giảm.
 
 A → B → A: B gửi một GET work-package rồi hủy, không khởi tạo geometry, phân đoạn hoặc Operator của B. Chromium giữ response HTTP 200 thật của B để thử trường hợp nhận muộn. A sẵn sàng sau 2.202 ms với năm GET theo dự án. Rời form ở lượt segment-set gửi ba GET phạm vi, hủy một và không mở GET bộ phân đoạn đã pin hoặc Operator. Đăng xuất khi Operator chờ gửi năm GET phạm vi, hủy một, nhận logout HTTP 204 và vào Sup thành công. Các ca trên có 0 GET trùng đồng thời và 0 mutation nghiệp vụ. [Trace](../../artifacts/v3-survey-scope-races.jsonl)
+
+## P05–P08 — Mẫu runtime bổ sung và số GET P07
+
+| Phạm vi | Kết quả |
+|---|---|
+| P05 catalog PM | Một mẫu giữ response HTTP 200 thật, rời form sang Dự án và quay lại. Một GET, 0 abort, 8 dự án. Dự án hiện đủ dữ liệu sau 179 ms tính từ lúc nhả response. [Trace](../../artifacts/v3-survey-shared-catalog.jsonl) |
+| P06 Case | PM đọc đủ 8 scope, Sup đọc đủ 8 scope dự án và scope chưa phân công. HTTP 200, 6 Case duy nhất, cursor rỗng. Cả hai mở Case `035a38d1-ab95-42b0-b30b-5013356df5c8` và thấy 2 phản ánh. PM thấy 2 dòng matching và 2 trạng thái. |
+| P07 gói Normal | Một mẫu mỗi role trên build mới. Mở lịch sử gói cùng dự án `99e3994c-353a-4363-8ffc-a40fe4c138e3`. PM 1.410 ms, Sup 2.449 ms, cùng trạng thái 0 lượt thi công và 0 cảnh báo. |
+| P07 nhận chuyển | Fixture regression hai trang giảm từ 5 xuống 3 GET cho từng collection gói và hạng mục. Hai GET trang và một GET lifecycle. Từ chối mục sai nghĩa vụ trước khi đọc cursor kế. |
+| P08 thông báo và profile | Một mẫu mỗi role. PM 357 ms với 24 chưa đọc trong 28 thông báo đã tải, Sup 358 ms với 0/0. Profile HTTP 200 ở cả hai role, chuyển sang profile phát sinh 0 GET catalog. |
+
+Hai lượt trên preview cũ dừng tại locator form login. Lượt trên preview đã xác minh đọc dữ liệu Backend thật và phát sinh 0 lệnh ghi nghiệp vụ. Các mẫu đơn chỉ xác minh runtime cho fixture đã đọc. [Trace nghiệp vụ](../../artifacts/v3-office-fixture-reads.jsonl)

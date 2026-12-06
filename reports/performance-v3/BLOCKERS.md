@@ -106,4 +106,8 @@ P08/T30. Preview ghi `ECONNRESET` trước khi hoàn tất TLS ở GET `/api/v1/
 
 Loader Playwright từ TEMP gặp `EPERM lstat C:\Users\Admin\AppData`. Module có sẵn chạy được từ `scratch/v3-browser/node_modules`. Chromium giữ response thật tại CDP, dùng xác minh TLS hiện có của preview. Windows, manifest và lockfile giữ nguyên.
 
-`BLOCKED_FIXTURE` cho phân trang thực tế. GET segment-set list HTTP 200 trên Kênh Đông trả `nextCursor` rỗng, correlation ID `408c3539-8bd9-4a13-a371-64c04a7f8422`. Runtime kiểm hủy ở trang đầu. Regression có `nextCursor` xác nhận không GET trang kế. Ca T03 cần trace riêng cho consumer danh mục đang dùng chung request.
+`BLOCKED_FIXTURE` cho phân trang thực tế. GET segment-set list HTTP 200 trên Kênh Đông trả `nextCursor` rỗng, correlation ID `408c3539-8bd9-4a13-a371-64c04a7f8422`. Runtime kiểm hủy ở trang đầu. Regression có `nextCursor` xác nhận không GET trang kế. Ca chia sẻ catalog T03 đã có trace riêng trong Benchmark.
+
+## P06/P07 — Fixture liên kết và nhận chuyển
+
+Hai Case có nhiều phản ánh trong dữ liệu đọc được đều có `defectIds` rỗng. Các gói Normal đã mở có lịch sử HTTP 200 và 0 lượt. Cần Case có report và Defect cùng được phép đọc, hồ sơ nhận chuyển có bản ghi nguồn và trách nhiệm hợp lệ, cùng gói có lượt thi công và bản nộp để hoàn tất T24/T25. Ca ghi cần fixture được phép. [Benchmark](BENCHMARK.md)
