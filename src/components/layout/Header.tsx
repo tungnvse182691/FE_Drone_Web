@@ -1,130 +1,250 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
+import brandLogoUrl from '@/assets/brand-logo.webp'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Bell, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, UserCircle } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
+import { useThemeStore, type ThemeMode } from '../../store/themeStore'
 import { RoleCode } from '../../types/enums'
-import { useNavigate } from 'react-router-dom'
+import { resolveRouteMeta } from '../../config/navigation'
 import { Tooltip } from '../ui/Tooltip'
-import { UserProfileModal } from '../common/UserProfileModal'
-import { useNotificationInbox } from '../../hooks/useNotificationInbox'
+import { SidebarTrigger, useSidebar } from '../ui/sidebar'
+import { Button } from '@/components/arc/button/button'
+import { Breadcrumb } from '@/components/arc/breadcrumb/breadcrumb'
+import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
+import { UserMenu, type ThemePreference } from '@/components/arc/user-menu/user-menu'
+import { MenuIcon, SunMoonIcon } from '@/components/arc/icon-morph/icon-morph'
+import { NotificationBell } from './NotificationBell'
 
-export const Header: React.FC = () => {
-  const { user, logout, updateUser } = useAuthStore()
+export interface HeaderProps {
+  headerRef?: React.Ref<HTMLElement>
+  sidebarOpen?: boolean
+  onToggleSidebar?: () => void
+  onOpenCommandPalette?: () => void
+}
+
+export const Header: React.FC<HeaderProps> = ({
+  headerRef,
+  onOpenCommandPalette,
+}) => {
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
+  const logout = useAuthStore((s) => s.logout)
+  const theme = useThemeStore((s) => s.theme)
+  const setTheme = useThemeStore((s) => s.setTheme)
+  const toggleTheme = useThemeStore((s) => s.toggleTheme)
+  const { pathname } = useLocation()
   const navigate = useNavigate()
-  const { items } = useNotificationInbox()
-  const hasUnread = items.some(item => !item.read)
-  const [isProfileOpen, setIsProfileOpen] = useState<boolean>(false)
-  const [avatarError, setAvatarError] = useState<boolean>(false)
+  const { open, isMobile, openMobile } = useSidebar()
+  const [avatarError, setAvatarError] = useState(false)
 
-  const roleTitle =
-    user?.role === RoleCode.PROJECT_MANAGER
-      ? 'Chỉ huy trưởng dự án (PM)'
-      : 'Kỹ sư Giám sát / Chủ đầu tư (SUP)'
+  const isSupervisor = user?.role === RoleCode.SUPERVISOR
+  const basePath = isSupervisor ? '/sup' : '/pm'
+  const roleShort = isSupervisor ? 'SUP' : 'PM'
+  const roleTitle = isSupervisor ? 'Kỹ sư Giám sát (SUP)' : 'Chỉ huy trưởng (PM)'
 
   const displayName =
     user?.full_name ||
-    (user as any)?.displayName ||
+    (user as { displayName?: string } | null)?.displayName ||
     (user?.email ? user.email.split('@')[0] : 'Kỹ sư Hoàng Hải')
 
-  const initials =
-    displayName
-      .split(' ')
-      .filter(Boolean)
-      .slice(-2)
-      .map((w: string) => w[0]?.toUpperCase())
-      .join('') || 'HH'
+  const routeMeta = useMemo(
+    () => resolveRouteMeta(pathname, user?.role),
+    [pathname, user?.role],
+  )
+
+  const expandedState = isMobile ? openMobile : open
+
+  const handleUserThemeChange = (next: ThemePreference) => {
+    if (next === 'system') {
+      const prefersDark =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches
+      setTheme(prefersDark ? 'dark' : 'light')
+      return
+    }
+    setTheme(next as ThemeMode)
+  }
+
+  const sidebarTriggerButton = (
+    <SidebarTrigger
+      aria-label={expandedState ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
+      aria-expanded={expandedState}
+      aria-controls="roadguard-navigation"
+      className="h-9 w-9 shrink-0 rounded-lg border border-transparent text-[var(--foreground)] hover:bg-[var(--hover-bg)] hover:border-[var(--border)] transition-colors cursor-pointer"
+    >
+      {isMobile ? (
+        <MenuIcon state={openMobile} size={18} />
+      ) : open ? (
+        <PanelLeftClose className="w-[18px] h-[18px]" aria-hidden="true" />
+      ) : (
+        <PanelLeftOpen className="w-[18px] h-[18px]" aria-hidden="true" />
+      )}
+    </SidebarTrigger>
+  )
 
   return (
-    <>
-      <header className="h-20 bg-white border-b border-brand-border px-6 flex items-center justify-between sticky top-0 z-50 shadow-xs">
-        <div className="flex items-center gap-3.5">
-          {/* Logo Xe Bồn Cơ Giới Hoàng Hải */}
+    <header
+      ref={headerRef}
+      className="sticky top-0 z-40 h-16 rg-topbar-holo px-3 sm:px-5 lg:px-6 flex items-center justify-between gap-3 shrink-0"
+    >
+      {/* Left: Sidebar trigger, compact mobile mark & Arc Breadcrumb */}
+      <div className="flex items-center gap-2 sm:gap-3.5 min-w-0 flex-1">
+        {isMobile ? (
+          sidebarTriggerButton
+        ) : (
+          <Tooltip
+            content={open ? 'Thu gọn menu điều hướng (Ctrl+B)' : 'Mở menu điều hướng (Ctrl+B)'}
+            position="bottom"
+          >
+            {sidebarTriggerButton}
+          </Tooltip>
+        )}
+
+        <button
+          type="button"
+          onClick={() => navigate(`${basePath}/dashboard`)}
+          className="md:hidden flex items-center gap-2 shrink-0 text-left cursor-pointer rounded-lg pr-0.5"
+          aria-label="Về trang Tổng quan RoadGuard"
+        >
           <img
-            src="/logo.png"
+            src={brandLogoUrl}
             alt="Logo Hoàng Hải"
-            className="w-10 h-10 rounded-full object-cover shadow-xs ring-2 ring-brand-gold/40 shrink-0"
+            width={32}
+            height={32}
+            decoding="async"
+            className="w-8 h-8 rounded-full object-cover ring-2 ring-[var(--accent-border)] shrink-0 bg-white"
           />
-          <div className="flex flex-col">
-            <span className="font-headline font-black text-xl tracking-tight text-brand-gold leading-tight">
-              HOÀNG HẢI
-            </span>
-            <span className="text-[11px] text-slate-500 font-medium tracking-wide hidden sm:inline-block">
-              Hệ thống Quản lý Bảo hành &amp; Sửa chữa Hạ tầng Đường bộ
-            </span>
+          <span className="hidden min-[400px]:inline font-extrabold text-[13px] tracking-tight text-[var(--accent-ink)] whitespace-nowrap">
+            HOÀNG HẢI
+          </span>
+        </button>
+
+        <div className="hidden sm:flex items-center gap-2 min-w-0">
+          <div className="rg-breadcrumb-wrap min-w-0 overflow-hidden">
+            <Breadcrumb
+              items={routeMeta.breadcrumbs}
+              ariaLabel="Vị trí điều hướng"
+            />
           </div>
         </div>
+      </div>
 
-        <div className="flex items-center gap-4">
-          {/* Thông báo */}
-          <Tooltip content="Thông báo điều hành & Bàn giao hồ sơ">
+      {/* Right: Command Palette Ctrl+K, Theme Switch, Real Notifications & Arc UserMenu */}
+      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        {onOpenCommandPalette && (
+          <Tooltip content="Tìm nhanh màn hình & lệnh (Ctrl+K)" position="bottom">
             <button
-              onClick={() =>
-                navigate(
-                  user?.role === RoleCode.SUPERVISOR
-                    ? '/sup/notifications'
-                    : '/pm/notifications'
-                )
-              }
-              className="relative p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+              type="button"
+              onClick={onOpenCommandPalette}
+              aria-label="Tìm nhanh chức năng (Ctrl+K)"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 lg:px-3 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[20px]">notifications</span>
-              {hasUnread && <span aria-label="Có thông báo chưa đọc trong danh sách đã tải" className="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-gold rounded-full ring-2 ring-white" />}
+              <Search className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
+              <span className="hidden min-[1400px]:inline">Tìm nhanh...</span>
+              <kbd className="hidden md:inline-flex items-center rounded border border-[var(--border)] bg-[var(--surface-raised)] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[var(--text-muted)]">
+                Ctrl K
+              </kbd>
             </button>
           </Tooltip>
+        )}
 
-          {/* Thông tin người dùng - Bấm vào avatar hoặc tên để mở Profile */}
-          <div className="flex items-center gap-3 pl-3 border-l border-slate-200">
-            <Tooltip content="Xem & Chỉnh sửa hồ sơ cá nhân">
-              <button
-                type="button"
-                onClick={() => setIsProfileOpen(true)}
-                className="flex items-center gap-3 text-left p-1 -m-1 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer group"
-              >
-                <div className="relative">
-                  {!avatarError && user?.avatar_url ? (
-                    <img
-                      src={user.avatar_url}
-                      alt={displayName}
-                      onError={() => setAvatarError(true)}
-                      className="w-9 h-9 rounded-full object-cover ring-2 ring-brand-gold/30 group-hover:ring-brand-gold transition-all"
-                    />
-                  ) : (
-                    <div className="w-9 h-9 rounded-full bg-[#FEE9D5] border border-[#E9A77E] text-[#A94109] font-bold text-xs flex items-center justify-center ring-2 ring-brand-gold/30 group-hover:ring-brand-gold transition-all font-mono">
-                      {initials}
-                    </div>
-                  )}
-                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full" />
-                </div>
-                <div className="hidden lg:block">
-                  <div className="text-sm font-semibold text-slate-900 leading-tight group-hover:text-brand-goldDark transition-colors">
-                    {displayName}
-                  </div>
-                  <div className="text-xs text-slate-500 font-medium">{roleTitle}</div>
-                </div>
-              </button>
-            </Tooltip>
-
-            {/* Đăng xuất */}
-            <Tooltip content="Đăng xuất khỏi hệ thống">
-              <button
-                onClick={() => {
-                  logout()
-                  navigate('/login')
-                }}
-                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[18px]">logout</span>
-              </button>
-            </Tooltip>
-          </div>
+        <div className="hidden xl:flex items-center">
+          <SegmentedControl
+            label="Chế độ giao diện"
+            value={theme}
+            onValueChange={(value) => setTheme(value as ThemeMode)}
+            options={[
+              {
+                value: 'light',
+                label: 'Sáng',
+                accessory: <Sun className="inline w-3.5 h-3.5 ml-1" aria-hidden="true" />,
+              },
+              {
+                value: 'dark',
+                label: 'Tối',
+                accessory: <Moon className="inline w-3.5 h-3.5 ml-1" aria-hidden="true" />,
+              },
+            ]}
+          />
         </div>
-      </header>
 
-      {/* Modal Profile Cá Nhân */}
-      <UserProfileModal
-        isOpen={isProfileOpen}
-        onClose={() => setIsProfileOpen(false)}
-        currentUser={user}
-        onUpdateCurrentUser={updateUser}
-      />
-    </>
+        <div className="xl:hidden">
+          <Tooltip
+            content={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+            position="bottom"
+          >
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+              className="!h-9 !px-2.5"
+            >
+              <SunMoonIcon state={theme === 'dark'} size={16} />
+            </Button>
+          </Tooltip>
+        </div>
+
+        <NotificationBell
+          key={JSON.stringify([authEpoch, user?.id, user?.role])}
+          inboxPath={`${basePath}/notifications`}
+        />
+
+        <div className="pl-1.5 border-l border-[var(--border-subtle)] flex items-center">
+          <UserMenu
+            align="end"
+            showName
+            showTheme
+            theme={theme}
+            onThemeChange={handleUserThemeChange}
+            user={{
+              name: displayName,
+              email: user?.email || roleTitle,
+              plan: roleShort,
+              avatarSrc: !avatarError ? user?.avatar_url || undefined : undefined,
+            }}
+            labels={{
+              theme: 'Giao diện',
+              light: 'Sáng',
+              dark: 'Tối',
+              system: 'Hệ thống',
+              signOut: 'Đăng xuất',
+              signingOut: 'Đang đăng xuất...',
+              accountMenu: 'Tài khoản người dùng',
+            }}
+            items={[
+              {
+                label: 'Hồ sơ cá nhân',
+                icon: <UserCircle className="w-4 h-4" />,
+                onSelect: () => navigate(`${basePath}/profile`),
+              },
+              {
+                label: 'Thông báo bàn giao',
+                icon: <Bell className="w-4 h-4" />,
+                onSelect: () => navigate(`${basePath}/notifications`),
+              },
+              ...(onOpenCommandPalette
+                ? [
+                    {
+                      label: 'Tìm nhanh chức năng',
+                      icon: <Search className="w-4 h-4" />,
+                      keys: ['Ctrl', 'K'],
+                      onSelect: onOpenCommandPalette,
+                    },
+                  ]
+                : []),
+            ]}
+            onSignOut={async () => {
+              try {
+                await logout()
+              } catch {
+                setAvatarError(false)
+              }
+              navigate('/login')
+            }}
+          />
+        </div>
+      </div>
+    </header>
   )
 }

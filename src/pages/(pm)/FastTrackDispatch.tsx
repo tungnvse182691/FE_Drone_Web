@@ -12,13 +12,13 @@ import { useFastTrackState } from './fast-track/useFastTrackState'
 
 export const FastTrackDispatch: React.FC = () => {
   const navigate = useNavigate()
-  const { user } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore(state => state.authEpoch)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
 
   const {
-    projectError, policyError, dispatchError, dispatchLoading,
+    projectError, policyError, policyReadStatus, dispatchError, dispatchLoading,
     projects,
     selectedProjectId,
     handleProjectChange,
@@ -29,7 +29,7 @@ export const FastTrackDispatch: React.FC = () => {
     currentPolicy,
     policyHistory,
     auditLogs,
-    roadCoverage, selectCoverageScope,
+    roadCoverage, selectCoverageScope, adoptCoverage,
     isRoadCoverageModalOpen,
     setIsRoadCoverageModalOpen,
     handleConfirmRoadCoverage,
@@ -94,6 +94,7 @@ export const FastTrackDispatch: React.FC = () => {
         onSelectCoverageScope={selectCoverageScope}
         onReadPolicy={handleReadHistory}
         currentPolicy={currentPolicy}
+        policyReadStatus={policyReadStatus}
         policyHistory={policyHistory}
         auditLogs={auditLogs}
         isSupervisor={isSupervisor}
@@ -106,7 +107,7 @@ export const FastTrackDispatch: React.FC = () => {
       {/* 3. SECTION B: ĐIỀU PHỐI & THEO DÕI KHIẾM KHUYẾT THỰC TẾ TRONG CSDL */}
       <DispatchSection
         loading={dispatchLoading}
-        readError={dispatchError}
+        readError={projectError || dispatchError}
         projects={projects}
         selectedProjectId={selectedProjectId}
         onProjectChange={handleProjectChange}
@@ -130,6 +131,7 @@ export const FastTrackDispatch: React.FC = () => {
       {/* MODALS */}
       <FastTrackModals
         policyEditor={policyEditor}
+        roadCoverage={roadCoverage}
         ruleSelection={ruleSelection}
         setRuleSelection={setRuleSelection}
         key={selectedProjectId}
@@ -173,6 +175,7 @@ export const FastTrackDispatch: React.FC = () => {
           onClose={() => setIsRoadCoverageModalOpen(false)}
           roadCoverage={roadCoverage}
           onConfirm={handleConfirmRoadCoverage}
+          onCoverageRead={adoptCoverage}
           errorMessage={coverageError}
           isSubmitting={isSubmittingCoverage}
         />

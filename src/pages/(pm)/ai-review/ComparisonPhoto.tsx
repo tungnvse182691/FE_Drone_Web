@@ -1,30 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { PhotoLightboxModal } from '../../../components/common/PhotoLightboxModal'
-import { caseReportService, type CaseReportEvidence } from '../../../api/services/caseReportService'
+import type { CaseReportEvidence } from '../../../api/services/caseReportService'
+import { caseReportPhotoQuery } from '../../../api/services/caseReportQueries'
+import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { useAuthStore } from '../../../store/authStore'
 
 export function useComparisonReportPhoto(caseId: string, reportId: string, evidence?: CaseReportEvidence, enabled = true) {
   const epoch = useAuthStore(state => state.authEpoch)
   const photo = useQuery({
-    queryKey: ['comparison-report-photo', epoch, caseId, reportId, evidence?.evidenceId, evidence?.fileVersion],
-    queryFn: ({ signal }) => caseReportService.image(caseId, reportId, evidence!, signal),
+    ...caseReportPhotoQuery(epoch, caseId, reportId, evidence),
     enabled: enabled && !!evidence,
-    staleTime: 30_000,
-    gcTime: 30_000,
-    retry: false,
   })
-  const [image, setImage] = useState<{ data: Blob; url: string }>()
-  useEffect(() => {
-    if (!photo.data) return
-    const url = URL.createObjectURL(photo.data)
-    setImage({ data: photo.data, url })
-    return () => URL.revokeObjectURL(url)
-  }, [photo.data])
+  const url = useBlobUrl(enabled ? photo.data : undefined)
   return {
-    url: image?.data && image.data === photo.data ? image.url : undefined,
-    loading: photo.isFetching,
+    url,
+    loading: photo.isPending && photo.isFetching,
     error: photo.isError && 'Không tải được ảnh minh chứng.',
   }
 }
@@ -34,6 +26,7 @@ export function ComparisonPhoto({ title, url, loading, error }: {
 }) {
   const [zoom, setZoom] = useState(false)
   const [failedUrl, setFailedUrl] = useState('')
+  const trigger = useRef<HTMLButtonElement>(null)
   if (!url || failedUrl === url) {
     const message = error || (failedUrl && failedUrl === url ? 'Không hiển thị được ảnh.' : '')
     return <p className="text-slate-500" role={message ? 'alert' : undefined}>
@@ -41,9 +34,12 @@ export function ComparisonPhoto({ title, url, loading, error }: {
     </p>
   }
   return <>
-    <button type="button" aria-label={`Phóng to ${title.toLowerCase()}`} className="block w-full cursor-zoom-in rounded border border-slate-200 bg-slate-50" onClick={() => setZoom(true)}>
+    <button ref={trigger} type="button" aria-label={`Phóng to ${title.toLowerCase()}`} className="block w-full cursor-zoom-in rounded border border-slate-200 bg-slate-50" onClick={() => setZoom(true)}>
       <img src={url} alt={title} className="mx-auto h-32 max-w-full object-contain" onError={() => setFailedUrl(url)} />
     </button>
-    {zoom && createPortal(<PhotoLightboxModal isOpen title={title} primaryPhotoUrl={url} primaryPhotoLabel={title} onClose={() => setZoom(false)} />, document.body)}
+    {zoom && createPortal(<div onKeyDown={event => {
+      if (event.key === 'Escape') { event.preventDefault(); setZoom(false) }
+    }}><PhotoLightboxModal isOpen title={title} primaryPhotoUrl={url} primaryPhotoLabel={title} onClose={() => setZoom(false)} /></div>,
+      trigger.current?.closest('dialog[open]') ?? document.body)}
   </>
 }

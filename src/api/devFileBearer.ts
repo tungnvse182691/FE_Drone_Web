@@ -16,7 +16,7 @@ export function devFileBearerEndpoint(method:string,url:string,baseURL='') {
   const path=url.replace(/^\/api\/v1(?=\/)/,'')
   const id='[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
   if(tempBearerRoute(method,path)&&tempBearerHeld())return true // [TEMP-BEARER] chỉ khi đang giữ token; không thì dùng cookie như thường
-  return method.toUpperCase()==='POST' && (path==='/uploads' || new RegExp(`^/uploads/${id}/(part-urls|complete)$`).test(path) || new RegExp(`^/projects/${id}/warranties$`).test(path)) ||
+  return method.toUpperCase()==='POST' && (path==='/uploads' || new RegExp(`^/uploads/${id}/(part-urls|complete)$`).test(path)) ||
     // GET /files/{id} và /files/{id}/content đã WebCookieEligible trên BE (UploadsController): luôn dùng cookie, không ép Bearer.
     method.toUpperCase()==='GET' && new RegExp(`^/uploads/${id}$`).test(path)
 }

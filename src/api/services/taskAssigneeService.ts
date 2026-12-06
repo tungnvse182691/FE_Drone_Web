@@ -14,11 +14,11 @@ export function taskAssigneeDisplayName(name?: string | null): string {
 
 export const taskAssigneeService = {
   /** Tất cả lượt giao (lịch sử + hiện tại) của các task. */
-  async list(projectId: string, taskIds: string[]): Promise<TaskAssignee[]> {
+  async list(projectId: string, taskIds: string[], signal?: AbortSignal): Promise<TaskAssignee[]> {
     const rows: TaskAssignee[] = []
     const ids = [...new Set(taskIds)]
     for (let i = 0; i < ids.length; i += 100) {
-      const { data } = await apiClient.get<TaskAssignee[]>(`/projects/${projectId}/task-assignees`, { params: { taskIds: ids.slice(i, i + 100) }, paramsSerializer: { indexes: null } })
+      const { data } = await apiClient.get<TaskAssignee[]>(`/projects/${projectId}/task-assignees`, { signal, params: { taskIds: ids.slice(i, i + 100) }, paramsSerializer: { indexes: null } })
       if (!Array.isArray(data)) throw new Error('Danh sách người được giao sai contract.')
       rows.push(...data)
     }

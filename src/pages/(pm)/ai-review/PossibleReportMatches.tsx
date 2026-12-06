@@ -2,7 +2,8 @@ import { useId, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { reportMatchingService } from '../../../api/services/reportMatchingService'
-import { caseReportService, type CaseReportDetail } from '../../../api/services/caseReportService'
+import type { CaseReportDetail } from '../../../api/services/caseReportService'
+import { caseReportQuery } from '../../../api/services/caseReportQueries'
 import { evidenceGps, reportError } from './useCaseReportMedia'
 import { ComparisonPhoto, useComparisonReportPhoto } from './ComparisonPhoto'
 import type { ReportLinkSelection } from '../../../api/services/triageService'
@@ -69,8 +70,7 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
     .filter(row => row.caseId !== caseId)
   const activeRow = rows.find(row => row.reportId === activeReportId)
   const related = useQuery({
-    queryKey: ['link-case-reports', epoch, activeRow?.caseId],
-    queryFn: ({ signal }) => caseReportService.read(activeRow!.caseId, signal),
+    ...caseReportQuery(epoch, activeRow?.caseId),
     enabled: !!activeRow,
     staleTime: 30_000,
     retry: false,

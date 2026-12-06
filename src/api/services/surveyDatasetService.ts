@@ -1,4 +1,6 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
+import { useAuthStore } from '../../store/authStore'
 
 // Dữ liệu thật từ BE (SurveyV2 / SurveyAssessments / ProcessingV2). Route chưa mở cookie đi qua Bearer tạm [TEMP-BEARER].
 export type Verdict = 'PASS' | 'FAIL' | 'UNKNOWN'
@@ -18,12 +20,13 @@ export interface ProcessingJob { id: string; status: string; resultId?: string |
 
 const quote = (v: string) => (v.startsWith('"') ? v : `"${v}"`)
 const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
+const datasetPageReads = new Map<string, Promise<DatasetListPage>>()
 
 async function readAiGeometryVersion(projectId: string, { routeVersionId, segmentSetId }: BandScope) {
   const { data, headers } = await apiClient.get(`/projects/${projectId}/geometry-package`, { params: { routeVersionId, segmentSetId } })
   if (data?.projectId !== projectId || data.route?.routeVersionId !== routeVersionId || data.segmentSet?.id !== segmentSetId || data.segmentSet.routeVersionId !== routeVersionId) throw new Error('Gói hình học trả về không khớp phạm vi bộ dữ liệu.')
   if (data.route.metadataStatus !== 'COMPLETE' || data.segmentSet.metadataStatus !== 'COMPLETE') throw new Error('Gói hình học chưa đủ thông tin để chạy AI.')
-  const version = typeof headers.etag === 'string' ? /^"([a-f0-9]{64})"$/.exec(headers.etag)?.[1] : undefined
+  const version = typeof headers.etag === 'string' ? /^(?:W\/)?"([a-f0-9]{64})"$/.exec(headers.etag)?.[1] : undefined
   if (!version) throw new Error('BE không trả ETag hợp lệ của gói hình học.')
   return version
 }
@@ -33,9 +36,10 @@ export const surveyDatasetService = {
   async dataset(datasetId: string, expect: { taskId: string; projectId: string }) {
     if (!GUID.test(datasetId.trim())) throw new Error('Mã bộ dữ liệu phải là GUID.')
     const { data, headers } = await apiClient.get<DatasetDetail>(`/datasets/${datasetId.trim()}`)
-    if (data?.id !== datasetId.trim().toLowerCase() || !data.version) throw new Error('BE trả bộ dữ liệu sai ID/version.')
+    const etag = verifiedVersionEtag(headers.etag, data?.version)
+    if (data?.id !== datasetId.trim().toLowerCase() || !etag || !/^"[A-Za-z0-9+/]+={0,2}"$/.test(etag)) throw new Error('BE trả bộ dữ liệu sai ID/version/ETag.')
     if (data.projectId !== expect.projectId || data.surveyTaskId !== expect.taskId) throw new Error('Bộ dữ liệu này không thuộc nhiệm vụ/dự án đang xem.')
-    return { dataset: data, etag: (headers.etag as string | undefined) || quote(data.version) }
+    return { dataset: data, etag }
   },
   /** GET /datasets/{datasetId}/coverage. */
   async coverage(datasetId: string) {
@@ -45,9 +49,22 @@ export const surveyDatasetService = {
   },
   /** GET /survey-tasks/{taskId}/datasets?limit=&cursor= — các bản nộp của nhiệm vụ, mới nhất trước; truyền nguyên nextCursor để tải tiếp. */
   async listDatasets(taskId: string, cursor?: string, limit = 25): Promise<DatasetListPage> {
-    const { data } = await apiClient.get<DatasetListPage>(`/survey-tasks/${taskId}/datasets`, { params: { limit, ...(cursor ? { cursor } : {}) } })
-    if (!Array.isArray(data?.items) || data.items.some((i) => !i.id || i.surveyTaskId !== taskId)) throw new Error('BE trả danh sách bản nộp sai contract/nhiệm vụ.')
-    return data
+    const { authEpoch, user } = useAuthStore.getState()
+    const key = JSON.stringify([authEpoch, user?.id, user?.role, taskId, cursor ?? '', limit])
+    const pending = datasetPageReads.get(key)
+    if (pending) return pending
+    const request = apiClient.get<DatasetListPage>(`/survey-tasks/${taskId}/datasets`, { params: { limit, ...(cursor ? { cursor } : {}) } })
+      .then(({ data }) => {
+        const current = useAuthStore.getState()
+        if (current.authEpoch !== authEpoch || current.user?.id !== user?.id || current.user?.role !== user?.role) {
+          throw new Error('Phiên khảo sát đã thay đổi; bỏ kết quả cũ.')
+        }
+        if (!Array.isArray(data?.items) || data.items.some((i) => !i.id || i.surveyTaskId !== taskId)) throw new Error('BE trả danh sách bản nộp sai contract/nhiệm vụ.')
+        return data
+      })
+      .finally(() => datasetPageReads.delete(key))
+    datasetPageReads.set(key, request)
+    return request
   },
   /** GET /survey-tasks/{taskId}/work-package — gói công việc của nhiệm vụ khảo sát (hạn, phạm vi, tham chiếu hình học). */
   async workPackage(taskId: string) {
@@ -116,8 +133,9 @@ export const surveyDatasetService = {
   async job(jobId: string) {
     if (!GUID.test(jobId.trim())) throw new Error('Mã job phải là GUID.')
     const { data, headers } = await apiClient.get<ProcessingJob>(`/processing-jobs/${jobId.trim()}`)
-    if (data?.id !== jobId.trim().toLowerCase() || !data.status || !data.version) throw new Error('BE trả job sai ID/status/version.')
-    return { job: data, etag: (headers.etag as string | undefined) || quote(data.version) }
+    const etag = verifiedVersionEtag(headers.etag, data?.version)
+    if (data?.id !== jobId.trim().toLowerCase() || !data.status || !etag || !/^"[A-Za-z0-9+/]+={0,2}"$/.test(etag)) throw new Error('BE trả job sai ID/status/version/ETag.')
+    return { job: data, etag }
   },
   /** POST /processing-jobs — 202. Phạm vi lấy từ scope của dataset. */
   async createJob(dataset: DatasetDetail, input: { scopeIndex: number; mode: 'MOCK' | 'REAL'; preprocessingVersion: string; configVersion: string; modelVersionId: string }) {
@@ -152,7 +170,7 @@ export const surveyDatasetService = {
   /** POST /processing-jobs/{jobId}/retry — If-Match = version job. */
   async retryJob(jobId: string, reason: string) {
     if (!reason.trim()) throw new Error('Cần nhập lý do chạy lại.')
-    const { job } = await this.job(jobId)
-    return (await apiClient.post(`/processing-jobs/${job.id}/retry`, { reason: reason.trim() }, { headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': quote(job.version) } })).data
+    const { job, etag } = await this.job(jobId)
+    return (await apiClient.post(`/processing-jobs/${job.id}/retry`, { reason: reason.trim() }, { headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': etag } })).data
   },
 }

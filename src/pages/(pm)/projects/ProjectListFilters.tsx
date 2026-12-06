@@ -1,15 +1,16 @@
 import React from 'react'
-import { Icon } from '../../../components/ui/Icon'
+import { LayoutGrid, Search, Table2 } from 'lucide-react'
+import { ButtonGroup } from '@/components/arc/button-group/button-group'
 import { ProjectFilterTab, ProjectViewMode } from './types'
 
 interface ProjectListFiltersProps {
   filterTab: ProjectFilterTab
   onSelectFilterTab: (tab: ProjectFilterTab) => void
-  scopedCount: number
-  activeCount: number
-  nearExpiryCount: number
-  pendingAlignmentCount: number
-  closedCount: number
+  scopedCount?: number
+  activeCount?: number
+  nearExpiryCount?: number
+  pendingAlignmentCount?: number
+  closedCount?: number
   searchQuery: string
   onChangeSearchQuery: (query: string) => void
   viewMode: ProjectViewMode
@@ -27,118 +28,92 @@ export const ProjectListFilters: React.FC<ProjectListFiltersProps> = ({
   searchQuery,
   onChangeSearchQuery,
   viewMode,
-  onChangeViewMode
+  onChangeViewMode,
 }) => {
+  const tabs: {
+    key: ProjectFilterTab
+    label: string
+    count?: number
+    dot?: string
+  }[] = [
+    { key: 'ALL', label: 'Tất cả', count: scopedCount },
+    { key: 'ACTIVE', label: 'Đang hoạt động', count: activeCount, dot: 'bg-emerald-500' },
+    { key: 'NEAR_EXPIRY', label: 'Sắp hết hạn', count: nearExpiryCount, dot: 'bg-rose-500' },
+    { key: 'PENDING_ALIGNMENT', label: 'Chờ duyệt tuyến', count: pendingAlignmentCount, dot: 'bg-amber-500' },
+    { key: 'CLOSED', label: 'Đã đóng vận hành', count: closedCount, dot: 'bg-slate-400' },
+  ]
+
   return (
-    <div className="bg-white p-3.5 rounded-xl border border-brand-border shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-      {/* State Pills / Filter Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-        <button
-          type="button"
-          onClick={() => onSelectFilterTab('ALL')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
-            filterTab === 'ALL'
-              ? 'bg-[#FEE9D5] text-[#A94109] border border-[#E9A77E] shadow-2xs'
-              : 'bg-white hover:bg-[#FFF3E9] text-slate-700 border border-transparent'
-          }`}
-        >
-          <span>Tất cả</span>
-          <span className="px-1.5 py-0.2 rounded bg-black/10 text-[10px] font-mono">{scopedCount}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectFilterTab('ACTIVE')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
-            filterTab === 'ACTIVE'
-              ? 'bg-[#1B5E20] text-white shadow-2xs'
-              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-          }`}
-        >
-          <span className="w-2 h-2 rounded-full bg-[#1B5E20]"></span>
-          <span>Đang hoạt động</span>
-          <span className="text-[11px] font-mono text-slate-500">{activeCount}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectFilterTab('NEAR_EXPIRY')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
-            filterTab === 'NEAR_EXPIRY'
-              ? 'bg-rose-600 text-white shadow-2xs'
-              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-          }`}
-        >
-          <span className="w-2 h-2 rounded-full bg-rose-500"></span>
-          <span>Sắp hết hạn</span>
-          <span className="text-[11px] font-mono text-slate-500">{nearExpiryCount}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectFilterTab('PENDING_ALIGNMENT')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
-            filterTab === 'PENDING_ALIGNMENT'
-              ? 'bg-[#D97706] text-white shadow-2xs'
-              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-          }`}
-        >
-          <span className="w-2 h-2 rounded-full bg-[#D97706]"></span>
-          <span>Chờ duyệt tuyến</span>
-          <span className="text-[11px] font-mono text-slate-500">{pendingAlignmentCount}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectFilterTab('CLOSED')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
-            filterTab === 'CLOSED'
-              ? 'bg-slate-800 text-white shadow-2xs'
-              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-          }`}
-        >
-          <span className="w-2 h-2 rounded-full bg-slate-500"></span>
-          <span>Đã đóng hồ sơ</span>
-          <span className="text-[11px] font-mono text-slate-500">{closedCount}</span>
-        </button>
+    <div className="rg-holo-card p-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {tabs.map((t) => {
+          const active = filterTab === t.key
+          return (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => onSelectFilterTab(t.key)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 shrink-0 transition cursor-pointer border ${
+                active
+                  ? 'bg-[#f97316] text-white border-[#ea580c] shadow-xs'
+                  : 'bg-[var(--rg-surface-subtle)] hover:bg-[var(--rg-brand-soft)] text-[var(--rg-text-secondary)] border-[var(--rg-border)]'
+              }`}
+            >
+              {t.dot && (
+                <span className={`w-2 h-2 rounded-full ${active ? 'bg-white' : t.dot}`} />
+              )}
+              <span>{t.label}</span>
+              {t.count !== undefined && (
+                <span
+                  className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono font-bold ${
+                    active
+                      ? 'bg-white/20 text-white'
+                      : 'bg-[var(--rg-surface)] text-[var(--rg-text-muted)]'
+                  }`}
+                >
+                  {t.count}
+                </span>
+              )}
+            </button>
+          )
+        })}
       </div>
 
-      {/* Quick Search & View Toggle */}
-      <div className="flex items-center gap-2 flex-1 md:max-w-md justify-end">
-        <div className="relative w-full">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none flex items-center">
-            <Icon name="search" size={16} />
-          </span>
+      <div className="flex items-center gap-2.5 flex-1 xl:max-w-md justify-end min-w-0">
+        <div className="relative flex-1 min-w-[180px]">
+          <Search className="w-4 h-4 text-[var(--rg-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => onChangeSearchQuery(e.target.value)}
             placeholder="Tìm theo tên dự án, mã PRJ, hoặc PM phụ trách..."
-            className="w-full pl-9 pr-3 py-1.5 bg-[#FEFDFC] text-[#241D19] placeholder-[#756A62] text-xs rounded-lg border border-brand-border focus:outline-none focus:ring-2 focus:ring-[#A94109] transition"
+            aria-label="Tìm kiếm dự án"
+            className="w-full pl-9 pr-3 py-2 bg-[var(--rg-surface)] text-[var(--rg-text)] placeholder-[var(--rg-text-muted)] text-xs rounded-xl border border-[var(--rg-border)] focus:outline-none focus:ring-2 focus:ring-[#f97316]/30 focus:border-[#f97316] transition"
           />
         </div>
 
-        <div className="shrink-0 flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-          <button
-            type="button"
-            onClick={() => onChangeViewMode('grid')}
-            className={`p-1.5 rounded transition cursor-pointer flex items-center justify-center ${
-              viewMode === 'grid' ? 'bg-white text-brand-gold shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-800'
-            }`}
-            title="Dạng lưới"
-          >
-            <Icon name="grid_view" size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeViewMode('table')}
-            className={`p-1.5 rounded transition cursor-pointer flex items-center justify-center ${
-              viewMode === 'table' ? 'bg-white text-brand-gold shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-800'
-            }`}
-            title="Dạng bảng"
-          >
-            <Icon name="table_chart" size={18} />
-          </button>
+        <div className="shrink-0">
+          <ButtonGroup
+          label="Chế độ hiển thị dự án"
+          size="sm"
+          collapseLabels={false}
+          items={[
+            {
+              id: 'grid',
+              label: 'Lưới',
+              icon: <LayoutGrid className={viewMode === 'grid' ? 'text-[#f97316]' : ''} />,
+              iconOnly: true,
+              onSelect: () => onChangeViewMode('grid'),
+            },
+            {
+              id: 'table',
+              label: 'Bảng',
+              icon: <Table2 className={viewMode === 'table' ? 'text-[#f97316]' : ''} />,
+              iconOnly: true,
+              onSelect: () => onChangeViewMode('table'),
+            },
+          ]}
+        />
         </div>
       </div>
     </div>

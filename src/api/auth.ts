@@ -10,20 +10,56 @@
  */
 import { apiClient } from './client'
 
-export function webLoginErrorMessage(error: { response?: { status?: number } }): string {
-  switch (error.response?.status) {
-    case 401: return 'Email hoặc mật khẩu không đúng.'
-    case 403: return 'Tài khoản không có quyền thực hiện thao tác này.'
-    case 500: return 'Hệ thống đang gặp lỗi. Vui lòng thử lại sau.'
-    default: return 'Không thể hoàn tất yêu cầu đăng nhập.'
+export function webLoginErrorMessage(error: {
+  code?: string
+  message?: string
+  response?: { status?: number; data?: { code?: string } }
+}): string {
+  if (!error?.response) {
+    return 'Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối và thử lại.'
+  }
+  switch (error.response.status) {
+    case 401:
+      return 'Email hoặc mật khẩu chưa chính xác.'
+    case 403:
+      return error.response.data?.code === 'csrf_failed'
+        ? 'Phiên bảo mật đã hết hạn. Vui lòng thử đăng nhập lại.'
+        : 'Bạn không có quyền thực hiện thao tác này.'
+    case 400:
+    case 422:
+      return 'Thông tin đăng nhập chưa hợp lệ. Vui lòng kiểm tra lại.'
+    case 429:
+      return 'Bạn đã thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại.'
+    case 500:
+    case 502:
+    case 503:
+    case 504:
+      return 'Hệ thống máy chủ đang tạm gián đoạn. Vui lòng thử lại sau.'
+    default:
+      return 'Không thể hoàn tất yêu cầu đăng nhập. Vui lòng thử lại.'
   }
 }
 
-export function webSessionErrorMessage(error: { response?: { status?: number } }): string {
-  switch (error.response?.status) {
-    case 401: return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
-    case 403: return 'Phiên đăng nhập không có quyền sử dụng.'
-    default: return 'Không thể khôi phục phiên đăng nhập.'
+export function webSessionErrorMessage(error: {
+  code?: string
+  message?: string
+  response?: { status?: number }
+}): string {
+  if (!error?.response) {
+    return 'Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối và thử lại.'
+  }
+  switch (error.response.status) {
+    case 401:
+      return 'Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.'
+    case 403:
+      return 'Bạn không có quyền sử dụng phiên làm việc này.'
+    case 500:
+    case 502:
+    case 503:
+    case 504:
+      return 'Hệ thống máy chủ đang tạm gián đoạn. Vui lòng thử lại sau.'
+    default:
+      return 'Không thể khôi phục phiên làm việc. Vui lòng thử lại.'
   }
 }
 

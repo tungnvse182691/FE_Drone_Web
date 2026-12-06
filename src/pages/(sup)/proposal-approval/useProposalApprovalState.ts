@@ -1,10 +1,11 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { projectService } from '../../../api/services/projectService'
 import { repairWorkflowService, type RepairItem } from '../../../api/services/repairWorkflowService'
 import { readProposalPackages, type ProposalRead } from '../../../api/services/proposalReadModel'
 import { exportError } from '../../../api/services/projectExportService'
 import { useAuthStore } from '../../../store/authStore'
+import { useToastStore } from '../../../store/toastStore'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { ItemApprovalStatus, RepairItemDetail } from './types'
 
@@ -127,14 +128,13 @@ export function useProposalApprovalState(id: string | undefined) {
   const [isBatchApproveConfirmOpen, setIsBatchApproveConfirmOpen] = useState(false)
 
   // Toast feedback
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
-
-  const showToast = (msg: string) => {
-    setToastMessage(msg)
-    setTimeout(() => {
-      setToastMessage(null)
-    }, 4000)
-  }
+  const showToast = useCallback((msg: string) => {
+    useToastStore.getState().success(msg)
+  }, [])
+  const setToastMessage = useCallback((msg: string | null) => {
+    if (msg) useToastStore.getState().success(msg)
+    else useToastStore.getState().dismiss()
+  }, [])
 
   // Derived Statistics
   const stats = useMemo(() => {
@@ -264,7 +264,7 @@ export function useProposalApprovalState(id: string | undefined) {
     setViewingPhotoItem,
     isBatchApproveConfirmOpen,
     setIsBatchApproveConfirmOpen,
-    toastMessage,
+    toastMessage: null as string | null,
     setToastMessage,
     showToast,
     handleQuickApproveItem,

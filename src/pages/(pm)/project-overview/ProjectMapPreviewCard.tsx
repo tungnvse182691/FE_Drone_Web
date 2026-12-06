@@ -70,7 +70,7 @@ export const ProjectMapPreviewCard: React.FC<ProjectMapPreviewCardProps> = ({
         type: 'line',
         source: 'corridor-line',
         paint: {
-          'line-color': '#C9A227',
+          'line-color': '#f97316',
           'line-width': 8,
           'line-opacity': activeTab === 'MAINLINE' ? 0.6 : 0.25,
           'line-blur': 3
@@ -160,14 +160,14 @@ export const ProjectMapPreviewCard: React.FC<ProjectMapPreviewCardProps> = ({
   const branchesCount = project.server_facts?.branchesCount
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs flex flex-col gap-3 font-body">
-      <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+    <div className="rg-holo-card rounded-xl p-5 flex flex-col gap-3 font-body">
+      <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
         <div>
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2 font-headline">
-            <Icon name="map" size={20} className="text-brand-gold" />
+          <h2 className="text-base font-bold text-[var(--foreground)] flex items-center gap-2 font-headline">
+            <Icon name="map" size={20} className="text-[var(--accent-ink)]" />
             <span>Không gian địa lý &amp; Bản đồ</span>
           </h2>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
             Hành lang tim tuyến WGS84 EPSG:4326
           </p>
         </div>
@@ -175,27 +175,27 @@ export const ProjectMapPreviewCard: React.FC<ProjectMapPreviewCardProps> = ({
 
       {hasAlignment ? (
         <>
-          <div className="relative w-full h-44 rounded-xl overflow-hidden border border-slate-200">
+          <div className="relative w-full h-44 rounded-xl overflow-hidden border border-[var(--border)]">
             <div ref={previewMapContainerRef} className="w-full h-full" />
 
             {/* Map Legend: Phân biệt Tuyến chính vs Tuyến phụ */}
-            <div className="absolute top-2 left-2 flex items-center gap-2 bg-slate-900/85 backdrop-blur-xs px-2.5 py-1 rounded-lg text-white text-[10px] font-mono border border-slate-700/60 shadow-xs">
+            <div className="absolute top-2 left-2 flex items-center gap-2 bg-[var(--surface)]/92 backdrop-blur-xs px-2.5 py-1 rounded-lg text-[var(--foreground)] text-[10px] font-mono border border-[var(--border)] shadow-xs">
               <span className="flex items-center gap-1">
-                <span className={`w-2 h-2 rounded-full ${activeTab === 'MAINLINE' ? 'bg-brand-gold ring-1 ring-white' : 'bg-brand-gold/70'}`} />
-                <span className={activeTab === 'MAINLINE' ? 'font-bold text-white' : 'text-slate-300'}>Trục chính</span>
+                <span className={`w-2 h-2 rounded-full ${activeTab === 'MAINLINE' ? 'bg-[var(--accent)] ring-1 ring-[var(--accent-border)]' : 'bg-[var(--accent)]/60'}`} />
+                <span className={activeTab === 'MAINLINE' ? 'font-bold text-[var(--foreground)]' : 'text-[var(--text-secondary)]'}>Trục chính</span>
               </span>
               {branchesCount != null && branchesCount > 0 && (
                 <>
-                  <span className="text-slate-500">•</span>
+                  <span className="text-[var(--text-muted)]">•</span>
                   <span className="flex items-center gap-1">
-                    <span className={`w-2 h-2 rounded-full ${activeTab === 'BRANCHES' ? 'bg-amber-400 ring-1 ring-white' : 'bg-amber-500/70'}`} />
-                    <span className={activeTab === 'BRANCHES' ? 'font-bold text-amber-300' : 'text-slate-300'}>Tuyến phụ ({branchesCount})</span>
+                    <span className={`w-2 h-2 rounded-full ${activeTab === 'BRANCHES' ? 'bg-amber-500 ring-1 ring-amber-400/50' : 'bg-amber-500/60'}`} />
+                    <span className={activeTab === 'BRANCHES' ? 'font-bold text-[var(--accent-ink)]' : 'text-[var(--text-secondary)]'}>Tuyến phụ ({branchesCount})</span>
                   </span>
                 </>
               )}
             </div>
 
-            <div className="absolute bottom-2 left-2 px-2 py-1 bg-slate-900/80 backdrop-blur-xs text-white rounded text-[10px] font-mono">
+            <div className="absolute bottom-2 left-2 px-2 py-1 bg-[var(--surface)]/92 backdrop-blur-xs text-[var(--foreground)] border border-[var(--border)] rounded text-[10px] font-mono">
               Tọa độ WGS84 từ server
             </div>
           </div>
@@ -203,23 +203,23 @@ export const ProjectMapPreviewCard: React.FC<ProjectMapPreviewCardProps> = ({
           <button
             type="button"
             onClick={() => onNavigate(`${basePath}/projects/${project.id}/alignment`)}
-            className="w-full py-2 px-3 bg-slate-100 hover:bg-brand-gold hover:text-white text-slate-800 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer mt-1"
+            className="w-full py-2 px-3 bg-[var(--surface-subtle)] border border-[var(--border)] hover:[background:var(--cta-bg)] hover:text-[var(--cta-fg)] hover:border-transparent text-[var(--foreground)] rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer mt-1"
           >
             <span>Mở bản đồ GIS chi tiết</span>
             <Icon name="arrow_forward" size={14} />
           </button>
         </>
       ) : (
-        <div className="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center flex flex-col items-center justify-center gap-2">
-          <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
+        <div className="p-6 rounded-xl bg-[var(--surface-subtle)] border border-dashed border-[var(--border)] text-center flex flex-col items-center justify-center gap-2">
+          <div className="w-10 h-10 rounded-full bg-[var(--surface-muted)] text-[var(--text-muted)] flex items-center justify-center">
             <Icon name="alt_route" size={20} />
           </div>
-          <span className="text-xs font-bold text-slate-800">{project.geometry_read_error ? 'Không tải được dữ liệu tim tuyến' : routes.length ? 'Chưa có tọa độ WGS84 server để hiển thị bản đồ' : 'Chưa có tim tuyến hiện hành'}</span>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
+          <span className="text-xs font-bold text-[var(--foreground)]">{project.geometry_read_error ? 'Không tải được dữ liệu tim tuyến' : routes.length ? 'Chưa có tọa độ WGS84 server để hiển thị bản đồ' : 'Chưa có tim tuyến hiện hành'}</span>
+          <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
             {project.geometry_read_error ? 'Đọc dữ liệu tuyến thất bại; không coi là chưa thiết lập.' : routes.length ? 'Đã có geometry server; bản đồ này chỉ hiển thị khi server cung cấp tọa độ WGS84 hợp lệ.' : 'Chưa có tuyến hiện hành trong hồ sơ server.'}
           </p>
           {project.status === 'CLOSED' ? (
-            <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2.5 py-1 rounded border border-slate-200 flex items-center gap-1">
+            <span className="text-[11px] font-medium text-[var(--text-secondary)] bg-[var(--surface-muted)] px-2.5 py-1 rounded border border-[var(--border)] flex items-center gap-1">
               <Icon name="lock" size={13} />
               <span>Hồ sơ đã khóa chỉ đọc</span>
             </span>
@@ -227,13 +227,13 @@ export const ProjectMapPreviewCard: React.FC<ProjectMapPreviewCardProps> = ({
             <button
               type="button"
               onClick={() => onNavigate(`${basePath}/projects/${project.id}/alignment`)}
-              className="mt-1 px-3 py-1.5 rounded-lg bg-brand-gold hover:bg-brand-goldMuted text-white text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
+              className="mt-1 px-3 py-1.5 rounded-lg [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
             >
               <Icon name="alt_route" size={14} />
               <span>Thiết lập tim tuyến</span>
             </button>
           ) : (
-            <span className="text-[11px] font-medium text-amber-800 bg-amber-50 px-2.5 py-1 rounded border border-amber-200">
+            <span className="text-[11px] font-medium rg-badge-warning px-2.5 py-1 rounded border">
               {routes.length ? project.kml_status : 'Chưa có dữ liệu tuyến hiện hành'}
             </span>
           )}

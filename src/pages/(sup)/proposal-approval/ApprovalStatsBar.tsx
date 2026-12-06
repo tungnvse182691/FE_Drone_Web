@@ -1,4 +1,5 @@
 import React from 'react'
+import { CountUpNumber } from '../../../components/ui/StateBlocks'
 
 export interface ApprovalStatsBarProps {
   stats: {
@@ -15,96 +16,89 @@ export interface ApprovalStatsBarProps {
 }
 
 export const ApprovalStatsBar: React.FC<ApprovalStatsBarProps> = ({ stats }) => {
+  const approvedPct = stats.total > 0 ? (stats.approved / stats.total) * 100 : 0
+  const evidencePct = stats.total > 0 ? (stats.evidence / stats.total) * 100 : 0
+  const rejectedPct = stats.total > 0 ? (stats.rejected / stats.total) * 100 : 0
+
   return (
-    <section className="bg-white border border-slate-200 p-5 rounded-xl shadow-2xs font-body">
+    <section className="rg-holo-card p-5">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-        {/* Left: Stacked Progress & Metric Pills */}
         <div className="lg:col-span-7 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-sm text-slate-900 font-headline">Tiến độ thẩm định kỹ thuật</span>
-              <span className="font-mono text-xs bg-slate-100 px-2.5 py-0.5 rounded-full text-slate-700 font-medium border border-slate-200">
-                {stats.approved}/{stats.total} Hạng mục
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2.5">
+              <span className="font-display font-bold text-sm text-[var(--rg-text)]">
+                Tiến độ thẩm định kỹ thuật
+              </span>
+              <span className="font-mono text-xs bg-[var(--rg-surface-subtle)] px-2.5 py-0.5 rounded-full text-[#f97316] font-bold border border-[var(--rg-border)]">
+                {stats.approved}/{stats.total} hạng mục
               </span>
             </div>
-            <span className="text-xs text-slate-500">
-              Tỷ lệ thông qua: <strong className="text-slate-900 font-bold">{stats.percent}%</strong>
+            <span className="text-xs text-[var(--rg-text-muted)]">
+              Tỷ lệ thông qua:{' '}
+              <strong className="text-[var(--rg-text)] font-mono">
+                <CountUpNumber value={Math.round(stats.percent)} suffix="%" />
+              </strong>
             </span>
           </div>
 
-          {/* Stacked Multi-Segment Progress Bar */}
-          <div className="w-full bg-slate-100 rounded-full h-2.5 flex overflow-hidden border border-slate-200">
+          <div className="w-full bg-[var(--rg-surface-subtle)] rounded-full h-2.5 flex overflow-hidden border border-[var(--rg-border)]">
             <div
-              className="bg-[#2F9E44] h-full transition-all duration-300"
-              style={{ width: `${stats.total > 0 ? (stats.approved / stats.total) * 100 : 0}%` }}
+              className="bg-emerald-500 h-full rg-bar-fill"
+              style={{ width: `${approvedPct}%` }}
               title={`${stats.approved} Đã duyệt`}
-            ></div>
+            />
             <div
-              className="bg-[#0284C7] h-full transition-all duration-300"
-              style={{ width: `${stats.total > 0 ? (stats.evidence / stats.total) * 100 : 0}%` }}
+              className="bg-sky-500 h-full rg-bar-fill"
+              style={{ width: `${evidencePct}%` }}
               title={`${stats.evidence} Cần bổ sung bằng chứng`}
-            ></div>
+            />
             <div
-              className="bg-[#E5484D] h-full transition-all duration-300"
-              style={{ width: `${stats.total > 0 ? (stats.rejected / stats.total) * 100 : 0}%` }}
+              className="bg-rose-500 h-full rg-bar-fill"
+              style={{ width: `${rejectedPct}%` }}
               title={`${stats.rejected} Từ chối`}
-            ></div>
+            />
           </div>
 
-          {/* Metric Pills Cluster */}
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-50 text-slate-700 border border-slate-200">
-              <span className="w-2 h-2 rounded-full bg-slate-400"></span>
-              <span>
-                Tổng: <strong>{stats.total}</strong>
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E9F7EC] text-[#2F9E44] font-medium border border-emerald-200">
-              <span className="w-2 h-2 rounded-full bg-[#2F9E44]"></span>
-              <span>
-                Đã duyệt: <strong>{stats.approved}</strong>
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E0F2FE] text-[#0284C7] font-medium border border-sky-200">
-              <span className="w-2 h-2 rounded-full bg-[#0284C7]"></span>
-              <span>
-                Cần bằng chứng: <strong>{stats.evidence}</strong>
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FDECEC] text-[#E5484D] font-medium border border-rose-200">
-              <span className="w-2 h-2 rounded-full bg-[#E5484D]"></span>
-              <span>
-                Từ chối: <strong>{stats.rejected}</strong>
-              </span>
-            </div>
+            <span className="px-2.5 py-0.5 rounded-full bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] border border-[var(--rg-border)]">
+              Tổng: <strong className="font-mono">{stats.total}</strong>
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/35">
+              Đã duyệt: <strong className="font-mono">{stats.approved}</strong>
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-400 border border-sky-500/35">
+              Cần bằng chứng: <strong className="font-mono">{stats.evidence}</strong>
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/35">
+              Từ chối: <strong className="font-mono">{stats.rejected}</strong>
+            </span>
           </div>
         </div>
 
-        {/* Right: Technical Volume Breakdown (Zero Money / Zero VNĐ) */}
         <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="bg-[#F8F9FA] border border-slate-200 p-3.5 rounded-lg space-y-0.5">
-            <span className="text-[11px] text-brand-gold font-bold uppercase tracking-wider block">
-              Diện tích đã duyệt:
+          <div className="bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] p-4 rounded-xl space-y-1">
+            <span className="text-[11px] text-[#f97316] font-bold uppercase tracking-wider block">
+              Diện tích đã duyệt
             </span>
-            <span className="text-lg font-bold text-slate-900 block font-headline">
-              — <span className="text-xs font-normal text-slate-500">m²</span>
+            <span className="text-lg font-bold text-[var(--rg-text)] block font-display">
+              — <span className="text-xs font-normal text-[var(--rg-text-muted)]">m²</span>
             </span>
-            <span className="text-[11px] text-slate-500 block">
+            <span className="text-[11px] text-[var(--rg-text-muted)] block">
               Hạng mục chưa có diện tích từ máy chủ
             </span>
           </div>
 
-          <div className="bg-[#F8F9FA] border border-slate-200 p-3.5 rounded-lg space-y-0.5">
-            <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider block">
-              Thời gian dự kiến:
+          <div className="bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] p-4 rounded-xl space-y-1">
+            <span className="text-[11px] text-[var(--rg-text-muted)] font-bold uppercase tracking-wider block">
+              Thời gian dự kiến
             </span>
-            <span className="text-lg font-bold text-slate-900 block font-headline">
-              — <span className="text-xs font-normal text-slate-500">ngày</span>
+            <span className="text-lg font-bold text-[var(--rg-text)] block font-display">
+              Chưa có dữ liệu
             </span>
-            <span className="text-[11px] text-slate-500 block">Chưa có thời gian kế hoạch từ máy chủ</span>
           </div>
         </div>
       </div>
     </section>
   )
 }
+export default ApprovalStatsBar

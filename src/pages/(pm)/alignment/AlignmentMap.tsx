@@ -1,5 +1,6 @@
 import { pavementNumber } from './alignmentPavementHelpers'
-import React, { useState } from 'react'
+import { formatQuantity } from '../../../utils/formatQuantity'
+import React, { useEffect, useState } from 'react'
 import {
   Layers,
   Map as MapIcon,
@@ -12,12 +13,15 @@ import {
   Undo2,
   Trash2,
   Check,
-  X
+  X,
+  PanelRightClose,
+  PanelRightOpen
 } from 'lucide-react'
 import { SegmentItem } from './types'
 import { AlignmentMapLegend } from './AlignmentMapLegend'
 import { calculateCoordsLengthKm } from './alignmentGeometryHelpers'
 import { summarizePavementPreview, type PavementPreview } from './alignmentPavementDisplay'
+import { MapWorkspaceBar, MapToolButton } from '../../../components/ui/MapWorkspaceBar'
 
 export interface AlignmentMapProps {
   mapContainerRef: React.RefObject<HTMLDivElement | null>
@@ -37,9 +41,6 @@ export interface AlignmentMapProps {
   slabThicknessCm: number | string
   pavementStatus?: string
   pavementPreview?: PavementPreview
-  contractionSpacingM: number | string
-  expansionSpacingM: number | string
-  expansionGapMm: number | string
   // Props cho tuyến nhánh và phân đoạn kích hoạt
   branches?: any[]
   selectedTargetType?: string
@@ -52,6 +53,8 @@ export interface AlignmentMapProps {
   onClearAllPickedCoords?: () => void
   onFinishPickingCoords?: () => void
   onCancelPickingCoords?: () => void
+  inspectorOpen?: boolean
+  onToggleInspector?: () => void
 }
 
 export const AlignmentMap: React.FC<AlignmentMapProps> = ({
@@ -70,9 +73,6 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
   importedLengthKm,
   pavementPreview,
   pavementStatus,
-  contractionSpacingM,
-  expansionSpacingM,
-  expansionGapMm,
   branches = [],
   selectedTargetType = 'MAINLINE',
   currentBranch = null,
@@ -82,87 +82,124 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
   onRemoveLastPickedCoord,
   onClearAllPickedCoords,
   onFinishPickingCoords,
-  onCancelPickingCoords
+  onCancelPickingCoords,
+  inspectorOpen = true,
+  onToggleInspector
 }) => {
-  // Trạng thái thu gọn/mở rộng bảng Mặt cắt ngang & Thông số kỹ thuật
-  const [isCrossSectionMinimized, setIsCrossSectionMinimized] = useState<boolean>(false)
+  // Thu gọn mặc định Mặt cắt ngang để giải phóng tối đa không gian bản đồ
+  const [isCrossSectionMinimized, setIsCrossSectionMinimized] = useState<boolean>(true)
   const pickedLenKm = calculateCoordsLengthKm(pickedCoords)
 
+  // Resize MapLibre smoothly whenever Sidebar/Inspector panel collapses or expands
+  useEffect(() => {
+    const el = mapContainerRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    let rafId = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(rafId)
+      rafId = requestAnimationFrame(() => {
+        try {
+          mapRef.current?.resize?.()
+        } catch {
+          // ignore if map is disposing
+        }
+      })
+    })
+    observer.observe(el)
+    return () => {
+      cancelAnimationFrame(rafId)
+      observer.disconnect()
+    }
+  }, [mapContainerRef, mapRef])
+
   return (
-    <div className="xl:col-span-8 flex min-w-0 flex-col overflow-hidden rounded-xl border border-brand-border bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-border bg-[#FFFBF7] p-2.5">
-          {/* Layer Switchers */}
-          <div className="pointer-events-auto flex items-center gap-1 bg-slate-900/90 backdrop-blur-md p-1 rounded-lg shadow-lg border border-slate-700/60">
-            <button
-              type="button"
+    <div className="rg-holo-card flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl">
+      <MapWorkspaceBar
+        variant="docked"
+        left={
+          <>
+            <MapToolButton
+              active={mapLayer === 'SATELLITE'}
               onClick={() => onSetMapLayer('SATELLITE')}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                mapLayer === 'SATELLITE'
-                  ? 'bg-brand-gold text-white shadow-xs'
-                  : 'text-slate-300 hover:text-white'
-              }`}
             >
               <Layers className="w-3.5 h-3.5" />
               <span>Ảnh vệ tinh HD</span>
-            </button>
-            <button
-              type="button"
+            </MapToolButton>
+            <MapToolButton
+              active={mapLayer === 'VECTOR'}
               onClick={() => onSetMapLayer('VECTOR')}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                mapLayer === 'VECTOR'
-                  ? 'bg-brand-gold text-white shadow-xs'
-                  : 'text-slate-300 hover:text-white'
-              }`}
             >
               <MapIcon className="w-3.5 h-3.5" />
               <span>Bản đồ số</span>
-            </button>
-            <button
-              type="button"
+            </MapToolButton>
+            <MapToolButton
+              active={showSlabsAndJoints}
               onClick={onToggleSlabsAndJoints}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                showSlabsAndJoints
-                  ? 'bg-amber-500 text-white shadow-xs ring-1 ring-amber-300/50'
-                  : 'text-slate-400 hover:text-white'
-              }`}
               title="Bật/Tắt hiển thị lưới tấm bê tông, khe co giãn, khe giãn nở và thông số 2 mép đường"
             >
               <Grid className="w-3.5 h-3.5" />
-              <span>Tấm & Khe bê tông</span>
-              <span className={`w-1.5 h-1.5 rounded-full ${showSlabsAndJoints ? 'bg-white' : 'bg-slate-500'}`} />
-            </button>
+              <span>Tấm &amp; Khe bê tông</span>
+            </MapToolButton>
+          </>
+        }
+        center={
+          <div className="flex items-center gap-2 bg-[var(--surface-raised)] border border-[var(--border)] px-3 py-1 rounded-full font-mono text-xs text-[var(--foreground)]">
+            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span className="text-[var(--text-secondary)]">
+              {Number.isFinite(cursorPos.lat) && Number.isFinite(cursorPos.lng) ? `${cursorPos.lat}° N, ${cursorPos.lng}° E` : 'Chưa có vị trí con trỏ'}
+            </span>
+            <span className="text-[var(--border)]">|</span>
+            <span className="text-[var(--accent-ink)] font-semibold">H: {cursorPos.elevation}</span>
+            <span className="text-[var(--border)]">|</span>
+            <span className="font-bold text-[var(--foreground)]">{cursorPos.station}</span>
           </div>
+        }
+        right={
+          <>
+            <div className="flex items-center gap-0.5 bg-[var(--surface-raised)] border border-[var(--border)] p-0.5 rounded-lg">
+              <button
+                type="button"
+                onClick={() => mapRef.current?.zoomIn()}
+                className="w-7 h-7 rounded hover:bg-[var(--hover-bg)] text-[var(--text-secondary)] hover:text-[var(--foreground)] flex items-center justify-center transition-colors cursor-pointer"
+                title="Phóng to"
+                aria-label="Phóng to"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => mapRef.current?.zoomOut()}
+                className="w-7 h-7 rounded hover:bg-[var(--hover-bg)] text-[var(--text-secondary)] hover:text-[var(--foreground)] flex items-center justify-center transition-colors cursor-pointer"
+                title="Thu nhỏ"
+                aria-label="Thu nhỏ"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {onToggleInspector && (
+              <MapToolButton
+                onClick={onToggleInspector}
+                aria-expanded={inspectorOpen}
+                title={inspectorOpen ? 'Ẩn bảng điều khiển bên phải' : 'Mở bảng điều khiển bên phải'}
+              >
+                {inspectorOpen ? (
+                  <>
+                    <PanelRightClose className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Ẩn bảng điều khiển</span>
+                  </>
+                ) : (
+                  <>
+                    <PanelRightOpen className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                    <span>Mở bảng điều khiển</span>
+                  </>
+                )}
+              </MapToolButton>
+            )}
+          </>
+        }
+      />
 
-          {/* Live Cursor Readout */}
-          <div className="pointer-events-auto hidden lg:flex items-center gap-2 bg-slate-900/90 backdrop-blur-md px-3 py-1 rounded-full font-mono text-xs text-white shadow-lg border border-slate-700/60">
-            <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span>{Number.isFinite(cursorPos.lat) && Number.isFinite(cursorPos.lng) ? `${cursorPos.lat}° N, ${cursorPos.lng}° E` : 'Chưa có vị trí con trỏ'}</span>
-            <span className="text-slate-500">|</span>
-            <span className="text-brand-gold font-semibold">H: {cursorPos.elevation}</span>
-            <span className="text-slate-500">|</span>
-            <span className="text-amber-300 font-bold">{cursorPos.station}</span>
-          </div>
-
-          {/* GIS Map Tools */}
-          <div className="pointer-events-auto flex items-center gap-0.5 bg-slate-900/90 backdrop-blur-md p-1 rounded-lg shadow-lg text-white border border-slate-700/60">
-            <button
-              onClick={() => mapRef.current?.zoomIn()}
-              className="w-7 h-7 rounded hover:bg-slate-700 flex items-center justify-center transition-colors cursor-pointer"
-              title="Phóng to"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => mapRef.current?.zoomOut()}
-              className="w-7 h-7 rounded hover:bg-slate-700 flex items-center justify-center transition-colors cursor-pointer"
-              title="Thu nhỏ"
-            >
-              <Minus className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-      <div className="relative isolate flex h-[clamp(420px,65dvh,660px)] flex-col justify-end overflow-hidden bg-slate-950 select-none">
+      <div className="relative isolate flex h-[clamp(22rem,65dvh,41.25rem)] flex-col justify-end overflow-hidden bg-slate-950 select-none xl:h-auto xl:min-h-0 xl:flex-1">
         {/* FLOATING ACTION BAR: CHẾ ĐỘ CHẤM ĐIỂM TIM TUYẾN TRÊN BẢN ĐỒ */}
         {isPickingOnMap && (
           <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-auto flex items-center gap-3 bg-slate-900/95 backdrop-blur-md px-4 py-2.5 rounded-2xl text-white shadow-2xl border border-amber-500/70 animate-in fade-in zoom-in-95 max-w-2xl w-[94%] sm:w-full">
@@ -219,7 +256,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
               <button
                 type="button"
                 onClick={onFinishPickingCoords}
-                className="px-3 py-1.5 rounded-lg bg-brand-gold hover:bg-[#B38E1F] text-white text-xs font-bold transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
                 title="Hoàn tất và lưu tọa độ"
               >
                 <Check className="w-3.5 h-3.5" />
@@ -243,16 +280,16 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
           <div ref={mapContainerRef} className="h-full w-full" />
         </div>
 
-        {/* MAP FLOATING BOTTOM OVERLAYS: Luôn luôn hiển thị 2 bảng chú thích và thông số mặt cắt */}
+        {/* MAP FLOATING BOTTOM OVERLAYS (Collapsed by default so map canvas stays unobstructed) */}
         <div className="relative z-30 p-3 flex flex-col md:flex-row items-end justify-between gap-3 pointer-events-none">
             {/* Bottom Left: Engineering Cross-Section & Slabs HUD */}
-            <div className="pointer-events-auto bg-slate-950/90 backdrop-blur-md p-3 rounded-xl text-white shadow-2xl flex flex-col gap-2 max-w-sm md:max-w-md w-full border border-slate-700/80 text-xs transition-all">
+            <div className={`pointer-events-auto bg-[color-mix(in_oklab,var(--surface-raised)_94%,transparent)] backdrop-blur-md p-2.5 rounded-xl text-[var(--foreground)] shadow-lg flex flex-col gap-2 border border-[var(--border)] text-xs transition-all ${isCrossSectionMinimized ? 'w-auto max-w-xs' : 'max-w-sm md:max-w-md w-full'}`}>
               {(() => {
                 const isAll = selectedSegmentId === 'ALL' || !selectedSegmentId
                 const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
-                const metric = (value: number | string | undefined | null, unit: string, digits?: number) => {
+                const metric = (value: number | string | undefined | null, unit: string) => {
                   const number = pavementNumber(value ?? undefined)
-                  return positive(number) ? `${digits === undefined ? number : number.toFixed(digits)}${unit}` : 'Chưa có dữ liệu'
+                  return positive(number) ? `${formatQuantity(number)} ${unit}` : 'Chưa có dữ liệu'
                 }
                 const selectedBranch = currentBranch && selectedTargetType === currentBranch.id ? currentBranch : null
                 let currSeg: any = null
@@ -288,7 +325,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
                   {/* HUD Header với Nút Minimize/Expand */}
                   <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
                     <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
                       <span className="font-bold text-slate-100 text-xs tracking-wide uppercase flex items-center gap-1.5">
                         <span>Mặt Cắt Ngang & Thông Số</span>
                         <span className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded border ${
@@ -301,17 +338,18 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] font-bold text-amber-300 truncate max-w-[140px]" title={displayTitle}>
+                      <span className="font-mono text-[11px] font-bold text-[var(--accent-ink)] truncate max-w-[140px]" title={displayTitle}>
                         {displayTitle}
                       </span>
                       <button
                         type="button"
+                        aria-expanded={!isCrossSectionMinimized}
                         onClick={() => setIsCrossSectionMinimized(!isCrossSectionMinimized)}
-                        className="w-6 h-6 rounded hover:bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                        className="w-6 h-6 rounded hover:bg-[var(--hover-bg)] text-[var(--text-muted)] hover:text-[var(--foreground)] flex items-center justify-center transition-colors cursor-pointer"
                         title={isCrossSectionMinimized ? 'Mở rộng bảng' : 'Thu nhỏ bảng'}
                       >
                         {isCrossSectionMinimized ? (
-                          <ChevronUp className="w-4 h-4 text-amber-400" />
+                          <ChevronUp className="w-4 h-4 text-[var(--accent-ink)]" />
                         ) : (
                           <ChevronDown className="w-4 h-4" />
                         )}
@@ -323,73 +361,59 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
                   {!isCrossSectionMinimized && (
                     <div className="flex flex-col gap-2 pt-0.5">
                       {/* 1. THÔNG SỐ 2 MÉP ĐƯỜNG & BỀ RỘNG W */}
-                      <div className="bg-slate-900/90 p-2 rounded-lg border border-slate-800 flex flex-col gap-1.5">
+                      <div className="bg-[var(--surface-subtle)] p-2 rounded-lg border border-[var(--border)] flex flex-col gap-1.5">
                         <div className="flex items-center justify-between text-[11px]">
-                          <span className="text-slate-400 font-medium">
+                          <span className="text-[var(--text-muted)] font-medium">
                             {isAll ? 'Bề rộng mặt đường TB (W):' : 'Bề rộng mặt đường (W):'}
                           </span>
-                          <span className="font-mono font-bold text-amber-400 text-xs">{metric(currW, ' mét', 1)}</span>
+                          <span className="font-mono font-bold text-[var(--accent-ink)] text-xs">{metric(currW, 'm')}</span>
                         </div>
 
-                        {/* Sơ đồ mặt cắt đồ họa trực quan */}
-                        <div className="relative mt-1 pt-4 pb-2 px-2 bg-slate-950 rounded border border-slate-800/80 flex flex-col items-center">
+                        {/* Sơ đồ mặt cắt đồ họa trực quan (high-contrast schematic canvas) */}
+                        <div className="relative mt-1 pt-4 pb-2 px-2 bg-[#161315] text-white rounded border border-[var(--border)] flex flex-col items-center">
                           <div className="absolute top-1 inset-x-2 flex items-center justify-between text-[9px] font-mono text-emerald-400">
                             <span>|←</span>
-                            <span className="font-bold">W = {metric(currW, 'm', 1)}</span>
+                            <span className="font-bold">W = {metric(currW, 'm')}</span>
                             <span>→|</span>
                           </div>
 
                           <div className="w-full h-5 rounded flex items-center overflow-hidden border border-slate-600 bg-slate-800 text-[10px] font-mono font-bold">
                             <div className="flex-1 h-full bg-cyan-950/80 border-r border-dashed border-white flex items-center justify-center text-cyan-300">
-                              Nửa Trái ({metric(halfWidth, 'm', 1)})
+                              Nửa Trái ({metric(halfWidth, 'm')})
                             </div>
                             <div className="flex-1 h-full bg-rose-950/80 flex items-center justify-center text-rose-300">
-                              Nửa Phải ({metric(halfWidth, 'm', 1)})
+                              Nửa Phải ({metric(halfWidth, 'm')})
                             </div>
                           </div>
 
                           <div className="w-full flex items-center justify-between text-[10px] font-mono font-bold mt-1.5 pt-1 border-t border-slate-800/80">
                             <span className="text-cyan-400 flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block" />
-                              Mép Trái: {metric(halfWidth, 'm', 1)}
+                              Mép Trái: {metric(halfWidth, 'm')}
                             </span>
                             <span className="text-slate-400 text-[9px]">{positive(currW) ? 'CL (0.0m)' : 'CL'}</span>
                             <span className="text-rose-400 flex items-center gap-1">
-                              Mép Phải: {metric(halfWidth, 'm', 1)}
+                              Mép Phải: {metric(halfWidth, 'm')}
                               <span className="w-1.5 h-1.5 rounded-full bg-rose-400 inline-block" />
                             </span>
                           </div>
                         </div>
                       </div>
 
-                      <span className="text-[10px] text-sky-300">{pavementStatus || 'Preview — chưa lưu/chưa xác nhận · Theo chiều Km tăng'}</span>
+                      <span className="text-[10px] text-[var(--accent-ink)]">{pavementStatus || 'Preview — chưa lưu/chưa xác nhận · Theo chiều Km tăng'}</span>
                       <div className="grid grid-cols-1 gap-2 text-[11px]">
-                        <div className="bg-slate-900/80 p-2 rounded-lg border border-slate-800 flex flex-col gap-0.5">
-                          <span className="text-[10px] text-slate-400 font-semibold flex items-center gap-1">
+                        <div className="bg-[var(--surface-subtle)] p-2 rounded-lg border border-[var(--border)] flex flex-col gap-0.5">
+                          <span className="text-[10px] text-[var(--text-muted)] font-semibold flex items-center gap-1">
                             <span>Tấm BTXM (T)</span>
                           </span>
-                          <span className="font-mono font-bold text-white text-xs">
+                          <span className="font-mono font-bold text-[var(--foreground)] text-xs">
                             {summary.dimensions}
                           </span>
-                          <span className="text-[10px] text-slate-400">
-                            {isAll ? 'Toàn tuyến: ' : 'Đoạn này: '}<strong className="text-slate-200">{countText(summary.slabCount, summary.slabMissing, 'tấm')}</strong>
+                          <span className="text-[10px] text-[var(--text-muted)]">
+                            {isAll ? 'Toàn tuyến: ' : 'Đoạn này: '}<strong className="text-[var(--foreground)]">{countText(summary.slabCount, summary.slabMissing, 'tấm')}</strong>
                           </span>
                         </div>
 
-                        <div className="bg-slate-900/80 p-2 rounded-lg border border-slate-800 flex flex-col gap-0.5">
-                          <span className="text-[10px] text-slate-400 font-semibold flex items-center gap-1">
-                            <span className="text-red-400">Khe co (KC) — nét đứt đỏ</span>
-                          </span>
-                          <span className="font-mono text-red-300">
-                            Cự ly: {metric(contractionSpacingM, 'm')}
-                          </span>
-                          <strong className="text-slate-200">{countText(summary.contractionCount, summary.contractionMissing, 'khe co')}</strong>
-                        </div>
-                        <div className="bg-slate-900/80 p-2 rounded-lg border border-slate-800 flex flex-col gap-0.5">
-                          <span className="text-[10px] text-orange-400 font-semibold">Khe giãn (KG) — dải cam</span>
-                          <span className="font-mono text-orange-300">Cự ly: {metric(expansionSpacingM, 'm')} · Độ hở: {metric(expansionGapMm, 'mm')}</span>
-                          <strong className="text-slate-200">{countText(summary.expansionCount, summary.expansionMissing, 'khe giãn')}</strong>
-                        </div>
                       </div>
                     </div>
                   )}

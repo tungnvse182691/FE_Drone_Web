@@ -2,6 +2,8 @@ import { PhotoMapButton } from './PhotoMapButton'
 import React, { useState } from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
+import { formatQuantity } from '../../../utils/formatQuantity'
+import { drawerGpsSource, drawerReportPhone, formatCaseDate } from './drawerPresentation'
 import { CaseReportImage, evidenceGps, useCaseReportMedia } from './useCaseReportMedia'
 
 export interface DrawerMediaViewerProps {
@@ -21,28 +23,25 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
   const sel = media?.caseId === selectedCase.id ? media.selected : null
   const report = sel ? media?.reports.find(r => r.reportId === sel.reportId) : undefined
   const ev = sel?.evidence
-  const date = (value?: string | null) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : null
   const received = ev?.supplementId ? report?.supplements.find(x => x.id === ev.supplementId)?.receivedAt : report?.receivedAt
   const rows = (sel && report && ev ? [
-    ['Người gửi', report.reporterDisplayName || null], ['SĐT người gửi', report.reporterPhoneNumber || null],
+    ['Người gửi', report.reporterDisplayName || null], ['SĐT người gửi', drawerReportPhone(report)],
     ['Loại ảnh', ev.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'],
-    ['Thời điểm chụp (thiết bị khai)', date(ev.capturedAt)],
-    [ev.supplementId ? 'Tiếp nhận bổ sung' : 'Tiếp nhận phản ánh', date(received)],
-    ['Nguồn GPS', ev.locationSource && ev.locationSource !== 'UNKNOWN' ? ev.locationSource : null],
-    ['Sai số GPS', typeof ev.location?.accuracyMeters === 'number' && Number.isFinite(ev.location.accuracyMeters) ? `${ev.location.accuracyMeters} m` : null]
+    ['Thời điểm chụp (thiết bị khai)', formatCaseDate(ev.capturedAt)],
+    [ev.supplementId ? 'Tiếp nhận bổ sung' : 'Tiếp nhận phản ánh', formatCaseDate(received)],
+    ['Nguồn GPS', drawerGpsSource(ev.locationSource)],
+    ['Sai số GPS', typeof ev.location?.accuracyMeters === 'number' && Number.isFinite(ev.location.accuracyMeters) ? `${formatQuantity(ev.location.accuracyMeters)} m` : null]
   ] : []).filter((row): row is [string, string] => row[1] != null)
   return (
-    <>
-      <div className="flex items-center justify-between">
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+      <div className="flex min-h-7 items-center">
         <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg text-xs font-semibold">
           <span className="px-3 py-1 rounded-md bg-white text-brand-dark shadow-2xs font-bold">Ảnh chụp hiện trường</span>
         </div>
       </div>
 
-      <PhotoMapButton />
-
       {/* Photo Viewport with Telemetry HUD */}
-      <div className="relative w-full rounded-xl overflow-hidden bg-slate-900 shadow-inner group h-80 lg:h-[380px]">
+      <div className="relative h-64 w-full rounded-xl overflow-hidden bg-slate-900 shadow-inner group lg:h-72">
         <CaseReportImage caseId={selectedCase.id} alt={selectedCase.defect_title}
           className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300" />
         {media?.caseId === selectedCase.id && media.url && (
@@ -53,7 +52,7 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
         {gps.located && <div data-testid="evidence-gps-overlay" className="absolute top-2.5 left-2.5 max-w-[calc(100%-1.25rem)] bg-slate-950/80 backdrop-blur-md px-3 py-1 rounded-full text-white font-mono text-[10px] flex items-center gap-2 shadow-md border border-white/10">
           <div className="flex items-center gap-1 font-bold text-brand-gold">
             <Icon name="location_on" size={12} className="text-brand-gold" />
-            <span>GPS ảnh/bằng chứng: {gps.located ? `${gps.text} (${gps.source})` : gps.text}</span>
+            <span>GPS ảnh/bằng chứng: {gps.text}</span>
           </div>
           {selectedCase.source === 'DRONE_AI' && selectedCase.gps.altitude_m > 0 && (
             <>
@@ -95,7 +94,7 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
         {/* Bottom-left Information Tag */}
         {selectedCase.source === 'DRONE_AI' && selectedCase.ai_confidence > 0 ? (
           <div className="absolute bottom-2.5 left-2.5 bg-red-600/95 text-white px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 shadow-md border border-white/20">
-            <span className="w-2 h-2 rounded-full bg-white animate-ping"></span>
+            <span className="w-2 h-2 rounded-full bg-white"></span>
             <span>
               Độ tin cậy AI: {selectedCase.ai_confidence}% • {selectedCase.defect_title}
             </span>
@@ -107,6 +106,7 @@ export const DrawerMediaViewer: React.FC<DrawerMediaViewerProps> = ({
           </div>
         )}
       </div>
-    </>
+      <PhotoMapButton />
+    </section>
   )
 }

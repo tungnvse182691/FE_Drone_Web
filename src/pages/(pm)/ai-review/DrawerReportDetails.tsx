@@ -1,22 +1,45 @@
-import { drawerName, drawerReportLabel } from './drawerPresentation'
+import { drawerName, drawerReportPhone, drawerReportLabel, formatCaseDate } from './drawerPresentation'
 import React, { useEffect, useState, useRef } from 'react'
 import { type CaseReportEvidence } from '../../../api/services/caseReportService'
 import { triageService } from '../../../api/services/triageService'
 import { useAuthStore } from '../../../store/authStore'
-import { useCaseReportMedia, reportError } from './useCaseReportMedia'
+import { useCaseReportMedia, evidenceGps, reportError } from './useCaseReportMedia'
+import { useCaseNavigationState } from './CaseNavigationGuard'
 
 export function ReportEvidence({ reportId, evidence }: { caseId: string; reportId: string; evidence: CaseReportEvidence }) {
   const media = useCaseReportMedia()
   const selected = media?.selected?.reportId === reportId && media.selected.evidence.evidenceId === evidence.evidenceId
-  const location = evidence.location
-  const located = (evidence.locationSource || 'UNKNOWN') !== 'UNKNOWN' && typeof location?.latitude === 'number' && typeof location.longitude === 'number' && Number.isFinite(location.latitude) && Number.isFinite(location.longitude)
-  return <section className="border border-slate-200 rounded-lg p-3 space-y-2 text-xs">
-    <p>{evidence.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'}{evidence.capturedAt && Number.isFinite(Date.parse(evidence.capturedAt)) ? ` · Chụp: ${new Date(evidence.capturedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : ''}</p>
-    {located && <p data-testid="evidence-gps-detail">GPS ảnh/bằng chứng: {location.latitude}, {location.longitude}</p>}
-    {!located && <p className="text-slate-500">Ảnh chưa có tọa độ.</p>}
-    {located && <a href={`https://www.openstreetmap.org/?mlat=${location.latitude}&mlon=${location.longitude}`} target="_blank" rel="noreferrer">Xem vị trí ảnh</a>}
-    <button type="button" onClick={() => media?.select(reportId, evidence)} className="rg-btn text-[#8C6D1F]">{selected ? 'Đang xem ảnh' : 'Xem ảnh'}</button>
-  </section>
+  const { located, lat, lng } = evidenceGps(evidence)
+  return (
+    <section className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2 text-xs text-[var(--foreground)]">
+      <p>
+        {evidence.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'}
+        {evidence.capturedAt && Number.isFinite(Date.parse(evidence.capturedAt))
+          ? ` · Chụp: ${new Date(evidence.capturedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`
+          : ''}
+      </p>
+      {located && <p data-testid="evidence-gps-detail">GPS ảnh/bằng chứng: {lat}, {lng}</p>}
+      {!located && <p className="text-[var(--text-muted)]">Ảnh chưa có tọa độ.</p>}
+      {located && (
+        <a
+          href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}`}
+          target="_blank"
+          rel="noreferrer"
+          className="text-[var(--accent-ink)] underline"
+        >
+          Xem vị trí ảnh
+        </a>
+      )}
+      <button
+        type="button"
+        disabled={media?.reportSelectionLocked && media.activeReportId !== reportId}
+        onClick={() => media?.select(reportId, evidence)}
+        className="rg-btn ml-auto text-[var(--accent-ink)]"
+      >
+        {selected ? 'Đang xem ảnh' : 'Xem ảnh'}
+      </button>
+    </section>
+  )
 }
 
 export function DrawerReportDetails({ caseId, caseStatus, onSplit }: { caseId: string; caseStatus?: string; onSplit?: (reportId: string) => Promise<void> }) {
@@ -28,6 +51,7 @@ export function DrawerReportDetails({ caseId, caseStatus, onSplit }: { caseId: s
   const readError = media?.reportsError || ''
   const [recoveryReport, setRecoveryReport] = useState('')
   const [selectedReport, setSelectedReport] = useState(''), [splitting, setSplitting] = useState(false)
+  useCaseNavigationState(!!selectedReport && !recoveryReport, splitting)
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const active = useRef({ caseId, epoch })
@@ -45,25 +69,108 @@ export function DrawerReportDetails({ caseId, caseStatus, onSplit }: { caseId: s
     try {
       await onSplit(selectedReport)
       if (!alive.current || useAuthStore.getState().authEpoch !== actorEpoch || active.current.caseId !== selectedCase) return
-      setSelectedReport(''); media?.retry()
-    } catch (error) { if (alive.current && active.current.caseId === selectedCase && useAuthStore.getState().authEpoch === actorEpoch) setError(reportError(error)) }
-    finally { if (alive.current && active.current.caseId === selectedCase && useAuthStore.getState().authEpoch === actorEpoch) setSplitting(false) }
+      setSelectedReport('')
+    } catch (error) {
+      if (alive.current && active.current.caseId === selectedCase && useAuthStore.getState().authEpoch === actorEpoch) {
+        setError(reportError(error))
+      }
+    } finally {
+      if (alive.current && active.current.caseId === selectedCase && useAuthStore.getState().authEpoch === actorEpoch) {
+        setSplitting(false)
+      }
+    }
   }
-  return <section className="bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-3">
-    <header className="flex flex-wrap justify-between gap-2"><h3 className="text-xs font-bold text-brand-dark">Chi tiết từng phản ánh{!loading && !readError && ` (${reports.length})`}</h3><button type="button" disabled={loading || splitting} onClick={() => media?.retry()} className="rg-btn text-xs">Tải lại phản ánh</button></header>
-    {loading && <p role="status" className="text-xs">Đang tải chi tiết phản ánh...</p>}
-    {(error || readError) && <p role="alert" className="text-xs text-rose-700">{error || readError}</p>}
-    {!loading && !error && !readError && reports.length === 0 && <p className="text-xs text-slate-500">{caseStatus === 'LINKED' ? 'Hồ sơ nguồn đã chuyển hết phản ánh. Hồ sơ này lưu lịch sử chuyển phản ánh.' : 'Không có phản ánh trong hồ sơ.'}</p>}
-    {reports.map(report => <article key={report.reportId} data-report-id={report.reportId} className="bg-white rounded-xl border border-slate-200 p-3 space-y-3 text-xs">
-      <p className="font-mono text-slate-500 break-all">{drawerReportLabel(reports, report.reportId)}</p>
-      <div className="grid grid-cols-2 gap-2"><div><p className="text-slate-400">Người phản ánh</p><p className="font-semibold">{drawerName(report.reporterDisplayName)}</p></div><div><p className="text-slate-400">Liên hệ</p><p>{report.reporterPhoneNumber || 'Chưa có thông tin'} · {report.reporterPhoneNumberConfirmed === true ? 'Đã xác minh' : report.reporterPhoneNumberConfirmed === false ? 'Chưa xác minh' : 'Chưa có dữ liệu xác minh'}</p></div></div>
-      <p className="text-slate-500">Tiếp nhận: {report.receivedAt && Number.isFinite(Date.parse(report.receivedAt)) ? new Date(report.receivedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa có thời gian tiếp nhận'}</p><p className="whitespace-pre-wrap">{report.description || 'Chưa có nội dung phản ánh .'}</p>
-      {!report.originalEvidence.length && <p className="text-slate-500">Chưa có bằng chứng gốc trong dữ liệu đã đọc.</p>}
-      {report.originalEvidence.map(evidence => <ReportEvidence key={evidence.evidenceId} caseId={caseId} reportId={report.reportId} evidence={evidence} />)}
-      {report.supplements.map(supplement => <section key={supplement.id} className="border-t pt-3 space-y-2"><h4 className="font-semibold">Bổ sung phản ánh · {supplement.receivedAt}</h4><p className="whitespace-pre-wrap">{supplement.description || 'Chưa có nội dung bổ sung .'}</p>{supplement.evidence.map(evidence => <ReportEvidence key={evidence.evidenceId} caseId={caseId} reportId={report.reportId} evidence={evidence} />)}</section>)}
-      {role === 'PROJECT_MANAGER' && onSplit && reports.length > 1 && <button type="button" disabled={splitting} onClick={() => setSelectedReport(report.reportId)} className="rg-btn">Tách phản ánh này</button>}
-    </article>)}
-    {recoveryReport && role === 'PROJECT_MANAGER' && <div className="p-3 border rounded-lg bg-amber-50 space-y-2 text-xs"><p>Lệnh tách {drawerReportLabel(reports, recoveryReport).toLowerCase()} đang chờ đối chiếu.</p><button type="button" disabled={splitting} onClick={() => setSelectedReport(recoveryReport)}>Đối chiếu lệnh tách đang chờ</button></div>}
-    {selectedReport && <div className="p-3 border rounded-lg bg-amber-50 space-y-2 text-xs"><p>Chuyển phản ánh đã chọn sang hồ sơ riêng qua máy chủ.</p><button type="button" disabled={splitting} onClick={split} className="bg-brand-gold text-white rounded-lg px-3 py-2">Xác nhận tách phản ánh</button><button type="button" disabled={splitting} onClick={() => setSelectedReport('')}>Hủy</button></div>}
-  </section>
+  return (
+    <section className="bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] p-3 space-y-2 text-[var(--foreground)]">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xs font-bold text-[var(--foreground)]">
+          Chi tiết từng phản ánh{!loading && !readError && ` (${reports.length})`}
+        </h3>
+        <button type="button" disabled={loading || splitting} onClick={() => media?.retry()} className="rg-btn text-xs">
+          Tải lại phản ánh
+        </button>
+      </header>
+      {loading && <p role="status" className="text-xs text-[var(--text-secondary)]">Đang tải chi tiết phản ánh...</p>}
+      {(error || readError) && <p role="alert" className="text-xs text-[var(--danger)]">{error || readError}</p>}
+      {!loading && !error && !readError && reports.length === 0 && (
+        <p className="text-xs text-[var(--text-muted)]">
+          {caseStatus === 'LINKED'
+            ? 'Hồ sơ nguồn đã chuyển hết phản ánh. Hồ sơ này lưu lịch sử chuyển phản ánh.'
+            : 'Không có phản ánh trong hồ sơ.'}
+        </p>
+      )}
+      {reports.map(report => {
+        const phone = drawerReportPhone(report)
+        return (
+          <article key={report.reportId} data-report-id={report.reportId} className="min-w-0 break-words border-t border-[var(--border-subtle)] pt-3 space-y-2 text-xs">
+            <p className="font-mono text-[var(--text-muted)] break-all">{drawerReportLabel(reports, report.reportId)}</p>
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              <div>
+                <p className="text-[var(--text-muted)]">Người phản ánh</p>
+                <p className="font-semibold text-[var(--foreground)]">{drawerName(report.reporterDisplayName)}</p>
+              </div>
+              {phone && (
+                <div>
+                  <p className="text-[var(--text-muted)]">Liên hệ</p>
+                  <p>{phone}</p>
+                </div>
+              )}
+              <div>
+                <p className="text-[var(--text-muted)]">Tiếp nhận</p>
+                <p>
+                  {report.receivedAt && Number.isFinite(Date.parse(report.receivedAt))
+                    ? new Date(report.receivedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+                    : 'Chưa có thời gian tiếp nhận'}
+                </p>
+              </div>
+            </div>
+            {report.description?.trim() && <p className="whitespace-pre-wrap">{report.description}</p>}
+            {!report.originalEvidence.length && <p className="text-[var(--text-muted)]">Chưa có bằng chứng gốc trong dữ liệu đã đọc.</p>}
+            {report.originalEvidence.map(evidence => <ReportEvidence key={evidence.evidenceId} caseId={caseId} reportId={report.reportId} evidence={evidence} />)}
+            {report.supplements.map(supplement => {
+              const receivedAt = formatCaseDate(supplement.receivedAt)
+              return (
+                <section key={supplement.id} className="border-t border-[var(--border-subtle)] pt-3 space-y-2">
+                  <h4 className="font-semibold">Bổ sung phản ánh{receivedAt && ` · ${receivedAt}`}</h4>
+                  {supplement.description?.trim() && <p className="whitespace-pre-wrap">{supplement.description}</p>}
+                  {supplement.evidence.map(evidence => <ReportEvidence key={evidence.evidenceId} caseId={caseId} reportId={report.reportId} evidence={evidence} />)}
+                </section>
+              )
+            })}
+            {role === 'PROJECT_MANAGER' && onSplit && reports.length > 1 && (
+              <button type="button" disabled={splitting} onClick={() => setSelectedReport(report.reportId)} className="rg-btn">
+                Tách phản ánh này
+              </button>
+            )}
+          </article>
+        )
+      })}
+      {recoveryReport && role === 'PROJECT_MANAGER' && (
+        <div className="p-3 border border-[var(--warning-border)] rounded-lg bg-[var(--warning-subtle)] space-y-2 text-xs">
+          <p>Lệnh tách {drawerReportLabel(reports, recoveryReport).toLowerCase()} đang chờ đối chiếu.</p>
+          <button type="button" disabled={splitting} onClick={() => setSelectedReport(recoveryReport)} className="underline text-[var(--accent-ink)]">
+            Đối chiếu lệnh tách đang chờ
+          </button>
+        </div>
+      )}
+      {selectedReport && (
+        <div className="p-3 border border-[var(--warning-border)] rounded-lg bg-[var(--warning-subtle)] space-y-2 text-xs">
+          <p>Chuyển phản ánh đã chọn sang hồ sơ riêng qua máy chủ.</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={splitting}
+              onClick={split}
+              className="[background:var(--cta-bg)] text-[var(--cta-fg)] rounded-lg px-3 py-2 font-semibold cursor-pointer"
+            >
+              Xác nhận tách phản ánh
+            </button>
+            <button type="button" disabled={splitting} onClick={() => setSelectedReport('')} className="rg-btn">
+              Hủy
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  )
 }

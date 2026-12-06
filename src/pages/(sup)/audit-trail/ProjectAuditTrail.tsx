@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { isAxiosError } from 'axios'
 import { useQuery } from '@tanstack/react-query'
 import { projectReportingService, type TimelineItem } from '../../../api/services/projectReportingService'
-import { reportingMenuService } from '../../../api/services/reportingMenuService'
-import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../../components/ui/PanelKit'
+import { projectCatalogQuery } from '../../../api/services/projectQueries'
+import { Empty, Feedback, KV, Loading, PanelButton, Pill } from '../../../components/ui/PanelKit'
+import { PageHeader } from '../../../components/ui/PageHeader'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 
@@ -120,7 +121,9 @@ function readError(error: Error, subject: string) {
   return `Không tải được ${subject}.`
 }
 
-function ProjectHistory({ projectId, projectName, session }: { projectId: string; projectName: string; session: string }) {
+function ProjectHistory({ projectId, projectName, session, projectPicker }: {
+  projectId: string; projectName: string; session: string; projectPicker: ReactNode
+}) {
   const [period, setPeriod] = useState<Period>('30d')
   const [eventType, setEventType] = useState('')
   const [selectedId, setSelectedId] = useState('')
@@ -135,14 +138,17 @@ function ProjectHistory({ projectId, projectName, session }: { projectId: string
     },
     enabled: !!projectId, retry: false, refetchOnWindowFocus: false,
   })
-  const data = query.isSuccess && !query.isFetching ? query.data : undefined
+  const status = isAxiosError(query.error) ? query.error.response?.status : undefined
+  const data = status === 401 || status === 403 || status === 404 ? undefined : query.data
   const eventTypes = [...new Set(data?.items.map(row => row.action))]
     .filter(action => Object.prototype.hasOwnProperty.call(actions, action))
   const rows = data?.items.filter(row => !eventType || row.action === eventType) ?? []
-  const selected = rows.find(row => eventKey(row) === selectedId) ?? rows[0]
+  const coverage = data?.availability.availability
+  const limits = data?.availability.reasonCodes.map(code => additionalLimits[code]).filter(Boolean) ?? []
 
   return <>
-    <div className="flex flex-wrap items-end gap-3">
+    <div className="grid min-w-0 items-end gap-3 px-4 py-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+      {projectPicker}
       <label className="grid min-w-0 gap-1">Khoảng thời gian
         <select aria-label="Khoảng thời gian" className="rg-field" value={period} onChange={event => {
           setPeriod(event.target.value as Period); setSelectedId(''); setEventType('')
@@ -154,93 +160,97 @@ function ProjectHistory({ projectId, projectName, session }: { projectId: string
         </select>
       </label>
       <label className="grid min-w-0 gap-1">Loại sự kiện
-        <select className="rg-field" value={eventType} onChange={event => { setEventType(event.target.value); setSelectedId('') }}>
+        <select className="rg-field truncate" aria-describedby="audit-event-filter-hint" value={eventType} onChange={event => { setEventType(event.target.value); setSelectedId('') }}>
           <option value="">Tất cả sự kiện</option>
           {eventType && !eventTypes.includes(eventType) && <option value={eventType}>{actions[eventType]}</option>}
           {eventTypes.map(action => <option key={action} value={action}>{actions[action]}</option>)}
         </select>
-        <span className="text-xs text-slate-500">Lọc trong sự kiện đã tải</span>
       </label>
-      <PanelButton disabled={query.isFetching} onClick={() => { void query.refetch() }}>Tải lại lịch sử</PanelButton>
+      <PanelButton className="h-9 justify-self-start" disabled={query.isFetching} onClick={() => { void query.refetch() }}>Tải lại</PanelButton>
     </div>
-    {query.isFetching && <Loading>Đang tải lịch sử dự án…</Loading>}
-    {query.error && <Feedback error={readError(query.error, 'lịch sử dự án')} />}
-    {data && data.availability.availability !== 'AVAILABLE' && <div role="status" className="rg-alert rg-alert-warn">
-      <div className="min-w-0">
-        <p className="font-semibold">{data.availability.availability === 'UNAVAILABLE' ? 'Nguồn lịch sử chưa khả dụng'
-          : 'Nguồn lịch sử chưa đầy đủ'}</p>
-        {data.availability.reasonCodes.map(code => additionalLimits[code] && <p key={code}>{additionalLimits[code]}</p>)}
-      </div>
-    </div>}
-    {data && data.availability.availability !== 'UNAVAILABLE' && !rows.length && <Empty icon="history">
-      {eventType && data.items.length ? 'Không có kết quả khớp trong các sự kiện đã tải.'
-        : 'Máy chủ chưa trả sự kiện nào trong nguồn lịch sử và khoảng thời gian đã chọn.'}
-    </Empty>}
-    {selected && <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-      <div className="min-w-0 overflow-x-auto xl:col-span-2">
-        <table className="w-full text-xs">
-          <thead className="border-b border-brand-border text-left text-slate-500">
-            <tr><th scope="col" className="py-2 pr-3">Thời điểm (UTC+7)</th><th scope="col" className="pr-3">Người thực hiện</th><th scope="col" className="pr-3">Hành động</th><th scope="col">Mô tả</th></tr>
-          </thead>
-          <tbody>
-            {rows.map(row => <tr key={eventKey(row)} onClick={() => setSelectedId(eventKey(row))}
-              className={`cursor-pointer border-b border-brand-border hover:bg-slate-50 ${eventKey(selected) === eventKey(row) ? 'bg-brand-surfaceAlt' : ''}`}>
-              <td className="whitespace-nowrap py-2 pr-3 font-mono">{formatTime(row.occurredAt)}</td>
-              <td className="pr-3">{actorName(row)}</td>
-              <td className="py-2 pr-3">
-                <button type="button" aria-pressed={eventKey(selected) === eventKey(row)} onClick={event => {
-                  event.stopPropagation(); setSelectedId(eventKey(row))
-                }} className="cursor-pointer rounded focus:outline-none focus:ring-2 focus:ring-brand-gold">
-                  <Pill tone="neutral">{actions[row.action] ?? 'Sự kiện từ máy chủ'}</Pill>
+    <p id="audit-event-filter-hint" className="sr-only">Lọc trong sự kiện đã tải.</p>
+    <div className="space-y-2 px-4 empty:hidden">
+      {query.isFetching && !data && <Loading>Đang tải lịch sử dự án…</Loading>}
+      {query.error && <Feedback error={readError(query.error, 'lịch sử dự án')} />}
+      {coverage === 'UNAVAILABLE' && <p role="status" className="text-sm font-medium text-brand-navy">Nguồn lịch sử chưa khả dụng</p>}
+      {coverage === 'PARTIAL' && <details className="text-xs text-brand-navy">
+        <summary className="w-fit cursor-pointer"><Pill tone="warn">Nguồn lịch sử chưa đầy đủ</Pill></summary>
+        {limits.length > 0 && <ul className="mt-2 space-y-1 pl-3">{limits.map(reason => <li key={reason}>{reason}</li>)}</ul>}
+      </details>}
+      {coverage === 'AVAILABLE' && <span className="sr-only">Nguồn lịch sử khả dụng</span>}
+      {data && coverage !== 'UNAVAILABLE' && !rows.length && <Empty icon="history">Không có sự kiện phù hợp bộ lọc.</Empty>}
+    </div>
+    {coverage !== 'UNAVAILABLE' && rows.length > 0 && <table className="mt-3 w-full table-fixed text-left text-xs sm:text-sm">
+      <thead className="border-y border-brand-border bg-brand-surfaceAlt/60 text-xs text-brand-navy">
+        <tr>
+          <th scope="col" className="w-[30%] py-2 pl-4 pr-2 sm:w-[26%]">Thời điểm <span className="hidden sm:inline">(UTC+7)</span></th>
+          <th scope="col" className="w-[27%] px-2">Người thực hiện</th>
+          <th scope="col" className="px-2 pr-4">Hoạt động</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(row => {
+          const key = eventKey(row)
+          const expanded = selectedId === key
+          const action = actions[row.action] ?? 'Sự kiện từ máy chủ'
+          const summary = describeEvent(row.summary, row.action)
+          return <Fragment key={key}>
+            <tr className={`border-b border-brand-border/70 last:border-0 hover:bg-brand-surfaceAlt/60 ${expanded ? 'bg-brand-surfaceAlt' : ''}`}>
+              <td className="break-words py-2.5 pl-4 pr-2 tabular-nums">{formatTime(row.occurredAt)}</td>
+              <td className="break-words px-2 py-2.5">{actorName(row)}</td>
+              <td className="px-2 pr-4">
+                <button type="button" aria-expanded={expanded} onClick={() => setSelectedId(expanded ? '' : key)}
+                  className="w-full cursor-pointer break-words rounded py-2.5 text-left font-semibold text-brand-navy hover:underline">
+                  {action}
                 </button>
               </td>
-              <td className="max-w-xs truncate" title={describeEvent(row.summary, row.action)}>{describeEvent(row.summary, row.action)}</td>
-            </tr>)}
-          </tbody>
-        </table>
-      </div>
-      <section className="min-w-0 space-y-2 rounded-xl border border-brand-border bg-brand-surfaceAlt p-3">
-        <SectionTitle icon="info">Chi tiết sự kiện</SectionTitle>
-        <KV items={[
-          { k: 'Dự án', v: projectName },
-          { k: 'Thời điểm (UTC+7)', v: formatTime(selected.occurredAt) },
-          { k: 'Người thực hiện', v: actorName(selected) },
-          { k: 'Nguồn', v: sourceTypes[selected.source.type] ?? 'Nguồn từ máy chủ' },
-        ]} />
-        {selected.actorKind === 'USER' && selected.actorDisplay?.trim() && selected.actorDisplaySemantics === 'CURRENT_ACCOUNT'
-          && <p>Tên người thực hiện là tên hiện tại của tài khoản.</p>}
-        <p className="whitespace-pre-wrap break-words">{describeEvent(selected.summary, selected.action)}</p>
-      </section>
-    </div>}
+            </tr>
+            {expanded && <tr className="border-b border-brand-border bg-brand-surfaceAlt/60">
+              <td colSpan={3} className="break-words px-4 py-3">
+                <section aria-label="Chi tiết sự kiện" className="space-y-2">
+                  <KV items={[
+                    { k: 'Dự án', v: projectName },
+                    { k: 'Nguồn', v: sourceTypes[row.source.type] ?? 'Nguồn từ máy chủ' },
+                  ]} />
+                  {row.actorKind === 'USER' && row.actorDisplay?.trim() && row.actorDisplaySemantics === 'CURRENT_ACCOUNT'
+                    && <p>Tên hiển thị theo tài khoản hiện tại.</p>}
+                  {summary !== action + '.' && <p>{summary}</p>}
+                </section>
+              </td>
+            </tr>}
+          </Fragment>
+        })}
+      </tbody>
+    </table>}
   </>
 }
 
 function ProjectPicker({ session }: { session: string }) {
+  const user = useAuthStore((state) => state.user)
+  const epoch = useAuthStore((state) => state.authEpoch)
   const [selectedProject, setSelectedProject] = useState('')
   const projects = useQuery({
-    queryKey: ['activity-history-projects', session],
-    queryFn: ({ signal }) => reportingMenuService.projects(signal),
-    retry: false, refetchOnWindowFocus: false,
+    ...projectCatalogQuery(epoch, user?.id, user?.role),
+    retry: false,
+    refetchOnWindowFocus: false,
   })
-  const catalog = projects.isSuccess ? projects.data : []
+  const catalog = projects.isSuccess ? projects.data.map((p) => ({ projectId: p.id, name: p.name })) : []
   const project = catalog.find(row => row.projectId === selectedProject) ?? catalog[0]
 
-  return <PanelShell icon="history" title="Lịch sử dự án"
-    actions={projects.isError ? <PanelButton onClick={() => { void projects.refetch() }}>Tải lại danh mục</PanelButton> : undefined}>
-    {projects.isPending && <Loading>Đang tải danh mục dự án…</Loading>}
-    {projects.error && <Feedback error={readError(projects.error, 'danh mục dự án')} />}
-    {projects.isSuccess && !catalog.length && <Empty>Chưa có dự án trong phạm vi tài khoản.</Empty>}
-    {project && <>
-      <label className="grid max-w-md gap-1">Dự án
+  return <section className="rg-holo-card min-w-0 rounded-2xl overflow-hidden">
+    {projects.isPending && <div className="p-4"><Loading>Đang tải danh mục dự án…</Loading></div>}
+    {projects.error && <div className="space-y-2 p-4"><Feedback error={readError(projects.error, 'danh mục dự án')} /><PanelButton onClick={() => { void projects.refetch() }}>Tải lại</PanelButton></div>}
+    {projects.isSuccess && !catalog.length && <div className="p-4"><Empty>Chưa có dự án trong phạm vi tài khoản.</Empty></div>}
+    {project && <ProjectHistory key={project.projectId} projectId={project.projectId} projectName={project.name} session={session} projectPicker={
+      <label className="grid min-w-0 gap-1">Dự án
         <select aria-label="Dự án" className="rg-field truncate" value={project.projectId} onChange={event => setSelectedProject(event.target.value)}>
           {catalog.map(project => <option key={project.projectId} value={project.projectId}>
             {project.name}
           </option>)}
         </select>
       </label>
-      <ProjectHistory key={project.projectId} projectId={project.projectId} projectName={project.name} session={session} />
-    </>}
-  </PanelShell>
+    } />}
+  </section>
 }
 
 export function ProjectAuditTrail() {
@@ -251,9 +261,13 @@ export function ProjectAuditTrail() {
   const session = `${epoch}:${user?.id}:${user?.role}`
 
   return <div className="space-y-4 pb-10" data-testid="audit-trail">
-    <header>
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Nhật ký hoạt động</h1>
-    </header>
+    <PageHeader
+      breadcrumbs={[
+        { label: 'Trang chủ', to: `${user?.role === RoleCode.SUPERVISOR ? '/sup' : '/pm'}/dashboard` },
+        { label: 'Nhật ký hoạt động' }
+      ]}
+      title="Nhật ký hoạt động"
+    />
     {allowed ? <ProjectPicker key={session} session={session} /> : <Feedback error="Bạn chưa có quyền đọc lịch sử dự án." />}
   </div>
 }

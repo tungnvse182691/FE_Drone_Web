@@ -1,14 +1,20 @@
 import { comparePrimaryPm, pendingPrimaryPm, primaryPmInputIssue, readPrimaryPmSnapshot, resolvePrimaryPm, savePrimaryPm } from '../../../api/services/primaryPmCommands'
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { staffDirectoryQuery } from '../../../api/services/personnelQueries'
+import { projectCatalogQuery } from '../../../api/services/projectQueries'
+import { mapConcurrent } from '../../../utils/mapConcurrent'
 import { RoleCode } from '../../../types/enums'
 import { SystemUserAccount } from '../../../types/domain'
 import { personnelService, getRoleLabel, invitationInput } from '../../../api/services/personnelService'
 import { projectService } from '../../../api/services/projectService'
-import { accountRow, readPersonnelStatusConflict, resolvePersonnelStatusConflict, PersonnelUiError, reviseRejectedPersonnelStatus, pendingPersonnelStatus, savePersonnelStatus, acceptPhoneVersion, pendingPersonnelPhone, personnelBlocks, personnelMessage, personnelRole, personnelSnapshot, readPersonnelProjects, reviseRejectedPhone, savePersonnelPhone, type PersonnelNoticeKind } from '../../../api/services/personnelScreen'
+import { accountRow, readPersonnelStatusConflict, resolvePersonnelStatusConflict, PersonnelUiError, reviseRejectedPersonnelStatus, pendingPersonnelStatus, savePersonnelStatus, acceptPhoneVersion, pendingPersonnelPhone, personnelBlocks, personnelMessage, personnelRole, personnelSnapshot, reviseRejectedPhone, savePersonnelPhone, type PersonnelNoticeKind } from '../../../api/services/personnelScreen'
 import { useAuthStore } from '../../../store/authStore'
 
 export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelNoticeKind) => void) {
-  const { user, authEpoch } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
+  const queryClient = useQueryClient()
   const triggerNoticeRef = useRef(triggerNotice)
   useEffect(() => {
     triggerNoticeRef.current = triggerNotice
@@ -150,47 +156,76 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
   const loadProjects = useCallback(async () => {
     const attempt = ++projectSequence.current, epoch = authEpoch
     try {
-      const projects = await readPersonnelProjects()
+      const catalog = await queryClient.fetchQuery(projectCatalogQuery(epoch, user?.id, user?.role))
       if (attempt !== projectSequence.current || useAuthStore.getState().authEpoch !== epoch) return null
+      const projects = catalog.map((p) => ({
+        id: p.id,
+        name: p.name,
+        code: p.code,
+        pm_user_id: p.pm_user_id,
+        pm_name: p.pm_name,
+      }))
       setProjectsList(projects); setProjectsError(null); return projects
     } catch (error) {
       if (attempt === projectSequence.current && useAuthStore.getState().authEpoch === epoch) setProjectsError(`Chưa tải đầy đủ danh sách dự án. ${personnelMessage(error)}`)
       return null
     }
-  }, [authEpoch])
-  const loadUsers = useCallback(async () => {
+  }, [authEpoch, queryClient, user?.id, user?.role])
+  const loadUsers = useCallback(async (refresh = true) => {
     const request = ++loadSequence.current, epoch = authEpoch
     const current = () => request === loadSequence.current && useAuthStore.getState().authEpoch === epoch
+    // StrictMode cleans up the first effect before the active load starts.
+    await Promise.resolve()
+    if (!current()) return false
     setIsLoading(true); setError(null)
     const errors: string[] = []
     try {
       const projectsRequest = loadProjects()
-      if (user?.role === RoleCode.SUPERVISOR) {
-        const loadGroup = async (group: 'staff' | 'reporter') => {
-          try {
-            const rows = await personnelService.fetchStaffDirectory(group === 'reporter' ? { role: 'REPORTER' } : {})
-            if (!current()) return
-            groups.current[group] = rows.map(accountRow)
-          } catch (error) { if (current()) errors.push(`${group === 'staff' ? 'Nhân sự' : 'Người phản ánh'}: ${personnelMessage(error)}`) }
-          if (current()) {
-            setUsersList([...new Map([...groups.current.staff, ...groups.current.reporter].map(row => [row.id, row])).values()])
-            setError(errors.length ? errors.join(' ') : null)
-          }
+      const loadGroup = async (group: 'staff' | 'reporter') => {
+        const options = staffDirectoryQuery(epoch, user?.id, user?.role, group === 'reporter' ? { role: 'REPORTER' } : {})
+        const publish = () => setUsersList([...new Map([...groups.current.staff, ...groups.current.reporter].map(row => [row.id, row])).values()])
+        const cached = queryClient.getQueryData(options.queryKey)
+        if (cached) { groups.current[group] = cached.map(accountRow); publish() }
+        try {
+          const rows = await queryClient.fetchQuery({ ...options, ...(refresh ? { staleTime: 0 } : {}) })
+          if (!current()) return
+          groups.current[group] = rows.map(accountRow)
+        } catch (error) {
+          if (!current()) return
+          if (!queryClient.getQueryData(options.queryKey)) groups.current[group] = []
+          errors.push(`${group === 'staff' ? 'Nhân sự' : 'Người phản ánh'}: ${personnelMessage(error)}`)
         }
-        await Promise.all([loadGroup('staff'), loadGroup('reporter')])
-        if (!current()) return
+        if (current()) {
+          publish()
+          setError(errors.length ? errors.join(' ') : null)
+        }
       }
+      const directoryRequest = user?.role === RoleCode.SUPERVISOR
+        ? Promise.all([loadGroup('staff'), loadGroup('reporter')])
+        : null
       const projects = await projectsRequest
       if (!current()) return false
       const contactsRequest = projects && user?.role !== RoleCode.SUPERVISOR
-        ? Promise.allSettled(projects.map(project => projectService.fetchMemberContacts(project.id)))
+        ? mapConcurrent(projects, 4, async (project) => {
+            try {
+              const value = await projectService.fetchMemberContacts(project.id)
+              return { status: 'fulfilled' as const, value }
+            } catch (reason) {
+              return { status: 'rejected' as const, reason }
+            }
+          })
         : null
       const memberships: NonNullable<SystemUserAccount['project_memberships']> = []
       if (projects) {
-        const results = await Promise.allSettled(projects.map(async project => {
-          const result = await projectService.fetchProjectMembers(project.id)
-          return result.map((member: any) => { if (!member.userId || !member.membershipId) throw Error(); return { userId: member.userId, displayName: member.displayName, projectId: project.id, projectName: project.name, membershipId: member.membershipId, role: member.role, status: member.status, isPrimary: member.isPrimary, validFrom: member.validFrom, validTo: member.validTo } })
-        }))
+        const results = await mapConcurrent(projects, 4, async (project) => {
+          try {
+            const result = await projectService.fetchProjectMembers(project.id)
+            const value = result.map((member: any) => { if (!member.userId || !member.membershipId) throw Error(); return { userId: member.userId, displayName: member.displayName, projectId: project.id, projectName: project.name, membershipId: member.membershipId, role: member.role, status: member.status, isPrimary: member.isPrimary, validFrom: member.validFrom, validTo: member.validTo } })
+            return { status: 'fulfilled' as const, value }
+          } catch (reason) {
+            return { status: 'rejected' as const, reason }
+          }
+        })
         if (!current()) return false
         results.forEach((result, index) => { if (result.status === 'fulfilled') memberships.push(...result.value); else errors.push(`Chưa tải thành viên dự án ${projects[index].name}.`) })
       } else errors.push('Phạm vi dự án chưa tải đầy đủ; chưa kết luận phân công.')
@@ -201,6 +236,8 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
         if (!current()) return false
         cs.forEach((r, i) => { if (r.status === 'fulfilled') r.value.forEach(c => { if (c.userId) contactByUser.set(c.userId, { email: c.email || '', phone: c.phoneNumber || '' }) }); else errors.push(`Chưa tải liên hệ thành viên dự án ${projects[i].name}.`) })
       }
+      await directoryRequest
+      if (!current()) return false
       let accounts: SystemUserAccount[]
       if (user?.role === RoleCode.SUPERVISOR) accounts = [...new Map([...groups.current.staff, ...groups.current.reporter].map(account => [account.id, account])).values()]
       else {
@@ -222,12 +259,12 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
       return errors.length === 0
     } catch (error) { if (current()) setError(personnelMessage(error)); return false }
     finally { if (current()) setIsLoading(false) }
-  }, [user?.id, user?.role, authEpoch, loadProjects])
+  }, [user?.id, user?.role, authEpoch, loadProjects, queryClient])
   useEffect(() => {
     groups.current = { staff: [], reporter: [] }; setUserRoleFilter('all'); setUserSearchTerm(''); setUsersList([]); setProjectsList([]); setProjectsError(null)
     setSelectedUserDetail(null); setUserToEdit(null); setShowSuspendModal(false); setShowAddPersonnelModal(false); setShowResetPasswordModal(false)
     setSnapshot(null); setFreshSnapshot(null); setPhonePending(null); setDetailLoading(false); setDetailError(''); setHistory([]); setHistoryError(''); setHistoryLoading(false); setHistoryLoaded(false); setCommandBusy(false); commandRunning.current = false
-    void loadUsers()
+    void loadUsers(false)
     return () => { loadSequence.current++; projectSequence.current++; detailAttempt.current++; historyAttempt.current++ }
   }, [loadUsers])
 
@@ -304,6 +341,9 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
     statusRunning.current = true; setStatusBusy(true); setStatusError('')
     try {
       const value = await savePersonnelStatus(target, statusAction, suspendReason, statusSnapshot, !!statusPending)
+      if (useAuthStore.getState().authEpoch === epoch) {
+        void queryClient.invalidateQueries({ queryKey: staffDirectoryQuery(epoch, user?.id, user?.role).queryKey })
+      }
       if (!current()) return
       setUsersList(rows => rows.map(row => row.id === target ? { ...row, ...value.account, project_memberships: row.project_memberships, assigned_project_ids: row.assigned_project_ids, project_scope: row.project_scope } : row))
       setStatusPending(null); setShowSuspendModal(false)
@@ -460,7 +500,19 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
     if (isLoading) { setHistoryError('Danh sách dự án chưa tải xong. Hãy thử lại sau.'); return }
     setHistoryLoading(true); setHistoryLoaded(false)
     const request = ++historyAttempt.current, epoch = authEpoch, target = selectedUserDetail.id
-    const results = await Promise.allSettled(projectsList.map(async project => (await projectService.fetchProjectMembers(project.id, true)).filter(m => m.userId === target).map(m => ({ ...m, projectId: project.id, projectName: project.name }))))
+    const results = await mapConcurrent(projectsList, 4, async (project) => {
+      try {
+        const rows = await projectService.fetchProjectMembers(project.id, true)
+        return {
+          status: 'fulfilled' as const,
+          value: rows
+            .filter((m) => m.userId === target)
+            .map((m) => ({ ...m, projectId: project.id, projectName: project.name })),
+        }
+      } catch (reason) {
+        return { status: 'rejected' as const, reason }
+      }
+    })
     if (request !== historyAttempt.current || useAuthStore.getState().authEpoch !== epoch) return
     setHistoryLoading(false); setHistoryLoaded(true)
     setHistory(results.flatMap(r => r.status === 'fulfilled' ? r.value : [])); setHistoryError(results.some(r => r.status === 'rejected') || projectsError ? 'Lịch sử chưa tải đầy đủ. Hãy thử lại.' : '')

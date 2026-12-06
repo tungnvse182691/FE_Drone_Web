@@ -1,7 +1,12 @@
 import React from 'react'
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
+import {
+  PermissionDeniedState,
+  SessionBootstrapSplash,
+  SessionRecoveryPanel,
+} from '../ui/StateBlocks'
 
 interface ProtectedRouteProps {
   allowedRole?: RoleCode
@@ -11,13 +16,34 @@ interface ProtectedRouteProps {
  * Route guard cho các trang nội bộ (/pm/*, /sup/*):
  * 1. Chặn chưa login -> /login
  * 2. user.must_change_password -> /force-change-password
- * 3. role PM vào /sup/* (và ngược lại) -> đá về dashboard đúng vai
+ * 3. role PM vào /sup/* (và ngược lại) -> hiển thị 403 PermissionDeniedState an toàn & nút về dashboard đúng vai
  */
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRole }) => {
-  const { user, isAuthenticated, status, authError, checkSession } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const status = useAuthStore((s) => s.status)
+  const authError = useAuthStore((s) => s.authError)
+  const checkSession = useAuthStore((s) => s.checkSession)
+  const location = useLocation()
+  const navigate = useNavigate()
 
-  if (status === 'checking' || status === 'authenticating' || status === 'logging-out') return <div role="status" className="p-6 text-sm text-slate-500">Đang kiểm tra phiên đăng nhập...</div>
-  if (status === 'error') return <div role="alert" className="p-6 text-sm text-rose-700">{authError || 'Không thể khôi phục phiên đăng nhập.'}<button type="button" onClick={() => { void checkSession() }} className="rg-btn ml-3 text-slate-700">Thử lại</button></div>
+  if (status === 'checking' || status === 'authenticating' || status === 'logging-out') {
+    return <SessionBootstrapSplash />
+  }
+  if (status === 'error') {
+    return (
+      <SessionRecoveryPanel
+        message={authError || undefined}
+        onRetry={() => {
+          void checkSession()
+        }}
+        onRelogin={() => {
+          useAuthStore.getState().expireSession(null)
+          navigate('/login', { replace: true })
+        }}
+      />
+    )
+  }
 
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" replace />
@@ -30,7 +56,13 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRole }) =
   if (allowedRole && user.role !== allowedRole) {
     const targetDashboard =
       user.role === RoleCode.SUPERVISOR ? '/sup/dashboard' : '/pm/dashboard'
-    return <Navigate to={targetDashboard} replace />
+    return (
+      <PermissionDeniedState
+        currentRole={user.role}
+        targetPath={location.pathname}
+        onReturn={() => navigate(targetDashboard, { replace: true })}
+      />
+    )
   }
 
   return <Outlet />
@@ -40,13 +72,35 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRole }) =
  * Guard cho trang Login & Invitation:
  * Nếu đã login:
  * - must_change_password -> /force-change-password
- * - nếu không -> đá về dashboard đúng vai
+ * - nếu không -> đưa về dashboard đúng vai
  */
 export const PublicAuthRoute: React.FC = () => {
-  const { user, isAuthenticated, status, authError, checkSession } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const status = useAuthStore((s) => s.status)
+  const authError = useAuthStore((s) => s.authError)
+  const checkSession = useAuthStore((s) => s.checkSession)
+  const navigate = useNavigate()
 
-  if (status === 'checking' || status === 'logging-out') return <div role="status" className="p-6 text-sm text-slate-500">Đang kiểm tra phiên đăng nhập...</div>
-  if (status === 'error') return <div role="alert" className="p-6 text-sm text-rose-700">{authError || 'Không thể khôi phục phiên đăng nhập.'}<button type="button" onClick={() => { void checkSession() }} className="rg-btn ml-3 text-slate-700">Thử lại</button></div>
+  // Render public Login form immediately during initial session check instead of blocking behind splash.
+  // If checkSession confirms an active session, PublicAuthRoute redirects immediately below.
+  if (status === 'logging-out') {
+    return <SessionBootstrapSplash />
+  }
+  if (status === 'error') {
+    return (
+      <SessionRecoveryPanel
+        message={authError || undefined}
+        onRetry={() => {
+          void checkSession()
+        }}
+        onRelogin={() => {
+          useAuthStore.getState().expireSession(null)
+          navigate('/login', { replace: true })
+        }}
+      />
+    )
+  }
 
   if (isAuthenticated && user) {
     if (user.must_change_password) {
@@ -63,13 +117,33 @@ export const PublicAuthRoute: React.FC = () => {
 /**
  * Guard cho trang Đổi mật khẩu lần đầu (/force-change-password):
  * 1. Chưa login -> /login
- * 2. Đã login nhưng không cần đổi mật khẩu -> đá về dashboard đúng vai
+ * 2. Đã login nhưng không cần đổi mật khẩu -> đưa về dashboard đúng vai
  */
 export const ForcePasswordRoute: React.FC = () => {
-  const { user, isAuthenticated, status, authError, checkSession } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const status = useAuthStore((s) => s.status)
+  const authError = useAuthStore((s) => s.authError)
+  const checkSession = useAuthStore((s) => s.checkSession)
+  const navigate = useNavigate()
 
-  if (status === 'checking' || status === 'authenticating' || status === 'logging-out') return <div role="status" className="p-6 text-sm text-slate-500">Đang kiểm tra phiên đăng nhập...</div>
-  if (status === 'error') return <div role="alert" className="p-6 text-sm text-rose-700">{authError || 'Không thể khôi phục phiên đăng nhập.'}<button type="button" onClick={() => { void checkSession() }} className="rg-btn ml-3 text-slate-700">Thử lại</button></div>
+  if (status === 'checking' || status === 'authenticating' || status === 'logging-out') {
+    return <SessionBootstrapSplash />
+  }
+  if (status === 'error') {
+    return (
+      <SessionRecoveryPanel
+        message={authError || undefined}
+        onRetry={() => {
+          void checkSession()
+        }}
+        onRelogin={() => {
+          useAuthStore.getState().expireSession(null)
+          navigate('/login', { replace: true })
+        }}
+      />
+    )
+  }
 
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" replace />

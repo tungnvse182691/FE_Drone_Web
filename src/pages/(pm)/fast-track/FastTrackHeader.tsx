@@ -1,4 +1,6 @@
 import React from 'react'
+import { PageHeader } from '../../../components/ui/PageHeader'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { Icon } from '../../../components/ui/Icon'
 
 export interface FastTrackHeaderProps {
@@ -10,63 +12,51 @@ export interface FastTrackHeaderProps {
 }
 
 export const FastTrackHeader: React.FC<FastTrackHeaderProps> = ({
+  basePath,
   isSupervisor = false,
-  onNavigateDashboard,
   onOpenPolicyModal,
   onScrollToDispatch
 }) => {
   return (
-    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-      <div className="space-y-1">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-          <button
-            onClick={onNavigateDashboard}
-            className="hover:text-brand-gold cursor-pointer transition-colors"
-          >
-            Trang chủ
-          </button>
-          <Icon name="chevron_right" size={14} className="text-slate-400" />
-          <span className="hover:text-brand-gold cursor-pointer transition-colors">Quản lý tuyến</span>
-          <Icon name="chevron_right" size={14} className="text-slate-400" />
-          <span className="text-[#A94109] font-semibold">Chính sách &amp; Điều phối xử lý nhanh</span>
-        </nav>
-
-        <div className="flex items-center gap-2.5 pt-0.5">
-          <h1 className="text-2xl font-bold text-brand-dark tracking-tight">
-            Cấu hình chính sách xử lý nhanh &amp; Điều phối khẩn cấp
-          </h1>
-          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#C9A227]"></span>
-            Dự án bảo hành
-          </span>
-        </div>
-      </div>
-
-      {/* Action Buttons Top Bar */}
-      <div className="flex items-center gap-2.5 flex-wrap">
-        {!isSupervisor && (
-          <button
-            onClick={onOpenPolicyModal}
-            type="button"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white text-slate-700 text-xs font-semibold rounded-xl shadow-xs hover:bg-slate-50 border border-slate-200 cursor-pointer transition-colors"
-            title="Lập dự thảo hoặc điều chỉnh chính sách xử lý nhanh"
-          >
-            <Icon name="tune" size={16} className="text-[#F47C20]" />
-            <span>Điều chỉnh chính sách</span>
-          </button>
-        )}
-
-        {!isSupervisor && (
-          <button
-            onClick={onScrollToDispatch}
-            type="button"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#C44D0A] hover:bg-[#A83E08] text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer transition-colors"
-          >
-            <Icon name="send" size={16} />
-            <span>Tạo lệnh giao việc</span>
-          </button>
-        )}
-      </div>
-    </div>
+    <PageHeader
+      breadcrumbs={[
+        { label: 'Trang chủ', to: `${basePath}/dashboard` },
+        { label: 'Quản lý tuyến', to: `${basePath}/projects` },
+        { label: 'Xử lý nhanh' }
+      ]}
+      title="Chính sách & Điều phối xử lý nhanh"
+      badge={
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-orange-500/15 text-orange-400 border border-orange-500/30">
+          <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
+          Dự án bảo hành
+        </span>
+      }
+      actions={
+        !isSupervisor ? (
+          <div className="flex items-center gap-2 flex-wrap">
+            <ArcButton
+              onClick={onOpenPolicyModal}
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="gap-1.5"
+              title="Lập dự thảo hoặc điều chỉnh chính sách xử lý nhanh"
+            >
+              <Icon name="tune" size={15} />
+              <span>Điều chỉnh chính sách</span>
+            </ArcButton>
+            <ArcButton
+              onClick={onScrollToDispatch}
+              type="button"
+              size="sm"
+              className="gap-1.5"
+            >
+              <Icon name="send" size={15} />
+              <span>Tạo lệnh giao việc</span>
+            </ArcButton>
+          </div>
+        ) : undefined
+      }
+    />
   )
 }

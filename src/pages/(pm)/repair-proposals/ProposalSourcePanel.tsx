@@ -9,6 +9,7 @@ import { defectNotice, defectSeverity, defectStatus, fastTrackTime, fastTrackTyp
 import { FIELD_MEASUREMENT_TYPES } from '../../../api/services/fieldMeasurementTypes'
 import { Icon } from '../../../components/ui/Icon'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
+import { DefectSourcesPanel } from '../defect-verify/DefectSourcesPanel'
 
 const NONE = 'Chưa có dữ liệu'
 type Section<T> = { status: 'loading' | 'ready' | 'error'; data?: T; error?: string }
@@ -34,7 +35,7 @@ function chainageOf(scope?: string | null): string | null {
  *  GET /projects/{p}/work-package (tên tuyến), GET /projects/{p}/field-inspection-tasks (+ chi tiết, bản nộp, lịch sử/review).
  * Không suy luận phạm vi từ vị trí Defect; không ghi đè phạm vi PM nhập.
  */
-export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string; defectCode: string; segmentSetLabel?: string; range?: ProposalSourceRange; hidePmRange?: boolean; fastTrackUi?: boolean }> = ({ projectId, defectId, segmentSetLabel, range, hidePmRange, fastTrackUi = false }) => {
+export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string; defectCode: string; segmentSetLabel?: string; range?: ProposalSourceRange; hidePmRange?: boolean; fastTrackUi?: boolean; transferred?: boolean }> = ({ projectId, defectId, segmentSetLabel, range, hidePmRange, fastTrackUi = false, transferred = false }) => {
   const none = fastTrackUi ? 'Chưa có thông tin' : NONE
   const { names: typeNames } = useDefectTypeNames()
   const [defect, setDefect] = useState<Section<DefectFacts>>({ status: 'loading' })
@@ -123,6 +124,7 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
         {range && (range.fromMeters || range.toMeters) && row('Lý trình', `${range.fromMeters || '—'} → ${range.toMeters || '—'} m`)}
         {range && (range.offsetFromMeters || range.offsetToMeters) && row('Độ lệch', `${range.offsetFromMeters || '—'} → ${range.offsetToMeters || '—'} m`)}
       </section>}
+      {!transferred && <DefectSourcesPanel projectId={projectId} defectId={defectId} />}
       <FieldSection className="space-y-2" data-testid="source-field">
         {fastTrackUi ? <summary className="font-semibold text-slate-600 cursor-pointer">Đo hiện trường</summary> : <p className="font-semibold text-slate-600">Đo hiện trường</p>}
         {tasks.status === 'loading' && <p role="status" className="text-slate-500">Đang đọc nhiệm vụ đo…</p>}
@@ -133,7 +135,7 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
           const assignedChainage = chainageOf(t.measurementScope)
           const observedChainage = t.submission?.observedChainageMeters
           return (
-            <div key={t.id} className="rounded-lg border border-slate-200 bg-white p-2 space-y-1">
+            <div key={t.id} className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2 space-y-1">
               {row('Nhiệm vụ', [fieldTaskCodeLabel(t.taskCode), t.mode === 'CONDITIONAL_FT' ? 'Xử lý nhanh có điều kiện' : t.mode === 'NORMAL' ? 'Thông thường' : t.mode ? defectStatus(t.mode) : 'Nhiệm vụ hiện trường', fieldTaskStatusLabel(t.status)].filter(Boolean).join(' · '))}
               {row('Loại đo yêu cầu', typeof t.requiredMeasurementType === 'number' ? (FIELD_MEASUREMENT_TYPES.find(m => m.code === t.requiredMeasurementType)?.label || none) : none)}
               {assignedChainage && row('Lý trình giao trong nhiệm vụ', assignedChainage)}

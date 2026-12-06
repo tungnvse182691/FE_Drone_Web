@@ -1,5 +1,5 @@
 import React from 'react'
-import { Icon } from '../../../components/ui/Icon'
+import { Search } from 'lucide-react'
 
 export interface ItemsFilterBarProps {
   isSupervisor: boolean
@@ -28,117 +28,74 @@ export const ItemsFilterBar: React.FC<ItemsFilterBarProps> = ({
   searchTerm,
   setSearchTerm,
   stats,
-  displayedCount,
-  filteredCount
 }) => {
+  const tabs: {
+    key: ItemsFilterBarProps['filterTab']
+    label: string
+    count: number
+  }[] = [
+    { key: 'ALL', label: 'Tất cả', count: stats.total },
+    { key: 'PENDING', label: 'Chờ thẩm định', count: stats.pending },
+    { key: 'APPROVED', label: 'Đã duyệt', count: stats.approved },
+    {
+      key: 'REQUEST_EVIDENCE',
+      label: 'Cần minh chứng',
+      count: stats.evidence + stats.reconsider,
+    },
+    { key: 'REJECTED', label: 'Từ chối', count: stats.rejected },
+  ]
+
   return (
-    <div className="space-y-3 font-body">
-      {/* Table Header Toolbar */}
+    <div className="space-y-3">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <h2 className="font-bold text-base text-slate-900 font-headline">
-            Danh sách hạng mục kỹ thuật trong gói đề xuất
+          <h2 className="font-display font-bold text-base text-[var(--rg-text)]">
+            Danh sách hạng mục kỹ thuật
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-[var(--rg-text-muted)] mt-0.5">
             {isSupervisor
-              ? 'Thẩm định hồ sơ hư hỏng, khối lượng kỹ thuật và giải pháp do PM đề xuất'
-              : 'Kiểm tra giải pháp kỹ thuật và phân công tổ thi công sau khi được phê duyệt'}
+              ? 'Thẩm định hồ sơ hư hỏng, khối lượng kỹ thuật và giải pháp đề xuất'
+              : 'Kiểm tra giải pháp kỹ thuật và phân công tổ thi công'}
           </p>
         </div>
 
-        {/* Quick Filter Pills */}
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs overflow-x-auto">
-          <button
-            onClick={() => {
-              setFilterTab('ALL')
-              setCurrentPage(1)
-            }}
-            type="button"
-            className={`px-3 py-1 rounded-md transition-all cursor-pointer whitespace-nowrap text-xs ${
-              filterTab === 'ALL' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Tất cả ({stats.total})
-          </button>
-          <button
-            onClick={() => {
-              setFilterTab('PENDING')
-              setCurrentPage(1)
-            }}
-            type="button"
-            className={`px-3 py-1 rounded-md transition-all cursor-pointer whitespace-nowrap text-xs ${
-              filterTab === 'PENDING'
-                ? 'bg-white text-[#2D3748] shadow-2xs font-bold'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Chờ thẩm định ({stats.pending})
-          </button>
-          <button
-            onClick={() => {
-              setFilterTab('APPROVED')
-              setCurrentPage(1)
-            }}
-            type="button"
-            className={`px-3 py-1 rounded-md transition-all cursor-pointer whitespace-nowrap text-xs ${
-              filterTab === 'APPROVED'
-                ? 'bg-white text-[#2F9E44] shadow-2xs font-bold'
-                : 'text-slate-600 hover:text-[#2F9E44]'
-            }`}
-          >
-            Đã duyệt ({stats.approved})
-          </button>
-          <button
-            onClick={() => {
-              setFilterTab('REQUEST_EVIDENCE')
-              setCurrentPage(1)
-            }}
-            type="button"
-            className={`px-3 py-1 rounded-md transition-all cursor-pointer whitespace-nowrap text-xs ${
-              filterTab === 'REQUEST_EVIDENCE'
-                ? 'bg-white text-[#0284C7] shadow-2xs font-bold'
-                : 'text-slate-600 hover:text-[#0284C7]'
-            }`}
-          >
-            Cần minh chứng ({stats.evidence + stats.reconsider})
-          </button>
-          <button
-            onClick={() => {
-              setFilterTab('REJECTED')
-              setCurrentPage(1)
-            }}
-            type="button"
-            className={`px-3 py-1 rounded-md transition-all cursor-pointer whitespace-nowrap text-xs ${
-              filterTab === 'REJECTED'
-                ? 'bg-white text-[#E5484D] shadow-2xs font-bold'
-                : 'text-slate-600 hover:text-[#E5484D]'
-            }`}
-          >
-            Từ chối ({stats.rejected})
-          </button>
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+          {tabs.map((t) => {
+            const active = filterTab === t.key
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => {
+                  setFilterTab(t.key)
+                  setCurrentPage(1)
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
+                  active
+                    ? 'bg-[#f97316] text-white border-[#ea580c] shadow-xs'
+                    : 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)] hover:border-[#f97316]/50'
+                }`}
+              >
+                {t.label} ({t.count})
+              </button>
+            )
+          })}
         </div>
       </div>
 
-      {/* Search Row */}
-      <div className="flex items-center justify-between gap-3 pt-1">
-        <div className="relative w-full max-w-sm">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 flex items-center">
-            <Icon name="search" size={16} />
-          </span>
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value)
-              setCurrentPage(1)
-            }}
-            placeholder="Tìm theo mã hạng mục, hư hỏng, lý trình, giải pháp..."
-            className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-gold transition-all"
-          />
-        </div>
-        <span className="text-xs text-slate-500 hidden sm:inline-block">
-          Hiển thị {displayedCount} trên {filteredCount} hạng mục phù hợp
-        </span>
+      <div className="relative w-full max-w-md">
+        <Search className="w-4 h-4 text-[var(--rg-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          type="text"
+          value={searchTerm}
+          onChange={(e) => {
+            setSearchTerm(e.target.value)
+            setCurrentPage(1)
+          }}
+          placeholder="Tìm theo mã hạng mục, hư hỏng, lý trình, giải pháp..."
+          aria-label="Tìm kiếm hạng mục kỹ thuật"
+          className="rg-field w-full !pl-9"
+        />
       </div>
     </div>
   )

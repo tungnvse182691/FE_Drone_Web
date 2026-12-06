@@ -5,7 +5,8 @@ import {
   PolicyThresholdConfig,
   DefectItem,
   CrewTeam,
-  AuditLogItem
+  AuditLogItem,
+  RoadCoverageFact
 } from './types'
 import type { FastTrackPolicyEditor } from './useFastTrackPolicy'
 import { PolicyModal } from './PolicyModal'
@@ -15,6 +16,7 @@ import { FastTrackDispatchModal } from './FastTrackDispatchModal'
 
 interface FastTrackModalsProps {
   policyEditor:FastTrackPolicyEditor
+  roadCoverage: RoadCoverageFact | null
   ruleSelection: PolicyRuleSelection
   setRuleSelection: React.Dispatch<React.SetStateAction<PolicyRuleSelection>>
   projectId: string
@@ -51,6 +53,7 @@ interface FastTrackModalsProps {
 
 export const FastTrackModals: React.FC<FastTrackModalsProps> = ({
   policyEditor,
+  roadCoverage,
   ruleSelection, setRuleSelection,
   projectId, actionError,
   isPolicyModalOpen,
@@ -116,6 +119,7 @@ export const FastTrackModals: React.FC<FastTrackModalsProps> = ({
       <DefectDetailModal
         key={detailDefect?.id || 'none'}
         detailDefect={detailDefect}
+        roadCoverage={roadCoverage}
         onClose={() => setDetailDefect(null)}
         onPrepared={showToast}
         onOpenPolicy={() => { setDetailDefect(null); setIsPolicyModalOpen(true) }}

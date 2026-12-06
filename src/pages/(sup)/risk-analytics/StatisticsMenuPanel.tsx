@@ -1,9 +1,10 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { reportingMenuService, type StatisticsConfirmation, type StatisticsSource } from '../../../api/services/reportingMenuService'
 import type { ReportingFilters } from '../../../api/services/projectReportingService'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill } from '../../../components/ui/PanelKit'
+import { RgCheckbox, RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { useAuthStore } from '../../../store/authStore'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { dateLabel, explainReasons, label, matchedDefectsLabel, numberLabel, unitLabel } from './reportMenuLabels'
@@ -87,51 +88,73 @@ function ConfirmRelation({ projectId, view, active, segmentName, onConfirmed }: 
     } finally { setBusy(false); guard.release() }
   }
 
-  return <details className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-    <summary className="cursor-pointer font-semibold text-slate-800">Xác nhận quan hệ nguồn thống kê</summary>
+  return <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3">
+    <summary className="cursor-pointer font-semibold text-[var(--foreground)]">Xác nhận quan hệ nguồn thống kê</summary>
     <form onSubmit={submit} className="mt-3 space-y-3">
-      <fieldset disabled={busy} className="grid gap-3 text-xs">
-        <label className="grid gap-1">Phạm vi nghĩa vụ
-          <select className="rg-field" value={obligation} onChange={e => {
-            setObligation(e.target.value); setSourceId(''); setSegmentIds([]); setAllocations({}); setReason('')
-          }}>
-            <option value="">Chọn phạm vi</option>
-            {view.scopes.map(row => <option key={row.obligationId} value={row.obligationId}>{scopeLabel(row)}</option>)}
-          </select>
-        </label>
+      <fieldset disabled={busy} className="grid gap-3 text-xs border-0 p-0 m-0 min-w-0">
+        <RgSelect
+          label="Phạm vi nghĩa vụ"
+          placeholder="Chọn phạm vi"
+          value={obligation}
+          onValueChange={val => {
+            setObligation(val); setSourceId(''); setSegmentIds([]); setAllocations({}); setReason('')
+          }}
+          options={[
+            { value: '', label: 'Chọn phạm vi' },
+            ...view.scopes.map(row => ({ value: row.obligationId, label: scopeLabel(row) })),
+          ]}
+        />
         {scope && !eligible.length && <Empty>Chưa có nguồn phần đường dùng chung khớp phạm vi để xác nhận.</Empty>}
-        {!!eligible.length && <label className="grid gap-1">Quan hệ nguồn hiện có
-          <select className="rg-field" value={sourceId} onChange={e => {
-            setSourceId(e.target.value)
-            const picked = eligible.find(row => row.id === e.target.value)
-            const saved = picked ? readPins(picked) : null
-            setSegmentIds(previous ? saved?.segments.filter(id => segments.some(row => row.id === id)) || [] : [])
-            setAllocations(previous ? Object.fromEntries((saved?.quantities || []).map(pin => [pin.measurementId, pin.segmentId || ''])) : {})
-          }}>
-            <option value="">Chọn nguồn đã xác nhận</option>
-            {eligible.map(row => <option key={row.id} value={row.id}>{sourceLabel(row)} · Nguồn #{row.id.slice(0, 8)}</option>)}
-          </select>
-        </label>}
+        {!!eligible.length && (
+          <RgSelect
+            label="Quan hệ nguồn hiện có"
+            placeholder="Chọn nguồn đã xác nhận"
+            value={sourceId}
+            onValueChange={val => {
+              setSourceId(val)
+              const picked = eligible.find(row => row.id === val)
+              const saved = picked ? readPins(picked) : null
+              setSegmentIds(previous ? saved?.segments.filter(id => segments.some(row => row.id === id)) || [] : [])
+              setAllocations(previous ? Object.fromEntries((saved?.quantities || []).map(pin => [pin.measurementId, pin.segmentId || ''])) : {})
+            }}
+            options={[
+              { value: '', label: 'Chọn nguồn đã xác nhận' },
+              ...eligible.map(row => ({ value: row.id, label: `${sourceLabel(row)} · Nguồn #${row.id.slice(0, 8)}` })),
+            ]}
+          />
+        )}
         {source && (!pins || !validPins) && <Feedback error="Không đối chiếu được phân đoạn hoặc phiên bản phép đo của nguồn hiện hành." />}
         {source && pins && validPins && <>
           <p>{previous ? 'Lưu xác nhận mới thay thế xác nhận hiện hành.' : 'Liên kết nghĩa vụ với phần đường dùng chung đã xác nhận. Khối lượng giữ theo nguồn hiện có.'}</p>
-          {segments.length ? <fieldset className="flex flex-wrap gap-3">
+          {segments.length ? <fieldset className="flex flex-wrap gap-3 border-0 p-0 m-0">
             <legend className="mb-1 font-semibold">Phân đoạn được xác nhận</legend>
-            {segments.map(row => <label key={row.id} className="flex items-center gap-1.5">
-              <input type="checkbox" checked={segmentIds.includes(row.id)} onChange={e => {
-                setSegmentIds(ids => e.target.checked ? [...ids, row.id] : ids.filter(id => id !== row.id))
-              }} />{segmentName(row.id)}
-            </label>)}
+            {segments.map(row => (
+              <RgCheckbox
+                key={row.id}
+                checked={segmentIds.includes(row.id)}
+                onCheckedChange={checked => {
+                  setSegmentIds(ids => checked ? [...ids, row.id] : ids.filter(id => id !== row.id))
+                }}
+                label={segmentName(row.id)}
+              />
+            ))}
           </fieldset> : <Empty>Phạm vi chưa có phân đoạn đã công bố.</Empty>}
-          {measurements.map(m => m && <label key={m.id} className="grid gap-1">
-            {label(m.type)} · {m.valueState === 'KNOWN' ? `${numberLabel(m.value)} ${unitLabel(m.unit)}` : 'Chưa xác định'}
-            <select className="rg-field" value={allocations[m.id] || ''} onChange={e => setAllocations(a => ({ ...a, [m.id]: e.target.value }))}>
-              <option value="">Chưa phân bổ</option>
-              {allocations[m.id] && !segmentIds.includes(allocations[m.id]) && <option disabled value={allocations[m.id]}>Phân đoạn cũ chưa được chọn</option>}
-              {segmentIds.map(id => <option key={id} value={id}>{segmentName(id)}</option>)}
-            </select>
-          </label>)}
-          <label className="grid gap-1">Lý do xác nhận<textarea className="rg-field" required maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} /></label>
+          {measurements.map(m => m && (
+            <RgSelect
+              key={m.id}
+              label={`${label(m.type)} · ${m.valueState === 'KNOWN' ? `${numberLabel(m.value)} ${unitLabel(m.unit)}` : 'Chưa xác định'}`}
+              value={allocations[m.id] || ''}
+              onValueChange={val => setAllocations(a => ({ ...a, [m.id]: val }))}
+              options={[
+                { value: '', label: 'Chưa phân bổ' },
+                ...(allocations[m.id] && !segmentIds.includes(allocations[m.id])
+                  ? [{ value: allocations[m.id], label: 'Phân đoạn cũ chưa được chọn', disabled: true }]
+                  : []),
+                ...segmentIds.map(id => ({ value: id, label: segmentName(id) })),
+              ]}
+            />
+          ))}
+          <RgTextarea label="Lý do xác nhận" required maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} />
           <PanelButton type="submit" variant="primary" loading={busy} disabled={busy || !segmentIds.length || !reason.trim() ||
             Object.values(allocations).some(id => id && !segmentIds.includes(id))}>
             {previous ? 'Xác nhận thay thế' : 'Xác nhận liên kết'}
@@ -143,9 +166,8 @@ function ConfirmRelation({ projectId, view, active, segmentName, onConfirmed }: 
   </details>
 }
 
-export function StatisticsMenuPanel({ projectId, epoch, isPM, spatial, segmentName, segmentTable }: {
+export function StatisticsMenuPanel({ projectId, epoch, isPM, spatial, segmentName }: {
   projectId: string; epoch: number; isPM: boolean; spatial: Omit<ReportingFilters, 'from' | 'to'>; segmentName: (id: string) => string
-  segmentTable: ReactNode
 }) {
   const qc = useQueryClient()
   const filtered = !!(spatial.routeVersionId || spatial.segmentSetId || spatial.segmentIds?.length)
@@ -168,17 +190,16 @@ export function StatisticsMenuPanel({ projectId, epoch, isPM, spatial, segmentNa
         { k: matchedDefectsLabel(filtered), v: numberLabel(totals.matchedDistinctDefects) },
         { k: 'Khiếm khuyết chưa ánh xạ trong phạm vi', v: numberLabel(totals.unmappedDefects) },
       ]} /></div>
-      {!!totals.missingReasons.length && <p className="text-xs text-amber-800">{explainReasons(totals.missingReasons)}</p>}
+      {!!totals.missingReasons.length && <p className="text-xs text-amber-700 dark:text-amber-300">{explainReasons(totals.missingReasons)}</p>}
     </>}
-    {segmentTable}
     {view && totals && <>
-      {totals.quantities.length ? <details className="rounded-xl border border-slate-200 p-3 text-xs">
+      {totals.quantities.length ? <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs">
         <summary className="cursor-pointer font-semibold">Khối lượng theo nguồn</summary>
         {[true, false].map(allocated => {
           const rows = totals.quantities.filter(row => Boolean(row.segmentId) === allocated)
           return rows.length > 0 && <div key={String(allocated)} className="mt-3">
             <p className="font-semibold">{allocated ? 'Đã phân bổ' : 'Chưa phân bổ'}</p>
-            <ul className="divide-y divide-slate-100">{rows.map((row, i) => <li key={`${row.sharedPartId}:${row.measurementId}:${i}`} className="py-2">
+            <ul className="divide-y divide-[var(--border-subtle)]">{rows.map((row, i) => <li key={`${row.sharedPartId}:${row.measurementId}:${i}`} className="py-2">
               {label(row.type)} · {row.valueState === 'KNOWN' ? `${numberLabel(row.value)} ${unitLabel(row.unit)}` : 'Chưa xác định'}
               {row.segmentId && ` · ${segmentName(row.segmentId)}`}
               {` · ${row.provenance === 'TEST_ONLY' ? 'Nguồn thử nghiệm' : 'Nguồn thực'}`}
@@ -187,14 +208,14 @@ export function StatisticsMenuPanel({ projectId, epoch, isPM, spatial, segmentNa
           </div>
         })}
       </details> : <Empty>Chưa có khối lượng được xác nhận trong phạm vi này.</Empty>}
-      {!!active.length && <details className="rounded-xl border border-slate-200 p-3 text-xs">
+      {!!active.length && <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs">
         <summary className="cursor-pointer font-semibold">Quan hệ nguồn hiện hành</summary>
         {active.map(row => <p key={row.id} className="mt-2">{sourceLabel(row)} · {dateLabel(row.confirmedAtUtc)}{row.reason && ` · ${row.reason}`}</p>)}
       </details>}
-      {isPM && (filtered ? <p className="text-xs text-slate-600">Bỏ bộ lọc tuyến và phân đoạn để xác nhận theo phiên bản thống kê toàn dự án.</p>
+      {isPM && (filtered ? <p className="text-xs text-[var(--text-secondary)]">Bỏ bộ lọc tuyến và phân đoạn để xác nhận theo phiên bản thống kê toàn dự án.</p>
         : active.length && view.scopes.length ? <ConfirmRelation projectId={projectId} view={view} active={active} segmentName={segmentName}
           onConfirmed={() => qc.invalidateQueries({ queryKey: key })} />
-        : <p className="text-xs text-slate-600">Chưa có quan hệ nguồn đã xác nhận để đối chiếu phần đường dùng chung và nguồn gốc dữ liệu.</p>)}
+        : <p className="text-xs text-[var(--text-secondary)]">Chưa có quan hệ nguồn đã xác nhận để đối chiếu phần đường dùng chung và nguồn gốc dữ liệu.</p>)}
     </>}
   </PanelShell>
 }

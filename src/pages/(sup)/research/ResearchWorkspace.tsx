@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { projectCatalogQuery } from '../../../api/services/projectQueries'
 import { researchSourceService } from '../../../api/services/researchSourceService'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { defectTypeLabel, useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import { trainingLabelService } from '../../../api/services/trainingLabelService'
 import { Empty, Feedback, Field, KV, Loading, PanelShell, Pill } from '../../../components/ui/PanelKit'
+import { RgSelect } from '../../../components/ui/FormControls'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { TrainingLabelsPanel } from './TrainingLabelsPanel'
@@ -31,7 +33,7 @@ function CandidateFrame({ fileId }: { fileId: string }) {
   }, [fileId])
   if (error) return <Feedback error={error} />
   if (!frame) return <Loading>Đang tải khung hình…</Loading>
-  return <img src={frame} alt="Khung hình của phát hiện AI" className="max-h-96 w-full rounded-xl border border-slate-200 object-contain bg-slate-50"
+  return <img src={frame} alt="Khung hình của phát hiện AI" className="max-h-96 w-full rounded-xl border border-[var(--border)] object-contain bg-[var(--surface-subtle)]"
     onError={() => setError('Trình duyệt không hiển thị được khung hình.')} />
 }
 
@@ -59,37 +61,58 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
     enabled: !!picked && !!work && !!version && !!attempt, retry: false })
   const facts = candidate.isSuccess ? candidate.data : undefined
 
-  return <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(220px,280px)_minmax(0,1fr)]">
-    <PanelShell icon="video_library" title="Nguồn phát hiện AI" className="min-w-0 !p-4 lg:sticky lg:top-24">
-      <div className="grid min-w-0 gap-3">
-        <Field label="Bộ dữ liệu khảo sát">
-          <select aria-label="Bộ dữ liệu khảo sát" className="rg-field w-full" value={datasetId}
-            onChange={e => { setDatasetId(e.target.value); setWorkId(''); setDetectionId('') }}>
-            <option value="">Chọn bộ dữ liệu</option>
-            {datasets.data?.map(row => <option key={row.id} value={row.id}>
-              Bản {row.versionNo} · {fmtDate(row.submittedAt)}{row.operator ? ` · ${row.operator}` : ''}
-            </option>)}
-          </select>
+  return <div className="min-w-0 space-y-4">
+    <PanelShell icon="video_library" title="Nguồn phát hiện AI" className="min-w-0 !p-4">
+      <div className="grid min-w-0 gap-3 md:grid-flow-col md:auto-cols-fr">
+        <Field label="Bộ dữ liệu khảo sát" span="min-w-0">
+          <RgSelect
+            hideLabel
+            label="Bộ dữ liệu khảo sát"
+            placeholder="Chọn bộ dữ liệu"
+            value={datasetId}
+            onValueChange={val => { setDatasetId(val); setWorkId(''); setDetectionId('') }}
+            options={[
+              { value: '', label: 'Chọn bộ dữ liệu' },
+              ...(datasets.data?.map(row => ({
+                value: row.id,
+                label: `Bản ${row.versionNo} · ${fmtDate(row.submittedAt)}${row.operator ? ` · ${row.operator}` : ''}`,
+              })) ?? []),
+            ]}
+          />
         </Field>
-        {dataset && <Field label="Lượt xử lý AI thực">
-          <select aria-label="Lượt xử lý AI thực" className="rg-field w-full" value={workId}
-            onChange={e => { setWorkId(e.target.value); setDetectionId('') }}>
-            <option value="">Chọn lượt xử lý</option>
-            {works.data?.rows.map((row, index) => <option key={row.workId} value={row.workId}>Lượt {index + 1} · {jobState(row.state)}</option>)}
-          </select>
+        {dataset && <Field label="Lượt xử lý AI thực" span="min-w-0">
+          <RgSelect
+            hideLabel
+            label="Lượt xử lý AI thực"
+            placeholder="Chọn lượt xử lý"
+            value={workId}
+            onValueChange={val => { setWorkId(val); setDetectionId('') }}
+            options={[
+              { value: '', label: 'Chọn lượt xử lý' },
+              ...(works.data?.rows.map((row, index) => ({ value: row.workId, label: `Lượt ${index + 1} · ${jobState(row.state)}` })) ?? []),
+            ]}
+          />
         </Field>}
-        {!!detections.data?.rows.length && <Field label="Phát hiện AI">
-          <select aria-label="Phát hiện AI" className="rg-field w-full" value={detectionId} onChange={e => setDetectionId(e.target.value)}>
-            <option value="">Chọn phát hiện ({detections.data.rows.length})</option>
-            {detections.data.rows.map((row, index) => <option key={row.detectionId} value={row.detectionId}>
-              {index + 1}. {defectTypeLabel(row.typeCode, names)}
-            </option>)}
-          </select>
+        {!!detections.data?.rows.length && <Field label="Phát hiện AI" span="min-w-0">
+          <RgSelect
+            hideLabel
+            label="Phát hiện AI"
+            placeholder={`Chọn phát hiện (${detections.data.rows.length})`}
+            value={detectionId}
+            onValueChange={setDetectionId}
+            options={[
+              { value: '', label: `Chọn phát hiện (${detections.data.rows.length})` },
+              ...detections.data.rows.map((row, index) => ({
+                value: row.detectionId,
+                label: `${index + 1}. ${defectTypeLabel(row.typeCode, names)}`,
+              })),
+            ]}
+          />
         </Field>}
       </div>
-      {job.isSuccess && <div className="flex flex-wrap items-center gap-2 border-t border-brand-border pt-3">
-        <Pill tone="info">AI thực (REAL)</Pill><Pill>{jobState(job.data.status)}</Pill>
-        {job.data.attemptNumber != null && <span className="text-xs text-slate-600">Lần xử lý {job.data.attemptNumber}</span>}
+      {job.isSuccess && <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
+        <Pill>{jobState(job.data.status)}</Pill>
+        {job.data.attemptNumber != null && <span className="text-xs text-[var(--text-secondary)]">Lần xử lý {job.data.attemptNumber}</span>}
         {job.data.status.toUpperCase() === 'FAILED' && work?.errorCode && <Feedback error={work.errorCode} />}
       </div>}
       {[datasets, works, job, detections, candidate].some(query => query.isLoading) && <Loading>Đang đọc dữ liệu AI…</Loading>}
@@ -104,7 +127,7 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
     </PanelShell>
     <div className="min-w-0 space-y-4">
       {facts && <PanelShell icon="image" title="Khung hình và thông tin phát hiện" className="min-w-0 !p-4">
-        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(200px,2fr)]">
+        <div className={`grid min-w-0 items-start gap-4 ${facts.frameFileId ? 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}`}>
           {facts.frameFileId ? <CandidateFrame key={facts.frameFileId} fileId={facts.frameFileId} /> : <Empty>Phát hiện chưa có khung hình.</Empty>}
           <KV items={[
             { k: 'Loại phát hiện', v: defectTypeLabel(facts.typeCode, names) },
@@ -123,30 +146,44 @@ function ProjectResearch({ projectId, isPM, epoch }: { projectId: string; isPM: 
 
 export function ResearchWorkspace() {
   const role = useAuthStore(s => s.user?.role)
+  const userId = useAuthStore(s => s.user?.id)
   const epoch = useAuthStore(s => s.authEpoch)
   const isPM = role === RoleCode.PROJECT_MANAGER
   const [selection, setSelection] = useState('')
-  const projects = useQuery({ queryKey: ['research-projects', epoch, role], queryFn: ({ signal }) => researchSourceService.projects(signal),
-    enabled: isPM || role === RoleCode.SUPERVISOR, retry: false })
+  const projects = useQuery({
+    ...projectCatalogQuery(epoch, userId, role),
+    enabled: isPM || role === RoleCode.SUPERVISOR,
+    retry: false,
+  })
+  const projectList = projects.data ?? []
   const projectId = projects.isSuccess
-    ? projects.data.find(project => project.projectId === selection)?.projectId ?? projects.data[0]?.projectId
+    ? projectList.find(project => project.id === selection)?.id ?? projectList[0]?.id
     : undefined
 
-  return <div className="mx-auto min-w-0 max-w-screen-2xl space-y-4 pb-16 text-brand-dark">
-    <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-brand-border bg-white p-4">
+  return <div className="mx-auto min-w-0 max-w-screen-2xl space-y-4 pb-16 text-[var(--foreground)]">
+    <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4">
       <div>
-        <p className="text-xs text-slate-500 mb-1">Báo cáo &amp; Hồ sơ</p>
+        <p className="text-xs text-[var(--text-muted)] mb-1">Báo cáo &amp; Hồ sơ</p>
         <h1 className="text-2xl font-bold tracking-tight">
           {isPM ? 'Thực nghiệm AI' : 'Kiểm định mô hình'}
         </h1>
       </div>
-      <label className="flex min-w-0 max-w-full items-center gap-2 text-xs">
-        Dự án
-        <select className="rg-field min-w-0 truncate" value={projectId ?? ''} onChange={e => setSelection(e.target.value)}>
-          {!projectId && <option value="">Chọn dự án</option>}
-          {projects.data?.map(project => <option key={project.projectId} value={project.projectId}>{project.name}</option>)}
-        </select>
-      </label>
+      <div className="flex min-w-[14rem] max-w-full items-center gap-2 text-xs">
+        <span className="shrink-0 font-medium text-[var(--foreground)]">Dự án</span>
+        <div className="min-w-0 flex-1">
+          <RgSelect
+            hideLabel
+            label="Chọn dự án nghiên cứu"
+            placeholder="Chọn dự án"
+            value={projectId ?? ''}
+            onValueChange={setSelection}
+            options={[
+              ...(!projectId ? [{ value: '', label: 'Chọn dự án' }] : []),
+              ...(projectList.map(project => ({ value: project.id, label: project.name }))),
+            ]}
+          />
+        </div>
+      </div>
     </header>
     {projects.isLoading && <Loading>Đang tải dự án…</Loading>}
     {projects.error && <Feedback error={aiApiErrorText(projects.error, 'Không tải được dự án')} />}

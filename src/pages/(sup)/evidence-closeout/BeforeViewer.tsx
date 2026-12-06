@@ -9,6 +9,10 @@ export interface BeforeViewerProps {
 
 export const BeforeViewer: React.FC<BeforeViewerProps> = ({ currentItem }) => {
   const ref = currentItem.before_ref
+  const dimensions = [
+    currentItem.depth_cm != null ? `Sâu ${currentItem.depth_cm} cm` : null,
+    currentItem.area_m2 != null ? `S = ${currentItem.area_m2} m²` : null,
+  ].filter(Boolean).join(' • ')
   return (
     <section aria-label="Ảnh trước sửa chữa" data-evidence-purpose="BEFORE" className="flex flex-col bg-white rounded-xl overflow-hidden border border-slate-200 shadow-2xs">
       {/* Tiêu đề cột */}
@@ -30,15 +34,15 @@ export const BeforeViewer: React.FC<BeforeViewerProps> = ({ currentItem }) => {
 
         {/* HUD Định vị trên ảnh (chỉ hiện khi có dữ liệu) */}
         {currentItem.chainage && currentItem.chainage !== NO_DATA && (
-          <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded-md text-xs text-slate-800 shadow-2xs flex items-center gap-1.5 border border-slate-200/80 font-medium">
-            <span className="material-symbols-outlined text-[15px] text-[#C9A227]">location_on</span>
+          <div className="absolute top-3 left-3 bg-[var(--surface-raised)]/95 backdrop-blur-xs px-2.5 py-1 rounded-md text-xs text-[var(--foreground)] shadow-2xs flex items-center gap-1.5 border border-[var(--border)] font-medium">
+            <span className="material-symbols-outlined text-[15px] text-[var(--accent-ink)]">location_on</span>
             <span>{currentItem.chainage}</span>
           </div>
         )}
       </div>
 
       {/* Thông tin đối chứng phẳng (Minimalist Grid) */}
-      <div className="p-4 space-y-3 text-xs bg-white">
+      <div className="p-4 space-y-3 text-xs bg-[var(--surface-raised)]">
         <div className="flex items-center gap-1.5 text-slate-600">
           <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">camera</span>
           <span>
@@ -57,12 +61,10 @@ export const BeforeViewer: React.FC<BeforeViewerProps> = ({ currentItem }) => {
               {currentItem.before_gps}
             </span>
           </div>}
-          <div>
+          {dimensions && <div>
             <span className="text-slate-400 block text-[11px] uppercase tracking-wider font-medium">Kích thước ban đầu</span>
-            <span className="font-medium text-slate-800 mt-0.5 block">
-              {currentItem.depth_cm == null && currentItem.area_m2 == null ? NO_DATA : `Sâu ${currentItem.depth_cm ?? '—'} cm • S = ${currentItem.area_m2 ?? '—'} m²`}
-            </span>
-          </div>
+            <span className="font-medium text-slate-800 mt-0.5 block">{dimensions}</span>
+          </div>}
         </div>
       </div>
     </section>

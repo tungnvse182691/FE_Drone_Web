@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { refreshProjectFacts } from '../../../api/services/projectQueries';
 import { useAuthStore } from '../../../store/authStore';
 import { RoleCode } from '../../../types/enums';
 import { pendingSubmission, runSubmission, reviseSubmission } from '../../../api/services/geometrySubmissionService';
 import type { useGeometryReadModel } from './useGeometryReadModel';
 export function useGeometrySubmission(projectId: string, model: ReturnType<typeof useGeometryReadModel>, saved: boolean, notify: (t: string) => void) {
-  const auth = useAuthStore(), scope = `${auth.authEpoch}:${auth.user?.id}:${projectId}:${model.draftId}`, selected = useRef(scope);
+  const queryClient = useQueryClient();
+  const authUser = useAuthStore((s) => s.user), authEpoch = useAuthStore((s) => s.authEpoch), auth = { user: authUser, authEpoch }, scope = `${auth.authEpoch}:${auth.user?.id}:${projectId}:${model.draftId}`, selected = useRef(scope);
   selected.current = scope;
   const [held, setHeld] = useState<ReturnType<typeof pendingSubmission>>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [rejectOpen, setRejectOpen] = useState(false), [rejectReason, setRejectReason] = useState(''), [rejectError, setRejectError] = useState('')
@@ -30,6 +33,9 @@ export function useGeometrySubmission(projectId: string, model: ReturnType<typeo
     const current = () => selected.current === s && useAuthStore.getState().authEpoch === auth.authEpoch;
     try {
       await runSubmission(projectId, retry ? undefined : { draftId: model.draftId, etag: model.draft!.etag, ...(actionReject ? {kind: 'reject' as const, reason: rejectReason.trim()} : {}) });
+      if (useAuthStore.getState().authEpoch === auth.authEpoch) {
+        refreshProjectFacts(queryClient, auth.authEpoch, auth.user?.id, auth.user?.role, projectId);
+      }
       if (current()) {
         setHeld(null); setRejectOpen(false);
         model.retry();

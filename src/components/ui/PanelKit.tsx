@@ -1,7 +1,10 @@
 import React from 'react'
+import { Ring } from 'ldrs/react'
+import 'ldrs/react/Ring.css'
 import { Icon } from './Icon'
-
-/** Bộ khối dựng chung cho panel nối API (xem docs/integration/UI-DONG-BO-20261116.md, mục "Hiện đại hóa panel nối API"). */
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { Skeleton as ArcSkeleton } from '@/components/arc/skeleton/skeleton'
+import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 
 interface PanelShellProps extends Omit<React.HTMLAttributes<HTMLElement>, 'title'> {
   icon: string
@@ -11,10 +14,19 @@ interface PanelShellProps extends Omit<React.HTMLAttributes<HTMLElement>, 'title
   as?: 'section' | 'div'
 }
 
-export const PanelShell: React.FC<PanelShellProps> = ({ icon, title, subtitle, actions, as = 'section', className = '', children, ...rest }) => {
+export const PanelShell: React.FC<PanelShellProps> = ({
+  icon,
+  title,
+  subtitle,
+  actions,
+  as = 'section',
+  className = '',
+  children,
+  ...rest
+}) => {
   const Tag = as
   return (
-    <Tag className={`rg-panel ${className}`} {...rest}>
+    <Tag className={`rg-panel rg-holo-card ${className}`} {...rest}>
       <div className="rg-panel-head">
         <span className="rg-panel-icon"><Icon name={icon} size={18} /></span>
         <div className="min-w-0 flex-1">
@@ -28,46 +40,101 @@ export const PanelShell: React.FC<PanelShellProps> = ({ icon, title, subtitle, a
   )
 }
 
-/** Tiêu đề phụ trong panel (có icon). Icon nằm ngoài thẻ chữ để không lẫn vào nội dung. */
 export const SectionTitle: React.FC<{ icon: string; children: React.ReactNode }> = ({ icon, children }) => (
-  <div className="rg-section-title"><Icon name={icon} size={16} className="text-brand-navy" /><p>{children}</p></div>
+  <div className="rg-section-title">
+    <Icon name={icon} size={16} className="text-[var(--accent-ink)]" />
+    <p>{children}</p>
+  </div>
 )
 
-export const Field: React.FC<{ label: string; hint?: string; span?: string; children: React.ReactNode }> = ({ label, hint, span = 'col-span-12', children }) => (
+export const Field: React.FC<{
+  label: string
+  hint?: string
+  error?: string
+  htmlFor?: string
+  required?: boolean
+  span?: string
+  children: React.ReactNode
+}> = ({
+  label,
+  hint,
+  error,
+  htmlFor,
+  required = false,
+  span = 'col-span-12',
+  children,
+}) => (
   <div className={span}>
-    <span className="rg-label">{label}</span>
+    <label htmlFor={htmlFor} className="rg-label">
+      {label}
+      {required && <span aria-hidden="true" className="ml-0.5 text-[var(--danger)] font-bold">*</span>}
+    </label>
     {children}
-    {hint && <p className="rg-hint">{hint}</p>}
+    {error ? (
+      <p role="alert" className="mt-1 text-xs text-[var(--danger)]">{error}</p>
+    ) : (
+      hint && <p className="rg-hint">{hint}</p>
+    )}
   </div>
 )
 
 export const Feedback: React.FC<{ error?: string; message?: string }> = ({ error, message }) => (
   <>
-    {error && <div className="rg-alert rg-alert-error"><Icon name="error" size={16} className="mt-px" /><p role="alert" className="min-w-0 break-words">{error}</p></div>}
-    {message && <div className="rg-alert rg-alert-ok"><Icon name="check_circle" size={16} className="mt-px" /><p role="status" className="min-w-0 break-words">{message}</p></div>}
+    {error && (
+      <ArcAlert tone="danger" title="Thông báo lỗi">
+        <span className="break-words">{error}</span>
+      </ArcAlert>
+    )}
+    {message && (
+      <ArcAlert tone="success" title="Cập nhật thành công">
+        <span className="break-words">{message}</span>
+      </ArcAlert>
+    )}
   </>
 )
 
 export const Empty: React.FC<{ icon?: string; children: React.ReactNode }> = ({ icon = 'inbox', children }) => (
-  <div className="rg-empty"><Icon name={icon} size={18} className="text-slate-400" /><p>{children}</p></div>
+  <div role="status" className="rg-empty">
+    <Icon name={icon} size={18} className="text-[var(--accent-ink)] shrink-0" />
+    <p>{children}</p>
+  </div>
 )
 
 export const Loading: React.FC<{ children?: React.ReactNode }> = ({ children }) => (
-  <div className="space-y-2"><div className="rg-skeleton" /><p className="text-slate-500">{children}</p></div>
+  <div className="space-y-2.5" role="status">
+    <ArcSkeleton lines={2} label="Đang tải dữ liệu" />
+    {children && <p className="text-xs text-[var(--rg-text-secondary)]">{children}</p>}
+  </div>
 )
 
-export const Spinner: React.FC = () => <span className="rg-spin" aria-hidden="true" />
+export const Spinner: React.FC = () => (
+  <span className="rg-ldrs-wrap inline-flex items-center justify-center shrink-0" aria-hidden="true">
+    <Ring size={14} stroke={2.2} speed={1.8} color="currentColor" bgOpacity={0.22} />
+  </span>
+)
 
-/** Nút chuẩn: variant secondary (outline) | primary (navy) | danger. Có spinner khi loading; không đổi chữ nút. */
-export const PanelButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'secondary' | 'primary' | 'danger'; loading?: boolean }> = ({ variant = 'secondary', loading, className = '', children, ...rest }) => (
-  <button type="button" className={`rg-btn ${variant === 'primary' ? 'rg-btn-primary' : variant === 'danger' ? 'rg-btn-danger' : ''} ${className}`} {...rest}>
-    {loading && <Spinner />}
+export const PanelButton: React.FC<
+  Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onDrag' | 'onDragEnd' | 'onDragStart' | 'onAnimationStart'> & {
+    variant?: 'secondary' | 'primary' | 'danger'
+    loading?: boolean
+  }
+> = ({ variant = 'secondary', loading = false, className = '', children, type = 'button', ...rest }) => (
+  <ArcButton
+    type={type}
+    variant={variant}
+    size="sm"
+    loading={loading}
+    className={className}
+    {...rest}
+  >
     {children}
-  </button>
+  </ArcButton>
 )
 
-/** Cặp nhãn xám nhỏ + giá trị đậm. */
-export const KV: React.FC<{ items: { k: string; v: React.ReactNode; mono?: boolean }[]; testId?: string }> = ({ items, testId }) => (
+export const KV: React.FC<{ items: { k: string; v: React.ReactNode; mono?: boolean }[]; testId?: string }> = ({
+  items,
+  testId,
+}) => (
   <dl className="rg-kv" data-testid={testId}>
     {items.map((it) => (
       <div key={it.k} className="min-w-0">
@@ -78,6 +145,7 @@ export const KV: React.FC<{ items: { k: string; v: React.ReactNode; mono?: boole
   </dl>
 )
 
-export const Pill: React.FC<{ tone?: 'ok' | 'bad' | 'warn' | 'info' | 'neutral'; children: React.ReactNode }> = ({ tone = 'neutral', children }) => (
-  <span className={`rg-pill rg-pill-${tone}`}>{children}</span>
-)
+export const Pill: React.FC<{ tone?: 'ok' | 'bad' | 'warn' | 'info' | 'neutral'; children: React.ReactNode }> = ({
+  tone = 'neutral',
+  children,
+}) => <span className={`rg-pill rg-pill-${tone}`}>{children}</span>

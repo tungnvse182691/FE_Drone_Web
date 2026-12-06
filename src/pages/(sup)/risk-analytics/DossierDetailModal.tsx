@@ -1,4 +1,7 @@
 import React from 'react'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { ExportRecord } from './types'
 
 export interface DossierDetailModalProps {
@@ -16,105 +19,99 @@ export const DossierDetailModal: React.FC<DossierDetailModalProps> = ({
   record,
   onDownloadFile
 }) => {
-  if (!isOpen || !record) return null
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-xl max-w-lg w-full p-5 shadow-xl border border-slate-200 space-y-4 animate-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[20px] text-emerald-600">verified</span>
-            <h3 className="font-sansation text-base font-bold text-slate-900">
-              Chi tiết hồ sơ kết xuất: {record.code}
-            </h3>
-          </div>
-          <button
-            onClick={onClose}
-            type="button"
-            className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[18px]">close</span>
-          </button>
-        </div>
-
+    <PageModalSlot
+      isOpen={isOpen && !!record}
+      onClose={onClose}
+      breadcrumbs={[
+        { label: 'Báo cáo KPI' },
+        { label: record?.code || 'Chi tiết hồ sơ kết xuất' }
+      ]}
+      title={record ? `Chi tiết hồ sơ kết xuất: ${record.code}` : 'Chi tiết hồ sơ kết xuất'}
+      subtitle={record ? `${record.type} · Mã DA: ${record.project_code}` : undefined}
+      backLabel="Quay lại báo cáo KPI"
+    >
+      {record && (
+      <div className="rg-holo-card p-6 space-y-4">
         <div className="space-y-3 text-xs">
-          {error&&<p role="alert" className="text-rose-800">{error}</p>}
+          {error&&<p role="alert" className="text-rose-400">{error}</p>}
           {!record.manifest&&!error&&<p role="status">Đang đọc chi tiết và manifest…</p>}
-          <p>Trạng thái máy chủ: {record.server?.status||'Chưa đọc'} · Phiên bản {record.server?.version||'—'}</p>
-          <p>Tính đầy đủ: {record.server?.completeness||'Chưa có'} · {record.server?.missingSections?.join(', ')}</p>
-          <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
+          <p className="opacity-85">Trạng thái máy chủ: {record.server?.status||'Chưa đọc'} · Phiên bản {record.server?.version||'—'}</p>
+          <p className="opacity-85">Tính đầy đủ: {record.server?.completeness||'Chưa có'} · {record.server?.missingSections?.join(', ')}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white/[0.04] p-4 rounded-xl border border-white/10">
             <div>
-              <span className="text-slate-500 block text-[11px]">Loại tài liệu:</span>
-              <span className="font-medium text-slate-800">{record.type}</span>
+              <span className="opacity-65 block text-[11px]">Loại tài liệu:</span>
+              <span className="font-medium">{record.type}</span>
             </div>
             <div>
-              <span className="text-slate-500 block text-[11px]">Mã dự án:</span>
-              <span className="font-semibold text-slate-800 font-mono">{record.project_code}</span>
+              <span className="opacity-65 block text-[11px]">Mã dự án:</span>
+              <span className="font-semibold font-mono">{record.project_code}</span>
             </div>
             <div>
-              <span className="text-slate-500 block text-[11px]">Phạm vi dự án:</span>
-              <span className="font-mono font-medium text-slate-800">{record.scope_display}</span>
+              <span className="opacity-65 block text-[11px]">Phạm vi dự án:</span>
+              <span className="font-mono font-medium">{record.scope_display}</span>
             </div>
             <div>
-              <span className="text-slate-500 block text-[11px]">Thời gian tạo yêu cầu:</span>
-              <span className="font-mono font-medium text-slate-800">{record.as_of_time}</span>
+              <span className="opacity-65 block text-[11px]">Thời gian tạo yêu cầu:</span>
+              <span className="font-mono font-medium">{record.as_of_time}</span>
             </div>
           </div>
 
           {/* Hash Verification */}
-          <div className="bg-emerald-50/70 p-3.5 rounded-lg border border-emerald-200 space-y-1.5">
-            <div className="flex items-center gap-1.5 font-semibold text-emerald-800 text-[11px] uppercase tracking-wide">
-              <span className="material-symbols-outlined text-[15px] text-emerald-600">verified_user</span>
-              <span>Hash snapshot từ manifest</span>
+          <div className="bg-emerald-500/10 p-3.5 rounded-xl border border-emerald-500/30 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-semibold text-emerald-400 text-[11px] uppercase tracking-wide">
+                <span className="material-symbols-outlined text-[15px]">verified_user</span>
+                <span>Hash snapshot từ manifest</span>
+              </div>
+              {record.manifest?.snapshotHash && <CopyButton value={record.manifest.snapshotHash} label="Sao chép SHA-256" />}
             </div>
-            <div className="font-mono text-[11px] break-all bg-white p-2 rounded-md border border-emerald-200 text-slate-700">
+            <div className="font-mono text-[11px] break-all bg-black/30 p-2.5 rounded-lg border border-white/10">
               {record.manifest?.snapshotHash||'Chưa có hash từ manifest'}
             </div>
-            <p className="text-[11px] text-emerald-700 font-medium">
+            <p className="text-[11px] text-emerald-300 font-medium">
               {record.manifest?`${record.manifest.files.length} tệp trong manifest; ${record.manifest.files.filter(f=>f.included).length} tệp được đưa vào gói.`:'Chưa đọc danh sách tệp; chưa xác minh nội dung tải.'}
             </p>
           </div>
 
-          {record.manifest&&<details><summary>Manifest: tệp, nguồn và phần dữ liệu</summary><p>Snapshot {record.manifest.snapshotId} · {record.manifest.snapshotAt}</p><p>Định dạng {record.manifest.format} · {record.manifest.filters.includeOriginalFiles?'Có tệp gốc':'Không kèm tệp gốc'}</p><ul>{record.manifest.files.map(f=><li key={f.fileId} className="border-t py-2 break-all">{f.fileId} · {f.mediaType} · {f.sizeBytes} byte · {f.included?'Đưa vào gói':f.reasonCode||'Không đưa vào gói'}<small className="block">SHA-256 {f.sha256}</small></li>)}</ul><ul>{record.manifest.sections.map((part,i)=><li key={i} className="border-t py-1">{String(part.name||'Phần dữ liệu')} · {String(part.availability||'Chưa có trạng thái')}{Array.isArray(part.reasonCodes)&&part.reasonCodes.length?` · ${part.reasonCodes.join('; ')}`:''}</li>)}</ul><details><summary>Tham chiếu nguồn ({record.manifest.sourceRevisions.length})</summary>{record.manifest.sourceRevisions.map((r,i)=><p key={i} className="break-all">{String(r.kind)} · {String(r.id)} · Phiên bản {String(r.version)}</p>)}</details></details>}
+          {record.manifest&&<details><summary className="cursor-pointer font-semibold">Manifest: tệp, nguồn và phần dữ liệu</summary><p>Snapshot {record.manifest.snapshotId} · {record.manifest.snapshotAt}</p><p>Định dạng {record.manifest.format} · {record.manifest.filters.includeOriginalFiles?'Có tệp gốc':'Không kèm tệp gốc'}</p><ul>{record.manifest.files.map(f=><li key={f.fileId} className="border-t border-white/10 py-2 break-all">{f.fileId} · {f.mediaType} · {f.sizeBytes} byte · {f.included?'Đưa vào gói':f.reasonCode||'Không đưa vào gói'}<small className="block opacity-75">SHA-256 {f.sha256}</small></li>)}</ul><ul>{record.manifest.sections.map((part,i)=><li key={i} className="border-t border-white/10 py-1">{String(part.name||'Phần dữ liệu')} · {String(part.availability||'Chưa có trạng thái')}{Array.isArray(part.reasonCodes)&&part.reasonCodes.length?` · ${part.reasonCodes.join('; ')}`:''}</li>)}</ul><details><summary>Tham chiếu nguồn ({record.manifest.sourceRevisions.length})</summary>{record.manifest.sourceRevisions.map((r,i)=><p key={i} className="break-all">{String(r.kind)} · {String(r.id)} · Phiên bản {String(r.version)}</p>)}</details></details>}
           {/* Metadata Items */}
-          <div className="border border-slate-200 rounded-lg p-3 space-y-2">
-            <div className="flex justify-between text-slate-600">
+          <div className="border border-white/10 bg-white/[0.03] rounded-xl p-3 space-y-2">
+            <div className="flex justify-between opacity-85">
               <span>Dung lượng lưu trữ:</span>
-              <span className="font-mono font-semibold text-slate-800">{record.file_size}</span>
+              <span className="font-mono font-semibold">{record.file_size}</span>
             </div>
-            <div className="flex justify-between text-slate-600">
+            <div className="flex justify-between opacity-85">
               <span>Định dạng gói:</span>
-              <span className="font-medium text-slate-800">{record.format_display}</span>
+              <span className="font-medium">{record.format_display}</span>
             </div>
-            <div className="flex justify-between text-slate-600">
+            <div className="flex justify-between opacity-85">
               <span>Kiểm tra mã băm tệp:</span>
-              <span className="font-medium text-emerald-700 font-mono">Đối chiếu khi tải nội dung</span>
+              <span className="font-medium text-emerald-400 font-mono">Đối chiếu khi tải nội dung</span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-          <button
-            onClick={onClose}
-            type="button"
-            className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium text-xs cursor-pointer"
-          >
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+          <ArcButton onClick={onClose} type="button" variant="secondary" size="sm">
             Đóng
-          </button>
-          <button
+          </ArcButton>
+          <ArcButton
             onClick={() => {
               onDownloadFile(record.id)
               onClose()
             }}
             type="button"
+            size="sm"
             disabled={!record.manifest||record.server?.status!=='SUCCEEDED'}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#C9A227] hover:bg-[#8C6D1F] text-white font-medium text-xs cursor-pointer shadow-xs"
+            className="gap-1.5"
           >
             <span className="material-symbols-outlined text-[15px]">download</span>
             <span>Tải nội dung hồ sơ</span>
-          </button>
+          </ArcButton>
         </div>
       </div>
-    </div>
+      )}
+    </PageModalSlot>
   )
 }

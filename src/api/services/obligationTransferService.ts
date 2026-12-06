@@ -1,4 +1,5 @@
 import type { AxiosInstance } from 'axios'
+import { verifiedVersionEtag } from '../versionEtag'
 
 const guid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value) && value !== '00000000-0000-0000-0000-000000000000'
 const hash = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
@@ -47,8 +48,9 @@ export function incomingOffers(view: LifecycleView) {
     guid(action.id) && guid(action.projectId) && action.projectId !== view.projectId && guid(action.obligationId) && hash(action.scopeHash) && !accepted.has(action.id))
 }
 
-function snapshot(projectId: string, data: LifecycleView, etag: unknown): TransferSnapshot {
-  if (data?.projectId !== projectId || !hash(data.version) || etag !== `"${data.version}"` ||
+function snapshot(projectId: string, data: LifecycleView, header: unknown): TransferSnapshot {
+  const etag = verifiedVersionEtag(header, data?.version)
+  if (data?.projectId !== projectId || !hash(data.version) || !etag ||
     !Array.isArray(data.actions) || !Array.isArray(data.transferableObligations) || !Array.isArray(data.responsibilities)) {
     throw new Error('Máy chủ trả dữ liệu vòng đời hoặc ETag không đúng hợp đồng LD06.')
   }

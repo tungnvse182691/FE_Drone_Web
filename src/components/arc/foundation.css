@@ -1,0 +1,372 @@
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --neutral-0: #ffffff;
+  --neutral-1: #faf8f5;
+  --neutral-2: #f5f1ec;
+  --neutral-3: #ede6de;
+  --neutral-4: #e6ddd5;
+  --neutral-5: #d6ccc2;
+  --neutral-6: #a89f96;
+  --neutral-7: #78716c;
+  --neutral-8: #57534e;
+  --neutral-9: #453027;
+  --neutral-10: #29221d;
+  --neutral-11: #1c1917;
+
+  /* Tier 1 — Mineral Stone Canvas (Warm Off-White, prevents pale-on-white flatness) */
+  --background: #efece6;
+  --canvas-grid: rgba(23, 19, 16, 0.045);
+  --orb-1: rgba(249, 115, 22, 0.18);
+  --orb-2: rgba(69, 48, 39, 0.075);
+  --orb-3: rgba(251, 146, 60, 0.13);
+
+  /* Tier 2 — Architectural Raised & Muted Surfaces */
+  --surface: rgba(255, 255, 255, 0.94);
+  --surface-raised: #ffffff;
+  --surface-subtle: #f7f4ef;
+  --surface-muted: #e6e0d7;
+  --table-head: linear-gradient(180deg, #f8efe6 0%, #f1e8dc 100%);
+  --table-head-text: #453027;
+  --row-hover: rgba(249, 115, 22, 0.06);
+  --row-border: rgba(69, 48, 39, 0.10);
+
+  /* Tier 3 — Selective Holographic Glass & Header */
+  --header-height: 4rem;
+  --header-bg: rgba(255, 255, 255, 0.80);
+  --header-border: rgba(23, 19, 16, 0.11);
+  --glass-bg: rgba(255, 255, 255, 0.82);
+  --glass-border: rgba(249, 115, 22, 0.26);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 0 0 1px rgba(249, 115, 22, 0.10);
+  --holo-opacity: 0.78;
+
+  /* Tier 4 — Obsidian Hybrid Command Rail (Signature Light Mode Anchor) */
+  --sidebar-background: #181411;
+  --sidebar-gradient: linear-gradient(180deg, #181411 0%, #201814 100%);
+  --sidebar-foreground: #f5f1eb;
+  --sidebar-muted: #bdb3a8;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-outer-border: rgba(23, 19, 16, 0.12);
+  --sidebar-hover: rgba(255, 255, 255, 0.075);
+  --sidebar-accent: #2f1f15;
+  --sidebar-accent-foreground: #ffa35c;
+  --sidebar-active-bg: linear-gradient(90deg, rgba(249, 115, 22, 0.28) 0%, rgba(249, 115, 22, 0.09) 100%);
+  --sidebar-active-border: rgba(249, 115, 22, 0.44);
+  --sidebar-primary: #f97316;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #f97316;
+
+  /* Typography Ink (WCAG AA/AAA Verified on #FFFFFF & #EFECE6) */
+  --foreground: #171310;
+  --text-secondary: #4d453e;
+  --text-muted: #665d55;
+
+  /* Borders */
+  --border: rgba(23, 19, 16, 0.12);
+  --border-subtle: rgba(23, 19, 16, 0.07);
+  --border-strong: rgba(249, 115, 22, 0.42);
+
+  /* Brand Solar Orange & Accessible Interactive States */
+  --accent: #f97316;
+  --accent-strong: #ea580c;
+  --accent-ink: #b53808;
+  --accent-subtle: #fff7ed;
+  --accent-border: rgba(249, 115, 22, 0.44);
+  --accent-foreground: #ffffff;
+  --cta-bg: linear-gradient(135deg, #ca4409 0%, #b23707 100%);
+  --cta-hover-bg: linear-gradient(135deg, #b53808 0%, #962c04 100%);
+  --cta-fg: #ffffff;
+  --hover-bg: rgba(249, 115, 22, 0.08);
+  --active-bg: rgba(249, 115, 22, 0.14);
+  --selected-bg: #fff7ed;
+  --selected-border: rgba(249, 115, 22, 0.46);
+  --disabled-bg: #e6e0d7;
+  --disabled-fg: #78716c;
+  /* Selection controls (switch, checkbox, radio, slider). --control-on fills a chosen control; --control-glyph is the check or dot drawn on it;
+     thumbs stay white in both states so they always read against the track. Tuned per accent below so white thumbs hold on every hue. */
+  --control-on: oklch(23% 0 0);
+  --control-glyph: oklch(100% 0 0);
+  --control-track: oklch(89.5% 0 0);
+  --control-track-hover: oklch(86% 0 0);
+  --control-thumb: oklch(100% 0 0);
+  --control-thumb-on: oklch(100% 0 0);
+  --control-thumb-shadow: 0 0 0 .5px oklch(0% 0 0 / .07), 0 1px 2px oklch(0% 0 0 / .14), 0 2px 6px oklch(0% 0 0 / .06);
+  --control-on-subtle: color-mix(in oklab, var(--control-on) 10%, transparent);
+  /* Slider fills. Same as --control-on except neutral dark, where a mid grey keeps the white thumb distinct. */
+  --control-fill: var(--control-on);
+  /* Pointer focus draws no ring (product decision). --focus-ring is the halo a few fields drew for any input method, so it stays transparent.
+     Keyboard focus uses the outline at the end of this file; tune it with --focus-outline, --focus-outline-width and --focus-outline-offset. */
+  --focus-ring: transparent;
+  /* Categorical palette: one cool pastel family for tags, method labels, chart series and status. Light values are deepened so text
+     reads at AA on a soft tint of itself; dark values are the bright pastels. Tint them with color-mix(in oklab, …), never oklch. */
+  --tone-teal: oklch(50% .095 182);
+  --tone-sky: oklch(51% .11 240);
+  --tone-orchid: oklch(52% .17 322);
+  --tone-violet: oklch(51% .16 290);
+  --tone-rose: oklch(53% .18 10);
+  --tone-amber: oklch(55% .12 68);
+  --tone-green: oklch(50% .12 162);
+  /* Status roles (WCAG AA/AAA verified on light surfaces) */
+  --success: #146c35;
+  --success-subtle: #ecfdf3;
+  --success-border: rgba(20, 108, 53, 0.28);
+  --warning: #9a4106;
+  --warning-subtle: #fff6e8;
+  --warning-border: rgba(154, 65, 6, 0.30);
+  --danger: #b41538;
+  --danger-subtle: #fff0f3;
+  --danger-border: rgba(180, 21, 56, 0.30);
+  --info: #075985;
+  --info-subtle: #eef8ff;
+  --info-border: rgba(7, 89, 133, 0.28);
+
+  /* Skeleton & Loading Indicators */
+  --skeleton-base: #e9e2d8;
+  --skeleton-highlight: rgba(255, 255, 255, 0.78);
+  --loading-track: #e6e0d7;
+  --loading-fill: linear-gradient(90deg, #f97316 0%, #ea580c 100%);
+  --focus-outline: #b53808;
+  --focus-outline-width: 2px;
+  --focus-outline-offset: 2px;
+
+  --duration-exit: 180ms;
+  --shadow-resting: 0 1px 2px rgba(23, 19, 16, 0.05), 0 6px 16px -12px rgba(34, 24, 16, 0.10);
+  --shadow-raised: 0 2px 6px rgba(23, 19, 16, 0.06), 0 16px 32px -14px rgba(34, 24, 16, 0.15);
+  --shadow-floating: 0 24px 56px -14px rgba(23, 19, 16, 0.22), 0 6px 16px rgba(23, 19, 16, 0.08);
+  /* Brand gradient: soft lavender to warm peach. Light enough for dark text (--arc-gradient-foreground, >12:1). */
+  --arc-gradient-from: oklch(90% .045 300);
+  --arc-gradient-to: oklch(92% .045 65);
+  --arc-gradient: linear-gradient(100deg, var(--arc-gradient-from), var(--arc-gradient-to));
+  --arc-gradient-foreground: oklch(22% .01 300);
+  /* Faint wash for backgrounds and tinted panels. */
+  --arc-gradient-soft: linear-gradient(135deg, oklch(97.5% .016 300), oklch(98% .016 65));
+  /* Hairline borders and rules. */
+  --arc-gradient-line: linear-gradient(100deg, oklch(83% .06 300), oklch(86% .06 65));
+  /* Text-safe stops for gradient text and small marks (>4.5:1 on the surface). */
+  --arc-gradient-ink: linear-gradient(100deg, oklch(47% .1 300), oklch(50% .09 55));
+  --space-1: .25rem; --space-2: .5rem; --space-3: .75rem; --space-4: 1rem;
+  --space-5: 1.125rem; --space-6: 1.25rem; --space-8: 1.5rem; --space-10: 2rem;
+  --space-12: 2.5rem; --space-16: 3rem; --space-20: 3.5rem; --space-24: 4rem;
+  --radius-control: .625rem; --radius-panel: .875rem; --radius-surface: 1.125rem; --radius-pill: 9999px;
+  --control-height-sm: 2rem; --control-height-md: 2.5rem; --control-height-lg: 2.75rem;
+  --font-display: 'Be Vietnam Pro', 'Roboto', system-ui, -apple-system, sans-serif;
+  --font-body: 'Be Vietnam Pro', 'Roboto', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --text-xs: .75rem; --text-sm: .8125rem; --text-base: .9375rem; --text-lg: 1.0625rem;
+  --text-xl: 1.25rem; --text-2xl: 1.375rem; --text-3xl: 1.75rem;
+  --text-4xl: 2.125rem; --text-5xl: 2.5rem;
+  /* Text you type into (inputs, textareas, composers): 14px, and 16px on phones so iOS Safari never zooms the page on focus. */
+  --text-field: .875rem;
+  /* The smallest a field may be: nothing on desktop, 16px on phones. A field with its own size keeps it on desktop: font-size: max(var(--text-sm), var(--text-field-floor, 0px)). */
+  --text-field-floor: 0px;
+  --tracking-display: -.03em; --tracking-body: -.01em;
+  --leading-display: 1.1; --leading-body: 1.4;
+  --ease-enter: cubic-bezier(.16,1,.3,1);
+  --ease-standard: cubic-bezier(.22,1,.36,1);
+  --ease-exit: cubic-bezier(.7,0,.84,0);
+  --ease-in-out: cubic-bezier(.65,0,.35,1);
+  /* Critically damped spring: fast start, smooth settle, never overshoots (no jitter). Pair with --duration-spring for transform transitions. */
+  --ease-spring: linear(0, 0.0213, 0.0739, 0.1443, 0.2235, 0.305, 0.3849, 0.4606, 0.5305, 0.594, 0.6508, 0.7011, 0.7452, 0.7836, 0.8168, 0.8454, 0.8699, 0.8907, 0.9084, 0.9234, 0.9361, 0.9467, 0.9557, 0.9632, 0.9694, 0.9747, 0.979, 0.9826, 0.9857, 0.9882, 0.9902, 0.992, 0.9934, 0.9946, 0.9955, 0.9963, 1);
+  --duration-instant: 100ms; --duration-fast: 150ms; --duration-standard: 200ms; --duration-considered: 360ms; --duration-spring: 440ms;
+}
+
+/* The scale above is compact, modelled on the iOS and Material ramps: 12 caption, 13 secondary, 15 body, 17 emphasis, then 20, 22, 28, 34 and 40
+   for headings; controls 32, 40 and 44px; radii 14, 20 and 24px. On phones typed text goes to 16px so focusing a field never zooms the page.
+   data-arc-density="comfortable" on <html> (or any element) restores the earlier, larger scale. */
+@media (max-width: 640px) {
+  :root { --text-field: 1rem; --text-field-floor: 1rem; }
+}
+[data-arc-density="comfortable"] {
+  --text-xs: .75rem; --text-sm: .875rem; --text-base: 1rem; --text-lg: 1.125rem;
+  --text-xl: 1.375rem; --text-2xl: 1.75rem; --text-3xl: 2.25rem;
+  --text-4xl: 3.25rem; --text-5xl: 4.5rem; --text-field: .875rem;
+  --control-height-sm: 2.25rem; --control-height-md: 2.75rem; --control-height-lg: 3.125rem;
+  --radius-control: 1.125rem; --radius-panel: 1.625rem; --radius-surface: 2.125rem;
+  --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-10: 2.5rem;
+  --space-12: 3rem; --space-16: 4rem; --space-20: 5rem; --space-24: 6rem;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0e0c0d;
+  --canvas-grid: rgba(255, 255, 255, 0.036);
+  --orb-1: rgba(249, 115, 22, 0.22);
+  --orb-2: rgba(69, 48, 39, 0.56);
+  --orb-3: rgba(249, 115, 22, 0.12);
+
+  --surface: rgba(28, 24, 25, 0.90);
+  --surface-raised: #1c1819;
+  --surface-subtle: #141112;
+  --surface-muted: #252021;
+  --table-head: linear-gradient(180deg, rgba(69, 48, 39, 0.62) 0%, rgba(28, 21, 18, 0.88) 100%);
+  --table-head-text: #f5ebe3;
+  --row-hover: rgba(249, 115, 22, 0.10);
+  --row-border: rgba(255, 255, 255, 0.09);
+
+  --header-bg: rgba(20, 17, 18, 0.82);
+  --header-border: rgba(255, 255, 255, 0.11);
+  --glass-bg: rgba(24, 20, 21, 0.80);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --holo-opacity: 0.86;
+
+  --sidebar-background: #121011;
+  --sidebar-gradient: linear-gradient(180deg, #121011 0%, #171314 100%);
+  --sidebar-foreground: #f5f2ee;
+  --sidebar-muted: #988f88;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-outer-border: rgba(255, 255, 255, 0.08);
+  --sidebar-hover: rgba(255, 255, 255, 0.06);
+  --sidebar-accent: rgba(249, 115, 22, 0.18);
+  --sidebar-accent-foreground: #ff9447;
+  --sidebar-active-bg: linear-gradient(90deg, rgba(249, 115, 22, 0.22) 0%, rgba(249, 115, 22, 0.06) 100%);
+  --sidebar-active-border: rgba(249, 115, 22, 0.36);
+  --sidebar-primary: #f97316;
+  --sidebar-primary-foreground: #14100d;
+  --sidebar-ring: #ff9447;
+
+  --foreground: #f5f2ee;
+  --text-secondary: #bdb5ae;
+  --text-muted: #988f88;
+  --border: rgba(255, 255, 255, 0.11);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(249, 115, 22, 0.45);
+  --focus-ring: transparent;
+  --accent: #f97316;
+  --accent-strong: #fb8a3c;
+  --accent-ink: #ff9447;
+  --accent-subtle: rgba(249, 115, 22, 0.18);
+  --accent-border: rgba(249, 115, 22, 0.45);
+  --accent-foreground: #14100d;
+  --cta-bg: linear-gradient(135deg, #f97316 0%, #fb8a3c 100%);
+  --cta-hover-bg: linear-gradient(135deg, #fb8a3c 0%, #ffa15c 100%);
+  --cta-fg: #14100d;
+  --hover-bg: rgba(249, 115, 22, 0.10);
+  --active-bg: rgba(249, 115, 22, 0.18);
+  --selected-bg: rgba(249, 115, 22, 0.16);
+  --selected-border: rgba(249, 115, 22, 0.45);
+  --disabled-bg: rgba(255, 255, 255, 0.06);
+  --disabled-fg: #6b645e;
+  /* Neutral dark inverts: a near-white track carries a dark thumb, so on and off never read alike. */
+  --control-on: oklch(93% 0 0);
+  --control-glyph: oklch(19% 0 0);
+  --control-track: oklch(33% 0 0);
+  --control-track-hover: oklch(37% 0 0);
+  --control-thumb: oklch(97% 0 0);
+  --control-thumb-on: oklch(19% 0 0);
+  --control-fill: oklch(62% 0 0);
+  --control-thumb-shadow: 0 0 0 .5px oklch(0% 0 0 / .3), 0 1px 2px oklch(0% 0 0 / .35), 0 2px 6px oklch(0% 0 0 / .2);
+  --tone-teal: oklch(79% .13 182);
+  --tone-sky: oklch(79% .095 236);
+  --tone-orchid: oklch(76% .15 322);
+  --tone-violet: oklch(74% .125 290);
+  --tone-rose: oklch(71% .155 8);
+  --tone-amber: oklch(83% .12 78);
+  --tone-green: oklch(79% .14 162);
+  --success: #4ade80;
+  --success-subtle: #14281c;
+  --success-border: rgba(74, 222, 128, 0.32);
+  --warning: #fbbf24;
+  --warning-subtle: #2b2010;
+  --warning-border: rgba(251, 191, 36, 0.32);
+  --danger: #fb7185;
+  --danger-subtle: #2d151b;
+  --danger-border: rgba(251, 113, 133, 0.34);
+  --info: #38bdf8;
+  --info-subtle: #102430;
+  --info-border: rgba(56, 189, 248, 0.32);
+  --skeleton-base: rgba(255, 255, 255, 0.08);
+  --skeleton-highlight: rgba(251, 146, 60, 0.22);
+  --loading-track: #252021;
+  --loading-fill: linear-gradient(90deg, #f97316 0%, #fb8a3c 100%);
+  --focus-outline: #ff9447;
+  --shadow-resting: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-raised: 0 12px 30px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-floating: 0 24px 60px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --arc-gradient-from: oklch(38% .05 300);
+  --arc-gradient-to: oklch(40% .045 60);
+  --arc-gradient-foreground: oklch(96% .005 300);
+  --arc-gradient-soft: linear-gradient(135deg, oklch(23.5% .016 300), oklch(24% .014 65));
+  --arc-gradient-line: linear-gradient(100deg, oklch(48% .06 300), oklch(52% .055 65));
+  --arc-gradient-ink: linear-gradient(100deg, oklch(82% .07 300), oklch(86% .065 70));
+}
+
+:root[data-accent="neutral"] { --accent: oklch(33% 0 0); --accent-strong: oklch(24% 0 0); --accent-subtle: oklch(33% 0 0 / .1); }
+:root[data-accent="violet"] { --accent: #7747ff; --accent-strong: #5528ce; --accent-subtle: rgb(119 71 255 / .13); }
+:root[data-accent="blue"] { --accent: #0562ef; --accent-strong: #074db7; --accent-subtle: rgb(5 98 239 / .12); }
+:root[data-accent="green"] { --accent: #0db879; --accent-strong: #087c54; --accent-subtle: rgb(13 184 121 / .13); --accent-foreground: #102016; }
+:root[data-accent="amber"] { --accent: #f3ad20; --accent-strong: #9c6300; --accent-subtle: rgb(243 173 32 / .16); --accent-foreground: #20190d; }
+:root[data-accent="orange"] { --accent: #f97316; --accent-strong: #ea580c; --accent-ink: #b53808; --accent-subtle: rgba(249, 115, 22, 0.13); --accent-foreground: #ffffff; }
+:root[data-accent="coral"] { --accent: #f15f55; --accent-strong: #b92c27; --accent-subtle: rgb(241 95 85 / .14); --accent-foreground: #21110f; }
+:root[data-accent="rose"] { --accent: #ed4e9d; --accent-strong: #ae2570; --accent-subtle: rgb(237 78 157 / .14); --accent-foreground: #250f1b; }
+:root[data-theme="dark"][data-accent="neutral"] { --accent: oklch(80% 0 0); --accent-strong: oklch(91% 0 0); --accent-subtle: oklch(80% 0 0 / .13); }
+:root[data-theme="dark"][data-accent="violet"] { --accent: #a78bff; --accent-strong: #c7b7ff; --accent-subtle: rgb(119 71 255 / .22); }
+:root[data-theme="dark"][data-accent="blue"] { --accent: #6ba3ff; --accent-strong: #a4c7ff; --accent-subtle: rgb(5 98 239 / .22); }
+:root[data-theme="dark"][data-accent="green"] { --accent: #53dca6; --accent-strong: #93efd0; --accent-subtle: rgb(13 184 121 / .2); }
+:root[data-theme="dark"][data-accent="amber"] { --accent: #ffcb62; --accent-strong: #ffe0a1; --accent-subtle: rgb(243 173 32 / .2); }
+:root[data-theme="dark"][data-accent="orange"] { --accent: #f97316; --accent-strong: #fb8a3c; --accent-ink: #ff9447; --accent-subtle: rgba(249, 115, 22, 0.20); --accent-foreground: #14100d; }
+:root[data-theme="dark"][data-accent="coral"] { --accent: #ff9386; --accent-strong: #ffc1ba; --accent-subtle: rgb(241 95 85 / .2); }
+:root[data-theme="dark"][data-accent="rose"] { --accent: #ff8bc5; --accent-strong: #ffc0df; --accent-subtle: rgb(237 78 157 / .2); }
+
+/* Selection control fills per accent. Light: the accent, deepened slightly where a white thumb needs it. Dark: a mid tone instead of the pastel
+   text accent, so white thumbs and checks keep contrast without a neon track. Amber keeps a dark glyph because white on yellow washes out. */
+:root[data-accent="neutral"] { --control-on: oklch(23% 0 0); --control-thumb-on: oklch(100% 0 0); --control-glyph: oklch(100% 0 0); }
+:root[data-accent="violet"] { --control-on: #7747ff; --control-thumb-on: #fff; --control-glyph: #fff; }
+:root[data-accent="blue"] { --control-on: #0562ef; --control-thumb-on: #fff; --control-glyph: #fff; }
+:root[data-accent="green"] { --control-on: #10a870; --control-thumb-on: #fff; --control-glyph: #fff; }
+:root[data-accent="amber"] { --control-on: #eda11a; --control-thumb-on: #fff; --control-glyph: #2a1c03; }
+:root[data-accent="orange"] { --control-on: #f07818; --control-thumb-on: #fff; --control-glyph: #fff; }
+:root[data-accent="coral"] { --control-on: #ec564b; --control-thumb-on: #fff; --control-glyph: #fff; }
+:root[data-accent="rose"] { --control-on: #e64494; --control-thumb-on: #fff; --control-glyph: #fff; }
+:root[data-theme="dark"][data-accent="neutral"] { --control-on: oklch(93% 0 0); --control-thumb-on: oklch(19% 0 0); --control-glyph: oklch(19% 0 0); }
+:root[data-theme="dark"][data-accent="violet"] { --control-on: #8a66ff; --control-thumb-on: #fff; --control-glyph: #fff; --control-fill: #8a66ff; }
+:root[data-theme="dark"][data-accent="blue"] { --control-on: #3b82f6; --control-thumb-on: #fff; --control-glyph: #fff; --control-fill: #3b82f6; }
+:root[data-theme="dark"][data-accent="green"] { --control-on: #1fae78; --control-thumb-on: #fff; --control-glyph: #fff; --control-fill: #1fae78; }
+:root[data-theme="dark"][data-accent="amber"] { --control-on: #e8a52a; --control-thumb-on: #fff; --control-glyph: #241803; --control-fill: #e8a52a; }
+:root[data-theme="dark"][data-accent="orange"] { --control-on: #ef873a; --control-thumb-on: #fff; --control-glyph: #fff; --control-fill: #ef873a; }
+:root[data-theme="dark"][data-accent="coral"] { --control-on: #ec6a60; --control-thumb-on: #fff; --control-glyph: #fff; --control-fill: #ec6a60; }
+:root[data-theme="dark"][data-accent="rose"] { --control-on: #e457a0; --control-thumb-on: #fff; --control-glyph: #fff; --control-fill: #e457a0; }
+
+/* Chart series palette, shared by every chart. Series 1 is the accent itself; series 2 to 4 rotate its hue at lightness steps
+   around it, so they stay distinct for every accent. A neutral accent falls back to a blue. Validated with the dataviz script
+   across all eight accents in both themes: every pair (not only neighbours) clears CVD ΔE 9 and normal vision ΔE 17. Browsers
+   without relative color get the neutral set. Override --series-1 to --series-4 on any element to rebrand a chart. */
+:root { --series-1: #1f7dcf; --series-2: #7128a5; --series-3: #e58f00; --series-4: #009e84; }
+:root[data-theme="dark"] { --series-1: #55adff; --series-2: #9c37be; --series-3: #e66e00; --series-4: #00a861; }
+@supports (color: oklch(from red clamp(.4, l * sign(max(c - .02, 0)) + .5, .8) c h)) {
+  :root {
+    --series-1: oklch(from var(--accent) calc(l * sign(max(c - .02, 0)) + .58 * (1 - sign(max(c - .02, 0)))) calc(c * sign(max(c - .02, 0)) + .15 * (1 - sign(max(c - .02, 0)))) calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0)))));
+    --series-2: oklch(from var(--accent) clamp(.45, l * sign(max(c - .02, 0)) + .58 * (1 - sign(max(c - .02, 0))) - 0.25, .76) .19 calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0))) + 57));
+    --series-3: oklch(from var(--accent) clamp(.45, l * sign(max(c - .02, 0)) + .58 * (1 - sign(max(c - .02, 0))) + 0.14, .76) .18 calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0))) + 184));
+    --series-4: oklch(from var(--accent) clamp(.45, l * sign(max(c - .02, 0)) + .58 * (1 - sign(max(c - .02, 0))), .76) .21 calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0))) + 292));
+  }
+  :root[data-theme="dark"] {
+    --series-1: oklch(from var(--accent) calc(l * sign(max(c - .02, 0)) + .73 * (1 - sign(max(c - .02, 0)))) calc(c * sign(max(c - .02, 0)) + .15 * (1 - sign(max(c - .02, 0)))) calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0)))));
+    --series-2: oklch(from var(--accent) clamp(.485, l * sign(max(c - .02, 0)) + .73 * (1 - sign(max(c - .02, 0))) - 0.19, .665) .21 calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0))) + 66));
+    --series-3: oklch(from var(--accent) clamp(.485, l * sign(max(c - .02, 0)) + .73 * (1 - sign(max(c - .02, 0))) + 0.02, .665) .21 calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0))) + 175));
+    --series-4: oklch(from var(--accent) clamp(.485, l * sign(max(c - .02, 0)) + .73 * (1 - sign(max(c - .02, 0))) - 0.1, .665) .18 calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0))) + 270));
+  }
+}
+
+/* Focus. Pointer focus never draws a ring (product decision). Keyboard focus (:focus-visible) draws a subtle accent outline, so keyboard users
+   can always see where they are (WCAG 2.4.7). Left out of the outline: text fields, which match :focus-visible on a mouse click too and show
+   focus with their border and caret; menu items and listbox options, whose highlight fill marks the keyboard position; and tabindex="-1"
+   targets (dialog panels, regions) that only receive focus from script.
+   Tune it on :root or any element, no !important needed:
+     --focus-outline           color (default: the accent, softened); set transparent to hide it
+     --focus-outline-width     default 2px
+     --focus-outline-offset    default 2px; components inside clipped containers set a negative offset */
+:focus:not(:focus-visible),
+:is(input:not([type="button"], [type="checkbox"], [type="color"], [type="file"], [type="image"], [type="radio"], [type="range"], [type="reset"], [type="submit"]), textarea, [contenteditable]:not([contenteditable="false"]), [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [tabindex="-1"]):focus { outline: none !important; }
+:focus-visible:not(input:not([type="button"], [type="checkbox"], [type="color"], [type="file"], [type="image"], [type="radio"], [type="range"], [type="reset"], [type="submit"]), textarea, [contenteditable]:not([contenteditable="false"]), [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [tabindex="-1"]) {
+  outline: var(--focus-outline-width, 2px) solid var(--focus-outline, color-mix(in oklab, var(--accent-strong) 72%, transparent)) !important;
+  outline-offset: var(--focus-outline-offset, 2px) !important;
+}
+
+:root[data-reduced-motion="true"] {
+  --duration-instant: 0ms;
+  --duration-fast: 0ms;
+  --duration-exit: 0ms;
+  --duration-standard: 0ms;
+  --duration-spring: 0ms;
+}

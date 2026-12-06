@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { getCaseSessionKey, triageService, type CaseTriageInput, type InternalCaseDto, type PendingTriage } from './triageService'
@@ -55,7 +56,7 @@ export const caseScopeService = {
         active();command.received=true;command.receipt=response.data;command.receiptEtag=response.headers?.etag;sessionStorage.setItem(key,JSON.stringify(command))
       }
       const receipt=command.receipt
-      if (!receipt || receipt.id!==id || receipt.projectId!==body.projectId || receipt.status!==command.status || receipt.verificationMethod!==body.verificationMethod || !validVersion(etag(receipt.version || '')) || etag(receipt.version || '')===command.version || command.receiptEtag && command.receiptEtag!==etag(receipt.version || '')) throw new Error('Receipt phạm vi sai Case/project/status/method/version; chỉ đối chiếu GET, không POST mới.')
+      if (!receipt || receipt.id!==id || receipt.projectId!==body.projectId || receipt.status!==command.status || receipt.verificationMethod!==body.verificationMethod || !validVersion(etag(receipt.version || '')) || etag(receipt.version || '')===command.version || command.receiptEtag && !verifiedVersionEtag(command.receiptEtag, etag(receipt.version || '').slice(1, -1))) throw new Error('Receipt phạm vi sai Case/project/status/method/version; chỉ đối chiếu GET, không POST mới.')
       const current=await triageService.getCaseById(id);active()
       if (!current || current.id!==id || current.project_id!==body.projectId || current.case_status!==receipt.status || current.verification_method!==receipt.verificationMethod || current.version!==receipt.version || current.etag!==etag(receipt.version!)) throw new Error('GET chưa khớp receipt phạm vi; chỉ đọc lại, không POST mới.')
       sessionStorage.removeItem(key)

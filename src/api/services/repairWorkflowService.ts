@@ -1,5 +1,6 @@
 import { requireAvailableFormalScope } from './formalRepairScope'
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { workflowCollection } from './workflowCollection'
 
@@ -28,9 +29,14 @@ export interface RoadCoverage {
   history: Array<{id: string; applicableFromUtc: string; applicableToUtc: string; confirmedAtUtc: string; reason?: string; provenance?: string}>
 }
 export interface RepairResponsibility { obligationId: string; originProjectId: string; currentProjectId: string; acceptanceActionId?: string; packageId?: string | null; currentRepairItemId?: string | null }
+interface RepairLifecycle {
+  projectId: string
+  responsibilities?: RepairResponsibility[]
+  transferableObligations?: Array<{ id: string; defectId: string }>
+}
 export interface DefectRepairProfile {
   packageId: string
-  items: Pick<RepairItem, 'id' | 'mode' | 'state'>[]
+  items: Pick<RepairItem, 'id' | 'mode' | 'state' | 'obligationId'>[]
   allMandatoryResolved?: boolean
 }
 interface Creation {
@@ -56,12 +62,18 @@ function validate(row: RepairItem, p: string, id?: string, origins: readonly Rep
   if (!row?.id || id && row.id !== id || (row.projectId !== p && !foreignOk) || !row.version || !row.state || !row.mode || !row.obligationId) throw new Error('Hạng mục sửa chữa sai phạm vi hoặc thiếu trạng thái/version.')
   return row
 }
+async function repairLifecycle(p: string, signal?: AbortSignal) {
+  const session = identity()
+  const { data } = await apiClient.get<RepairLifecycle>(`/projects/${p}/lifecycle`, { signal })
+  active(session, signal)
+  if (data?.projectId !== p || (data.responsibilities != null && !Array.isArray(data.responsibilities))) throw new Error('Vòng đời dự án sai phạm vi/cấu trúc.')
+  return data
+}
 export const repairWorkflowService = {
   /** GET /projects/{p}/lifecycle → responsibilities[] có currentProjectId = p (nghĩa vụ đang thuộc p, kể cả nhận chuyển). */
   async responsibilities(p: string, signal?: AbortSignal): Promise<RepairResponsibility[]> {
-    const s = identity(), r = await apiClient.get<{ projectId: string; responsibilities?: RepairResponsibility[] }>(`/projects/${p}/lifecycle`, { signal }); active(s, signal)
-    if (r.data?.projectId !== p || (r.data.responsibilities != null && !Array.isArray(r.data.responsibilities))) throw new Error('Vòng đời dự án sai phạm vi/cấu trúc.')
-    return (r.data.responsibilities || []).filter(x => x.currentProjectId === p)
+    const data = await repairLifecycle(p, signal)
+    return (data.responsibilities || []).filter(x => x.currentProjectId === p)
   },
   /** Nghĩa vụ dự án p đã tiếp nhận từ dự án khác và còn hạng mục hiện hành: dùng packageId/currentRepairItemId từ lifecycle. */
   async transferredIn(p: string, signal?: AbortSignal) {
@@ -69,12 +81,12 @@ export const repairWorkflowService = {
   },
   async coverage(p: string, signal?: AbortSignal) {
     const s = identity(), r = await apiClient.get<RoadCoverage>(`/projects/${p}/road-coverage`, {signal}); active(s, signal)
-    if (r.data?.projectId !== p || !Array.isArray(r.data.scopes) || !Array.isArray(r.data.sources) || !Array.isArray(r.data.history) || !r.data.version || r.headers?.etag !== `"${r.data.version}"`) throw new Error('Nguồn độ phủ sai dự án/cấu trúc/ETag.')
+    if (r.data?.projectId !== p || !Array.isArray(r.data.scopes) || !Array.isArray(r.data.sources) || !Array.isArray(r.data.history) || !verifiedVersionEtag(r.headers?.etag, r.data.version)) throw new Error('Nguồn độ phủ sai dự án/cấu trúc/ETag.')
     return r.data
   },
   async eligibility(p: string, pkg: string, id: string, signal?: AbortSignal) {
     const s = identity(), r = await apiClient.get<RepairEligibility>(`/projects/${p}/repair-packages/${pkg}/items/${id}/eligibility`, {signal}); active(s, signal)
-    if (r.data?.itemId !== id || typeof r.data.eligible !== 'boolean' || !Array.isArray(r.data.missingReasons) || !Array.isArray(r.data.rules) || !r.data.version || r.headers?.etag !== `"${r.data.version}"`) throw new Error('Nguồn đủ điều kiện không khớp hạng mục/ETag.')
+    if (r.data?.itemId !== id || typeof r.data.eligible !== 'boolean' || !Array.isArray(r.data.missingReasons) || !Array.isArray(r.data.rules) || !verifiedVersionEtag(r.headers?.etag, r.data.version)) throw new Error('Nguồn đủ điều kiện không khớp hạng mục/ETag.')
     return r.data
   },
   async defects(p: string, signal?: AbortSignal) {
@@ -124,7 +136,7 @@ export const repairWorkflowService = {
         if (!input.reason.trim() || !input.repairPlan.trim() || !input.checklistVersion.trim() || !input.physicalRoadId ||
           ![input.fromMeters, input.toMeters, input.offsetFromMeters, input.offsetToMeters].every(Number.isFinite) || input.fromMeters < 0 || input.toMeters <= input.fromMeters || input.offsetToMeters <= input.offsetFromMeters) throw new Error('Nhập đủ phạm vi, lý do, phương án và phiên bản checklist; mốc kết thúc phải lớn hơn mốc bắt đầu.')
         const r = await apiClient.get(`/projects/${p}/defects/${input.defectId}`); active(s)
-        if (r.data?.id !== input.defectId || r.data.projectId !== p || r.data.roadSectionVersionId !== input.routeVersionId || !r.data.version || r.headers?.etag !== `"${r.data.version}"`) throw new Error('Defect/tuyến/ETag không còn khớp. Đọc lại nguồn.')
+        if (r.data?.id !== input.defectId || r.data.projectId !== p || r.data.roadSectionVersionId !== input.routeVersionId || !verifiedVersionEtag(r.headers?.etag, r.data.version)) throw new Error('Defect/tuyến/ETag không còn khớp. Đọc lại nguồn.')
         const {reason, physicalRoadId, routeVersionId, segmentSetId, fromMeters, toMeters, offsetFromMeters, offsetToMeters} = input
         const body = {defectId: input.defectId, defectVersion: r.data.version, obligations: [{kind: 'FORMAL_REPAIR', mandatory: true, scope: {physicalRoadId, routeVersionId, segmentSetId:segmentSetId || null, fromMeters, toMeters, offsetFromMeters, offsetToMeters}, reason}], reason}
         await requireAvailableFormalScope(p, input.defectId, body.obligations[0].scope, preflightSignal)
@@ -198,7 +210,7 @@ export const repairWorkflowService = {
     const s = identity(), r = await apiClient.get<RepairItem>(`/projects/${p}/repair-packages/${pkg}/items/${id}`, { signal })
     active(s, signal)
     validate(r.data, p, id, r.data?.projectId !== p ? await this.responsibilities(p, signal) : [])
-    if (r.headers?.etag !== `"${r.data.version}"`) throw new Error('Hạng mục thiếu ETag khớp version.')
+    if (!verifiedVersionEtag(r.headers?.etag, r.data.version)) throw new Error('Hạng mục thiếu ETag khớp version.')
     return r.data
   },
   async history(p: string, pkg: string, id: string, signal?: AbortSignal) {

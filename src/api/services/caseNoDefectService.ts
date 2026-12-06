@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { triageService, getCaseSessionKey, type InternalCaseDto } from './triageService'
@@ -55,7 +56,7 @@ export const caseNoDefectService = {
         active(); command.received = true; command.receipt = response.data; command.receiptEtag = response.headers?.etag; sessionStorage.setItem(key, JSON.stringify(command))
       }
       const receipt = command.receipt
-      if (!receipt || receipt.id !== id || receipt.projectId !== projectId || receipt.status !== 'CONCLUDED' || !validVersion(etag(receipt.version || '')) || receipt.conclusion?.outcome !== 'NO_DEFECT' || receipt.conclusion.reason !== command.body.reason || receipt.conclusion.evidenceIds?.length !== 1 || receipt.conclusion.evidenceIds[0] !== evidenceId || command.receiptEtag && command.receiptEtag !== etag(receipt.version || '')) throw new Error('Receipt không khớp hồ sơ/kết luận; chỉ đọc lại, không POST lần nữa.')
+      if (!receipt || receipt.id !== id || receipt.projectId !== projectId || receipt.status !== 'CONCLUDED' || !validVersion(etag(receipt.version || '')) || receipt.conclusion?.outcome !== 'NO_DEFECT' || receipt.conclusion.reason !== command.body.reason || receipt.conclusion.evidenceIds?.length !== 1 || receipt.conclusion.evidenceIds[0] !== evidenceId || command.receiptEtag && !verifiedVersionEtag(command.receiptEtag, etag(receipt.version || '').slice(1, -1))) throw new Error('Receipt không khớp hồ sơ/kết luận; chỉ đọc lại, không POST lần nữa.')
       const current = await triageService.getCaseById(id); active()
       if (!current || current.id !== id || current.project_id !== projectId || !['OPEN','CONCLUDED','AWAITING_EVIDENCE','LINKED'].includes(current.case_status || '') || !validVersion(etag(current.version || '')) || current.etag && current.etag !== etag(current.version || '') || current.version === command.version.replace(/"/g, '')) throw new Error('Chưa GET xác nhận đúng hồ sơ/phiên bản; chỉ đọc lại.')
       const verified = current.version === receipt.version

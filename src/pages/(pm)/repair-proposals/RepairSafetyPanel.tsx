@@ -5,6 +5,7 @@ import { fastTrackService } from '../../../api/services/fastTrackService'
 import { fieldTaskReadService } from '../../../api/services/fieldTaskReadService'
 import type { RepairItem } from '../../../api/services/repairWorkflowService'
 import { exportError } from '../../../api/services/projectExportService'
+import { RgCheckbox, RgInput, RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { Feedback, Field, KV, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
 import { Icon } from '../../../components/ui/Icon'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
@@ -125,26 +126,45 @@ export const RepairSafetyPanel: React.FC<{ projectId: string; packageId: string;
     <PanelShell as="div" icon="health_and_safety" title="Biện pháp an toàn thi công" subtitle="PM giao biện pháp cho đội hiện trường đang thi công hạng mục thông thường." className="mt-4" data-testid="repair-safety-panel">
       <div className="rg-grid">
         <Field label="Hạng mục giao biện pháp an toàn">
-          <select aria-label="Hạng mục giao biện pháp an toàn" value={itemId} disabled={busy} onChange={(e) => { setItemId(e.target.value); setError(''); setMessage(''); setAddError(''); void load(e.target.value) }} className={cls}>
-            <option value="">Chọn hạng mục đang thi công</option>
-            {normal.map((i) => (<option key={i.id} value={i.id}>{i.state} · {short(i.id)}</option>))}
-          </select>
+          <RgSelect
+            hideLabel
+            label="Hạng mục giao biện pháp an toàn"
+            placeholder="Chọn hạng mục đang thi công"
+            value={itemId}
+            disabled={busy}
+            onValueChange={(value) => { setItemId(value); setError(''); setMessage(''); setAddError(''); void load(value) }}
+            options={[
+              { value: '', label: 'Chọn hạng mục đang thi công' },
+              ...normal.map((i) => ({ value: i.id, label: `${i.state} · ${short(i.id)}` })),
+            ]}
+          />
         </Field>
         {item && (
           <>
             <Field label="Nghĩa vụ an toàn tạm thời" hint="Chỉ liệt kê nghĩa vụ hợp lệ do máy chủ trả cho đúng hạng mục này.">
-              <select aria-label="Nghĩa vụ an toàn tạm thời" value={safetyId} disabled={busy || src.status !== 'ready' || noValid} onChange={(e) => setSafetyId(e.target.value)} className={cls}>
-                <option value="">{src.status === 'loading' ? 'Đang đọc…' : 'Chọn nghĩa vụ an toàn tạm thời'}</option>
-                {obligations.map((s) => (<option key={s.safetyObligationId} value={s.safetyObligationId}>#{short(s.safetyObligationId)} · lý trình {s.scope.fromMeters}–{s.scope.toMeters} m · lệch {s.scope.offsetFromMeters}–{s.scope.offsetToMeters} m · {s.mandatory ? 'bắt buộc' : 'không bắt buộc'}</option>))}
-              </select>
+              <RgSelect
+                hideLabel
+                label="Nghĩa vụ an toàn tạm thời"
+                placeholder={src.status === 'loading' ? 'Đang đọc…' : 'Chọn nghĩa vụ an toàn tạm thời'}
+                value={safetyId}
+                disabled={busy || src.status !== 'ready' || noValid}
+                onValueChange={setSafetyId}
+                options={[
+                  { value: '', label: src.status === 'loading' ? 'Đang đọc…' : 'Chọn nghĩa vụ an toàn tạm thời' },
+                  ...obligations.map((s) => ({
+                    value: s.safetyObligationId,
+                    label: `#${short(s.safetyObligationId)} · lý trình ${s.scope.fromMeters}–${s.scope.toMeters} m · lệch ${s.scope.offsetFromMeters}–${s.scope.offsetToMeters} m · ${s.mandatory ? 'bắt buộc' : 'không bắt buộc'}`,
+                  })),
+                ]}
+              />
             </Field>
             <Field label="Đội hiện trường phụ trách biện pháp an toàn" hint="Đội hiện trường lấy từ nhiệm vụ đang được giao của hạng mục.">
-              <input aria-label="Đội hiện trường phụ trách biện pháp an toàn" readOnly disabled value={crew.status === 'ready' ? crew.data!.name : crew.status === 'loading' ? 'Đang xác định đội hiện trường…' : 'Chưa xác định được đội hiện trường'} className={cls} />
+              <RgInput hideLabel label="Đội hiện trường phụ trách biện pháp an toàn" readOnly disabled value={crew.status === 'ready' ? crew.data!.name : crew.status === 'loading' ? 'Đang xác định đội hiện trường…' : 'Chưa xác định được đội hiện trường'} />
             </Field>
-            <Field label="Lịch kiểm tra an toàn"><textarea aria-label="Lịch kiểm tra an toàn" rows={2} disabled={busy} value={schedule} onChange={(e) => setSchedule(e.target.value)} placeholder="Lịch kiểm tra" className={cls} /></Field>
-            <Field label="Điều kiện thay thế"><textarea aria-label="Điều kiện thay thế" rows={2} disabled={busy} value={replacement} onChange={(e) => setReplacement(e.target.value)} placeholder="Điều kiện thay thế biện pháp" className={cls} /></Field>
-            <Field label="Điều kiện gỡ bỏ"><textarea aria-label="Điều kiện gỡ bỏ" rows={2} disabled={busy} value={removal} onChange={(e) => setRemoval(e.target.value)} placeholder="Điều kiện gỡ bỏ biện pháp" className={cls} /></Field>
-            <Field label="Lý do giao biện pháp an toàn"><textarea aria-label="Lý do giao biện pháp an toàn" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" className={cls} /></Field>
+            <Field label="Lịch kiểm tra an toàn"><RgTextarea hideLabel label="Lịch kiểm tra an toàn" rows={2} disabled={busy} value={schedule} onChange={(e) => setSchedule(e.target.value)} placeholder="Lịch kiểm tra" /></Field>
+            <Field label="Điều kiện thay thế"><RgTextarea hideLabel label="Điều kiện thay thế" rows={2} disabled={busy} value={replacement} onChange={(e) => setReplacement(e.target.value)} placeholder="Điều kiện thay thế biện pháp" /></Field>
+            <Field label="Điều kiện gỡ bỏ"><RgTextarea hideLabel label="Điều kiện gỡ bỏ" rows={2} disabled={busy} value={removal} onChange={(e) => setRemoval(e.target.value)} placeholder="Điều kiện gỡ bỏ biện pháp" /></Field>
+            <Field label="Lý do giao biện pháp an toàn"><RgTextarea hideLabel label="Lý do giao biện pháp an toàn" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" /></Field>
           </>
         )}
       </div>
@@ -159,13 +179,13 @@ export const RepairSafetyPanel: React.FC<{ projectId: string; packageId: string;
           <summary className="cursor-pointer text-xs font-semibold">Thêm nghĩa vụ an toàn tạm thời (PM)</summary>
           <p className="rg-hint">Phạm vi chính thức của hạng mục: {src.data.formalScope.fromMeters}–{src.data.formalScope.toMeters} m, lệch {src.data.formalScope.offsetFromMeters}–{src.data.formalScope.offsetToMeters} m. Tuyến/bộ đoạn lấy từ binding, không nhập tay.</p>
           <div className="rg-grid">
-            <Field label="Từ lý trình (m)" span="col-span-6"><input aria-label="An toàn từ lý trình" inputMode="decimal" disabled={busy} value={addFrom} onChange={(e) => setAddFrom(e.target.value)} className={cls} /></Field>
-            <Field label="Đến lý trình (m)" span="col-span-6"><input aria-label="An toàn đến lý trình" inputMode="decimal" disabled={busy} value={addTo} onChange={(e) => setAddTo(e.target.value)} className={cls} /></Field>
-            <Field label="Lệch từ (m)" span="col-span-6"><input aria-label="An toàn lệch từ" inputMode="decimal" disabled={busy} value={addOffFrom} onChange={(e) => setAddOffFrom(e.target.value)} className={cls} /></Field>
-            <Field label="Lệch đến (m)" span="col-span-6"><input aria-label="An toàn lệch đến" inputMode="decimal" disabled={busy} value={addOffTo} onChange={(e) => setAddOffTo(e.target.value)} className={cls} /></Field>
-            <Field label="Lý do bổ sung nghĩa vụ"><textarea aria-label="Lý do bổ sung nghĩa vụ an toàn" rows={2} maxLength={2000} disabled={busy} value={addReason} onChange={(e) => setAddReason(e.target.value)} className={cls} /></Field>
+            <Field label="Từ lý trình (m)" span="col-span-6"><RgInput hideLabel label="An toàn từ lý trình" inputMode="decimal" disabled={busy} value={addFrom} onChange={(e) => setAddFrom(e.target.value)} /></Field>
+            <Field label="Đến lý trình (m)" span="col-span-6"><RgInput hideLabel label="An toàn đến lý trình" inputMode="decimal" disabled={busy} value={addTo} onChange={(e) => setAddTo(e.target.value)} /></Field>
+            <Field label="Lệch từ (m)" span="col-span-6"><RgInput hideLabel label="An toàn lệch từ" inputMode="decimal" disabled={busy} value={addOffFrom} onChange={(e) => setAddOffFrom(e.target.value)} /></Field>
+            <Field label="Lệch đến (m)" span="col-span-6"><RgInput hideLabel label="An toàn lệch đến" inputMode="decimal" disabled={busy} value={addOffTo} onChange={(e) => setAddOffTo(e.target.value)} /></Field>
+            <Field label="Lý do bổ sung nghĩa vụ"><RgTextarea hideLabel label="Lý do bổ sung nghĩa vụ an toàn" rows={2} maxLength={2000} disabled={busy} value={addReason} onChange={(e) => setAddReason(e.target.value)} /></Field>
           </div>
-          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={addMandatory} disabled={busy} onChange={(e) => setAddMandatory(e.target.checked)} />Bắt buộc</label>
+          <RgCheckbox checked={addMandatory} disabled={busy} onCheckedChange={(checked) => setAddMandatory(!!checked)} label="Bắt buộc" />
           {addError && <div className="rg-alert rg-alert-error"><Icon name="error" size={16} className="mt-px" /><p role="alert" className="min-w-0 break-words">{addError}</p></div>}
           <div className="rg-footer"><PanelButton loading={busy} disabled={busy || !addFrom || !addTo || !addOffFrom || !addOffTo || !addReason.trim()} onClick={() => { void append() }}>Thêm nghĩa vụ an toàn tạm thời</PanelButton></div>
         </details>
@@ -179,17 +199,28 @@ export const RepairSafetyPanel: React.FC<{ projectId: string; packageId: string;
         </div>
       )}
       <div className="flex items-end gap-2 border-t border-brand-border pt-3">
-        <div className="flex-1"><span className="rg-label">Mã biện pháp an toàn</span><input aria-label="Mã biện pháp an toàn" disabled={busy || !itemId} value={measureId} onChange={(e) => setMeasureId(e.target.value)} placeholder="Mã biện pháp an toàn (GUID)" className={`${cls} font-mono`} /></div>
+        <div className="flex-1 space-y-1">
+          <span className="rg-label block">Mã biện pháp an toàn</span>
+          <RgInput hideLabel label="Mã biện pháp an toàn" disabled={busy || !itemId} value={measureId} onChange={(e) => setMeasureId(e.target.value)} placeholder="Mã biện pháp an toàn (GUID)" className="font-mono" />
+        </div>
         <PanelButton className="whitespace-nowrap" disabled={busy || !itemId || !measureId.trim()} onClick={() => { void run(() => repairSafetyService.read(projectId, packageId, itemId, measureId), 'Đã đọc biện pháp an toàn.') }}>Xem biện pháp</PanelButton>
       </div>
       {itemId && history.status === 'error' && <div className="rg-alert rg-alert-error" data-testid="safety-history-error"><Icon name="error" size={16} className="mt-px" /><p role="alert" className="min-w-0 break-words">Không đọc được lịch sử biện pháp an toàn của hạng mục: {history.error}</p></div>}
       {itemId && history.status === 'ready' && (
-        <div data-testid="safety-history"><span className="rg-label">Biện pháp an toàn của hạng mục (lịch sử, chỉ đọc)</span>
+        <div data-testid="safety-history" className="space-y-1"><span className="rg-label block">Biện pháp an toàn của hạng mục (lịch sử, chỉ đọc)</span>
           {history.data!.length === 0 ? <p className="rg-hint">Hạng mục chưa có biện pháp an toàn nào thuộc trách nhiệm của dự án này.</p> : (
-            <select aria-label="Lịch sử biện pháp an toàn" className={cls} disabled={busy} value={view?.id || ''} onChange={(e) => { if (e.target.value) void run(() => repairSafetyService.read(projectId, packageId, itemId, e.target.value), 'Đã đọc biện pháp an toàn.') }}>
-              <option value="">Chọn biện pháp để xem / kết thúc</option>
-              {history.data!.map((id) => <option key={id} value={id}>Biện pháp #{short(id)}</option>)}
-            </select>)}
+            <RgSelect
+              hideLabel
+              label="Lịch sử biện pháp an toàn"
+              placeholder="Chọn biện pháp để xem / kết thúc"
+              disabled={busy}
+              value={view?.id || ''}
+              onValueChange={(value) => { if (value) void run(() => repairSafetyService.read(projectId, packageId, itemId, value), 'Đã đọc biện pháp an toàn.') }}
+              options={[
+                { value: '', label: 'Chọn biện pháp để xem / kết thúc' },
+                ...history.data!.map((id) => ({ value: id, label: `Biện pháp #${short(id)}` })),
+              ]}
+            />)}
         </div>
       )}
       {view && (

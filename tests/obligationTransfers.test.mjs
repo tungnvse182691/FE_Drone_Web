@@ -4,7 +4,9 @@ import { readFile } from 'node:fs/promises'
 import { transform } from 'esbuild'
 import { webcrypto } from 'node:crypto'
 
-const { code } = await transform(await readFile(new URL('../src/api/services/obligationTransferService.ts', import.meta.url), 'utf8'), { loader: 'ts', format: 'esm' })
+const serviceSource = await readFile(new URL('../src/api/services/obligationTransferService.ts', import.meta.url), 'utf8')
+const etagSource = await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')
+const { code } = await transform(serviceSource.replace("import { verifiedVersionEtag } from '../versionEtag'", etagSource), { loader: 'ts', format: 'esm' })
 const { createObligationTransferService, incomingOffers } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 globalThis.crypto ??= webcrypto
 const guid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -18,6 +20,7 @@ const response = (projectId, actions = [], transferableObligations = [], respons
 
 test('issue uses lifecycle obligation/hash and exact quoted source ETag; readback requires the new action', async () => {
   let get = response(source, [], [scope]); const calls = []
+  get.headers.etag = `W/${etag}`
   const service = createObligationTransferService({ get: async (...args) => { calls.push(args); return get }, post: async (...args) => { calls.push(args); return { ...response(source, [offer], [scope]), status: 201 } } })
   const initial = await service.read(source)
   assert.throws(() => service.prepareIssue(initial, actor, another, receiver, 'reason'))
@@ -47,8 +50,8 @@ test('accept uses the incoming action on the receiving project; responsibility i
   assert.deepEqual(incomingOffers({ ...outcome.data, actions: [{ ...offer, receivingProjectId: another }] }), [])
 })
 
-test('missing, weak or mismatched lifecycle ETag fails closed', async () => {
-  for (const badTag of [undefined, version, `W/${etag}`, `"${hash}"`]) {
+test('missing or mismatched lifecycle ETag fails closed', async () => {
+  for (const badTag of [undefined, version, `W/"${hash}"`, `"${hash}"`]) {
     const service = createObligationTransferService({ get: async () => ({ ...response(source), headers: { etag: badTag } }) })
     await assert.rejects(service.read(source), /ETag/)
   }

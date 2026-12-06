@@ -1,7 +1,6 @@
 import {ReportingMetricsPanel,useProjectReporting} from './risk-analytics/ReportingMetricsPanel'
 // @refresh reset
 import React from 'react'
-import 'maplibre-gl/dist/maplibre-gl.css'
 import { useRiskAnalyticsState } from './risk-analytics/useRiskAnalyticsState'
 import { RiskHeader } from './risk-analytics/RiskHeader'
 import { AsyncExportWorkerCard } from './risk-analytics/AsyncExportWorkerCard'
@@ -10,6 +9,9 @@ import { LegalAuditStrip } from './risk-analytics/LegalAuditStrip'
 import { RiskDeteriorationSection } from './risk-analytics/RiskDeteriorationSection'
 import { RiskModals } from './risk-analytics/RiskModals'
 import { DefectStatisticsPanel } from './risk-analytics/DefectStatisticsPanel'
+import { SortableTh, TablePagination } from '../../components/ui/DataTable'
+import { BackgroundRefreshPill, EmptyState, ErrorState } from '../../components/ui/StateBlocks'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 
@@ -32,7 +34,6 @@ export const RiskAnalytics: React.FC = () => {
     sortAsc,
     setSortAsc,
     isRefreshing,
-    toastMessage,
     currentProject,
     activeJob,
     exportRecords,
@@ -70,18 +71,28 @@ export const RiskAnalytics: React.FC = () => {
   const reporting=useProjectReporting(selectedProject)
   React.useEffect(()=>{const g=reporting.geometry.value,f=reporting.filters;bindReportingGeometry(g?{...g,routes:g.routes.filter(r=>!f.routeVersionId||r.id===f.routeVersionId),segments:g.segments.filter(s=>(!f.routeVersionId||s.routeVersionId===f.routeVersionId)&&(!f.segmentSetId||s.segmentSetId===f.segmentSetId)&&(!f.segmentIds?.length||f.segmentIds.includes(s.id)))}:null)},[reporting.geometry.value,reporting.filters,bindReportingGeometry])
 
+  const [exportPage, setExportPage] = React.useState(1)
+  const exportPageSize = 10
+  const exportTotalPages = Math.max(1, Math.ceil(processedRecords.length / exportPageSize))
+  const safeExportPage = Math.min(exportPage, exportTotalPages)
+  const pagedExports = processedRecords.slice((safeExportPage - 1) * exportPageSize, safeExportPage * exportPageSize)
+
   return (
-    <div className="space-y-6 pb-16 text-[#241D19]">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 animate-in fade-in slide-in-from-bottom-4 duration-200">
-          <span className="material-symbols-outlined text-[18px] text-[#C9A227] shrink-0">check_circle</span>
-          <span className="text-xs font-medium">{toastMessage}</span>
+    <div className="space-y-6 pb-16">
+      {isRefreshing && (
+        <div className="flex justify-end">
+          <BackgroundRefreshPill label="Đang đồng bộ hồ sơ xuất & phân tích rủi ro..." />
         </div>
       )}
 
       {/* Header & Filter Controls */}
-      {(apiError||journalError)&&<p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{apiError||journalError}</p>}
+      {(apiError || journalError) && (
+        <ErrorState
+          title="Không tải được dữ liệu phân tích rủi ro"
+          message={apiError || journalError}
+          onRetry={handleRefresh}
+        />
+      )}
       <RiskHeader
         currentProject={currentProject}
         isRefreshing={isRefreshing}
@@ -142,132 +153,100 @@ export const RiskAnalytics: React.FC = () => {
         projectName={currentProject.name}
       />
 
-      {/* DANH MỤC HỒ SƠ GIẢI TRÌNH ĐÃ KẾT XUẤT (BỌC THẺ BO 20PX, THEAD #F8F9FA, HÀNG HOVER) */}
+      {/* DANH MỤC HỒ SƠ GIẢI TRÌNH ĐÃ KẾT XUẤT */}
       <div className="space-y-4">
-        <div className="relative bg-white rounded-xl border border-brand-border shadow-2xs overflow-hidden flex flex-col">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-[#F47C20]" />
-          
+        <div className="relative rg-holo-card rounded-xl overflow-hidden flex flex-col">
+          <div className="h-[3px] w-full bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
+
           {/* Table Header & Controls */}
-          <div className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#EDEFF2]">
+          <div className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-white/10">
             <div className="space-y-1">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#1E40AF] ring-4 ring-[#1E40AF]/20" />
-                <h2 className="font-headline text-lg font-bold text-slate-900">
+                <span className="w-2.5 h-2.5 rounded-full bg-orange-500 ring-4 ring-orange-500/20" />
+                <h2 className="font-headline text-lg font-bold">
                   Danh mục hồ sơ giải trình đã kết xuất
                 </h2>
-                <span className="px-[12px] py-[3px] rounded-full bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200">
-                  {processedRecords.length} / {exportRecords.length} gói lưu trữ
+                <span className="px-3 py-0.5 rounded-full bg-orange-500/15 text-orange-400 text-xs font-bold border border-orange-500/30">
+                  {processedRecords.length} / {exportRecords.length} gói
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
-                Lịch sử lưu trữ hồ sơ hoàn công, biên bản đối chứng nghiệm thu và gói bằng chứng số phục vụ kiểm toán kỹ thuật
+              <p className="text-xs opacity-75">
+                Hồ sơ hoàn công, biên bản đối chứng nghiệm thu và gói bằng chứng số
               </p>
             </div>
 
             <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
-              <button
+              <ArcButton
                 onClick={handleRefresh}
                 type="button"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-50 text-slate-700 hover:text-slate-900 hover:bg-slate-100 font-semibold text-xs transition border border-slate-200 cursor-pointer shadow-2xs"
+                variant="secondary"
+                size="sm"
+                className="gap-1.5"
               >
-                <span className={`material-symbols-outlined text-[15px] ${isRefreshing ? 'animate-spin text-[#8C6D1F]' : 'text-slate-500'}`}>
+                <span className={`material-symbols-outlined text-[15px] ${isRefreshing ? 'animate-spin text-orange-400' : ''}`}>
                   refresh
                 </span>
                 <span>Làm mới danh sách</span>
-              </button>
+              </ArcButton>
             </div>
           </div>
 
           {/* Data Table */}
-          <div className="overflow-x-auto w-full">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8F9FA] text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-[#EDEFF2] select-none">
+          <div className="rg-table-wrap overflow-x-auto w-full">
+            <table className="rg-table w-full text-left text-xs">
+              <thead>
                 <tr>
-                  <th
-                    onClick={() => handleToggleSort('code')}
-                    className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition"
-                    title="Nhấn để sắp xếp theo Mã gói"
-                  >
-                    <div className="flex items-center gap-1">
-                      <span>Mã hồ sơ</span>
-                      <span className="material-symbols-outlined text-[14px] text-slate-400">
-                        {sortField === 'code' ? (sortAsc ? 'arrow_upward' : 'arrow_downward') : 'swap_vert'}
-                      </span>
-                    </div>
-                  </th>
-
-                  <th className="py-3 px-4">Loại chứng từ</th>
-
-                  <th
-                    onClick={() => handleToggleSort('scope_display')}
-                    className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition"
-                    title="Nhấn để sắp xếp theo Phạm vi"
-                  >
-                    <div className="flex items-center gap-1">
-                      <span>Lý trình đoạn tuyến</span>
-                      <span className="material-symbols-outlined text-[14px] text-slate-400">
-                        {sortField === 'scope_display' ? (sortAsc ? 'arrow_upward' : 'arrow_downward') : 'swap_vert'}
-                      </span>
-                    </div>
-                  </th>
-
-                  <th
-                    onClick={() => handleToggleSort('as_of_timestamp')}
-                    className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition"
-                    title="Nhấn để sắp xếp theo Thời gian chốt"
-                  >
-                    <div className="flex items-center gap-1">
-                      <span>Thời gian chốt</span>
-                      <span className="material-symbols-outlined text-[14px] text-slate-400">
-                        {sortField === 'as_of_timestamp' ? (sortAsc ? 'arrow_upward' : 'arrow_downward') : 'swap_vert'}
-                      </span>
-                    </div>
-                  </th>
-
-                  <th
-                    onClick={() => handleToggleSort('file_size_mb')}
-                    className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition"
-                    title="Nhấn để sắp xếp theo Dung lượng"
-                  >
-                    <div className="flex items-center gap-1">
-                      <span>Dung lượng &amp; Định dạng</span>
-                      <span className="material-symbols-outlined text-[14px] text-slate-400">
-                        {sortField === 'file_size_mb' ? (sortAsc ? 'arrow_upward' : 'arrow_downward') : 'swap_vert'}
-                      </span>
-                    </div>
-                  </th>
-
-                  <th
-                    onClick={() => handleToggleSort('status')}
-                    className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition"
-                    title="Nhấn để sắp xếp theo Trạng thái"
-                  >
-                    <div className="flex items-center gap-1">
-                      <span>Trạng thái</span>
-                      <span className="material-symbols-outlined text-[14px] text-slate-400">
-                        {sortField === 'status' ? (sortAsc ? 'arrow_upward' : 'arrow_downward') : 'swap_vert'}
-                      </span>
-                    </div>
-                  </th>
-
-                  <th className="py-3 px-4 text-right">Thao tác</th>
+                  <th className="w-12 text-center">STT</th>
+                  <SortableTh
+                    label="Mã hồ sơ"
+                    active={sortField === 'code'}
+                    direction={sortAsc ? 'asc' : 'desc'}
+                    onSort={() => handleToggleSort('code')}
+                  />
+                  <th>Loại chứng từ</th>
+                  <SortableTh
+                    label="Lý trình đoạn tuyến"
+                    active={sortField === 'scope_display'}
+                    direction={sortAsc ? 'asc' : 'desc'}
+                    onSort={() => handleToggleSort('scope_display')}
+                  />
+                  <SortableTh
+                    label="Thời gian chốt"
+                    active={sortField === 'as_of_timestamp'}
+                    direction={sortAsc ? 'asc' : 'desc'}
+                    onSort={() => handleToggleSort('as_of_timestamp')}
+                  />
+                  <SortableTh
+                    label="Dung lượng & Định dạng"
+                    active={sortField === 'file_size_mb'}
+                    direction={sortAsc ? 'asc' : 'desc'}
+                    onSort={() => handleToggleSort('file_size_mb')}
+                  />
+                  <SortableTh
+                    label="Trạng thái"
+                    active={sortField === 'status'}
+                    direction={sortAsc ? 'asc' : 'desc'}
+                    onSort={() => handleToggleSort('status')}
+                  />
+                  <th className="text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EDEFF2] text-slate-700 font-medium">
+              <tbody>
                 {processedRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-slate-500 space-y-2">
-                      <span className="material-symbols-outlined text-[36px] text-slate-300 mx-auto block">
-                        folder_open
-                      </span>
-                      <p className="text-sm font-semibold text-slate-700">{apiError?'Không tải được danh mục export':selectedProject==='ALL'?'Chọn dự án để đọc hồ sơ':'Không tìm thấy hồ sơ phù hợp với bộ lọc hiện tại'}</p>
-                      <p className="text-xs text-slate-400">Hãy thử đổi dự án, điều chỉnh kỳ báo cáo hoặc nhấn "Đặt lại".</p>
+                    <td colSpan={8} className="py-6">
+                      <EmptyState
+                        title={apiError ? 'Không tải được danh mục export' : selectedProject === 'ALL' ? 'Chọn dự án để đọc hồ sơ' : 'Không tìm thấy hồ sơ phù hợp với bộ lọc hiện tại'}
+                        description='Hãy thử đổi dự án, điều chỉnh kỳ báo cáo hoặc nhấn "Đặt lại".'
+                        icon="folder_open"
+                      />
                     </td>
                   </tr>
                 ) : (
-                  processedRecords.map((record) => (
+                  pagedExports.map((record, i) => (
                     <ExportRecordRow
                       key={record.id}
+                      index={(safeExportPage - 1) * exportPageSize + i}
                       record={record}
                       onDownloadFile={handleDownloadFile}
                       onSelectDetail={setSelectedRecordForDetail}
@@ -280,28 +259,13 @@ export const RiskAnalytics: React.FC = () => {
             </table>
           </div>
 
-          {/* Table Footer */}
-          <div className="p-4 bg-[#F8F9FA] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 border-t border-[#EDEFF2] font-semibold">
-            <span>Hiển thị {processedRecords.length} trong tổng số {exportRecords.length} hồ sơ lưu trữ</span>
-            <div className="flex items-center gap-1.5">
-              <button
-                disabled
-                type="button"
-                className="px-3 py-1 rounded-lg bg-white text-slate-400 border border-slate-200 cursor-not-allowed opacity-60 text-xs"
-              >
-                Trước
-              </button>
-              <span className="px-3 py-1 rounded-lg bg-white border border-slate-200 font-mono text-slate-800 text-xs font-bold shadow-2xs">
-                1 / {Math.max(1, Math.ceil(processedRecords.length / 10))}
-              </span>
-              <button
-                type="button"
-                className="px-3 py-1 rounded-lg bg-white text-slate-700 hover:text-slate-900 border border-slate-200 cursor-pointer text-xs font-semibold shadow-2xs"
-              >
-                Sau
-              </button>
-            </div>
-          </div>
+          <TablePagination
+            currentPage={safeExportPage}
+            totalPages={exportTotalPages}
+            totalItems={processedRecords.length}
+            onPageChange={setExportPage}
+            unitLabel="gói"
+          />
         </div>
 
         {/* LEGAL & SECURITY AUDIT STRIP */}

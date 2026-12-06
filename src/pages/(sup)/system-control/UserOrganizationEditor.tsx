@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import { verifiedVersionEtag } from '../../../api/versionEtag'
 import { apiClient } from '../../../api/client'
 import { exportError } from '../../../api/services/projectExportService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
@@ -14,16 +15,17 @@ export const UserOrganizationEditor: React.FC<{ userId: string }> = ({ userId })
   const [message, setMessage] = useState('')
   const guard = useSubmitGuard()
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     setLoaded(null)
     try {
-      const r = await apiClient.get<{ userId: string; organization?: string | null; version?: string }>(`/users/${userId}/organization`)
-      const version = (r.headers.etag as string | undefined) || (r.data.version ? `"${r.data.version}"` : '')
-      if (r.data.userId?.toLowerCase() !== userId.toLowerCase() || !version) throw new Error('BE trả đơn vị công tác sai tài khoản/thiếu phiên bản.')
-      setLoaded({ organization: r.data.organization ?? null, version }); setValue(r.data.organization ?? ''); setError('')
-    } catch (e) { setError(`Không đọc được đơn vị công tác: ${exportError(e)}`) }
+      const r = await apiClient.get<{ userId: string; organization?: string | null; version?: string }>(`/users/${userId}/organization`, { signal })
+      const rowVersion = r.data.version
+      const version = r.headers.etag == null ? `"${rowVersion}"` : verifiedVersionEtag(r.headers.etag, rowVersion)
+      if (r.data.userId?.toLowerCase() !== userId.toLowerCase() || !version || !/^"[A-Za-z0-9+/]{11}="$/.test(version)) throw new Error('BE trả đơn vị công tác sai tài khoản/thiếu phiên bản.')
+      if (!signal?.aborted) { setLoaded({ organization: r.data.organization ?? null, version }); setValue(r.data.organization ?? ''); setError('') }
+    } catch (e) { if (!signal?.aborted) setError(`Không đọc được đơn vị công tác: ${exportError(e)}`) }
   }, [userId])
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { const controller = new AbortController(); void load(controller.signal); return () => controller.abort() }, [load])
 
   const save = async () => {
     if (!loaded || !guard.acquire()) return
@@ -39,10 +41,10 @@ export const UserOrganizationEditor: React.FC<{ userId: string }> = ({ userId })
   }
 
   return (
-    <div className="space-y-2 rounded-lg border border-slate-200 p-3" data-testid="user-organization">
-      <label className="font-semibold text-slate-700 block">Đơn vị công tác (tối đa 255 ký tự)</label>
-      <input aria-label="Đơn vị công tác" className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs" maxLength={255} value={value} disabled={busy || !loaded} onChange={(e) => setValue(e.target.value)} />
-      <input aria-label="Lý do cập nhật đơn vị" placeholder="Lý do cập nhật" className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs" maxLength={1000} value={reason} disabled={busy || !loaded} onChange={(e) => setReason(e.target.value)} />
+    <div className="rg-holo-card space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5" data-testid="user-organization">
+      <label className="rg-label block">Đơn vị công tác (tối đa 255 ký tự)</label>
+      <input aria-label="Đơn vị công tác" className="rg-field w-full h-9 text-xs" maxLength={255} value={value} disabled={busy || !loaded} onChange={(e) => setValue(e.target.value)} />
+      <input aria-label="Lý do cập nhật đơn vị" placeholder="Lý do cập nhật" className="rg-field w-full h-9 text-xs" maxLength={1000} value={reason} disabled={busy || !loaded} onChange={(e) => setReason(e.target.value)} />
       <Feedback error={error} message={message} />
       <PanelButton variant="primary" loading={busy} disabled={busy || !loaded || !reason.trim() || value.trim() === (loaded?.organization ?? '')} onClick={() => { void save() }}>{busy ? 'Đang gửi…' : 'Lưu đơn vị công tác'}</PanelButton>
     </div>

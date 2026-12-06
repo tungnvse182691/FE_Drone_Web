@@ -34,7 +34,10 @@ function editForm(slab: AsBuiltSlabInput): AsBuiltForm {
 export function useAsBuiltWorkflow(projectId: string, scope: string, source: PavementLayoutView | null, pins: PavementPins | null,
   sourceDisplay: ReturnType<typeof buildSavedPavement> | null, blocked: boolean,
   onSaved: (value: PavementLayoutView, display: ReturnType<typeof buildSavedPavement>) => void, notify: (text: string) => void) {
-  const actor = useAuthStore(), currentScope = useRef(scope); currentScope.current = scope
+  const actorUser = useAuthStore((s) => s.user)
+  const actorEpoch = useAuthStore((s) => s.authEpoch)
+  const actorIsAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const actor = { user: actorUser, authEpoch: actorEpoch, isAuthenticated: actorIsAuthenticated }, currentScope = useRef(scope); currentScope.current = scope
   const [active, setActive] = useState(false), [showActual, setShowActual] = useState(false), [slabs, setSlabs] = useState<AsBuiltSlabInput[]>([])
   const [form, setForm] = useState(emptyAsBuiltForm()), [editing, setEditing] = useState<number | null>(null), [dirty, setDirty] = useState(false), [reason, setReason] = useState('')
   const [pending, setPending] = useState<ReturnType<typeof pendingAsBuilt>>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false)

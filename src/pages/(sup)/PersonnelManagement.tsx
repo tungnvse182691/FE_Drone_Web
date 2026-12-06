@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react'
+import { ArrowLeftRight, Mail } from 'lucide-react'
 import { useToastStore } from '../../store/toastStore'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -9,10 +10,13 @@ import { EditUserModal } from './system-control/EditUserModal'
 import { AddPersonnelModal } from './system-control/AddPersonnelModal'
 import { ResetPasswordModal } from './system-control/ResetPasswordModal'
 import { personnelBlocks, type PersonnelNoticeKind } from '../../api/services/personnelScreen'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { PartialFailureBanner } from '../../components/ui/StateBlocks'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { usePersonnelState } from './system-control/usePersonnelState'
 
 export const PersonnelManagement: React.FC = () => {
-  const { user } = useAuthStore()
+  const user = useAuthStore((s) => s.user)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
 
   const show = useToastStore(state => state.show)
@@ -22,67 +26,57 @@ export const PersonnelManagement: React.FC = () => {
   }, [show])
 
   const p = usePersonnelState(triggerNotice)
+  const basePath = isSupervisor ? '/sup' : '/pm'
 
   return (
-    <div className="flex flex-col gap-5 min-w-0 max-w-[1720px] mx-auto w-full pb-16 bg-slate-50/50">
-      {/* Header trang Quản lý nhân sự */}
-      <div className="flex flex-col gap-3 bg-white border border-brand-border p-6 rounded-xl shadow-2xs relative overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-[#F47C20]" />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <nav className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-            <span className="hover:text-slate-800 transition-colors cursor-pointer">
-              Trang chủ
-            </span>
-            <span className="text-slate-300">/</span>
-            <span className="hover:text-slate-800 transition-colors cursor-pointer">
-              {isSupervisor ? 'Báo cáo & Quản trị' : 'Báo cáo & Hồ sơ'}
-            </span>
-            <span className="text-slate-300">/</span>
-            <span className="text-slate-900 font-semibold">
-              {isSupervisor ? 'Nhân sự & Phân quyền' : 'Nhân sự dự án'}
-            </span>
-          </nav>
-
-        </div>
-
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-1">
-          <div className="space-y-1 max-w-4xl">
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              Nhân sự &amp; Phân quyền
-            </h1>
-          </div>
-
-          {/* Nút hành động chuyên biệt cho nhân sự */}
-          {isSupervisor && (
-            <div className="flex items-center gap-2.5 shrink-0">
-              <button
+    <div className="flex flex-col gap-4 min-w-0 max-w-[1720px] mx-auto w-full pb-8">
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Trang chủ', to: `${basePath}/dashboard` },
+          { label: isSupervisor ? 'Nhân sự & Phân quyền' : 'Nhân sự dự án' }
+        ]}
+        title="Nhân sự & Phân quyền"
+        actions={
+          isSupervisor ? (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <ArcButton
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                   p.setAddPersonnelTab('ASSIGN')
                   p.setShowAddPersonnelModal(true)
                 }}
-                className="px-3.5 py-2 rounded-[10px] bg-[#C44D0A] hover:bg-[#A83E08] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer border border-[#B38E1F]"
+                className="gap-1.5"
               >
-                <span className="material-symbols-outlined text-[16px] text-white">swap_horiz</span>
+                <ArrowLeftRight className="w-4 h-4 shrink-0" />
                 <span>Điều chuyển & Bàn giao dự án</span>
-              </button>
-              <button
+              </ArcButton>
+              <ArcButton
                 type="button"
+                size="sm"
                 onClick={() => {
                   p.setAddPersonnelTab('NEW')
                   p.setShowAddPersonnelModal(true)
                 }}
-                className="px-3.5 py-2 rounded-[10px] bg-[#C44D0A] hover:bg-[#A83E08] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer border border-[#B38E1F]"
+                className="gap-1.5"
               >
-                <span className="material-symbols-outlined text-[16px] text-white">mail</span>
-                <span>+ Gửi lời mời nhân sự mới</span>
-              </button>
+                <Mail className="w-4 h-4 shrink-0" />
+                <span>Gửi lời mời nhân sự mới</span>
+              </ArcButton>
             </div>
-          )}
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
-      {p.projectsError && <div role="alert" className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700">{p.projectsError}<button type="button" className="ml-3 underline" onClick={() => { void p.loadUsers() }}>Tải lại dự án và phân công</button></div>}
+      {p.projectsError && (
+        <PartialFailureBanner
+          title="Không tải được danh mục dự án và phân công"
+          message={p.projectsError}
+          onRetry={() => { void p.loadUsers() }}
+          retryLabel="Tải lại dự án và phân công"
+        />
+      )}
       {/* Nội dung danh sách nhân sự */}
       <div className="w-full">
         <AccountsTab

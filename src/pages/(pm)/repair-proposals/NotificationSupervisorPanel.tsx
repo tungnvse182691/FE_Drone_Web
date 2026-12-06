@@ -5,6 +5,7 @@ import type { RepairItem } from '../../../api/services/repairWorkflowService'
 import { Feedback, Field, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
 import { useToastStore } from '../../../store/toastStore'
 import { useFastTrackPeople } from '../fast-track/useFastTrackPeople'
+import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
 
 function readError(error: unknown) {
   const status = isAxiosError(error) ? error.response?.status : undefined
@@ -31,6 +32,7 @@ function AssignmentEditor({ projectId, packageId, itemId }: NotificationScope) {
   } catch {
     journalError = 'Chưa xác minh được yêu cầu đã lưu.'
   }
+  useCaseNavigationState(!pending && Boolean(supervisorId.trim()), busy)
 
   useEffect(() => {
     const controller = new AbortController()

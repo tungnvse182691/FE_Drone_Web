@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { aiRunDetailService, isAiRunTerminal, type AiRunDetail } from '../../../api/services/aiRunDetailService'
 import { surveyDetailLabel } from './surveyPlanAppearance'
 import { Empty, Loading, PanelButton, Pill, SectionTitle } from '../../../components/ui/PanelKit'
+import { surveyListSearch } from './surveyListNavigation'
 
 const POLL_MS = 3000
 const MAX_POLLS = 100 // ~5 phút; hết thì dừng và báo rõ, người dùng bấm "Đọc lại" để tiếp tục
@@ -21,6 +22,7 @@ export const AiRunTracker: React.FC<{
   onViewJob: (jobId: string) => void
 }> = ({ projectId, taskId, datasetId, refreshKey, highlightRunId, onViewJob }) => {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [runs, setRuns] = useState<AiRunDetail[] | null>(null)
   const [error, setError] = useState('')
   const [stalled, setStalled] = useState(false)
@@ -49,7 +51,10 @@ export const AiRunTracker: React.FC<{
     return () => { alive = false; ctl.abort(); if (timer) clearTimeout(timer) }
   }, [projectId, taskId, datasetId, refreshKey, manual])
 
-  const open = (r: AiRunDetail) => navigate(`/pm/surveys/${taskId}?work=${encodeURIComponent(r.workId!)}&job=${encodeURIComponent(r.processingJobId!)}&dataset=${encodeURIComponent(datasetId)}${r.firstDetectionId ? `&det=${encodeURIComponent(r.firstDetectionId)}` : ''}`)
+  const open = (r: AiRunDetail) => navigate(
+    `/pm/surveys/${taskId}?work=${encodeURIComponent(r.workId!)}&job=${encodeURIComponent(r.processingJobId!)}&dataset=${encodeURIComponent(datasetId)}${r.firstDetectionId ? `&det=${encodeURIComponent(r.firstDetectionId)}` : ''}`,
+    { state: { surveyListSearch: surveyListSearch(searchParams).toString(), surveyListY: window.scrollY } },
+  )
 
   return (
     <div className="space-y-2" data-testid="ai-run-tracker">

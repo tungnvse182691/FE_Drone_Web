@@ -20,7 +20,7 @@ export interface UseAIReviewActionsProps {
   currentArea: number
   currentDepth: number
   currentNotes: string
-  setIsDetailModalOpen?: (open: boolean) => void
+  onConclusionReadback: () => void
 }
 
 export const useAIReviewActions = ({
@@ -36,7 +36,7 @@ export const useAIReviewActions = ({
   currentArea,
   currentDepth,
   currentNotes,
-  setIsDetailModalOpen
+  onConclusionReadback
 }: UseAIReviewActionsProps) => {
   const navigate = useNavigate()
   const { user } = useAuthStore()
@@ -65,7 +65,6 @@ export const useAIReviewActions = ({
     showToast,
     targetTriageCase,
     setTargetTriageCase,
-    setIsDetailModalOpen
   })
 
   // Handlers for Triage Decision Actions
@@ -113,9 +112,9 @@ export const useAIReviewActions = ({
     const pending = caseNoDefectService.pending(target.id)
     const result = await caseNoDefectService.request(target.id, pending?.projectId || target.project_id || '', pending?.body.reason || noDefectReason, pending?.version || target.etag || target.version || '', pending?.body.evidenceIds[0] || evidenceId || '')
     if (!isCurrent() || selectedRef.current !== currentId) return
-    setCases(prev => prev.map(c => c.id === result.record.id ? {...result.record, project_name: c.project_name} : c))
+    applyCaseReadback(result.record)
     setIsNoDefectModalOpen(false)
-    setIsDetailModalOpen?.(false)
+    onConclusionReadback()
     showToast(result.verified ? 'Đã GET xác nhận kết luận Không có lỗi. Chưa công bố cho người phản ánh.' : 'Đã đọc trạng thái mới nhất; không gửi lại kết luận cũ.')
   }
 

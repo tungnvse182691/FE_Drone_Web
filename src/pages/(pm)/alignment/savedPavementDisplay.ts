@@ -24,9 +24,9 @@ export function buildSavedPavement(snapshot: PavementLayoutView, layout: Pavemen
   const station = Number.isFinite(origin) ? origin! : 0
   const segments: SegmentItem[] = (profile || []).map((w, i) => ({ id: `layout-${snapshot.id}-${i}`, code: `Khoảng bề rộng ${i + 1}`,
     startKm: Number.isFinite(origin) ? (origin! + w.fromOffsetMeters) / 1000 : Number.NaN, endKm: Number.isFinite(origin) ? (origin! + w.toOffsetMeters) / 1000 : Number.NaN, lengthKm: (w.toOffsetMeters - w.fromOffsetMeters) / 1000,
-    roadWidthM: w.widthMeters, laneCount: Number.NaN, surfaceMaterial: '', status: 'VALID', statusText: 'ĐÃ LƯU TRÊN MÁY CHỦ', color: '#C9A227' }))
+    roadWidthM: w.widthMeters, laneCount: Number.NaN, surfaceMaterial: '', status: 'VALID', statusText: 'ĐÃ LƯU TRÊN MÁY CHỦ', color: '#F97316' }))
   const backgroundSegments = [...segments]
-  if (!planned) segments.splice(0, segments.length, { id: `layout-${snapshot.id}-asbuilt`, code: 'Hoàn công', startKm: Number.NaN, endKm: Number.NaN, lengthKm: Number.NaN, roadWidthM: Number.NaN, laneCount: Number.NaN, surfaceMaterial: '', status: 'VALID', statusText: 'ĐÃ LƯU TRÊN MÁY CHỦ', color: '#C9A227' })
+  if (!planned) segments.splice(0, segments.length, { id: `layout-${snapshot.id}-asbuilt`, code: 'Hoàn công', startKm: Number.NaN, endKm: Number.NaN, lengthKm: Number.NaN, roadWidthM: Number.NaN, laneCount: Number.NaN, surfaceMaterial: '', status: 'VALID', statusText: 'ĐÃ LƯU TRÊN MÁY CHỦ', color: '#F97316' })
   const empty = (): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features: [] })
   const preview: PavementPreview = { slabsGeoJSON: empty(), slabLabelsGeoJSON: empty(), jointsGeoJSON: empty(), jointLabelsGeoJSON: empty(), edgesGeoJSON: empty(), missing: [],
     issues: [{ kind: 'contraction', message: 'Server chưa xác nhận geometry khe vật lý.' }, { kind: 'expansion', message: 'Server chưa xác nhận geometry khe vật lý.' }] }

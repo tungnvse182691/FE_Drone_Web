@@ -6,7 +6,7 @@ interface RetentionLegalHoldTabProps {
   legalHoldProjects: LegalHoldProject[]
   isSupervisor: boolean
   handleToggleLegalHold: (projectId: string) => void
-  onOpenLegalHoldModal?: (project: LegalHoldProject) => void
+  onOpenLegalHoldModal?: (project: LegalHoldProject, create?: boolean) => void
   onViewProjectDetail?: (project: LegalHoldProject) => void
 }
 

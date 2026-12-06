@@ -1,31 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { surveyService } from '../../../api/services/surveyService'
+import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { useAuthStore } from '../../../store/authStore'
 import { detectionBoxStyle } from './droneTelemetry'
 import type { AIDetectionItem } from './types'
 
-export function useDetectionFrame(item: AIDetectionItem | null | undefined, enabled: boolean) {
+export function useDetectionFrame(item: Pick<AIDetectionItem, 'projectId' | 'frameFileId' | 'frameFileVersion'> | null | undefined, enabled: boolean) {
   const epoch = useAuthStore(state => state.authEpoch)
   const fileId = item?.frameFileId
-  return useQuery({
+  const query = useQuery({
     queryKey: ['ai-detection-frame', epoch, item?.projectId, fileId, item?.frameFileVersion],
     enabled: !!fileId && enabled,
-    retry: false,
-    staleTime: Infinity,
-    gcTime: 0,
-    queryFn: async () => {
-      const url = await surveyService.getFileContentUrl(fileId!)
-      if (!url) throw new Error(surveyService.fileContentError(fileId!) || 'Không tải được ảnh khung hình.')
-      return url
-    },
+    staleTime: item?.frameFileVersion ? 600_000 : 30_000,
+    meta: { image: true },
+    queryFn: ({ signal }) => surveyService.readFrameImage(fileId!, signal),
   })
+  const url = useBlobUrl(enabled ? query.data : undefined)
+  return { data: url, isError: query.isError, error: query.error }
 }
 
 export function DetectionFrame({ item, thumbnail = false }: { item: AIDetectionItem; thumbnail?: boolean }) {
   const container = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
-  const [broken, setBroken] = useState(false)
+  const [brokenUrl, setBrokenUrl] = useState('')
   useEffect(() => {
     if (!thumbnail || visible) return
     const target = container.current
@@ -39,13 +37,14 @@ export function DetectionFrame({ item, thumbnail = false }: { item: AIDetectionI
 
   const fileId = item.frameFileId
   const frame = useDetectionFrame(item, !thumbnail || visible)
+  const broken = !!frame.data && frame.data === brokenUrl
   const style = detectionBoxStyle(item.rawBbox)
   return <div ref={container} className={thumbnail ? 'w-32 max-w-full' : 'flex justify-center'}>
     {frame.data && !broken ? (
       <div className="relative inline-block max-w-full overflow-hidden rounded-lg bg-slate-900">
         <img src={frame.data} alt="Khung hình phát hiện AI"
           className={thumbnail ? 'block h-auto w-full' : 'block h-auto max-h-[65dvh] max-w-full'}
-          onError={() => setBroken(true)} />
+          onError={() => setBrokenUrl(frame.data || '')} />
         {style && <span aria-hidden="true" data-testid="detection-frame-box"
           className="pointer-events-none absolute border-2" style={{ ...style, borderColor: item.bbox.borderColor }} />}
       </div>
