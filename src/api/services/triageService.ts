@@ -7,6 +7,8 @@ import { STORAGE_KEYS } from './storageHelper'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { caseReportService } from './caseReportService'
+import { readProjectCatalog } from './projectCatalog'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 
 // DTO Interfaces theo OpenAPI Candidate3 (docs/contracts/openapi.json)
 export interface InternalCaseDto {
@@ -208,6 +210,8 @@ function mapBackendCaseToDomain(
 }
 
 let caseSessionEpoch = 0
+const caseDetailSession = Symbol('caseDetailSession')
+type CaseDetailSnapshot = TriageCase & { [caseDetailSession]?: string }
 useAuthStore.subscribe((state, previous) => {
   if (state.user?.id !== previous.user?.id || state.user?.role !== previous.user?.role ||
       state.isAuthenticated !== previous.isAuthenticated || state.authEpoch !== previous.authEpoch || state.token !== previous.token) {
@@ -387,38 +391,35 @@ export const triageService = {
         ...(actor.role === RoleCode.SUPERVISOR ? [{projectId: undefined as string | undefined, status: statusFilter}] : []),
         ...projects.map(project => ({ projectId: project.id as string | undefined, status: statusFilter }))
       ]
-      const items = new Map<string, InternalCaseDto>()
-      const failures: Array<{ projectId?: string; status?: string; cause: any }> = []
-      let scopeIndex = 0
-      const scopeWorker = async () => {
-        while (scopeIndex < scopes.length) {
-          const { projectId, status } = scopes[scopeIndex++]
-          try {
-            let cursor: string | undefined
-            const cursors = new Set<string>()
-            do {
-              const response = await apiClient.get<CasePageDto>('/cases', {
-                params: { projectId, status, pageSize: params?.pageSize || 100, cursor }, signal
-              })
-              assertCaseReadActive(session, signal)
-              if (!Array.isArray(response.data?.items) || response.data.nextCursor != null && (typeof response.data.nextCursor !== 'string' || !response.data.nextCursor)) throw new Error('Danh sách Case sai contract; không coi là rỗng.')
-              for (const item of response.data.items) {
-                if (!item.id || !['UNASSIGNED','OPEN','AWAITING_EVIDENCE','CONCLUDED','LINKED'].includes(item.status || '') || !item.version) throw new Error('Case summary thiếu ID/status/version.')
-                if ((item.projectId || undefined) !== projectId) throw new Error('Case trả về sai phạm vi dự án.')
-                items.set(item.id, item)
-              }
-              cursor = response.data.nextCursor || undefined
-              if (cursor && cursors.has(cursor)) throw new Error('Cursor Case bị lặp.')
-              if (cursor) cursors.add(cursor)
-            } while (cursor)
-          } catch (cause) {
+      const reads = await mapConcurrent(scopes, 3, async ({ projectId, status }) => {
+        const items: InternalCaseDto[] = []
+        try {
+          let cursor: string | undefined
+          const cursors = new Set<string>()
+          do {
+            const response = await apiClient.get<CasePageDto>('/cases', {
+              params: { projectId, status, pageSize: params?.pageSize || 100, cursor }, signal
+            })
             assertCaseReadActive(session, signal)
-            if (actor.role !== RoleCode.SUPERVISOR) throw cause
-            failures.push({ projectId, status, cause })
-          }
+            if (!Array.isArray(response.data?.items) || response.data.nextCursor != null && (typeof response.data.nextCursor !== 'string' || !response.data.nextCursor)) throw new Error('Danh sách Case sai contract; không coi là rỗng.')
+            for (const item of response.data.items) {
+              if (!item.id || !['UNASSIGNED','OPEN','AWAITING_EVIDENCE','CONCLUDED','LINKED'].includes(item.status || '') || !item.version) throw new Error('Case summary thiếu ID/status/version.')
+              if ((item.projectId || undefined) !== projectId) throw new Error('Case trả về sai phạm vi dự án.')
+              items.push(item)
+            }
+            cursor = response.data.nextCursor || undefined
+            if (cursor && cursors.has(cursor)) throw new Error('Cursor Case bị lặp.')
+            if (cursor) cursors.add(cursor)
+          } while (cursor)
+          return { items, failure: null }
+        } catch (cause) {
+          assertCaseReadActive(session, signal)
+          if (actor.role !== RoleCode.SUPERVISOR) throw cause
+          return { items, failure: { projectId, status, cause } }
         }
-      }
-      await Promise.all(Array.from({ length: Math.min(4, scopes.length) }, scopeWorker))
+      }, signal)
+      const failures = reads.flatMap(read => read.failure ? [read.failure] : [])
+      const items = new Map(reads.flatMap(read => read.items.map(item => [item.id, item] as const)))
       const mapped = Array.from(items.values(), item => ({ ...mapBackendCaseToDomain(item, projectMap), project_code: projects.find(project => project.id === item.projectId)?.code }))
       if (failures.length) {
         throw new CaseListReadError(mapped, failures)
@@ -486,18 +487,19 @@ export const triageService = {
    * API-019: GET /api/v1/cases/{caseId}
    * Lấy chi tiết một ca khiếm khuyết theo ID từ Backend Candidate3 (kèm ETag)
    */
-  /** Chỉ đọc Defect theo ID Case trả; không lấy ứng viên matching làm liên kết đã quyết định. */
-  async readCaseClassifications(caseId: string, signal?: AbortSignal) {
+  /** Đọc Defect theo tham chiếu từ hồ sơ đang mở, sau khi drawer đã đọc Case. */
+  async readCaseClassifications(snapshot: CaseDetailSnapshot, signal?: AbortSignal) {
     const session = getCaseSessionKey()
-    const { data: c } = await apiClient.get<InternalCaseDto>(`/cases/${caseId}`, { signal })
     assertCaseReadActive(session, signal)
-    if (c.id !== caseId) throw new Error('Nguồn phân loại không khớp Case.')
-    const ids = [...new Set(c.defectIds || [])]
+    const c = snapshot[caseDetailSession] === session ? snapshot : await this.getCaseById(snapshot.id, signal)
+    assertCaseReadActive(session, signal)
+    if (!c) throw new Error('Nguồn phân loại không khớp Case/version.')
+    const ids = [...new Set(c.defect_ids || [])]
     const results = await Promise.allSettled(ids.map(async id => {
-      if (!c.projectId) throw new Error('Case chưa có dự án để đọc Defect liên kết.')
-      const { data: d } = await apiClient.get(`/projects/${c.projectId}/defects/${id}`, { signal })
+      if (!c.project_id) throw new Error('Case chưa có dự án để đọc Defect liên kết.')
+      const { data: d } = await apiClient.get(`/projects/${c.project_id}/defects/${id}`, { signal })
       assertCaseReadActive(session, signal)
-      if (d.id !== id || d.projectId !== c.projectId || !d.version) throw new Error('Defect không khớp nguồn Case.')
+      if (d.id !== id || d.projectId !== c.project_id || !d.version) throw new Error('Defect không khớp nguồn Case.')
       return { id, reportId: null as string | null, type: d.defectTypeCode as string | null, severity: d.severity as string | null, status: d.status as string | null }
     }))
     assertCaseReadActive(session, signal)
@@ -508,7 +510,7 @@ export const triageService = {
     }
   },
 
-  async getCaseById(id: string, signal?: AbortSignal): Promise<TriageCase | null> {
+  async getCaseById(id: string, signal?: AbortSignal): Promise<CaseDetailSnapshot | null> {
     const session = getCaseSessionKey()
     assertCaseReadActive(session, signal)
     try {
@@ -523,7 +525,7 @@ export const triageService = {
 
       assertCaseReadActive(session, signal)
 
-      return domainCase
+      return { ...domainCase, [caseDetailSession]: session }
     } catch (err: any) {
       assertCaseReadActive(session, signal)
       throw err // Preserve Axios/ProblemDetails metadata; callers decide how to display it.
@@ -602,16 +604,11 @@ export const triageService = {
   async getTriageProjects(signal?:AbortSignal): Promise<CaseProjectOption[]> {
     const role=useAuthStore.getState().user?.role
     if(!role || ![RoleCode.SUPERVISOR,RoleCode.PROJECT_MANAGER].includes(role))throw new Error('Không có quyền đọc dự án điều phối.')
-    const session=getCaseSessionKey(),rows:CaseProjectOption[]=[],seen=new Set<string>()
-    let cursor:string|undefined
-    do{
-      const {data}=await apiClient.get('/projects',{params:{limit:100,cursor},signal});assertCaseReadActive(session,signal)
-      if (!Array.isArray(data?.items) || data.nextCursor != null && (typeof data.nextCursor !== 'string' || !data.nextCursor))throw new Error('Danh sách dự án sai contract.')
-      for(const p of data.items){if(!p.projectId||!p.projectCode||!p.name)throw new Error('Dự án thiếu reference server.');rows.push({id:p.projectId,code:p.projectCode,name:p.name})}
-      cursor=data.nextCursor||undefined;if(cursor&&seen.has(cursor))throw new Error('Cursor dự án lặp.');if(cursor)seen.add(cursor)
-    }while(cursor)
-    if(new Set(rows.map(p=>p.id)).size!==rows.length)throw new Error('Dự án bị trùng ID giữa các trang.')
-    return rows
+    const session=getCaseSessionKey()
+    const { items } = await readProjectCatalog(signal)
+    assertCaseReadActive(session,signal)
+    if (items.some(p => !p.projectCode || !p.name)) throw new Error('Dự án thiếu reference server.')
+    return items.map(p => ({ id: p.projectId, code: p.projectCode, name: p.name }))
   },
 
   /**
