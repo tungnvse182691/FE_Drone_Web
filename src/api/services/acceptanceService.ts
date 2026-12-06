@@ -327,6 +327,21 @@ type RepairLineageHistory = {
   decisions?: RepairDecision[] | null
 }
 
+export interface CloseoutLineageSource {
+  authEpoch: number
+  actorId?: string
+  role?: string
+  projectId: string
+  packageId: string
+  history: RepairLineageHistory
+  submission: FieldSubmission | null
+}
+
+export interface CloseoutItemsRead {
+  items: CaseItem[]
+  lineageSources: Map<string, CloseoutLineageSource>
+}
+
 export interface SubmissionLineage {
   originProjectId: string
   currentBinding: NonNullable<RepairLineageHistory['item']['currentBinding']> | null
@@ -610,13 +625,15 @@ export const acceptanceService = {
    * Bổ sung lịch sử, nhiệm vụ, bản nộp hiện hành và tên Crew cho các hạng mục vừa đọc.
    * Thiếu nguồn thì để trống, UI hiển thị "Chưa có dữ liệu". Lỗi từng khối được ghi vào load_notes (không nuốt lỗi).
    */
-  async getCloseoutItems({ pkg, items }: AcceptancePackageRead, assertCurrent?: () => void, signal?: AbortSignal): Promise<CaseItem[]> {
+  async getCloseoutItems({ pkg, items }: AcceptancePackageRead, assertCurrent?: () => void, signal?: AbortSignal): Promise<CloseoutItemsRead> {
     const checkCurrent = () => {
       signal?.throwIfAborted()
       assertCurrent?.()
     }
     checkCurrent()
+    const { authEpoch, user } = useAuthStore.getState()
     const mapped: CaseItem[] = []
+    const lineageSources = new Map<string, CloseoutLineageSource>()
     {
       const [crew, routes] = await Promise.all([
         crewNames(pkg.project_id),
@@ -655,6 +672,12 @@ export const acceptanceService = {
         const evidenceMatches = !!submission && submission.taskId === taskId &&
           activeIntake?.submissionId === submission.id
         if (submission && !evidenceMatches) notes.push('Không đọc được bản nộp ảnh: nguồn ảnh không khớp nhiệm vụ hoặc lượt nộp hiệu lực.')
+        if (hist.data?.item?.id === it.id && hist.data.item.projectId) {
+          lineageSources.set(it.id, {
+            authEpoch, actorId: user?.id, role: user?.role, projectId: pkg.project_id, packageId: pkg.id,
+            history: hist.data, submission: evidenceMatches ? submission : null,
+          })
+        }
         const evidence = evidenceMatches ? submission?.evidence ?? [] : []
         const refs: PhotoRef[] = evidence.filter(e => e.fileId).map(e => ({
           fileId: e.fileId!, purpose: String(e.purpose || ''), taskId: taskId as string,
@@ -742,7 +765,7 @@ export const acceptanceService = {
     }
     checkCurrent()
     for (const item of mapped) itemMeta.set(item.id, { projectId: pkg.project_id, packageId: pkg.id })
-    return JSON.parse(JSON.stringify(mapped))
+    return { items: JSON.parse(JSON.stringify(mapped)), lineageSources }
   },
 
   /**
@@ -750,9 +773,13 @@ export const acceptanceService = {
    * Review gắn theo submissionId do BE trả (KHÔNG theo thời gian mới nhất); ảnh/số đo mỗi bản đọc từ GET submissions/{id}, không từ attempt.evidence.
    * Lỗi từng khối ghi vào notes (403 = không được phép đọc, khác với rỗng).
    */
-  async getSubmissionLineage(projectId: string, packageId: string, itemId: string, signal?: AbortSignal, includeSubmissionDetails = true): Promise<SubmissionLineage> {
+  async getSubmissionLineage(projectId: string, packageId: string, itemId: string, signal?: AbortSignal, includeSubmissionDetails = true, source?: CloseoutLineageSource): Promise<SubmissionLineage> {
     const notes: string[] = []
-    const { data } = await apiClient.get<RepairLineageHistory>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}/history`, { signal })
+    signal?.throwIfAborted()
+    const { authEpoch, user } = useAuthStore.getState()
+    const sameLoad = source && source.authEpoch === authEpoch && source.actorId === user?.id && source.role === user?.role &&
+      source.projectId === projectId && source.packageId === packageId && source.history.item.id === itemId ? source : undefined
+    const data = sameLoad?.history ?? (await apiClient.get<RepairLineageHistory>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}/history`, { signal })).data
     if (data?.item?.id !== itemId || !data.item.projectId) throw new Error('Lịch sử sửa chữa không khớp hạng mục.')
     const { item, attempts = [], intakeSubmissions = [], taskBindings = [], attemptReviews = [] } = data
     const currentBinding = item.currentBinding ?? null
@@ -808,7 +835,11 @@ export const acceptanceService = {
         .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))[0] : undefined
       let detail: FieldSubmission | null = null
       if (taskId && includeSubmissionDetails) {
-        try { detail = await fieldTaskReadService.submission(projectId, taskId, id, signal, repair) }
+        const current = sameLoad?.submission
+        try {
+          detail = current?.id === id && current.taskId === taskId ? current
+            : await fieldTaskReadService.submission(projectId, taskId, id, signal, repair)
+        }
         catch (error) {
           signal?.throwIfAborted()
           notes.push(`Không đọc được bản nộp ${short(id)}: ${beErrorText(error)}`)

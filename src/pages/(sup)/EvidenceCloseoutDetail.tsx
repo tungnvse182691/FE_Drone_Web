@@ -12,7 +12,7 @@ import { TechnicalCriteriaCard } from './evidence-closeout/TechnicalCriteriaCard
 import { CloseoutModals } from './evidence-closeout/CloseoutModals'
 import { DefectClosurePanel } from './evidence-closeout/DefectClosurePanel'
 import { SubmissionHistoryPanel } from './evidence-closeout/SubmissionHistoryPanel'
-import { acceptanceService, AcceptancePackage, AcceptanceStaleError, AcceptanceStepError } from '../../api/services/acceptanceService'
+import { acceptanceService, AcceptancePackage, AcceptanceStaleError, AcceptanceStepError, type CloseoutItemsRead } from '../../api/services/acceptanceService'
 import { invalidateRepairWorkflow } from '../../api/services/repairQueryInvalidation'
 import { ReviewModalVariant } from './evidence-closeout/DeclareConstructionModal'
 import { beErrorText } from './evidence-closeout/acceptanceLabels'
@@ -59,7 +59,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
 
   // Package & Items State được đồng bộ từ Async Mock API Service (Zero localStorage)
   const [currentPackage, setCurrentPackage] = useState<AcceptancePackage | null>(null)
-  const [caseItems, setCaseItems] = useState<CaseItem[]>([])
+  const [{ items: caseItems, lineageSources }, setCloseoutRead] = useState<CloseoutItemsRead>({ items: [], lineageSources: new Map() })
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const writeGuard = useSubmitGuard()
@@ -86,7 +86,9 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
     assertCurrent()
     const pkg = detail?.pkg ?? null
     if (requestedProject && pkg?.project_id !== requestedProject) throw new Error('Dự án không khớp thông báo.')
-    const items = detail ? await acceptanceService.getCloseoutItems(detail, assertCurrent, signal).catch(preserveReadError) : []
+    const read = detail ? await acceptanceService.getCloseoutItems(detail, assertCurrent, signal).catch(preserveReadError)
+      : { items: [], lineageSources: new Map() }
+    const { items } = read
     assertCurrent()
     if (requestedItem && !items.some(item => item.id === requestedItem)) throw new Error('Không tìm thấy hạng mục từ thông báo.')
     const statusInfo = await acceptanceService.getCaseCloseoutStatus(packageId)
@@ -97,7 +99,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
         rows?.map(row => row.id === pkg.id && row.project_id === pkg.project_id ? { ...pkg, title: row.title } : row),
       )
     }
-    setCaseItems(items)
+    setCloseoutRead(read)
     setIsCaseClosed(statusInfo.isCaseClosed)
     setSelectedItemId((prev) => (keepSelection && items.some((it) => it.id === prev) ? prev : requestedItem || items[0]?.id || ''))
     return items
@@ -392,7 +394,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0">
           {!loadError && currentPackage?.project_id && currentItem.package_id === currentPackage.id && (
-            <SubmissionHistoryPanel projectId={currentPackage.project_id} packageId={currentPackage.id} itemId={currentItem.id} reloadKey={[currentItem.status, currentItem.submission_id || '', currentItem.item_version || ''].join(':')} />
+            <SubmissionHistoryPanel key={currentItem.id} projectId={currentPackage.project_id} packageId={currentPackage.id} itemId={currentItem.id} source={lineageSources.get(currentItem.id)} reloadKey={[currentItem.status, currentItem.submission_id || '', currentItem.item_version || ''].join(':')} />
           )}
         </div>
         <aside aria-label="Tiêu chí và kết quả nghiệm thu" className="min-w-0 space-y-4">

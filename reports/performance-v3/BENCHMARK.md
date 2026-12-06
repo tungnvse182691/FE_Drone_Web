@@ -466,3 +466,18 @@ Playwright dùng hai build Ubuntu local qua HTTPS và cùng Backend. Project `12
 | Supervisor | 2 → 1 | 7.088 → 3.488 ms | 3.778 → 3.741 ms |
 
 GET items sau sửa HTTP 200, correlation PM `a061a670-9d20-44bf-9869-fcd1ec0668c2`, Sup `a8085579-6b3c-4bf0-bb85-995ea57ebd90`. Một cặp mỗi role xác minh số GET và nội dung hiển thị. Cỡ mẫu chưa đủ kết luận p95 hoặc tốc độ danh sách. [Trace](../../artifacts/v3-acceptance-fixtures.jsonl)
+
+## P07/T26 · Lịch sử Fast Track và bản nộp hiện hành
+
+Cùng Backend, hai bản dựng HTTPS local và gói `d0c5d01f-952b-416e-ab0e-f60fffb08a7e` trong dự án `99e3994c-353a-4363-8ffc-a40fe4c138e3`. Hạng mục `be2d4650-d105-4072-a929-6b13fca89434`, nhiệm vụ `1ded905f-7f99-446b-bb04-810a2e44e91d`, bản nộp `6b4ab47b-b730-463e-8691-d18946f7f300`.
+
+| Vai trò | GET lịch sử hạng mục | GET bản nộp hiện hành | Click đến nút hạng mục trước → sau | Click đến lịch sử sau |
+| --- | --- | --- | --- | --- |
+| PM | 2 → 1 | 2 → 1 | 3.504 → 4.017 ms | 4.368 ms |
+| Sup | 2 → 1 | 2 → 1 | 3.485 → 3.513 ms | 3.718 ms |
+
+Mỗi role có một cặp mẫu. Số GET giảm, mốc hiện nút hạng mục tăng trong cả hai mẫu. Sau bấm “Đọc lại”, hai endpoint đều trả HTTP 200 và cùng bản nộp vẫn hiển thị. Correlation lịch sử lúc mở PM `1195c2a5-3f25-41de-8553-45a6f27f678e`, Sup `51dd5f09-c5c5-466d-a28e-cbfd85689b00`. Không có lệnh ghi nghiệp vụ. [Trace](../../artifacts/v3-acceptance-fixtures.jsonl)
+
+## P08/T28 · Lịch sử phân công Supervisor
+
+Cùng 15 tài khoản. Mỗi lượt mở modal đọc tám danh sách phân công HTTP 200 với `includeHistory=true`. Sau khi bấm xem lịch sử, số GET bổ sung 8 → 0, thời gian hiển thị 934 → 56 ms và tổng thời gian kịch bản 5.267 → 4.751 ms. Một cặp mẫu đủ đối chiếu số GET. [Trace](../../artifacts/v3-personnel-history.jsonl)

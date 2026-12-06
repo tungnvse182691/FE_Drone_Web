@@ -80,3 +80,5 @@ P08-A xác minh đường dùng lại lịch sử phân công bằng regression 
 P02 · So với `12e2daa`, test cùng trường hợp hai consumer quan sát giảm 2 → 1 lượt gọi reader danh mục sau invalidation. Phép đo Playwright chỉ đọc, chưa có cặp A/B của lệnh ghi và repo đối chứng. [Benchmark](BENCHMARK.md)
 
 P07-D/T26 · So sánh nội bộ FE_Drone_Web trước/sau trên cùng hạng mục đã xác nhận ghi nhận giảm 2 → 1 GET items cho mỗi vai trò. Ca này chưa có cặp đo từ repo đối chứng. [Benchmark](BENCHMARK.md)
+
+P07/T26 và P08/T28 đã có đối chứng nội bộ trên hai bản dựng local dùng cùng Backend và dữ liệu. Fast Track giảm hai GET mỗi role trong lượt mở. Lịch sử phân công Sup giảm tám GET khi mở phần lịch sử. Cả hai ca còn thiếu cặp runtime tương đương của repo tham chiếu. [Benchmark](BENCHMARK.md)

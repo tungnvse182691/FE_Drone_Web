@@ -252,3 +252,5 @@ P08/T28. `/pm/personnel` hiển thị danh sách nhân sự theo dự án, 0 GET
 P02/P06/P07 · Đọc runtime thêm trên `/pm/ai-inbox`, `/sup/cases`, `/pm/proposals` và `/sup/proposals` với cùng build và fixture thực. Lịch sử gói hiện trạng thái rỗng hợp lệ. Các nhánh gắn Defect và lượt thi công vẫn mở. [Benchmark](BENCHMARK.md)
 
 P07/T26 · `/pm/acceptance/:batchId` và `/sup/acceptance/:batchId` đã hiển thị hạng mục thật `Confirmed`, bản nộp hiện hành và quyết định PM. Ca quyền ghi trên hạng mục chờ xác nhận vẫn cần nghiệm thu. [Benchmark](BENCHMARK.md)
+
+P07/T26. `/pm/acceptance/:batchId` và `/sup/acceptance/:batchId` hiển thị lịch sử bản nộp Fast Track, một lượt thi công và đúng khóa vai trò trên hạng mục chờ PM xác nhận cuối. Cả hai qua ca “Đọc lại”. P08/T28. `/sup/personnel` đã mở modal chi tiết và hiển thị lịch sử phân công từ các GET thành công của cùng lượt mở. [Benchmark](BENCHMARK.md)

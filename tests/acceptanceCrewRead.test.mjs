@@ -47,7 +47,7 @@ test('proposal and acceptance share current crew names but refresh item history,
   const { readProposalCoverage } = await load('api/services/proposalReadModel', dependencies)
   const { acceptanceService } = await load('api/services/acceptanceService', dependencies)
   const detail = { pkg: { project_id: 'project', id: 'package' }, items: [{ id: 'item', state: 'Confirmed', mode: 'Normal' }] }
-  const closeout = async () => (await acceptanceService.getCloseoutItems(detail))[0]
+  const closeout = async () => (await acceptanceService.getCloseoutItems(detail)).items[0]
 
   const [coverage] = await readProposalCoverage([{ id: 'project' }])
   assert.equal(coverage.members[0].displayName, memberName)
@@ -101,6 +101,64 @@ test('leaving acceptance detail cancels the private history read and skips the n
   ])
 })
 
+test('closeout lineage shares the verified history and current submission within one detail load', async () => {
+  const calls = []
+  const auth = { authEpoch: 1, user: { id: 'pm', role: 'PROJECT_MANAGER' } }
+  const submission = { id: 'current', taskId: 'task', revision: 2, evidence: [], measurements: [{ value: 12 }] }
+  const history = {
+    item: { id: 'item', projectId: 'origin-project', currentBinding: { taskId: 'task', assignmentId: 'assignment' } },
+    intakeSubmissions: [
+      { submissionId: 'current', taskId: 'task', effective: true },
+      { submissionId: 'previous', taskId: 'previous-task', effective: false },
+    ],
+  }
+  const { acceptanceService } = await load('api/services/acceptanceService', {
+    '../client': { apiClient: { async get(path) {
+      calls.push(path)
+      return { data: history }
+    } } },
+    '../queryClient': { webQueryClient: { fetchQuery: async () => [] } },
+    '../../store/authStore': { useAuthStore: { getState: () => auth } },
+    '../../utils/mapConcurrent': await load('utils/mapConcurrent'),
+    './projectQueries': { projectMembersQuery: () => ({}) },
+    './taskAssigneeService': await load('api/services/taskAssigneeService'),
+    './triageGeometryService': { triageGeometryService: { routes: async () => [] } },
+    './fieldTaskReadService': { fieldTaskReadService: {
+      detail: async () => null,
+      history: async () => ({ assignments: [], events: [] }),
+      submission: async (projectId, taskId, id, signal, repair) => {
+        calls.push([projectId, repair.packageId, repair.itemId, taskId, id])
+        return id === 'current' ? submission : { id, taskId, revision: 1, evidence: [], measurements: [] }
+      },
+    } },
+    '../../pages/(sup)/evidence-closeout/acceptanceLabels': await load('pages/(sup)/evidence-closeout/acceptanceLabels'),
+  })
+  const historyPath = '/projects/project/repair-packages/package/items/item/history'
+  const currentPath = ['project', 'package', 'item', 'task', 'current']
+  const previousPath = ['project', 'package', 'item', 'previous-task', 'previous']
+  const detail = { pkg: { project_id: 'project', id: 'package' }, items: [{ id: 'item', mode: 'FastTrack', state: 'Reviewed' }] }
+  const closeout = await acceptanceService.getCloseoutItems(detail)
+  const source = closeout.lineageSources?.get('item')
+  const read = await acceptanceService.getSubmissionLineage('project', 'package', 'item', undefined, true, source)
+  assert.deepEqual(calls, [historyPath, currentPath, previousPath])
+  assert.equal(read.originProjectId, 'origin-project')
+  assert.deepEqual(read.versions.find(row => row.effective).measurements, submission.measurements)
+  const refreshed = await acceptanceService.getSubmissionLineage('project', 'package', 'item')
+  assert.deepEqual(refreshed, read)
+  assert.deepEqual(calls.slice(3), [historyPath, currentPath, previousPath])
+  calls.length = 0
+  await acceptanceService.getSubmissionLineage('other-project', 'package', 'item', undefined, false, source)
+  assert.deepEqual(calls, ['/projects/other-project/repair-packages/package/items/item/history'])
+  calls.length = 0
+  auth.user = { id: 'sup', role: 'SUPERVISOR' }
+  await acceptanceService.getSubmissionLineage('project', 'package', 'item', undefined, false, source)
+  assert.deepEqual(calls, [historyPath])
+  const controller = new AbortController()
+  controller.abort()
+  await assert.rejects(acceptanceService.getSubmissionLineage('project', 'package', 'item', controller.signal, true, source), { name: 'AbortError' })
+  assert.deepEqual(calls, [historyPath])
+})
+
 test('each acceptance detail reload reads one complete item collection for the summary and the detail', async () => {
   const projectId = '12753989-6f39-4bb7-9c8e-47b651360c2f'
   const packageId = '96ca4214-ddea-4abd-a456-61055d3cd33e'
@@ -135,7 +193,7 @@ test('each acceptance detail reload reads one complete item collection for the s
   const { acceptanceService } = await load('api/services/acceptanceService', dependencies)
   const readDetail = async () => {
     const detail = await acceptanceService.getAcceptancePackageById(packageId, projectId)
-    return { pkg: detail.pkg, items: await acceptanceService.getCloseoutItems(detail) }
+    return { pkg: detail.pkg, items: (await acceptanceService.getCloseoutItems(detail)).items }
   }
 
   const first = await readDetail()

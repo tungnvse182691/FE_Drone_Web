@@ -210,3 +210,7 @@ Khi làm mới cache sau lệnh đã xác nhận, query danh sách và query dan
 ## P07-D · Dùng chung danh sách hạng mục nghiệm thu
 
 Chi tiết và tổng hợp dùng các trang hạng mục từ cùng một lần đọc có kiểm tra phạm vi. Mở lại hoặc đối soát tiếp tục đọc mới. Regression tái hiện hai lượt đọc trang đầu và xác minh bản sửa đọc trang đầu rồi tiếp tục cursor. Typecheck, build Ubuntu 24,98 s, regression 291/291 và kiểm tra diff đạt. PM và Sup mở cùng gói thật và hiển thị bản nộp hiện hành. NEXT T28, các hạng mục chờ xác nhận ở T26 và các ca cache isolation còn mở. [Benchmark](BENCHMARK.md)
+
+## P07/T26 · Dùng lại lịch sử hạng mục và bản nộp hiện hành
+
+Detail và panel dùng cùng kết quả đã kiểm tra phạm vi trong lượt mở. Regression tái hiện GET trùng, xác minh bản nộp cũ dùng đúng taskId, đổi phiên hoặc dự án đọc mới và hủy trước khi khởi tạo. Typecheck, build Ubuntu 26,21 s, regression 292/292 và diff check đạt. PM/Sup đều xác nhận mỗi GET giảm từ hai còn một và “Đọc lại” tiếp tục qua Backend. P08/T28 đã có cặp đo đọc lịch sử Sup từ tám GET bổ sung xuống không. NEXT nghiệm thu modal kết quả sửa chữa T25 và các ca runtime trên fixture chuyên biệt. [Benchmark](BENCHMARK.md)

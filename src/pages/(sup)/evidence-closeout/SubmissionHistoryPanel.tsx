@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { acceptanceService, type SubmissionLineage, type SubmissionVersion } from '../../../api/services/acceptanceService'
+import { acceptanceService, type CloseoutLineageSource, type SubmissionLineage, type SubmissionVersion } from '../../../api/services/acceptanceService'
 import { EvidencePhoto } from './EvidencePhoto'
 import { beErrorText, fmtTime, NO_DATA } from './acceptanceLabels'
 
@@ -8,36 +8,38 @@ const label = (v: SubmissionVersion) => `Bản nộp #${v.revision ?? '?'}${v.ef
 
 /**
  * Lịch sử các bản nộp của hạng mục: bản #1 vs #2…, lý do SUPPLEMENT, review GẮN THEO TỪNG BẢN (không lấy review bản cũ cho bản mới),
- * mốc thi công (lần thi công) tách khỏi thời điểm nộp. Đọc lại từ BE mỗi lần mở (không phụ thuộc sessionStorage).
+ * mốc thi công (lần thi công) tách khỏi thời điểm nộp. Dùng dữ liệu Backend từ cùng lượt mở chi tiết.
  */
-export const SubmissionHistoryPanel: React.FC<{ projectId: string; packageId: string; itemId: string; reloadKey?: string }> = ({ projectId, packageId, itemId, reloadKey }) => {
+export const SubmissionHistoryPanel: React.FC<{ projectId: string; packageId: string; itemId: string; source?: CloseoutLineageSource; reloadKey?: string }> = ({ projectId, packageId, itemId, source, reloadKey }) => {
   const [data, setData] = useState<SubmissionLineage | null>(null)
   const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
+  const [refresh, setRefresh] = useState<{ source: CloseoutLineageSource | undefined }>()
   const [left, setLeft] = useState('')
   const [right, setRight] = useState('')
 
   useEffect(() => {
-    let on = true
+    const controller = new AbortController()
+    const { signal } = controller
     setData(null); setError('')
-    acceptanceService.getSubmissionLineage(projectId, packageId, itemId)
+    const initialRead = refresh && refresh.source === source ? undefined : source
+    acceptanceService.getSubmissionLineage(projectId, packageId, itemId, signal, true, initialRead)
       .then((d) => {
-        if (!on) return
+        if (signal.aborted) return
         setData(d)
         const vs = d.versions
         const cur = vs.find((v) => v.effective) || vs[vs.length - 1]
         const prev = vs.filter((v) => v !== cur).slice(-1)[0]
         setRight(cur?.submissionId || ''); setLeft(prev?.submissionId || '')
       })
-      .catch((e) => { if (on) setError(beErrorText(e)) })
-    return () => { on = false }
-  }, [projectId, packageId, itemId, reloadKey, attempt])
+      .catch((e) => { if (!signal.aborted) setError(beErrorText(e)) })
+    return () => controller.abort()
+  }, [projectId, packageId, itemId, reloadKey, source, refresh])
 
   const shell = (children: React.ReactNode) => (
     <section className="bg-white rounded-xl p-5 border border-slate-200 shadow-2xs space-y-3" data-testid="submission-history">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-bold text-base text-slate-900">Lịch sử bản nộp và đánh giá hồ sơ</h2>
-        <button type="button" onClick={() => setAttempt((n) => n + 1)} className="text-xs underline text-slate-600 cursor-pointer">Đọc lại</button>
+        <button type="button" onClick={() => setRefresh({ source })} className="text-xs underline text-slate-600 cursor-pointer">Đọc lại</button>
       </div>
       {children}
     </section>
