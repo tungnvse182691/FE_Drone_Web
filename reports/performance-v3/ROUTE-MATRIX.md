@@ -229,3 +229,5 @@ R57/R106, nhóm 49. Regression xác minh modal từ header có thể mở dữ l
 P04 `/pm/projects/:id/alignment` và `/sup/projects/:id/alignment` dùng cùng vòng đời GET CRS và work-package. Đã xác minh chuyển phạm vi trên Sup và regression đổi phiên. Ca đọc đầy đủ Tim tuyến trên PM và công bố vẫn mở. [Acceptance](ACCEPTANCE.md)
 
 P05 R14/R67: Playwright đối chiếu 21 ID trên Danh sách và bộ lọc TASK với API tại 8 dự án. PM và Sup đã kiểm lúc vào ngay và quay lại. Sup đã kiểm F5. PM F5, ô ngày theo timezone, các nhánh assessment và luồng ghi còn mở. [Benchmark](BENCHMARK.md)
+
+P06 T24 trên `/pm/ai-inbox` và `/sup/cases` đã xác minh ảnh giải mã, GPS và thao tác phóng to. P07 mục lượt thi công trên Gói sửa chữa giữ đúng project/package/item và trạng thái chưa có lượt ở cả PM/Sup. [Acceptance](ACCEPTANCE.md)

@@ -399,3 +399,8 @@ Một mẫu Playwright mỗi vai trò, Chrome 1920×1080, HTTPS preview nối Ub
 | PM Kênh Đông | F5 | timeout | — | — | 0 |
 
 Mốc tính từ thao tác điều hướng hoặc reload. Hai lượt 401 lúc bootstrap ẩn danh trước đăng nhập và timeout F5 PM được giữ trong trace. Mẫu warm xác nhận dùng lại dữ liệu khi quay lại, chưa đủ để ước lượng p50/p95 hay xác nhận mục tiêu dưới 200 ms cho đủ danh sách. Regression trước/sau tái hiện 0 → 1 GET khi lượt nền bị hoãn. [Trace cục bộ](../../artifacts/v3-p05-foreground-network-runtime.jsonl)
+
+## P06 ảnh nguồn và P07 lượt thi công
+
+- P06. Một mẫu Chrome Playwright mỗi role trên build `1a5b7c7`. Case, nguồn và nội dung ảnh HTTP 200. Từ điều hướng đến khi ảnh giải mã xong là 4.892 ms Sup và 5.403 ms PM. Mỗi role một GET nội dung ảnh. Mở ảnh gốc tái sử dụng Blob URL, phóng to đạt 125%, lớp GPS và bảng thông tin đều hiện. [Trace](../../artifacts/v3-p06-photo-fresh-runtime.jsonl)
+- P07. Cùng gói thật và một item, history HTTP 200, 0 GET items bổ sung, 0 lượt được ghi nhận. Từ mở panel đến kết quả trên bản trước/sau là 282/266 ms Sup và 291/293 ms PM. Một mẫu mỗi role, chưa đủ kết luận về độ trễ hay lợi ích trên gói nhiều hạng mục. [Trước](../../artifacts/v3-p07-paired-runtime.jsonl) · [Sau](../../artifacts/v3-p07-history-overlap-runtime.jsonl)

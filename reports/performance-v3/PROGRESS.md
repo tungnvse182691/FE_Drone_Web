@@ -168,3 +168,8 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 
 - Lượt đọc PLAN/TASK của màn đang mở có thể tiếp tục một GET đang chờ warm-up từ cùng query. Regression tái hiện số GET 0 trước sửa và 1 sau sửa. Hai consumer nhận cùng dữ liệu.
 - Typecheck, Ubuntu build (22,41 s), 278/278 regression và diff check đạt. Playwright xác minh đủ 21 ID trên cả PM Kênh Đông và Sup khi vào lịch ngay và quay lại. F5 Sup đạt mốc đối chiếu ID. F5 PM timeout ở bước chờ lịch. T23 giữ PARTIAL. [Benchmark](BENCHMARK.md)
+
+## P06/P07 — Ảnh phản ánh và lịch sử nhiều hạng mục
+
+- P06/T24. Chrome Playwright xác nhận cùng ảnh nguồn trên PM Kênh Đông và Sup có kích thước 1864 × 4032, hiện GPS và bảng thông tin, dùng lại Blob URL trong popup và phóng to 125%. Ca Case có Defect liên kết, matching nhiều nguồn và các lệnh ghi giữ mở.
+- P07/T25. Panel lượt thi công đọc tối đa hai lịch sử độc lập đồng thời, giữ thứ tự hạng mục, điều kiện lọc lượt đã thi công, lỗi đọc và tín hiệu hủy. Regression tái hiện một GET bắt đầu trước sửa và hai GET sau sửa. Typecheck, build Ubuntu 22,32 s, regression 279/279 và diff check đạt. Runtime hai role xác nhận đúng gói với một hạng mục và không có lượt thi công.

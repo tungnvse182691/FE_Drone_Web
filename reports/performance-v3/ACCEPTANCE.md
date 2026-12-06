@@ -147,3 +147,5 @@ P02/P09 T04 có regression tái hiện foreground bị chặn cùng GET prefetch
 P04/T06/T22 giữ `PARTIAL`. Playwright Sup ghi nhận hủy hai loại GET cũ khi chuyển dự án và dropdown trở về đúng dự án đã chọn. Ca PM timeout sau WebSession và tải danh mục. Ca publish/version cần fixture được phép ghi. [Benchmark](BENCHMARK.md)
 
 P05/P09 T23 tiếp tục PARTIAL. PM Kênh Đông và Sup đối chiếu đủ 7 PLAN và 14 TASK khi vào ngay và quay lại, rồi lọc đúng 14 TASK. F5 Sup đọc đủ danh sách, F5 PM timeout. Ca lịch theo ngày, assessment, AI handoff và fixture ghi vẫn mở. [Benchmark](BENCHMARK.md)
+
+P06/T24 giữ `PARTIAL`. Ca giải mã, GPS, thông tin ảnh, dùng lại Blob URL và phóng to ảnh đã qua trên PM Kênh Đông và Sup. Còn Case có Defect, matching nhiều nguồn và fixture ghi. P07/T25 giữ `PARTIAL`. Có regression giới hạn hai GET history, giữ thứ tự và lọc attempt. Chrome hai vai trò mở đúng gói và hiển thị trạng thái rỗng hợp lệ. [Benchmark](BENCHMARK.md)

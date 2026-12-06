@@ -99,3 +99,5 @@ P08/P09 `/profile`. Trang và modal tài khoản dùng key hồ sơ hiện có t
 P04/P10 truyền tín hiệu hủy của effect Tim tuyến vào `GET /projects/{projectId}/crs-profiles` và `GET /projects/{projectId}/work-package`. Lượt kiểm điều kiện lập nháp tiếp tục đọc mới riêng trước khi mở form.
 
 P05/P09: `GET /projects/{projectId}/survey-plans` và `GET /projects/{projectId}/survey-tasks` dùng chung query theo phiên, tài khoản, vai trò, dự án và loại bản ghi. Khi đang chờ scheduler, lượt đọc của màn đang mở nâng mức ưu tiên trên query đang chạy và dùng chung promise. Giữ phân trang và invalidation sau ghi.
+
+P07-B panel lượt thi công đọc `GET /projects/{projectId}/repair-packages/{packageId}/items/{itemId}/history` với tối đa hai yêu cầu đồng thời, cùng signal và thứ tự từ danh sách item đã xác minh. P06 hai vai trò mỗi phiên gọi một GET nội dung ảnh của report theo Case. Popup ảnh gốc dùng cùng Blob URL. [Benchmark](BENCHMARK.md)

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { repairPackageItemListQuery } from '../../../api/services/proposalReadModel'
 import { repairWorkflowService } from '../../../api/services/repairWorkflowService'
 import { useAuthStore } from '../../../store/authStore'
+import { mapConcurrent } from '../../../utils/mapConcurrent'
 import { fastTrackTime } from '../fast-track/defectPresentation'
 
 export function PackageExecutionTimes({ projectId, packageId, packageVersion }: { projectId: string; packageId: string; packageVersion?: string }) {
@@ -19,15 +20,11 @@ export function PackageExecutionTimes({ projectId, packageId, packageVersion }: 
       const items = packageVersion
         ? await queryClient.fetchQuery(repairPackageItemListQuery(actor, projectId, packageId, packageVersion))
         : await repairWorkflowService.items(projectId, packageId, signal)
-      const attempts = []
-      for (const [index, item] of items.entries()) {
-        signal.throwIfAborted()
-        const history = await repairWorkflowService.history(projectId, packageId, item.id, signal)
-        for (const attempt of history.attempts) {
-          if (attempt.performed && (attempt.startedAt || attempt.finishedAt)) attempts.push({ ...attempt, itemNumber: index + 1 })
-        }
-      }
-      return attempts
+      const histories = await mapConcurrent(items, 2, item =>
+        repairWorkflowService.history(projectId, packageId, item.id, signal), signal)
+      return histories.flatMap((history, index) => history.attempts
+        .filter(attempt => attempt.performed && (attempt.startedAt || attempt.finishedAt))
+        .map(attempt => ({ ...attempt, itemNumber: index + 1 })))
     },
   })
   return (
