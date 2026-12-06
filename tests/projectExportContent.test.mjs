@@ -56,3 +56,65 @@ test('leaving after the manifest prevents the binary GET', async () => {
   await assert.rejects(service.content('p', 'e', controller.signal), /phiên xuất hồ sơ đã thay đổi/i)
   assert.deepEqual(requests, [['e', controller.signal], ['manifest', controller.signal]])
 })
+
+test('leaving the risk analytics scope cancels its pending downloads', async () => {
+  const source = await readFile(new URL('../src/pages/(sup)/risk-analytics/useRiskAnalyticsState.ts', import.meta.url), 'utf8')
+  const { code } = await transform(source, { loader: 'ts', format: 'cjs' })
+  const module = { exports: {} }
+  const values = [], refs = [], effects = []
+  const requests = []
+  const pending = Promise.withResolvers()
+  let stateIndex, refIndex
+  const auth = { authEpoch: 1, user: { id: 'pm', role: 'PROJECT_MANAGER' } }
+  const dependencies = {
+    react: {
+      useState(initial) {
+        const index = stateIndex++
+        if (!(index in values)) values[index] = initial
+        return [values[index], value => { values[index] = value }]
+      },
+      useRef(initial) {
+        const index = refIndex++
+        return refs[index] ??= { current: initial }
+      },
+      useCallback: callback => callback,
+      useMemo: callback => callback(),
+      useEffect: effect => effects.push(effect),
+    },
+    '@tanstack/react-query': { useQueryClient: () => ({}) },
+    '../../../store/authStore': { useAuthStore: select => select(auth) },
+    './riskAnalyticsCalculations': { filterAndSortRecords: rows => rows },
+    '../../../api/services/projectExportService': {
+      exportError: error => error.message,
+      projectExportService: {
+        pending: () => null,
+        list: async projectId => [{ id: 'e', projectId, kind: 'DOSSIER', status: 'SUCCEEDED' }],
+        content: async (projectId, exportId, signal) => {
+          requests.push({ projectId, exportId, signal })
+          return pending.promise
+        },
+      },
+    },
+  }
+  new Function('module', 'require', code)(module, name => dependencies[name] ?? {})
+  const render = () => {
+    stateIndex = refIndex = effects.length = 0
+    return module.exports.useRiskAnalyticsState()
+  }
+
+  render().setSelectedProject('p')
+  await render().handleRefresh()
+  const risk = render()
+  const cleanup = effects[0]()
+  const downloads = [risk.handleDownloadFile('e'), risk.handleDownloadFile('e')]
+  cleanup()
+  pending.reject(new Error('Request cancelled'))
+  await Promise.all(downloads)
+  assert.equal(requests.length, 2)
+  for (const { projectId, exportId, signal } of requests) {
+    assert.equal(projectId, 'p')
+    assert.equal(exportId, 'e')
+    assert.equal(signal?.aborted, true)
+  }
+  assert.equal(render().apiError, '')
+})

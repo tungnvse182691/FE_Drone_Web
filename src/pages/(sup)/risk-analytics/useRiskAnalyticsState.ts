@@ -30,7 +30,12 @@ export function useRiskAnalyticsState() {
   const epoch=useAuthStore(s=>s.authEpoch),userId=useAuthStore(s=>s.user?.id),role=useAuthStore(s=>s.user?.role),actorScope=`${epoch}:${userId}:${role}`
   const currentScope=useRef(`${actorScope}:${selectedProject}`);currentScope.current=`${actorScope}:${selectedProject}`
   const requestId=useRef(0),detailId=useRef(0),exportController=useRef<AbortController|null>(null)
-  useEffect(()=>()=>exportController.current?.abort(),[actorScope,selectedProject])
+  const downloadController = useRef<AbortController | null>(null)
+  useEffect(() => () => {
+    exportController.current?.abort()
+    downloadController.current?.abort()
+    downloadController.current = null
+  }, [actorScope, selectedProject])
   const [apiError,setApiError]=useState(''),[exportBusy,setExportBusy]=useState(false),[detailError,setDetailError]=useState('')
   const emptyProject:ProjectConfig={id:selectedProject,code:projects.find(p=>p.id===selectedProject)?.code||'Chọn dự án',name:projects.find(p=>p.id===selectedProject)?.name||'Chưa chọn dự án',shortName:'',route:'',chainage:'Chưa có lý trình',serverNode:'Chưa có dữ liệu',met01_ratio:NaN,met01_change:'Chưa có dữ liệu chỉ số',met01_completed_text:'Chưa nối nguồn chỉ số SLA',met01_target:NaN,met04_mtta:NaN,met04_change:'Chưa có dữ liệu chỉ số',met04_sup_days:NaN,met04_pm_days:NaN,met08_recurrence:NaN,met08_status:'BÌNH THƯỜNG',met08_note:'Chưa nối nguồn tỷ lệ tái phát',met11_integrity:NaN,met11_items_text:'Đối chiếu từng manifest và nội dung tải xuống'}
   const currentProject=projectsConfig[selectedProject]||emptyProject
@@ -450,9 +455,25 @@ export function useRiskAnalyticsState() {
   const handleCancelActiveJob=()=>{setApiError('Chưa có lệnh hủy export trong contract hiện tại; không thay trạng thái tác vụ.')}
   const handleDeleteRecord=()=>{setApiError('Chưa có lệnh xóa export trong contract hiện tại; hồ sơ vẫn được giữ.')}
   const handleRetryRecord=async(id:string)=>{const r=exportRecords.find(r=>r.id===id);if(r)await setSelectedRecordForDetail(r)}
-  const handleDownloadFile=async(id:string)=>{
-    const scope=currentScope.current;setApiError('')
-    try{const r=exportRecords.find(r=>r.id===id);if(!r)throw new Error('Chọn export từ danh mục thật; không tải theo tên file mẫu.');const content=await projectExportService.content(r.project_id,r.id);if(currentScope.current!==scope)return;const url=URL.createObjectURL(content.blob);const a=document.createElement('a');a.href=url;a.download=content.fileName;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast(`Đã đối chiếu SHA-256 nội dung tải: ${content.checksum}`)}catch(e){if(currentScope.current===scope)setApiError(exportError(e))}
+  const handleDownloadFile = async (id: string) => {
+    const scope = currentScope.current
+    const { signal } = downloadController.current ??= new AbortController()
+    setApiError('')
+    try {
+      const record = exportRecords.find(row => row.id === id)
+      if (!record) throw new Error('Chọn export từ danh mục thật; không tải theo tên file mẫu.')
+      const content = await projectExportService.content(record.project_id, record.id, signal)
+      if (signal.aborted || currentScope.current !== scope) return
+      const url = URL.createObjectURL(content.blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = content.fileName
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      showToast(`Đã đối chiếu SHA-256 nội dung tải: ${content.checksum}`)
+    } catch (error) {
+      if (!signal.aborted && currentScope.current === scope) setApiError(exportError(error))
+    }
   }
   const handleRefresh=async()=>{setIsRefreshing(true);await loadData();setIsRefreshing(false)}
 
