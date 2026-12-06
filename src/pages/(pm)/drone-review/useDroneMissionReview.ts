@@ -29,7 +29,8 @@ export function useDroneMissionReview(
   const epoch = useAuthStore(state => state.authEpoch)
   const actor = useAuthStore(state => state.user)
   const queryClient = useQueryClient()
-  const decisionScope = `${epoch}:${currentSurvey?.project_id}:${surveyId}:${scopeRunId}:${scopeDatasetId}:${runScope?.workId}:${runScope?.jobId}`
+  const [attemptReload, setAttemptReload] = useState(0)
+  const decisionScope = `${epoch}:${currentSurvey?.project_id}:${surveyId}:${scopeRunId}:${scopeDatasetId}:${runScope?.workId}:${runScope?.jobId}:${attemptReload}`
   const latestDecisionScope = useRef(decisionScope)
   latestDecisionScope.current = decisionScope
   const [, setDecisionReload] = useState(0)
@@ -116,7 +117,7 @@ export function useDroneMissionReview(
   }, [runScope?.detectionId])
   const onVisibleDetection = useCallback((id: string) => reviewSession.current?.visible(id), [])
   const setMediaBuffering = useCallback((blocked: boolean) => reviewSession.current?.setBuffering(blocked), [])
-  const retryNextPage = useCallback(() => reviewSession.current?.retryPage(), [])
+  const retryNextPage = useCallback(() => reviewSession.current?.retryPage(() => setAttemptReload(n => n + 1)), [])
 
   const [viewerMode, setViewerMode] = useState<'ORTHO' | 'GIS_MAP'>('ORTHO')
   const corridorMapContainerRef = useRef<HTMLDivElement>(null)

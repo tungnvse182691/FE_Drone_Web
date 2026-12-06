@@ -62,6 +62,29 @@ test('work shares an active read but rechecks the attempt after the read complet
   } finally { client.clear() }
 })
 
+test('a late page from the previous attempt cannot replace the page for a retried job', async () => {
+  auth = { authEpoch: 1, user: { id: 'pm', role: 'PROJECT_MANAGER' }, isAuthenticated: true }
+  const client = new QueryClient()
+  const mission = { project_id: 'project', reviewDataset: { dataVersionId: 'v1' } }
+  const scope = { datasetId: 'dataset', workId: 'work', jobId: 'job', authEpoch: 1 }
+  const pageFor = attempt => aiReviewPageQuery(session, mission, scope, {
+    currentAttemptId: attempt, sourceVideoFileId: 'video',
+  }, 0)
+  let finishOld
+  const oldResponse = new Promise(resolve => { finishOld = resolve })
+  const newPage = { items: [{ id: 'new' }], hasMore: false }
+  globalThis.aiReviewQueryDeps.surveyService.getReviewDetectionPage = async (_mission, _scope, work) =>
+    work.currentAttemptId === 'first' ? oldResponse : newPage
+  try {
+    const oldRead = client.fetchQuery(pageFor('first'))
+    const retry = pageFor('retry')
+    assert.deepEqual(await client.fetchQuery(retry), newPage)
+    finishOld({ items: [{ id: 'old' }], hasMore: false })
+    await oldRead
+    assert.deepEqual(client.getQueryData(retry.queryKey), newPage)
+  } finally { client.clear() }
+})
+
 test('survey intent and review share one verified in-flight read', async () => {
   const client = new QueryClient()
   let resolve

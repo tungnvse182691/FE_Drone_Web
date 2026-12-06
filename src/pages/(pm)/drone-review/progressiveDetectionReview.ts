@@ -1,4 +1,4 @@
-import { surveyService } from '../../../api/services/surveyService'
+import { AiReviewAttemptChanged, surveyService } from '../../../api/services/surveyService'
 import type { ReviewDetectionScope, ReviewVideoWork, SurveyMissionItem } from '../../../api/services/surveyService'
 import type { AIDetectionItem } from './types'
 
@@ -29,7 +29,11 @@ type ReviewListReads = Pick<typeof surveyService, 'getReviewWork' | 'getReviewDe
 
 /** One cancellable review scope; background pages never own selection or native player state. */
 export function startMissionDetectionReview(mission: SurveyMissionItem, scope: ReviewDetectionScope,
-  signal: AbortSignal, onChange: (state: ProgressiveReviewState) => void, wantedId = '', reads: ReviewListReads = surveyService) {
+  sessionSignal: AbortSignal, onChange: (state: ProgressiveReviewState) => void, wantedId = '', reads: ReviewListReads = surveyService) {
+  const attempt = new AbortController()
+  const signal = attempt.signal
+  if (sessionSignal.aborted) attempt.abort()
+  else sessionSignal.addEventListener('abort', () => attempt.abort(), { once: true, signal })
   let work: ReviewVideoWork | undefined
   let offset = 0, pageBusy = false, blocked = false, selectedId = wantedId
   let listComplete = false, pageError = '', videoError = '', selectionError = '', videoSourceItem: AIDetectionItem | null = null
@@ -131,7 +135,13 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
         await new Promise<void>(resolve => setTimeout(resolve, 0))
       } while (!listComplete && live())
     } catch (error) {
-      if (live()) { pageError = errorText(error); initialLoading = false }
+      if (!live()) return
+      pageError = errorText(error); initialLoading = false
+      if (error instanceof AiReviewAttemptChanged) {
+        attempt.abort()
+        onChange({ items: [], selectedId: '', videoSourceItem: null, initialLoading: false,
+          loadingNextBatch: false, listComplete: false, error: pageError, videoError: '', selectionError: '', candidateLoadingId: '' })
+      }
     } finally {
       pageBusy = false
       publish()
@@ -177,8 +187,10 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
       rows.set(item.id, { ...item, detailState: item.stateUnknown ? 'error' : 'ready', status: item.stateUnknown || item.decisionRestricted ? 'UNKNOWN' : item.status })
       publish()
     },
-    retryPage() {
-      if (!live() || pageBusy) return
+    retryPage(restartReview: () => void) {
+      if (sessionSignal.aborted) return
+      if (attempt.signal.aborted) { restartReview(); return }
+      if (pageBusy) return
       pageError = ''; if (work) void readPages(); else void initialize()
     },
     retryVideo() {

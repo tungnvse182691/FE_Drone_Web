@@ -233,6 +233,8 @@ export class AiDecisionSourceChanged extends Error {
   constructor(message = 'Nguồn AI đã thay đổi. Đọc lại trước khi quyết định.') { super(message) }
 }
 
+export class AiReviewAttemptChanged extends Error {}
+
 export function candidateDecisionErrorText(error: unknown, pending: boolean): string {
   if (error instanceof AiDecisionSourceChanged) return 'Dữ liệu thẩm định đã thay đổi. Bấm Thử lại để đọc dữ liệu mới.'
   const status = (error as { response?: { status?: number } } | null)?.response?.status
@@ -503,12 +505,14 @@ export const surveyService = {
     const { data } = await apiClient.get<RealAiDetectionPage>(`/projects/${mission.project_id}/ai-jobs/${scope.jobId}/detections`,
       { params: { offset, limit }, signal })
     assertReviewScope(mission, scope, signal)
-    if (data?.jobId !== scope.jobId || data.attemptId !== work.currentAttemptId) throw new Error('Danh sách phát hiện AI sai job/lần xử lý (attempt).')
+    if (data?.jobId !== scope.jobId || !data.attemptId) throw new Error('Danh sách phát hiện AI sai job/lần xử lý (attempt).')
+    if (data.attemptId !== work.currentAttemptId) throw new AiReviewAttemptChanged('Lần xử lý AI (attempt) đã thay đổi. Hãy thử lại để đọc kết quả hiện tại.')
     if (data.offset !== offset || data.limit !== limit || !Array.isArray(data.items) || data.items.length > limit ||
         typeof data.hasMore !== 'boolean' || data.hasMore && data.items.length !== limit) throw new Error('Phân trang phát hiện AI không tiến triển đúng giới hạn.')
     const seen = new Set<string>()
     const items = data.items.map(item => {
-      if (!item.detectionId || seen.has(item.detectionId) || !Number.isFinite(item.confidence)) throw new Error('Danh sách phát hiện AI thiếu/trùng ID hoặc sai độ tin cậy.')
+      if (typeof item?.detectionId !== 'string' || !item.detectionId.trim() || seen.has(item.detectionId) ||
+          !Number.isFinite(item.confidence)) throw new Error('Danh sách phát hiện AI thiếu/trùng ID hoặc sai độ tin cậy.')
       seen.add(item.detectionId)
       return { ...reviewProjection(mission.project_id, scope, work, item), datasetVersionId: ds.dataVersionId }
     })

@@ -5,7 +5,8 @@ import { transform } from 'esbuild'
 
 const path = new URL('../src/pages/(pm)/drone-review/progressiveDetectionReview.ts', import.meta.url)
 const text = await readFile(path, 'utf8').catch(() => 'export const startMissionDetectionReview = undefined')
-const { code } = await transform(text.replace("import { surveyService } from '../../../api/services/surveyService'", 'const surveyService = globalThis.sessionService'), { loader: 'ts', format: 'esm' })
+const { code } = await transform(text.replace("import { AiReviewAttemptChanged, surveyService } from '../../../api/services/surveyService'",
+  'const surveyService = globalThis.sessionService; class AiReviewAttemptChanged extends Error {}'), { loader: 'ts', format: 'esm' })
 globalThis.sessionService = {}
 const { startMissionDetectionReview } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 const tick = () => new Promise(resolve => setTimeout(resolve, 5))
@@ -49,7 +50,7 @@ test('failed next page retains first ten and retry resumes the failed offset onl
   await until(() => !!s.state?.error)
   assert.equal(s.state.items.length, 10)
   assert.match(s.state.error, /503/)
-  fail = false; s.session.retryPage(); await tick()
+  fail = false; s.session.retryPage(() => assert.fail('ordinary page errors must retain their work')); await tick()
   assert.equal(s.state.items.length, 11)
   assert.deepEqual(s.calls.filter(c => typeof c === 'number'), [0, 10, 10])
   s.controller.abort()
