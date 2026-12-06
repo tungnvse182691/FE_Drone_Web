@@ -34,6 +34,15 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
   const [history, setHistory] = useState<Section<any>>({ status: 'loading' })
   const [images, setImages] = useState<Record<string, string>>({})
   const [imgError, setImgError] = useState('')
+  const imageReads = useRef(new Map<string, { controller: AbortController; url: string }>())
+  const releaseImages = useCallback(() => {
+    for (const { controller, url } of imageReads.current.values()) {
+      controller.abort()
+      if (url) URL.revokeObjectURL(url)
+    }
+    imageReads.current.clear()
+  }, [])
+  useEffect(() => releaseImages, [releaseImages])
   const seq = useRef(0), itemSeq = useRef(0)
   const allowed = user?.role === RoleCode.PROJECT_MANAGER || user?.role === RoleCode.SUPERVISOR
 
@@ -53,7 +62,7 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
   const chosen = rows.data?.find((r) => r.obligationId === picked)
   const loadItem = useCallback(async () => {
     const my = ++itemSeq.current
-    Object.values(images).forEach((u) => URL.revokeObjectURL(u)); setImages({}); setImgError('')
+    releaseImages(); setImages({}); setImgError('')
     const base = chosen && projectId ? `/projects/${projectId}/repair-packages/${chosen.packageId}/items/${chosen.currentRepairItemId}` : ''
     const fresh = { status: 'loading' } as Section<any>
     setItem(fresh); setPlanning(fresh); setSource(fresh); setHistory(fresh)
@@ -62,17 +71,28 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
       try { const { data } = await apiClient.get(`${base}${suffix}`); if (itemSeq.current === my) set({ status: 'ready', data }) } catch (e) { if (itemSeq.current === my) set({ status: 'error', error: exportError(e) }) }
     }
     await Promise.all([get('', setItem), get('/planning', setPlanning), get('/source-defect', setSource), get('/history', setHistory)])
-  }, [chosen?.obligationId, projectId])
+  }, [chosen?.obligationId, projectId, releaseImages])
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void loadItem() }, [loadItem])
 
   const openImage = async (ev: { evidenceId: string; contentPath: string }) => {
+    if (imageReads.current.has(ev.evidenceId)) return
+    const entry = { controller: new AbortController(), url: '' }
+    const { signal } = entry.controller
+    imageReads.current.set(ev.evidenceId, entry)
     setImgError('')
     try {
       const path = ev.contentPath.startsWith('/api/v1') ? ev.contentPath.slice('/api/v1'.length) : ev.contentPath
-      const r = await apiClient.get<Blob>(path, { responseType: 'blob' })
-      setImages((m) => ({ ...m, [ev.evidenceId]: URL.createObjectURL(r.data) }))
-    } catch (e) { setImgError(`Không mở được ảnh (quyền kiểm lại mỗi lần): ${exportError(e)}`) }
+      const r = await apiClient.get<Blob>(path, { responseType: 'blob', signal })
+      if (signal.aborted) return
+      const url = URL.createObjectURL(r.data)
+      entry.url = url
+      setImages((m) => ({ ...m, [ev.evidenceId]: url }))
+    } catch (e) {
+      if (signal.aborted) return
+      imageReads.current.delete(ev.evidenceId)
+      setImgError(`Không mở được ảnh (quyền kiểm lại mỗi lần): ${exportError(e)}`)
+    }
   }
   const err = (label: string, s: Section<unknown>) => s.status === 'error' && (
     <div className="rg-alert rg-alert-error" data-testid={`resp-error-${label}`}><p role="alert" className="min-w-0 break-words">Không đọc được {label}: {s.error}. Đây là lỗi đọc, không phải "chưa có dữ liệu".</p><PanelButton onClick={() => { void loadItem() }}>Thử lại</PanelButton></div>
