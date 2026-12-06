@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import * as DropdownPrimitive from '@radix-ui/react-dropdown-menu'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
+import { prefetchRouteIntent } from '../../utils/routePrefetch'
 import { ScrollArea } from '@/components/arc/scroll-area/scroll-area'
 import { ChevronIcon } from '@/components/arc/icon-morph/icon-morph'
 import {
@@ -36,9 +38,11 @@ export interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
   const user = useAuthStore((s) => s.user)
+  const queryClient = useQueryClient()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const { state, isMobile, setOpenMobile } = useSidebar()
+  const handlePrefetch = (path: string) => prefetchRouteIntent(path, queryClient)
 
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
@@ -93,6 +97,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
       <SidebarHeader className="h-16 flex justify-center border-b border-sidebar-border px-3 py-0 group-data-[collapsible=icon]:px-2">
         <button
           type="button"
+          onMouseEnter={() => handlePrefetch(`${basePath}/dashboard`)}
+          onFocus={() => handlePrefetch(`${basePath}/dashboard`)}
           onClick={() => {
             navigate(`${basePath}/dashboard`)
             closeMobileIfNeeded()
@@ -141,7 +147,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                           tooltip={openFlyoutId ? undefined : group.title}
                           className="rg-rail-button h-9 px-2.5 text-[13px] font-semibold"
                         >
-                          <NavLink to={group.directPath} onClick={closeMobileIfNeeded}>
+                          <NavLink
+                            to={group.directPath}
+                            onMouseEnter={() => handlePrefetch(group.directPath!)}
+                            onFocus={() => handlePrefetch(group.directPath!)}
+                            onClick={closeMobileIfNeeded}
+                          >
                             <GroupIcon className="size-4 shrink-0" />
                             <span>{group.title}</span>
                           </NavLink>
@@ -200,6 +211,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                                     <DropdownPrimitive.Item
                                       key={subItem.path}
                                       data-active={active ? 'true' : undefined}
+                                      onMouseEnter={() => handlePrefetch(subItem.path)}
+                                      onFocus={() => handlePrefetch(subItem.path)}
                                       onSelect={() => {
                                         setOpenFlyoutId(null)
                                         navigate(subItem.path)
@@ -268,6 +281,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
                                       <NavLink
                                         to={subItem.path}
                                         tabIndex={isOpen && !isCollapsed ? undefined : -1}
+                                        onMouseEnter={() => handlePrefetch(subItem.path)}
+                                        onFocus={() => handlePrefetch(subItem.path)}
                                         onClick={closeMobileIfNeeded}
                                       >
                                         <SubIcon className="size-3.5 shrink-0" />
