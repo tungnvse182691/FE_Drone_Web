@@ -455,3 +455,14 @@ P08-A Sup. Regression dùng hai trang thành viên, xác minh chỉ giữ lịch
 ## P02/P07 — Làm mới danh mục gói sửa chữa
 
 Regression theo cùng thứ tự đăng ký các query ghi 2 → 1 lượt đọc danh mục sau invalidation, 1 lượt đọc hạng mục và kết quả trạng thái mới. Chrome Playwright đối chiếu đúng HTML của preview Ubuntu. PM/Sup đọc Hộp thư trong 2.780/1.688 ms, với 8/9 GET Case trả HTTP 200. Lịch sử gói mở trong 862/898 ms và có 0 lượt thi công trên cả hai vai trò. Đây là mẫu đọc đơn, chưa đo invalidation sau lệnh ghi hoặc p50/p95. [Trace](../../artifacts/v3-repair-invalidation-runtime.jsonl)
+
+## P07-D · Mở chi tiết nghiệm thu cùng gói trên PM và Sup
+
+Playwright dùng hai build Ubuntu local qua HTTPS và cùng Backend. Project `12753989-6f39-4bb7-9c8e-47b651360c2f`, package `96ca4214-ddea-4abd-a456-61055d3cd33e`, một hạng mục Confirmed và một bản nộp hiện hành có PM ACCEPT.
+
+| Vai trò | GET items sau click | Click đến nút hạng mục trước → sau | Danh sách trước → sau |
+| --- | --- | --- | --- |
+| PM Kênh Đông | 2 → 1 | 4.024 → 3.502 ms | 3.786 → 4.325 ms |
+| Supervisor | 2 → 1 | 7.088 → 3.488 ms | 3.778 → 3.741 ms |
+
+GET items sau sửa HTTP 200, correlation PM `a061a670-9d20-44bf-9869-fcd1ec0668c2`, Sup `a8085579-6b3c-4bf0-bb85-995ea57ebd90`. Một cặp mỗi role xác minh số GET và nội dung hiển thị. Cỡ mẫu chưa đủ kết luận p95 hoặc tốc độ danh sách. [Trace](../../artifacts/v3-acceptance-fixtures.jsonl)

@@ -78,3 +78,5 @@ P07/T25 xác minh 2 → 1 GET detail cho hạng mục Fast Track nhận chuyển
 P08-A xác minh đường dùng lại lịch sử phân công bằng regression hai trang. Chưa có số đo A/B hợp lệ khi bấm xem lịch sử trên Sup, còn thiếu cặp cùng fixture từ repo đối chứng. [Benchmark](BENCHMARK.md)
 
 P02 · So với `12e2daa`, test cùng trường hợp hai consumer quan sát giảm 2 → 1 lượt gọi reader danh mục sau invalidation. Phép đo Playwright chỉ đọc, chưa có cặp A/B của lệnh ghi và repo đối chứng. [Benchmark](BENCHMARK.md)
+
+P07-D/T26 · So sánh nội bộ FE_Drone_Web trước/sau trên cùng hạng mục đã xác nhận ghi nhận giảm 2 → 1 GET items cho mỗi vai trò. Ca này chưa có cặp đo từ repo đối chứng. [Benchmark](BENCHMARK.md)

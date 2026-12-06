@@ -81,11 +81,12 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
       throw error
     }
     assertCurrent()
-    const pkg = await acceptanceService.getAcceptancePackageById(packageId, requestedProject || undefined, assertCurrent, signal)
+    const detail = await acceptanceService.getAcceptancePackageById(packageId, requestedProject || undefined, assertCurrent, signal)
       .catch(preserveReadError)
     assertCurrent()
+    const pkg = detail?.pkg ?? null
     if (requestedProject && pkg?.project_id !== requestedProject) throw new Error('Dự án không khớp thông báo.')
-    const items = pkg ? await acceptanceService.getCloseoutItems(pkg, assertCurrent, signal).catch(preserveReadError) : []
+    const items = detail ? await acceptanceService.getCloseoutItems(detail, assertCurrent, signal).catch(preserveReadError) : []
     assertCurrent()
     if (requestedItem && !items.some(item => item.id === requestedItem)) throw new Error('Không tìm thấy hạng mục từ thông báo.')
     const statusInfo = await acceptanceService.getCaseCloseoutStatus(packageId)

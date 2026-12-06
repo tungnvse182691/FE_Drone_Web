@@ -24,7 +24,6 @@ test('proposal and acceptance share current crew names but refresh item history,
       return { data: { items: [{ userId: 'crew', displayName: memberName }] } }
     }
     itemReads.push(path)
-    if (path.endsWith('/items')) return { data: { items: [{ id: 'item', state: 'Confirmed', mode: 'Normal' }] } }
     if (path.endsWith('/items/item/history')) return { data: { attempts: [{ taskId: 'task', crewId: 'crew' }] } }
     assert.fail(path)
   } }
@@ -47,7 +46,8 @@ test('proposal and acceptance share current crew names but refresh item history,
   dependencies['./projectQueries'] = await load('api/services/projectQueries', dependencies)
   const { readProposalCoverage } = await load('api/services/proposalReadModel', dependencies)
   const { acceptanceService } = await load('api/services/acceptanceService', dependencies)
-  const closeout = async () => (await acceptanceService.getCloseoutItems({ project_id: 'project', id: 'package' }))[0]
+  const detail = { pkg: { project_id: 'project', id: 'package' }, items: [{ id: 'item', state: 'Confirmed', mode: 'Normal' }] }
+  const closeout = async () => (await acceptanceService.getCloseoutItems(detail))[0]
 
   const [coverage] = await readProposalCoverage([{ id: 'project' }])
   assert.equal(coverage.members[0].displayName, memberName)
@@ -66,7 +66,7 @@ test('proposal and acceptance share current crew names but refresh item history,
   assert.equal(denied.after_crew, 'Chưa có tên người được giao')
   assert.deepEqual(memberReads.at(-1), ['/projects/project/members', false])
   assert.equal(memberReads.length, 3)
-  assert.deepEqual(itemReads, Array(3).fill(['/projects/project/repair-packages/package/items', '/projects/project/repair-packages/package/items/item/history']).flat())
+  assert.deepEqual(itemReads, Array(3).fill('/projects/project/repair-packages/package/items/item/history'))
 })
 
 test('leaving acceptance detail cancels the private history read and skips the next item', async () => {
@@ -77,9 +77,6 @@ test('leaving acceptance detail cancels the private history read and skips the n
   const { acceptanceService } = await load('api/services/acceptanceService', {
     '../client': { apiClient: { async get(path, config) {
       requests.push(path)
-      if (path.endsWith('/items')) {
-        return { data: { items: ['first', 'second'].map(id => ({ id, state: 'Confirmed', mode: 'Normal' })) } }
-      }
       started.resolve(config?.signal)
       return pending.promise
     } } },
@@ -89,14 +86,64 @@ test('leaving acceptance detail cancels the private history read and skips the n
     './triageGeometryService': { triageGeometryService: { routes: async () => [] } },
     '../../pages/(sup)/evidence-closeout/acceptanceLabels': await load('pages/(sup)/evidence-closeout/acceptanceLabels'),
   })
-  const result = acceptanceService.getCloseoutItems({ project_id: 'project', id: 'package' }, undefined, controller.signal)
+  const detail = {
+    pkg: { project_id: 'project', id: 'package' },
+    items: ['first', 'second'].map(id => ({ id, state: 'Confirmed', mode: 'Normal' })),
+  }
+  const result = acceptanceService.getCloseoutItems(detail, undefined, controller.signal)
   const signal = await started.promise
   controller.abort()
   pending.resolve({ data: { attempts: [] } })
   await assert.rejects(result, { name: 'AbortError' })
   assert.equal(signal, controller.signal)
   assert.deepEqual(requests, [
-    '/projects/project/repair-packages/package/items',
     '/projects/project/repair-packages/package/items/first/history',
   ])
+})
+
+test('each acceptance detail reload reads one complete item collection for the summary and the detail', async () => {
+  const projectId = '12753989-6f39-4bb7-9c8e-47b651360c2f'
+  const packageId = '96ca4214-ddea-4abd-a456-61055d3cd33e'
+  const path = '/projects/' + projectId + '/repair-packages/' + packageId
+  const auth = { authEpoch: 1, user: { id: 'sup', role: 'SUPERVISOR' } }
+  const cursors = []
+  let version = 'first'
+  const dependencies = {
+    '../client': { apiClient: { async get(url, config) {
+      if (url === '/projects') return { data: { items: [{ projectId, name: 'Dự án' }] } }
+      if (url === '/projects/' + projectId + '/repair-packages') return { data: { items: [{ id: packageId, projectId }] } }
+      if (url === path + '/planning') return { data: { id: packageId, name: 'Kế hoạch' } }
+      if (url === path + '/items') {
+        const cursor = config?.params?.cursor
+        cursors.push(cursor ?? null)
+        const item = { id: cursor ? 'second' : 'first', projectId, obligationId: 'o-' + cursor, state: 'Confirmed', mode: 'Normal', version }
+        return { data: { items: [item], nextCursor: cursor ? null : 'next' } }
+      }
+      if (url.endsWith('/history')) return { data: { attempts: [] } }
+      assert.fail(url)
+    } } },
+    '../queryClient': { webQueryClient: { fetchQuery: async () => [] } },
+    '../../store/authStore': { useAuthStore: { getState: () => auth } },
+    '../../utils/mapConcurrent': await load('utils/mapConcurrent'),
+    './projectQueries': { projectMembersQuery: () => ({}) },
+    './taskAssigneeService': await load('api/services/taskAssigneeService'),
+    './triageGeometryService': { triageGeometryService: { routes: async () => [] } },
+    '../../pages/(sup)/evidence-closeout/acceptanceLabels': await load('pages/(sup)/evidence-closeout/acceptanceLabels'),
+  }
+  dependencies['./workflowCollection'] = await load('api/services/workflowCollection', dependencies)
+  dependencies['./repairWorkflowService'] = await load('api/services/repairWorkflowService', dependencies)
+  const { acceptanceService } = await load('api/services/acceptanceService', dependencies)
+  const readDetail = async () => {
+    const detail = await acceptanceService.getAcceptancePackageById(packageId, projectId)
+    return { pkg: detail.pkg, items: await acceptanceService.getCloseoutItems(detail) }
+  }
+
+  const first = await readDetail()
+  assert.deepEqual(cursors, [null, 'next'])
+  assert.equal(first.pkg.total_items, 2)
+  assert.deepEqual(first.items.map(item => [item.id, item.item_version]), [['first', 'first'], ['second', 'first']])
+  version = 'refreshed'
+  const refreshed = await readDetail()
+  assert.deepEqual(cursors, [null, 'next', null, 'next'])
+  assert.deepEqual(refreshed.items.map(item => item.item_version), ['refreshed', 'refreshed'])
 })

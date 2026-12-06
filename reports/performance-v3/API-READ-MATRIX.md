@@ -119,3 +119,5 @@ P07/T25 · Danh sách điều phối Fast Track dùng lại `GET /projects/{proj
 P08-A · `GET /projects/{projectId}/members?includeHistory=true` trả các trang gồm phân công hiện hành và đã kết thúc. Reader hồ sơ tài khoản Sup xác minh ngày asOf, cursor, trạng thái và quan hệ theo userId trước khi giữ bản ghi cho lần mở lịch sử đầu tiên của cùng modal. Trang đọc lỗi hoặc thao tác xem lại tiếp tục dùng lượt đọc theo phạm vi hiện hành.
 
 P02/P07 · Invalidation gói sửa chữa tiếp tục hủy GET cũ theo actor và phạm vi dự án. Refetch của các query đang được quan sát dùng chung GET mới của danh mục nếu query cha vừa bắt đầu lượt đọc đó. Regression giữ cache của phiên và dự án ngoài phạm vi. [Regression](../../tests/webQueryCache.test.mjs)
+
+P07-D/T26. `GET /projects/{projectId}/repair-packages/{packageId}/items` phục vụ tổng hợp gói và dựng chi tiết trong cùng lượt đọc. Dùng reader sửa chữa đã có để theo `nextCursor` và xác minh phạm vi nhận chuyển. Mở chi tiết hoặc đọc lại sau lệnh dùng lượt đọc mới. Preflight ghi tiếp tục đọc trạng thái, ETag và bản nộp hiện hành trực tiếp.

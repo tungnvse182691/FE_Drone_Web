@@ -206,3 +206,7 @@ Modal Sup dùng các trang includeHistory đã đọc và xác minh cho lần m�
 ## P02 — Dùng chung lượt đọc sau thay đổi gói sửa chữa
 
 Khi làm mới cache sau lệnh đã xác nhận, query danh sách và query danh mục có thể cùng cần một GET mới. Regression tái hiện 2 → 1 lượt đọc danh mục, vẫn hủy lượt cũ và đối chiếu hạng mục mới. Typecheck, build Ubuntu 23,45 s, regression 290/290 và diff check đạt. Playwright PM/Sup đọc Hộp thư và lịch sử gói trên cùng bản dựng. NEXT kiểm chiều sâu nghiệm thu, khu vực cache khác và fixture T24–T26.
+
+## P07-D · Dùng chung danh sách hạng mục nghiệm thu
+
+Chi tiết và tổng hợp dùng các trang hạng mục từ cùng một lần đọc có kiểm tra phạm vi. Mở lại hoặc đối soát tiếp tục đọc mới. Regression tái hiện hai lượt đọc trang đầu và xác minh bản sửa đọc trang đầu rồi tiếp tục cursor. Typecheck, build Ubuntu 24,98 s, regression 291/291 và kiểm tra diff đạt. PM và Sup mở cùng gói thật và hiển thị bản nộp hiện hành. NEXT T28, các hạng mục chờ xác nhận ở T26 và các ca cache isolation còn mở. [Benchmark](BENCHMARK.md)

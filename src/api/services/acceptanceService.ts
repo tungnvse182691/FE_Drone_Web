@@ -5,6 +5,7 @@ import { webQueryClient } from '../queryClient'
 import { taskAssigneeDisplayName } from './taskAssigneeService'
 import { useAuthStore } from '../../store/authStore'
 import { projectMembersQuery } from './projectQueries'
+import { repairWorkflowService, type RepairItem } from './repairWorkflowService'
 import { triageGeometryService } from './triageGeometryService'
 import { fieldEvidenceReference, fieldTaskReadService } from './fieldTaskReadService'
 import { workflowCollection } from './workflowCollection'
@@ -67,6 +68,11 @@ export interface AcceptancePackage {
   items?: AcceptancePackageItem[]
   cancelled_items?: number
   pending_step_label?: string
+}
+
+interface AcceptancePackageRead {
+  pkg: AcceptancePackage
+  items: RepairItem[]
 }
 
 /**
@@ -528,7 +534,7 @@ export const acceptanceService = {
   /**
    * Đọc trực tiếp khi mở hoặc đối soát chi tiết nghiệm thu.
    */
-  async getAcceptancePackages(filter?: { status?: string; projectId?: string; query?: string; packageId?: string }, assertCurrent?: () => void, signal?: AbortSignal): Promise<AcceptancePackage[]> {
+  async getAcceptancePackages(filter?: { status?: string; projectId?: string; query?: string; packageId?: string }, assertCurrent?: () => void, signal?: AbortSignal): Promise<AcceptancePackageRead[]> {
     const wanted = filter?.projectId && filter.projectId !== 'ALL' && /^[0-9a-f-]{36}$/i.test(filter.projectId) ? filter.projectId : null
     const projectNames = new Map<string, string>()
     {
@@ -544,18 +550,16 @@ export const acceptanceService = {
     const projectIds = wanted ? [wanted] : [...projectNames.keys()]
     const projectPackages = await mapConcurrent(projectIds, 3, async projectId => {
       assertCurrent?.()
-      const { data } = await apiClient.get<any>(`/projects/${projectId}/repair-packages`, { signal })
+      const items = await repairWorkflowService.packages(projectId, signal)
       assertCurrent?.()
-      const items: any[] = data?.items || []
       return items
         .filter(pkg => !filter?.packageId || String(pkg.id).toLowerCase() === filter.packageId)
         .map(pkg => ({ projectId, pkg }))
     }, signal)
     const reads = await mapConcurrent(projectPackages.flat(), 3, async ({ projectId, pkg }) => {
       assertCurrent?.()
-      const itemsRes = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${pkg.id}/items`, { signal })
+      const items = await repairWorkflowService.items(projectId, pkg.id, signal)
       assertCurrent?.()
-      const items: any[] = itemsRes.data?.items || []
       if (!items.some(it => ACCEPTANCE_STATES.includes(it.state || ''))) return null
       const cores = new Map<string, ItemCore>()
       // Chỉ hạng mục Submitted cần đối chiếu bước chờ đánh giá hoặc bổ sung.
@@ -564,32 +568,34 @@ export const acceptanceService = {
       }))
       assertCurrent?.()
       if (!assertCurrent) for (const it of items) itemMeta.set(it.id, { projectId, packageId: pkg.id })
-      return buildPackage(pkg, projectId, projectNames.get(projectId) || projectId, items, cores)
+      const summary = buildPackage(pkg, projectId, projectNames.get(projectId) || projectId, items, cores)
+      return summary ? { pkg: summary, items } : null
     }, signal)
     assertCurrent?.()
-    const packages = reads.filter((pkg): pkg is AcceptancePackage => pkg !== null)
-    if (!assertCurrent && !filter?.packageId) inMemoryPackages = packages
+    const packages = reads.filter((read): read is AcceptancePackageRead => read !== null)
+    if (!assertCurrent && !filter?.packageId) inMemoryPackages = packages.map(read => read.pkg)
 
-    let result = JSON.parse(JSON.stringify(packages)) as AcceptancePackage[]
+    let result = packages
     if (filter?.status && filter.status !== 'ALL') {
-      if (filter.status === 'CLOSED') result = result.filter((p) => p.is_closed)
-      else result = result.filter((p) => p.status === filter.status)
+      if (filter.status === 'CLOSED') result = result.filter(({ pkg }) => pkg.is_closed)
+      else result = result.filter(({ pkg }) => pkg.status === filter.status)
     }
     if (filter?.query && filter.query.trim()) {
       const q = filter.query.trim().toLowerCase()
-      result = result.filter((p) => p.code.toLowerCase().includes(q) || p.title.toLowerCase().includes(q) || p.project_name.toLowerCase().includes(q) || p.case_code.toLowerCase().includes(q))
+      result = result.filter(({ pkg }) => pkg.code.toLowerCase().includes(q) || pkg.title.toLowerCase().includes(q) || pkg.project_name.toLowerCase().includes(q) || pkg.case_code.toLowerCase().includes(q))
     }
     return result
   },
 
   /** Lấy chi tiết gói theo mã (id hoặc code). Luôn đọc lại BE (không dùng cache cũ). */
-  async getAcceptancePackageById(packageId: string, projectId?: string, assertCurrent?: () => void, signal?: AbortSignal): Promise<AcceptancePackage | null> {
+  async getAcceptancePackageById(packageId: string, projectId?: string, assertCurrent?: () => void, signal?: AbortSignal): Promise<AcceptancePackageRead | null> {
     const exactId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(packageId) ? packageId.toLowerCase() : undefined
     const packages = await acceptanceService.getAcceptancePackages({ projectId, packageId: exactId }, assertCurrent, signal)
     assertCurrent?.()
-    const found = packages.find((p) => p.id === (exactId ?? packageId) || p.code === packageId || p.case_code === packageId)
-    if (!found) return null
-    const result = JSON.parse(JSON.stringify(found)) as AcceptancePackage
+    const read = packages.find(({ pkg }) => pkg.id === (exactId ?? packageId) || pkg.code === packageId || pkg.case_code === packageId)
+    if (!read) return null
+    const { pkg: found, items } = read
+    const result = { ...found }
     try {
       const { data } = await apiClient.get<{ id: string; name?: string | null }>(`/projects/${found.project_id}/repair-packages/${found.id}/planning`, { signal })
       result.title = data.id === found.id ? data.name?.trim() || 'Gói sửa chữa' : 'Gói sửa chữa'
@@ -597,14 +603,14 @@ export const acceptanceService = {
       result.title = 'Gói sửa chữa'
     }
     assertCurrent?.()
-    return result
+    return { pkg: result, items }
   },
 
   /**
-   * Hạng mục của gói với dữ liệu thật: GET items + history + task + bản nộp hiện hành (số đo, ảnh), tên Crew từ danh sách nhân sự.
+   * Bổ sung lịch sử, nhiệm vụ, bản nộp hiện hành và tên Crew cho các hạng mục vừa đọc.
    * Thiếu nguồn thì để trống, UI hiển thị "Chưa có dữ liệu". Lỗi từng khối được ghi vào load_notes (không nuốt lỗi).
    */
-  async getCloseoutItems(pkg: AcceptancePackage, assertCurrent?: () => void, signal?: AbortSignal): Promise<CaseItem[]> {
+  async getCloseoutItems({ pkg, items }: AcceptancePackageRead, assertCurrent?: () => void, signal?: AbortSignal): Promise<CaseItem[]> {
     const checkCurrent = () => {
       signal?.throwIfAborted()
       assertCurrent?.()
@@ -612,8 +618,7 @@ export const acceptanceService = {
     checkCurrent()
     const mapped: CaseItem[] = []
     {
-      const [list, crew, routes] = await Promise.all([
-        apiClient.get<any>(`/projects/${pkg.project_id}/repair-packages/${pkg.id}/items`, { signal }),
+      const [crew, routes] = await Promise.all([
         crewNames(pkg.project_id),
         triageGeometryService.routes(pkg.project_id, signal)
           .then(rows => ({ rows, error: '' }))
@@ -621,7 +626,7 @@ export const acceptanceService = {
       ])
       checkCurrent()
       let itemNumber = 0
-      for (const it of list.data?.items || []) {
+      for (const it of items) {
         const status = STATE_STATUS[it.state]
         if (!status || (!ACCEPTANCE_STATES.includes(it.state) && it.state !== 'Cancelled')) continue
         itemNumber++

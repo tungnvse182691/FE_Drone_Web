@@ -250,3 +250,5 @@ P07/T25. `/pm/fast-track` và `/sup/fast-track` đã đọc danh sách đúng sc
 P08/T28. `/pm/personnel` hiển thị danh sách nhân sự theo dự án, 0 GET danh bạ /users và ẩn nút gửi lời mời. `/sup/personnel` còn cần nghiệm thu runtime lúc mở lịch sử trong modal. P08/T29. `/pm/audit-trail` và `/sup/audit-trail` qua ca đổi kỳ, mở sự kiện và đổi dự án. [Benchmark](BENCHMARK.md)
 
 P02/P06/P07 · Đọc runtime thêm trên `/pm/ai-inbox`, `/sup/cases`, `/pm/proposals` và `/sup/proposals` với cùng build và fixture thực. Lịch sử gói hiện trạng thái rỗng hợp lệ. Các nhánh gắn Defect và lượt thi công vẫn mở. [Benchmark](BENCHMARK.md)
+
+P07/T26 · `/pm/acceptance/:batchId` và `/sup/acceptance/:batchId` đã hiển thị hạng mục thật `Confirmed`, bản nộp hiện hành và quyết định PM. Ca quyền ghi trên hạng mục chờ xác nhận vẫn cần nghiệm thu. [Benchmark](BENCHMARK.md)
