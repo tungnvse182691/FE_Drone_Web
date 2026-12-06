@@ -254,3 +254,5 @@ P02/P06/P07 · Đọc runtime thêm trên `/pm/ai-inbox`, `/sup/cases`, `/pm/pro
 P07/T26 · `/pm/acceptance/:batchId` và `/sup/acceptance/:batchId` đã hiển thị hạng mục thật `Confirmed`, bản nộp hiện hành và quyết định PM. Ca quyền ghi trên hạng mục chờ xác nhận vẫn cần nghiệm thu. [Benchmark](BENCHMARK.md)
 
 P07/T26. `/pm/acceptance/:batchId` và `/sup/acceptance/:batchId` hiển thị lịch sử bản nộp Fast Track, một lượt thi công và đúng khóa vai trò trên hạng mục chờ PM xác nhận cuối. Cả hai qua ca “Đọc lại”. P08/T28. `/sup/personnel` đã mở modal chi tiết và hiển thị lịch sử phân công từ các GET thành công của cùng lượt mở. [Benchmark](BENCHMARK.md)
+
+T25. `/pm/proposals` và `/sup/proposals` mở modal hồ sơ kết quả, kiểm hai số đo, tham chiếu bản nộp và tải từng ảnh. T27. Alias `conflict-center` của hai vai trò áp dụng đúng quyền tra cứu. Trang `offline` đọc lại thiết bị ở cùng dự án khi kết nối lại. [Benchmark](BENCHMARK.md)

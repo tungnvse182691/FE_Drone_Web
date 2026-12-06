@@ -123,3 +123,7 @@ P02/P07 · Bản dựng mới đã được Chrome xác minh khi runner và prev
 - T26 đã có dữ liệu thật để mở hồ sơ đã xác nhận trên hai vai trò. Các ca PM trình, Sup xác nhận/từ chối, readback và ký cần fixture được chỉ định. Còn mở ca đối chiếu quyền trên hạng mục chờ xác nhận. [Benchmark](BENCHMARK.md)
 
 P07/T26. Hai vai trò đã qua ca đọc hạng mục Fast Track chờ PM xác nhận cuối. Danh sách mỗi vai trò có sáu thẻ và không có hạng mục Normal “Chờ Giám sát xác nhận”. Ca này cần hạng mục Normal đã được PM ACCEPT và đang chờ Sup. Các lệnh xác nhận, từ chối, bổ sung và readback cần quyền thử ghi cụ thể. P08/T28. Ca đọc lịch sử phân công Sup đã qua trên cả hai build. Ca mời, đổi và thu hồi vai trò cần tài khoản kiểm thử được chỉ định. [Benchmark](BENCHMARK.md)
+
+T25 `BLOCKED_FIXTURE` cho ảnh đo đạc và lịch sử nhiều phiên bản trên hồ sơ đã xem. Fixture Fast Track đọc được có hai ảnh BEFORE, một AFTER và 0 MEASUREMENT. T27 `BLOCKED_FIXTURE` cho xung đột và replay. GET devices của scope đã kiểm trả 200 với danh sách rỗng trước và sau reconnect. Cần batch có xung đột hoặc replay hợp lệ và quyền ghi được chỉ định. [Benchmark](BENCHMARK.md)
+
+T24 kiểm lần lượt ảnh của hai phản ánh trên Case đã biết. Cả hai lượt ở preview hiện tại dừng trước khi điền form login. Proxy ghi `ECONNRESET` trước khi hoàn thành TLS cho `GET /api/v1/auth/web/session`, thiếu response và correlation ID của Ubuntu. Kết quả này chưa kiểm được ảnh của từng phản ánh. Các ca đã qua trước đó gồm ảnh nguồn đơn và hai dòng matching PM. [Acceptance](ACCEPTANCE.md)

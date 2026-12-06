@@ -214,3 +214,7 @@ Chi tiết và tổng hợp dùng các trang hạng mục từ cùng một lần
 ## P07/T26 · Dùng lại lịch sử hạng mục và bản nộp hiện hành
 
 Detail và panel dùng cùng kết quả đã kiểm tra phạm vi trong lượt mở. Regression tái hiện GET trùng, xác minh bản nộp cũ dùng đúng taskId, đổi phiên hoặc dự án đọc mới và hủy trước khi khởi tạo. Typecheck, build Ubuntu 26,21 s, regression 292/292 và diff check đạt. PM/Sup đều xác nhận mỗi GET giảm từ hai còn một và “Đọc lại” tiếp tục qua Backend. P08/T28 đã có cặp đo đọc lịch sử Sup từ tám GET bổ sung xuống không. NEXT nghiệm thu modal kết quả sửa chữa T25 và các ca runtime trên fixture chuyên biệt. [Benchmark](BENCHMARK.md)
+
+## T25/T27 — Kết quả thi công và ngoại tuyến
+
+Trên build `8346a9a`, PM và Sup đã mở đúng bản nộp, giải mã ảnh trước/sau và chuyển sang ảnh thứ hai theo yêu cầu. Ca ngắt và kết nối lại đã giữ đúng scope và đối chiếu quyền trên alias. T25/T27 còn `PARTIAL`. NEXT kiểm T24 với ảnh từ nhiều phản ánh và xác minh các ca đọc P08–P10. [Acceptance](ACCEPTANCE.md) · [Benchmark](BENCHMARK.md)
