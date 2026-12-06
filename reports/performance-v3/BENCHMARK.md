@@ -445,3 +445,9 @@ Mỗi role có một mẫu Playwright trên build Ubuntu qua preview HTTPS local
 | Nhật ký | Đổi kỳ, mở sự kiện và đổi dự án trong 1.934 ms. Hai trang có 24 và 28 sự kiện, phạm vi PARTIAL. | Lượt đổi sang dự án đích chưa có response trình duyệt trong 16 giây. |
 
 FIELD đối chiếu số dòng với HTTP 200 và xác minh cùng nhiệm vụ `9c0a83cd-c26a-42a3-baae-00d82c8d506e`, detail và history HTTP 200. Giảm GET chi tiết Fast Track nhận chuyển 2 → 1 có bằng chứng regression. Mẫu runtime PM nhận lifecycle HTTP 200 với 0 hạng mục nhận chuyển. Các mẫu đơn chưa đủ tính p50/p95 hay thay đổi độ trễ. [Trace](../../artifacts/v3-office-workflow-reads.jsonl)
+
+## P08 — Nhật ký và lịch sử phân công
+
+Lượt Nhật ký riêng trên preview HTTPS local dùng cùng hai scope đã đạt HTTP 200 cho ba lượt đọc cần thiết ở mỗi vai trò. PM mất 3.486 ms, Sup 3.259 ms cho chuỗi đổi kỳ, mở sự kiện và đổi dự án. Cả hai đọc 26/28 sự kiện và nhận coverage PARTIAL. Mỗi lượt có một request scope ban đầu bị hủy khi chuyển dự án. [Trace Nhật ký](../../artifacts/v3-audit-isolated.jsonl)
+
+P08-A Sup. Regression dùng hai trang thành viên, xác minh chỉ giữ lịch sử của tài khoản đã chọn, gồm phân công đã kết thúc. Ca dữ liệu ngày asOf không nhất quán từ chối dùng lại lịch sử. Runtime PM xác minh 7 nhân sự và 0 GET /users ở màn này, mốc một mẫu 4.998 ms. Lượt Sup trên bản trước có 7/8 HTTP 200 cho các GET includeHistory. Các lượt bản mới dừng ở danh sách hoặc WebSession. Chưa có cặp A/B tin cậy cho số GET hoặc độ trễ lúc bấm lịch sử. Các lượt kiểm ghi nhận 0 lệnh ghi nghiệp vụ. [Trace Nhân sự](../../artifacts/v3-personnel-history.jsonl)

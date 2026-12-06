@@ -74,3 +74,5 @@ So với `f48a40a`, regression cùng bộ dữ liệu và cursor giảm 5 → 3 
 P07/T26 xác minh hủy chi tiết trên preview FE_Drone_Web với dữ liệu thật cho PM/Sup. Regression đối chiếu luồng trả lịch sử muộn. Chưa có mẫu thời gian mở đầy đủ hồ sơ nghiệm thu cùng fixture trên repo tham chiếu. [Benchmark](BENCHMARK.md)
 
 P07/T25 xác minh 2 → 1 GET detail cho hạng mục Fast Track nhận chuyển bằng cùng fixture regression. PM/Sup có mẫu Playwright đọc Fast Track và FIELD trên FE_Drone_Web. Phép đối chứng repo tham chiếu còn thiếu fixture nhận chuyển có Crew khớp và cùng quyền đọc. [Benchmark](BENCHMARK.md)
+
+P08-A xác minh đường dùng lại lịch sử phân công bằng regression hai trang. Chưa có số đo A/B hợp lệ khi bấm xem lịch sử trên Sup, còn thiếu cặp cùng fixture từ repo đối chứng. [Benchmark](BENCHMARK.md)

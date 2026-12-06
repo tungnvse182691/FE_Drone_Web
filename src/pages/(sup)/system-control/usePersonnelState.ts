@@ -494,9 +494,15 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
       throw error
     }
   }
-  const loadMembershipHistory = async () => {
+  const loadMembershipHistory = async (verifiedHistory?: SystemUserAccount['project_memberships']) => {
     if (!selectedUserDetail || user?.role !== RoleCode.SUPERVISOR) return
     if (isLoading) { setHistoryError('Danh sách dự án chưa tải xong. Hãy thử lại sau.'); return }
+    if (verifiedHistory && !projectsError) {
+      setHistory(verifiedHistory)
+      setHistoryError('')
+      setHistoryLoaded(true)
+      return
+    }
     setHistoryLoading(true); setHistoryLoaded(false)
     const request = ++historyAttempt.current, epoch = authEpoch, target = selectedUserDetail.id
     const results = await Promise.allSettled(projectsList.map(async project => (await projectService.fetchProjectMembers(project.id, true)).filter(m => m.userId === target).map(m => ({ ...m, projectId: project.id, projectName: project.name }))))

@@ -198,3 +198,7 @@ Truyền `AbortSignal` qua các GET chỉ thuộc lượt đọc chi tiết và 
 ## P07 — Dùng lại chi tiết Fast Track nhận chuyển
 
 Chi tiết hạng mục đã xác minh được dùng để đối chiếu Crew trong cùng lượt đọc danh sách. Regression ghi nhận 2 → 1 GET chi tiết, xác minh đọc mới ở lượt sau và từ chối Crew khi assignmentId sai. Typecheck, build Ubuntu 25,38 s, regression 288/288 và diff check đạt. Playwright đọc danh sách Fast Track và chi tiết, lịch sử FIELD trên PM/Sup. Nhật ký PM đổi kỳ, mở sự kiện và đổi dự án thành công. T25/T29 còn PARTIAL. NEXT kiểm lại Nhật ký Sup, tiếp tục các ca đọc độc lập và đối chiếu validation các lệnh trên fixture được cấp. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
+
+## P08 — Tái sử dụng lịch sử phân công trong hồ sơ nhân sự
+
+Modal Sup dùng các trang includeHistory đã đọc và xác minh cho lần mở lịch sử đầu tiên. Nếu thiếu trang hoặc chưa đủ phạm vi, tiếp tục đọc theo luồng cũ. Bấm lại trong cùng modal vẫn đọc mới. Typecheck, Ubuntu build 24,53 s, regression 289/289 và diff check đạt. PM xem được 7 nhân sự trong phạm vi. Đối chứng runtime Sup dừng ở lỗi đọc thành viên hoặc WebSession. Nhật ký PM/Sup đã qua ca đổi kỳ, mở sự kiện và đổi dự án ở lượt chạy riêng. NEXT kiểm lại T28 trên kết nối ổn định, rồi kiểm invalidation và các ca còn mở trong Acceptance.

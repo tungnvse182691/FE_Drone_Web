@@ -115,3 +115,5 @@ P08-D. Báo cáo và Phân tích rủi ro dùng chung reader `projectReportingSe
 P07/T26 truyền signal theo lượt đọc chi tiết nghiệm thu qua danh mục dự án, danh sách gói/hạng mục, kế hoạch gói, lịch sử, tuyến, nhiệm vụ và bản nộp. GET thành viên tiếp tục do query dùng chung quản lý. Đọc mới trước lệnh, điều kiện ghi và readback giữ contract hiện tại.
 
 P07/T25 · Danh sách điều phối Fast Track dùng lại `GET /projects/{projectId}/repair-packages/{packageId}/items/{itemId}` trong cùng lượt đọc hạng mục nhận chuyển. Crew lấy từ `GET /projects/{originProjectId}/field-inspection-tasks` và phải khớp taskId, defectId, assignmentId. Đọc mới ở lượt danh sách sau và trước lệnh giao việc vẫn theo luồng hiện tại.
+
+P08-A · `GET /projects/{projectId}/members?includeHistory=true` trả các trang gồm phân công hiện hành và đã kết thúc. Reader hồ sơ tài khoản Sup xác minh ngày asOf, cursor, trạng thái và quan hệ theo userId trước khi giữ bản ghi cho lần mở lịch sử đầu tiên của cùng modal. Trang đọc lỗi hoặc thao tác xem lại tiếp tục dùng lượt đọc theo phạm vi hiện hành.

@@ -17,7 +17,7 @@ export interface UserDetailModalProps {
   historyLoading?: boolean
   historyLoaded?: boolean
   historyError?: string
-  onLoadHistory?: () => void
+  onLoadHistory?: (verifiedHistory?: PersonnelDetailRead['membershipHistory']) => void
 
   selectedUserDetail: SystemUserAccount | null
   setSelectedUserDetail: (u: SystemUserAccount | null) => void
@@ -110,7 +110,7 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
             {detail.primaryError&&<p role="alert" className="text-amber-800">{detail.primaryError}</p>}
             {detail.assignments.map(m=><div key={m.projectId} className="space-y-1"><p className="font-semibold text-slate-900 flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-brand-gold shrink-0" />{m.projectName}{m.isPrimary&&account.role===RoleCode.PROJECT_MANAGER&&<span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px]">PM chính</span>}</p><p className="text-[11px] text-slate-500">Phân công hiệu lực từ {m.validFrom} · {m.validTo===null?'Chưa có ngày kết thúc':`Đến ${m.validTo}`}</p></div>)}
             {!detail.assignmentError&&!detail.assignments.length&&<p className="text-slate-500">Chưa có phân công hiệu lực</p>}
-            {isSupervisor&&onLoadHistory&&<button type="button" className="underline text-slate-600" disabled={historyLoading} onClick={onLoadHistory}>Xem lịch sử phân công</button>}
+            {isSupervisor&&onLoadHistory&&<button type="button" className="underline text-slate-600" disabled={historyLoading} onClick={() => onLoadHistory(historyLoaded ? undefined : detail.membershipHistory)}>Xem lịch sử phân công</button>}
             {historyLoading&&<p role="status">Đang đọc lịch sử phân công…</p>}
             {historyError&&<p role="alert" className="text-rose-700">{historyError}</p>}
             {historyLoaded&&!history.length&&!historyError&&<p className="text-slate-500">Chưa có lịch sử phân công trong phạm vi đã đọc.</p>}

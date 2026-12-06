@@ -7,6 +7,7 @@ import { personnelSnapshot, readPersonnelProjects } from './personnelScreen'
 export interface PersonnelDetailRead {
   account:SystemUserAccount
   assignments:NonNullable<SystemUserAccount['project_memberships']>
+  membershipHistory?:NonNullable<SystemUserAccount['project_memberships']>
   assignmentError:string
   primaryError:string
 }
@@ -44,12 +45,14 @@ export async function readPersonnelDetail(userId:string):Promise<PersonnelDetail
       }catch{current();primaryError=`Chưa tải được PM chính của dự án ${project.name}.`}
     }
     const chosen=effective.find(m=>m.userId===primaryId&&m.membershipId===primaryMembership)||effective[0]
-    return {primaryError,assignment:chosen?{projectId:project.id,projectName:project.name,membershipId:chosen.membershipId,role:chosen.role,status:chosen.status,isPrimary:wireRole==='PM'&&chosen.userId===primaryId&&chosen.membershipId===primaryMembership,validFrom:chosen.validFrom,validTo:chosen.validTo}:null}
+    const history = own.map(m => ({ ...m, projectId: project.id, projectName: project.name }))
+    return {history,primaryError,assignment:chosen?{projectId:project.id,projectName:project.name,membershipId:chosen.membershipId,role:chosen.role,status:chosen.status,isPrimary:wireRole==='PM'&&chosen.userId===primaryId&&chosen.membershipId===primaryMembership,validFrom:chosen.validFrom,validTo:chosen.validTo}:null}
   }));current()
   const errors:string[]=[],primaryErrors:string[]=[]
   reads.forEach((read,i)=>{
     if(read.status==='rejected')errors.push(`Chưa tải đầy đủ phân công tại dự án ${projects[i].name}.`)
     else{if(read.value.assignment)result.assignments.push(read.value.assignment);if(read.value.primaryError)primaryErrors.push(read.value.primaryError)}
   })
-  return {...result,assignmentError:errors.join(' '),primaryError:primaryErrors.join(' ')}
+  const membershipHistory = errors.length ? undefined : reads.flatMap(read => read.status === 'fulfilled' ? read.value.history : [])
+  return {...result,membershipHistory,assignmentError:errors.join(' '),primaryError:primaryErrors.join(' ')}
 }
