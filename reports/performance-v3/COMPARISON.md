@@ -85,4 +85,6 @@ P07/T26 và P08/T28 đã có đối chứng nội bộ trên hai bản dựng lo
 
 T25/T27 có bằng chứng chức năng từ cùng build local và cùng Backend trên PM/Sup. Các mốc toàn kịch bản còn thiếu mẫu cùng fixture ở baseline và repo đối chứng. [Benchmark](BENCHMARK.md)
 
-P08/T29. So với `946df46`, form căn cứ dùng response của chi tiết tệp thay cho GET riêng lúc mount. Chưa có cặp runtime cùng tệp ở FE_Drone_Web hoặc repo đối chứng. [Benchmark](BENCHMARK.md)
+P08/T29. So với `946df46`, form căn cứ dùng response của chi tiết tệp thay cho GET riêng lúc mount. `af174df` dùng một GET cho cùng tệp thật ở PM và Sup qua hai lượt mỗi vai trò. Còn thiếu cặp runtime trước bản sửa và repo đối chứng. Biến thể giới hạn work-package được đo và bỏ vì tăng thời gian sẵn sàng trong các mẫu thành công. [Benchmark](BENCHMARK.md)
+
+P06/T24. Kiểm cả hai phản ánh trên cùng Case bằng PM/Sup, có kích thước ảnh giải mã, GPS, người gửi và Blob URL. Đây là nghiệm thu chức năng một mẫu mỗi vai trò. [Benchmark](BENCHMARK.md)

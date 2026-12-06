@@ -221,4 +221,8 @@ Trên build `8346a9a`, PM và Sup đã mở đúng bản nộp, giải mã ảnh
 
 ## P08/T29 — Dùng lại lượt đọc tệp lưu trữ
 
-Modal chuyển response đã đọc sang form căn cứ và hủy lượt đọc tệp khi rời scope. Form giữ snapshot lúc mở để thao tác đọc lại chi tiết không đổi phiên bản của ý định đang nhập. Typecheck, build Ubuntu 25,27 s và regression 293/293 đạt. Runtime tệp cần mẫu đọc tới form. NEXT kiểm tệp lưu trữ khi transport ổn định và tiếp tục T24, T30–T33. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
+`af174df` chuyển response đã đọc sang form căn cứ và hủy lượt đọc tệp khi rời scope. Form giữ snapshot lúc mở khi đọc lại chi tiết. Typecheck, build Ubuntu 25,27 s và regression 293/293 đạt. PM và Sup đã xem tệp và căn cứ qua hai lượt đọc mỗi vai trò. Bỏ thử nghiệm giới hạn ba GET work-package sau đối chiếu vì danh mục chậm hơn khoảng 0,5 s trong mẫu thành công và chưa chứng minh được giảm lỗi. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
+
+## P06/T24 — Ảnh từng phản ánh
+
+PM/Sup hoàn tất lượt đọc và phóng to ảnh của hai phản ánh. T24 giữ `PARTIAL` vì còn nhánh Defect và ca ghi. NEXT T30–T33, đồng thời kiểm các fixture còn thiếu theo ACCEPTANCE. [Acceptance](ACCEPTANCE.md)

@@ -127,3 +127,5 @@ P07/T26. `GET /projects/{projectId}/repair-packages/{packageId}/items/{itemId}/h
 T25. Response `GET …/source-tasks/{taskId}/submissions/{submissionId}` cung cấp hai số đo và ba ảnh kèm purpose. Modal đọc `GET …/source-tasks/{taskId}/evidence/{fileId}/content` theo nhóm mở và ảnh đang chọn. T27. `GET /api/v1/projects/{projectId}/offline/devices` trả HTTP 200 đúng scope sau browser reconnect. [Benchmark](BENCHMARK.md)
 
 P08/T29. `GET /api/v1/projects/{projectId}/retention/files/{fileId}` cung cấp cùng một `RetentionFileView` cho chi tiết và form căn cứ, gồm nghĩa vụ áp dụng và cặp version/ETag đã xác minh. Đóng modal, đổi dự án hoặc đọc lại đánh giá hủy GET còn chạy. Form đang mở giữ snapshot đã dùng lúc mở. `PUT …/basis` giữ kiểm tra version và precondition hiện hành. [Acceptance](ACCEPTANCE.md)
+
+P06/T24 và P08/T29. PM/Sup xác nhận nội dung ảnh theo đúng cặp reportId/evidenceId với hai GET `GET /api/v1/cases/{caseId}/reports/{reportId}/evidence/{evidenceId}/content` mỗi vai trò. Luồng lưu trữ nhận HTTP 200 cho cả chín work-package của danh mục và một GET chi tiết tệp trên mỗi lượt mở đã đo. [Benchmark](BENCHMARK.md)

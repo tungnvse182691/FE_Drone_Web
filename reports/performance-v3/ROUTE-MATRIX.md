@@ -257,4 +257,6 @@ P07/T26. `/pm/acceptance/:batchId` và `/sup/acceptance/:batchId` hiển thị l
 
 T25. `/pm/proposals` và `/sup/proposals` mở modal hồ sơ kết quả, kiểm hai số đo, tham chiếu bản nộp và tải từng ảnh. T27. Alias `conflict-center` của hai vai trò áp dụng đúng quyền tra cứu. Trang `offline` đọc lại thiết bị ở cùng dự án khi kết nối lại. [Benchmark](BENCHMARK.md)
 
-P08/T29. `/pm/retention` và `/sup/retention` cùng dùng modal chi tiết hồ sơ lưu trữ. Form căn cứ dùng response tệp đã đọc trong modal. Kiểm runtime đến form vẫn mở. [Acceptance](ACCEPTANCE.md)
+P08/T29. `/pm/retention` và `/sup/system-control` đã mở danh mục thật, modal dự án, danh sách tệp và form căn cứ. `/sup/retention` là alias dùng cùng modal. Ca ghi còn mở. [Acceptance](ACCEPTANCE.md)
+
+P06/T24. `/pm/ai-inbox` và `/sup/cases` đã mở đúng deep link Case có hai phản ánh. Chuyển ảnh, phóng to và xem GPS/người gửi đúng nguồn. [Acceptance](ACCEPTANCE.md)

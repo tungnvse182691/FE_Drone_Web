@@ -180,4 +180,6 @@ P07/T26 `PARTIAL`. PM và Sup mở cùng hạng mục Fast Track chờ PM xác n
 
 T25 `PARTIAL`. PM/Sup mở đúng hồ sơ kết quả Fast Track, một lượt thi công và hai số đo. Cả hai giải mã hai ảnh trước và một ảnh sau theo đúng bản nộp, kiểm phóng to và đối chiếu GPS, giờ chụp khi response có giá trị. Ảnh trước thứ hai chỉ được tải khi chọn. Fixture có 0 ảnh đo đạc và nhóm tương ứng được ẩn. T27 `PARTIAL`. Alias và quyền tra cứu đúng trên cả hai vai trò. Khi ngắt kết nối, danh sách thiết bị rỗng trước đó vẫn hiển thị. Khi kết nối lại, GET cùng dự án trả HTTP 200 và không có alert. Xung đột và replay cần fixture. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
 
-P08/T29 `IMPLEMENTED_UNVERIFIED` cho dùng chung lượt đọc tệp giữa modal lưu trữ và form căn cứ. Regression kiểm form dùng phiên bản kiểm kê và ETag của response đã hiển thị, giữ 412 khi phiên bản cũ. T29 vẫn `PARTIAL` ở cấp ca tổng hợp. [Benchmark](BENCHMARK.md)
+P08/T29 `PARTIAL`. PM và Sup mở cùng bản đánh giá, thấy 50 tệp và nhận đúng một GET chi tiết khi mở tệp đầu tiên. Form hiển thị một nghĩa vụ áp dụng theo response. Regression kiểm form dùng phiên bản kiểm kê và ETag đã đọc, giữ 412 khi snapshot cũ. Ca ghi và nhánh phong tỏa còn mở. [Benchmark](BENCHMARK.md)
+
+P06/T24 `PARTIAL`. Hai vai trò đã đọc Case có hai phản ánh, chuyển đúng ảnh gốc theo từng phản ánh, kiểm GPS và người gửi, giải mã ảnh phóng to và đối chiếu Blob URL với ảnh đang hiển thị. PM thấy hai dòng matching. Nhánh Case có Defect liên kết và ca ghi còn mở. [Benchmark](BENCHMARK.md)

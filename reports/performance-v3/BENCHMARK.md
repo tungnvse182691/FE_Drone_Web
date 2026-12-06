@@ -490,4 +490,12 @@ T27 dùng dự án `12753989-6f39-4bb7-9c8e-47b651360c2f`. Thời gian từ khi 
 
 ## P08/T29 — Chi tiết tệp lưu trữ
 
-Đối chiếu source và regression của đường mở tệp ghi nhận hai nơi khởi tạo cùng GET trước sửa và một nơi sau sửa. Test mới thất bại trên baseline và qua trên bản sửa. Regression phiên bản xác nhận ETag yếu hợp lệ khi đọc, `If-Match` mạnh khi ghi và trả 412 cho snapshot cũ. Chưa có cặp runtime mở được tệp để đo GET hay độ trễ. [Trace](../../artifacts/v3-retention-file-runtime.jsonl)
+Đối chiếu source và regression của đường mở tệp ghi nhận hai nơi khởi tạo cùng GET trước sửa và một nơi sau sửa. Test mới thất bại trên baseline và qua trên bản sửa. Regression phiên bản xác nhận ETag yếu hợp lệ khi đọc, `If-Match` mạnh khi ghi và trả 412 cho snapshot cũ. [Trace lần đầu](../../artifacts/v3-retention-file-runtime.jsonl)
+
+Trên bản `af174df`, hai lượt thành công mỗi vai trò đọc đủ chín work-package, mở một đánh giá có 50 tệp, rồi mở tệp `5ed748b8-2180-4c40-90c8-00568bc584c5` thuộc dự án `12753989-6f39-4bb7-9c8e-47b651360c2f`. Form có một nghĩa vụ theo dữ liệu API và mỗi lượt có một GET chi tiết tệp HTTP 200. Mốc danh mục sẵn sàng của PM là 1.900–1.910 ms, của Sup là 1.403–1.414 ms. Mốc mở tệp đến khi form hiện là 381–383 ms và 384–402 ms tương ứng. Correlation mẫu GET tệp PM `c4a426a4-b78d-42d6-be5e-63913c9901c3`, Sup `643916a7-853a-4a73-a36b-a397118f25ed`. Chưa có phép đo runtime cho đường mở tệp trước bản dùng chung chi tiết. [Trace](../../artifacts/v3-retention-catalog-runtime.jsonl)
+
+Thử giới hạn ba work-package đồng thời bằng tiện ích đọc hiện có. Test cục bộ đo đỉnh 8 → 3 và số GET chưa bắt đầu khi hủy là 0 → 5 trên danh mục tám dự án. Lượt thành công của biến thể đạt 2.411 ms PM và 1.906 ms Sup, chậm hơn khoảng 0,5 s ở cả hai vai trò. Lượt thứ hai của biến thể dừng tại bootstrap WebSession ở cả hai vai trò. Do chưa chứng minh được lợi ích runtime về độ ổn định, bỏ biến thể và giữ `af174df`. Mẫu giới hạn ba GET không được tính cho mã cuối. [Trace](../../artifacts/v3-retention-catalog-runtime.jsonl)
+
+## P06/T24 — Hai phản ánh trong cùng Case
+
+PM và Sup dùng Case `035a38d1-ab95-42b0-b30b-5013356df5c8` tại dự án `99e3994c-353a-4363-8ffc-a40fe4c138e3`. Mỗi vai trò giải mã hai ảnh 1.864 × 4.032, nhận hai GET nội dung HTTP 200 và tái sử dụng Blob URL tương ứng khi phóng to. GPS và người gửi khớp phản ánh đang chọn. Mẫu PM nhận hai dòng matching và một trạng thái tại mốc lấy mẫu. Số trạng thái cuối của mẫu này chưa được đo. Các lượt chẩn đoán trước đó gặp nút overlay bị che và lỗi truyền biến vào ngữ cảnh trình duyệt của runner. Lượt cuối dùng nút phóng to trực tiếp và truyền Blob URL làm đối số. [Trace](../../artifacts/v3-office-fixture-reads.jsonl)
