@@ -117,3 +117,5 @@ P07/T26 truyền signal theo lượt đọc chi tiết nghiệm thu qua danh m�
 P07/T25 · Danh sách điều phối Fast Track dùng lại `GET /projects/{projectId}/repair-packages/{packageId}/items/{itemId}` trong cùng lượt đọc hạng mục nhận chuyển. Crew lấy từ `GET /projects/{originProjectId}/field-inspection-tasks` và phải khớp taskId, defectId, assignmentId. Đọc mới ở lượt danh sách sau và trước lệnh giao việc vẫn theo luồng hiện tại.
 
 P08-A · `GET /projects/{projectId}/members?includeHistory=true` trả các trang gồm phân công hiện hành và đã kết thúc. Reader hồ sơ tài khoản Sup xác minh ngày asOf, cursor, trạng thái và quan hệ theo userId trước khi giữ bản ghi cho lần mở lịch sử đầu tiên của cùng modal. Trang đọc lỗi hoặc thao tác xem lại tiếp tục dùng lượt đọc theo phạm vi hiện hành.
+
+P02/P07 · Invalidation gói sửa chữa tiếp tục hủy GET cũ theo actor và phạm vi dự án. Refetch của các query đang được quan sát dùng chung GET mới của danh mục nếu query cha vừa bắt đầu lượt đọc đó. Regression giữ cache của phiên và dự án ngoài phạm vi. [Regression](../../tests/webQueryCache.test.mjs)

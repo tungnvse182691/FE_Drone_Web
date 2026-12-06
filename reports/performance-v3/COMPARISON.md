@@ -76,3 +76,5 @@ P07/T26 xác minh hủy chi tiết trên preview FE_Drone_Web với dữ liệu 
 P07/T25 xác minh 2 → 1 GET detail cho hạng mục Fast Track nhận chuyển bằng cùng fixture regression. PM/Sup có mẫu Playwright đọc Fast Track và FIELD trên FE_Drone_Web. Phép đối chứng repo tham chiếu còn thiếu fixture nhận chuyển có Crew khớp và cùng quyền đọc. [Benchmark](BENCHMARK.md)
 
 P08-A xác minh đường dùng lại lịch sử phân công bằng regression hai trang. Chưa có số đo A/B hợp lệ khi bấm xem lịch sử trên Sup, còn thiếu cặp cùng fixture từ repo đối chứng. [Benchmark](BENCHMARK.md)
+
+P02 · So với `12e2daa`, test cùng trường hợp hai consumer quan sát giảm 2 → 1 lượt gọi reader danh mục sau invalidation. Phép đo Playwright chỉ đọc, chưa có cặp A/B của lệnh ghi và repo đối chứng. [Benchmark](BENCHMARK.md)

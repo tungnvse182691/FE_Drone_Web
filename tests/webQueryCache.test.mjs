@@ -210,6 +210,41 @@ test('a confirmed write starts a new read even while the first list GET is in fl
   }
 })
 
+test('a confirmed repair write shares a new catalog read between active catalog and package rows', async () => {
+  const client = createWebQueryClient()
+  const prefix = ['repair-packages', '1:pm:PROJECT_MANAGER', 'p1', ['p1']]
+  const catalog = { queryKey: [...prefix, 'catalog'], queryFn: async () => { catalogReads++; return ['package'] } }
+  const items = { queryKey: [...prefix, 'items', 'package', 'version'], queryFn: async () => { itemReads++; return ['approved'] } }
+  let catalogReads = 0, itemReads = 0
+  const rows = new QueryObserver(client, {
+    queryKey: prefix,
+    queryFn: async () => {
+      await client.fetchQuery(catalog)
+      return client.fetchQuery(items)
+    },
+  })
+  const itemView = new QueryObserver(client, items)
+  const catalogView = new QueryObserver(client, catalog)
+  client.setQueryData(prefix, ['awaiting approval'])
+  client.setQueryData(catalog.queryKey, ['package'])
+  client.setQueryData(items.queryKey, ['awaiting approval'])
+  const unsubscribe = rows.subscribe(() => {})
+  const unsubscribeItems = itemView.subscribe(() => {})
+  const unsubscribeCatalog = catalogView.subscribe(() => {})
+  try {
+    invalidateRepairWorkflow(client, 1, 'pm', 'PROJECT_MANAGER', 'p1')
+    const refreshed = await rows.refetch({ cancelRefetch: false, throwOnError: true })
+    assert.deepEqual(refreshed.data, ['approved'])
+    assert.equal(catalogReads, 1)
+    assert.equal(itemReads, 1)
+  } finally {
+    unsubscribe()
+    unsubscribeItems()
+    unsubscribeCatalog()
+    client.clear()
+  }
+})
+
 test('fresh project facts expire on navigation after a confirmed geometry or warranty write', async () => {
   const client = createWebQueryClient()
   const actor = [1, 'supervisor', 'SUPERVISOR']

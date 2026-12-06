@@ -248,3 +248,5 @@ P07/T26. `/pm/acceptance/:batchId` và `/sup/acceptance/:batchId` hủy GET chi 
 P07/T25. `/pm/fast-track` và `/sup/fast-track` đã đọc danh sách đúng scope. `/pm/field-tasks` và `/sup/field-tasks` đối chiếu số nhiệm vụ và mở đúng chi tiết, lịch sử. P08/T29. `/pm/audit-trail` đã đổi kỳ, mở sự kiện, đổi dự án và đóng chi tiết cũ. `/sup/audit-trail` còn lượt timeout response ở ca đổi dự án. [Benchmark](BENCHMARK.md)
 
 P08/T28. `/pm/personnel` hiển thị danh sách nhân sự theo dự án, 0 GET danh bạ /users và ẩn nút gửi lời mời. `/sup/personnel` còn cần nghiệm thu runtime lúc mở lịch sử trong modal. P08/T29. `/pm/audit-trail` và `/sup/audit-trail` qua ca đổi kỳ, mở sự kiện và đổi dự án. [Benchmark](BENCHMARK.md)
+
+P02/P06/P07 · Đọc runtime thêm trên `/pm/ai-inbox`, `/sup/cases`, `/pm/proposals` và `/sup/proposals` với cùng build và fixture thực. Lịch sử gói hiện trạng thái rỗng hợp lệ. Các nhánh gắn Defect và lượt thi công vẫn mở. [Benchmark](BENCHMARK.md)

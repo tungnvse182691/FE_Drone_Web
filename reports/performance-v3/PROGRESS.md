@@ -202,3 +202,7 @@ Chi tiết hạng mục đã xác minh được dùng để đối chiếu Crew 
 ## P08 — Tái sử dụng lịch sử phân công trong hồ sơ nhân sự
 
 Modal Sup dùng các trang includeHistory đã đọc và xác minh cho lần mở lịch sử đầu tiên. Nếu thiếu trang hoặc chưa đủ phạm vi, tiếp tục đọc theo luồng cũ. Bấm lại trong cùng modal vẫn đọc mới. Typecheck, Ubuntu build 24,53 s, regression 289/289 và diff check đạt. PM xem được 7 nhân sự trong phạm vi. Đối chứng runtime Sup dừng ở lỗi đọc thành viên hoặc WebSession. Nhật ký PM/Sup đã qua ca đổi kỳ, mở sự kiện và đổi dự án ở lượt chạy riêng. NEXT kiểm lại T28 trên kết nối ổn định, rồi kiểm invalidation và các ca còn mở trong Acceptance.
+
+## P02 — Dùng chung lượt đọc sau thay đổi gói sửa chữa
+
+Khi làm mới cache sau lệnh đã xác nhận, query danh sách và query danh mục có thể cùng cần một GET mới. Regression tái hiện 2 → 1 lượt đọc danh mục, vẫn hủy lượt cũ và đối chiếu hạng mục mới. Typecheck, build Ubuntu 23,45 s, regression 290/290 và diff check đạt. Playwright PM/Sup đọc Hộp thư và lịch sử gói trên cùng bản dựng. NEXT kiểm chiều sâu nghiệm thu, khu vực cache khác và fixture T24–T26.
