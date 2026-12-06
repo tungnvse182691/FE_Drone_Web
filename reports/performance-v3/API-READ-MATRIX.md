@@ -91,3 +91,5 @@ P05: detail giữ GET PLAN/TASK và ETag trước `describeScopes`. Sau đó `/w
 P08-E RPT-09 chuyển từ chuỗi GET `/projects` riêng sang API-049 qua `readProjectCatalog` cùng actor/epoch/role, phân trang đến hết cursor. `POST /projects/{id}/validation-runs` và `GET /validation-runs/{id}` tiếp tục dùng contract hiện có.
 
 P10 tại hồ sơ nhận chuyển. GET lifecycle hủy khi đổi dự án, đổi phiên hoặc rời màn. Sau khi xác minh trách nhiệm hiện hành, bốn GET item, planning, source-defect và history dùng chung signal theo lựa chọn. Nội dung ảnh dùng signal riêng và chỉ gọi khi người dùng mở ảnh. Endpoint và scope theo project chịu trách nhiệm hiện hành giữ như contract hiện có.
+
+P02/P09 giữ cùng key `project-catalog` theo epoch, actor, role và hợp đồng `/projects`. Foreground dùng chung query đang chạy, kể cả khi GET nền chưa được cấp. Thao tác retry vẫn yêu cầu dữ liệu mới theo reader hiện tại.

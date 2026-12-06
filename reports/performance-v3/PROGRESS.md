@@ -147,3 +147,8 @@ P04-B `cfa93db` dùng lại danh mục dự án trong cùng phiên. GET danh m�
 
 - Đổi hạng mục, dự án hoặc phiên, hay rời màn Gói sửa chữa, hủy lượt GET thuộc phạm vi cũ. Dữ liệu vòng đời gắn với dự án và phiên đã đọc. Giữ cơ chế giải phóng URL ảnh và lượt xuất hồ sơ đang xử lý khi chuyển tab.
 - Typecheck, build Ubuntu (22,07 s), regression 276/276, kiểm viewport video và `git diff --check` đạt. Sup đọc sáu dự án thành công, cả sáu chưa có nghĩa vụ nhận chuyển. Hai lượt đọc Sup và WebSession PM gặp lỗi proxy. T20/T25 giữ mở. Tiếp theo kiểm điều hướng theo phiên và runtime AI khi đường đọc ổn định.
+
+## P02/P09 — Ưu tiên danh mục dự án đang được màn hình sử dụng
+
+- Khi một màn dùng `readProjectCatalog` và danh mục đang chờ trong hàng prefetch, chuyển query đúng key sang ưu tiên foreground. Hai consumer nhận cùng response, vẫn đọc mới khi retry và giữ kiểm tra phiên. Prefetch khác vẫn chờ trong lúc video phát.
+- Typecheck, Ubuntu build (16,72 s), regression 276/276, kiểm viewport video và diff check đạt. Playwright Sup mở Research rồi RPT-09 thấy cùng 8 dự án. Ca đổi phiên dừng ở CSRF 500 của proxy. T04/T05/T35 vẫn mở theo bảng nghiệm thu.

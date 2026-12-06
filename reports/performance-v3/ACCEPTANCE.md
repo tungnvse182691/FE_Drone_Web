@@ -137,3 +137,5 @@ P07/T25 `PARTIAL`. PM và Sup mở lịch sử thi công trên cùng gói thật
 T30 `PARTIAL`. Research → RPT-09 Sup giữ đúng danh mục 8 dự án và trạng thái nguồn kết quả do contract hiện tại. Regression xác minh dùng chung query và đọc mới khi retry. PM, mẫu kết quả, export/training và các nhánh ghi còn mở. [Benchmark](BENCHMARK.md)
 
 - T05/T06 có regression mới dừng bốn GET chi tiết nghĩa vụ khi đổi scope. T20/T25 vẫn `PARTIAL`. Ca chuyển giữa nghĩa vụ thật và kiểm ảnh nhận chuyển cần fixture. T19 chưa xác minh decoded frame, bbox/GPS hoặc tốc độ seek trên cả hai vai trò trong lượt PM bị chặn tại GET task. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)
+
+P02/P09 T04 có regression tái hiện foreground bị chặn cùng GET prefetch, và kiểm sửa bằng một GET cho cả hai consumer. Playwright Sup kiểm Research → RPT-09 với 8 dự án và 0 GET thêm. T05 tại logout dừng ở CSRF 500 từ proxy. Chưa đóng T04/T05/T35. [Benchmark](BENCHMARK.md) · [Blockers](BLOCKERS.md)

@@ -13,6 +13,7 @@ const pending = new Set<string>()
 const attempted = new Set<string>()
 let preparedInitialModule = false
 const backgroundReads = new WeakMap<AbortSignal, () => boolean>()
+const foregroundConsumers = new WeakMap<object, number>()
 const waitingReads = new Set<() => void>()
 const MAX_BACKGROUND_READS = 3
 let backgroundReadCount = 0
@@ -116,10 +117,14 @@ async function warmQuery<T, K extends QueryKey, Page, Result>(
   const owner = active
   const parentBackground = backgroundReads.get(signal)
   const findQuery = () => webQueryClient.getQueryCache().find({ queryKey: key, exact: true })
+  const hasForegroundConsumer = () => {
+    const query = findQuery()
+    return !!query && (query.getObserversCount() > 0 || foregroundConsumers.has(query))
+  }
   const existing = findQuery()
   const joinExisting = !!existing && existing.state.fetchStatus !== 'idle'
   const cancel = () => {
-    if (!joinExisting && !findQuery()?.getObserversCount()) {
+    if (!joinExisting && !hasForegroundConsumer()) {
       void webQueryClient.cancelQueries({ queryKey: key, exact: true })
     }
   }
@@ -129,7 +134,7 @@ async function warmQuery<T, K extends QueryKey, Page, Result>(
     const result = await fetch(async context => {
       const readSignal = context.signal
       backgroundReads.set(readSignal, () =>
-        (parentBackground ? parentBackground() : owner?.path !== currentPath) && !findQuery()?.getObserversCount())
+        (parentBackground ? parentBackground() : owner?.path !== currentPath) && !hasForegroundConsumer())
       try {
         return await queryFn(context)
       } finally {
@@ -147,6 +152,21 @@ export function warmOfficeQuery<T, K extends QueryKey>(options: FetchQueryOption
   const queryFn = typeof options.queryFn === 'function' ? options.queryFn : undefined
   return warmQuery<T, K, never, T>(options.queryKey, queryFn, signal,
     read => webQueryClient.fetchQuery({ ...options, queryFn: read }))
+}
+
+export async function fetchForegroundOfficeQuery<T, K extends QueryKey>(options: FetchQueryOptions<T, Error, T, K>) {
+  const query = webQueryClient.getQueryCache().find({ queryKey: options.queryKey, exact: true })
+  if (!query || query.state.fetchStatus === 'idle') return webQueryClient.fetchQuery(options)
+
+  foregroundConsumers.set(query, (foregroundConsumers.get(query) ?? 0) + 1)
+  try {
+    waitingReads.forEach(wake => wake())
+    return await webQueryClient.fetchQuery(options)
+  } finally {
+    const remaining = (foregroundConsumers.get(query) ?? 1) - 1
+    if (remaining) foregroundConsumers.set(query, remaining)
+    else foregroundConsumers.delete(query)
+  }
 }
 
 export function warmOfficeInfiniteQuery<T, K extends QueryKey, Page>(

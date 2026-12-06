@@ -370,3 +370,9 @@ Regression giữ bốn GET chi tiết ở trạng thái chờ. Khi đổi nghĩa
 Tám GET WebSession ẩn danh trả 401 có correlation ID. Lượt mở socket mới mất 665–814 ms. Pool dùng lại socket sau khoảng nghỉ 1, 6 và 14 giây, tương ứng 205, 196 và 180 ms. Mẫu này không tái hiện reset hoặc xác định idle timeout. Trace `artifacts/v3-transport-idle.jsonl`.
 
 PM vào AI từ Dashboard qua cùng document, login và session 200. GET task nhận 500 tại 565 ms tính từ điều hướng, dataset 200 tại 1.161 ms. Sau 24 giây, giao diện báo lỗi đọc nhiệm vụ, không có candidate và chưa mount video. Proxy ghi reset trước TLS. Lượt này bị chặn ở bootstrap trước GET danh sách, nên không đưa vào thống kê Full Data Ready. Trace `artifacts/v3-pm-in-app-bootstrap.jsonl` và `artifacts/v3-p08-transport.jsonl`.
+
+## P02/P09 — Màn hình tham gia lại GET danh mục đang chờ
+
+Ở regression với TanStack Query thực và adapter kiểm thử, video đang phát giữ GET nền trong hàng đợi. Trước sửa, màn khác cần cùng danh mục nhưng 0 GET được cấp cho tới khi bỏ chặn nền. Sau sửa, đúng một GET bắt đầu ngay khi foreground tham gia. Các mốc này xác nhận thứ tự và dedupe, không đo latency Ubuntu.
+
+Playwright Chrome chạy trên preview 4484, Sup từ Research sang RPT-09 giữ cùng tám ID, 0 GET danh mục thêm, 431 ms tới dữ liệu. Một mẫu thông thường, chưa tái hiện cạnh tranh video trên trình duyệt. Trace `artifacts/v3-p09-session-runtime.jsonl`.

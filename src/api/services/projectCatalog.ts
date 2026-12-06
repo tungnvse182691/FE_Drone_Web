@@ -1,7 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { apiClient } from '../client'
-import { webQueryClient } from '../queryClient'
-import { isOfficeRead, warmOfficeQuery } from '../officeWarmup'
+import { fetchForegroundOfficeQuery, isOfficeRead, warmOfficeQuery } from '../officeWarmup'
 import { useAuthStore } from '../../store/authStore'
 
 interface ProjectCatalogEntry {
@@ -59,7 +58,7 @@ export async function readProjectCatalog(signal?: AbortSignal, fresh = false) {
   const read = fresh ? { ...options, staleTime: 0 } : options
   const result = await (signal && isOfficeRead(signal)
     ? warmOfficeQuery(read, signal)
-    : webQueryClient.fetchQuery(read))
+    : fetchForegroundOfficeQuery(read))
   signal?.throwIfAborted()
   const current = useAuthStore.getState()
   if (current.authEpoch !== authEpoch || current.user?.id !== user?.id || current.user?.role !== user?.role) {

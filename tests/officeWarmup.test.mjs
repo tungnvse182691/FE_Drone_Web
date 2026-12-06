@@ -249,8 +249,10 @@ test('a nested project catalog read yields to video and shares its result with t
   scheduler.startOfficeWarmup()
   await tick()
   assert.deepEqual(reads, [])
-  scheduler.officeRouteChanged('/pm/surveys')
+  const foreground = readProjectCatalog()
   await tick()
+  assert.deepEqual(reads, ['/projects'], 'the foreground catalog must load while unrelated prefetch is paused')
+  await foreground
   assert.equal(queryClient.getQueryData(['missions']).items[0].projectId, 'project')
   await readProjectCatalog()
   assert.deepEqual(reads, ['/projects'])
