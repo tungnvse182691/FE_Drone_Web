@@ -97,6 +97,26 @@ test('a visible query joins in-flight prefetch and can start a queued read immed
   assert.equal(queryClient.getQueryData(['d']), 'd')
 })
 
+test('PM dashboard prepares repair packages first after its foreground reads finish', async t => {
+  const { scheduler, tick } = fixture(t)
+  const started = []
+  for (const path of ['/pm/projects', '/pm/surveys', '/pm/proposals']) {
+    scheduler.registerOfficeMenu([path], async () => ({
+      warmOfficeMenu: async () => { started.push(path) },
+    }))
+  }
+  let releaseDashboard
+  const foreground = scheduler.runOfficeRead(undefined, () => new Promise(resolve => { releaseDashboard = resolve }))
+  scheduler.officeRouteChanged('/pm/dashboard')
+  scheduler.startOfficeWarmup()
+  await tick()
+  assert.deepEqual(started, [])
+  releaseDashboard()
+  await foreground
+  await tick()
+  assert.deepEqual(started, ['/pm/proposals'])
+})
+
 test('video playback preserves a running GET and defers the next background GET', async t => {
   const { scheduler, queryClient, document, tick } = fixture(t)
   const video = { paused: true, seeking: false }

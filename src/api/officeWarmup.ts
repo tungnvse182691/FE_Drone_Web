@@ -215,6 +215,9 @@ export function startOfficeWarmup() {
   const prefix = officePrefix()
   if (!prefix || enabled) return
   enabled = true
+  if (currentPath === '/pm/dashboard' && prefix === '/pm/' && menus.has('/pm/proposals')) {
+    pending.add('/pm/proposals')
+  }
   for (const path of menus.keys()) {
     if (path.startsWith(prefix) && path !== currentPath && !attempted.has(path) && active?.path !== path) pending.add(path)
   }
