@@ -196,6 +196,48 @@ test('a paused video seek defers prefetch and a fresh query does not dispatch a 
   assert.equal(queryClient.getQueryData(['fresh']), 'cached')
 })
 
+test('a nested project catalog read yields to video and shares its result with the next screen', async t => {
+  const { scheduler, queryClient, document, tick } = fixture(t)
+  const source = await readFile(new URL('../src/api/services/projectCatalog.ts', import.meta.url), 'utf8')
+  const { code } = await transform(source, { loader: 'ts', format: 'cjs' })
+  const reads = []
+  const video = { paused: true, seeking: false }
+  document.querySelectorAll = () => [video]
+  const state = { isAuthenticated: true, authEpoch: 1, user: { id: 'pm', role: 'PM' } }
+  const deps = {
+    '@tanstack/react-query': { queryOptions: options => options },
+    '../client': { apiClient: { get: (path, { signal }) => scheduler.runOfficeRead(signal, async () => {
+      reads.push(path)
+      return { data: { items: [{ projectId: 'project' }] } }
+    }) } },
+    '../queryClient': { webQueryClient: queryClient },
+    '../officeWarmup': scheduler,
+    '../../store/authStore': { useAuthStore: { getState: () => state } },
+  }
+  const module = { exports: {} }
+  new Function('module', 'require', code)(module, key => deps[key])
+  const { readProjectCatalog } = module.exports
+  scheduler.registerOfficeMenu(['/pm/surveys'], async () => ({
+    warmOfficeMenu: signal => scheduler.warmOfficeQuery({
+      queryKey: ['missions'],
+      queryFn: ({ signal }) => {
+        video.paused = false
+        return readProjectCatalog(signal)
+      },
+    }, signal),
+  }))
+  scheduler.startOfficeWarmup()
+  await tick()
+  assert.deepEqual(reads, [])
+  scheduler.officeRouteChanged('/pm/surveys')
+  await tick()
+  assert.equal(queryClient.getQueryData(['missions']).items[0].projectId, 'project')
+  await readProjectCatalog()
+  assert.deepEqual(reads, ['/projects'])
+  await readProjectCatalog(undefined, true)
+  assert.deepEqual(reads, ['/projects', '/projects'])
+})
+
 test('seeking keeps an in-flight GET and defers the next background GET', async t => {
   const { scheduler, queryClient, document, tick } = fixture(t)
   const video = { paused: true, seeking: false }
