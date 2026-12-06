@@ -18,10 +18,14 @@ import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 
 interface OperationalClocksWidgetProps {
   clocks: H6ClockItem[]
+  /** Đang tải đồng hồ SLA từ BE. */
+  loading?: boolean
   /** Lỗi tải clock từ BE (hiển thị thay vì dữ liệu giả). */
   error?: string
   /** BE còn trang tiếp theo chưa nạp hết. */
   truncated?: boolean
+  /** Gọi khi người dùng bấm thử lại tải clock. */
+  onRetry?: () => void
   /** Gọi sau khi gia hạn thành công để nạp lại dữ liệu. */
   onChanged?: () => void
 }
@@ -69,8 +73,10 @@ const formatRealtimeDeadline = (dueAtStr: string, now: Date) => {
 
 export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = ({
   clocks,
+  loading = false,
   error,
   truncated,
+  onRetry,
   onChanged,
 }) => {
   const [expanded, setExpanded] = useState(false)
@@ -201,17 +207,21 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {overdueCount > 0 ? (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-500 border border-rose-500/35">
-              <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-              {overdueCount} quá hạn SLA
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/35">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              Đúng hạn toàn bộ
-            </span>
-          )}
+          {!loading && !error ? (
+            overdueCount > 0 ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-500 border border-rose-500/35">
+                <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                {overdueCount} quá hạn SLA
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/35">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Đúng hạn toàn bộ
+              </span>
+            )
+          ) : loading ? (
+            <span className="text-xs font-medium text-[var(--rg-text-muted)]">Đang tải thời hạn...</span>
+          ) : null}
         </div>
       </div>
 
@@ -220,10 +230,15 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
           <ErrorState
             title="Không tải được thời hạn xử lý"
             message={error}
-            onRetry={() => onChanged?.()}
+            onRetry={() => (onRetry ?? onChanged)?.()}
           />
         )}
-        {!error && evaluatedClocks.length === 0 && (
+        {!error && loading && evaluatedClocks.length === 0 && (
+          <div className="py-8 text-center text-xs text-[var(--rg-text-muted)]">
+            Đang tải đồng hồ thời hạn SLA từ máy chủ...
+          </div>
+        )}
+        {!error && !loading && evaluatedClocks.length === 0 && (
           <EmptyState
             embedded
             title="Không có đồng hồ thời hạn"

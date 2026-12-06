@@ -464,8 +464,10 @@ export const PMDashboard: React.FC = () => {
           ) : (
             <OperationalClocksWidget
               clocks={clocks}
+              loading={clocksQuery.isLoading}
               error={errors.clocks}
               truncated={clocksTruncated}
+              onRetry={() => retrySection('clocks')}
               onChanged={() => retrySection('clocks')}
             />
           )}
@@ -547,11 +549,11 @@ export const PMDashboard: React.FC = () => {
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                           <span>
-                            {batch.status === 'APPROVED'
+                            {batch.status === 'APPROVED' || batch.status === 'DECIDED'
                               ? 'Xem hồ sơ đã duyệt'
-                              : batch.status === 'IN_PROGRESS'
+                              : batch.status === 'IN_PROGRESS' || batch.status === 'DISPATCHED'
                               ? 'Xem tiến độ thi công'
-                              : batch.status === 'PENDING_APPROVAL'
+                              : batch.status === 'PENDING_APPROVAL' || batch.status === 'SUBMITTED'
                               ? 'Xem hồ sơ chờ duyệt'
                               : 'Xem chi tiết'}
                           </span>

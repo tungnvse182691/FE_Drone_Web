@@ -106,7 +106,7 @@ function readProjectDescription(projectId: string, epoch: number): Promise<strin
   return request
 }
 
-function mapBackendProjectToHub(
+export function mapBackendProjectToHub(
   item: any,
   usersMap?: Map<string, UserLookupInfo>,
   statsMap?: Map<string, { openDefects: number; repairPackages: number }>
