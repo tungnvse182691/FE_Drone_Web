@@ -86,17 +86,24 @@ export function useDroneMissionReview(
   const reviewedCount = approvedCount + rejectedCount
   const reviewProgressPercent = statisticsComplete && totalCount ? Math.round(reviewedCount / totalCount * 100) : Number.NaN
 
+  const currentSurveyRef = useRef(currentSurvey)
+  currentSurveyRef.current = currentSurvey
+  const surveyIdentityKey = currentSurvey
+    ? `${currentSurvey.id}:${currentSurvey.project_id}:${currentSurvey.reviewDataset?.id || ''}:${currentSurvey.reviewDataset?.dataVersionId || ''}`
+    : ''
+
   useLayoutEffect(() => {
     const controller = new AbortController()
+    const activeSurvey = currentSurveyRef.current
     setDetections([]); setReview(null); setSelectedDetectionId(''); setSelectionError('')
     setDetectionSeek(runScope?.detectionId ? { id: runScope.detectionId } : null)
     setPlaybackDetectionId(null); setIsPlaying(false)
-    if (!surveyId || !currentSurvey || !runScope?.workId || !runScope.jobId || !scopeDatasetId) {
+    if (!surveyId || !activeSurvey || !runScope?.workId || !runScope.jobId || !scopeDatasetId) {
       reviewSession.current = null
       return () => controller.abort()
     }
     const reviewActor = { authEpoch: epoch, userId: actor?.id, role: actor?.role }
-    const session = startMissionDetectionReview(currentSurvey, {
+    const session = startMissionDetectionReview(activeSurvey, {
       datasetId: scopeDatasetId, workId: runScope.workId, jobId: runScope.jobId, authEpoch: epoch,
     }, controller.signal, state => {
       if (!decisionCurrent()) return
@@ -109,7 +116,7 @@ export function useDroneMissionReview(
     })
     reviewSession.current = session
     return () => { controller.abort(); if (reviewSession.current === session) reviewSession.current = null }
-  }, [decisionScope, currentSurvey, actor?.id, actor?.role, queryClient])
+  }, [decisionScope, surveyIdentityKey, actor?.id, actor?.role, queryClient])
 
   // URL selection can change without restarting the list, source video or completed pages.
   useEffect(() => {
@@ -464,6 +471,59 @@ const isBaselineLocked = isLockedSuccess
     return gps.data ? gpsAtDetection(gps.data, item) : { text: 'Đang tải GPS drone…' }
   }
 
+  const selectedGps = selectedItem && gps.data ? gpsAtDetection(gps.data, selectedItem) : undefined
+  const selectedGpsLng = selectedGps?.point?.lng
+  const selectedGpsLat = selectedGps?.point?.lat
+
+  const focusSelectedGps = useCallback(() => {
+    const map = corridorMapInstanceRef.current
+    if (!map || !Number.isFinite(selectedGpsLng) || !Number.isFinite(selectedGpsLat)) return
+    map.flyTo({
+      center: [selectedGpsLng as number, selectedGpsLat as number],
+      zoom: Math.max(map.getZoom(), 18),
+      speed: 1.4,
+    })
+  }, [selectedGpsLng, selectedGpsLat])
+
+  useEffect(() => {
+    const map = corridorMapInstanceRef.current
+    if (viewerMode !== 'GIS_MAP' || !map || !mapRuntime) return
+    if (!Number.isFinite(selectedGpsLng) || !Number.isFinite(selectedGpsLat)) return
+    const { Marker, Popup } = mapRuntime
+    const pt: [number, number] = [selectedGpsLng as number, selectedGpsLat as number]
+    const labelText = [selectedItem?.code || selectedItem?.type || 'Phát hiện AI', 'GPS'].filter(Boolean).join(' · ')
+    const el = document.createElement('div')
+    el.setAttribute('data-testid', 'selected-detection-gps-marker')
+    el.setAttribute('data-gps-lat', String(pt[1]))
+    el.setAttribute('data-gps-lng', String(pt[0]))
+    el.className = 'cursor-pointer'
+    el.innerHTML = `
+      <div style="position:relative; width:26px; height:26px; display:flex; align-items:center; justify-content:center;">
+        <div style="position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%); background:#EA580C; color:#fff; font-size:10px; font-weight:700; padding:2px 7px; border-radius:5px; box-shadow:0 2px 6px rgba(0,0,0,0.45); white-space:nowrap; border:1px solid #fff; pointer-events:none; z-index:20;">
+          ${labelText}
+        </div>
+        <div style="position:absolute; width:42px; height:42px; border-radius:50%; background:rgba(249,115,22,0.28); border:2px solid #F97316;"></div>
+        <div style="position:relative; width:18px; height:18px; background:#EA580C; border:2.5px solid #FFFFFF; border-radius:50%; box-shadow:0 0 10px rgba(0,0,0,0.65); z-index:5;"></div>
+      </div>
+    `
+    const marker = new Marker({ element: el, anchor: 'center' })
+      .setLngLat(pt)
+      .setPopup(
+        new Popup({ offset: 25 }).setHTML(`
+          <div style="font-family:sans-serif; font-size:12px; padding:4px;">
+            <strong style="color:#EA580C;">${selectedItem?.code || selectedItem?.id || 'Phát hiện AI'}</strong><br/>
+            <span style="font-family:monospace;">${pt[1].toFixed(6)}, ${pt[0].toFixed(6)}</span><br/>
+            <span style="color:#64748B;">${selectedGps?.source || 'GPS từ telemetry drone'} · Vị trí thực, không tự gắn vào tim tuyến</span>
+          </div>
+        `),
+      )
+      .addTo(map)
+    map.easeTo({ center: pt, zoom: Math.max(map.getZoom(), 17.5), duration: 450 })
+    return () => {
+      marker.remove()
+    }
+  }, [viewerMode, mapRuntime, geo.status, selectedDetectionId, selectedGpsLng, selectedGpsLat, selectedItem?.code, selectedItem?.type, selectedItem?.id, selectedGps?.source])
+
   return {
     detectionsError,
     reloadDetections: retryNextPage,
@@ -474,6 +534,7 @@ const isBaselineLocked = isLockedSuccess
     retryVideo: () => reviewSession.current?.retryVideo(),
     droneGps: actor?.role === RoleCode.PROJECT_MANAGER ? droneGps : undefined,
     reloadDroneGps: () => { if (telemetryEnabled) void gps.refetch() },
+    focusSelectedGps,
     detectionScope: JSON.stringify([actor?.id, decisionScope, videoItem?.attemptId, videoItem?.sourceVideoFileId]),
     selectionError,
     retryDetection,

@@ -6,6 +6,7 @@ import { MissionViewport } from './MissionViewport'
 import { MissionScrubber } from './MissionScrubber'
 import { detectionLocation } from './detectionLocation'
 import { DetectionFrameDialog } from './DetectionFrameDialog'
+import { usePrefetchNeighborFrames } from './DetectionFrame'
 import type { DroneGps } from './droneTelemetry'
 
 export interface MissionViewerProps {
@@ -16,6 +17,7 @@ export interface MissionViewerProps {
   listComplete: boolean
   gps?: DroneGps
   onRetryGps: () => void
+  onFocusSelectedGps?: () => void
   isCanvasFullscreen: boolean
   setIsCanvasFullscreen: React.Dispatch<React.SetStateAction<boolean>>
   viewerMode: 'ORTHO' | 'GIS_MAP'
@@ -40,7 +42,7 @@ export interface MissionViewerProps {
 }
 
 export const MissionViewer: React.FC<MissionViewerProps> = ({
-  previousItem, nextItem, position, filteredCount, listComplete, gps, onRetryGps,
+  previousItem, nextItem, position, filteredCount, listComplete, gps, onRetryGps, onFocusSelectedGps,
   isCanvasFullscreen,
   setIsCanvasFullscreen,
   viewerMode,
@@ -70,6 +72,11 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
   const [scrubSeek, setScrubSeek] = useState<{ ms: number } | null>(null)
   const [pauseAtDetection, setPauseAtDetection] = useState(false)
   const location = detectionLocation(selectedItem)
+  usePrefetchNeighborFrames(
+    [nextItem, previousItem],
+    selectedItem?.frameFileId,
+    viewerMode === 'ORTHO',
+  )
   const seekFromScrubber: React.Dispatch<React.SetStateAction<number>> = value => {
     setScrubSeek({ ms: typeof value === 'function' ? value(currentFrame) : value })
   }
@@ -125,6 +132,33 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
             <span>Bản đồ GIS</span>
           </ArcButton>
         </div>
+
+        {viewerMode === 'GIS_MAP' && (
+          <div className="flex flex-wrap items-center gap-2 ml-auto text-xs" data-testid="gis-gps-toolbar">
+            {gps?.point ? (
+              <>
+                <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                  GPS: {gps.point.lat.toFixed(6)}, {gps.point.lng.toFixed(6)}
+                </span>
+                <ArcButton
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => onFocusSelectedGps?.()}
+                  className="gap-1"
+                  data-testid="gis-locate-detection-btn"
+                >
+                  <Icon name="my_location" size={14} />
+                  <span>Định vị lỗi trên tuyến</span>
+                </ArcButton>
+              </>
+            ) : (
+              <span className="text-[11px] text-[var(--text-muted)]" data-testid="gis-gps-missing-note">
+                {gps?.text || 'Phát hiện đang chọn chưa có dữ liệu GPS.'}
+              </span>
+            )}
+          </div>
+        )}
 
         {viewerMode === 'ORTHO' && (
           <div className="flex flex-wrap items-center gap-2 ml-auto">

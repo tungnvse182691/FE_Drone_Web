@@ -23,7 +23,7 @@ const errorText = (error: unknown) => {
     e.response?.headers?.['x-correlation-id']].filter(Boolean).join(' · ')
 }
 
-const candidateConcurrency = 4
+const candidateConcurrency = 6
 
 type ReviewListReads = Pick<typeof surveyService, 'getReviewWork' | 'getReviewDetectionPage'>
 
@@ -86,11 +86,27 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
     publish()
     return request
   }
+  const queueNeighbors = (id: string) => {
+    const idx = order.indexOf(id)
+    if (idx < 0) return
+    for (const neighborIdx of [idx + 1, idx - 1, idx + 2]) {
+      const nid = order[neighborIdx]
+      if (!nid) continue
+      const row = rows.get(nid)
+      if (row && row.detailState === 'unloaded' && !failed.has(nid)) {
+        visible.add(nid)
+      }
+    }
+  }
   const pumpCandidates = () => {
     if (!work || !live()) return
-    if (pending.size < candidateConcurrency) void hydrate(selectedId)
-    // Reserve a slot for selection and reduce background work during video buffering.
-    const backgroundCap = blocked ? 1 : candidateConcurrency - 1
+    // Always prioritize the currently selected detection immediately without waiting behind background slots.
+    if (selectedId) {
+      void hydrate(selectedId)
+      queueNeighbors(selectedId)
+    }
+    // Reserve a slot for selection and keep modest concurrency during video buffering.
+    const backgroundCap = blocked ? 2 : candidateConcurrency - 1
     while (pending.size < backgroundCap) {
       const preferred = visible.values().next().value
       const id = preferred || order[nextBackgroundIndex++]

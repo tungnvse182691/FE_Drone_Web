@@ -64,7 +64,7 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
   return (
     <div
       onClick={() => {
-        if (isScheduled) {
+        if (survey.serverRecordKind || isScheduled) {
           onOpenSimulator(survey)
         } else {
           onNavigate(`${basePath}/surveys/${survey.id}/review`)

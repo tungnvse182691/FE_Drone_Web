@@ -10,6 +10,7 @@ import { surveyService, type SurveyMissionItem } from '../../api/services'
 import { Icon } from '../../components/ui/Icon'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { AppDialog } from '../../components/ui/OverlayKit'
+import { ErrorState } from '../../components/ui/StateBlocks'
 
 import { useDroneMissionReview } from './drone-review/useDroneMissionReview'
 import { MissionHeader } from './drone-review/MissionHeader'
@@ -125,6 +126,7 @@ export const DroneMissionAIReview: React.FC = () => {
     reloadDetections,
     droneGps,
     reloadDroneGps,
+    focusSelectedGps,
     detectionScope,
     selectionError,
     retryDetection,
@@ -215,7 +217,31 @@ export const DroneMissionAIReview: React.FC = () => {
     }
   }, [id, datasetId, authEpoch])
 
-  if (surveyError) return <div role="alert" className="rg-alert rg-alert-error">{surveyError}</div>
+  if (surveyError) {
+    return (
+      <div className="p-4">
+        <ErrorState
+          title="Không tải được nhiệm vụ khảo sát"
+          message={surveyError}
+          onRetry={() => {
+            if (datasetId) {
+              void mission.refetch()
+            } else {
+              setSurveyError('')
+              setIsLoadingSurvey(true)
+              if (id) {
+                void surveyService
+                  .getSurveyById(id)
+                  .then((s) => setCurrentSurvey(s || null))
+                  .catch(() => setSurveyError('Không tải được nhiệm vụ khảo sát.'))
+                  .finally(() => setIsLoadingSurvey(false))
+              }
+            }
+          }}
+        />
+      </div>
+    )
+  }
 
   // Trường hợp đang tải
   if (isLoadingSurvey) {
@@ -365,6 +391,7 @@ export const DroneMissionAIReview: React.FC = () => {
           listComplete={listComplete && (statusFilter === 'ALL' || statisticsComplete)}
           gps={selectedItem && droneGps ? droneGps(selectedItem) : undefined}
           onRetryGps={reloadDroneGps}
+          onFocusSelectedGps={focusSelectedGps}
           isCanvasFullscreen={isCanvasFullscreen}
           setIsCanvasFullscreen={setIsCanvasFullscreen}
           viewerMode={viewerMode}

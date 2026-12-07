@@ -23,6 +23,7 @@ async function readForReviewActor<T>({ authEpoch, userId, role }: ReviewActor, s
 export function aiReviewMissionQuery(actor: ReviewActor, taskId: string, datasetId: string) {
   return queryOptions({
     queryKey: ['ai-review-mission', actor.authEpoch, actor.userId, actor.role, taskId, datasetId],
+    staleTime: 30_000,
     queryFn: ({ signal }) => readForReviewActor(actor, signal, () => surveyService.getRealSurvey(taskId, datasetId, signal)),
   })
 }

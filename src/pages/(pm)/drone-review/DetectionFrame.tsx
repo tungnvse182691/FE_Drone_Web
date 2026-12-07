@@ -1,10 +1,43 @@
 import { useEffect, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { surveyService } from '../../../api/services/surveyService'
 import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { useAuthStore } from '../../../store/authStore'
 import { detectionBoxStyle } from './droneTelemetry'
 import type { AIDetectionItem } from './types'
+
+export function detectionFrameQueryOptions(
+  epoch: number,
+  item: Pick<AIDetectionItem, 'projectId' | 'frameFileId' | 'frameFileVersion'>,
+) {
+  const fileId = item.frameFileId!
+  return {
+    queryKey: ['ai-detection-frame', epoch, item.projectId, fileId, item.frameFileVersion] as const,
+    staleTime: item.frameFileVersion ? 600_000 : 30_000,
+    meta: { image: true },
+    queryFn: ({ signal }: { signal: AbortSignal }) => surveyService.readFrameImage(fileId, signal),
+  }
+}
+
+export function usePrefetchNeighborFrames(
+  neighbors: Array<Pick<AIDetectionItem, 'projectId' | 'frameFileId' | 'frameFileVersion'> | undefined>,
+  currentFrameFileId: string | undefined,
+  enabled: boolean,
+) {
+  const epoch = useAuthStore(state => state.authEpoch)
+  const queryClient = useQueryClient()
+  const key = neighbors.map(n => `${n?.projectId || ''}:${n?.frameFileId || ''}:${n?.frameFileVersion || ''}`).join('|')
+  useEffect(() => {
+    if (!enabled) return
+    const seen = new Set<string>(currentFrameFileId ? [currentFrameFileId] : [])
+    for (const item of neighbors) {
+      if (!item?.frameFileId || seen.has(item.frameFileId)) continue
+      seen.add(item.frameFileId)
+      void queryClient.prefetchQuery(detectionFrameQueryOptions(epoch, item))
+      if (seen.size >= 3) break // strictly bounded: current + at most 2 neighbors
+    }
+  }, [enabled, epoch, currentFrameFileId, key, queryClient]) // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 export function useDetectionFrame(item: Pick<AIDetectionItem, 'projectId' | 'frameFileId' | 'frameFileVersion'> | null | undefined, enabled: boolean) {
   const epoch = useAuthStore(state => state.authEpoch)
