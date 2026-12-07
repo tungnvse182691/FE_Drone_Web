@@ -157,8 +157,10 @@ const NotificationInbox: React.FC = () => {
         scope, actionUrl, code: taskCode,
         actionLabel: actionUrl && scope.sourceKind === 'SurveyTask'
           ? hasAssessment && role === RoleCode.PROJECT_MANAGER ? 'Mở đánh giá bộ dữ liệu' : scope.datasetId ? 'Mở bộ dữ liệu khảo sát' : 'Mở nhiệm vụ khảo sát'
-          : actionUrl && ['FieldTask', 'FieldInspectionTask', 'RepairWork'].includes(scope.sourceKind || '')
-            ? 'Mở nhiệm vụ hiện trường' : undefined,
+          : actionUrl && scope.sourceKind === 'FieldObservation'
+            ? 'Mở lỗi phát sinh hiện trường'
+            : actionUrl && ['FieldTask', 'FieldInspectionTask', 'RepairWork'].includes(scope.sourceKind || '')
+              ? 'Mở nhiệm vụ hiện trường' : undefined,
       }
       setDetails(previous => ({ ...previous, [item.id]: detail }))
       const [projectResult, taskResult, safetyResult] = await Promise.allSettled([

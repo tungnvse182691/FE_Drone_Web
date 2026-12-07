@@ -387,13 +387,13 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
                 {latestSubmission.reason}
               </p>
 
-              {latestSubmission.missingReasons.length > 0 && (
+              {(latestSubmission.missingReasons?.length ?? 0) > 0 && (
                 <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5 space-y-1">
                   <p className="font-semibold text-amber-800 dark:text-amber-300">
                     Thiếu nguồn tại thời điểm ghi entry (snapshot — không phải điều kiện hiệu lực hiện tại):
                   </p>
                   <ul className="list-disc pl-4 space-y-0.5 text-amber-900 dark:text-amber-200">
-                    {latestSubmission.missingReasons.map(code => (
+                    {(latestSubmission.missingReasons ?? []).map(code => (
                       <li key={code}>
                         {formatLateClaimMissingReason(code)} <span className="font-mono opacity-75">({code})</span>
                       </li>
@@ -404,12 +404,12 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
 
               <div className="space-y-2">
                 <p className="font-semibold text-[var(--foreground)]">
-                  Ảnh AFTER riêng tư ({latestSubmission.evidence.length})
+                  Ảnh AFTER riêng tư ({(latestSubmission.evidence ?? []).length})
                 </p>
-                {latestSubmission.evidence.length === 0 ? (
+                {(latestSubmission.evidence ?? []).length === 0 ? (
                   <p className="text-[var(--text-muted)]">Bản nộp chưa đính kèm ảnh AFTER.</p>
                 ) : (
-                  latestSubmission.evidence.map(ev => (
+                  (latestSubmission.evidence ?? []).map(ev => (
                     <LateClaimEvidenceCard key={ev.fileId} ctx={ctx} evidence={ev} />
                   ))
                 )}

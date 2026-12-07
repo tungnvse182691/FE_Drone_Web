@@ -8,7 +8,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
 import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { RoleCode } from '../../../types/enums'
-import { fastTrackService } from '../../../api/services/fastTrackService'
+import { workflowCollection } from '../../../api/services/workflowCollection'
 import {
   FIELD_OBSERVATION_SEVERITY_LABEL,
   FIELD_OBSERVATION_STATE_LABEL,
@@ -142,7 +142,14 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
 
   const defectsQuery = useQuery({
     queryKey: ['field-observation-link-defects', epoch, projectId],
-    queryFn: ({ signal }) => fastTrackService.getDefects(projectId, signal),
+    queryFn: ({ signal }) =>
+      workflowCollection<{
+        id: string
+        projectId: string
+        defectCode?: string
+        defectTypeCode?: string
+        status?: string
+      }>(`/projects/${projectId}/defects`, projectId, signal),
     enabled: isPM && decision === 'LINK_EXISTING' && !!projectId,
     staleTime: 60_000,
     retry: false,
@@ -459,7 +466,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                   onValueChange={setLinkDefectId}
                   options={(defectsQuery.data ?? []).map(d => ({
                     value: d.id,
-                    label: `${d.code} · ${d.defectTypeCode}`,
+                    label: `${d.defectCode || `DEF-${d.id.slice(0, 8).toUpperCase()}`} · ${d.defectTypeCode || 'Khiếm khuyết'}`,
                   }))}
                 />
               )}
