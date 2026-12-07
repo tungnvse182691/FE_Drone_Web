@@ -10,11 +10,17 @@
  */
 import { apiClient } from './client'
 
+export const UNSUPPORTED_WEB_ROLE_CODE = 'UNSUPPORTED_WEB_ROLE'
+export const UNSUPPORTED_WEB_ROLE_MESSAGE = 'Tài khoản hoặc vai trò không được hỗ trợ trên Web PM/Giám sát.'
+
 export function webLoginErrorMessage(error: {
   code?: string
   message?: string
   response?: { status?: number; data?: { code?: string } }
 }): string {
+  if (error?.code === UNSUPPORTED_WEB_ROLE_CODE) {
+    return error.message || UNSUPPORTED_WEB_ROLE_MESSAGE
+  }
   if (!error?.response) {
     return 'Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối và thử lại.'
   }
@@ -45,6 +51,9 @@ export function webSessionErrorMessage(error: {
   message?: string
   response?: { status?: number }
 }): string {
+  if (error?.code === UNSUPPORTED_WEB_ROLE_CODE) {
+    return error.message || UNSUPPORTED_WEB_ROLE_MESSAGE
+  }
   if (!error?.response) {
     return 'Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối và thử lại.'
   }
