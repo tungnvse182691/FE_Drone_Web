@@ -1,8 +1,8 @@
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import { CheckCheck } from 'lucide-react'
 import { ActionButton } from '@/components/arc/action-button/action-button'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { StickyFormFooter } from '../../../components/ui/FormControls'
+import { RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 
 export interface BatchApproveModalProps {
@@ -14,7 +14,7 @@ export interface BatchApproveModalProps {
     approved: number
     totalProposedArea: number
   }
-  onConfirm: () => void | Promise<void>
+  onConfirm: (reason: string) => void | Promise<void>
 }
 
 export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
@@ -24,6 +24,16 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
   stats,
   onConfirm,
 }) => {
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (isOpen) {
+      setReason('')
+      setError('')
+    }
+  }, [isOpen])
+
   return (
     <PageModalSlot
       isOpen={isOpen}
@@ -60,6 +70,20 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
           </div>
         </div>
 
+        <div className="space-y-1.5">
+          <RgTextarea
+            label="Lý do phê duyệt *"
+            rows={3}
+            value={reason}
+            onValueChange={(val) => {
+              setReason(val)
+              if (error && val.trim()) setError('')
+            }}
+            placeholder="Nhập lý do phê duyệt các hạng mục hợp lệ..."
+          />
+          {error && <p className="text-xs text-rose-500 font-medium">{error}</p>}
+        </div>
+
         <StickyFormFooter>
           <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
             Hủy bỏ
@@ -69,7 +93,11 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
             pendingLabel="Đang phê duyệt"
             successLabel="Đã phê duyệt"
             onAction={async () => {
-              await Promise.resolve(onConfirm())
+              if (!reason.trim()) {
+                setError('Cần nhập lý do để phê duyệt.')
+                return
+              }
+              await Promise.resolve(onConfirm(reason.trim()))
             }}
           />
         </StickyFormFooter>

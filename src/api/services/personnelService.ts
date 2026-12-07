@@ -198,8 +198,6 @@ export const personnelService = {
    * Kèm thông tin phân công dự án thực tế từ bảng ProjectMembers (API-112)
    */
   async fetchUsers(filters?: { role?: string; status?: string; search?: string }): Promise<SystemUserAccount[]> {
-    console.log('👥 [CANDIDATE3 BE] Đang tải danh sách nhân sự từ CSDL qua GET /api/v1/users...')
-
     const params: Record<string, any> = { limit: 100 }
     if (filters?.role && filters.role !== 'all') {
       params.role = mapRoleCodeToBackendRole(filters.role as RoleCode)

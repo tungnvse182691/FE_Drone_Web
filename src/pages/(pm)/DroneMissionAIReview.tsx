@@ -8,6 +8,8 @@ import { aiReviewMissionQuery } from './drone-review/aiReviewMissionQuery'
 import { RoleCode } from '../../types/enums'
 import { surveyService, type SurveyMissionItem } from '../../api/services'
 import { Icon } from '../../components/ui/Icon'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { AppDialog } from '../../components/ui/OverlayKit'
 
 import { useDroneMissionReview } from './drone-review/useDroneMissionReview'
 import { MissionHeader } from './drone-review/MissionHeader'
@@ -57,18 +59,29 @@ export const DroneMissionAIReview: React.FC = () => {
 
   const draft = useRef(false)
   const decisionBusy = useRef(false)
+  const [pendingDiscardAction, setPendingDiscardAction] = useState<(() => void) | null>(null)
+  const selectDetectionRef = useRef<((nextId: string) => void) | null>(null)
   const onDraftChange = useCallback((dirty: boolean) => { draft.current = dirty }, [])
   const onBusyChange = useCallback((busy: boolean) => { decisionBusy.current = busy }, [])
   const canLeave = useCallback(() => {
     if (decisionBusy.current) return false
-    return !draft.current || window.confirm('Bạn có thay đổi chưa lưu. Bỏ thay đổi và tiếp tục?')
-  }, [])
+    if (!draft.current) return true
+    setPendingDiscardAction(() => () => {
+      draft.current = false
+      navigate(-1)
+    })
+    return false
+  }, [navigate])
   const canSelect = useCallback((nextId: string, currentId: string) => {
     if (nextId === currentId) return true
-    if (!canLeave()) return false
-    draft.current = false
-    return true
-  }, [canLeave])
+    if (decisionBusy.current) return false
+    if (!draft.current) return true
+    setPendingDiscardAction(() => () => {
+      draft.current = false
+      selectDetectionRef.current?.(nextId)
+    })
+    return false
+  }, [])
 
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -128,6 +141,10 @@ export const DroneMissionAIReview: React.FC = () => {
   })
 
   const filtered = filterDetections(detections, statusFilter)
+  selectDetectionRef.current = (nextId: string) => {
+    const target = detections.find((d) => d.id === nextId)
+    if (target) handleSelectDetection(target)
+  }
   const selectedIndex = filtered.findIndex(item => item.id === selectedDetectionId)
   const projectId = currentSurvey?.project_id
   const verifyParams = new URLSearchParams(searchParams)
@@ -424,7 +441,21 @@ export const DroneMissionAIReview: React.FC = () => {
             <Link
               to={basePath + '/defects/' + encodeURIComponent(selectedItem.id) + '/verify-a?' + verifyParams.toString()}
               state={{ from: window.location.pathname + '?' + searchParams.toString() }}
-              onClick={event => { if (!canLeave()) event.preventDefault() }}
+              onClick={event => {
+                if (decisionBusy.current) {
+                  event.preventDefault()
+                  return
+                }
+                if (draft.current) {
+                  event.preventDefault()
+                  const dest = basePath + '/defects/' + encodeURIComponent(selectedItem.id) + '/verify-a?' + verifyParams.toString()
+                  const from = window.location.pathname + '?' + searchParams.toString()
+                  setPendingDiscardAction(() => () => {
+                    draft.current = false
+                    navigate(dest, { state: { from } })
+                  })
+                }
+              }}
               className="inline-block px-2 text-xs text-[var(--accent-ink)] underline"
             >
               Mở chi tiết và ảnh đa kỳ
@@ -432,6 +463,35 @@ export const DroneMissionAIReview: React.FC = () => {
           )}
         </aside>
       </div>
+
+      <AppDialog
+        open={Boolean(pendingDiscardAction)}
+        onOpenChange={(open) => { if (!open) setPendingDiscardAction(null) }}
+        title="Thay đổi chưa được lưu"
+        size="sm"
+        footer={
+          <>
+            <ArcButton type="button" variant="secondary" size="sm" onClick={() => setPendingDiscardAction(null)}>
+              Ở lại
+            </ArcButton>
+            <ArcButton
+              type="button"
+              size="sm"
+              onClick={() => {
+                const action = pendingDiscardAction
+                setPendingDiscardAction(null)
+                action?.()
+              }}
+            >
+              Bỏ thay đổi và tiếp tục
+            </ArcButton>
+          </>
+        }
+      >
+        <p className="text-sm text-[var(--rg-text-secondary)] leading-relaxed">
+          Bạn có thay đổi chưa lưu. Bỏ thay đổi và tiếp tục?
+        </p>
+      </AppDialog>
     </div>
   )
 }

@@ -326,7 +326,6 @@ export const projectService = {
     }
     {
       try {
-        console.log('🚀 [CANDIDATE3 BE] Gọi GET /api/v1/projects...')
         const catalog: readonly any[] = source ? source.catalog : await readProjectCatalog(signal)
         assertCurrent()
         const rawItems = projectKey === undefined ? catalog : catalog.filter(item =>
