@@ -167,8 +167,8 @@
   transition: none;
 }
 
-/* Page-level subview slot inside <main>: hides main list while active and only shows topmost subview */
-#rg-main-stage:has(#rg-main-subview:not(:empty)) #rg-main-content {
+/* Page-level subview slot inside <main>: hides main list ONLY while an active mounted PageSubView signals data-subview-active="true" (never via :not(:empty), which stays true when React Suspense hides a portal offscreen). */
+#rg-main-stage[data-subview-active="true"] #rg-main-content {
   display: none;
 }
 #rg-main-subview > .rg-subview-page:not(:last-child) {
