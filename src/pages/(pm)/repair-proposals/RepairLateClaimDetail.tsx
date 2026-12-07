@@ -560,15 +560,19 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
           )}
 
           {/* Timeline toàn bộ lịch sử (D3) */}
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 space-y-2">
-            <h6 className="text-xs font-bold text-[var(--foreground)]">
-              Lịch sử hồ sơ khai báo muộn ({detail.history.length})
-            </h6>
-            <ol className="space-y-2">
+          <details className="group/lc-history border-t border-[var(--border)] pt-3 space-y-2" open={detail.history.length <= 4}>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-[var(--foreground)] [&::-webkit-details-marker]:hidden">
+              <span>Lịch sử hồ sơ khai báo muộn ({detail.history.length})</span>
+              <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                <span className="group-open/lc-history:hidden">Mở rộng</span>
+                <span className="hidden group-open/lc-history:inline">Thu gọn</span>
+              </span>
+            </summary>
+            <ol className="divide-y divide-[var(--border-subtle)]">
               {detail.history.map(entry => (
                 <li
                   key={entry.id}
-                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-2.5 space-y-1 text-[11px]"
+                  className="py-2.5 first:pt-0 last:pb-0 space-y-1 text-[11px]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-[var(--foreground)]">
@@ -579,7 +583,7 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
                     </span>
                   </div>
                   <p className="text-[var(--text-muted)] font-mono break-all">Actor: {entry.actorId}</p>
-                  {entry.reason && <p className="whitespace-pre-wrap break-words text-[var(--foreground)]">{entry.reason}</p>}
+                  {entry.reason && <p className="whitespace-pre-wrap break-words text-[var(--text-secondary)]">{entry.reason}</p>}
                   {entry.missingReasons.length > 0 && (
                     <p className="text-amber-700 dark:text-amber-300">
                       Snapshot thiếu nguồn: {entry.missingReasons.join(', ')}
@@ -588,7 +592,7 @@ export const RepairLateClaimDetail: React.FC<RepairLateClaimDetailProps> = ({
                 </li>
               ))}
             </ol>
-          </div>
+          </details>
         </>
       )}
     </div>

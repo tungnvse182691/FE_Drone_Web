@@ -810,17 +810,17 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     <div className={workspace ? 'min-w-0 space-y-2' : 'space-y-6'} onChangeCapture={workspace ? () => workspace.onDraftChange(true) : undefined}>
       {/* Error Banner minh bạch nếu API trả lỗi */}
       {apiError && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 flex items-start justify-between gap-3 text-xs">
+        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-800 dark:text-rose-200 flex items-start justify-between gap-3 text-xs">
           <div className="flex items-start gap-2.5">
-            <Icon name="error" size={18} className="text-rose-600 shrink-0 mt-0.5" />
+            <Icon name="error" size={18} className="text-[var(--danger)] shrink-0 mt-0.5" />
             <div>
-              <div className="mt-0.5 text-rose-800">{apiError}</div>
+              <div className="mt-0.5">{apiError}</div>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setApiError(null)}
-            className="text-rose-500 hover:text-rose-800 cursor-pointer"
+            className="text-rose-600 dark:text-rose-300 hover:opacity-80 cursor-pointer"
           >
             <Icon name="close" size={16} />
           </button>
@@ -828,23 +828,25 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       )}
 
       {detectionItem?.decisionRestricted && (
-        <div role="status" data-testid="ai-decision-restricted" className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs">
+        <div role="status" data-testid="ai-decision-restricted" className="p-4 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border)] text-[var(--foreground)] text-xs">
           <div className="font-bold">Quyết định của PM: không thuộc phạm vi Giám sát được đọc</div>
-          <div className="mt-0.5">Máy chủ cho biết ứng viên {detectionItem.code} đã có quyết định, nhưng Giám sát chỉ được xem dữ kiện ứng viên. Nội dung/lý do/kết quả quyết định của PM không hiển thị ở đây (đây không phải "chưa có dữ liệu" và Giám sát không có quyền quyết định thay).</div>
+          <div className="mt-0.5 text-[var(--text-secondary)]">Máy chủ cho biết ứng viên {detectionItem.code} đã có quyết định, nhưng Giám sát chỉ được xem dữ kiện ứng viên. Nội dung/lý do/kết quả quyết định của PM không hiển thị ở đây (đây không phải "chưa có dữ liệu" và Giám sát không có quyền quyết định thay).</div>
         </div>
       )}
       {detectionItem && (detectionItem.stateUnknown || hasPendingDecision) && (
-        <div role="alert" data-testid="ai-detection-state-unknown" className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start justify-between gap-3 text-xs">
+        <div role="alert" data-testid="ai-detection-state-unknown" className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 flex items-start justify-between gap-3 text-xs">
           <div>
             <div className="font-bold">{hasPendingDecision ? 'Có yêu cầu thẩm định đang chờ đối soát' : `Chưa xác định được trạng thái thẩm định của ${detectionItem.code}`}</div>
             <div className="mt-0.5 break-words">{detectionItem.stateError}</div>
             <div className="mt-0.5">Các thao tác ghi quyết định đang bị khóa để tránh tạo quyết định trùng. Phát hiện khác không bị ảnh hưởng.</div>
           </div>
-          <button type="button" disabled={retrying || isSubmitting} onClick={() => { void retryDetectionState() }} className="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-amber-300 font-bold cursor-pointer disabled:opacity-50">{retrying ? 'Đang đối soát…' : hasPendingDecision ? 'Đối soát' : 'Thử lại'}</button>
+          <ArcButton type="button" size="sm" variant="secondary" disabled={retrying || isSubmitting} onClick={() => { void retryDetectionState() }} className="shrink-0">
+            {retrying ? 'Đang đối soát…' : hasPendingDecision ? 'Đối soát' : 'Thử lại'}
+          </ArcButton>
         </div>
       )}
       {imageError && (
-        <div role="alert" data-testid="ai-frame-image-error" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs break-words">{imageError}</div>
+        <div role="alert" data-testid="ai-frame-image-error" className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-800 dark:text-rose-200 text-xs break-words">{imageError}</div>
       )}
 
       {workspace ? form : <>

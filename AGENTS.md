@@ -184,3 +184,19 @@ Mọi Developer hoặc AI Coding Agent khi bắt đầu task trên repository n�
 | **Thêm tính năng mới** | `09_FEATURE_DEVELOPMENT.md` + `12_AI_PROMPT_LIBRARY.md` |
 | **Sửa bug / Regression** | `11_KNOWN_ISSUES.md` + tài liệu kiến trúc vùng ảnh hưởng |
 | **Trước khi mở PR / Merge** | `10_QUALITY_GATE.md` + `13_VISUAL_BASELINE.md` + `14_PERFORMANCE_BASELINE.md` |
+
+---
+
+## ✨ AUTONOMOUS PRODUCT QUALITY & UI/UX REFINEMENT (PERMANENT RULE)
+
+Khi thực hiện **bất kỳ nhiệm vụ nào có ảnh hưởng đến giao diện RoadGuard**, AI Coding Agent bắt buộc chủ động đánh giá chất lượng UI/UX của phần được sửa và các component liên quan trực tiếp — **không chỉ hoàn thành tối thiểu yêu cầu chức năng**.
+
+1. **Chủ động rà soát và xử lý trong phạm vi ảnh hưởng:**
+   - **Information density & Redundant content:** Loại bỏ nhãn lặp, mô tả thừa, khung card lồng nhau (card-in-card) không cần thiết; phân tầng thông tin Level 1 (Essential) → Level 2 (Supporting) → Level 3 (Contextual / Progressive disclosure) → Level 4 (Action-specific).
+   - **Visual hierarchy, Typography, Spacing & Alignment:** Bảo đảm nhịp spacing nhất quán, ưu tiên open canvas / flat sections / hairline dividers thay vì bọc mọi dòng dữ liệu trong khung riêng.
+   - **Action hierarchy:** Phân cấp rõ Primary / Secondary / Tertiary / Destructive bằng `ArcButton` (`variant="primary" | "secondary" | "danger"`); không để mọi nút nổi bật ngang nhau và không dùng màu cam cho mọi hành động.
+   - **Design System & Dual-Theme Parity (Solar Orange Light + Obsidian Dark):** Tuyệt đối dùng semantic CSS tokens (`--foreground`, `--text-secondary`, `--text-muted`, `--surface-raised`, `--surface-subtle`, `--border`, `--accent`, `--danger`) và Lucide `<Icon />`; **CẤM** hardcode nền sáng (`bg-white`, `bg-[#FFF...]`, `bg-slate-50`, `bg-rose-50`, `text-[#1E293B]`), rainbow KPI cards, hoặc `material-symbols-outlined`.
+   - **Responsive, Accessibility & States:** Kiểm tra tràn ngang, cắt chữ, focus/keyboard, contrast cả Light & Dark, và đủ các trạng thái `loading` / `empty` / `partial` / `error` / `submitting` / `read-only`.
+   - **Performance-aware UI:** Không thêm blur GPU nặng, listener thừa, API call thừa hay phá vỡ lazy loading / query cache / `authEpoch` / `ObjectURL` cleanup.
+2. **Quyền tự chủ có trách nhiệm:** Các quyết định presentation an toàn được phép thực hiện tự chủ mà không cần hỏi lại từng chi tiết nhỏ. Không mở rộng phạm vi vô hạn — những thay đổi lớn, rủi ro cao hoặc chạm business rules / API contracts / RBAC phải ghi nhận riêng và xin xác nhận.
+3. **Định nghĩa hoàn thành cho tác vụ UI:** Build thành công **không** đồng nghĩa với hoàn thành. Mọi thay đổi UI chỉ được coi là xong khi đã kiểm tra trực quan (Light + Dark), tương tác liên quan, và vượt qua toàn bộ cổng kiểm chứng (`tsc -b`, unit tests liên quan, clean `npm run build`).

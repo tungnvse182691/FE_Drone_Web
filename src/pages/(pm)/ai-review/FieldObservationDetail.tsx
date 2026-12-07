@@ -503,20 +503,26 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
 
           {/* Lịch sử */}
           {detail.history.length > 0 && (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 space-y-2">
-              <h6 className="font-bold text-[var(--foreground)]">Lịch sử xử lý ({detail.history.length})</h6>
-              <ol className="space-y-1.5 text-[11px]">
+            <details className="group/obs-history border-t border-[var(--border)] pt-3 space-y-2" open={detail.history.length <= 3}>
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-bold text-[var(--foreground)] [&::-webkit-details-marker]:hidden">
+                <span>Lịch sử xử lý ({detail.history.length})</span>
+                <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                  <span className="group-open/obs-history:hidden">Mở rộng</span>
+                  <span className="hidden group-open/obs-history:inline">Thu gọn</span>
+                </span>
+              </summary>
+              <ol className="divide-y divide-[var(--border-subtle)] text-[11px]">
                 {detail.history.map(h => (
-                  <li key={h.id} className="rounded-lg bg-[var(--surface-subtle)] p-2 border border-[var(--border-subtle)]">
+                  <li key={h.id} className="py-2 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap justify-between gap-2">
                       <span className="font-semibold text-[var(--foreground)]">{h.kind || h.decision || 'Sự kiện'}</span>
                       <span className="font-mono text-[var(--text-muted)]">{formatTime(h.recordedAt)}</span>
                     </div>
-                    {h.reason && <p className="mt-1 whitespace-pre-wrap text-[var(--foreground)]">{h.reason}</p>}
+                    {h.reason && <p className="mt-1 whitespace-pre-wrap text-[var(--text-secondary)]">{h.reason}</p>}
                   </li>
                 ))}
               </ol>
-            </div>
+            </details>
           )}
         </>
       )}
