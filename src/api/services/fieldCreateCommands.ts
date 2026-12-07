@@ -35,6 +35,7 @@ export const fieldCreateCommands={
   active(s)
   const creators: DefectSourceItem[] = []
   for (const source of sources) {
+   if (source.sourceKind === 'FIELD_OBSERVATION') continue
    const decision = await surveyService.getCurrentCandidateDecision(project, source.sourceKind, source.sourceId)
    active(s)
    // Nguồn AI cũ có thể được BE liệt kê theo SourceAIDetectionId dù chưa có quyết định.
