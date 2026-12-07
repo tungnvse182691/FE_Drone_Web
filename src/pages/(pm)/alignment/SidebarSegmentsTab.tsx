@@ -157,9 +157,10 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
           </div>
         </div>
 
-        {(onOpenAddBranchModal || branches.length > 0) && (
+        {!isMain && (
           <p
             role="note"
+            data-testid="branch-local-preview-note"
             className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-snug text-amber-800 dark:text-amber-300"
           >
             Nhánh hiện chỉ xem trước cục bộ, chưa lưu máy chủ. Lưu/trình/xác nhận nhánh cần form native với tuyến cha hiện hành, hệ tuyến và CRS phù hợp; Web chưa hỗ trợ form này.

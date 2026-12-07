@@ -328,16 +328,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
         <SidebarSeparator className="mx-3 opacity-35" />
         <div className="px-3.5 py-2.5 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-            <div className="truncate text-[11.5px] font-semibold text-sidebar-foreground">
-              Hoàng Hải Infrastructure OS
-            </div>
-            <div className="truncate font-mono text-[10.5px] text-sidebar-muted">
-              TCVN 8819:2011 · Zero Money
+            <div className="whitespace-normal break-words text-[11px] font-semibold leading-snug text-sidebar-foreground">
+              CÔNG TY TNHH XÂY DỰNG BÊ TÔNG HOÀNG HẢI
             </div>
           </div>
           <div
             className="hidden size-7 items-center justify-center rounded-md border border-sidebar-border font-mono text-[10px] font-bold text-sidebar-accent-foreground group-data-[collapsible=icon]:flex"
-            title="Hoàng Hải RoadGuard · TCVN 8819:2011"
+            title="CÔNG TY TNHH XÂY DỰNG BÊ TÔNG HOÀNG HẢI"
           >
             HH
           </div>
