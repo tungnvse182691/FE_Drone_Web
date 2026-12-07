@@ -474,7 +474,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   >
                     <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
                     {/* Mã nhiệm vụ (Sticky trái) */}
-                    <td className="sticky left-0 z-10 max-w-[14rem] break-words">
+                    <td className="sticky left-0 z-10 max-w-[14rem] pr-3 [overflow-wrap:anywhere] break-all">
                       <button
                         type="button"
                         onClick={() => onOpenTask(task)}
