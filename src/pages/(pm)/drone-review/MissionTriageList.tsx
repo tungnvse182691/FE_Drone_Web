@@ -15,6 +15,31 @@ export function filterDetections(detections: AIDetectionItem[], filter: Detectio
   return filter === 'ALL' ? detections : detections.filter(item => item.status === filter)
 }
 
+export function summarizeDetectionHydration(detections: AIDetectionItem[], candidateLoadingId?: string) {
+  let verifiedCount = 0
+  let errorCount = 0
+  let loadingCount = 0
+  let unreadCount = 0
+  for (const item of detections) {
+    if (item.detailState === 'error') {
+      errorCount++
+    } else if (item.detailState === 'ready' && !item.stateUnknown) {
+      verifiedCount++
+    } else if (item.detailState === 'loading' || (candidateLoadingId && item.id === candidateLoadingId)) {
+      loadingCount++
+    } else {
+      unreadCount++
+    }
+  }
+  return {
+    loadedCount: detections.length,
+    verifiedCount,
+    errorCount,
+    loadingCount,
+    unreadCount,
+  }
+}
+
 interface MissionTriageListProps {
   playbackDetectionId?: string | null
   prioritySelectedItem?: AIDetectionItem | null
@@ -64,6 +89,8 @@ export function MissionTriageList({
   }, [visibleIds, detectionScope, onVisibleDetection])
 
   const counts = { ALL: totalCount, PENDING: pendingCount, APPROVED: approvedCount, REJECTED: rejectedCount }
+  const hydration = summarizeDetectionHydration(detections, candidateLoadingId)
+  const incompleteOrError = !listComplete || !statisticsComplete || hydration.errorCount > 0
 
   return (
     <section
@@ -78,17 +105,36 @@ export function MissionTriageList({
           value={statusFilter}
           onChange={event => setStatusFilter(event.target.value as DetectionFilter)}
         >
-          {filters.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}{Number.isFinite(counts[value]) ? ' (' + counts[value] + ')' : ''}
-            </option>
-          ))}
+          {filters.map(([value, label]) => {
+            const countText = Number.isFinite(counts[value])
+              ? ' (' + counts[value] + (value !== 'ALL' && !statisticsComplete ? '…' : '') + ')'
+              : ''
+            return (
+              <option key={value} value={value}>
+                {label}{countText}
+              </option>
+            )
+          })}
         </select>
       </label>
       <p role="status" className="text-xs text-[var(--text-secondary)]">
         {isLoadingDetections ? 'Đang tải phát hiện…' : 'Đã tải ' + loadedCount + ' phát hiện'}
+        {!isLoadingDetections && incompleteOrError && (
+          <>
+            {' · Đã đọc trạng thái ' + hydration.verifiedCount + '/' + loadedCount}
+            {hydration.loadingCount > 0 ? ' · Đang đọc ' + hydration.loadingCount : ''}
+            {hydration.unreadCount > 0 ? ' · Chưa đọc ' + hydration.unreadCount : ''}
+            {hydration.errorCount > 0 ? ' · Đọc lỗi ' + hydration.errorCount : ''}
+          </>
+        )}
         {loadingNextBatch ? ' · Đang tải thêm…' : (!listComplete || !statisticsComplete) && ' · Dữ liệu chưa đầy đủ'}
       </p>
+      {statusFilter !== 'ALL' && incompleteOrError && !isLoadingDetections && (
+        <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700 dark:text-amber-300">
+          Phạm vi lọc: đang lọc trên {hydration.verifiedCount}/{loadedCount} phát hiện đã đọc trạng thái
+          {hydration.errorCount > 0 ? ` (${hydration.errorCount} đọc lỗi)` : ''}.
+        </p>
+      )}
       {pinned && (
         <p className="rounded-lg bg-[var(--accent-subtle)] border border-[var(--accent-border)] px-2 py-1.5 text-xs break-words text-[var(--foreground)]">
           <strong>{pinned.code}</strong> · Phát hiện đang chọn chưa tới trang danh sách.
