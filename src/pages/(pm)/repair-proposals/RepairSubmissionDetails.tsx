@@ -8,6 +8,8 @@ import { useAuthStore } from '../../../store/authStore'
 import { FieldEvidenceList, FieldRepairProjection, fieldGps, fieldMeasurementName, fieldTime } from '../field-tasks/FieldSubmissionBlock'
 import { proposalResultLabel, proposalStateLabel } from './proposalLabels'
 import { RgSelect } from '../../../components/ui/FormControls'
+import { Tabs, TabsList, TabsTrigger } from '@/components/arc/tabs/tabs'
+import { RepairLateClaimsPanel } from './RepairLateClaimsPanel'
 
 const reviewLabels: Record<string, string> = {
   ACCEPT: 'PM đã chấp nhận hồ sơ',
@@ -56,6 +58,7 @@ function Measurements({ values }: { values: FieldMeasurement[] }) {
 export function RepairSubmissionDetails({ projectId, packageId, item }: { projectId: string; packageId: string; item: RepairItem }) {
   const epoch = useAuthStore(state => state.authEpoch)
   const [selectedId, setSelectedId] = useState('')
+  const [activeSubTab, setActiveSubTab] = useState<'formal' | 'late-claims'>('formal')
   const repair = { packageId, itemId: item.id }
   const scope = [epoch, projectId, packageId, item.id, item.version] as const
   const lineage = useQuery({
@@ -146,6 +149,23 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
       {assignees.isError && <p role="alert" className="text-[var(--danger)]">Không đọc được tên người được giao.</p>}
     </header>
 
+    {taskId && (
+      <Tabs value={activeSubTab} onValueChange={v => setActiveSubTab(v as 'formal' | 'late-claims')}>
+        <TabsList>
+          <TabsTrigger value="formal">Sửa chữa chính thức</TabsTrigger>
+          <TabsTrigger value="late-claims" data-testid="repair-late-claims-tab">Hồ sơ khai báo muộn</TabsTrigger>
+        </TabsList>
+      </Tabs>
+    )}
+
+    {activeSubTab === 'late-claims' && taskId ? (
+      <RepairLateClaimsPanel
+        ctx={{ projectId, packageId, itemId: item.id, taskId }}
+        taskCode={task.data?.taskCode}
+        formalRepairState={item.state}
+      />
+    ) : (
+      <>
     {lineage.isError && <p role="alert" className="text-[var(--danger)]">Không cập nhật được lịch sử hồ sơ.</p>}
     {data.notes.map(note => <p key={note} role="alert" className="text-[var(--danger)]">{note}</p>)}
     <div className="space-y-3">
@@ -230,5 +250,7 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
         </div>
       </details>
     </div>
+      </>
+    )}
   </section>
 }
