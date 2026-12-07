@@ -48,20 +48,41 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
   const failed = new Map<string, string>()
   let nextBackgroundIndex = 0, initialLoading = true
   let publishing = false
+  let bgPublishTimer: ReturnType<typeof setTimeout> | null = null
   const live = () => !signal.aborted
+  const emitNow = () => {
+    if (bgPublishTimer !== null) {
+      clearTimeout(bgPublishTimer)
+      bgPublishTimer = null
+    }
+    if (!live()) return
+    const selectedItem = rows.get(selectedId)
+    onChange({ items: order.map(id => rows.get(id)!), selectedId, selectedItem, videoSourceItem,
+      initialLoading, loadingNextBatch: pageBusy && !initialLoading, listComplete,
+      error: pageError, videoError, selectionError,
+      candidateLoadingId: pending.has(selectedId) ? selectedId : '' })
+  }
   const publish = () => {
     if (publishing || !live()) return
     publishing = true
     queueMicrotask(() => {
       publishing = false
-      if (!live()) return
-      const selectedItem = rows.get(selectedId)
-      onChange({ items: order.map(id => rows.get(id)!), selectedId, selectedItem, videoSourceItem,
-        initialLoading, loadingNextBatch: pageBusy && !initialLoading, listComplete,
-        error: pageError, videoError, selectionError,
-        candidateLoadingId: pending.has(selectedId) ? selectedId : '' })
+      emitNow()
     })
   }
+  const publishBackground = () => {
+    if (!live() || publishing || bgPublishTimer !== null) return
+    bgPublishTimer = setTimeout(() => {
+      bgPublishTimer = null
+      emitNow()
+    }, 60)
+  }
+  signal.addEventListener('abort', () => {
+    if (bgPublishTimer !== null) {
+      clearTimeout(bgPublishTimer)
+      bgPublishTimer = null
+    }
+  }, { once: true })
   const hydrate = (id: string, retry = false): Promise<void> => {
     if (!live() || !work || !id) return Promise.resolve()
     const current = rows.get(id)
@@ -87,9 +108,15 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
         const item = rows.get(id)
         if (item) rows.set(id, { ...item, status: 'UNKNOWN', stateUnknown: true, detailState: 'error', stateError: message })
         if (id === selectedId) selectionError = message
-      }).finally(() => { pending.delete(id); publish(); pumpCandidates() })
+      }).finally(() => {
+        pending.delete(id)
+        if (id === selectedId || pending.size === 0) publish()
+        else publishBackground()
+        pumpCandidates()
+      })
     pending.set(id, request)
-    publish()
+    if (id === selectedId) publish()
+    else publishBackground()
     return request
   }
   const queueNeighbors = (id: string) => {
@@ -111,8 +138,8 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
       void hydrate(selectedId)
       queueNeighbors(selectedId)
     }
-    // Reserve a slot for selection and keep modest concurrency during video buffering.
-    const backgroundCap = blocked ? 2 : maxConcurrency - 1
+    // Reserve bandwidth completely when video is actively playing/buffering; resume full concurrency when paused.
+    const backgroundCap = blocked ? 0 : maxConcurrency - 1
     while (pending.size < backgroundCap) {
       const preferred = visible.values().next().value
       const id = preferred || order[nextBackgroundIndex++]

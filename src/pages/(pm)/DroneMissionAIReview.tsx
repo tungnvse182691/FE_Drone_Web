@@ -88,6 +88,10 @@ export const DroneMissionAIReview: React.FC = () => {
   }, [])
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [id, workId, jobId, datasetId])
+
+  useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
       if (!draft.current && !decisionBusy.current) return
       event.preventDefault()
@@ -146,6 +150,14 @@ export const DroneMissionAIReview: React.FC = () => {
   })
 
   const filtered = filterDetections(detections, statusFilter)
+  const selectedIndex = filtered.findIndex(item => item.id === selectedDetectionId)
+  const prevSelectedIndexRef = useRef(selectedIndex)
+  const navDirectionRef = useRef<1 | -1>(1)
+  if (selectedIndex >= 0 && prevSelectedIndexRef.current >= 0 && selectedIndex !== prevSelectedIndexRef.current) {
+    navDirectionRef.current = selectedIndex > prevSelectedIndexRef.current ? 1 : -1
+  }
+  prevSelectedIndexRef.current = selectedIndex
+  const navDirection = navDirectionRef.current
   const { prefetchedFrameCount, totalUniqueFrames } = useBackgroundFramePrefetch(
     filtered,
     viewerMode === 'ORTHO' && !isLoadingDetections,
@@ -155,7 +167,6 @@ export const DroneMissionAIReview: React.FC = () => {
     const target = detections.find((d) => d.id === nextId)
     if (target) handleSelectDetection(target)
   }
-  const selectedIndex = filtered.findIndex(item => item.id === selectedDetectionId)
   const projectId = currentSurvey?.project_id
   const verifyParams = new URLSearchParams(searchParams)
   verifyParams.delete('det')
@@ -423,14 +434,26 @@ export const DroneMissionAIReview: React.FC = () => {
           previousItem={selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined}
           nextItem={selectedIndex >= 0 ? filtered[selectedIndex + 1] : undefined}
           prefetchItems={selectedIndex >= 0
-            ? [
-                selectedItem ?? undefined,
-                filtered[selectedIndex + 1],
-                selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined,
-                filtered[selectedIndex + 2],
-                filtered[selectedIndex + 3],
-                selectedIndex > 1 ? filtered[selectedIndex - 2] : undefined,
-              ]
+            ? (navDirection >= 0
+                ? [
+                    selectedItem ?? undefined,
+                    filtered[selectedIndex + 1],
+                    filtered[selectedIndex + 2],
+                    filtered[selectedIndex + 3],
+                    filtered[selectedIndex + 4],
+                    filtered[selectedIndex + 5],
+                    filtered[selectedIndex + 6],
+                    selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined,
+                  ]
+                : [
+                    selectedItem ?? undefined,
+                    selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined,
+                    selectedIndex > 1 ? filtered[selectedIndex - 2] : undefined,
+                    selectedIndex > 2 ? filtered[selectedIndex - 3] : undefined,
+                    selectedIndex > 3 ? filtered[selectedIndex - 4] : undefined,
+                    selectedIndex > 4 ? filtered[selectedIndex - 5] : undefined,
+                    filtered[selectedIndex + 1],
+                  ])
             : [selectedItem ?? undefined]}
           position={selectedIndex >= 0 ? selectedIndex + 1 : undefined}
           filteredCount={filtered.length}

@@ -69,6 +69,7 @@ export const MissionViewport = React.memo(function MissionViewport({
   const lastPosition = useRef<{ key: string; ms: number; detection: boolean } | null>(null)
   const [videoError, setVideoError] = useState('')
   const [slowSeek, setSlowSeek] = useState(false)
+  const [activeBuffering, setActiveBuffering] = useState<{ buffering: boolean; aheadSec: number }>({ buffering: false, aheadSec: 0 })
   const [readyVideo, setReadyVideo] = useState('')
   const [presented, setPresented] = useState<{ key: string; ms: number } | null>(null)
   const [selectedFrame, setSelectedFrame] = useState<{ key: string; id: string } | null>(null)
@@ -76,6 +77,7 @@ export const MissionViewport = React.memo(function MissionViewport({
   const stillImage = useRef<HTMLImageElement>(null)
   const [imageRect, setImageRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
   const seekVideo = useRef<(ms: number, detection?: boolean) => void>(() => {})
+  const pendingDeferredSeekMs = useRef<number | null>(null)
   const consumedScrubSeek = useRef(scrubSeek)
   const playbackScope = useMemo(() => detections.filter(d => videoId && mediaItem?.workId && mediaItem.jobId &&
     d.sourceVideoFileId === videoId && d.sourceVideoFileVersion === mediaItem.sourceVideoFileVersion &&
@@ -188,9 +190,24 @@ export const MissionViewport = React.memo(function MissionViewport({
         }
       }
       const remaining = Number.isFinite(element.duration) ? Math.max(0, element.duration - element.currentTime) : 2
-      reportBuffer(element.readyState < 2 || ahead < Math.min(2, remaining))
+      const activeMediaDemand = !element.paused || element.seeking
+      const needsBuffer = activeMediaDemand && (element.readyState < 2 || ahead < Math.min(2, remaining))
+      reportBuffer(needsBuffer)
+      setActiveBuffering(prev => {
+        const rounded = Math.round(ahead * 10) / 10
+        return prev.buffering === needsBuffer && prev.aheadSec === rounded ? prev : { buffering: needsBuffer, aheadSec: rounded }
+      })
     }
-    const waiting = () => reportBuffer(true)
+    const waiting = () => {
+      if (!element.paused || element.seeking) {
+        reportBuffer(true)
+        setActiveBuffering(prev => (prev.buffering ? prev : { ...prev, buffering: true }))
+      }
+    }
+    const onPauseClear = () => {
+      reportBuffer(false)
+      setActiveBuffering(prev => (prev.buffering ? { ...prev, buffering: false } : prev))
+    }
     let seekTimer: number | undefined
     const clearSeekTimer = () => window.clearTimeout(seekTimer)
     const seeking = () => {
@@ -203,7 +220,7 @@ export const MissionViewport = React.memo(function MissionViewport({
         if (element.seeking && !element.error) setSlowSeek(true)
       }, 15_000)
     }
-    reportBuffer(true)
+    reportBuffer(false)
     const resize = () => {
       const { clientWidth, clientHeight, videoWidth, videoHeight } = element
       if (!clientWidth || !clientHeight || !videoWidth || !videoHeight) return
@@ -336,6 +353,7 @@ export const MissionViewport = React.memo(function MissionViewport({
     element.addEventListener('emptied', clearFrame)
     element.addEventListener('waiting', waiting)
     element.addEventListener('stalled', waiting)
+    element.addEventListener('pause', onPauseClear)
     element.addEventListener('progress', bufferUpdate)
     element.addEventListener('canplay', bufferUpdate)
     if (hasFrameClock) callback = element.requestVideoFrameCallback(nextFrame)
@@ -359,6 +377,7 @@ export const MissionViewport = React.memo(function MissionViewport({
       element.removeEventListener('emptied', clearFrame)
       element.removeEventListener('waiting', waiting)
       element.removeEventListener('stalled', waiting)
+      element.removeEventListener('pause', onPauseClear)
       element.removeEventListener('progress', bufferUpdate)
       element.removeEventListener('canplay', bufferUpdate)
       callbacks.current.onBufferingChange?.(false)
@@ -374,7 +393,17 @@ export const MissionViewport = React.memo(function MissionViewport({
     callbacks.current.setIsPlaying(false)
     setMissedFrame(null)
     setSelectedFrame({ key: videoKey, id: detectionSeek.id })
-    seekVideo.current(activeItem.timestampMs, true)
+    // Defer paused video seek slightly so rapid Next/Previous clicks do not trigger a
+    // storm of HTTP 206 Range requests that compete with the selected detection's still image.
+    const targetMs = activeItem.timestampMs
+    pendingDeferredSeekMs.current = targetMs
+    const timer = window.setTimeout(() => {
+      pendingDeferredSeekMs.current = null
+      if (video.current && video.current.paused) {
+        seekVideo.current(targetMs, true)
+      }
+    }, 450)
+    return () => window.clearTimeout(timer)
   }, [detectionSeek, viewerMode, activeItem?.id, activeItem?.timestampMs, videoKey, videoId])
 
   useLayoutEffect(() => {
@@ -399,6 +428,11 @@ export const MissionViewport = React.memo(function MissionViewport({
     let active = true
     if (viewerMode === 'ORTHO' && isPlaying && (!hasFrameClock || readyVideo === videoKey)) {
       consumedDetectionSeek.current = detectionSeek
+      if (pendingDeferredSeekMs.current !== null) {
+        const ms = pendingDeferredSeekMs.current
+        pendingDeferredSeekMs.current = null
+        seekVideo.current(ms, true)
+      }
       setSelectedFrame(null)
       setMissedFrame(null)
       void element.play().catch(() => {
@@ -432,17 +466,44 @@ export const MissionViewport = React.memo(function MissionViewport({
         </div>
       ) : activeItem ? (
         <>
-          {useStill && (!frameUrl || isCurrentImgError) && <div className="absolute inset-0 z-[1] flex flex-col items-center justify-center bg-slate-900 text-slate-400 gap-2"><Icon name="image_not_supported" size={32} /><p className="text-xs">{frameError || 'Chưa có bằng chứng hình ảnh được phép đọc.'}</p></div>}
+          {useStill && (!frameUrl || isCurrentImgError) && (
+            <div className="absolute inset-0 z-[1] flex flex-col items-center justify-center bg-slate-900 text-slate-400 gap-2">
+              {frame.isLoading && !isCurrentImgError ? (
+                <>
+                  <Icon name="sync" size={28} className="animate-spin text-[var(--accent-ink)]" />
+                  <p className="text-xs">Đang tải khung hình phát hiện…</p>
+                </>
+              ) : (
+                <>
+                  <Icon name="image_not_supported" size={32} />
+                  <p className="text-xs">{frameError || 'Chưa có bằng chứng hình ảnh được phép đọc.'}</p>
+                </>
+              )}
+            </div>
+          )}
           {/* Ảnh trích xuất không ảnh Drone thực tế (Nếu load thành công sẽ phủ lên nền) */}
           {useStill && !isCurrentImgError && frameUrl && (
             <img
               ref={stillImage}
-              key={imageKey}
               alt={`Khung hình trích xuất mặt đường ${activeItem.code}`}
-              className={`absolute inset-0 w-full h-full object-contain transition-opacity animate-in fade-in ${useStill ? 'z-[1]' : ''}`}
+              className={`absolute inset-0 w-full h-full object-contain ${useStill ? 'z-[1]' : ''}`}
+              decoding="async"
               src={frameUrl}
               onError={() => { handleImageError(imageKey) }}
             />
+          )}
+
+          {!useStill && !videoError && activeBuffering.buffering && (
+            <div
+              role="status"
+              data-testid="video-buffering-indicator"
+              className="absolute bottom-10 left-3 right-3 z-[4] flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-slate-900/90 backdrop-blur-xs px-3 py-2 text-xs text-amber-100 shadow-lg"
+            >
+              <span className="inline-flex items-center gap-2 font-medium">
+                <Icon name="sync" size={14} className="animate-spin text-amber-400" />
+                Đang tải thêm dữ liệu video (đã đệm {activeBuffering.aheadSec.toFixed(1)}s) · Bạn vẫn có thể bấm Sau/Trước để thẩm định ảnh.
+              </span>
+            </div>
           )}
 
           {(videoError || slowSeek) && (

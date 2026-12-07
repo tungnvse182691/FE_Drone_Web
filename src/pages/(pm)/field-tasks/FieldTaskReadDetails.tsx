@@ -21,6 +21,7 @@ import {useSubmitGuard} from '../../../hooks/useSubmitGuard'
 import {AcceptanceStaleError,resolveRepairTaskBinding,reviewRepairTaskSubmission,type RepairTaskBinding} from '../../../api/services/acceptanceService'
 import {beErrorText,REPAIR_ITEM_STATE_LABEL} from '../../(sup)/evidence-closeout/acceptanceLabels'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
+import { evaluateTaskDeadline } from '../../../utils/taskDeadline'
 export type FieldRead=Awaited<ReturnType<typeof fieldTaskReadService.read>>
 const taskLabels: Record<string, string> = {
  NEWASSIGNED:'Đã giao', ASSIGNED:'Đã giao', ACCEPTED:'Đã nhận việc', REASSIGNED:'Đã giao lại',
@@ -236,6 +237,37 @@ export function FieldTaskReadDetails({projectId,taskId,onReviewed,renderTaskActi
       <dt className="text-[var(--text-muted)]">Loại đo yêu cầu</dt><dd>{fieldMeasurementName(current.task.requiredMeasurementType)}</dd>
       <dt className="text-[var(--text-muted)]">Crew phụ trách</dt><dd>{currentAssignee?assigneeName(currentAssignee):'Chưa phân công'}</dd>
       <dt className="text-[var(--text-muted)]">Hạn xử lý</dt><dd>{fieldTime(current.task.dueAt)}</dd>
+      {(() => {
+       const dl = evaluateTaskDeadline({
+        status: current.task.status,
+        dueAt: current.task.dueAt,
+        assignedAt: current.history.assignments.at(-1)?.assignedAt ?? null,
+        submittedAt: current.submission?.serverReceivedAt ?? null,
+       })
+       if (!dl.isOverdue && !dl.isSubmittedLate) return null
+       return (
+        <div
+         data-testid="field-task-overdue-banner"
+         className="col-span-2 mt-1 rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5 text-[11px] text-rose-800 dark:text-rose-200 space-y-1"
+        >
+         <div className="flex flex-wrap items-center gap-1.5 font-semibold">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white">
+           {dl.isOverdue ? 'Quá hạn' : 'Nộp trễ'}
+          </span>
+          {dl.overdueDurationLabel && <span>{dl.overdueDurationLabel}</span>}
+         </div>
+         <p className="text-[11px] opacity-90">
+          {dl.isSubmittedLate
+           ? 'Crew đã nộp kết quả sau hạn hoàn thành. Hệ thống giữ nguyên bản nộp để PM/Giám sát thẩm định, không tự động từ chối.'
+           : isRepairTask
+            ? 'Hạn hoàn thành (dueAt) tách biệt với cửa sổ quyền thi công Fast Track. Backend hiện chưa cung cấp API gia hạn dueAt cho nhiệm vụ sửa chữa.'
+            : role === 'PROJECT_MANAGER'
+             ? 'Backend hiện chưa cung cấp API gia hạn dueAt cho nhiệm vụ đo đạc. PM có thể dùng chức năng Phân công lại hoặc Hủy nhiệm vụ bên dưới nếu cần điều phối.'
+             : 'Nhiệm vụ đã quá hạn hoàn thành (trạng thái nghiệp vụ được giữ nguyên, không tự hủy).'}
+         </p>
+        </div>
+       )
+      })()}
       {(current.task as { fieldDiscoveryId?: string | null }).fieldDiscoveryId && (
        <>
         <dt className="text-[var(--text-muted)]">Hồ sơ lỗi phát sinh nguồn</dt>

@@ -76,7 +76,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
   usePrefetchNeighborFrames(
     prefetchItems ?? [selectedItem ?? undefined, nextItem, previousItem],
     selectedItem?.frameFileId,
-    viewerMode === 'ORTHO',
+    viewerMode === 'ORTHO' && !isPlaying,
   )
   const seekFromScrubber: React.Dispatch<React.SetStateAction<number>> = value => {
     setScrubSeek({ ms: typeof value === 'function' ? value(currentFrame) : value })

@@ -1,10 +1,72 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { surveyService } from '../../../api/services/surveyService'
-import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { useAuthStore } from '../../../store/authStore'
 import { detectionBoxStyle } from './droneTelemetry'
 import type { AIDetectionItem } from './types'
+
+/**
+ * Bounded, authEpoch-isolated Object URL + Image.decode() cache for AI Review frames.
+ * Eliminates the 1-frame undefined flash from useEffect-based URL creation and pre-decodes
+ * prefetched frames so Next/Previous switching renders immediately without re-decoding.
+ */
+const MAX_FRAME_URL_CACHE = 48
+interface CachedFrameUrl { url: string; epoch: number }
+const frameUrlByBlob = new WeakMap<Blob, CachedFrameUrl>()
+const frameUrlLru: Array<{ blob: Blob; url: string; epoch: number }> = []
+let activeCacheEpoch = -1
+
+function evictAllFrameUrls() {
+  while (frameUrlLru.length > 0) {
+    const entry = frameUrlLru.pop()!
+    frameUrlByBlob.delete(entry.blob)
+    try { URL.revokeObjectURL(entry.url) } catch { /* ignore */ }
+  }
+}
+
+export function getOrCreateDecodedFrameUrl(epoch: number, blob?: Blob): string | undefined {
+  if (activeCacheEpoch !== epoch) {
+    evictAllFrameUrls()
+    activeCacheEpoch = epoch
+  }
+  if (!blob) return undefined
+  const existing = frameUrlByBlob.get(blob)
+  if (existing && existing.epoch === epoch) {
+    const idx = frameUrlLru.findIndex(e => e.blob === blob)
+    if (idx >= 0 && idx < frameUrlLru.length - 1) {
+      const [entry] = frameUrlLru.splice(idx, 1)
+      frameUrlLru.push(entry)
+    }
+    return existing.url
+  }
+  const url = URL.createObjectURL(blob)
+  const record: CachedFrameUrl = { url, epoch }
+  frameUrlByBlob.set(blob, record)
+  frameUrlLru.push({ blob, url, epoch })
+  // Pre-decode asynchronously so <img> paints on the first frame when switched to.
+  if (typeof Image !== 'undefined') {
+    const preImg = new Image()
+    preImg.src = url
+    if (typeof preImg.decode === 'function') {
+      void preImg.decode().catch(() => { /* ignore decode errors; <img> handles fallback */ })
+    }
+  }
+  while (frameUrlLru.length > MAX_FRAME_URL_CACHE) {
+    const oldest = frameUrlLru.shift()!
+    frameUrlByBlob.delete(oldest.blob)
+    try { URL.revokeObjectURL(oldest.url) } catch { /* ignore */ }
+  }
+  return url
+}
+
+if (typeof (useAuthStore as { subscribe?: unknown } | undefined)?.subscribe === 'function') {
+  useAuthStore.subscribe((state, previous) => {
+    if (state.authEpoch !== previous.authEpoch || !state.isAuthenticated) {
+      evictAllFrameUrls()
+      activeCacheEpoch = state.authEpoch
+    }
+  })
+}
 
 export function detectionFrameQueryOptions(
   epoch: number,
@@ -33,7 +95,16 @@ export function usePrefetchNeighborFrames(
     for (const item of neighbors) {
       if (!item?.frameFileId || seen.has(item.frameFileId)) continue
       seen.add(item.frameFileId)
-      void queryClient.prefetchQuery(detectionFrameQueryOptions(epoch, item))
+      const opts = detectionFrameQueryOptions(epoch, item)
+      const existing = queryClient.getQueryData<Blob>(opts.queryKey)
+      if (existing) {
+        getOrCreateDecodedFrameUrl(epoch, existing)
+      } else {
+        void queryClient.prefetchQuery(opts).then(() => {
+          const blob = queryClient.getQueryData<Blob>(opts.queryKey)
+          if (blob) getOrCreateDecodedFrameUrl(epoch, blob)
+        })
+      }
       if (seen.size >= 6) break // bounded prefetch: selected + at most 5 neighbor frames
     }
   }, [enabled, epoch, currentFrameFileId, key, queryClient]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -90,6 +161,8 @@ export function useBackgroundFramePrefetch(
         if (queryClient.getQueryState(opts.queryKey)?.status === 'success') continue
         try {
           await queryClient.prefetchQuery(opts)
+          const blob = queryClient.getQueryData<Blob>(opts.queryKey)
+          if (blob && !cancelled) getOrCreateDecodedFrameUrl(epoch, blob)
         } catch {
           // Foreground viewer handles real image errors explicitly.
         }
@@ -121,8 +194,8 @@ export function useDetectionFrame(item: Pick<AIDetectionItem, 'projectId' | 'fra
     meta: { image: true },
     queryFn: ({ signal }) => surveyService.readFrameImage(fileId!, signal),
   })
-  const url = useBlobUrl(enabled ? query.data : undefined)
-  return { data: url, isError: query.isError, error: query.error }
+  const url = enabled ? getOrCreateDecodedFrameUrl(epoch, query.data) : undefined
+  return { data: url, isLoading: enabled && !!fileId && query.isPending, isError: query.isError, error: query.error }
 }
 
 export function DetectionFrame({ item, thumbnail = false }: { item: AIDetectionItem; thumbnail?: boolean }) {

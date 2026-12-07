@@ -174,7 +174,7 @@ export function MissionTriageList({
           <strong>{pinned.code}</strong> · Phát hiện đang chọn chưa tới trang danh sách.
         </p>
       )}
-      <div ref={railRef} data-review-rail className="max-h-56 overflow-y-auto overscroll-contain pr-1">
+      <div ref={railRef} data-review-rail className="relative max-h-56 overflow-y-auto overscroll-contain pr-1">
         {!filtered.length && !isLoadingDetections && (
           <p className="rg-empty text-xs">
             {statisticsComplete ? 'Không có phát hiện phù hợp.' : 'Chưa có phát hiện đã xác minh trong bộ lọc này.'}
@@ -208,7 +208,7 @@ export function MissionTriageList({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => onSelectDetection(item)}
-                  className="block w-full cursor-pointer rounded-lg px-2 py-2 text-left hover:bg-[var(--hover-bg)] focus-visible:outline-[var(--accent)]"
+                  className="relative block w-full cursor-pointer rounded-lg px-2 py-2 text-left hover:bg-[var(--hover-bg)] focus-visible:outline-[var(--accent)]"
                 >
                   <strong className="block break-all text-xs text-[var(--foreground)] font-mono">{item.code}</strong>
                   <span className="block break-words text-xs text-[var(--text-secondary)]">{label}</span>

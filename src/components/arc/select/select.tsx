@@ -5,7 +5,7 @@ import type { ComponentPropsWithoutRef } from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Variants } from "motion/react";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { motionTokens } from "../lib/motion-tokens";
 import styles from "./select.module.css";
 
@@ -66,9 +66,6 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
         </SelectPrimitive.Trigger>
         <SelectPrimitive.Portal>
           <SelectPrimitive.Content className={styles.content} position="popper" sideOffset={4} collisionPadding={12}>
-            <SelectPrimitive.ScrollUpButton className={styles.scrollButton}>
-              <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
-            </SelectPrimitive.ScrollUpButton>
             <SelectPrimitive.Viewport className={styles.viewport}>
               {options.map((option) => (
                 <SelectPrimitive.Item key={option.value} value={option.value} disabled={option.disabled} className={styles.item}>
@@ -79,9 +76,6 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                 </SelectPrimitive.Item>
               ))}
             </SelectPrimitive.Viewport>
-            <SelectPrimitive.ScrollDownButton className={styles.scrollButton}>
-              <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
-            </SelectPrimitive.ScrollDownButton>
           </SelectPrimitive.Content>
         </SelectPrimitive.Portal>
       </SelectPrimitive.Root>
