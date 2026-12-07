@@ -182,6 +182,7 @@ export const fieldTaskService = {
         status: mapBackendTaskStatus(item.status),
         technician_name: item.assignedToUserId ? taskAssigneeDisplayName(assigneeNames.get(item.id.toLowerCase())) : 'Chưa phân công',
         created_at: undefined,
+        due_at: item.dueAt ?? null,
         lane: parsedLane,
         notes: item.instructions || item.purpose || '',
         source_origin: item.sourceKind === 'REPORTER' ? 'CITIZEN_REPORT' : item.sourceKind === 'SURVEY' ? 'DRONE' : undefined,
@@ -227,6 +228,7 @@ export const fieldTaskService = {
       status: mapBackendTaskStatus(item.status),
       technician_name: item.assignedToUserId ? missingAssigneeName : 'Chưa phân công',
       created_at: undefined,
+      due_at: item.dueAt ?? null,
       notes: item.instructions || item.purpose || '',
       version: item.version || null
     }

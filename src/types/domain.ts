@@ -139,6 +139,7 @@ export interface FieldTask {
   evidence_photo_url?: string // Ảnh chụp thước đo đối chứng từ hiện trường (Mobile)
   technician_name: string
   created_at?: string
+  due_at?: string | null
   lane?: string
   notes?: string
   gps_lat?: number
