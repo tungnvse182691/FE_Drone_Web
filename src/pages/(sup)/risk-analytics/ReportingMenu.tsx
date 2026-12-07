@@ -353,7 +353,9 @@ export function ReportingMenu() {
 
   const heading = <>
     <div className="min-w-0 flex-[1_1_12rem]">
-      <h1 className="font-sansation text-2xl font-bold text-[var(--foreground)]">Báo cáo KPI</h1>
+      <h1 className="font-sansation text-2xl font-bold text-[var(--foreground)]">
+        {isPM ? 'Báo cáo KPI' : 'Báo cáo KPI & Rủi ro'}
+      </h1>
     </div>
     <div className="flex min-w-[14rem] max-w-full items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] shadow-2xs">
       <span className="shrink-0">Dự án</span>

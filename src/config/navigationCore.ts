@@ -362,7 +362,7 @@ export const SUP_NAV_GROUPS: NavGroupCore[] = [
     items: [
       {
         id: 'sup-risk',
-        label: 'Phân tích rủi ro',
+        label: 'Báo cáo KPI & Rủi ro',
         path: '/sup/risk-analytics',
         matchPrefixes: ['/sup/risk-analytics', '/sup/reports'],
         iconId: 'reports',
@@ -493,8 +493,8 @@ function resolveDetailTitle(pathname: string, matchedItem: NavSubItemCore | null
   if (/^\/(pm|sup)\/(evidence-closeout|work-orders)(\/[^/]+)?(\/confirm)?$/i.test(pathname)) {
     return 'Hồ sơ minh chứng & đóng đợt'
   }
-  if (/^\/pm\/risk-analytics$/i.test(pathname)) return 'Phân tích rủi ro'
-  if (/^\/sup\/reports$/i.test(pathname)) return 'Báo cáo rủi ro & KPI'
+  if (/^\/pm\/risk-analytics$/i.test(pathname)) return 'Báo cáo KPI & Hồ sơ'
+  if (/^\/sup\/reports$/i.test(pathname)) return 'Báo cáo KPI & Hồ sơ'
   if (matchedItem && pathname !== matchedItem.path && !matchedItem.matchPrefixes?.includes(pathname)) {
     return matchedItem.label
   }

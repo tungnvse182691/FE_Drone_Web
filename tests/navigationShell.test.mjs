@@ -97,3 +97,28 @@ test('getAuthorizedCommandsData enforces strict RBAC isolation between PM and SU
 
   assert.equal(anonCommands.every((c) => !c.path), true, 'Unauthenticated role gets zero route commands')
 })
+
+test('BUG-02 regression: reporting routes keep primary/secondary paths while synchronizing titles, breadcrumbs, and rolePrefix', async () => {
+  const pmPrimary = nav.resolveRouteMeta('/pm/reports', 'PROJECT_MANAGER')
+  const pmSecondary = nav.resolveRouteMeta('/pm/risk-analytics', 'PROJECT_MANAGER')
+  const supPrimary = nav.resolveRouteMeta('/sup/risk-analytics', 'SUPERVISOR')
+  const supSecondary = nav.resolveRouteMeta('/sup/reports', 'SUPERVISOR')
+
+  assert.equal(pmPrimary.pageTitle, 'Báo cáo KPI')
+  assert.equal(pmSecondary.pageTitle, 'Báo cáo KPI & Hồ sơ')
+  assert.equal(pmSecondary.basePath, '/pm')
+
+  assert.equal(supPrimary.pageTitle, 'Báo cáo KPI & Rủi ro')
+  assert.equal(supSecondary.pageTitle, 'Báo cáo KPI & Hồ sơ')
+  assert.equal(supSecondary.basePath, '/sup')
+
+  const riskHeaderSrc = await readFile(new URL('../src/pages/(sup)/risk-analytics/RiskHeader.tsx', import.meta.url), 'utf8')
+  assert.equal(riskHeaderSrc.includes("to: '/sup/dashboard'"), false, 'RiskHeader must not hardcode /sup/dashboard')
+  assert.ok(riskHeaderSrc.includes('`${rolePrefix}/dashboard`'), 'RiskHeader must build dashboard link from rolePrefix')
+
+  const reportingMenuSrc = await readFile(new URL('../src/pages/(sup)/risk-analytics/ReportingMenu.tsx', import.meta.url), 'utf8')
+  assert.ok(reportingMenuSrc.includes("isPM ? 'Báo cáo KPI' : 'Báo cáo KPI & Rủi ro'"))
+
+  const appSrc = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  assert.ok(appSrc.includes('path="rpt-09"'), 'ResearchValidation /rpt-09 route must remain preserved')
+})
