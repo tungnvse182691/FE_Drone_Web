@@ -13,6 +13,9 @@ import {taskAssigneeDisplayName,taskAssigneeService, type TaskAssignee} from '..
 import {useFastTrackPeople} from '../fast-track/useFastTrackPeople'
 import {FieldSubmissionPhotos,FieldSubmissionSummary,fieldTime,fieldGps,fieldMeasurementName,fieldChainage,fieldMeasurementPhase,fieldTaskKindLabel,fieldMissingReasonText} from './FieldSubmissionBlock'
 import {FieldTaskImpactPanel} from './FieldTaskImpactPanel'
+import {FieldObservationGrantsPanel} from './FieldObservationGrantsPanel'
+import {RepairLateClaimsPanel} from '../repair-proposals/RepairLateClaimsPanel'
+import {Link} from 'react-router-dom'
 import {useFieldActionCrews} from './useFieldActionCrews'
 import {useSubmitGuard} from '../../../hooks/useSubmitGuard'
 import {AcceptanceStaleError,resolveRepairTaskBinding,reviewRepairTaskSubmission,type RepairTaskBinding} from '../../../api/services/acceptanceService'
@@ -233,6 +236,20 @@ export function FieldTaskReadDetails({projectId,taskId,onReviewed,renderTaskActi
       <dt className="text-[var(--text-muted)]">Loại đo yêu cầu</dt><dd>{fieldMeasurementName(current.task.requiredMeasurementType)}</dd>
       <dt className="text-[var(--text-muted)]">Crew phụ trách</dt><dd>{currentAssignee?assigneeName(currentAssignee):'Chưa phân công'}</dd>
       <dt className="text-[var(--text-muted)]">Hạn xử lý</dt><dd>{fieldTime(current.task.dueAt)}</dd>
+      {(current.task as { fieldDiscoveryId?: string | null }).fieldDiscoveryId && (
+       <>
+        <dt className="text-[var(--text-muted)]">Hồ sơ lỗi phát sinh nguồn</dt>
+        <dd>
+         <Link
+          to={`/pm/ai-inbox?tab=field-observations&projectId=${encodeURIComponent(projectId)}&observationId=${encodeURIComponent((current.task as { fieldDiscoveryId?: string }).fieldDiscoveryId!)}`}
+          data-testid="field-discovery-backlink"
+          className="font-semibold underline text-[var(--accent-ink)]"
+         >
+          Xem hồ sơ lỗi phát sinh nguồn
+         </Link>
+        </dd>
+       </>
+      )}
      </dl>
      {demo&&<span className="inline-block px-2 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">DEMO</span>}
      {latestReview&&<div className="space-y-1">
@@ -318,5 +335,27 @@ export function FieldTaskReadDetails({projectId,taskId,onReviewed,renderTaskActi
    {actError&&<p role="alert" className="text-rose-500 dark:text-rose-400 dark:text-rose-400">{actError}</p>}
   </div>)}
   {role==='PROJECT_MANAGER'&&current&&taskOpen&&(!current.task.mode||current.task.mode==='MEASURE_ONLY')&&<FieldTaskImpactPanel projectId={projectId} taskId={taskId} started={!!current.task.firstStartOriginId} onDone={()=>setReload(n=>n+1)} />}
+  {current && !isRepairTask && (
+   <FieldObservationGrantsPanel
+    projectId={projectId}
+    taskId={taskId}
+    assignments={current.history.assignments}
+    resolveUserName={(uid, aid) => assigneeName(uid, aid)}
+   />
+  )}
+  {current && isRepairTask && rb && (
+   <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 space-y-3" data-testid="field-task-late-claims-section">
+    <summary className="cursor-pointer font-semibold text-xs text-[var(--foreground)]">
+     Hồ sơ khai báo muộn (Fast Track Late Claims)
+    </summary>
+    <div className="pt-2">
+     <RepairLateClaimsPanel
+      ctx={{ projectId, packageId: rb.packageId, itemId: rb.itemId, taskId }}
+      taskCode={current.task.taskCode}
+      formalRepairState={rb.state}
+     />
+    </div>
+   </details>
+  )}
  </section>
 }
