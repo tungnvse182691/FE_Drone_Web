@@ -4,10 +4,11 @@ import { readFile } from 'node:fs/promises'
 
 test('FIX-UX-01: select.module.css prevents multi-line option flex shrinking and overlap', async () => {
   const css = await readFile(new URL('../src/components/arc/select/select.module.css', import.meta.url), 'utf8')
+  const tsx = await readFile(new URL('../src/components/arc/select/select.tsx', import.meta.url), 'utf8')
   assert.match(css, /\.viewport\s*\{[^}]*display:\s*block/, '.viewport must use block flow so items never flex-shrink')
   assert.match(css, /\.item\s*\{[^}]*flex-shrink:\s*0/, '.item must set flex-shrink: 0')
   assert.match(css, /\.item\s*\{[^}]*height:\s*auto/, '.item must allow height: auto for multi-line labels')
-  assert.match(css, /\.scrollButton\s*\{[^}]*flex:\s*0 0 auto/, '.scrollButton must not overlap option rows')
+  assert.ok(!tsx.includes('ScrollUpButton') && !tsx.includes('ScrollDownButton'), 'Select must not mount Radix scroll buttons that shrink/overlap viewport rows')
 })
 
 test('FIX-UX-02: OfficeLayout hides main content via ref-counted data-subview-active instead of :has(:not(:empty))', async () => {
