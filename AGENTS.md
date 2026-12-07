@@ -187,16 +187,22 @@ Mọi Developer hoặc AI Coding Agent khi bắt đầu task trên repository n�
 
 ---
 
-## ✨ AUTONOMOUS PRODUCT QUALITY & UI/UX REFINEMENT (PERMANENT RULE)
+## ✨ ROADGUARD AUTONOMOUS PRODUCT QUALITY GATE (PERMANENT RULE)
 
 Khi thực hiện **bất kỳ nhiệm vụ nào có ảnh hưởng đến giao diện RoadGuard**, AI Coding Agent bắt buộc chủ động đánh giá chất lượng UI/UX của phần được sửa và các component liên quan trực tiếp — **không chỉ hoàn thành tối thiểu yêu cầu chức năng**.
 
-1. **Chủ động rà soát và xử lý trong phạm vi ảnh hưởng:**
-   - **Information density & Redundant content:** Loại bỏ nhãn lặp, mô tả thừa, khung card lồng nhau (card-in-card) không cần thiết; phân tầng thông tin Level 1 (Essential) → Level 2 (Supporting) → Level 3 (Contextual / Progressive disclosure) → Level 4 (Action-specific).
-   - **Visual hierarchy, Typography, Spacing & Alignment:** Bảo đảm nhịp spacing nhất quán, ưu tiên open canvas / flat sections / hairline dividers thay vì bọc mọi dòng dữ liệu trong khung riêng.
-   - **Action hierarchy:** Phân cấp rõ Primary / Secondary / Tertiary / Destructive bằng `ArcButton` (`variant="primary" | "secondary" | "danger"`); không để mọi nút nổi bật ngang nhau và không dùng màu cam cho mọi hành động.
-   - **Design System & Dual-Theme Parity (Solar Orange Light + Obsidian Dark):** Tuyệt đối dùng semantic CSS tokens (`--foreground`, `--text-secondary`, `--text-muted`, `--surface-raised`, `--surface-subtle`, `--border`, `--accent`, `--danger`) và Lucide `<Icon />`; **CẤM** hardcode nền sáng (`bg-white`, `bg-[#FFF...]`, `bg-slate-50`, `bg-rose-50`, `text-[#1E293B]`), rainbow KPI cards, hoặc `material-symbols-outlined`.
-   - **Responsive, Accessibility & States:** Kiểm tra tràn ngang, cắt chữ, focus/keyboard, contrast cả Light & Dark, và đủ các trạng thái `loading` / `empty` / `partial` / `error` / `submitting` / `read-only`.
-   - **Performance-aware UI:** Không thêm blur GPU nặng, listener thừa, API call thừa hay phá vỡ lazy loading / query cache / `authEpoch` / `ObjectURL` cleanup.
-2. **Quyền tự chủ có trách nhiệm:** Các quyết định presentation an toàn được phép thực hiện tự chủ mà không cần hỏi lại từng chi tiết nhỏ. Không mở rộng phạm vi vô hạn — những thay đổi lớn, rủi ro cao hoặc chạm business rules / API contracts / RBAC phải ghi nhận riêng và xin xác nhận.
-3. **Định nghĩa hoàn thành cho tác vụ UI:** Build thành công **không** đồng nghĩa với hoàn thành. Mọi thay đổi UI chỉ được coi là xong khi đã kiểm tra trực quan (Light + Dark), tương tác liên quan, và vượt qua toàn bộ cổng kiểm chứng (`tsc -b`, unit tests liên quan, clean `npm run build`).
+1. **Information Minimalism:**
+   - Không hiển thị dữ liệu chỉ vì backend trả về; không đưa metadata kỹ thuật nội bộ (UUID dài, File ID, SHA-256, raw payload, câu nội bộ `BE`/`FE`) lên UI thông thường.
+   - Không lặp lại nội dung, trạng thái, mức độ hay mô tả trùng với button/title; không tạo card-in-card, badge hay separator thừa; không hiển thị hướng dẫn dài dòng hoặc placeholder thiếu dữ liệu phụ (như "Chưa có tọa độ quan sát") tràn lan.
+   - Phân tầng rõ P0 (Essential) → P1 (Supporting) → P2 (Contextual / Progressive disclosure) → P3 (Internal technical — ẩn khỏi UI thường nhưng bảo toàn dữ liệu & khả năng kiểm toán).
+2. **Theme, Typography & Action Hierarchy:**
+   - Tuyệt đối dùng semantic CSS tokens (`--foreground`, `--text-secondary`, `--text-muted`, `--surface-raised`, `--surface-subtle`, `--border`, `--row-hover`, `--accent`, `--danger`, `rg-badge-*`) và Lucide `<Icon />`; **CẤM** hardcode nền sáng (`bg-white`, `bg-[#FFF...]`, `bg-slate-50`, `bg-rose-50`, `text-brand-navy`, `text-[#1E293B]`), rainbow KPI cards, hoặc `material-symbols-outlined`.
+   - Kiểm tra độ tương phản WCAG 2.2 AA trên cả Solar Orange Light và Obsidian Dark ở mọi trạng thái (default, hover, active, selected, focus, disabled, error).
+   - Phân cấp hành động rõ Primary / Secondary / Tertiary / Destructive bằng `ArcButton`; không dùng màu cam cho mọi nút và không nhồi UUID dài vào tên nút.
+3. **Responsive Data Workspace:**
+   - Không horizontal overflow toàn trang (`documentElement.scrollWidth <= clientWidth`) và hạn chế tối đa cuộn ngang ở bảng danh sách thông thường.
+   - Ưu tiên phân cấp cột (Essential → Supporting → Secondary chuyển vào chi tiết); ưu tiên hiển thị 1 dòng (`whitespace-nowrap truncate` + `title` / detail view) cho tên dự án, tên nhân sự, email, mã hồ sơ; không thu nhỏ chữ quá mức hoặc dùng `overflow-hidden` để che lỗi cắt nội dung.
+4. **Performance, Business Preservation & Definition of Done:**
+   - Bảo toàn 100% RBAC, Zero Money, APPROVED read-only, WebSession Cookie + CSRF, `authEpoch`, `ETag`/`If-Match`, `Idempotency-Key`, audit trail, evidence integrity và các tối ưu hiệu năng (lazy loading, scoped query cache, `AbortSignal`, `ObjectURL` cleanup).
+   - Các quyết định presentation an toàn được phép thực hiện tự chủ mà không hỏi lại từng chi tiết nhỏ; thay đổi business rules/API/security phải xin xác nhận.
+   - **Build PASS không đồng nghĩa với hoàn thành:** Tác vụ UI chỉ xong khi đã kiểm tra trực quan (Light + Dark), responsive, interaction, nghiệp vụ liên quan và chạy đủ cổng kiểm chứng (`node --test`, clean `npm run build` với `LAB_CHUNKS=0`).

@@ -431,12 +431,19 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
     {recordedError && <p role="alert" className="text-[var(--danger)]">{recordedError}</p>}
     {recordedResult.defect && <p>Trạng thái khiếm khuyết: {drawerStatus(recordedResult.defect.status)} · Mức độ: {drawerStatus(recordedResult.defect.severity)}</p>}
     {recordedResult.decision.reason && <p className="break-words">Lý do: {recordedResult.decision.reason}</p>}
-    {recordedResult.defect && <Link className="inline-block underline text-[var(--accent-ink)]" to={`/pm/defects/${recordedResult.defect.id}/verify`}>Xem khiếm khuyết</Link>}
-    {recordedResult.defect && <div className="flex flex-wrap gap-2"><Link className="border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] rounded-lg px-3 py-2" to={`/pm/field-tasks?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,reportId,decisionId:recordedResult.decision.id})}`}>Lập phiếu hiện trường cho khiếm khuyết này</Link><Link className="border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] rounded-lg px-3 py-2" to={`/pm/fast-track?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,open:'prepare'})}`}>Lập phương án Fast Track</Link></div>}
-    <Link className="inline-block underline text-[var(--accent-ink)]" to={`/pm/ai-inbox?${new URLSearchParams({projectId:selectedCase.project_id!,caseId:selectedCase.id,reportId,decisionId:recordedResult.decision.id})}`}>Liên kết đọc lại kết quả đã lưu</Link>
+    {recordedResult.defect && (
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <Link className="inline-flex items-center rounded-lg bg-[var(--accent)] px-3 py-1.5 font-semibold text-white hover:bg-[var(--accent-strong)] transition-colors" to={`/pm/field-tasks?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,reportId,decisionId:recordedResult.decision.id})}`}>Lập phiếu hiện trường</Link>
+        <Link className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] px-3 py-1.5 font-medium text-[var(--foreground)] transition-colors" to={`/pm/fast-track?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,open:'prepare'})}`}>Lập phương án Fast Track</Link>
+        <Link className="inline-flex items-center font-medium text-[var(--accent-ink)] hover:underline px-1" to={`/pm/defects/${recordedResult.defect.id}/verify`}>Xem khiếm khuyết</Link>
+      </div>
+    )}
+    <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-[var(--text-muted)]">
+      <Link className="hover:underline text-[var(--text-secondary)]" to={`/pm/ai-inbox?${new URLSearchParams({projectId:selectedCase.project_id!,caseId:selectedCase.id,reportId,decisionId:recordedResult.decision.id})}`}>Đọc lại kết quả đã lưu</Link>
+      <button type="button" disabled={commandBusy} onClick={() => { setGroupRead(undefined); setDecisionReload(n => n + 1) }} className="hover:underline text-[var(--text-secondary)] cursor-pointer">Tải lại</button>
+    </div>
     {pendingActions}
     {!group && commandError}
-    <button type="button" disabled={commandBusy} onClick={() => { setGroupRead(undefined); setDecisionReload(n => n + 1) }} className="text-xs underline text-[var(--accent-ink)]">Đọc lại kết quả ghi nhận</button>
   </div>
   if (!undecided) return <div className="min-w-0 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--foreground)]">
     {reportSelector}

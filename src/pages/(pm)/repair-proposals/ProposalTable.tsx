@@ -118,18 +118,16 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
                 description="Thử thay đổi bộ lọc trạng thái, dự án hoặc từ khóa tìm kiếm."
               />
             ) : (
-              <div className="overflow-x-auto w-full rounded-xl border border-[var(--rg-border)]">
-                <table className="rg-table min-w-[720px] text-left">
+              <div className="w-full rounded-xl border border-[var(--rg-border)] overflow-x-auto">
+                <table className="rg-table w-full text-left">
                   <thead>
                     <tr>
-                      <th className="w-14 text-center">STT</th>
+                      <th className="w-12 text-center whitespace-nowrap">STT</th>
                       <th>Gói sửa chữa</th>
-                      <th>Khiếm khuyết</th>
-                      <th>Lượt thi công</th>
-                      <th>Người lập / Ngày trình</th>
-                      <th>Trạng thái</th>
-                      <th title="Số hạng mục đã có quyết định phê duyệt; không phải tiến độ thi công">Phê duyệt</th>
-                      <th className="text-right">Thao tác</th>
+                      <th className="whitespace-nowrap">Người lập / Ngày trình</th>
+                      <th className="whitespace-nowrap">Trạng thái</th>
+                      <th className="whitespace-nowrap" title="Số hạng mục đã có quyết định phê duyệt; không phải tiến độ thi công">Phê duyệt</th>
+                      <th className="text-right whitespace-nowrap">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>

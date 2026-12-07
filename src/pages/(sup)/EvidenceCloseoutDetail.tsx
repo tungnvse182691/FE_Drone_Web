@@ -421,7 +421,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
             <SubmissionHistoryPanel key={currentItem.id} projectId={currentPackage.project_id} packageId={currentPackage.id} itemId={currentItem.id} source={lineageSources.get(currentItem.id)} reloadKey={[currentItem.status, currentItem.submission_id || '', currentItem.item_version || ''].join(':')} />
           )}
         </div>
-        <aside aria-label="Tiêu chí và kết quả nghiệm thu" className="min-w-0 space-y-4">
+        <aside aria-label="Tiêu chí và kết quả nghiệm thu" className="min-w-0 space-y-4 empty:hidden">
           <TechnicalCriteriaCard
             currentItem={currentItem}
             isSupervisorView={isSupervisorView}
