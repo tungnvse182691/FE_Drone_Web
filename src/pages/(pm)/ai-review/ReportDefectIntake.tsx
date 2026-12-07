@@ -107,11 +107,43 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
   const isActive = () => canceled.current === operationScope && useAuthStore.getState().authEpoch === auth.authEpoch
   const catalogScope=`${auth.authEpoch}:${auth.user?.id}`
   useEffect(()=>{const c=new AbortController();setCatalog(null);defectTypeCatalog.read(c.signal).then(items=>{if(!c.signal.aborted)setCatalog({scope:catalogScope,items,error:''})}).catch(e=>{if(!c.signal.aborted)setCatalog({scope:catalogScope,items:[],error:`Không đọc được loại lỗi: HTTP ${e?.response?.status||''} ${e?.response?.data?.code||e.message}`})});return()=>c.abort()},[catalogScope,reload])
-  useEffect(()=>{const c=new AbortController();setRoads([]);setRoadError('');if(allowed)triageGeometryService.routes(selectedCase.project_id!,c.signal).then(rows=>{if(!c.signal.aborted)setRoads(rows)}).catch(e=>{if(!c.signal.aborted)setRoadError(e.message)});return()=>c.abort()},[caseScope,allowed,reload])
+  const savedRoutingSource = selectedCase.routingSource?.source
+  useEffect(()=>{const c=new AbortController();setRoads([]);setRoadError('');if(allowed)triageGeometryService.routes(selectedCase.project_id!,c.signal).then(rows=>{
+    if(!c.signal.aborted){
+      setRoads(rows)
+      if (savedRoutingSource) {
+        const matched = rows.find(r => (savedRoutingSource.roadSectionId && r.roadSectionId === savedRoutingSource.roadSectionId) || (savedRoutingSource.routeVersionId && r.currentVersionId === savedRoutingSource.routeVersionId))
+        if (matched) {
+          setForm(old => old.scope === scope && old.roadId ? old : {
+            scope,
+            severity: old.scope === scope ? old.severity : '',
+            reason: old.scope === scope ? old.reason : '',
+            defectTypeCode: old.scope === scope ? old.defectTypeCode : '',
+            roadId: matched.roadSectionId,
+            setId: old.scope === scope ? old.setId : '',
+          })
+        }
+      }
+    }
+  }).catch(e=>{if(!c.signal.aborted)setRoadError(e.message)});return()=>c.abort()},[caseScope,allowed,reload,scope,savedRoutingSource?.roadSectionId,savedRoutingSource?.routeVersionId])
   const roadId=form.scope===scope?form.roadId:'', defectTypeCode=form.scope===scope?form.defectTypeCode:''
   const setId=form.scope===scope?form.setId:'',road=roads.find(r=>r.roadSectionId===roadId), packageScope=`${scope}:${roadId}:${setId}`
   const [sets,setSets]=useState<TriagePublishedSet[]>([]),[setError,setSetError]=useState('')
-  useEffect(()=>{const c=new AbortController();setSets([]);setSetError('');if(road)triageGeometryService.sets(selectedCase.project_id!,road,c.signal).then(rows=>{if(!c.signal.aborted)setSets(rows)}).catch(e=>{if(!c.signal.aborted)setSetError(e.message)});return()=>c.abort()},[caseScope,roadId,road?.currentVersionId,reload])
+  useEffect(()=>{const c=new AbortController();setSets([]);setSetError('');if(road)triageGeometryService.sets(selectedCase.project_id!,road,c.signal).then(rows=>{
+    if(!c.signal.aborted){
+      setSets(rows)
+      if (savedRoutingSource?.segmentSetId && rows.some(s => s.id === savedRoutingSource.segmentSetId)) {
+        setForm(old => old.scope === scope && old.setId ? old : {
+          scope,
+          severity: old.scope === scope ? old.severity : '',
+          reason: old.scope === scope ? old.reason : '',
+          defectTypeCode: old.scope === scope ? old.defectTypeCode : '',
+          roadId: road.roadSectionId,
+          setId: savedRoutingSource.segmentSetId!,
+        })
+      }
+    }
+  }).catch(e=>{if(!c.signal.aborted)setSetError(e.message)});return()=>c.abort()},[caseScope,roadId,road?.currentVersionId,reload,scope,savedRoutingSource?.segmentSetId])
   useEffect(()=>{const c=new AbortController();setPackageRead(null);if(road&&sets.some(s=>s.id===setId))triageGeometryService.package(selectedCase.project_id!,road,setId,c.signal).then(p=>{if(!c.signal.aborted)setPackageRead({scope:packageScope,version:p.geometryVersion,error:''})}).catch(e=>{if(!c.signal.aborted)setPackageRead({scope:packageScope,version:'',error:e.message})});return()=>c.abort()},[packageScope,road?.currentVersionId,sets,reload])
   const activeCatalog=catalog?.scope===catalogScope?catalog:null
   const currentPackage=packageRead?.scope===packageScope?packageRead:null

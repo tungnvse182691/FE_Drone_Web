@@ -1,5 +1,6 @@
 import { drawerName, drawerStatus } from './drawerPresentation'
 import React from 'react'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { Icon } from '../../../components/ui/Icon'
 import { DrawerReportDetails } from './DrawerReportDetails'
 import type { TriageCase } from './types'
@@ -58,15 +59,18 @@ export const DrawerReporterInfo: React.FC<DrawerReporterInfoProps> = ({
           </span>
         </div>
         {(isSupervisor && selectedCase.case_status === 'UNASSIGNED' && !selectedCase.project_id || !isSupervisor && !!selectedCase.project_id && ['OPEN','AWAITING_EVIDENCE'].includes(selectedCase.case_status || '')) && (
-          <button
+          <ArcButton
             type="button"
+            variant="primary"
+            size="sm"
+            data-testid="case-triage-cta-btn"
             onClick={() => onOpenTriageProject(selectedCase)}
-            className="rg-btn bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold"
+            className="gap-1.5 shrink-0 font-bold"
             title={isSupervisor ? 'Điều phối gán phản ánh vào dự án' : 'Cập nhật phương thức và phạm vi hồ sơ'}
           >
-            <Icon name="arrow_forward" size={13} />
+            <Icon name="arrow_forward" size={14} />
             <span>{isSupervisor ? 'Điều phối' : 'Cập nhật phạm vi'}</span>
-          </button>
+          </ArcButton>
         )}
       </div>
 

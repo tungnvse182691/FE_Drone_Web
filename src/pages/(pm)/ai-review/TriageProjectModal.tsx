@@ -72,13 +72,23 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
   const [useGrounds, setUseGrounds] = useState(true), [useEval, setUseEval] = useState(false), [roadId, setRoadId] = useState('')
   useCaseNavigationState(isOpen && !held && Boolean(reason || verificationMethod || geometryPins || useEval || !useGrounds || !assignedCase && selectedProjectId), Boolean(isOpen && busy))
   const evalKey = groundsMedia ? `${geometryScope}:${groundsMedia.reportId}:${groundsMedia.evidence.evidenceId}:${geometryPins?.geometryVersion || ''}` : ''
-  const [evalState, setEvalState] = useState<{key: string; version?: string; complete?: boolean; error?: string; loading?: boolean}>({key: ''})
+  const [evalState, setEvalState] = useState<{key: string; version?: string; complete?: boolean; candidateCount?: number; missingReasons?: string[]; error?: string; loading?: boolean}>({key: ''})
   useEffect(() => {
     if (!useGrounds || !useEval || !groundsMedia || !gps.located || !geometryPins || !targetTriageCase) { setEvalState({key: ''}); return }
     const controller = new AbortController(), key = evalKey
     setEvalState({key, loading: true})
     routingMapService.readCandidates(targetTriageCase.id, groundsMedia.reportId, groundsMedia.evidence.evidenceId, controller.signal)
-      .then(r => { if (!controller.signal.aborted) setEvalState({key, version: r.evaluationVersion, complete: r.completeness === 'COMPLETE'}) })
+      .then(r => {
+        if (!controller.signal.aborted) {
+          setEvalState({
+            key,
+            version: r.evaluationVersion,
+            complete: r.completeness === 'COMPLETE',
+            candidateCount: r.candidates.length,
+            missingReasons: r.missingReasons || [],
+          })
+        }
+      })
       .catch(e => { if (!controller.signal.aborted) setEvalState({key, error: routingError(e)}) })
     return () => controller.abort()
   }, [useGrounds, useEval, evalKey, gps.located, geometryPins?.geometryVersion])
@@ -174,12 +184,23 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
             )}
           </div>
 
-          <TriageGeometryScope projectId={selectedProjectId} caseId={targetTriageCase.id} disabled={busy || held} onRoad={setRoadId} onChange={(required,pins)=>setGeometrySelection(old=>old.scope===geometryScope && old.required===required && old.pins?.routeVersionId===pins?.routeVersionId && old.pins?.segmentSetId===pins?.segmentSetId && old.pins?.geometryVersion===pins?.geometryVersion ? old : {scope:geometryScope,required,pins})} />
+          <TriageGeometryScope
+            projectId={selectedProjectId}
+            caseId={targetTriageCase.id}
+            initialSource={targetTriageCase.routingSource?.source}
+            disabled={busy || held}
+            onRoad={setRoadId}
+            onChange={(required,pins)=>setGeometrySelection(old=>old.scope===geometryScope && old.required===required && old.pins?.routeVersionId===pins?.routeVersionId && old.pins?.segmentSetId===pins?.segmentSetId && old.pins?.geometryVersion===pins?.geometryVersion ? old : {scope:geometryScope,required,pins})}
+          />
 
           {groundsMedia && <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5 space-y-2 min-w-0" data-testid="triage-grounds">
+            <p className="text-[11px] font-semibold text-[var(--foreground)]">Căn cứ đối chiếu ảnh & tuyến (tùy chọn)</p>
             <RgCheckbox
               checked={useGrounds}
-              onCheckedChange={(checked) => setUseGrounds(!!checked)}
+              onCheckedChange={(checked) => {
+                setUseGrounds(!!checked)
+                if (!checked) setUseEval(false)
+              }}
               label="Ghi ảnh đang xem làm căn cứ điều phối hồ sơ"
             />
             {selectedReportNumber && <p className="text-[var(--text-secondary)]">Ảnh đang xem của phản ánh {selectedReportNumber}</p>}
@@ -189,12 +210,28 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
                 checked={useEval}
                 disabled={!gps.located || !geometryPins}
                 onCheckedChange={(checked) => setUseEval(!!checked)}
-                label="Dùng kết quả đối chiếu tuyến (cần ảnh có GPS, tuyến và bộ phân đoạn đã công bố)"
+                label="Đính kèm kết quả đối chiếu tuyến tự động (cần ảnh có GPS + tuyến và bộ phân đoạn đã công bố)"
               />
             )}
-            {useGrounds && useEval && evalState.loading && <p role="status" className="text-[var(--text-muted)]">Đang đọc đủ các trang ứng viên…</p>}
+            {useGrounds && useEval && evalState.loading && <p role="status" className="text-[var(--text-muted)]">Đang đọc kết quả đối chiếu tuyến…</p>}
             {useGrounds && useEval && evalState.key === evalKey && evalState.error && <p role="alert" className="text-[var(--danger)]">{evalState.error}</p>}
-            {useGrounds && useEval && evalReady && <p role="status" className="text-[var(--text-secondary)]">Đã đọc kết quả đối chiếu ({evalState.complete ? 'đầy đủ' : 'chưa đầy đủ'}). Kết quả chưa xác định không đồng nghĩa với ngoài phạm vi.</p>}
+            {useGrounds && useEval && evalReady && (
+              <div role="status" data-testid="triage-eval-status" className="rounded-md border border-[var(--border)] bg-[var(--surface-raised)] px-2.5 py-1.5 text-[11px] text-[var(--text-secondary)] space-y-0.5">
+                <p>
+                  Đã đọc đối chiếu tuyến: <strong>{evalState.candidateCount ?? 0} tuyến ứng viên</strong> ({evalState.complete ? 'dữ liệu đầy đủ' : 'dữ liệu chưa đầy đủ'}).
+                </p>
+                {!evalState.complete && evalState.missingReasons && evalState.missingReasons.length > 0 && (
+                  <p className="text-amber-700 dark:text-amber-300">
+                    Thiếu nguồn đối chiếu: {evalState.missingReasons.join(', ')}. Kết quả chưa đầy đủ không đồng nghĩa ngoài phạm vi.
+                  </p>
+                )}
+                {!evalState.complete && (!evalState.missingReasons || evalState.missingReasons.length === 0) && (
+                  <p className="text-[var(--text-muted)]">
+                    Kết quả đối chiếu chưa đầy đủ không đồng nghĩa với ngoài phạm vi; bạn vẫn có thể điều phối nếu đã xác minh tuyến phù hợp.
+                  </p>
+                )}
+              </div>
+            )}
           </div>}
 
           {/* 2. Định hướng phương thức xác minh (Spec 17_10 CaseTriageDto.verificationMethod) */}
