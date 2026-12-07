@@ -69,10 +69,14 @@ export const AiRunTracker: React.FC<{
     const scope = { authEpoch, datasetId, workId: run.workId, jobId: run.processingJobId }
     preparing.current = true
     try {
-      const mission = await queryClient.fetchQuery(aiReviewMissionQuery(actor, taskId, datasetId))
-      if (mission.project_id !== projectId) return
-      const work = await queryClient.fetchQuery(aiReviewWorkQuery(actor, mission, scope))
-      await queryClient.prefetchQuery(aiReviewPageQuery(actor, mission, scope, work, 0))
+      await queryClient.prefetchQuery(aiReviewMissionQuery(actor, taskId, datasetId))
+      const mission = queryClient.getQueryData(aiReviewMissionQuery(actor, taskId, datasetId).queryKey)
+      if (!mission || mission.project_id !== projectId) return
+      await queryClient.prefetchQuery(aiReviewWorkQuery(actor, mission, scope))
+      const work = queryClient.getQueryData(aiReviewWorkQuery(actor, mission, scope).queryKey)
+      if (work) {
+        await queryClient.prefetchQuery(aiReviewPageQuery(actor, mission, scope, work, 0))
+      }
     } catch {
       // Opening the review runs the foreground readers and displays any error.
     } finally {

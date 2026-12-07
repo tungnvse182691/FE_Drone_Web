@@ -38,9 +38,24 @@ const AlignmentSegments = lazy(() => import('./pages/(pm)/AlignmentSegments').th
 const SurveyRequests = lazy(() => import('./pages/(pm)/SurveyRequests').then(module => ({ default: module.SurveyRequests })))
 const CreateSurvey = lazy(() => import('./pages/(pm)/CreateSurvey').then(module => ({ default: module.CreateSurvey })))
 const AIReviewInbox = lazy(() => import('./pages/(pm)/AIReviewInbox').then(module => ({ default: module.AIReviewInbox })))
-const DefectDetailVerify = lazy(() => import('./pages/(pm)/DefectDetailVerify').then(module => ({ default: module.DefectDetailVerify })))
+function lazyWithRetry<T extends React.ComponentType<any>>(factory: () => Promise<{ default: T }>) {
+  return lazy(async () => {
+    try {
+      return await factory()
+    } catch (firstError) {
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      try {
+        return await factory()
+      } catch {
+        throw firstError
+      }
+    }
+  })
+}
+
+const DefectDetailVerify = lazyWithRetry(() => import('./pages/(pm)/DefectDetailVerify').then(module => ({ default: module.DefectDetailVerify })))
 const AssignCrew = lazy(() => import('./pages/(pm)/AssignCrew').then(module => ({ default: module.AssignCrew })))
-const DroneMissionAIReview = lazy(() => import('./pages/(pm)/DroneMissionAIReview').then(module => ({ default: module.DroneMissionAIReview })))
+const DroneMissionAIReview = lazyWithRetry(() => import('./pages/(pm)/DroneMissionAIReview').then(module => ({ default: module.DroneMissionAIReview })))
 const FieldTasks = lazy(() => import('./pages/(pm)/FieldTasks').then(module => ({ default: module.FieldTasks })))
 const OfflineCoordination = lazy(() => import('./pages/(pm)/OfflineCoordination').then(module => ({ default: module.OfflineCoordination })))
 const FastTrackDispatch = lazy(() => import('./pages/(pm)/FastTrackDispatch').then(module => ({ default: module.FastTrackDispatch })))

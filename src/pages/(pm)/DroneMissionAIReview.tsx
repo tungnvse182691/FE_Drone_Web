@@ -56,7 +56,9 @@ export const DroneMissionAIReview: React.FC = () => {
   const [legacySurveyLoading, setIsLoadingSurvey] = useState<boolean>(true)
   const currentSurvey = datasetId ? (mission.isError ? null : mission.data ?? null) : legacySurvey
   const surveyError = datasetId ? (mission.isError ? 'Không tải được nhiệm vụ khảo sát.' : '') : legacySurveyError
-  const isLoadingSurvey = datasetId ? mission.isPending : legacySurveyLoading
+  const isLoadingSurvey = datasetId
+    ? (mission.isPending || (mission.isFetching && !mission.data))
+    : legacySurveyLoading
 
   const draft = useRef(false)
   const decisionBusy = useRef(false)
@@ -246,9 +248,37 @@ export const DroneMissionAIReview: React.FC = () => {
   // Trường hợp đang tải
   if (isLoadingSurvey) {
     return (
-      <div className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-12 flex flex-col items-center justify-center space-y-3 min-h-[400px]">
+      <div
+        data-testid="ai-review-loading"
+        className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-12 flex flex-col items-center justify-center space-y-3 min-h-[400px]"
+      >
         <Icon name="sync" size={32} className="text-[var(--accent-ink)] animate-spin" />
-        <p className="text-xs text-[var(--text-muted)] font-medium">Đang tải hồ sơ đợt bay từ máy chủ...</p>
+        <p className="text-xs text-[var(--text-muted)] font-medium">Đang tải hồ sơ đợt bay và dữ liệu thẩm định AI từ máy chủ...</p>
+      </div>
+    )
+  }
+
+  // Không bao giờ render trang trắng khi có :id nhưng không đọc được hồ sơ nhiệm vụ
+  if (id && !currentSurvey) {
+    return (
+      <div className="p-4" data-testid="ai-review-missing-survey">
+        <ErrorState
+          title="Không đọc được hồ sơ nhiệm vụ thẩm định AI"
+          message="Hồ sơ đợt bay chưa sẵn sàng hoặc phiên tải dữ liệu bị gián đoạn. Bấm thử lại để đọc lại từ máy chủ."
+          onRetry={() => {
+            if (datasetId) {
+              void mission.refetch()
+            } else {
+              setSurveyError('')
+              setIsLoadingSurvey(true)
+              void surveyService
+                .getSurveyById(id)
+                .then((s) => setCurrentSurvey(s || null))
+                .catch(() => setSurveyError('Không tải được nhiệm vụ khảo sát.'))
+                .finally(() => setIsLoadingSurvey(false))
+            }
+          }}
+        />
       </div>
     )
   }

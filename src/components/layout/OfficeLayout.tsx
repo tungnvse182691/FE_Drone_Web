@@ -59,7 +59,7 @@ function initialSidebarOpen(): boolean {
 }
 
 export function OfficeLayout() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const queryClient = useQueryClient()
   const authStatus = useAuthStore((s) => s.status)
   const authEpoch = useAuthStore((s) => s.authEpoch)
@@ -174,7 +174,7 @@ export function OfficeLayout() {
               <div id="rg-main-stage" className="min-w-0 space-y-5">
                 <div id="rg-main-subview" className="min-w-0" />
                 <div id="rg-main-content" className="min-w-0">
-                  <RouteErrorBoundary resetKeys={[pathname]}>
+                  <RouteErrorBoundary resetKeys={[pathname, search]}>
                     <Suspense fallback={<RouteSuspenseFallback variant={skeletonVariant} />}>
                       <Outlet />
                     </Suspense>
