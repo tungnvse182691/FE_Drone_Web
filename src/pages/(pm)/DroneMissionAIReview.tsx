@@ -16,6 +16,7 @@ import { useDroneMissionReview } from './drone-review/useDroneMissionReview'
 import { MissionHeader } from './drone-review/MissionHeader'
 import { MissionViewer } from './drone-review/MissionViewer'
 import { MissionTriageList, filterDetections } from './drone-review/MissionTriageList'
+import { useBackgroundFramePrefetch } from './drone-review/DetectionFrame'
 import { DefectDetailVerify } from './DefectDetailVerify'
 import { surveyListSearch } from './surveys/surveyListNavigation'
 import './drone-review/reviewWorkspace.css'
@@ -145,6 +146,11 @@ export const DroneMissionAIReview: React.FC = () => {
   })
 
   const filtered = filterDetections(detections, statusFilter)
+  const { prefetchedFrameCount, totalUniqueFrames } = useBackgroundFramePrefetch(
+    filtered,
+    viewerMode === 'ORTHO' && !isLoadingDetections,
+    isPlaying,
+  )
   selectDetectionRef.current = (nextId: string) => {
     const target = detections.find((d) => d.id === nextId)
     if (target) handleSelectDetection(target)
@@ -466,6 +472,8 @@ export const DroneMissionAIReview: React.FC = () => {
           candidateLoadingId={candidateLoadingId}
           onVisibleDetection={onVisibleDetection}
           loadedCount={loadedCount}
+          prefetchedFrameCount={prefetchedFrameCount}
+          totalUniqueFrames={totalUniqueFrames}
           detections={detections}
           detectionScope={detectionScope}
           selectedDetectionId={selectedDetectionId}

@@ -34,9 +34,81 @@ export function usePrefetchNeighborFrames(
       if (!item?.frameFileId || seen.has(item.frameFileId)) continue
       seen.add(item.frameFileId)
       void queryClient.prefetchQuery(detectionFrameQueryOptions(epoch, item))
-      if (seen.size >= 6) break // bounded prefetch: selected + up to 5 neighbor frames
+      if (seen.size >= 6) break // bounded prefetch: selected + at most 5 neighbor frames
     }
   }, [enabled, epoch, currentFrameFileId, key, queryClient]) // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+const MAX_BG_FRAME_PREFETCH = 40
+const BG_FRAME_CONCURRENCY = 2
+
+/**
+ * Bounded background frame prefetcher: warms up to 40 unique detection frames (2 concurrent slots)
+ * after immediate neighbors, pausing automatically during playback/buffering and never sharing across authEpoch.
+ */
+export function useBackgroundFramePrefetch(
+  items: Array<Pick<AIDetectionItem, 'projectId' | 'frameFileId' | 'frameFileVersion'>>,
+  enabled: boolean,
+  paused: boolean,
+) {
+  const epoch = useAuthStore(state => state.authEpoch)
+  const queryClient = useQueryClient()
+  const [cachedCount, setCachedCount] = useState(0)
+
+  const uniqueFrames: Array<Pick<AIDetectionItem, 'projectId' | 'frameFileId' | 'frameFileVersion'>> = []
+  const seenIds = new Set<string>()
+  for (const item of items) {
+    if (!item.frameFileId || seenIds.has(item.frameFileId)) continue
+    seenIds.add(item.frameFileId)
+    uniqueFrames.push(item)
+  }
+  const totalUniqueFrames = uniqueFrames.length
+  const frameSignature = uniqueFrames.slice(0, MAX_BG_FRAME_PREFETCH).map(i => `${i.frameFileId}:${i.frameFileVersion || ''}`).join('|')
+
+  useEffect(() => {
+    const countCached = () => {
+      let ready = 0
+      for (const item of uniqueFrames) {
+        const opts = detectionFrameQueryOptions(epoch, item)
+        if (queryClient.getQueryState(opts.queryKey)?.status === 'success') ready++
+      }
+      setCachedCount(ready)
+    }
+    countCached()
+    if (!enabled || paused || uniqueFrames.length === 0) return
+
+    let cancelled = false
+    const queue = uniqueFrames.slice(0, MAX_BG_FRAME_PREFETCH)
+    let cursor = 0
+
+    const worker = async () => {
+      while (!cancelled) {
+        const idx = cursor++
+        if (idx >= queue.length) return
+        const item = queue[idx]
+        const opts = detectionFrameQueryOptions(epoch, item)
+        if (queryClient.getQueryState(opts.queryKey)?.status === 'success') continue
+        try {
+          await queryClient.prefetchQuery(opts)
+        } catch {
+          // Foreground viewer handles real image errors explicitly.
+        }
+        if (!cancelled) countCached()
+      }
+    }
+
+    const timer = setTimeout(() => {
+      if (cancelled) return
+      for (let w = 0; w < BG_FRAME_CONCURRENCY; w++) void worker()
+    }, 350)
+
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [enabled, paused, epoch, frameSignature, queryClient]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  return { prefetchedFrameCount: cachedCount, totalUniqueFrames }
 }
 
 export function useDetectionFrame(item: Pick<AIDetectionItem, 'projectId' | 'frameFileId' | 'frameFileVersion'> | null | undefined, enabled: boolean) {

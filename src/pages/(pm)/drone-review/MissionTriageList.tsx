@@ -51,6 +51,8 @@ interface MissionTriageListProps {
   candidateLoadingId?: string
   onVisibleDetection?: (id: string) => void
   loadedCount?: number
+  prefetchedFrameCount?: number
+  totalUniqueFrames?: number
   detections: AIDetectionItem[]
   selectedDetectionId: string
   onSelectDetection: (item: AIDetectionItem) => void
@@ -67,7 +69,7 @@ interface MissionTriageListProps {
 export function MissionTriageList({
   playbackDetectionId, detections, prioritySelectedItem, listComplete = true,
   isLoadingDetections, loadingNextBatch, statisticsComplete = true, candidateLoadingId,
-  onVisibleDetection, loadedCount = detections.length, selectedDetectionId, onSelectDetection,
+  onVisibleDetection, loadedCount = detections.length, prefetchedFrameCount, totalUniqueFrames, selectedDetectionId, onSelectDetection,
   onRetryDetection, statusFilter, setStatusFilter, totalCount, approvedCount, rejectedCount,
   pendingCount, detectionScope,
 }: MissionTriageListProps) {
@@ -147,6 +149,14 @@ export function MissionTriageList({
               <span className="font-semibold text-[var(--danger)]">Đọc lỗi {hydration.errorCount}</span>
             )}
           </div>
+        )}
+        {!isLoadingDetections && typeof totalUniqueFrames === 'number' && totalUniqueFrames > 0 && (
+          <p className="text-[11px] text-[var(--text-secondary)]">
+            Ảnh xem trước đã sẵn sàng:{' '}
+            <strong className="font-mono text-[var(--foreground)]">
+              {prefetchedFrameCount ?? 0}/{totalUniqueFrames}
+            </strong>
+          </p>
         )}
         {!isLoadingDetections && !loadingNextBatch && (!listComplete || !statisticsComplete) && (
           <p className="text-[11px] text-[var(--text-muted)]">Dữ liệu chưa đầy đủ · đang hoàn thiện theo nhóm…</p>
