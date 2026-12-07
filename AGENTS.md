@@ -154,3 +154,33 @@ Phiên bản Web Dashboard phục vụ **2 vai trò chính tại văn phòng**:
 5. **Zustand Selector Slicing & ObjectURL Cleanup:**
    - Trong UI components thông thường, luôn dùng atomic selector (`useAuthStore((s) => s.user)`, `useThemeStore((s) => s.theme)`) hoặc `useToastStore.getState()` trong callbacks — ngoại trừ các module đang được mock `new Function` trong `tests/*.test.mjs` khi chưa có adapter selector.
    - Mọi URL tạo từ `URL.createObjectURL` phải dùng `useBlobUrl` hoặc quản lý ref (`imagesRef`) thu hồi sạch khi đổi item/project và unmount.
+
+---
+
+## 🧭 ROADGUARD V2 — MANDATORY DEVELOPMENT GUARDRAILS
+
+Mọi Developer hoặc AI Coding Agent khi bắt đầu task trên repository này **BẮT BUỘC** thực hiện theo trình tự sau:
+
+1. Đọc `AGENTS.md` (file này).
+2. Đọc [`docs/ai-handover/00_START_HERE.md`](docs/ai-handover/00_START_HERE.md) (hoặc [`docs/ai-handover/01_MASTER_HANDOVER.md`](docs/ai-handover/01_MASTER_HANDOVER.md) khi cần 1 file tổng hợp độc lập).
+3. Đọc đúng tài liệu chuyên sâu theo bảng bên dưới trước khi sửa code.
+4. Kiểm tra source code thực tế tại `HEAD` và hợp đồng `docs/contracts/openapi.json` — không đoán mò.
+5. Tìm component, service, query factory có sẵn trước khi tạo mới.
+6. Bảo toàn **RoadGuard V2 Design System** (Solar Orange Light & Obsidian Dark, semantic tokens, không blur GPU nặng).
+7. Bảo toàn kiến trúc **Cache-First & Progressive Loading** (`projectCatalogQuery`, `projectOverviewsQuery`, `AbortSignal`, `mapConcurrent`).
+8. Bảo toàn **Auth, RBAC, Zero Money, ETag/If-Match, Idempotency-Key, Readback** và nguyên tắc **ONE ERROR — ONE OWNER — ONE NOTIFICATION**.
+9. Chạy đủ cổng kiểm chứng: `tsc -b`, `node --test tests/*.test.mjs`, clean `npm run build` (unset `VITE_ENABLE_SYSTEM_LAB`, xác nhận `LAB_CHUNKS=0`).
+10. Báo cáo trung thực mọi regression, blocker hoặc phần chưa đo trên backend thật (`NOT VERIFIED`).
+11. Cập nhật tài liệu trong `docs/ai-handover/` ngay trong cùng PR nếu thay đổi component dùng chung, token, query convention, auth hoặc baseline hiệu năng.
+
+### Task-Based Reading Matrix
+
+| Loại công việc | Tài liệu cần đọc trong `docs/ai-handover/` |
+|---|---|
+| **UI / Giao diện / Styling** | `02_DESIGN_SYSTEM.md` + `03_COMPONENT_CATALOG.md` + `04_UI_PATTERNS.md` |
+| **API / Query / Cache / Hiệu năng** | `05_ARCHITECTURE.md` + `06_DATA_AND_PERFORMANCE.md` + `08_BUSINESS_CONTRACTS.md` |
+| **Auth / Session / RBAC / Bảo mật** | `07_AUTH_AND_SECURITY.md` + `08_BUSINESS_CONTRACTS.md` |
+| **GIS (MapLibre) / AI / Video** | `06_DATA_AND_PERFORMANCE.md` + `05_ARCHITECTURE.md` |
+| **Thêm tính năng mới** | `09_FEATURE_DEVELOPMENT.md` + `12_AI_PROMPT_LIBRARY.md` |
+| **Sửa bug / Regression** | `11_KNOWN_ISSUES.md` + tài liệu kiến trúc vùng ảnh hưởng |
+| **Trước khi mở PR / Merge** | `10_QUALITY_GATE.md` + `13_VISUAL_BASELINE.md` + `14_PERFORMANCE_BASELINE.md` |
