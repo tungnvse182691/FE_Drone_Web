@@ -38,9 +38,14 @@ export function ReportingGeometryMap({ projectName, geometry, filters, loading, 
   const allCoordinates = () => [...routes.flatMap(r => r.coordinates), ...segments.flatMap(s => s.coordinates)]
 
   useEffect(() => {
-    if (!node.current || !hasGeometry) return
+    const container = node.current
+    if (!container || !hasGeometry) return
     try {
-      const map = new MapLibre({ container: node.current, style: getMapLibreStyle('SATELLITE'), center: [0, 0], zoom: 1 })
+      const map = new MapLibre({ container, style: getMapLibreStyle('SATELLITE'), center: [0, 0], zoom: 1 })
+      const observer = new ResizeObserver(() => {
+        if (container.clientWidth && container.clientHeight) map.resize()
+      })
+      observer.observe(container)
       instance.current = map
       map.once('load', () => {
         map.addSource('report-geometry', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
@@ -52,7 +57,7 @@ export function ReportingGeometryMap({ projectName, geometry, filters, loading, 
         map.addLayer({
           id: 'report-selection', type: 'line', source: 'report-geometry',
           filter: ['==', ['get', 'segmentId'], ''],
-          paint: { 'line-width': 8, 'line-color': '#C9A227' },
+          paint: { 'line-width': 8, 'line-color': '#f97316' },
         })
         map.on('click', 'report-lines', event => {
           const id = event.features?.[0]?.properties?.segmentId
@@ -61,7 +66,7 @@ export function ReportingGeometryMap({ projectName, geometry, filters, loading, 
         setReady(true)
         setMapError('')
       })
-      return () => { instance.current = null; setReady(false); map.remove() }
+      return () => { observer.disconnect(); instance.current = null; setReady(false); map.remove() }
     } catch {
       setMapError('Trình duyệt không khởi tạo được bình đồ tuyến.')
     }
@@ -86,7 +91,7 @@ export function ReportingGeometryMap({ projectName, geometry, filters, loading, 
     if (ready) instance.current?.setFilter('report-selection', ['==', ['get', 'segmentId'], selected])
   }, [ready, selected])
 
-  return <RiskDeteriorationSection projectName={projectName} loading={loading} error={error || mapError}
+  return <RiskDeteriorationSection projectName={projectName} loading={loading} error={error} mapError={mapError}
     wrapLayerControls renderLayout={renderLayout}
     warnings={geometry?.warnings} hasMapGeometry={hasGeometry && !mapError} segments={segments}
     activeSegmentId={selected} mapContainerRef={node} mapLayer={layer} setMapLayer={setLayer}

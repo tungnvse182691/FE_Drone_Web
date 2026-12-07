@@ -1,9 +1,11 @@
 import React from 'react'
+import { Button as ArcButton } from '@/components/arc/button/button'
 
-export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onDrag' | 'onDragEnd' | 'onDragStart' | 'onAnimationStart'> {
   variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost'
   size?: 'sm' | 'md' | 'lg'
   icon?: React.ReactNode
+  loading?: boolean
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -11,34 +13,38 @@ export const Button: React.FC<ButtonProps> = ({
   variant = 'primary',
   size = 'md',
   icon,
+  loading = false,
   className = '',
-  disabled,
+  type = 'button',
   ...props
 }) => {
-  const baseStyles = 'inline-flex items-center justify-center font-medium transition-colors rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer'
+  const arcVariant =
+    variant === 'primary'
+      ? 'primary'
+      : variant === 'danger'
+      ? 'danger'
+      : variant === 'ghost'
+      ? 'ghost'
+      : 'secondary'
 
-  const sizeStyles = {
-    sm: 'px-3 py-1.5 text-xs gap-1.5',
-    md: 'px-4 py-2 text-sm gap-2',
-    lg: 'px-5 py-2.5 text-base gap-2.5',
-  }[size]
-
-  const variantStyles = {
-    primary: 'bg-[#C44D0A] hover:bg-brand-goldDark text-white focus:ring-brand-gold shadow-sm',
-    secondary: 'bg-brand-navy hover:bg-[#1f2633] text-white focus:ring-brand-navy shadow-sm',
-    outline: 'border border-brand-border bg-white text-brand-dark hover:bg-brand-surfaceAlt focus:ring-brand-navy',
-    danger: 'bg-brand-error hover:bg-[#c93b40] text-white focus:ring-brand-error shadow-sm',
-    ghost: 'text-brand-dark hover:bg-black/5 focus:ring-brand-navy',
-  }[variant]
+  const extraClass =
+    variant === 'secondary'
+      ? 'border-[var(--rg-border-strong)] font-semibold'
+      : variant === 'outline'
+      ? 'border-[var(--rg-border)] bg-transparent'
+      : ''
 
   return (
-    <button
-      className={`${baseStyles} ${sizeStyles} ${variantStyles} ${className}`}
-      disabled={disabled}
+    <ArcButton
+      type={type}
+      variant={arcVariant}
+      size={size}
+      loading={loading}
+      className={`${extraClass} ${className}`.trim()}
       {...props}
     >
-      {icon && <span className="flex-shrink-0">{icon}</span>}
+      {icon && <span className="inline-flex shrink-0 items-center">{icon}</span>}
       {children}
-    </button>
+    </ArcButton>
   )
 }

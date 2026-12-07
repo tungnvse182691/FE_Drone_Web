@@ -1,14 +1,18 @@
+import type { QueryClient } from '@tanstack/react-query'
+import type { ProjectOverviewDto } from './projectQueries'
 import { readProjectServerFacts, readProjectWorkPackage, type ProjectServerFacts } from './projectServerFacts'
 import { mapConcurrent } from '../../utils/mapConcurrent'
 import { validWarrantyDates } from '../../utils/projectWarranty'
 import { personnelService } from './personnelService'
 import { apiClient } from '../client'
-import { getFromStorage, saveToStorage, STORAGE_KEYS } from './storageHelper'
+import { verifiedVersionEtag } from '../versionEtag'
+import { STORAGE_KEYS } from './storageHelper'
 import { HubProject } from '../../types/domain'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { userDirectory } from './userDirectory'
 import { handoverUploadService, validateHandoverFile } from './handoverUploadService'
+import type { LifecycleView } from './lifecycleRenewService'
 
 export type { HubProject }
 
@@ -102,7 +106,7 @@ function readProjectDescription(projectId: string, epoch: number): Promise<strin
   return request
 }
 
-function mapBackendProjectToHub(
+export function mapBackendProjectToHub(
   item: any,
   usersMap?: Map<string, UserLookupInfo>,
   statsMap?: Map<string, { openDefects: number; repairPackages: number }>
@@ -212,7 +216,7 @@ useAuthStore.subscribe((state, previous) => {
   if (state.authEpoch !== previous.authEpoch) {
     projectStore = []
     sessionStorage.removeItem('roadguard_project_store')
-    saveToStorage(STORAGE_KEYS.PROJECTS, [])
+    localStorage.removeItem(STORAGE_KEYS.PROJECTS)
   }
 })
 
@@ -228,11 +232,49 @@ useAuthStore.subscribe((state, previous) => {
   if (state.authEpoch !== previous.authEpoch || state.user?.id !== previous.user?.id) projectCreateCommand = null
 })
 
-export interface ProjectClosureView {
-  projectId: string; operationalClosure: string; operationalClosureEligibility: string;
-  obligationInventory: string; missingReasons: string[]; outstandingMandatoryObligationIds: string[]; version: string
+export interface ProjectClosureView extends LifecycleView {
+  operationalClosureEligibility: string
+  obligationInventory: string
+  missingReasons: string[]
+  outstandingMandatoryObligationIds: string[]
+  warrantyRecorded: boolean
+  acceptsNewReports: boolean
+}
+interface ProjectClosureCommand {
+  key: string
+  body: { reason: string; evidenceFileIds: string[] }
+  version: string
+  fingerprint: string
+  receipt?: ProjectClosureView
 }
 const closureWrites = new Set<string>()
+const closureJournalKey = (actorId: string, projectId: string) => `rg_project_closure_${actorId}_${projectId}`
+const closureRejections = ['concurrency_conflict', 'obligation_inventory_incomplete', 'mandatory_obligations_unresolved'] as const
+
+export const PROJECT_CLOSURE_REASON_MAX_LENGTH = 2000
+export const PROJECT_CLOSURE_READ_ERROR = 'Chưa tải được thông tin hồ sơ. Vui lòng thử lại.'
+
+export function projectClosureReasonError(reason: string): string | undefined {
+  if (!reason.trim()) return 'Vui lòng nhập lý do đóng vận hành.'
+  if (reason.length > PROJECT_CLOSURE_REASON_MAX_LENGTH) return 'Lý do đóng vận hành không được vượt quá 2000 ký tự.'
+}
+
+function readClosureCommand(storageKey: string): ProjectClosureCommand | null {
+  const saved = sessionStorage.getItem(storageKey)
+  if (!saved) return null
+  const command: ProjectClosureCommand = JSON.parse(saved)
+  if (!command?.key || typeof command.body?.reason !== 'string' || !Array.isArray(command.body.evidenceFileIds) ||
+      !/^"[0-9a-f]{64}"$/.test(command.version) ||
+      command.fingerprint !== JSON.stringify({ body: command.body, version: command.version })) {
+    throw new Error('Không đọc được yêu cầu đóng vận hành đang chờ đối chiếu.')
+  }
+  return command
+}
+
+export function projectClosureRejection(error: unknown) {
+  const response = (error as { response?: { status?: number; data?: { code?: string } } } | null)?.response
+  if (response?.status === 409) return closureRejections.find(code => code === response.data?.code)
+}
 
 // Gộp các lần gọi fetchProjects đồng thời (StrictMode, nhiều component cùng mount) thành 1 lượt đọc N+1; xóa khi đã ghi dự án để không trả danh sách cũ.
 let projectsInFlight: { epoch: unknown; promise: Promise<HubProject[]> } | null = null
@@ -271,20 +313,30 @@ export const projectService = {
     projectCatalogReads.set(scope, request)
     return request
   },
-  async fetchProjectsUncached(projectKey?: string): Promise<HubProject[]> {
+  async fetchProjectsUncached(projectKey?: string, signal?: AbortSignal, source?: {
+    catalog: readonly HubProject[]
+    overviews: Record<string, ProjectOverviewDto>
+    client: QueryClient
+    queryKey: readonly unknown[]
+  }): Promise<HubProject[]> {
     const scope = projectSession()
     const assertCurrent = () => {
+      signal?.throwIfAborted()
       if (projectSession() !== scope) throw new Error('Phiên đã thay đổi; bỏ danh sách dự án cũ.')
     }
     {
       try {
-        console.log('🚀 [CANDIDATE3 BE] Gọi GET /api/v1/projects...')
-        const catalog = await readProjectCatalog()
+        const catalog: readonly any[] = source ? source.catalog : await readProjectCatalog(signal)
+        assertCurrent()
         const rawItems = projectKey === undefined ? catalog : catalog.filter(item =>
           (item.projectId || item.id) === projectKey || (item.projectCode || item.code) === projectKey)
         if (!rawItems.length && projectKey !== undefined) return []
         let directoryError = ''
-        const users = getUsersLookup().catch(() => {
+        // Independent resources survive an abandoned list observer once started; identity
+        // changes clear the scoped QueryClient and cancel these reads.
+        const users = (source
+          ? source.client.fetchQuery({ queryKey: [...source.queryKey, 'directory'], queryFn: getUsersLookup, staleTime: 60_000 })
+          : getUsersLookup()).catch(() => {
           directoryError = 'Chưa tải được thông tin danh bạ nhân sự.'
           return new Map<string, UserLookupInfo>()
         })
@@ -297,19 +349,26 @@ export const projectService = {
         const serverFacts = new Map<string, ProjectServerFacts>()
         const factErrors = new Map<string, string>()
         // BE bản mới: GET /projects/overviews gộp địa bàn (locality), số lỗi mở (OpenDefectMetric), chiều dài, bảo hành cho nhiều dự án.
-        const overviews = new Map<string, any>()
+        const overviews = new Map<string, any>(Object.entries(source?.overviews ?? {}).map(([id, value]) => [id.toLowerCase(), value]))
         const allIds = [...new Set(rawItems.map(item => String(item.projectId || item.id)))]
-        for (let i = 0; i < allIds.length; i += 20) {
+        for (let i = 0; !source && i < allIds.length; i += 100) {
           assertCurrent()
           try {
-            const { data } = await apiClient.get('/projects/overviews', { params: { ids: allIds.slice(i, i + 20) }, paramsSerializer: { indexes: null } })
+            const { data } = await apiClient.get('/projects/overviews', { params: { ids: allIds.slice(i, i + 100) }, paramsSerializer: { indexes: null }, signal })
             if (Array.isArray(data)) for (const o of data) if (o?.projectId) overviews.set(String(o.projectId).toLowerCase(), o)
           } catch (e: any) { console.warn('Không đọc được /projects/overviews:', e?.response?.status, e?.response?.data?.code) }
         }
-        const factsRead = mapConcurrent(allIds, 3, async id => {
+        const factsRead = mapConcurrent(allIds, 4, async id => {
           assertCurrent()
           try {
-            const facts = await readProjectServerFacts(id)
+            const facts = source
+              ? await source.client.fetchQuery({
+                  queryKey: [...source.queryKey, 'facts', id],
+                  queryFn: ({ signal: resourceSignal }) => readProjectServerFacts(id, resourceSignal),
+                  staleTime: 60_000,
+                })
+              : await readProjectServerFacts(id, signal)
+            assertCurrent()
             serverFacts.set(id.toLowerCase(), facts)
             const locality = overviews.get(id.toLowerCase())?.locality
             descriptions.set(id.toLowerCase(), typeof locality === 'string' && locality.trim() ? locality.trim() : facts.description)
@@ -320,18 +379,19 @@ export const projectService = {
           }
         })
         const statsMap = new Map<string, { openDefects: number; repairPackages: number }>()
-        if (projectKey !== undefined) await factsRead
         // The list statistics and project facts both depend on the catalog and overview.
-        const statsRead = mapConcurrent(rawItems, 2, async item => {
+        const statsRead = mapConcurrent(rawItems, 4, async item => {
             assertCurrent()
             const pId = item.projectId || item.id
             if (!pId) return
             const metric = overviews.get(String(pId).toLowerCase())?.openDefects
             const available = metric?.availability === 'AVAILABLE' && Number.isFinite(metric.value)
+            const readStats = async (resourceSignal?: AbortSignal) => {
             const [defects, packages] = await Promise.allSettled([
-              available ? null : apiClient.get<any>(`/projects/${pId}/${isPM ? 'defects' : 'defect-statistics'}`),
-              apiClient.get<any>(`/projects/${pId}/repair-packages`)
+              available ? null : apiClient.get<any>(`/projects/${pId}/${isPM ? 'defects' : 'defect-statistics'}`, { signal: resourceSignal }),
+              apiClient.get<any>(`/projects/${pId}/repair-packages`, { signal: resourceSignal })
             ])
+            resourceSignal?.throwIfAborted()
             let openDefects = Number.NaN
             let repairPackages = Number.NaN
             const errors: string[] = []
@@ -351,15 +411,32 @@ export const projectService = {
               repairPackages = packages.value.data.items.length
             }
             if (!Number.isFinite(repairPackages)) errors.push('Chưa tải đầy đủ số gói sửa.')
-            statsMap.set(pId.toLowerCase(), { openDefects, repairPackages })
-            if (errors.length) statsErrors.set(pId.toLowerCase(), errors.join(' '))
+            return { openDefects, repairPackages, errors }
+            }
+            const stats = source
+              ? await source.client.fetchQuery({
+                  queryKey: [...source.queryKey, 'stats', pId, available, metric?.value ?? null],
+                  queryFn: ({ signal: resourceSignal }) => readStats(resourceSignal),
+                  staleTime: 60_000,
+                })
+              : await readStats(signal)
+            assertCurrent()
+            statsMap.set(pId.toLowerCase(), { openDefects: stats.openDefects, repairPackages: stats.repairPackages })
+            if (stats.errors.length) statsErrors.set(pId.toLowerCase(), stats.errors.join(' '))
         })
 
         await Promise.all([factsRead, statsRead])
         const usersMap = await users
         const mapped = rawItems.map((item) => {
           const id = (item.projectId || item.id).toLowerCase()
-          const project = mapBackendProjectToHub(item, usersMap, statsMap)
+          const stats = statsMap.get(id)
+          const base = source ? item as HubProject : mapBackendProjectToHub(item, usersMap, statsMap)
+          const userLookup = base.pm_user_id ? usersMap.get(base.pm_user_id.toLowerCase()) : undefined
+          const project = source ? {
+            ...base, pm_email: userLookup?.email || base.pm_email,
+            open_defects: stats?.openDefects ?? Number.NaN,
+            repair_packages: stats?.repairPackages ?? Number.NaN,
+          } : base
           const facts = serverFacts.get(id), readError = factErrors.get(id)
           return { ...project, engineering_utm_srid: overviews.get(id)?.engineeringUtmSrid ?? null, server_data_loaded: true, server_facts: facts,
             region: descriptionErrors.has(id) ? 'Chưa tải được địa bàn' : descriptions.get(id)!, location_detail: '',
@@ -376,14 +453,10 @@ export const projectService = {
             stats_error: [directoryError, statsErrors.get(id), descriptionErrors.get(id), facts?.primaryError].filter(Boolean).join('; ') }
         })
         assertCurrent()
-        if (projectKey === undefined) {
-          projectStore = mapped
-          try {
-            sessionStorage.setItem('roadguard_project_store', JSON.stringify(mapped))
-          } catch {}
-        }
+        if (projectKey === undefined) projectStore = mapped
         return mapped
       } catch (err: any) {
+        if (signal?.aborted || err?.response?.status === 401 || err?.response?.status === 403 || err?.response?.status === 404) throw err
         const detailMsg =
           err?.response?.data?.detail ||
           err?.response?.data?.title ||
@@ -401,21 +474,14 @@ export const projectService = {
    * Accessor đồng bộ lấy danh sách dự án kèm thông tin tim tuyến
    */
   getProjects(): HubProject[] {
-    if (projectStore.length === 0) {
-      try {
-        const cached = sessionStorage.getItem('roadguard_project_store')
-        if (cached) {
-          projectStore = JSON.parse(cached)
-        }
-      } catch {}
-    }
     return JSON.parse(JSON.stringify(projectStore))
   },
 
   /**
    * GET /projects/:id hoặc lấy chi tiết kèm thành viên / lifecycle
    */
-  fetchProjectById(id: string): Promise<HubProject | undefined> {
+  fetchProjectById(id: string, signal?: AbortSignal): Promise<HubProject | undefined> {
+    if (signal) return this.fetchProjectsUncached(id, signal).then(rows => rows[0])
     const scope = JSON.stringify([projectSession(), id])
     const held = projectDetailReads.get(scope)
     if (held) return held
@@ -624,37 +690,69 @@ export const projectService = {
   },
 
   /**
-   * API-110: Đóng dự án bảo hành (Duy nhất Supervisor có thẩm quyền)
+   * API-109/110: Đọc vòng đời và ghi nhận đóng vận hành (Supervisor).
    * Endpoint chuẩn: POST /api/v1/projects/{projectId}/lifecycle/operational-closures
-   * Payload: LD06LifecycleInputDto { reason: string }
+   * Payload: LD06LifecycleInputDto { reason, evidenceFileIds }
    * Header: Idempotency-Key, If-Match
    */
-  async readProjectClosure(projectId: string): Promise<{ data: ProjectClosureView; etag: string }> {
-    const response = await apiClient.get<ProjectClosureView>(`/projects/${projectId}/lifecycle`)
-    const etag = response.headers?.etag || `"${response.data.version}"`
-    if (response.data.projectId !== projectId || !/^"[0-9a-f]{64}"$/.test(etag)) throw new Error('Không xác nhận được phiên bản hồ sơ dự án.')
-    return { data: response.data, etag }
+  async readProjectClosure(projectId: string, signal?: AbortSignal): Promise<{ data: ProjectClosureView; etag: string }> {
+    const { data, headers } = await apiClient.get<ProjectClosureView>(`/projects/${projectId}/lifecycle`, { signal, headers: { 'Cache-Control': 'no-cache' } })
+    const etag = verifiedVersionEtag(headers?.etag, data?.version)
+    if (data?.projectId !== projectId || !etag || !/^"[0-9a-f]{64}"$/.test(etag)) {
+      throw new Error(PROJECT_CLOSURE_READ_ERROR)
+    }
+    if (typeof data.operationalClosure !== 'string' || typeof data.operationalClosureEligibility !== 'string' ||
+        typeof data.obligationInventory !== 'string' || typeof data.warrantyRecorded !== 'boolean' ||
+        typeof data.acceptsNewReports !== 'boolean' || !Array.isArray(data.history) ||
+        !Array.isArray(data.missingReasons) || !data.missingReasons.every(reason => typeof reason === 'string' && reason) ||
+        !Array.isArray(data.outstandingMandatoryObligationIds) ||
+        !data.outstandingMandatoryObligationIds.every(id => typeof id === 'string' && id)) {
+      throw new Error('Hồ sơ vòng đời dự án thiếu thông tin cần thiết.')
+    }
+    return { data, etag }
   },
 
-  async closeProject(projectId: string, payload: { reason: string; version?: string }): Promise<ProjectClosureView> {
+  pendingProjectClosure(projectId: string) {
+    const actor = useAuthStore.getState().user
+    if (actor?.role !== RoleCode.SUPERVISOR) return null
+    const command = readClosureCommand(closureJournalKey(actor.id, projectId))
+    return command ? { reason: command.body.reason, hasReceipt: !!command.receipt } : null
+  },
+
+  async closeProject(projectId: string, payload?: { reason: string; version: string }): Promise<ProjectClosureView> {
     const state = useAuthStore.getState(), actor = state.user, epoch = state.authEpoch
     if (actor?.role !== RoleCode.SUPERVISOR) throw new Error('Chỉ Giám sát được đóng vận hành dự án.')
-    if (!payload.reason.trim() || payload.reason.trim().length > 2000 || !/^"[0-9a-f]{64}"$/.test(payload.version || '')) throw new Error('Thiếu lý do hoặc phiên bản hồ sơ đã đọc.')
-    const key = `rg_project_closure_${actor.id}_${projectId}`
-    const body = { reason: payload.reason.trim(), evidenceFileIds: [] }
-    const fingerprint = JSON.stringify({ body, version: payload.version })
-    const saved = sessionStorage.getItem(key)
-    const command = saved ? JSON.parse(saved) : { key: crypto.randomUUID(), body, version: payload.version, fingerprint }
-    if (command.fingerprint !== fingerprint) throw new Error('Yêu cầu đóng trước chưa được đối chiếu. Không đổi nội dung hoặc phiên bản để gửi lại.')
+    const key = closureJournalKey(actor.id, projectId)
+    let command = readClosureCommand(key)
+    if (payload) {
+      const reasonError = projectClosureReasonError(payload.reason)
+      if (reasonError) throw new Error(reasonError)
+      if (!/^"[0-9a-f]{64}"$/.test(payload.version)) throw new Error(PROJECT_CLOSURE_READ_ERROR)
+      const body = { reason: payload.reason.trim(), evidenceFileIds: [] }
+      const fingerprint = JSON.stringify({ body, version: payload.version })
+      if (command && command.fingerprint !== fingerprint) throw new Error('Yêu cầu đóng trước chưa được đối chiếu. Không đổi nội dung hoặc phiên bản để gửi lại.')
+      command ??= { key: crypto.randomUUID(), body, version: payload.version, fingerprint }
+    }
+    if (!command) throw new Error('Không có yêu cầu đóng vận hành đang chờ đối chiếu.')
     if (closureWrites.has(key)) throw new Error('Đang gửi yêu cầu đóng dự án.')
     const current = () => { if (useAuthStore.getState().authEpoch !== epoch || useAuthStore.getState().user?.id !== actor.id) throw new Error('Phiên đã thay đổi; bỏ kết quả cũ.') }
     closureWrites.add(key)
     try {
       current(); sessionStorage.setItem(key, JSON.stringify(command))
       if (!command.receipt) {
-        const response = await apiClient.post(`/projects/${projectId}/lifecycle/operational-closures`, command.body, {
-          headers: { 'Idempotency-Key': command.key, 'If-Match': command.version }, transformRequest: [(data: unknown) => { current(); return JSON.stringify(data) }]
-        })
+        let response
+        try {
+          response = await apiClient.post<ProjectClosureView>(`/projects/${projectId}/lifecycle/operational-closures`, command.body, {
+            headers: { 'Idempotency-Key': command.key, 'If-Match': command.version }, transformRequest: [(data: unknown) => { current(); return JSON.stringify(data) }]
+          })
+        } catch (error) {
+          current()
+          if (projectClosureRejection(error)) sessionStorage.removeItem(key)
+          throw error
+        }
+        if (response.data?.projectId !== projectId || !/^[0-9a-f]{64}$/.test(response.data.version)) {
+          throw new Error('Chưa xác nhận được biên nhận đóng vận hành.')
+        }
         current(); command.receipt = response.data; sessionStorage.setItem(key, JSON.stringify(command))
       }
       const fresh = await this.readProjectClosure(projectId)

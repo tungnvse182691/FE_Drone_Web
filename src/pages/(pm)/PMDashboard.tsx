@@ -1,35 +1,119 @@
 import React, { useState } from 'react'
-import { Button } from '../../components/ui/Button'
-import { StatusBadge } from '../../components/ui/StatusBadge'
-import { Icon } from '../../components/ui/Icon'
-import { dashboardService, PMDashboardData } from '../../api/services/dashboardService'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import {
+  ArrowRight,
+  Bug,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock3,
+  ExternalLink,
+  FileText,
+  Inbox,
+  Package,
+  PlaneTakeoff,
+  PlusCircle,
+  Users,
+  Wrench,
+} from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { StatusBadge } from '../../components/ui/StatusBadge'
+import { PageHeader } from '../../components/ui/PageHeader'
+import {
+  BackgroundRefreshPill,
+  CountUpNumber,
+  EmptyState,
+  ErrorState,
+  SkeletonLayout,
+  StaggerReveal,
+} from '../../components/ui/StateBlocks'
+import { useAuthStore } from '../../store/authStore'
+import { dashboardService, type DashboardRepairRow, type H6ClockItem, type PMDashboardAiSummary } from '../../api/services/dashboardService'
+import { projectCatalogQuery } from '../../api/services/projectQueries'
+import type { TriageCase } from '../../types/domain'
 import { OperationalClocksWidget } from './dashboard/OperationalClocksWidget'
 
 export const PMDashboard: React.FC = () => {
   const navigate = useNavigate()
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
   const [expandedInbox, setExpandedInbox] = useState(false)
   const [expandedRepairs, setExpandedRepairs] = useState(false)
 
-  // Sử dụng TanStack Query gọi qua Mock API Service bất đồng bộ
-  const { data, isLoading, isError, refetch } = useQuery<PMDashboardData>({
-    queryKey: ['pm-dashboard'],
-    queryFn: () => dashboardService.getPMDashboard(),
+  const enabled = !!user
+  const scopeKey = ['pm-dashboard', authEpoch, user?.id, user?.role] as const
+
+  const catalogQuery = useQuery({
+    ...projectCatalogQuery(authEpoch, user?.id, user?.role),
+    enabled,
+  })
+  const sourceProjects = catalogQuery.data
+  const hasCatalog = !!sourceProjects
+
+  const surveysQuery = useQuery<number>({
+    queryKey: [...scopeKey, 'surveys'],
+    enabled: enabled && hasCatalog,
+    queryFn: ({ signal }) => dashboardService.getPMSurveysCount(sourceProjects!, authEpoch, signal),
   })
 
-  // Helper render badge theo phong cách A+
+  const aiDefectsQuery = useQuery<PMDashboardAiSummary>({
+    queryKey: [...scopeKey, 'defects'],
+    enabled: enabled && hasCatalog,
+    queryFn: ({ signal }) => dashboardService.getPMPendingAIDefectsSummary(sourceProjects!, authEpoch, signal),
+  })
+
+  const citizenCasesQuery = useQuery<TriageCase[]>({
+    queryKey: [...scopeKey, 'citizen-cases'],
+    enabled: enabled && (hasCatalog || catalogQuery.isError),
+    queryFn: ({ signal }) => dashboardService.getPMCitizenCases(authEpoch, sourceProjects, signal),
+  })
+
+  const repairBatchesQuery = useQuery<DashboardRepairRow[]>({
+    queryKey: [...scopeKey, 'repair-batches'],
+    enabled: enabled && hasCatalog,
+    queryFn: ({ signal }) => dashboardService.getPMRepairBatches(sourceProjects!, authEpoch, signal),
+  })
+
+  const clocksQuery = useQuery<{ clocks: H6ClockItem[]; clocksTruncated: boolean }>({
+    queryKey: [...scopeKey, 'clocks'],
+    enabled: enabled && hasCatalog,
+    queryFn: ({ signal }) => dashboardService.getPMClocks(sourceProjects!, authEpoch, signal),
+  })
+
+  const isFetchingAny =
+    catalogQuery.isFetching ||
+    surveysQuery.isFetching ||
+    aiDefectsQuery.isFetching ||
+    citizenCasesQuery.isFetching ||
+    repairBatchesQuery.isFetching ||
+    clocksQuery.isFetching
+
+  const isInitialLoading =
+    catalogQuery.isLoading &&
+    citizenCasesQuery.isLoading
+
+  const refetchAll = () => {
+    void catalogQuery.refetch()
+    void citizenCasesQuery.refetch()
+    if (hasCatalog) {
+      void surveysQuery.refetch()
+      void aiDefectsQuery.refetch()
+      void repairBatchesQuery.refetch()
+      void clocksQuery.refetch()
+    }
+  }
+
   const renderSeverityBadge = (severity: string) => {
     if (severity === 'CRITICAL') {
       return (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA]">
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/35">
           Đặc biệt khẩn cấp
         </span>
       )
     }
     if (severity === 'HIGH') {
       return (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]">
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/35">
           Nghiêm trọng
         </span>
       )
@@ -40,14 +124,14 @@ export const PMDashboard: React.FC = () => {
   const renderBatchStatusBadge = (status: string) => {
     if (status === 'APPROVED' || status === 'DECIDED') {
       return (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#D1FAE5] text-[#047857] border border-[#A7F3D0]">
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/35">
           Đã phê duyệt
         </span>
       )
     }
     if (status === 'IN_PROGRESS' || status === 'ASSIGNED') {
       return (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#E0E7FF] text-[#4338CA] border border-[#C7D2FE]">
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#f97316]/15 text-[#f97316] border border-[#f97316]/35">
           Đang thi công
         </span>
       )
@@ -55,312 +139,458 @@ export const PMDashboard: React.FC = () => {
     return <StatusBadge status={status} />
   }
 
-  if (isLoading) {
+  if (isInitialLoading) {
+    return <SkeletonLayout variant="dashboard" />
+  }
+
+  if (catalogQuery.isError && citizenCasesQuery.isError && !sourceProjects && !citizenCasesQuery.data) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-10 bg-slate-200 rounded-lg w-1/3"></div>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 bg-white rounded-[18px] border border-brand-border p-5"></div>
-          ))}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="h-96 bg-white rounded-[16px] border border-[#E2E5E9]"></div>
-          <div className="h-96 bg-white rounded-[16px] border border-[#E2E5E9]"></div>
-        </div>
-      </div>
+      <ErrorState
+        title="Không thể tải dữ liệu Dashboard"
+        message="Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại."
+        onRetry={refetchAll}
+        retryLabel="Tải lại dữ liệu"
+      />
     )
   }
 
-  if (isError || !data) {
-    return (
-      <div className="p-8 bg-white rounded-xl border border-brand-border text-center space-y-4">
-        <Icon name="error" className="text-red-500 text-4xl" size={40} />
-        <h2 className="text-lg font-bold text-brand-dark">Không thể tải dữ liệu Dashboard</h2>
-        <p className="text-sm text-slate-500">Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại.</p>
-        <Button variant="outline" onClick={() => refetch()}>
-          Tải lại dữ liệu
-        </Button>
-      </div>
-    )
+  const catalogErrorMsg = catalogQuery.isError ? 'Vui lòng thử lại.' : undefined
+  const surveysCount = surveysQuery.data ?? 0
+  const aiSummary = aiDefectsQuery.data
+  const citizenCases = citizenCasesQuery.data ?? []
+  const repairBatches = repairBatchesQuery.data ?? []
+  const clocks = clocksQuery.data?.clocks ?? []
+  const clocksTruncated = clocksQuery.data?.clocksTruncated ?? false
+
+  const errors = {
+    surveys: catalogErrorMsg ?? (surveysQuery.isError ? 'Vui lòng thử lại.' : undefined),
+    defects: catalogErrorMsg ?? (aiDefectsQuery.isError ? 'Vui lòng thử lại.' : undefined),
+    citizenCases: citizenCasesQuery.isError ? 'Vui lòng thử lại.' : undefined,
+    repairBatches: catalogErrorMsg ?? (repairBatchesQuery.isError ? 'Vui lòng thử lại.' : undefined),
+    clocks: catalogErrorMsg ?? (clocksQuery.isError ? 'Vui lòng thử lại.' : undefined),
   }
 
-  const { stats, citizenCases, repairBatches, clocks = [], errors, clocksTruncated } = data
+  const retrySection = (section: keyof typeof errors) => {
+    if (catalogQuery.isError) {
+      void catalogQuery.refetch()
+      return
+    }
+    if (section === 'surveys') void surveysQuery.refetch()
+    else if (section === 'defects') void aiDefectsQuery.refetch()
+    else if (section === 'citizenCases') void citizenCasesQuery.refetch()
+    else if (section === 'repairBatches') void repairBatchesQuery.refetch()
+    else if (section === 'clocks') void clocksQuery.refetch()
+  }
+
+  const kpis = [
+    {
+      label: 'Đợt bay khảo sát',
+      value: errors.surveys || (hasCatalog && surveysQuery.isLoading) || catalogQuery.isLoading ? null : surveysCount,
+      loading: catalogQuery.isLoading || (hasCatalog && surveysQuery.isLoading),
+      sub: errors.surveys ? (
+        <button
+          type="button"
+          className="underline text-rose-500 cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation()
+            retrySection('surveys')
+          }}
+        >
+          Không tải được · Thử lại
+        </button>
+      ) : (
+        <span className="flex items-center gap-1 text-emerald-500">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+          <span>Đã số hóa bản đồ trực ảnh</span>
+        </span>
+      ),
+      icon: <PlaneTakeoff className="w-5 h-5" />,
+      tone: 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)]',
+      onClick: () => navigate('/pm/surveys'),
+    },
+    {
+      label: 'Lỗi AI cần thẩm định',
+      value:
+        errors.defects || (hasCatalog && aiDefectsQuery.isLoading) || catalogQuery.isLoading || !aiSummary || aiSummary.status === 'MISSING'
+          ? null
+          : aiSummary.mockPendingCount,
+      loading: catalogQuery.isLoading || (hasCatalog && aiDefectsQuery.isLoading),
+      sub: errors.defects ? (
+        <button
+          type="button"
+          className="underline text-rose-500 cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation()
+            retrySection('defects')
+          }}
+        >
+          Không tải được · Thử lại
+        </button>
+      ) : aiSummary?.status === 'PARTIAL' ? (
+        <span className="flex items-center gap-1 text-[var(--accent-ink)]">
+          <Clock3 className="w-3.5 h-3.5 shrink-0" />
+          <span>AI mô phỏng · AI thực xem tại Đợt bay Drone</span>
+        </span>
+      ) : (
+        <span className="flex items-center gap-1 text-[var(--rg-text-secondary)]">
+          <Clock3 className="w-3.5 h-3.5 shrink-0" />
+          <span>AI thực chưa có API tổng hợp · Mở Đợt bay Drone</span>
+        </span>
+      ),
+      icon: <Bug className="w-5 h-5" />,
+      tone: 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)]',
+      onClick: () => navigate('/pm/surveys'),
+    },
+    {
+      label: 'Phản ánh cần kết luận',
+      value: errors.citizenCases || citizenCasesQuery.isLoading ? null : citizenCases.length,
+      loading: citizenCasesQuery.isLoading,
+      sub: errors.citizenCases ? (
+        <button
+          type="button"
+          className="underline text-rose-500 cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation()
+            retrySection('citizenCases')
+          }}
+        >
+          Không tải được · Thử lại
+        </button>
+      ) : (
+        <span className="flex items-center gap-1 text-[var(--rg-text-secondary)]">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+          <span>Đã gán dự án · Chờ kết luận (PM-11)</span>
+        </span>
+      ),
+      icon: <Users className="w-5 h-5" />,
+      tone: 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)]',
+      onClick: () => navigate('/pm/ai-inbox'),
+    },
+    {
+      label: 'Đợt sửa chữa đang chạy',
+      value: errors.repairBatches || (hasCatalog && repairBatchesQuery.isLoading) || catalogQuery.isLoading ? null : repairBatches.length,
+      loading: catalogQuery.isLoading || (hasCatalog && repairBatchesQuery.isLoading),
+      sub: errors.repairBatches ? (
+        <button
+          type="button"
+          className="underline text-rose-500 cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation()
+            retrySection('repairBatches')
+          }}
+        >
+          Không tải được · Thử lại
+        </button>
+      ) : (
+        <span className="flex items-center gap-1 text-[var(--accent-ink)]">
+          <Wrench className="w-3.5 h-3.5 shrink-0" />
+          <span>Theo dõi tiến độ hồ sơ</span>
+        </span>
+      ),
+      icon: <Package className="w-5 h-5" />,
+      tone: 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-ink)]',
+      onClick: () => navigate('/pm/proposals'),
+    },
+  ]
 
   return (
-    <div className="pm-dashboard min-w-0 space-y-5 break-words">
-      {/* KPI layout uses shared Warm Minimalism tokens. */}
+    <div className="pm-dashboard min-w-0 space-y-5 break-words pb-10">
+      <PageHeader
+        breadcrumbs={[{ label: 'Tổng quan', to: '/pm' }, { label: 'Chỉ huy trưởng' }]}
+        title="Tổng quan Chỉ huy trưởng (PM)"
+        subtitle="Điều hành bay khảo sát, thẩm định AI và điều phối đợt sửa chữa."
+        actions={
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isFetchingAny && !isInitialLoading && (
+              <BackgroundRefreshPill label="Đang cập nhật dữ liệu..." />
+            )}
+            <ArcButton variant="secondary" size="sm" onClick={() => navigate('/pm/surveys/create')}>
+              <PlaneTakeoff className="w-4 h-4" />
+              <span>Lập kế hoạch bay</span>
+            </ArcButton>
+            <ArcButton variant="primary" size="sm" onClick={() => navigate('/pm/proposals')}>
+              <PlusCircle className="w-4 h-4" />
+              <span>Gom đợt sửa chữa mới</span>
+            </ArcButton>
+          </div>
+        }
+      />
 
-
-      {/* Header & Main Actions */}
-      <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4 pb-2 border-b border-brand-border">
-        <div>
-          <h1 className="text-2xl font-bold text-brand-dark tracking-tight">Tổng Quan Chỉ Huy Trưởng (PM)</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Điều hành khảo sát bay chụp, thẩm định hư hỏng do trí tuệ nhân tạo phát hiện và điều phối đợt sửa chữa theo tiêu chuẩn kỹ thuật
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row sm:flex-wrap xl:flex-nowrap gap-3 shrink-0">
-          <Button
-            variant="outline"
-            onClick={() => navigate('/pm/surveys/create')}
-            className="border-slate-300 text-slate-700 hover:bg-slate-50 font-medium"
-            icon={<Icon name="flight_takeoff" className="text-slate-600" size={18} />}
-          >
-            Lập Kế Hoạch Bay
-          </Button>
-          {/* Nút CTA chính duy nhất với màu vàng đồng thương hiệu */}
-          <Button
-            variant="primary"
-            onClick={() => navigate('/pm/proposals')}
-            icon={<Icon name="add_circle" className="text-white" size={18} />}
-          >
-            Gom Đợt Sửa Chữa Mới
-          </Button>
-        </div>
-      </div>
-
-      {/* KPI Cards (4 thẻ phong cách A+, số lớn 36px, thanh gradient 4px, viền màu riêng, hover nổi 4px) */}
+      {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* KPI 1: Đợt bay khảo sát */}
-        <div
-          onClick={() => navigate('/pm/surveys')}
-          className="pm-kpi-card pm-kpi-card-1 flex items-center justify-between"
-        >
-          <div className="space-y-1 min-w-0">
-            <span className="text-[11px] font-semibold text-[#6B7280] uppercase tracking-[0.04em] block">
-              Đợt Bay Khảo Sát
-            </span>
-            <div className="text-[36px] leading-[42px] font-extrabold text-[#1A1D20] pm-kpi-value transition-transform duration-250 origin-left">
-              {errors.surveys ? '—' : stats.surveysCount}
+        {kpis.map((kpi, idx) => (
+          <StaggerReveal key={kpi.label} index={idx}>
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={kpi.onClick}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  kpi.onClick()
+                }
+              }}
+              className="rg-holo-card p-5 h-full flex items-center justify-between gap-3 cursor-pointer hover:border-[#f97316]/60 transition-all text-left"
+            >
+              <div className="space-y-1.5 min-w-0">
+                <span className="text-[11px] font-bold text-[var(--rg-text-muted)] uppercase tracking-wider block">
+                  {kpi.label}
+                </span>
+                <div className="font-display text-3xl leading-tight font-extrabold text-[var(--rg-text)]">
+                  {kpi.value != null ? (
+                    <CountUpNumber value={kpi.value} />
+                  ) : kpi.loading ? (
+                    <span className="inline-block h-8 w-14 rounded-lg bg-[var(--surface-sunken)] animate-pulse align-middle" aria-label="Đang tải số liệu" />
+                  ) : (
+                    '—'
+                  )}
+                </div>
+                <div className="text-[11px] font-medium pt-0.5">{kpi.sub}</div>
+              </div>
+              <div
+                className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 ${kpi.tone}`}
+              >
+                {kpi.icon}
+              </div>
             </div>
-            <div className="text-[11px] text-slate-500 flex items-center gap-1 pt-0.5">
-              {errors.surveys ? (
-                <button type="button" className="underline" onClick={event => { event.stopPropagation(); void refetch() }}>Không tải được kế hoạch · Thử lại</button>
-              ) : (
-                <><Icon name="check_circle" className="text-emerald-600" size={13} /><span>Đã số hóa bản đồ trực ảnh</span></>
-              )}
-            </div>
-          </div>
-          <div className="w-[48px] h-[48px] rounded-[12px] bg-[#F1F5F9] text-[#475569] flex items-center justify-center transition-transform duration-250 pm-kpi-icon shrink-0">
-            <Icon name="flight_takeoff" size={24} />
-          </div>
-        </div>
-
-        {/* KPI 2: Lỗi trí tuệ nhân tạo cần thẩm định */}
-        <div
-          onClick={() => navigate('/pm/surveys')}
-          className="pm-kpi-card pm-kpi-card-2 flex items-center justify-between"
-        >
-          <div className="space-y-1 min-w-0">
-            <span className="text-[11px] font-semibold text-[#6B7280] uppercase tracking-[0.04em] block">
-              Lỗi trí tuệ nhân tạo cần thẩm định
-            </span>
-            <div className="text-[36px] leading-[42px] font-extrabold text-[#1A1D20] pm-kpi-value transition-transform duration-250 origin-left">
-              {errors.defects ? '—' : stats.pendingAIDefectsCount}
-            </div>
-            <div className="text-[11px] text-amber-700 font-medium flex items-center gap-1 pt-0.5">
-              {errors.defects ? (
-                <button type="button" className="underline" onClick={event => { event.stopPropagation(); void refetch() }}>Không tải được phát hiện · Thử lại</button>
-              ) : (
-                <><Icon name="pending" size={13} className="text-amber-600" /><span>Cần xác minh khung nhận diện</span></>
-              )}
-            </div>
-          </div>
-          <div className="w-[48px] h-[48px] rounded-[12px] bg-[#FEF3C7] text-[#D97706] flex items-center justify-center transition-transform duration-250 pm-kpi-icon shrink-0">
-            <Icon name="inbox" size={24} />
-          </div>
-        </div>
-
-        {/* KPI 3: Phản ánh dân cần kết luận (chuẩn PM-11, Triage do Supervisor thực hiện) */}
-        <div
-          onClick={() => navigate('/pm/ai-inbox')}
-          className="pm-kpi-card pm-kpi-card-3 flex items-center justify-between"
-        >
-          <div className="space-y-1 min-w-0">
-            <span className="text-[11px] font-semibold text-[#6B7280] uppercase tracking-[0.04em] block">
-              Phản Ánh Cần Kết Luận
-            </span>
-            <div className="text-[36px] leading-[42px] font-extrabold text-[#1A1D20] pm-kpi-value transition-transform duration-250 origin-left">
-              {errors.citizenCases ? '—' : stats.citizenCasesCount}
-            </div>
-            <div className="text-[11px] text-slate-500 flex items-center gap-1 pt-0.5">
-              <Icon name="check_circle" className="text-sky-600" size={13} />
-              <span>Đã gán dự án • Chờ kết luận (PM-11)</span>
-            </div>
-          </div>
-          <div className="w-[48px] h-[48px] rounded-[12px] bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center transition-transform duration-250 pm-kpi-icon shrink-0">
-            <Icon name="groups" size={24} />
-          </div>
-        </div>
-
-        {/* KPI 4: Đợt sửa chữa đang chạy */}
-        <div
-          onClick={() => navigate('/pm/proposals')}
-          className="pm-kpi-card pm-kpi-card-4 flex items-center justify-between"
-        >
-          <div className="space-y-1 min-w-0">
-            <span className="text-[11px] font-semibold text-[#6B7280] uppercase tracking-[0.04em] block">
-              Đợt Sửa Chữa Đang Chạy
-            </span>
-            <div className="text-[36px] leading-[42px] font-extrabold text-[#1A1D20] pm-kpi-value transition-transform duration-250 origin-left">
-              {stats.runningBatchesCount}
-            </div>
-            <div className="text-[11px] text-emerald-700 font-medium flex items-center gap-1 pt-0.5">
-              <Icon name="build" size={13} className="text-emerald-600" />
-              <span>Theo dõi tiến độ hồ sơ</span>
-            </div>
-          </div>
-          <div className="w-[48px] h-[48px] rounded-[12px] bg-[#D1FAE5] text-[#059669] flex items-center justify-center transition-transform duration-250 pm-kpi-icon shrink-0">
-            <Icon name="inventory_2" size={24} />
-          </div>
-        </div>
+          </StaggerReveal>
+        ))}
       </div>
 
-      {/* Main Content Grid: Hộp Thư Tiếp Nhận & Danh Sách Đợt Sửa Chữa (Bo góc 16px, viền #E2E5E9) */}
+      {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch min-w-0">
-        {/* Panel 1: Hộp thư tiếp nhận & Thẩm định */}
-        <div className="min-w-0 bg-white rounded-[16px] border border-[#E2E5E9] shadow-xs overflow-hidden">
-          <div className="px-4 sm:px-5 py-4 border-b border-[#E2E5E9] flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700 shrink-0">
-                <Icon name="inbox" size={20} />
+        {/* Hộp thư tiếp nhận */}
+        <StaggerReveal index={4} className="min-w-0">
+          <div className="rg-holo-card overflow-hidden h-full flex flex-col">
+            <div className="px-5 py-4 border-b border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-[#f97316]/12 border border-[#f97316]/30 text-[#f97316] flex items-center justify-center shrink-0">
+                  <Inbox className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-display font-bold text-sm text-[var(--rg-text)]">
+                    Hộp thư tiếp nhận &amp; Thẩm định
+                  </h3>
+                  <p className="text-xs text-[var(--rg-text-muted)] mt-0.5">
+                    Phản ánh từ công dân để phân loại và xử lý trùng lặp
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-bold text-base text-brand-dark">Hộp Thư Tiếp Nhận &amp; Thẩm Định</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Tiếp nhận phản ánh từ công dân qua ứng dụng dịch vụ đường bộ để phân loại và xử lý trùng lặp
-                </p>
+
+              <div className="flex items-center gap-2">
+                {!errors.citizenCases && (
+                  <span className="px-2.5 py-1 text-xs font-mono font-bold rounded-lg bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text)]">
+                    {citizenCases.length} ca
+                  </span>
+                )}
+                <ArcButton variant="ghost" size="sm" onClick={() => navigate('/pm/ai-inbox')}>
+                  <span>Xem tất cả</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </ArcButton>
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-              {!errors.citizenCases && <span className="px-3 py-1 text-xs font-bold rounded-md bg-white text-brand-dark shadow-2xs">
-                Người dân ({citizenCases.length})
-              </span>}
 
-              {/* Nút Xem tất cả */}
-              <button
-                type="button"
-                onClick={() => navigate('/pm/ai-inbox')}
-                className="inline-flex flex-wrap items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-brand-dark hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-              >
+            <div className="p-4 sm:p-5 flex-1">
+              {citizenCasesQuery.isLoading ? (
+                <div className="space-y-3" aria-label="Đang tải phản ánh">
+                  <div className="h-14 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+                  <div className="h-14 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+                </div>
+              ) : errors.citizenCases ? (
+                <ErrorState
+                  title="Không tải được phản ánh"
+                  message={errors.citizenCases}
+                  onRetry={() => retrySection('citizenCases')}
+                />
+              ) : citizenCases.length === 0 ? (
+                <EmptyState
+                  embedded
+                  title="Không có ca phản ánh nào"
+                  description="Hiện chưa có phản ánh mới cần chỉ huy trưởng kết luận."
+                />
+              ) : (
+                <div className="divide-y divide-[var(--rg-border)]">
+                  {citizenCases.slice(0, expandedInbox ? undefined : 3).map((item) => (
+                    <div
+                      key={item.id}
+                      className="py-3.5 flex flex-wrap items-center justify-between gap-3 px-1.5 rounded-xl transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        {item.image_url && (
+                          <img
+                            src={item.image_url}
+                            alt=""
+                            loading="lazy"
+                            className="w-12 h-12 rounded-xl object-cover border border-[var(--rg-border)] shrink-0"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-[#f97316]">
+                              {item.code}
+                            </span>
+                            {renderSeverityBadge(item.severity)}
+                          </div>
+                          <div className="text-xs text-[var(--rg-text-secondary)] mt-1 truncate">
+                            {item.reporter_name} · {item.stationing} · {item.defect_title}
+                          </div>
+                        </div>
+                      </div>
+
+                      <ArcButton variant="secondary" size="sm" onClick={() => navigate('/pm/ai-inbox')}>
+                        <ClipboardCheck className="w-3.5 h-3.5" />
+                        <span>Xử lý</span>
+                      </ArcButton>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {citizenCases.length > 3 && (
+                <div className="pt-3">
+                  <ArcButton
+                    variant="ghost"
+                    size="sm"
+                    aria-expanded={expandedInbox}
+                    onClick={() => setExpandedInbox((prev) => !prev)}
+                  >
+                    {expandedInbox ? 'Thu gọn' : `Xem thêm (${citizenCases.length - 3})`}
+                  </ArcButton>
+                </div>
+              )}
+            </div>
+          </div>
+        </StaggerReveal>
+
+        <StaggerReveal index={5} className="min-w-0">
+          {catalogQuery.isLoading || (hasCatalog && clocksQuery.isLoading) ? (
+            <div className="rg-holo-card p-5 h-full space-y-3" aria-label="Đang tải đồng hồ điều hành">
+              <div className="h-5 w-48 rounded bg-[var(--surface-sunken)] animate-pulse" />
+              <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+              <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+            </div>
+          ) : (
+            <OperationalClocksWidget
+              clocks={clocks}
+              loading={clocksQuery.isLoading}
+              error={errors.clocks}
+              truncated={clocksTruncated}
+              onRetry={() => retrySection('clocks')}
+              onChanged={() => retrySection('clocks')}
+            />
+          )}
+        </StaggerReveal>
+
+        {/* Đợt sửa chữa đang xử lý */}
+        <StaggerReveal index={6} className="min-w-0 lg:col-span-2">
+          <div className="rg-holo-card overflow-hidden">
+            <div className="px-5 py-4 border-b border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text-secondary)] flex items-center justify-center shrink-0">
+                  <Package className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-display font-bold text-sm text-[var(--rg-text)]">
+                    Hồ sơ đợt sửa chữa đang xử lý
+                  </h3>
+                  <p className="text-xs text-[var(--rg-text-muted)] mt-0.5">
+                    Theo dõi trạng thái trình duyệt và khối lượng kỹ thuật thi công
+                  </p>
+                </div>
+              </div>
+              <ArcButton variant="ghost" size="sm" onClick={() => navigate('/pm/proposals')}>
                 <span>Xem tất cả</span>
-                <Icon name="arrow_forward" size={15} />
-              </button>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </ArcButton>
             </div>
-          </div>
 
-          <div className="p-4 sm:p-5">
-            <div className="divide-y divide-slate-100">
-              {errors.citizenCases && (
-                <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được ca người dân: {errors.citizenCases}</div>
-              )}
-              {!errors.citizenCases && citizenCases.length === 0 && (
-                <div className="p-4 text-center text-xs text-slate-500">Không có ca người dân trong CSDL.</div>
-              )}
-              {citizenCases.slice(0, expandedInbox ? undefined : 3).map((item) => (
-                <div key={item.id} className="py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/50 px-1 rounded-lg transition-colors">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <img
-                      src={item.image_url}
-                      alt={item.code}
-                      className="w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-brand-dark flex items-center gap-2">
-                        <span className="font-mono text-xs">{item.code}</span>
-                        {renderSeverityBadge(item.severity)}
+            <div className="p-4 sm:p-5">
+              {catalogQuery.isLoading || (hasCatalog && repairBatchesQuery.isLoading) ? (
+                <div className="space-y-3" aria-label="Đang tải đợt sửa chữa">
+                  <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+                  <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+                </div>
+              ) : errors.repairBatches ? (
+                <ErrorState
+                  title="Không tải được đợt sửa chữa"
+                  message={errors.repairBatches}
+                  onRetry={() => retrySection('repairBatches')}
+                />
+              ) : repairBatches.length === 0 ? (
+                <EmptyState
+                  embedded
+                  title="Chưa có đợt sửa chữa đang xử lý"
+                  description="Tạo hoặc trình duyệt gói đề xuất để theo dõi tiến độ tại đây."
+                />
+              ) : (
+                <div className="space-y-3">
+                  {repairBatches.slice(0, expandedRepairs ? undefined : 3).map((batch) => (
+                    <div
+                      key={batch.id}
+                      className="p-4 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-center hover:border-[#f97316]/45 transition-colors"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 xl:col-span-2">
+                        <div className="flex items-center gap-2">
+                          <FileText className="w-4 h-4 text-[#f97316] shrink-0" />
+                          <span className="font-semibold text-sm text-[var(--rg-text)] font-mono break-all">
+                            {batch.code}
+                          </span>
+                        </div>
+                        {renderBatchStatusBadge(batch.status)}
                       </div>
-                      <div className="text-xs text-slate-500 mt-0.5 truncate">
-                        {item.reporter_name} • {item.stationing} • {item.defect_title}
+                      <div className="text-sm text-[var(--rg-text)] font-medium min-w-0 break-words">
+                        {batch.name}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--rg-text-secondary)]">
+                        <span>Quy mô kỹ thuật:</span>
+                        <span className="font-semibold text-[#f97316] font-mono">
+                          {batch.item_count != null
+                            ? `${batch.defect_count} điểm · ${batch.item_count} hạng mục TCVN`
+                            : batch.defect_count > 0
+                            ? `${batch.defect_count} khiếm khuyết · Xem chi tiết`
+                            : 'Xem chi tiết hạng mục'}
+                        </span>
+                      </div>
+                      <div className="xl:col-start-3 xl:row-start-1 xl:row-span-2">
+                        <ArcButton
+                          variant="secondary"
+                          size="sm"
+                          onClick={() =>
+                            navigate(`/pm/proposals?repairPackageId=${encodeURIComponent(batch.id)}`)
+                          }
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>
+                            {batch.status === 'APPROVED' || batch.status === 'DECIDED'
+                              ? 'Xem hồ sơ đã duyệt'
+                              : batch.status === 'IN_PROGRESS' || batch.status === 'DISPATCHED'
+                              ? 'Xem tiến độ thi công'
+                              : batch.status === 'PENDING_APPROVAL' || batch.status === 'SUBMITTED'
+                              ? 'Xem hồ sơ chờ duyệt'
+                              : 'Xem chi tiết'}
+                          </span>
+                        </ArcButton>
                       </div>
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/pm/ai-inbox')}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-[#E2E5E9] hover:border-slate-400 hover:bg-slate-50 rounded-[10px] transition-colors cursor-pointer"
-                  >
-                    <Icon name="checklist" size={15} className="text-slate-500" />
-                    <span>Xử Lý</span>
-                  </button>
+                  ))}
                 </div>
-              ))}
-            </div>
-            {citizenCases.length > 3 && <button type="button" aria-expanded={expandedInbox} onClick={() => setExpandedInbox(previous => !previous)} className="mt-3 text-xs font-semibold text-slate-600 underline cursor-pointer">{expandedInbox ? 'Thu gọn' : 'Xem thêm'}</button>}
-          </div>
-        </div>
-
-        <OperationalClocksWidget clocks={clocks} error={errors.clocks} truncated={clocksTruncated} onChanged={() => refetch()} />
-
-        {/* Panel 2: Đợt Sửa Chữa Đang Xử Lý (Bo góc 16px, viền #E2E5E9) */}
-        <div className="min-w-0 lg:col-span-2 bg-white rounded-[16px] border border-[#E2E5E9] shadow-xs overflow-hidden">
-          <div className="px-4 sm:px-6 py-4 border-b border-[#E2E5E9] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-700 shrink-0">
-                <Icon name="inventory_2" size={20} />
-              </div>
-              <div>
-                <h3 className="font-bold text-base text-brand-dark">Hồ Sơ Đợt Sửa Chữa Đang Xử Lý</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Theo dõi trạng thái trình duyệt và khối lượng kỹ thuật thi công</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('/pm/proposals')}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-brand-dark hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-            >
-              <span>Xem tất cả</span>
-              <Icon name="arrow_forward" size={15} />
-            </button>
-          </div>
-
-          <div className="p-4 sm:p-5">
-            <div className="space-y-3">
-              {errors.repairBatches && (
-                <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được đợt sửa chữa: {errors.repairBatches}</div>
               )}
-              {!errors.repairBatches && repairBatches.length === 0 && (
-                <div className="p-4 text-center text-xs text-slate-500">Không có đợt sửa chữa trong CSDL.</div>
-              )}
-              {repairBatches.slice(0, expandedRepairs ? undefined : 3).map((batch) => (
-                <div key={batch.id} className="p-4 bg-slate-50/70 rounded-xl border border-slate-200/80 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-center hover:border-slate-300 transition-colors">
-                  <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 xl:col-span-2">
-                    <div className="flex items-center gap-2">
-                      <Icon name="description" className="text-slate-500" size={18} />
-                      <span className="font-semibold text-sm text-brand-dark font-mono break-all">{batch.code}</span>
-                    </div>
-                    {renderBatchStatusBadge(batch.status)}
-                  </div>
-                  <div className="text-xs text-slate-700 font-medium min-w-0 break-words">{batch.name}</div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                    <span>Quy mô kỹ thuật:</span>
-                    <span className="font-semibold text-slate-800 font-mono text-[11px]">
-                      {batch.defect_count} điểm nứt lún • {batch.item_count} hạng mục TCVN
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="w-full xl:col-start-3 xl:row-start-1 xl:row-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs border border-slate-300 hover:border-slate-400 font-medium bg-white text-slate-700 rounded-[10px] transition-colors cursor-pointer"
-                    onClick={() => navigate(`/pm/proposals?repairPackageId=${encodeURIComponent(batch.id)}`)}
+
+              {repairBatches.length > 3 && (
+                <div className="pt-3">
+                  <ArcButton
+                    variant="ghost"
+                    size="sm"
+                    aria-expanded={expandedRepairs}
+                    onClick={() => setExpandedRepairs((prev) => !prev)}
                   >
-                    <Icon name="open_in_new" size={15} className="text-slate-500" />
-                    <span>
-                      {batch.status === 'APPROVED'
-                        ? 'Xem Hồ Sơ Đã Duyệt'
-                        : batch.status === 'IN_PROGRESS'
-                        ? 'Xem Tiến Độ Thi Công'
-                        : batch.status === 'PENDING_APPROVAL'
-                        ? 'Xem Hồ Sơ Chờ Duyệt'
-                        : 'Xem Chi Tiết Đợt Sửa Chữa'}
-                    </span>
-                  </button>
+                    {expandedRepairs ? 'Thu gọn' : `Xem thêm (${repairBatches.length - 3})`}
+                  </ArcButton>
                 </div>
-              ))}
+              )}
             </div>
-            {repairBatches.length > 3 && <button type="button" aria-expanded={expandedRepairs} onClick={() => setExpandedRepairs(previous => !previous)} className="mt-3 text-xs font-semibold text-slate-600 underline cursor-pointer">{expandedRepairs ? 'Thu gọn' : 'Xem thêm'}</button>}
           </div>
-        </div>
+        </StaggerReveal>
       </div>
     </div>
   )

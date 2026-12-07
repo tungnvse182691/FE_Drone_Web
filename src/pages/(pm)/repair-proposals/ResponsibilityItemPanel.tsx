@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { apiClient } from '../../../api/client'
 import { exportError } from '../../../api/services/projectExportService'
 import { defectTypeLabel, useDefectTypeNames } from '../../../api/services/defectTypeNames'
-import { Empty, KV, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../../components/ui/PanelKit'
+import { Empty, KV, Loading, PanelButton, Pill, SectionTitle } from '../../../components/ui/PanelKit'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { useProjectChoice, type ProjectChoice } from './ProjectSelect'
@@ -26,7 +26,7 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
   const user = useAuthStore((s) => s.user)
   const epoch = useAuthStore((s) => s.authEpoch)
   const { names: typeNames } = useDefectTypeNames()
-  const [rows, setRows] = useState<Section<Responsibility[]>>({ status: 'loading' })
+  const [lifecycle, setRows] = useState<Section<Responsibility[]> & { projectId?: string; epoch?: number }>({ status: 'loading' })
   const [picked, setPicked] = useState('')
   const [item, setItem] = useState<Section<any>>({ status: 'loading' })
   const [planning, setPlanning] = useState<Section<any>>({ status: 'loading' })
@@ -34,45 +34,79 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
   const [history, setHistory] = useState<Section<any>>({ status: 'loading' })
   const [images, setImages] = useState<Record<string, string>>({})
   const [imgError, setImgError] = useState('')
-  const seq = useRef(0), itemSeq = useRef(0)
+  const imageReads = useRef(new Map<string, { controller: AbortController; url: string }>())
+  const rowsRead = useRef<AbortController | null>(null)
+  const itemRead = useRef<AbortController | null>(null)
   const allowed = user?.role === RoleCode.PROJECT_MANAGER || user?.role === RoleCode.SUPERVISOR
 
+  const releaseImages = useCallback(() => {
+    for (const entry of imageReads.current.values()) {
+      entry.controller.abort()
+      if (entry.url) URL.revokeObjectURL(entry.url)
+    }
+    imageReads.current.clear()
+  }, [])
+
+  useEffect(() => () => {
+    rowsRead.current?.abort()
+    itemRead.current?.abort()
+    releaseImages()
+  }, [releaseImages])
+
   const loadRows = useCallback(async () => {
-    const my = ++seq.current
-    setPicked(''); setRows({ status: 'loading' })
-    if (!projectId) return
+    rowsRead.current?.abort()
+    const controller = new AbortController()
+    rowsRead.current = controller
+    const { signal } = controller
+    setPicked(''); setRows({ status: 'loading', projectId, epoch })
+    if (!projectId || !allowed) return
     try {
-      const { data } = await apiClient.get(`/projects/${projectId}/lifecycle`)
+      const { data } = await apiClient.get(`/projects/${projectId}/lifecycle`, { signal })
+      if (signal.aborted) return
       if (data?.projectId !== projectId || !Array.isArray(data.responsibilities)) throw new Error('BE trả lifecycle sai dự án hoặc thiếu responsibilities.')
       const mine = (data.responsibilities as Responsibility[]).filter((r) => r.currentProjectId === projectId && r.packageId && r.currentRepairItemId && r.originProjectId && r.originProjectId !== projectId)
-      if (seq.current === my) setRows({ status: 'ready', data: mine })
-    } catch (e) { if (seq.current === my) setRows({ status: 'error', error: exportError(e) }) }
-  }, [projectId])
-  useEffect(() => { void loadRows(); return () => { seq.current++; itemSeq.current++ } }, [loadRows, epoch])
+      setRows({ status: 'ready', data: mine, projectId, epoch })
+    } catch (e) { if (!signal.aborted) setRows({ status: 'error', error: exportError(e), projectId, epoch }) }
+  }, [projectId, allowed, epoch])
+  useEffect(() => { void loadRows(); return () => rowsRead.current?.abort() }, [loadRows])
 
-  const chosen = rows.data?.find((r) => r.obligationId === picked)
+  const rows = lifecycle.projectId === projectId && lifecycle.epoch === epoch ? lifecycle : { status: 'loading' as const, data: undefined, error: undefined }
+  const chosen = rows.data?.find((r) => r.obligationId === picked && r.currentProjectId === projectId)
+  const base = allowed && chosen ? `/projects/${projectId}/repair-packages/${chosen.packageId}/items/${chosen.currentRepairItemId}` : ''
   const loadItem = useCallback(async () => {
-    const my = ++itemSeq.current
-    Object.values(images).forEach((u) => URL.revokeObjectURL(u)); setImages({}); setImgError('')
-    const base = chosen && projectId ? `/projects/${projectId}/repair-packages/${chosen.packageId}/items/${chosen.currentRepairItemId}` : ''
+    itemRead.current?.abort()
+    const controller = new AbortController()
+    itemRead.current = controller
+    const { signal } = controller
+    releaseImages(); setImages({}); setImgError('')
     const fresh = { status: 'loading' } as Section<any>
     setItem(fresh); setPlanning(fresh); setSource(fresh); setHistory(fresh)
     if (!base) return
     const get = async (suffix: string, set: (s: Section<any>) => void) => {
-      try { const { data } = await apiClient.get(`${base}${suffix}`); if (itemSeq.current === my) set({ status: 'ready', data }) } catch (e) { if (itemSeq.current === my) set({ status: 'error', error: exportError(e) }) }
+      try { const { data } = await apiClient.get(`${base}${suffix}`, { signal }); if (!signal.aborted) set({ status: 'ready', data }) } catch (e) { if (!signal.aborted) set({ status: 'error', error: exportError(e) }) }
     }
     await Promise.all([get('', setItem), get('/planning', setPlanning), get('/source-defect', setSource), get('/history', setHistory)])
-  }, [chosen?.obligationId, projectId])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void loadItem() }, [loadItem])
+  }, [base, releaseImages])
+  useEffect(() => { void loadItem(); return () => itemRead.current?.abort() }, [loadItem, epoch, picked])
 
   const openImage = async (ev: { evidenceId: string; contentPath: string }) => {
+    if (imageReads.current.has(ev.evidenceId)) return
+    const entry = { controller: new AbortController(), url: '' }
+    const { signal } = entry.controller
+    imageReads.current.set(ev.evidenceId, entry)
     setImgError('')
     try {
       const path = ev.contentPath.startsWith('/api/v1') ? ev.contentPath.slice('/api/v1'.length) : ev.contentPath
-      const r = await apiClient.get<Blob>(path, { responseType: 'blob' })
-      setImages((m) => ({ ...m, [ev.evidenceId]: URL.createObjectURL(r.data) }))
-    } catch (e) { setImgError(`Không mở được ảnh (quyền kiểm lại mỗi lần): ${exportError(e)}`) }
+      const r = await apiClient.get<Blob>(path, { responseType: 'blob', signal })
+      if (signal.aborted) return
+      const url = URL.createObjectURL(r.data)
+      entry.url = url
+      setImages((m) => ({ ...m, [ev.evidenceId]: url }))
+    } catch (e) {
+      if (signal.aborted) return
+      imageReads.current.delete(ev.evidenceId)
+      setImgError(`Không mở được ảnh (quyền kiểm lại mỗi lần): ${exportError(e)}`)
+    }
   }
   const err = (label: string, s: Section<unknown>) => s.status === 'error' && (
     <div className="rg-alert rg-alert-error" data-testid={`resp-error-${label}`}><p role="alert" className="min-w-0 break-words">Không đọc được {label}: {s.error}. Đây là lỗi đọc, không phải "chưa có dữ liệu".</p><PanelButton onClick={() => { void loadItem() }}>Thử lại</PanelButton></div>
@@ -81,11 +115,11 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
   if (!allowed) return null
   const it = item.data, sc = it?.sourceContext, sd = source.data, pl = planning.data
   return (
-    <PanelShell icon="swap_horiz" title="Hồ sơ nghĩa vụ nhận chuyển (đọc theo hạng mục)" data-testid="responsibility-item-panel">
+    <div className="space-y-3" data-testid="responsibility-item-panel">
       {select}
       {projectId && rows.status === 'loading' && <Loading>Đang đọc vòng đời dự án…</Loading>}
       {rows.status === 'error' && <div className="rg-alert rg-alert-error"><p role="alert" className="min-w-0 break-words">Không đọc được vòng đời dự án: {rows.error}</p><PanelButton onClick={() => { void loadRows() }}>Thử lại</PanelButton></div>}
-      {projectId && rows.status === 'ready' && !rows.data?.length && <Empty icon="inbox">Dự án này hiện không nhận nghĩa vụ chuyển từ dự án khác (theo lifecycle).</Empty>}
+      {projectId && rows.status === 'ready' && !rows.data?.length && <Empty icon="inbox">Dự án này chưa nhận nghĩa vụ chuyển từ dự án khác.</Empty>}
       {rows.status === 'ready' && !!rows.data?.length && (
         <select aria-label="Nghĩa vụ nhận chuyển" className="rg-field w-full" value={picked} onChange={(e) => setPicked(e.target.value)}>
           <option value="">Chọn nghĩa vụ nhận chuyển</option>
@@ -108,14 +142,14 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
             { k: 'Khiếm khuyết (ngữ cảnh nguồn)', v: sc?.defectId ? `${short(sc.defectId)} · ${defectTypeLabel(sc.defectType ?? sc.defectTypeCode, typeNames)} · ${sc.defectStatus ?? NONE}` : NONE },
             { k: 'Nguồn → trách nhiệm', v: sc ? `${proj(sc.originProjectId)} → ${proj(sc.responsibilityProjectId)}` : NONE, mono: true },
           ]} />}
-          <SectionTitle icon="event_note">Kế hoạch (GET …/items/{'{item}'}/planning)</SectionTitle>
+          <SectionTitle icon="event_note">Kế hoạch</SectionTitle>
           {planning.status === 'loading' && <Loading>Đang đọc kế hoạch…</Loading>}
           {err('kế hoạch', planning)}
           {pl && <KV items={[
             { k: 'Khối lượng dự kiến', v: pl.plannedQuantity != null ? `${pl.plannedQuantity} ${pl.plannedUnit || ''}`.trim() : 'Chưa nhập kế hoạch' },
             { k: 'Vật tư dự kiến', v: pl.plannedMaterials || 'Chưa nhập kế hoạch' },
           ]} />}
-          <SectionTitle icon="troubleshoot">Khiếm khuyết gốc (GET …/source-defect)</SectionTitle>
+          <SectionTitle icon="troubleshoot">Khiếm khuyết gốc</SectionTitle>
           {source.status === 'loading' && <Loading>Đang đọc khiếm khuyết gốc…</Loading>}
           {err('khiếm khuyết gốc', source)}
           {sd && <>
@@ -133,13 +167,13 @@ export const ResponsibilityItemPanel: React.FC<{ projects: ProjectChoice[]; init
             )}
             {imgError && <p role="alert" className="text-rose-700">{imgError}</p>}
           </>}
-          <SectionTitle icon="history">Lịch sử (GET …/history)</SectionTitle>
+          <SectionTitle icon="history">Lịch sử</SectionTitle>
           {history.status === 'loading' && <Loading>Đang đọc lịch sử…</Loading>}
           {err('lịch sử', history)}
           {it && user?.role === RoleCode.PROJECT_MANAGER && <RepairExportPanel key={`export:${projectId}:${it.id}`} projectId={projectId} items={[it]} />}
           {history.data && <p>Quyết định {history.data.decisions?.length ?? 0} · lượt thi công {history.data.attempts?.length ?? 0} · yêu cầu xem lại {history.data.reviewRequests?.length ?? 0} · bản nộp {history.data.intakeSubmissions?.length ?? 0} · review {history.data.attemptReviews?.length ?? 0}</p>}
         </div>
       )}
-    </PanelShell>
+    </div>
   )
 }

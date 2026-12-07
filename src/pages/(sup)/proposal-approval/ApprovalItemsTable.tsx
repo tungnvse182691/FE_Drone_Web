@@ -1,5 +1,6 @@
 import React from 'react'
-import { Icon } from '../../../components/ui/Icon'
+import { EmptyState } from '../../../components/ui/StateBlocks'
+import { TablePagination } from '../../../components/ui/DataTable'
 import { RepairItemDetail } from './types'
 import { ItemsFilterBar } from './ItemsFilterBar'
 import { ItemsTableRow } from './ItemsTableRow'
@@ -44,11 +45,12 @@ export const ApprovalItemsTable: React.FC<ApprovalItemsTableProps> = ({
   stats,
   onViewPhoto,
   onQuickApprove,
-  isSupervisor = true
+  isSupervisor = true,
 }) => {
+  const pageSize = Math.max(1, Math.ceil(filteredItems.length / Math.max(1, totalPages)) || 5)
+
   return (
-    <section className="bg-white border border-slate-200 rounded-xl shadow-2xs p-5 space-y-4 font-body">
-      {/* Table Header & Search Filter Bar */}
+    <section className="rg-holo-card p-5 space-y-4">
       <ItemsFilterBar
         isSupervisor={isSupervisor}
         filterTab={filterTab}
@@ -61,92 +63,50 @@ export const ApprovalItemsTable: React.FC<ApprovalItemsTableProps> = ({
         filteredCount={filteredItems.length}
       />
 
-      {/* Responsive Table Container */}
-      <div className="w-full rounded-lg border border-slate-200 bg-white shadow-2xs overflow-hidden">
-        <table className="w-full text-left text-xs border-collapse table-fixed">
-          <thead className="bg-[#F8F9FA] border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-            <tr>
-              <th className="py-2.5 px-2.5 w-[14%]">Mã &amp; Hư hỏng</th>
-              <th className="py-2.5 px-2 w-[11%]">Vị trí &amp; Lý trình</th>
-              <th className="py-2.5 px-2.5 w-[16%]">Hư hại &amp; Đo đạc</th>
-              <th className="py-2.5 px-2.5 w-[18%]">Phương án kỹ thuật</th>
-              <th className="py-2.5 px-2 text-right w-[9%]">Khối lượng</th>
-              <th className="py-2.5 px-2 text-center w-[10%]">Trạng thái</th>
-              <th className="py-2.5 px-2 text-center w-[10%]">
-                {isSupervisor ? 'Thao tác' : 'Thẩm định'}
-              </th>
-              <th className="py-2.5 px-2 w-[12%]">
-                {isSupervisor ? 'Đội thi công' : 'Phân công'}
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {displayedItems.map((item) => (
-              <ItemsTableRow
-                key={item.id}
-                item={item}
-                isSupervisor={isSupervisor}
-                onViewPhoto={onViewPhoto}
-                onQuickApprove={onQuickApprove}
-              />
-            ))}
-
-            {displayedItems.length === 0 && (
+      {displayedItems.length === 0 ? (
+        <EmptyState
+          title="Không có hạng mục nào phù hợp"
+          description="Thử thay đổi từ khóa tìm kiếm hoặc chọn bộ lọc trạng thái khác."
+        />
+      ) : (
+        <div className="w-full rounded-xl border border-[var(--rg-border)] overflow-x-auto">
+          <table className="rg-table text-left">
+            <thead>
               <tr>
-                <td colSpan={8} className="py-10 text-center text-slate-400">
-                  <Icon name="error" size={32} className="mx-auto mb-1 text-slate-300" />
-                  <p className="font-semibold text-slate-600">Không có hạng mục nào phù hợp!</p>
-                  <p className="text-xs text-slate-400 mt-0.5">Vui lòng thay đổi từ khóa hoặc chọn tab khác.</p>
-                </td>
+                <th className="w-14 text-center">STT</th>
+                <th>Mã &amp; hư hỏng</th>
+                <th>Vị trí &amp; lý trình</th>
+                <th>Hư hại &amp; đo đạc</th>
+                <th>Phương án kỹ thuật</th>
+                <th className="text-right">Khối lượng</th>
+                <th className="text-center">Trạng thái</th>
+                <th className="text-center">{isSupervisor ? 'Thao tác' : 'Thẩm định'}</th>
+                <th>{isSupervisor ? 'Đội thi công' : 'Phân công'}</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Table Pagination / Summary Footer */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-xs text-slate-600">
-        <div>
-          Hiển thị <span className="font-bold text-slate-900">{displayedItems.length}</span> trên{' '}
-          <span className="font-bold text-slate-900">{filteredItems.length}</span> hạng mục
+            </thead>
+            <tbody>
+              {displayedItems.map((item, idx) => (
+                <ItemsTableRow
+                  key={item.id}
+                  index={(currentPage - 1) * pageSize + idx + 1}
+                  item={item}
+                  isSupervisor={isSupervisor}
+                  onViewPhoto={onViewPhoto}
+                  onQuickApprove={onQuickApprove}
+                />
+              ))}
+            </tbody>
+          </table>
         </div>
+      )}
 
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            disabled={currentPage === 1}
-            type="button"
-            className="px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition text-xs cursor-pointer"
-          >
-            Trước
-          </button>
-          {Array.from({ length: totalPages }).map((_, idx) => {
-            const p = idx + 1
-            return (
-              <button
-                key={p}
-                onClick={() => setCurrentPage(p)}
-                type="button"
-                className={`w-7 h-7 rounded text-xs transition cursor-pointer font-medium ${
-                  currentPage === p
-                    ? 'bg-brand-gold text-white font-bold'
-                    : 'hover:bg-slate-100 text-slate-600'
-                }`}
-              >
-                {p}
-              </button>
-            )
-          })}
-          <button
-            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-            disabled={currentPage === totalPages}
-            type="button"
-            className="px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition text-xs cursor-pointer"
-          >
-            Sau
-          </button>
-        </div>
-      </div>
+      <TablePagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={filteredItems.length}
+        onPageChange={(p) => setCurrentPage(p)}
+        unitLabel="hạng mục"
+      />
     </section>
   )
 }

@@ -1,10 +1,12 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { repairService } from './repairService'
 import { surveyService } from './surveyService'
 import { aiApiErrorText } from './aiRunDetailService'
 import { workflowCollection } from './workflowCollection'
 import { triageGeometryService } from './triageGeometryService'
 import { repairWorkflowService } from './repairWorkflowService'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import type { FastTrackTaskInput } from '../../pages/(pm)/fast-track/types'
 
 
@@ -46,7 +48,7 @@ interface SourceDefectView { defectId: string; version?: string | null; defectTy
 export const fastTrackFormSources = {
   async read(project: string, taskId: string, defectId: string): Promise<FastTrackSource & { routeVersionId: string }> {
     const {data:task,headers}=await apiClient.get(`/projects/${project}/field-inspection-tasks/${taskId}`)
-    if(task?.id!==taskId || task.projectId!==project || task.defectId!==defectId || !task.version || headers.etag!==`"${task.version}"` || !['REPORTER','SURVEY'].includes(task.sourceKind)) throw new Error('Hồ sơ nguồn không khớp khiếm khuyết hoặc thiếu phiên bản.')
+    if(task?.id!==taskId || task.projectId!==project || task.defectId!==defectId || !verifiedVersionEtag(headers.etag, typeof task.version === 'string' ? task.version.replace(/^"([^"]+)"$/, '$1') : task.version) || !['REPORTER','SURVEY'].includes(task.sourceKind)) throw new Error('Hồ sơ nguồn không khớp khiếm khuyết hoặc thiếu phiên bản.')
     const {data:defect}=await apiClient.get(`/projects/${project}/defects/${defectId}`)
     const road=(await triageGeometryService.routes(project)).find(r=>r.currentVersionId===defect.roadSectionVersionId)
     if(defect.id!==defectId || defect.projectId!==project || !road || task.routeVersionId!==road.currentVersionId) throw new Error('Hồ sơ nguồn không còn thuộc tuyến hiện hành của khiếm khuyết.')
@@ -69,14 +71,14 @@ export const fastTrackFormSources = {
   async list(project: string, defectIds: string[]) {
     const tasks=await workflowCollection<any>(`/projects/${project}/field-inspection-tasks`,project)
     const candidates=tasks.filter(t=>defectIds.includes(t.defectId) && t.mode==='MEASURE_ONLY' && t.status!=='Cancelled')
-    return Promise.all(candidates.map(t=>this.read(project,t.id,t.defectId)))
+    return mapConcurrent(candidates, 4, t=>this.read(project,t.id,t.defectId))
   },
 
   async listForDispatch(project: string, rows: DerivedRowRef[]): Promise<FastTrackDispatchSource[]> {
     const sources = await this.list(project, rows.map(row => row.defectId))
     if (!sources.length) return []
     const scopes = await repairWorkflowService.coverage(project).then(data => data.scopes).catch(() => undefined)
-    return Promise.all(sources.map(async source => {
+    return mapConcurrent(sources, 4, async source => {
       try {
         for (const row of rows.filter(row => row.defectId === source.defectId)) {
           const scope = scopes?.find(scope => scope.obligationId === row.obligationId)
@@ -86,7 +88,7 @@ export const fastTrackFormSources = {
       } catch (error) {
         return { ...source, frameError: error instanceof Error ? error.message : 'Không đối chiếu được khung phạm vi nguồn FIELD.' }
       }
-    }))
+    })
   },
 
   async assertDispatchFieldFrame(row: DerivedRowRef, frame: FieldDispatchFrame) {
@@ -106,7 +108,7 @@ export const fastTrackFormSources = {
       try {
         const r = await apiClient.get(`/projects/${p}/defects/${row.defectId}`)
         const d = r.data
-        if (d?.id !== row.defectId || !d.version || r.headers?.etag !== `"${d.version}"`) throw new Error('Defect thiếu version/ETag khớp.')
+        if (d?.id !== row.defectId || !/^[A-Za-z0-9+/]{11}=$/.test(d.version) || !verifiedVersionEtag(r.headers?.etag, d.version)) throw new Error('Defect thiếu version/ETag khớp.')
         return { id: d.id, version: d.version, roadSectionVersionId: d.roadSectionVersionId ?? null, defectTypeCode: d.defectTypeCode, readFromProject: p }
       } catch (e: any) { errors.push(`dự án ${p === row.projectId ? 'đang thao tác' : 'nguồn'}: HTTP ${e?.response?.status || 'mạng'} ${e?.response?.data?.code || e?.message || ''}`.trim()) }
     }
@@ -148,11 +150,19 @@ export const fastTrackFormSources = {
     const hasReport = kinds.some(k => k.includes('REPORT'))
     const detections = (sd.sources || []).filter(s => /AI|DETECT|SURVEY/.test(String(s.kind || '').toUpperCase()))
     if (hasReport) out.push({ id: 'derived:REPORTER', defectId: row.defectId, label: 'Phản ánh người dân đã được PM ghi nhận (KEEP_NEW)', routeLabel: 'Theo khiếm khuyết gốc', requiredMeasurementType: 0, derived: true, pins: { sourceKind: 'REPORTER', surveyId: null, ...pins } })
-    for (const det of detections) {
+    const detResults = await mapConcurrent(detections, 4, async det => {
       try {
         const surveyId = await this.surveyIdForDetection(row.originProjectId || p, det.id, defect.id)
-        if (!out.some(s => s.pins.surveyId === surveyId)) out.push({ id: `derived:SURVEY:${surveyId}`, defectId: row.defectId, label: `Đợt khảo sát Drone ${surveyId.slice(0, 8)} (phát hiện AI ${det.id.slice(0, 8)})`, routeLabel: 'Theo khiếm khuyết gốc', requiredMeasurementType: 0, derived: true, pins: { sourceKind: 'SURVEY', surveyId, ...pins } })
-      } catch (e: any) { issues.push(`Phát hiện AI ${det.id.slice(0, 8)}: ${e?.message || e}`) }
+        return { det, surveyId, error: null as string | null }
+      } catch (e: any) {
+        return { det, surveyId: null as string | null, error: `Phát hiện AI ${det.id.slice(0, 8)}: ${e?.message || e}` }
+      }
+    })
+    for (const r of detResults) {
+      if (r.error) issues.push(r.error)
+      else if (r.surveyId && !out.some(s => s.pins.surveyId === r.surveyId)) {
+        out.push({ id: `derived:SURVEY:${r.surveyId}`, defectId: row.defectId, label: `Đợt khảo sát Drone ${r.surveyId.slice(0, 8)} (phát hiện AI ${r.det.id.slice(0, 8)})`, routeLabel: 'Theo khiếm khuyết gốc', requiredMeasurementType: 0, derived: true, pins: { sourceKind: 'SURVEY', surveyId: r.surveyId, ...pins } })
+      }
     }
     if (!out.length && !issues.length) issues.push(`Khiếm khuyết chưa có nguồn Report hoặc phát hiện AI đọc được (source-defect.sources: ${kinds.join(', ') || 'rỗng'}).`)
     return { sources: out, issues }

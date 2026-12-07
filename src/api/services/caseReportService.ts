@@ -14,6 +14,21 @@ export interface CaseReportDetail {
   supplements: Array<{ id: string; description: string; receivedAt: string; evidence: CaseReportEvidence[] }>
 }
 
+const reportCaseCommands = new Set<string>()
+
+export async function runReportCaseCommand<T>(projectId: string, caseId: string, command: () => Promise<T>): Promise<T> {
+  const key = JSON.stringify([useAuthStore.getState().user?.id, projectId, caseId])
+  if (reportCaseCommands.has(key)) throw new Error('Hồ sơ đang có lượt xử lý phản ánh. Vui lòng chờ.')
+  reportCaseCommands.add(key)
+  try { return await command() } finally { reportCaseCommands.delete(key) }
+}
+
+export async function assertCaseReportMember(caseId: string, reportId: string) {
+  if (!(await caseReportService.read(caseId)).some(report => report.reportId === reportId)) {
+    throw new Error('Phản ánh đã rời hồ sơ.')
+  }
+}
+
 export const caseReportService = {
   async read(caseId: string, signal?: AbortSignal): Promise<CaseReportDetail[]> {
     const epoch = useAuthStore.getState().authEpoch

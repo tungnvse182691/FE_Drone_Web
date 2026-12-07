@@ -14,7 +14,20 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export interface SourceVideoRef { fileId: string; checksumSha256?: string; sizeBytes?: number; mediaType?: string; purpose?: string }
 export interface SourceVideoLoaded { url: string; sizeBytes: number; mediaType: string; checksumVerified: boolean; release: () => void; fileName?: string }
-export interface SourceVideoStream extends SourceVideoLoaded { rangeSupported: boolean }
+export interface SourceVideoStream extends SourceVideoLoaded { rangeSupported?: boolean }
+export type SourceVideoPreview =
+  | { status: 'READY'; stream: SourceVideoStream }
+  | { status: 'ABSENT' | 'PENDING' | 'PROCESSING' | 'FAILED' }
+
+interface PreviewMetadata {
+  sourceVideoFileId: string
+  status: SourceVideoPreview['status']
+  contentPath?: string | null
+  mediaType?: string | null
+  sizeBytes?: number | null
+  errorCode?: string | null
+}
+
 export type SourceVideoProgress = (loaded: number, total: number | null) => void
 
 /** Lỗi đã phân loại để UI báo đúng nguyên nhân (không gộp thành "lỗi chung"). */
@@ -52,6 +65,97 @@ async function classify(e: any): Promise<SourceVideoError> {
   return new SourceVideoError('other', e?.message || 'Không tải được video.')
 }
 
+const supportsByteRange = (response: Response) =>
+  response.status === 206 && /^bytes 0-0\/[1-9]\d*$/i.test(response.headers.get('Content-Range') ?? '')
+
+async function openPreview(ref: SourceVideoRef, signal: AbortSignal, retry = false, diagnosePlayback = false): Promise<SourceVideoPreview> {
+  const epoch = useAuthStore.getState().authEpoch
+  const checkSession = () => {
+    const auth = useAuthStore.getState()
+    if (signal.aborted || auth.authEpoch !== epoch || !auth.isAuthenticated) {
+      throw new SourceVideoError('aborted', 'Phiên đã thay đổi; bỏ kết quả.')
+    }
+  }
+  try {
+    if (!GUID.test(ref.fileId) || ref.purpose?.toUpperCase() !== SOURCE_VIDEO_PURPOSE) {
+      throw new SourceVideoError('other', 'Tham chiếu video nguồn không hợp lệ.')
+    }
+    const path = `/files/${ref.fileId}/preview`
+    const read = () => apiClient.get<PreviewMetadata>(path, { signal })
+    let { data } = retry
+      ? await apiClient.post<PreviewMetadata>(`${path}/retry`, undefined, { signal })
+      : await read()
+
+    // The preview can change between the metadata read and the first Range request.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      checkSession()
+      if (data?.sourceVideoFileId?.toLowerCase() !== ref.fileId.toLowerCase()) {
+        throw new SourceVideoError('other', 'Metadata bản xem trước không khớp video nguồn.')
+      }
+      const { status, contentPath, mediaType, sizeBytes } = data
+      if (status === 'ABSENT' || status === 'PENDING' || status === 'PROCESSING' || status === 'FAILED') {
+        if (data.errorCode) console.warn('Survey video preview:', data.errorCode, ref.fileId)
+        return { status }
+      }
+      if (status !== 'READY' || contentPath?.toLowerCase() !== `/api/v1${path}/content`.toLowerCase() ||
+        mediaType !== 'video/mp4' || typeof sizeBytes !== 'number' || sizeBytes <= 0) {
+        throw new SourceVideoError('other', 'Metadata bản xem trước không hợp lệ.')
+      }
+      const stream = { url: contentPath, sizeBytes, mediaType, checksumVerified: false, release: () => {} }
+      if (!diagnosePlayback) return { status, stream }
+
+      const response = await probeRangeZeroWithAuthRecovery(contentPath, 'same-origin', epoch, signal)
+      try {
+        checkSession()
+        if (response.ok) {
+          if (!/^video\/mp4(?:;|$)/i.test(response.headers.get('Content-Type') ?? '')) {
+            throw new SourceVideoError('mime', 'Nội dung bản xem trước không phải MP4.')
+          }
+          return { status, stream: { ...stream, rangeSupported: supportsByteRange(response) } }
+        }
+        const body = await response.blob()
+        const problem = response.status === 409 ? await body.text().then(raw => JSON.parse(raw)).catch(() => null) : null
+        if (attempt === 0 && problem?.code === 'preview_not_ready') {
+          const fresh = await read()
+          data = fresh.data
+          continue
+        }
+        throw await classify({ response: { status: response.status, data: body } })
+      } finally {
+        await response.body?.cancel().catch(() => {})
+      }
+    }
+    throw new SourceVideoError('other', 'Chưa mở được bản xem trước.')
+  } catch (error) {
+    throw await classify(error)
+  }
+}
+
+async function probeRangeZeroWithAuthRecovery(
+  url: string,
+  credentials: RequestCredentials,
+  epoch: number,
+  signal: AbortSignal,
+): Promise<Response> {
+  const response = await fetch(url, { credentials, headers: { Range: 'bytes=0-0' }, signal })
+  if (response.status !== 401) return response
+  await response.body?.cancel().catch(() => {})
+  if (signal.aborted) throw new SourceVideoError('aborted', 'Phiên đã thay đổi; bỏ kết quả.')
+  try {
+    await useAuthStore.getState().recoverSession()
+  } catch (error) {
+    if (!useAuthStore.getState().isAuthenticated) {
+      throw new SourceVideoError('auth', 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+    }
+    throw error
+  }
+  const now = useAuthStore.getState()
+  if (signal.aborted) throw new SourceVideoError('aborted', 'Phiên đã thay đổi; bỏ kết quả.')
+  if (!now.isAuthenticated) throw new SourceVideoError('auth', 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+  if (now.authEpoch !== epoch) throw new SourceVideoError('aborted', 'Phiên đã thay đổi; bỏ kết quả.')
+  return fetch(url, { credentials, headers: { Range: 'bytes=0-0' }, signal })
+}
+
 /** Kiểm metadata + thăm dò Range 0-0 (401/403/404/503 hiện đúng nguyên nhân), rồi trả URL same-origin để <video> tự gửi Range (BE hỗ trợ 206/416). */
 async function openStream(ref: SourceVideoRef, signal: AbortSignal): Promise<SourceVideoStream> {
   const epoch = useAuthStore.getState().authEpoch
@@ -66,7 +170,7 @@ async function openStream(ref: SourceVideoRef, signal: AbortSignal): Promise<Sou
     const mediaType = meta.mediaType || ref.mediaType || ''
     if (!/^video\//i.test(mediaType)) throw new SourceVideoError('mime', `Loại tệp ${mediaType || 'không rõ'} không phải video; không đưa vào trình phát.`)
     const url = `${apiClient.defaults.baseURL}/files/${ref.fileId}/content`
-    const probe = await fetch(url, { credentials: 'include', headers: { Range: 'bytes=0-0' }, signal })
+    const probe = await probeRangeZeroWithAuthRecovery(url, 'include', epoch, signal)
     try {
       if (stale()) throw new SourceVideoError('aborted', 'Phiên đã thay đổi; bỏ kết quả.')
       if (!probe.ok) { const body = await probe.blob().catch(() => null); throw await classify({ response: { status: probe.status, data: body } }) }
@@ -78,7 +182,7 @@ async function openStream(ref: SourceVideoRef, signal: AbortSignal): Promise<Sou
         try { fileName = decodeURIComponent(encoded.trim()) } catch { /* Giữ tên thay thế từ header. */ }
       }
       if (!fileName || fileName.toLowerCase().startsWith(ref.fileId.toLowerCase()) || /[\\/\u0000-\u001f]/.test(fileName)) fileName = undefined
-      const rangeSupported = probe.status === 206 && /^bytes 0-0\/[1-9]\d*$/i.test(probe.headers.get('Content-Range') ?? '')
+      const rangeSupported = supportsByteRange(probe)
       return { url, sizeBytes: meta.sizeBytes ?? 0, mediaType, checksumVerified: false, release: () => {}, fileName, rangeSupported }
     } finally {
       // Stop the response even when the scope changed; a server may ignore Range and send the full file.
@@ -92,6 +196,7 @@ async function openStream(ref: SourceVideoRef, signal: AbortSignal): Promise<Sou
 const sha256Hex = async (buf: ArrayBuffer) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf)), (b) => b.toString(16).padStart(2, '0')).join('')
 
 export const sourceVideoService = {
+  openPreview,
   openStream,
   /**
    * Tải video nguồn của đúng bản nộp. `ref` lấy từ dataset.sourceFiles (không phải frameFileId của AI).

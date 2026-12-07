@@ -3,6 +3,8 @@ import { surveyService, type AiCandidateFactsDto } from './surveyService'
 import { aiApiErrorText } from './aiRunDetailService'
 import { parseFieldDueAt } from '../../utils/fieldDueAt'
 import { mapConcurrent } from '../../utils/mapConcurrent'
+import { useAuthStore } from '../../store/authStore'
+import { verifiedVersionEtag } from '../versionEtag'
 import {
   ProposalWorkPackage,
   ItemApprovalStatus,
@@ -73,6 +75,20 @@ export const INITIAL_PACKAGES: ProposalWorkPackage[] = []
 let apiPackages: ProposalWorkPackage[] = []
 let apiItemsByPackage: Record<string, RepairItemDetail[]> = {}
 
+if (typeof (useAuthStore as { subscribe?: unknown } | undefined)?.subscribe === 'function') {
+  useAuthStore.subscribe((state, previous) => {
+    if (
+      state.authEpoch !== previous.authEpoch ||
+      state.user?.id !== previous.user?.id ||
+      state.user?.role !== previous.user?.role ||
+      !state.isAuthenticated
+    ) {
+      apiPackages = []
+      apiItemsByPackage = {}
+    }
+  })
+}
+
 export function dispatchMockChangeEvent() {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('roadguard_state_change'))
@@ -84,12 +100,102 @@ export interface AssignableRepairItem {
   projectId: string
   projectName: string
   packageId: string
-  packageCode: string
   itemId: string
   itemCode: string
   defectId: string
   obligationId?: string
   mode: string
+}
+
+type NormalAssignmentScope = Pick<AssignableRepairItem, 'projectId' | 'packageId' | 'itemId'>
+type NormalAssignmentReceipt = { itemId: string; obligationId: string; taskId: string; assignmentId: string }
+type NormalAssignmentCommand = NormalAssignmentScope & {
+  key: string; version: string; crewName: string; obligationId: string
+  body: { task: { defectId: string; assignedToUserId: string }; reason: string }
+  receipt?: NormalAssignmentReceipt
+}
+const normalAssignmentsInFlight = new Set<string>()
+const normalAssignmentPrefix = (accountId: string) => `rg_normal_assign:${accountId}:`
+const normalAssignmentKey = (prefix: string, scope: NormalAssignmentScope) =>
+  `${prefix}${scope.projectId}:${scope.packageId}:${scope.itemId}`
+const normalAssignmentPath = ({ projectId, packageId, itemId }: NormalAssignmentScope) =>
+  `/projects/${projectId}/repair-packages/${packageId}/items/${itemId}`
+
+function readNormalAssignment(storage: string, prefix: string): NormalAssignmentCommand {
+  const raw = sessionStorage.getItem(storage)
+  if (!raw) throw new Error('Không còn lệnh giao việc đang chờ đối chiếu.')
+  const command = JSON.parse(raw) as NormalAssignmentCommand | null
+  if (!command?.projectId || !command.packageId || !command.itemId || storage !== normalAssignmentKey(prefix, command) ||
+    !command.key || !command.version || !command.obligationId || !command.body?.task?.defectId ||
+    !command.body.task.assignedToUserId || !command.body.reason ||
+    (command.receipt && (command.receipt.itemId !== command.itemId || command.receipt.obligationId !== command.obligationId ||
+      !command.receipt.taskId || !command.receipt.assignmentId))) {
+    throw new Error('Không đọc được thông tin lệnh giao việc đang chờ.')
+  }
+  return command
+}
+
+async function runNormalAssignment<T>(scope: NormalAssignmentScope, run: (storage: string, active: () => void) => Promise<T>) {
+  const { user, isAuthenticated, authEpoch } = useAuthStore.getState()
+  if (!isAuthenticated || user?.role !== 'PROJECT_MANAGER') throw new Error('Chỉ PM được giao việc cho đội thi công.')
+  const storage = normalAssignmentKey(normalAssignmentPrefix(user.id), scope)
+  if (normalAssignmentsInFlight.has(storage)) throw new Error('Lệnh giao việc đang được xử lý.')
+  const active = () => {
+    const current = useAuthStore.getState()
+    if (current.authEpoch !== authEpoch || !current.isAuthenticated || current.user?.id !== user.id || current.user.role !== user.role) {
+      throw new Error('Phiên giao việc đã thay đổi.')
+    }
+  }
+  normalAssignmentsInFlight.add(storage)
+  try { return await run(storage, active) } finally { normalAssignmentsInFlight.delete(storage) }
+}
+
+async function finishNormalAssignment(command: NormalAssignmentCommand, storage: string, active: () => void, replay: boolean) {
+  const base = normalAssignmentPath(command)
+  if (!command.receipt) {
+    let data: NormalAssignmentReceipt
+    try {
+      ({ data } = await apiClient.post<NormalAssignmentReceipt>(`${base}/assign`, command.body, {
+        headers: { 'Idempotency-Key': command.key, 'If-Match': command.version },
+        transformRequest: [(body: unknown) => { active(); return JSON.stringify(body) }],
+      }))
+    } catch (error) {
+      active()
+      const { status, data } = (error as { response?: { status: number; data?: { code?: string } } }).response ?? {}
+      // These 409 codes come from assignment validation after the server checks for a stored receipt.
+      const rejectedByAssignment = status === 409 && ['concurrency_conflict', 'invalid_state_transition',
+        'repair_source_conflict', 'repair_scope_frame_mismatch'].includes(data?.code ?? '')
+      // On replay an access/admission denial may occur before the server determines the old result.
+      if (rejectedByAssignment || (!replay && [400, 401, 403, 404, 415, 422, 428].includes(status ?? 0))) {
+        sessionStorage.removeItem(storage)
+      }
+      throw error
+    }
+    active()
+    if (data?.itemId !== command.itemId || data.obligationId !== command.obligationId || !data.taskId || !data.assignmentId) {
+      throw new Error('Chưa nhận được biên nhận giao việc khớp với hạng mục.')
+    }
+    command.receipt = data
+    sessionStorage.setItem(storage, JSON.stringify(command))
+  }
+  const { taskId, assignmentId } = command.receipt
+  const { data: item } = await apiClient.get<RepairItemSummaryDto & { currentBinding?: Pick<NormalAssignmentReceipt, 'taskId' | 'assignmentId'> | null }>(base)
+  active()
+  if (item?.id !== command.itemId || item.projectId !== command.projectId || item.mode !== 'Normal' ||
+    item.defectId !== command.body.task.defectId || item.obligationId !== command.obligationId ||
+    !['Assigned', 'InProgress', 'Submitted', 'Reviewed', 'Confirmed'].includes(item.state ?? '') ||
+    item.currentBinding?.taskId !== taskId || item.currentBinding.assignmentId !== assignmentId) {
+    throw new Error('Hạng mục đọc lại chưa khớp với nhiệm vụ đã giao.')
+  }
+  const { data: task } = await apiClient.get<{ id: string; projectId: string; defectId: string; assignmentId: string; assignedToUserId: string }>(
+    `/projects/${command.projectId}/field-inspection-tasks/${taskId}`)
+  active()
+  if (task?.id !== taskId || task.projectId !== command.projectId || task.defectId !== item.defectId ||
+    task.assignmentId !== assignmentId || task.assignedToUserId !== command.body.task.assignedToUserId) {
+    throw new Error('Nhiệm vụ hoặc người thực hiện đọc lại chưa khớp với lệnh giao việc.')
+  }
+  sessionStorage.removeItem(storage)
+  return { taskId, itemState: item.state, taskAssignee: task.assignedToUserId }
 }
 
 export const repairService = {
@@ -334,7 +440,6 @@ export const repairService = {
   async fetchPackagesFromApi(projectId: string, signal?: AbortSignal): Promise<ProposalWorkPackage[]> {
     if (!projectId || projectId === 'ALL') {
       apiPackages = []
-      dispatchMockChangeEvent()
       return []
     }
     const res = await apiClient.get<CollectionPageDto<RepairPackageSummaryDto>>(
@@ -342,35 +447,34 @@ export const repairService = {
       { signal }
     )
     const rawList = res.data?.items || []
-    const mappedList: ProposalWorkPackage[] = rawList.map((pkg, idx) => ({
+    const mappedList: ProposalWorkPackage[] = rawList.map((pkg) => ({
       id: pkg.id,
-      code: '',
-      title: `Gói sửa chữa công trình #${idx + 1}`,
-      route_id: projectId,
-      route_name: 'Tuyến đường dự án',
-      chainage_start: 'Km 0+000',
-      chainage_end: 'Km 1+000',
-      chainage_display: 'Phạm vi bảo hành',
-      segments_count: 1,
+      package_version: pkg.version ?? undefined,
+      code: pkg.id ? `#PKG-${pkg.id.slice(0, 8).toUpperCase()}` : '',
+      title: pkg.defectId
+        ? `Gói sửa chữa khiếm khuyết ${pkg.defectId.slice(0, 8)}`
+        : `Gói sửa chữa ${pkg.id.slice(0, 8)}`,
+      route_id: pkg.projectId || projectId,
+      route_name: '',
+      chainage_start: '',
+      chainage_end: '',
+      chainage_display: '',
+      defect_id: pkg.defectId,
       defect_count: pkg.defectId ? 1 : 0,
-      defect_summary: pkg.defectId ? `Khiếm khuyết ${pkg.defectId.slice(0, 8)}` : 'Hạng mục sửa chữa',
-      technical_scope: 'Khắc phục hư hỏng mặt đường theo TCVN 8819',
-      material_scope: 'Vật tư theo phương án kỹ thuật',
-      duration_days: 3,
-      date_range: 'Dự kiến 3 ngày',
-      created_by_name: 'Chỉ huy trưởng (PM)',
-      created_by_initials: 'PM',
-      created_by_role: 'Chỉ huy trưởng dự án',
-      created_at: new Date().toLocaleDateString('vi-VN'),
+      defect_summary: pkg.defectId ? `Khiếm khuyết ${pkg.defectId.slice(0, 8)}` : '',
+      technical_scope: '',
+      material_scope: '',
+      date_range: '',
+      created_by_name: '',
+      created_by_initials: '',
+      created_by_role: '',
+      created_at: '',
       status: pkg.allMandatoryResolved ? 'DECIDED' : 'SUBMITTED',
       status_label: pkg.allMandatoryResolved ? 'Đã phê duyệt' : 'Chờ duyệt',
-      approved_items: pkg.allMandatoryResolved ? 1 : 0,
-      total_items: 1,
-      contractor_name: 'Đội thi công sửa chữa Hoàng Hải'
+      contractor_name: '',
     }))
 
     apiPackages = mappedList
-    dispatchMockChangeEvent()
     return mappedList
   },
 
@@ -478,8 +582,7 @@ export const repairService = {
       cursor = res.data?.nextCursor
       if (!cursor) break
     }
-    const out: AssignableRepairItem[] = []
-    for (const p of projects) {
+    const perProject = await mapConcurrent(projects, 3, async p => {
       const pk = await apiClient.get<any>(`/projects/${p.projectId}/repair-packages`)
       const packageItems = await mapConcurrent(pk.data?.items || [], 3, async (pkg: RepairPackageSummaryDto) => {
         const its = await apiClient.get<any>(`/projects/${p.projectId}/repair-packages/${pkg.id}/items`)
@@ -490,7 +593,6 @@ export const repairService = {
             projectId: p.projectId,
             projectName: p.name,
             packageId: pkg.id,
-            packageCode: 'Chưa có mã gói',
             itemId: it.id,
             itemCode: `ITEM-${String(it.id).slice(0, 8).toUpperCase()}`,
             defectId: it.defectId,
@@ -500,9 +602,9 @@ export const repairService = {
         }
         return assignable
       })
-      out.push(...packageItems.flat())
-    }
-    return out
+      return packageItems.flat()
+    })
+    return perProject.flat()
   },
 
   /** Nguồn AI của giao sửa chữa: dùng đúng detection từ source-defect, không dò lượt chạy mock. */
@@ -532,43 +634,52 @@ export const repairService = {
     itemId: string
     defectId: string
     crewId: string
+    crewName: string
     dueAt: string
     instructions: string
     sourceKind: 'REPORTER' | 'SURVEY'
     surveyId?: string
     /** Bộ pin dựng từ nguồn BE (fastTrackFormSources.derive): khớp locationVersion của nghĩa vụ. Thiếu thì dùng bộ phân đoạn công bố của tuyến. */
     pins?: { segmentSetId: string | null; layoutRevisionId: string | null; slabId: string | null; mapPublicationId: string | null; crsProfileRevisionId: string | null }
-  }): Promise<{ taskId: string; itemState: string; taskAssignee: string | null }> {
-    const p = input.projectId
-    const defect = await apiClient.get<any>(`/projects/${p}/defects/${input.defectId}`)
-    let set: { id: string | null } | undefined
-    if (input.pins) set = { id: input.pins.segmentSetId }
-    else {
-      const wp = await apiClient.get<any>(`/projects/${p}/work-package`)
-      const section = (wp.data?.roadSections || []).find((s: any) => s.currentVersionId === defect.data?.roadSectionVersionId)
-      if (!section) throw new Error('Không tìm thấy tuyến hiện hành chứa khuyết tật của hạng mục.')
-      const sets = await apiClient.get<any>(
-        `/projects/${p}/road-sections/${section.roadSectionId}/versions/${section.currentVersionId}/segment-sets`
-      )
-      set = (sets.data?.items || []).find((s: any) => s.status === 'PUBLISHED')
-      if (!set) throw new Error('Tuyến chưa có bộ phân đoạn đã công bố để giao việc.')
-    }
-    const base = `/projects/${p}/repair-packages/${input.packageId}/items/${input.itemId}`
-    const item = await apiClient.get<any>(base)
-    const version = item.headers?.['etag'] || item.data?.version
-    if (!version) throw new Error('BE không trả ETag/version của hạng mục.')
-    const due = parseFieldDueAt(input.dueAt)
-    if (!Number.isFinite(due)) throw new Error('Hạn hoàn thành không hợp lệ.')
-    const res = await apiClient.post<any>(
-      `${base}/assign`,
-      {
+  }) {
+    const { projectId, packageId, itemId, crewName } = input
+    return runNormalAssignment(input, async (storage, active) => {
+      if (sessionStorage.getItem(storage) !== null) throw new Error('Hạng mục có lệnh đang chờ. Bấm “Đối chiếu lại”.')
+      const defect = await apiClient.get<any>(`/projects/${projectId}/defects/${input.defectId}`)
+      active()
+      let segmentSetId = input.pins?.segmentSetId ?? null
+      if (!input.pins) {
+        const wp = await apiClient.get<any>(`/projects/${projectId}/work-package`)
+        active()
+        const section = (wp.data?.roadSections || []).find((s: any) => s.currentVersionId === defect.data?.roadSectionVersionId)
+        if (!section) throw new Error('Không tìm thấy tuyến hiện hành chứa khuyết tật của hạng mục.')
+        const sets = await apiClient.get<any>(
+          `/projects/${projectId}/road-sections/${section.roadSectionId}/versions/${section.currentVersionId}/segment-sets`
+        )
+        active()
+        const set = (sets.data?.items || []).find((s: any) => s.status === 'PUBLISHED')
+        if (!set) throw new Error('Tuyến chưa có bộ phân đoạn đã công bố để giao việc.')
+        segmentSetId = set.id
+      }
+      const item = await apiClient.get<RepairItemSummaryDto>(normalAssignmentPath(input))
+      active()
+      const version = verifiedVersionEtag(item.headers?.etag, item.data?.version)
+      if (!version) throw new Error('Chưa đọc được phiên bản hạng mục để giao việc.')
+      const { obligationId } = item.data
+      if (item.data.id !== itemId || item.data.projectId !== projectId || item.data.mode !== 'Normal' ||
+        item.data.state !== 'ReadyToAssign' || item.data.defectId !== input.defectId || !obligationId) {
+        throw new Error('Hạng mục đã thay đổi hoặc không còn chờ giao việc.')
+      }
+      const due = parseFieldDueAt(input.dueAt)
+      if (!Number.isFinite(due)) throw new Error('Hạn hoàn thành không hợp lệ.')
+      const body = {
         task: {
           defectId: defect.data.id,
           defectVersion: defect.data.version,
           sourceKind: input.sourceKind,
           ...(input.sourceKind === 'SURVEY' && input.surveyId ? { surveyId: input.surveyId } : {}),
           routeVersionId: defect.data.roadSectionVersionId,
-          segmentSetId: set.id,
+          segmentSetId,
           ...(input.pins ? { layoutRevisionId: input.pins.layoutRevisionId, slabId: input.pins.slabId, mapPublicationId: input.pins.mapPublicationId, crsProfileRevisionId: input.pins.crsProfileRevisionId } : {}),
           purpose: 'POST_REPAIR',
           requiredMeasurementType: 1,
@@ -578,25 +689,32 @@ export const repairService = {
           dueAt: new Date(due).toISOString(),
         },
         reason: input.instructions,
-      },
-      { headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': String(version).startsWith('"') ? version : `"${version}"` } }
-    )
-    const taskId = res.data?.taskId
-    if (!taskId) throw new Error('BE không trả mã nhiệm vụ cho lệnh giao việc; cần đối chiếu, không gửi lại.')
-    try { return { taskId, ...(await this.readAssignment(p, input.packageId, input.itemId, taskId)) } } catch (e: any) {
-      const err: any = new Error(`Máy chủ đã nhận lệnh giao việc nhưng chưa đối chiếu được kết quả: ${e?.message || e}. Cần đối chiếu; không gửi lại.`)
-      err.taskId = taskId; err.pendingReconcile = true
-      throw err
-    }
+      }
+      const command = { projectId, packageId, itemId, crewName, obligationId, body, version, key: crypto.randomUUID() }
+      sessionStorage.setItem(storage, JSON.stringify(command))
+      return finishNormalAssignment(command, storage, active, false)
+    })
   },
 
-  /** Đối chiếu kết quả giao việc: GET hạng mục (đã sang trạng thái giao) và GET nhiệm vụ FIELD (có người được giao). Ném lỗi nếu chưa xác nhận được. */
-  async readAssignment(p: string, packageId: string, itemId: string, taskId: string): Promise<{ itemState: string; taskAssignee: string | null }> {
-    const item = await apiClient.get<any>(`/projects/${p}/repair-packages/${packageId}/items/${itemId}`)
-    if (item.data?.id !== itemId || !['Assigned', 'InProgress', 'Submitted', 'Reviewed', 'Confirmed'].includes(item.data?.state)) throw new Error(`Chưa xác nhận được hạng mục đã sang trạng thái giao (đọc được: ${item.data?.state || 'không rõ'}).`)
-    const task = await apiClient.get<any>(`/projects/${p}/field-inspection-tasks/${taskId}`)
-    if (task.data?.id !== taskId) throw new Error('Nhiệm vụ đọc lại không khớp mã nhiệm vụ đã nhận.')
-    return { itemState: item.data.state, taskAssignee: task.data.assignedToUserId ?? null }
+  pendingNormalAssignments() {
+    const { user, isAuthenticated } = useAuthStore.getState()
+    if (!isAuthenticated || user?.role !== 'PROJECT_MANAGER') return []
+    const prefix = normalAssignmentPrefix(user.id)
+    const pending: Array<NormalAssignmentScope & { crewName: string; itemCode: string; taskId: string | null }> = []
+    for (let index = 0; index < sessionStorage.length; index += 1) {
+      const storage = sessionStorage.key(index)
+      if (!storage?.startsWith(prefix)) continue
+      const { projectId, packageId, itemId, crewName, receipt } = readNormalAssignment(storage, prefix)
+      pending.push({ projectId, packageId, itemId, crewName, itemCode: `ITEM-${itemId.slice(0, 8).toUpperCase()}`, taskId: receipt?.taskId ?? null })
+    }
+    return pending
+  },
+
+  async reconcileNormalAssignment(scope: NormalAssignmentScope) {
+    return runNormalAssignment(scope, (storage, active) => {
+      const accountId = useAuthStore.getState().user!.id
+      return finishNormalAssignment(readNormalAssignment(storage, normalAssignmentPrefix(accountId)), storage, active, true)
+    })
   },
 
   async assignItemApi(

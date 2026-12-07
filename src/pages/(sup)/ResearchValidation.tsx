@@ -16,6 +16,8 @@ import { AiRunDetailPanel } from './research/AiRunDetailPanel'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
+import { useToastStore } from '../../store/toastStore'
+import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 
 const beErrorText = (err: unknown): string => {
   const e = err as { response?: { status?: number; data?: { detail?: string; title?: string; code?: string } }; message?: string }
@@ -43,13 +45,9 @@ export const ResearchValidation: React.FC = () => {
   const [isRunningVal, setIsRunningVal] = useState<boolean>(false)
   const writeGuard = useSubmitGuard()
   const [isExporting, setIsExporting] = useState<boolean>(false)
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
 
   const showToast = useCallback((msg: string) => {
-    setToastMessage(msg)
-    setTimeout(() => {
-      setToastMessage(null)
-    }, 3200)
+    useToastStore.getState().success(msg)
   }, [])
 
   // Tải dữ liệu bất đồng bộ từ validationService (In-Memory Mock API)
@@ -136,22 +134,22 @@ export const ResearchValidation: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="space-y-6 max-w-7xl mx-auto pb-16 animate-pulse">
-        <div className="h-20 bg-slate-100 rounded-xl" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="h-28 bg-slate-100 rounded-xl" />
-          <div className="h-28 bg-slate-100 rounded-xl" />
-          <div className="h-28 bg-slate-100 rounded-xl" />
-          <div className="h-28 bg-slate-100 rounded-xl" />
-        </div>
-        <div className="h-96 bg-slate-100 rounded-xl" />
+      <div className="max-w-7xl mx-auto pb-16">
+        <SkeletonLayout variant="dashboard" />
       </div>
     )
   }
-  if (readError) return <div role="alert" className="rg-alert rg-alert-error">
-    <p>Không tải được danh mục dự án kiểm định.</p>
-    <button type="button" className="rg-btn" onClick={() => setReloadKey(value => value + 1)}>Thử lại</button>
-  </div>
+  if (readError) {
+    return (
+      <div className="max-w-7xl mx-auto py-8">
+        <ErrorState
+          title="Không tải được danh mục dự án kiểm định"
+          message="Không tải được danh mục dự án kiểm định từ máy chủ."
+          onRetry={() => setReloadKey((value) => value + 1)}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16 text-[#1E293B]">
@@ -252,70 +250,70 @@ export const ResearchValidation: React.FC = () => {
           </div>
         </div>
 
-        {/* KPI 4: Căn sai số toàn phương (RMSE) (#C9A227 Gold) */}
-        <div className="relative rounded-[20px] border-[1.5px] border-[#C9A227]/30 bg-gradient-to-b from-[#C9A227]/[0.04] via-white/50 to-white p-5 shadow-2xs overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(201,162,39,0.15)] flex flex-col justify-between">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#C9A227] to-amber-200" />
+        {/* KPI 4: Căn sai số toàn phương (RMSE) */}
+        <div className="relative rg-holo-card rounded-[20px] p-5 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 flex flex-col justify-between">
+          <div className="absolute top-0 left-0 right-0 h-[3px] bg-[var(--accent)]" />
           <div>
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#C9A227] ring-4 ring-[#C9A227]/20" />
-                <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]" />
+                <span className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider">
                   Căn sai số toàn phương
                 </span>
               </div>
-              <span className="px-[10px] py-[3px] rounded-full text-[11px] font-bold bg-amber-50 text-[#B45309] border border-amber-200 font-mono">
+              <span className="px-[10px] py-[3px] rounded-full text-[11px] font-bold rg-badge-accent border font-mono">
                 RMSE
               </span>
             </div>
             <div className="flex items-baseline gap-2 mt-2">
-              <span className="text-3xl font-bold font-sansation text-slate-900 tracking-tight">
+              <span className="text-3xl font-bold font-sansation text-[var(--foreground)] tracking-tight">
                 {activeRun ? rmse.toFixed(1) : '—'}
               </span>
-              <span className="text-xs text-slate-500 font-bold font-mono">mm</span>
+              <span className="text-xs text-[var(--text-muted)] font-bold font-mono">mm</span>
             </div>
           </div>
-          <div className="text-[11px] text-slate-500 mt-4 pt-3 border-t border-slate-100 flex items-center justify-between font-medium">
+          <div className="text-[11px] text-[var(--text-muted)] mt-4 pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between font-medium">
             <span>Độ không đảm bảo:</span>
-            <span className="font-bold text-slate-800 font-mono">{activeRun?.uncertainty_value == null ? '—' : `±${activeRun.uncertainty_value} mm`}</span>
+            <span className="font-bold text-[var(--foreground)] font-mono">{activeRun?.uncertainty_value == null ? '—' : `±${activeRun.uncertainty_value} mm`}</span>
           </div>
         </div>
       </div>
 
-      {/* 4. BẢNG 1: ĐỐI SOÁT CẶP MẪU THỰC ĐỊA & AI (BỌC THẺ BO 20PX, THEAD #F8F9FA, HÀNG HOVER) */}
-      <div className="relative rounded-[20px] border border-[#E2E5E9] bg-white shadow-2xs overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#1E40AF] to-slate-200" />
-        
+      {/* 4. BẢNG 1: ĐỐI SOÁT CẶP MẪU THỰC ĐỊA & AI */}
+      <div className="relative rg-holo-card rounded-[20px] overflow-hidden">
+        <div className="h-[3px] w-full bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
+
         {/* Header bảng & Bộ lọc */}
-        <div className="p-5 border-b border-[#EDEFF2] flex flex-col gap-4">
+        <div className="p-5 border-b border-[var(--border)] flex flex-col gap-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#1E40AF] ring-4 ring-[#1E40AF]/20" />
-                <h2 className="text-base font-bold text-slate-900">
-                  Bảng Đối Soát Cặp Mẫu: Số Đo Thực Địa &amp; Số Đo Mô Hình AI
+                <span className="w-2.5 h-2.5 rounded-full bg-orange-500 ring-4 ring-orange-500/20" />
+                <h2 className="text-base font-bold text-[var(--foreground)]">
+                  Bảng đối soát cặp mẫu: Thực địa &amp; AI
                 </h2>
               </div>
-              <p className="text-xs text-slate-500 mt-1">
-                Căn cứ quy chuẩn RS01–RS06: Mỗi mẫu có mã định danh duy nhất, ghi rõ dụng cụ đo cơ học và kỹ sư thực hiện
+              <p className="text-xs text-[var(--text-muted)] mt-1">
+                Quy chuẩn RS01–RS06 · Ghi nhận dụng cụ đo cơ học và kỹ sư thực hiện
               </p>
             </div>
-            <div className="text-xs text-slate-500 font-medium">
-              Hiển thị <strong className="text-slate-900">{filteredSamples.length}</strong> / {samples.length} mẫu kiểm định
+            <div className="text-xs font-mono text-[var(--accent-ink)] font-semibold">
+              {filteredSamples.length} / {samples.length} mẫu
             </div>
           </div>
 
           {/* Bộ lọc trạng thái mẫu dạng Pill */}
           <div className="flex items-center gap-2 flex-wrap pt-1">
-            <span className="text-xs font-bold text-slate-600 mr-1">Lọc trạng thái:</span>
+            <span className="text-xs font-bold text-[var(--text-secondary)] mr-1">Lọc trạng thái:</span>
             {(['ALL', 'INCLUDED', 'EXCLUDED', 'OUTLIER'] as const).map((st) => (
               <button
                 key={st}
                 onClick={() => setSampleFilter(st)}
                 type="button"
-                className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer border ${
                   sampleFilter === st
-                    ? 'bg-slate-900 text-white shadow-2xs ring-2 ring-slate-900/10'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-2xs'
+                    : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border)] hover:bg-[var(--hover-bg)]'
                 }`}
               >
                 {st === 'ALL' && `Tất cả (${samples.length})`}
@@ -328,41 +326,43 @@ export const ResearchValidation: React.FC = () => {
         </div>
 
         {/* Table Content */}
-        <div className="overflow-x-auto w-full">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-[#F8F9FA] text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-[#EDEFF2] select-none">
+        <div className="rg-table-wrap overflow-x-auto w-full">
+          <table className="rg-table w-full text-xs text-left">
+            <thead>
               <tr>
-                <th className="py-3 px-4">MÃ MẪU</th>
-                <th className="py-3 px-4">LOẠI HƯ HỎNG</th>
-                <th className="py-3 px-4">LÝ TRÌNH</th>
-                <th className="py-3 px-4 text-right">THỰC ĐỊA (MM)</th>
-                <th className="py-3 px-4 text-right">TRÍCH XUẤT AI (MM)</th>
-                <th className="py-3 px-4 text-right">SAI SỐ (MM)</th>
-                <th className="py-3 px-4 text-center">TRẠNG THÁI</th>
-                <th className="py-3 px-4">DỤNG CỤ ĐO &amp; KỸ SƯ THỰC HIỆN</th>
+                <th className="w-12 text-center">STT</th>
+                <th>MÃ MẪU</th>
+                <th>LOẠI HƯ HỎNG</th>
+                <th>LÝ TRÌNH</th>
+                <th className="text-right">THỰC ĐỊA (MM)</th>
+                <th className="text-right">TRÍCH XUẤT AI (MM)</th>
+                <th className="text-right">SAI SỐ (MM)</th>
+                <th className="text-center">TRẠNG THÁI</th>
+                <th>DỤNG CỤ ĐO &amp; KỸ SƯ THỰC HIỆN</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EDEFF2]">
-              {filteredSamples.map((s) => (
-                <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="py-3 px-4 font-mono font-bold text-slate-900">
+            <tbody>
+              {filteredSamples.map((s, idx) => (
+                <tr key={s.id} className="transition-colors">
+                  <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
+                  <td className="font-mono font-bold text-orange-400">
                     {s.sample_id}
                   </td>
-                  <td className="py-3 px-4 font-semibold text-slate-800">
+                  <td className="font-semibold">
                     {s.defect_name_vi}
                   </td>
-                  <td className="py-3 px-4 text-slate-600 font-mono">
+                  <td className="opacity-75 font-mono">
                     Km{s.chainage_km.toFixed(3)}
                   </td>
-                  <td className="py-3 px-4 text-right font-bold text-[#047857] font-mono">
+                  <td className="text-right font-bold text-emerald-400 font-mono">
                     {s.ground_truth_value.toFixed(1)}
                   </td>
-                  <td className="py-3 px-4 text-right font-bold text-[#1E40AF] font-mono">
+                  <td className="text-right font-bold text-sky-400 font-mono">
                     {s.derived_value.toFixed(1)}
                   </td>
                   <td
-                    className={`py-3 px-4 text-right font-mono font-bold ${
-                      Math.abs(s.signed_error) > 5 ? 'text-[#B91C1C]' : 'text-slate-700'
+                    className={`text-right font-mono font-bold ${
+                      Math.abs(s.signed_error) > 5 ? 'text-rose-400' : ''
                     }`}
                   >
                     {s.signed_error > 0 ? `+${s.signed_error.toFixed(1)}` : s.signed_error.toFixed(1)} mm
@@ -406,27 +406,27 @@ export const ResearchValidation: React.FC = () => {
         </div>
       </div>
 
-      {/* 5. BẢNG 2: LỊCH SỬ CÁC ĐỢT KIỂM ĐỊNH THỰC NGHIỆM (BỌC THẺ BO 20PX, THEAD #F8F9FA, HÀNG HOVER) */}
-      <div className="relative rounded-[20px] border border-[#E2E5E9] bg-white shadow-2xs overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#C9A227] to-slate-200" />
+      {/* 5. BẢNG 2: LỊCH SỬ CÁC ĐỢT KIỂM ĐỊNH THỰC NGHIỆM */}
+      <div className="relative rg-holo-card rounded-[20px] overflow-hidden">
+        <div className="h-[3px] w-full bg-[var(--accent)] opacity-80" />
         
         {/* Header bảng */}
-        <div className="p-5 border-b border-[#EDEFF2]">
+        <div className="p-5 border-b border-[var(--border)]">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#C9A227] ring-4 ring-[#C9A227]/20" />
-            <h2 className="text-base font-bold text-slate-900">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]" />
+            <h2 className="text-base font-bold text-[var(--foreground)]">
               Lịch Sử Các Đợt Kiểm Định Thực Nghiệm (FR-31 / MET-12)
             </h2>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-[var(--text-muted)] mt-1">
             Lưu vết đối soát số đo hình học theo từng phiên bản mô hình và đợt khảo sát hiện trường (BR-44)
           </p>
         </div>
 
         {/* Table Content */}
-        <div className="overflow-x-auto w-full">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-[#F8F9FA] text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-[#EDEFF2] select-none">
+        <div className="rg-table-wrap overflow-x-auto w-full">
+          <table className="rg-table w-full text-xs text-left">
+            <thead>
               <tr>
                 <th className="py-3 px-4">MÃ ĐỢT KIỂM ĐỊNH</th>
                 <th className="py-3 px-4">MÔ HÌNH &amp; PHƯƠNG PHÁP ĐO</th>
@@ -440,12 +440,12 @@ export const ResearchValidation: React.FC = () => {
                 <th className="py-3 px-4 text-center">TRẠNG THÁI</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EDEFF2]">
+            <tbody className="divide-y divide-[var(--row-border)]">
               {runs.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50/80 transition-colors">
+                <tr key={r.id} className="hover:bg-[var(--row-hover)] transition-colors">
                   <td className="py-3 px-4">
-                    <div className="font-mono font-bold text-slate-900 flex items-center gap-1.5">
-                      <span className="material-symbols-outlined text-[15px] text-[#C9A227]">analytics</span>
+                    <div className="font-mono font-bold text-[var(--foreground)] flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-[15px] text-[var(--accent-ink)]">analytics</span>
                       <span>{r.run_code}</span>
                     </div>
                     <div className="text-[11px] text-slate-500 mt-0.5">
@@ -524,13 +524,6 @@ export const ResearchValidation: React.FC = () => {
       {selectedProject && <AiRunDetailPanel projectId={selectedProject} />}
 
       {isPM && selectedProject && <TrainingLabelsPanel projectId={selectedProject} />}
-
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900/95 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs flex items-center gap-2 border border-slate-700 pointer-events-auto transition">
-          <span className="material-symbols-outlined text-[16px] text-[#C9A227]">check_circle</span>
-          <span>{toastMessage}</span>
-        </div>
-      )}
     </div>
   )
 }

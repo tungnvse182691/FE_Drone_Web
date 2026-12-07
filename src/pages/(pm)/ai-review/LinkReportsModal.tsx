@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Icon } from '../../../components/ui/Icon'
-import { caseReportService } from '../../../api/services/caseReportService'
+import { caseReportQuery } from '../../../api/services/caseReportQueries'
 import { triageService, type ReportLinkSelection } from '../../../api/services/triageService'
 import { useAuthStore } from '../../../store/authStore'
 import { PossibleReportMatches } from './PossibleReportMatches'
 import { evidenceGps, reportError } from './useCaseReportMedia'
 import type { TriageCase } from './types'
+import { useCaseNavigationState } from './CaseNavigationGuard'
 
 export interface LinkReportsModalProps {
   onClose: () => void
@@ -29,9 +32,9 @@ export function LinkReportsModal({
   const [selected, setSelected] = useState<ReportLinkSelection[]>([])
   const [busy, setBusy] = useState(false)
   const pending = triageService.pendingD2(linkMasterCaseId, 'report-links')
+  useCaseNavigationState(!pending && Boolean(photoChoice || selected.length || linkAuditNotes), busy)
   const source = useQuery({
-    queryKey: ['link-case-reports', epoch, linkMasterCaseId],
-    queryFn: ({ signal }) => caseReportService.read(linkMasterCaseId, signal),
+    ...caseReportQuery(epoch, linkMasterCaseId, master?.version),
     enabled: !!master?.project_id && !pending,
     retry: false,
   })
@@ -57,16 +60,19 @@ export function LinkReportsModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/60 p-4 backdrop-blur-xs">
-      <div role="dialog" aria-modal="true" aria-labelledby="link-reports-title" className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-brand-border bg-white p-5 shadow-2xl">
-        <header className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
-          <h3 id="link-reports-title" className="flex items-center gap-2 text-base font-bold text-brand-dark">
-            <Icon name="link" size={20} className="text-brand-gold" /> Liên kết báo trùng
-          </h3>
-          <button type="button" aria-label="Đóng" disabled={busy} onClick={onClose} className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><Icon name="close" size={18} /></button>
-        </header>
-
-        <div className="min-h-0 space-y-4 overflow-y-auto py-3 text-xs">
+    <PageModalSlot
+      isOpen
+      onClose={busy ? () => {} : onClose}
+      breadcrumbs={[
+        { label: 'Hộp thư tiếp nhận', onClick: busy ? undefined : onClose },
+        { label: 'Liên kết báo trùng' },
+      ]}
+      title="Liên kết phản ánh trùng lặp"
+      subtitle="Đối chiếu tọa độ GPS từ ảnh hiện trường và gộp vào hồ sơ chính."
+      backLabel="Quay lại"
+    >
+      <div className="max-w-3xl rg-holo-card p-6 flex flex-col gap-4">
+        <div className="min-h-0 space-y-4 text-xs">
           <label className="block space-y-1">
             <span className="font-semibold">Hồ sơ chính</span>
             <select value={linkMasterCaseId} disabled={busy || selectedReportIds.length === 1} className="rg-field w-full" onChange={event => {
@@ -104,14 +110,22 @@ export function LinkReportsModal({
           </>}
         </div>
 
-        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3 text-xs">
-          <button type="button" disabled={busy} onClick={onClose} className="rg-btn">Hủy</button>
-          <button type="button" disabled={busy || (!pending && (!selected.length || !linkAuditNotes.trim()))}
-            onClick={() => void submit()} className="rounded-lg bg-brand-gold px-4 py-2 font-bold text-white disabled:opacity-40">
+        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--rg-border)] pt-3 text-xs">
+          <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={onClose}>
+            Hủy
+          </ArcButton>
+          <ArcButton
+            type="button"
+            variant="primary"
+            size="sm"
+            loading={busy}
+            disabled={busy || (!pending && (!selected.length || !linkAuditNotes.trim()))}
+            onClick={() => void submit()}
+          >
             {busy ? 'Đang xác nhận…' : pending ? 'Đối soát yêu cầu liên kết' : `Xác nhận liên kết ${selected.length} phản ánh`}
-          </button>
+          </ArcButton>
         </footer>
       </div>
-    </div>
+    </PageModalSlot>
   )
 }

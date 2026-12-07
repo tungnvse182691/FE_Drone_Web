@@ -19,22 +19,45 @@ interface AuthState {
   checkSession: () => Promise<boolean>
   recoverSession: () => Promise<void>
   ensureCsrfToken: () => Promise<string>
+  prefetchAnonymousCsrf: () => Promise<string | null>
   logout: () => Promise<void>
-  expireSession: (message: string) => void
+  expireSession: (message: string | null) => void
+  clearAuthError: () => void
   updateUser: (data: Partial<User>) => void
 }
+
+const UNSUPPORTED_WEB_ROLE_CODE = 'UNSUPPORTED_WEB_ROLE'
+const UNSUPPORTED_WEB_ROLE_MESSAGE = 'Tài khoản hoặc vai trò không được hỗ trợ trên Web PM/Giám sát.'
 
 function sessionToUser(session: SessionResponse): User {
   const u = session.user
   const role = u.role === 'SUPERVISOR' ? RoleCode.SUPERVISOR
     : u.role === 'PM' || u.role === RoleCode.PROJECT_MANAGER ? RoleCode.PROJECT_MANAGER : null
   if (!role || !u.id || typeof session.mustChangePassword !== 'boolean') {
-    throw new Error('Tài khoản hoặc vai trò không được hỗ trợ trên Web PM/Giám sát.')
+    const error = new Error(UNSUPPORTED_WEB_ROLE_MESSAGE) as Error & { code?: string }
+    error.code = UNSUPPORTED_WEB_ROLE_CODE
+    throw error
   }
   return {
     id: u.id, role, email: u.email || '', username: u.email || '',
     full_name: u.displayName || u.fullName || '', must_change_password: session.mustChangePassword,
   } as User
+}
+
+async function revokeUnsupportedSession(epoch: number): Promise<void> {
+  try {
+    if (useAuthStore.getState().authEpoch !== epoch) return
+    useAuthStore.setState({ csrfToken: null })
+    const token = await useAuthStore.getState().ensureCsrfToken()
+    if (useAuthStore.getState().authEpoch !== epoch) return
+    await logoutApi(token)
+  } catch {
+    // Best-effort server revocation; caller still enforces local rejection and error reporting.
+  } finally {
+    if (useAuthStore.getState().authEpoch === epoch) {
+      useAuthStore.setState({ csrfToken: null })
+    }
+  }
 }
 
 // Only logout intent survives reload. No credential or cached identity is restored.
@@ -86,25 +109,46 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return promise
   },
 
+  prefetchAnonymousCsrf: async () => {
+    const state = get()
+    if (state.status !== 'anonymous' || state.isAuthenticated) return null
+    try {
+      return await state.ensureCsrfToken()
+    } catch {
+      return null
+    }
+  },
+
   loginWithCredentials: async (email, password) => {
-    if (get().status === 'logging-out' || get().status === 'authenticating') throw new Error('Đang xử lý xác thực; vui lòng chờ.')
-    const epoch = get().authEpoch + 1
-    set({ authEpoch: epoch, user: null, csrfToken: null, isAuthenticated: false, mustChangePassword: false, status: 'authenticating', authError: null })
+    const prevState = get()
+    if (prevState.status === 'logging-out' || prevState.status === 'authenticating') throw new Error('Đang xử lý xác thực; vui lòng chờ.')
+    const prefetchedToken = !prevState.isAuthenticated && prevState.status === 'anonymous' ? prevState.csrfToken : null
+    const epoch = prevState.authEpoch + 1
+    set({ authEpoch: epoch, user: null, csrfToken: prefetchedToken, isAuthenticated: false, mustChangePassword: false, status: 'authenticating', authError: null })
     sessionEvents?.postMessage('invalidate')
     await serializeAuth(async () => {
       let readingSession = false
       try {
         assertEpoch(epoch)
-        const token = await get().ensureCsrfToken()
+        const token = prefetchedToken || (await get().ensureCsrfToken())
         assertEpoch(epoch)
         try { await loginApi({ email, password }, token) }
         catch(error:any) {
           if(error?.response?.status!==403 || error.response.data?.code!=='csrf_failed')throw error
-          // Bootstrap can bind to a still-valid cookie after local invalidation/HMR. End that Web session
-          // through its guarded logout, then get an anonymous CSRF token; never weaken the BE check.
-          await getSessionApi();assertEpoch(epoch)
-          set({csrfToken:null});const previousSubjectToken=await get().ensureCsrfToken();assertEpoch(epoch)
-          await logoutApi(previousSubjectToken);assertEpoch(epoch)
+          // Bootstrap can bind to a still-valid cookie after local invalidation/HMR, or a prefetched
+          // anonymous CSRF token may have rotated. If a session exists, end it via guarded logout first.
+          let hasActiveSession = false
+          try {
+            await getSessionApi(); assertEpoch(epoch)
+            hasActiveSession = true
+          } catch (sessionErr: any) {
+            assertEpoch(epoch)
+            if (!prefetchedToken || sessionErr?.response?.status !== 401) throw sessionErr
+          }
+          if (hasActiveSession) {
+            set({csrfToken:null});const previousSubjectToken=await get().ensureCsrfToken();assertEpoch(epoch)
+            await logoutApi(previousSubjectToken);assertEpoch(epoch)
+          }
           set({csrfToken:null});const anonymousToken=await get().ensureCsrfToken();assertEpoch(epoch)
           await loginApi({email,password},anonymousToken)
         }
@@ -112,7 +156,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         readingSession = true
         const session = await getSessionApi()
         assertEpoch(epoch)
-        get().setSession(session)
+        try {
+          get().setSession(session)
+        } catch (roleErr: any) {
+          if (roleErr?.code === UNSUPPORTED_WEB_ROLE_CODE) {
+            await revokeUnsupportedSession(epoch)
+          }
+          throw roleErr
+        }
         if(!get().mustChangePassword){const user=get().user!;await prepareDevFileBearer(email,password,{id:user.id,role:user.role,epoch},()=>{const state=get();return state.user && state.isAuthenticated && state.authEpoch===epoch ? {id:state.user.id,role:state.user.role,epoch:state.authEpoch}:null});assertEpoch(epoch)}
         set({ csrfToken: null })
         if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('rg_web_logged_out')
@@ -121,8 +172,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         if (readingSession && error && typeof error === 'object') Object.assign(error, { authContext: 'session' })
         if (get().authEpoch === epoch) {
           lockReload()
-          set({ user: null, isAuthenticated: false, status: 'anonymous', authError: readingSession
-            ? webSessionErrorMessage(error as any) : webLoginErrorMessage(error as any) })
+          // Login form is the sole presentation owner of login submission failures.
+          // Do not mirror login errors into global authError to prevent duplicate notifications.
+          set({ user: null, isAuthenticated: false, status: 'anonymous', authError: null })
         }
         throw error
       }
@@ -150,8 +202,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         assertEpoch(epoch)
         let user: User
         try { user = sessionToUser(session) }
-        catch (error) {
-          get().expireSession('Tài khoản hoặc vai trò không được hỗ trợ trên Web PM/Giám sát.')
+        catch (error: any) {
+          if (error?.code === UNSUPPORTED_WEB_ROLE_CODE) {
+            await serializeAuth(async () => {
+              await revokeUnsupportedSession(epoch)
+            })
+          }
+          if (get().authEpoch === epoch) {
+            get().expireSession(UNSUPPORTED_WEB_ROLE_MESSAGE)
+          }
           throw error
         }
         if (expected && (expected.id !== user.id || expected.role !== user.role)) {
@@ -163,8 +222,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         set({ csrfToken: null })
       } catch (error: any) {
         if (get().authEpoch === epoch) {
-          if (error?.response?.status === 401) get().expireSession(webSessionErrorMessage(error))
-          else set({ authError: webSessionErrorMessage(error) })
+          if (error?.response?.status === 401) {
+            // Only show session-expired notice if a previously authenticated user lost their session.
+            get().expireSession(expected ? webSessionErrorMessage(error) : null)
+          } else {
+            set({ authError: webSessionErrorMessage(error) })
+          }
         }
         throw error
       }
@@ -197,6 +260,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     lockReload()
     set({ authEpoch: get().authEpoch + 1, user: null, csrfToken: null, isAuthenticated: false, mustChangePassword: false, status: 'anonymous', authError })
   },
+
+  clearAuthError: () => set({ authError: null }),
 
   logout: async () => {
     if (get().status === 'logging-out') return

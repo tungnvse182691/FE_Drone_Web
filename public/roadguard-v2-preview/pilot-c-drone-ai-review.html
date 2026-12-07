@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f97316'/%3E%3C/svg%3E" />
+  <title>Pilot C: Drone Mission &amp; AI Review Studio — RoadGuard V2</title>
+  <link rel="stylesheet" href="./tokens.css" />
+  <script src="./holo-spotlight.js" defer></script>
+  <style>
+    .studio-shell { min-height: 100vh; display: flex; flex-direction: column; }
+    .telemetry-bar { padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--surface-raised); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+    .studio-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(360px, 1fr); gap: 0; min-height: 0; }
+    .stage-col { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; border-right: 1px solid var(--border); min-width: 0; }
+    .rail-col { padding: 20px; display: flex; flex-direction: column; gap: 14px; background: var(--surface-muted); min-width: 0; }
+    .evidence-stage { position: relative; min-height: 460px; border-radius: var(--radius-surface); border: 1px solid var(--glass-border); background: #121011; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; box-shadow: var(--shadow-raised); }
+    .stage-hud-top { position: relative; z-index: 4; padding: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .stage-hud-pill { background: rgba(18, 16, 17, 0.78); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid rgba(255, 255, 255, 0.14); color: #f5f3f0; border-radius: 12px; padding: 6px 12px; font-size: 12.5px; display: inline-flex; align-items: center; gap: 8px; }
+    .stage-canvas { position: relative; flex: 1; min-height: 310px; display: grid; place-items: center; padding: 16px; }
+    .road-frame { position: relative; width: 100%; max-width: 820px; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.14); background: radial-gradient(circle at 55% 42%, #3a3430, #1f1b19 68%, #141110); }
+    .stage-hud-bottom { position: relative; z-index: 4; margin: 14px; padding: 10px 14px; border-radius: 14px; background: rgba(18, 16, 17, 0.82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.14); color: #f5f3f0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .det-list { display: flex; flex-direction: column; gap: 10px; max-height: 410px; overflow-y: auto; padding-right: 2px; }
+    .det-card { padding: 14px; border-radius: var(--radius-panel); border: 1px solid var(--border); background: var(--surface-raised); cursor: pointer; display: flex; flex-direction: column; gap: 8px; text-align: left; font-family: inherit; color: inherit; box-shadow: var(--shadow-resting); transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+    .det-card:hover { border-color: var(--accent-border); }
+    .det-card[data-selected="true"] { border-color: var(--accent); background: var(--accent-subtle); box-shadow: inset 3px 0 0 var(--accent); }
+    .decision-box { padding: 18px; border-radius: var(--radius-surface); display: flex; flex-direction: column; gap: 14px; }
+    @media (max-width: 1100px) { .studio-grid { grid-template-columns: 1fr; } .stage-col { border-right: 0; border-bottom: 1px solid var(--border); } }
+    @media (max-width: 640px) { .stage-col, .rail-col, .telemetry-bar { padding: 14px; } .evidence-stage { min-height: 360px; } }
+  </style>
+</head>
+<body class="rg-ambient-canvas">
+  <div class="studio-shell">
+    <!-- Top Bar -->
+    <header class="rg-topbar">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <a class="arc-btn arc-btn-ghost arc-btn-sm" href="./pilot-a-supervisor-dashboard.html">&larr; Dashboard</a>
+        <span style="color: var(--border-strong);">|</span>
+        <span class="mono" style="font-size: 13px; color: var(--accent-ink);">SRV-2026-041</span>
+        <span style="font-size: 14px; font-weight: 500;">Đoạn Cam Lộ - La Sơn · Đợt bay Drone AI</span>
+      </div>
+      <div class="rg-header-actions">
+        <button id="themeToggle" class="arc-btn arc-btn-secondary arc-btn-sm" type="button">
+          <span id="themeLabel">Giao diện Sáng</span>
+        </button>
+        <a class="arc-btn arc-btn-secondary arc-btn-sm" href="./index.html">Hub V2</a>
+      </div>
+    </header>
+
+    <!-- Compact Mission Telemetry Bar -->
+    <section class="telemetry-bar" aria-label="Thông số nhiệm vụ bay và tiến độ AI">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+        <span class="arc-badge" data-tone="accent">Dataset v3 · AI thực</span>
+        <span class="arc-badge">Baseline: <span class="mono">8/10</span></span>
+        <span class="arc-badge">Drone: <span class="mono">Matrice 350 RTK</span></span>
+        <span class="arc-badge">Lý trình nhiệm vụ: <span class="mono">Km 12+100 &rarr; Km 14+500</span></span>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 16px; min-width: 280px; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 210px;">
+          <div style="display: flex; justify-content: space-between; gap: 16px; font-size: 12.5px; margin-bottom: 5px;">
+            <span style="color: var(--text-secondary);">Tiến độ thẩm định</span>
+            <span id="progressText" class="mono" style="font-weight: 500; white-space: nowrap;">3 / 6 đã xử lý</span>
+          </div>
+          <div style="height: 6px; border-radius: 999px; background: var(--surface-muted); overflow: hidden;">
+            <div id="progressFill" style="height: 100%; width: 50%; background: var(--accent); transition: width var(--duration-spring) var(--ease-smooth);"></div>
+          </div>
+        </div>
+        <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button">Chi tiết nhiệm vụ</button>
+      </div>
+    </section>
+
+    <!-- 65 / 35 Spatial Studio Workspace -->
+    <div class="studio-grid">
+      <!-- Main Spatial Evidence Stage -->
+      <section class="stage-col">
+        <div class="evidence-stage" aria-label="Khung kiểm tra video và bản đồ hành lang">
+          <!-- Floating Spatial HUD Top -->
+          <div class="stage-hud-top">
+            <div class="arc-segmented" style="background: rgba(18,16,17,0.78); border-color: rgba(255,255,255,0.14);" role="group" aria-label="Chế độ sân khấu">
+              <button id="modeVideoBtn" class="arc-segmented-btn" type="button" aria-pressed="true">Video &amp; BBox AI</button>
+              <button id="modeMapBtn" class="arc-segmented-btn" type="button" aria-pressed="false">Bản đồ hành lang GIS</button>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <button id="bboxToggleBtn" class="stage-hud-pill" type="button" style="cursor: pointer;">Lớp BBox AI: Bật</button>
+              <span class="stage-hud-pill mono">Phím tắt: J/K chọn · A duyệt</span>
+            </div>
+          </div>
+
+          <!-- Video + Interactive SVG Bounding Box Canvas -->
+          <div id="videoView" class="stage-canvas">
+            <div class="road-frame">
+              <svg viewBox="0 0 800 450" style="width: 100%; height: 100%; display: block;" role="img" aria-label="Khung hình mặt đường bê tông nhựa với vùng nhận diện AI">
+                <!-- Asphalt texture & lane markings -->
+                <defs>
+                  <linearGradient id="roadShade" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#3f3a36" />
+                    <stop offset="100%" stop-color="#24201d" />
+                  </linearGradient>
+                </defs>
+                <rect width="800" height="450" fill="url(#roadShade)" />
+                <polygon points="110,450 265,65 535,65 690,450" fill="#2e2a27" />
+                <line x1="275" y1="65" x2="128" y2="450" stroke="#e5e0d8" stroke-width="4" opacity="0.7" />
+                <line x1="525" y1="65" x2="672" y2="450" stroke="#e5e0d8" stroke-width="4" opacity="0.7" />
+                <line x1="400" y1="75" x2="400" y2="440" stroke="#f59e0b" stroke-width="4" stroke-dasharray="28 22" opacity="0.78" />
+
+                <!-- Defect patches matching detections -->
+                <ellipse cx="328" cy="242" rx="44" ry="28" fill="#181512" opacity="0.72" />
+                <path d="M446 184 L518 198 M468 175 L498 226 M452 214 L524 205" stroke="#181512" stroke-width="3" fill="none" />
+
+                <!-- Interactive BBox Layer -->
+                <g id="bboxLayer">
+                  <g class="bbox-item" data-id="det-01" style="cursor: pointer;">
+                    <rect x="272" y="204" width="118" height="76" rx="6" fill="rgba(249,115,22,0.18)" stroke="#f97316" stroke-width="2.5" />
+                    <rect x="272" y="178" width="168" height="24" rx="5" fill="#f97316" />
+                    <text x="280" y="194" fill="#ffffff" font-size="12" font-family="JetBrains Mono, monospace">Ổ gà · 94%</text>
+                  </g>
+                  <g class="bbox-item" data-id="det-02" style="cursor: pointer;">
+                    <rect x="432" y="164" width="108" height="74" rx="6" fill="rgba(255,255,255,0.06)" stroke="#bababa" stroke-width="1.75" stroke-dasharray="6 4" />
+                    <rect x="432" y="138" width="150" height="24" rx="5" fill="rgba(24,21,18,0.86)" />
+                    <text x="440" y="154" fill="#f5f3f0" font-size="12" font-family="JetBrains Mono, monospace">Nứt rạn · 88%</text>
+                  </g>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- GIS Corridor Map Mode (Maintains GPS separation rule) -->
+          <div id="mapView" class="stage-canvas" hidden>
+            <div style="width: 100%; height: 100%; min-height: 310px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); background: #14181b; position: relative; overflow: hidden; padding: 18px; display: flex; flex-direction: column; justify-content: space-between;">
+              <div class="stage-hud-pill" style="align-self: flex-start; border-color: rgba(251,191,36,0.35);">
+                <span style="color: #fbbf24;">Lưu ý nghiệp vụ:</span>
+                <span>Tọa độ GPS Drone là vị trí thiết bị bay, không suy diễn làm tọa độ hư hỏng mặt đường.</span>
+              </div>
+              <svg viewBox="0 0 800 220" style="width: 100%; height: 190px;">
+                <path d="M40 165 Q 240 120 420 135 T 760 65" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="10" stroke-linecap="round" />
+                <path d="M40 165 Q 240 120 420 135 T 760 65" fill="none" stroke="#f97316" stroke-width="2.5" stroke-dasharray="8 6" />
+                <circle cx="315" cy="134" r="9" fill="#f97316" stroke="#ffffff" stroke-width="2" />
+                <text x="330" y="128" fill="#ffffff" font-size="12" font-family="JetBrains Mono, monospace">GPS Drone · 16.7421°N, 107.1853°E</text>
+              </svg>
+              <div class="mono" style="font-size: 12px; color: #b8b1ab;">EPSG:4326 · MapLibre GL Corridor Layer · Đường nét đứt: Quỹ đạo bay</div>
+            </div>
+          </div>
+
+          <!-- Floating Spatial Media HUD Bottom -->
+          <div class="stage-hud-bottom">
+            <button id="playBtn" class="arc-btn arc-btn-primary arc-btn-sm" type="button">Tạm dừng / Phát</button>
+            <div style="flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 4px;">
+              <div style="position: relative; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.16);">
+                <div style="width: 38%; height: 100%; border-radius: 999px; background: var(--accent);"></div>
+                <span title="Phát hiện đã xác thực thời điểm 00:42" style="position: absolute; left: 38%; top: -3px; width: 12px; height: 12px; border-radius: 999px; background: #ffffff; border: 2px solid var(--accent); transform: translateX(-50%);"></span>
+              </div>
+              <div class="mono" style="display: flex; justify-content: space-between; font-size: 11px; color: #b8b1ab;">
+                <span>00:42 · Khung #1260</span>
+                <span>01:54 · Nguồn video gốc</span>
+              </div>
+            </div>
+            <button id="speedBtn" class="arc-btn arc-btn-secondary arc-btn-sm mono" type="button" style="background: rgba(255,255,255,0.08); color: #fff; border-color: rgba(255,255,255,0.16);">1.0x</button>
+          </div>
+        </div>
+
+        <!-- Telemetry Context Strip underneath Stage -->
+        <div class="rg-surface" style="padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
+          <div>
+            <div style="font-size: 12.5px; color: var(--text-muted);">GPS Drone tại khung hình đang xem</div>
+            <div id="stageGps" class="mono" style="margin-top: 4px; font-size: 14px; font-weight: 500;">16.7421°N, 107.1853°E · Độ chính xác RTK ±1.4m</div>
+          </div>
+          <div>
+            <div style="font-size: 12.5px; color: var(--text-muted);">Vị trí trên mặt đường (khi có)</div>
+            <div id="stageRoadPos" style="margin-top: 4px; font-size: 14px;">Chưa gán vị trí mặt đường (giữ tách biệt GPS Drone)</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Rail: Progressive Detection List + Decision Form -->
+      <aside class="rail-col" aria-label="Danh sách phát hiện AI và thẩm định">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 500;">Danh sách phát hiện AI</h2>
+          <span class="mono" style="font-size: 12.5px; color: var(--text-muted);">6 / 24 đã nạp</span>
+        </div>
+
+        <div class="arc-segmented" style="width: 100%; justify-content: space-between;" role="group" aria-label="Lọc trạng thái phát hiện">
+          <button class="arc-segmented-btn" type="button" aria-pressed="true" data-det-filter="ALL">Tất cả (6)</button>
+          <button class="arc-segmented-btn" type="button" aria-pressed="false" data-det-filter="PENDING">Chờ (3)</button>
+          <button class="arc-segmented-btn" type="button" aria-pressed="false" data-det-filter="APPROVED">Duyệt (2)</button>
+          <button class="arc-segmented-btn" type="button" aria-pressed="false" data-det-filter="REJECTED">Bác (1)</button>
+        </div>
+
+        <div id="detList" class="det-list"></div>
+
+        <!-- Inline Decision Card (Sculpted Solar Tint + Reflective Border) -->
+        <div class="rg-solar-tint rg-holo-interactive decision-box" aria-label="Khung quyết định phát hiện đang chọn">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <div id="selTitle" style="font-size: 16px; font-weight: 500;">Ổ gà mặt đường (POTHOLE)</div>
+              <div id="selMeta" class="mono" style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">#det-01 · 00:42 · Độ tin cậy 94%</div>
+            </div>
+            <span id="selBadge" class="arc-badge" data-tone="warning">Chờ duyệt</span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <label style="font-size: 12.5px; color: var(--text-secondary);">
+              Loại hư hỏng xác nhận
+              <select class="arc-select" style="width: 100%; margin-top: 4px; height: 36px;">
+                <option>Ổ gà (POTHOLE)</option>
+                <option>Nứt rạn (CRACK)</option>
+              </select>
+            </label>
+            <label style="font-size: 12.5px; color: var(--text-secondary);">
+              Mức độ nghiêm trọng
+              <select class="arc-select" style="width: 100%; margin-top: 4px; height: 36px;">
+                <option>Khẩn cấp (CRITICAL)</option>
+                <option>Cao (HIGH)</option>
+                <option>Trung bình (MEDIUM)</option>
+              </select>
+            </label>
+          </div>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px;">
+            <button id="approveDetBtn" class="arc-btn arc-btn-primary" style="flex: 1;" type="button">Xác nhận lỗi (A)</button>
+            <button id="rejectDetBtn" class="arc-btn arc-btn-danger" type="button">Từ chối / Báo giả (R)</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const DETECTIONS = [
+      { id: 'det-01', type: 'Ổ gà mặt đường (POTHOLE)', conf: '94%', time: '00:42', hydrated: true, gps: '16.7421°N, 107.1853°E · RTK ±1.4m', status: 'PENDING', statusLabel: 'Chờ duyệt', tone: 'warning' },
+      { id: 'det-02', type: 'Nứt rạn lưới (CRACK)', conf: '88%', time: '00:57', hydrated: true, gps: '16.7430°N, 107.1861°E · RTK ±1.8m', status: 'PENDING', statusLabel: 'Chờ duyệt', tone: 'warning' },
+      { id: 'det-03', type: 'Ổ gà lún sâu (POTHOLE)', conf: '96%', time: '01:12', hydrated: true, gps: '16.7445°N, 107.1879°E · RTK ±1.2m', status: 'APPROVED', statusLabel: 'Đã xác nhận', tone: 'success' },
+      { id: 'det-04', type: 'Vệt nứt dọc biên (CRACK)', conf: '82%', time: '01:28', hydrated: true, gps: 'Không có dữ liệu GPS tại khung này', status: 'APPROVED', statusLabel: 'Đã xác nhận', tone: 'success' },
+      { id: 'det-05', type: 'Bóng đổ biển báo (AI nhiễu)', conf: '61%', time: '01:39', hydrated: true, gps: '16.7462°N, 107.1890°E · RTK ±2.1m', status: 'REJECTED', statusLabel: 'Đã từ chối', tone: 'danger' },
+      { id: 'det-06', type: 'Hàng danh sách nhẹ (chưa nạp chi tiết)', conf: '79%', time: 'Chưa nạp timestamp', hydrated: false, gps: 'Chưa tải telemetry khung hình', status: 'PENDING', statusLabel: 'Chưa nạp chi tiết', tone: 'neutral' },
+    ];
+
+    const root = document.documentElement;
+    const savedTheme = localStorage.getItem('roadguard.v2.theme');
+    if (savedTheme === 'dark' || savedTheme === 'light') root.setAttribute('data-theme', savedTheme);
+    const syncThemeUI = () => {
+      document.getElementById('themeLabel').textContent = root.getAttribute('data-theme') === 'dark' ? 'Giao diện Sáng' : 'Giao diện Tối';
+    };
+    syncThemeUI();
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      localStorage.setItem('roadguard.v2.theme', next);
+      syncThemeUI();
+    });
+
+    let detFilter = 'ALL';
+    let selectedDetId = 'det-01';
+    let rejectArmed = false;
+
+    const renderDetections = () => {
+      const filtered = DETECTIONS.filter(d => detFilter === 'ALL' ? true : d.status === detFilter);
+      const list = document.getElementById('detList');
+      list.innerHTML = filtered.map(d => `
+        <button class="det-card" type="button" data-det-id="${d.id}" data-selected="${String(d.id === selectedDetId)}">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <span style="font-weight: 500; font-size: 14px;">${d.type}</span>
+            <span class="arc-badge" data-tone="${d.tone}">${d.statusLabel}</span>
+          </div>
+          <div class="mono" style="font-size: 12px; color: var(--text-muted); display: flex; justify-content: space-between;">
+            <span>#${d.id} · ${d.time}</span>
+            <span>Tin cậy ${d.conf}</span>
+          </div>
+        </button>
+      `).join('');
+
+      document.querySelectorAll('[data-det-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedDetId = btn.dataset.detId;
+          rejectArmed = false;
+          document.getElementById('rejectDetBtn').textContent = 'Từ chối / Báo giả (R)';
+          renderDetections();
+        });
+      });
+
+      const cur = DETECTIONS.find(d => d.id === selectedDetId) || DETECTIONS[0];
+      document.getElementById('selTitle').textContent = cur.type;
+      document.getElementById('selMeta').textContent = `#${cur.id} · ${cur.time} · Độ tin cậy ${cur.conf}`;
+      const badge = document.getElementById('selBadge');
+      badge.textContent = cur.statusLabel;
+      badge.setAttribute('data-tone', cur.tone);
+      document.getElementById('stageGps').textContent = cur.gps;
+
+      const done = DETECTIONS.filter(d => d.status === 'APPROVED' || d.status === 'REJECTED').length;
+      document.getElementById('progressText').textContent = `${done} / ${DETECTIONS.length} đã xử lý`;
+      document.getElementById('progressFill').style.width = `${Math.round((done / DETECTIONS.length) * 100)}%`;
+    };
+
+    document.querySelectorAll('[data-det-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        detFilter = btn.dataset.detFilter;
+        btn.parentElement.querySelectorAll('[data-det-filter]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        renderDetections();
+      });
+    });
+
+    // Mode toggle (Video vs GIS Map)
+    document.getElementById('modeVideoBtn').addEventListener('click', () => {
+      document.getElementById('modeVideoBtn').setAttribute('aria-pressed', 'true');
+      document.getElementById('modeMapBtn').setAttribute('aria-pressed', 'false');
+      document.getElementById('videoView').hidden = false;
+      document.getElementById('mapView').hidden = true;
+    });
+    document.getElementById('modeMapBtn').addEventListener('click', () => {
+      document.getElementById('modeVideoBtn').setAttribute('aria-pressed', 'false');
+      document.getElementById('modeMapBtn').setAttribute('aria-pressed', 'true');
+      document.getElementById('videoView').hidden = true;
+      document.getElementById('mapView').hidden = false;
+    });
+
+    // BBox overlay toggle & speed button
+    let bboxVisible = true;
+    document.getElementById('bboxToggleBtn').addEventListener('click', (e) => {
+      bboxVisible = !bboxVisible;
+      document.getElementById('bboxLayer').style.display = bboxVisible ? 'block' : 'none';
+      e.currentTarget.textContent = `Lớp BBox AI: ${bboxVisible ? 'Bật' : 'Tắt'}`;
+    });
+    const speeds = ['0.5x', '1.0x', '1.5x', '2.0x'];
+    let speedIdx = 1;
+    document.getElementById('speedBtn').addEventListener('click', (e) => {
+      speedIdx = (speedIdx + 1) % speeds.length;
+      e.currentTarget.textContent = speeds[speedIdx];
+    });
+
+    // Decision ActionButton & ConfirmMorph
+    document.getElementById('approveDetBtn').addEventListener('click', (e) => {
+      const cur = DETECTIONS.find(d => d.id === selectedDetId);
+      if (!cur) return;
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Đang xác nhận...';
+      setTimeout(() => {
+        cur.status = 'APPROVED';
+        cur.statusLabel = 'Đã xác nhận';
+        cur.tone = 'success';
+        btn.disabled = false;
+        btn.textContent = 'Xác nhận lỗi (A)';
+        renderDetections();
+      }, 450);
+    });
+
+    document.getElementById('rejectDetBtn').addEventListener('click', (e) => {
+      const cur = DETECTIONS.find(d => d.id === selectedDetId);
+      if (!cur) return;
+      if (!rejectArmed) {
+        rejectArmed = true;
+        e.currentTarget.textContent = 'Xác nhận báo giả?';
+      } else {
+        rejectArmed = false;
+        cur.status = 'REJECTED';
+        cur.statusLabel = 'Đã từ chối';
+        cur.tone = 'danger';
+        e.currentTarget.textContent = 'Từ chối / Báo giả (R)';
+        renderDetections();
+      }
+    });
+
+    renderDetections();
+  </script>
+</body>
+</html>

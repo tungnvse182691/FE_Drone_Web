@@ -1,8 +1,9 @@
-import { useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { reportMatchingService } from '../../../api/services/reportMatchingService'
-import { caseReportService, type CaseReportDetail } from '../../../api/services/caseReportService'
+import type { CaseReportDetail } from '../../../api/services/caseReportService'
+import { caseReportPhotoQuery, caseReportQuery } from '../../../api/services/caseReportQueries'
 import { evidenceGps, reportError } from './useCaseReportMedia'
 import { ComparisonPhoto, useComparisonReportPhoto } from './ComparisonPhoto'
 import type { ReportLinkSelection } from '../../../api/services/triageService'
@@ -69,14 +70,52 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
     .filter(row => row.caseId !== caseId)
   const activeRow = rows.find(row => row.reportId === activeReportId)
   const related = useQuery({
-    queryKey: ['link-case-reports', epoch, activeRow?.caseId],
-    queryFn: ({ signal }) => caseReportService.read(activeRow!.caseId, signal),
+    ...caseReportQuery(epoch, activeRow?.caseId),
     enabled: !!activeRow,
-    staleTime: 30_000,
+    staleTime: 300_000,
     retry: false,
   })
   const target = related.data?.find(row => row.reportId === activeReportId)
   const reload = () => void queryClient.resetQueries({ queryKey, exact: true })
+
+  // Warm candidate report detail + matching comparison photo in React Query cache (bounded, authEpoch-scoped)
+  const prefetchCandidate = useCallback(async (row: { caseId: string; reportId: string; evidenceId: string }) => {
+    try {
+      const reportOpts = { ...caseReportQuery(epoch, row.caseId), staleTime: 300_000 }
+      const details = await queryClient.ensureQueryData(reportOpts)
+      const matched = details?.find(item => item.reportId === row.reportId)
+      const ev = matched
+        ? [...matched.originalEvidence, ...matched.supplements.flatMap(s => s.evidence)].find(e => e.evidenceId === row.evidenceId)
+        : undefined
+      if (ev) {
+        await queryClient.prefetchQuery(caseReportPhotoQuery(epoch, row.caseId, row.reportId, ev))
+      }
+    } catch {
+      // Foreground card handles real errors explicitly with retry.
+    }
+  }, [epoch, queryClient])
+
+  // Prefetch master photo + first 6 candidate matches in bounded parallel (concurrency = 2)
+  const candidateSig = rows.slice(0, 6).map(r => `${r.caseId}:${r.reportId}:${r.evidenceId}`).join('|')
+  useEffect(() => {
+    const masterEv = [...report.originalEvidence, ...report.supplements.flatMap(s => s.evidence)].find(e => e.evidenceId === evidenceId)
+    if (masterEv) {
+      void queryClient.prefetchQuery(caseReportPhotoQuery(epoch, report.caseId, report.reportId, masterEv))
+    }
+    const candidates = rows.slice(0, 6)
+    if (!candidates.length) return
+    let cancelled = false
+    let cursor = 0
+    const worker = async () => {
+      while (!cancelled) {
+        const idx = cursor++
+        if (idx >= candidates.length) return
+        await prefetchCandidate(candidates[idx])
+      }
+    }
+    for (let w = 0; w < 2; w++) void worker()
+    return () => { cancelled = true }
+  }, [epoch, report.caseId, report.reportId, evidenceId, candidateSig, prefetchCandidate, queryClient]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return <section aria-label="Phản ánh gần theo ảnh" className="space-y-2 border-t pt-2 text-xs">
     <p className="font-semibold text-slate-800">Có thể cùng sự việc</p>
@@ -95,11 +134,23 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
           <label className="flex items-center gap-2 font-medium">
             <input type="checkbox" className="accent-brand-gold" disabled={disabled}
               checked={selected.some(item => item.reportId === row.reportId)}
-              onChange={() => { setActiveReportId(row.reportId); onToggle(row) }} />
+              onChange={() => {
+                const alreadyChecked = selected.some(item => item.reportId === row.reportId)
+                if (!alreadyChecked && !activeReportId) setActiveReportId(row.reportId)
+                onToggle(row)
+              }} />
             RPT-{row.reportId.slice(0, 8).toUpperCase()}
           </label>
-          <button type="button" aria-pressed={activeReportId === row.reportId}
-            className="font-semibold text-slate-700 underline" onClick={() => setActiveReportId(row.reportId)}>Đối chiếu</button>
+          <button
+            type="button"
+            aria-pressed={activeReportId === row.reportId}
+            className="font-semibold text-[var(--accent-ink)] underline cursor-pointer"
+            onPointerEnter={() => void prefetchCandidate(row)}
+            onFocus={() => void prefetchCandidate(row)}
+            onClick={() => setActiveReportId(row.reportId)}
+          >
+            Đối chiếu
+          </button>
         </div>
         <div className="mt-1 flex flex-wrap gap-x-3 text-slate-600">
           {row.submittedAt && Number.isFinite(Date.parse(row.submittedAt)) &&
@@ -110,13 +161,31 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
     </ul>}
     {activeRow && <section aria-label="Đối chiếu phản ánh" className="space-y-2">
       {measured(activeRow.distanceMeters) && <p className="font-semibold">Khoảng cách: {activeRow.distanceMeters.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} m</p>}
-      <div className="grid grid-cols-2 items-start gap-2">
-        <ReportComparisonCard title="Phản ánh gốc" report={report} evidenceId={evidenceId} />
-        {target ? <ReportComparisonCard title="Phản ánh được chọn" report={target} evidenceId={activeRow.evidenceId} submittedAt={activeRow.submittedAt} />
-          : related.error || related.isSuccess
-            ? <p role="alert" className="text-rose-700">{related.error ? reportError(related.error) : 'Phản ánh không còn thuộc hồ sơ được đề xuất.'}
-              {' '}<button type="button" className="underline" onClick={() => void related.refetch()}>Thử lại</button></p>
-            : <p role="status">Đang tải phản ánh được chọn…</p>}
+      <div className="grid grid-cols-1 sm:grid-cols-2 items-start gap-2.5">
+        <ReportComparisonCard key={`master:${report.reportId}:${evidenceId}`} title="Phản ánh gốc" report={report} evidenceId={evidenceId} />
+        {target ? (
+          <ReportComparisonCard
+            key={`target:${target.reportId}:${activeRow.evidenceId}`}
+            title="Phản ánh được chọn"
+            report={target}
+            evidenceId={activeRow.evidenceId}
+            submittedAt={activeRow.submittedAt}
+          />
+        ) : related.error || related.isSuccess ? (
+          <div className="flex h-36 flex-col items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-center text-xs">
+            <p role="alert" className="text-[var(--danger)]">
+              {related.error ? reportError(related.error) : 'Phản ánh không còn thuộc hồ sơ được đề xuất.'}
+            </p>
+            <button type="button" className="font-semibold underline text-[var(--accent-ink)] cursor-pointer" onClick={() => void related.refetch()}>
+              Thử lại
+            </button>
+          </div>
+        ) : (
+          <div className="flex h-36 flex-col items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--text-secondary)] animate-pulse" role="status">
+            <div className="h-16 w-24 rounded bg-[var(--surface-muted)]" />
+            <span>Đang tải phản ánh được chọn…</span>
+          </div>
+        )}
       </div>
     </section>}
     <div className="flex flex-wrap gap-2">

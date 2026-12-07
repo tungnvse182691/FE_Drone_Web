@@ -8,6 +8,8 @@ import {
   Trash2
 } from 'lucide-react'
 import { SegmentItem } from './types'
+import { formatQuantity } from '../../../utils/formatQuantity'
+import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
 
 export interface SidebarSegmentCardProps {
   segment: SegmentItem
@@ -37,21 +39,21 @@ export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
       onClick={onSelect}
       className={`p-3 rounded-xl border transition-all flex flex-col gap-2 cursor-pointer ${
         isSelected
-          ? 'bg-amber-50/50 border-brand-gold ring-2 ring-brand-gold/40 shadow-xs'
+          ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] ring-2 ring-[var(--accent-border)] shadow-xs'
           : segment.hasGap
-          ? 'bg-amber-50/30 border-amber-300 hover:border-amber-400'
-          : 'bg-white border-slate-200 hover:border-slate-300'
+          ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)]'
+          : 'bg-[var(--surface-raised)] border-[var(--border)] hover:border-[var(--border-strong)]'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
           <span
             style={{ backgroundColor: segment.color }}
-            className="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs border border-white"
+            className="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs border border-[var(--surface-raised)]"
           />
           <div className="flex flex-col">
-            <span title={segment.id} className="text-xs font-bold text-brand-dark">{segment.code}</span>
-            <span className="font-mono text-xs font-bold text-[#8F7212]">
+            <span title={segment.id} className="text-xs font-bold text-[var(--foreground)]">{segment.code}</span>
+            <span className="font-mono text-xs font-bold text-[var(--accent-ink)]">
               Km {segment.startKm.toFixed(3)} - Km {segment.endKm.toFixed(3)}
             </span>
           </div>
@@ -71,10 +73,10 @@ export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
 
       <div className="flex flex-wrap items-center gap-1.5 text-slate-500 text-[11px]">
         <span className="bg-slate-100 px-2 py-0.5 rounded-full font-mono font-semibold text-slate-700">
-          Dài: {segment.lengthKm >= 1 ? `${segment.lengthKm.toFixed(2)} km` : `${Math.round(segment.lengthKm * 1000)} mét`}
+          Dài: {displayRouteDistance(segment.lengthKm)}
         </span>
         <span className="bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded-full font-mono font-bold">
-          Rộng: {Number.isFinite(segment.roadWidthM) && segment.roadWidthM > 0 ? `${segment.roadWidthM}m (±${(segment.roadWidthM / 2).toFixed(1)}m)` : 'Chưa có dữ liệu'}
+          Rộng: {Number.isFinite(segment.roadWidthM) && segment.roadWidthM > 0 ? `${formatQuantity(segment.roadWidthM)} m (±${formatQuantity(segment.roadWidthM / 2)} m)` : 'Chưa có dữ liệu'}
         </span>
       </div>
 

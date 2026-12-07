@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { RoleCode } from '../../types/enums'
 import { projectService } from './projectService'
 import { useAuthStore } from '../../store/authStore'
@@ -34,14 +35,27 @@ export interface UpdateProfilePayload {
   expectedRowVersion: string
 }
 
+export const profileQuery = (epoch: number, id?: string, role?: string) => ({
+  queryKey: ['user-profile', epoch, id, role] as const,
+  queryFn: async ({ signal }: { signal: AbortSignal }) => {
+    const current = () => {
+      const state = useAuthStore.getState()
+      return !!id && state.isAuthenticated && state.authEpoch === epoch && state.user?.id === id && state.user.role === role
+    }
+    if (!current()) throw new Error('Phiên đọc hồ sơ đã thay đổi.')
+    const profile = await profileService.getProfile(signal)
+    if (!current() || profile.userId !== id || profile.roleCode !== role) throw new Error('Hồ sơ trả về không khớp phiên hiện tại.')
+    return profile
+  },
+})
+
 let profileIntent: {actor:string;epoch:number;body:UpdateProfilePayload & {operationId:string};received:boolean}|null=null
 let profileBusy=false
 export const profileService = {
   /**
    * Lấy thông tin hồ sơ người dùng đang đăng nhập từ Backend thật (API-047)
    */
-  async getProfile(): Promise<UserProfileFact> {
-    console.log('🚀 [CANDIDATE3 BE] Gọi GET /api/v1/profile...')
+  async getProfile(signal?: AbortSignal): Promise<UserProfileFact> {
     const res = await apiClient.get<{
       userId: string
       username?: string | null
@@ -50,7 +64,7 @@ export const profileService = {
       roleCode?: string | null
       status?: string | null
       rowVersion?: string | null
-    }>('/profile')
+    }>('/profile', { signal })
 
     const data = res.data
     const auth=useAuthStore.getState()
@@ -74,7 +88,7 @@ export const profileService = {
         : 'Đội trưởng thi công & Sửa chữa (Repair Crew)'
 
     // Lấy danh sách dự án thật mà tài khoản đang được phân công (API-006)
-    const projects = await projectService.fetchProjectCatalog()
+    const projects = await projectService.fetchProjectCatalog(signal)
 
     return {
       userId: data.userId,
@@ -169,10 +183,9 @@ export const selfPhoneService = {
     const session = getPhoneSessionKey()
     const response = await apiClient.get<Omit<SelfPhoneNumberFact, 'etag'>>('/me/phone-number', { signal })
     assertPhoneSession(session)
-    const etag = response.headers.etag
     const data = response.data
-    if (typeof etag !== 'string' || !/^"[A-Za-z0-9+/]{11}="$/.test(etag) ||
-        data.version !== etag.slice(1, -1) || typeof data.phoneNumberConfirmed !== 'boolean' ||
+    const etag = verifiedVersionEtag(response.headers.etag, data?.version)
+    if (!etag || !/^"[A-Za-z0-9+/]{11}="$/.test(etag) || typeof data.phoneNumberConfirmed !== 'boolean' ||
         !(data.phoneNumber === null || typeof data.phoneNumber === 'string')) {
       throw new Error('Dữ liệu số điện thoại hoặc ETag không hợp lệ; không thể cập nhật.')
     }

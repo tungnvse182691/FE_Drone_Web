@@ -6,7 +6,6 @@ import {
 } from '../auth'
 import { useAuthStore } from '../../store/authStore'
 
-let currentSessionUser: User | null = null
 
 export interface AuthResponse {
   user: User
@@ -31,7 +30,6 @@ export const authService = {
     await useAuthStore.getState().loginWithCredentials(credentials.email, credentials.password)
     const user = useAuthStore.getState().user
     if (!user) throw new Error('Không xác định được tài khoản từ phiên Web.')
-    currentSessionUser = { ...user }
     return { user, token: '' }
   },
 
@@ -61,7 +59,6 @@ export const authService = {
       if (session.user.id !== actor || session.mustChangePassword) throw new Error('Chưa xác nhận đổi mật khẩu thành công từ phiên máy chủ.')
       useAuthStore.getState().setSession(session)
       const user = useAuthStore.getState().user!
-      currentSessionUser = { ...user }
       return { success: true, user }
     } catch (error: any) {
       if (passwordChanged && useAuthStore.getState().authEpoch === epoch) {
@@ -69,12 +66,10 @@ export const authService = {
         useAuthStore.getState().expireSession(error?.response?.status === 401
           ? 'Mật khẩu đã đổi. Vui lòng đăng nhập lại bằng mật khẩu mới.'
           : `Mật khẩu đã đổi; chưa xác nhận lại phiên (${detail}). Vui lòng đăng nhập lại bằng mật khẩu mới.`)
-        currentSessionUser = null
         return { success: true, user: null, requiresLogin: true }
       }
       if (useAuthStore.getState().authEpoch === epoch && error?.response?.status === 401 && error?.response?.data?.code !== 'auth_invalid_credentials') {
         useAuthStore.getState().expireSession('Phiên không còn hợp lệ. Vui lòng đăng nhập lại.')
-        currentSessionUser = null
       }
       throw error
     }
@@ -85,7 +80,6 @@ export const authService = {
    */
   async logout(): Promise<void> {
     await useAuthStore.getState().logout()
-    currentSessionUser = null
   },
 
   /**
@@ -100,7 +94,7 @@ export const authService = {
   /**
    * Phương thức tương thích ngược
    */
-  getCurrentRole(): RoleCode {
-    return currentSessionUser?.role || RoleCode.PROJECT_MANAGER
+  getCurrentRole(): RoleCode | null {
+    return useAuthStore.getState().user?.role ?? null
   }
 }

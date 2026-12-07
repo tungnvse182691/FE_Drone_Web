@@ -1,0 +1,31 @@
+.ai-review {
+  container: ai-review / inline-size;
+}
+
+.ai-review-workspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ai-review-media {
+  grid-row: 2;
+}
+
+@container ai-review (min-width: 58rem) {
+  .ai-review-workspace {
+    grid-template-columns: minmax(13.5rem, 1.05fr) minmax(0, 2.85fr) minmax(18rem, 1.55fr);
+  }
+
+  .ai-review-media {
+    grid-area: 1 / 2;
+  }
+
+  .ai-review-workspace [data-review-rail] {
+    max-height: max(14rem, calc(100dvh - 17rem));
+  }
+
+  .ai-review-decision {
+    max-height: max(24rem, calc(100dvh - 12rem));
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}

@@ -4,6 +4,8 @@ import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
 import { geometrySubmissionService, type GeometrySubmission } from './geometrySubmissionService'
 import { validWarrantyDates } from '../../utils/projectWarranty'
+import type { WarrantyWindow } from '../../utils/warrantyDeadline'
+import type { PrimaryProjectManagerReadDto } from './personnelService'
 
 export interface ProjectRouteFact {
   roadSectionId: string; routeVersionId: string; code: string; name: string
@@ -15,33 +17,56 @@ export interface ProjectServerFacts {
   geometryState: 'NONE' | 'PRESENT' | 'CONFIRMED' | 'ERROR'; geometryLabel: string
   submission: GeometrySubmission | null; submissionError: string
   lengthKm?: number; mainlineLengthKm?: number; branchesLengthKm?: number; branchesCount?: number
-  stationing: string; primary: {userId: string; displayName?: string | null} | null; primaryError: string
+  stationing: string; primary: PrimaryProjectManagerReadDto | null; primaryError: string
   warrantyError: string; warrantyMessage: string; handoverDate?: string; warrantyStartDate?: string; warrantyEndDate?: string
   warrantyPercent: number; daysRemaining: number
 }
 const line = (shape: any): shape is {type: string; coordinates: [number, number][]} => shape?.type === 'LineString' && Array.isArray(shape.coordinates) && shape.coordinates.length >= 2 && shape.coordinates.every((point: any) => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite))
 const errorText = (error: any) => `HTTP ${error?.response?.status || ''} ${error?.response?.data?.code || error?.message || 'Không đọc được dữ liệu'}`.trim()
 const packageReads = new Map<string, Promise<any>>()
-export function readProjectWorkPackage(projectId: string): Promise<any> {
+export function readProjectWorkPackage(projectId: string, signal?: AbortSignal): Promise<any> {
   const state = useAuthStore.getState(), epoch = state.authEpoch, actor = state.user?.id, key = `${epoch}:${actor}:${projectId}`
   const held = packageReads.get(key)
-  if (held) return held
-  const request = apiClient.get(`/projects/${projectId}/work-package`).then(response => {
+  if (!signal && held) return held
+  const request = apiClient.get(`/projects/${projectId}/work-package`, { signal }).then(response => {
     if (epoch !== useAuthStore.getState().authEpoch || actor !== useAuthStore.getState().user?.id) throw new Error('Phiên đọc hồ sơ dự án đã thay đổi.')
     return response.data
   }).finally(() => { if (packageReads.get(key) === request) packageReads.delete(key) })
-  packageReads.set(key, request)
+  if (!signal) packageReads.set(key, request)
   return request
 }
 
-export async function readProjectServerFacts(projectId: string): Promise<ProjectServerFacts> {
+function projectWarrantyDates(warranties: unknown): Pick<ProjectServerFacts, 'warrantyError' | 'warrantyMessage' | 'handoverDate' | 'warrantyStartDate' | 'warrantyEndDate'> {
+  const error = (warrantyError: string) => ({ warrantyError, warrantyMessage: '' })
+  const missing = (warrantyMessage: string) => ({ warrantyError: '', warrantyMessage })
+  if (!Array.isArray(warranties) || warranties.some(w => !w || typeof w !== 'object')) {
+    return error('Work-package thiếu danh sách hồ sơ bảo hành.')
+  }
+  const projectWarranties = warranties.filter(w => w.scope === 'PROJECT' && w.roadSectionId === null)
+  if (projectWarranties.length > 1) return missing('Nhiều hồ sơ bảo hành cấp dự án; chưa có quy tắc chọn bản hiển thị.')
+  if (!projectWarranties.length) return missing(warranties.length ? 'Chưa có hồ sơ bảo hành cấp dự án; không gộp thời hạn các tuyến.' : 'Chưa có hồ sơ bảo hành')
+  const { warrantyId, handoverDate, warrantyStartDate, warrantyEndDate } = projectWarranties[0]
+  if (!warrantyId || !validWarrantyDates(warrantyStartDate, warrantyEndDate) || !validWarrantyDates(handoverDate, warrantyEndDate)) {
+    return error('Hồ sơ bảo hành thiếu ID hoặc thời hạn hợp lệ.')
+  }
+  return { warrantyError: '', warrantyMessage: '', handoverDate, warrantyStartDate, warrantyEndDate }
+}
+
+export function projectWarrantyWindow(warranties: unknown): WarrantyWindow {
+  const dates = projectWarrantyDates(warranties)
+  return dates.warrantyStartDate && dates.warrantyEndDate
+    ? { status: 'ready', startDate: dates.warrantyStartDate, endDate: dates.warrantyEndDate }
+    : { status: 'unknown', note: dates.warrantyError || dates.warrantyMessage || undefined }
+}
+
+export async function readProjectServerFacts(projectId: string, signal?: AbortSignal): Promise<ProjectServerFacts> {
   const epoch = useAuthStore.getState().authEpoch, actor = useAuthStore.getState().user?.id
-  const active = () => { if (epoch !== useAuthStore.getState().authEpoch || actor !== useAuthStore.getState().user?.id) throw new Error('Phiên đọc hồ sơ dự án đã thay đổi.') }
+  const active = () => { signal?.throwIfAborted(); if (epoch !== useAuthStore.getState().authEpoch || actor !== useAuthStore.getState().user?.id) throw new Error('Phiên đọc hồ sơ dự án đã thay đổi.') }
   const facts: ProjectServerFacts = {projectId, description: '', routes: [], geometryError: '', geometryState: 'NONE', geometryLabel: 'Chưa có tim tuyến hiện hành', submission: null, submissionError: '', stationing: 'Chưa có tim tuyến hiện hành', primary: null, primaryError: '', warrantyError: '', warrantyMessage: '', warrantyPercent: Number.NaN, daysRemaining: Number.NaN}
   const [packageResult, primaryResult, submissionResult] = await Promise.allSettled([
-    readProjectWorkPackage(projectId).then(data => ({data})),
-    apiClient.get(`/projects/${projectId}/primary-project-manager`),
-    geometrySubmissionService.read(projectId)
+    readProjectWorkPackage(projectId, signal).then(data => ({data})),
+    apiClient.get<{ primaryProjectManager: PrimaryProjectManagerReadDto | null }>(`/projects/${projectId}/primary-project-manager`, { signal }),
+    geometrySubmissionService.read(projectId, { signal })
   ]); active()
   if (primaryResult.status === 'rejected') facts.primaryError = errorText(primaryResult.reason)
   else if (!primaryResult.value.data || !Object.prototype.hasOwnProperty.call(primaryResult.value.data, 'primaryProjectManager')) facts.primaryError = 'Phân công PM chính trả sai contract.'
@@ -73,14 +98,14 @@ export async function readProjectServerFacts(projectId: string): Promise<Project
     try {
       if (!ref.section || !ref.version || seen.has(ref.section)) throw new Error('Reference tuyến hiện hành thiếu hoặc trùng.')
       seen.add(ref.section)
-      const {data: route} = await apiClient.get(`/projects/${projectId}/road-sections/${ref.section}/versions/${ref.version}/geometry`); active()
+      const {data: route} = await apiClient.get(`/projects/${projectId}/road-sections/${ref.section}/versions/${ref.version}/geometry`, { signal }); active()
       if (route?.projectId !== projectId || route.roadSectionId !== ref.section || route.routeVersionId !== ref.version || !Number.isFinite(route.lengthMeters) || route.lengthMeters <= 0 || !line(route.metricCenterline) && !line(route.wgs84Centerline)) throw new Error('Geometry trả sai scope/chiều dài/tọa độ.')
       if (route.isCurrent !== true) throw new Error('Dữ liệu không nhất quán: reference hiện hành trỏ đến geometry không hiện hành.')
       const wgs84 = line(route.wgs84Centerline) && route.wgs84Centerline.coordinates.every((p: number[]) => Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90) ? route.wgs84Centerline.coordinates : []
       const routeFact: ProjectRouteFact = {roadSectionId: ref.section, routeVersionId: ref.version, code: ref.code || '', name: ref.name || '', lengthMeters: route.lengthMeters, stationOriginMeters: route.stationOriginMeters, routeKind: route.routeKind, approved: !!route.approvedBy && Number.isFinite(Date.parse(route.approvedAt)), wgs84}
       return { route: routeFact }
     } catch (error) { active(); return { error: errorText(error) } }
-  })
+  }, signal)
   const errors = results.flatMap(result => result.error ? [result.error] : [])
   facts.routes = results.flatMap(result => result.route ? [result.route] : [])
   facts.geometryError = errors.join('; ')
@@ -100,21 +125,12 @@ export async function readProjectServerFacts(projectId: string): Promise<Project
   if (!refs.length && facts.submissionError) {
     facts.geometryState = 'ERROR'; facts.geometryLabel = facts.stationing = 'Không đọc được hồ sơ tuyến'
   }
-  if (!Array.isArray(context.warranties)) facts.warrantyError = 'Work-package thiếu danh sách hồ sơ bảo hành.'
-  else {
-    const warranties = context.warranties.filter((w: any) => w.scope === 'PROJECT' && w.roadSectionId === null)
-    if (warranties.length > 1) facts.warrantyMessage = 'Nhiều hồ sơ bảo hành cấp dự án; chưa có quy tắc chọn bản hiển thị.'
-    else if (!warranties.length) facts.warrantyMessage = context.warranties.length ? 'Chưa có hồ sơ bảo hành cấp dự án; không gộp thời hạn các tuyến.' : 'Chưa có hồ sơ bảo hành'
-    else {
-      const warranty = warranties[0]
-      if (!warranty.warrantyId || !validWarrantyDates(warranty.warrantyStartDate, warranty.warrantyEndDate) || !validWarrantyDates(warranty.handoverDate, warranty.warrantyEndDate)) facts.warrantyError = 'Hồ sơ bảo hành thiếu ID hoặc thời hạn hợp lệ.'
-      else {
-        facts.handoverDate = warranty.handoverDate; facts.warrantyStartDate = warranty.warrantyStartDate; facts.warrantyEndDate = warranty.warrantyEndDate
-        const start = Date.parse(warranty.warrantyStartDate), end = Date.parse(warranty.warrantyEndDate), now = Date.now()
-        facts.daysRemaining = Math.max(0, Math.ceil((end - now) / 86400000))
-        facts.warrantyPercent = end === start ? now >= end ? 100 : 0 : Math.max(0, Math.min(100, Math.round((now - start) / (end - start) * 100)))
-      }
-    }
+  const dates = projectWarrantyDates(context.warranties)
+  Object.assign(facts, dates)
+  if (dates.warrantyStartDate && dates.warrantyEndDate) {
+    const start = Date.parse(dates.warrantyStartDate), end = Date.parse(dates.warrantyEndDate), now = Date.now()
+    facts.daysRemaining = Math.max(0, Math.ceil((end - now) / 86400000))
+    facts.warrantyPercent = end === start ? now >= end ? 100 : 0 : Math.max(0, Math.min(100, Math.round((now - start) / (end - start) * 100)))
   }
   active(); return facts
 }

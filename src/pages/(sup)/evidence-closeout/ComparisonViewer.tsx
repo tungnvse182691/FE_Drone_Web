@@ -1,4 +1,7 @@
 import React, { useState } from 'react'
+import { Camera, Columns2, SlidersHorizontal } from 'lucide-react'
+import { ButtonGroup } from '@/components/arc/button-group/button-group'
+import { RgSelect } from '../../../components/ui/FormControls'
 import { CaseItem, PhotoRef } from './types'
 import { BeforeViewer } from './BeforeViewer'
 import { AfterViewer } from './AfterViewer'
@@ -42,57 +45,52 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
   const canCompare = before.length > 0 && after.length > 0
   const displayedMode = canCompare ? viewMode : 'side'
   return (
-    <section className="bg-white rounded-xl p-5 border border-slate-200 shadow-2xs space-y-4">
-      {/* Section Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+    <section className="rg-holo-card p-5 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--rg-border)]">
         <div>
-          <h2 className="font-bold text-base text-slate-900 flex items-center gap-2 font-sansation">
-            <span className="material-symbols-outlined text-[20px] text-[#C9A227]">photo_camera</span>
+          <h2 className="font-bold text-base text-[var(--rg-text)] flex items-center gap-2 font-display">
+            <Camera className="w-4 h-4 text-[#f97316]" />
             <span>Hình ảnh đối chứng trước và sau thi công</span>
           </h2>
         </div>
 
-        {/* Chế độ xem: Song song hoặc Vuốt trượt */}
-        {canCompare && <div className="inline-flex items-center p-0.5 rounded-lg bg-[#F8F9FA] border border-slate-200 gap-1 self-start sm:self-auto">
-          <button
-            onClick={() => setViewMode('side')}
-            type="button"
-            className={`px-3 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
-              viewMode === 'side'
-                ? 'bg-white text-slate-900 shadow-2xs font-semibold border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900 border border-transparent'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[15px]">view_column</span>
-            <span>Song song</span>
-          </button>
-
-          <button
-            onClick={() => setViewMode('slider')}
-            type="button"
-            className={`px-3 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
-              viewMode === 'slider'
-                ? 'bg-white text-slate-900 shadow-2xs font-semibold border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900 border border-transparent'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[15px] text-[#C9A227]">tune</span>
-            <span>Vuốt trượt</span>
-          </button>
-        </div>}
+        {canCompare && (
+          <ButtonGroup
+            label="Chế độ đối chứng ảnh"
+            size="sm"
+            collapseLabels={false}
+            items={[
+              {
+                id: 'side',
+                label: 'Song song',
+                icon: <Columns2 className={viewMode === 'side' ? 'text-[#f97316]' : ''} />,
+                onSelect: () => setViewMode('side'),
+              },
+              {
+                id: 'slider',
+                label: 'Vuốt trượt',
+                icon: <SlidersHorizontal className={viewMode === 'slider' ? 'text-[#f97316]' : ''} />,
+                onSelect: () => setViewMode('slider'),
+              },
+            ]}
+          />
+        )}
       </div>
 
-      {currentItem.submission_id && <div className="text-xs">
+      {currentItem.submission_id && (currentItem.chainage !== NO_DATA || currentItem.current_repair) && <div className="text-xs">
         {currentItem.chainage !== NO_DATA && <p>Lý trình quan sát · {currentItem.chainage}</p>}
-        <FieldRepairProjection submission={{ id: currentItem.submission_id, currentRepair: currentItem.current_repair }} />
+        {currentItem.current_repair && <FieldRepairProjection
+          submission={{ id: currentItem.submission_id, currentRepair: currentItem.current_repair }}
+          showMissingDecisions={false}
+        />}
       </div>}
       {/* CHẾ ĐỘ 1: XEM SONG SONG */}
       {displayedMode === 'side' && (
         <div className={canCompare ? 'grid grid-cols-1 lg:grid-cols-2 gap-5' : 'space-y-3'}>
           {!!before.length && <BeforeViewer currentItem={displayItem} />}
           {!!after.length && <AfterViewer currentItem={displayItem} />}
-          {!after.length && currentItem.after_photo_required && <p className="text-xs text-slate-500">Bản nộp thiếu ảnh sau sửa chữa.</p>}
-          {!refs.length && !currentItem.after_photo_required && <p className="text-xs text-slate-500">
+          {!after.length && currentItem.after_photo_required && <p className="text-xs text-[var(--text-secondary)]">Bản nộp thiếu ảnh sau sửa chữa.</p>}
+          {!refs.length && !currentItem.after_photo_required && <p className="text-xs text-[var(--text-secondary)]">
             {currentItem.load_notes?.some(note => note.startsWith('Không đọc được bản nộp') || note.startsWith('Không đọc được nhiệm vụ'))
               ? 'Không đọc được hồ sơ ảnh. Xem chi tiết lỗi tải bản nộp bên dưới.' : 'Chưa có ảnh trong bản nộp hiện hành.'}
           </p>}
@@ -102,7 +100,7 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
       {/* CHẾ ĐỘ 2: VUỐT TRƯỢT SO SÁNH */}
       {displayedMode === 'slider' && (
         <div className="space-y-3">
-          <div className="relative w-full h-[min(70vh,640px)] min-h-[320px] rounded-xl overflow-hidden shadow-xs select-none bg-slate-900 border border-slate-200">
+          <div className="relative w-full h-[min(70vh,640px)] min-h-[320px] rounded-xl overflow-hidden shadow-xs select-none bg-slate-900 border border-[var(--border)]">
             {/* Ảnh sau sửa (Lớp nền) */}
             <div className="absolute inset-0">
               <EvidencePhoto projectId={currentItem.project_id} photo={displayItem.after_ref} alt="Sau khi hoàn thành sửa chữa" emptyText="Chưa có ảnh sau" zoomable={false} fit="contain" />
@@ -133,7 +131,7 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
               className="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_8px_rgba(0,0,0,0.5)] cursor-ew-resize flex items-center justify-center"
               style={{ left: `${sliderPosition}%`, transform: 'translateX(-50%)' }}
             >
-              <div className="w-7 h-7 rounded-full bg-white text-slate-800 shadow-md border border-[#C9A227] flex items-center justify-center text-xs font-bold pointer-events-none">
+              <div className="w-7 h-7 rounded-full bg-[var(--surface-raised)] text-[var(--foreground)] shadow-md border border-[#F97316] flex items-center justify-center text-xs font-bold pointer-events-none">
                 ↔
               </div>
             </div>
@@ -149,10 +147,10 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
             />
           </div>
 
-          <div className="flex items-center justify-between text-xs text-slate-500 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
-            <span className="text-slate-600">← Kéo sang trái: Xem ảnh sau khi sửa</span>
-            <span className="font-mono font-medium text-slate-800">Tỷ lệ: {sliderPosition}%</span>
-            <span className="text-slate-600">Kéo sang phải: Xem ảnh trước khi sửa →</span>
+          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] bg-[var(--surface-subtle)] p-2.5 rounded-lg border border-[var(--border)]">
+            <span>← Kéo sang trái: Xem ảnh sau khi sửa</span>
+            <span className="font-mono font-medium text-[var(--foreground)]">Tỷ lệ: {sliderPosition}%</span>
+            <span>Kéo sang phải: Xem ảnh trước khi sửa →</span>
           </div>
         </div>
       )}
@@ -160,26 +158,28 @@ export const ComparisonViewer: React.FC<ComparisonViewerProps> = ({
         const images = role === 'before' ? before : after
         const label = role === 'before' ? photoLabels.BEFORE : photoLabels.AFTER
         if (images.length < 2) return null
-        return <label key={role} className="block text-xs text-slate-700">
-          {label}
-          <select aria-label={label} className="rg-field block mt-1"
-            value={role === 'before' ? displayItem.before_ref?.fileId : displayItem.after_ref?.fileId}
-            onChange={event => setChosen({ ...selected, submission: currentItem.submission_id, [role]: event.target.value })}>
-            {images.map((ref, index) => <option key={ref.fileId} value={ref.fileId}>{label} {index + 1}</option>)}
-          </select>
-        </label>
+        return (
+          <div key={role} className="max-w-sm">
+            <RgSelect
+              label={label}
+              value={role === 'before' ? (displayItem.before_ref?.fileId ?? '') : (displayItem.after_ref?.fileId ?? '')}
+              onValueChange={value => setChosen({ ...selected, submission: currentItem.submission_id, [role]: value })}
+              options={images.map((ref, index) => ({ value: ref.fileId, label: `${label} ${index + 1}` }))}
+            />
+          </div>
+        )
       })}
       {groups.filter(group => group.role === 'MEASUREMENT' || group.role === 'UNKNOWN').map(({ role, label, files }) => (
-        <section key={role} aria-label={label} data-evidence-purpose={role} className="pt-3 border-t border-slate-100 space-y-2">
-          <h3 className="text-xs font-semibold text-slate-600">{label} ({files.length})</h3>
+        <section key={role} aria-label={label} data-evidence-purpose={role} className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+          <h3 className="text-xs font-semibold text-[var(--text-secondary)]">{label} ({files.length})</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {files.map(ref => {
               const gps = fieldPhotoGps(ref.coordinates)
               return <div key={ref.fileId} className="space-y-1">
-                <div className="h-48 rounded-lg overflow-hidden border border-slate-200 bg-slate-900">
+                <div className="h-48 rounded-lg overflow-hidden border border-[var(--border)] bg-slate-900">
                   <EvidencePhoto projectId={currentItem.project_id} photo={ref} alt={label} fit="contain" />
                 </div>
-                {gps !== 'Chưa có tọa độ' && <p className="text-xs text-slate-600">Tọa độ GPS · {gps}</p>}
+                {gps !== 'Chưa có tọa độ' && <p className="text-xs text-[var(--text-secondary)]">Tọa độ GPS · {gps}</p>}
               </div>
             })}
           </div>

@@ -1,5 +1,5 @@
 import { fieldTaskCodeLabel, fieldTaskStatusLabel } from '../../../api/services/fieldTaskService'
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { apiClient } from '../../../api/client'
 import { exportError } from '../../../api/services/projectExportService'
 import { triageGeometryService } from '../../../api/services/triageGeometryService'
@@ -9,6 +9,7 @@ import { defectNotice, defectSeverity, defectStatus, fastTrackTime, fastTrackTyp
 import { FIELD_MEASUREMENT_TYPES } from '../../../api/services/fieldMeasurementTypes'
 import { Icon } from '../../../components/ui/Icon'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
+import { DefectSourcesPanel } from '../defect-verify/DefectSourcesPanel'
 
 const NONE = 'Chưa có dữ liệu'
 type Section<T> = { status: 'loading' | 'ready' | 'error'; data?: T; error?: string }
@@ -34,36 +35,41 @@ function chainageOf(scope?: string | null): string | null {
  *  GET /projects/{p}/work-package (tên tuyến), GET /projects/{p}/field-inspection-tasks (+ chi tiết, bản nộp, lịch sử/review).
  * Không suy luận phạm vi từ vị trí Defect; không ghi đè phạm vi PM nhập.
  */
-export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string; defectCode: string; segmentSetLabel?: string; range?: ProposalSourceRange; hidePmRange?: boolean; fastTrackUi?: boolean }> = ({ projectId, defectId, segmentSetLabel, range, hidePmRange, fastTrackUi = false }) => {
+export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string; defectCode: string; segmentSetLabel?: string; range?: ProposalSourceRange; hidePmRange?: boolean; fastTrackUi?: boolean; transferred?: boolean }> = ({ projectId, defectId, segmentSetLabel, range, hidePmRange, fastTrackUi = false, transferred = false }) => {
   const none = fastTrackUi ? 'Chưa có thông tin' : NONE
   const { names: typeNames } = useDefectTypeNames()
   const [defect, setDefect] = useState<Section<DefectFacts>>({ status: 'loading' })
   const [route, setRoute] = useState<Section<string | null>>({ status: 'loading' })
   const [tasks, setTasks] = useState<Section<TaskFacts[]>>({ status: 'loading' })
-  const seq = useRef(0)
   const [retry, setRetry] = useState(0)
 
-  const load = useCallback(async () => {
-    const my = ++seq.current
-    const live = () => seq.current === my
+  const load = useCallback(async (signal: AbortSignal) => {
     setDefect({ status: 'loading' }); setRoute({ status: 'loading' }); setTasks({ status: 'loading' })
-    let d: DefectFacts | undefined
+    void apiClient.get<DefectFacts & { projectId?: string }>(`/projects/${projectId}/defects/${defectId}`, { signal })
+      .then(({ data }) => {
+        if (signal.aborted) return
+        if (data?.id !== defectId || data.projectId !== projectId) throw new Error('BE trả Defect sai mã/dự án.')
+        setDefect({ status: 'ready', data })
+        return triageGeometryService.routes(projectId, signal)
+          .then(routes => {
+            if (signal.aborted) return
+            const route = routes.find(row => row.currentVersionId === data.roadSectionVersionId)
+            setRoute({ status: 'ready', data: route?.name?.trim() || null })
+          })
+          .catch(e => { if (!signal.aborted) setRoute({ status: 'error', error: exportError(e) }) })
+      })
+      .catch(e => {
+        if (signal.aborted) return
+        setDefect({ status: 'error', error: exportError(e) })
+        setRoute({ status: 'error', error: 'Cần đọc được Defect trước.' })
+      })
     try {
-      const r = await apiClient.get<DefectFacts & { projectId?: string }>(`/projects/${projectId}/defects/${defectId}`)
-      if (r.data?.id !== defectId || r.data.projectId !== projectId) throw new Error('BE trả Defect sai mã/dự án.')
-      d = r.data
-      if (live()) setDefect({ status: 'ready', data: d })
-    } catch (e) { if (live()) { setDefect({ status: 'error', error: exportError(e) }); setRoute({ status: 'error', error: 'Cần đọc được Defect trước.' }) } }
-    if (d) {
-      triageGeometryService.routes(projectId).then((rs) => { if (live()) setRoute({ status: 'ready', data: (() => { const r = rs.find((x) => x.currentVersionId === d!.roadSectionVersionId); return r ? r.name?.trim() || null : null })() }) })
-        .catch((e) => { if (live()) setRoute({ status: 'error', error: exportError(e) }) })
-    }
-    try {
-      const rows = await workflowCollection<{ id: string; projectId: string; defectIds?: string[] | null; defectId?: string }>(`/projects/${projectId}/field-inspection-tasks`, projectId)
+      const rows = await workflowCollection<{ id: string; projectId: string; defectIds?: string[] | null; defectId?: string }>(`/projects/${projectId}/field-inspection-tasks`, projectId, signal)
       const mine = rows.filter((t) => t.defectId === defectId || t.defectIds?.includes(defectId)).slice(0, 5)
       const facts: TaskFacts[] = []
       for (const t of mine) {
-        const read = await fieldTaskReadService.read(projectId, t.id)
+        if (signal.aborted) return
+        const read = await fieldTaskReadService.read(projectId, t.id, signal)
         const task = read.task as unknown as TaskFacts & { latestSubmissionId?: string | null }
         const sub = read.submission
         const reviews = read.history.details?.reviews
@@ -79,12 +85,15 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
           submissionReview, reviewHistory,
         })
       }
-      if (live()) setTasks({ status: 'ready', data: facts })
-    } catch (e) { if (live()) setTasks({ status: 'error', error: exportError(e) }) }
+      if (!signal.aborted) setTasks({ status: 'ready', data: facts })
+    } catch (e) { if (!signal.aborted) setTasks({ status: 'error', error: exportError(e) }) }
   }, [projectId, defectId, fastTrackUi])
 
-  // Đổi Defect/dự án: bỏ dữ liệu cũ ngay (state về loading) và hủy phản hồi muộn bằng seq.
-  useEffect(() => { void load(); return () => { seq.current++ } }, [load, retry])
+  useEffect(() => {
+    const controller = new AbortController()
+    void load(controller.signal)
+    return () => controller.abort()
+  }, [load, retry])
 
   const err = (label: string, s: Section<unknown>) => s.status === 'error' && (
     <p role="alert" className="text-rose-700">{fastTrackUi ? (label === 'Defect' && /403|access_forbidden/.test(s.error || '') ? 'Bạn không có quyền xem hồ sơ khiếm khuyết này.' : `Không đọc được ${label === 'Defect' ? 'hồ sơ khiếm khuyết' : label}: ${defectNotice(s.error, label === 'Defect' ? 'defect' : 'read')}`) : <>Không đọc được {label}: {s.error}</>} <button type="button" onClick={() => setRetry((n) => n + 1)} className="underline font-semibold">Thử lại</button></p>
@@ -123,6 +132,7 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
         {range && (range.fromMeters || range.toMeters) && row('Lý trình', `${range.fromMeters || '—'} → ${range.toMeters || '—'} m`)}
         {range && (range.offsetFromMeters || range.offsetToMeters) && row('Độ lệch', `${range.offsetFromMeters || '—'} → ${range.offsetToMeters || '—'} m`)}
       </section>}
+      {!transferred && <DefectSourcesPanel projectId={projectId} defectId={defectId} />}
       <FieldSection className="space-y-2" data-testid="source-field">
         {fastTrackUi ? <summary className="font-semibold text-slate-600 cursor-pointer">Đo hiện trường</summary> : <p className="font-semibold text-slate-600">Đo hiện trường</p>}
         {tasks.status === 'loading' && <p role="status" className="text-slate-500">Đang đọc nhiệm vụ đo…</p>}
@@ -133,7 +143,7 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
           const assignedChainage = chainageOf(t.measurementScope)
           const observedChainage = t.submission?.observedChainageMeters
           return (
-            <div key={t.id} className="rounded-lg border border-slate-200 bg-white p-2 space-y-1">
+            <div key={t.id} className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2 space-y-1">
               {row('Nhiệm vụ', [fieldTaskCodeLabel(t.taskCode), t.mode === 'CONDITIONAL_FT' ? 'Xử lý nhanh có điều kiện' : t.mode === 'NORMAL' ? 'Thông thường' : t.mode ? defectStatus(t.mode) : 'Nhiệm vụ hiện trường', fieldTaskStatusLabel(t.status)].filter(Boolean).join(' · '))}
               {row('Loại đo yêu cầu', typeof t.requiredMeasurementType === 'number' ? (FIELD_MEASUREMENT_TYPES.find(m => m.code === t.requiredMeasurementType)?.label || none) : none)}
               {assignedChainage && row('Lý trình giao trong nhiệm vụ', assignedChainage)}

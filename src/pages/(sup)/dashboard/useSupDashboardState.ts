@@ -1,34 +1,155 @@
-import { useState, useEffect } from 'react'
+import { useState, useCallback, useMemo } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../../store/authStore'
-import { supDashboardService, dashboardErrorText, type SupDashboardData } from '../../../api/services/supDashboardService'
+import { useToastStore } from '../../../store/toastStore'
+import { projectCatalogQuery, projectOverviewsQuery } from '../../../api/services/projectQueries'
+import { projectCatalogOptions } from '../../../api/services/projectCatalog'
+import {
+  supDashboardService,
+  dashboardErrorText,
+  type SupDashboardData,
+  type SupDashboardProject,
+} from '../../../api/services/supDashboardService'
 
-/** Dashboard Giám sát: chỉ dữ liệu BE (GET /projects, /projects/overviews, /reports/summary|timeline). Không có API danh mục rủi ro/bản đồ nên không dựng. */
+/**
+ * Dashboard Giám sát — TanStack Query-backed independent domain queries.
+ * - Reuses shared `projectCatalogQuery` (warmed by prefetch or ProjectList).
+ * - Loads batch `/projects/overviews` independently so KPI cards appear immediately.
+ * - Loads `/reports/summary` + `/reports/timeline` progressively in background.
+ * - Preserves cached data across same-account revisits (0 API calls when fresh).
+ * - Strictly isolated by `(authEpoch, user.id, user.role)`.
+ */
 export function useSupDashboardState() {
-  const authEpoch = useAuthStore(state => state.authEpoch)
-  const [dashboardData, setDashboardData] = useState<SupDashboardData | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [reloadKey, setReloadKey] = useState(0)
+  const user = useAuthStore((s) => s.user)
+  const authEpoch = useAuthStore((s) => s.authEpoch)
+  const queryClient = useQueryClient()
   const [selectedProject, setSelectedProject] = useState('ALL')
-  const [isRefreshing, setIsRefreshing] = useState(false)
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
 
-  useEffect(() => {
-    const controller = new AbortController()
-    const current = () => !controller.signal.aborted && useAuthStore.getState().authEpoch === authEpoch
-    setIsLoading(true)
-    setDashboardData(null)
-    setLoadError(null)
-    supDashboardService
-      .load(controller.signal, data => { if (current()) setDashboardData(data) })
-      .then((d) => { if (!current()) return; setDashboardData(d); setIsLoading(false); setIsRefreshing(false) })
-      .catch((e) => { if (!current()) return; setLoadError(dashboardErrorText(e)); setIsLoading(false); setIsRefreshing(false) })
-    return () => controller.abort()
-  }, [reloadKey, authEpoch])
+  const enabled = !!user
+  const scopeKey = ['sup-dashboard', authEpoch, user?.id, user?.role] as const
 
-  const showToast = (msg: string) => { setToastMessage(msg); setTimeout(() => setToastMessage(null), 3500) }
-  const handleRefresh = () => { setIsRefreshing(true); setReloadKey((k) => k + 1) }
-  const resetFilters = () => { setSelectedProject('ALL') }
+  const catalogQuery = useQuery({
+    ...projectCatalogQuery(authEpoch, user?.id, user?.role),
+    enabled,
+  })
 
-  return { dashboardData, isLoading, loadError, selectedProject, setSelectedProject, isRefreshing, toastMessage, setToastMessage, showToast, handleRefresh, resetFilters }
+  const projects: SupDashboardProject[] = useMemo(
+    () =>
+      (catalogQuery.data ?? []).map((p) => ({
+        projectId: p.id,
+        projectCode: p.code,
+        name: p.name,
+        status: p.status,
+        primaryProjectManagerName: p.is_assigned ? p.pm_name : null,
+      })),
+    [catalogQuery.data],
+  )
+
+  const projectIds = useMemo(() => projects.map((p) => p.projectId), [projects])
+  const sortedProjectIds = useMemo(() => [...projectIds].sort(), [projectIds])
+  const hasProjects = !!catalogQuery.data
+
+  const overviewsQuery = useQuery({
+    ...projectOverviewsQuery(authEpoch, user?.id, user?.role, projectIds),
+    enabled: enabled && hasProjects,
+  })
+
+  const summariesQuery = useQuery({
+    queryKey: [...scopeKey, 'summaries', sortedProjectIds],
+    enabled: enabled && hasProjects && projects.length > 0,
+    staleTime: 60_000,
+    queryFn: ({ signal }) => supDashboardService.loadSummaries(projects, signal),
+  })
+
+  const timelineQuery = useQuery({
+    queryKey: [...scopeKey, 'timeline', sortedProjectIds],
+    enabled: enabled && hasProjects && projects.length > 0,
+    staleTime: 60_000,
+    queryFn: ({ signal }) => supDashboardService.loadTimeline(projects, signal),
+  })
+
+  const dashboardData: SupDashboardData | null = useMemo(() => {
+    if (!hasProjects && !catalogQuery.isError) return null
+    const errors: SupDashboardData['errors'] = {}
+    if (catalogQuery.isError) errors.projects = dashboardErrorText(catalogQuery.error)
+    if (overviewsQuery.isError) errors.overviews = dashboardErrorText(overviewsQuery.error)
+    if (summariesQuery.data?.error) errors.summaries = summariesQuery.data.error
+    if (summariesQuery.isError) errors.summaries = errors.summaries || dashboardErrorText(summariesQuery.error)
+    if (timelineQuery.data?.error) errors.timeline = timelineQuery.data.error
+    if (timelineQuery.isError) errors.timeline = errors.timeline || dashboardErrorText(timelineQuery.error)
+
+    const rawCatalog = queryClient.getQueryData(
+      projectCatalogOptions(authEpoch, user?.id, user?.role).queryKey,
+    )
+    return {
+      asOf: rawCatalog?.asOf ?? null,
+      projects,
+      overviews: overviewsQuery.data ?? {},
+      summaries: summariesQuery.data?.summaries ?? {},
+      activities: timelineQuery.data?.activities ?? [],
+      errors,
+    }
+  }, [
+    hasProjects,
+    catalogQuery.isError,
+    catalogQuery.error,
+    authEpoch,
+    user?.id,
+    user?.role,
+    queryClient,
+    projects,
+    overviewsQuery.data,
+    overviewsQuery.isError,
+    overviewsQuery.error,
+    summariesQuery.data,
+    summariesQuery.isError,
+    summariesQuery.error,
+    timelineQuery.data,
+    timelineQuery.isError,
+    timelineQuery.error,
+  ])
+
+  const isLoading = catalogQuery.isLoading
+  const isRefreshing =
+    !isLoading &&
+    (catalogQuery.isFetching ||
+      overviewsQuery.isFetching ||
+      summariesQuery.isFetching ||
+      timelineQuery.isFetching)
+  const loadError =
+    catalogQuery.isError && !dashboardData?.projects.length
+      ? dashboardErrorText(catalogQuery.error)
+      : null
+
+  const showToast = useCallback((msg: string) => {
+    useToastStore.getState().success(msg)
+  }, [])
+  const setToastMessage = useCallback((msg: string | null) => {
+    if (msg) useToastStore.getState().success(msg)
+    else useToastStore.getState().dismiss()
+  }, [])
+
+  const handleRefresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ['project-catalog', authEpoch, user?.id, user?.role] })
+    void queryClient.invalidateQueries({ queryKey: ['project-overviews', authEpoch, user?.id, user?.role] })
+    void queryClient.invalidateQueries({ queryKey: scopeKey })
+  }, [queryClient, authEpoch, user?.id, user?.role])
+
+  const resetFilters = useCallback(() => {
+    setSelectedProject('ALL')
+  }, [])
+
+  return {
+    dashboardData,
+    isLoading,
+    loadError,
+    selectedProject,
+    setSelectedProject,
+    isRefreshing,
+    toastMessage: null as string | null,
+    setToastMessage,
+    showToast,
+    handleRefresh,
+    resetFilters,
+  }
 }

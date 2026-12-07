@@ -10,6 +10,8 @@
  */
 
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { RoleCode } from '../../types/enums'
 import { SystemUserAccount } from '../../types/domain'
 import { projectService } from './projectService'
@@ -116,6 +118,13 @@ export interface UpdateUserPayload {
 
 const invitationWrites = new Set<string>()
 const invitationCommands = new Map<string, { fingerprint: string; key: string }>()
+if (typeof (useAuthStore as { subscribe?: unknown } | undefined)?.subscribe === 'function') {
+  useAuthStore.subscribe((state, previous) => {
+    if (state.authEpoch !== previous.authEpoch || state.user?.id !== previous.user?.id || !state.isAuthenticated) {
+      invitationCommands.clear()
+    }
+  })
+}
 
 // Chuyển role từ wire format (Candidate3) sang RoleCode FE
 export function mapBackendRoleToRoleCode(rawRole?: string | null): RoleCode {
@@ -166,13 +175,14 @@ export function getRoleLabel(role: RoleCode): string {
 
 export const personnelService = {
   // Directory only: choosing a PM must not depend on project/member/statistic reads.
-  async fetchStaffDirectory(filters: { role?: string; status?: string; search?: string } = {}): Promise<StaffUserDto[]> {
+  async fetchStaffDirectory(filters: { role?: string; status?: string; search?: string } = {}, signal?: AbortSignal): Promise<StaffUserDto[]> {
     const epoch = useAuthStore.getState().authEpoch
     const items: StaffUserDto[] = []
     const seen = new Set<string>()
     let cursor: string | undefined
     do {
-      const res = await apiClient.get<StaffPageResponseDto>('/users', { params: { ...filters, limit: 100, cursor } })
+      const res = await apiClient.get<StaffPageResponseDto>('/users', { params: { ...filters, limit: 100, cursor }, signal })
+      signal?.throwIfAborted()
       if (useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đã thay đổi; bỏ danh bạ cũ.')
       if (!Array.isArray(res.data?.items)) throw new Error('Danh bạ trả sai contract.')
       items.push(...res.data.items)
@@ -188,8 +198,6 @@ export const personnelService = {
    * Kèm thông tin phân công dự án thực tế từ bảng ProjectMembers (API-112)
    */
   async fetchUsers(filters?: { role?: string; status?: string; search?: string }): Promise<SystemUserAccount[]> {
-    console.log('👥 [CANDIDATE3 BE] Đang tải danh sách nhân sự từ CSDL qua GET /api/v1/users...')
-
     const params: Record<string, any> = { limit: 100 }
     if (filters?.role && filters.role !== 'all') {
       params.role = mapRoleCodeToBackendRole(filters.role as RoleCode)
@@ -233,29 +241,27 @@ export const personnelService = {
     let userProjectMap: Record<string, string[]> = {}
     let userProjectIdsMap: Record<string, string[]> = {}
 
-    const projects = await projectService.fetchProjects()
+    const projects = await projectService.fetchProjectCatalog()
     projects.forEach((prj) => {
       projectMap[prj.id] = prj.name
     })
 
-    // Nạp members cho các dự án để map người dùng vào dự án
-    await Promise.all(
-      projects.map(async (prj) => {
-        const members = await projectService.fetchProjectMembers(prj.id)
-        members.forEach((m) => {
-          if (!userProjectMap[m.userId]) {
-            userProjectMap[m.userId] = []
-            userProjectIdsMap[m.userId] = []
-          }
-          if (!userProjectMap[m.userId].includes(prj.name)) {
-            userProjectMap[m.userId].push(prj.name)
-          }
-          if (!userProjectIdsMap[m.userId].includes(prj.id)) {
-            userProjectIdsMap[m.userId].push(prj.id)
-          }
-        })
+    // Nạp members cho các dự án với bounded concurrency để tránh storm khi có nhiều dự án
+    await mapConcurrent(projects, 4, async (prj) => {
+      const members = await projectService.fetchProjectMembers(prj.id)
+      members.forEach((m) => {
+        if (!userProjectMap[m.userId]) {
+          userProjectMap[m.userId] = []
+          userProjectIdsMap[m.userId] = []
+        }
+        if (!userProjectMap[m.userId].includes(prj.name)) {
+          userProjectMap[m.userId].push(prj.name)
+        }
+        if (!userProjectIdsMap[m.userId].includes(prj.id)) {
+          userProjectIdsMap[m.userId].push(prj.id)
+        }
       })
-    )
+    })
 
     // 3. Mapping sang SystemUserAccount cho UI
     return userItems.map((u) => {
@@ -301,7 +307,8 @@ export const personnelService = {
    */
   async fetchUserDetail(userId: string): Promise<{ data: UserDetailDto; etag: string }> {
     const res = await apiClient.get<UserDetailDto>(`/users/${userId}`)
-    const etag = res.headers['etag'] || (res.data?.version ? `"${res.data.version}"` : '')
+    const etag = verifiedVersionEtag(res.headers.etag, res.data?.version)
+    if (!etag || !/^"[A-Za-z0-9+/]+={0,2}"$/.test(etag)) throw new Error('BE trả hồ sơ nhân sự sai ETag phiên bản.')
     return {
       data: res.data,
       etag
@@ -320,7 +327,7 @@ export const personnelService = {
   ): Promise<{ data: UserDetailDto; etag: string }> {
     if (!etag || !idempotencyKey || !payload.reason.trim() || !['ACTIVE', 'SUSPENDED'].includes(payload.status) || !['SUPERVISOR', 'PM', 'OPERATOR', 'CREW', 'REPORTER'].includes(payload.role)) throw new Error('Thiếu snapshot/phiên bản hoặc payload trạng thái hợp lệ.')
     const response = await apiClient.patch<UserDetailDto>(`/users/${userId}`, payload, { headers: { 'If-Match': etag, 'Idempotency-Key': idempotencyKey } })
-    return { data: response.data, etag: response.headers['etag'] || '' }
+    return { data: response.data, etag: verifiedVersionEtag(response.headers.etag, response.data?.version) ?? '' }
   },
 
   /**
@@ -382,8 +389,8 @@ export const personnelService = {
   /**
    * Lấy thông tin Chỉ huy trưởng chính hiện tại của dự án (GET /api/v1/projects/{projectId}/primary-project-manager)
    */
-  async getPrimaryProjectManager(projectId: string): Promise<PrimaryProjectManagerReadDto | null> {
-    const res = await apiClient.get<{ primaryProjectManager?: PrimaryProjectManagerReadDto | null }>(`/projects/${projectId}/primary-project-manager`)
+  async getPrimaryProjectManager(projectId: string, signal?: AbortSignal): Promise<PrimaryProjectManagerReadDto | null> {
+    const res = await apiClient.get<{ primaryProjectManager?: PrimaryProjectManagerReadDto | null }>(`/projects/${projectId}/primary-project-manager`, { signal })
     if (!res.data || !Object.prototype.hasOwnProperty.call(res.data, 'primaryProjectManager')) {
       throw new Error('Phân công PM chính trả sai contract.')
     }
@@ -553,7 +560,17 @@ export const personnelService = {
     if (!etag || !/^"[A-Za-z0-9+/]+={0,2}"$/.test(etag)) throw new Error('Cần phiên bản người dùng đã xem trước khi cập nhật.')
     const phone = phoneNumber.trim()
     if (!/^\+?[0-9]{7,15}$/.test(phone)) throw new Error('Số điện thoại chưa hợp lệ.')
-    await apiClient.patch(`/users/${userId}/phone-number`, { phoneNumber: phone }, { headers: { 'If-Match': etag, 'Idempotency-Key': options?.idempotencyKey || crypto.randomUUID() } })
+    const headers: Record<string, string> = {
+      'If-Match': etag,
+      'Idempotency-Key': options?.idempotencyKey || crypto.randomUUID(),
+    }
+    if (!useAuthStore.getState().token) {
+      headers['X-CSRF-TOKEN'] = await useAuthStore.getState().ensureCsrfToken()
+    }
+    const response = await apiClient.patch(`/users/${userId}/phone-number`, { phoneNumber: phone }, { headers })
+    if (response.status !== 204) {
+      throw new Error('Phản hồi cập nhật số điện thoại không đúng contract 204; hãy đọc lại hồ sơ.')
+    }
   }
 }
 

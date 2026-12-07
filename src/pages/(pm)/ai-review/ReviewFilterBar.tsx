@@ -1,5 +1,6 @@
 import React from 'react'
 import { Icon } from '../../../components/ui/Icon'
+import { RgSelect } from '../../../components/ui/FormControls'
 import { SEVERITY_OPTIONS } from '../../../utils/severity'
 import type { TriageCase, ActiveTabFilter } from './types'
 
@@ -43,16 +44,16 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
   showToast,
 }) => {
   return (
-    <div className="bg-white rounded-xl border border-brand-border shadow-2xs p-4 space-y-3.5">
-      {/* 1. Horizontal Status Tabs (Spec: bo tròn 999px, padding 10px 18px, viền #E2E5E9, tab active nền đen #1A1D20 chữ trắng) */}
+    <div className="rg-holo-surface rounded-xl p-4 space-y-3.5">
+      {/* 1. Horizontal Status Tabs */}
       <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => setActiveTab('ALL')}
           type="button"
           className={`h-9 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'ALL'
-              ? 'bg-[#FEE9D5] text-[#A94109] border-[#E9A77E] shadow-xs font-bold'
-              : 'bg-white text-slate-700 hover:bg-[#FFF3E9] border-brand-border'
+              ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs font-bold'
+              : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
           }`}
         >
           Tất cả <span className="ml-1 opacity-75">({cases.length})</span>
@@ -62,13 +63,13 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
           type="button"
           className={`flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'PENDING'
-              ? 'bg-brand-gold text-white border-brand-gold shadow-xs font-bold'
-              : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
+              ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs font-bold'
+              : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
           }`}
         >
           <span>Chưa kết luận</span>
           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-            activeTab === 'PENDING' ? 'bg-amber-100 text-amber-900' : 'bg-amber-100 text-amber-800'
+            activeTab === 'PENDING' ? 'bg-black/20 text-current' : 'bg-[var(--accent-subtle)] text-[var(--accent-ink)]'
           }`}>
             {pendingCount}
           </span>
@@ -78,8 +79,8 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
           type="button"
           className={`h-9 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'MERGED'
-              ? 'bg-brand-gold text-white border-brand-gold shadow-xs font-bold'
-              : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
+              ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs font-bold'
+              : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
           }`}
         >
           Đã gộp trùng <span className="ml-1 opacity-75">({mergedCount})</span>
@@ -89,8 +90,8 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
           type="button"
           className={`h-9 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'NEED_SURVEY'
-              ? 'bg-brand-gold text-white border-brand-gold shadow-xs font-bold'
-              : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
+              ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs font-bold'
+              : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
           }`}
         >
           Cần đo đạc <span className="ml-1 opacity-75">({surveyCount})</span>
@@ -100,78 +101,63 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
           type="button"
           className={`flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
             activeTab === 'CRITICAL'
-              ? 'bg-brand-gold text-white border-brand-gold shadow-xs font-bold'
-              : 'bg-white text-slate-700 hover:bg-slate-50 border-[#E2E5E9]'
+              ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-xs font-bold'
+              : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
           }`}
         >
           <span>Khẩn cấp</span>
-          <span className="bg-red-600 text-white px-2 py-0.5 rounded-full text-[10px] font-bold shadow-2xs">
+          <span className="bg-rose-600 text-white px-2 py-0.5 rounded-full text-[10px] font-bold shadow-2xs">
             {criticalCount}
           </span>
         </button>
       </div>
 
       {/* 2. Filter Selectors Grid */}
-      <div className="grid grid-cols-1 gap-2 border-t border-brand-border pt-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto]">
-        {/* Cột 2: Phạm vi tuyến đường (Trục chính vs Tuyến nhánh) */}
-        <div className="flex flex-col">
-          <label className="text-[11px] font-semibold text-slate-500 mb-1">Phạm vi tuyến</label>
-          <select
-            aria-label="Phạm vi tuyến"
-            value={lineTypeFilter}
-            onChange={(e) => setLineTypeFilter(e.target.value)}
-            className="h-9 w-full bg-slate-50 text-slate-800 text-xs px-3 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold font-medium"
-          >
-            <option value="ALL">Tất cả phạm vi</option>
-            <option value="MAIN_LINE">Tuyến trục chính</option>
-            <option value="BRANCH_LINE">Tuyến nhánh phụ</option>
-          </select>
-        </div>
+      <div className="grid grid-cols-1 gap-2 border-t border-[var(--border-subtle)] pt-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto]">
+        <RgSelect
+          label="Phạm vi tuyến"
+          aria-label="Phạm vi tuyến"
+          value={lineTypeFilter}
+          onValueChange={setLineTypeFilter}
+          options={[
+            { value: 'ALL', label: 'Tất cả phạm vi' },
+            { value: 'MAIN_LINE', label: 'Tuyến trục chính' },
+            { value: 'BRANCH_LINE', label: 'Tuyến nhánh phụ' },
+          ]}
+        />
 
-        {/* Cột 3: Mức độ ưu tiên */}
-        <div className="flex flex-col">
-          <label className="text-[11px] font-semibold text-slate-500 mb-1">Mức độ ưu tiên</label>
-          <select
-            aria-label="Mức độ ưu tiên"
-            value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value)}
-            className="h-9 w-full bg-slate-50 text-slate-800 text-xs px-3 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold font-medium"
-          >
-            <option value="ALL">Mọi cấp độ</option>
-            {SEVERITY_OPTIONS.slice().reverse().map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-        </div>
+        <RgSelect
+          label="Mức độ ưu tiên"
+          aria-label="Mức độ ưu tiên"
+          value={priorityFilter}
+          onValueChange={setPriorityFilter}
+          options={[
+            { value: 'ALL', label: 'Mọi cấp độ' },
+            ...SEVERITY_OPTIONS.slice().reverse().map(o => ({ value: o.value, label: o.label })),
+          ]}
+        />
 
-        {/* Cột 4: Tuyến quốc lộ / Dự án */}
-        <div className="flex flex-col">
-          <label className="text-[11px] font-semibold text-slate-500 mb-1">Dự án bảo hành</label>
-          <select
-            aria-label="Dự án bảo hành"
-            value={projectFilter}
-            onChange={(e) => setProjectFilter(e.target.value)}
-            className="h-9 w-full bg-slate-50 text-slate-800 text-xs px-3 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold font-medium"
-          >
-            <option value="ALL">Tất cả dự án</option>
-            {/* 1. Danh sách dự án thực tế từ CSDL */}
-            {projectsList && projectsList.length > 0
-              ? projectsList.map((p) => (
-                  <option key={p.id} value={p.name}>
-                    {p.name} ({p.code})
-                  </option>
-                ))
+        <RgSelect
+          label="Dự án bảo hành"
+          aria-label="Dự án bảo hành"
+          value={projectFilter}
+          onValueChange={setProjectFilter}
+          options={[
+            { value: 'ALL', label: 'Tất cả dự án' },
+            ...(projectsList && projectsList.length > 0
+              ? projectsList.map((p) => ({
+                  value: p.id,
+                  label: (p.name || '').trim() || (p.code || '').trim() || 'Dự án chưa có tên',
+                }))
               : Array.from(
                   new Set(
                     cases
                       .map((c) => c.project_name)
-                      .filter((name) => name && name !== 'Chưa phân công dự án')
-                  )
-                ).map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-          </select>
-        </div>
+                      .filter((name) => name && name !== 'Chưa phân công dự án'),
+                  ),
+                ).map((name) => ({ value: name, label: name }))),
+          ]}
+        />
 
         {/* Cột 5: Đặt lại bộ lọc */}
         <div className="flex items-end">
@@ -185,11 +171,11 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
               setActiveTab('ALL')
               showToast('Đã đặt lại toàn bộ bộ lọc')
             }}
-            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 cursor-pointer"
+            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-xs font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--hover-bg)] cursor-pointer"
             title="Đặt lại bộ lọc"
             type="button"
           >
-            <Icon name="refresh" size={14} className="text-slate-500" />
+            <Icon name="refresh" size={14} className="text-[var(--text-muted)]" />
             <span>Đặt lại bộ lọc</span>
           </button>
         </div>

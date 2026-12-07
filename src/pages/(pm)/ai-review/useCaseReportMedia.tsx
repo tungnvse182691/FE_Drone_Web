@@ -1,19 +1,24 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react'
-import { caseReportService, type CaseReportDetail, type CaseReportEvidence } from '../../../api/services/caseReportService'
+import React, { createContext, useContext, useState, useCallback } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { caseReportQuery, caseReportPhotoQuery } from '../../../api/services/caseReportQueries'
+import { useBlobUrl } from '../../../hooks/useBlobUrl'
+import { type CaseReportEvidence } from '../../../api/services/caseReportService'
 import { useAuthStore } from '../../../store/authStore'
+import { RoleCode } from '../../../types/enums'
 import { Icon } from '../../../components/ui/Icon'
+import type { ReportDecisionResult } from '../../../api/services/reportKeepNewCommands'
 
 export function reportError(error: any): string {
   const status = error?.response?.status, code = error?.response?.data?.code
   const correlationId = error?.response?.data?.correlationId || error?.response?.headers?.['x-correlation-id']
   console.warn('[Case reports]', { status, code, correlationId })
-  const ref = correlationId ? ` Mã đối chiếu: ${correlationId}.` : ''
-  if (status === 401) return `Phiên đăng nhập không hợp lệ hoặc đã hết hạn (HTTP 401${code ? ' ' + code : ''}). Đăng nhập lại rồi thử lại.${ref}`
-  if (status === 403) return `Bạn không có quyền đọc phản ánh hoặc bằng chứng này (HTTP 403${code ? ' ' + code : ''}).${ref}`
-  if (status === 404) return `Không tìm thấy phản ánh/bằng chứng trên máy chủ (HTTP 404${code ? ' ' + code : ''}). Bấm Thử lại để đọc lại hồ sơ.${ref}`
-  if (status) return `Không thể tải phản ánh hoặc ảnh (HTTP ${status}${code ? ' ' + code : ''}). Vui lòng thử lại.${ref}`
+  if (status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+  if (status === 403) return 'Bạn không có quyền đọc phản ánh hoặc ảnh này.'
+  if (status === 404) return 'Không tìm thấy phản ánh hoặc ảnh trong hồ sơ hiện tại.'
+  if (['ECONNABORTED', 'ETIMEDOUT'].includes(error?.code)) return 'Tải dữ liệu quá thời gian chờ. Vui lòng thử lại.'
   if (error?.code === 'ERR_NETWORK' || error?.message === 'Network Error') return 'Không kết nối được máy chủ để tải ảnh/phản ánh. Kiểm tra mạng rồi thử lại.'
-  return error?.message ? `Không thể tải phản ánh hoặc ảnh: ${error.message}` : 'Không thể tải phản ánh hoặc ảnh. Vui lòng thử lại.'
+  return 'Không thể tải phản ánh hoặc ảnh. Vui lòng thử lại.'
 }
 // GPS của đúng evidence đang xem (location + locationSource); không dùng tọa độ Case/ảnh khác, không có tọa độ mặc định.
 export function evidenceGps(evidence?: CaseReportEvidence | null): { located: boolean; text: string; lat?: number; lng?: number; source: string } {
@@ -23,54 +28,68 @@ export function evidenceGps(evidence?: CaseReportEvidence | null): { located: bo
     return { located: true, text: `${lat}, ${lng}`, lat, lng, source }
   return { located: false, text: evidence ? 'UNKNOWN — chưa có vị trí được xác nhận' : 'Chưa chọn ảnh/bằng chứng', source }
 }
-const evidenceKey = (reportId: string, evidence: CaseReportEvidence) => `${reportId}:${evidence.evidenceId}:${evidence.fileVersion}`
+const evidenceKey = (reportId: string, evidence: CaseReportEvidence) =>
+  JSON.stringify([reportId, evidence.evidenceId, evidence.fileId, evidence.fileVersion, evidence.contentPath])
 
 export function useReportMediaState(caseId: string, caseVersion = '') {
   const epoch = useAuthStore(state => state.authEpoch), scope = `${epoch}:${caseId}:${caseVersion}`
-  const [links, setLinks] = useState<{scope:string; values:Record<string,{defectId:string;decisionId:string}>}>({scope:'',values:{}})
-  const confirmLink = useCallback((reportId:string,defectId:string,decisionId:string) => setLinks(old => old.scope===scope && old.values[reportId]?.decisionId===decisionId ? old : {scope,values:{...(old.scope===scope?old.values:{}),[reportId]:{defectId,decisionId}}}),[scope])
-  const [snapshot, setSnapshot] = useState<{scope: string; reports: CaseReportDetail[]; error: string} | null>(null)
-  const [reload, setReload] = useState(0), [choice, setChoice] = useState<{scope: string; reportId: string; key?: string} | null>(null)
-  const selectReport = useCallback((reportId: string) => {
-    setChoice(old => old?.scope === scope && old.reportId === reportId ? old : { scope, reportId })
-  }, [scope])
-  const [image, setImage] = useState<{scope: string; key: string; url: string; error: string} | null>(null)
-  const [imageReload, setImageReload] = useState(0)
+  const isPM = useAuthStore(state => state.user?.role === RoleCode.PROJECT_MANAGER)
+  const [params, setParams] = useSearchParams()
+  const { state: navigation } = useLocation()
+  const [links, setLinks] = useState<Record<string, { version: string; values: Record<string, ReportDecisionResult['decision'] | null> }>>({})
+  const caseKey = `${epoch}:${caseId}`
+  const applyReportDecisions = useCallback((values: Record<string, ReportDecisionResult['decision'] | null>) => {
+    setLinks(old => ({ ...old, [caseKey]: { version: caseVersion, values: { ...(old[caseKey]?.version === caseVersion ? old[caseKey].values : {}), ...values } } }))
+  }, [caseKey, caseVersion])
+  const reportQuery = useQuery(caseReportQuery(epoch, caseId, caseVersion))
+  const [reportSelectionLocked, setReportSelectionLocked] = useState(false)
+  const [brokenUrl, setBrokenUrl] = useState('')
   const [mapRequest, setMapRequest] = useState<{ scope: string; key: string; serial: number } | null>(null)
-  useEffect(() => {
-    const controller = new AbortController()
-    setSnapshot(null)
-    if (caseId) caseReportService.read(caseId, controller.signal).then(reports => {
-      if (!controller.signal.aborted) setSnapshot({scope, reports, error: ''})
-    }).catch(error => { if (!controller.signal.aborted) setSnapshot({scope, reports: [], error: reportError(error)}) })
-    return () => controller.abort()
-  }, [scope, reload])
-  const current = snapshot?.scope === scope ? snapshot : null
-  const reports = current?.reports || []
+  const reports = reportQuery.data ?? []
   const evidence = reports.flatMap(report => [...report.originalEvidence, ...report.supplements.flatMap(s => s.evidence)].map(item => ({reportId: report.reportId, evidence: item})))
-  const activeChoice = choice?.scope === scope ? choice : null
-  const reportEvidence = activeChoice ? evidence.filter(item => item.reportId === activeChoice.reportId) : evidence
-  const selected = reportEvidence.find(item => evidenceKey(item.reportId, item.evidence) === activeChoice?.key)
-    ?? (activeChoice ? reportEvidence.find(item => evidenceGps(item.evidence).located) : undefined)
+  const isCurrentCase = params.get('caseId') === caseId
+  const urlReportId = isCurrentCase ? params.get('reportId') : null
+  const urlEvidenceId = isCurrentCase ? params.get('evidenceId') : null
+  const activeReportId = reports.find(report => report.reportId === urlReportId)?.reportId ?? (isPM ? reports[0]?.reportId : '') ?? ''
+  const reportEvidence = activeReportId ? evidence.filter(item => item.reportId === activeReportId) : evidence
+  const selected = reportEvidence.find(item => item.evidence.evidenceId === urlEvidenceId)
+    ?? (activeReportId ? reportEvidence.find(item => evidenceGps(item.evidence).located) : undefined)
     ?? reportEvidence[0] ?? null
   const key = selected ? evidenceKey(selected.reportId, selected.evidence) : ''
-  useEffect(() => {
-    const controller = new AbortController(); let url = ''
-    setImage(null)
-    if (selected) caseReportService.image(caseId, selected.reportId, selected.evidence, controller.signal).then(blob => {
-      if (controller.signal.aborted) return
-      url = URL.createObjectURL(blob); setImage({scope, key, url, error: ''})
-    }).catch(error => { if (!controller.signal.aborted) setImage({scope, key, url: '', error: reportError(error)}) })
-    return () => { controller.abort(); if (url) URL.revokeObjectURL(url) }
-  }, [scope, key, selected?.evidence.contentPath, imageReload])
-  const activeImage = image?.scope === scope && image.key === key ? image : null
-  return {caseId, reports, confirmedLinks: links.scope===scope?links.values:{}, confirmLink, mapRequest: mapRequest?.scope === scope && mapRequest.key === key ? mapRequest : null,
-    navigateToPhoto: () => { if (selected && evidenceGps(selected.evidence).located) setMapRequest(old => ({ scope, key, serial: (old?.serial || 0) + 1 })) }, reportsLoading: !!caseId && !current, reportsError: current?.error || '', selected,
-    url: activeImage?.url || '', imageLoading: !!selected && !activeImage, imageError: activeImage?.error || '',
-    selectReport,
-    select: (reportId: string, item: CaseReportEvidence) => setChoice({scope, reportId, key: evidenceKey(reportId, item)}),
-    retry: () => setReload(n => n + 1), retryImage: () => setImageReload(n => n + 1),
-    decodeError: () => setImage({scope, key, url: '', error: 'Không thể hiển thị ảnh máy chủ trả về. Vui lòng thử lại.'})}
+  const photo = useQuery(caseReportPhotoQuery(epoch, caseId, selected?.reportId, selected?.evidence))
+  const url = useBlobUrl(photo.data)
+  const broken = !!url && url === brokenUrl
+  const reportsError = React.useMemo(() => reportQuery.error ? reportError(reportQuery.error) : '', [reportQuery.error])
+  const photoError = React.useMemo(() => photo.error ? reportError(photo.error) : '', [photo.error])
+  const choose = (reportId: string, evidenceId?: string) => {
+    if (!isCurrentCase || reportSelectionLocked && reportId !== activeReportId) return
+    const next = new URLSearchParams(params)
+    next.set('reportId', reportId)
+    if (reportId !== activeReportId) next.delete('decisionId')
+    if (evidenceId) next.set('evidenceId', evidenceId)
+    else next.delete('evidenceId')
+    if (next.toString() !== params.toString()) setParams(next, { replace: true, state: navigation })
+  }
+  return {caseId, reports, reportDecisions: (id: string, version = '') => {
+    const read = links[`${epoch}:${id}`]
+    return read?.version === version ? read.values : undefined
+  }, applyReportDecisions, mapRequest: mapRequest?.scope === scope && mapRequest.key === key ? mapRequest : null,
+    navigateToPhoto: () => { if (selected && evidenceGps(selected.evidence).located) setMapRequest(old => ({ scope, key, serial: (old?.serial || 0) + 1 })) }, reportsLoading: !!caseId && reportQuery.isPending, reportsError, selected,
+    url: broken ? '' : url ?? '', imageLoading: !!selected && !url && !photo.error,
+    imageError: broken ? 'Không thể hiển thị ảnh máy chủ trả về. Vui lòng thử lại.' : photoError,
+    activeReportId, reportSelectionLocked, setReportSelectionLocked,
+    selectReport: (reportId: string) => {
+      if (!reportSelectionLocked && reportId !== activeReportId && reports.some(report => report.reportId === reportId)) {
+        choose(reportId)
+      }
+    },
+    select: (reportId: string, item: CaseReportEvidence) => {
+      if (evidence.some(entry => entry.reportId === reportId && entry.evidence.evidenceId === item.evidenceId)) choose(reportId, item.evidenceId)
+    },
+    retry: () => { void reportQuery.refetch() },
+    retryImage: () => { void photo.refetch() },
+    decodeError: () => { if (url) setBrokenUrl(url) },
+  }
 }
 export type CaseReportMedia = ReturnType<typeof useReportMediaState>
 const ReportMediaContext = createContext<CaseReportMedia | null>(null)
@@ -100,12 +119,19 @@ export function reportSourceLabelForCase(caseId: string, media: CaseReportMedia 
   if (!media || media.caseId !== caseId) return fallback
   if (media.reportsLoading) return 'Đang đọc nguồn tiếp nhận'
   if (media.reportsError) return 'Không đọc được nguồn tiếp nhận'
-  const reports = media.selected ? media.reports.filter(r => r.reportId === media.selected!.reportId) : media.reports
+  const reports = media.activeReportId ? media.reports.filter(r => r.reportId === media.activeReportId) : media.reports
   const uuid = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value) && !/^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(value)
   return reports.length && reports.every(r => r.caseId === caseId && uuid(r.reportId) && uuid(r.reporterUserId)) ? 'Phản ánh từ người dân' : fallback
 }
 
-export function useConfirmedReportLink(caseId:string, reportIds?:string[]) {
-  const media=useCaseReportMedia()
-  return !!reportIds?.length && media?.caseId===caseId && reportIds.every(id=>!!media.confirmedLinks[id])
+export function useReportLinkProgress(caseId:string, reportIds?:string[], caseVersion?: string) {
+  const media = useCaseReportMedia()
+  const current = media?.reportDecisions(caseId, caseVersion)
+  if (!reportIds?.length || !current) return undefined
+  const decisions = reportIds.map(id => current[id])
+  const recorded = decisions.filter(decision => !!decision).length
+  if (!recorded) return undefined
+  const target = decisions.find(decision => decision?.decision === 'LINK_EXISTING')?.defectId
+  return { target: target && decisions.every(decision => decision?.defectId === target) ? target : undefined,
+    recorded, total: reportIds.length }
 }

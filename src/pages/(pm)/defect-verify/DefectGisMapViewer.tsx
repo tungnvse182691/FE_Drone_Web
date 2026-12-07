@@ -112,7 +112,7 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
         source: 'highway-route',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: {
-          'line-color': '#C9A227',
+          'line-color': '#f97316',
           'line-width': 5
         }
       })
@@ -166,18 +166,18 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
 
   return (
     <div className="space-y-3">
-      <div className="text-xs font-semibold text-slate-700 flex items-center justify-between">
+      <div className="text-xs font-semibold text-[var(--text-secondary)] flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
-          <Icon name="map" size={16} className="text-[#8C6D1F]" />
+          <Icon name="map" size={16} className="text-[var(--accent-ink)]" />
           <span>Vị Trí Không Gian Trắc Địa (MapLibre WGS84 EPSG:4326)</span>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 text-[11px]">
+        <div className="flex items-center gap-1.5">
+          <div className="inline-flex rounded-lg bg-[var(--surface-subtle)] p-0.5 border border-[var(--border)] text-[11px] gap-0.5">
             <button
               type="button"
               onClick={() => setMapType('SATELLITE')}
               className={`px-2 py-0.5 rounded font-medium cursor-pointer transition-colors ${
-                mapType === 'SATELLITE' ? 'bg-white text-brand-dark shadow-2xs font-bold' : 'text-slate-600'
+                mapType === 'SATELLITE' ? '[background:var(--cta-bg)] text-[var(--cta-fg)] shadow-2xs font-bold' : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
               }`}
             >
               Vệ tinh
@@ -186,7 +186,7 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
               type="button"
               onClick={() => setMapType('VECTOR')}
               className={`px-2 py-0.5 rounded font-medium cursor-pointer transition-colors ${
-                mapType === 'VECTOR' ? 'bg-white text-brand-dark shadow-2xs font-bold' : 'text-slate-600'
+                mapType === 'VECTOR' ? '[background:var(--cta-bg)] text-[var(--cta-fg)] shadow-2xs font-bold' : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
               }`}
             >
               Vector OSM
@@ -195,12 +195,12 @@ export const DefectGisMapViewer: React.FC<DefectGisMapViewerProps> = ({ defect, 
         </div>
       </div>
 
-      <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-950 aspect-video">
+      <div className="relative rounded-xl overflow-hidden border border-[var(--border)] bg-slate-950 aspect-video">
         {canShowMap ? (
           <>
             <div ref={mapContainerRef} className="w-full h-full" />
-            <div className="absolute top-3 left-3 bg-black/80 backdrop-blur-md px-3.5 py-2 rounded-xl text-white font-mono text-[11px] border border-white/10 pointer-events-none z-10 shadow-lg">
-              <div className="flex items-center gap-1.5 font-bold text-[#C9A227]">
+            <div className="absolute top-3 left-3 bg-[var(--surface)]/92 backdrop-blur-md px-3.5 py-2 rounded-xl text-[var(--foreground)] font-mono text-[11px] border border-[var(--border)] pointer-events-none z-10 shadow-lg">
+              <div className="flex items-center gap-1.5 font-bold text-[var(--accent-ink)]">
                 <Icon name="location_on" size={14} />
                 <span>{locationText}</span>
               </div>

@@ -1,12 +1,14 @@
 import { readEligibleTriageProjects } from './triageProjectEligibility'
 import { CanceledError, isCancel } from 'axios'
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { TriageCase } from '../../types/domain'
-import { saveToStorage, STORAGE_KEYS } from './storageHelper'
+import { STORAGE_KEYS } from './storageHelper'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
-import { reportKeepNewCommands } from './reportKeepNewCommands'
 import { caseReportService } from './caseReportService'
+import { readProjectCatalog } from './projectCatalog'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 
 // DTO Interfaces theo OpenAPI Candidate3 (docs/contracts/openapi.json)
 export interface InternalCaseDto {
@@ -79,10 +81,6 @@ export interface TriageFilterParams {
   pageSize?: number
 }
 
-// In-Memory Data Store đồng bộ qua STORAGE_KEYS.TRIAGE_CASES
-// KHÔNG nạp mock data mặc định khi đã tích hợp API Candidate3 Backend (Tuân thủ kỷ luật AGENTS.md)
-// Do not restore an unscoped cache belonging to a previous browser session.
-let inMemoryTriageCases: TriageCase[] = []
 
 /**
  * Chuẩn hóa chuỗi ETag theo quy định Candidate3:
@@ -111,8 +109,8 @@ function mapBackendCaseToDomain(
   const isAssigned = !!projId && item.status !== 'UNASSIGNED'
 
   let status: TriageCase['status'] = 'PENDING'
-  // Case OPEN chỉ nói hồ sơ đã thuộc dự án; KHÔNG đồng nghĩa 'chờ thẩm định'. Quyết định Report→Defect được đọc riêng từ BE (enrichDecisionState).
-  let status_label = isAssigned ? 'Đã phân công — chưa có quyết định' : 'Chờ Giám sát điều phối'
+  // Case OPEN chỉ nói hồ sơ đã thuộc dự án. Màn thẩm định đọc quyết định hiện hành của phản ánh được chọn.
+  let status_label = isAssigned ? 'Đã phân công' : 'Chờ Giám sát điều phối'
   let conclusion: TriageCase['conclusion'] = null
 
   // Xử lý Candidate3 conclusion (safe navigation vì conclusion có thể bị omit theo AGENTS.md)
@@ -211,17 +209,14 @@ function mapBackendCaseToDomain(
   }
 }
 
-// Request ownership belongs to each consumer (AbortSignal). This counter only
-// arbitrates the shared cache; a newer reader must not cancel another reader.
-let caseCacheRequest = 0
 let caseSessionEpoch = 0
+const caseDetailSession = Symbol('caseDetailSession')
+type CaseDetailSnapshot = TriageCase & { [caseDetailSession]?: string }
 useAuthStore.subscribe((state, previous) => {
   if (state.user?.id !== previous.user?.id || state.user?.role !== previous.user?.role ||
       state.isAuthenticated !== previous.isAuthenticated || state.authEpoch !== previous.authEpoch || state.token !== previous.token) {
     caseSessionEpoch += 1
-    caseCacheRequest += 1
-    inMemoryTriageCases = []
-    saveToStorage(STORAGE_KEYS.TRIAGE_CASES, [])
+    localStorage.removeItem(STORAGE_KEYS.TRIAGE_CASES)
   }
 })
 
@@ -237,8 +232,15 @@ function assertCaseReadActive(session: string, signal?: AbortSignal): void {
   }
 }
 
-function etagHeaderMismatch(header: unknown, version: string): boolean {
-  return typeof header === 'string' && header !== normalizeETag(version)
+function caseVersionEtag(header: unknown, version: unknown): string | null {
+  if (typeof version !== 'string' || !/^[A-Za-z0-9+/]{11}=$/.test(version)) return null
+  return verifiedVersionEtag(header, version)
+}
+
+function caseCommandVersion(header: unknown, version: unknown, reviewedVersion?: string): string {
+  const tag = caseVersionEtag(header, version)
+  if (!tag) throw new Error('Phiên bản hồ sơ không khớp ETag; chưa gửi lệnh.')
+  return reviewedVersion ? normalizeETag(reviewedVersion) : tag
 }
 export interface CaseProjectOption { id: string; code: string; name: string }
 export interface PendingTriage { key: string; body: Omit<CaseTriageInput,'version'>; version: string; fingerprint: string; receipt?: InternalCaseDto; received?: boolean; rejected?: boolean; conflict?: boolean }
@@ -259,29 +261,35 @@ export const isCaseReadCanceled = isCancel
  * Thông tin người gửi/nội dung của danh sách Case lấy từ GET /cases/{id}/reports (tài khoản hiện tại của Reporter),
  * không dùng InternalCaseDto (không có trường này). Lỗi đọc báo riêng từng Case; không điền dữ liệu giả.
  */
+export function withCaseReporterInfo(item: TriageCase, reports: Awaited<ReturnType<typeof caseReportService.read>>): TriageCase {
+  if (!reports.length) return item
+  const ordered = [...reports].sort((a, b) => String(a.receivedAt).localeCompare(String(b.receivedAt)))
+  const first = ordered[0]
+  const names = [...new Set(reports.map(report => report.reporterDisplayName).filter(Boolean))]
+  const uuid = (value: string | undefined | null) => !!value && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value) && value !== '00000000-0000-0000-0000-000000000000'
+  const citizen = reports.every(report => uuid(report.reportId) && uuid(report.reporterUserId))
+  const firstDescription = ordered.map(report => report.description?.trim()).find(Boolean)
+  return {
+    ...item,
+    ...(citizen ? { source: 'CITIZEN' as const, source_label: 'Phản ánh từ người dân', reporter_channel: 'Ứng dụng Người dân' } : {}),
+    reporter_name: names.length > 1 ? `${names[0]} (+${names.length - 1} người)` : names[0] || undefined,
+    reporter_phone: first.reporterPhoneNumber || undefined,
+    description: firstDescription || undefined,
+  }
+}
+
 async function enrichReporterInfo(cases: TriageCase[], signal?: AbortSignal): Promise<TriageCase[]> {
   const role = useAuthStore.getState().user?.role
   if (role !== RoleCode.PROJECT_MANAGER && role !== RoleCode.SUPERVISOR) return cases
   const out = new Array<TriageCase>(cases.length)
   let next = 0
-  const uuid = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v) && !/^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(v)
   const worker = async () => {
     while (next < cases.length) {
       const i = next++, c = cases[i]
       if (!c.report_ids?.length) { out[i] = c; continue }
       try {
         const reports = await caseReportService.read(c.id, signal)
-        if (!reports.length) { out[i] = c; continue }
-        const ordered = [...reports].sort((a, b) => String(a.receivedAt).localeCompare(String(b.receivedAt)))
-        const first = ordered[0], names = [...new Set(reports.map(r => r.reporterDisplayName).filter(Boolean))]
-        const citizen = reports.every(r => uuid(r.reportId) && uuid(r.reporterUserId))
-        out[i] = {
-          ...c,
-          ...(citizen ? { source: 'CITIZEN' as const, source_label: 'Phản ánh từ người dân', reporter_channel: 'Ứng dụng Người dân' } : {}),
-          reporter_name: names.length > 1 ? `${names[0]} (+${names.length - 1} người)` : names[0] || undefined,
-          reporter_phone: first.reporterPhoneNumber || undefined,
-          description: first.description || undefined
-        }
+        out[i] = withCaseReporterInfo(c, reports)
       } catch (error: any) {
         if (isCancel(error) || signal?.aborted) throw error
         out[i] = { ...c, reporter_read_error: 'Không đọc được thông tin người gửi' + (error?.response?.status ? ` (HTTP ${error.response.status})` : '') }
@@ -292,40 +300,6 @@ async function enrichReporterInfo(cases: TriageCase[], signal?: AbortSignal): Pr
   return out
 }
 
-/**
- * Case OPEN không nói PM đã quyết định hay chưa. Quyết định Report→Defect (KEEP_NEW) được đọc lại từ BE
- * (GET candidate-decisions/{id} + GET defects/{id}) theo reference PM đã ghi nhận, rồi gắn nhãn RIÊNG:
- * 'Đã ghi nhận' (quyết định) và defect_status (trạng thái Defect do BE trả). Lỗi đọc được hiện nguyên văn, không nuốt.
- */
-async function enrichDecisionState(cases: TriageCase[], signal?: AbortSignal): Promise<TriageCase[]> {
-  if (useAuthStore.getState().user?.role !== RoleCode.PROJECT_MANAGER) return cases
-  return Promise.all(cases.map(async (c) => {
-    if (!c.project_id || !c.report_ids?.length) return c
-    try {
-      const refs = c.report_ids.map((id) => reportKeepNewCommands.reference(c.project_id, id)).filter(Boolean)
-      // Không gán một Defect đại diện tùy tiện khi nhiều Report có quyết định riêng.
-      if (refs.length !== 1) return c
-      const ref = refs[0]!
-      const result = await reportKeepNewCommands.readDecision(c.project_id, ref.sourceId, ref.decisionId, signal)
-      if (!result) return c
-      // Quyết định mới (KEEP_NEW/LINK_EXISTING/REJECT nguồn Report) là trạng thái chính; 'Đã mở lại do có bổ sung' chỉ là nhãn phụ (reopened_after_conclusion).
-      const kind = result.decision.decision as 'KEEP_NEW' | 'LINK_EXISTING' | 'REJECT'
-      return {
-        ...c,
-        decision_recorded: true,
-        decision_kind: kind,
-        linked_defect_id: result.decision.defectId,
-        defect_status: result.defect?.status ?? null,
-        status_label: c.status === 'PENDING' ? (kind === 'REJECT' ? 'Đã từ chối nguồn Report' : 'Đã ghi nhận') : c.status_label
-      }
-    } catch (error: any) {
-      if (isCancel(error) || signal?.aborted) throw error
-      const code = error?.response?.data?.code
-      const http = error?.response?.status ? ' (HTTP ' + error.response.status + (code ? ' ' + code : '') + ')' : ''
-      return { ...c, decision_read_error: 'Không đọc được quyết định đã ghi nhận' + http + ': ' + (error?.message || 'lỗi không xác định') }
-    }
-  }))
-}
 const pendingCaseCommands = new Map<string, { key: string; body: unknown; version: string }>()
 
 // D2 preserves intent/key/version across F5. Repeating the same confirmation explicitly replays it.
@@ -380,7 +354,7 @@ export const triageService = {
     status?: string
     pageSize?: number
     cursor?: string
-  }, signal?: AbortSignal, catalog?: readonly CaseProjectOption[]): Promise<TriageCase[]> {
+  }, signal?: AbortSignal, catalog?: readonly CaseProjectOption[], includeReporters = true): Promise<TriageCase[]> {
     const session = getCaseSessionKey()
     assertCaseReadActive(session, signal)
     try {
@@ -418,38 +392,40 @@ export const triageService = {
         ...(actor.role === RoleCode.SUPERVISOR ? [{projectId: undefined as string | undefined, status: statusFilter}] : []),
         ...projects.map(project => ({ projectId: project.id as string | undefined, status: statusFilter }))
       ]
-      const items = new Map<string, InternalCaseDto>()
-      const failures: Array<{ projectId?: string; status?: string; cause: any }> = []
-      for (const { projectId, status } of scopes) {
+      const reads = await mapConcurrent(scopes, 3, async ({ projectId, status }) => {
+        const items: InternalCaseDto[] = []
         try {
-        let cursor: string | undefined
-        const cursors = new Set<string>()
-        do {
-          const response = await apiClient.get<CasePageDto>('/cases', {
-            params: { projectId, status, pageSize: params?.pageSize || 100, cursor }, signal
-          })
-          assertCaseReadActive(session, signal)
-          if (!Array.isArray(response.data?.items) || response.data.nextCursor != null && (typeof response.data.nextCursor !== 'string' || !response.data.nextCursor)) throw new Error('Danh sách Case sai contract; không coi là rỗng.')
-          for (const item of response.data.items) {
-            if (!item.id || !['UNASSIGNED','OPEN','AWAITING_EVIDENCE','CONCLUDED','LINKED'].includes(item.status || '') || !item.version) throw new Error('Case summary thiếu ID/status/version.')
-            if ((item.projectId || undefined) !== projectId) throw new Error('Case trả về sai phạm vi dự án.')
-            items.set(item.id, item)
-          }
-          cursor = response.data.nextCursor || undefined
-          if (cursor && cursors.has(cursor)) throw new Error('Cursor Case bị lặp.')
-          if (cursor) cursors.add(cursor)
-        } while (cursor)
+          let cursor: string | undefined
+          const cursors = new Set<string>()
+          do {
+            const response = await apiClient.get<CasePageDto>('/cases', {
+              params: { projectId, status, pageSize: params?.pageSize || 100, cursor }, signal
+            })
+            assertCaseReadActive(session, signal)
+            if (!Array.isArray(response.data?.items) || response.data.nextCursor != null && (typeof response.data.nextCursor !== 'string' || !response.data.nextCursor)) throw new Error('Danh sách Case sai contract; không coi là rỗng.')
+            for (const item of response.data.items) {
+              if (!item.id || !['UNASSIGNED','OPEN','AWAITING_EVIDENCE','CONCLUDED','LINKED'].includes(item.status || '') || !item.version) throw new Error('Case summary thiếu ID/status/version.')
+              if ((item.projectId || undefined) !== projectId) throw new Error('Case trả về sai phạm vi dự án.')
+              items.push(item)
+            }
+            cursor = response.data.nextCursor || undefined
+            if (cursor && cursors.has(cursor)) throw new Error('Cursor Case bị lặp.')
+            if (cursor) cursors.add(cursor)
+          } while (cursor)
+          return { items, failure: null }
         } catch (cause) {
           assertCaseReadActive(session, signal)
           if (actor.role !== RoleCode.SUPERVISOR) throw cause
-          failures.push({ projectId, status, cause })
+          return { items, failure: { projectId, status, cause } }
         }
-      }
+      }, signal)
+      const failures = reads.flatMap(read => read.failure ? [read.failure] : [])
+      const items = new Map(reads.flatMap(read => read.items.map(item => [item.id, item] as const)))
       const mapped = Array.from(items.values(), item => ({ ...mapBackendCaseToDomain(item, projectMap), project_code: projects.find(project => project.id === item.projectId)?.code }))
       if (failures.length) {
         throw new CaseListReadError(mapped, failures)
       }
-      const enriched = await enrichReporterInfo(await enrichDecisionState(mapped, signal), signal)
+      const enriched = includeReporters ? await enrichReporterInfo(mapped, signal) : mapped
       assertCaseReadActive(session, signal)
       return enriched
     } catch (error) {
@@ -462,8 +438,7 @@ export const triageService = {
    * Lấy danh sách hồ sơ tiếp nhận Triage (Hộp thư AI & Phản ánh người dân - PA03, W03/W04)
    * 100% dữ liệu từ Database Candidate3 BE - Tuân thủ kỷ luật CẤM mock data ngầm khi đã gắn API
    */
-  async getCases(params?: TriageFilterParams, signal?: AbortSignal, catalog?: readonly CaseProjectOption[]): Promise<TriageCase[]> {
-    const request = ++caseCacheRequest
+  async getCases(params?: TriageFilterParams, signal?: AbortSignal, catalog?: readonly CaseProjectOption[], includeReporters = true): Promise<TriageCase[]> {
     const session = getCaseSessionKey()
     assertCaseReadActive(session, signal)
     // 1. Nạp từ Backend Candidate3 (CSDL thật)
@@ -472,15 +447,9 @@ export const triageService = {
       status: params?.status,
       pageSize: params?.pageSize,
       cursor: params?.cursor
-    }, signal, catalog)
+    }, signal, catalog, includeReporters)
 
     assertCaseReadActive(session, signal)
-    // A valid independent consumer still receives its own result. Only the most
-    // recently started list may replace the shared cache (which has one scope).
-    if (request === caseCacheRequest) {
-      inMemoryTriageCases = backendCases
-      saveToStorage(STORAGE_KEYS.TRIAGE_CASES, inMemoryTriageCases)
-    }
 
     let list = [...backendCases]
 
@@ -519,64 +488,45 @@ export const triageService = {
    * API-019: GET /api/v1/cases/{caseId}
    * Lấy chi tiết một ca khiếm khuyết theo ID từ Backend Candidate3 (kèm ETag)
    */
-  /** Chỉ đọc Defect theo ID Case trả; không lấy ứng viên matching làm liên kết đã quyết định. */
-  async readCaseClassifications(caseId: string, signal?: AbortSignal) {
+  /** Đọc Defect theo tham chiếu từ hồ sơ đang mở, sau khi drawer đã đọc Case. */
+  async readCaseClassifications(snapshot: CaseDetailSnapshot, signal?: AbortSignal) {
     const session = getCaseSessionKey()
-    const { data: c } = await apiClient.get<InternalCaseDto>(`/cases/${caseId}`, { signal })
     assertCaseReadActive(session, signal)
-    if (c.id !== caseId) throw new Error('Nguồn phân loại không khớp Case.')
-    const ids = [...new Set(c.defectIds || [])]
-    const rows = await Promise.all(ids.map(async id => {
-      if (!c.projectId) throw new Error('Case chưa có dự án để đọc Defect liên kết.')
-      const { data: d } = await apiClient.get(`/projects/${c.projectId}/defects/${id}`, { signal })
+    const c = snapshot[caseDetailSession] === session ? snapshot : await this.getCaseById(snapshot.id, signal)
+    assertCaseReadActive(session, signal)
+    if (!c) throw new Error('Nguồn phân loại không khớp Case/version.')
+    const ids = [...new Set(c.defect_ids || [])]
+    const results = await Promise.allSettled(ids.map(async id => {
+      if (!c.project_id) throw new Error('Case chưa có dự án để đọc Defect liên kết.')
+      const { data: d } = await apiClient.get(`/projects/${c.project_id}/defects/${id}`, { signal })
       assertCaseReadActive(session, signal)
-      if (d.id !== id || d.projectId !== c.projectId || !d.version) throw new Error('Defect không khớp nguồn Case.')
+      if (d.id !== id || d.projectId !== c.project_id || !d.version) throw new Error('Defect không khớp nguồn Case.')
       return { id, reportId: null as string | null, type: d.defectTypeCode as string | null, severity: d.severity as string | null, status: d.status as string | null }
     }))
-    if (c.projectId && useAuthStore.getState().user?.role === RoleCode.PROJECT_MANAGER) {
-      for (const reportId of c.reportIds || []) {
-        const ref = reportKeepNewCommands.reference(c.projectId, reportId)
-        if (!ref) continue
-        const result = await reportKeepNewCommands.readDecision(c.projectId, reportId, ref.decisionId, signal)
-        assertCaseReadActive(session, signal)
-        if (result?.defect && !rows.some(row => row.id === result.defect!.id)) {
-          const d = result.defect
-          rows.push({ id: d.id, reportId, type: d.defectTypeCode, severity: d.severity, status: d.status })
-        }
-      }
+    assertCaseReadActive(session, signal)
+    return {
+      rows: results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []),
+      errors: results.flatMap((result, index) => result.status === 'rejected'
+        ? [{ defectId: ids[index], error: result.reason as unknown }] : []),
     }
-    return { rows, reportCount: c.reportIds?.length || 0 }
   },
 
-  async getCaseById(id: string, signal?: AbortSignal): Promise<TriageCase | null> {
+  async getCaseById(id: string, signal?: AbortSignal): Promise<CaseDetailSnapshot | null> {
     const session = getCaseSessionKey()
-    const cacheRequest = caseCacheRequest
     assertCaseReadActive(session, signal)
     try {
-      console.log(`🚀 [CANDIDATE3 BE] Gọi GET /api/v1/cases/${id}...`)
       const res = await apiClient.get<InternalCaseDto>(`/cases/${id}`, { signal })
       const beItem = res.data
-      if (beItem?.id !== id || !beItem.version || !['UNASSIGNED','OPEN','AWAITING_EVIDENCE','CONCLUDED','LINKED'].includes(beItem.status || '') || etagHeaderMismatch(res.headers?.etag, beItem.version)) throw new Error('Case trả sai ID/status/version/ETag.')
+      if (beItem?.id !== id || !['UNASSIGNED','OPEN','AWAITING_EVIDENCE','CONCLUDED','LINKED'].includes(beItem.status || '') || !caseVersionEtag(res.headers?.etag, beItem.version)) throw new Error('Case trả sai ID/status/version/ETag.')
       if (useAuthStore.getState().user?.role === RoleCode.PROJECT_MANAGER && !beItem.projectId) throw new Error('PM không được đọc Case chưa phân công dự án.')
-      const etagHeader = res.headers?.['etag'] as string | undefined
 
       const projectMap: Record<string, string> = {} // Do not borrow cached project labels from another session.
 
       const domainCase = mapBackendCaseToDomain(beItem, projectMap)
-      if (etagHeader) {
-        domainCase.etag = etagHeader
-        domainCase.version = etagHeader.replace(/"/g, '')
-      }
 
       assertCaseReadActive(session, signal)
-      // Cập nhật lại vào inMemoryStore
-      const idx = inMemoryTriageCases.findIndex((c) => c.id === id || c.code === id)
-      if (idx !== -1 && cacheRequest === caseCacheRequest) {
-        inMemoryTriageCases[idx] = { ...inMemoryTriageCases[idx], ...domainCase }
-        saveToStorage(STORAGE_KEYS.TRIAGE_CASES, inMemoryTriageCases)
-      }
 
-      return domainCase
+      return { ...domainCase, [caseDetailSession]: session }
     } catch (err: any) {
       assertCaseReadActive(session, signal)
       throw err // Preserve Axios/ProblemDetails metadata; callers decide how to display it.
@@ -616,7 +566,7 @@ export const triageService = {
         const allowed=await readEligibleTriageProjects(undefined, command.body.projectId);assertCaseReadActive(session)
         if (!allowed.some(p=>p.id===command.body.projectId)) throw Object.assign(new Error('Dự án đích không còn đủ điều kiện điều phối (hoạt động, PM chính và tim tuyến).'),{triageGuard:true})
         if (current.data.id!==caseId || current.data.projectId || current.data.status!=='UNASSIGNED') throw Object.assign(new Error('Chỉ điều phối Case chưa phân công; hãy đọc lại hồ sơ.'),{triageGuard:true})
-        if (normalizeETag(current.data.version || '')!==command.version || etagHeaderMismatch(current.headers?.etag,current.data.version!)) throw Object.assign(new Error('Phiên bản đã đổi; giữ form và đối chiếu trước ý định mới.'),{triageGuard:true})
+        if (caseVersionEtag(current.headers?.etag, current.data.version) !== command.version) throw Object.assign(new Error('Phiên bản đã đổi; giữ form và đối chiếu trước ý định mới.'),{triageGuard:true})
       }
       if (previous && !command.receipt && !command.received) {
         const allowed = await readEligibleTriageProjects(undefined, command.body.projectId); assertCaseReadActive(session)
@@ -631,7 +581,7 @@ export const triageService = {
       if (!receipt || receipt.id!==caseId || receipt.projectId!==command.body.projectId || receipt.verificationMethod!==command.body.verificationMethod || receipt.status!=='OPEN' || !receipt.version) throw new Error('Receipt triage sai ID/project/method/status; chỉ đối chiếu, không POST lại.')
       const fresh=await apiClient.get<InternalCaseDto>(`/cases/${caseId}`)
       assertCaseReadActive(session)
-      if (fresh.data.id!==caseId || fresh.data.projectId!==receipt.projectId || fresh.data.verificationMethod!==receipt.verificationMethod || fresh.data.status==='UNASSIGNED' || !fresh.data.version || etagHeaderMismatch(fresh.headers?.etag,fresh.data.version)) throw new Error('GET chưa khớp triage receipt; chỉ đọc lại, không POST thêm.')
+      if (fresh.data.id!==caseId || fresh.data.projectId!==receipt.projectId || fresh.data.verificationMethod!==receipt.verificationMethod || fresh.data.status==='UNASSIGNED' || !caseVersionEtag(fresh.headers?.etag, fresh.data.version)) throw new Error('GET chưa khớp triage receipt; chỉ đọc lại, không POST thêm.')
       sessionStorage.removeItem(journalKey)
       return mapBackendCaseToDomain(fresh.data,{})
     }catch(error:any){
@@ -655,16 +605,11 @@ export const triageService = {
   async getTriageProjects(signal?:AbortSignal): Promise<CaseProjectOption[]> {
     const role=useAuthStore.getState().user?.role
     if(!role || ![RoleCode.SUPERVISOR,RoleCode.PROJECT_MANAGER].includes(role))throw new Error('Không có quyền đọc dự án điều phối.')
-    const session=getCaseSessionKey(),rows:CaseProjectOption[]=[],seen=new Set<string>()
-    let cursor:string|undefined
-    do{
-      const {data}=await apiClient.get('/projects',{params:{limit:100,cursor},signal});assertCaseReadActive(session,signal)
-      if (!Array.isArray(data?.items) || data.nextCursor != null && (typeof data.nextCursor !== 'string' || !data.nextCursor))throw new Error('Danh sách dự án sai contract.')
-      for(const p of data.items){if(!p.projectId||!p.projectCode||!p.name)throw new Error('Dự án thiếu reference server.');rows.push({id:p.projectId,code:p.projectCode,name:p.name})}
-      cursor=data.nextCursor||undefined;if(cursor&&seen.has(cursor))throw new Error('Cursor dự án lặp.');if(cursor)seen.add(cursor)
-    }while(cursor)
-    if(new Set(rows.map(p=>p.id)).size!==rows.length)throw new Error('Dự án bị trùng ID giữa các trang.')
-    return rows
+    const session=getCaseSessionKey()
+    const { items } = await readProjectCatalog(signal)
+    assertCaseReadActive(session,signal)
+    if (items.some(p => !p.projectCode || !p.name)) throw new Error('Dự án thiếu reference server.')
+    return items.map(p => ({ id: p.projectId, code: p.projectCode, name: p.name }))
   },
 
   /**
@@ -688,7 +633,7 @@ export const triageService = {
     const defectIds = [...new Set(payload.defectIds || detail.data.defectIds || [])]
     if (payload.outcome === 'CONFIRMED' && !defectIds.length) throw new Error('Chưa có Defect nguồn; không thể kết luận CONFIRMED (P2-07).')
     const body = { outcome: payload.outcome, reason: payload.reason, evidenceIds, defectIds: payload.outcome === 'CONFIRMED' ? defectIds : [] }
-    const version = normalizeETag(payload.version || detail.headers?.etag || detail.data.version || undefined)
+    const version = caseCommandVersion(detail.headers?.etag, detail.data.version, payload.version)
     const key = crypto.randomUUID()
     const pendingKey = `${actor?.id}:conclude:${caseId}`
     const journalKey = `rg_case_conclusion_${actor?.id}_${caseId}`
@@ -745,10 +690,10 @@ export const triageService = {
       if (noDefect && chosenDefects.length) throw new Error('Case đã kết luận NO_DEFECT: công bố không kèm Defect.')
       if (!noDefect && !chosenDefects.length) throw new Error('Chọn ít nhất một Defect của Case để công bố; BE chỉ cho công bố không Defect khi Case đã kết luận NO_DEFECT.')
       if (chosenDefects.some(id => !detail.data.defectIds?.includes(id))) throw new Error('Defect được chọn không thuộc Case theo máy chủ; chưa gửi publication.')
-      return { body: { summary: payload.summary.trim(), reportIds, evidenceIds: [...new Set(payload.evidenceIds || [])], defectIds: [...new Set(payload.defectIds || [])] }, version: normalizeETag(payload.version || detail.headers?.etag || detail.data.version || undefined) }
+      return { body: { summary: payload.summary.trim(), reportIds, evidenceIds: [...new Set(payload.evidenceIds || [])], defectIds: [...new Set(payload.defectIds || [])] }, version: caseCommandVersion(detail.headers?.etag, detail.data.version, payload.version) }
     })
     const data = receipt.data
-    if (!data?.id || data.caseId !== caseId || data.status !== 'PUBLISHED' || !data.version || !/^"[A-Za-z0-9+/]{11}="$/.test(normalizeETag(data.version)) || receipt.etag && receipt.etag !== normalizeETag(data.version)) throw new Error('Receipt công bố sai Case/status/version; giữ identity, chưa xác nhận thành công.')
+    if (!data?.id || data.caseId !== caseId || data.status !== 'PUBLISHED' || !caseVersionEtag(receipt.etag, data.version)) throw new Error('Receipt công bố sai Case/status/version; giữ identity, chưa xác nhận thành công.')
     const current = await this.getCaseById(caseId)
     assertCaseReadActive(session)
     if (!current) throw new Error('Đã nhận công bố nhưng chưa đọc lại được Case; thử lại để chỉ đọc kết quả.')
@@ -770,7 +715,7 @@ export const triageService = {
     masterId: string,
     selectedReports: readonly ReportLinkSelection[],
     auditNotes: string
-  ): Promise<{ success: boolean; master: TriageCase }> {
+  ): Promise<{ success: boolean; master: TriageCase; sourceCaseIds: string[] }> {
     const session = getCaseSessionKey()
     const reason = auditNotes.trim()
     const pending = this.pendingD2(masterId, 'report-links')
@@ -792,10 +737,10 @@ export const triageService = {
       })) throw new Error('Phản ánh không còn thuộc hồ sơ đã chọn, thiếu phiên bản hoặc khác dự án.')
       return {
         body: { reportIds, sourceCaseVersions: Object.fromEntries(sources.map(({ data }) => [data.id, data.version])), reason },
-        version: normalizeETag(master.headers?.etag || master.data.version || undefined)
+        version: caseCommandVersion(master.headers?.etag, master.data.version)
       }
     })
-    if (receipt.data?.id !== masterId || !/^"[A-Za-z0-9+/]{11}="$/.test(normalizeETag(receipt.data.version)) || receipt.etag && receipt.etag !== normalizeETag(receipt.data.version)) throw new Error('Receipt liên kết sai Case; giữ identity để đối chiếu.')
+    if (receipt.data?.id !== masterId || !caseVersionEtag(receipt.etag, receipt.data.version)) throw new Error('Receipt liên kết sai Case; giữ identity để đối chiếu.')
     const current = await this.getCaseById(masterId)
     assertCaseReadActive(session)
     if (!current || receipt.body.reportIds.some((id: string) => !current.report_ids?.includes(id))) throw new Error('Chưa GET xác nhận liên kết; thử lại để chỉ đọc kết quả.')
@@ -805,7 +750,7 @@ export const triageService = {
       throw new Error('Danh sách phản ánh chưa khớp kết quả liên kết. Hãy đối chiếu lại.')
     }
     receipt.complete()
-    return { success: true, master: current }
+    return { success: true, master: current, sourceCaseIds: Object.keys(receipt.body.sourceCaseVersions) }
   },
 
   /**
@@ -813,21 +758,22 @@ export const triageService = {
    * Chỉ huy trưởng (PM) tách báo cáo đã gộp ra khỏi ca chính (Candidate3 Backend)
    * Header bắt buộc: Idempotency-Key, If-Match (Quoted ETag)
    */
-  async splitReport(caseId: string, reportId: string, reason = 'Tách báo cáo không trùng lặp'): Promise<void> {
+  async splitReport(caseId: string, reportId: string, reason = 'Tách báo cáo không trùng lặp'): Promise<{ current: TriageCase; created: TriageCase }> {
     const session = getCaseSessionKey()
     const receipt = await caseD2Command(caseId, 'report-splits', { reportId, reason: reason.trim() }, async () => {
       const current = await apiClient.get<InternalCaseDto>(`/cases/${caseId}`)
       if (!current.data.reportIds?.includes(reportId)) throw new Error('Report không thuộc Case hiện tại; chưa gửi lệnh tách.')
       if (current.data.reportIds.length < 2) throw new Error('Case phải có nhiều Report trước khi tách.')
       if (!reason.trim() || reason.trim().length > 1000) throw new Error('Cần lý do tách từ 1 đến 1.000 ký tự.')
-      return { body: { reportIds: [reportId], reason: reason.trim() }, version: current.headers?.etag || normalizeETag(current.data.version || undefined) }
+      return { body: { reportIds: [reportId], reason: reason.trim() }, version: caseCommandVersion(current.headers?.etag, current.data.version) }
     })
-    if (!receipt.data?.id || receipt.data.id === caseId || !receipt.data.reportIds?.includes(reportId) || !/^"[A-Za-z0-9+/]{11}="$/.test(normalizeETag(receipt.data.version)) || receipt.etag && receipt.etag !== normalizeETag(receipt.data.version)) throw new Error('Receipt tách thiếu Case mới/Report; giữ identity để đối chiếu.')
+    if (!receipt.data?.id || receipt.data.id === caseId || !receipt.data.reportIds?.includes(reportId) || !caseVersionEtag(receipt.etag, receipt.data.version)) throw new Error('Receipt tách thiếu Case mới/Report; giữ identity để đối chiếu.')
     const current = await this.getCaseById(caseId)
     const created = await this.getCaseById(receipt.data.id)
     assertCaseReadActive(session)
     if (!current || !created || created.project_id !== current.project_id || current.report_ids?.includes(reportId) || !created.report_ids?.includes(reportId)) throw new Error('Chưa GET xác nhận Case nguồn/Case mới; thử lại để chỉ đọc kết quả.')
     receipt.complete()
+    return { current, created }
   },
 
   async unlinkReport(reportIdentifier: string, masterCaseId?: string): Promise<{ success: boolean }> {

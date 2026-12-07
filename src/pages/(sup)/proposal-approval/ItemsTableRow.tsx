@@ -1,17 +1,20 @@
 import React from 'react'
-import { Icon } from '../../../components/ui/Icon'
-import { RepairItemDetail } from './types'
+import { Check, Clock3, Hammer, Info, Lock, RefreshCw, X, ZoomIn } from 'lucide-react'
+import { ActionButton } from '@/components/arc/action-button/action-button'
+import { TableCellTitle } from '../../../components/ui/DataTable'
 import { Tooltip } from '../../../components/ui/Tooltip'
-import { TruncatedText } from '../../../components/ui/TruncatedText'
+import { RepairItemDetail } from './types'
 
 export interface ItemsTableRowProps {
+  index: number
   item: RepairItemDetail
   isSupervisor: boolean
   onViewPhoto: (item: RepairItemDetail) => void
-  onQuickApprove: (itemId: string) => void
+  onQuickApprove: (itemId: string) => void | Promise<void>
 }
 
 export const ItemsTableRow: React.FC<ItemsTableRowProps> = ({
+  index,
   item,
   isSupervisor,
   onViewPhoto,
@@ -23,18 +26,18 @@ export const ItemsTableRow: React.FC<ItemsTableRowProps> = ({
   const isItemRejected = item.status === 'REJECTED'
 
   return (
-    <tr
-      className={`transition-colors hover:bg-slate-50/80 border-b border-slate-100 font-body ${
-        isItemEvidence || isItemReconsider ? 'bg-sky-50/20' : ''
-      }`}
-    >
-      {/* Cột 1: Mã & Khuyết tật */}
-      <td className="py-2.5 px-2.5 align-top">
-        <div className="flex items-start gap-2">
+    <tr>
+      <td className="rg-stt-cell">{index}</td>
+
+      {/* Mã & ảnh */}
+      <td className="align-top">
+        <div className="flex items-start gap-2.5">
           <Tooltip content="Bấm để xem ảnh chi tiết & thông số">
-            <div
+            <button
+              type="button"
               onClick={() => onViewPhoto(item)}
-              className="w-9 h-9 rounded-lg overflow-hidden border border-slate-200 shrink-0 cursor-pointer relative group/img bg-slate-100"
+              aria-label={`Xem ảnh ${item.item_code}`}
+              className="w-10 h-10 rounded-xl overflow-hidden border border-[var(--rg-border)] shrink-0 cursor-pointer relative group/img bg-[var(--rg-surface-subtle)]"
             >
               {item.image_url && (
                 <img
@@ -43,245 +46,168 @@ export const ItemsTableRow: React.FC<ItemsTableRowProps> = ({
                   className="w-full h-full object-cover group-hover/img:scale-105 transition-transform"
                 />
               )}
-              <div className="absolute inset-0 bg-black/25 opacity-0 group-hover/img:opacity-100 flex items-center justify-center transition-opacity text-white">
-                <Icon name="zoom_in" size={14} />
+              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/img:opacity-100 flex items-center justify-center transition-opacity text-white">
+                <ZoomIn className="w-3.5 h-3.5" />
               </div>
-            </div>
+            </button>
           </Tooltip>
-          <div className="min-w-0 flex-1">
-            <Tooltip content={`Mã hạng mục: ${item.item_code} | Khiếm khuyết: ${item.defect_code}`}>
-              <div className="cursor-help">
-                <span className="font-mono font-bold text-slate-900 text-xs block truncate">{item.item_code}</span>
-                <span className="text-[10px] text-slate-500 font-mono block truncate">
-                  {item.defect_code}
-                </span>
-              </div>
-            </Tooltip>
+          <div className="min-w-0">
+            <div className="font-mono font-bold text-[var(--rg-text)] text-xs truncate">
+              {item.item_code}
+            </div>
+            <div className="text-[11px] text-[#f97316] font-mono truncate mt-0.5">
+              {item.defect_code}
+            </div>
             {item.pilot_name && (
-              <Tooltip content={`Kỹ sư UAV: ${item.pilot_name} • Thiết bị: ${item.drone_model || 'Matrice 350 RTK'}`}>
-                <span className="text-[9px] text-slate-400 block truncate mt-0.5 cursor-help" title={`${item.pilot_name} • ${item.drone_model}`}>
-                  {item.pilot_name.replace('Kỹ sư UAV ', '')} • {item.drone_model?.replace('DJI ', '') || 'M350'}
-                </span>
-              </Tooltip>
+              <div className="text-[10px] text-[var(--rg-text-muted)] truncate mt-0.5">
+                {item.pilot_name.replace('Kỹ sư UAV ', '')} ·{' '}
+                {item.drone_model?.replace('DJI ', '') || 'M350'}
+              </div>
             )}
           </div>
         </div>
       </td>
 
-      {/* Cột 2: Vị trí & Lý trình */}
-      <td className="py-2.5 px-2 align-top">
-        <Tooltip content={`Lý trình: ${item.chainage} • Làn đường: ${item.lane_info}`}>
-          <div className="cursor-help">
-            <span className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold text-slate-800 border border-slate-200 block w-fit truncate">
-              {item.chainage}
-            </span>
-            <span className="block text-slate-500 text-[10px] mt-1 font-normal line-clamp-2 leading-tight" title={item.lane_info}>
-              {item.lane_info}
-            </span>
-          </div>
-        </Tooltip>
+      {/* Vị trí & Lý trình */}
+      <td className="align-top">
+        <span className="inline-block bg-[var(--rg-surface-subtle)] px-2 py-0.5 rounded-md font-mono text-[11px] font-semibold text-[#f97316] border border-[var(--rg-border)]">
+          {item.chainage}
+        </span>
+        <span className="block text-[var(--rg-text-muted)] text-[11px] mt-1 leading-snug">
+          {item.lane_info}
+        </span>
       </td>
 
-      {/* Cột 3: Hư hại & Đo đạc */}
-      <td className="py-2.5 px-2.5 align-top">
-        <Tooltip
-          content={
-            <div className="space-y-1">
-              <p className="font-bold text-white text-xs">{item.defect_title}</p>
-              <p className="text-[11px] text-amber-300 font-mono">{item.defect_measurements}</p>
-            </div>
-          }
-        >
-          <div className="cursor-help">
-            <span className="font-semibold text-slate-900 text-xs block line-clamp-2 leading-snug" title={item.defect_title}>
-              {item.defect_title}
-            </span>
-            <span className="text-slate-500 text-[10px] block mt-0.5 line-clamp-2 font-mono" title={item.defect_measurements}>
-              {item.defect_measurements}
-            </span>
-          </div>
-        </Tooltip>
+      {/* Hư hại & Đo đạc */}
+      <td className="align-top">
+        <TableCellTitle title={item.defect_title} meta={item.defect_measurements} />
       </td>
 
-      {/* Cột 4: Phương án kỹ thuật */}
-      <td className="py-2.5 px-2.5 align-top">
-        <Tooltip
-          content={
-            <div className="space-y-1 max-w-xs">
-              <p className="font-bold text-white text-xs">{item.solution_title}</p>
-              <p className="text-[11px] text-slate-300">Tiêu chuẩn: {item.solution_standard}</p>
-              {item.supervisor_notes && (
-                <p className="text-[11px] text-rose-300 border-t border-slate-700 pt-1 mt-1">
-                  Ý kiến giám sát: {item.supervisor_notes}
-                </p>
-              )}
-            </div>
-          }
-        >
-          <div className="cursor-help">
-            <span className="text-slate-900 font-medium text-xs block leading-snug line-clamp-2" title={item.solution_title}>
-              {item.solution_title}
-            </span>
-            <span className="text-slate-400 text-[10px] block mt-0.5 truncate" title={item.solution_standard}>
-              {item.solution_standard}
-            </span>
-          </div>
-        </Tooltip>
+      {/* Phương án kỹ thuật */}
+      <td className="align-top">
+        <div className="text-[var(--rg-text)] font-medium text-xs leading-snug">
+          {item.solution_title}
+        </div>
+        <div className="text-[var(--rg-text-muted)] text-[11px] mt-0.5">{item.solution_standard}</div>
         {isItemEvidence && (
-          <Tooltip content="Giám sát yêu cầu chụp ảnh thước đo thực địa hoặc bay lại drone để xác minh">
-            <div className="text-[#0284C7] text-[10px] font-medium flex items-center gap-1 mt-1 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200 cursor-help">
-              <Icon name="info" size={12} className="shrink-0" />
-              <span className="truncate">Cần bổ sung minh chứng</span>
-            </div>
-          </Tooltip>
+          <div className="text-sky-400 text-[11px] font-medium flex items-center gap-1 mt-1.5 bg-sky-500/12 px-2 py-0.5 rounded border border-sky-500/35">
+            <Info className="w-3 h-3 shrink-0" />
+            <span>Cần bổ sung minh chứng</span>
+          </div>
         )}
         {isItemReconsider && (
-          <Tooltip content="Giám sát yêu cầu PM xem lại định mức hoặc giải pháp thi công theo TCVN 8819">
-            <div className="text-amber-800 text-[10px] font-medium flex items-center gap-1 mt-1 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 cursor-help">
-              <Icon name="sync" size={12} className="shrink-0" />
-              <span className="truncate">Cần xem lại giải pháp</span>
-            </div>
-          </Tooltip>
+          <div className="text-amber-400 text-[11px] font-medium flex items-center gap-1 mt-1.5 bg-amber-500/12 px-2 py-0.5 rounded border border-amber-500/35">
+            <RefreshCw className="w-3 h-3 shrink-0" />
+            <span>Cần xem lại giải pháp</span>
+          </div>
         )}
         {isItemRejected && item.supervisor_notes && (
-          <Tooltip content={`Lý do từ chối: ${item.supervisor_notes}`}>
-            <div className="text-rose-700 text-[10px] font-normal flex items-start gap-1 mt-1 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 cursor-help">
-              <Icon name="close" size={12} className="shrink-0 mt-0.5" />
-              <span className="line-clamp-2 leading-tight">{item.supervisor_notes}</span>
-            </div>
-          </Tooltip>
+          <div className="text-rose-400 text-[11px] flex items-start gap-1 mt-1.5 bg-rose-500/12 px-2 py-0.5 rounded border border-rose-500/35">
+            <X className="w-3 h-3 shrink-0 mt-0.5" />
+            <span>{item.supervisor_notes}</span>
+          </div>
         )}
       </td>
 
-      {/* Cột 5: Khối lượng kỹ thuật */}
-      <td className="py-2.5 px-2 align-top text-right">
-        <Tooltip content={`Khối lượng kỹ thuật đề xuất: ${item.volume_display} • Độ sâu: ${item.volume_sub}`}>
-          <div className="cursor-help">
-            <span className="font-mono font-bold text-slate-900 text-xs block">{item.volume_display}</span>
-            <span className="text-[10px] text-slate-500 block">{item.volume_sub}</span>
-          </div>
-        </Tooltip>
+      {/* Khối lượng */}
+      <td className="align-top text-right whitespace-nowrap">
+        <span className="font-mono font-bold text-[var(--rg-text)] text-xs block">
+          {item.volume_display}
+        </span>
+        <span className="text-[11px] text-[var(--rg-text-muted)] block mt-0.5">
+          {item.volume_sub}
+        </span>
       </td>
 
-      {/* Cột 6: Trạng thái duyệt */}
-      <td className="py-2.5 px-2 align-top text-center">
+      {/* Trạng thái */}
+      <td className="align-top text-center whitespace-nowrap">
         {isItemApproved && (
-          <Tooltip content="Hạng mục đã được Giám sát phê duyệt phương án kỹ thuật">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E9F7EC] text-[#2F9E44] font-medium text-[10px] border border-emerald-200 cursor-help">
-              <Icon name="check" size={11} />
-              Đã duyệt
-            </span>
-          </Tooltip>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 font-semibold text-[11px] border border-emerald-500/35">
+            <Check className="w-3 h-3" />
+            Đã duyệt
+          </span>
         )}
         {isItemEvidence && (
-          <Tooltip content="Đang chờ PM gửi bổ sung ảnh/số đo hiện trường">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E0F2FE] text-[#0284C7] font-medium text-[10px] border border-sky-200 cursor-help">
-              <Icon name="info" size={11} />
-              Cần minh chứng
-            </span>
-          </Tooltip>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-400 font-semibold text-[11px] border border-sky-500/35">
+            <Info className="w-3 h-3" />
+            Cần minh chứng
+          </span>
         )}
         {isItemReconsider && (
-          <Tooltip content="Yêu cầu PM điều chỉnh phương án kỹ thuật">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEF3E2] text-[#F59E0B] font-medium text-[10px] border border-amber-200 cursor-help">
-              <Icon name="sync" size={11} />
-              Xem xét lại
-            </span>
-          </Tooltip>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 font-semibold text-[11px] border border-amber-500/35">
+            <RefreshCw className="w-3 h-3" />
+            Xem xét lại
+          </span>
         )}
         {isItemRejected && (
-          <Tooltip content={`Hạng mục bị từ chối: ${item.supervisor_notes || 'Không đạt chuẩn kỹ thuật'}`}>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FDECEC] text-[#E5484D] font-medium text-[10px] border border-rose-200 cursor-help">
-              <Icon name="close" size={11} />
-              Từ chối
-            </span>
-          </Tooltip>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-400 font-semibold text-[11px] border border-rose-500/35">
+            <X className="w-3 h-3" />
+            Từ chối
+          </span>
         )}
         {item.status === 'PENDING' && (
-          <Tooltip content="Đang chờ Giám sát thẩm định kỹ thuật">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F8F9FA] text-[#2D3748] font-medium text-[10px] border border-slate-200 cursor-help">
-              <Icon name="schedule" size={11} />
-              Chờ duyệt
-            </span>
-          </Tooltip>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] font-semibold text-[11px] border border-[var(--rg-border)]">
+            <Clock3 className="w-3 h-3" />
+            Chờ duyệt
+          </span>
         )}
       </td>
 
-      {/* Cột 7: Thao tác Thẩm định */}
-      <td className="py-2.5 px-2 align-top text-center">
+      {/* Thao tác */}
+      <td className="align-top text-center whitespace-nowrap">
         {isSupervisor ? (
-          <div className="inline-flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-            <Tooltip content="Phê duyệt hạng mục này">
-              <button
-                onClick={() => onQuickApprove(item.id)}
-                type="button"
-                className={`w-6 h-6 rounded flex items-center justify-center transition cursor-pointer ${
-                  isItemApproved
-                    ? 'bg-[#E9F7EC] text-[#2F9E44] ring-1 ring-emerald-300'
-                    : 'bg-white text-slate-500 hover:text-[#2F9E44] hover:bg-emerald-50'
-                }`}
-              >
-                <Icon name="check" size={13} />
-              </button>
-            </Tooltip>
-
-          </div>
+          isItemApproved ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+              <Check className="w-3.5 h-3.5" />
+              Đã chốt
+            </span>
+          ) : (
+            <ActionButton
+              label="Duyệt"
+              pendingLabel="Đang duyệt"
+              successLabel="Đã duyệt"
+              onAction={async () => {
+                await Promise.resolve(onQuickApprove(item.id))
+              }}
+            />
+          )
         ) : (
-          <Tooltip content="Quyền thẩm định và phê duyệt thuộc về Giám sát / Chủ đầu tư">
-            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] text-slate-400 bg-slate-50 border border-slate-200">
-              <Icon name="lock" size={11} />
-              <span>Giám sát duyệt</span>
-            </div>
-          </Tooltip>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] text-[var(--rg-text-muted)] bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)]">
+            <Lock className="w-3 h-3" />
+            Giám sát duyệt
+          </span>
         )}
       </td>
 
-      {/* Cột 8: Phân công Tổ thi công */}
-      <td className="py-2.5 px-2 align-top">
+      {/* Tổ thi công */}
+      <td className="align-top">
         {isSupervisor ? (
           item.assigned_crew ? (
-            <Tooltip content={`Đội thi công được phân công: ${item.assigned_crew}`}>
-              <div className="flex flex-col gap-0.5 cursor-help">
-                <div className="inline-flex items-start gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-800 border border-slate-200">
-                  <Icon name="construction" size={12} className="text-brand-gold shrink-0 mt-0.5" />
-                  <span className="line-clamp-2 leading-tight" title={item.assigned_crew}>
-                    {item.assigned_crew}
-                  </span>
-                </div>
-                <span className="text-[9px] text-slate-400 pl-0.5">PM đã giao</span>
+            <div className="space-y-0.5">
+              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-[var(--rg-surface-subtle)] text-[var(--rg-text)] border border-[var(--rg-border)]">
+                <Hammer className="w-3 h-3 text-[#f97316] shrink-0" />
+                <span>{item.assigned_crew}</span>
               </div>
-            </Tooltip>
+              <div className="text-[10px] text-[var(--rg-text-muted)] pl-0.5">PM đã giao</div>
+            </div>
           ) : isItemApproved ? (
-            <Tooltip content="Hạng mục đã duyệt, đang chờ Chỉ huy trưởng (PM) giao việc cho tổ đội">
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-amber-800 bg-amber-50 border border-amber-200 cursor-help">
-                <Icon name="schedule" size={11} className="text-amber-600 shrink-0" />
-                <span>Chờ giao</span>
-              </span>
-            </Tooltip>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] text-amber-400 bg-amber-500/12 border border-amber-500/35">
+              <Clock3 className="w-3 h-3 shrink-0" />
+              Chờ giao
+            </span>
           ) : (
-            <Tooltip content="Chỉ phân công đội thi công sau khi Giám sát phê duyệt phương án">
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-slate-400 bg-slate-50 border border-slate-200 cursor-help">
-                <span>{isItemRejected ? 'Từ chối' : 'Chưa duyệt'}</span>
-              </span>
-            </Tooltip>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] text-[var(--rg-text-muted)] bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)]">
+              {isItemRejected ? 'Từ chối' : 'Chưa duyệt'}
+            </span>
           )
+        ) : isItemApproved ? (
+          <span className="text-xs text-[var(--rg-text-secondary)]">
+            {item.assigned_crew || 'Chưa giao'}
+          </span>
         ) : (
-          isItemApproved ? (
-            <span className="text-[11px] text-slate-600">{item.assigned_crew || 'Chưa giao'} · PM giao việc ở màn "Phân công đội thi công"</span>
-          ) : (
-            <Tooltip content="Chỉ phân công đội thi công sau khi Giám sát đã phê duyệt phương án">
-              <div className="relative">
-                <select
-                  disabled
-                  className="w-full bg-slate-100 text-slate-400 text-[11px] py-1 px-1.5 rounded-lg border border-slate-200 cursor-not-allowed font-normal"
-                >
-                  <option>
-                    {isItemRejected ? '-- Từ chối --' : '-- Chưa giao --'}
-                  </option>
-                </select>
-              </div>
-            </Tooltip>
-          )
+          <span className="text-xs text-[var(--rg-text-muted)]">
+            {isItemRejected ? 'Từ chối' : 'Chờ duyệt'}
+          </span>
         )}
       </td>
     </tr>

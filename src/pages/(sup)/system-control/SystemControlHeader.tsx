@@ -1,4 +1,5 @@
 import React from 'react'
+import { PageHeader } from '../../../components/ui/PageHeader'
 
 interface SystemControlHeaderProps {
   isSupervisor: boolean
@@ -7,46 +8,26 @@ interface SystemControlHeaderProps {
 export const SystemControlHeader: React.FC<SystemControlHeaderProps> = ({
   isSupervisor
 }) => {
+  const basePath = isSupervisor ? '/sup' : '/pm'
   return (
-    <div className="flex flex-col gap-3 bg-white border-[1.5px] border-[#E2E5E9] p-5 rounded-[20px] shadow-2xs relative overflow-hidden">
-      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-600 via-[#C9A227] to-slate-200" />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-          <span className="hover:text-slate-800 transition-colors cursor-pointer">
-            Trang chủ
+    <PageHeader
+      breadcrumbs={[
+        { label: 'Trang chủ', to: `${basePath}/dashboard` },
+        { label: 'Lưu trữ hồ sơ bảo hành' }
+      ]}
+      title={isSupervisor ? 'Quản trị lưu trữ & Phong tỏa pháp lý' : 'Lưu trữ bảo hành & Phong tỏa pháp lý'}
+      badge={
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/15 text-orange-400 text-xs font-semibold border border-orange-500/30">
+          <span className="material-symbols-outlined text-[15px]">
+            {isSupervisor ? 'admin_panel_settings' : 'engineering'}
           </span>
-          <span className="text-slate-300">/</span>
-          <span className="hover:text-slate-800 transition-colors cursor-pointer">
-            Báo cáo &amp; Hồ sơ
-          </span>
-          <span className="text-slate-300">/</span>
-          <span className="text-slate-900 font-semibold">Lưu trữ hồ sơ bảo hành</span>
-        </nav>
-
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-200">
-            <span className="material-symbols-outlined text-[15px] text-[#C9A227]">
-              {isSupervisor ? 'admin_panel_settings' : 'engineering'}
-            </span>
-            <span>
-              {isSupervisor
-                ? 'Giám sát: Phong tỏa pháp lý & cơ sở lưu trữ'
-                : 'Chỉ huy trưởng: Theo dõi lưu trữ dự án phụ trách'}
-            </span>
-          </span>
-        </div>
-      </div>
-
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-1">
-        <div className="space-y-1 max-w-4xl">
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+          <span>
             {isSupervisor
-              ? 'Quản Trị Lưu Trữ Hồ Sơ & Phong Tỏa Pháp Lý'
-              : 'Lưu Trữ Bảo Hành & Phong Tỏa Pháp Lý'}
-          </h1>
-        </div>
-
-      </div>
-    </div>
+              ? 'Giám sát: Phong tỏa & cơ sở lưu trữ'
+              : 'Chỉ huy trưởng: Theo dõi lưu trữ'}
+          </span>
+        </span>
+      }
+    />
   )
 }

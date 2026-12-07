@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { workflowCollection } from './workflowCollection'
 
@@ -27,11 +28,11 @@ function supervisor(ref: CloseoutRef) {
 async function readLifecycle(projectId: string, signal?: AbortSignal) {
   if (!guid(projectId)) throw new Error('Thiếu ID dự án hợp lệ.')
   const { data, headers } = await apiClient.get<Lifecycle>(lifecyclePath(projectId), { signal })
-  const etag = headers.etag
-  if (data?.projectId !== projectId || !/^[0-9a-f]{64}$/.test(data.version) || etag !== `"${data.version}"` || !Array.isArray(data.actions)) {
+  const etag = verifiedVersionEtag(headers.etag, data?.version)
+  if (data?.projectId !== projectId || !/^[0-9a-f]{64}$/.test(data.version) || !etag || !Array.isArray(data.actions)) {
     throw new Error('Hồ sơ vòng đời sai phạm vi hoặc thiếu ETag/lịch sử từ máy chủ.')
   }
-  return { data, etag: etag as string }
+  return { data, etag }
 }
 
 async function readDefect(ref: CloseoutRef, signal?: AbortSignal) {

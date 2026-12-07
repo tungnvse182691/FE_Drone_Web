@@ -1,23 +1,32 @@
 import { drawerName } from "./drawerPresentation"
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import * as maplibregl from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
 import { getMapLibreStyle } from '../../../utils/maplibre'
 import { routingMapService, routingError, type RoutingMapSnapshot, type RoutingMapFeature, type RoutingRouteInfo } from '../../../api/services/routingMapService'
 import { alignmentService, utm48NToWgs84 } from '../../../api/services/alignmentService'
+import { ErrorState, MediaLoadingOverlay } from '../../../components/ui/StateBlocks'
 import { useAuthStore } from '../../../store/authStore'
 
 type DisplayRoute = Omit<RoutingMapFeature, 'properties'> & { properties: RoutingRouteInfo }
 
 const PALETTE = ['#2563eb', '#16a34a', '#9333ea', '#ea580c', '#0891b2', '#db2777', '#65a30d', '#b45309', '#4f46e5', '#0d9488']
+const BASE_SOURCE = 'streets-tiles'
 
 // Bản đồ tuyến của mọi dự án công ty (GET /company/road-map, chỉ Giám sát). Chỉ điều hướng tới GPS của ảnh/evidence đang chọn.
 export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { lat: number; lng: number } | null; company: boolean; selectionKey: string; focus: { serial: number; route?: RoutingRouteInfo } | null }) {
   const epoch = useAuthStore(s => s.authEpoch)
+  const actorId = useAuthStore(s => s.user?.id)
+  const role = useAuthStore(s => s.user?.role)
+  const queryClient = useQueryClient()
   const box = useRef<HTMLDivElement>(null), mapRef = useRef<maplibregl.Map | null>(null)
   const labels = useRef<maplibregl.Marker[]>([]), pin = useRef<maplibregl.Marker | null>(null), fitted = useRef(false)
   const [historical, setHistorical] = useState(false), [reload, setReload] = useState(0)
   const [snap, setSnap] = useState<{ scope: string; data?: RoutingMapSnapshot; error?: string } | null>(null)
   const [progress, setProgress] = useState(''), [ready, setReady] = useState(false), [mapError, setMapError] = useState('')
+  const [baseStatus, setBaseStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [mapAttempt, setMapAttempt] = useState(0)
   const [routeState, setRouteState] = useState<{ key: string; feature?: DisplayRoute; error?: string } | null>(null)
   const [highlight, setHighlight] = useState<{ key: string; id: string } | null>(null)
   const handled = useRef(''), focusGeneration = useRef(0)
@@ -42,30 +51,92 @@ export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { l
   }, [scope, company])
 
   useEffect(() => {
-    if (!box.current) return
+    const container = box.current
+    if (!container) return
+    let map: maplibregl.Map | undefined
+    let resize: ResizeObserver | undefined
+    setReady(false)
+    setMapError('')
+    setBaseStatus('loading')
     try {
-      const map = new maplibregl.Map({ container: box.current, style: getMapLibreStyle('STREETS'), center: [106, 16], zoom: 5, attributionControl: { compact: true } })
-      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
-      map.on('load', () => {
-        map.addSource('routes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
-        map.addLayer({ id: 'routes-casing', type: 'line', source: 'routes', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 } })
-        map.addLayer({ id: 'routes-line', type: 'line', source: 'routes', filter: ['==', ['get', 'isCurrent'], true], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 4 } })
-        map.addLayer({ id: 'routes-hist', type: 'line', source: 'routes', filter: ['==', ['get', 'isCurrent'], false], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-dasharray': [2, 2] } })
-        map.addLayer({ id: 'routes-hi', type: 'line', source: 'routes', filter: ['==', ['get', 'routeVersionId'], ''], paint: { 'line-color': '#facc15', 'line-width': 9, 'line-opacity': 0.8 } }, 'routes-line')
+      const instance = new maplibregl.Map({ container, style: getMapLibreStyle('STREETS'), center: [106, 16], zoom: 5, attributionControl: { compact: true }, trackResize: false })
+      map = instance
+      mapRef.current = instance
+      instance.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
+      instance.on('style.load', () => {
+        // The route overlay can render while the raster tiles are still loading.
+        if (instance.getSource('routes')) {
+          setReady(true)
+          return
+        }
+        instance.addSource('routes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+        instance.addLayer({ id: 'routes-casing', type: 'line', source: 'routes', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.9 } })
+        instance.addLayer({ id: 'routes-line', type: 'line', source: 'routes', filter: ['==', ['get', 'isCurrent'], true], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 4 } })
+        instance.addLayer({ id: 'routes-hist', type: 'line', source: 'routes', filter: ['==', ['get', 'isCurrent'], false], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-dasharray': [2, 2] } })
+        instance.addLayer({ id: 'routes-hi', type: 'line', source: 'routes', filter: ['==', ['get', 'routeVersionId'], ''], paint: { 'line-color': '#facc15', 'line-width': 9, 'line-opacity': 0.8 } }, 'routes-line')
         setReady(true)
       })
-      map.on('error', e => { if (!(e as any)?.sourceId) setMapError(String((e as any)?.error?.message || 'Lỗi bản đồ')) })
-      mapRef.current = map
-    } catch (e) { setMapError(`Không khởi tạo được bản đồ (WebGL): ${(e as Error).message}`) }
-    return () => { labels.current.forEach(m => m.remove()); pin.current?.remove(); mapRef.current?.remove(); mapRef.current = null; setReady(false) }
-  }, [])
+      instance.on('sourcedata', event => {
+        if (event.sourceId === BASE_SOURCE && event.tile?.state === 'loaded') {
+          setBaseStatus(status => status === 'loading' || event.isSourceLoaded ? 'ready' : status)
+        }
+      })
+      // Missing tiles (404) can settle without an error event from MapLibre.
+      instance.on('idle', () => setBaseStatus(status => status === 'loading' ? 'error' : status))
+      instance.on('error', (event: { error: unknown; sourceId?: string }) => {
+        console.error('Lỗi bản đồ đối chiếu vị trí ảnh', event.error)
+        if (event.sourceId === BASE_SOURCE) setBaseStatus('error')
+        else if (!event.sourceId || event.sourceId === 'routes') setMapError('Không thể hiển thị bản đồ. Vui lòng tải lại.')
+      })
+      instance.on('webglcontextlost', () => {
+        console.warn('Bản đồ đối chiếu vị trí ảnh mất kết nối WebGL')
+        setReady(false)
+        setMapError('Không thể hiển thị bản đồ. Vui lòng tải lại.')
+      })
+      instance.on('webglcontextrestored', () => {
+        setBaseStatus('loading')
+        setMapError('')
+      })
+      resize = new ResizeObserver(() => {
+        if (container.clientWidth && container.clientHeight) instance.resize()
+      })
+      resize.observe(container)
+    } catch (error) {
+      console.error('Không khởi tạo được bản đồ đối chiếu vị trí ảnh', error)
+      setMapError('Không thể hiển thị bản đồ. Vui lòng tải lại.')
+    }
+    return () => {
+      resize?.disconnect()
+      labels.current.forEach(marker => marker.remove())
+      labels.current = []
+      pin.current?.remove()
+      pin.current = null
+      fitted.current = false
+      handled.current = ''
+      map?.remove()
+      mapRef.current = null
+    }
+  }, [mapAttempt])
+
+  function reloadMap() {
+    if (company) setReload(n => n + 1)
+    const map = mapRef.current
+    if (map && !mapError && map.getSource(BASE_SOURCE)) {
+      setBaseStatus('loading')
+      map.resize()
+      map.refreshTiles(BASE_SOURCE)
+    } else {
+      setMapAttempt(n => n + 1)
+    }
+  }
 
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !ready) return
+    const source = map?.getSource<maplibregl.GeoJSONSource>('routes')
+    if (!map || !ready || !source) return
     labels.current.forEach(m => m.remove()); labels.current = []
     const features = routes.map(f => ({ type: 'Feature' as const, geometry: f.geometry, properties: { routeVersionId: f.properties.routeVersionId, isCurrent: f.properties.isCurrent, color: colorOf(f.properties.projectId) } }))
-    ;(map.getSource('routes') as maplibregl.GeoJSONSource).setData({ type: 'FeatureCollection', features })
+    source.setData({ type: 'FeatureCollection', features })
     for (const f of routes) {
       const c = f.geometry.coordinates, mid = c[Math.floor(c.length / 2)]
       if (!mid || !f.properties.roadSectionName?.trim()) continue
@@ -130,9 +201,17 @@ export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { l
     if (found) { fitRoute(found); return }
     let active = true
     setRouteState({ key: selectionKey })
-    alignmentService.readConfirmedGeometry(route.projectId, route.roadSectionId, route.routeVersionId).then(g => {
-      if (!active || generation !== focusGeneration.current) return
-      if (g.projectId !== route.projectId || g.roadSectionId !== route.roadSectionId || g.routeVersionId !== route.routeVersionId) throw new Error('Geometry không khớp phiên bản tuyến đã chọn.')
+    queryClient.fetchQuery({
+      queryKey: ['route-geometry-version', epoch, actorId, role, route.projectId, route.roadSectionId, route.routeVersionId],
+      queryFn: async ({ signal }) => {
+        const geometry = await alignmentService.readConfirmedGeometry(route.projectId, route.roadSectionId, route.routeVersionId, signal)
+        if (geometry.projectId !== route.projectId || geometry.roadSectionId !== route.roadSectionId || geometry.routeVersionId !== route.routeVersionId) {
+          throw new Error('Geometry không khớp phiên bản tuyến đã chọn.')
+        }
+        return geometry
+      },
+    }).then(g => {
+      if (!active || generation !== focusGeneration.current || useAuthStore.getState().authEpoch !== epoch) return
       const coordinates = g.wgs84Centerline?.type === 'LineString' ? g.wgs84Centerline.coordinates
         : g.engineeringSrid === 32648 && g.metricCenterline?.type === 'LineString' ? g.metricCenterline.coordinates?.map(([x,y]) => utm48NToWgs84(x,y)) : undefined
       if (!coordinates || coordinates.length < 2 || !coordinates.every(p => p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90)) throw new Error('Tuyến này chưa có hình học hiển thị được.')
@@ -140,7 +219,7 @@ export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { l
       setRouteState({ key: selectionKey, feature }); fitRoute(feature)
     }).catch(e => { if (active && generation === focusGeneration.current) setRouteState({ key: selectionKey, error: routingError(e) }) })
     return () => { active = false }
-  }, [focus, ready, selectionKey])
+  }, [focus, ready, selectionKey, epoch, actorId, role, queryClient])
 
   const projects = useMemo(() => {
     const m = new Map<string, { name: string; status: string; routes: string[] }>()
@@ -151,25 +230,71 @@ export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { l
     return [...m.entries()]
   }, [data])
   const loading = company && (!snap || snap.scope !== scope)
+  const renderError = mapError || (baseStatus === 'error' ? 'Không thể tải bản đồ nền. Vui lòng tải lại.' : '')
   return <div className="space-y-2" data-testid="routing-map">
-    {company && <div className="flex flex-wrap items-center justify-between gap-2">
-      <label className="flex gap-1.5 text-[11px] text-slate-600"><input type="checkbox" checked={historical} onChange={e => setHistorical(e.target.checked)} />Gồm mọi phiên bản tuyến đã lưu (lịch sử)</label>
-      <button type="button" disabled={loading} onClick={() => setReload(n => n + 1)} className="rg-btn text-xs">Tải lại bản đồ</button>
-    </div>}
     <div className="relative">
-      <div ref={box} className="w-full h-72 rounded-lg border border-slate-200 bg-slate-100" />
-
+      <div ref={box} className="h-64 w-full rounded-lg border border-slate-200 bg-slate-100 lg:h-72" />
+      {renderError ? (
+        <div className="pointer-events-none absolute left-2 top-2 z-10 max-w-[85%] rounded-lg border border-rose-300 bg-rose-50/95 px-2.5 py-1.5 text-xs font-medium text-rose-800 shadow-sm" role="alert">
+          {renderError}
+        </div>
+      ) : (
+        baseStatus === 'loading' && (
+          <div className="pointer-events-none absolute left-2 top-2 z-10 max-w-[85%]">
+            <MediaLoadingOverlay label="Đang tải bản đồ nền..." className="!px-3 !py-1.5" />
+          </div>
+        )
+      )}
     </div>
-    {routeError && <p role="alert" className="text-xs text-rose-700">{routeError}</p>}
-    {mapError && <p role="alert" className="text-xs text-rose-700">{mapError}</p>}
-    {loading && <p role="status" className="text-xs text-slate-500">{progress}</p>}
-    {snap?.scope === scope && snap.error && <p role="alert" className="text-xs text-rose-700">{snap.error} <button type="button" className="underline" onClick={() => setReload(n => n + 1)}>Thử lại</button></p>}
-    {data && <div className="text-[11px] text-slate-600 space-y-1">
-      <p data-testid="map-summary">{data.features.length} tuyến hiển thị · {projects.length} dự án · đọc đủ {data.pages} trang{data.unavailable.length ? ` · ${data.unavailable.length} tuyến không có hình học hiển thị được (không phải ngoài phạm vi)` : ''}</p>
-      {data.features.length === 0 && <p>Chưa có tuyến nào trong phạm vi đọc được (đã đọc hết các trang).</p>}
-
-      {data.unavailable.length > 0 && <details><summary className="cursor-pointer">Tuyến không dựng được hình học ({data.unavailable.length})</summary><ul className="list-disc pl-4">{data.unavailable.map(u => <li key={u.routeVersionId} className="break-all">Chưa có thông tin tên · Chưa dựng được hình học</li>)}</ul></details>}
-      <p className="text-slate-500">Hình học chỉ để hiển thị, không chứng minh trách nhiệm. Đường nét đứt là phiên bản lịch sử.</p>
-    </div>}
+    {company && (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <details data-testid="routing-map-advanced" className="text-[11px] text-[var(--text-secondary)]">
+          <summary className="cursor-pointer select-none font-medium text-[var(--text-muted)] hover:text-[var(--foreground)]">
+            Tùy chọn bản đồ nâng cao{historical ? ' (đang gồm tuyến lịch sử)' : ''}
+          </summary>
+          <div className="mt-1.5 space-y-1 pl-1">
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" checked={historical} onChange={e => setHistorical(e.target.checked)} />
+              <span>Gồm mọi phiên bản tuyến đã lưu (lịch sử)</span>
+            </label>
+            <p className="text-[10.5px] text-[var(--text-muted)]">
+              Đường nét đứt là phiên bản lịch sử, chỉ để đối chiếu và không thay thế tuyến hiện hành.
+            </p>
+          </div>
+        </details>
+        <button type="button" disabled={loading && !renderError} onClick={reloadMap} className="rg-btn text-xs">
+          Tải lại bản đồ
+        </button>
+      </div>
+    )}
+    {!company && renderError && <button type="button" onClick={reloadMap} className="rg-btn text-xs">Tải lại bản đồ</button>}
+    {routeError && <ErrorState title="Không dựng được hình học tuyến" message={routeError} />}
+    {loading && <MediaLoadingOverlay label={progress || 'Đang tải danh sách tuyến hành lang...'} />}
+    {snap?.scope === scope && snap.error && (
+      <ErrorState
+        title="Không tải được bản đồ tuyến hành lang"
+        message={snap.error}
+        onRetry={() => setReload((n) => n + 1)}
+      />
+    )}
+    {data && (data.features.length === 0 || data.unavailable.length > 0) && (
+      <div className="text-[11px] text-[var(--text-secondary)] space-y-1" data-testid="routing-map-warning">
+        {data.features.length === 0 && (
+          <p className="text-[var(--text-muted)]">Chưa có tuyến hành lang nào trong phạm vi hiển thị.</p>
+        )}
+        {data.unavailable.length > 0 && (
+          <details>
+            <summary className="cursor-pointer text-amber-700 dark:text-amber-300">
+              {data.unavailable.length} tuyến chưa dựng được hình học (không đồng nghĩa ngoài phạm vi)
+            </summary>
+            <ul className="list-disc pl-4 mt-1 text-[var(--text-muted)]">
+              {data.unavailable.map(u => (
+                <li key={u.routeVersionId} className="break-all">Chưa dựng được hình học</li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+    )}
   </div>
 }

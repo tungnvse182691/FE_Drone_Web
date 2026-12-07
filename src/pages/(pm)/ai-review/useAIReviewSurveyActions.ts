@@ -3,6 +3,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { TriageCase } from './types'
 import { triageService } from '../../../api/services/triageService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
+import { useCaseNavigationState } from './CaseNavigationGuard'
 
 export interface UseAIReviewSurveyActionsProps {
   setCases: React.Dispatch<React.SetStateAction<TriageCase[]>>
@@ -10,7 +11,6 @@ export interface UseAIReviewSurveyActionsProps {
   showToast: (msg: string) => void
   targetTriageCase: TriageCase | null
   setTargetTriageCase: (c: TriageCase | null) => void
-  setIsDetailModalOpen?: (open: boolean) => void
 }
 
 export const useAIReviewSurveyActions = ({
@@ -19,7 +19,6 @@ export const useAIReviewSurveyActions = ({
   showToast,
   targetTriageCase,
   setTargetTriageCase,
-  setIsDetailModalOpen
 }: UseAIReviewSurveyActionsProps) => {
   // Modal Yêu cầu đo đạc bổ sung / Bay drone lại (WF-11 / NEEDS_MEASUREMENT)
   const [isRequestSurveyModalOpen, setIsRequestSurveyModalOpen] = useState<boolean>(false)
@@ -30,6 +29,8 @@ export const useAIReviewSurveyActions = ({
   )
   const [surveySlaHours, setSurveySlaHours] = useState<number>(24)
   const submitGuard = useSubmitGuard()
+  const [busy, setBusy] = useState(false)
+  useCaseNavigationState(isRequestSurveyModalOpen && Boolean(surveyReason || surveyAssignedCrew || surveyMode !== 'MEASURE_ONLY' || surveySlaHours !== 24), busy)
 
   const handleOpenRequestSurveyModal = (c?: TriageCase) => {
     const target = c || selectedCase
@@ -50,6 +51,7 @@ export const useAIReviewSurveyActions = ({
     const targetCode = targetTriageCase ? targetTriageCase.code : selectedCase.code
     const epoch = useAuthStore.getState().authEpoch
     if (!submitGuard.acquire()) return
+    setBusy(true)
     try {
       const result = await triageService.concludeCase(targetId, {
         outcome: 'NEEDS_EVIDENCE', reason: finalReason,
@@ -63,12 +65,12 @@ export const useAIReviewSurveyActions = ({
       if (useAuthStore.getState().authEpoch !== epoch) return
       if (error.serverCase) setCases(prev => prev.map(item => item.id === targetId ? { ...item, ...error.serverCase, project_name: item.project_name } : item))
       showToast(error.message || 'Không thể ghi nhận yêu cầu bổ sung bằng chứng.')
-    } finally { submitGuard.release() }
+    } finally { submitGuard.release(); setBusy(false) }
   }
 
   return {
     isRequestSurveyModalOpen,
-    setIsRequestSurveyModalOpen,
+    setIsRequestSurveyModalOpen: (open: boolean) => { if (open || !busy) setIsRequestSurveyModalOpen(open) },
     surveyMode,
     setSurveyMode,
     surveyReason,

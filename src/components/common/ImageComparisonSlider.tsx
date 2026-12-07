@@ -152,28 +152,28 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
 
         {/* THANH KẺ DỌC CHIA ĐÔI & TAY CẦM TRƯỢT (SLIDER KNOB) */}
         <div
-          className="absolute top-0 bottom-0 w-0.5 bg-[#C9A227] shadow-[0_0_12px_rgba(201,162,39,0.9)] z-20 pointer-events-none"
+          className="absolute top-0 bottom-0 w-0.5 bg-[#F97316] shadow-[0_0_12px_rgba(249,115,22,0.85)] z-20 pointer-events-none"
           style={{ left: `${sliderPos}%` }}
         >
           {/* Tay cầm trượt tròn */}
           <div
-            className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-white border-2 border-[#C9A227] text-[#8C6D1F] shadow-2xl flex items-center justify-center cursor-ew-resize transition-transform duration-75 pointer-events-auto ${
-              isDragging ? 'scale-115 ring-4 ring-[#C9A227]/40 shadow-[#C9A227]/50' : 'group-hover:scale-105'
+            className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-[var(--surface-raised)] border-2 border-[#F97316] text-[var(--accent-ink)] shadow-2xl flex items-center justify-center cursor-ew-resize transition-transform duration-75 pointer-events-auto ${
+              isDragging ? 'scale-115 ring-4 ring-[#F97316]/35 shadow-[#F97316]/45' : 'group-hover:scale-105'
             }`}
             title="Kéo thanh trượt qua trái/phải để so sánh đối chiếu"
           >
-            <Icon name="compare_arrows" size={18} className="text-[#8C6D1F]" />
+            <Icon name="compare_arrows" size={18} className="text-[var(--accent-ink)]" />
           </div>
 
           {/* Vạch chỉ số % trên thanh trượt */}
-          <div className="absolute bottom-2 -translate-x-1/2 bg-slate-900/90 text-amber-300 border border-amber-400/40 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold tracking-tight shadow-md whitespace-nowrap pointer-events-none">
+          <div className="absolute bottom-2 -translate-x-1/2 bg-slate-900/90 text-orange-300 border border-[#F97316]/45 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold tracking-tight shadow-md whitespace-nowrap pointer-events-none">
             {sliderPos}%
           </div>
         </div>
 
         {/* Hướng dẫn thao tác kéo trượt ở đáy khung */}
         <div className="absolute bottom-2 left-3 bg-slate-950/80 backdrop-blur-xs text-slate-300 border border-slate-800 px-2 py-0.5 rounded text-[10px] pointer-events-none z-10 flex items-center gap-1">
-          <Icon name="swipe" size={12} className="text-[#C9A227]" />
+          <Icon name="swipe" size={12} className="text-[#F97316]" />
           <span>Kéo thanh trượt để so sánh vết nứt</span>
         </div>
       </div>
@@ -183,7 +183,7 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
         <div className="flex items-center justify-between gap-3 px-1 pt-1 flex-wrap text-xs">
           {/* Range Slider điều khiển mịn */}
           <div className="flex-1 flex items-center gap-2 min-w-[200px]">
-            <span className="text-[11px] font-medium text-slate-500 whitespace-nowrap">
+            <span className="text-[11px] font-medium text-[var(--text-muted)] whitespace-nowrap">
               0% ({leftLabel})
             </span>
             <input
@@ -192,10 +192,10 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
               max="100"
               value={sliderPos}
               onChange={(e) => setSliderPos(Number(e.target.value))}
-              className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-[#C9A227]"
+              className="w-full h-1.5 bg-[var(--surface-subtle)] rounded-lg appearance-none cursor-pointer accent-[var(--accent)]"
               title="Kéo trượt điều chỉnh tỷ lệ hiển thị"
             />
-            <span className="text-[11px] font-medium text-slate-500 whitespace-nowrap">
+            <span className="text-[11px] font-medium text-[var(--text-muted)] whitespace-nowrap">
               100% ({rightLabel})
             </span>
           </div>
@@ -203,14 +203,14 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
           {/* Các nút Preset nhanh 25% / 50% / 75% */}
           {showPresets && (
             <div className="flex items-center gap-1">
-              <span className="text-[10px] text-slate-400 mr-1">Vị trí:</span>
+              <span className="text-[10px] text-[var(--text-muted)] mr-1">Vị trí:</span>
               <button
                 type="button"
                 onClick={() => setSliderPos(25)}
                 className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
                   sliderPos === 25
-                    ? 'bg-[#C9A227] text-white font-bold'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                    ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] font-bold'
+                    : 'bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)]'
                 }`}
               >
                 25%
@@ -220,8 +220,8 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
                 onClick={() => setSliderPos(50)}
                 className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
                   sliderPos === 50
-                    ? 'bg-[#C9A227] text-white font-bold'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                    ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] font-bold'
+                    : 'bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)]'
                 }`}
               >
                 50% (Cân bằng)
@@ -231,8 +231,8 @@ export const ImageComparisonSlider: React.FC<ImageComparisonSliderProps> = ({
                 onClick={() => setSliderPos(75)}
                 className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
                   sliderPos === 75
-                    ? 'bg-[#C9A227] text-white font-bold'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                    ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] font-bold'
+                    : 'bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)]'
                 }`}
               >
                 75%

@@ -1,0 +1,1155 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoadGuard — Holographic Glass UI (#FF6D29 · #453027 · #161316 · #BABABA · #FFFFFF)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --glass-blur: 18px;
+      --holo-opacity: 0.78;
+      --brand-primary: #FF6D29;
+      --brand-hover: #E85A17;
+      --brand-soft-accent: #FF9B6A;
+      --brand-bronze: #453027;
+      --brand-obsidian: #161316;
+      --brand-silver: #BABABA;
+      --brand-white: #FFFFFF;
+      --radius-card: 16px;
+      --radius-sm: 10px;
+      --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --ease-ui: cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    /* ================= DARK THEME (Default — #161316 / #453027 / #FF6D29 / #BABABA / #FFFFFF) ================= */
+    [data-theme="dark"] {
+      --bg-canvas: #161316;
+      --bg-orb-1: rgba(255, 109, 41, 0.28);
+      --bg-orb-2: rgba(69, 48, 39, 0.72);
+      --bg-orb-3: rgba(255, 109, 41, 0.14);
+
+      --rail-bg: rgba(22, 19, 22, 0.86);
+      --rail-border: rgba(255, 255, 255, 0.10);
+      --rail-text: #BABABA;
+      --rail-text-muted: rgba(186, 186, 186, 0.65);
+      --rail-active-bg: rgba(255, 109, 41, 0.16);
+      --rail-active-text: #FFFFFF;
+      --rail-hover-bg: rgba(69, 48, 39, 0.45);
+
+      --glass-bg: rgba(69, 48, 39, 0.34);
+      --glass-bg-strong: rgba(34, 26, 24, 0.82);
+      --glass-subtle: rgba(22, 19, 22, 0.58);
+      --glass-border: rgba(255, 255, 255, 0.13);
+      --glass-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+
+      --hero-bg: linear-gradient(135deg, rgba(255, 109, 41, 0.92) 0%, rgba(182, 69, 24, 0.82) 55%, rgba(69, 48, 39, 0.94) 100%);
+      --hero-border: rgba(255, 155, 106, 0.55);
+
+      --text-primary: #FFFFFF;
+      --text-secondary: #BABABA;
+      --text-muted: rgba(186, 186, 186, 0.72);
+      --brand-chip-bg: rgba(255, 109, 41, 0.16);
+      --brand-chip-border: rgba(255, 109, 41, 0.40);
+      --brand-chip-text: #FF9B6A;
+
+      --grid-line: rgba(255, 255, 255, 0.05);
+      --track-bg: rgba(255, 255, 255, 0.10);
+      --table-head: rgba(22, 19, 22, 0.45);
+      --row-hover: rgba(255, 109, 41, 0.10);
+
+      --status-ok-bg: rgba(21, 128, 61, 0.18); --status-ok-bd: rgba(74, 222, 128, 0.32); --status-ok-tx: #4ADE80;
+      --status-warn-bg: rgba(180, 83, 9, 0.22); --status-warn-bd: rgba(251, 191, 36, 0.32); --status-warn-tx: #FBBF24;
+      --status-bad-bg: rgba(185, 28, 28, 0.22); --status-bad-bd: rgba(248, 113, 113, 0.34); --status-bad-tx: #FCA5A5;
+    }
+
+    /* ================= LIGHT THEME (Warm Off-White + #FF6D29 / #453027 / #161316 / #BABABA / #FFFFFF) ================= */
+    [data-theme="light"] {
+      --bg-canvas: #F7F4F1;
+      --bg-orb-1: rgba(255, 109, 41, 0.20);
+      --bg-orb-2: rgba(69, 48, 39, 0.10);
+      --bg-orb-3: rgba(255, 155, 106, 0.18);
+
+      --rail-bg: linear-gradient(180deg, #FF7D40 0%, #FF6D29 50%, #D95216 100%);
+      --rail-border: rgba(255, 255, 255, 0.28);
+      --rail-text: rgba(255, 255, 255, 0.90);
+      --rail-text-muted: rgba(255, 255, 255, 0.72);
+      --rail-active-bg: #FFFFFF;
+      --rail-active-text: #453027;
+      --rail-hover-bg: rgba(255, 255, 255, 0.16);
+
+      --glass-bg: rgba(255, 255, 255, 0.78);
+      --glass-bg-strong: rgba(255, 255, 255, 0.90);
+      --glass-subtle: rgba(247, 244, 241, 0.80);
+      --glass-border: rgba(69, 48, 39, 0.15);
+      --glass-shadow: 0 6px 24px -8px rgba(69, 48, 39, 0.12), 0 1px 2px rgba(22, 19, 22, 0.04);
+
+      --hero-bg: linear-gradient(135deg, #FF7D40 0%, #FF6D29 55%, #D95216 100%);
+      --hero-border: rgba(255, 255, 255, 0.45);
+
+      --text-primary: #161316;
+      --text-secondary: #453027;
+      --text-muted: #766862;
+      --brand-chip-bg: rgba(255, 109, 41, 0.11);
+      --brand-chip-border: rgba(255, 109, 41, 0.34);
+      --brand-chip-text: #D95216;
+
+      --grid-line: rgba(69, 48, 39, 0.06);
+      --track-bg: rgba(186, 186, 186, 0.32);
+      --table-head: rgba(69, 48, 39, 0.05);
+      --row-hover: rgba(255, 109, 41, 0.07);
+
+      --status-ok-bg: #F0FDF4; --status-ok-bd: #BBF7D0; --status-ok-tx: #15803D;
+      --status-warn-bg: #FFFBEB; --status-warn-bd: #FDE68A; --status-warn-tx: #B45309;
+      --status-bad-bg: #FEF2F2; --status-bad-bd: #FECACA; --status-bad-tx: #B91C1C;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; max-width: 100%; overflow-x: hidden; }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      min-height: 100vh;
+      transition: background-color 220ms var(--ease-ui), color 220ms var(--ease-ui);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Atmospheric stage inspired directly by the warm solar-orange into #453027 bronze into #161316 obsidian gradient */
+    .ambient-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .ambient-orb { position: absolute; border-radius: 999px; filter: blur(95px); }
+    .orb-1 { width: 580px; height: 580px; top: -120px; left: -6%; background: var(--bg-orb-1); }
+    .orb-2 { width: 640px; height: 640px; top: 8%; right: -8%; background: var(--bg-orb-2); }
+    .orb-3 { width: 420px; height: 420px; bottom: -140px; left: 36%; background: var(--bg-orb-3); }
+    .ambient-grid {
+      position: absolute;
+      inset: 0;
+      background-size: 40px 40px;
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      mask-image: radial-gradient(ellipse at 50% 35%, rgba(0,0,0,0.65), transparent 80%);
+      -webkit-mask-image: radial-gradient(ellipse at 50% 35%, rgba(0,0,0,0.65), transparent 80%);
+    }
+
+    /* ================= TOP CONTROL BAR ================= */
+    .studio-bar {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      background: var(--glass-bg-strong);
+      border-bottom: 1px solid var(--glass-border);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .studio-brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+    .studio-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--brand-chip-bg);
+      border: 1px solid var(--brand-chip-border);
+      color: var(--brand-chip-text);
+      white-space: nowrap;
+    }
+    .studio-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--glass-subtle);
+      border: 1px solid var(--glass-border);
+      padding: 4px;
+      border-radius: 12px;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+    .studio-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 150ms var(--ease-ui), color 150ms var(--ease-ui);
+    }
+    .studio-tab:hover { color: var(--text-primary); }
+    .studio-tab.active { background: var(--brand-primary); color: #FFFFFF; }
+    .studio-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .slider-wrap { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+    .slider-wrap input[type="range"] { width: 76px; accent-color: var(--brand-primary); cursor: pointer; }
+    .theme-switch {
+      display: inline-flex;
+      background: var(--glass-subtle);
+      border: 1px solid var(--glass-border);
+      padding: 3px;
+      border-radius: 10px;
+      gap: 2px;
+    }
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 150ms var(--ease-ui);
+    }
+    .theme-btn.active {
+      background: var(--brand-primary);
+      color: #FFFFFF;
+    }
+
+    /* ================= HOLOGRAPHIC GLASS CARD ================= */
+    .holo-card {
+      position: relative;
+      background: var(--glass-bg);
+      backdrop-filter: blur(var(--glass-blur)) saturate(145%);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(145%);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--glass-shadow);
+      overflow: hidden;
+      transition: border-color 180ms var(--ease-ui), background-color 220ms var(--ease-ui);
+    }
+    .holo-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: radial-gradient(
+        340px circle at var(--mx, 22%) var(--my, 12%),
+        rgba(255, 255, 255, calc(0.58 * var(--holo-opacity))),
+        rgba(255, 155, 106, calc(0.45 * var(--holo-opacity))) 30%,
+        rgba(255, 109, 41, calc(0.34 * var(--holo-opacity))) 55%,
+        rgba(69, 48, 39, calc(0.22 * var(--holo-opacity))) 76%,
+        transparent 90%
+      );
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+    .holo-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        420px circle at var(--mx, 20%) var(--my, 15%),
+        rgba(255, 255, 255, calc(0.10 * var(--holo-opacity))),
+        rgba(255, 109, 41, calc(0.07 * var(--holo-opacity))) 45%,
+        transparent 75%
+      );
+      pointer-events: none;
+    }
+    .holo-card > * { position: relative; z-index: 1; }
+    .holo-hero { background: var(--hero-bg); border-color: var(--hero-border); color: #FFFFFF; }
+    .muted-hero { color: rgba(255, 255, 255, 0.86); }
+
+    /* ================= APP SHELL ================= */
+    .stage-wrap { position: relative; z-index: 1; max-width: 1420px; margin: 18px auto 40px; padding: 0 16px; }
+    .app-shell {
+      display: grid;
+      grid-template-columns: 232px minmax(0, 1fr);
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-subtle);
+      backdrop-filter: blur(var(--glass-blur));
+      -webkit-backdrop-filter: blur(var(--glass-blur));
+      box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.35);
+      min-height: 760px;
+    }
+    .sidebar {
+      background: var(--rail-bg);
+      border-right: 1px solid var(--rail-border);
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand-lockup { display: flex; align-items: center; gap: 10px; padding: 6px 8px 14px; border-bottom: 1px solid var(--rail-border); }
+    .brand-logo { width: 36px; height: 36px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.45); object-fit: cover; background: #FFF; flex-shrink: 0; }
+    .brand-name { font-size: 14px; font-weight: 800; letter-spacing: 0.02em; color: #FFFFFF; line-height: 1.2; }
+    .brand-sub { font-size: 10px; color: var(--rail-text-muted); margin-top: 2px; }
+    .nav-section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--rail-text-muted); padding: 12px 10px 6px; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--rail-text);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 9px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      margin-bottom: 3px;
+      transition: background-color 150ms var(--ease-ui), color 150ms var(--ease-ui), border-color 150ms var(--ease-ui);
+    }
+    .nav-item:hover { background: var(--rail-hover-bg); color: #FFFFFF; }
+    .nav-item.active {
+      background: var(--rail-active-bg);
+      color: var(--rail-active-text);
+      border-color: rgba(255, 109, 41, 0.45);
+      box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.22);
+    }
+    .sidebar-tip {
+      border-radius: 12px;
+      padding: 12px;
+      border: 1px solid var(--rail-border);
+      background: rgba(255, 255, 255, 0.08);
+      color: #FFFFFF;
+      font-size: 11px;
+      line-height: 1.45;
+    }
+    [data-theme="dark"] .sidebar-tip { background: rgba(69, 48, 39, 0.26); color: #BABABA; }
+
+    .main-col { display: flex; flex-direction: column; min-width: 0; }
+    .topbar {
+      height: 58px;
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(var(--glass-blur));
+    }
+    .main-body { padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+    /* Palette Pill Strip (Matching uploaded reference image) */
+    .palette-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .swatch-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px 5px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .swatch-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+    }
+
+    /* ================= CONTROLS & TEXT ================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 150ms var(--ease-ui);
+      white-space: nowrap;
+    }
+    .btn-primary { background: var(--brand-primary); color: #FFFFFF; border-color: var(--brand-hover); }
+    .btn-primary:hover { background: var(--brand-hover); }
+    .btn-glass { background: var(--glass-bg-strong); border-color: var(--glass-border); color: var(--text-primary); }
+    .btn-glass:hover { border-color: var(--brand-primary); color: var(--brand-primary); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .pill-brand { background: var(--brand-chip-bg); border-color: var(--brand-chip-border); color: var(--brand-chip-text); }
+    .pill-ok { background: var(--status-ok-bg); border-color: var(--status-ok-bd); color: var(--status-ok-tx); }
+    .pill-warn { background: var(--status-warn-bg); border-color: var(--status-warn-bd); color: var(--status-warn-tx); }
+    .pill-bad { background: var(--status-bad-bg); border-color: var(--status-bad-bd); color: var(--status-bad-tx); }
+
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .kpi-num { font-family: var(--font-mono); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+    .label-xs { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
+    .h-title { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+    .h-sub { font-size: 12.5px; color: var(--text-secondary); margin: 3px 0 0; }
+
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+    .span-7 { grid-column: span 7; }
+    .span-5 { grid-column: span 5; }
+
+    .card-pad { padding: 18px; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .card-title { font-size: 14px; font-weight: 700; margin: 0; }
+
+    .row-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--glass-subtle);
+      border: 1px solid var(--glass-border);
+      transition: border-color 150ms var(--ease-ui), background-color 150ms var(--ease-ui);
+    }
+    .row-item:hover { border-color: rgba(255, 109, 41, 0.50); background: var(--row-hover); }
+
+    .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--glass-border); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+    th { background: var(--table-head); color: var(--text-secondary); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding: 10px 12px; border-bottom: 1px solid var(--glass-border); white-space: nowrap; }
+    td { padding: 11px 12px; border-bottom: 1px solid var(--glass-border); color: var(--text-primary); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--row-hover); }
+
+    .score-ring {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      background: conic-gradient(var(--brand-primary) calc(var(--pct) * 1%), var(--track-bg) 0);
+      position: relative;
+    }
+    .score-ring::after {
+      content: attr(data-val);
+      position: absolute;
+      inset: 3px;
+      border-radius: 999px;
+      background: var(--bg-canvas);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-primary);
+    }
+
+    .prog-track { height: 6px; border-radius: 999px; background: var(--track-bg); overflow: hidden; }
+    .prog-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--brand-soft-accent), var(--brand-primary)); }
+
+    .login-split { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 24px; align-items: center; padding: 16px 8px; }
+    .glass-input {
+      width: 100%;
+      padding: 10px 12px 10px 38px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-subtle);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 150ms var(--ease-ui), box-shadow 150ms var(--ease-ui);
+    }
+    .glass-input:focus { border-color: var(--brand-primary); box-shadow: 0 0 0 3px rgba(255, 109, 41, 0.22); }
+
+    .view-panel { display: none; flex-direction: column; gap: 16px; }
+    .view-panel.active { display: flex; }
+
+    @media (max-width: 1024px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { flex-direction: row; align-items: center; padding: 10px 14px; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--rail-border); }
+      .brand-lockup { border-bottom: none; padding: 0; }
+      .nav-section-label, .sidebar-tip, .brand-sub { display: none; }
+      .nav-list { display: flex; gap: 6px; }
+      .nav-item { width: auto; margin: 0; padding: 7px 10px; white-space: nowrap; }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2, .grid-12, .login-split { grid-template-columns: 1fr; }
+      .span-7, .span-5 { grid-column: span 1; }
+    }
+    @media (max-width: 560px) {
+      .grid-4 { grid-template-columns: 1fr; }
+      .main-body { padding: 14px; }
+      .topbar { padding: 0 14px; }
+      .studio-bar { padding: 10px 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-stage" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+    <div class="ambient-grid"></div>
+  </div>
+
+  <!-- Studio Control Bar -->
+  <header class="studio-bar">
+    <div class="studio-brand">
+      <span class="studio-badge">Bảng màu mới: #FF6D29 · #453027 · #161316 · #BABABA · #FFFFFF</span>
+      <span style="font-size:12px;font-weight:600;color:var(--text-secondary);">Holographic Glass UI (Dữ liệu minh họa)</span>
+    </div>
+
+    <div class="studio-tabs" role="tablist" aria-label="Chọn màn hình thử nghiệm">
+      <button class="studio-tab active" data-view="sup" type="button">SUP Dashboard</button>
+      <button class="studio-tab" data-view="pm" type="button">PM Dashboard</button>
+      <button class="studio-tab" data-view="login" type="button">Đăng nhập</button>
+      <button class="studio-tab" data-view="proposals" type="button">Gói sửa &amp; Nghiệm thu</button>
+      <button class="studio-tab" data-view="tokens" type="button">Bảng Token Sáng / Tối</button>
+    </div>
+
+    <div class="studio-controls">
+      <label class="slider-wrap">
+        <span>Blur</span>
+        <input id="blurRange" type="range" min="6" max="28" value="18" />
+        <span id="blurVal" class="mono">18px</span>
+      </label>
+      <label class="slider-wrap">
+        <span>Ánh Holo</span>
+        <input id="holoRange" type="range" min="0" max="100" value="78" />
+        <span id="holoVal" class="mono">78%</span>
+      </label>
+      <div class="theme-switch" role="group" aria-label="Chế độ Sáng Tối">
+        <button class="theme-btn" id="btnLight" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <span>Sáng</span>
+        </button>
+        <button class="theme-btn active" id="btnDark" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <span>Tối</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="stage-wrap">
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div>
+          <div class="brand-lockup">
+            <img src="/logo.png" onerror="this.style.display='none'" alt="Logo Hoàng Hải" class="brand-logo" />
+            <div>
+              <div class="brand-name">HOÀNG HẢI</div>
+              <div class="brand-sub">RoadGuard Infrastructure</div>
+            </div>
+          </div>
+
+          <div class="nav-section-label">Điều hành chính</div>
+          <nav class="nav-list">
+            <button class="nav-item active" data-view-jump="sup" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+              <span>Giám sát (SUP)</span>
+            </button>
+            <button class="nav-item" data-view-jump="pm" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 22h20"/><path d="M13 6h7l-7 7-5-5-6 6"/></svg>
+              <span>Chỉ huy (PM)</span>
+            </button>
+            <button class="nav-item" data-view-jump="proposals" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg>
+              <span>Gói &amp; Nghiệm thu</span>
+            </button>
+            <button class="nav-item" data-view-jump="login" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span>Màn hình Login</span>
+            </button>
+            <button class="nav-item" data-view-jump="tokens" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+              <span>Hệ Token Sáng/Tối</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="sidebar-tip">
+          <div style="font-weight:700;margin-bottom:4px;color:var(--text-primary);">Bộ 5 mã màu chuẩn</div>
+          <div>Cam lửa <span class="mono">#FF6D29</span> trên nền đồng trầm <span class="mono">#453027</span> &amp; obsidian <span class="mono">#161316</span>.</div>
+        </div>
+      </aside>
+
+      <div class="main-col">
+        <div class="topbar">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <span class="pill pill-brand">TCVN 8819:2011</span>
+            <span style="font-size:12px;font-weight:600;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              Hệ thống Quản lý Bảo hành &amp; Sửa chữa Hạ tầng Đường bộ
+            </span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+            <span class="pill pill-ok">
+              <span style="width:6px;height:6px;border-radius:99px;background:currentColor;"></span>
+              Trực tuyến
+            </span>
+            <div style="width:32px;height:32px;border-radius:999px;background:var(--brand-chip-bg);border:1px solid var(--brand-chip-border);color:var(--brand-chip-text);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;" class="mono">HH</div>
+          </div>
+        </div>
+
+        <div class="main-body">
+          <!-- 5-Color Swatch Strip matching uploaded reference -->
+          <div class="palette-strip" aria-label="Bảng 5 mã màu đang áp dụng">
+            <span class="swatch-pill"><span class="swatch-dot" style="background:#FF6D29;"></span>#FF6D29</span>
+            <span class="swatch-pill"><span class="swatch-dot" style="background:#453027;"></span>#453027</span>
+            <span class="swatch-pill"><span class="swatch-dot" style="background:#161316;"></span>#161316</span>
+            <span class="swatch-pill"><span class="swatch-dot" style="background:#BABABA;"></span>#BABABA</span>
+            <span class="swatch-pill"><span class="swatch-dot" style="background:#FFFFFF;"></span>#FFFFFF</span>
+          </div>
+
+          <!-- ==================== VIEW 1: SUP DASHBOARD ==================== -->
+          <section id="view-sup" class="view-panel active">
+            <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;">
+              <div>
+                <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--brand-primary);margin-bottom:4px;">Giám sát rủi ro bảo hành</div>
+                <h1 class="h-title">Dashboard Danh Mục &amp; Cảnh Báo Rủi Ro</h1>
+                <p class="h-sub">Thử nghiệm bộ màu #FF6D29 · #453027 · #161316 · #BABABA · #FFFFFF theo phong cách Holographic Glass.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-glass" type="button">30 ngày gần nhất</button>
+                <button class="btn btn-primary" type="button">Thẩm duyệt đợt sửa</button>
+              </div>
+            </div>
+
+            <div class="grid-4">
+              <div class="holo-card holo-hero card-pad">
+                <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;opacity:.92;">Tuyến đang bảo hành</div>
+                <div style="display:flex;align-items:baseline;gap:8px;margin:8px 0 4px;">
+                  <span class="kpi-num">12</span>
+                  <span style="font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;background:rgba(255,255,255,0.22);color:#FFFFFF;">148.4 km</span>
+                </div>
+                <div class="muted-hero" style="font-size:11px;">Tổng chiều dài tuyến đang theo dõi</div>
+                <svg viewBox="0 0 180 28" style="width:100%;height:26px;margin-top:8px;">
+                  <path d="M0 22 Q 25 10, 45 16 T 90 12 T 135 15 T 180 6" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </div>
+
+              <div class="holo-card card-pad">
+                <div class="label-xs">Khiếm khuyết đang mở</div>
+                <div style="display:flex;align-items:baseline;gap:8px;margin:8px 0 4px;">
+                  <span class="kpi-num">48</span>
+                  <span class="pill pill-bad">+6 khẩn cấp</span>
+                </div>
+                <div style="font-size:11px;color:var(--text-secondary);">Cần xác minh &amp; gom đợt sửa</div>
+                <svg viewBox="0 0 180 28" style="width:100%;height:26px;margin-top:8px;">
+                  <path d="M0 18 Q 25 22, 45 14 T 90 19 T 135 8 T 180 12" fill="none" stroke="#FF6D29" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </div>
+
+              <div class="holo-card card-pad">
+                <div class="label-xs">Chỉ số chất lượng (PCI)</div>
+                <div style="display:flex;align-items:baseline;gap:8px;margin:8px 0 4px;">
+                  <span class="kpi-num">78</span>
+                  <span class="pill pill-brand">Trung bình tốt</span>
+                </div>
+                <div style="font-size:11px;color:var(--text-secondary);">Thang đánh giá mặt đường 0–100</div>
+                <svg viewBox="0 0 180 28" style="width:100%;height:26px;margin-top:8px;">
+                  <path d="M0 14 Q 30 10, 60 15 T 120 11 T 180 9" fill="none" stroke="#FF9B6A" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </div>
+
+              <div class="holo-card card-pad">
+                <div class="label-xs">Sắp hết hạn (&le;30 ngày)</div>
+                <div style="display:flex;align-items:baseline;gap:8px;margin:8px 0 4px;">
+                  <span class="kpi-num" style="color:var(--brand-primary);">03</span>
+                  <span class="pill pill-warn">Cần nghiệm thu</span>
+                </div>
+                <div style="font-size:11px;color:var(--text-secondary);">Dự án đến kỳ bàn giao bảo hành</div>
+                <svg viewBox="0 0 180 28" style="width:100%;height:26px;margin-top:8px;">
+                  <path d="M0 20 Q 30 18, 60 12 T 120 17 T 180 10" fill="none" stroke="#FF6D29" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </div>
+
+            <div class="grid-12">
+              <div class="holo-card card-pad span-7">
+                <div class="card-head">
+                  <div>
+                    <h3 class="card-title">Xu hướng mật độ hư hỏng mặt đường</h3>
+                    <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">Theo các đợt bay Drone &amp; tuần tra định kỳ</div>
+                  </div>
+                  <span class="pill pill-brand mono">42.1% đã xử lý</span>
+                </div>
+                <svg viewBox="0 0 560 175" style="width:100%;height:auto;display:block;">
+                  <defs>
+                    <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#FF6D29" stop-opacity="0.38"/>
+                      <stop offset="100%" stop-color="#FF6D29" stop-opacity="0.01"/>
+                    </linearGradient>
+                  </defs>
+                  <line x1="36" y1="25" x2="540" y2="25" stroke="var(--grid-line)" stroke-dasharray="3 4"/>
+                  <line x1="36" y1="65" x2="540" y2="65" stroke="var(--grid-line)" stroke-dasharray="3 4"/>
+                  <line x1="36" y1="105" x2="540" y2="105" stroke="var(--grid-line)" stroke-dasharray="3 4"/>
+                  <line x1="36" y1="145" x2="540" y2="145" stroke="var(--grid-line)"/>
+                  <path d="M40 50 L125 60 L210 85 L295 78 L380 102 L465 92 L535 120 L535 145 L40 145 Z" fill="url(#areaGrad)"/>
+                  <path d="M40 50 L125 60 L210 85 L295 78 L380 102 L465 92 L535 120" fill="none" stroke="#FF6D29" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="40" cy="50" r="3.5" fill="#FF6D29"/>
+                  <circle cx="125" cy="60" r="3.5" fill="#FF6D29"/>
+                  <circle cx="210" cy="85" r="3.5" fill="#FF6D29"/>
+                  <circle cx="295" cy="78" r="4.5" fill="#FFFFFF" stroke="#FF6D29" stroke-width="2.5"/>
+                  <circle cx="380" cy="102" r="3.5" fill="#FF6D29"/>
+                  <circle cx="465" cy="92" r="3.5" fill="#FF6D29"/>
+                  <circle cx="535" cy="120" r="3.5" fill="#FF6D29"/>
+                  <text x="36" y="164" font-size="10" fill="var(--text-muted)" class="mono">Tuần 1</text>
+                  <text x="196" y="164" font-size="10" fill="var(--text-muted)" class="mono">Tuần 2</text>
+                  <text x="364" y="164" font-size="10" fill="var(--text-muted)" class="mono">Tuần 3</text>
+                  <text x="504" y="164" font-size="10" fill="var(--text-muted)" class="mono">Tuần 4</text>
+                </svg>
+              </div>
+
+              <div class="holo-card card-pad span-5">
+                <div class="card-head">
+                  <h3 class="card-title">Phân bổ mức độ hư hỏng</h3>
+                  <span class="mono" style="font-size:11px;color:var(--text-secondary);">48 điểm</span>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-around;gap:16px;flex-wrap:wrap;padding-top:6px;">
+                  <div style="position:relative;width:142px;height:142px;flex-shrink:0;">
+                    <svg viewBox="0 0 120 120" style="width:100%;height:100%;transform:rotate(-90deg);">
+                      <circle cx="60" cy="60" r="46" fill="none" stroke="var(--track-bg)" stroke-width="14"/>
+                      <circle cx="60" cy="60" r="46" fill="none" stroke="#FF6D29" stroke-width="14" stroke-dasharray="105 289" stroke-dashoffset="0" stroke-linecap="round"/>
+                      <circle cx="60" cy="60" r="46" fill="none" stroke="#FF9B6A" stroke-width="14" stroke-dasharray="95 289" stroke-dashoffset="-112" stroke-linecap="round"/>
+                      <circle cx="60" cy="60" r="46" fill="none" stroke="#BABABA" stroke-width="14" stroke-dasharray="62 289" stroke-dashoffset="-214" stroke-linecap="round"/>
+                    </svg>
+                    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                      <span class="kpi-num" style="font-size:24px;">48</span>
+                      <span style="font-size:10px;color:var(--text-secondary);">Điểm lỗi</span>
+                    </div>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:10px;font-size:12px;">
+                    <div style="display:flex;align-items:center;gap:8px;"><span style="width:9px;height:9px;border-radius:99px;background:#FF6D29;"></span><span>Khẩn cấp · <strong class="mono">17 (35.4%)</strong></span></div>
+                    <div style="display:flex;align-items:center;gap:8px;"><span style="width:9px;height:9px;border-radius:99px;background:#FF9B6A;"></span><span>Nghiêm trọng · <strong class="mono">19 (39.6%)</strong></span></div>
+                    <div style="display:flex;align-items:center;gap:8px;"><span style="width:9px;height:9px;border-radius:99px;background:#BABABA;"></span><span>Trung bình · <strong class="mono">12 (25.0%)</strong></span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-12">
+              <div class="holo-card card-pad span-7">
+                <div class="card-head">
+                  <h3 class="card-title">Tuyến đường cần ưu tiên giám sát</h3>
+                  <button class="btn btn-glass" style="padding:5px 10px;" type="button">Xem tất cả</button>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Dự án / Lý trình</th>
+                        <th>Chỉ số</th>
+                        <th>Mức độ</th>
+                        <th>Hạng mục chính</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><strong>QL1A — Đoạn Km12+400</strong><div style="font-size:11px;color:var(--text-secondary);">PRJ-QL1A-04</div></td>
+                        <td><span class="score-ring" style="--pct:92" data-val="92"></span></td>
+                        <td><span class="pill pill-bad">Khẩn cấp</span></td>
+                        <td>Ổ gà sâu 6.2 cm · 3.4 m²</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Cao tốc Bến Lức — Gói B2</strong><div style="font-size:11px;color:var(--text-secondary);">PRJ-BLT-02</div></td>
+                        <td><span class="score-ring" style="--pct:84" data-val="84"></span></td>
+                        <td><span class="pill pill-brand">Cao</span></td>
+                        <td>Nứt rạn da cá sấu · 14.0 m²</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Đường Vành Đai 3 — Phân đoạn C</strong><div style="font-size:11px;color:var(--text-secondary);">PRJ-VD3-09</div></td>
+                        <td><span class="score-ring" style="--pct:68" data-val="68"></span></td>
+                        <td><span class="pill pill-warn">Trung bình</span></td>
+                        <td>Lún vệt bánh xe · 18.5 m</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="holo-card card-pad span-5" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="card-head" style="margin-bottom:4px;">
+                  <h3 class="card-title">Cảnh báo thời hạn SLA tự động</h3>
+                  <span class="pill pill-ok">Đang kích hoạt</span>
+                </div>
+                <div class="row-item">
+                  <div>
+                    <div style="font-size:12.5px;font-weight:600;">Thẩm định đợt bay Drone</div>
+                    <div style="font-size:11px;color:var(--text-secondary);">Cảnh báo sau 24h chưa kết luận</div>
+                  </div>
+                  <div class="mono" style="font-size:16px;font-weight:700;color:var(--brand-primary);">14</div>
+                </div>
+                <div class="row-item">
+                  <div>
+                    <div style="font-size:12.5px;font-weight:600;">Đo đạc hiện trường bổ sung</div>
+                    <div style="font-size:11px;color:var(--text-secondary);">Nhắc đội thực địa trước hạn 4h</div>
+                  </div>
+                  <div class="mono" style="font-size:16px;font-weight:700;color:var(--brand-primary);">09</div>
+                </div>
+                <div class="row-item">
+                  <div>
+                    <div style="font-size:12.5px;font-weight:600;">Hồ sơ chờ ký nghiệm thu</div>
+                    <div style="font-size:11px;color:var(--text-secondary);">Gói đã xong thi công chờ kiểm tra</div>
+                  </div>
+                  <div class="mono" style="font-size:16px;font-weight:700;color:var(--brand-primary);">05</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="holo-card card-pad" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div style="width:38px;height:38px;border-radius:10px;background:var(--brand-chip-bg);border:1px solid var(--brand-chip-border);color:var(--brand-primary);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+                </div>
+                <div>
+                  <div style="font-size:12.5px;font-weight:700;">Gợi ý điều hành ưu tiên</div>
+                  <div style="font-size:12px;color:var(--text-secondary);">Có <strong style="color:var(--brand-primary);">3 phân đoạn</strong> phát sinh vết nứt lặp lại sau sửa chữa; nên ưu tiên thẩm định trước kỳ bảo hành.</div>
+                </div>
+              </div>
+              <button class="btn btn-primary" type="button">Xem gói cần thẩm duyệt</button>
+            </div>
+          </section>
+
+          <!-- ==================== VIEW 2: PM DASHBOARD ==================== -->
+          <section id="view-pm" class="view-panel">
+            <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;">
+              <div>
+                <h1 class="h-title">Tổng Quan Chỉ Huy Trưởng (PM)</h1>
+                <p class="h-sub">Thẩm định lỗi AI, tiếp nhận phản ánh hiện trường và gom đợt sửa chữa theo định mức TCVN.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-glass" type="button">Lập Kế Hoạch Bay</button>
+                <button class="btn btn-primary" type="button">Gom Đợt Sửa Chữa Mới</button>
+              </div>
+            </div>
+
+            <div class="grid-4">
+              <div class="holo-card card-pad">
+                <div class="label-xs">Đợt bay khảo sát</div>
+                <div class="kpi-num" style="margin:8px 0 4px;">08</div>
+                <div style="font-size:11px;color:var(--status-ok-tx);">Đã số hóa trực ảnh</div>
+              </div>
+              <div class="holo-card holo-hero card-pad">
+                <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;opacity:.92;">Lỗi AI cần thẩm định</div>
+                <div class="kpi-num" style="margin:8px 0 4px;">24</div>
+                <div class="muted-hero" style="font-size:11px;">Cần xác minh khung nhận diện</div>
+              </div>
+              <div class="holo-card card-pad">
+                <div class="label-xs">Phản ánh cần kết luận</div>
+                <div class="kpi-num" style="margin:8px 0 4px;">11</div>
+                <div style="font-size:11px;color:var(--text-secondary);">Đã gán dự án • Chờ PM-11</div>
+              </div>
+              <div class="holo-card card-pad">
+                <div class="label-xs">Đợt sửa đang chạy</div>
+                <div class="kpi-num" style="margin:8px 0 4px;">05</div>
+                <div style="font-size:11px;color:var(--text-secondary);">Theo dõi thi công thực địa</div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="holo-card card-pad" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="card-head" style="margin-bottom:4px;">
+                  <h3 class="card-title">Hộp thư tiếp nhận &amp; Thẩm định</h3>
+                  <span class="pill pill-brand">3 hồ sơ mới</span>
+                </div>
+                <div class="row-item">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;"><span class="mono" style="font-size:12px;font-weight:700;">#CASE-1042</span><span class="pill pill-bad">Khẩn cấp</span></div>
+                    <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">Km14+200 · Ổ gà làn xe tải · Tổ tuần tra số 2</div>
+                  </div>
+                  <button class="btn btn-glass" style="padding:5px 10px;" type="button">Xử lý</button>
+                </div>
+                <div class="row-item">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;"><span class="mono" style="font-size:12px;font-weight:700;">#CASE-1039</span><span class="pill pill-brand">Nghiêm trọng</span></div>
+                    <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">Km08+650 · Nứt dọc mép phải · Phản ánh người dân</div>
+                  </div>
+                  <button class="btn btn-glass" style="padding:5px 10px;" type="button">Xử lý</button>
+                </div>
+                <div class="row-item">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;"><span class="mono" style="font-size:12px;font-weight:700;">#CASE-1034</span><span class="pill pill-warn">Trung bình</span></div>
+                    <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">Km22+110 · Bong bật cốt liệu · Drone AI</div>
+                  </div>
+                  <button class="btn btn-glass" style="padding:5px 10px;" type="button">Xử lý</button>
+                </div>
+              </div>
+
+              <div class="holo-card card-pad" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="card-head" style="margin-bottom:4px;">
+                  <h3 class="card-title">Đồng hồ thời hạn SLA</h3>
+                  <span class="pill pill-bad">1 quá hạn</span>
+                </div>
+                <div class="row-item" style="border-color:var(--status-bad-bd);background:var(--status-bad-bg);">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;"><span class="mono" style="font-size:11px;font-weight:700;">SRV-018</span><span class="pill pill-bad">Quá hạn 2h 14m</span></div>
+                    <div style="font-size:12px;font-weight:600;margin-top:3px;">Thẩm định trực ảnh tuyến nhánh Tây</div>
+                  </div>
+                  <button class="btn btn-primary" style="padding:6px 10px;background:#B91C1C;border-color:#991B1B;" type="button">Xử lý ngay</button>
+                </div>
+                <div class="row-item">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;"><span class="mono" style="font-size:11px;font-weight:700;">FLD-092</span><span class="pill pill-warn">Còn 5h 40m</span></div>
+                    <div style="font-size:12px;font-weight:600;margin-top:3px;">Đo đạc chiều sâu vệt lún Km09+100</div>
+                  </div>
+                  <button class="btn btn-primary" style="padding:6px 10px;" type="button">Xử lý ngay</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== VIEW 3: LOGIN ==================== -->
+          <section id="view-login" class="view-panel">
+            <div class="login-split">
+              <div class="holo-card card-pad" style="padding:28px;">
+                <div class="pill pill-brand" style="margin-bottom:14px;">HOÀNG HẢI ROADGUARD</div>
+                <h2 style="font-size:28px;font-weight:800;line-height:1.18;margin:0 0 12px;">
+                  Nền tảng số quản lý <span style="color:var(--brand-primary);">bảo hành hạ tầng đường bộ</span>
+                </h2>
+                <p style="font-size:13px;color:var(--text-secondary);line-height:1.65;margin:0 0 20px;">
+                  Hiệu ứng kính mờ Holographic dùng dải cam lửa #FF6D29 hòa vào đồng trầm #453027 và nền tối #161316, giữ tương phản chữ #FFFFFF / #BABABA cực sắc nét.
+                </p>
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                  <div class="row-item">
+                    <span style="font-size:12px;font-weight:600;">Khảo sát Drone AI &amp; đối soát lý trình</span>
+                    <span class="pill pill-brand">WGS84 / UTM</span>
+                  </div>
+                  <div class="row-item">
+                    <span style="font-size:12px;font-weight:600;">Nghiệm thu ảnh Trước / Sau chuẩn TCVN</span>
+                    <span class="pill pill-ok">Audit Trail</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="holo-card card-pad" style="padding:28px;max-width:440px;width:100%;margin:0 auto;">
+                <h3 style="font-size:20px;font-weight:700;margin:0 0 4px;">Đăng nhập hệ thống</h3>
+                <p style="font-size:12px;color:var(--text-secondary);margin:0 0 18px;">Nhập tài khoản công vụ phân hệ PM hoặc Giám sát</p>
+
+                <div style="display:flex;flex-direction:column;gap:14px;">
+                  <div>
+                    <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;">Email công vụ</label>
+                    <div style="position:relative;">
+                      <svg style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--brand-primary);" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                      <input class="glass-input" type="email" value="pm.hoanghai@roadguard.vn" readonly />
+                    </div>
+                  </div>
+                  <div>
+                    <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;">Mật khẩu</label>
+                    <div style="position:relative;">
+                      <svg style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--brand-primary);" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                      <input class="glass-input mono" type="password" value="••••••••••••" readonly />
+                    </div>
+                  </div>
+                  <button class="btn btn-primary" style="width:100%;padding:11px 16px;font-size:13px;" type="button">Vào hệ thống</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== VIEW 4: PROPOSALS & ACCEPTANCE ==================== -->
+          <section id="view-proposals" class="view-panel">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+              <div>
+                <h1 class="h-title">Gói Đề Xuất Sửa Chữa &amp; Nghiệm Thu</h1>
+                <p class="h-sub">Bảng dữ liệu kính mờ áp dụng trực tiếp 5 mã màu đã chọn.</p>
+              </div>
+              <button class="btn btn-primary" type="button">Tạo gói đề xuất mới</button>
+            </div>
+
+            <div class="holo-card card-pad">
+              <div class="card-head">
+                <h3 class="card-title">Danh mục gói công việc kỹ thuật</h3>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <span class="pill pill-brand">Tất cả (4)</span>
+                  <span class="pill pill-warn">Chờ duyệt (1)</span>
+                  <span class="pill pill-ok">Đã duyệt (2)</span>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Gói đề xuất &amp; Lý trình</th>
+                      <th>Khối lượng TCVN</th>
+                      <th>Trạng thái</th>
+                      <th>Tiến độ duyệt</th>
+                      <th style="text-align:right;">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Đợt sửa mặt đường phân đoạn A2</strong><div class="mono" style="font-size:11px;color:var(--brand-primary);">PKG-2026-014 · Km12+100 → Km12+900</div></td>
+                      <td>4 điểm · Cào bóc 18.5 m²</td>
+                      <td><span class="pill pill-warn">Chờ phê duyệt</span></td>
+                      <td style="min-width:130px;"><div class="prog-track"><div class="prog-fill" style="width:50%;"></div></div></td>
+                      <td style="text-align:right;"><button class="btn btn-primary" style="padding:5px 10px;" type="button">Thẩm định</button></td>
+                    </tr>
+                    <tr>
+                      <td><strong>Trám khe nứt dọc cầu vượt Tây</strong><div class="mono" style="font-size:11px;color:var(--brand-primary);">PKG-2026-011 · Km04+000 → Km04+450</div></td>
+                      <td>6 điểm · Trám nứt 42.0 m</td>
+                      <td><span class="pill pill-ok">Đã duyệt</span></td>
+                      <td><div class="prog-track"><div class="prog-fill" style="width:100%;background:#15803D;"></div></div></td>
+                      <td style="text-align:right;"><button class="btn btn-glass" style="padding:5px 10px;" type="button">Xem hồ sơ</button></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== VIEW 5: TOKEN MATRIX ==================== -->
+          <section id="view-tokens" class="view-panel">
+            <div>
+              <h1 class="h-title">Bảng Quy Chuẩn 5 Mã Màu Mới (Sáng &amp; Tối)</h1>
+              <p class="h-sub">Mapping chính xác từ 5 mã màu bạn gửi (#FF6D29, #453027, #161316, #BABABA, #FFFFFF) sang hệ Holographic Glass.</p>
+            </div>
+
+            <div class="holo-card card-pad">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mã màu gốc</th>
+                      <th>Vai trò trong Dark Mode</th>
+                      <th>Vai trò trong Light Mode</th>
+                      <th>Thành phần áp dụng</th>
+                    </tr>
+                  </thead>
+                  <tbody class="mono">
+                    <tr>
+                      <td><span class="swatch-pill"><span class="swatch-dot" style="background:#FF6D29;"></span>#FF6D29</span></td>
+                      <td>Primary CTA, viền glow, chart &amp; hero glass</td>
+                      <td>Primary CTA, thanh sidebar cam &amp; icon nhấn</td>
+                      <td style="font-family:var(--font-sans);">Nút hành động chính, số nổi bật, biểu đồ, vòng tiến độ</td>
+                    </tr>
+                    <tr>
+                      <td><span class="swatch-pill"><span class="swatch-dot" style="background:#453027;"></span>#453027</span></td>
+                      <td>Nền kính mờ ấm rgba(69,48,39,0.34) &amp; orb sâu</td>
+                      <td>Chữ phụ (Secondary Ink) &amp; chữ trên tab trắng</td>
+                      <td style="font-family:var(--font-sans);">Bề mặt thẻ kính mờ, vệt sáng chuyển sắc từ cam sang đen</td>
+                    </tr>
+                    <tr>
+                      <td><span class="swatch-pill"><span class="swatch-dot" style="background:#161316;"></span>#161316</span></td>
+                      <td>Nền trang chính (Canvas) &amp; thanh sidebar</td>
+                      <td>Chữ tiêu đề chính (Primary Ink)</td>
+                      <td style="font-family:var(--font-sans);">Background tổng thể chế độ Tối / Chữ đậm chế độ Sáng</td>
+                    </tr>
+                    <tr>
+                      <td><span class="swatch-pill"><span class="swatch-dot" style="background:#BABABA;"></span>#BABABA</span></td>
+                      <td>Chữ phụ, nhãn bảng, trục biểu đồ</td>
+                      <td>Viền phân cách phụ &amp; thanh track tiến độ</td>
+                      <td style="font-family:var(--font-sans);">Mô tả phụ, nhãn metadata, chữ trong sidebar</td>
+                    </tr>
+                    <tr>
+                      <td><span class="swatch-pill"><span class="swatch-dot" style="background:#FFFFFF;"></span>#FFFFFF</span></td>
+                      <td>Chữ chính trên nền tối &amp; viền specular kính</td>
+                      <td>Bề mặt kính trắng rgba(255,255,255,0.78)</td>
+                      <td style="font-family:var(--font-sans);">Số liệu KPI, tiêu đề, chữ trên nút cam, ánh sáng mép kính</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const html = document.documentElement;
+    const btnLight = document.getElementById('btnLight');
+    const btnDark = document.getElementById('btnDark');
+    const blurRange = document.getElementById('blurRange');
+    const blurVal = document.getElementById('blurVal');
+    const holoRange = document.getElementById('holoRange');
+    const holoVal = document.getElementById('holoVal');
+
+    function setTheme(theme) {
+      html.setAttribute('data-theme', theme);
+      btnLight.classList.toggle('active', theme === 'light');
+      btnDark.classList.toggle('active', theme === 'dark');
+    }
+    btnLight.addEventListener('click', () => setTheme('light'));
+    btnDark.addEventListener('click', () => setTheme('dark'));
+
+    blurRange.addEventListener('input', (e) => {
+      const v = e.target.value + 'px';
+      html.style.setProperty('--glass-blur', v);
+      blurVal.textContent = v;
+    });
+    holoRange.addEventListener('input', (e) => {
+      const pct = Number(e.target.value);
+      html.style.setProperty('--holo-opacity', (pct / 100).toFixed(2));
+      holoVal.textContent = pct + '%';
+    });
+
+    function switchView(viewId) {
+      document.querySelectorAll('.view-panel').forEach((el) => {
+        el.classList.toggle('active', el.id === 'view-' + viewId);
+      });
+      document.querySelectorAll('[data-view]').forEach((el) => {
+        el.classList.toggle('active', el.getAttribute('data-view') === viewId);
+      });
+      document.querySelectorAll('[data-view-jump]').forEach((el) => {
+        el.classList.toggle('active', el.getAttribute('data-view-jump') === viewId);
+      });
+    }
+
+    document.querySelectorAll('[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.getAttribute('data-view')));
+    });
+    document.querySelectorAll('[data-view-jump]').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.getAttribute('data-view-jump')));
+    });
+
+    document.querySelectorAll('.holo-card').forEach((card) => {
+      card.addEventListener('pointermove', (e) => {
+        const rect = card.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * 100;
+        const y = ((e.clientY - rect.top) / rect.height) * 100;
+        card.style.setProperty('--mx', x.toFixed(1) + '%');
+        card.style.setProperty('--my', y.toFixed(1) + '%');
+      });
+    });
+  </script>
+</body>
+</html>

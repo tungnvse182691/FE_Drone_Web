@@ -1,12 +1,13 @@
 import { useAuthStore } from '../../../store/authStore'
 import { useDetectionFrame } from './DetectionFrame'
-import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { Icon } from '../../../components/ui/Icon'
 import { AIDetectionItem } from './types'
 import { detectionLocation } from './detectionLocation'
 
 export interface MissionViewportProps {
+  captureFrameRef: React.Ref<() => boolean>
   isPlaying: boolean
   pauseAtDetection: boolean
   setIsPlaying: (value: boolean) => void
@@ -28,6 +29,7 @@ export interface MissionViewportProps {
 }
 
 export const MissionViewport = React.memo(function MissionViewport({
+  captureFrameRef,
   viewerMode,
   corridorMapContainerRef,
   isAiOverlayVisible,
@@ -52,8 +54,10 @@ export const MissionViewport = React.memo(function MissionViewport({
   const videoId = mediaItem?.sourceVideoFileId
   const videoKey = JSON.stringify([epoch, actor, mediaItem?.projectId, mediaItem?.datasetVersionId, mediaItem?.jobId,
     mediaItem?.workId, mediaItem?.attemptId, mediaItem?.runId, videoId, mediaItem?.sourceVideoFileVersion])
+  const consumedDetectionSeek = useRef<typeof detectionSeek>(null)
+  const pendingSelection = !!detectionSeek && detectionSeek !== consumedDetectionSeek.current && detectionSeek.id === activeItem?.id
   const [missedFrame, setMissedFrame] = useState<{ key: string; item: AIDetectionItem } | null>(null)
-  const stillItem = missedFrame?.key === videoKey ? missedFrame.item : activeItem
+  const stillItem = !pendingSelection && missedFrame?.key === videoKey ? missedFrame.item : activeItem
   const fileId = stillItem?.frameFileId
   const fileVersion = stillItem?.frameFileVersion
   const imageKey = JSON.stringify([epoch, fileId, fileVersion])
@@ -61,7 +65,10 @@ export const MissionViewport = React.memo(function MissionViewport({
 
   const video = useRef<HTMLVideoElement>(null)
   const hasFrameClock = typeof HTMLVideoElement.prototype.requestVideoFrameCallback === 'function'
+  const [videoRevision, setVideoRevision] = useState(0)
+  const lastPosition = useRef<{ key: string; ms: number; detection: boolean } | null>(null)
   const [videoError, setVideoError] = useState('')
+  const [slowSeek, setSlowSeek] = useState(false)
   const [readyVideo, setReadyVideo] = useState('')
   const [presented, setPresented] = useState<{ key: string; ms: number } | null>(null)
   const [selectedFrame, setSelectedFrame] = useState<{ key: string; id: string } | null>(null)
@@ -95,20 +102,46 @@ export const MissionViewport = React.memo(function MissionViewport({
   const selectedFrameConfirmed = presented?.key === videoKey && presented.ms === activeItem?.timestampMs &&
     visibleDetections.some(item => item.id === activeItem?.id)
   const selectedStill = selectedFrame?.key === videoKey && selectedFrame.id === activeItem?.id && !selectedFrameConfirmed
-  const useStill = !videoId || !!videoError || (!isPlaying && (missedFrame?.key === videoKey || selectedStill))
+  const useStill = !videoId || !!videoError || pendingSelection || (!isPlaying && (missedFrame?.key === videoKey || selectedStill))
   const frame = useDetectionFrame(stillItem, viewerMode === 'ORTHO' && useStill)
   const frameUrl = frame.data || ''
   const frameError = frame.error?.message
   const stillDetections = stillItem && fileId ? playbackScope.filter(item => item.frameFileId === fileId && item.frameFileVersion === fileVersion) : []
   const drawnDetections = useStill ? frameUrl && !isCurrentImgError ? (stillDetections.length ? stillDetections : stillItem ? [stillItem] : []) : [] : visibleDetections
   const drawnRect = useStill ? stillRect : imageRect
+
+  useImperativeHandle(captureFrameRef, () => () => {
+    const element = useStill ? stillImage.current : video.current
+    if (viewerMode !== 'ORTHO' || !element) return false
+    if (element instanceof HTMLVideoElement && (element.seeking || element.readyState < 2)) return false
+    const width = element instanceof HTMLVideoElement ? element.videoWidth : element.naturalWidth
+    const height = element instanceof HTMLVideoElement ? element.videoHeight : element.naturalHeight
+    if (!width || !height) return false
+
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d')
+    if (!context) return false
+
+    try {
+      context.drawImage(element, 0, 0)
+      const link = document.createElement('a')
+      link.href = canvas.toDataURL('image/png')
+      link.download = useStill ? `${stillItem?.code || 'anh-ai'}.png` : `khung-video-${Math.round((element as HTMLVideoElement).currentTime * 1000)}ms.png`
+      link.click()
+      return true
+    } catch {
+      return false
+    }
+  }, [viewerMode, useStill, stillItem?.code])
   useLayoutEffect(() => {
     const image = stillImage.current
     if (!image) return
     const resize = () => {
       const { clientWidth, clientHeight, naturalWidth, naturalHeight } = image
       if (!naturalWidth || !naturalHeight) return
-      const scale = Math.max(clientWidth / naturalWidth, clientHeight / naturalHeight)
+      const scale = Math.min(clientWidth / naturalWidth, clientHeight / naturalHeight)
       const width = naturalWidth * scale, height = naturalHeight * scale
       setStillRect({ left: (clientWidth - width) / 2, top: (clientHeight - height) / 2, width, height })
     }
@@ -125,7 +158,7 @@ export const MissionViewport = React.memo(function MissionViewport({
       : frameDetections?.length && !visibleDetections.length ? 'Nhiều khung hình có cùng timestampMs. Máy chủ chưa cung cấp PTS chính xác hoặc chỉ số khung hình để phân biệt.' : '')
 
   useLayoutEffect(() => {
-    setVideoError(''); callbacks.current.setIsPlaying(false); setReadyVideo(''); setPresented(null); setImageRect(null)
+    setVideoError(''); setSlowSeek(false); callbacks.current.setIsPlaying(false); setReadyVideo(''); setPresented(null); setImageRect(null)
     callbacks.current.onPlaybackDetection(null)
     const element = video.current
     if (!element) return
@@ -133,7 +166,7 @@ export const MissionViewport = React.memo(function MissionViewport({
     // At loadeddata, before playback or seeking, Chromium exposes the demuxer
     // start via currentTime. FT95 subtracts that origin from the frame PTS.
     let origin: number | undefined = hasFrameClock ? undefined : 0
-    let pending: { ms: number; detection: boolean } | undefined
+    let pending = lastPosition.current?.key === videoKey ? lastPosition.current : undefined
     let lastFrameMs: number | undefined
     let frameDuringSeek: number | undefined
     let expectedDetectionMs: number | undefined
@@ -158,11 +191,23 @@ export const MissionViewport = React.memo(function MissionViewport({
       reportBuffer(element.readyState < 2 || ahead < Math.min(2, remaining))
     }
     const waiting = () => reportBuffer(true)
+    let seekTimer: number | undefined
+    const clearSeekTimer = () => window.clearTimeout(seekTimer)
+    const seeking = () => {
+      // The seek command already cleared the previous presentation. A queued
+      // seeking event may arrive after the decoder has delivered the new frame.
+      if (expectedDetectionMs === undefined) clearFrame()
+      clearSeekTimer()
+      setSlowSeek(false)
+      seekTimer = window.setTimeout(() => {
+        if (element.seeking && !element.error) setSlowSeek(true)
+      }, 15_000)
+    }
     reportBuffer(true)
     const resize = () => {
       const { clientWidth, clientHeight, videoWidth, videoHeight } = element
       if (!clientWidth || !clientHeight || !videoWidth || !videoHeight) return
-      const scale = Math.max(clientWidth / videoWidth, clientHeight / videoHeight)
+      const scale = Math.min(clientWidth / videoWidth, clientHeight / videoHeight)
       const width = videoWidth * scale, height = videoHeight * scale
       setImageRect({ left: (clientWidth - width) / 2, top: (clientHeight - height) / 2, width, height })
     }
@@ -177,11 +222,18 @@ export const MissionViewport = React.memo(function MissionViewport({
     }
     const seek = (ms: number, detection = false) => {
       if (!Number.isFinite(ms) || ms < 0) return
+      const targetPosition = { key: videoKey, ms, detection }
+      lastPosition.current = targetPosition
       stoppedAtMs = detection ? ms : undefined
-      if (origin === undefined || element.readyState < 1) { pending = { ms, detection }; return }
+      if (origin === undefined || element.readyState < 1) { pending = targetPosition; return }
       if (detection && lastFrameMs === ms && !element.seeking) return
-      const target = origin + ms / 1000
-      if (target === element.currentTime) return
+      // Candidate timestamps round the frame PTS to milliseconds. A seek at the
+      // center of that interval can decode the previous frame (77.035 vs 77.035292).
+      const target = origin + (detection ? ms + 0.5 : ms) / 1000
+      if (target === element.currentTime) {
+        expectedDetectionMs = detection && hasFrameClock ? ms : undefined
+        return
+      }
       clearFrame()
       expectedDetectionMs = detection && hasFrameClock ? ms : undefined
       element.currentTime = Math.min(Number.isFinite(element.duration) ? element.duration : target, target)
@@ -205,6 +257,7 @@ export const MissionViewport = React.memo(function MissionViewport({
       callbacks.current.onTimeChange(Math.max(0, ms))
       bufferUpdate()
       if (element.paused || element.seeking) return
+      lastPosition.current = { key: videoKey, ms: Math.max(0, ms), detection: false }
       const previous = lastPlaybackMs ?? ms
       lastPlaybackMs = ms
       if (!frameOptions.current.pauseAtDetection) return
@@ -217,10 +270,11 @@ export const MissionViewport = React.memo(function MissionViewport({
       setMissedFrame({ key: videoKey, item })
       callbacks.current.setIsPlaying(false)
     }
-    const startPlayback = () => { lastPlaybackMs = positionMs(); bufferUpdate() }
+    const startPlayback = () => { expectedDetectionMs = undefined; lastPlaybackMs = positionMs(); bufferUpdate() }
     const present = (mediaTime: number) => {
       if (origin === undefined) return
       const ms = Math.round((mediaTime - origin) * 1000)
+      if (expectedDetectionMs !== undefined && ms !== expectedDetectionMs) return
       if (ms === lastFrameMs) return
       lastFrameMs = ms
       const hits = frameOptions.current.frames.get(ms)
@@ -251,11 +305,13 @@ export const MissionViewport = React.memo(function MissionViewport({
       if (!element.seeking && firstFrame !== undefined) present(firstFrame)
     }
     const seeked = () => {
+      clearSeekTimer()
+      setSlowSeek(false)
+      bufferUpdate()
       lastPlaybackMs = positionMs()
       const mediaTime = frameDuringSeek
       const expected = expectedDetectionMs
       frameDuringSeek = undefined
-      expectedDetectionMs = undefined
       // Chromium can present the target frame before it dispatches seeked.
       if (mediaTime !== undefined && origin !== undefined &&
           (expected === undefined || Math.round((mediaTime - origin) * 1000) === expected)) present(mediaTime)
@@ -263,7 +319,10 @@ export const MissionViewport = React.memo(function MissionViewport({
     const nextFrame: VideoFrameRequestCallback = (_, { mediaTime }) => {
       if (!alive || element !== video.current) return
       callback = element.requestVideoFrameCallback(nextFrame)
-      if (origin === undefined || element.seeking) { frameDuringSeek = mediaTime; return }
+      if (origin === undefined || element.seeking) {
+        if (expectedDetectionMs === undefined || origin === undefined || Math.round((mediaTime - origin) * 1000) === expectedDetectionMs) frameDuringSeek = mediaTime
+        return
+      }
       present(mediaTime)
     }
     element.addEventListener('loadedmetadata', metadata)
@@ -272,7 +331,7 @@ export const MissionViewport = React.memo(function MissionViewport({
     element.addEventListener('resize', resize)
     element.addEventListener('timeupdate', timeUpdate)
     element.addEventListener('playing', startPlayback)
-    element.addEventListener('seeking', clearFrame)
+    element.addEventListener('seeking', seeking)
     element.addEventListener('seeked', seeked)
     element.addEventListener('emptied', clearFrame)
     element.addEventListener('waiting', waiting)
@@ -286,6 +345,7 @@ export const MissionViewport = React.memo(function MissionViewport({
     if (element.readyState >= 2) bufferUpdate()
     return () => {
       alive = false
+      clearSeekTimer()
       if (hasFrameClock) element.cancelVideoFrameCallback(callback)
       observer.disconnect()
       element.removeEventListener('loadedmetadata', metadata)
@@ -294,7 +354,7 @@ export const MissionViewport = React.memo(function MissionViewport({
       element.removeEventListener('resize', resize)
       element.removeEventListener('timeupdate', timeUpdate)
       element.removeEventListener('playing', startPlayback)
-      element.removeEventListener('seeking', clearFrame)
+      element.removeEventListener('seeking', seeking)
       element.removeEventListener('seeked', seeked)
       element.removeEventListener('emptied', clearFrame)
       element.removeEventListener('waiting', waiting)
@@ -304,9 +364,8 @@ export const MissionViewport = React.memo(function MissionViewport({
       callbacks.current.onBufferingChange?.(false)
       seekVideo.current = () => {}
     }
-  }, [videoKey, hasFrameClock])
+  }, [videoKey, videoRevision, hasFrameClock])
 
-  const consumedDetectionSeek = useRef<typeof detectionSeek>(null)
   useLayoutEffect(() => {
     if (!detectionSeek || detectionSeek === consumedDetectionSeek.current || viewerMode !== 'ORTHO' ||
         activeItem?.id !== detectionSeek.id || activeItem.timestampMs == null || !videoId) return
@@ -332,7 +391,7 @@ export const MissionViewport = React.memo(function MissionViewport({
     const element = video.current
     if (!element) return
     element.playbackRate = playbackSpeed
-  }, [playbackSpeed, videoKey])
+  }, [playbackSpeed, videoKey, videoRevision])
 
   useEffect(() => {
     const element = video.current
@@ -349,25 +408,25 @@ export const MissionViewport = React.memo(function MissionViewport({
       })
     } else element.pause()
     return () => { active = false }
-  }, [isPlaying, videoKey, viewerMode, readyVideo, hasFrameClock, detectionSeek])
+  }, [isPlaying, videoKey, videoRevision, viewerMode, readyVideo, hasFrameClock, detectionSeek])
 
   return (
     <div className="relative w-full aspect-[16/10] bg-slate-900 overflow-hidden select-none group">
-      {videoId && <video key={videoKey} ref={video}
+      {videoId && <video key={`${videoKey}:${videoRevision}`} ref={video}
         src={`/api/v1/files/${encodeURIComponent(videoId)}/content`}
-        className={`absolute inset-0 w-full h-full object-cover ${viewerMode === 'GIS_MAP' ? 'invisible' : ''}`} playsInline preload="auto"
+        className={`absolute inset-0 w-full h-full object-contain ${viewerMode === 'GIS_MAP' ? 'invisible' : ''}`} playsInline preload="auto"
         onEnded={() => { callbacks.current.onBufferingChange?.(false); setIsPlaying(false) }}
         onError={() => { callbacks.current.onBufferingChange?.(false); setPresented(null); setVideoError('Không tải được video nguồn trong phiên hiện tại.'); setIsPlaying(false) }} />}
       {viewerMode === 'GIS_MAP' ? (
         <div className="w-full h-full relative">
           <div ref={corridorMapContainerRef} className="w-full h-full" />
           <div className="absolute top-3 left-3 bg-black/85 backdrop-blur-md px-3.5 py-2 rounded-xl text-white font-mono text-[11px] border border-white/10 z-10 pointer-events-none shadow-lg">
-            <div className="flex items-center gap-1.5 font-bold text-[#C9A227]">
+            <div className="flex items-center gap-1.5 font-bold text-[#F97316]">
               <Icon name="flight_takeoff" size={14} />
               <span>Hành lang bay Drone{location ? ` · ${location}` : ''}</span>
             </div>
             <div className="text-slate-300 text-[10px] mt-0.5">
-              {detections.length} điểm phát hiện AI được ghim trực tiếp theo tọa độ WGS84 • Bấm marker để xem chi tiết
+              {detections.length} phát hiện AI · Điểm đánh dấu theo phân đoạn
             </div>
           </div>
         </div>
@@ -380,26 +439,33 @@ export const MissionViewport = React.memo(function MissionViewport({
               ref={stillImage}
               key={imageKey}
               alt={`Khung hình trích xuất mặt đường ${activeItem.code}`}
-              className={`absolute inset-0 w-full h-full object-cover transition-opacity animate-in fade-in ${useStill ? 'z-[1]' : ''}`}
+              className={`absolute inset-0 w-full h-full object-contain transition-opacity animate-in fade-in ${useStill ? 'z-[1]' : ''}`}
               src={frameUrl}
               onError={() => { handleImageError(imageKey) }}
             />
           )}
 
-          {videoError && <p role="alert" className="absolute bottom-10 left-3 text-xs text-white bg-slate-900">{videoError}</p>}
+          {(videoError || slowSeek) && (
+            <div className="absolute bottom-10 left-3 right-3 z-[4] flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-slate-900/95 px-3 py-2 text-xs text-white shadow-lg">
+              <p role={videoError ? 'alert' : 'status'}>{videoError || 'Tải đến vị trí đã chọn lâu hơn dự kiến.'}</p>
+              <button
+                type="button"
+                className="rounded-lg border border-slate-400/70 px-2.5 py-1 font-semibold hover:bg-white/10 transition-colors cursor-pointer"
+                onClick={() => setVideoRevision(value => value + 1)}
+              >
+                Tải lại video
+              </button>
+            </div>
+          )}
           {/* Vignette Shadow Overlay trắc địa */}
           <div className="absolute inset-0 z-[2] bg-gradient-to-t from-black/80 via-transparent to-black/40 pointer-events-none"></div>
 
           {/* Huy hiệu thông tin trích xuất góc trên bên trái */}
           <div className="absolute top-3 left-3 z-[3] bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-lg px-3 py-1.5 text-white flex items-center gap-2 shadow-lg">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
             <span className="font-mono text-xs font-bold text-[#FEF08A]">{activeItem.code}</span>
             {location && <span className="text-xs font-semibold">{location}</span>}
-            {isCurrentImgError && (
-              <span className="text-[10px] text-amber-300 bg-amber-950/70 border border-amber-700/60 px-1.5 py-0.5 rounded">
-                Mô phỏng trắc địa
-              </span>
-            )}
+
           </div>
 
           {isAiOverlayVisible && !videoError && (frameLimit || useStill && videoId) &&
@@ -432,12 +498,12 @@ export const MissionViewport = React.memo(function MissionViewport({
 
                   {/* Tag nhãn AI phía trên Bounding Box */}
                   <div
-                    style={{ backgroundColor: item.bbox?.borderColor || '#C9A227' }}
+                    style={{ backgroundColor: item.bbox?.borderColor || '#F97316' }}
                     className="absolute -top-7 left-0 text-white px-2 py-0.5 rounded shadow flex items-center gap-1.5 whitespace-nowrap text-[11px] font-mono font-bold"
                   >
                     <Icon name="auto_awesome" size={13} className="text-white" />
                     <span>
-                      [AI {item.code}] {item.type} • {item.confidence}%
+                      {item.type}{Number.isFinite(item.confidence) ? ' · ' + item.confidence + '%' : ''}
                     </span>
                   </div>
 
@@ -473,12 +539,12 @@ export const MissionViewport = React.memo(function MissionViewport({
       ) : (
         /* Màn hình chờ khi chưa chọn lỗi nào */
         <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-900">
-          <div className="w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-[#C9A227] mb-3 shadow-lg">
+          <div className="w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-[#F97316] mb-3 shadow-lg">
             <Icon name="touch_app" size={32} />
           </div>
           <h4 className="text-white text-sm font-bold mb-1">Chưa trích xuất khung hình</h4>
           <p className="text-slate-400 text-xs max-w-sm leading-relaxed">
-            Vui lòng bấm vào một khiếm khuyết trong <strong>Danh sách phát hiện AI</strong> bên phải để trích xuất khung ảnh độ phân giải cao và khung nhận diện trắc địa.
+            Chọn phát hiện trong danh sách để xem bằng chứng.
           </p>
         </div>
       )}

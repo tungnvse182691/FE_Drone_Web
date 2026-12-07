@@ -7,6 +7,7 @@ import { notificationError } from '../../../api/services/notificationService'
 import { useToastStore } from '../../../store/toastStore'
 import { useSearchParams } from 'react-router-dom'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, SectionTitle } from '../../../components/ui/PanelKit'
+import { RgInput, RgSelect } from '../../../components/ui/FormControls'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 
 const dutyLabels: Record<string, string> = {
@@ -114,10 +115,20 @@ export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: strin
   return (
     <PanelShell icon="assignment_ind" title="Yêu cầu tiếp nhận và phân công nghiệp vụ" className="!p-5 space-y-5" data-testid="duty-panel"
       actions={<>
-        <select aria-label="Dự án" value={projectId} disabled={loading || !!busy || !projects.length} onChange={(e) => setProjectId(e.target.value)} className={`${cls} min-w-0 max-w-full`}>
-          {!projectId && <option value="" disabled>Chọn dự án</option>}
-          {projects.map((p) => (<option key={p.projectId} value={p.projectId}>{p.name || 'Chưa có tên dự án'}</option>))}
-        </select>
+        <div className="min-w-[12rem] max-w-full">
+          <RgSelect
+            hideLabel
+            label="Dự án"
+            placeholder="Chọn dự án"
+            value={projectId}
+            disabled={loading || !!busy || !projects.length}
+            onValueChange={setProjectId}
+            options={[
+              ...(!projectId ? [{ value: '', label: 'Chọn dự án', disabled: true }] : []),
+              ...projects.map((p) => ({ value: p.projectId, label: p.name || 'Chưa có tên dự án' })),
+            ]}
+          />
+        </div>
         <PanelButton disabled={loading || !projectId} loading={loading} onClick={() => { void load() }}>{loading ? 'Đang tải…' : 'Tải lại'}</PanelButton>
       </>}>
       {projectError && <div role="alert" className="rg-alert rg-alert-error">
@@ -143,10 +154,10 @@ export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: strin
           return (
             <div key={r.id} className="rg-row space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-bold text-brand-dark">{dutyLabel(r.kind)}</span>
-                <span className="text-slate-500">Nguồn · {dutyLabel(r.sourceKind)}</span>
+                <span className="font-bold text-[var(--foreground)]">{dutyLabel(r.kind)}</span>
+                <span className="text-[var(--text-muted)]">Nguồn · {dutyLabel(r.sourceKind)}</span>
                 <span>trạng thái <b className="rg-pill rg-pill-info align-middle">{r.receivingState}</b></span>
-                <span className="text-slate-500">người chịu trách nhiệm {dutyLabel(r.responsibleRole)}{mine ? ' (bạn)' : ''}</span>
+                <span className="text-[var(--text-muted)]">người chịu trách nhiệm {dutyLabel(r.responsibleRole)}{mine ? ' (bạn)' : ''}</span>
               </div>
               <KV items={[
                 { k: 'Yêu cầu lúc', v: fmt(r.requestedAt) },
@@ -156,9 +167,24 @@ export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: strin
               ]} />
               {(canAck || heldAck && readSucceeded && r.projectId===projectId) && <div className="rg-footer"><PanelButton variant="primary" disabled={!!busy} loading={busy === 'ack' + r.id} onClick={() => { void run('ack' + r.id, () => dutyService.ack(r.projectId, r.id), 'Đã xác nhận tiếp nhận yêu cầu.') }}>{busy === 'ack' + r.id ? 'Đang gửi…' : heldAck ? 'Đối soát tiếp nhận' : 'Xác nhận tiếp nhận'}</PanelButton></div>}
               {(canAppoint || isSupervisor && heldAppointment && readSucceeded && r.projectId===projectId) && (
-                <div className="flex flex-wrap items-center gap-2 border-t border-brand-border pt-2">
-                  <select aria-label="Người được chỉ định nhận yêu cầu" value={pick[r.id] || ''} disabled={!!busy} onChange={(e) => setPick((p) => ({ ...p, [r.id]: e.target.value }))} className={cls}><option value="">Chọn Giám sát</option>{assignees.sup.map((a) => (<option key={a.id} value={a.id}>{a.name}</option>))}</select>
-                  <input aria-label="Lý do chỉ định yêu cầu" value={reason[r.id] || ''} disabled={!!busy} onChange={(e) => setReason((p) => ({ ...p, [r.id]: e.target.value }))} placeholder="Lý do" className={`${cls} flex-1 min-w-[10rem]`} />
+                <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2">
+                  <div className="min-w-[10rem]">
+                    <RgSelect
+                      hideLabel
+                      label="Người được chỉ định nhận yêu cầu"
+                      placeholder="Chọn Giám sát"
+                      value={pick[r.id] || ''}
+                      disabled={!!busy}
+                      onValueChange={(val) => setPick((p) => ({ ...p, [r.id]: val }))}
+                      options={[
+                        { value: '', label: 'Chọn Giám sát' },
+                        ...assignees.sup.map((a) => ({ value: a.id, label: a.name })),
+                      ]}
+                    />
+                  </div>
+                  <div className="flex-1 min-w-[10rem]">
+                    <RgInput hideLabel label="Lý do chỉ định yêu cầu" value={reason[r.id] || ''} disabled={!!busy} onChange={(e) => setReason((p) => ({ ...p, [r.id]: e.target.value }))} placeholder="Lý do" />
+                  </div>
                   <PanelButton disabled={!!busy || !heldAppointment && (!pick[r.id] || !(reason[r.id] || '').trim())} onClick={() => { void run('ap' + r.id, () => dutyService.appointRequest(r.projectId, r.id, pick[r.id], reason[r.id]), 'Đã chỉ định người nhận yêu cầu.') }}>{heldAppointment ? 'Đối soát chỉ định' : 'Chỉ định'}</PanelButton>
                 </div>
               )}
@@ -178,11 +204,26 @@ export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: strin
             const options = pmDuty ? assignees.pm : assignees.sup
             return (
               <div key={c.id} className="rg-row flex flex-wrap items-center gap-2">
-                <span className="mr-2 min-w-0 flex-1 basis-64"><b className="text-brand-dark">{dutyLabel(c.kind)}</b> · hạn {fmt(c.currentDueAt)} · phụ trách {dutyLabel(c.appointedRole)}</span>
+                <span className="mr-2 min-w-0 flex-1 basis-64"><b className="text-[var(--foreground)]">{dutyLabel(c.kind)}</b> · hạn {fmt(c.currentDueAt)} · phụ trách {dutyLabel(c.appointedRole)}</span>
                 {isSupervisor && readSucceeded && c.projectId === projectId && (heldClock || !c.completedAt && appointableClocks.has(c.kind)) && <>
-                <select aria-label="Người phụ trách thời hạn" value={pick[c.id] || ''} disabled={!!busy} onChange={(e) => setPick((p) => ({ ...p, [c.id]: e.target.value }))} className={cls}><option value="">{pmDuty ? 'Chọn PM' : 'Chọn Giám sát'}</option>{options.map((a) => (<option key={a.id} value={a.id}>{a.name}</option>))}</select>
-                <input aria-label="Lý do chỉ định người phụ trách" value={reason[c.id] || ''} disabled={!!busy} onChange={(e) => setReason((p) => ({ ...p, [c.id]: e.target.value }))} placeholder="Lý do" className={cls} />
-                <PanelButton disabled={!!busy || !heldClock && (!pick[c.id] || !(reason[c.id] || '').trim())} onClick={() => { void run('ck' + c.id, () => dutyService.appointClock(c, pick[c.id], reason[c.id]), 'Đã chỉ định người phụ trách thời hạn.') }}>{heldClock ? 'Đối soát chỉ định' : 'Chỉ định'}</PanelButton>
+                  <div className="min-w-[9rem]">
+                    <RgSelect
+                      hideLabel
+                      label="Người phụ trách thời hạn"
+                      placeholder={pmDuty ? 'Chọn PM' : 'Chọn Giám sát'}
+                      value={pick[c.id] || ''}
+                      disabled={!!busy}
+                      onValueChange={(val) => setPick((p) => ({ ...p, [c.id]: val }))}
+                      options={[
+                        { value: '', label: pmDuty ? 'Chọn PM' : 'Chọn Giám sát' },
+                        ...options.map((a) => ({ value: a.id, label: a.name })),
+                      ]}
+                    />
+                  </div>
+                  <div className="min-w-[10rem] flex-1">
+                    <RgInput hideLabel label="Lý do chỉ định người phụ trách" value={reason[c.id] || ''} disabled={!!busy} onChange={(e) => setReason((p) => ({ ...p, [c.id]: e.target.value }))} placeholder="Lý do" />
+                  </div>
+                  <PanelButton disabled={!!busy || !heldClock && (!pick[c.id] || !(reason[c.id] || '').trim())} onClick={() => { void run('ck' + c.id, () => dutyService.appointClock(c, pick[c.id], reason[c.id]), 'Đã chỉ định người phụ trách thời hạn.') }}>{heldClock ? 'Đối soát chỉ định' : 'Chỉ định'}</PanelButton>
                 </>}
               </div>
             )
@@ -193,7 +234,10 @@ export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: strin
       <div id="duty-digest" data-testid="duty-digest" className="space-y-2">
         <SectionTitle icon="summarize">Bản tóm tắt tuần</SectionTitle>
         <div className="flex items-end gap-2">
-          <div className="flex-1"><span className="rg-label">Mã bản tóm tắt tuần</span><input aria-label="Mã bản tóm tắt tuần" value={digestId} disabled={!!busy} onChange={(e) => setDigestId(e.target.value)} placeholder="Nhập mã từ thông báo tóm tắt tuần" className={`${cls} w-full font-mono`} /></div>
+          <div className="flex-1 space-y-1">
+            <span className="rg-label block">Mã bản tóm tắt tuần</span>
+            <RgInput hideLabel label="Mã bản tóm tắt tuần" value={digestId} disabled={!!busy} onChange={(e) => setDigestId(e.target.value)} placeholder="Nhập mã từ thông báo tóm tắt tuần" className="font-mono" />
+          </div>
           <PanelButton disabled={!!busy || !projectId || !digestId.trim()} onClick={() => { void run('digest', async () => setDigest(await dutyService.digest(projectId, digestId)), 'Đã đọc bản tóm tắt tuần.') }}>Đọc</PanelButton>
         </div>
         {digest && (
@@ -204,7 +248,7 @@ export const DutyPanel: React.FC<{ projects?: DutyProject[]; projectError: strin
               { k: 'Kỳ bù', v: digest.recoveryPeriods?.join(', ') || '—' },
             ]} />
             {(digest.pendingAtRecovery || []).length === 0 && <Empty icon="task_alt">Không có nghĩa vụ tồn đọng.</Empty>}
-            {(digest.pendingAtRecovery || []).map((d) => (<p key={d.clockId} className="rounded-lg bg-white border border-brand-border px-3 py-2">{dutyLabel(d.kind)} · hạn {fmt(d.dueAtRecoveryUtc)}</p>))}
+            {(digest.pendingAtRecovery || []).map((d) => (<p key={d.clockId} className="rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] px-3 py-2">{dutyLabel(d.kind)} · hạn {fmt(d.dueAtRecoveryUtc)}</p>))}
           </div>
         )}
       </div>

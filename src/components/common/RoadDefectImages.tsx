@@ -80,14 +80,14 @@ export const RoadDefectImage: React.FC<RoadDefectImageProps> = ({
             <polygon points="205,122 215,117 215,127" fill="#EF4444" />
 
             {/* Badge hiển thị chỉ số đo sâu */}
-            <rect x="220" y="110" width="85" height="24" rx="4" fill="#0F172A" stroke="#C9A227" strokeWidth="1.5" />
+            <rect x="220" y="110" width="85" height="24" rx="4" fill="#0F172A" stroke="#F97316" strokeWidth="1.5" />
             <text x="262" y="126" fill="#FBF6E9" fontSize="12" fontWeight="bold" fontFamily="monospace" textAnchor="middle">
               {value || 'SÂU: 62mm'}
             </text>
 
             {/* Watermark góc kỹ thuật */}
             <rect x="10" y="205" width="220" height="24" rx="4" fill="#000000" fillOpacity="0.7" />
-            <text x="18" y="221" fill="#C9A227" fontSize="10" fontWeight="bold" fontFamily="monospace">
+            <text x="18" y="221" fill="#F97316" fontSize="10" fontWeight="bold" fontFamily="monospace">
               ROADGUARD • {chainage} • TRẮC ĐỊA
             </text>
           </svg>
@@ -118,7 +118,7 @@ export const RoadDefectImage: React.FC<RoadDefectImageProps> = ({
             {/* Vệt bánh xe lu đầm K95 */}
             <rect x="60" y="30" width="280" height="180" rx="8" fill="url(#carboncor-new)" stroke="#0F172A" strokeWidth="2" />
             {/* Đường quét tưới nhựa dính bám nhũ tương mép cắt */}
-            <rect x="58" y="28" width="284" height="184" rx="10" fill="none" stroke="#C9A227" strokeWidth="1.5" strokeDasharray="6 4" opacity="0.8" />
+            <rect x="58" y="28" width="284" height="184" rx="10" fill="none" stroke="#F97316" strokeWidth="1.5" strokeDasharray="6 4" opacity="0.8" />
 
             {/* Vết vệt gợn lu đầm phẳng */}
             <line x1="80" y1="80" x2="320" y2="80" stroke="#252A2F" strokeWidth="3" opacity="0.6" />
@@ -173,10 +173,10 @@ export const RoadDefectImage: React.FC<RoadDefectImageProps> = ({
               strokeWidth="8"
             />
 
-            {/* Lưới thước quang học vạch khắc mạ vàng */}
-            <line x1="140" y1="120" x2="260" y2="120" stroke="#C9A227" strokeWidth="1.5" />
+            {/* Lưới thước quang học vạch khắc nổi */}
+            <line x1="140" y1="120" x2="260" y2="120" stroke="#F97316" strokeWidth="1.5" />
             {[150, 160, 170, 180, 190, 200, 210, 220, 230, 240, 250].map((x) => (
-              <line key={x} x1={x} y1="112" x2={x} y2="128" stroke="#C9A227" strokeWidth={x % 20 === 0 ? 2 : 1} />
+              <line key={x} x1={x} y1="112" x2={x} y2="128" stroke="#F97316" strokeWidth={x % 20 === 0 ? 2 : 1} />
             ))}
 
             {/* Khoảng cách đo khe nứt 4.8mm */}
@@ -187,7 +187,7 @@ export const RoadDefectImage: React.FC<RoadDefectImageProps> = ({
 
             {/* Nhãn kính phóng đại */}
             <rect x="10" y="205" width="260" height="24" rx="4" fill="#000000" fillOpacity="0.8" />
-            <text x="18" y="221" fill="#C9A227" fontSize="10" fontWeight="bold" fontFamily="monospace">
+            <text x="18" y="221" fill="#F97316" fontSize="10" fontWeight="bold" fontFamily="monospace">
               THƯỚC QUANG HỌC 10x • {chainage}
             </text>
           </svg>
@@ -227,7 +227,7 @@ export const RoadDefectImage: React.FC<RoadDefectImageProps> = ({
             </text>
 
             {/* Máy cào bóc Wirtgen minh họa phía xa */}
-            <rect x="290" y="90" width="70" height="40" rx="4" fill="#C9A227" opacity="0.8" />
+            <rect x="290" y="90" width="70" height="40" rx="4" fill="#F97316" opacity="0.8" />
             <rect x="310" y="75" width="30" height="20" fill="#334155" opacity="0.8" />
             <circle cx="305" cy="130" r="10" fill="#0F172A" />
             <circle cx="345" cy="130" r="10" fill="#0F172A" />
@@ -237,7 +237,7 @@ export const RoadDefectImage: React.FC<RoadDefectImageProps> = ({
 
             {/* Watermark */}
             <rect x="10" y="205" width="280" height="24" rx="4" fill="#000000" fillOpacity="0.8" />
-            <text x="18" y="221" fill="#C9A227" fontSize="10" fontWeight="bold" fontFamily="monospace">
+            <text x="18" y="221" fill="#F97316" fontSize="10" fontWeight="bold" fontFamily="monospace">
               TCVN 8864 • DÀI 14m • {chainage}
             </text>
           </svg>
@@ -264,7 +264,7 @@ export const RoadDefectImage: React.FC<RoadDefectImageProps> = ({
             </text>
 
             {/* Khe co giãn ở giữa */}
-            <rect x="180" y="70" width="30" height="120" fill="#0F172A" stroke="#C9A227" strokeWidth="1" strokeDasharray="4 2" />
+            <rect x="180" y="70" width="30" height="120" fill="#0F172A" stroke="#F97316" strokeWidth="1" strokeDasharray="4 2" />
 
             {/* Vạch đo chênh cốt cao độ */}
             <line x1="180" y1="70" x2="230" y2="70" stroke="#EF4444" strokeWidth="2" strokeDasharray="3 3" />
@@ -299,7 +299,7 @@ export const RoadDefectImage: React.FC<RoadDefectImageProps> = ({
               <line key={y} x1="30" y1={y} x2="370" y2={y} stroke="#333E48" strokeWidth="1.5" strokeDasharray="8 4" />
             ))}
             {/* Vạch sơn biên cào bóc vàng phản quang */}
-            <rect x="28" y="48" width="344" height="154" rx="8" fill="none" stroke="#C9A227" strokeWidth="1.5" strokeDasharray="10 6" opacity="0.8" />
+            <rect x="28" y="48" width="344" height="154" rx="8" fill="none" stroke="#F97316" strokeWidth="1.5" strokeDasharray="10 6" opacity="0.8" />
 
             {/* Dấu kiểm tra độ phẳng thước 3m đạt chuẩn < 5mm */}
             <rect x="130" y="95" width="140" height="50" rx="6" fill="#064E3B" fillOpacity="0.9" stroke="#10B981" strokeWidth="2" />
@@ -348,7 +348,7 @@ export const RoadDefectImage: React.FC<RoadDefectImageProps> = ({
             </text>
 
             <rect x="10" y="205" width="280" height="24" rx="4" fill="#000000" fillOpacity="0.8" />
-            <text x="18" y="221" fill="#C9A227" fontSize="10" fontWeight="bold" fontFamily="monospace">
+            <text x="18" y="221" fill="#F97316" fontSize="10" fontWeight="bold" fontFamily="monospace">
               THƯỚC KẸP CƠ KHÍ • {chainage}
             </text>
           </svg>
@@ -365,7 +365,7 @@ export const RoadDefectImage: React.FC<RoadDefectImageProps> = ({
             <rect x="30" y="40" width="150" height="160" fill="#4B5563" stroke="#374151" strokeWidth="2" />
             <rect x="220" y="40" width="150" height="160" fill="#4B5563" stroke="#374151" strokeWidth="2" />
             {/* Lớp matit chèn khe bitum cao su màu đen bóng điền đầy khe */}
-            <rect x="178" y="40" width="44" height="160" fill="#0A0C0E" stroke="#C9A227" strokeWidth="1.5" />
+            <rect x="178" y="40" width="44" height="160" fill="#0A0C0E" stroke="#F97316" strokeWidth="1.5" />
             {/* Bề mặt matit miết láng phẳng */}
             <line x1="200" y1="40" x2="200" y2="200" stroke="#1F242A" strokeWidth="6" />
 
@@ -402,11 +402,11 @@ export const RoadDefectImage: React.FC<RoadDefectImageProps> = ({
 
             {/* Khung máy tính bảng công trình Samsung Galaxy Tab Active (Rugged Bumper Case) */}
             <rect x="70" y="25" width="260" height="175" rx="14" fill="#242B33" stroke="#374151" strokeWidth="3" />
-            {/* Đệm cao su bảo vệ 4 góc chống va đập màu vàng đồng công trường */}
-            <rect x="66" y="21" width="20" height="20" rx="6" fill="#C9A227" />
-            <rect x="314" y="21" width="20" height="20" rx="6" fill="#C9A227" />
-            <rect x="66" y="184" width="20" height="20" rx="6" fill="#C9A227" />
-            <rect x="314" y="184" width="20" height="20" rx="6" fill="#C9A227" />
+            {/* Đệm cao su bảo vệ 4 góc chống va đập màu cam công trường */}
+            <rect x="66" y="21" width="20" height="20" rx="6" fill="#F97316" />
+            <rect x="314" y="21" width="20" height="20" rx="6" fill="#F97316" />
+            <rect x="66" y="184" width="20" height="20" rx="6" fill="#F97316" />
+            <rect x="314" y="184" width="20" height="20" rx="6" fill="#F97316" />
 
             {/* Màn hình hiển thị tối đen do vỡ cảm ứng */}
             <rect x="85" y="38" width="230" height="148" rx="6" fill="#0C0E11" stroke="#1F242C" strokeWidth="2" />
@@ -460,7 +460,7 @@ export const RoadDefectImage: React.FC<RoadDefectImageProps> = ({
 
             {/* Tuyến đường QL1A */}
             <path d="M 0,140 Q 150,110 400,130" fill="none" stroke="#475569" strokeWidth="48" />
-            <path d="M 0,140 Q 150,110 400,130" fill="none" stroke="#C9A227" strokeWidth="2" strokeDasharray="12 8" />
+            <path d="M 0,140 Q 150,110 400,130" fill="none" stroke="#F97316" strokeWidth="2" strokeDasharray="12 8" />
 
             {/* Bounding box khiếm khuyết */}
             <rect x="170" y="95" width="60" height="45" rx="4" fill="#EF4444" fillOpacity="0.2" stroke="#EF4444" strokeWidth="2" />
@@ -470,7 +470,7 @@ export const RoadDefectImage: React.FC<RoadDefectImageProps> = ({
             </text>
 
             <rect x="10" y="205" width="240" height="24" rx="4" fill="#000000" fillOpacity="0.8" />
-            <text x="18" y="221" fill="#C9A227" fontSize="10" fontWeight="bold" fontFamily="monospace">
+            <text x="18" y="221" fill="#F97316" fontSize="10" fontWeight="bold" fontFamily="monospace">
               DRONE ORTHOPHOTO • {chainage}
             </text>
           </svg>

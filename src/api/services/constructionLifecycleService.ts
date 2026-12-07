@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { verifiedVersionEtag } from '../versionEtag'
 
 type Kind = 'DeclareConstruction' | 'ConfirmConstruction'
 interface Action { id: string; projectId: string; kind: Kind; actorId: string; at: string; sourceActionId: string | null; factsJson: string }
@@ -15,11 +16,12 @@ export interface ConstructionAttempt {
 const guid = (id: unknown): id is string => typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) && id !== '00000000-0000-0000-0000-000000000000'
 const lifecycle = (projectId: string) => `/projects/${projectId}/lifecycle`
 
-function parseView(projectId: string, data: ViewDto, etag: unknown): ConstructionView {
+function parseView(projectId: string, data: ViewDto, header: unknown): ConstructionView {
+  const etag = verifiedVersionEtag(header, data?.version)
   if (data?.projectId !== projectId || !Array.isArray(data.actions) || !['UNKNOWN', 'CONFIRMED'].includes(data.constructionCompletion)) {
     throw new Error('BE trả dữ liệu vòng đời không đúng dự án hoặc sai định dạng.')
   }
-  if (typeof etag !== 'string' || !/^"[a-f0-9]{64}"$/.test(etag) || etag !== `"${data.version}"`) {
+  if (!etag || !/^"[a-f0-9]{64}"$/.test(etag)) {
     throw new Error('BE không trả ETag vòng đời hợp lệ.')
   }
   return { ...data, etag, actions: data.actions.filter(a => a?.projectId === projectId && guid(a.id) && (a.kind === 'DeclareConstruction' || a.kind === 'ConfirmConstruction')) }

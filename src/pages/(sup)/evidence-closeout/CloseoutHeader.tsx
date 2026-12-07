@@ -1,7 +1,9 @@
 import React from 'react'
-import { CaseItem } from './types'
+import { HardHat, ShieldCheck } from 'lucide-react'
+import { PageHeader } from '../../../components/ui/PageHeader'
 import { StatusBar } from './StatusBar'
 import { ActionButtons } from './ActionButtons'
+import { CaseItem } from './types'
 import { AcceptancePackage } from '../../../api/services/acceptanceService'
 
 export interface CloseoutHeaderProps {
@@ -34,7 +36,6 @@ export const CloseoutHeader: React.FC<CloseoutHeaderProps> = ({
   setSelectedItemId,
   isSupervisorView,
   isPMView,
-  basePath: _basePath,
   isCaseClosed,
   allItemsAccepted,
   acceptedCount,
@@ -45,142 +46,116 @@ export const CloseoutHeader: React.FC<CloseoutHeaderProps> = ({
   onPMCloseFastTrack,
   onPMSubmitToSupervisor,
   onNavigateHome,
-  onNavigateProposals
+  onNavigateProposals,
 }) => {
+  const totalNonCancelled = caseItems.filter((i) => i.status !== 'CANCELLED').length
+  const progressPct = Math.round((acceptedCount / (caseItems.length || 1)) * 100)
+
   return (
-    <section className="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs space-y-4">
-      {/* 1. BREADCRUMB & HEADER TITLE */}
-      <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-3">
-        <div className="space-y-1.5 flex-1 min-w-0">
-          <nav aria-label="Đường dẫn điều hướng" className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-            <button
-              onClick={onNavigateHome}
-              className="hover:text-slate-900 transition-colors cursor-pointer"
-            >
-              Trang chủ
-            </button>
-            <span className="material-symbols-outlined text-[14px] text-slate-400">chevron_right</span>
-            <button
-              onClick={onNavigateProposals}
-              className="hover:text-slate-900 transition-colors cursor-pointer"
-            >
-              Nghiệm thu công trình
-            </button>
-            <span className="material-symbols-outlined text-[14px] text-slate-400">chevron_right</span>
-            <span className="text-slate-700 font-mono">
-              {currentPackage?.title || 'Gói sửa chữa'}
-            </span>
-            <span className="material-symbols-outlined text-[14px] text-slate-400">chevron_right</span>
-            <span className="text-slate-900 font-medium">{currentItem.title}{currentItem.task_code && <span className="block break-all text-xs text-slate-500">{currentItem.task_code}</span>}</span>
-          </nav>
-
-          <div className="flex flex-wrap items-center gap-2 pt-0.5">
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight font-sansation">
-              {currentPackage ? [currentPackage.title, currentPackage.code].filter(Boolean).join(' · ') : 'Hồ sơ nghiệm thu'}
-            </h1>
-          </div>
-
-          <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>Dự án: <strong className="font-medium text-slate-800">{currentPackage?.project_name || 'Chưa có dữ liệu'}</strong></span>
-            <span className="text-slate-300">•</span>
-            <span>Tuyến: <strong className="font-medium text-slate-800">{currentItem.route_name || 'Chưa có thông tin tên tuyến'}</strong></span>
-            <span className="text-slate-300">•</span>
-            <span>Đội hiện trường: <strong className="font-medium text-slate-800">{currentItem.after_crew}</strong></span>
-          </p>
-        </div>
-
-        {/* Vai trò người dùng */}
-        <div className="shrink-0">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-[#F8F9FA] border border-slate-200 text-slate-700">
-            <span className="material-symbols-outlined text-[16px] text-[#C9A227]">
-              {isSupervisorView ? 'verified_user' : 'engineering'}
-            </span>
-            <span>
-              {isSupervisorView ? 'Kỹ sư Giám sát' : 'Chỉ huy trưởng (PM)'}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. ITEM SELECTOR TAB STRIP & OVERALL PROGRESS */}
-      <div className="pt-2 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        {/* Hàng tab chuyển hạng mục tối giản */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mr-1">
-            Hạng mục:
-          </span>
-          <div className="inline-flex items-center p-0.5 rounded-lg bg-[#F8F9FA] border border-slate-200 gap-1">
-            {caseItems.map((item) => {
-              const isSelected = selectedItemId === item.id
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setSelectedItemId(item.id)}
-                  type="button"
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
-                    isSelected
-                      ? 'bg-white text-slate-900 shadow-2xs font-semibold border border-slate-200'
-                      : 'text-slate-600 hover:text-slate-900 border border-transparent'
-                  }`}
-                >
-                  {item.status === 'ACCEPTED' && (
-                    <span className="w-2 h-2 rounded-full bg-[#2F9E44]"></span>
-                  )}
-                  {item.status === 'PENDING_INSPECTION' && (
-                    <span className="w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse"></span>
-                  )}
-                  {item.status === 'REWORK_REQUIRED' && (
-                    <span className="w-2 h-2 rounded-full bg-[#E5484D]"></span>
-                  )}
-                  {item.status === 'CANCELLED' && (
-                    <span className="w-2 h-2 rounded-full bg-slate-400"></span>
-                  )}
-                  <span>{item.title}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Tiến độ tổng hợp của gói */}
-        <div className="flex items-center gap-2.5 text-xs self-start md:self-auto shrink-0">
-          <span className="text-slate-500 font-medium">
-            Tiến độ gói: <strong className="text-slate-900 font-sansation">{acceptedCount}/{caseItems.filter((i) => i.status !== 'CANCELLED').length}</strong> đã nghiệm thu
-          </span>
-          <div className="w-20 bg-slate-100 h-1.5 rounded-full overflow-hidden border border-slate-200">
-            <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                allItemsAccepted ? 'bg-[#2F9E44]' : 'bg-[#C9A227]'
-              }`}
-              style={{ width: `${Math.round((acceptedCount / (caseItems.length || 1)) * 100)}%` }}
-            ></div>
-          </div>
-          {isCaseClosed && (
-            <span className="px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-semibold tracking-wider">
-              ĐÃ ĐÓNG GÓI
-            </span>
+    <PageHeader
+      breadcrumbs={[
+        { label: 'Tổng quan', onClick: onNavigateHome },
+        { label: 'Nghiệm thu', onClick: onNavigateProposals },
+        { label: currentPackage?.code || currentPackage?.title || 'Hồ sơ' },
+      ]}
+      onBack={onNavigateProposals}
+      backLabel="Quay lại danh sách"
+      title={
+        currentPackage
+          ? [currentPackage.title, currentPackage.code].filter(Boolean).join(' · ')
+          : 'Hồ sơ nghiệm thu'
+      }
+      subtitle={`${currentPackage?.project_name || 'Chưa có dự án'} · ${currentItem.route_name || 'Chưa rõ tuyến'} · Đội: ${currentItem.after_crew}`}
+      badge={
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#f97316]/15 border border-[#f97316]/35 text-[#f97316]">
+          {isSupervisorView ? (
+            <ShieldCheck className="w-3.5 h-3.5" />
+          ) : (
+            <HardHat className="w-3.5 h-3.5" />
           )}
-        </div>
-      </div>
+          <span>{isSupervisorView ? 'Kỹ sư Giám sát' : 'Chỉ huy trưởng (PM)'}</span>
+        </span>
+      }
+      filters={
+        <div className="space-y-3.5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] uppercase tracking-wider font-bold text-[var(--rg-text-muted)] mr-1">
+                Hạng mục:
+              </span>
+              {caseItems.map((item) => {
+                const isSelected = selectedItemId === item.id
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setSelectedItemId(item.id)}
+                    type="button"
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer border ${
+                      isSelected
+                        ? 'bg-[#f97316] text-white border-[#ea580c] shadow-xs'
+                        : 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)] hover:border-[#f97316]/50'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        item.status === 'ACCEPTED'
+                          ? 'bg-emerald-400'
+                          : item.status === 'PENDING_INSPECTION'
+                          ? 'bg-amber-400 animate-pulse'
+                          : item.status === 'REWORK_REQUIRED'
+                          ? 'bg-rose-400'
+                          : 'bg-slate-400'
+                      }`}
+                    />
+                    <span>{item.title}</span>
+                  </button>
+                )
+              })}
+            </div>
 
-      {/* 3. STATUS BAR & ACTION BUTTONS (Minimalist Bar) */}
-      <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <StatusBar currentItem={currentItem} />
-        <ActionButtons
-          currentItem={currentItem}
-          isSupervisorView={isSupervisorView}
-          isPMView={isPMView}
-          allItemsAccepted={allItemsAccepted}
-          isCaseClosed={isCaseClosed}
-          busy={busy}
-          onOpenExportModal={onOpenExportModal}
-          onOpenReworkModal={onOpenReworkModal}
-          onAcceptItem={onAcceptItem}
-          onPMCloseFastTrack={onPMCloseFastTrack}
-          onPMSubmitToSupervisor={onPMSubmitToSupervisor}
-        />
-      </div>
-    </section>
+            <div className="flex items-center gap-2.5 text-xs shrink-0">
+              <span className="text-[var(--rg-text-muted)] font-medium">
+                Tiến độ:{' '}
+                <strong className="text-[var(--rg-text)] font-mono">
+                  {acceptedCount}/{totalNonCancelled}
+                </strong>{' '}
+                đã nghiệm thu
+              </span>
+              <div className="w-24 bg-[var(--rg-surface-subtle)] h-2 rounded-full overflow-hidden border border-[var(--rg-border)]">
+                <div
+                  className={`h-full rounded-full rg-bar-fill ${
+                    allItemsAccepted ? 'bg-emerald-500' : 'bg-[#f97316]'
+                  }`}
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              {isCaseClosed && (
+                <span className="px-2.5 py-0.5 rounded-full bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text)] text-[10px] font-bold tracking-wider">
+                  ĐÃ ĐÓNG GÓI
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3 text-xs">
+            <StatusBar currentItem={currentItem} />
+            <ActionButtons
+              currentItem={currentItem}
+              isSupervisorView={isSupervisorView}
+              isPMView={isPMView}
+              allItemsAccepted={allItemsAccepted}
+              isCaseClosed={isCaseClosed}
+              busy={busy}
+              onOpenExportModal={onOpenExportModal}
+              onOpenReworkModal={onOpenReworkModal}
+              onAcceptItem={onAcceptItem}
+              onPMCloseFastTrack={onPMCloseFastTrack}
+              onPMSubmitToSupervisor={onPMSubmitToSupervisor}
+            />
+          </div>
+        </div>
+      }
+    />
   )
 }
 export default CloseoutHeader

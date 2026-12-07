@@ -1,5 +1,9 @@
-import React from 'react'
-import { Icon } from '../../../components/ui/Icon'
+import React, { useState, useEffect } from 'react'
+import { CheckCheck } from 'lucide-react'
+import { ActionButton } from '@/components/arc/action-button/action-button'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
 
 export interface BatchApproveModalProps {
   isOpen: boolean
@@ -10,7 +14,7 @@ export interface BatchApproveModalProps {
     approved: number
     totalProposedArea: number
   }
-  onConfirm: () => void
+  onConfirm: (reason: string) => void | Promise<void>
 }
 
 export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
@@ -18,60 +22,87 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
   onClose,
   packageCode,
   stats,
-  onConfirm
+  onConfirm,
 }) => {
-  if (!isOpen) return null
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (isOpen) {
+      setReason('')
+      setError('')
+    }
+  }, [isOpen])
 
   return (
-    <div aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-4 font-body" role="dialog">
-      <div
-        onClick={onClose}
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"
-      ></div>
-
-      <div className="relative bg-white border border-slate-200 rounded-xl text-left shadow-xl transition-all sm:w-full sm:max-w-md overflow-hidden z-10 p-5 space-y-4">
-        <div className="w-10 h-10 rounded-lg bg-[#E9F7EC] text-[#2F9E44] flex items-center justify-center mx-auto">
-          <Icon name="done_all" size={20} />
-        </div>
-
-        <div className="text-center space-y-1">
-          <h3 className="font-bold text-base text-slate-900 font-headline">Phê duyệt nhanh tất cả mục hợp lệ</h3>
-          <p className="text-xs text-slate-500 leading-relaxed">
-            Bạn có chắc chắn muốn phê duyệt thông qua toàn bộ các hạng mục chưa duyệt trong gói{' '}
-            <strong className="text-slate-900">{packageCode}</strong>? Sau khi duyệt, PM có quyền phát lệnh thi công
-            ngay cho hiện trường.
+    <PageModalSlot
+      isOpen={isOpen}
+      onClose={onClose}
+      breadcrumbs={[
+        { label: `Gói ${packageCode}`, onClick: onClose },
+        { label: 'Phê duyệt tất cả mục' },
+      ]}
+      title="Phê duyệt nhanh tất cả mục hợp lệ"
+      subtitle={`Gói đề xuất ${packageCode} — PM có thể phát lệnh thi công ngay sau khi duyệt.`}
+      backLabel="Quay lại gói đề xuất"
+    >
+      <div className="max-w-lg rg-holo-card p-6 space-y-5 text-xs">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center shrink-0">
+            <CheckCheck className="w-5 h-5" />
+          </div>
+          <p className="text-[var(--rg-text-secondary)] leading-relaxed">
+            Xác nhận phê duyệt thông qua toàn bộ các hạng mục chưa duyệt trong gói{' '}
+            <strong className="text-[var(--rg-text)] font-mono">{packageCode}</strong>.
           </p>
         </div>
 
-        <div className="bg-[#F8F9FA] p-3 rounded-lg border border-slate-200 text-xs text-slate-600 space-y-1">
+        <div className="bg-[var(--rg-surface-subtle)] p-4 rounded-xl border border-[var(--rg-border)] space-y-2">
           <div className="flex justify-between">
-            <span>Số hạng mục sẽ duyệt:</span>
-            <span className="font-bold text-slate-900">{stats.total - stats.approved} mục</span>
+            <span className="text-[var(--rg-text-muted)]">Số hạng mục sẽ duyệt:</span>
+            <span className="font-mono font-bold text-[var(--rg-text)]">
+              {stats.total - stats.approved} mục
+            </span>
           </div>
           <div className="flex justify-between">
-            <span>Tổng diện tích thi công hoàn tất:</span>
-            <span className="font-mono font-bold text-brand-gold">{stats.totalProposedArea} m²</span>
+            <span className="text-[var(--rg-text-muted)]">Tổng diện tích thi công hoàn tất:</span>
+            <span className="font-mono font-bold text-[#f97316]">{stats.totalProposedArea} m²</span>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-1">
-          <button
-            onClick={onClose}
-            type="button"
-            className="px-3.5 py-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition rounded-lg font-medium text-xs shadow-2xs cursor-pointer"
-          >
-            Hủy bỏ
-          </button>
-          <button
-            onClick={onConfirm}
-            type="button"
-            className="px-4 py-1.5 bg-[#2F9E44] hover:bg-emerald-700 text-white transition rounded-lg font-medium text-xs shadow-xs cursor-pointer"
-          >
-            Xác nhận phê duyệt
-          </button>
+        <div className="space-y-1.5">
+          <RgTextarea
+            label="Lý do phê duyệt *"
+            rows={3}
+            value={reason}
+            onValueChange={(val) => {
+              setReason(val)
+              if (error && val.trim()) setError('')
+            }}
+            placeholder="Nhập lý do phê duyệt các hạng mục hợp lệ..."
+          />
+          {error && <p className="text-xs text-rose-500 font-medium">{error}</p>}
         </div>
+
+        <StickyFormFooter>
+          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
+            Hủy bỏ
+          </ArcButton>
+          <ActionButton
+            label="Xác nhận phê duyệt"
+            pendingLabel="Đang phê duyệt"
+            successLabel="Đã phê duyệt"
+            onAction={async () => {
+              if (!reason.trim()) {
+                setError('Cần nhập lý do để phê duyệt.')
+                return
+              }
+              await Promise.resolve(onConfirm(reason.trim()))
+            }}
+          />
+        </StickyFormFooter>
       </div>
-    </div>
+    </PageModalSlot>
   )
 }
 export default BatchApproveModal

@@ -19,7 +19,7 @@ export interface PhotoRef {
   repair?: { packageId: string; itemId: string }
 }
 
-export interface SubmissionMeasurement { sampleId?: string | null; type?: string | null; value?: number | null; state?: string | null; unit?: string | null; unknownReason?: string | null }
+export interface SubmissionMeasurement { sampleId?: string | null; type?: string | null; value?: number | null; state?: string | null; unit?: string | null; unknownReason?: string | null; instrument?: string | null; method?: string | null; notes?: string | null; locationReason?: string | null; longitude?: number | null; latitude?: number | null }
 
 
 export interface CaseItem {

@@ -1,11 +1,15 @@
-import React from 'react'
-import { Icon } from '../../../components/ui/Icon'
+import React, { useEffect, useState } from 'react'
+import { Send, Wrench } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgInput, RgNumberField, RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
+import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { ErrorState } from '../../../components/ui/StateBlocks'
 import type { RouteSegmentOption, UnassignedDefectItem, ProposalCreateApi } from './types'
 import { ProposalBOQCard } from './ProposalBOQCard'
 import { ProposalSourcePanel } from './ProposalSourcePanel'
 
 export interface CreateProposalModalProps {
-  createApi?:ProposalCreateApi
+  createApi?: ProposalCreateApi
   isCreateModalOpen: boolean
   setIsCreateModalOpen: (open: boolean) => void
   formPackageName: string
@@ -43,8 +47,6 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
   formSegmentId,
   handleSegmentChange,
   currentRouteSegments,
-  currentSegment: _currentSegment,
-  currentRoute: _currentRoute,
   formContractor,
   setFormContractor,
   formDurationDays,
@@ -55,208 +57,319 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
   handleToggleDefect,
   modalCalculations,
   handleSaveDraft,
-  projectMembers = [], createApi,
+  projectMembers = [],
+  createApi,
 }) => {
-  if (!isCreateModalOpen) return null
   const picked = createApi ? unassignedDefects.find((d) => d.selected) : undefined
+  const sourceKey = picked && `${formRouteId}:${picked.id}`
+  const [openedSource, setOpenedSource] = useState<string>()
+  useEffect(() => {
+    setOpenedSource(undefined)
+  }, [isCreateModalOpen, sourceKey])
+  const bounds = createApi?.chainage.bounds
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-      <div className={`w-full ${picked ? 'max-w-6xl' : 'max-w-3xl'} max-h-[92vh] bg-white rounded-2xl shadow-2xl border border-brand-border flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200`}>
-        {/* Modal Header */}
-        <div className="p-5 bg-slate-50 border-b border-slate-100 flex items-start justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-brand-gold shrink-0">
-              <Icon name="add" className="text-xl text-brand-gold" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-brand-dark">Khởi tạo gói đề xuất sửa chữa kỹ thuật mới</h3>
-            </div>
-          </div>
-          <button
-            onClick={() => setIsCreateModalOpen(false)}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-          >
-            <Icon name="close" className="text-xl" />
-          </button>
-        </div>
+    <PageModalSlot
+      isOpen={isCreateModalOpen}
+      onClose={() => setIsCreateModalOpen(false)}
+      breadcrumbs={[
+        { label: 'Gói đề xuất sửa chữa', onClick: () => setIsCreateModalOpen(false) },
+        { label: 'Khởi tạo gói đề xuất' },
+      ]}
+      title="Tạo gói sửa chữa"
+      subtitle="Chọn dự án, lý trình, khiếm khuyết và lập phương án kỹ thuật TCVN."
+      backLabel="Quay lại danh mục"
+    >
+      <div className="rg-holo-card p-6 space-y-5 text-xs">
+        <div className={picked ? 'grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6' : ''}>
+          <div className="space-y-5 min-w-0">
+            {createApi?.error && <ErrorState title="Lỗi tạo gói đề xuất" message={createApi.error} />}
+            {createApi?.onResumeOriginal && (
+              <ArcButton type="button" variant="secondary" size="sm" onClick={createApi.onResumeOriginal}>
+                Mở biểu mẫu xử lý nhanh đang giữ lệnh để đối chiếu
+              </ArcButton>
+            )}
 
-        {/* Modal Body */}
-        <div className={picked ? 'flex flex-1 min-h-0' : 'contents'}>
-        <div className={`p-6 overflow-y-auto space-y-5 text-xs ${picked ? 'flex-1 min-w-0' : ''}`}>
-          {createApi?.error&&<p role="alert" className="text-rose-700">{createApi.error}</p>}
-          {createApi?.onResumeOriginal&&<button type="button" onClick={createApi.onResumeOriginal} className="rg-btn text-[#8C6D1F]">Mở biểu mẫu xử lý nhanh đang giữ lệnh để đối chiếu</button>}
-          <fieldset disabled={createApi?.busy||createApi?.locked} className="space-y-5">
-          {/* Tên gói */}
-          <div className="space-y-1.5">
-            <label className="block font-bold text-slate-700 uppercase text-[11px]">
-              {createApi?'Căn cứ đề xuất hạng mục':'Tên gói đề xuất công việc'} <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={formPackageName}
-              maxLength={2000}
-              aria-label="Căn cứ đề xuất gói"
-              onChange={(e) => setFormPackageName(e.target.value)}
-              placeholder="Nhập căn cứ đề xuất"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-gold"
-            />
-          </div>
-
-          {/* Chọn Tuyến đường & Phân đoạn */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="block font-bold text-slate-700 uppercase text-[11px]">
-                {createApi?'Dự án chịu trách nhiệm':'Tuyến đường phụ trách'} <span className="text-rose-500">*</span>
-              </label>
-              <select
-                  value={formRouteId} aria-label="Dự án đề xuất gói"
-                onChange={(e) => handleRouteChange(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-gold cursor-pointer"
-              >
-                <option value="">Chọn dự án theo hồ sơ</option>
-                {availableRoutes.length === 0 ? (
-                  <option value="">Chưa có dữ liệu dự án</option>
-                ) : (
-                  availableRoutes.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block font-bold text-slate-700 uppercase text-[11px]">
-                {createApi?'Bộ phân đoạn tham chiếu':'Phân đoạn lý trình'} <span className="text-rose-500">*</span>
-              </label>
-              <select
-                value={formSegmentId} aria-label="Bộ phân đoạn đề xuất gói"
-                onChange={(e) => handleSegmentChange(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-gold cursor-pointer"
-              >
-                <option value={createApi?'':'ALL'}>
-                  {createApi?'Không ghim bộ phân đoạn — phạm vi theo lý trình':'Toàn tuyến'}
-                </option>
-                {currentRouteSegments.filter(s => s.id !== 'ALL').map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.code} - {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {createApi ? <div className="space-y-3"><label className="block font-semibold">Luồng đề xuất<select aria-label="Luồng đề xuất sửa chữa" value={createApi.fields.mode} onChange={e=>createApi.onChange('mode',e.target.value)} className="block w-full p-2 border rounded-xl bg-slate-50"><option value="NORMAL">Thông thường — Giám sát duyệt</option><option value="FAST_TRACK">Xử lý nhanh — Giao việc có điều kiện</option></select></label><div className="grid grid-cols-2 gap-3">{(['fromMeters','toMeters','offsetFromMeters','offsetToMeters'] as const).map((key,i)=><label key={key}>{['Từ lý trình (m)','Đến lý trình (m)','Độ lệch từ (m)','Độ lệch đến (m)'][i]}<input type="number" step="any" aria-label={['Từ lý trình đề xuất','Đến lý trình đề xuất','Độ lệch từ đề xuất','Độ lệch đến đề xuất'][i]} value={createApi.fields[key]} onChange={e=>createApi.onChange(key,e.target.value)} className="block w-full p-2 border rounded-xl bg-slate-50"/></label>)}</div><label className="block">Phiên bản danh sách kiểm tra<input aria-label="Phiên bản danh sách kiểm tra" maxLength={200} value={createApi.fields.checklistVersion} onChange={e=>createApi.onChange('checklistVersion',e.target.value)} className="block w-full p-2 border rounded-xl bg-slate-50"/></label></div> : <>          {/* Tổ đội thi công & Thời gian dự kiến */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="block font-bold text-slate-700 uppercase text-[11px]">
-                Đơn vị thi công dự kiến <span className="text-rose-500">*</span>
-              </label>
-              <div className="relative">
-                <input
+            <fieldset disabled={createApi?.busy || createApi?.locked} className="space-y-5 border-0 p-0 m-0 min-w-0">
+              <div className="space-y-1.5">
+                <span className="rg-label block">
+                  {createApi ? 'Căn cứ đề xuất hạng mục' : 'Tên gói đề xuất công việc'}{' '}
+                  <span className="text-rose-500">*</span>
+                </span>
+                <RgInput
+                  hideLabel
+                  label="Căn cứ đề xuất gói"
                   type="text"
-                  list="project-contractor-options"
-                  value={formContractor}
-                  onChange={(e) => setFormContractor(e.target.value)}
-                  placeholder={projectMembers.length > 0 ? "Chọn từ nhân sự dự án hoặc nhập tên đội thi công..." : "Nhập tên đội thi công (ví dụ: Đội duy tu bảo dưỡng 01...)"}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-gold"
+                  value={formPackageName}
+                  maxLength={2000}
+                  onChange={(e) => setFormPackageName(e.target.value)}
+                  placeholder="Nhập căn cứ đề xuất"
+                  className="w-full font-semibold"
                 />
-                {projectMembers.length > 0 && (
-                  <datalist id="project-contractor-options">
-                    {projectMembers.map((m: any) => (
-                      <option
-                        key={m.membershipId || m.userId}
-                        value={m.displayName ? `${m.displayName} (${m.role || 'Đội thi công'})` : m.role}
-                      />
-                    ))}
-                  </datalist>
-                )}
               </div>
-            </div>
 
-            <div className="space-y-1.5">
-              <label className="block font-bold text-slate-700 uppercase text-[11px]">
-                Thời gian thi công dự kiến (ngày) <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={30}
-                value={formDurationDays}
-                onChange={(e) => setFormDurationDays(Math.max(1, parseInt(e.target.value) || 1))}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-gold"
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <span className="rg-label block">
+                    {createApi ? 'Dự án chịu trách nhiệm' : 'Tuyến đường phụ trách'}{' '}
+                    <span className="text-rose-500">*</span>
+                  </span>
+                  <RgSelect
+                    hideLabel
+                    label="Dự án đề xuất gói"
+                    placeholder={availableRoutes.length === 0 ? 'Chưa có dữ liệu dự án' : 'Chọn dự án theo hồ sơ'}
+                    value={formRouteId}
+                    onValueChange={handleRouteChange}
+                    options={[
+                      { value: '', label: availableRoutes.length === 0 ? 'Chưa có dữ liệu dự án' : 'Chọn dự án theo hồ sơ' },
+                      ...availableRoutes.map((r) => ({ value: r.id, label: r.name })),
+                    ]}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="rg-label block">
+                    {createApi ? 'Bộ phân đoạn tham chiếu' : 'Phân đoạn lý trình'}{' '}
+                    {!createApi && <span className="text-rose-500">*</span>}
+                  </span>
+                  <RgSelect
+                    hideLabel
+                    label="Bộ phân đoạn đề xuất gói"
+                    value={formSegmentId}
+                    onValueChange={handleSegmentChange}
+                    options={[
+                      {
+                        value: createApi ? '' : 'ALL',
+                        label: createApi ? 'Không ghim bộ phân đoạn — phạm vi theo lý trình' : 'Toàn tuyến',
+                      },
+                      ...currentRouteSegments
+                        .filter((s) => s.id !== 'ALL')
+                        .map((s) => ({ value: s.id, label: `${s.code} - ${s.name}` })),
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {createApi ? (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <span className="rg-label block">Luồng đề xuất</span>
+                    <RgSelect
+                      hideLabel
+                      label="Luồng đề xuất sửa chữa"
+                      value={createApi.fields.mode}
+                      onValueChange={(value) => createApi.onChange('mode', value)}
+                      options={[
+                        { value: 'NORMAL', label: 'Thông thường — Giám sát duyệt' },
+                        { value: 'FAST_TRACK', label: 'Xử lý nhanh — Giao việc có điều kiện' },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="space-y-2 p-4 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)]">
+                    <p role="status" className="font-semibold text-[var(--rg-text)]">
+                      {bounds
+                        ? `Phạm vi lý trình hợp lệ: ${bounds.min.toLocaleString('vi-VN', { maximumFractionDigits: 20 })} – ${bounds.max.toLocaleString('vi-VN', { maximumFractionDigits: 20 })} m`
+                        : createApi.chainage.status}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {(['fromMeters', 'toMeters', 'offsetFromMeters', 'offsetToMeters'] as const).map(
+                        (key, i) => {
+                          const isChainage = key === 'fromMeters' || key === 'toMeters'
+                          const error =
+                            !createApi.locked && isChainage ? createApi.chainage.errors[key] : undefined
+                          return (
+                            <div key={key} className="space-y-1">
+                              <span className="block text-[var(--rg-text-secondary)]">
+                                {[
+                                  'Từ lý trình (m)',
+                                  'Đến lý trình (m)',
+                                  'Độ lệch từ (m)',
+                                  'Độ lệch đến (m)',
+                                ][i]}
+                              </span>
+                              <RgNumberField
+                                hideLabel
+                                label={[
+                                  'Từ lý trình đề xuất',
+                                  'Đến lý trình đề xuất',
+                                  'Độ lệch từ đề xuất',
+                                  'Độ lệch đến đề xuất',
+                                ][i]}
+                                step="any"
+                                min={isChainage ? bounds?.min : undefined}
+                                max={isChainage ? bounds?.max : undefined}
+                                value={createApi.fields[key]}
+                                onValueChange={(val) => createApi.onChange(key, val)}
+                                error={error}
+                                className="font-mono"
+                              />
+                            </div>
+                          )
+                        },
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="rg-label block">Phiên bản danh sách kiểm tra</span>
+                    <RgInput
+                      hideLabel
+                      label="Phiên bản danh sách kiểm tra"
+                      maxLength={200}
+                      value={createApi.fields.checklistVersion}
+                      onChange={(e) => createApi.onChange('checklistVersion', e.target.value)}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <span className="rg-label block">
+                      Đơn vị thi công dự kiến <span className="text-rose-500">*</span>
+                    </span>
+                    <RgInput
+                      hideLabel
+                      label="Đơn vị thi công dự kiến"
+                      type="text"
+                      list="project-contractor-options"
+                      value={formContractor}
+                      onChange={(e) => setFormContractor(e.target.value)}
+                      placeholder={
+                        projectMembers.length > 0
+                          ? 'Chọn từ nhân sự dự án hoặc nhập tên đội thi công...'
+                          : 'Nhập tên đội thi công...'
+                      }
+                      className="w-full font-semibold"
+                    />
+                    {projectMembers.length > 0 && (
+                      <datalist id="project-contractor-options">
+                        {projectMembers.map((m: any) => (
+                          <option
+                            key={m.membershipId || m.userId}
+                            value={m.displayName ? `${m.displayName} (${m.role || 'Đội thi công'})` : m.role}
+                          />
+                        ))}
+                      </datalist>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="rg-label block">
+                      Thời gian thi công dự kiến (ngày) <span className="text-rose-500">*</span>
+                    </span>
+                    <RgNumberField
+                      hideLabel
+                      label="Thời gian thi công dự kiến (ngày)"
+                      min={1}
+                      max={30}
+                      step={1}
+                      value={formDurationDays}
+                      onValueChange={(val) =>
+                        setFormDurationDays(Math.max(1, parseInt(val, 10) || 1))
+                      }
+                      className="w-full font-mono font-semibold"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <ProposalBOQCard
+                unassignedDefects={unassignedDefects}
+                handleToggleDefect={handleToggleDefect}
+                modalCalculations={modalCalculations}
+                projectId={formRouteId}
+                readStatus={formRouteId ? createApi?.defectReadStatus : undefined}
+                onRetry={createApi?.onRetryDefects}
               />
-            </div>
+
+              <div className="space-y-2.5 pt-3 border-t border-[var(--rg-border)]">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="font-bold text-[var(--rg-text)] uppercase text-[11px] flex items-center gap-1.5">
+                    <Wrench className="w-3.5 h-3.5 text-[#f97316]" />
+                    <span>
+                      Phương án kỹ thuật sửa chữa <span className="text-rose-500">*</span>
+                    </span>
+                  </span>
+                  <span className="text-[11px] text-[#f97316] bg-[#f97316]/12 px-2.5 py-0.5 rounded-full border border-[#f97316]/35 font-medium">
+                    {createApi?.fields.mode === 'FAST_TRACK'
+                      ? 'PM đề xuất xử lý nhanh — giao có điều kiện'
+                      : 'PM đề xuất thông thường — Giám sát duyệt'}
+                  </span>
+                </div>
+
+                <RgTextarea
+                  hideLabel
+                  label="Phương án đề xuất gói"
+                  rows={3}
+                  value={formTechnicalMethod}
+                  maxLength={2000}
+                  onChange={(e) => setFormTechnicalMethod(e.target.value)}
+                  placeholder="Nhập phương án kỹ thuật sửa chữa cho khiếm khuyết được chọn..."
+                  className="leading-relaxed"
+                />
+              </div>
+            </fieldset>
           </div>
 
-</>}
-
-          {/* Danh sách khiếm khuyết & Khối lượng kỹ thuật */}
-          <ProposalBOQCard
-            unassignedDefects={unassignedDefects}
-            handleToggleDefect={handleToggleDefect}
-            modalCalculations={modalCalculations}
-            projectId={formRouteId}
-          />
-
-          {/* Phương án kỹ thuật sửa chữa tổng quát */}
-          <div className="space-y-3 pt-3 border-t border-slate-200">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <label className="font-bold text-slate-800 uppercase text-[11px] flex items-center gap-1.5">
-                <Icon name="build" className="text-sm text-brand-gold" />
-                <span>Phương án kỹ thuật sửa chữa <span className="text-rose-500">*</span></span>
-              </label>
-              <span className="text-[10px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 font-medium">
-                {createApi?.fields.mode==='FAST_TRACK'?'PM đề xuất xử lý nhanh — giao có điều kiện':'PM đề xuất thông thường — Giám sát duyệt'}
-              </span>
-            </div>
-
-            <textarea
-              rows={3}
-              value={formTechnicalMethod} aria-label="Phương án đề xuất gói" maxLength={2000}
-              onChange={(e) => setFormTechnicalMethod(e.target.value)}
-              placeholder="Nhập phương án kỹ thuật sửa chữa cho khiếm khuyết được chọn..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-gold leading-relaxed"
-            />
-          </div>
-          </fieldset>
+          {picked && createApi && (
+            <details
+              key={sourceKey}
+              onToggle={(event) => setOpenedSource(event.currentTarget.open ? sourceKey : undefined)}
+              className="min-w-0 space-y-3 rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] p-4"
+            >
+              <summary className="cursor-pointer font-semibold text-[var(--accent-ink)]">
+                Xem nguồn và minh chứng
+              </summary>
+              {openedSource === sourceKey && (
+                <ProposalSourcePanel
+                  key={`${formRouteId}:${picked.id}`}
+                  projectId={formRouteId}
+                  defectId={picked.id}
+                  defectCode={picked.code}
+                  segmentSetLabel={(() => {
+                    const s = currentRouteSegments.find((x) => x.id === formSegmentId)
+                    return s ? `${s.code} - ${s.name}` : undefined
+                  })()}
+                  range={createApi.fields}
+                />
+              )}
+            </details>
+          )}
         </div>
-        {picked && createApi && (
-          <div className="w-80 shrink-0 overflow-y-auto border-l border-slate-200 p-4">
-            <ProposalSourcePanel key={`${formRouteId}:${picked.id}`} projectId={formRouteId} defectId={picked.id} defectCode={picked.code} segmentSetLabel={(() => { const s = currentRouteSegments.find((x) => x.id === formSegmentId); return s ? `${s.code} - ${s.name}` : undefined })()} range={createApi.fields} />
-          </div>
-        )}
-        </div>
 
-        {/* Modal Footer */}
-        <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
-          <button
-            onClick={() => setIsCreateModalOpen(false)}
-            type="button"
-            className="px-4 py-2 rounded-xl bg-white text-slate-700 text-xs font-semibold border border-slate-200 hover:bg-slate-100 transition-colors cursor-pointer"
-          >
+        <StickyFormFooter>
+          <ArcButton type="button" variant="secondary" size="sm" onClick={() => setIsCreateModalOpen(false)}>
             Hủy bỏ
-          </button>
-          {!createApi && <button
-            onClick={() => handleSaveDraft(false)}
+          </ArcButton>
+          {!createApi && (
+            <ArcButton type="button" variant="secondary" size="sm" onClick={() => handleSaveDraft(false)}>
+              Lưu bản nháp
+            </ArcButton>
+          )}
+          <ArcButton
             type="button"
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>Lưu bản nháp</span>
-          </button>}
-          <button
-            disabled={createApi?.busy}
+            variant="primary"
+            size="sm"
+            loading={Boolean(createApi?.busy)}
+            disabled={Boolean(
+              createApi && (createApi.busy || (!createApi.locked && !createApi.chainage.canSubmit)),
+            )}
             onClick={() => handleSaveDraft(true)}
-            type="button"
-            className="px-5 py-2 rounded-xl bg-brand-gold hover:bg-[#B38E1F] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
           >
-            <Icon name="send" className="text-sm" />
-            <span>{createApi?createApi.busy?'Đang đối chiếu…':createApi.locked?'Tiếp tục / Đối chiếu yêu cầu':'Gửi đề xuất':'Khóa & Trình duyệt ngay'}</span>
-          </button>
-        </div>
+            <Send className="w-3.5 h-3.5" />
+            <span>
+              {createApi
+                ? createApi.busy
+                  ? 'Đang đối chiếu…'
+                  : createApi.locked
+                  ? 'Tiếp tục / Đối chiếu yêu cầu'
+                  : 'Gửi đề xuất'
+                : 'Khóa & Trình duyệt ngay'}
+            </span>
+          </ArcButton>
+        </StickyFormFooter>
       </div>
-    </div>
+    </PageModalSlot>
   )
 }

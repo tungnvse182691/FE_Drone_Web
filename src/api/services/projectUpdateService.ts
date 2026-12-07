@@ -29,7 +29,7 @@ export const projectUpdateService={
     if(c.actor!==f.actor||c.projectId!==id||c.base?.projectId!==id||!c.body?.operationId||!c.body.expectedRowVersion||typeof c.received!=='boolean')throw new Error('Yêu cầu sửa đang chờ sai phạm vi; chưa gửi yêu cầu mới.')
     return c
   },
-  async read(id:string):Promise<EditableProject>{const f=scope(),{data}=await apiClient.get(`/projects/${id}/work-package`);f.current();return validate(data,id)},
+  async read(id:string,signal?:AbortSignal):Promise<EditableProject>{const f=scope(),{data}=await apiClient.get(`/projects/${id}/work-package`,{signal});f.current();return validate(data,id)},
   async run(id:string,base?:EditableProject,name?:string,description?:string):Promise<EditableProject>{
     const f=scope(),key=journalKey(f.actor,id)
     if(running.has(key))throw new Error('Đang lưu hoặc đọc lại dự án.')
