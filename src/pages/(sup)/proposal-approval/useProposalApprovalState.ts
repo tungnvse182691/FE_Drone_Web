@@ -200,31 +200,42 @@ export function useProposalApprovalState(id: string | undefined) {
     return repairWorkflowService.decide(activeProjectId, activePackageId, itemId, 'approve', held?.body.reason || reasonInput)
   }
 
-  const handleQuickApproveItem = async (itemId: string) => {
+  const [pendingApproveItemId, setPendingApproveItemId] = useState<string | null>(null)
+
+  const executeQuickApproveItem = async (itemId: string, reasonInput: string) => {
     if (!isSupervisorRole) return showToast('Chỉ Giám sát được phê duyệt hạng mục.')
+    if (!reasonInput.trim()) return showToast('Cần nhập lý do để phê duyệt.')
+    if (!approveGuard.acquire()) return
     try {
-      const held = repairWorkflowService.pending(activeProjectId, activePackageId, itemId, 'approve')
-      const reason = held?.body.reason || window.prompt('Nhập lý do phê duyệt hạng mục:') || ''
-      if (!reason.trim()) return showToast('Cần nhập lý do để phê duyệt.')
-      if (!approveGuard.acquire()) return
-      try {
-        const row = await approveOne(itemId, reason)
-        showToast(`Đã GET đối chiếu hạng mục ${row.id.slice(0, 8).toUpperCase()}: ${row.state}.`)
-        setRevision((n) => n + 1)
-      } finally { approveGuard.release() }
+      const row = await approveOne(itemId, reasonInput)
+      setPendingApproveItemId(null)
+      showToast(`Đã GET đối chiếu hạng mục ${row.id.slice(0, 8).toUpperCase()}: ${row.state}.`)
+      setRevision((n) => n + 1)
     } catch (e) {
       showToast(exportError(e))
+    } finally {
+      approveGuard.release()
     }
   }
 
+  const handleQuickApproveItem = async (itemId: string) => {
+    if (!isSupervisorRole) return showToast('Chỉ Giám sát được phê duyệt hạng mục.')
+    const held = repairWorkflowService.pending(activeProjectId, activePackageId, itemId, 'approve')
+    if (held?.body.reason) {
+      await executeQuickApproveItem(itemId, held.body.reason)
+      return
+    }
+    setPendingApproveItemId(itemId)
+  }
+
   // Chưa có endpoint BE cho yêu cầu bổ sung/xem lại/từ chối từ màn này: không giả vờ lưu
-  const handleBatchApproveAll = async () => {
+  const handleBatchApproveAll = async (reasonInput: string) => {
     setIsBatchApproveConfirmOpen(false)
     if (!isSupervisorRole) return showToast('Chỉ Giám sát được phê duyệt hạng mục.')
     const targets = rawItems.filter((it) => it.mode === 'Normal' && it.state === 'AwaitingApproval')
     if (!targets.length) return showToast('Không có hạng mục Normal nào đang chờ duyệt.')
-    const reason = window.prompt(`Nhập lý do phê duyệt ${targets.length} hạng mục:`) || ''
-    if (!reason.trim()) return showToast('Cần nhập lý do để phê duyệt.')
+    const reason = reasonInput.trim()
+    if (!reason) return showToast('Cần nhập lý do để phê duyệt.')
     let done = 0
     if (!approveGuard.acquire()) return
     try {
@@ -264,10 +275,13 @@ export function useProposalApprovalState(id: string | undefined) {
     setViewingPhotoItem,
     isBatchApproveConfirmOpen,
     setIsBatchApproveConfirmOpen,
+    pendingApproveItemId,
+    setPendingApproveItemId,
     toastMessage: null as string | null,
     setToastMessage,
     showToast,
     handleQuickApproveItem,
+    executeQuickApproveItem,
     handleBatchApproveAll,
     activeProjectId,
     activePackageId

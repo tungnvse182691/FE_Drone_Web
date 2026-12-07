@@ -1,23 +1,28 @@
 import { useState } from 'react'
 import { isAxiosError } from 'axios'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { repairPackageItemListQuery } from '../../../api/services/proposalReadModel'
 import { repairWorkflowService } from '../../../api/services/repairWorkflowService'
 import { useAuthStore } from '../../../store/authStore'
 import { mapConcurrent } from '../../../utils/mapConcurrent'
 import { fastTrackTime } from '../fast-track/defectPresentation'
 
-export function PackageExecutionTimes({ projectId, packageId }: { projectId: string; packageId: string }) {
+export function PackageExecutionTimes({ projectId, packageId, packageVersion }: { projectId: string; packageId: string; packageVersion?: string }) {
   const [open, setOpen] = useState(false)
   const epoch = useAuthStore(state => state.authEpoch)
+  const actor = useAuthStore(state => `${state.authEpoch}:${state.user?.id}:${state.user?.role}`)
+  const queryClient = useQueryClient()
   const execution = useQuery({
-    queryKey: ['package-execution-times', epoch, projectId, packageId],
+    queryKey: ['package-execution-times', epoch, projectId, packageId, packageVersion, actor],
     enabled: open,
     retry: false,
     queryFn: async ({ signal }) => {
-      const items = await repairWorkflowService.items(projectId, packageId, signal)
+      const items = packageVersion
+        ? await queryClient.fetchQuery(repairPackageItemListQuery(actor, projectId, packageId, packageVersion))
+        : await repairWorkflowService.items(projectId, packageId, signal)
       const histories = await mapConcurrent(
         items.map((item, index) => ({ item, index })),
-        3,
+        2,
         async ({ item, index }) => {
           const history = await repairWorkflowService.history(projectId, packageId, item.id, signal)
           return history.attempts

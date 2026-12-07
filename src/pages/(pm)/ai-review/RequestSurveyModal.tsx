@@ -89,7 +89,7 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
                     checked={surveyMode === 'MEASURE_ONLY'}
                     onChange={() => {
                       setSurveyMode('MEASURE_ONLY')
-                      setSurveyAssignedCrew('Tổ đo đạc hiện trường 01 (Km 1020 - Km 1035)')
+                      setSurveyAssignedCrew('')
                     }}
                     className="mt-0.5 accent-blue-600"
                   />
@@ -119,7 +119,7 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
                     checked={surveyMode === 'DRONE_RESURVEY'}
                     onChange={() => {
                       setSurveyMode('DRONE_RESURVEY')
-                      setSurveyAssignedCrew('Đội bay Drone Hoàng Hải 01 - Phi công: Lê Minh Khôi')
+                      setSurveyAssignedCrew('')
                     }}
                     className="mt-0.5 accent-blue-600"
                   />
@@ -183,19 +183,7 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
             value=""
             onValueChange={setSurveyAssignedCrew}
             placeholder="Mặc định theo tổ đội phụ trách tuyến"
-            options={
-              surveyMode === 'MEASURE_ONLY'
-                ? [
-                    { value: 'Tổ đo đạc hiện trường 01 (Km 1020 - Km 1035)', label: 'Tổ đo đạc hiện trường 01 (Km 1020 - Km 1035) — Trưởng tổ: Nguyễn Văn Thành' },
-                    { value: 'Tổ đo đạc cơ động 02 (Km 1035 - Km 1060)', label: 'Tổ đo đạc cơ động 02 (Km 1035 - Km 1060) — Trưởng tổ: Trần Đình Trọng' },
-                    { value: 'Đội kỹ thuật phản ứng nhanh số 3', label: 'Đội kỹ thuật phản ứng nhanh số 3 — Kỹ sư: Lê Văn Nam' },
-                  ]
-                : [
-                    { value: 'Đội bay Drone Hoàng Hải 01 - Phi công: Lê Minh Khôi', label: 'Đội bay Drone Hoàng Hải 01 — Phi công: Lê Minh Khôi (DJI Matrice 350 RTK)' },
-                    { value: 'Đội bay Khảo sát 02 - Phi công: Hoàng Quốc Tuấn', label: 'Đội bay Khảo sát 02 — Phi công: Hoàng Quốc Tuấn (DJI Mavic 3 Enterprise)' },
-                    { value: 'Tổ bay cứu nạn khẩn cấp 03 - Phi công: Phạm Anh Dũng', label: 'Tổ bay cứu nạn khẩn cấp 03 — Phi công: Phạm Anh Dũng' },
-                  ]
-            }
+            options={[]}
           />
 
           {/* 4. Cam kết thời hạn SLA */}

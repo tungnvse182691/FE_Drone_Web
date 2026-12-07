@@ -159,3 +159,63 @@ test('PM section loaders propagate AbortSignal end-to-end', async () => {
     /AbortError/i,
   )
 })
+
+test('BUG-03 regression: getPMPendingAIDefectsSummary distinguishes PARTIAL vs MISSING without faking AI REAL total', async () => {
+  authEpoch = 1
+  const prevCountFn = globalThis.pmProgressiveDeps.surveyService.countPendingAiDetections
+  try {
+    const partial = await dashboardService.getPMPendingAIDefectsSummary(projects, 1)
+    assert.deepEqual(partial, { mockPendingCount: 1, includesRealAi: false, status: 'PARTIAL' })
+
+    globalThis.pmProgressiveDeps.surveyService.countPendingAiDetections = async () => 0
+    const missing = await dashboardService.getPMPendingAIDefectsSummary(projects, 1)
+    assert.deepEqual(missing, { mockPendingCount: 0, includesRealAi: false, status: 'MISSING' })
+  } finally {
+    globalThis.pmProgressiveDeps.surveyService.countPendingAiDetections = prevCountFn
+  }
+})
+
+test('BUG-04 regression: clock kinds & appointed roles localize contract enums and handle UNKNOWN/empty cleanly', async () => {
+  authEpoch = 1
+  const prevGet = globalThis.pmProgressiveDeps.apiClient.get
+  globalThis.pmProgressiveDeps.apiClient.get = async () => ({
+    data: {
+      continuation: null,
+      items: [
+        { id: 'c1', projectId: 'p1', kind: 'FinishedDataSync', targetId: 'aaaa1111', currentDueAt: '2026-12-10T00:00:00Z', overdue: true, appointedRole: '', version: 'v1' },
+        { id: 'c2', projectId: 'p1', kind: 'ProjectManagerReview', targetId: 'bbbb2222', currentDueAt: '2026-12-10T00:00:00Z', overdue: true, appointedRole: 'PM', version: 'v1' },
+        { id: 'c3', projectId: 'p1', kind: 'SupervisorInitialApproval', targetId: 'cccc3333', currentDueAt: '2026-12-10T00:00:00Z', overdue: false, appointedRole: 'SUPERVISOR', version: 'v1' },
+      ],
+    },
+  })
+  try {
+    const { clocks } = await dashboardService.getPMClocks([projects[0]], 1)
+    assert.equal(clocks[0].title, 'Hoàn tất đồng bộ dữ liệu')
+    assert.equal(clocks[0].appointedRole, '')
+    assert.equal(clocks[1].title, 'Chỉ huy trưởng thẩm định')
+    assert.equal(clocks[1].appointedRole, 'Chỉ huy trưởng (PM)')
+    assert.equal(clocks[2].title, 'Giám sát phê duyệt ban đầu')
+    assert.equal(clocks[2].appointedRole, 'Kỹ sư Giám sát')
+
+    const statusBadgeSrc = await readFile(new URL('../src/components/ui/StatusBadge.tsx', import.meta.url), 'utf8')
+    assert.ok(statusBadgeSrc.includes("case 'UNKNOWN': return 'Chưa phân loại'"))
+    const clocksWidgetSrc = await readFile(new URL('../src/pages/(pm)/dashboard/OperationalClocksWidget.tsx', import.meta.url), 'utf8')
+    assert.ok(clocksWidgetSrc.includes("clock.appointedRole.trim() || 'Chưa xác định'"))
+  } finally {
+    globalThis.pmProgressiveDeps.apiClient.get = prevGet
+  }
+})
+
+test('BUG-05 regression: repairService.fetchPackagesFromApi removes live business hardcodes without deleting dead code', async () => {
+  const repairSrc = await readFile(new URL('../src/api/services/repairService.ts', import.meta.url), 'utf8')
+  const start = repairSrc.indexOf('async fetchPackagesFromApi(')
+  const end = repairSrc.indexOf('async fetchItemsFromApi(')
+  assert.ok(start > 0 && end > start)
+  const fnBody = repairSrc.slice(start, end)
+  for (const forbidden of ['Tuyến đường dự án', 'Km 0+000', 'Km 1+000', 'Dự kiến 3 ngày', 'Đội thi công sửa chữa Hoàng Hải', 'Chỉ huy trưởng (PM)']) {
+    assert.equal(fnBody.includes(forbidden), false, `fetchPackagesFromApi must not contain hardcoded "${forbidden}"`)
+  }
+  // Dead code functions must remain present (not deleted in this controlled fix)
+  assert.ok(repairSrc.includes('async fetchItemsFromApi('))
+  assert.ok(repairSrc.includes('async fetchDefectsForProposal('))
+})

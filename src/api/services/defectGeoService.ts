@@ -1,6 +1,8 @@
 import { apiClient } from '../client'
-import { alignmentService, utm48NToWgs84 } from './alignmentService'
+import { webQueryClient } from '../queryClient'
 import { useAuthStore } from '../../store/authStore'
+import { utm48NToWgs84 } from './alignmentService'
+import { triageGeometryService } from './triageGeometryService'
 
 export type LngLat = [number, number]
 
@@ -53,46 +55,12 @@ function lineMidpoint(coords: LngLat[]): LngLat {
   return coords[0]
 }
 
-const MAX_GEO_CACHE = 16
-const cache = new Map<string, Promise<ProjectGeo | null>>()
-
-if (typeof (useAuthStore as { subscribe?: unknown } | undefined)?.subscribe === 'function') {
-  useAuthStore.subscribe((state, previous) => {
-    if (
-      state.authEpoch !== previous.authEpoch ||
-      state.user?.id !== previous.user?.id ||
-      state.user?.role !== previous.user?.role ||
-      !state.isAuthenticated
-    ) {
-      cache.clear()
-    }
-  })
-}
-
-async function load(projectId: string, routeVersionId: string, segmentSetId?: string | null): Promise<ProjectGeo | null> {
-  let setId = segmentSetId || ''
-  if (!setId) {
-    // Defect chỉ biết roadSectionVersionId: tìm tuyến hiện hành rồi lấy segment-set đã PUBLISHED từ BE
-    const ctx = await alignmentService.readProjectContext(projectId)
-    const section = ctx.roadSections.find((s) => s.currentVersionId === routeVersionId)
-    if (!section) return null
-    const list = await apiClient.get<{ items?: Array<{ id: string; status?: string }> }>(
-      `/projects/${projectId}/road-sections/${section.roadSectionId}/versions/${routeVersionId}/segment-sets`
-    )
-    setId = (list.data?.items || []).find((i) => i.status === 'PUBLISHED')?.id || ''
-    if (!setId) return null
-  }
-
-  let pkg: any
-  try {
-    const res = await apiClient.get(`/projects/${projectId}/geometry-package`, {
-      params: { routeVersionId, segmentSetId: setId }
-    })
-    pkg = res.data
-  } catch (err: any) {
-    const status = err?.response?.status
-    if (status === 400 || status === 404) return null
-    throw err
+async function load(projectId: string, routeVersionId: string, segmentSetId: string, signal: AbortSignal): Promise<ProjectGeo | null> {
+  const { data: pkg } = await apiClient.get(`/projects/${projectId}/geometry-package`, { params: { routeVersionId, segmentSetId }, signal })
+  if (pkg?.projectId !== projectId || pkg.route?.projectId !== projectId || pkg.route?.routeVersionId !== routeVersionId ||
+      pkg.segmentSet?.id !== segmentSetId || pkg.segmentSet?.routeVersionId !== routeVersionId ||
+      !['PUBLISHED', 'SUPERSEDED'].includes(pkg.segmentSet?.status)) {
+    throw new Error('Gói hình học không khớp dự án, phiên bản tuyến hoặc bộ phân đoạn đã công bố.')
   }
 
   const utm = pkg?.route?.engineeringSrid === 32648
@@ -130,25 +98,47 @@ async function load(projectId: string, routeVersionId: string, segmentSetId?: st
  * Tọa độ hành lang tuyến và phân đoạn WGS84 lấy từ BE (GET /projects/{p}/geometry-package).
  * Trả null khi BE chưa có hình học đã công bố; ném lỗi khi API lỗi.
  */
-export function fetchProjectGeo(
+export async function fetchProjectGeo(
   projectId?: string | null,
   routeVersionId?: string | null,
   segmentSetId?: string | null
 ): Promise<ProjectGeo | null> {
-  if (!projectId || !routeVersionId) return Promise.resolve(null)
+  if (!projectId || !routeVersionId) return null
   const { authEpoch, user } = useAuthStore.getState()
-  const key = `${authEpoch}:${user?.id ?? 'anon'}|${projectId}|${routeVersionId}|${segmentSetId || ''}`
-  let p = cache.get(key)
-  if (!p) {
-    if (cache.size >= MAX_GEO_CACHE) {
-      const oldest = cache.keys().next().value
-      if (oldest !== undefined) cache.delete(oldest)
-    }
-    p = load(projectId, routeVersionId, segmentSetId)
-    p.catch(() => cache.delete(key))
-    cache.set(key, p)
+  const checkScope = (signal?: AbortSignal) => {
+    signal?.throwIfAborted()
+    const state = useAuthStore.getState()
+    if (!user || !state.isAuthenticated || state.mustChangePassword || state.authEpoch !== authEpoch ||
+        state.user?.id !== user.id || state.user.role !== user.role) throw new Error('Phiên đọc hình học đã thay đổi.')
   }
-  return p
+  checkScope()
+  const scope = ['defect-geo', authEpoch, user?.id, user?.role, projectId, routeVersionId]
+  const setId = segmentSetId || await webQueryClient.fetchQuery({
+    queryKey: [...scope, 'published-set'],
+    staleTime: 0,
+    queryFn: async ({ signal }) => {
+      const roads = await triageGeometryService.routes(projectId, signal)
+      checkScope(signal)
+      const road = roads.find(item => item.currentVersionId === routeVersionId)
+      if (!road) return null
+      const sets = await triageGeometryService.sets(projectId, road, signal)
+      checkScope(signal)
+      if (sets.length > 1) throw new Error('Có nhiều bộ phân đoạn đã công bố cho cùng phiên bản tuyến.')
+      return sets[0]?.id ?? null
+    },
+  })
+  checkScope()
+  if (!setId) return null
+  const geometry = await webQueryClient.fetchQuery({
+    queryKey: [...scope, 'geometry-package', setId],
+    queryFn: async ({ signal }) => {
+      const data = await load(projectId, routeVersionId, setId, signal)
+      checkScope(signal)
+      return data
+    },
+  })
+  checkScope()
+  return geometry
 }
 
 export function geoErrorMessage(err: any): string {

@@ -206,20 +206,45 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
               </label>
             })}
             <label className="col-span-2">Hạn hoàn thành (UTC+07:00) *<input aria-label="Hạn hoàn thành giao việc" required type="datetime-local" value={fieldTimeInput(task.dueAt)} onChange={e=>update('dueAt',e.target.value)} disabled={!!pending} className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"/></label>
-            <label className="col-span-2">Mô tả phạm vi đo *<textarea aria-label="Mô tả phạm vi giao việc" required value={task.measurementScope} onChange={e=>update('measurementScope',e.target.value)} disabled={!!pending} className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"/></label>
-            <p className="col-span-2 text-[var(--text-secondary)]">Nhập mô tả bằng văn bản thường. Phạm vi và chỉ đạo được giữ trong chỉ dẫn nhiệm vụ; tổng tối đa 1000 ký tự. Việc chọn hồ sơ không chứng minh đã đủ điều kiện thi công.</p>
+            <label className="col-span-2">
+              <span className="flex items-center justify-between gap-2">
+                <span>Mô tả phạm vi đo và chỉ dẫn hiện trường *</span>
+                <span className={`font-mono text-[11px] ${instructionLength > 1000 ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-[var(--text-muted)]'}`}>
+                  {instructionLength}/1000 ký tự
+                </span>
+              </span>
+              <textarea
+                aria-label="Mô tả phạm vi giao việc"
+                required
+                rows={3}
+                value={task.measurementScope}
+                onChange={e=>update('measurementScope',e.target.value)}
+                disabled={!!pending}
+                placeholder="Nhập phạm vi đo đạc và chỉ dẫn thực địa cho đội hiện trường..."
+                className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"
+              />
+            </label>
+            <p className="col-span-2 text-[var(--text-secondary)] text-[11px] leading-relaxed">
+              Nội dung được gửi vào trường chỉ dẫn nhiệm vụ (<code className="font-mono">instructions</code>, tối đa 1.000 ký tự; <code className="font-mono">measurementScope</code> giữ chuẩn JSON rỗng theo ValidateScope). Việc chọn hồ sơ không chứng minh đã đủ điều kiện thi công.
+            </p>
           </div>
-          {/* Ghi chú */}
-          <div className="space-y-1.5">
-            <label className="font-bold text-[var(--foreground)]">Ghi chú chỉ đạo hiện trường</label>
-            <textarea
-              rows={2}
-              aria-label="Chỉ đạo giao việc" required disabled={!!pending}
-              value={dispatchNotes}
-              onChange={(e) => setDispatchNotes(e.target.value)}
-              className="w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)]"
-            />
-          </div>
+          {/* Ghi chú chỉ đạo bổ sung (tùy chọn, thu gọn để tránh trùng lặp bắt buộc) */}
+          <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]/50 px-3 py-2">
+            <summary className="cursor-pointer font-semibold text-xs text-[var(--foreground)] select-none">
+              Ghi chú chỉ đạo bổ sung (tùy chọn){dispatchNotes.trim() ? ` · ${dispatchNotes.trim().length} ký tự` : ''}
+            </summary>
+            <div className="pt-2 space-y-1.5">
+              <textarea
+                rows={2}
+                aria-label="Chỉ đạo giao việc"
+                disabled={!!pending}
+                value={dispatchNotes}
+                onChange={(e) => setDispatchNotes(e.target.value)}
+                placeholder="Nếu cần tách riêng lưu ý an toàn hoặc chỉ đạo bổ sung cho đội hiện trường (sẽ ghép chung vào chỉ dẫn)..."
+                className="w-full px-3 py-2 bg-[var(--surface-raised)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)]"
+              />
+            </div>
+          </details>
         </div>
 
         <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">
@@ -234,7 +259,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
           <button
             type="button"
             onClick={async()=>{if(submitting || !(validDate || pending))return;setSubmitting(true);try{await handleExecuteDispatch({...task,dueAt:pending ? task.dueAt : validDate ? new Date(due).toISOString() : task.dueAt})}finally{setSubmitting(false)}}}
-            disabled={submitting || selectedDefectIds.length === 0 || (!pending?.receipt && (hasViolation || !!source?.frameError || !selectedDispatchCrew || (!pending && (loading || !!sourceError || !!formError || !validSource || !policies.some(p=>p.id===task.policyRevisionId) || !validDate || !task.measurementScope.trim() || !dispatchNotes.trim()))))}
+            disabled={submitting || selectedDefectIds.length === 0 || (!pending?.receipt && (hasViolation || !!source?.frameError || !selectedDispatchCrew || (!pending && (loading || !!sourceError || !!formError || !validSource || !policies.some(p=>p.id===task.policyRevisionId) || !validDate || !task.measurementScope.trim()))))}
             className="px-5 py-2 text-xs font-bold [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] rounded-xl shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             {submitting?'Đang đối chiếu…':pending ? 'Đối chiếu lệnh đã gửi' : 'Xác nhận phát lệnh'}

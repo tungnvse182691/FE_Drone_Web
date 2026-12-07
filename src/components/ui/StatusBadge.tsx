@@ -73,6 +73,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, label, classNa
       case 'HIGH': return SEVERITY_LABEL[Severity.HIGH]
       case 'MEDIUM': return SEVERITY_LABEL[Severity.MEDIUM]
       case 'LOW': return SEVERITY_LABEL[Severity.LOW]
+      case 'UNKNOWN': return 'Chưa phân loại'
 
       // Defect Types
       case 'POTHOLE': return 'Ổ gà'

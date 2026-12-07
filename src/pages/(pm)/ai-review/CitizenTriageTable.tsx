@@ -12,7 +12,7 @@ export interface CitizenTriageTableProps {
   expandedMasterIds: string[]
   isSupervisor?: boolean
   onSelectCase: (c: TriageCase) => void
-  onToggleSelectReport: (id: string, e: React.MouseEvent) => void
+  onToggleSelectReport: (id: string, e?: React.MouseEvent) => void
   onSelectAllReports: () => void
   onToggleExpandMaster: (id: string, e: React.MouseEvent) => void
   onOpenTriageProject: (c: TriageCase, e?: React.MouseEvent) => void

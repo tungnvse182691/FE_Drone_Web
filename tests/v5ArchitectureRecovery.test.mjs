@@ -303,3 +303,34 @@ test('ProjectList uses shared catalog+overviews and has no roadguard_state_chang
   assert.ok(src.includes('projectClosureQuery'))
   assert.ok(src.includes('projectSubmissionQuery'))
 })
+
+test('shouldPurgeSessionCache preserves F5 initial bootstrap hydration and purges logout/switch/epoch changes', async () => {
+  const src = await readFile(new URL('../src/api/queryPersistence.ts', import.meta.url), 'utf8')
+  const { code } = await transform(stripSingleImports(src), { loader: 'ts', format: 'esm' })
+  const persistence = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+  const checking = { status: 'checking', isAuthenticated: false, authEpoch: 0, user: null }
+  const pm0 = { status: 'authenticated', isAuthenticated: true, mustChangePassword: false, authEpoch: 0, user: { id: 'pm-1', role: 'PROJECT_MANAGER' } }
+  const pm1 = { ...pm0, authEpoch: 1 }
+  const sup0 = { status: 'authenticated', isAuthenticated: true, mustChangePassword: false, authEpoch: 0, user: { id: 'sup-2', role: 'SUPERVISOR' } }
+  const anon = { status: 'anonymous', isAuthenticated: false, authEpoch: 0, user: null }
+  const forcedPm = { ...pm0, mustChangePassword: true }
+
+  // Regression: F5 reload transitions checking(null) -> authenticated(pm-1) on same epoch; must NOT purge
+  assert.equal(persistence.shouldPurgeSessionCache(pm0, checking), false)
+  // Logout, epoch increment, or user/role switch MUST purge
+  assert.equal(persistence.shouldPurgeSessionCache(anon, pm0), true)
+  assert.equal(persistence.shouldPurgeSessionCache(pm1, pm0), true)
+  assert.equal(persistence.shouldPurgeSessionCache(sup0, pm0), true)
+  // Defense-in-depth: mustChangePassword session cannot read/write static persistence
+  assert.equal(persistence.isSessionVerifiedForPersistence(forcedPm), false)
+  assert.equal(persistence.isSessionVerifiedForPersistence(pm0), true)
+})
+
+test('single shared webQueryClient is mounted in main.tsx and maplibre.ts exports lazy runtime + CSS', async () => {
+  const mainSrc = await readFile(new URL('../src/main.tsx', import.meta.url), 'utf8')
+  const maplibreSrc = await readFile(new URL('../src/utils/maplibre.ts', import.meta.url), 'utf8')
+  assert.ok(mainSrc.includes('webQueryClient'))
+  assert.equal(mainSrc.includes('createWebQueryClient()'), false)
+  assert.ok(maplibreSrc.includes("import 'maplibre-gl/dist/maplibre-gl.css'"))
+  assert.ok(maplibreSrc.includes('export { Map, Marker, NavigationControl, Popup }'))
+})

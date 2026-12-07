@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 
 // Chi tiết một lần chạy AI (GET /projects/{p}/ai-mock-runs/{runId}) — trạng thái, mã lỗi, mã tiến trình, hash manifest, version.
 // `id` là runId (lần chạy AI mock); `processingJobId` là mã job xử lý do BE sinh — hai mã KHÁC nhau, dùng cho hai API khác nhau
@@ -49,12 +50,13 @@ export const aiRunDetailService = {
     for (let offset = 0; ; offset += 50) {
       const { data } = await apiClient.get<{ items: Array<{ workId: string; jobId: string; state: string; errorCode?: string | null }>; hasMore: boolean }>(`/projects/${projectId}/ai-videos`, { params: { datasetId, offset, limit: 50 }, signal })
       if (!Array.isArray(data?.items) || typeof data.hasMore !== 'boolean') throw new Error('BE trả danh sách work AI sai contract.')
-      for (const work of data.items) {
+      const page = await mapConcurrent(data.items, 3, async work => {
         if (!work.workId || !work.jobId || !work.state) throw new Error('Work AI thiếu workId/jobId/state.')
         const job = (await apiClient.get<{ id: string; status: string; resultId?: string | null }>(`/processing-jobs/${work.jobId}`, { signal })).data
         if (job.id !== work.jobId || !job.status) throw new Error('BE trả job AI sai ID/trạng thái.')
-        rows.push({ id: work.workId, workId: work.workId, projectId, datasetId, surveyTaskId: taskId, processingJobId: job.id, firstDetectionId: job.resultId, status: job.status, stage: work.state, errorCode: work.errorCode })
-      }
+        return { id: work.workId, workId: work.workId, projectId, datasetId, surveyTaskId: taskId, processingJobId: job.id, firstDetectionId: job.resultId, status: job.status, stage: work.state, errorCode: work.errorCode }
+      }, signal)
+      rows.push(...page)
       if (!data.hasMore) return rows
       if (!data.items.length) throw new Error('Phân trang work AI không tiến triển.')
     }

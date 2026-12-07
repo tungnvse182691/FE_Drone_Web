@@ -16,7 +16,7 @@ export interface TriageCardProps {
   isSupervisor?: boolean
   childReports: TriageCase[]
   onSelectCase: (c: TriageCase) => void
-  onToggleSelectReport: (id: string, e: React.MouseEvent) => void
+  onToggleSelectReport: (id: string, e?: React.MouseEvent) => void
   onToggleExpandMaster: (id: string, e: React.MouseEvent) => void
   onOpenTriageProject: (c: TriageCase, e?: React.MouseEvent) => void
   onOpenMergeModal: (c: TriageCase) => void
@@ -220,28 +220,39 @@ export const TriageCard: React.FC<TriageCardProps> = ({
         </div>
 
         {/* Hàng 3: Mô tả ngắn 1-2 dòng + Thumbnail GPS nhỏ gọn */}
-        {(item.description?.trim() || item.pm_notes?.trim() || item.image_url) && (
-          <div className="flex items-start justify-between gap-3">
-            {(item.description?.trim() || item.pm_notes?.trim()) && (
-              <p className="text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed flex-1">
-                {item.description?.trim() || item.pm_notes}
-              </p>
-            )}
-            {item.image_url && (
-              <div className="relative w-12 h-10 rounded-lg overflow-hidden bg-slate-900 border border-[var(--border)] shrink-0">
-                <img
-                  src={item.image_url}
-                  alt={item.defect_title}
-                  className="w-full h-full object-cover"
-                  loading="lazy"
-                />
-                <div className="absolute bottom-0 inset-x-0 bg-slate-950/80 text-[7px] font-mono text-white text-center py-0.2">
-                  GPS
-                </div>
+        <div className="flex items-start justify-between gap-3" data-testid="triage-card-description">
+          {item.description?.trim() ? (
+            <p className="text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed flex-1 break-words">
+              {(item.report_ids?.length ?? 0) > 1 ? `(${item.report_ids!.length} phản ánh) ` : ''}
+              {item.description.trim()}
+            </p>
+          ) : item.pm_notes?.trim() ? (
+            <p className="text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed flex-1 break-words">
+              {item.pm_notes.trim()}
+            </p>
+          ) : item.reporter_read_error ? (
+            <p className="text-xs text-[var(--text-muted)] italic flex-1 break-words">
+              {item.reporter_read_error}
+            </p>
+          ) : (
+            <p className="text-xs text-[var(--text-muted)] italic flex-1">
+              Chưa có mô tả chi tiết từ người phản ánh.
+            </p>
+          )}
+          {item.image_url && (
+            <div className="relative w-12 h-10 rounded-lg overflow-hidden bg-slate-900 border border-[var(--border)] shrink-0">
+              <img
+                src={item.image_url}
+                alt={item.defect_title}
+                className="w-full h-full object-cover"
+                loading="lazy"
+              />
+              <div className="absolute bottom-0 inset-x-0 bg-slate-950/80 text-[7px] font-mono text-white text-center py-0.2">
+                GPS
               </div>
-            )}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
 
         {/* Khối Nhóm gộp (nếu là master case) */}
         {isMaster && (
@@ -301,15 +312,15 @@ export const TriageCard: React.FC<TriageCardProps> = ({
 
         {/* Hàng 5: Mã code Monospace + Nút Hành Động */}
         <div
-          className="flex items-center justify-between gap-3 pt-0.5"
+          className="flex items-center justify-between gap-2 pt-0.5"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {!isSupervisor && !isLinkedCase && (
               <RgCheckbox
                 aria-label={`Chọn hồ sơ ${item.code}`}
                 checked={isChecked}
-                onCheckedChange={() => onToggleSelectReport(item.id, {} as React.MouseEvent)}
+                onCheckedChange={() => onToggleSelectReport(item.id)}
               />
             )}
             <span className="font-mono text-xs font-bold text-[var(--foreground)] tracking-wider">
@@ -355,7 +366,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
                 e.stopPropagation()
                 handleOpenDetail()
               }}
-              className="px-3.5 py-1.5 rounded-xl [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
+              className="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-xl [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
             >
               <span>
                 {isLinkedCase

@@ -12,7 +12,7 @@ export interface ReviewCasesTableProps {
   isSupervisor?: boolean
   onSelectCase: (c: TriageCase) => void
   selectedReportIds: string[]
-  onToggleSelectReport: (id: string, e: React.MouseEvent) => void
+  onToggleSelectReport: (id: string, e?: React.MouseEvent) => void
   onSelectAllReports: () => void
   collapseMergedRows: boolean
   setCollapseMergedRows: (val: boolean) => void
@@ -76,20 +76,6 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
               <span className="font-mono font-semibold text-[#f97316]">
                 {filteredCases.length}/{cases.length} hồ sơ
               </span>
-              {!isSupervisor && (
-                <>
-                  <span>·</span>
-                  <label className="flex items-center gap-1.5 cursor-pointer select-none text-[var(--rg-text-secondary)] font-medium">
-                    <input
-                      type="checkbox"
-                      checked={collapseMergedRows}
-                      onChange={(e) => setCollapseMergedRows(e.target.checked)}
-                      className="w-3.5 h-3.5 rounded accent-[#f97316]"
-                    />
-                    <span>Gộp báo cáo trùng theo cây</span>
-                  </label>
-                </>
-              )}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">

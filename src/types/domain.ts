@@ -138,6 +138,7 @@ export interface FieldTask {
   measured_value?: number
   evidence_photo_url?: string // Ảnh chụp thước đo đối chứng từ hiện trường (Mobile)
   technician_name: string
+  assigned_to_user_id?: string | null
   created_at?: string
   assigned_at?: string | null
   due_at?: string | null
@@ -822,6 +823,7 @@ export interface TriageCase {
 
 export interface ProposalWorkPackage {
   id: string
+  package_version?: string
   code: string
   title: string
   route_id: string
@@ -829,13 +831,13 @@ export interface ProposalWorkPackage {
   chainage_start: string
   chainage_end: string
   chainage_display: string
-  segments_count: number
+  segments_count?: number
   defect_count: number
   defect_summary: string
   technical_scope: string
   material_scope: string
   technical_method?: string
-  duration_days: number
+  duration_days?: number
   date_range: string
   created_by_name: string
   created_by_initials: string
@@ -844,8 +846,8 @@ export interface ProposalWorkPackage {
   status: 'DRAFT' | 'SUBMITTED' | 'DECIDED' | 'DISPATCHED' | 'READY_TO_ASSIGN' | 'UNPROPOSED'
   defect_id?:string
   status_label: string
-  approved_items: number
-  total_items: number
+  approved_items?: number
+  total_items?: number
   contractor_name: string
   description?: string
 }

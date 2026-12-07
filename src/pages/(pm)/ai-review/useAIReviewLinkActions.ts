@@ -36,7 +36,7 @@ export const useAIReviewLinkActions = ({
 
   // Multi-select for Citizen Reports Table
   const handleToggleSelectReport = (id: string, e?: React.MouseEvent) => {
-    e?.stopPropagation()
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation()
     if (!cases.some(item => item.id === id && item.case_status !== 'LINKED')) return
     setSelectedReportIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]

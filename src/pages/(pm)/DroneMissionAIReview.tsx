@@ -2,17 +2,21 @@ import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../../api/client'
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams, Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
-import 'maplibre-gl/dist/maplibre-gl.css'
 import { useAuthStore } from '../../store/authStore'
 import { surveyBaselineKey } from './surveys/surveyMissionQuery'
+import { aiReviewMissionQuery } from './drone-review/aiReviewMissionQuery'
 import { RoleCode } from '../../types/enums'
 import { surveyService, type SurveyMissionItem } from '../../api/services'
 import { Icon } from '../../components/ui/Icon'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { AppDialog } from '../../components/ui/OverlayKit'
+import { ErrorState } from '../../components/ui/StateBlocks'
 
 import { useDroneMissionReview } from './drone-review/useDroneMissionReview'
 import { MissionHeader } from './drone-review/MissionHeader'
 import { MissionViewer } from './drone-review/MissionViewer'
 import { MissionTriageList, filterDetections } from './drone-review/MissionTriageList'
+import { useBackgroundFramePrefetch } from './drone-review/DetectionFrame'
 import { DefectDetailVerify } from './DefectDetailVerify'
 import { surveyListSearch } from './surveys/surveyListNavigation'
 import './drone-review/reviewWorkspace.css'
@@ -29,6 +33,7 @@ export const DroneMissionAIReview: React.FC = () => {
   const datasetId = searchParams.get('dataset') || ''
   const detParam = searchParams.get('det') || ''
   const user = useAuthStore(state => state.user)
+  const authEpoch = useAuthStore(state => state.authEpoch)
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
   const backSearch = surveyListSearch(new URLSearchParams(location.state?.surveyListSearch ?? ''))
@@ -43,24 +48,44 @@ export const DroneMissionAIReview: React.FC = () => {
     }, { replace: true, state: location.state })
   }, [setSearchParams, location.state])
 
-  const [currentSurvey, setCurrentSurvey] = useState<SurveyMissionItem | null>(null)
-  const [surveyError, setSurveyError] = useState('')
-  const [isLoadingSurvey, setIsLoadingSurvey] = useState<boolean>(true)
+  const mission = useQuery({
+    ...aiReviewMissionQuery({ authEpoch, userId: user?.id, role: user?.role }, id || '', datasetId),
+    enabled: !!(id && datasetId && user && !user.must_change_password),
+  })
+  const [legacySurvey, setCurrentSurvey] = useState<SurveyMissionItem | null>(null)
+  const [legacySurveyError, setSurveyError] = useState('')
+  const [legacySurveyLoading, setIsLoadingSurvey] = useState<boolean>(true)
+  const currentSurvey = datasetId ? (mission.isError ? null : mission.data ?? null) : legacySurvey
+  const surveyError = datasetId ? (mission.isError ? 'Không tải được nhiệm vụ khảo sát.' : '') : legacySurveyError
+  const isLoadingSurvey = datasetId
+    ? (mission.isPending || (mission.isFetching && !mission.data))
+    : legacySurveyLoading
 
   const draft = useRef(false)
   const decisionBusy = useRef(false)
+  const [pendingDiscardAction, setPendingDiscardAction] = useState<(() => void) | null>(null)
+  const selectDetectionRef = useRef<((nextId: string) => void) | null>(null)
   const onDraftChange = useCallback((dirty: boolean) => { draft.current = dirty }, [])
   const onBusyChange = useCallback((busy: boolean) => { decisionBusy.current = busy }, [])
   const canLeave = useCallback(() => {
     if (decisionBusy.current) return false
-    return !draft.current || window.confirm('Bạn có thay đổi chưa lưu. Bỏ thay đổi và tiếp tục?')
-  }, [])
+    if (!draft.current) return true
+    setPendingDiscardAction(() => () => {
+      draft.current = false
+      navigate(-1)
+    })
+    return false
+  }, [navigate])
   const canSelect = useCallback((nextId: string, currentId: string) => {
     if (nextId === currentId) return true
-    if (!canLeave()) return false
-    draft.current = false
-    return true
-  }, [canLeave])
+    if (decisionBusy.current) return false
+    if (!draft.current) return true
+    setPendingDiscardAction(() => () => {
+      draft.current = false
+      selectDetectionRef.current?.(nextId)
+    })
+    return false
+  }, [])
 
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -104,6 +129,7 @@ export const DroneMissionAIReview: React.FC = () => {
     reloadDetections,
     droneGps,
     reloadDroneGps,
+    focusSelectedGps,
     detectionScope,
     selectionError,
     retryDetection,
@@ -120,12 +146,20 @@ export const DroneMissionAIReview: React.FC = () => {
   })
 
   const filtered = filterDetections(detections, statusFilter)
+  const { prefetchedFrameCount, totalUniqueFrames } = useBackgroundFramePrefetch(
+    filtered,
+    viewerMode === 'ORTHO' && !isLoadingDetections,
+    isPlaying,
+  )
+  selectDetectionRef.current = (nextId: string) => {
+    const target = detections.find((d) => d.id === nextId)
+    if (target) handleSelectDetection(target)
+  }
   const selectedIndex = filtered.findIndex(item => item.id === selectedDetectionId)
   const projectId = currentSurvey?.project_id
   const verifyParams = new URLSearchParams(searchParams)
   verifyParams.delete('det')
   if (selectedItem?.projectId) verifyParams.set('project', selectedItem.projectId)
-  const authEpoch = useAuthStore(state => state.authEpoch)
   const baseline = useQuery({
     queryKey: [...surveyBaselineKey(authEpoch, projectId), id, datasetId],
     enabled: !!(projectId && id && datasetId && currentSurvey?.reviewDataset?.id === datasetId),
@@ -163,8 +197,8 @@ export const DroneMissionAIReview: React.FC = () => {
 
   // Đọc nhiệm vụ và bản nộp theo phạm vi của màn thẩm định.
   useEffect(() => {
+    if (datasetId) return
     let isMounted = true
-    const controller = new AbortController()
     const loadSurveyData = async () => {
       if (!id) {
         setCurrentSurvey(null) // đổi sang route không có :id thì bỏ đợt bay cũ, không hiển thị nhầm
@@ -173,7 +207,7 @@ export const DroneMissionAIReview: React.FC = () => {
       }
       try {
         setIsLoadingSurvey(true); setCurrentSurvey(null); setSurveyError('')
-        const survey = datasetId ? await surveyService.getRealSurvey(id, datasetId, controller.signal) : await surveyService.getSurveyById(id)
+        const survey = await surveyService.getSurveyById(id)
         if (isMounted) {
           setCurrentSurvey(survey || null)
         }
@@ -188,18 +222,69 @@ export const DroneMissionAIReview: React.FC = () => {
     loadSurveyData()
     return () => {
       isMounted = false
-      controller.abort()
     }
   }, [id, datasetId, authEpoch])
 
-  if (surveyError) return <div role="alert" className="rg-alert rg-alert-error">{surveyError}</div>
+  if (surveyError) {
+    return (
+      <div className="p-4">
+        <ErrorState
+          title="Không tải được nhiệm vụ khảo sát"
+          message={surveyError}
+          onRetry={() => {
+            if (datasetId) {
+              void mission.refetch()
+            } else {
+              setSurveyError('')
+              setIsLoadingSurvey(true)
+              if (id) {
+                void surveyService
+                  .getSurveyById(id)
+                  .then((s) => setCurrentSurvey(s || null))
+                  .catch(() => setSurveyError('Không tải được nhiệm vụ khảo sát.'))
+                  .finally(() => setIsLoadingSurvey(false))
+              }
+            }
+          }}
+        />
+      </div>
+    )
+  }
 
   // Trường hợp đang tải
   if (isLoadingSurvey) {
     return (
-      <div className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-12 flex flex-col items-center justify-center space-y-3 min-h-[400px]">
+      <div
+        data-testid="ai-review-loading"
+        className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-12 flex flex-col items-center justify-center space-y-3 min-h-[400px]"
+      >
         <Icon name="sync" size={32} className="text-[var(--accent-ink)] animate-spin" />
-        <p className="text-xs text-[var(--text-muted)] font-medium">Đang tải hồ sơ đợt bay từ máy chủ...</p>
+        <p className="text-xs text-[var(--text-muted)] font-medium">Đang tải hồ sơ đợt bay và dữ liệu thẩm định AI từ máy chủ...</p>
+      </div>
+    )
+  }
+
+  // Không bao giờ render trang trắng khi có :id nhưng không đọc được hồ sơ nhiệm vụ
+  if (id && !currentSurvey) {
+    return (
+      <div className="p-4" data-testid="ai-review-missing-survey">
+        <ErrorState
+          title="Không đọc được hồ sơ nhiệm vụ thẩm định AI"
+          message="Hồ sơ đợt bay chưa sẵn sàng hoặc phiên tải dữ liệu bị gián đoạn. Bấm thử lại để đọc lại từ máy chủ."
+          onRetry={() => {
+            if (datasetId) {
+              void mission.refetch()
+            } else {
+              setSurveyError('')
+              setIsLoadingSurvey(true)
+              void surveyService
+                .getSurveyById(id)
+                .then((s) => setCurrentSurvey(s || null))
+                .catch(() => setSurveyError('Không tải được nhiệm vụ khảo sát.'))
+                .finally(() => setIsLoadingSurvey(false))
+            }
+          }}
+        />
       </div>
     )
   }
@@ -337,11 +422,22 @@ export const DroneMissionAIReview: React.FC = () => {
         <MissionViewer
           previousItem={selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined}
           nextItem={selectedIndex >= 0 ? filtered[selectedIndex + 1] : undefined}
+          prefetchItems={selectedIndex >= 0
+            ? [
+                selectedItem ?? undefined,
+                filtered[selectedIndex + 1],
+                selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined,
+                filtered[selectedIndex + 2],
+                filtered[selectedIndex + 3],
+                selectedIndex > 1 ? filtered[selectedIndex - 2] : undefined,
+              ]
+            : [selectedItem ?? undefined]}
           position={selectedIndex >= 0 ? selectedIndex + 1 : undefined}
           filteredCount={filtered.length}
           listComplete={listComplete && (statusFilter === 'ALL' || statisticsComplete)}
           gps={selectedItem && droneGps ? droneGps(selectedItem) : undefined}
           onRetryGps={reloadDroneGps}
+          onFocusSelectedGps={focusSelectedGps}
           isCanvasFullscreen={isCanvasFullscreen}
           setIsCanvasFullscreen={setIsCanvasFullscreen}
           viewerMode={viewerMode}
@@ -376,6 +472,8 @@ export const DroneMissionAIReview: React.FC = () => {
           candidateLoadingId={candidateLoadingId}
           onVisibleDetection={onVisibleDetection}
           loadedCount={loadedCount}
+          prefetchedFrameCount={prefetchedFrameCount}
+          totalUniqueFrames={totalUniqueFrames}
           detections={detections}
           detectionScope={detectionScope}
           selectedDetectionId={selectedDetectionId}
@@ -394,23 +492,35 @@ export const DroneMissionAIReview: React.FC = () => {
               workspace={{ item: selectedItem, update: updateDetection, gps: droneGps?.(selectedItem), retryGps: reloadDroneGps,
                 baselineLocked: isBaselineLocked || currentSurvey?.status === 'BASELINE_LOCKED', onDraftChange, onBusyChange }} />
           ) : (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-sm" role="status">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 text-sm space-y-2.5" role="status" data-testid="ai-review-detail-placeholder">
               <h2 className="font-bold text-[var(--foreground)]">Quyết định thẩm định</h2>
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                {selectedItem?.detailState === 'error'
-                  ? 'Không tải được chi tiết phát hiện.'
-                  : selectedDetectionId
-                    ? 'Đang đọc chi tiết phát hiện…'
-                    : 'Chọn phát hiện để thẩm định.'}
-              </p>
-              {selectedItem?.detailState === 'error' && (
-                <button
-                  type="button"
-                  className="mt-1 text-xs underline text-[var(--accent-ink)]"
-                  onClick={() => retryDetection(selectedItem)}
-                >
-                  Thử lại
-                </button>
+              {selectedItem?.detailState === 'error' ? (
+                <>
+                  <p className="text-xs text-[var(--danger)]">
+                    Không tải được chi tiết phát hiện{selectedItem.stateError ? `: ${selectedItem.stateError}` : '.'}
+                  </p>
+                  <button
+                    type="button"
+                    className="text-xs font-semibold underline text-[var(--accent-ink)] cursor-pointer"
+                    onClick={() => retryDetection(selectedItem)}
+                  >
+                    Thử lại chi tiết phát hiện
+                  </button>
+                </>
+              ) : isLoadingDetections ? (
+                <div className="space-y-2 animate-pulse">
+                  <p className="text-xs text-[var(--text-secondary)]">Đang tải danh sách phát hiện AI từ máy chủ…</p>
+                  <div className="h-3 w-3/4 rounded bg-[var(--surface-muted)]" />
+                  <div className="h-3 w-1/2 rounded bg-[var(--surface-muted)]" />
+                </div>
+              ) : selectedDetectionId ? (
+                <div className="space-y-2 animate-pulse">
+                  <p className="text-xs text-[var(--text-secondary)]">Đang đọc chi tiết &amp; trạng thái phát hiện đang chọn…</p>
+                  <div className="h-3 w-4/5 rounded bg-[var(--surface-muted)]" />
+                  <div className="h-3 w-2/3 rounded bg-[var(--surface-muted)]" />
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--text-secondary)]">Chọn một phát hiện trong danh sách để xem chi tiết và thẩm định.</p>
               )}
             </div>
           )}
@@ -418,7 +528,21 @@ export const DroneMissionAIReview: React.FC = () => {
             <Link
               to={basePath + '/defects/' + encodeURIComponent(selectedItem.id) + '/verify-a?' + verifyParams.toString()}
               state={{ from: window.location.pathname + '?' + searchParams.toString() }}
-              onClick={event => { if (!canLeave()) event.preventDefault() }}
+              onClick={event => {
+                if (decisionBusy.current) {
+                  event.preventDefault()
+                  return
+                }
+                if (draft.current) {
+                  event.preventDefault()
+                  const dest = basePath + '/defects/' + encodeURIComponent(selectedItem.id) + '/verify-a?' + verifyParams.toString()
+                  const from = window.location.pathname + '?' + searchParams.toString()
+                  setPendingDiscardAction(() => () => {
+                    draft.current = false
+                    navigate(dest, { state: { from } })
+                  })
+                }
+              }}
               className="inline-block px-2 text-xs text-[var(--accent-ink)] underline"
             >
               Mở chi tiết và ảnh đa kỳ
@@ -426,6 +550,35 @@ export const DroneMissionAIReview: React.FC = () => {
           )}
         </aside>
       </div>
+
+      <AppDialog
+        open={Boolean(pendingDiscardAction)}
+        onOpenChange={(open) => { if (!open) setPendingDiscardAction(null) }}
+        title="Thay đổi chưa được lưu"
+        size="sm"
+        footer={
+          <>
+            <ArcButton type="button" variant="secondary" size="sm" onClick={() => setPendingDiscardAction(null)}>
+              Ở lại
+            </ArcButton>
+            <ArcButton
+              type="button"
+              size="sm"
+              onClick={() => {
+                const action = pendingDiscardAction
+                setPendingDiscardAction(null)
+                action?.()
+              }}
+            >
+              Bỏ thay đổi và tiếp tục
+            </ArcButton>
+          </>
+        }
+      >
+        <p className="text-sm text-[var(--rg-text-secondary)] leading-relaxed">
+          Bạn có thay đổi chưa lưu. Bỏ thay đổi và tiếp tục?
+        </p>
+      </AppDialog>
     </div>
   )
 }

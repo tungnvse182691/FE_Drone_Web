@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { retentionService, type RetentionBasisSnapshot } from '../../../api/services/retentionService'
 import { Empty, Feedback, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
 import { RgCheckbox, RgTextarea } from '../../../components/ui/FormControls'
@@ -10,42 +10,24 @@ interface Obligation { id?: string; warrantyId?: string; [key: string]: unknown 
 export const RetentionBasisForm: React.FC<{
   projectId: string
   fileId: string
-  initialFile?: { basisSnapshot?: RetentionBasisSnapshot | null; applicableObligations?: Obligation[] } | null
+  initialFile: { basisSnapshot?: RetentionBasisSnapshot | null; applicableObligations?: Obligation[] }
 }> = ({ projectId, fileId, initialFile }) => {
-  const [obligations, setObligations] = useState<{ id: string; label: string }[]>(() => {
-    const rows = (initialFile?.applicableObligations || []) as Obligation[]
-    return rows.map((o) => ({ id: String(o.warrantyId || o.id || ''), label: JSON.stringify(o) })).filter((o) => o.id)
-  })
+  const [reviewedFile] = useState(initialFile)
+  const obligations = ((reviewedFile.applicableObligations || []) as Obligation[])
+    .map((o) => ({ id: String(o.warrantyId || o.id || ''), label: JSON.stringify(o) }))
+    .filter((o) => o.id)
   const [chosen, setChosen] = useState<string[]>([])
-  const [basisSnapshot, setBasisSnapshot] = useState<RetentionBasisSnapshot | null>(() => initialFile?.basisSnapshot ?? null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const guard = useSubmitGuard()
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
-  useEffect(() => {
-    if (initialFile) {
-      setBasisSnapshot(initialFile.basisSnapshot ?? null)
-      const rows = (initialFile.applicableObligations || []) as Obligation[]
-      setObligations(rows.map((o) => ({ id: String(o.warrantyId || o.id || ''), label: JSON.stringify(o) })).filter((o) => o.id))
-      return
-    }
-    const controller = new AbortController()
-    retentionService.getRetentionFile(projectId, fileId, controller.signal).then((f) => {
-      if (controller.signal.aborted) return
-      setBasisSnapshot(f.basisSnapshot)
-      const rows = (f.applicableObligations || []) as Obligation[]
-      setObligations(rows.map((o) => ({ id: String(o.warrantyId || o.id || ''), label: JSON.stringify(o) })).filter((o) => o.id))
-    }).catch((e) => { if (!controller.signal.aborted) setError(e?.response ? `HTTP ${e.response.status} ${e.response.data?.code || ''}` : e.message) })
-    return () => controller.abort()
-  }, [projectId, fileId, initialFile])
-
   const submit = async () => {
     if (!guard.acquire()) return
     setBusy(true); setError(''); setMessage('')
     try {
-      const view = await retentionService.confirmRetentionBasis(projectId, fileId, chosen, reason, basisSnapshot)
+      const view = await retentionService.confirmRetentionBasis(projectId, fileId, chosen, reason, reviewedFile.basisSnapshot ?? null)
       setMessage(`Đã xác nhận căn cứ lưu trữ (phiên bản ${view?.revision ?? '—'}, phân loại ${view?.classification || '—'}).`); setReason('')
     } catch (e) {
       const err = e as { response?: { status?: number; data?: { code?: string; title?: string } }; message?: string }

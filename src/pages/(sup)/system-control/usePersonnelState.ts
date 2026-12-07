@@ -495,8 +495,16 @@ export function usePersonnelState(triggerNotice: (msg: string, kind?: PersonnelN
       throw error
     }
   }
-  const loadMembershipHistory = async () => {
+  const loadMembershipHistory = async (verifiedHistory?: SystemUserAccount['project_memberships']) => {
     if (!selectedUserDetail || user?.role !== RoleCode.SUPERVISOR) return
+    if (verifiedHistory) {
+      historyAttempt.current++
+      setHistory(verifiedHistory)
+      setHistoryError('')
+      setHistoryLoading(false)
+      setHistoryLoaded(true)
+      return
+    }
     if (isLoading) { setHistoryError('Danh sách dự án chưa tải xong. Hãy thử lại sau.'); return }
     setHistoryLoading(true); setHistoryLoaded(false)
     const request = ++historyAttempt.current, epoch = authEpoch, target = selectedUserDetail.id

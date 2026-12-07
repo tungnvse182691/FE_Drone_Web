@@ -5,7 +5,7 @@ import { surveyCreateCommands, type SurveyCreateInput } from '../../api/services
 import { utm48NToWgs84 } from '../../api/services/alignmentService'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { surveyPlanningService, scopeForStations, surveyStatusLabel, type SurveyProject, type SurveyScope } from '../../api/services/surveyPlanningService'
+import { invalidateSurveyLists, surveyPlanningService, scopeForStations, surveyStatusLabel, type SurveyProject, type SurveyScope } from '../../api/services/surveyPlanningService'
 import { projectCatalogQuery } from '../../api/services/projectQueries'
 import { mapConcurrent } from '../../utils/mapConcurrent'
 import { useAuthStore } from '../../store/authStore'
@@ -115,7 +115,7 @@ export const CreateSurvey: React.FC = () => {
         3,
         async (project) => {
           if (signal?.aborted) throw new Error('Đã hủy đọc phạm vi khảo sát.')
-          return surveyPlanningService.routes(project, m => skipped.push(m))
+          return surveyPlanningService.routes(project, m => skipped.push(m), signal)
         },
         signal,
       )
@@ -312,8 +312,9 @@ export const CreateSurvey: React.FC = () => {
       toast.show('error', message, 'amber')
     }
     finally {
-      if (sentScope) {
+      if (sentScope && useAuthStore.getState().authEpoch === authEpoch) {
         // The plan may exist even when assignment or readback fails.
+        invalidateSurveyLists(currentProject.parentProjectId)
         void queryClient.invalidateQueries({
           queryKey: surveyMissionQuery({ authEpoch, userId: user?.id, role: user?.role }).queryKey,
         })

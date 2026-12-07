@@ -39,11 +39,13 @@ export function verifySegments(segments: SegmentGeometry[], requireIds: boolean)
   }
 }
 export const segmentSetService = {
-  async list(pins: SegmentPins): Promise<SegmentSummary[]> {
+  async list(pins: SegmentPins, signal?: AbortSignal): Promise<SegmentSummary[]> {
     const all: SegmentSummary[] = [], seen = new Set<string>()
     let cursor: string | undefined
     do {
-      const { data } = await apiClient.get(segmentBase(pins), { params: { pageSize: 100, cursor } })
+      signal?.throwIfAborted()
+      const { data } = await apiClient.get(segmentBase(pins), { params: { pageSize: 100, cursor }, signal })
+      signal?.throwIfAborted()
       if (!Array.isArray(data?.items) || data.items.some((s: SegmentSummary) => !s.id || s.routeVersionId !== pins.routeVersionId || !['DRAFT', 'PUBLISHED', 'SUPERSEDED'].includes(s.status))) throw new Error('Danh sách segment set sai contract/phạm vi.')
       all.push(...data.items); cursor = data.nextCursor || undefined
       if (cursor && seen.has(cursor)) throw new Error('Cursor segment set lặp; chưa đọc đầy đủ danh sách.')

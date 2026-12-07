@@ -64,16 +64,18 @@ test('acceptance list distinguishes loading, failed and empty reads', async () =
   const { code } = await transform(source.replace(/^import[\s\S]*?from ['"][^'"]+['"]$/gm, ''), { loader: 'tsx', format: 'cjs' })
   const module = { exports: {} }
   let query
-  new Function('module', 'React', 'useMemo', 'useQuery', 'useAuthStore', 'useNavigate', 'useSearchParams', 'RoleCode', 'Icon', code)(
-    module, React, React.useMemo, () => query,
+  new Function('module', 'React', 'useMemo', 'useQuery', 'useAuthStore', 'useNavigate', 'useSearchParams',
+    'RoleCode', 'Icon', 'projectCatalogQuery', 'repairPackageRowsQuery', code)(
+    module, React, React.useMemo, ({ queryKey }) => queryKey[0] === 'acceptance-packages' ? query : { data: [] },
     selector => {
       const state = { user: { id: 'actor', role: 'PROJECT_MANAGER' }, authEpoch: 1 }
       return selector ? selector(state) : state
     },
     () => () => {}, () => [new URLSearchParams(), () => {}], { SUPERVISOR: 'SUPERVISOR' }, () => null,
+    () => ({ queryKey: ['project-catalog'] }), () => ({ queryKey: ['repair-packages'] }),
   )
   const List = module.exports.AcceptanceList
-  query = { isPending: true }
+  query = { isLoading: true }
   let html = render(List)
   assert.match(html, /Đang tải danh sách gói nghiệm thu/)
   assert.doesNotMatch(html, />0<|Không tìm thấy gói/)
@@ -90,7 +92,7 @@ test('acceptance list distinguishes loading, failed and empty reads', async () =
   html = render(List)
   assert.match(html, /Chưa có gói nghiệm thu/)
   assert.doesNotMatch(html, /Đang tải danh sách gói nghiệm thu/)
-  query = { isError: true, data: [] }
+  query = { isError: true, error: new Error('HTTP 503'), data: [] }
   html = render(List)
   assert.match(html, /Đang hiển thị dữ liệu lần tải trước/)
   assert.match(html, /Chưa có gói nghiệm thu/)

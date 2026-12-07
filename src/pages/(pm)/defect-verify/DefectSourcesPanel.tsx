@@ -20,6 +20,7 @@ function evidenceLabel(evidence: DefectSourceEvidence) {
     case 'MEASUREMENT_BEFORE': return 'Ảnh trước sửa chữa'
     case 'MEASUREMENT_AFTER': return 'Ảnh sau sửa chữa'
     case 'MEASUREMENT_MEASUREMENT': return 'Ảnh đo đạc'
+    case 'FIELD_OBSERVATION_BEFORE': return 'Ảnh lỗi phát sinh hiện trường (BEFORE)'
     default: return 'Minh chứng đo đạc'
   }
 }
@@ -133,8 +134,10 @@ export function DefectSourcesPanel({ projectId, defectId, compare = false }: {
     {sources.map(source => <article key={`${source.sourceKind}:${source.sourceId}`} className="space-y-1 rounded-lg border border-slate-200 p-2">
       <h5 className="font-semibold">{source.sourceKind === 'REPORT'
         ? `Phản ánh ${source.sourceId.slice(0, 8).toUpperCase()}`
-        : `Drone AI · ${detectionDisplayCode(source.sourceId)}`}</h5>
-      {source.description && <p className="whitespace-pre-wrap break-words">{source.sourceKind === 'REPORT'
+        : source.sourceKind === 'FIELD_OBSERVATION'
+          ? `Lỗi phát sinh hiện trường · OBS-${source.sourceId.slice(0, 8).toUpperCase()}`
+          : `Drone AI · ${detectionDisplayCode(source.sourceId)}`}</h5>
+      {source.description && <p className="whitespace-pre-wrap break-words">{source.sourceKind === 'REPORT' || source.sourceKind === 'FIELD_OBSERVATION'
         ? source.description : formatDefectTypeLabel(source.description)}</p>}
       {source.sourceKind === 'REPORT' && formatTime(source.receivedAt) && <p>Tiếp nhận lúc {formatTime(source.receivedAt)}</p>}
       {source.evidenceStatus === 'SOURCE_NOT_READY' && <p>Ảnh phát hiện chưa sẵn sàng.</p>}

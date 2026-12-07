@@ -1,6 +1,8 @@
 import { mapConcurrent } from '../../utils/mapConcurrent'
 import { apiClient } from '../client'
-import { projectReportingService, type Summary, type TimelineItem } from './projectReportingService'
+import { type Summary, type TimelineItem } from './projectReportingService'
+import { readProjectCatalog } from './projectCatalog'
+import { readProjectSummary } from './projectSummaryQuery'
 
 /** Dự án từ GET /projects (ProjectListItemResponseDto). */
 export interface SupDashboardProject {
@@ -34,12 +36,6 @@ export interface SupDashboardData {
   activities: SupDashboardActivity[]
   /** Lỗi theo từng nguồn (HTTP status + code/chi tiết), không fallback mock. */
   errors: { projects?: string; summaries?: string; timeline?: string; overviews?: string }
-}
-
-interface ProjectPageDto {
-  items?: SupDashboardProject[]
-  nextCursor?: string | null
-  asOf?: string
 }
 
 export const dashboardErrorText = (e: unknown): string => {
@@ -87,7 +83,7 @@ export const supDashboardService = {
       3,
       async (p) => {
         try {
-          summaries[p.projectId] = await projectReportingService.summary(p.projectId, {}, signal)
+          summaries[p.projectId] = await readProjectSummary(p.projectId, {}, signal)
         } catch (err) {
           if (signal?.aborted) throw err
           errors.push(`${p.projectCode}: ${dashboardErrorText(err)}`)
@@ -155,7 +151,7 @@ export const supDashboardService = {
       3,
       async (p) => {
         const [sum, tl] = await Promise.allSettled([
-          projectReportingService.summary(p.projectId, {}, signal),
+          readProjectSummary(p.projectId, {}, signal),
           apiClient.get<{ items?: TimelineItem[] }>(`/projects/${p.projectId}/reports/timeline`, {
             params: { aggregateType: 'Project', aggregateId: p.projectId, pageSize: TIMELINE_PAGE_SIZE },
             signal,
@@ -193,40 +189,33 @@ export const supDashboardService = {
     const data: SupDashboardData = { asOf: null, projects: [], overviews: {}, summaries: {}, activities: [], errors: {} }
 
     try {
-      let cursor: string | null | undefined
-      for (let page = 0; page < 50; page++) {
-        const res = await apiClient.get<ProjectPageDto>('/projects', {
-          params: { limit: 100, ...(cursor ? { cursor } : {}) },
-          signal,
-        })
-        data.projects.push(...(res.data?.items || []))
-        if (res.data?.asOf) data.asOf = res.data.asOf
-        cursor = res.data?.nextCursor
-        if (!cursor) break
-      }
+      const catalog = await readProjectCatalog(signal)
+      data.projects = catalog.items
+      data.asOf = catalog.asOf
     } catch (e) {
       data.errors.projects = dashboardErrorText(e)
       return data
     }
 
-    // Tổng quan nhiều dự án trong một lô (BE tối đa 100 id/lần).
-    try {
-      const ids = data.projects.map((p) => p.projectId)
-      for (let i = 0; i < ids.length; i += 100) {
-        const res = await apiClient.get<SupDashboardOverview[]>('/projects/overviews', { params: { ids: ids.slice(i, i + 100) }, paramsSerializer: { indexes: null }, signal })
-        if (!Array.isArray(res.data)) throw new Error('Tổng quan dự án trả sai contract.')
-        for (const o of res.data) if (o?.projectId) data.overviews[o.projectId] = o
-      }
-    } catch (e) { data.errors.overviews = dashboardErrorText(e) }
-
-    signal?.throwIfAborted()
-    onOverview?.({ ...data, summaries: {}, activities: [], errors: { ...data.errors } })
-
+    // Tổng quan nhiều dự án (tối đa 100 id/lần) chạy song song với summary + timeline.
     const summaryErrors: string[] = []
     const timelineErrors: string[] = []
-    await mapConcurrent(data.projects, 3, async (p) => {
+    const loadOverviewsTask = (async () => {
+      try {
+        const ids = data.projects.map((p) => p.projectId)
+        for (let i = 0; i < ids.length; i += 100) {
+          const res = await apiClient.get<SupDashboardOverview[]>('/projects/overviews', { params: { ids: ids.slice(i, i + 100) }, paramsSerializer: { indexes: null }, signal })
+          if (!Array.isArray(res.data)) throw new Error('Tổng quan dự án trả sai contract.')
+          for (const o of res.data) if (o?.projectId) data.overviews[o.projectId] = o
+        }
+      } catch (e) { data.errors.overviews = dashboardErrorText(e) }
+      signal?.throwIfAborted()
+      onOverview?.({ ...data, summaries: {}, activities: [], errors: { ...data.errors } })
+    })()
+
+    const loadDetailsTask = mapConcurrent(data.projects, 3, async (p) => {
         const [sum, tl] = await Promise.allSettled([
-          projectReportingService.summary(p.projectId, {}, signal),
+          readProjectSummary(p.projectId, {}, signal),
           apiClient.get<{ items?: TimelineItem[] }>(`/projects/${p.projectId}/reports/timeline`, {
             params: { aggregateType: 'Project', aggregateId: p.projectId, pageSize: TIMELINE_PAGE_SIZE },
             signal,
@@ -240,6 +229,8 @@ export const supDashboardService = {
           }
         } else timelineErrors.push(`${p.projectCode}: ${dashboardErrorText(tl.reason)}`)
     }, signal)
+
+    await Promise.all([loadOverviewsTask, loadDetailsTask])
     if (summaryErrors.length) data.errors.summaries = summaryErrors.join(' | ')
     if (timelineErrors.length) data.errors.timeline = timelineErrors.join(' | ')
     return data

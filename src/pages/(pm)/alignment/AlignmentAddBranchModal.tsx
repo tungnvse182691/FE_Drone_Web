@@ -105,6 +105,12 @@ export const AlignmentAddBranchModal: React.FC<AlignmentAddBranchModalProps> = (
       backLabel="Quay lại"
     >
       <div className="max-w-2xl rg-holo-card p-6 space-y-4 text-xs">
+        <p
+          role="note"
+          className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-300"
+        >
+          <strong>Chỉ xem trước cục bộ (chưa lưu máy chủ):</strong> Tuyến nhánh tạo tại đây chỉ dùng để xem trước hình học trên trình duyệt và chưa được lưu/trình/công bố lên máy chủ.
+        </p>
         {errorMessage && <ErrorState title="Dữ liệu tuyến nhánh" message={errorMessage} />}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">

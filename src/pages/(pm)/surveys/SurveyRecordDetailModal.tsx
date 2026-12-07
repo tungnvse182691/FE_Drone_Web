@@ -151,7 +151,6 @@ export function SurveyRecordDetailModal({
               </div>
             )}
 
-            {isPM && isTask && <SurveyDatasetPanel record={record} description={description} />}
             {isSup && isTask && <SupSourceVideo record={record} />}
 
             {record.recordKind === 'PLAN' && !!planTasks?.length && (
@@ -238,33 +237,76 @@ export function SurveyRecordDetailModal({
             </div>
 
             {onOpenRelated && (() => {
-              const links: { label: string; id: string }[] = []
+              const links: { roleLabel: string; summary?: string; schedule?: string; actionLabel: string; id: string }[] = []
               if (record.recordKind === 'TASK') {
                 const plan = record.planId || linkedPlan?.id || target?.plan_id
-                if (plan) links.push({ label: 'Kế hoạch khảo sát', id: plan })
+                if (plan) {
+                  const planTitle = linkedPlan?.title?.trim()
+                  links.push({
+                    roleLabel: 'Kế hoạch khảo sát của nhiệm vụ',
+                    summary: planTitle && planTitle !== plan ? planTitle : undefined,
+                    schedule: planSchedule || undefined,
+                    actionLabel: 'Xem kế hoạch khảo sát',
+                    id: plan,
+                  })
+                }
                 const parent = record.parentTaskId || target?.parent_task_id
-                if (parent) links.push({ label: 'Nhiệm vụ gốc', id: parent })
+                if (parent) {
+                  const parentCode = taskCodes.get(parent)
+                  links.push({
+                    roleLabel: 'Nhiệm vụ khảo sát gốc',
+                    summary: parentCode && parentCode !== parent ? parentCode : undefined,
+                    actionLabel: 'Xem nhiệm vụ gốc',
+                    id: parent,
+                  })
+                }
                 const child = record.supplementTaskId || target?.supplement_task_id
-                if (child) links.push({ label: 'Nhiệm vụ bổ sung', id: child })
+                if (child) {
+                  const childCode = taskCodes.get(child)
+                  links.push({
+                    roleLabel: 'Nhiệm vụ khảo sát bổ sung',
+                    summary: childCode && childCode !== child ? childCode : undefined,
+                    actionLabel: 'Xem nhiệm vụ bổ sung',
+                    id: child,
+                  })
+                }
               }
+              const heading = links.length === 1 && links[0].actionLabel === 'Xem kế hoạch khảo sát'
+                ? 'Kế hoạch khảo sát liên quan'
+                : 'Bản ghi liên quan'
               return links.length ? (
-                <section className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl p-4 space-y-2" aria-label="Bản ghi liên quan">
+                <section
+                  data-testid="survey-related-records"
+                  className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl p-4 space-y-2.5"
+                  aria-label={heading}
+                >
                   <h4 className="text-xs font-bold text-[var(--foreground)] flex gap-2 items-center">
                     <Icon name="account_tree" size={16} className="text-[var(--accent-ink)]" />
-                    Bản ghi liên quan
+                    {heading}
                   </h4>
-                  <div className="flex flex-wrap gap-3">
+                  <ul className="divide-y divide-[var(--row-border)]">
                     {links.map(l => (
-                      <button
-                        key={l.id}
-                        type="button"
-                        onClick={() => onOpenRelated(l.id)}
-                        className="text-xs underline text-[var(--accent-ink)] cursor-pointer"
-                      >
-                        {l.label}
-                      </button>
+                      <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0 text-xs">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="font-semibold text-[var(--foreground)] break-words">
+                            {l.summary || l.roleLabel}
+                          </p>
+                          {(l.summary || l.schedule) && (
+                            <p className="text-[11px] text-[var(--text-muted)]">
+                              {[l.summary ? l.roleLabel : null, l.schedule].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onOpenRelated(l.id)}
+                          className="shrink-0 text-xs font-semibold underline text-[var(--accent-ink)] hover:opacity-80 cursor-pointer"
+                        >
+                          {l.actionLabel}
+                        </button>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </section>
               ) : null
             })()}
@@ -293,6 +335,8 @@ export function SurveyRecordDetailModal({
             {record.recordKind === 'PLAN' && !!record.occurrences?.length && (
               <SurveyOccurrenceSchedule key={record.id} record={record} editable={isPM} onDone={() => onChanged?.()} />
             )}
+
+            {isPM && isTask && <SurveyDatasetPanel record={record} description={description} />}
 
             {isPM && (
               <div className="flex flex-wrap items-start gap-2 [&>section]:w-full empty:hidden">

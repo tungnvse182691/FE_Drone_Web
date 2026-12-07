@@ -3,6 +3,7 @@ import { RoleCode } from '../../types/enums'
 import type { SystemUserAccount } from '../../types/domain'
 import { apiClient } from '../client'
 import { personnelService, getRoleLabel, type StaffUserDto } from './personnelService'
+import { readProjectCatalog } from './projectCatalog'
 
 export type PersonnelNoticeKind = 'success' | 'error' | 'warning' | 'info'
 export const personnelBlocks = {
@@ -43,18 +44,8 @@ export function accountRow(dto: StaffUserDto): SystemUserAccount {
 }
 
 export async function readPersonnelProjects(): Promise<Array<{ id: string; name: string; code?: string; pm_user_id?: string; pm_name?: string }>> {
-  const epoch = useAuthStore.getState().authEpoch, all: Array<{ id: string; name: string; code?: string; pm_user_id?: string; pm_name?: string }> = [], cursors = new Set<string>()
-  let cursor: string | undefined
-  do {
-    const response = await apiClient.get('/projects', { params: { limit: 100, cursor } })
-    if (useAuthStore.getState().authEpoch !== epoch) throw new PersonnelUiError('Phiên đã thay đổi; bỏ danh sách dự án cũ.')
-    if (!Array.isArray(response.data?.items)) throw new PersonnelUiError('Danh sách dự án trả sai cấu trúc.')
-    response.data.items.forEach((p: any) => { if (!p.projectId) throw new PersonnelUiError('Dự án thiếu định danh.'); all.push({ id: p.projectId, name: p.name || 'Chưa có thông tin', code: p.projectCode, pm_user_id: p.primaryProjectManagerUserId || undefined, pm_name: p.primaryProjectManagerName || undefined }) })
-    cursor = response.data.nextCursor || undefined
-    if (cursor && cursors.has(cursor)) throw new PersonnelUiError('Phân trang dự án bị lặp; danh sách chưa đầy đủ.')
-    if (cursor) cursors.add(cursor)
-  } while (cursor)
-  return all
+  const { items } = await readProjectCatalog()
+  return items.map(p => ({ id: p.projectId, name: p.name || 'Chưa có thông tin', code: p.projectCode, pm_user_id: p.primaryProjectManagerUserId || undefined, pm_name: p.primaryProjectManagerName || undefined }))
 }
 
 // Account GET omits phone/status. Bracket directory read with equal opaque ETags so the visible phone and version describe one snapshot.

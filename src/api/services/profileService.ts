@@ -35,14 +35,27 @@ export interface UpdateProfilePayload {
   expectedRowVersion: string
 }
 
+export const profileQuery = (epoch: number, id?: string, role?: string) => ({
+  queryKey: ['user-profile', epoch, id, role] as const,
+  queryFn: async ({ signal }: { signal: AbortSignal }) => {
+    const current = () => {
+      const state = useAuthStore.getState()
+      return !!id && state.isAuthenticated && state.authEpoch === epoch && state.user?.id === id && state.user.role === role
+    }
+    if (!current()) throw new Error('Phiên đọc hồ sơ đã thay đổi.')
+    const profile = await profileService.getProfile(signal)
+    if (!current() || profile.userId !== id || profile.roleCode !== role) throw new Error('Hồ sơ trả về không khớp phiên hiện tại.')
+    return profile
+  },
+})
+
 let profileIntent: {actor:string;epoch:number;body:UpdateProfilePayload & {operationId:string};received:boolean}|null=null
 let profileBusy=false
 export const profileService = {
   /**
    * Lấy thông tin hồ sơ người dùng đang đăng nhập từ Backend thật (API-047)
    */
-  async getProfile(): Promise<UserProfileFact> {
-    console.log('🚀 [CANDIDATE3 BE] Gọi GET /api/v1/profile...')
+  async getProfile(signal?: AbortSignal): Promise<UserProfileFact> {
     const res = await apiClient.get<{
       userId: string
       username?: string | null
@@ -51,7 +64,7 @@ export const profileService = {
       roleCode?: string | null
       status?: string | null
       rowVersion?: string | null
-    }>('/profile')
+    }>('/profile', { signal })
 
     const data = res.data
     const auth=useAuthStore.getState()
@@ -75,7 +88,7 @@ export const profileService = {
         : 'Đội trưởng thi công & Sửa chữa (Repair Crew)'
 
     // Lấy danh sách dự án thật mà tài khoản đang được phân công (API-006)
-    const projects = await projectService.fetchProjectCatalog()
+    const projects = await projectService.fetchProjectCatalog(signal)
 
     return {
       userId: data.userId,

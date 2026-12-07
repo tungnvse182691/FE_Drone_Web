@@ -12,7 +12,8 @@ export function invalidateRepairWorkflow(
   const refresh = (filters: InvalidateQueryFilters) => {
     // Invalidation by itself can join an older GET when the query has no data yet.
     void client.cancelQueries(filters)
-    void client.invalidateQueries(filters)
+    // Rebuilding a parent query can already start a new read for a matching child.
+    void client.invalidateQueries(filters, { cancelRefetch: false })
   }
   for (const resource of ['repair-packages', 'repair-package-planning', 'repair-package-coverage']) {
     refresh({
@@ -29,7 +30,7 @@ export function invalidateRepairWorkflow(
     refresh({ queryKey: ['field-current-submission', epoch, projectId, taskId], refetchType: 'none' })
   }
   refresh({ queryKey: ['acceptance-packages', epoch, userId, role] })
-  refresh({ queryKey: ['pm-dashboard', epoch, userId, role] })
+  refresh({ queryKey: ['pm-dashboard', epoch, userId, role, 'repair-batches'] })
   refresh({ queryKey: ['sup-dashboard', epoch, userId, role] })
   refresh({ queryKey: ['project-overviews', epoch, userId, role] })
 }

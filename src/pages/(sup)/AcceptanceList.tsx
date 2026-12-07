@@ -4,11 +4,37 @@ import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { acceptanceService, type AcceptancePackage } from '../../api/services/acceptanceService'
+import { projectCatalogQuery } from '../../api/services/projectQueries'
+import { repairPackageRowsQuery, type PackageRow } from '../../api/services/proposalReadModel'
 import { PackageThumbs } from './evidence-closeout/PackageThumbs'
 import { NO_DATA } from './evidence-closeout/acceptanceLabels'
 import { Icon } from '../../components/ui/Icon'
 
 const EMPTY_PACKAGES: AcceptancePackage[] = []
+
+const acceptancePackagesQuery = (authEpoch: number, userId: string | undefined, role: string | undefined, rows?: PackageRow[]) => ({
+  queryKey: ['acceptance-packages', authEpoch, userId, role, rows?.map(({ project, pkg, items }) =>
+    [project.id, project.name, pkg.id, pkg.version, items.map(item => [item.id, item.version])])],
+  queryFn: ({ signal }: { signal: AbortSignal }) => {
+    const assertCurrent = () => {
+      signal.throwIfAborted()
+      const state = useAuthStore.getState()
+      if (!state.isAuthenticated || state.authEpoch !== authEpoch ||
+        state.user?.id !== userId || state.user?.role !== role) {
+        throw new Error('Phiên đọc danh sách nghiệm thu đã thay đổi.')
+      }
+    }
+    assertCurrent()
+    if (!rows) throw new Error('Danh sách gói sửa chữa chưa sẵn sàng.')
+    return acceptanceService.listFromRepairPackages(rows, signal).then(packages => {
+      assertCurrent()
+      return packages
+    })
+  },
+  enabled: !!userId && !!rows,
+  networkMode: 'always' as const,
+  retry: false,
+})
 
 export const AcceptanceList: React.FC = () => {
   const navigate = useNavigate()
@@ -27,29 +53,19 @@ export const AcceptanceList: React.FC = () => {
     else next.set(key, value)
     setParams(next, { replace: true })
   }
-  const list = useQuery({
-    queryKey: ['acceptance-packages', authEpoch, user?.id, user?.role],
-    queryFn: async ({ signal }) => {
-      const assertCurrent = () => {
-        const state = useAuthStore.getState()
-        if (!state.isAuthenticated || state.authEpoch !== authEpoch ||
-          state.user?.id !== user?.id || state.user?.role !== user?.role) {
-          throw new Error('Phiên đọc danh sách nghiệm thu đã thay đổi.')
-        }
-      }
-      try {
-        assertCurrent()
-        return await acceptanceService.getAcceptancePackages(undefined, assertCurrent, signal)
-      } catch (error) {
-        console.error('Lỗi khi tải danh sách nghiệm thu', error)
-        throw error
-      }
-    },
-    enabled: !!user,
-    networkMode: 'always',
-    retry: false,
+  const catalog = useQuery(projectCatalogQuery(authEpoch, user?.id, user?.role))
+  const rows = useQuery({
+    ...repairPackageRowsQuery(`${authEpoch}:${user?.id}:${user?.role}`, 'ALL', catalog.data ?? []),
+    enabled: !!catalog.data,
   })
-  const isLoading = list.isPending
+  const list = useQuery(acceptancePackagesQuery(authEpoch, user?.id, user?.role, rows.data))
+  const isLoading = catalog.isLoading || rows.isLoading || list.isLoading
+  const readError = catalog.error || rows.error || list.error
+  const refetch = () => {
+    if (catalog.isError) void catalog.refetch()
+    if (rows.isError) void rows.refetch()
+    if (list.isError) void list.refetch()
+  }
   const packages = list.data ?? EMPTY_PACKAGES
 
   // Danh sách dự án duy nhất để làm bộ lọc
@@ -226,10 +242,10 @@ export const AcceptanceList: React.FC = () => {
       </section>
 
       {/* LƯỚI THẺ NGHIỆM THU (GRID 3 CỘT THAY CHO BẢNG) */}
-      {list.isError && list.data && (
+      {readError && list.data && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-3.5 text-sm text-[var(--rg-text)] bg-rose-500/12 border border-rose-500/35 rounded-xl">
           <p>Không cập nhật được danh sách nghiệm thu. Đang hiển thị dữ liệu lần tải trước.</p>
-          <button type="button" onClick={() => void list.refetch()} className="rounded-lg border border-rose-500/35 bg-[var(--rg-surface-strong)] px-3 py-1.5 text-xs font-semibold text-[var(--rg-text)] hover:border-[#f97316]/60 cursor-pointer">Thử lại</button>
+          <button type="button" onClick={refetch} className="rounded-lg border border-rose-500/35 bg-[var(--rg-surface-strong)] px-3 py-1.5 text-xs font-semibold text-[var(--rg-text)] hover:border-[#f97316]/60 cursor-pointer">Thử lại</button>
         </div>
       )}
       {isLoading ? (
@@ -237,10 +253,10 @@ export const AcceptanceList: React.FC = () => {
           <Icon name="sync" size={20} className="animate-spin text-[#f97316] mr-2" />
           <span className="text-xs font-semibold">Đang tải danh sách gói nghiệm thu...</span>
         </div>
-      ) : list.isError && !list.data ? (
+      ) : readError && !list.data ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-[var(--rg-text)] bg-rose-500/12 border border-rose-500/35 rounded-xl">
           <p>Không thể tải danh sách nghiệm thu. Vui lòng thử lại.</p>
-          <button type="button" onClick={() => void list.refetch()} className="rounded-lg border border-rose-500/35 bg-[var(--rg-surface-strong)] px-3 py-1.5 text-xs font-semibold text-[var(--rg-text)] hover:border-[#f97316]/60 cursor-pointer">Thử lại</button>
+          <button type="button" onClick={refetch} className="rounded-lg border border-rose-500/35 bg-[var(--rg-surface-strong)] px-3 py-1.5 text-xs font-semibold text-[var(--rg-text)] hover:border-[#f97316]/60 cursor-pointer">Thử lại</button>
         </div>
       ) : filteredPackages.length === 0 ? (
         <div className="rg-holo-card text-center p-10 rounded-2xl space-y-2">

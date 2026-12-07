@@ -26,17 +26,38 @@ interface AuthState {
   updateUser: (data: Partial<User>) => void
 }
 
+const UNSUPPORTED_WEB_ROLE_CODE = 'UNSUPPORTED_WEB_ROLE'
+const UNSUPPORTED_WEB_ROLE_MESSAGE = 'Tài khoản hoặc vai trò không được hỗ trợ trên Web PM/Giám sát.'
+
 function sessionToUser(session: SessionResponse): User {
   const u = session.user
   const role = u.role === 'SUPERVISOR' ? RoleCode.SUPERVISOR
     : u.role === 'PM' || u.role === RoleCode.PROJECT_MANAGER ? RoleCode.PROJECT_MANAGER : null
   if (!role || !u.id || typeof session.mustChangePassword !== 'boolean') {
-    throw new Error('Tài khoản hoặc vai trò không được hỗ trợ trên Web PM/Giám sát.')
+    const error = new Error(UNSUPPORTED_WEB_ROLE_MESSAGE) as Error & { code?: string }
+    error.code = UNSUPPORTED_WEB_ROLE_CODE
+    throw error
   }
   return {
     id: u.id, role, email: u.email || '', username: u.email || '',
     full_name: u.displayName || u.fullName || '', must_change_password: session.mustChangePassword,
   } as User
+}
+
+async function revokeUnsupportedSession(epoch: number): Promise<void> {
+  try {
+    if (useAuthStore.getState().authEpoch !== epoch) return
+    useAuthStore.setState({ csrfToken: null })
+    const token = await useAuthStore.getState().ensureCsrfToken()
+    if (useAuthStore.getState().authEpoch !== epoch) return
+    await logoutApi(token)
+  } catch {
+    // Best-effort server revocation; caller still enforces local rejection and error reporting.
+  } finally {
+    if (useAuthStore.getState().authEpoch === epoch) {
+      useAuthStore.setState({ csrfToken: null })
+    }
+  }
 }
 
 // Only logout intent survives reload. No credential or cached identity is restored.
@@ -135,7 +156,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         readingSession = true
         const session = await getSessionApi()
         assertEpoch(epoch)
-        get().setSession(session)
+        try {
+          get().setSession(session)
+        } catch (roleErr: any) {
+          if (roleErr?.code === UNSUPPORTED_WEB_ROLE_CODE) {
+            await revokeUnsupportedSession(epoch)
+          }
+          throw roleErr
+        }
         if(!get().mustChangePassword){const user=get().user!;await prepareDevFileBearer(email,password,{id:user.id,role:user.role,epoch},()=>{const state=get();return state.user && state.isAuthenticated && state.authEpoch===epoch ? {id:state.user.id,role:state.user.role,epoch:state.authEpoch}:null});assertEpoch(epoch)}
         set({ csrfToken: null })
         if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('rg_web_logged_out')
@@ -174,8 +202,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         assertEpoch(epoch)
         let user: User
         try { user = sessionToUser(session) }
-        catch (error) {
-          get().expireSession('Tài khoản hoặc vai trò không được hỗ trợ trên Web PM/Giám sát.')
+        catch (error: any) {
+          if (error?.code === UNSUPPORTED_WEB_ROLE_CODE) {
+            await serializeAuth(async () => {
+              await revokeUnsupportedSession(epoch)
+            })
+          }
+          if (get().authEpoch === epoch) {
+            get().expireSession(UNSUPPORTED_WEB_ROLE_MESSAGE)
+          }
           throw error
         }
         if (expected && (expected.id !== user.id || expected.role !== user.role)) {

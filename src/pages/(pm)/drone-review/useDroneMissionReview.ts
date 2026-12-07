@@ -2,10 +2,9 @@ import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
 import { detectionLocation } from './detectionLocation'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
-import * as maplibregl from 'maplibre-gl'
-import { getMapLibreStyle } from '../../../utils/maplibre'
+import type { Map as MapLibreMap } from 'maplibre-gl'
 import { fetchProjectGeo, geoErrorMessage, type ProjectGeo } from '../../../api/services/defectGeoService'
 import { AIDetectionItem } from './types'
 import { surveyService } from '../../../api/services'
@@ -15,6 +14,7 @@ import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { gpsAtDetection, type DroneGps } from './droneTelemetry'
 import { RoleCode } from '../../../types/enums'
 import { startMissionDetectionReview, type ProgressiveReviewState } from './progressiveDetectionReview'
+import { aiReviewCandidateQuery, aiReviewPageQuery, aiReviewWorkQuery } from './aiReviewMissionQuery'
 
 import type { SurveyMissionItem } from '../../../api/services'
 
@@ -28,7 +28,9 @@ export function useDroneMissionReview(
   const scopeDatasetId = runScope?.datasetId || ''
   const epoch = useAuthStore(state => state.authEpoch)
   const actor = useAuthStore(state => state.user)
-  const decisionScope = `${epoch}:${currentSurvey?.project_id}:${surveyId}:${scopeRunId}:${scopeDatasetId}:${runScope?.workId}:${runScope?.jobId}`
+  const queryClient = useQueryClient()
+  const [attemptReload, setAttemptReload] = useState(0)
+  const decisionScope = `${epoch}:${currentSurvey?.project_id}:${surveyId}:${scopeRunId}:${scopeDatasetId}:${runScope?.workId}:${runScope?.jobId}:${attemptReload}`
   const latestDecisionScope = useRef(decisionScope)
   latestDecisionScope.current = decisionScope
   const [, setDecisionReload] = useState(0)
@@ -84,25 +86,40 @@ export function useDroneMissionReview(
   const reviewedCount = approvedCount + rejectedCount
   const reviewProgressPercent = statisticsComplete && totalCount ? Math.round(reviewedCount / totalCount * 100) : Number.NaN
 
+  const currentSurveyRef = useRef(currentSurvey)
+  currentSurveyRef.current = currentSurvey
+  const surveyIdentityKey = currentSurvey
+    ? `${currentSurvey.id}:${currentSurvey.project_id}:${currentSurvey.reviewDataset?.id || ''}:${currentSurvey.reviewDataset?.dataVersionId || ''}`
+    : ''
+
   useLayoutEffect(() => {
     const controller = new AbortController()
+    const activeSurvey = currentSurveyRef.current
     setDetections([]); setReview(null); setSelectedDetectionId(''); setSelectionError('')
     setDetectionSeek(runScope?.detectionId ? { id: runScope.detectionId } : null)
     setPlaybackDetectionId(null); setIsPlaying(false)
-    if (!surveyId || !currentSurvey || !runScope?.workId || !runScope.jobId || !scopeDatasetId) {
+    if (!surveyId || !activeSurvey || !runScope?.workId || !runScope.jobId || !scopeDatasetId) {
       reviewSession.current = null
       return () => controller.abort()
     }
-    const session = startMissionDetectionReview(currentSurvey, {
+    const reviewActor = { authEpoch: epoch, userId: actor?.id, role: actor?.role }
+    const session = startMissionDetectionReview(activeSurvey, {
       datasetId: scopeDatasetId, workId: runScope.workId, jobId: runScope.jobId, authEpoch: epoch,
     }, controller.signal, state => {
       if (!decisionCurrent()) return
       setReview(state); setDetections(state.items); setSelectedDetectionId(state.selectedId)
       setSelectionError(state.selectionError)
-    }, runScope.detectionId)
+    }, runScope.detectionId, {
+      concurrency: 8,
+      getReviewWork: (mission, scope) => queryClient.fetchQuery(aiReviewWorkQuery(reviewActor, mission, scope)),
+      getReviewDetectionPage: (mission, scope, work, offset) =>
+        queryClient.fetchQuery(aiReviewPageQuery(reviewActor, mission, scope, work, offset)),
+      getReviewCandidate: (mission, scope, work, detectionId) =>
+        queryClient.fetchQuery(aiReviewCandidateQuery(reviewActor, mission, scope, work, detectionId)),
+    })
     reviewSession.current = session
     return () => { controller.abort(); if (reviewSession.current === session) reviewSession.current = null }
-  }, [decisionScope, currentSurvey])
+  }, [decisionScope, surveyIdentityKey, actor?.id, actor?.role, queryClient])
 
   // URL selection can change without restarting the list, source video or completed pages.
   useEffect(() => {
@@ -110,11 +127,23 @@ export function useDroneMissionReview(
   }, [runScope?.detectionId])
   const onVisibleDetection = useCallback((id: string) => reviewSession.current?.visible(id), [])
   const setMediaBuffering = useCallback((blocked: boolean) => reviewSession.current?.setBuffering(blocked), [])
-  const retryNextPage = useCallback(() => reviewSession.current?.retryPage(), [])
+  const retryNextPage = useCallback(() => reviewSession.current?.retryPage(() => setAttemptReload(n => n + 1)), [])
 
   const [viewerMode, setViewerMode] = useState<'ORTHO' | 'GIS_MAP'>('ORTHO')
   const corridorMapContainerRef = useRef<HTMLDivElement>(null)
-  const corridorMapInstanceRef = useRef<maplibregl.Map | null>(null)
+  const corridorMapInstanceRef = useRef<MapLibreMap | null>(null)
+  const [mapRuntime, setMapRuntime] = useState<typeof import('../../../utils/maplibre')>()
+  const [mapLoadError, setMapLoadError] = useState(false)
+
+  useEffect(() => {
+    if (viewerMode !== 'GIS_MAP' || mapRuntime) return
+    let active = true
+    setMapLoadError(false)
+    void import('../../../utils/maplibre')
+      .then(runtime => { if (active) setMapRuntime(runtime) })
+      .catch(() => { if (active) setMapLoadError(true) })
+    return () => { active = false }
+  }, [viewerMode, mapRuntime])
 
 const isBaselineLocked = isLockedSuccess
 
@@ -173,22 +202,25 @@ const isBaselineLocked = isLockedSuccess
     }
 
     const corridorCoords = geo.data?.corridor
-    if (!corridorCoords) {
+    if (!corridorCoords || !mapRuntime) {
       const msg = document.createElement('div')
       msg.className = 'w-full h-full flex items-center justify-center text-slate-300 text-xs px-6 text-center'
       msg.textContent =
-        geo.status === 'loading'
+        mapLoadError
+          ? 'Không tải được bản đồ.'
+          : geo.status === 'loading'
           ? 'Đang tải hình học tuyến từ máy chủ...'
           : geo.status === 'error'
           ? `Lỗi máy chủ: ${geo.error}`
-          : 'Máy chủ chưa cung cấp tọa độ'
+          : !corridorCoords ? 'Máy chủ chưa cung cấp tọa độ' : 'Đang tải bản đồ…'
       container.appendChild(msg)
       return () => {
         msg.remove()
       }
     }
 
-    const map = new maplibregl.Map({
+    const { Map, NavigationControl, getMapLibreStyle } = mapRuntime
+    const map = new Map({
       container,
       style: getMapLibreStyle('SATELLITE'),
       center: corridorCoords[Math.floor(corridorCoords.length / 2)],
@@ -199,7 +231,7 @@ const isBaselineLocked = isLockedSuccess
       bearing: -20
     })
 
-    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
+    map.addControl(new NavigationControl({ showCompass: true }), 'top-right')
 
     map.on('load', () => {
       map.addSource('corridor-route', {
@@ -238,12 +270,13 @@ const isBaselineLocked = isLockedSuccess
       map.remove()
       corridorMapInstanceRef.current = null
     }
-  }, [viewerMode, geo])
+  }, [viewerMode, geo, mapRuntime, mapLoadError])
 
   useEffect(() => {
     const map = corridorMapInstanceRef.current
     const container = corridorMapContainerRef.current
-    if (viewerMode !== 'GIS_MAP' || !map || !container || !geo.data) return
+    if (viewerMode !== 'GIS_MAP' || !map || !container || !geo.data || !mapRuntime) return
+    const { Marker, Popup } = mapRuntime
 
     const located = detections.filter((d) => d.segmentId && geo.data?.segments[d.segmentId])
     const note = document.createElement('div')
@@ -280,10 +313,10 @@ const isBaselineLocked = isLockedSuccess
           map.flyTo({ center: pt, zoom: 17.5, speed: 1.2 })
         }
 
-        return new maplibregl.Marker({ element: el, anchor: 'center' })
+        return new Marker({ element: el, anchor: 'center' })
           .setLngLat(pt)
           .setPopup(
-            new maplibregl.Popup({ offset: 25 }).setHTML(`
+            new Popup({ offset: 25 }).setHTML(`
               <div style="font-family:sans-serif; font-size:12px; padding:4px;">
                 <strong style="color:#F97316;">${det.code || det.id} - ${det.type}</strong><br/>
                 ${detectionLocation(det) ? `<span style="color:#64748B;">${detectionLocation(det)}</span><br/>` : ""}
@@ -298,7 +331,7 @@ const isBaselineLocked = isLockedSuccess
       note.remove()
       markers.forEach(marker => marker.remove())
     }
-  }, [viewerMode, selectedDetectionId, detections, geo, handleSelectDetection])
+  }, [viewerMode, selectedDetectionId, detections, geo, mapRuntime, handleSelectDetection])
 
 
   // Quyết định ứng viên AI = POST /projects/{p}/candidate-decisions (PM). BE không có thao tác "mở lại": muốn đổi thì ghi quyết định mới (supersedes) — ở màn chi tiết khiếm khuyết.
@@ -441,6 +474,59 @@ const isBaselineLocked = isLockedSuccess
     return gps.data ? gpsAtDetection(gps.data, item) : { text: 'Đang tải GPS drone…' }
   }
 
+  const selectedGps = selectedItem && gps.data ? gpsAtDetection(gps.data, selectedItem) : undefined
+  const selectedGpsLng = selectedGps?.point?.lng
+  const selectedGpsLat = selectedGps?.point?.lat
+
+  const focusSelectedGps = useCallback(() => {
+    const map = corridorMapInstanceRef.current
+    if (!map || !Number.isFinite(selectedGpsLng) || !Number.isFinite(selectedGpsLat)) return
+    map.flyTo({
+      center: [selectedGpsLng as number, selectedGpsLat as number],
+      zoom: Math.max(map.getZoom(), 18),
+      speed: 1.4,
+    })
+  }, [selectedGpsLng, selectedGpsLat])
+
+  useEffect(() => {
+    const map = corridorMapInstanceRef.current
+    if (viewerMode !== 'GIS_MAP' || !map || !mapRuntime) return
+    if (!Number.isFinite(selectedGpsLng) || !Number.isFinite(selectedGpsLat)) return
+    const { Marker, Popup } = mapRuntime
+    const pt: [number, number] = [selectedGpsLng as number, selectedGpsLat as number]
+    const labelText = [selectedItem?.code || selectedItem?.type || 'Phát hiện AI', 'GPS'].filter(Boolean).join(' · ')
+    const el = document.createElement('div')
+    el.setAttribute('data-testid', 'selected-detection-gps-marker')
+    el.setAttribute('data-gps-lat', String(pt[1]))
+    el.setAttribute('data-gps-lng', String(pt[0]))
+    el.className = 'cursor-pointer'
+    el.innerHTML = `
+      <div style="position:relative; width:26px; height:26px; display:flex; align-items:center; justify-content:center;">
+        <div style="position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%); background:#EA580C; color:#fff; font-size:10px; font-weight:700; padding:2px 7px; border-radius:5px; box-shadow:0 2px 6px rgba(0,0,0,0.45); white-space:nowrap; border:1px solid #fff; pointer-events:none; z-index:20;">
+          ${labelText}
+        </div>
+        <div style="position:absolute; width:42px; height:42px; border-radius:50%; background:rgba(249,115,22,0.28); border:2px solid #F97316;"></div>
+        <div style="position:relative; width:18px; height:18px; background:#EA580C; border:2.5px solid #FFFFFF; border-radius:50%; box-shadow:0 0 10px rgba(0,0,0,0.65); z-index:5;"></div>
+      </div>
+    `
+    const marker = new Marker({ element: el, anchor: 'center' })
+      .setLngLat(pt)
+      .setPopup(
+        new Popup({ offset: 25 }).setHTML(`
+          <div style="font-family:sans-serif; font-size:12px; padding:4px;">
+            <strong style="color:#EA580C;">${selectedItem?.code || selectedItem?.id || 'Phát hiện AI'}</strong><br/>
+            <span style="font-family:monospace;">${pt[1].toFixed(6)}, ${pt[0].toFixed(6)}</span><br/>
+            <span style="color:#64748B;">${selectedGps?.source || 'GPS từ telemetry drone'} · Vị trí thực, không tự gắn vào tim tuyến</span>
+          </div>
+        `),
+      )
+      .addTo(map)
+    map.easeTo({ center: pt, zoom: Math.max(map.getZoom(), 17.5), duration: 450 })
+    return () => {
+      marker.remove()
+    }
+  }, [viewerMode, mapRuntime, geo.status, selectedDetectionId, selectedGpsLng, selectedGpsLat, selectedItem?.code, selectedItem?.type, selectedItem?.id, selectedGps?.source])
+
   return {
     detectionsError,
     reloadDetections: retryNextPage,
@@ -451,6 +537,7 @@ const isBaselineLocked = isLockedSuccess
     retryVideo: () => reviewSession.current?.retryVideo(),
     droneGps: actor?.role === RoleCode.PROJECT_MANAGER ? droneGps : undefined,
     reloadDroneGps: () => { if (telemetryEnabled) void gps.refetch() },
+    focusSelectedGps,
     detectionScope: JSON.stringify([actor?.id, decisionScope, videoItem?.attemptId, videoItem?.sourceVideoFileId]),
     selectionError,
     retryDetection,
