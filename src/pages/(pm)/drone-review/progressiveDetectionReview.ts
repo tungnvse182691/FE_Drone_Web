@@ -25,11 +25,16 @@ const errorText = (error: unknown) => {
 
 const candidateConcurrency = 4
 
-type ReviewListReads = Pick<typeof surveyService, 'getReviewWork' | 'getReviewDetectionPage'>
+type ReviewListReads = Pick<typeof surveyService, 'getReviewWork' | 'getReviewDetectionPage'> & {
+  getReviewCandidate?: typeof surveyService.getReviewCandidate
+  concurrency?: number
+}
 
 /** One cancellable review scope; background pages never own selection or native player state. */
 export function startMissionDetectionReview(mission: SurveyMissionItem, scope: ReviewDetectionScope,
   sessionSignal: AbortSignal, onChange: (state: ProgressiveReviewState) => void, wantedId = '', reads: ReviewListReads = surveyService) {
+  const maxConcurrency = Math.max(2, reads.concurrency ?? candidateConcurrency)
+  const readCandidate = reads.getReviewCandidate ?? ((m, sc, w, id, sig) => surveyService.getReviewCandidate(m, sc, w, id, sig))
   const attempt = new AbortController()
   const signal = attempt.signal
   if (sessionSignal.aborted) attempt.abort()
@@ -68,7 +73,7 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
       const row = rows.get(id)
       return live() && (loadingRow ? row === loadingRow : !row || row.detailState === 'unloaded')
     }
-    const request = surveyService.getReviewCandidate(mission, scope, work, id, signal)
+    const request = readCandidate(mission, scope, work, id, signal)
       .then(item => {
         if (!stillCurrent()) return
         rows.set(id, item)
@@ -89,7 +94,7 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
   const queueNeighbors = (id: string) => {
     const idx = order.indexOf(id)
     if (idx < 0) return
-    for (const neighborIdx of [idx + 1, idx - 1, idx + 2]) {
+    for (const neighborIdx of [idx + 1, idx - 1, idx + 2, idx + 3, idx - 2]) {
       const nid = order[neighborIdx]
       if (!nid) continue
       const row = rows.get(nid)
@@ -106,7 +111,7 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
       queueNeighbors(selectedId)
     }
     // Reserve a slot for selection and keep modest concurrency during video buffering.
-    const backgroundCap = blocked ? 2 : candidateConcurrency - 1
+    const backgroundCap = blocked ? 2 : maxConcurrency - 1
     while (pending.size < backgroundCap) {
       const preferred = visible.values().next().value
       const id = preferred || order[nextBackgroundIndex++]
@@ -191,7 +196,7 @@ export function startMissionDetectionReview(mission: SurveyMissionItem, scope: R
     },
     retryCandidate(id: string) {
       if (!live() || pending.has(id)) return
-      if (pending.size < candidateConcurrency) return hydrate(id, true)
+      if (pending.size < maxConcurrency) return hydrate(id, true)
       const row = rows.get(id)
       if (row) rows.set(id, { ...row, detailState: 'unloaded' })
       failed.delete(id)

@@ -29,12 +29,12 @@ export function usePrefetchNeighborFrames(
   const key = neighbors.map(n => `${n?.projectId || ''}:${n?.frameFileId || ''}:${n?.frameFileVersion || ''}`).join('|')
   useEffect(() => {
     if (!enabled) return
-    const seen = new Set<string>(currentFrameFileId ? [currentFrameFileId] : [])
+    const seen = new Set<string>()
     for (const item of neighbors) {
       if (!item?.frameFileId || seen.has(item.frameFileId)) continue
       seen.add(item.frameFileId)
       void queryClient.prefetchQuery(detectionFrameQueryOptions(epoch, item))
-      if (seen.size >= 3) break // strictly bounded: current + at most 2 neighbors
+      if (seen.size >= 6) break // bounded prefetch: selected + up to 5 neighbor frames
     }
   }, [enabled, epoch, currentFrameFileId, key, queryClient]) // eslint-disable-line react-hooks/exhaustive-deps
 }

@@ -12,6 +12,7 @@ import type { DroneGps } from './droneTelemetry'
 export interface MissionViewerProps {
   previousItem?: AIDetectionItem
   nextItem?: AIDetectionItem
+  prefetchItems?: Array<AIDetectionItem | undefined>
   position?: number
   filteredCount: number
   listComplete: boolean
@@ -42,7 +43,7 @@ export interface MissionViewerProps {
 }
 
 export const MissionViewer: React.FC<MissionViewerProps> = ({
-  previousItem, nextItem, position, filteredCount, listComplete, gps, onRetryGps, onFocusSelectedGps,
+  previousItem, nextItem, prefetchItems, position, filteredCount, listComplete, gps, onRetryGps, onFocusSelectedGps,
   isCanvasFullscreen,
   setIsCanvasFullscreen,
   viewerMode,
@@ -73,7 +74,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
   const [pauseAtDetection, setPauseAtDetection] = useState(false)
   const location = detectionLocation(selectedItem)
   usePrefetchNeighborFrames(
-    [nextItem, previousItem],
+    prefetchItems ?? [selectedItem ?? undefined, nextItem, previousItem],
     selectedItem?.frameFileId,
     viewerMode === 'ORTHO',
   )

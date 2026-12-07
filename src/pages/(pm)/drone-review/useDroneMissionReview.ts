@@ -14,7 +14,7 @@ import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { gpsAtDetection, type DroneGps } from './droneTelemetry'
 import { RoleCode } from '../../../types/enums'
 import { startMissionDetectionReview, type ProgressiveReviewState } from './progressiveDetectionReview'
-import { aiReviewPageQuery, aiReviewWorkQuery } from './aiReviewMissionQuery'
+import { aiReviewCandidateQuery, aiReviewPageQuery, aiReviewWorkQuery } from './aiReviewMissionQuery'
 
 import type { SurveyMissionItem } from '../../../api/services'
 
@@ -110,9 +110,12 @@ export function useDroneMissionReview(
       setReview(state); setDetections(state.items); setSelectedDetectionId(state.selectedId)
       setSelectionError(state.selectionError)
     }, runScope.detectionId, {
+      concurrency: 8,
       getReviewWork: (mission, scope) => queryClient.fetchQuery(aiReviewWorkQuery(reviewActor, mission, scope)),
       getReviewDetectionPage: (mission, scope, work, offset) =>
         queryClient.fetchQuery(aiReviewPageQuery(reviewActor, mission, scope, work, offset)),
+      getReviewCandidate: (mission, scope, work, detectionId) =>
+        queryClient.fetchQuery(aiReviewCandidateQuery(reviewActor, mission, scope, work, detectionId)),
     })
     reviewSession.current = session
     return () => { controller.abort(); if (reviewSession.current === session) reviewSession.current = null }

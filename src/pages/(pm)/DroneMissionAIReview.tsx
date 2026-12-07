@@ -416,6 +416,16 @@ export const DroneMissionAIReview: React.FC = () => {
         <MissionViewer
           previousItem={selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined}
           nextItem={selectedIndex >= 0 ? filtered[selectedIndex + 1] : undefined}
+          prefetchItems={selectedIndex >= 0
+            ? [
+                selectedItem ?? undefined,
+                filtered[selectedIndex + 1],
+                selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined,
+                filtered[selectedIndex + 2],
+                filtered[selectedIndex + 3],
+                selectedIndex > 1 ? filtered[selectedIndex - 2] : undefined,
+              ]
+            : [selectedItem ?? undefined]}
           position={selectedIndex >= 0 ? selectedIndex + 1 : undefined}
           filteredCount={filtered.length}
           listComplete={listComplete && (statusFilter === 'ALL' || statisticsComplete)}
@@ -474,23 +484,35 @@ export const DroneMissionAIReview: React.FC = () => {
               workspace={{ item: selectedItem, update: updateDetection, gps: droneGps?.(selectedItem), retryGps: reloadDroneGps,
                 baselineLocked: isBaselineLocked || currentSurvey?.status === 'BASELINE_LOCKED', onDraftChange, onBusyChange }} />
           ) : (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-sm" role="status">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 text-sm space-y-2.5" role="status" data-testid="ai-review-detail-placeholder">
               <h2 className="font-bold text-[var(--foreground)]">Quyết định thẩm định</h2>
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                {selectedItem?.detailState === 'error'
-                  ? 'Không tải được chi tiết phát hiện.'
-                  : selectedDetectionId
-                    ? 'Đang đọc chi tiết phát hiện…'
-                    : 'Chọn phát hiện để thẩm định.'}
-              </p>
-              {selectedItem?.detailState === 'error' && (
-                <button
-                  type="button"
-                  className="mt-1 text-xs underline text-[var(--accent-ink)]"
-                  onClick={() => retryDetection(selectedItem)}
-                >
-                  Thử lại
-                </button>
+              {selectedItem?.detailState === 'error' ? (
+                <>
+                  <p className="text-xs text-[var(--danger)]">
+                    Không tải được chi tiết phát hiện{selectedItem.stateError ? `: ${selectedItem.stateError}` : '.'}
+                  </p>
+                  <button
+                    type="button"
+                    className="text-xs font-semibold underline text-[var(--accent-ink)] cursor-pointer"
+                    onClick={() => retryDetection(selectedItem)}
+                  >
+                    Thử lại chi tiết phát hiện
+                  </button>
+                </>
+              ) : isLoadingDetections ? (
+                <div className="space-y-2 animate-pulse">
+                  <p className="text-xs text-[var(--text-secondary)]">Đang tải danh sách phát hiện AI từ máy chủ…</p>
+                  <div className="h-3 w-3/4 rounded bg-[var(--surface-muted)]" />
+                  <div className="h-3 w-1/2 rounded bg-[var(--surface-muted)]" />
+                </div>
+              ) : selectedDetectionId ? (
+                <div className="space-y-2 animate-pulse">
+                  <p className="text-xs text-[var(--text-secondary)]">Đang đọc chi tiết &amp; trạng thái phát hiện đang chọn…</p>
+                  <div className="h-3 w-4/5 rounded bg-[var(--surface-muted)]" />
+                  <div className="h-3 w-2/3 rounded bg-[var(--surface-muted)]" />
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--text-secondary)]">Chọn một phát hiện trong danh sách để xem chi tiết và thẩm định.</p>
               )}
             </div>
           )}
