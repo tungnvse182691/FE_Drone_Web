@@ -1,5 +1,6 @@
 import React from 'react'
 import { surveyService } from '../../../api/services'
+import { RgSelect } from '../../../components/ui/FormControls'
 import type { AIDetectionItem } from './types'
 
 const filters = [
@@ -94,43 +95,66 @@ export function MissionTriageList({
 
   return (
     <section
-      className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 space-y-2 text-[var(--foreground)]"
+      data-testid="ai-triage-panel"
+      className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 space-y-3 text-[var(--foreground)]"
       aria-label="Danh sách phát hiện AI"
     >
-      <h2 className="text-sm font-bold text-[var(--foreground)]">Phát hiện AI</h2>
-      <label className="block text-xs font-medium text-[var(--text-secondary)]">
-        Trạng thái
-        <select
-          className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-1.5 text-sm text-[var(--foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
-          value={statusFilter}
-          onChange={event => setStatusFilter(event.target.value as DetectionFilter)}
-        >
-          {filters.map(([value, label]) => {
-            const countText = Number.isFinite(counts[value])
-              ? ' (' + counts[value] + (value !== 'ALL' && !statisticsComplete ? '…' : '') + ')'
-              : ''
-            return (
-              <option key={value} value={value}>
-                {label}{countText}
-              </option>
-            )
-          })}
-        </select>
-      </label>
-      <p role="status" className="text-xs text-[var(--text-secondary)]">
-        {isLoadingDetections ? 'Đang tải phát hiện…' : 'Đã tải ' + loadedCount + ' phát hiện'}
-        {!isLoadingDetections && incompleteOrError && (
-          <>
-            {' · Đã đọc trạng thái ' + hydration.verifiedCount + '/' + loadedCount}
-            {hydration.loadingCount > 0 ? ' · Đang đọc ' + hydration.loadingCount : ''}
-            {hydration.unreadCount > 0 ? ' · Chưa đọc ' + hydration.unreadCount : ''}
-            {hydration.errorCount > 0 ? ' · Đọc lỗi ' + hydration.errorCount : ''}
-          </>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-bold tracking-tight text-[var(--foreground)]">Phát hiện AI</h2>
+        {Number.isFinite(totalCount) && (
+          <span className="inline-flex items-center h-5 px-2 rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] font-mono text-[11px] font-semibold text-[var(--text-secondary)]">
+            {totalCount}
+          </span>
         )}
-        {loadingNextBatch ? ' · Đang tải thêm…' : (!listComplete || !statisticsComplete) && ' · Dữ liệu chưa đầy đủ'}
-      </p>
+      </div>
+
+      <RgSelect
+        label="Trạng thái"
+        value={statusFilter}
+        onValueChange={(val) => setStatusFilter(val as DetectionFilter)}
+        options={filters.map(([value, label]) => {
+          const countText = Number.isFinite(counts[value])
+            ? ` (${counts[value]}${value !== 'ALL' && !statisticsComplete ? '…' : ''})`
+            : ''
+          return {
+            value,
+            label: `${label}${countText}`,
+          }
+        })}
+      />
+
+      <div
+        role="status"
+        data-testid="ai-triage-status-summary"
+        className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-2 space-y-1 text-xs leading-relaxed text-[var(--text-secondary)]"
+      >
+        <p className="font-semibold text-[var(--foreground)]">
+          {isLoadingDetections ? 'Đang tải danh sách phát hiện…' : `Đã tải ${loadedCount} phát hiện`}
+          {loadingNextBatch && <span className="ml-1.5 font-normal text-[var(--accent-ink)]">· Đang tải thêm…</span>}
+        </p>
+        {!isLoadingDetections && incompleteOrError && (
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] leading-snug">
+            <span>
+              Đã đọc: <strong className="font-mono text-[var(--foreground)]">{hydration.verifiedCount}/{loadedCount}</strong>
+            </span>
+            {hydration.loadingCount > 0 && (
+              <span className="text-[var(--accent-ink)]">Đang đọc: {hydration.loadingCount}</span>
+            )}
+            {hydration.unreadCount > 0 && (
+              <span>Chưa đọc: {hydration.unreadCount}</span>
+            )}
+            {hydration.errorCount > 0 && (
+              <span className="font-semibold text-[var(--danger)]">Lỗi: {hydration.errorCount}</span>
+            )}
+          </div>
+        )}
+        {!isLoadingDetections && !loadingNextBatch && (!listComplete || !statisticsComplete) && (
+          <p className="text-[11px] text-[var(--text-muted)]">Đang hoàn thiện dữ liệu chi tiết theo nhóm…</p>
+        )}
+      </div>
+
       {statusFilter !== 'ALL' && incompleteOrError && !isLoadingDetections && (
-        <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700 dark:text-amber-300">
+        <p className="rounded-lg border border-amber-500/35 bg-amber-500/12 px-2.5 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
           Phạm vi lọc: đang lọc trên {hydration.verifiedCount}/{loadedCount} phát hiện đã đọc trạng thái
           {hydration.errorCount > 0 ? ` (${hydration.errorCount} đọc lỗi)` : ''}.
         </p>
