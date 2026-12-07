@@ -1,4 +1,4 @@
-import { missingAssigneeName, taskAssigneeDisplayName, taskAssigneeService } from './taskAssigneeService'
+import { missingAssigneeName, taskAssigneeDisplayName, taskAssigneeService, type TaskAssignee } from './taskAssigneeService'
 import { apiClient } from '../client'
 import { FieldTask, FieldTaskStatus, HubProject } from '../../types/domain'
 import { surveyService } from './surveyService'
@@ -139,17 +139,16 @@ export const fieldTaskService = {
         (search && (typeof task.taskCode !== 'string' || !task.taskCode.toLowerCase().includes(search.toLowerCase()))))) {
       throw new FieldTaskFilterResponseError()
     }
-    const ids = rawTasks.filter(task => task.assignedToUserId).map(task => task.id)
-    const assigneeNames = new Map<string, string>()
-    const assignedAtByTask = new Map<string, string>()
+    const ids = rawTasks.filter(task => task.assignedToUserId || task.assignmentId).map(task => task.id)
+    const assigneesByTask = new Map<string, TaskAssignee[]>()
     if (ids.length) {
       try {
-        const assignees = await taskAssigneeService.list(project.id, ids, signal)
-        for (const r of assignees) {
-          if (!r.current) continue
-          const key = r.taskId.toLowerCase()
-          if (r.displayName?.trim()) assigneeNames.set(key, r.displayName)
-          if (r.assignedAt && Number.isFinite(Date.parse(r.assignedAt))) assignedAtByTask.set(key, r.assignedAt)
+        const rows = await taskAssigneeService.list(project.id, ids, signal)
+        for (const row of rows) {
+          const key = row.taskId.toLowerCase()
+          const bucket = assigneesByTask.get(key)
+          if (bucket) bucket.push(row)
+          else assigneesByTask.set(key, [row])
         }
       } catch (error) {
         if (signal?.aborted) throw error
@@ -173,6 +172,16 @@ export const fieldTaskService = {
         }
       }
 
+      const taskAssignees = assigneesByTask.get(item.id.toLowerCase()) ?? []
+      const currentAssignee =
+        taskAssignees.find(r => r.current) ??
+        (item.assignmentId ? taskAssignees.find(r => r.assignmentId.toLowerCase() === item.assignmentId!.toLowerCase()) : undefined)
+      const latestAssignee = currentAssignee ?? taskAssignees.reduce<TaskAssignee | undefined>((best, candidate) => {
+        if (!candidate.assignedAt) return best
+        if (!best?.assignedAt) return candidate
+        return Date.parse(candidate.assignedAt) > Date.parse(best.assignedAt) ? candidate : best
+      }, undefined)
+
       return {
         id: item.id,
         code: item.taskCode ?? '',
@@ -190,11 +199,11 @@ export const fieldTaskService = {
         purpose: item.purpose,
         chainage_km: parsedChainage,
         status: mapBackendTaskStatus(item.status),
-        technician_name: item.assignedToUserId ? taskAssigneeDisplayName(assigneeNames.get(item.id.toLowerCase())) : 'Chưa phân công',
+        technician_name: item.assignedToUserId ? taskAssigneeDisplayName(currentAssignee?.displayName) : 'Chưa phân công',
         assigned_to_user_id: item.assignedToUserId ?? null,
-        assigned_at: item.assignedToUserId ? (assignedAtByTask.get(item.id.toLowerCase()) ?? null) : null,
-        due_at: item.dueAt && Number.isFinite(Date.parse(item.dueAt)) ? item.dueAt : null,
         created_at: undefined,
+        assigned_at: latestAssignee?.assignedAt && Number.isFinite(Date.parse(latestAssignee.assignedAt)) ? latestAssignee.assignedAt : null,
+        due_at: item.dueAt && Number.isFinite(Date.parse(item.dueAt)) ? item.dueAt : null,
         lane: parsedLane,
         notes: item.instructions || item.purpose || '',
         source_origin: item.sourceKind === 'REPORTER' ? 'CITIZEN_REPORT' : item.sourceKind === 'SURVEY' ? 'DRONE' : undefined,
@@ -240,6 +249,7 @@ export const fieldTaskService = {
       status: mapBackendTaskStatus(item.status),
       technician_name: item.assignedToUserId ? missingAssigneeName : 'Chưa phân công',
       created_at: undefined,
+      due_at: item.dueAt ?? null,
       notes: item.instructions || item.purpose || '',
       version: item.version || null
     }
