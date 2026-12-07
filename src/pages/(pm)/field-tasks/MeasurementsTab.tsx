@@ -35,6 +35,22 @@ import {
 } from '../../../api/services/fieldTaskService'
 import { PhotoLightboxModal } from '../../../components/common/PhotoLightboxModal'
 
+function formatTaskDateTime(iso?: string | null): { ts: number; text: string } | null {
+  if (!iso) return null
+  const ts = Date.parse(iso)
+  if (!Number.isFinite(ts)) return null
+  const text = new Date(ts).toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+  return { ts, text }
+}
+
 function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
   option: FieldDefectOption
   names: Record<string, string>
@@ -408,6 +424,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               <th className="w-12 text-center whitespace-nowrap">STT</th>
               <th className="sticky left-0 z-10 whitespace-nowrap">Mã Nhiệm Vụ</th>
               <th className="whitespace-nowrap">Kỹ Sư Phụ Trách</th>
+              <th className="whitespace-nowrap">Ngày Giờ Giao</th>
               <th className="whitespace-nowrap">Hạn Hoàn Thành</th>
               <th className="text-center whitespace-nowrap">Trạng Thái</th>
               <th className="sticky right-0 z-10 text-right whitespace-nowrap">Thao Tác</th>
@@ -416,13 +433,13 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={6} className="p-4">
+                <td colSpan={7} className="p-4">
                   <SkeletonLayout variant="table" />
                 </td>
               </tr>
             ) : filteredTasks.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-6">
+                <td colSpan={7} className="py-6">
                   <EmptyState
                     title="Chưa có nhiệm vụ đo đạc nào trong CSDL"
                     description='Tuyến đường này chưa phát sinh lệnh đo đạc hiện trường. PM có thể bấm "Tạo nhiệm vụ" để chỉ định kỹ sư thực địa.'
@@ -466,11 +483,26 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                       <span className="block truncate" title={task.technician_name}>{task.technician_name}</span>
                     </td>
 
+                    {/* Ngày giờ giao (assignedAt từ BE /task-assignees) */}
+                    <td className="text-xs whitespace-nowrap font-mono">
+                      {(() => {
+                        const assigned = formatTaskDateTime(task.assigned_at)
+                        if (!assigned) {
+                          return <span className="font-sans text-[var(--text-muted)]">Chưa có</span>
+                        }
+                        return (
+                          <span className="text-[var(--text-secondary)]" title={assigned.text}>
+                            {assigned.text}
+                          </span>
+                        )
+                      })()}
+                    </td>
+
                     {/* Hạn hoàn thành (dueAt từ BE FieldTaskViewFact) */}
                     <td className="text-xs whitespace-nowrap font-mono">
                       {(() => {
-                        const ts = task.due_at ? Date.parse(task.due_at) : Number.NaN
-                        if (!Number.isFinite(ts)) {
+                        const due = formatTaskDateTime(task.due_at)
+                        if (!due) {
                           return <span className="font-sans text-[var(--text-muted)]">Chưa đặt hạn</span>
                         }
                         const isOpen =
@@ -478,22 +510,13 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                           task.status === 'Accepted' ||
                           task.status === 'InProgress' ||
                           task.status === 'SupplementRequired'
-                        const isOverdue = isOpen && ts < Date.now()
-                        const formatted = new Date(ts).toLocaleString('vi-VN', {
-                          timeZone: 'Asia/Ho_Chi_Minh',
-                          day: '2-digit',
-                          month: '2-digit',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          hour12: false,
-                        })
+                        const isOverdue = isOpen && due.ts < Date.now()
                         return (
                           <span
                             className={isOverdue ? 'text-[var(--danger)] font-semibold' : 'text-[var(--text-secondary)]'}
-                            title={isOverdue ? `Quá hạn (${formatted})` : formatted}
+                            title={isOverdue ? `Quá hạn (${due.text})` : due.text}
                           >
-                            {formatted}
+                            {due.text}
                           </span>
                         )
                       })()}

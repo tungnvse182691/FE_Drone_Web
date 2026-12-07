@@ -1,4 +1,4 @@
-import { missingAssigneeName, taskAssigneeDisplayName, taskAssigneeService } from './taskAssigneeService'
+import { missingAssigneeName, taskAssigneeDisplayName, taskAssigneeService, type TaskAssignee } from './taskAssigneeService'
 import { apiClient } from '../client'
 import { FieldTask, FieldTaskStatus, HubProject } from '../../types/domain'
 import { surveyService } from './surveyService'
@@ -139,11 +139,20 @@ export const fieldTaskService = {
         (search && (typeof task.taskCode !== 'string' || !task.taskCode.toLowerCase().includes(search.toLowerCase()))))) {
       throw new FieldTaskFilterResponseError()
     }
-    const ids = rawTasks.filter(task => task.assignedToUserId).map(task => task.id)
-    let assigneeNames = new Map<string, string>()
+    const ids = rawTasks.filter(task => task.assignedToUserId || task.assignmentId).map(task => task.id)
+    const assigneesByTask = new Map<string, TaskAssignee[]>()
     if (ids.length) {
-      try { assigneeNames = await taskAssigneeService.currentNames(project.id, ids) }
-      catch (error) { if (signal?.aborted) throw error }
+      try {
+        const rows = await taskAssigneeService.list(project.id, ids, signal)
+        for (const row of rows) {
+          const key = row.taskId.toLowerCase()
+          const bucket = assigneesByTask.get(key)
+          if (bucket) bucket.push(row)
+          else assigneesByTask.set(key, [row])
+        }
+      } catch (error) {
+        if (signal?.aborted) throw error
+      }
     }
     signal?.throwIfAborted()
     const mappedTasks: FieldTask[] = rawTasks.map((item: BackendFieldTaskViewFact) => {
@@ -163,6 +172,16 @@ export const fieldTaskService = {
         }
       }
 
+      const taskAssignees = assigneesByTask.get(item.id.toLowerCase()) ?? []
+      const currentAssignee =
+        taskAssignees.find(r => r.current) ??
+        (item.assignmentId ? taskAssignees.find(r => r.assignmentId.toLowerCase() === item.assignmentId!.toLowerCase()) : undefined)
+      const latestAssignee = currentAssignee ?? taskAssignees.reduce<TaskAssignee | undefined>((best, candidate) => {
+        if (!candidate.assignedAt) return best
+        if (!best?.assignedAt) return candidate
+        return Date.parse(candidate.assignedAt) > Date.parse(best.assignedAt) ? candidate : best
+      }, undefined)
+
       return {
         id: item.id,
         code: item.taskCode ?? '',
@@ -180,8 +199,9 @@ export const fieldTaskService = {
         purpose: item.purpose,
         chainage_km: parsedChainage,
         status: mapBackendTaskStatus(item.status),
-        technician_name: item.assignedToUserId ? taskAssigneeDisplayName(assigneeNames.get(item.id.toLowerCase())) : 'Chưa phân công',
+        technician_name: item.assignedToUserId ? taskAssigneeDisplayName(currentAssignee?.displayName) : 'Chưa phân công',
         created_at: undefined,
+        assigned_at: latestAssignee?.assignedAt ?? null,
         due_at: item.dueAt ?? null,
         lane: parsedLane,
         notes: item.instructions || item.purpose || '',
