@@ -299,7 +299,7 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
                     <span>
                       Vai trò:{' '}
                       <span className="font-medium text-[var(--rg-text-secondary)]">
-                        {clock.appointedRole}
+                        {clock.appointedRole.trim() || 'Chưa xác định'}
                       </span>
                     </span>
                   </div>

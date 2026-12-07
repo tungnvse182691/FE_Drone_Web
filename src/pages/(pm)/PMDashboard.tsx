@@ -28,7 +28,7 @@ import {
   StaggerReveal,
 } from '../../components/ui/StateBlocks'
 import { useAuthStore } from '../../store/authStore'
-import { dashboardService, type DashboardRepairRow, type H6ClockItem } from '../../api/services/dashboardService'
+import { dashboardService, type DashboardRepairRow, type H6ClockItem, type PMDashboardAiSummary } from '../../api/services/dashboardService'
 import { projectCatalogQuery } from '../../api/services/projectQueries'
 import type { TriageCase } from '../../types/domain'
 import { OperationalClocksWidget } from './dashboard/OperationalClocksWidget'
@@ -56,10 +56,10 @@ export const PMDashboard: React.FC = () => {
     queryFn: ({ signal }) => dashboardService.getPMSurveysCount(sourceProjects!, authEpoch, signal),
   })
 
-  const aiDefectsQuery = useQuery<number>({
+  const aiDefectsQuery = useQuery<PMDashboardAiSummary>({
     queryKey: [...scopeKey, 'defects'],
     enabled: enabled && hasCatalog,
-    queryFn: ({ signal }) => dashboardService.getPMPendingAIDefectsCount(sourceProjects!, authEpoch, signal),
+    queryFn: ({ signal }) => dashboardService.getPMPendingAIDefectsSummary(sourceProjects!, authEpoch, signal),
   })
 
   const citizenCasesQuery = useQuery<TriageCase[]>({
@@ -156,7 +156,7 @@ export const PMDashboard: React.FC = () => {
 
   const catalogErrorMsg = catalogQuery.isError ? 'Vui lòng thử lại.' : undefined
   const surveysCount = surveysQuery.data ?? 0
-  const pendingAIDefectsCount = aiDefectsQuery.data ?? 0
+  const aiSummary = aiDefectsQuery.data
   const citizenCases = citizenCasesQuery.data ?? []
   const repairBatches = repairBatchesQuery.data ?? []
   const clocks = clocksQuery.data?.clocks ?? []
@@ -210,7 +210,10 @@ export const PMDashboard: React.FC = () => {
     },
     {
       label: 'Lỗi AI cần thẩm định',
-      value: errors.defects || (hasCatalog && aiDefectsQuery.isLoading) || catalogQuery.isLoading ? null : pendingAIDefectsCount,
+      value:
+        errors.defects || (hasCatalog && aiDefectsQuery.isLoading) || catalogQuery.isLoading || !aiSummary || aiSummary.status === 'MISSING'
+          ? null
+          : aiSummary.mockPendingCount,
       loading: catalogQuery.isLoading || (hasCatalog && aiDefectsQuery.isLoading),
       sub: errors.defects ? (
         <button
@@ -223,10 +226,15 @@ export const PMDashboard: React.FC = () => {
         >
           Không tải được · Thử lại
         </button>
-      ) : (
+      ) : aiSummary?.status === 'PARTIAL' ? (
         <span className="flex items-center gap-1 text-[var(--accent-ink)]">
           <Clock3 className="w-3.5 h-3.5 shrink-0" />
-          <span>Cần xác minh khung nhận diện</span>
+          <span>AI mô phỏng · AI thực xem tại Đợt bay Drone</span>
+        </span>
+      ) : (
+        <span className="flex items-center gap-1 text-[var(--rg-text-secondary)]">
+          <Clock3 className="w-3.5 h-3.5 shrink-0" />
+          <span>AI thực chưa có API tổng hợp · Mở Đợt bay Drone</span>
         </span>
       ),
       icon: <Bug className="w-5 h-5" />,
@@ -536,7 +544,11 @@ export const PMDashboard: React.FC = () => {
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--rg-text-secondary)]">
                         <span>Quy mô kỹ thuật:</span>
                         <span className="font-semibold text-[#f97316] font-mono">
-                          {batch.defect_count} điểm · {batch.item_count} hạng mục TCVN
+                          {batch.item_count != null
+                            ? `${batch.defect_count} điểm · ${batch.item_count} hạng mục TCVN`
+                            : batch.defect_count > 0
+                            ? `${batch.defect_count} khiếm khuyết · Xem chi tiết`
+                            : 'Xem chi tiết hạng mục'}
                         </span>
                       </div>
                       <div className="xl:col-start-3 xl:row-start-1 xl:row-span-2">

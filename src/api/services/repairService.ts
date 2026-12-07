@@ -447,31 +447,31 @@ export const repairService = {
       { signal }
     )
     const rawList = res.data?.items || []
-    const mappedList: ProposalWorkPackage[] = rawList.map((pkg, idx) => ({
+    const mappedList: ProposalWorkPackage[] = rawList.map((pkg) => ({
       id: pkg.id,
-      code: '',
-      title: `Gói sửa chữa công trình #${idx + 1}`,
-      route_id: projectId,
-      route_name: 'Tuyến đường dự án',
-      chainage_start: 'Km 0+000',
-      chainage_end: 'Km 1+000',
-      chainage_display: 'Phạm vi bảo hành',
-      segments_count: 1,
+      package_version: pkg.version ?? undefined,
+      code: pkg.id ? `#PKG-${pkg.id.slice(0, 8).toUpperCase()}` : '',
+      title: pkg.defectId
+        ? `Gói sửa chữa khiếm khuyết ${pkg.defectId.slice(0, 8)}`
+        : `Gói sửa chữa ${pkg.id.slice(0, 8)}`,
+      route_id: pkg.projectId || projectId,
+      route_name: '',
+      chainage_start: '',
+      chainage_end: '',
+      chainage_display: '',
+      defect_id: pkg.defectId,
       defect_count: pkg.defectId ? 1 : 0,
-      defect_summary: pkg.defectId ? `Khiếm khuyết ${pkg.defectId.slice(0, 8)}` : 'Hạng mục sửa chữa',
-      technical_scope: 'Khắc phục hư hỏng mặt đường theo TCVN 8819',
-      material_scope: 'Vật tư theo phương án kỹ thuật',
-      duration_days: 3,
-      date_range: 'Dự kiến 3 ngày',
-      created_by_name: 'Chỉ huy trưởng (PM)',
-      created_by_initials: 'PM',
-      created_by_role: 'Chỉ huy trưởng dự án',
-      created_at: new Date().toLocaleDateString('vi-VN'),
+      defect_summary: pkg.defectId ? `Khiếm khuyết ${pkg.defectId.slice(0, 8)}` : '',
+      technical_scope: '',
+      material_scope: '',
+      date_range: '',
+      created_by_name: '',
+      created_by_initials: '',
+      created_by_role: '',
+      created_at: '',
       status: pkg.allMandatoryResolved ? 'DECIDED' : 'SUBMITTED',
       status_label: pkg.allMandatoryResolved ? 'Đã phê duyệt' : 'Chờ duyệt',
-      approved_items: pkg.allMandatoryResolved ? 1 : 0,
-      total_items: 1,
-      contractor_name: 'Đội thi công sửa chữa Hoàng Hải'
+      contractor_name: '',
     }))
 
     apiPackages = mappedList
