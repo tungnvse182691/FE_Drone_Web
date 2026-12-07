@@ -57,7 +57,7 @@ test('MANUAL-QA-07: Progressive hydration prioritizes selected detection + neigh
   )
 
   assert.ok(progSrc.includes('queueNeighbors'), 'progressiveDetectionReview must pre-queue immediate neighbors of selectedId')
-  assert.ok(progSrc.includes('const candidateConcurrency = 6'), 'progressiveDetectionReview concurrency must stay bounded <= 6')
+  assert.ok(progSrc.includes('const candidateConcurrency = 4'), 'progressiveDetectionReview concurrency must preserve bounded cap = 4')
   assert.ok(frameSrc.includes('usePrefetchNeighborFrames'), 'DetectionFrame must export bounded neighbor frame prefetch hook')
   assert.ok(frameSrc.includes('seen.size >= 3'), 'Neighbor frame prefetch must be strictly bounded to at most 2 neighbors')
   assert.ok(viewerSrc.includes('usePrefetchNeighborFrames('), 'MissionViewer must invoke bounded neighbor frame prefetch in ORTHO mode')

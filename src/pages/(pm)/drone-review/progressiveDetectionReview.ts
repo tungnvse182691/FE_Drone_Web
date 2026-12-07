@@ -23,7 +23,7 @@ const errorText = (error: unknown) => {
     e.response?.headers?.['x-correlation-id']].filter(Boolean).join(' · ')
 }
 
-const candidateConcurrency = 6
+const candidateConcurrency = 4
 
 type ReviewListReads = Pick<typeof surveyService, 'getReviewWork' | 'getReviewDetectionPage'>
 
