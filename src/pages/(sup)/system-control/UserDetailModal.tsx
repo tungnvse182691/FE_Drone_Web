@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../../store/authStore'
 import { readPersonnelDetail, type PersonnelDetailRead } from '../../../api/services/personnelDetailRead'
+import {
+  acceptPhoneVersion,
+  pendingPersonnelPhone,
+  personnelMessage,
+  reviseRejectedPhone,
+  savePersonnelPhone,
+} from '../../../api/services/personnelScreen'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
@@ -33,17 +41,31 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
   isSupervisor,
   handleOpenEdit,
 }) => {
+  const queryClient = useQueryClient()
   const authEpoch=useAuthStore((s)=>s.authEpoch),user=useAuthStore((s)=>s.user)
   const scope=`${authEpoch}:${user?.id}:${selectedUserDetail?.id}`
   const [read,setRead]=useState<{scope:string;value?:PersonnelDetailRead;error?:string}|null>(null)
   const [reload,setReload]=useState(0)
+  const [phoneDraft, setPhoneDraft] = useState('')
+  const [phoneEditing, setPhoneEditing] = useState(false)
+  const [phoneSaving, setPhoneSaving] = useState(false)
+  const [phoneError, setPhoneError] = useState('')
+  const [phoneNotice, setPhoneNotice] = useState('')
   useEffect(()=>{
     const controller = new AbortController()
     setRead(null)
+    setPhoneEditing(false)
+    setPhoneError('')
+    setPhoneNotice('')
     if(!selectedUserDetail)return () => controller.abort()
     if(!isSupervisor){setRead({scope,error:'Chỉ Giám sát được đọc hồ sơ tài khoản.'});return () => controller.abort()}
     readPersonnelDetail(selectedUserDetail.id, controller.signal)
-      .then(value=>{if(!controller.signal.aborted)setRead({scope,value})})
+      .then(value=>{
+        if(!controller.signal.aborted){
+          setRead({scope,value})
+          setPhoneDraft(value.account.phone || '')
+        }
+      })
       .catch(()=>{if(!controller.signal.aborted)setRead({scope,error:'Không tải được chi tiết tài khoản. Vui lòng thử lại.'})})
     return()=>{controller.abort()}
   },[scope,isSupervisor,reload])
@@ -52,6 +74,40 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
   const account=detail?.account||selectedUserDetail
   const assignmentsAllowed=[RoleCode.PROJECT_MANAGER,RoleCode.DRONE_OPERATOR,RoleCode.REPAIR_CREW].includes(account.role)
   const editable=!!detail&&!current?.error&&isSupervisor&&account.status==='ACTIVE'&&assignmentsAllowed
+  const heldPhone = (() => {
+    try {
+      const p = pendingPersonnelPhone()
+      return p && p.userId === account.id ? p : null
+    } catch {
+      return null
+    }
+  })()
+
+  const handleSaveStaffPhone = async (retry = false) => {
+    if (!editable || !detail?.etag || phoneSaving) return
+    const nextPhone = (heldPhone ? heldPhone.phone : phoneDraft).trim()
+    if (!/^\+?[0-9]{7,15}$/.test(nextPhone)) {
+      setPhoneError('Số điện thoại cần 7–15 chữ số, có thể bắt đầu bằng +.')
+      return
+    }
+    setPhoneSaving(true)
+    setPhoneError('')
+    setPhoneNotice('')
+    try {
+      const updated = await savePersonnelPhone(account.id, nextPhone, heldPhone?.etag || detail.etag, retry)
+      if (useAuthStore.getState().authEpoch !== authEpoch) return
+      setRead(old => old?.scope === scope && old.value ? { scope, value: { ...old.value, account: updated.account, etag: updated.etag } } : old)
+      setPhoneDraft(updated.account.phone || '')
+      setPhoneEditing(false)
+      setPhoneNotice('Đã cập nhật số điện thoại nhân sự. Trạng thái xác minh số được đặt lại về chưa xác minh.')
+      void queryClient.invalidateQueries({ queryKey: ['personnel-directory'] })
+    } catch (err: any) {
+      if (useAuthStore.getState().authEpoch !== authEpoch) return
+      setPhoneError(personnelMessage(err))
+    } finally {
+      if (useAuthStore.getState().authEpoch === authEpoch) setPhoneSaving(false)
+    }
+  }
 
   return (
     <PageModalSlot
@@ -119,10 +175,72 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
             <div className="grid gap-3 text-xs">
               <div>
                 <span className="opacity-65 text-[11px] block">Số điện thoại di động:</span>
-                <div className="flex items-center gap-2 mt-0.5">
-                  <span className="font-bold font-mono">{account.phone||'Chưa có thông tin'}</span>
+                <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                  <span className="font-bold font-mono" data-testid="staff-phone-value">{account.phone||'Chưa có thông tin'}</span>
                   {account.phone && <CopyButton value={account.phone} label="Sao chép" />}
+                  {editable && !phoneEditing && (
+                    <ArcButton
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      data-testid="staff-phone-edit-btn"
+                      onClick={() => {
+                        setPhoneDraft(heldPhone?.phone || account.phone || '')
+                        setPhoneError('')
+                        setPhoneNotice('')
+                        setPhoneEditing(true)
+                      }}
+                    >
+                      {account.phone ? 'Đổi số điện thoại' : 'Đặt số điện thoại'}
+                    </ArcButton>
+                  )}
                 </div>
+                {phoneNotice && <p role="status" className="mt-1.5 text-[11px] text-emerald-400">{phoneNotice}</p>}
+                {editable && (phoneEditing || heldPhone) && (
+                  <div data-testid="staff-phone-editor" className="mt-2.5 space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5">
+                    <input
+                      type="tel"
+                      aria-label="Số điện thoại nhân sự"
+                      data-testid="staff-phone-input"
+                      value={heldPhone ? heldPhone.phone : phoneDraft}
+                      disabled={phoneSaving || !!heldPhone}
+                      onChange={(e) => setPhoneDraft(e.target.value)}
+                      placeholder="VD: 0912345678 hoặc +84912345678"
+                      className="rg-input w-full h-9 px-2.5 text-xs font-mono"
+                    />
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Chỉ áp dụng cho tài khoản đang hoạt động (PM / Phi công / Đội thi công). Đổi số sẽ xóa trạng thái xác minh cũ (không tự xác minh OTP).
+                    </p>
+                    {phoneError && <p role="alert" className="text-[11px] text-[var(--danger)]">{phoneError}</p>}
+                    <div className="flex flex-wrap gap-2">
+                      {!heldPhone && (
+                        <ArcButton type="button" variant="primary" size="sm" disabled={phoneSaving} onClick={() => void handleSaveStaffPhone(false)} data-testid="staff-phone-save-btn">
+                          {phoneSaving ? 'Đang lưu...' : 'Lưu số điện thoại'}
+                        </ArcButton>
+                      )}
+                      {heldPhone && !heldPhone.conflict && !heldPhone.rejected && (
+                        <ArcButton type="button" variant="primary" size="sm" disabled={phoneSaving} onClick={() => void handleSaveStaffPhone(true)}>
+                          {phoneSaving ? 'Đang đối chiếu...' : 'Thử lại đúng lệnh'}
+                        </ArcButton>
+                      )}
+                      {heldPhone?.conflict && (
+                        <ArcButton type="button" variant="secondary" size="sm" onClick={() => { acceptPhoneVersion(); setReload(n => n + 1) }}>
+                          Đọc lại phiên bản mới (412)
+                        </ArcButton>
+                      )}
+                      {heldPhone?.rejected && (
+                        <ArcButton type="button" variant="secondary" size="sm" onClick={() => { reviseRejectedPhone(); setPhoneError('') }}>
+                          Sửa lại số điện thoại
+                        </ArcButton>
+                      )}
+                      {!heldPhone && (
+                        <ArcButton type="button" variant="ghost" size="sm" disabled={phoneSaving} onClick={() => { setPhoneEditing(false); setPhoneError('') }}>
+                          Hủy
+                        </ArcButton>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
               <div>
                 <span className="opacity-65 text-[11px] block">Email:</span>

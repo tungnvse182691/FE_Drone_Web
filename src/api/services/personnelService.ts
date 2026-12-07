@@ -560,7 +560,17 @@ export const personnelService = {
     if (!etag || !/^"[A-Za-z0-9+/]+={0,2}"$/.test(etag)) throw new Error('Cần phiên bản người dùng đã xem trước khi cập nhật.')
     const phone = phoneNumber.trim()
     if (!/^\+?[0-9]{7,15}$/.test(phone)) throw new Error('Số điện thoại chưa hợp lệ.')
-    await apiClient.patch(`/users/${userId}/phone-number`, { phoneNumber: phone }, { headers: { 'If-Match': etag, 'Idempotency-Key': options?.idempotencyKey || crypto.randomUUID() } })
+    const headers: Record<string, string> = {
+      'If-Match': etag,
+      'Idempotency-Key': options?.idempotencyKey || crypto.randomUUID(),
+    }
+    if (!useAuthStore.getState().token) {
+      headers['X-CSRF-TOKEN'] = await useAuthStore.getState().ensureCsrfToken()
+    }
+    const response = await apiClient.patch(`/users/${userId}/phone-number`, { phoneNumber: phone }, { headers })
+    if (response.status !== 204) {
+      throw new Error('Phản hồi cập nhật số điện thoại không đúng contract 204; hãy đọc lại hồ sơ.')
+    }
   }
 }
 

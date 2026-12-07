@@ -7,6 +7,7 @@ import { mapConcurrent } from '../../utils/mapConcurrent'
 
 export interface PersonnelDetailRead {
   account:SystemUserAccount
+  etag:string
   assignments:NonNullable<SystemUserAccount['project_memberships']>
   membershipHistory?:NonNullable<SystemUserAccount['project_memberships']>
   assignmentError:string
@@ -17,8 +18,8 @@ export async function readPersonnelDetail(userId:string, signal?: AbortSignal):P
   if(user?.role!==RoleCode.SUPERVISOR)throw new Error('Chỉ Giám sát được đọc hồ sơ tài khoản.')
   const current=()=>{signal?.throwIfAborted();const s=useAuthStore.getState();if(s.authEpoch!==authEpoch||s.user?.id!==user.id)throw new Error('Phiên đã thay đổi; bỏ hồ sơ cũ.')}
   // API238 fences the matching API237 contact/status row with stable account ETags.
-  const {account}=await personnelSnapshot(userId);current()
-  const result:PersonnelDetailRead={account,assignments:[],assignmentError:'',primaryError:''}
+  const {account,etag}=await personnelSnapshot(userId);current()
+  const result:PersonnelDetailRead={account,etag,assignments:[],assignmentError:'',primaryError:''}
   const wireRole=account.role===RoleCode.PROJECT_MANAGER?'PM':account.role===RoleCode.DRONE_OPERATOR?'OPERATOR':account.role===RoleCode.REPAIR_CREW?'CREW':null
   if(!wireRole)return result
   let projects:Array<{ id: string; name: string }>
