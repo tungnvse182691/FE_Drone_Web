@@ -34,7 +34,8 @@ type ReviewListReads = Pick<typeof surveyService, 'getReviewWork' | 'getReviewDe
 export function startMissionDetectionReview(mission: SurveyMissionItem, scope: ReviewDetectionScope,
   sessionSignal: AbortSignal, onChange: (state: ProgressiveReviewState) => void, wantedId = '', reads: ReviewListReads = surveyService) {
   const maxConcurrency = Math.max(2, reads.concurrency ?? candidateConcurrency)
-  const readCandidate = reads.getReviewCandidate ?? ((m, sc, w, id, sig) => surveyService.getReviewCandidate(m, sc, w, id, sig))
+  const readCandidate = (m: SurveyMissionItem, sc: ReviewDetectionScope, w: ReviewVideoWork, id: string, sig: AbortSignal) =>
+    reads.getReviewCandidate ? reads.getReviewCandidate(m, sc, w, id, sig) : surveyService.getReviewCandidate(m, sc, w, id, sig)
   const attempt = new AbortController()
   const signal = attempt.signal
   if (sessionSignal.aborted) attempt.abort()

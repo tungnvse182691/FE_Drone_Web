@@ -134,22 +134,22 @@ export function MissionTriageList({
         </p>
         {!isLoadingDetections && incompleteOrError && (
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] leading-snug">
-            <span>
-              Đã đọc: <strong className="font-mono text-[var(--foreground)]">{hydration.verifiedCount}/{loadedCount}</strong>
+            <span className="font-medium text-[var(--foreground)]">
+              Đã đọc trạng thái {hydration.verifiedCount}/{loadedCount}
             </span>
             {hydration.loadingCount > 0 && (
-              <span className="text-[var(--accent-ink)]">Đang đọc: {hydration.loadingCount}</span>
+              <span className="text-[var(--accent-ink)]">Đang đọc {hydration.loadingCount}</span>
             )}
             {hydration.unreadCount > 0 && (
-              <span>Chưa đọc: {hydration.unreadCount}</span>
+              <span>Chưa đọc {hydration.unreadCount}</span>
             )}
             {hydration.errorCount > 0 && (
-              <span className="font-semibold text-[var(--danger)]">Lỗi: {hydration.errorCount}</span>
+              <span className="font-semibold text-[var(--danger)]">Đọc lỗi {hydration.errorCount}</span>
             )}
           </div>
         )}
         {!isLoadingDetections && !loadingNextBatch && (!listComplete || !statisticsComplete) && (
-          <p className="text-[11px] text-[var(--text-muted)]">Đang hoàn thiện dữ liệu chi tiết theo nhóm…</p>
+          <p className="text-[11px] text-[var(--text-muted)]">Dữ liệu chưa đầy đủ · đang hoàn thiện theo nhóm…</p>
         )}
       </div>
 
