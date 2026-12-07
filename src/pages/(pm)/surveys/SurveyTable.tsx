@@ -1,5 +1,6 @@
 import React from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { RgSelect } from '../../../components/ui/FormControls'
 import { EmptyState } from '../../../components/ui/StateBlocks'
 import { Icon } from '../../../components/ui/Icon'
 import { type SurveyMissionItem as SurveyMission, type HubProject } from '../../../api/services'
@@ -76,7 +77,8 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
     ]
     if (projects.length > 0) {
       projects.forEach((p) => {
-        list.push({ value: p.id, label: `[${p.code}] ${p.name}` })
+        const displayName = (p.name || '').trim() || (p.code || '').trim() || 'Dự án chưa có tên'
+        list.push({ value: p.id, label: displayName })
       })
     } else {
       const map = new Map<string, string>()
@@ -160,25 +162,14 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
           {/* 2. Filter Controls: Route Select Dropdown & Search Input */}
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             {/* Route Filter Dropdown (BR-32 & DA05) */}
-            <div className="relative w-full sm:w-56">
-              <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none">
-                <Icon name="alt_route" size={15} />
-              </div>
-              <select
+            <div className="w-full sm:w-60" data-testid="survey-project-filter">
+              <RgSelect
+                hideLabel
+                aria-label="Lọc danh mục đợt bay theo tuyến đường"
                 value={selectedRouteFilter}
-                onChange={(e) => setSelectedRouteFilter(e.target.value)}
-                className="h-9 w-full pl-8 pr-7 text-xs bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl text-[var(--foreground)] font-medium appearance-none focus:outline-none focus:ring-1 focus:ring-[var(--accent)] focus:border-[var(--accent)] transition-all cursor-pointer truncate"
-                title="Lọc danh mục đợt bay theo tuyến đường"
-              >
-                {routeOptions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none">
-                <Icon name="expand_more" size={15} />
-              </div>
+                onValueChange={setSelectedRouteFilter}
+                options={routeOptions}
+              />
             </div>
 
             {/* Search Box */}
