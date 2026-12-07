@@ -34,6 +34,7 @@ import {
   fieldTaskService,
 } from '../../../api/services/fieldTaskService'
 import { PhotoLightboxModal } from '../../../components/common/PhotoLightboxModal'
+import { evaluateTaskDeadline, validateFutureDueAt } from '../../../utils/taskDeadline'
 
 function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
   option: FieldDefectOption
@@ -232,7 +233,14 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
     return()=>{c.abort();if(url)URL.revokeObjectURL(url)}
   },[reuseScope,reuseSource])
 
-  const filteredTasks = fieldTasks
+  const [overdueOnly, setOverdueOnly] = useState(false)
+  const overdueCount = React.useMemo(
+    () => fieldTasks.filter((t) => evaluateTaskDeadline({ status: t.status, dueAt: t.due_at, assignedAt: t.assigned_at }).isOverdue).length,
+    [fieldTasks],
+  )
+  const filteredTasks = overdueOnly
+    ? fieldTasks.filter((t) => evaluateTaskDeadline({ status: t.status, dueAt: t.due_at, assignedAt: t.assigned_at }).isOverdue)
+    : fieldTasks
 
   // Xử lý tạo nhiệm vụ mới qua API
   const handleCreateTask = async (e:React.FormEvent)=>{
@@ -242,7 +250,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
     try{
       if(selectedProjectId==='ALL')throw new Error('Chọn dự án cụ thể; không tự lấy dự án đầu tiên.')
       const target=availableDefects.find(d=>d.id===selectedDefectId)
-      if(!heldCreate){const missing:string[]=[];if(!target)missing.push('Khiếm khuyết');else if(!isSelectedDefectEligible)missing.push('Khiếm khuyết phải ở trạng thái OPEN');if(createScope.project!==selectedProjectId||createScope.enabled&&!createScope.pins)missing.push('Phạm vi hình học đã công bố (PUBLISHED)');if(missing.length)throw new FieldInputError('Chưa nhập hoặc nhập sai: '+missing.join('; ')+'.');const due=fieldDueError(newDueAt);if(due)throw new FieldInputError(due)}
+      if(!heldCreate){const missing:string[]=[];if(!target)missing.push('Khiếm khuyết');else if(!isSelectedDefectEligible)missing.push('Khiếm khuyết phải ở trạng thái OPEN');if(createScope.project!==selectedProjectId||createScope.enabled&&!createScope.pins)missing.push('Phạm vi hình học đã công bố (PUBLISHED)');if(missing.length)throw new FieldInputError('Chưa nhập hoặc nhập sai: '+missing.join('; ')+'.');const due=fieldDueError(newDueAt) || validateFutureDueAt(newDueAt);if(due)throw new FieldInputError(due)}
       const choice=heldCreate?.input||{defectId:target!.id,defectVersion:target!.version,routeVersionId:target!.route_version_id,assignedToUserId:selectedCrewId,requiredMeasurementType:newMeasurementType,instructions:newNotes,dueAt:newDueAt,...(createScope.pins?{pins:createScope.pins}:{})}
       await fieldCreateCommands.request(selectedProjectId,choice)
       if(!current())return
@@ -365,7 +373,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
       {/* TOOLBAR: FILTER TABS & ACTIONS */}
       <div className="p-3.5 border-b border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2 text-xs">
+        <div className="flex flex-wrap min-w-0 items-center gap-2 text-xs">
           <span className="font-medium text-[var(--foreground)] shrink-0">Trạng thái</span>
           <div className="min-w-[11rem]">
             <RgSelect
@@ -379,6 +387,28 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               ]}
             />
           </div>
+          <button
+            type="button"
+            data-testid="field-tasks-overdue-filter"
+            aria-pressed={overdueOnly}
+            onClick={() => setOverdueOnly(prev => !prev)}
+            className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              overdueOnly
+                ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
+                : overdueCount > 0
+                  ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/20'
+                  : 'bg-[var(--surface-raised)] text-[var(--text-secondary)] border-[var(--border)] hover:bg-[var(--hover-bg)]'
+            }`}
+            title="Lọc nhanh các nhiệm vụ đang mở đã quá hạn hoàn thành (giữ nguyên trạng thái nghiệp vụ thật)"
+          >
+            <Icon name="schedule" size={14} />
+            <span>Quá hạn</span>
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+              overdueOnly ? 'bg-white/20 text-white' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+            }`}>
+              {overdueCount}
+            </span>
+          </button>
         </div>
 
         {/* Search input & Nút Tạo nhiệm vụ */}
@@ -457,13 +487,12 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 }
                 const assignedFmt = formatVnDateTime(task.assigned_at)
                 const dueFmt = formatVnDateTime(task.due_at)
-                const isClosedStatus = ['Completed', 'Cancelled', 'Rejected', 'Submitted'].includes(task.status)
-                const isOverdue = Boolean(
-                  task.due_at &&
-                  Number.isFinite(Date.parse(task.due_at)) &&
-                  Date.parse(task.due_at) < Date.now() &&
-                  !isClosedStatus,
-                )
+                const deadlineEval = evaluateTaskDeadline({
+                  status: task.status,
+                  dueAt: task.due_at,
+                  assignedAt: task.assigned_at,
+                })
+                const isOverdue = deadlineEval.isOverdue
 
                 return (
                   <tr
@@ -510,18 +539,34 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                     {/* Hạn hoàn thành (từ dueAt thực tế, không dùng updatedAt) */}
                     <td className="text-xs whitespace-nowrap" data-testid="field-task-due-at">
                       {dueFmt ? (
-                        <div className="leading-snug">
+                        <div className="leading-snug space-y-0.5">
                           <div className="flex items-center gap-1.5">
                             <span className={`font-mono font-semibold ${isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--foreground)]'}`}>
                               {dueFmt.datePart}
                             </span>
                             {isOverdue && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
+                              <span
+                                data-testid="field-task-overdue-badge"
+                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30"
+                              >
                                 Quá hạn
+                              </span>
+                            )}
+                            {deadlineEval.isDueNow && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                                Vừa đến hạn
                               </span>
                             )}
                           </div>
                           <span className="block font-mono text-[11px] text-[var(--text-muted)]">{dueFmt.timePart} (UTC+7)</span>
+                          {isOverdue && deadlineEval.overdueDurationLabel && (
+                            <span
+                              data-testid="field-task-overdue-duration"
+                              className="block text-[10px] font-medium text-rose-600 dark:text-rose-400"
+                            >
+                              {deadlineEval.overdueDurationLabel}
+                            </span>
+                          )}
                         </div>
                       ) : (
                         <span className="text-[var(--text-muted)]">Chưa có hạn</span>

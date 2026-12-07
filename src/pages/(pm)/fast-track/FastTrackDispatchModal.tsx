@@ -95,9 +95,10 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
   const instructionLength=[dispatchNotes,task.measurementScope].filter(t=>t.length>0).join('\n').trim().length
   const due = parseFieldDueAt(task.dueAt)
   const validDate = Number.isFinite(due)
+  const pastDue = !pending && validDate && due <= Date.now()
   const validSource=!!source && !source.frameError && Object.entries(source.pins).every(([key,v])=>(task as any)[key]===v) && (source.derived ? isFieldMeasurementCode(task.requiredMeasurementType) : source.requiredMeasurementType===task.requiredMeasurementType)
   const missingChecklist=selectedItems.some(i=>!i.checklistVersion)
-  const formError=!selectedItems.length ? 'Chọn hạng mục cần giao việc trước khi lập lệnh.' : mixed ? 'Mỗi lệnh sử dụng một hồ sơ nguồn. Chọn các hạng mục cùng một khiếm khuyết.' : !loading && !sources.length ? `Chưa dựng/đọc được hồ sơ nguồn để giao việc.${derivedNote ? ' Lý do: '+derivedNote : ''}` : missingChecklist ? 'Chưa đọc được checklist phương án của hạng mục. Chưa thể chọn chính sách để giao lệnh mới.' : !loading && !policies.length ? 'Chưa có chính sách đang hiệu lực khớp loại lỗi và danh sách kiểm tra của phương án.' : instructionLength>1000 ? 'Tổng phạm vi và chỉ dẫn vượt 1000 ký tự; cần rút gọn, hệ thống không tự cắt nội dung.' : task.dueAt && !validDate ? 'Hạn hoàn thành phải là thời điểm hợp lệ.' : ''
+  const formError=!selectedItems.length ? 'Chọn hạng mục cần giao việc trước khi lập lệnh.' : mixed ? 'Mỗi lệnh sử dụng một hồ sơ nguồn. Chọn các hạng mục cùng một khiếm khuyết.' : !loading && !sources.length ? `Chưa dựng/đọc được hồ sơ nguồn để giao việc.${derivedNote ? ' Lý do: '+derivedNote : ''}` : missingChecklist ? 'Chưa đọc được checklist phương án của hạng mục. Chưa thể chọn chính sách để giao lệnh mới.' : !loading && !policies.length ? 'Chưa có chính sách đang hiệu lực khớp loại lỗi và danh sách kiểm tra của phương án.' : instructionLength>1000 ? 'Tổng phạm vi và chỉ dẫn vượt 1000 ký tự; cần rút gọn, hệ thống không tự cắt nội dung.' : task.dueAt && !validDate ? 'Hạn hoàn thành phải là thời điểm hợp lệ.' : pastDue ? 'Hạn hoàn thành phải lớn hơn thời điểm hiện tại (UTC+07:00).' : ''
   if (!isOpen) return null
 
   const hasViolation = selectedItems.some((item) => !item.canAssign)
