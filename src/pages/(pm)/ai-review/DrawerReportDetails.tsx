@@ -20,16 +20,6 @@ export function ReportEvidence({ reportId, evidence }: { caseId: string; reportI
       </p>
       {located && <p data-testid="evidence-gps-detail">GPS ảnh/bằng chứng: {lat}, {lng}</p>}
       {!located && <p className="text-[var(--text-muted)]">Ảnh chưa có tọa độ.</p>}
-      {located && (
-        <a
-          href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}`}
-          target="_blank"
-          rel="noreferrer"
-          className="text-[var(--accent-ink)] underline"
-        >
-          Xem vị trí ảnh
-        </a>
-      )}
       <button
         type="button"
         disabled={media?.reportSelectionLocked && media.activeReportId !== reportId}
@@ -42,7 +32,17 @@ export function ReportEvidence({ reportId, evidence }: { caseId: string; reportI
   )
 }
 
-export function DrawerReportDetails({ caseId, caseStatus, onSplit }: { caseId: string; caseStatus?: string; onSplit?: (reportId: string) => Promise<void> }) {
+export function DrawerReportDetails({
+  caseId,
+  caseStatus,
+  onSplit,
+  embedded = false,
+}: {
+  caseId: string
+  caseStatus?: string
+  onSplit?: (reportId: string) => Promise<void>
+  embedded?: boolean
+}) {
   const epoch = useAuthStore(state => state.authEpoch)
   const role = useAuthStore(state => state.user?.role)
   const media = useCaseReportMedia()
@@ -81,10 +81,17 @@ export function DrawerReportDetails({ caseId, caseStatus, onSplit }: { caseId: s
     }
   }
   return (
-    <section className="bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] p-3 space-y-2 text-[var(--foreground)]">
+    <section
+      data-testid="case-report-details"
+      className={
+        embedded
+          ? 'border-t border-[var(--border-subtle)] pt-3 space-y-2 text-[var(--foreground)]'
+          : 'bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] p-3 space-y-2 text-[var(--foreground)]'
+      }
+    >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-bold text-[var(--foreground)]">
-          Chi tiết từng phản ánh{!loading && !readError && ` (${reports.length})`}
+          Phản ánh trong hồ sơ{!loading && !readError && ` (${reports.length})`}
         </h3>
         <button type="button" disabled={loading || splitting} onClick={() => media?.retry()} className="rg-btn text-xs">
           Tải lại phản ánh
@@ -109,12 +116,12 @@ export function DrawerReportDetails({ caseId, caseStatus, onSplit }: { caseId: s
                 <p className="text-[var(--text-muted)]">Người phản ánh</p>
                 <p className="font-semibold text-[var(--foreground)]">{drawerName(report.reporterDisplayName)}</p>
               </div>
-              {phone && (
-                <div>
-                  <p className="text-[var(--text-muted)]">Liên hệ</p>
-                  <p>{phone}</p>
-                </div>
-              )}
+              <div>
+                <p className="text-[var(--text-muted)]">Số điện thoại</p>
+                <p data-testid="report-phone" className={phone ? 'font-mono text-[var(--foreground)]' : 'text-[var(--text-muted)]'}>
+                  {phone || 'Chưa có số điện thoại'}
+                </p>
+              </div>
               <div>
                 <p className="text-[var(--text-muted)]">Tiếp nhận</p>
                 <p>

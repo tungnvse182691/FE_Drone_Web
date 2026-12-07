@@ -246,10 +246,27 @@ export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { l
         )
       )}
     </div>
-    {company && <div className="flex flex-wrap items-center justify-between gap-2">
-      <label className="flex gap-1.5 text-[11px] text-slate-600"><input type="checkbox" checked={historical} onChange={e => setHistorical(e.target.checked)} />Gồm mọi phiên bản tuyến đã lưu (lịch sử)</label>
-      <button type="button" disabled={loading && !renderError} onClick={reloadMap} className="rg-btn text-xs">Tải lại bản đồ</button>
-    </div>}
+    {company && (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <details data-testid="routing-map-advanced" className="text-[11px] text-[var(--text-secondary)]">
+          <summary className="cursor-pointer select-none font-medium text-[var(--text-muted)] hover:text-[var(--foreground)]">
+            Tùy chọn bản đồ nâng cao{historical ? ' (đang gồm tuyến lịch sử)' : ''}
+          </summary>
+          <div className="mt-1.5 space-y-1 pl-1">
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" checked={historical} onChange={e => setHistorical(e.target.checked)} />
+              <span>Gồm mọi phiên bản tuyến đã lưu (lịch sử)</span>
+            </label>
+            <p className="text-[10.5px] text-[var(--text-muted)]">
+              Đường nét đứt là phiên bản lịch sử, chỉ để đối chiếu và không thay thế tuyến hiện hành.
+            </p>
+          </div>
+        </details>
+        <button type="button" disabled={loading && !renderError} onClick={reloadMap} className="rg-btn text-xs">
+          Tải lại bản đồ
+        </button>
+      </div>
+    )}
     {!company && renderError && <button type="button" onClick={reloadMap} className="rg-btn text-xs">Tải lại bản đồ</button>}
     {routeError && <ErrorState title="Không dựng được hình học tuyến" message={routeError} />}
     {loading && <MediaLoadingOverlay label={progress || 'Đang tải danh sách tuyến hành lang...'} />}
@@ -260,12 +277,24 @@ export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { l
         onRetry={() => setReload((n) => n + 1)}
       />
     )}
-    {data && <div className="text-[11px] text-slate-600 space-y-1">
-      <p data-testid="map-summary">{data.features.length} tuyến hiển thị · {projects.length} dự án · đọc đủ {data.pages} trang{data.unavailable.length ? ` · ${data.unavailable.length} tuyến không có hình học hiển thị được (không phải ngoài phạm vi)` : ''}</p>
-      {data.features.length === 0 && <p>Chưa có tuyến nào trong phạm vi đọc được (đã đọc hết các trang).</p>}
-
-      {data.unavailable.length > 0 && <details><summary className="cursor-pointer">Tuyến không dựng được hình học ({data.unavailable.length})</summary><ul className="list-disc pl-4">{data.unavailable.map(u => <li key={u.routeVersionId} className="break-all">Chưa có thông tin tên · Chưa dựng được hình học</li>)}</ul></details>}
-      <p className="text-slate-500">Hình học chỉ để hiển thị, không chứng minh trách nhiệm. Đường nét đứt là phiên bản lịch sử.</p>
-    </div>}
+    {data && (data.features.length === 0 || data.unavailable.length > 0) && (
+      <div className="text-[11px] text-[var(--text-secondary)] space-y-1" data-testid="routing-map-warning">
+        {data.features.length === 0 && (
+          <p className="text-[var(--text-muted)]">Chưa có tuyến hành lang nào trong phạm vi hiển thị.</p>
+        )}
+        {data.unavailable.length > 0 && (
+          <details>
+            <summary className="cursor-pointer text-amber-700 dark:text-amber-300">
+              {data.unavailable.length} tuyến chưa dựng được hình học (không đồng nghĩa ngoài phạm vi)
+            </summary>
+            <ul className="list-disc pl-4 mt-1 text-[var(--text-muted)]">
+              {data.unavailable.map(u => (
+                <li key={u.routeVersionId} className="break-all">Chưa dựng được hình học</li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+    )}
   </div>
 }

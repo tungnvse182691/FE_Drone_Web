@@ -94,6 +94,7 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
               sourceLabel={sourceLabel}
               selectedCase={selectedCase}
               onOpenTriageProject={onOpenTriageProject}
+              onSplitReport={isSupervisor ? undefined : async reportId => { await onUnlinkReport(reportId) }}
               isSupervisor={isSupervisor}
             />
 
@@ -115,8 +116,6 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
                   />
                   {map}
                 </div>
-
-                <DrawerReportDetails caseId={selectedCase.id} caseStatus={selectedCase.case_status} onSplit={isSupervisor ? undefined : async reportId => { await onUnlinkReport(reportId) }} />
 
                 <DrawerClusterDeduplication
                   selectedCase={selectedCase}
