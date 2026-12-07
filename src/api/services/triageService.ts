@@ -268,12 +268,13 @@ export function withCaseReporterInfo(item: TriageCase, reports: Awaited<ReturnTy
   const names = [...new Set(reports.map(report => report.reporterDisplayName).filter(Boolean))]
   const uuid = (value: string | undefined | null) => !!value && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value) && value !== '00000000-0000-0000-0000-000000000000'
   const citizen = reports.every(report => uuid(report.reportId) && uuid(report.reporterUserId))
+  const firstDescription = ordered.map(report => report.description?.trim()).find(Boolean)
   return {
     ...item,
     ...(citizen ? { source: 'CITIZEN' as const, source_label: 'Phản ánh từ người dân', reporter_channel: 'Ứng dụng Người dân' } : {}),
     reporter_name: names.length > 1 ? `${names[0]} (+${names.length - 1} người)` : names[0] || undefined,
     reporter_phone: first.reporterPhoneNumber || undefined,
-    description: first.description || undefined,
+    description: firstDescription || undefined,
   }
 }
 
