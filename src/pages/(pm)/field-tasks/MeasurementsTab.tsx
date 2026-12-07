@@ -402,12 +402,14 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
       {/* TABLE */}
       <div className="rg-table-wrap overflow-x-auto">
-        <table className="rg-table w-full text-left border-collapse text-xs">
+        <table className="rg-table w-full text-left border-collapse text-xs" data-testid="field-tasks-table">
           <thead>
             <tr>
               <th className="w-12 text-center whitespace-nowrap">STT</th>
               <th className="sticky left-0 z-10 whitespace-nowrap">Mã Nhiệm Vụ</th>
               <th className="whitespace-nowrap">Kỹ Sư Phụ Trách</th>
+              <th className="whitespace-nowrap">Ngày Giao</th>
+              <th className="whitespace-nowrap">Hạn Hoàn Thành</th>
               <th className="text-center whitespace-nowrap">Trạng Thái</th>
               <th className="sticky right-0 z-10 text-right whitespace-nowrap">Thao Tác</th>
             </tr>
@@ -415,13 +417,13 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={5} className="p-4">
+                <td colSpan={7} className="p-4">
                   <SkeletonLayout variant="table" />
                 </td>
               </tr>
             ) : filteredTasks.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-6">
+                <td colSpan={7} className="py-6">
                   <EmptyState
                     title="Chưa có nhiệm vụ đo đạc nào trong CSDL"
                     description='Tuyến đường này chưa phát sinh lệnh đo đạc hiện trường. PM có thể bấm "Tạo nhiệm vụ" để chỉ định kỹ sư thực địa.'
@@ -436,6 +438,32 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   (task.id===highlightCode || task.defect_code.toLowerCase().includes(highlightCode!.toLowerCase()) ||
                     task.code.toLowerCase().includes(highlightCode!.toLowerCase()))
                 const isProcessing = actionLoadingId === task.id
+                const formatVnDateTime = (iso?: string | null) => {
+                  if (!iso || !Number.isFinite(Date.parse(iso))) return null
+                  const d = new Date(iso)
+                  const datePart = new Intl.DateTimeFormat('vi-VN', {
+                    timeZone: 'Asia/Ho_Chi_Minh',
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                  }).format(d)
+                  const timePart = new Intl.DateTimeFormat('vi-VN', {
+                    timeZone: 'Asia/Ho_Chi_Minh',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                  }).format(d)
+                  return { datePart, timePart }
+                }
+                const assignedFmt = formatVnDateTime(task.assigned_at)
+                const dueFmt = formatVnDateTime(task.due_at)
+                const isClosedStatus = ['Completed', 'Cancelled', 'Rejected', 'Submitted'].includes(task.status)
+                const isOverdue = Boolean(
+                  task.due_at &&
+                  Number.isFinite(Date.parse(task.due_at)) &&
+                  Date.parse(task.due_at) < Date.now() &&
+                  !isClosedStatus,
+                )
 
                 return (
                   <tr
@@ -446,7 +474,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   >
                     <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
                     {/* Mã nhiệm vụ (Sticky trái) */}
-                    <td className="sticky left-0 z-10 max-w-[16rem] break-words">
+                    <td className="sticky left-0 z-10 max-w-[14rem] break-words">
                       <button
                         type="button"
                         onClick={() => onOpenTask(task)}
@@ -461,8 +489,43 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                     </td>
 
                     {/* Kỹ sư phụ trách */}
-                    <td className="text-xs max-w-[150px]">
+                    <td className="text-xs max-w-[140px]">
                       <span className="block truncate" title={task.technician_name}>{task.technician_name}</span>
+                    </td>
+
+                    {/* Ngày giao (từ assignment thực tế, không dùng createdAt) */}
+                    <td className="text-xs whitespace-nowrap" data-testid="field-task-assigned-at">
+                      {assignedFmt ? (
+                        <div className="leading-snug">
+                          <span className="block font-mono font-semibold text-[var(--foreground)]">{assignedFmt.datePart}</span>
+                          <span className="block font-mono text-[11px] text-[var(--text-muted)]">{assignedFmt.timePart} (UTC+7)</span>
+                        </div>
+                      ) : (
+                        <span className="text-[var(--text-muted)]">
+                          {task.assigned_to_user_id ? 'Chưa có ngày giao' : 'Chưa giao'}
+                        </span>
+                      )}
+                    </td>
+
+                    {/* Hạn hoàn thành (từ dueAt thực tế, không dùng updatedAt) */}
+                    <td className="text-xs whitespace-nowrap" data-testid="field-task-due-at">
+                      {dueFmt ? (
+                        <div className="leading-snug">
+                          <div className="flex items-center gap-1.5">
+                            <span className={`font-mono font-semibold ${isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--foreground)]'}`}>
+                              {dueFmt.datePart}
+                            </span>
+                            {isOverdue && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
+                                Quá hạn
+                              </span>
+                            )}
+                          </div>
+                          <span className="block font-mono text-[11px] text-[var(--text-muted)]">{dueFmt.timePart} (UTC+7)</span>
+                        </div>
+                      ) : (
+                        <span className="text-[var(--text-muted)]">Chưa có hạn</span>
+                      )}
                     </td>
 
                     {/* Trạng thái (Pill 999px V2 Light + Dark contrast) */}
