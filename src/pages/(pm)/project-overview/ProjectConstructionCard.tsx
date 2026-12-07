@@ -88,7 +88,6 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
     <Feedback error={readError || error} message={message} />
     {loading && <Loading />}
     {view && <>
-      <p className="rg-subcard text-sm">Trạng thái từ vòng đời: <strong>{view.constructionCompletion === 'CONFIRMED' ? 'Đã xác nhận' : 'Chưa có xác nhận'}</strong></p>
       {view.actions.length > 0 && <div className="space-y-2">
         <SectionTitle icon="history">Bản ghi khai báo và xác nhận</SectionTitle>
         {view.actions.map(a => <div key={a.id} className="rg-subcard space-y-1 text-xs break-all">

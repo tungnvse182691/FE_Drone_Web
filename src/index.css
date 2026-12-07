@@ -1127,3 +1127,27 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================================
+ * ROADGUARD V2 — RADIAL RIPPLE THEME REVEAL (View Transition API)
+ * ============================================================================ */
+html.rg-theme-transitioning::view-transition-old(root),
+html.rg-theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.rg-theme-transitioning::view-transition-old(root) {
+  z-index: 1;
+}
+
+html.rg-theme-transitioning::view-transition-new(root) {
+  z-index: 9999;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.rg-theme-transitioning::view-transition-old(root),
+  html.rg-theme-transitioning::view-transition-new(root) {
+    animation-duration: 0.01ms !important;
+  }
+}

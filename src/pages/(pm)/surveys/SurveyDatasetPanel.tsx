@@ -182,7 +182,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
   return (
     <PanelShell icon="dataset" title="Bộ dữ liệu khảo sát của nhiệm vụ" className="mt-4" data-testid="survey-dataset-panel"
       actions={<PanelButton disabled={!!busy} loading={busy === 'wp'} onClick={() => { void run('wp', async () => { const w = await surveyDatasetService.workPackage(record.id); setWorkInfo(`Gói công việc: hạn ${w.dueAt ? new Date(w.dueAt).toLocaleString('vi-VN') : '—'} · ${w.geometryRefs?.length ?? 0} tham chiếu hình học (${(w.geometryRefs || []).reduce((n, g) => n + g.segmentIds.length, 0)} phân đoạn)`) }) }}>{busy === 'wp' ? 'Đang đọc…' : 'Xem gói công việc'}</PanelButton>}>
-      {workInfo && <div className="rg-alert bg-brand-surfaceAlt border-brand-border text-slate-700"><Icon name="inventory_2" size={16} className="text-brand-navy" /><span data-testid="work-package-info" className="min-w-0 break-words">{workInfo}</span></div>}
+      {workInfo && <div className="rg-alert bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--foreground)]"><Icon name="inventory_2" size={16} className="text-[var(--accent-ink)]" /><span data-testid="work-package-info" className="min-w-0 break-words">{workInfo}</span></div>}
       <div className="space-y-2" data-testid="dataset-list">
         {dsList === null && <Loading>Đang tải danh sách bản nộp…</Loading>}
         {dsList && dsList.length === 0 && !error && <Empty icon="folder_off">Chưa có bộ dữ liệu cho nhiệm vụ này.</Empty>}
@@ -217,7 +217,6 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
           <div className="rg-subcard">
             <KV items={[
               { k: 'Toàn vẹn', v: surveyDetailLabel(dataset.integrityStatus) },
-              { k: 'Dữ liệu hành trình', v: surveyDetailLabel(dataset.telemetryStatus) },
               { k: 'Nộp lúc', v: dt(dataset.submittedAt) },
               { k: 'Tệp nguồn', v: dataset.sourceFiles.length },
             ]} />

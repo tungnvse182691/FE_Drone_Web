@@ -306,21 +306,8 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <ArcButton
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setExtensionError(null)
-                    setExtensionSuccess(false)
-                    setExtendingClock(clock)
-                  }}
-                >
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>Xin gia hạn</span>
-                </ArcButton>
-
-                {clock.targetPath && (
+              {clock.targetPath && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <ArcButton
                     variant={clock.dynamicOverdue ? 'danger' : 'primary'}
                     size="sm"
@@ -329,8 +316,8 @@ export const OperationalClocksWidget: React.FC<OperationalClocksWidgetProps> = (
                     <span>Xử lý ngay</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </ArcButton>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           )
         })}

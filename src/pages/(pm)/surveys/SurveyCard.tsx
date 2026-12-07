@@ -35,24 +35,24 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
     if (isCompleted) {
       return {
         accentBar: 'bg-emerald-600',
-        dot: 'bg-emerald-600 ring-4 ring-emerald-500/20',
-        badgeClass: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
-        badgeLabel: 'Đã khóa Baseline'
+        dot: 'bg-emerald-500',
+        badgeClass: 'rg-badge-success border',
+        badgeLabel: 'Đã khóa cơ sở'
       }
     }
     if (isScheduled) {
       return {
         accentBar: 'bg-sky-600',
-        dot: 'bg-sky-600 ring-4 ring-sky-500/20',
-        badgeClass: 'bg-sky-50 text-sky-800 border border-sky-200',
+        dot: 'bg-sky-500',
+        badgeClass: 'rg-badge-info border',
         badgeLabel: 'Kế hoạch lên lịch'
       }
     }
     return {
       accentBar: 'bg-[var(--accent)]',
-      dot: 'bg-[var(--accent)] ring-4 ring-[var(--accent-subtle)]',
-      badgeClass: 'bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)]',
-      badgeLabel: 'Chờ Thẩm Định AI'
+      dot: 'bg-[var(--accent)]',
+      badgeClass: 'rg-badge-accent border',
+      badgeLabel: 'Chờ thẩm định AI'
     }
   })()
 
@@ -105,20 +105,19 @@ export const SurveyCard: React.FC<SurveyCardProps> = ({
           </span>
         </div>
 
-        {/* Hàng 2: Meta (Tuyến • Phi công phụ trách • Ngày bay) — Không icon thừa */}
-        <div className="text-xs text-[var(--text-muted)] font-medium flex items-center flex-wrap gap-x-2 gap-y-1">
+        {/* Hàng 2: Meta phân tách rõ ràng bằng gap, không dùng dấu chấm nối */}
+        <div className="text-xs text-[var(--text-muted)] font-medium flex items-center flex-wrap gap-x-3 gap-y-1">
           <span className="text-[var(--foreground)] font-semibold">{survey.project_name}</span>
           {survey.serverRecordKind ? <>
-            {!isPlanGroup && survey.pilot_name && <span>Operator: {pilotClean}</span>}
-            {!isPlanGroup && survey.serverRecordKind === 'PLAN' && !survey.pilot_name && <span>Operator: chưa có nhiệm vụ giao</span>}
+            {!isPlanGroup && survey.pilot_name && <span>Người điều khiển: {pilotClean}</span>}
+            {!isPlanGroup && survey.serverRecordKind === 'PLAN' && !survey.pilot_name && <span>Chưa giao người điều khiển</span>}
             {survey.flight_date && <span>Lịch bay dự kiến: {survey.flight_date}</span>}
-            {survey.serverRecordKind === 'TASK' && <span>Hạn hoàn thành: {survey.due_label || 'không đặt'}</span>}
-          </> : <><span>•</span>
-          <span className="font-mono text-[var(--text-secondary)]">{survey.start_km} → {survey.end_km}</span>
-          <span>•</span>
-          <span>Phi công thiết bị bay: {pilotClean}</span>
-          <span>•</span>
-          <span>{survey.flight_date}</span></>}
+            {survey.serverRecordKind === 'TASK' && <span>Hạn hoàn thành: {survey.due_label || 'Chưa đặt'}</span>}
+          </> : <>
+            <span className="font-mono text-[var(--text-secondary)]">{survey.start_km} → {survey.end_km}</span>
+            <span>Phi công: {pilotClean}</span>
+            <span>{survey.flight_date}</span>
+          </>}
         </div>
 
         {/* Hàng 3: Mô tả ngắn (độ phủ ảnh %, số khiếm khuyết, số ảnh) */}
