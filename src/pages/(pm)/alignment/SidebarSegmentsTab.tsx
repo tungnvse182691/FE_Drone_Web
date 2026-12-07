@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { AppDialog } from '../../../components/ui/OverlayKit'
+import { RgSelect } from '../../../components/ui/FormControls'
 import { SegmentItem, BranchItem } from './types'
 import { SidebarSegmentCard } from './SidebarSegmentCard'
 
@@ -167,20 +168,22 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
           </p>
         )}
 
-        <select
+        <RgSelect
+          hideLabel
+          label="Đối tượng tuyến"
           value={selectedTargetType}
-          onChange={(e) => onSelectTargetType && onSelectTargetType(e.target.value)}
-          className="w-full h-8.5 px-2.5 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg text-xs font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer"
-        >
-          <option value="MAINLINE">
-            {routeLabel || 'Trục chính'} {currentCoords.length === 0 ? '(Chưa có tim tuyến)' : `(${mainlineLenText})`}
-          </option>
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name} ({displayRouteDistance(b.lengthKm)} · rẽ tại {b.branchStationText})
-            </option>
-          ))}
-        </select>
+          onValueChange={(val) => onSelectTargetType?.(val)}
+          options={[
+            {
+              value: 'MAINLINE',
+              label: `${routeLabel || 'Trục chính'} ${currentCoords.length === 0 ? '(Chưa có tim tuyến)' : `(${mainlineLenText})`}`,
+            },
+            ...branches.map((b) => ({
+              value: b.id,
+              label: `${b.name} (${displayRouteDistance(b.lengthKm)} · rẽ tại ${b.branchStationText})`,
+            })),
+          ]}
+        />
       </div>
 
       {/* KHỐI 2: CHIA ĐOẠN TỰ ĐỘNG THEO CỰ LY KM */}
@@ -329,19 +332,19 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {isMain && !hasCoords ? (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">
+                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 leading-none">
                       CHƯA CÓ TIM TUYẾN
                     </span>
                   ) : isMain && isConfirmed ? (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 leading-none">
                       {segmentSetStatus ? `Bộ phân đoạn ${displayStatus(segmentSetStatus)}` : 'HÌNH HỌC ĐÃ XÁC NHẬN'}
                     </span>
                   ) : segments.length > 0 ? (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 leading-none">
                       {alignmentStatus === 'SUBMITTED' ? 'HỒ SƠ ĐÃ TRÌNH' : draftContentSaved ? 'BẢN NHÁP ĐÃ LƯU' : 'BẢN CHỈNH'}
                     </span>
                   ) : (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
+                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 leading-none">
                       CHƯA CHIA ĐOẠN
                     </span>
                   )}
@@ -365,7 +368,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                 </div>
               </div>
 
-              {subTitle && <div className="text-[11px] text-slate-500 leading-tight">{subTitle}</div>}
+              {subTitle && <div className="text-[11px] text-[var(--text-secondary)] leading-relaxed">{subTitle}</div>}
 
               <div className="flex items-center justify-between pt-1 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
                 <span>Nhấn để chọn và xem toàn bộ tuyến trên bản đồ</span>
