@@ -1,4 +1,5 @@
 import React from 'react'
+import { useParams } from 'react-router-dom'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { getMapLibreStyle } from '../../utils/maplibre'
@@ -7,6 +8,7 @@ import { RoleCode } from '../../types/enums'
 import { alignmentService } from '../../api/services'
 import { Icon } from '../../components/ui/Icon'
 import { PageModalSlot } from '../../components/ui/PageSubView'
+import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { FormField, RgTextarea, StickyFormFooter } from '../../components/ui/FormControls'
 
@@ -33,6 +35,15 @@ void RoleCode
 void alignmentService
 
 export const AlignmentSegments: React.FC = () => {
+  const user = useAuthStore((s) => s.user)
+  const { id: urlProjectId } = useParams<{ id?: string }>()
+  if (user?.role === RoleCode.SUPERVISOR && !urlProjectId) {
+    return <AlignmentApprovalList />
+  }
+  return <AlignmentSegmentsWorkspace key={urlProjectId || 'default'} />
+}
+
+const AlignmentSegmentsWorkspace: React.FC = () => {
   const [inspectorOpen, setInspectorOpen] = React.useState(true)
   const {
     isSupervisor,
@@ -94,6 +105,16 @@ export const AlignmentSegments: React.FC = () => {
   } = useAlignmentState()
 
   const submissionWorkflow = useGeometrySubmission(selectedProjectId, geometryRead, draftContentSaved, showToast)
+  const alignmentProjectLabel =
+    urlProjectId && activeProject?.id === urlProjectId
+      ? activeProject.code?.trim() ||
+        (activeProject.name && activeProject.name !== 'Chưa có dự án' ? activeProject.name.trim() : '')
+      : ''
+  useRouteBreadcrumb(
+    urlProjectId && alignmentProjectLabel
+      ? { dynamicLabels: { project: alignmentProjectLabel } }
+      : null,
+  )
   const submitted = geometryRead.submission?.status === 'SUBMITTED' || geometryRead.draft?.data.status === 'SUBMITTED'
   const contentLocked = !!geometryRead.geometry || submissionWorkflow.busy || !!submissionWorkflow.held || submitted || !!geometryRead.submission && geometryRead.submission.status !== 'REJECTED' || geometryRead.submissionLoading || !!geometryRead.submissionError || !geometryRead.submissionReady
   const viewingPublishedSet = !segmentWorkflow.preview && segmentWorkflow.snapshot?.data.status === 'PUBLISHED'
@@ -157,11 +178,6 @@ export const AlignmentSegments: React.FC = () => {
         </>}
       </>}
     </>
-
-  // Nếu vai trò Supervisor truy cập danh mục menu /sup/alignment mà chưa chọn dự án: hiển thị danh sách thẩm duyệt thay vì trỏ thẳng vào 1 tuyến
-  if (isSupervisor && !urlProjectId) {
-    return <AlignmentApprovalList />
-  }
 
   const handleSelectAllRoute = () => {
     if (isMainline) {

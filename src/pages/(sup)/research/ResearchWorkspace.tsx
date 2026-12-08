@@ -163,7 +163,6 @@ export function ResearchWorkspace() {
   return <div className="mx-auto min-w-0 max-w-screen-2xl space-y-4 pb-16 text-[var(--foreground)]">
     <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4">
       <div>
-        <p className="text-xs text-[var(--text-muted)] mb-1">Báo cáo &amp; Hồ sơ</p>
         <h1 className="text-2xl font-bold tracking-tight">
           {isPM ? 'Thực nghiệm AI' : 'Kiểm định mô hình'}
         </h1>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import * as DropdownPrimitive from '@radix-ui/react-dropdown-menu'
@@ -38,7 +38,7 @@ export interface SidebarProps {
   onCloseMobile?: () => void
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
+export const Sidebar: React.FC<SidebarProps> = React.memo(({ onCloseMobile }) => {
   const user = useAuthStore((s) => s.user)
   const queryClient = useQueryClient()
   const { pathname } = useLocation()
@@ -46,12 +46,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
   const { state, isMobile, setOpenMobile } = useSidebar()
   const { pendingPath, markNavigating } = useNavigationIntent()
   const effectivePath = pendingPath ?? pathname
-  const handlePrefetch = (path: string) => prefetchRouteIntent(path, queryClient)
+  const handlePrefetch = useCallback((path: string) => prefetchRouteIntent(path, queryClient), [queryClient])
 
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
   const roleLabel = isSupervisor ? 'Kỹ sư Giám sát · SUP' : 'Chỉ huy trưởng · PM'
-  const navGroups = getNavGroups(user?.role)
+  const navGroups = useMemo(() => getNavGroups(user?.role), [user?.role])
   const isCollapsed = state === 'collapsed' && !isMobile
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
@@ -344,4 +344,5 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
       <SidebarRail aria-label="Thu gọn hoặc mở rộng thanh điều hướng" title="Ctrl+B để thu gọn/mở rộng" />
     </UiSidebar>
   )
-}
+})
+Sidebar.displayName = 'Sidebar'

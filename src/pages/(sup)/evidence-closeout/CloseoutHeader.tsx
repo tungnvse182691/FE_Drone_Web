@@ -45,7 +45,6 @@ export const CloseoutHeader: React.FC<CloseoutHeaderProps> = ({
   onAcceptItem,
   onPMCloseFastTrack,
   onPMSubmitToSupervisor,
-  onNavigateHome,
   onNavigateProposals,
 }) => {
   const totalNonCancelled = caseItems.filter((i) => i.status !== 'CANCELLED').length
@@ -53,11 +52,6 @@ export const CloseoutHeader: React.FC<CloseoutHeaderProps> = ({
 
   return (
     <PageHeader
-      breadcrumbs={[
-        { label: 'Tổng quan', onClick: onNavigateHome },
-        { label: 'Nghiệm thu', onClick: onNavigateProposals },
-        { label: currentPackage?.code || currentPackage?.title || 'Hồ sơ' },
-      ]}
       onBack={onNavigateProposals}
       backLabel="Quay lại danh sách"
       title={

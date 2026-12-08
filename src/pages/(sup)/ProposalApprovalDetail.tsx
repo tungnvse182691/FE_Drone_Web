@@ -1,6 +1,7 @@
 import React from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { projectExportService, exportError } from '../../api/services/projectExportService'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
@@ -55,6 +56,14 @@ export const ProposalApprovalDetail: React.FC = () => {
     activeProjectId,
     activePackageId,
   } = useProposalApprovalState(id)
+
+  const cleanCode = packageCode && packageCode.trim() !== '—' && packageCode.trim() !== '-' ? packageCode.trim() : ''
+  const cleanName = packageName && packageName.trim() !== '—' && packageName.trim() !== '-' ? packageName.trim() : ''
+  const proposalBreadcrumbLabel =
+    cleanCode && cleanName && !cleanName.toLowerCase().includes(cleanCode.toLowerCase())
+      ? `${cleanCode} · ${cleanName}`
+      : cleanCode || cleanName || (!loading && loadError ? 'Không tìm thấy gói sửa chữa' : undefined)
+  useRouteBreadcrumb(proposalBreadcrumbLabel ? { currentLabel: proposalBreadcrumbLabel } : null)
 
   const handleExportPackage = async () => {
     if (!activeProjectId || !activePackageId) {

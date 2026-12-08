@@ -5,7 +5,7 @@ export const AlignmentMapLegend: React.FC = () => {
   const [isMinimized, setIsMinimized] = useState<boolean>(true)
 
   return (
-    <div className="pointer-events-auto bg-[color-mix(in_oklab,var(--surface-raised)_94%,transparent)] backdrop-blur-md p-2.5 rounded-xl text-[var(--foreground)] shadow-lg flex flex-col gap-1.5 min-w-[11.5rem] max-w-[14.5rem] border border-[var(--border)] text-xs transition-all">
+    <div className="pointer-events-auto bg-[color-mix(in_oklab,var(--surface-raised)_62%,transparent)] backdrop-blur-md px-3 py-2 rounded-xl text-[var(--foreground)] shadow-md flex flex-col gap-1.5 min-w-[11.5rem] max-w-[14.5rem] border border-[color-mix(in_oklab,var(--border)_72%,transparent)] text-xs transition-all">
       <div className={`flex items-center justify-between gap-2 ${!isMinimized ? 'border-b border-[var(--border-subtle)] pb-1.5' : ''}`}>
         <div className="flex items-center gap-1.5">
           <MapPin className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />

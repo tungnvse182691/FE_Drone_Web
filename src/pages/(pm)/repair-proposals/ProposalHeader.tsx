@@ -13,20 +13,13 @@ export interface ProposalHeaderProps {
 }
 
 export const ProposalHeader: React.FC<ProposalHeaderProps> = ({
-  basePath,
   totalPackagesCount,
   isPM,
   onOpenCreateModal,
-  projectName,
   projectCode,
 }) => {
   return (
     <PageHeader
-      breadcrumbs={[
-        { label: 'Dự án', to: `${basePath}/projects` },
-        { label: projectName || 'Tất cả dự án' },
-        { label: 'Đề xuất sửa chữa' },
-      ]}
       title="Danh mục gói đề xuất kỹ thuật"
       subtitle="Tổng hợp hồ sơ đề xuất sửa chữa, thẩm định và theo dõi trạng thái xử lý."
       badge={

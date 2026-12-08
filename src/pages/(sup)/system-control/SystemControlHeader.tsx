@@ -8,13 +8,8 @@ interface SystemControlHeaderProps {
 export const SystemControlHeader: React.FC<SystemControlHeaderProps> = ({
   isSupervisor
 }) => {
-  const basePath = isSupervisor ? '/sup' : '/pm'
   return (
     <PageHeader
-      breadcrumbs={[
-        { label: 'Trang chủ', to: `${basePath}/dashboard` },
-        { label: 'Lưu trữ hồ sơ bảo hành' }
-      ]}
       title={isSupervisor ? 'Quản trị lưu trữ & Phong tỏa pháp lý' : 'Lưu trữ bảo hành & Phong tỏa pháp lý'}
       badge={
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/15 text-orange-400 text-xs font-semibold border border-orange-500/30">

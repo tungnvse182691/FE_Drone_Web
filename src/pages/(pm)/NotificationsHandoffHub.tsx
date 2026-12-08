@@ -263,10 +263,6 @@ const NotificationInbox: React.FC = () => {
   return (
     <div className="space-y-5" data-testid="notifications-hub">
       <PageHeader
-        breadcrumbs={[
-          { label: 'Trang chủ', to: `${basePath}/dashboard` },
-          { label: 'Trung tâm thông báo' }
-        ]}
         title="Trung tâm thông báo"
         subtitle={
           head.isSuccess

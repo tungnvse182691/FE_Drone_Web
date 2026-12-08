@@ -65,11 +65,6 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        breadcrumbs={[
-          { label: 'Tổng quan', to: `${basePath}/dashboard` },
-          { label: 'Dự án', to: `${basePath}/projects` },
-          { label: project.code },
-        ]}
         title={
           <span className="inline-flex flex-wrap items-center gap-2.5">
             <span>{project.name}</span>

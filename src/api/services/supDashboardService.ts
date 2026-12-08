@@ -80,7 +80,7 @@ export const supDashboardService = {
     const errors: string[] = []
     await mapConcurrent(
       projects,
-      3,
+      4,
       async (p) => {
         try {
           summaries[p.projectId] = await readProjectSummary(p.projectId, {}, signal)
@@ -106,7 +106,7 @@ export const supDashboardService = {
     const errors: string[] = []
     await mapConcurrent(
       projects,
-      3,
+      4,
       async (p) => {
         try {
           const tl = await apiClient.get<{ items?: TimelineItem[] }>(
@@ -148,7 +148,7 @@ export const supDashboardService = {
 
     await mapConcurrent(
       projects,
-      3,
+      4,
       async (p) => {
         const [sum, tl] = await Promise.allSettled([
           readProjectSummary(p.projectId, {}, signal),

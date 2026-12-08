@@ -7,6 +7,7 @@ import { DefectRecurrenceForm } from './defect-verify/DefectRecurrenceForm'
 import type { RecurrenceInput } from '../../api/services/defectRecurrenceService'
 import { Card } from '../../components/ui/Card'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { useRouteBreadcrumb, type BreadcrumbTrailCrumb } from '../../components/layout/BreadcrumbContext'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import {
   surveyService,
@@ -546,6 +547,31 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   }, [defect, resolvedImageUrl, resolvedPrevImageUrl])
 
   const matchScope = JSON.stringify([authEpoch, id, detailProjectId, detailDatasetId, defect?.project_id, defect?.id])
+
+  const defectFromPath = typeof (location.state as { from?: string } | null)?.from === 'string'
+    ? (location.state as { from: string }).from
+    : ''
+  const defectExtraAncestors = useMemo<BreadcrumbTrailCrumb[] | undefined>(() => {
+    if (workspace) return undefined
+    if (defectFromPath.startsWith('/pm/surveys/') || defectFromPath.startsWith('/pm/drone-mission/')) {
+      return [{ label: 'Kiểm duyệt khảo sát', href: defectFromPath }]
+    }
+    return undefined
+  }, [workspace, defectFromPath])
+  const defectBreadcrumbLabel = !workspace
+    ? defect?.code || (!isLoading && !defect ? 'Không tìm thấy khiếm khuyết' : undefined)
+    : undefined
+  useRouteBreadcrumb(
+    workspace
+      ? null
+      : {
+          currentLabel: defectBreadcrumbLabel,
+          parentOverride: defectFromPath.startsWith('/pm/ai-inbox')
+            ? { label: 'Hộp thư tiếp nhận lỗi', href: defectFromPath }
+            : undefined,
+          extraAncestors: defectExtraAncestors,
+        },
+  )
   const candidates = useQuery({
     queryKey: ['ai-defect-matches', matchScope, detectionItem?.sourceVersion],
     enabled: user?.role === RoleCode.PROJECT_MANAGER && defect?.source_kind === 'AI_DETECTION' &&

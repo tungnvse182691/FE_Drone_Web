@@ -35,16 +35,11 @@ export const FieldTasksHeader: React.FC<FieldTasksHeaderProps> = ({
     return { assigned, inProgress, submitted, verified }
   }, [fieldTasks])
 
-  const basePath = isSupervisor ? '/sup' : '/pm'
   const pageTitle = isSupervisor ? 'Nghiệm thu hiện trường' : 'Nhiệm vụ & Đo đạc hiện trường'
 
   return (
     <div className="space-y-4">
       <PageHeader
-        breadcrumbs={[
-          { label: 'Trang chủ', to: `${basePath}/dashboard` },
-          { label: pageTitle }
-        ]}
         title={pageTitle}
         subtitle={
           currentProject

@@ -180,10 +180,6 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
   return (
     <div className="space-y-4" data-testid="offline-coordination">
       <PageHeader
-        breadcrumbs={[
-          { label: 'Trang chủ', to: isSup ? '/sup/dashboard' : '/pm/dashboard' },
-          { label: 'Điều phối ngoại tuyến' }
-        ]}
         title="Điều phối ngoại tuyến"
         subtitle="Đọc nguồn ngoại tuyến theo dự án và quyền hiện tại"
         actions={

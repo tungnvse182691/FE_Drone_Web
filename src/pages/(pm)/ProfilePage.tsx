@@ -169,15 +169,9 @@ export const ProfilePage: React.FC = () => {
       .map((w) => w[0]?.toUpperCase())
       .join('') || 'HH'
 
-  const basePath = isSupervisor ? '/sup' : '/pm'
-
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
       <PageHeader
-        breadcrumbs={[
-          { label: 'Trang chủ', to: `${basePath}/dashboard` },
-          { label: 'Hồ sơ cá nhân' }
-        ]}
         title="Hồ sơ cá nhân & Bảo mật"
       />
 

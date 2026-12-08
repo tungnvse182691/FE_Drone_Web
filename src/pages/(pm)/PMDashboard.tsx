@@ -56,12 +56,6 @@ export const PMDashboard: React.FC = () => {
     queryFn: ({ signal }) => dashboardService.getPMSurveysCount(sourceProjects!, authEpoch, signal),
   })
 
-  const aiDefectsQuery = useQuery<PMDashboardAiSummary>({
-    queryKey: [...scopeKey, 'defects'],
-    enabled: enabled && hasCatalog,
-    queryFn: ({ signal }) => dashboardService.getPMPendingAIDefectsSummary(sourceProjects!, authEpoch, signal),
-  })
-
   const citizenCasesQuery = useQuery<TriageCase[]>({
     queryKey: [...scopeKey, 'citizen-cases'],
     enabled: enabled && (hasCatalog || catalogQuery.isError),
@@ -78,6 +72,18 @@ export const PMDashboard: React.FC = () => {
     queryKey: [...scopeKey, 'clocks'],
     enabled: enabled && hasCatalog,
     queryFn: ({ signal }) => dashboardService.getPMClocks(sourceProjects!, authEpoch, signal),
+  })
+
+  // Progressive Priority Staging (Level 1): defer secondary 3-tier AI mock scan until primary
+  // above-the-fold sections (citizen cases + SLA clocks) actually settle (isSuccess || isError;
+  // note: TanStack Query v5 isLoading is false while disabled).
+  const primarySectionsSettled =
+    (citizenCasesQuery.isSuccess || citizenCasesQuery.isError) &&
+    (clocksQuery.isSuccess || clocksQuery.isError)
+  const aiDefectsQuery = useQuery<PMDashboardAiSummary>({
+    queryKey: [...scopeKey, 'defects'],
+    enabled: enabled && hasCatalog && primarySectionsSettled,
+    queryFn: ({ signal }) => dashboardService.getPMPendingAIDefectsSummary(sourceProjects!, authEpoch, signal),
   })
 
   const isFetchingAny =
@@ -296,7 +302,6 @@ export const PMDashboard: React.FC = () => {
   return (
     <div className="pm-dashboard min-w-0 space-y-5 break-words pb-10">
       <PageHeader
-        breadcrumbs={[{ label: 'Tổng quan', to: '/pm' }, { label: 'Chỉ huy trưởng' }]}
         title="Tổng quan Chỉ huy trưởng (PM)"
         subtitle="Điều hành bay khảo sát, thẩm định AI và điều phối đợt sửa chữa."
         actions={
@@ -431,8 +436,14 @@ export const PMDashboard: React.FC = () => {
                             </span>
                             {renderSeverityBadge(item.severity)}
                           </div>
-                          <div className="text-xs text-[var(--rg-text-secondary)] mt-1 truncate">
-                            {item.reporter_name} · {item.stationing} · {item.defect_title}
+                          <div className="mt-1 space-y-0.5 text-xs">
+                            <div className="font-medium text-[var(--foreground)] truncate" title={item.reporter_name}>
+                              {item.reporter_name}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+                              {item.stationing && <span>Lý trình: {item.stationing}</span>}
+                              {item.defect_title && <span className="truncate">{item.defect_title}</span>}
+                            </div>
                           </div>
                         </div>
                       </div>

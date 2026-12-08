@@ -4,6 +4,7 @@ import { useInRouterContext, useLocation } from 'react-router-dom'
 import { PageHeader, type BreadcrumbItem } from './PageHeader'
 import { AppDialog, AppDrawer, type OverlaySize } from './OverlayKit'
 import { scrollMainTo } from '../../utils/mainScroll'
+import { useBreadcrumbSubview } from '../layout/BreadcrumbContext'
 
 export interface PageSubViewProps {
   breadcrumbs: BreadcrumbItem[]
@@ -32,6 +33,12 @@ export const PageSubView: React.FC<PageSubViewProps> = ({
   children,
   className = '',
 }) => {
+  const subviewCrumbLabel =
+    (typeof title === 'string' && title.trim()) ||
+    breadcrumbs?.[breadcrumbs.length - 1]?.label ||
+    'Chi tiết'
+  useBreadcrumbSubview(subviewCrumbLabel, onBack)
+
   useEffect(() => {
     scrollMainTo(0, 'auto')
     const onKeyDown = (e: KeyboardEvent) => {

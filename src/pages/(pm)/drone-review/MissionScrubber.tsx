@@ -103,11 +103,12 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
 
           <button
             onClick={() => setIsPlaying(!isPlaying)}
-            className="p-1.5 rounded-full bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)] text-[var(--cta-fg)] shadow-xs flex items-center justify-center cursor-pointer transition-all"
+            className="w-8 h-8 rounded-full [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] shadow-sm ring-1 ring-[var(--accent-border)] flex items-center justify-center cursor-pointer transition-all active:scale-95"
             title={isPlaying ? 'Tạm dừng' : 'Phát'}
+            aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
             type="button"
           >
-            <Icon name={isPlaying ? 'pause' : 'play_arrow'} size={16} />
+            <Icon name={isPlaying ? 'pause' : 'play_arrow'} size={18} />
           </button>
 
           <button
@@ -122,7 +123,8 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
           {/* Speed toggle */}
           <button
             onClick={() => setPlaybackSpeed((s) => (s === 1.0 ? 2.0 : s === 2.0 ? 0.5 : 1.0))}
-            className="font-mono text-[11px] text-[var(--text-secondary)] hover:text-[var(--foreground)] ml-2 px-2 py-0.5 rounded bg-[var(--surface-muted)] cursor-pointer"
+            className="font-mono text-[11px] font-semibold text-[var(--foreground)] hover:text-[var(--accent-ink)] ml-2 px-2.5 py-1 rounded-md bg-[var(--surface-muted)] border border-[var(--border)] cursor-pointer transition-colors"
+            type="button"
           >
             {playbackSpeed}x Speed
           </button>

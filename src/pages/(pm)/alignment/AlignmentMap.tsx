@@ -281,9 +281,9 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
         </div>
 
         {/* MAP FLOATING BOTTOM OVERLAYS (Collapsed by default so map canvas stays unobstructed) */}
-        <div className="relative z-30 p-3 flex flex-col md:flex-row items-end justify-between gap-3 pointer-events-none">
+        <div className="relative z-30 px-3 pt-3 pb-7 flex flex-col md:flex-row items-end justify-between gap-3 pointer-events-none">
             {/* Bottom Left: Engineering Cross-Section & Slabs HUD */}
-            <div className={`pointer-events-auto bg-[color-mix(in_oklab,var(--surface-raised)_94%,transparent)] backdrop-blur-md p-2.5 rounded-xl text-[var(--foreground)] shadow-lg flex flex-col gap-2 border border-[var(--border)] text-xs transition-all ${isCrossSectionMinimized ? 'w-auto max-w-xs' : 'max-w-sm md:max-w-md w-full'}`}>
+            <div className={`pointer-events-auto bg-[color-mix(in_oklab,var(--surface-raised)_62%,transparent)] backdrop-blur-md p-2.5 rounded-xl text-[var(--foreground)] shadow-md flex flex-col gap-2 border border-[color-mix(in_oklab,var(--border)_72%,transparent)] text-xs transition-all ${isCrossSectionMinimized ? 'w-auto max-w-xs' : 'max-w-sm md:max-w-md w-full'}`}>
               {(() => {
                 const isAll = selectedSegmentId === 'ALL' || !selectedSegmentId
                 const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
@@ -368,7 +368,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
                   {!isCrossSectionMinimized && (
                     <div className="flex flex-col gap-2 pt-0.5">
                       {/* 1. THÔNG SỐ 2 MÉP ĐƯỜNG & BỀ RỘNG W */}
-                      <div className="bg-[var(--surface-subtle)] p-2 rounded-lg border border-[var(--border)] flex flex-col gap-1.5">
+                      <div className="bg-[color-mix(in_oklab,var(--surface-subtle)_72%,transparent)] backdrop-blur-sm p-2 rounded-lg border border-[color-mix(in_oklab,var(--border)_70%,transparent)] flex flex-col gap-1.5">
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="text-[var(--text-muted)] font-medium">
                             {isAll ? 'Bề rộng mặt đường TB (W):' : 'Bề rộng mặt đường (W):'}
@@ -409,7 +409,7 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
 
                       <span className="text-[10px] text-[var(--accent-ink)]">{pavementStatus || 'Preview — chưa lưu/chưa xác nhận · Theo chiều Km tăng'}</span>
                       <div className="grid grid-cols-1 gap-2 text-[11px]">
-                        <div className="bg-[var(--surface-subtle)] p-2 rounded-lg border border-[var(--border)] flex flex-col gap-0.5">
+                        <div className="bg-[color-mix(in_oklab,var(--surface-subtle)_72%,transparent)] backdrop-blur-sm p-2 rounded-lg border border-[color-mix(in_oklab,var(--border)_70%,transparent)] flex flex-col gap-0.5">
                           <span className="text-[10px] text-[var(--text-muted)] font-semibold flex items-center gap-1">
                             <span>Tấm BTXM (T)</span>
                           </span>

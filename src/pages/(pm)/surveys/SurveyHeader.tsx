@@ -10,16 +10,12 @@ interface SurveyHeaderProps {
 }
 
 export const SurveyHeader: React.FC<SurveyHeaderProps> = ({
-  basePath,
+  basePath: _basePath,
   isSupervisor,
   onNavigate,
 }) => {
   return (
     <PageHeader
-      breadcrumbs={[
-        { label: 'Tổng quan', onClick: () => onNavigate(`${basePath}/dashboard`) },
-        { label: isSupervisor ? 'Giám sát Drone & AI' : 'Khảo sát Drone & AI' },
-      ]}
       title={
         isSupervisor
           ? 'Giám sát các đợt bay khảo sát Drone'

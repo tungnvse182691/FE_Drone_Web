@@ -48,7 +48,7 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
   const basePath = isSupervisor ? '/sup' : '/pm'
 
   const handleOpenDetail = () => {
-    if (item.source === 'DRONE_AI') {
+    if (!isSupervisor && item.source === 'DRONE_AI') {
       navigate(`${basePath}/defects/${item.id}/verify-a`, {
         state: { from: location.pathname }
       })

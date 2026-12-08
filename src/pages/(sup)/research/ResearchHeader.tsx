@@ -19,10 +19,6 @@ export const ResearchHeader: React.FC<ResearchHeaderProps> = ({
   return (
     <div className="space-y-4">
       <PageHeader
-        breadcrumbs={[
-          { label: 'Trang chủ', to: '/sup/dashboard' },
-          { label: 'Thực nghiệm AI (RPT-09)' }
-        ]}
         title="Đối soát mô hình AI & Thực địa"
         subtitle="Đối soát số đo thực tế và số đo AI theo RS01–RS06, MET-12"
         actions={

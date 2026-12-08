@@ -43,7 +43,6 @@ export const ApprovalDetailHeader: React.FC<ApprovalDetailHeaderProps> = ({
   createdByName,
   createdAt,
   status,
-  onNavigateHome,
   onNavigateProposals,
   onOpenBatchApprove,
   onExportPdf,
@@ -71,11 +70,6 @@ export const ApprovalDetailHeader: React.FC<ApprovalDetailHeaderProps> = ({
 
   return (
     <PageHeader
-      breadcrumbs={[
-        { label: 'Tổng quan', onClick: onNavigateHome },
-        { label: 'Gói đề xuất', onClick: onNavigateProposals },
-        { label: packageCode },
-      ]}
       onBack={onNavigateProposals}
       backLabel="Quay lại danh sách"
       title={packageName}
