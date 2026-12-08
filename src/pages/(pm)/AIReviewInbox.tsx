@@ -1,6 +1,7 @@
 // @refresh reset
 // Custom hooks in .ts are not signature-instrumented; remount this boundary after edits.
 import React, { useEffect, useLayoutEffect, useRef } from 'react'
+import { scrollMainTo } from '../../utils/mainScroll'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -60,10 +61,10 @@ function InboxContent() {
     if (caseId) {
       if (!previousCase.current) listScroll.current = savedScroll
       openedCase.current?.focus({ preventScroll: true })
-      window.scrollTo({ top: 0, behavior: 'instant' })
+      scrollMainTo(0, 'instant')
     } else if (previousCase.current) {
       list.current?.focus({ preventScroll: true })
-      window.scrollTo({ top: listScroll.current, behavior: 'instant' })
+      scrollMainTo(listScroll.current, 'instant')
     }
     previousCase.current = caseId
   }, [caseId, (navigation as { caseInboxScroll?: number } | null)?.caseInboxScroll])

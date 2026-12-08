@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { getMainScrollTop } from '../../../utils/mainScroll'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { aiRunDetailService, isAiRunTerminal, type AiRunDetail } from '../../../api/services/aiRunDetailService'
@@ -58,7 +59,7 @@ export const AiRunTracker: React.FC<{
 
   const open = (r: AiRunDetail) => navigate(
     `/pm/surveys/${taskId}?work=${encodeURIComponent(r.workId!)}&job=${encodeURIComponent(r.processingJobId!)}&dataset=${encodeURIComponent(datasetId)}${r.firstDetectionId ? `&det=${encodeURIComponent(r.firstDetectionId)}` : ''}`,
-    { state: { surveyListSearch: surveyListSearch(searchParams).toString(), surveyListY: window.scrollY } },
+    { state: { surveyListSearch: surveyListSearch(searchParams).toString(), surveyListY: getMainScrollTop() } },
   )
 
   const prepareReview = async (run: AiRunDetail) => {

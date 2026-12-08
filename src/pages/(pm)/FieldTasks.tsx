@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
+import { getMainScrollTop, scrollMainTo } from '../../utils/mainScroll'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { FieldTaskFilterResponseError, fieldTaskService } from '../../api/services/fieldTaskService'
@@ -37,12 +38,12 @@ export const FieldTasks: React.FC = () => {
   const listScroll = useRef(0)
   const openedTask = useRef<{ actorScope: string; task: FieldTask } | null>(null)
   useLayoutEffect(() => {
-    window.scrollTo(0, detailOpen ? 0 : listScroll.current)
+    scrollMainTo(detailOpen ? 0 : listScroll.current, 'auto')
   }, [detailOpen])
 
   const openTask = (task: FieldTask) => {
     if (!task.project_id || !resourceId.test(task.project_id) || !resourceId.test(task.id)) return
-    listScroll.current = window.scrollY
+    listScroll.current = getMainScrollTop()
     openedTask.current = { actorScope, task }
     const next = new URLSearchParams(searchParams)
     next.set('taskId', task.id)

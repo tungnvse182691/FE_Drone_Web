@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { scrollMainTo } from '../../utils/mainScroll'
 import { PanelButton, PanelShell } from '../../components/ui/PanelKit'
 import { ArrowLeft } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -150,10 +151,10 @@ function RepairProposalsContent() {
     if (detailOpen) {
       listScroll.current = location.state?.proposalListScroll ?? 0
       detailHeading.current?.focus({ preventScroll: true })
-      window.scrollTo({ top: 0, behavior: 'instant' })
+      scrollMainTo(0, 'instant')
     } else if (wasDetailOpen.current) {
       list.current?.focus({ preventScroll: true })
-      window.scrollTo({ top: listScroll.current, behavior: 'instant' })
+      scrollMainTo(listScroll.current, 'instant')
     }
     wasDetailOpen.current = detailOpen
   }, [detailOpen, location.state, packageId])
