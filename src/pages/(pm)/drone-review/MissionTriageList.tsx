@@ -134,32 +134,22 @@ export function MissionTriageList({
           {isLoadingDetections ? 'Đang tải danh sách phát hiện…' : `Đã tải ${loadedCount} phát hiện`}
           {loadingNextBatch && <span className="ml-1.5 font-normal text-[var(--accent-ink)]">· Đang tải thêm…</span>}
         </p>
-        {!isLoadingDetections && incompleteOrError && (
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] leading-snug">
-            <span className="font-medium text-[var(--foreground)]">
-              Đã đọc trạng thái {hydration.verifiedCount}/{loadedCount}
-            </span>
-            {hydration.loadingCount > 0 && (
-              <span className="text-[var(--accent-ink)]">Đang đọc {hydration.loadingCount}</span>
-            )}
-            {hydration.unreadCount > 0 && (
-              <span>Chưa đọc {hydration.unreadCount}</span>
-            )}
-            {hydration.errorCount > 0 && (
-              <span className="font-semibold text-[var(--danger)]">Đọc lỗi {hydration.errorCount}</span>
-            )}
-          </div>
+        {!isLoadingDetections && (!listComplete || !statisticsComplete) && (
+          <p className="text-[11px] text-[var(--accent-ink)]">Dữ liệu thẩm định chưa đầy đủ.</p>
         )}
-        {!isLoadingDetections && typeof totalUniqueFrames === 'number' && totalUniqueFrames > 0 && (
-          <p className="text-[11px] text-[var(--text-secondary)]">
-            Ảnh xem trước đã sẵn sàng:{' '}
-            <strong className="font-mono text-[var(--foreground)]">
-              {prefetchedFrameCount ?? 0}/{totalUniqueFrames}
-            </strong>
-          </p>
+        {!isLoadingDetections && hydration.errorCount > 0 && (
+          <p className="text-[11px] font-semibold text-[var(--danger)]">Đọc lỗi {hydration.errorCount} phát hiện.</p>
         )}
-        {!isLoadingDetections && !loadingNextBatch && (!listComplete || !statisticsComplete) && (
-          <p className="text-[11px] text-[var(--text-muted)]">Dữ liệu chưa đầy đủ · đang hoàn thiện theo nhóm…</p>
+        {!isLoadingDetections && (incompleteOrError || (totalUniqueFrames ?? 0) > 0) && (
+          <details className="text-[11px] leading-relaxed">
+            <summary className="cursor-pointer">Chi tiết tải phát hiện</summary>
+            <p>Đã đọc trạng thái {hydration.verifiedCount}/{loadedCount}</p>
+            {hydration.loadingCount > 0 && <p>Đang đọc {hydration.loadingCount}</p>}
+            {hydration.unreadCount > 0 && <p>Chưa đọc {hydration.unreadCount}</p>}
+            {(totalUniqueFrames ?? 0) > 0 && (
+              <p>Ảnh xem trước đã sẵn sàng: {prefetchedFrameCount ?? 0}/{totalUniqueFrames}</p>
+            )}
+          </details>
         )}
       </div>
 

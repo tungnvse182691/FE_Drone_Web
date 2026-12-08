@@ -345,7 +345,8 @@ export const RgSelect: React.FC<RgSelectProps> = ({
           id={id}
           name={name}
           label={effectiveLabel}
-          description={error ? undefined : description}
+          description={description}
+          error={error}
           placeholder={placeholder}
           disabled={disabled}
           value={mapIn(value)}
@@ -354,11 +355,6 @@ export const RgSelect: React.FC<RgSelectProps> = ({
           options={mappedOptions}
         />
       </div>
-      {error && (
-        <p role="alert" className="text-xs text-[var(--danger)] leading-snug">
-          {error}
-        </p>
-      )}
     </div>
   )
 }

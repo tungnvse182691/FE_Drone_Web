@@ -16,3 +16,10 @@ test('Survey AI Review uses the shared two-decimal truncation for displayed chai
   assert.match(source('DroneMissionAIReview.tsx'), /formatKmTrunc2\(startKm\)/)
   assert.match(source('DroneMissionAIReview.tsx'), /formatKmTrunc2\(endKm\)/)
 })
+
+test('Survey AI Review keeps video status and retry outside the media frame', () => {
+  const viewport = source('drone-review/MissionViewport.tsx')
+  assert.doesNotMatch(viewport, /Đang xem ảnh AI gốc|Chưa xác nhận được đúng khung video|đã đệm/)
+  assert.match(viewport, /<\/div>\s*\{viewerMode !== 'GIS_MAP' && activeItem && \(videoError \|\| slowSeek/)
+  assert.match(viewport, /data-video-detection=\{item.id\}/)
+})

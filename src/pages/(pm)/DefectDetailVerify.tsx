@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import { extractServerFieldErrors } from '../../utils/serverValidation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { DefectRecurrenceHistory } from './defect-verify/DefectRecurrenceHistory'
@@ -202,6 +203,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
   const decisionGuard = useSubmitGuard()
+  const [decisionErrors, setDecisionErrors] = useState<Partial<Record<'classification' | 'severity' | 'reason' | 'target' | 'linkReason', string>>>({})
   const [apiError, setApiError] = useState<string | null>(null)
 
   const [allDetections, setAllDetections] = useState<
@@ -497,8 +499,29 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     }
   }
 
-  const showDecisionError = (error: unknown) => {
+  const showDecisionError = (error: unknown, linking = false) => {
     if (!isDetailCurrent()) return
+    const response = (error as { response?: { status?: number; data?: { code?: string } } })?.response
+    if (response?.status === 400 && response.data?.code === 'validation_error') {
+      const fields = extractServerFieldErrors(error, {
+        classification: ['classification.defectTypeCode', 'defectTypeCode'],
+        severity: ['classification.severity'],
+        reason: [],
+        target: ['targetDefectId', 'targetVersion'],
+      })
+      const errors = linking ? {
+        target: fields.target && 'Đích đối chiếu không hợp lệ. Hãy kiểm tra hồ sơ được chọn.',
+        linkReason: fields.reason && 'Máy chủ không chấp nhận lý do liên kết. Hãy kiểm tra nội dung.',
+      } : {
+        classification: fields.classification && 'Máy chủ không chấp nhận loại khiếm khuyết đã chọn.',
+        severity: fields.severity && 'Máy chủ không chấp nhận mức độ đã chọn.',
+        reason: fields.reason && 'Máy chủ không chấp nhận lý do thẩm định. Hãy kiểm tra nội dung.',
+      }
+      if (Object.values(errors).some(Boolean)) {
+        setDecisionErrors(errors)
+        return
+      }
+    }
     console.warn('Không hoàn tất được quyết định thẩm định', error)
     if (detectionItem && error instanceof AiDecisionSourceChanged) {
       workspace?.preserveNotes(notes)
@@ -667,6 +690,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
 
     if (!decisionGuard.acquire()) return
     setIsSubmitting(true)
+    setDecisionErrors({})
     setApiError(null)
 
     try {
@@ -742,6 +766,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     if (writeLocked) { showToast('Chưa xác định được trạng thái thẩm định (không đọc được từ máy chủ). Bấm Thử lại trước khi ghi quyết định để tránh tạo trùng.'); return false }
     if (!decisionGuard.acquire()) return false
     setIsSubmitting(true)
+    setDecisionErrors({})
     setApiError(null)
 
     try {
@@ -760,7 +785,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       await applyVerifiedDecision(detectionItem, decision)
       return true
     } catch (err) {
-      showDecisionError(err)
+      showDecisionError(err, true)
       if (isDetailCurrent() && !surveyService.hasPendingCandidate(defect.project_id, defect.id) &&
         !(err instanceof AiDecisionSourceChanged)) void candidates.refetch()
       return false
@@ -819,6 +844,8 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       setNotes={setNotes}
       decisionReason={detectionItem?.decisionReason}
       canDecideCandidate={!writeLocked}
+      decisionErrors={decisionErrors}
+      clearDecisionError={field => setDecisionErrors(previous => previous[field] ? { ...previous, [field]: undefined } : previous)}
       onVerify={handleVerify}
       onLinkRecurrence={handleLinkRecurrence}
       sourcePhotoUrl={workspace ? comparisonFrame.data : resolvedImageUrl || undefined}

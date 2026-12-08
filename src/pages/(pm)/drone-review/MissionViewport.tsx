@@ -153,12 +153,6 @@ export const MissionViewport = React.memo(function MissionViewport({
     resize()
     return () => { observer.disconnect(); image.removeEventListener('load', resize) }
   }, [frameUrl, viewerMode, isCurrentImgError, useStill])
-  const frameLimit = videoId && (!hasFrameClock
-    ? 'Trình duyệt này chưa được xác minh cách đồng bộ mốc thời gian video với dữ liệu AI.'
-    : !playbackScope.length || playbackScope.some(d => d.timestampMs == null || !Number.isSafeInteger(d.timestampMs) || d.timestampMs < 0 || !d.frameFileId || !d.rawBbox)
-      ? 'Chưa đủ timestampMs, frameFileId, boundingBox hoặc tham chiếu job của phát hiện để vẽ trên video.'
-      : frameDetections?.length && !visibleDetections.length ? 'Nhiều khung hình có cùng timestampMs. Máy chủ chưa cung cấp PTS chính xác hoặc chỉ số khung hình để phân biệt.' : '')
-
   useLayoutEffect(() => {
     setVideoError(''); setSlowSeek(false); callbacks.current.setIsPlaying(false); setReadyVideo(''); setPresented(null); setImageRect(null)
     callbacks.current.onPlaybackDetection(null)
@@ -445,6 +439,7 @@ export const MissionViewport = React.memo(function MissionViewport({
   }, [isPlaying, videoKey, videoRevision, viewerMode, readyVideo, hasFrameClock, detectionSeek])
 
   return (
+    <>
     <div className="relative w-full aspect-[16/10] bg-slate-900 overflow-hidden select-none group">
       {videoId && <video key={`${videoKey}:${videoRevision}`} ref={video}
         src={`/api/v1/files/${encodeURIComponent(videoId)}/content`}
@@ -493,31 +488,6 @@ export const MissionViewport = React.memo(function MissionViewport({
             />
           )}
 
-          {!useStill && !videoError && activeBuffering.buffering && (
-            <div
-              role="status"
-              data-testid="video-buffering-indicator"
-              className="absolute bottom-10 left-3 right-3 z-[4] flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-slate-900/90 backdrop-blur-xs px-3 py-2 text-xs text-amber-100 shadow-lg"
-            >
-              <span className="inline-flex items-center gap-2 font-medium">
-                <RefreshCw aria-hidden="true" size={14} className="animate-spin text-amber-400"/>
-                Đang tải thêm dữ liệu video (đã đệm {activeBuffering.aheadSec.toFixed(1)}s) · Bạn vẫn có thể bấm Sau/Trước để thẩm định ảnh.
-              </span>
-            </div>
-          )}
-
-          {(videoError || slowSeek) && (
-            <div className="absolute bottom-10 left-3 right-3 z-[4] flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-slate-900/95 px-3 py-2 text-xs text-white shadow-lg">
-              <p role={videoError ? 'alert' : 'status'}>{videoError || 'Tải đến vị trí đã chọn lâu hơn dự kiến.'}</p>
-              <button
-                type="button"
-                className="rounded-lg border border-slate-400/70 px-2.5 py-1 font-semibold hover:bg-white/10 transition-colors cursor-pointer"
-                onClick={() => setVideoRevision(value => value + 1)}
-              >
-                Tải lại video
-              </button>
-            </div>
-          )}
           {/* Vignette Shadow Overlay trắc địa */}
           <div className="absolute inset-0 z-[2] bg-gradient-to-t from-black/80 via-transparent to-black/40 pointer-events-none"></div>
 
@@ -529,8 +499,6 @@ export const MissionViewport = React.memo(function MissionViewport({
 
           </div>
 
-          {isAiOverlayVisible && !videoError && (frameLimit || useStill && videoId) &&
-            <p role="status" className="absolute bottom-10 left-3 right-3 z-[3] text-xs text-white bg-slate-900">{useStill && frameUrl && !isCurrentImgError ? 'Đang xem ảnh AI gốc. Chưa xác nhận được đúng khung video.' : useStill ? 'Chưa xác nhận được đúng khung video. Đang tìm ảnh AI gốc.' : 'Chưa thể đồng bộ khung bao với video này.'}</p>}
           {isAiOverlayVisible && drawnRect && drawnDetections.length ? (
             <div className="absolute z-[3] pointer-events-none" style={drawnRect}>
               {drawnDetections.map(item => {
@@ -606,5 +574,18 @@ export const MissionViewport = React.memo(function MissionViewport({
         </div>
       )}
     </div>
+    {viewerMode !== 'GIS_MAP' && activeItem && (videoError || slowSeek ? (
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] px-3 py-2 text-xs">
+        <p role={videoError ? 'alert' : 'status'}>{videoError || 'Tải đến vị trí đã chọn lâu hơn dự kiến.'}</p>
+        <button type="button" className="font-semibold text-[var(--accent-ink)] underline" onClick={() => setVideoRevision(value => value + 1)}>
+          Tải lại video
+        </button>
+      </div>
+    ) : !useStill && activeBuffering.buffering && (
+      <p role="status" data-testid="video-buffering-indicator" className="px-3 py-2 text-xs text-[var(--text-secondary)]">
+        Đang tải video…
+      </p>
+    ))}
+    </>
   )
 })

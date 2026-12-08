@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useId, useState } from 'react'
 import { Button } from '../../../components/ui/Button'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
@@ -13,6 +13,8 @@ import {
 } from '../../../api/services/surveyService'
 import { detectionBoxStyle } from '../drone-review/droneTelemetry'
 import { CandidateComparison } from '../ai-review/CandidateComparison'
+
+type DecisionField = 'classification' | 'severity' | 'reason' | 'target' | 'linkReason'
 
 interface DefectVerifyFormProps {
   defect: Defect
@@ -36,6 +38,8 @@ interface DefectVerifyFormProps {
   decisionReason?: string | null
   canDecideCandidate?: boolean
   setNotes: (val: string) => void
+  decisionErrors?: Partial<Record<DecisionField, string>>
+  clearDecisionError?: (field: DecisionField) => void
   onVerify: (status: DefectStatus) => void
   onResetDecision?: () => void
   onLinkRecurrence?: (targetDefectId: string, notes: string) => Promise<boolean>
@@ -71,6 +75,8 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
   decisionReason,
   canDecideCandidate = true,
   setNotes,
+  decisionErrors,
+  clearDecisionError,
   onVerify,
   onResetDecision,
   onLinkRecurrence,
@@ -83,6 +89,14 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
   isSubmitting = false,
   isSupervisor = false
 }) => {
+  const formId = useId()
+  useEffect(() => {
+    if (isSubmitting || !decisionErrors) return
+    const fields: DecisionField[] = ['classification', 'severity', 'reason', 'target', 'linkReason']
+    const first = fields.find(field => decisionErrors[field])
+    if (first) document.getElementById(`${formId}-${first}`)?.focus()
+  }, [decisionErrors, formId, isSubmitting])
+
   const [modalMode, setModalMode] = useState<'NONE' | 'LINK_EXISTING'>('NONE')
   const setComparisonOpen = (open: boolean) => {
     setModalMode(open ? 'LINK_EXISTING' : 'NONE')
@@ -247,6 +261,8 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 <RgSelect
                   hideLabel
                   label="Loại khiếm khuyết mặt đường"
+                  id={`${formId}-classification`}
+                  error={decisionErrors?.classification}
                   placeholder={
                     !typeCatalog || typeCatalog.status === 'loading'
                       ? 'Đang tải danh mục loại khiếm khuyết…'
@@ -258,7 +274,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   }
                   value={typeInCatalog ? effectiveType : ''}
                   disabled={!typeCatalog || typeCatalog.status !== 'ready' || !typeCatalog.items.length}
-                  onValueChange={(val) => onTypeChange && onTypeChange(val)}
+                  onValueChange={val => { clearDecisionError?.('classification'); onTypeChange?.(val) }}
                   options={(typeCatalog?.items ?? []).map(t => ({ value: t.code, label: formatDefectTypeLabel(t.code) }))}
                 />
                 {typeCatalog?.status === 'error' && (
@@ -282,10 +298,12 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
             <RgSelect
               hideLabel
               label="Mức độ nghiêm trọng"
+              id={`${formId}-severity`}
+              error={decisionErrors?.severity}
               placeholder="Chưa xác định mức độ"
               value={severity}
               disabled={isSupervisor}
-              onValueChange={(val) => setSeverity(isSeverity(val) ? val : '')}
+              onValueChange={val => { clearDecisionError?.('severity'); setSeverity(isSeverity(val) ? val : '') }}
               options={[{ value: '', label: 'Chưa xác định mức độ' }, ...SEVERITY_OPTIONS]}
             />
           </div>
@@ -396,7 +414,9 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
               label={isSupervisor ? 'Ghi chú thẩm định kỹ thuật' : 'Ý kiến thẩm định của PM'}
               value={notes}
               disabled={isSupervisor || !canDecideCandidate}
-              onValueChange={setNotes}
+              id={`${formId}-reason`}
+              error={decisionErrors?.reason}
+              onValueChange={val => { clearDecisionError?.('reason'); setNotes(val) }}
               rows={3}
               placeholder={
                 isSupervisor
@@ -502,10 +522,12 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 <RgSelect
                   hideLabel
                   label="Khiếm khuyết được đề xuất"
+                  id={`${formId}-target`}
+                  error={decisionErrors?.target}
                   placeholder="Chọn khiếm khuyết"
                   disabled={isSubmitting}
                   value={selectedTargetDefectId}
-                  onValueChange={setSelectedTargetDefectId}
+                  onValueChange={val => { clearDecisionError?.('target'); setSelectedTargetDefectId(val) }}
                   options={[
                     { value: '', label: 'Chọn khiếm khuyết' },
                     ...candidateMatches.map(match => ({
@@ -531,7 +553,9 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 label="Ghi chú thẩm định khi gom lỗi:"
                 value={linkNotes}
                 maxLength={1000}
-                onValueChange={setLinkNotes}
+                id={`${formId}-linkReason`}
+                error={decisionErrors?.linkReason}
+                onValueChange={val => { clearDecisionError?.('linkReason'); setLinkNotes(val) }}
                 rows={2}
                 placeholder="Ghi chú căn cứ liên kết với khiếm khuyết hiện hữu..."
               />

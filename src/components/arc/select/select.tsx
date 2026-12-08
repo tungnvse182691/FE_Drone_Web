@@ -12,6 +12,7 @@ import styles from "./select.module.css";
 export interface SelectProps extends Omit<ComponentPropsWithoutRef<typeof SelectPrimitive.Root>, "children"> {
   label: string;
   description?: string;
+  error?: string;
   placeholder?: string;
   id?: string;
   className?: string;
@@ -28,12 +29,12 @@ const valueRoll: Variants = {
 const valueFade: Variants = { enter: { opacity: 0 }, center: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: motionTokens.duration.instant } }, exit: { opacity: 0, transition: { duration: motionTokens.duration.instant } } };
 
 export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select(
-  { label, description, placeholder = "Select an option", options, id, className, disabled, onValueChange, ...rootProps },
+  { label, description, error, placeholder = "Select an option", options, id, className, disabled, onValueChange, ...rootProps },
   ref,
 ) {
   const generatedId = useId();
   const controlId = id ?? generatedId;
-  const hintId = description ? `${controlId}-description` : undefined;
+  const hintId = description || error ? `${controlId}-description` : undefined;
   const reduceMotion = useReducedMotion();
   const [uncontrolledValue, setUncontrolledValue] = useState(rootProps.defaultValue ?? "");
   const currentValue = rootProps.value ?? uncontrolledValue;
@@ -51,6 +52,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
           ref={ref}
           id={controlId}
           aria-describedby={hintId}
+          aria-invalid={Boolean(error) || undefined}
           className={[styles.trigger, className].filter(Boolean).join(" ")}
         >
           {/* Radix keeps the real value for assistive tech; the visible copy below animates between values. */}
@@ -79,7 +81,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
           </SelectPrimitive.Content>
         </SelectPrimitive.Portal>
       </SelectPrimitive.Root>
-      {description && <span id={hintId} className={styles.hint}>{description}</span>}
+      {error ? <p id={hintId} role="alert" className="text-xs text-[var(--danger)]">{error}</p>
+        : description && <span id={hintId} className={styles.hint}>{description}</span>}
     </div>
   );
 });
