@@ -1,10 +1,13 @@
 // @refresh reset
 // Custom hooks in .ts are not signature-instrumented; remount this boundary after edits.
 import React, { useEffect, useLayoutEffect, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
+import { scrollMainTo } from '../../utils/mainScroll'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { Skeleton as ArcSkeleton } from '@/components/arc/skeleton/skeleton'
+import { Tabs, TabsList, TabsTrigger } from '@/components/arc/tabs/tabs'
+import { FieldObservationsTab } from './ai-review/FieldObservationsTab'
 import { useAuthStore } from '../../store/authStore'
 import { useToastStore } from '../../store/toastStore'
 import { RoleCode } from '../../types/enums'
@@ -31,6 +34,23 @@ function InboxContent() {
 
   const state = useAIReviewState()
   const { state: navigation } = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const inboxTab = !isSupervisor && searchParams.get('tab') === 'field-observations' ? 'field-observations' : 'cases'
+  const obsProjectParam = searchParams.get('projectId') || ''
+  const obsIdParam = searchParams.get('observationId') || ''
+  const switchInboxTab = (next: 'cases' | 'field-observations') => {
+    setSearchParams(prev => {
+      const copy = new URLSearchParams(prev)
+      if (next === 'field-observations') {
+        copy.set('tab', 'field-observations')
+        copy.delete('caseId')
+      } else {
+        copy.delete('tab')
+        copy.delete('observationId')
+      }
+      return copy
+    }, { replace: true })
+  }
   const caseId = state.intake.caseId
   const listScroll = useRef((navigation as { caseInboxScroll?: number } | null)?.caseInboxScroll ?? 0)
   const previousCase = useRef(caseId)
@@ -41,10 +61,10 @@ function InboxContent() {
     if (caseId) {
       if (!previousCase.current) listScroll.current = savedScroll
       openedCase.current?.focus({ preventScroll: true })
-      window.scrollTo({ top: 0, behavior: 'instant' })
+      scrollMainTo(0, 'instant')
     } else if (previousCase.current) {
       list.current?.focus({ preventScroll: true })
-      window.scrollTo({ top: listScroll.current, behavior: 'instant' })
+      scrollMainTo(listScroll.current, 'instant')
     }
     previousCase.current = caseId
   }, [caseId, (navigation as { caseInboxScroll?: number } | null)?.caseInboxScroll])
@@ -99,6 +119,36 @@ function InboxContent() {
             showToast={showToast}
           />
 
+          {!isSupervisor && (
+            <Tabs value={inboxTab} onValueChange={v => switchInboxTab(v as 'cases' | 'field-observations')}>
+              <TabsList>
+                <TabsTrigger value="cases" data-testid="inbox-tab-cases">
+                  Phản ánh người dân
+                </TabsTrigger>
+                <TabsTrigger value="field-observations" data-testid="inbox-tab-field-observations">
+                  Lỗi phát sinh hiện trường
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+
+          {inboxTab === 'field-observations' ? (
+            <FieldObservationsTab
+              projects={activeProjects}
+              initialProjectId={obsProjectParam}
+              initialObservationId={obsIdParam}
+              onSelectObservationUrl={(pid, oid) => {
+                setSearchParams(prev => {
+                  const copy = new URLSearchParams(prev)
+                  copy.set('tab', 'field-observations')
+                  if (pid) copy.set('projectId', pid)
+                  if (oid) copy.set('observationId', oid)
+                  else copy.delete('observationId')
+                  return copy
+                }, { replace: true })
+              }}
+            />
+          ) : (
           <div className="min-w-0 space-y-4">
             <section aria-label="Bộ lọc hồ sơ" className="min-w-0">
               <ReviewFilterBar
@@ -173,6 +223,7 @@ function InboxContent() {
               )}
             </section>
           </div>
+          )}
         </div>
 
         {caseId && (

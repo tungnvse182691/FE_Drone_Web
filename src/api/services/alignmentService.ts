@@ -301,6 +301,7 @@ export const alignmentService = {
   async readProjectContext(projectId: string, signal?: AbortSignal): Promise<{
     projectId: string; engineeringUtmSrid: number | null; accessRole?:string; status?:string;
     roadSections: Array<{ roadSectionId: string; code: string; name: string; currentVersionId: string; versionNo: number }>
+    warranties?: unknown
   }> {
     const response = await apiClient.get(`/projects/${projectId}/work-package`, { signal })
     if (response.data?.projectId !== projectId || !Array.isArray(response.data?.roadSections)) throw new Error('Phạm vi tuyến trả sai dự án hoặc contract.')
@@ -324,8 +325,8 @@ export const alignmentService = {
   /**
    * API-065: Lấy danh sách hồ sơ hệ tọa độ CRS của dự án
    */
-  async fetchCrsProfiles(projectId: string): Promise<CrsProfileView[]> {
-    const response = await apiClient.get<CrsProfileView[]>(`/projects/${projectId}/crs-profiles`)
+  async fetchCrsProfiles(projectId: string, signal?: AbortSignal): Promise<CrsProfileView[]> {
+    const response = await apiClient.get<CrsProfileView[]>(`/projects/${projectId}/crs-profiles`, { signal })
     if (!Array.isArray(response.data) || response.data.some(profile => profile.projectId !== projectId)) throw new Error('Danh sách CRS trả sai contract hoặc dự án.')
     return response.data
   },

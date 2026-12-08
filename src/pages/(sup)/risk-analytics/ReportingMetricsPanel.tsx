@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '../../../store/authStore'
+import { readProjectSummary } from '../../../api/services/projectSummaryQuery'
 import {
   projectReportingService,
   metricLabels,
   type ReportingFilters,
   type Metric,
   type Summary,
-  type ReportingGeometry
 } from '../../../api/services/projectReportingService'
 import { exportPeriod, exportError } from '../../../api/services/projectExportService'
 
@@ -65,12 +66,18 @@ export function metricDimensions(m: Metric) {
 
 type Snapshot<T> = { scope: string; value?: T; error?: string; loading: boolean }
 
+export const reportGeometryQuery = (epoch: number, projectId: string, actor?: string, role?: string) => ({
+  queryKey: ['report-menu', epoch, projectId, 'geometry', actor, role] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => projectReportingService.geometry(projectId, signal),
+  retry: false,
+})
+
 export function useProjectReporting(project: string) {
   const epoch = useAuthStore(s => s.authEpoch), actor = useAuthStore(s => s.user?.id), role = useAuthStore(s => s.user?.role)
   const [filters, setFilters] = useState<ReportingFilters>({}), [metric, setMetric] = useState('reportsReceived'), [revision, setRevision] = useState(0)
   const base = `${epoch}:${actor}:${role}:${project}`, scope = `${base}:${JSON.stringify(filters)}:${revision}`
+  const geometry = useQuery({ ...reportGeometryQuery(epoch, project, actor, role), enabled: project !== 'ALL' })
   const [summary, setSummary] = useState<Snapshot<Summary>>({ scope: '', loading: false }),
-    [geometry, setGeometry] = useState<Snapshot<ReportingGeometry>>({ scope: '', loading: false }),
     [items, setItems] = useState<Snapshot<Awaited<ReturnType<typeof projectReportingService.items>>>>({ scope: '', loading: false }),
     [timeline, setTimeline] = useState<Snapshot<Awaited<ReturnType<typeof projectReportingService.timeline>>>>({ scope: '', loading: false })
 
@@ -81,7 +88,7 @@ export function useProjectReporting(project: string) {
     setSummary({ scope, loading: project !== 'ALL' })
     setTimeline({ scope, loading: project !== 'ALL' })
     if (project !== 'ALL') {
-      projectReportingService.summary(project, filters, c.signal).then(value => {
+      readProjectSummary(project, filters, c.signal, revision > 0).then(value => {
         if (!c.signal.aborted) setSummary({ scope, value, loading: false })
       }).catch(e => {
         if (!c.signal.aborted) setSummary({ scope, error: exportError(e), loading: false })
@@ -94,19 +101,6 @@ export function useProjectReporting(project: string) {
     }
     return () => c.abort()
   }, [scope])
-
-  useEffect(() => {
-    const c = new AbortController()
-    setGeometry({ scope: base, loading: project !== 'ALL' })
-    if (project !== 'ALL') {
-      projectReportingService.geometry(project, c.signal).then(value => {
-        if (!c.signal.aborted) setGeometry({ scope: base, value, loading: false })
-      }).catch(e => {
-        if (!c.signal.aborted) setGeometry({ scope: base, error: exportError(e), loading: false })
-      })
-    }
-    return () => c.abort()
-  }, [base, revision])
 
   useEffect(() => {
     const c = new AbortController(), key = `${scope}:${metric}`
@@ -126,9 +120,16 @@ export function useProjectReporting(project: string) {
     setFilters,
     metric,
     setMetric,
-    refresh: () => setRevision(n => n + 1),
+    refresh: () => {
+      setRevision(n => n + 1)
+      if (project !== 'ALL') void geometry.refetch({ cancelRefetch: false })
+    },
     summary: summary.scope === scope ? summary : { scope, loading: project !== 'ALL' },
-    geometry: geometry.scope === base ? geometry : { scope: base, loading: project !== 'ALL' },
+    geometry: {
+      value: geometry.isSuccess ? geometry.data : undefined,
+      error: geometry.error ? exportError(geometry.error) : undefined,
+      loading: geometry.isFetching,
+    },
     items: items.scope === `${scope}:${metric}` ? items : { scope, loading: project !== 'ALL' },
     timeline: timeline.scope === scope ? timeline : { scope, loading: project !== 'ALL' }
   }

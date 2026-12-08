@@ -1,9 +1,13 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import { getMainScrollTop } from '../../../utils/mainScroll'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { aiRunDetailService, isAiRunTerminal, type AiRunDetail } from '../../../api/services/aiRunDetailService'
 import { surveyDetailLabel } from './surveyPlanAppearance'
 import { Empty, Loading, PanelButton, Pill, SectionTitle } from '../../../components/ui/PanelKit'
 import { surveyListSearch } from './surveyListNavigation'
+import { aiReviewMissionQuery, aiReviewPageQuery, aiReviewWorkQuery } from '../drone-review/aiReviewMissionQuery'
+import { useAuthStore } from '../../../store/authStore'
 
 const POLL_MS = 3000
 const MAX_POLLS = 100 // ~5 phút; hết thì dừng và báo rõ, người dùng bấm "Đọc lại" để tiếp tục
@@ -18,15 +22,17 @@ const dt = (v?: string | null) => (v ? new Date(v).toLocaleString('vi-VN') : '�
  */
 export const AiRunTracker: React.FC<{
   projectId: string; taskId: string; datasetId: string
-  refreshKey: number; highlightRunId?: string
+  refreshKey: number; gpsPassedKey: string; highlightRunId?: string
   onViewJob: (jobId: string) => void
-}> = ({ projectId, taskId, datasetId, refreshKey, highlightRunId, onViewJob }) => {
+}> = ({ projectId, taskId, datasetId, refreshKey, gpsPassedKey, highlightRunId, onViewJob }) => {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [searchParams] = useSearchParams()
   const [runs, setRuns] = useState<AiRunDetail[] | null>(null)
   const [error, setError] = useState('')
   const [stalled, setStalled] = useState(false)
   const [manual, setManual] = useState(0)
+  const preparing = useRef(false)
 
   useEffect(() => {
     let alive = true
@@ -49,12 +55,35 @@ export const AiRunTracker: React.FC<{
     }
     setRuns(null); setError(''); setStalled(false); void load()
     return () => { alive = false; ctl.abort(); if (timer) clearTimeout(timer) }
-  }, [projectId, taskId, datasetId, refreshKey, manual])
+  }, [projectId, taskId, datasetId, refreshKey, gpsPassedKey, manual])
 
   const open = (r: AiRunDetail) => navigate(
     `/pm/surveys/${taskId}?work=${encodeURIComponent(r.workId!)}&job=${encodeURIComponent(r.processingJobId!)}&dataset=${encodeURIComponent(datasetId)}${r.firstDetectionId ? `&det=${encodeURIComponent(r.firstDetectionId)}` : ''}`,
-    { state: { surveyListSearch: surveyListSearch(searchParams).toString(), surveyListY: window.scrollY } },
+    { state: { surveyListSearch: surveyListSearch(searchParams).toString(), surveyListY: getMainScrollTop() } },
   )
+
+  const prepareReview = async (run: AiRunDetail) => {
+    if (preparing.current || !run.workId || !run.processingJobId) return
+    const { authEpoch, user, isAuthenticated, mustChangePassword } = useAuthStore.getState()
+    if (!isAuthenticated || !user || mustChangePassword) return
+    const actor = { authEpoch, userId: user.id, role: user.role }
+    const scope = { authEpoch, datasetId, workId: run.workId, jobId: run.processingJobId }
+    preparing.current = true
+    try {
+      await queryClient.prefetchQuery(aiReviewMissionQuery(actor, taskId, datasetId))
+      const mission = queryClient.getQueryData(aiReviewMissionQuery(actor, taskId, datasetId).queryKey)
+      if (!mission || mission.project_id !== projectId) return
+      await queryClient.prefetchQuery(aiReviewWorkQuery(actor, mission, scope))
+      const work = queryClient.getQueryData(aiReviewWorkQuery(actor, mission, scope).queryKey)
+      if (work) {
+        await queryClient.prefetchQuery(aiReviewPageQuery(actor, mission, scope, work, 0))
+      }
+    } catch {
+      // Opening the review runs the foreground readers and displays any error.
+    } finally {
+      preparing.current = false
+    }
+  }
 
   return (
     <div className="space-y-2" data-testid="ai-run-tracker">
@@ -74,7 +103,9 @@ export const AiRunTracker: React.FC<{
           {!isAiRunTerminal(r.status) && <p className="text-[11px] text-slate-500">Đang chờ BE xử lý, tự đọc lại sau mỗi {POLL_MS / 1000} giây…</p>}
           <div className="rg-footer">
             {r.processingJobId && <PanelButton onClick={() => onViewJob(r.processingJobId!)}>Xem xử lý</PanelButton>}
-            {/^SUCCE/i.test(String(r.status)) && <PanelButton variant="primary" onClick={() => open(r)}>Mở kết quả thẩm định</PanelButton>}
+            {/^SUCCE/i.test(String(r.status)) && <PanelButton variant="primary"
+              onPointerEnter={() => void prepareReview(r)} onFocus={() => void prepareReview(r)}
+              onClick={() => open(r)}>Mở kết quả thẩm định</PanelButton>}
           </div>
         </div>
       ))}

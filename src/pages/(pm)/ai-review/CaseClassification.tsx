@@ -9,22 +9,23 @@ import { formatDefectTypeLabel } from '../../../api/services/surveyService'
 import { useAuthStore } from '../../../store/authStore'
 import { isSeverity, severityLabel } from '../../../utils/severity'
 import type { ReportDecisionResult } from '../../../api/services/reportKeepNewCommands'
+import type { TriageCase } from './types'
 
 function classificationUnavailable(error: unknown) {
   const status = isAxiosError(error) ? error.response?.status : undefined
   return status === 401 || status === 403 || status === 404
 }
 
-export function CaseClassification({ caseId, version, sourceDecisions, sourceDecisionError, classificationResolved }: {
-  caseId: string
-  version?: string
+export function CaseClassification({ selectedCase, sourceDecisions, sourceDecisionError, classificationResolved }: {
+  selectedCase: TriageCase
   sourceDecisions?: Record<string, ReportDecisionResult | null | undefined>
   sourceDecisionError?: string
   classificationResolved: boolean
 }) {
   const epoch = useAuthStore(s => s.authEpoch), { names, error: catalogError } = useDefectTypeNames()
   const media = useCaseReportMedia()
-  const scope = `${epoch}:${caseId}:${version}`
+  const { id: caseId, version, project_id, defect_ids } = selectedCase
+  const scope = JSON.stringify([epoch, caseId, project_id, version, defect_ids])
   const [state, setState] = useState<{
     scope: string
     rows: Awaited<ReturnType<typeof triageService.readCaseClassifications>>['rows']
@@ -35,7 +36,7 @@ export function CaseClassification({ caseId, version, sourceDecisions, sourceDec
   useEffect(() => {
     const controller = new AbortController()
     const logFailure = (error: unknown) => console.warn('[Phân loại Case]', aiApiErrorText(error))
-    triageService.readCaseClassifications(caseId, controller.signal).then(({ rows, errors }) => {
+    triageService.readCaseClassifications(selectedCase, controller.signal).then(({ rows, errors }) => {
       if (controller.signal.aborted) return
       errors.forEach(({ error }) => logFailure(error))
       const unavailableDefectIds = errors.filter(({ error }) => classificationUnavailable(error)).map(({ defectId }) => defectId)
@@ -46,7 +47,7 @@ export function CaseClassification({ caseId, version, sourceDecisions, sourceDec
       setState({ scope, rows: [], failed: true, denied: classificationUnavailable(error) })
     })
     return () => controller.abort()
-  }, [scope])
+  }, [scope, selectedCase])
   const current = state?.scope === scope ? state : undefined
   const byDefect = new Map(current?.rows.map(row => [row.id, row]))
   for (const [reportId, result] of Object.entries(current?.denied ? {} : sourceDecisions || {})) {

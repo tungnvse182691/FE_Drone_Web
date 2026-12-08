@@ -1,4 +1,5 @@
 import { ProfilePasswordRecovery, useProfilePasswordState } from '../../components/common/ProfilePasswordRecovery'
+import { SelfPhoneNumberForm } from '../../components/common/SelfPhoneNumberForm'
 import React, { useState, useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../store/authStore'
@@ -287,18 +288,14 @@ export const ProfilePage: React.FC = () => {
                 />
 
                 <RgInput
-                  label="Số điện thoại liên hệ (Chỉ đọc)"
-                  disabled
-                  value={userDirectory.findUser(user?.id, user?.full_name)?.phone || (user as any)?.phone || '—'}
-                  title="Số điện thoại bảo mật được đồng bộ trực tiếp từ CSDL Backend"
-                  className="font-mono"
-                />
-
-                <RgInput
                   label="Vai trò hệ thống"
                   disabled
                   value={profile?.roleTitle || ''}
                 />
+
+                <div className="md:col-span-2">
+                  <SelfPhoneNumberForm />
+                </div>
 
                 <RgInput
                   label="Đơn vị công tác"

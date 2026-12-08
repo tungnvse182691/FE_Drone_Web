@@ -1,4 +1,5 @@
 import React from 'react'
+import * as Popover from '@radix-ui/react-popover'
 import { Ban, Eye, KeyRound, Mail, Pencil, Phone, RotateCcw, Users } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
@@ -6,6 +7,29 @@ import { RgSearchField, RgSelect } from '../../../components/ui/FormControls'
 import { RoleCode } from '../../../types/enums'
 import { SystemUserAccount } from '../../../types/domain'
 import { mapBackendRoleToRoleCode } from '../../../api/services/personnelService'
+
+const SCOPE_STATUS_PATTERN = /^(chưa |toàn |tất cả|đang tải|không tải|chưa có|—|-)/i
+
+function parseProjectScope(scope?: string | null): { kind: 'label'; text: string } | { kind: 'list'; items: string[] } {
+  const raw = (scope || '').trim()
+  if (!raw || SCOPE_STATUS_PATTERN.test(raw)) {
+    return { kind: 'label', text: raw || 'Chưa phân công' }
+  }
+  const items = raw
+    .split(/[,;•]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  if (items.length === 0) return { kind: 'label', text: 'Chưa phân công' }
+  return { kind: 'list', items }
+}
+
+const ROLE_META: Record<string, { label: string; badgeClass: string }> = {
+  [RoleCode.SUPERVISOR]: { label: 'Giám sát', badgeClass: 'rg-badge-accent' },
+  [RoleCode.PROJECT_MANAGER]: { label: 'Chỉ huy trưởng', badgeClass: 'rg-badge-info' },
+  [RoleCode.DRONE_OPERATOR]: { label: 'Phi công UAV', badgeClass: 'rg-badge-warn' },
+  [RoleCode.REPAIR_CREW]: { label: 'Tổ thi công', badgeClass: 'rg-badge-success' },
+  [RoleCode.REPORTER]: { label: 'Người phản ánh', badgeClass: 'rg-badge-neutral' },
+}
 
 interface AccountsTabProps {
   isSupervisor: boolean
@@ -51,13 +75,13 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   return (
     <div className="rg-holo-card rounded-xl p-3 sm:p-4 flex flex-col gap-3 w-full relative overflow-hidden">
       <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-white/10">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-[10px] bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400 shrink-0">
+          <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-ink)] shrink-0">
             <Users className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-sm font-bold">
+            <h2 className="text-sm font-bold text-[var(--foreground)]">
               Danh sách nhân sự hệ thống
             </h2>
           </div>
@@ -81,10 +105,10 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               onValueChange={setUserRoleFilter}
               options={[
                 { value: 'all', label: 'Tất cả vai trò' },
-                { value: RoleCode.SUPERVISOR, label: 'Giám sát (Supervisor)' },
+                { value: RoleCode.SUPERVISOR, label: 'Giám sát' },
                 { value: RoleCode.PROJECT_MANAGER, label: 'Chỉ huy trưởng' },
-                { value: RoleCode.DRONE_OPERATOR, label: 'Kỹ sư Drone' },
-                { value: RoleCode.REPAIR_CREW, label: 'Đội trưởng thi công' },
+                { value: RoleCode.DRONE_OPERATOR, label: 'Phi công UAV' },
+                { value: RoleCode.REPAIR_CREW, label: 'Tổ thi công' },
                 { value: RoleCode.REPORTER, label: 'Người phản ánh' },
               ]}
             />
@@ -94,10 +118,10 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
 
       {/* Thông báo lỗi */}
       {error && (
-        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 flex items-center justify-between gap-3 text-xs">
+        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-[var(--danger)] flex items-center justify-between gap-3 text-xs">
           <div>
-            <p className="font-bold text-rose-400">Danh sách nhân sự chưa tải đầy đủ:</p>
-            <p className="font-mono text-[11px] mt-0.5">{error}</p>
+            <p className="font-bold">Danh sách nhân sự chưa tải đầy đủ:</p>
+            <p className="font-mono text-[11px] mt-0.5 text-[var(--text-secondary)]">{error}</p>
           </div>
           {onRetry && (
             <ArcButton onClick={onRetry} type="button" variant="danger" size="sm">
@@ -107,7 +131,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
         </div>
       )}
 
-      {isLoading && filteredUsers.length > 0 && <p role="status" className="text-xs opacity-70">Đang tải thêm dữ liệu; danh sách có thể chưa đầy đủ.</p>}
+      {isLoading && filteredUsers.length > 0 && <p role="status" className="text-xs text-[var(--text-muted)]">Đang tải thêm dữ liệu; danh sách có thể chưa đầy đủ.</p>}
       {isLoading && filteredUsers.length === 0 ? (
         <div role="status" aria-label="Đang tải danh sách nhân sự…">
           <SkeletonLayout variant="table" />
@@ -120,15 +144,16 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
         />
       ) : (
         <div className="rg-table-wrap min-w-0 max-w-full overflow-x-auto rounded-[14px]">
-          <table className="rg-table w-full min-w-[540px] text-left border-collapse text-xs">
+          <table className="rg-table w-full text-left border-collapse text-xs">
             <thead>
               <tr>
-                <th className="w-12 text-center">STT</th>
-                <th>Thành viên</th>
-                <th>Liên hệ</th>
-                <th>Vai trò &amp; Dự án phụ trách</th>
-                <th>Trạng thái tài khoản</th>
-                <th className="text-right">Hành động</th>
+                <th className="w-12 text-center whitespace-nowrap">STT</th>
+                <th className="whitespace-nowrap">Thành viên</th>
+                <th className="whitespace-nowrap">Liên hệ</th>
+                <th className="whitespace-nowrap">Vai trò</th>
+                <th className="whitespace-nowrap">Dự án phụ trách</th>
+                <th className="whitespace-nowrap">Trạng thái</th>
+                <th className="text-right whitespace-nowrap">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -137,41 +162,39 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 const isSuspended = u.status === 'SUSPENDED'
                 const isInvited = u.status === 'INVITED'
                 const normalizedRole = mapBackendRoleToRoleCode(u.role)
+                const roleMeta = ROLE_META[normalizedRole] ?? ROLE_META[RoleCode.REPORTER]
+                const scopeInfo = parseProjectScope(u.project_scope)
 
                 return (
                   <tr
                     key={u.id ? `${u.id}-${idx}` : `user-${idx}`}
                     className={`transition-colors ${isSuspended ? 'opacity-65' : ''}`}
                   >
-                    <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
+                    <td className="text-center font-mono text-xs text-[var(--text-muted)]">{idx + 1}</td>
+
                     {/* Thành viên */}
-                    <td className="min-w-[140px] max-w-[240px]">
-                      <div className="flex items-center gap-2.5">
+                    <td className="min-w-0 max-w-[200px]">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <div
-                          className={`w-8 h-8 rounded-full font-bold flex items-center justify-center text-[11px] text-white shrink-0 ${
-                            isSuspended
-                              ? 'bg-slate-600'
-                              : normalizedRole === RoleCode.SUPERVISOR
-                              ? 'bg-[#f97316]'
-                              : normalizedRole === RoleCode.PROJECT_MANAGER
-                              ? 'bg-sky-600'
-                              : normalizedRole === RoleCode.DRONE_OPERATOR
-                              ? 'bg-amber-600'
-                              : normalizedRole === RoleCode.REPAIR_CREW
-                              ? 'bg-emerald-700'
-                              : 'bg-teal-600'
+                          className={`w-8 h-8 rounded-full font-semibold flex items-center justify-center text-[11px] shrink-0 border ${
+                            isCurrent
+                              ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-ink)]'
+                              : 'bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--foreground)]'
                           }`}
                         >
-                          {u.full_name.substring(0, 2).toUpperCase()}
+                          {(u.full_name || 'U').substring(0, 2).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-semibold flex flex-wrap items-center gap-1.5 leading-tight [overflow-wrap:anywhere]">
-                            <span className={isSuspended ? 'line-through opacity-55' : ''}>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`font-semibold text-[13px] text-[var(--foreground)] truncate ${isSuspended ? 'line-through opacity-55' : ''}`}
+                              title={u.full_name}
+                            >
                               {u.full_name}
                             </span>
                             {isCurrent && (
-                              <span className="text-[10px] text-orange-400 font-bold font-mono shrink-0">
-                                (Chính bạn)
+                              <span className="shrink-0 rounded-full bg-[var(--accent-subtle)] border border-[var(--accent-border)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-ink)]">
+                                Chính bạn
                               </span>
                             )}
                           </div>
@@ -180,79 +203,99 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     </td>
 
                     {/* Liên hệ */}
-                    <td>
-                      <div className="flex items-start gap-1.5 font-mono text-xs opacity-85">
-                        <Mail aria-hidden="true" className="w-3.5 h-3.5 opacity-60 shrink-0 mt-0.5" />
-                        <span className="min-w-0 max-w-[260px] [overflow-wrap:anywhere] select-all">
-                          <span className="sr-only">Email: </span>{u.email || 'Chưa có thông tin'}
+                    <td className="min-w-0 max-w-[220px]">
+                      <div className="flex items-center gap-1.5 text-xs text-[var(--foreground)] min-w-0">
+                        <Mail aria-hidden="true" className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                        <span className="truncate select-all" title={u.email || undefined}>
+                          <span className="sr-only">Email: </span>{u.email || '—'}
                         </span>
                       </div>
-                      <div className="mt-1 flex items-start gap-1.5 font-mono text-xs opacity-85">
-                        <Phone aria-hidden="true" className="w-3.5 h-3.5 opacity-60 shrink-0 mt-0.5" />
-                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] font-mono tabular-nums">
+                        <Phone aria-hidden="true" className="w-3 h-3 shrink-0" />
+                        <span className="truncate">
                           <span className="sr-only">Số điện thoại: </span>{u.phone || 'Chưa có thông tin'}
                         </span>
                       </div>
                     </td>
 
-                    {/* Vai trò & Dự án phụ trách */}
-                    <td>
-                      <div className="flex flex-col gap-1 items-start">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold border ${
-                            normalizedRole === RoleCode.SUPERVISOR
-                              ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
-                              : normalizedRole === RoleCode.PROJECT_MANAGER
-                              ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
-                              : normalizedRole === RoleCode.DRONE_OPERATOR
-                              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                              : normalizedRole === RoleCode.REPAIR_CREW
-                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                              : 'bg-teal-500/15 text-teal-300 border-teal-500/30'
-                          }`}
-                        >
-                          {normalizedRole === RoleCode.SUPERVISOR
-                            ? 'Giám sát'
-                            : normalizedRole === RoleCode.PROJECT_MANAGER
-                            ? 'Chỉ huy trưởng'
-                            : normalizedRole === RoleCode.DRONE_OPERATOR
-                            ? 'Phi công UAV'
-                            : normalizedRole === RoleCode.REPAIR_CREW
-                            ? 'Tổ thi công'
-                            : 'Người phản ánh'}
+                    {/* Vai trò (cột độc lập) */}
+                    <td className="whitespace-nowrap">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${roleMeta.badgeClass}`}>
+                        {roleMeta.label}
+                      </span>
+                    </td>
+
+                    {/* Dự án phụ trách (gọn 1-2 dòng + Popover xem toàn bộ) */}
+                    <td className="min-w-0 max-w-[210px]">
+                      {scopeInfo.kind === 'label' ? (
+                        <span className="text-xs text-[var(--text-muted)] truncate block" title={scopeInfo.text}>
+                          {scopeInfo.text}
                         </span>
-                        <span
-                          className="text-[11px] text-orange-400/90 font-medium min-w-0 max-w-[240px] break-words [overflow-wrap:anywhere] block"
-                          title={u.project_scope}
-                        >
-                          {u.project_scope}
+                      ) : scopeInfo.items.length === 1 ? (
+                        <span className="text-xs font-medium text-[var(--foreground)] truncate block" title={scopeInfo.items[0]}>
+                          {scopeInfo.items[0]}
                         </span>
-                      </div>
+                      ) : (
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-xs font-medium text-[var(--foreground)] truncate" title={scopeInfo.items[0]}>
+                            {scopeInfo.items[0]}
+                          </span>
+                          <Popover.Root>
+                            <Popover.Trigger asChild>
+                              <button
+                                type="button"
+                                className="shrink-0 inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-ink)] cursor-pointer transition-colors"
+                                title={`Xem toàn bộ ${scopeInfo.items.length} dự án phụ trách`}
+                              >
+                                +{scopeInfo.items.length - 1} ({scopeInfo.items.length} dự án)
+                              </button>
+                            </Popover.Trigger>
+                            <Popover.Portal>
+                              <Popover.Content
+                                sideOffset={6}
+                                align="start"
+                                className="z-50 w-72 max-w-[85vw] rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 shadow-lg text-xs"
+                              >
+                                <p className="font-semibold text-[var(--foreground)] pb-2 mb-2 border-b border-[var(--border-subtle)]">
+                                  Dự án phụ trách ({scopeInfo.items.length})
+                                </p>
+                                <ul className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                                  {scopeInfo.items.map((projName, i) => (
+                                    <li key={`${projName}-${i}`} className="text-[var(--text-secondary)] leading-snug">
+                                      • {projName}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </Popover.Content>
+                            </Popover.Portal>
+                          </Popover.Root>
+                        </div>
+                      )}
                     </td>
 
                     {/* Trạng thái */}
-                    <td>
+                    <td className="whitespace-nowrap">
                       {isSuspended ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border rg-badge-danger">
                           <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                          ĐÃ ĐÌNH CHỈ
+                          Đã đình chỉ
                         </span>
                       ) : isInvited ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border rg-badge-warn">
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                          CHỜ KÍCH HOẠT
+                          Chờ kích hoạt
                         </span>
                       ) : u.status === 'ACTIVE' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border rg-badge-success">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          ĐANG HOẠT ĐỘNG
+                          Đang hoạt động
                         </span>
-                      ) : <span className="opacity-65">Chưa có thông tin</span>}
+                      ) : <span className="text-[var(--text-muted)]">Chưa có thông tin</span>}
                     </td>
 
-                    {/* Hành động */}
-                    <td className="text-right">
-                      <div className="flex flex-wrap items-center justify-end gap-1">
+                    {/* Thao tác */}
+                    <td className="text-right whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-1">
                         <ArcButton
                           type="button"
                           variant="secondary"

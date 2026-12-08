@@ -2,6 +2,7 @@ import React, { useId } from 'react'
 import { Building2, Lock, Send, Trash2, Upload, Verified, AlertCircle } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { HoldToConfirm } from '@/components/arc/hold-to-confirm/hold-to-confirm'
+import { RgSelect } from '../../../components/ui/FormControls'
 import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
 import { AssignedProjectOption } from './types'
 
@@ -132,27 +133,24 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex h-8 min-w-0 max-w-full items-center gap-1.5 bg-[var(--surface-subtle)] border border-[var(--border)] px-2.5 rounded-lg">
-            <Building2 className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
-            <span className="sr-only">Dự án phụ trách</span>
-            <select
-              aria-label="Chọn dự án phụ trách"
-              value={selectedProjectId}
-              onChange={(e) => onSwitchProject(e.target.value)}
-              className="h-full min-w-0 max-w-[230px] text-xs font-bold text-[var(--foreground)] bg-transparent outline-none cursor-pointer"
-            >
-              {assignedProjects.length === 0 ? (
-                <option value="">Đang tải dự án...</option>
-              ) : (
-                assignedProjects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name?.trim() ? p.name : 'Chưa có thông tin tên'}
-                  </option>
-                ))
-              )}
-            </select>
-          </label>
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 w-full sm:w-[270px] lg:w-[310px]" data-testid="alignment-project-selector">
+            <Building2 className="w-4 h-4 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
+            <div className="flex-1 min-w-0">
+              <RgSelect
+                hideLabel
+                label="Chọn dự án phụ trách"
+                placeholder="Đang tải dự án..."
+                value={selectedProjectId}
+                disabled={assignedProjects.length === 0}
+                onValueChange={onSwitchProject}
+                options={assignedProjects.map((p) => ({
+                  value: p.id,
+                  label: p.name?.trim() ? p.name : 'Chưa có thông tin tên',
+                }))}
+              />
+            </div>
+          </div>
 
           {displayTotalKm > 0 ? (
             <div className="flex items-center gap-1.5 flex-wrap">

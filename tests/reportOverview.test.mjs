@@ -10,7 +10,7 @@ async function load(path) {
 }
 
 const { formatQuantity } = await load('../src/utils/formatQuantity.ts')
-const { readStatusCount, readAcceptanceRate } = await load('../src/pages/(sup)/risk-analytics/reportOverviewMetrics.ts')
+const { readStatusCount, readAcceptanceRate, readRepairItemCounts } = await load('../src/pages/(sup)/risk-analytics/reportOverviewMetrics.ts')
 
 test('read-only quantities retain actual zero and signal tiny nonzero values', () => {
   assert.equal(formatQuantity(1250.67891), '1.250,68')
@@ -38,4 +38,12 @@ test('acceptance percentage only uses the reported value', () => {
   assert.equal(readAcceptanceRate({ availability: 'AVAILABLE', value: 82.25, numerator: 3, denominator: 6 }), 82.25)
   assert.equal(readAcceptanceRate({ availability: 'AVAILABLE', value: 0 }), 0)
   assert.equal(readAcceptanceRate({ availability: 'AVAILABLE', value: 110 }), null)
+})
+
+test('dashboard repair counts require a complete status population', () => {
+  assert.deepEqual(readRepairItemCounts([metric('CONFIRMED', 2), metric('ASSIGNED', 3)]), { confirmed: 2, other: 3 })
+  assert.deepEqual(readRepairItemCounts([metric(null, 0)]), { confirmed: 0, other: 0 })
+  assert.equal(readRepairItemCounts([]), null)
+  assert.equal(readRepairItemCounts([metric('CONFIRMED', 2), metric('ASSIGNED', 3, 'PARTIAL')]), null)
+  assert.equal(readRepairItemCounts([metric('ASSIGNED', 3), metric('ASSIGNED', 3)]), null)
 })

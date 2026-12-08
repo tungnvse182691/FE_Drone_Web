@@ -8,6 +8,9 @@ const { code } = await transform(source.replace(/^import\s+[\s\S]*?from ['"][^'"
 const etagSource = await readFile(new URL('../src/api/versionEtag.ts', import.meta.url), 'utf8')
 const etagModule = { exports: {} }
 new Function('module', (await transform(etagSource, { loader: 'ts', format: 'cjs' })).code)(etagModule)
+const timeSource = await readFile(new URL('../src/utils/fieldDueAt.ts', import.meta.url), 'utf8')
+const timeModule = { exports: {} }
+new Function('module', (await transform(timeSource, { loader: 'ts', format: 'cjs' })).code)(timeModule)
 const scope = { projectId: 'project', packageId: 'package', itemId: 'item' }
 const input = { ...scope, defectId: 'defect', crewId: 'crew', crewName: 'Đội thi công', dueAt: '2027-01-01T12:00:00Z',
   instructions: 'Bảo đảm an toàn', sourceKind: 'REPORTER', pins: { segmentSetId: 'set' } }
@@ -47,8 +50,8 @@ function fixture() {
   }
   const reload = () => {
     const mod = { exports: {} }
-    new Function('module', 'apiClient', 'parseFieldDueAt', 'sessionStorage', 'crypto', 'useAuthStore', 'verifiedVersionEtag', code)(
-      mod, apiClient, Date.parse, sessionStorage, { randomUUID: () => `command-${++keys}` }, { getState: () => state }, etagModule.exports.verifiedVersionEtag)
+    new Function('module', 'apiClient', 'parseFieldDueAt', 'formatFieldDueAt', 'sessionStorage', 'crypto', 'useAuthStore', 'verifiedVersionEtag', code)(
+      mod, apiClient, timeModule.exports.parseFieldDueAt, timeModule.exports.formatFieldDueAt, sessionStorage, { randomUUID: () => `command-${++keys}` }, { getState: () => state }, etagModule.exports.verifiedVersionEtag)
     return mod.exports.repairService
   }
   return { reload, posts, gets, journal, item, task, commit,
@@ -64,6 +67,7 @@ test('persists the command before sending and clears it after verifying item, ta
   assert.equal(f.posts.length, 1)
   const [post] = f.posts
   assert.equal(post.path, `${itemPath}/assign`)
+  assert.equal(post.body.task.dueAt, '2027-01-01T19:00:00.000+07:00')
   assert.equal(post.headers['If-Match'], '"before"')
   assert.equal(post.journal[0].version, post.headers['If-Match'])
   assert.equal(post.journal[0].key, post.headers['Idempotency-Key'])

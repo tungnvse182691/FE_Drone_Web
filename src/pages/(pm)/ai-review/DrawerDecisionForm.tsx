@@ -103,7 +103,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
           <span className="text-[var(--text-muted)] text-[11px] block font-medium">Nguồn tiếp nhận:</span>
           <span className="font-semibold text-[var(--foreground)] text-xs mt-0.5 block">{sourceLabel}</span>
         </div>
-        <CaseClassification key={selectedCase.id} caseId={selectedCase.id} version={selectedCase.version}
+        <CaseClassification key={selectedCase.id} selectedCase={selectedCase}
           sourceDecisions={currentSource?.results}
           sourceDecisionError={activeSource?.error}
           classificationResolved={!hasReportSources || !!activeReportId && activeSource?.results[activeReportId] !== undefined} />

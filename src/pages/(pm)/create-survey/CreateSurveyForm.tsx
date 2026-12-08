@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect } from 'react'
 import { Button } from '../../../components/ui/Button'
 import { Icon } from '../../../components/ui/Icon'
 import { ProjectRouteConfig, AvailablePilot } from './types'
-import { useWarrantyWindow } from '../../../hooks/useWarrantyWindow'
 import { warrantyDueError, warrantyHint, warrantyMaxDateTime } from '../../../utils/warrantyDeadline'
 import { FormField, FormSection, RgSelect, StickyFormFooter } from '../../../components/ui/FormControls'
 
@@ -116,7 +115,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const warranty = useWarrantyWindow(currentProject?.parentProjectId)
+  const warranty = currentProject.warrantyWindow
   const dueWarrantyErr = usesSelectedWarranty ? '' : warrantyDueError(warranty, dueAt, 'Hạn hoàn thành nhiệm vụ')
   return (
     <form onSubmit={onSubmit} className="space-y-5 font-body">
@@ -203,14 +202,15 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
             <div className="mt-3">
               <RgSelect
                 label="Dải khảo sát"
+                required
                 value={targetBand}
                 onValueChange={(val) => onTargetBandChange?.(val)}
-                placeholder="Chọn dải"
+                placeholder="Chọn dải khảo sát"
                 options={[
-                  { value: '', label: 'Chọn dải' },
-                  { value: 'SURFACE', label: 'Mặt đường (SURFACE)' },
-                  { value: 'LEFT_EDGE', label: 'Mép trái (LEFT_EDGE)' },
-                  { value: 'RIGHT_EDGE', label: 'Mép phải (RIGHT_EDGE)' },
+                  { value: '', label: 'Chọn dải khảo sát' },
+                  { value: 'SURFACE', label: 'Mặt đường' },
+                  { value: 'LEFT_EDGE', label: 'Lề trái' },
+                  { value: 'RIGHT_EDGE', label: 'Lề phải' },
                 ]}
               />
             </div>
@@ -236,9 +236,9 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
             disabled={!currentProject.serverSet}
             value={startKm}
             onValueChange={setStartKm}
-            placeholder="Chọn mốc segment"
+            placeholder="Chọn mốc lý trình"
             options={[
-              { value: '', label: 'Chọn mốc segment' },
+              { value: '', label: 'Chọn mốc lý trình' },
               ...(currentProject.serverSet?.segments.map((s) => ({
                 value: String(s.startStationMeters / 1000),
                 label: `Km ${(s.startStationMeters / 1000).toFixed(3)}`,
@@ -251,9 +251,9 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
             disabled={!currentProject.serverSet}
             value={endKm}
             onValueChange={setEndKm}
-            placeholder="Chọn mốc segment"
+            placeholder="Chọn mốc lý trình"
             options={[
-              { value: '', label: 'Chọn mốc segment' },
+              { value: '', label: 'Chọn mốc lý trình' },
               ...(currentProject.serverSet?.segments.map((s) => ({
                 value: String(s.endStationMeters / 1000),
                 label: `Km ${(s.endStationMeters / 1000).toFixed(3)}`,
@@ -313,15 +313,16 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           <div className="space-y-1.5">
             <RgSelect
               label="Phi công điều khiển Drone"
+              required
               disabled={operatorLoading}
               value={pilotId}
               onValueChange={setPilotId}
-              placeholder={operatorLoading ? 'Đang đọc membership Operator…' : 'Chọn Operator hiệu lực'}
+              placeholder={operatorLoading ? 'Đang tải danh sách phi công…' : 'Chọn phi công điều khiển Drone'}
               error={scheduleField === 'operatorId' ? scheduleFieldError || undefined : undefined}
               options={[
                 {
                   value: '',
-                  label: operatorLoading ? 'Đang đọc membership Operator…' : 'Chọn Operator hiệu lực',
+                  label: operatorLoading ? 'Đang tải danh sách phi công…' : 'Chọn phi công điều khiển Drone',
                 },
                 ...pilots.map((p) => ({ value: p.id, label: p.name })),
               ]}

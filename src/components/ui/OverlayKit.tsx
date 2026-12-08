@@ -69,7 +69,7 @@ export const AppDialog: React.FC<AppDialogProps> = ({
         {badge && <div className="mb-3">{badge}</div>}
         <div className="space-y-4">{children}</div>
         {footer && (
-          <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
+          <div className="sticky bottom-0 z-10 mt-5 -mx-6 -mb-6 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] bg-[var(--surface-raised)] px-6 py-4">
             {footer}
           </div>
         )}
@@ -136,7 +136,7 @@ export const AppDrawer: React.FC<AppDrawerProps> = ({
         {badge && <div className="mb-3">{badge}</div>}
         <div className="space-y-4">{children}</div>
         {footer && (
-          <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
+          <div className="sticky bottom-0 z-10 mt-5 -mx-6 -mb-6 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] bg-[var(--surface-raised)] px-6 py-4">
             {footer}
           </div>
         )}

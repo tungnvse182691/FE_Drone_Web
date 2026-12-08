@@ -1,15 +1,14 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '../../../store/authStore'
 import { staffDirectoryQuery } from '../../../api/services/personnelQueries'
-import { projectService } from '../../../api/services/projectService'
+import { projectMembersQuery } from '../../../api/services/projectQueries'
 
 /** Share the permitted member directory across FastTrack cards and policy history. */
 export function useFastTrackPeople(projectIds: string[], { projectOnly = false } = {}) {
   const epoch = useAuthStore(s => s.authEpoch), user = useAuthStore(s => s.user)
   const projects = [...new Set(projectIds.filter(Boolean))].sort()
   const queries = useQueries({ queries: projects.map(projectId => ({
-    queryKey: ['project-members', epoch, user?.id, user?.role, projectId, true],
-    queryFn: ({ signal }: { signal: AbortSignal }) => projectService.fetchProjectMembers(projectId, true, signal),
+    ...projectMembersQuery([epoch, user?.id, user?.role], projectId, true),
     enabled: !!user,
     retry: false,
   })) })

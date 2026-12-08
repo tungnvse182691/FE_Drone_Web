@@ -195,9 +195,9 @@ const LegacyAuditTrail: React.FC = () => {
                   {filtered.map((r, idx) => (
                     <tr key={`${r.projectId}:${r.eventId}`} onClick={() => setSelectedId(r.eventId)} className="cursor-pointer">
                       <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
-                      <td className="whitespace-nowrap font-mono">{new Date(r.occurredAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</td>
-                      <td>{r.projectName}</td>
-                      <td>{r.actorDisplay || 'Máy chủ không trả tên'}</td>
+                      <td className="whitespace-nowrap font-mono tabular-nums text-[var(--text-secondary)]">{new Date(r.occurredAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</td>
+                      <td className="max-w-[180px] truncate text-[var(--foreground)]" title={r.projectName}>{r.projectName}</td>
+                      <td className="max-w-[180px] truncate text-[var(--foreground)]" title={r.actorDisplay || 'Máy chủ không trả tên'}>{r.actorDisplay || 'Máy chủ không trả tên'}</td>
                       <td><Pill tone="neutral">{r.action}</Pill></td>
                       <td className="max-w-xs truncate" title={r.summary}>{r.summary}</td>
                       <td className="text-right">

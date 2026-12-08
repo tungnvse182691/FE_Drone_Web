@@ -9,6 +9,7 @@ import { useToastStore } from '../../../store/toastStore'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useAuthStore } from '../../../store/authStore'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
+import { extractServerFieldErrors } from '../../../utils/serverValidation'
 import { surveyWarrantyKey } from './surveyMissionQuery'
 
 export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record: SurveyRecord; editable: boolean; onDone: () => void }) {
@@ -19,8 +20,11 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [errorField, setErrorField] = useState('')
+  const clearField = (field: string) => {
+    if (errorField === field) { setError(''); setErrorField('') }
+  }
   const fieldFeedback = (field: string) => errorField === field && error
-    ? <small id={'survey-action-error-' + field} role="alert" className="block text-rose-700">{error}</small> : null
+    ? <small id={'survey-action-error-' + field} role="alert" className="block text-[var(--danger)]">{error}</small> : null
   const fieldAttributes = (field: string) => ({
     'aria-invalid': errorField === field,
     'aria-describedby': errorField === field ? 'survey-action-error-' + field : undefined,
@@ -63,11 +67,13 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
     } catch (err) {
       if (useAuthStore.getState().authEpoch !== epoch) return
       const issue = surveyScheduleIssue(err)
+      const serverFields = extractServerFieldErrors(err, { operatorId: ['operatorId'], dueAt: ['dueAt'], plannedAt: ['plannedAt'], reason: ['reason'] })
+      const firstServerKey = (Object.keys(serverFields) as Array<keyof typeof serverFields>).find(k => serverFields[k])
       const fields = selection.action === 'assign' ? ['dueAt', 'operatorId'] : ['plannedAt', 'reason']
-      setErrorField(issue?.field && [...fields, 'warrantyId', 'occurrenceId'].includes(issue.field) ? issue.field : '')
-      const notice = err instanceof SurveyOccurrenceRefreshRequired && !err.refreshed
+      setErrorField(issue?.field && [...fields, 'warrantyId', 'occurrenceId'].includes(issue.field) ? issue.field : (firstServerKey ?? ''))
+      const notice = (firstServerKey && serverFields[firstServerKey]) || (err instanceof SurveyOccurrenceRefreshRequired && !err.refreshed
         ? `${issue?.hint || 'Lệnh đã bị từ chối.'} Chưa đọc lại được lịch. Hãy thử đối chiếu lại.`
-        : issue?.hint || 'Chưa xác nhận được kết quả cập nhật lượt khảo sát.'
+        : issue?.hint || 'Chưa xác nhận được kết quả cập nhật lượt khảo sát.')
       setError(notice)
       showToast('error', notice, 'amber')
       if (err instanceof SurveyOccurrenceRefreshRequired && err.refreshed) {
@@ -114,33 +120,36 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
               <div className="grid gap-1">
                 <RgSelect
                   label="Người điều khiển thiết bị bay"
+                  required
                   aria-label="Người điều khiển thiết bị bay"
                   placeholder="Chọn người điều khiển"
                   {...fieldAttributes('operatorId')}
                   value={operator}
                   disabled={busy || !!pendingAssign}
-                  onValueChange={setOperator}
+                  onValueChange={(v) => { setOperator(v); clearField('operatorId') }}
                   options={(operators.data ?? []).map(person => ({ value: person.id, label: person.name }))}
                 />
                 {fieldFeedback('operatorId')}
               </div>
-              {operators.error && <p role="alert">Không đọc được danh sách người điều khiển thiết bị bay.</p>}
-              <label className="grid gap-1">Hạn hoàn thành (UTC+07:00)
-                <input className="rg-input" type="datetime-local" {...fieldAttributes('dueAt')} value={dueAt} disabled={busy || !!pendingAssign} onChange={event => setDueAt(event.target.value)} />{fieldFeedback('dueAt')}
+              {operators.error && <p role="alert" className="text-[var(--danger)]">Không đọc được danh sách người điều khiển thiết bị bay.</p>}
+              <label className="grid gap-1">Hạn hoàn thành (UTC+07:00) (tùy chọn)
+                <input className="rg-input" type="datetime-local" {...fieldAttributes('dueAt')} value={dueAt} disabled={busy || !!pendingAssign} onChange={event => { setDueAt(event.target.value); clearField('dueAt') }} />{fieldFeedback('dueAt')}
               </label>
             </> : <>
-              <label className="grid gap-1">Lịch mới (UTC+07:00)
-                <input className="rg-input" type="datetime-local" {...fieldAttributes('plannedAt')} value={plannedAt} disabled={busy || !!pendingPostpone} onChange={event => setPlannedAt(event.target.value)} />{fieldFeedback('plannedAt')}
+              <label className="grid gap-1"><span>Lịch mới (UTC+07:00) <span aria-hidden="true" className="text-[var(--danger)] font-bold">*</span></span>
+                <input className="rg-input" type="datetime-local" {...fieldAttributes('plannedAt')} value={plannedAt} disabled={busy || !!pendingPostpone} onChange={event => { setPlannedAt(event.target.value); clearField('plannedAt') }} />{fieldFeedback('plannedAt')}
               </label>
               <div className="grid gap-1">
                 <RgTextarea
                   label="Lý do dời lịch"
+                  required
+                  description="Tối đa 2.000 ký tự."
                   rows={2}
                   {...fieldAttributes('reason')}
                   value={reason}
                   disabled={busy || !!pendingPostpone}
                   maxLength={2000}
-                  onValueChange={setReason}
+                  onValueChange={(v) => { setReason(v); clearField('reason') }}
                 />
                 {fieldFeedback('reason')}
               </div>

@@ -22,11 +22,12 @@ export interface DefectSourceEvidence {
 }
 
 export interface DefectSourceItem {
-  sourceKind: 'REPORT' | 'AI_DETECTION'
+  sourceKind: 'REPORT' | 'AI_DETECTION' | 'FIELD_OBSERVATION'
   sourceId: string
   caseId?: string | null
   reportId?: string | null
   detectionId?: string | null
+  observationId?: string | null
   description?: string | null
   receivedAt?: string | null
   evidence?: DefectSourceEvidence[] | null
@@ -84,6 +85,8 @@ export function defectEvidencePath(projectId: string, evidence: DefectSourceEvid
   } else if (source?.sourceKind === 'AI_DETECTION' && source.detectionId === source.sourceId &&
       evidence.kind === 'AI_FRAME' && evidence.fileId) {
     expected = `/files/${segment(evidence.fileId)}/content`
+  } else if (source?.sourceKind === 'FIELD_OBSERVATION' && evidence.fileId) {
+    expected = `/files/${segment(evidence.fileId)}/content`
   } else if (!source && evidence.kind.startsWith('MEASUREMENT_') && evidence.taskId && evidence.fileId) {
     expected = `/projects/${segment(projectId)}/field-inspection-tasks/${segment(evidence.taskId)}/evidence/${segment(evidence.fileId)}/content`
   }
@@ -100,7 +103,8 @@ export const defectSourcesService = {
         (data.nextCursor != null && (typeof data.nextCursor !== 'string' || !data.nextCursor)) ||
         data.items.some(item => !item?.sourceId ||
           (item.sourceKind === 'REPORT' ? !item.caseId || item.reportId !== item.sourceId :
-            item.sourceKind !== 'AI_DETECTION' || item.detectionId !== item.sourceId))) {
+            item.sourceKind === 'AI_DETECTION' ? item.detectionId !== item.sourceId :
+              item.sourceKind !== 'FIELD_OBSERVATION'))) {
       throw new Error('Thông tin nguồn trả về không khớp khiếm khuyết.')
     }
     return data

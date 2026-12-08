@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 async function component(file, name) {
   const source = await readFile(new URL(`../src/pages/(pm)/drone-review/${file}.tsx`, import.meta.url), 'utf8')
   const stripped = source.replace(/^import .*$/gm, '')
-  const { code } = await transform(`const React = globalThis.reviewUiReact; const Icon = () => null; const useAuthStore = () => ({user: {role: 'PROJECT_MANAGER'}}); const RoleCode = {SUPERVISOR: 'SUPERVISOR'}; const useLocation = () => ({search: '', pathname: '/review'}); const surveyService = {hasPendingCandidate: () => false}; const Link = () => null; const DetectionFrame = () => null; const DetectionFrameDialog = () => null; const detectionLocation = () => ''; ${stripped}`, { loader: 'tsx', format: 'esm', jsx: 'transform' })
+  const { code } = await transform(`const React = globalThis.reviewUiReact; const Icon = () => null; const useAuthStore = () => ({user: {role: 'PROJECT_MANAGER'}}); const RoleCode = {SUPERVISOR: 'SUPERVISOR'}; const useLocation = () => ({search: '', pathname: '/review'}); const surveyService = {hasPendingCandidate: () => false}; const Link = () => null; const DetectionFrame = () => null; const DetectionFrameDialog = () => null; const detectionLocation = () => ''; const RgSelect = ({ label, value, options = [] }) => React.createElement('label', null, label, React.createElement('select', { value }, options.map(o => React.createElement('option', { key: o.value, value: o.value }, o.label)))); ${stripped}`, { loader: 'tsx', format: 'esm', jsx: 'transform' })
   globalThis.reviewUiReact = React
   return (await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64')))[name]
 }
@@ -55,4 +55,37 @@ test('deep linked selection outside loaded pages is visible without changing lis
   const appended = renderToStaticMarkup(React.createElement(Triage, {...props, detections: [...props.detections, selected]}))
   assert.doesNotMatch(appended, /chưa tới trang danh sách/)
   assert.equal((appended.match(/data-detection-id=/g) || []).length, 2)
+})
+
+const summarizeHydration = await component('MissionTriageList', 'summarizeDetectionHydration')
+test('BUG-07 regression: hydration summary never counts error rows as verified and shows exact filter scope', () => {
+  const detections = [
+    { id: 'r1', code: 'R1', status: 'PENDING', detailState: 'ready', stateUnknown: false },
+    { id: 'r2', code: 'R2', status: 'APPROVED', detailState: 'ready', stateUnknown: false },
+    { id: 'e1', code: 'E1', status: 'UNKNOWN', detailState: 'error' },
+    { id: 'l1', code: 'L1', status: 'UNKNOWN', detailState: 'loading' },
+    { id: 'u1', code: 'U1', status: 'UNKNOWN', detailState: 'unloaded' },
+  ]
+  const summary = summarizeHydration(detections)
+  assert.deepEqual(summary, { loadedCount: 5, verifiedCount: 2, errorCount: 1, loadingCount: 1, unreadCount: 1 })
+
+  const html = renderToStaticMarkup(React.createElement(Triage, {
+    detections,
+    selectedDetectionId: 'r1',
+    statusFilter: 'PENDING',
+    loadedCount: 5,
+    totalCount: 5,
+    pendingCount: 1,
+    approvedCount: 1,
+    rejectedCount: 0,
+    listComplete: true,
+    statisticsComplete: false,
+  }))
+  assert.match(html, /Đã tải 5 phát hiện/)
+  assert.match(html, /Đã đọc trạng thái 2\/5/)
+  assert.match(html, /Đang đọc 1/)
+  assert.match(html, /Chưa đọc 1/)
+  assert.match(html, /Đọc lỗi 1/)
+  assert.match(html, /Phạm vi lọc: đang lọc trên 2\/5 phát hiện đã đọc trạng thái \(1 đọc lỗi\)/)
+  assert.match(html, /Chờ duyệt \(1…\)/)
 })

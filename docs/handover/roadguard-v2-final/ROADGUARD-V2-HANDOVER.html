@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoadGuard V2 — Báo Cáo Bàn Giao & Hoàn Thiện Sản Phẩm</title>
+  <style>
+    :root {
+      --bg: #fffaf5; --surface: #ffffff; --subtle: #fff7ed; --fg: #1c1917; --muted: #57534e;
+      --border: #e7e5e4; --accent: #f97316; --accent-strong: #ea580c; --ok: #059669;
+    }
+    html[data-theme="dark"] {
+      --bg: #0b0e14; --surface: #121722; --subtle: #182030; --fg: #f8fafc; --muted: #94a3b8;
+      --border: rgba(255,255,255,0.1); --accent: #f97316; --accent-strong: #fb923c; --ok: #34d399;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.6; }
+    header { position: sticky; top: 0; z-index: 20; background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.02em; }
+    .dot { width: 10px; height: 10px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 0 4px rgba(249,115,22,0.2); }
+    button.toggle { border: 1px solid var(--border); background: var(--subtle); color: var(--fg); border-radius: 10px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+    main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; display: grid; gap: 24px; }
+    section { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px 24px; }
+    h1 { margin: 0 0 8px; font-size: 26px; }
+    h2 { margin: 0 0 12px; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+    .kpi { background: var(--subtle); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .kpi .v { font-size: 24px; font-weight: 700; color: var(--accent); }
+    .kpi .l { font-size: 12px; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(16,185,129,0.14); color: var(--ok); }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+    ::view-transition-new(root) { z-index: 9999; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="dot"></span><span>Hoàng Hải RoadGuard V2 — Hồ Sơ Bàn Giao Chính Thức</span></div>
+    <button class="toggle" id="themeBtn" type="button">Đổi Sáng / Tối (Radial Ripple)</button>
+  </header>
+  <main>
+    <section>
+      <h1>Tổng quan hoàn thiện RoadGuard V2</h1>
+      <p style="color:var(--muted);margin:0 0 16px;">Hệ thống quản lý bảo hành &amp; sửa chữa hạ tầng đường bộ (PM &amp; Supervisor) · Solar Orange Light &amp; Obsidian Dark · Zero Money · 100% Real Backend Data.</p>
+      <div class="grid">
+        <div class="kpi"><div class="v">27</div><div class="l">Nhóm Route PM / SUP đã thống kê</div></div>
+        <div class="kpi"><div class="v">520ms</div><div class="l">Radial Ripple Theme Reveal (View Transition API)</div></div>
+        <div class="kpi"><div class="v">0</div><div class="l">Dev Lab Chunks trong Production Build</div></div>
+        <div class="kpi"><div class="v">100%</div><div class="l">Bảo toàn Auth, RBAC, ETag, Idempotency</div></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Các cải tiến trọng điểm đã hoàn thành</h2>
+      <table>
+        <thead><tr><th>Hạng mục</th><th>Nội dung triển khai</th><th>Trạng thái</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Radial Ripple Theme Engine</strong></td><td>Chuyển Sáng/Tối dạng sóng tròn lan tỏa từ đúng tọa độ nút bấm (<code>themeStore.ts</code> + View Transition API), không mất state.</td><td><span class="badge">Hoàn tất</span></td></tr>
+          <tr><td><strong>Dashboard &amp; PageHeader</strong></td><td>Bỏ nút <em>Xin gia hạn</em> trên Dashboard; bỏ phụ đề dư thừa toàn hệ thống; ẩn dòng trạng thái vòng đời thừa.</td><td><span class="badge">Hoàn tất</span></td></tr>
+          <tr><td><strong>Nhân sự &amp; Phân quyền</strong></td><td>Tách 7 cột độc lập, cột Dự án phụ trách dùng Popover gọn (hàng ~64–80px), email 1 dòng, Việt hóa vai trò.</td><td><span class="badge">Hoàn tất</span></td></tr>
+          <tr><td><strong>Gói sửa chữa</strong></td><td>Bỏ 2 cột phụ (Khiếm khuyết, Lượt thi công), thêm tag <strong>Nhanh</strong> / <strong>Chậm</strong>, không cuộn ngang.</td><td><span class="badge">Hoàn tất</span></td></tr>
+          <tr><td><strong>Nhật ký, Điều phối &amp; Nghiệm thu</strong></td><td>Sửa triệt để nền trắng / chữ tối trên Obsidian Dark, bỏ khối <em>Đối chiếu bản nộp</em>, bỏ <em>Tham chiếu ảnh</em> &amp; <em>Dữ liệu hành trình</em>, đổi sang Lucide icons.</td><td><span class="badge">Hoàn tất</span></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Liên kết triển khai trực tiếp (Vercel Production)</h2>
+      <ul>
+        <li><strong>Trang chủ / Đăng nhập:</strong> <a href="https://fe-drone-web.vercel.app/login" target="_blank" rel="noreferrer">https://fe-drone-web.vercel.app/login</a></li>
+        <li><strong>PM Dashboard:</strong> <a href="https://fe-drone-web.vercel.app/pm/dashboard" target="_blank" rel="noreferrer">https://fe-drone-web.vercel.app/pm/dashboard</a></li>
+        <li><strong>Supervisor Dashboard:</strong> <a href="https://fe-drone-web.vercel.app/sup/dashboard" target="_blank" rel="noreferrer">https://fe-drone-web.vercel.app/sup/dashboard</a></li>
+        <li><strong>Gói sửa chữa:</strong> <a href="https://fe-drone-web.vercel.app/pm/proposals" target="_blank" rel="noreferrer">https://fe-drone-web.vercel.app/pm/proposals</a></li>
+        <li><strong>Đo đạc hiện trường:</strong> <a href="https://fe-drone-web.vercel.app/pm/field-tasks" target="_blank" rel="noreferrer">https://fe-drone-web.vercel.app/pm/field-tasks</a></li>
+        <li><strong>Nhân sự &amp; Phân quyền:</strong> <a href="https://fe-drone-web.vercel.app/sup/personnel" target="_blank" rel="noreferrer">https://fe-drone-web.vercel.app/sup/personnel</a></li>
+        <li><strong>Nhật ký hoạt động:</strong> <a href="https://fe-drone-web.vercel.app/sup/audit-trail" target="_blank" rel="noreferrer">https://fe-drone-web.vercel.app/sup/audit-trail</a></li>
+      </ul>
+    </section>
+  </main>
+  <script>
+    const btn = document.getElementById('themeBtn');
+    btn.addEventListener('click', (e) => {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      const apply = () => root.setAttribute('data-theme', next);
+      if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); return; }
+      const x = e.clientX || innerWidth - 100, y = e.clientY || 28;
+      const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      const t = document.startViewTransition(apply);
+      t.ready.then(() => root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] }, { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }));
+    });
+  </script>
+</body>
+</html>

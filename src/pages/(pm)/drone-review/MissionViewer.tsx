@@ -6,16 +6,19 @@ import { MissionViewport } from './MissionViewport'
 import { MissionScrubber } from './MissionScrubber'
 import { detectionLocation } from './detectionLocation'
 import { DetectionFrameDialog } from './DetectionFrameDialog'
+import { usePrefetchNeighborFrames } from './DetectionFrame'
 import type { DroneGps } from './droneTelemetry'
 
 export interface MissionViewerProps {
   previousItem?: AIDetectionItem
   nextItem?: AIDetectionItem
+  prefetchItems?: Array<AIDetectionItem | undefined>
   position?: number
   filteredCount: number
   listComplete: boolean
   gps?: DroneGps
   onRetryGps: () => void
+  onFocusSelectedGps?: () => void
   isCanvasFullscreen: boolean
   setIsCanvasFullscreen: React.Dispatch<React.SetStateAction<boolean>>
   viewerMode: 'ORTHO' | 'GIS_MAP'
@@ -40,7 +43,7 @@ export interface MissionViewerProps {
 }
 
 export const MissionViewer: React.FC<MissionViewerProps> = ({
-  previousItem, nextItem, position, filteredCount, listComplete, gps, onRetryGps,
+  previousItem, nextItem, prefetchItems, position, filteredCount, listComplete, gps, onRetryGps, onFocusSelectedGps,
   isCanvasFullscreen,
   setIsCanvasFullscreen,
   viewerMode,
@@ -70,6 +73,11 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
   const [scrubSeek, setScrubSeek] = useState<{ ms: number } | null>(null)
   const [pauseAtDetection, setPauseAtDetection] = useState(false)
   const location = detectionLocation(selectedItem)
+  usePrefetchNeighborFrames(
+    prefetchItems ?? [selectedItem ?? undefined, nextItem, previousItem],
+    selectedItem?.frameFileId,
+    viewerMode === 'ORTHO' && !isPlaying,
+  )
   const seekFromScrubber: React.Dispatch<React.SetStateAction<number>> = value => {
     setScrubSeek({ ms: typeof value === 'function' ? value(currentFrame) : value })
   }
@@ -125,6 +133,33 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
             <span>Bản đồ GIS</span>
           </ArcButton>
         </div>
+
+        {viewerMode === 'GIS_MAP' && (
+          <div className="flex flex-wrap items-center gap-2 ml-auto text-xs" data-testid="gis-gps-toolbar">
+            {gps?.point ? (
+              <>
+                <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                  Vị trí drone lúc ghi hình · {gps.point.lat.toFixed(6)}, {gps.point.lng.toFixed(6)}
+                </span>
+                <ArcButton
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => onFocusSelectedGps?.()}
+                  className="gap-1"
+                  data-testid="gis-locate-detection-btn"
+                >
+                  <Icon name="my_location" size={14} />
+                  <span>Định vị lỗi trên tuyến</span>
+                </ArcButton>
+              </>
+            ) : (
+              <span className="text-[11px] text-[var(--text-muted)]" data-testid="gis-gps-missing-note">
+                {gps?.text || 'Chưa có GPS'}
+              </span>
+            )}
+          </div>
+        )}
 
         {viewerMode === 'ORTHO' && (
           <div className="flex flex-wrap items-center gap-2 ml-auto">
@@ -225,7 +260,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-1 break-words">
               {selectedItem.description && <p>{selectedItem.description}</p>}
-              {gps && <p><strong>GPS drone</strong> · {gps.text}{gps.source && ' · ' + gps.source}</p>}
+              {gps && <p>{gps.point && <strong>Vị trí drone lúc ghi hình · </strong>}{gps.text}{gps.source && ' · ' + gps.source}</p>}
               {gps?.retry && (
                 <button type="button" className="underline text-[var(--accent-ink)]" onClick={onRetryGps}>
                   Tải lại GPS

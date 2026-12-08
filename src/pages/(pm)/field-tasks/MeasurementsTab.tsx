@@ -34,6 +34,8 @@ import {
   fieldTaskService,
 } from '../../../api/services/fieldTaskService'
 import { PhotoLightboxModal } from '../../../components/common/PhotoLightboxModal'
+import { dueAtValidationMessage } from '../../../utils/errorNormalizer'
+import { evaluateTaskDeadline, validateFutureDueAt } from '../../../utils/taskDeadline'
 
 function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
   option: FieldDefectOption
@@ -161,6 +163,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   const catalogError = defectCatalog.isError ? 'Không tải được danh sách khiếm khuyết.' : ''
   const crewError = crewCatalog.isError ? 'Không tải được danh sách đội hiện trường.' : ''
   const [isDefectDetailOpen, setIsDefectDetailOpen] = useState(false)
+  const [createDueError, setCreateDueError] = useState('')
   const [createModalError, setCreateModalError] = useState<{ kind: 'input' | 'server' | 'check'; message: string } | null>(null)
   const [isSubmittingCreate, setIsSubmittingCreate] = useState(false)
 
@@ -184,7 +187,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   const handleSelectDefect=(id:string)=>{setCreateScope({project:selectedProjectId});setNewMeasurementType(0);setSelectedDefectId(id)}
   const handleOpenCreateModal=()=>{
     if(isSupervisor||selectedProjectId==='ALL'){notify('Chọn một dự án thật trước khi tạo FIELD.','error');return}
-    setCreateModalError(null);setCreateScope({project:selectedProjectId});setIsDefectDetailOpen(false)
+    setCreateModalError(null);setCreateDueError('');setCreateScope({project:selectedProjectId});setIsDefectDetailOpen(false)
     const intended=heldCreate?.input.defectId || linkedDefectId
     setSelectedDefectId(intended);setNewNotes(heldCreate?.input.instructions||'');setSelectedCrewId(heldCreate?.input.assignedToUserId||'');setNewMeasurementType(heldCreate?.input.requiredMeasurementType||0);setNewDueAt(heldCreate?.input.dueAt||'');setIsCreateModalOpen(true)
   }
@@ -232,23 +235,32 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
     return()=>{c.abort();if(url)URL.revokeObjectURL(url)}
   },[reuseScope,reuseSource])
 
-  const filteredTasks = fieldTasks
+  const [overdueOnly, setOverdueOnly] = useState(false)
+  const overdueCount = React.useMemo(
+    () => fieldTasks.filter((t) => evaluateTaskDeadline({ status: t.status, dueAt: t.due_at, assignedAt: t.assigned_at }).isOverdue).length,
+    [fieldTasks],
+  )
+  const filteredTasks = overdueOnly
+    ? fieldTasks.filter((t) => evaluateTaskDeadline({ status: t.status, dueAt: t.due_at, assignedAt: t.assigned_at }).isOverdue)
+    : fieldTasks
 
   // Xử lý tạo nhiệm vụ mới qua API
   const handleCreateTask = async (e:React.FormEvent)=>{
     e.preventDefault();if(isSubmittingCreate||isSupervisor)return
     const context=createContext.current,current=()=>context.active&&createContext.current===context
-    setCreateModalError(null);setIsSubmittingCreate(true)
+    setCreateModalError(null);setCreateDueError('');setIsSubmittingCreate(true)
     try{
       if(selectedProjectId==='ALL')throw new Error('Chọn dự án cụ thể; không tự lấy dự án đầu tiên.')
       const target=availableDefects.find(d=>d.id===selectedDefectId)
-      if(!heldCreate){const missing:string[]=[];if(!target)missing.push('Khiếm khuyết');else if(!isSelectedDefectEligible)missing.push('Khiếm khuyết phải ở trạng thái OPEN');if(createScope.project!==selectedProjectId||createScope.enabled&&!createScope.pins)missing.push('Phạm vi hình học đã công bố (PUBLISHED)');if(missing.length)throw new FieldInputError('Chưa nhập hoặc nhập sai: '+missing.join('; ')+'.');const due=fieldDueError(newDueAt);if(due)throw new FieldInputError(due)}
+      if(!heldCreate){const missing:string[]=[];if(!target)missing.push('Khiếm khuyết');else if(!isSelectedDefectEligible)missing.push('Khiếm khuyết phải ở trạng thái OPEN');if(createScope.project!==selectedProjectId||createScope.enabled&&!createScope.pins)missing.push('Phạm vi hình học đã công bố (PUBLISHED)');if(missing.length)throw new FieldInputError('Chưa nhập hoặc nhập sai: '+missing.join('; ')+'.');const due=fieldDueError(newDueAt) || validateFutureDueAt(newDueAt);if(due)throw new FieldInputError(due)}
       const choice=heldCreate?.input||{defectId:target!.id,defectVersion:target!.version,routeVersionId:target!.route_version_id,assignedToUserId:selectedCrewId,requiredMeasurementType:newMeasurementType,instructions:newNotes,dueAt:newDueAt,...(createScope.pins?{pins:createScope.pins}:{})}
       await fieldCreateCommands.request(selectedProjectId,choice)
       if(!current())return
       setIsCreateModalOpen(false);await onRefreshTasks();if(current())showCreateToast('success', 'Đã tạo nhiệm vụ đo đạc.', 'amber')
     }catch(e:any){
       if(!current())return
+      const dueError = dueAtValidationMessage(e)
+      if (dueError) { setCreateDueError(dueError); return }
       const status = e?.response?.status
       const message = e instanceof FieldInputError ? e.message
         : status === 403 ? 'Bạn không có quyền thực hiện yêu cầu này.'
@@ -365,7 +377,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
       {/* TOOLBAR: FILTER TABS & ACTIONS */}
       <div className="p-3.5 border-b border-[var(--border)] bg-[var(--surface-subtle)] flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2 text-xs">
+        <div className="flex flex-wrap min-w-0 items-center gap-2 text-xs">
           <span className="font-medium text-[var(--foreground)] shrink-0">Trạng thái</span>
           <div className="min-w-[11rem]">
             <RgSelect
@@ -379,6 +391,28 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               ]}
             />
           </div>
+          <button
+            type="button"
+            data-testid="field-tasks-overdue-filter"
+            aria-pressed={overdueOnly}
+            onClick={() => setOverdueOnly(prev => !prev)}
+            className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              overdueOnly
+                ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
+                : overdueCount > 0
+                  ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/20'
+                  : 'bg-[var(--surface-raised)] text-[var(--text-secondary)] border-[var(--border)] hover:bg-[var(--hover-bg)]'
+            }`}
+            title="Lọc nhanh các nhiệm vụ đang mở đã quá hạn hoàn thành (giữ nguyên trạng thái nghiệp vụ thật)"
+          >
+            <Icon name="schedule" size={14} />
+            <span>Quá hạn</span>
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+              overdueOnly ? 'bg-white/20 text-white' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+            }`}>
+              {overdueCount}
+            </span>
+          </button>
         </div>
 
         {/* Search input & Nút Tạo nhiệm vụ */}
@@ -402,12 +436,14 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
 
       {/* TABLE */}
       <div className="rg-table-wrap overflow-x-auto">
-        <table className="rg-table w-full text-left border-collapse text-xs">
+        <table className="rg-table w-full text-left border-collapse text-xs" data-testid="field-tasks-table">
           <thead>
             <tr>
               <th className="w-12 text-center whitespace-nowrap">STT</th>
               <th className="sticky left-0 z-10 whitespace-nowrap">Mã Nhiệm Vụ</th>
               <th className="whitespace-nowrap">Kỹ Sư Phụ Trách</th>
+              <th className="whitespace-nowrap">Ngày Giao</th>
+              <th className="whitespace-nowrap">Hạn Hoàn Thành</th>
               <th className="text-center whitespace-nowrap">Trạng Thái</th>
               <th className="sticky right-0 z-10 text-right whitespace-nowrap">Thao Tác</th>
             </tr>
@@ -415,13 +451,13 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={5} className="p-4">
+                <td colSpan={7} className="p-4">
                   <SkeletonLayout variant="table" />
                 </td>
               </tr>
             ) : filteredTasks.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-6">
+                <td colSpan={7} className="py-6">
                   <EmptyState
                     title="Chưa có nhiệm vụ đo đạc nào trong CSDL"
                     description='Tuyến đường này chưa phát sinh lệnh đo đạc hiện trường. PM có thể bấm "Tạo nhiệm vụ" để chỉ định kỹ sư thực địa.'
@@ -436,6 +472,31 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   (task.id===highlightCode || task.defect_code.toLowerCase().includes(highlightCode!.toLowerCase()) ||
                     task.code.toLowerCase().includes(highlightCode!.toLowerCase()))
                 const isProcessing = actionLoadingId === task.id
+                const formatVnDateTime = (iso?: string | null) => {
+                  if (!iso || !Number.isFinite(Date.parse(iso))) return null
+                  const d = new Date(iso)
+                  const datePart = new Intl.DateTimeFormat('vi-VN', {
+                    timeZone: 'Asia/Ho_Chi_Minh',
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                  }).format(d)
+                  const timePart = new Intl.DateTimeFormat('vi-VN', {
+                    timeZone: 'Asia/Ho_Chi_Minh',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                  }).format(d)
+                  return { datePart, timePart }
+                }
+                const assignedFmt = formatVnDateTime(task.assigned_at)
+                const dueFmt = formatVnDateTime(task.due_at)
+                const deadlineEval = evaluateTaskDeadline({
+                  status: task.status,
+                  dueAt: task.due_at,
+                  assignedAt: task.assigned_at,
+                })
+                const isOverdue = deadlineEval.isOverdue
 
                 return (
                   <tr
@@ -446,7 +507,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   >
                     <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
                     {/* Mã nhiệm vụ (Sticky trái) */}
-                    <td className="sticky left-0 z-10 max-w-[16rem] break-words">
+                    <td className="sticky left-0 z-10 max-w-[14rem] pr-3 [overflow-wrap:anywhere] break-all">
                       <button
                         type="button"
                         onClick={() => onOpenTask(task)}
@@ -461,8 +522,59 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                     </td>
 
                     {/* Kỹ sư phụ trách */}
-                    <td className="text-xs max-w-[150px]">
+                    <td className="text-xs max-w-[140px]">
                       <span className="block truncate" title={task.technician_name}>{task.technician_name}</span>
+                    </td>
+
+                    {/* Ngày giao (từ assignment thực tế, không dùng createdAt) */}
+                    <td className="text-xs whitespace-nowrap" data-testid="field-task-assigned-at">
+                      {assignedFmt ? (
+                        <div className="leading-snug">
+                          <span className="block font-mono font-semibold text-[var(--foreground)]">{assignedFmt.datePart}</span>
+                          <span className="block font-mono text-[11px] text-[var(--text-muted)]">{assignedFmt.timePart} (UTC+7)</span>
+                        </div>
+                      ) : (
+                        <span className="text-[var(--text-muted)]">
+                          {task.assigned_to_user_id ? 'Chưa có ngày giao' : 'Chưa giao'}
+                        </span>
+                      )}
+                    </td>
+
+                    {/* Hạn hoàn thành (từ dueAt thực tế, không dùng updatedAt) */}
+                    <td className="text-xs whitespace-nowrap" data-testid="field-task-due-at">
+                      {dueFmt ? (
+                        <div className="leading-snug space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className={`font-mono font-semibold ${isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--foreground)]'}`}>
+                              {dueFmt.datePart}
+                            </span>
+                            {isOverdue && (
+                              <span
+                                data-testid="field-task-overdue-badge"
+                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30"
+                              >
+                                Quá hạn
+                              </span>
+                            )}
+                            {deadlineEval.isDueNow && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                                Vừa đến hạn
+                              </span>
+                            )}
+                          </div>
+                          <span className="block font-mono text-[11px] text-[var(--text-muted)]">{dueFmt.timePart} (UTC+7)</span>
+                          {isOverdue && deadlineEval.overdueDurationLabel && (
+                            <span
+                              data-testid="field-task-overdue-duration"
+                              className="block text-[10px] font-medium text-rose-600 dark:text-rose-400"
+                            >
+                              {deadlineEval.overdueDurationLabel}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-[var(--text-muted)]">Chưa có hạn</span>
+                      )}
                     </td>
 
                     {/* Trạng thái (Pill 999px V2 Light + Dark contrast) */}
@@ -696,8 +808,9 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 />
               </div>
               <label className="grid min-w-0 gap-1">Hạn xử lý <span className="sr-only">(bắt buộc)</span>
-                <input aria-label="Hạn xử lý nhiệm vụ đo đạc (UTC+07:00)" type="datetime-local" value={newDueAt} required disabled={!!heldCreate || isSubmittingCreate} onChange={e=>setNewDueAt(e.target.value)} className="rg-field w-full min-w-0" />
-                {!heldCreate && newDueAt && fieldDueError(newDueAt) && <span role="alert" className="text-[var(--danger)]">{fieldDueError(newDueAt)}</span>}
+                <input aria-label="Hạn xử lý nhiệm vụ đo đạc (UTC+07:00)" type="datetime-local" value={newDueAt} required disabled={!!heldCreate || isSubmittingCreate} aria-invalid={!!createDueError} aria-describedby={createDueError ? 'field-create-due-error' : undefined} onChange={e=>{setNewDueAt(e.target.value);setCreateDueError('')}} className="rg-field w-full min-w-0" />
+                {createDueError && <span id="field-create-due-error" role="alert" className="text-[var(--danger)]">{createDueError}</span>}
+                {!createDueError && !heldCreate && newDueAt && fieldDueError(newDueAt) && <span role="alert" className="text-[var(--danger)]">{fieldDueError(newDueAt)}</span>}
               </label>
               <div className="flex flex-col space-y-1">
                 <span className="font-medium text-[var(--foreground)]">Ghi chú chỉ dẫn</span>

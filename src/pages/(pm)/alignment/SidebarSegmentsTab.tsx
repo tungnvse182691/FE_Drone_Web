@@ -1,7 +1,7 @@
 import { displayStatus } from './alignmentLabels'
 import { formatQuantity } from '../../../utils/formatQuantity'
 import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
-import React from 'react'
+import React, { useState } from 'react'
 import {
   SplitSquareVertical,
   Sparkles,
@@ -11,6 +11,9 @@ import {
   Upload,
   Lock
 } from 'lucide-react'
+import { Button as ArcButton } from '@/components/arc/button/button'
+import { AppDialog } from '../../../components/ui/OverlayKit'
+import { RgSelect } from '../../../components/ui/FormControls'
 import { SegmentItem, BranchItem } from './types'
 import { SidebarSegmentCard } from './SidebarSegmentCard'
 
@@ -95,6 +98,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
   const isPending = alignmentStatus === 'PENDING_APPROVAL'
   const isLocked = isConfirmed || isPending || alignmentStatus === 'SUBMITTED'
   const canEdit = !isLocked && !isSupervisor && ['DRAFT','REJECTED'].includes(alignmentStatus)
+  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null)
 
   return (
     <>
@@ -111,9 +115,11 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                 type="button"
                 onClick={() => {
                   const br = branches.find((b) => b.id === selectedTargetType)
-                  if (confirm(`Bạn có chắc muốn xóa tuyến nhánh [${br?.name || ''}] để nhập lại không?`)) {
-                    onDeleteBranch(selectedTargetType)
-                  }
+                  setConfirmState({
+                    title: 'Xóa tuyến nhánh',
+                    message: `Bạn có chắc muốn xóa tuyến nhánh [${br?.name || ''}] để nhập lại không?`,
+                    onConfirm: () => onDeleteBranch(selectedTargetType),
+                  })
                 }}
                 className="text-[11px] font-bold text-rose-600 hover:text-rose-800 flex items-center gap-1 bg-rose-50 hover:bg-rose-100/80 px-2 py-0.5 rounded-md border border-rose-200 transition-colors cursor-pointer"
                 title="Xóa tuyến nhánh này nếu nhập sai muốn nhập lại"
@@ -126,9 +132,11 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  if (confirm('Bạn có chắc chắn muốn xóa toàn bộ tim tuyến trục chính và các mốc lý trình của dự án này không? Bản đồ sẽ trở về trạng thái trống để bạn nhập hoặc vẽ lại từ đầu.')) {
-                    onClearMainline()
-                  }
+                  setConfirmState({
+                    title: 'Xóa toàn bộ tim tuyến chính',
+                    message: 'Bạn có chắc chắn muốn xóa toàn bộ tim tuyến trục chính và các mốc lý trình của dự án này không? Bản đồ sẽ trở về trạng thái trống để bạn nhập hoặc vẽ lại từ đầu.',
+                    onConfirm: () => onClearMainline(),
+                  })
                 }}
                 className="text-[11px] font-bold text-rose-600 hover:text-rose-800 flex items-center gap-1 bg-rose-50 hover:bg-rose-100/80 px-2 py-0.5 rounded-md border border-rose-200 transition-colors cursor-pointer"
                 title="Xóa toàn bộ tim tuyến chính để nhập hoặc vẽ lại từ đầu"
@@ -150,22 +158,32 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
           </div>
         </div>
 
-        {(onOpenAddBranchModal || branches.length > 0) && <p hidden role="note" className="text-xs text-amber-800">Nhánh hiện chỉ xem trước cục bộ, chưa lưu máy chủ. Lưu/trình/xác nhận nhánh cần form native với tuyến cha hiện hành, hệ tuyến và CRS phù hợp; Web chưa hỗ trợ form này.</p>}
+        {!isMain && (
+          <p
+            role="note"
+            data-testid="branch-local-preview-note"
+            className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-snug text-amber-800 dark:text-amber-300"
+          >
+            Nhánh hiện chỉ xem trước cục bộ, chưa lưu máy chủ. Lưu/trình/xác nhận nhánh cần form native với tuyến cha hiện hành, hệ tuyến và CRS phù hợp; Web chưa hỗ trợ form này.
+          </p>
+        )}
 
-        <select
+        <RgSelect
+          hideLabel
+          label="Đối tượng tuyến"
           value={selectedTargetType}
-          onChange={(e) => onSelectTargetType && onSelectTargetType(e.target.value)}
-          className="w-full h-8.5 px-2.5 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg text-xs font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer"
-        >
-          <option value="MAINLINE">
-            {routeLabel || 'Trục chính'} {currentCoords.length === 0 ? '(Chưa có tim tuyến)' : `(${mainlineLenText})`}
-          </option>
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name} ({displayRouteDistance(b.lengthKm)} · rẽ tại {b.branchStationText})
-            </option>
-          ))}
-        </select>
+          onValueChange={(val) => onSelectTargetType?.(val)}
+          options={[
+            {
+              value: 'MAINLINE',
+              label: `${routeLabel || 'Trục chính'} ${currentCoords.length === 0 ? '(Chưa có tim tuyến)' : `(${mainlineLenText})`}`,
+            },
+            ...branches.map((b) => ({
+              value: b.id,
+              label: `${b.name} (${displayRouteDistance(b.lengthKm)} · rẽ tại ${b.branchStationText})`,
+            })),
+          ]}
+        />
       </div>
 
       {/* KHỐI 2: CHIA ĐOẠN TỰ ĐỘNG THEO CỰ LY KM */}
@@ -314,19 +332,19 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {isMain && !hasCoords ? (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">
+                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 leading-none">
                       CHƯA CÓ TIM TUYẾN
                     </span>
                   ) : isMain && isConfirmed ? (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 leading-none">
                       {segmentSetStatus ? `Bộ phân đoạn ${displayStatus(segmentSetStatus)}` : 'HÌNH HỌC ĐÃ XÁC NHẬN'}
                     </span>
                   ) : segments.length > 0 ? (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 leading-none">
                       {alignmentStatus === 'SUBMITTED' ? 'HỒ SƠ ĐÃ TRÌNH' : draftContentSaved ? 'BẢN NHÁP ĐÃ LƯU' : 'BẢN CHỈNH'}
                     </span>
                   ) : (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
+                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 leading-none">
                       CHƯA CHIA ĐOẠN
                     </span>
                   )}
@@ -335,9 +353,11 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
-                        if (confirm(`Bạn có chắc muốn xóa tuyến nhánh [${curBranch.name}] để nhập lại không?`)) {
-                          onDeleteBranch(curBranch.id)
-                        }
+                        setConfirmState({
+                          title: 'Xóa tuyến nhánh',
+                          message: `Bạn có chắc muốn xóa tuyến nhánh [${curBranch.name}] để nhập lại không?`,
+                          onConfirm: () => onDeleteBranch(curBranch.id),
+                        })
                       }}
                       className="p-1 hover:bg-rose-100/80 rounded-md text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
                       title="Xóa tuyến nhánh này nếu nhập sai muốn nhập lại"
@@ -348,7 +368,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                 </div>
               </div>
 
-              {subTitle && <div className="text-[11px] text-slate-500 leading-tight">{subTitle}</div>}
+              {subTitle && <div className="text-[11px] text-[var(--text-secondary)] leading-relaxed">{subTitle}</div>}
 
               <div className="flex items-center justify-between pt-1 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
                 <span>Nhấn để chọn và xem toàn bộ tuyến trên bản đồ</span>
@@ -367,9 +387,11 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (confirm('Bạn có chắc muốn xóa toàn bộ phân đoạn để thiết lập lại từ đầu không?')) {
-                  onClearAllSegments()
-                }
+                setConfirmState({
+                  title: 'Xóa toàn bộ phân đoạn',
+                  message: 'Bạn có chắc muốn xóa toàn bộ phân đoạn để thiết lập lại từ đầu không?',
+                  onConfirm: () => onClearAllSegments(),
+                })
               }}
               className="text-[10px] lowercase text-rose-500 hover:text-rose-700 font-semibold cursor-pointer hover:underline"
             >
@@ -430,6 +452,33 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
           ))
         )}
       </div>
+
+      <AppDialog
+        open={Boolean(confirmState)}
+        onOpenChange={(open) => { if (!open) setConfirmState(null) }}
+        title={confirmState?.title || 'Xác nhận thao tác'}
+        size="sm"
+        footer={
+          <>
+            <ArcButton type="button" variant="secondary" size="sm" onClick={() => setConfirmState(null)}>
+              Hủy bỏ
+            </ArcButton>
+            <ArcButton
+              type="button"
+              size="sm"
+              onClick={() => {
+                const action = confirmState?.onConfirm
+                setConfirmState(null)
+                action?.()
+              }}
+            >
+              Xác nhận xóa
+            </ArcButton>
+          </>
+        }
+      >
+        <p className="text-sm text-[var(--rg-text-secondary)] leading-relaxed">{confirmState?.message}</p>
+      </AppDialog>
     </>
   )
 }

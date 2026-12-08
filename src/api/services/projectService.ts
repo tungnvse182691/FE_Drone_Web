@@ -106,7 +106,7 @@ function readProjectDescription(projectId: string, epoch: number): Promise<strin
   return request
 }
 
-function mapBackendProjectToHub(
+export function mapBackendProjectToHub(
   item: any,
   usersMap?: Map<string, UserLookupInfo>,
   statsMap?: Map<string, { openDefects: number; repairPackages: number }>
@@ -326,7 +326,6 @@ export const projectService = {
     }
     {
       try {
-        console.log('🚀 [CANDIDATE3 BE] Gọi GET /api/v1/projects...')
         const catalog: readonly any[] = source ? source.catalog : await readProjectCatalog(signal)
         assertCurrent()
         const rawItems = projectKey === undefined ? catalog : catalog.filter(item =>

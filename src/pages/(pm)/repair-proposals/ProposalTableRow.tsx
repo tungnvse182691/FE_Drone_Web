@@ -14,10 +14,29 @@ import { ActionButton } from '@/components/arc/action-button/action-button'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { ConfirmMorph } from '@/components/arc/confirm-morph/confirm-morph'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
-import { TableCellTitle } from '../../../components/ui/DataTable'
-import { PackageExecutionTimes } from './PackageExecutionTimes'
 import { proposalStatusLabel } from './proposalLabels'
 import { ProposalWorkPackage } from './types'
+
+const GENERATED_TITLES = new Set([
+  'Hồ sơ sửa chữa xử lý nhanh',
+  'Hồ sơ sửa chữa thông thường',
+  'Hồ sơ sửa chữa Fast Track',
+  'Hồ sơ sửa chữa Normal',
+])
+
+function resolvePackageDisplay(pkg: ProposalWorkPackage) {
+  const isFastTrack =
+    pkg.status_label.startsWith('Fast Track') ||
+    /xử lý nhanh|fast\s*track/i.test(pkg.title)
+  const displayTitle = GENERATED_TITLES.has(pkg.title.trim())
+    ? 'Hồ sơ sửa chữa'
+    : pkg.title
+  return {
+    displayTitle,
+    modeTag: isFastTrack ? 'Nhanh' : 'Chậm',
+    isFastTrack,
+  }
+}
 
 export interface ProposalTableRowProps {
   index: number
@@ -45,53 +64,56 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
   showToast,
 }) => {
   const navigate = useNavigate()
-  const approvalRatio = pkg.total_items > 0 ? (pkg.approved_items / pkg.total_items) * 100 : 0
+  const totalItems = pkg.total_items ?? 0
+  const approvedItems = pkg.approved_items ?? 0
+  const approvalRatio = totalItems > 0 ? (approvedItems / totalItems) * 100 : 0
   const openDetail = () => {
     if (onReadPackage) onReadPackage(pkg)
     else navigate(`${basePath}/proposals/${pkg.id}`)
   }
+  const { displayTitle, modeTag, isFastTrack } = resolvePackageDisplay(pkg)
 
   return (
     <tr>
       <td className="rg-stt-cell">{index}</td>
 
-      {/* Cột tên công việc & metadata lý trình có không gian thở */}
-      <td>
-        <TableCellTitle
-          title={pkg.title}
-          onClick={openDetail}
-          titleAttr={pkg.title}
-          meta={
-            <span>
-              {pkg.code || 'CHƯA CÓ MÃ'} · {pkg.chainage_display}
-              {Number.isFinite(pkg.segments_count) ? ` · ${pkg.segments_count} phân đoạn` : ''}
-              {pkg.route_name ? ` · ${pkg.route_name}` : ''}
-            </span>
-          }
-        />
+      {/* Gói sửa chữa: Tên + Tag Nhanh/Chậm + Mã gói (nếu có), không nhồi metadata dài */}
+      <td className="min-w-0 max-w-[260px]">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={openDetail}
+            title={pkg.title}
+            className="text-left font-semibold text-[13px] text-[var(--foreground)] hover:text-[var(--accent-ink)] truncate cursor-pointer"
+          >
+            {displayTitle}
+          </button>
+          <span
+            className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+              isFastTrack ? 'rg-badge-accent' : 'rg-badge-neutral'
+            }`}
+          >
+            {modeTag}
+          </span>
+        </div>
+        {pkg.code && (
+          <div className="font-mono text-[11px] text-[var(--text-muted)] truncate mt-0.5" title={pkg.code}>
+            {pkg.code}
+          </div>
+        )}
       </td>
 
-      {/* Hạng mục lỗi */}
-      <td className="align-top">
-        <div className="font-semibold text-xs text-[var(--rg-text)]">{pkg.defect_count} điểm lỗi</div>
-      </td>
-
-      {/* Thời gian thi công */}
-      <td>
-        <PackageExecutionTimes projectId={pkg.route_id} packageId={pkg.id} />
-      </td>
-
-      {/* Người lập / Ngày trình */}
-      <td className="align-top">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-full bg-[#f97316]/15 border border-[#f97316]/35 text-[#f97316] flex items-center justify-center font-bold text-[10px] shrink-0">
-            {pkg.created_by_initials}
+      {/* Người lập / Ngày trình (ưu tiên 1 dòng, ellipsis) */}
+      <td className="min-w-0 max-w-[180px]">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-6 h-6 rounded-full bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-ink)] flex items-center justify-center font-bold text-[10px] shrink-0">
+            {pkg.created_by_initials || '•'}
           </div>
           <div className="min-w-0">
-            <div className="font-medium text-[var(--rg-text)] text-xs break-words">
+            <div className="font-medium text-[var(--foreground)] text-xs truncate" title={pkg.created_by_name}>
               {pkg.created_by_name}
             </div>
-            <div className="text-[11px] text-[var(--rg-text-muted)] font-mono">
+            <div className="text-[11px] text-[var(--text-muted)] font-mono whitespace-nowrap tabular-nums">
               {pkg.created_at}
             </div>
           </div>
@@ -101,45 +123,45 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
       {/* Trạng thái */}
       <td className="whitespace-nowrap">
         {pkg.status === 'SUBMITTED' && (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/35">
-            <Clock3 className="w-3 h-3" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border rg-badge-warn">
+            <Clock3 className="w-3 h-3 shrink-0" />
             <span>{proposalStatusLabel(pkg.status_label)}</span>
           </span>
         )}
         {pkg.status === 'DECIDED' && (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/35">
-            <CheckCircle2 className="w-3 h-3" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border rg-badge-success">
+            <CheckCircle2 className="w-3 h-3 shrink-0" />
             <span>{proposalStatusLabel(pkg.status_label)}</span>
           </span>
         )}
         {pkg.status === 'DISPATCHED' && (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-[#f97316]/15 text-[#fb923c] border border-[#f97316]/35">
-            <Truck className="w-3 h-3" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border rg-badge-accent">
+            <Truck className="w-3 h-3 shrink-0" />
             <span>{proposalStatusLabel(pkg.status_label)}</span>
           </span>
         )}
         {['READY_TO_ASSIGN', 'UNPROPOSED', 'DRAFT'].includes(pkg.status) && (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] border border-[var(--rg-border)]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--rg-text-muted)]" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border rg-badge-neutral">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-muted)]" />
             <span>{proposalStatusLabel(pkg.status_label)}</span>
           </span>
         )}
       </td>
 
       {/* Quyết định phê duyệt */}
-      <td>
-        <div className="flex flex-col gap-1.5 min-w-[130px]">
+      <td className="whitespace-nowrap">
+        <div className="flex flex-col gap-1 min-w-[110px] max-w-[140px]">
           <div className="flex items-center justify-between text-xs gap-2">
-            <span className="font-mono font-semibold text-[var(--rg-text)]">
-              {pkg.approved_items}/{pkg.total_items} đã duyệt
+            <span className="font-mono font-semibold text-[var(--foreground)] tabular-nums">
+              {pkg.approved_items}/{pkg.total_items}
             </span>
-            <span className="font-mono text-[11px] text-[#f97316] font-bold">
+            <span className="font-mono text-[11px] text-[var(--accent-ink)] font-semibold tabular-nums">
               {Math.round(approvalRatio)}%
             </span>
           </div>
-          <div className="w-full h-1.5 bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] rounded-full overflow-hidden">
+          <div className="w-full h-1.5 bg-[var(--surface-subtle)] border border-[var(--border)] rounded-full overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#f97316] to-[#fb923c] rg-bar-fill"
+              className="h-full rounded-full bg-[var(--accent)] rg-bar-fill"
               style={{ width: `${approvalRatio}%` }}
             />
           </div>
@@ -147,8 +169,8 @@ export const ProposalTableRow: React.FC<ProposalTableRowProps> = ({
       </td>
 
       {/* Thao tác (UIArc buttons) */}
-      <td className="text-right align-top">
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
+      <td className="text-right whitespace-nowrap">
+        <div className="flex items-center justify-end gap-1.5">
           {pkg.code && (
             <CopyButton
               value={pkg.code}

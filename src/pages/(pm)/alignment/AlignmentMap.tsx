@@ -323,38 +323,45 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
               return (
                 <>
                   {/* HUD Header với Nút Minimize/Expand */}
-                  <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                      <span className="font-bold text-slate-100 text-xs tracking-wide uppercase flex items-center gap-1.5">
-                        <span>Mặt Cắt Ngang & Thông Số</span>
-                        <span className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded border ${
-                          !!branch
-                            ? 'bg-amber-950/80 border-amber-600/70 text-amber-300'
-                            : 'bg-sky-950/80 border-sky-600/70 text-sky-300'
-                        }`}>
+                  <div className="flex items-start justify-between gap-2.5 border-b border-[var(--border)] pb-2" data-testid="alignment-hud-header">
+                    <div className="min-w-0 flex flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                        <span className="font-bold text-[var(--foreground)] text-xs tracking-wide uppercase leading-tight">
+                          Mặt Cắt Ngang &amp; Thông Số
+                        </span>
+                        <span
+                          data-testid="alignment-route-type-badge"
+                          className={`inline-flex items-center h-5 px-2 rounded-md border font-mono text-[10px] font-bold uppercase tracking-wide leading-none shrink-0 ${
+                            !!branch
+                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300'
+                              : 'bg-sky-500/15 border-sky-500/40 text-sky-700 dark:text-sky-300'
+                          }`}
+                        >
                           {!!branch ? 'Tuyến Nhánh' : 'Trục Chính'}
                         </span>
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] font-bold text-[var(--accent-ink)] truncate max-w-[140px]" title={displayTitle}>
+                      </div>
+                      <span
+                        data-testid="alignment-route-display-title"
+                        className="font-mono text-xs font-semibold text-[var(--accent-ink)] leading-snug break-words pl-4"
+                        title={displayTitle}
+                      >
                         {displayTitle}
                       </span>
-                      <button
-                        type="button"
-                        aria-expanded={!isCrossSectionMinimized}
-                        onClick={() => setIsCrossSectionMinimized(!isCrossSectionMinimized)}
-                        className="w-6 h-6 rounded hover:bg-[var(--hover-bg)] text-[var(--text-muted)] hover:text-[var(--foreground)] flex items-center justify-center transition-colors cursor-pointer"
-                        title={isCrossSectionMinimized ? 'Mở rộng bảng' : 'Thu nhỏ bảng'}
-                      >
-                        {isCrossSectionMinimized ? (
-                          <ChevronUp className="w-4 h-4 text-[var(--accent-ink)]" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4" />
-                        )}
-                      </button>
                     </div>
+                    <button
+                      type="button"
+                      aria-expanded={!isCrossSectionMinimized}
+                      onClick={() => setIsCrossSectionMinimized(!isCrossSectionMinimized)}
+                      className="w-7 h-7 shrink-0 rounded-lg border border-transparent hover:border-[var(--border)] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)] hover:text-[var(--foreground)] flex items-center justify-center transition-colors cursor-pointer"
+                      title={isCrossSectionMinimized ? 'Mở rộng bảng' : 'Thu nhỏ bảng'}
+                    >
+                      {isCrossSectionMinimized ? (
+                        <ChevronUp className="w-4 h-4 text-[var(--accent-ink)]" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4" />
+                      )}
+                    </button>
                   </div>
 
                   {/* Phần nội dung có thể thu gọn */}

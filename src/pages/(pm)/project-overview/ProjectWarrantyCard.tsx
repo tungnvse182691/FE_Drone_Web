@@ -10,7 +10,45 @@ import {exportError} from '../../../api/services/projectExportService'
 import {CoverageDocumentUpload} from '../fast-track/CoverageDocumentUpload'
 import {surveyWarrantyKey} from '../surveys/surveyMissionQuery'
 import {RgCheckbox, RgDatePicker, RgSelect, RgTextarea} from '../../../components/ui/FormControls'
+import {Pill} from '../../../components/ui/PanelKit'
+import {extractServerFieldErrors, type FieldErrorMap} from '../../../utils/serverValidation'
 const empty={scope:'PROJECT' as WarrantyInput['scope'],roadSectionId:'',handoverDocumentId:'',warrantyStartDate:'',warrantyEndDate:'',terms:''}
+
+const WARRANTY_STATUS_LABEL: Record<string, { label: string; tone: 'ok' | 'info' | 'warn' | 'bad' | 'neutral' }> = {
+  ACTIVE: { label: 'Đang hiệu lực', tone: 'ok' },
+  PLANNED: { label: 'Đã lập kế hoạch', tone: 'info' },
+  SUSPENDED: { label: 'Tạm dừng', tone: 'warn' },
+  EXPIRED: { label: 'Hết hiệu lực', tone: 'neutral' },
+}
+
+const WARRANTY_SCOPE_LABEL: Record<string, string> = {
+  PROJECT: 'Toàn dự án',
+  ROAD_SECTION: 'Theo tuyến',
+  CONTRACT_ITEM: 'Theo hạng mục',
+  OTHER: 'Phạm vi khác',
+}
+
+function formatViDate(value?: string | null): string {
+  if (!value) return 'Chưa có ngày'
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : value
+}
+
+function formatFileSize(bytes?: number | null): string {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes)) return ''
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace('.', ',')} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2).replace('.', ',')} MB`
+}
+
+function formatMediaType(mediaType?: string | null): string {
+  if (!mediaType) return ''
+  const lower = mediaType.toLowerCase()
+  if (lower === 'application/pdf') return 'PDF'
+  if (lower === 'image/png') return 'PNG'
+  if (lower === 'image/jpeg' || lower === 'image/jpg') return 'JPEG'
+  return mediaType
+}
 
 type HandoverRow = Pick<HandoverDocumentRow, 'id' | 'documentNo' | 'handoverDate' | 'fileId'>
 type HandoverFile = Awaited<ReturnType<typeof readHandoverFile>>
@@ -102,12 +140,12 @@ function HandoverPdf({ fileId, documentNo, documentId, onRetry }: { fileId: stri
 
   return <>
     {fileError ? <div>
-      <p role="alert" className="text-rose-700 break-words">Không đọc được thông tin tệp. {fileError}</p>
+      <p role="alert" className="text-[var(--danger)] break-words">Không đọc được thông tin tệp. {fileError}</p>
       <button type="button" className="rg-btn" onClick={onRetry}>Thử lại thông tin tệp</button>
     </div>
-      : !file ? <p role="status">Đang đọc thông tin tệp…</p>
+      : !file ? <p role="status" className="text-[var(--text-muted)]">Đang đọc thông tin tệp…</p>
       : <p className="text-[var(--text-secondary)] break-words">
-        {file.originalName && `${file.originalName} · `}{file.mediaType || 'Chưa có định dạng'}{typeof file.sizeBytes === 'number' && ` · ${file.sizeBytes.toLocaleString('vi-VN')} byte`}
+        {[file.originalName || 'Tài liệu đính kèm', formatMediaType(file.mediaType), formatFileSize(file.sizeBytes)].filter(Boolean).join(' · ')}
       </p>}
     {file && <div className="flex flex-wrap gap-2">
       {pdfUrl
@@ -159,18 +197,21 @@ function OriginalHandover({ projectId, reload, supervisor, coverage, coverageErr
     ? rows?.find(row => row.id === warrantyHandover.id && row.fileId === warrantyHandover.fileId) ??
       { id: warrantyHandover.id, fileId: warrantyHandover.fileId, handoverDate: warrantyHandover.date }
     : rows?.find(row => row.id === selectedId) ?? rows?.[0]
-  const label = (row: HandoverRow) => `${row.documentNo || row.id} · ${row.handoverDate || 'Chưa có ngày bàn giao'}`
+  const label = (row: HandoverRow) => {
+    const title = row.documentNo?.trim() || `Biên bản bàn giao #${row.id.slice(0, 8)}`
+    return `${title} · Ngày bàn giao: ${formatViDate(row.handoverDate)}`
+  }
 
-  return <div aria-label="Biên bản bàn giao gốc" className="space-y-2 text-xs">
-    <p className="font-bold text-[var(--foreground)]">Biên bản bàn giao gốc</p>
-    {listError ? <div>
+  return <div aria-label="Biên bản bàn giao gốc" className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs">
+    <p className="font-semibold text-[var(--foreground)]">Biên bản bàn giao gốc</p>
+    {listError ? <div className="space-y-1.5">
       <p role="alert" className="text-[var(--danger)] break-words">Không đọc được hồ sơ bàn giao. {listError}</p>
       <button type="button" className="rg-btn" onClick={onRetry}>Thử lại hồ sơ bàn giao</button>
     </div>
-      : rows === null ? <p role="status">Đang đọc hồ sơ bàn giao…</p>
-      : !rows.length ? <p>{supervisor ? 'Chưa có hồ sơ bàn giao' : 'Chưa có nguồn bàn giao đủ điều kiện'}</p>
-      : warrantyHandover && selected ? <p className="break-words">{label(selected)}</p>
-      : rows.length === 1 ? <p className="break-words">{label(rows[0])}</p>
+      : rows === null ? <p role="status" className="text-[var(--text-muted)]">Đang đọc hồ sơ bàn giao…</p>
+      : !rows.length ? <p className="text-[var(--text-muted)]">{supervisor ? 'Chưa có hồ sơ bàn giao' : 'Chưa có nguồn bàn giao đủ điều kiện'}</p>
+      : warrantyHandover && selected ? <p className="break-words font-medium text-[var(--foreground)]" title={selected.id}>{label(selected)}</p>
+      : rows.length === 1 ? <p className="break-words font-medium text-[var(--foreground)]" title={rows[0].id}>{label(rows[0])}</p>
       : (
         <RgSelect
           hideLabel
@@ -190,6 +231,8 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
   const authUser=useAuthStore((s)=>s.user),authEpoch=useAuthStore((s)=>s.authEpoch),auth={user:authUser,authEpoch},scope=`${auth.authEpoch}:${auth.user?.id}:${auth.user?.role}:${projectId}`,latest=useRef(scope);latest.current=scope
   const queryClient = useQueryClient()
   const [reload,setReload]=useState(0),[error,setError]=useState(''),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[form,setForm]=useState(empty)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap<'roadSectionId' | 'handoverDocumentId' | 'warrantyStartDate' | 'warrantyEndDate' | 'terms'>>({})
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [reviewedSource, setReviewedSource] = useState('')
   const [workError, setWorkError] = useState('')
   const [coverageError, setCoverageError] = useState('')
@@ -239,7 +282,6 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
     void workQuery.refetch()
     void coverageQuery.refetch()
   }
-  const maintenanceCount=coverage?.sources.filter(r=>r.kind==='MAINTENANCE_BASIS').length ?? 0
   const handovers = warrantyHandovers(coverage)
   const selectedHandover = handovers.find(row => row.id === form.handoverDocumentId)
   const sourceKey = selectedHandover ? `${selectedHandover.id}:${selectedHandover.fileId}:${selectedHandover.date}` : ''
@@ -257,10 +299,17 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
   const change = (field: keyof typeof empty, value: string) => {
     setError('')
     setReviewedSource('')
+    setTouched(old => (old[field] ? old : { ...old, [field]: true }))
+    setFieldErrors(old => ({ ...old, [field]: undefined }))
     setForm(old => ({ ...old, [field]: value, ...(field === 'scope' ? { roadSectionId: '' } : {}) }))
   }
   const startBeforeHandover = !!(handoverDate && display.warrantyStartDate && display.warrantyStartDate < handoverDate)
   const endBeforeStart = !!(display.warrantyStartDate && display.warrantyEndDate && display.warrantyEndDate < display.warrantyStartDate)
+  const roadSectionError = fieldErrors.roadSectionId || (!held && touched.roadSectionId && display.scope === 'ROAD_SECTION' && !display.roadSectionId ? 'Vui lòng chọn tuyến đường áp dụng bảo hành.' : undefined)
+  const handoverDocError = fieldErrors.handoverDocumentId || (!held && touched.handoverDocumentId && !display.handoverDocumentId ? 'Vui lòng chọn biên bản bàn giao làm căn cứ.' : undefined)
+  const warrantyStartError = fieldErrors.warrantyStartDate || (startBeforeHandover ? `Ngày bắt đầu không được trước ngày bàn giao (${formatViDate(handoverDate)}).` : !held && touched.warrantyStartDate && !display.warrantyStartDate ? 'Vui lòng chọn ngày bắt đầu bảo hành.' : undefined)
+  const warrantyEndError = fieldErrors.warrantyEndDate || (endBeforeStart ? `Ngày kết thúc không được trước ngày bắt đầu (${formatViDate(display.warrantyStartDate)}).` : !held && touched.warrantyEndDate && !display.warrantyEndDate ? 'Vui lòng chọn ngày kết thúc bảo hành.' : undefined)
+  const termsError = fieldErrors.terms || ((display.terms?.length ?? 0) > 2000 ? 'Điều khoản bảo hành tối đa 2.000 ký tự.' : undefined)
   const ready = !!held || !!(sourceReviewed && work && !loading &&
     form.warrantyStartDate && form.warrantyEndDate && !startBeforeHandover && !endBeforeStart &&
     (form.scope === 'PROJECT' || work.roads.some(road => road.roadSectionId === form.roadSectionId)))
@@ -297,7 +346,16 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
       void queryClient.invalidateQueries({ queryKey: ['project-warranty-bundle', auth.authEpoch, projectId] })
       setReload(n => n + 1)
     } catch (error) {
-      if (latest.current === start) setError(exportError(error))
+      if (latest.current === start) {
+        setFieldErrors(extractServerFieldErrors(error, {
+          roadSectionId: ['roadSectionId'],
+          handoverDocumentId: ['handoverDocumentId'],
+          warrantyStartDate: ['warrantyStartDate'],
+          warrantyEndDate: ['warrantyEndDate'],
+          terms: ['terms'],
+        }))
+        setError(exportError(error))
+      }
     } finally {
       if (latest.current === start) setBusy(false)
     }
@@ -305,28 +363,47 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
   const control='mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--foreground)] p-2 text-xs'
   return <section className="rg-holo-card rounded-2xl p-5 space-y-3 font-body"><h2 className="font-bold text-base text-[var(--foreground)]">Tài liệu, bàn giao &amp; bảo hành</h2>
     {loading && <p role="status" className="text-xs text-[var(--text-secondary)]">Đang đọc hồ sơ nguồn…</p>}
-    {coverage && <p className="text-xs text-[var(--text-secondary)]">{`Có ${maintenanceCount} tệp căn cứ bảo trì, ${coverage.sources.filter(r=>r.kind==='HANDOVER').length} hồ sơ bàn giao đủ nguồn, ${coverage.sources.filter(r=>r.kind==='WARRANTY').length} nguồn bảo hành hiệu lực.`}</p>}
-    {work?.warranties.map((w,i)=><p key={w.warrantyId} className="text-xs text-[var(--text-secondary)]">Hồ sơ bảo hành {i+1} · {w.scope==='ROAD_SECTION'?'Theo tuyến':'Theo hồ sơ'} · {w.status||'Chưa có trạng thái'} · Bàn giao {w.handoverDate||'Chưa có ngày'} · {w.warrantyStartDate||'Chưa quy định'} đến {w.warrantyEndDate||'Chưa quy định'}</p>)}
-    {(supervisor || auth.user?.role === 'PROJECT_MANAGER') && <OriginalHandover key={scope} projectId={projectId}
+    {work && work.warranties.length > 0 && (
+      <div className="space-y-2">
+        {work.warranties.map((w, i) => {
+          const st = w.status ? WARRANTY_STATUS_LABEL[w.status.toUpperCase()] : undefined
+          const scopeText = (w.scope && WARRANTY_SCOPE_LABEL[w.scope.toUpperCase()]) || 'Toàn dự án'
+          return (
+            <div key={w.warrantyId} className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2.5 text-xs space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-[var(--foreground)]">Hồ sơ bảo hành #{i + 1} · {scopeText}</span>
+                <Pill tone={st?.tone ?? 'neutral'}>{st?.label ?? (w.status || 'Chưa có trạng thái')}</Pill>
+              </div>
+              <p className="text-[var(--text-secondary)]">
+                Bàn giao: <span className="font-mono">{formatViDate(w.handoverDate)}</span> · Hiệu lực: <span className="font-mono">{formatViDate(w.warrantyStartDate)}</span> đến <span className="font-mono">{formatViDate(w.warrantyEndDate)}</span>
+              </p>
+            </div>
+          )
+        })}
+      </div>
+    )}
+    {(supervisor || auth.user?.role === 'PROJECT_MANAGER') && <OriginalHandover key={`handover:${scope}`} projectId={projectId}
       reload={reload} supervisor={supervisor} coverage={coverage} coverageError={coverageError} onRetry={retrySources}
       warrantyHandover={open && supervisor && !held ? selectedHandover : undefined} />}
-    {supervisor && <CoverageDocumentUpload key={scope} projectId={projectId} onUploaded={({ coverage }) => {
+    {supervisor && <CoverageDocumentUpload key={`coverage-upload:${scope}`} projectId={projectId} onUploaded={({ coverage }) => {
       if (latest.current !== scope) return
       ++coverageGeneration.current
       queryClient.setQueryData(['project-warranty-bundle', auth.authEpoch, projectId, 'coverage'], coverage)
       setCoverageError('')
     }} />}
-    <div className="flex gap-2 flex-wrap text-xs"><button type="button" onClick={onOpenCoverage} className="rg-btn">Mở độ phủ &amp; Điều phối nhanh</button>{auth.user?.role==='SUPERVISOR' && <button type="button" onClick={()=>setOpen(v=>!v)} className="rg-btn text-[var(--accent-ink)] font-semibold">{held?'Đối chiếu bảo hành đang chờ':'Lập bảo hành hiệu lực'}</button>}</div>
-    {workError && <p role="alert" className="text-xs text-rose-700 break-words">Không đọc được hồ sơ bảo hành. {workError}</p>}
-    {supervisor && coverageError && <p role="alert" className="text-xs text-rose-700 break-words">Không đọc được hồ sơ độ phủ. {coverageError}</p>}
+    <div className="flex gap-2 flex-wrap text-xs"><button type="button" onClick={onOpenCoverage} className="rg-btn">Mở độ phủ &amp; Điều phối nhanh</button>{auth.user?.role==='SUPERVISOR' && <button type="button" onClick={()=>setOpen(v=>!v)} className="rg-btn text-[var(--accent-ink)] font-semibold">{held?'Đối chiếu bảo hành đang chờ':(work?.warranties.length ? 'Lập thêm hồ sơ bảo hành' : 'Lập bảo hành hiệu lực')}</button>}</div>
+    {workError && <p role="alert" className="text-xs text-[var(--danger)] break-words">Không đọc được hồ sơ bảo hành. {workError}</p>}
+    {supervisor && coverageError && <p role="alert" className="text-xs text-[var(--danger)] break-words">Không đọc được hồ sơ độ phủ. {coverageError}</p>}
     {(workError || (supervisor && coverageError)) && <button type="button" className="rg-btn" onClick={retrySources}>Thử lại nguồn hồ sơ</button>}
-    {notice && <p role="status" className="text-xs text-emerald-700">{notice}</p>}{(error||journalError) && <p role="alert" className="text-xs text-rose-700">{error||journalError}</p>}
+    {notice && <p role="status" className="text-xs text-[var(--success)]">{notice}</p>}{(error||journalError) && <p role="alert" className="text-xs text-[var(--danger)]">{error||journalError}</p>}
     {open && supervisor && !held && coverage && handovers.length === 0 &&
       <p role="status" className="text-xs text-[var(--text-secondary)]">Chưa có hồ sơ bàn giao được chấp nhận với tệp đủ điều kiện.</p>}
     {open && supervisor && !journalError && (held || handovers.length > 0) && <form onSubmit={submit} className="space-y-3 border-t border-[var(--border-subtle)] pt-3 text-xs">
+      <p className="text-[var(--text-secondary)]">Tạo hồ sơ bảo hành có hiệu lực gắn với biên bản bàn giao đã chấp nhận cho toàn dự án hoặc từng tuyến.</p>
       <fieldset disabled={busy || !!held} className="space-y-3 border-0 p-0 m-0 min-w-0">
       <RgSelect
         label="Phạm vi bảo hành"
+        required
         value={display.scope}
         onValueChange={val=>change('scope',val)}
         options={[
@@ -339,6 +416,7 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
           label="Tuyến bảo hành"
           required
           placeholder="Chọn tuyến từ hồ sơ"
+          error={roadSectionError}
           value={display.roadSectionId ?? ''}
           onValueChange={val=>change('roadSectionId',val)}
           options={[
@@ -351,6 +429,7 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
         label="Hồ sơ bàn giao"
         aria-label="Bàn giao của bảo hành"
         required
+        error={handoverDocError}
         placeholder={held ? 'Yêu cầu không gắn hồ sơ bàn giao' : 'Chọn hồ sơ bàn giao'}
         value={display.handoverDocumentId ?? ''}
         onValueChange={val=>change('handoverDocumentId',val)}
@@ -359,7 +438,7 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
           ...(held?.body.handoverDocumentId && !handovers.some(row => row.id === held.body.handoverDocumentId)
             ? [{ value: held.body.handoverDocumentId, label: 'Hồ sơ bàn giao của yêu cầu đã lưu' }]
             : []),
-          ...handovers.map((row,i)=>({ value: row.id, label: `Bàn giao ${i+1} · ${row.date}` })),
+          ...handovers.map((row,i)=>({ value: row.id, label: `Bàn giao ${i+1} · ${formatViDate(row.date)}` })),
         ]}
       />
       {sourceFileId && <p className="break-all">Tệp nguồn của yêu cầu{sourceFile.data?.originalName && ` · ${sourceFile.data.originalName}`}</p>}
@@ -371,22 +450,26 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
         </div>
         {(['warrantyStartDate','warrantyEndDate'] as const).map((field,i)=>(
           <div key={field} className="space-y-1">
-            <span className="font-medium text-[var(--foreground)] block">{['Bắt đầu bảo hành','Kết thúc bảo hành'][i]} *</span>
+            <span className="font-medium text-[var(--foreground)] block">
+              {['Bắt đầu bảo hành','Kết thúc bảo hành'][i]} <span aria-hidden="true" className="text-[var(--danger)] font-bold">*</span>
+            </span>
             <RgDatePicker
               hideLabel
               label={['Ngày bắt đầu bảo hành','Ngày kết thúc bảo hành'][i]}
               required
+              minDate={i === 0 ? (handoverDate || undefined) : (display.warrantyStartDate || handoverDate || undefined)}
+              error={i === 0 ? warrantyStartError : warrantyEndError}
               value={display[field]}
               onValueChange={val=>change(field,val)}
             />
           </div>
         ))}
       </div>
-      {startBeforeHandover && <p role="alert" className="text-[var(--danger)]">Bắt đầu bảo hành không được trước bàn giao.</p>}
-      {endBeforeStart && <p role="alert" className="text-[var(--danger)]">Kết thúc không được trước bắt đầu bảo hành.</p>}
       <RgTextarea
         label="Điều khoản (tùy chọn)"
         aria-label="Điều khoản bảo hành"
+        description="Tối đa 2.000 ký tự."
+        error={termsError}
         value={display.terms ?? ''}
         maxLength={2000}
         onChange={e=>change('terms',e.target.value)}

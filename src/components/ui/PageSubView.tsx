@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useInRouterContext, useLocation } from 'react-router-dom'
 import { PageHeader, type BreadcrumbItem } from './PageHeader'
 import { AppDialog, AppDrawer, type OverlaySize } from './OverlayKit'
+import { scrollMainTo } from '../../utils/mainScroll'
 
 export interface PageSubViewProps {
   breadcrumbs: BreadcrumbItem[]
@@ -32,7 +33,7 @@ export const PageSubView: React.FC<PageSubViewProps> = ({
   className = '',
 }) => {
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' })
+    scrollMainTo(0, 'auto')
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         const activeTag = document.activeElement?.tagName
@@ -75,6 +76,32 @@ export interface PageModalSlotProps {
   preventClose?: boolean
   footer?: React.ReactNode
   children: React.ReactNode
+}
+
+let activePortalSubviewCount = 0
+
+function syncMainStageSubviewAttr() {
+  if (typeof document === 'undefined') return
+  const stage = document.getElementById('rg-main-stage')
+  if (!stage) return
+  if (activePortalSubviewCount > 0) {
+    stage.setAttribute('data-subview-active', 'true')
+  } else {
+    stage.removeAttribute('data-subview-active')
+  }
+}
+
+const PortalSubviewPresence: React.FC<{ active: boolean }> = ({ active }) => {
+  useLayoutEffect(() => {
+    if (!active) return
+    activePortalSubviewCount += 1
+    syncMainStageSubviewAttr()
+    return () => {
+      activePortalSubviewCount = Math.max(0, activePortalSubviewCount - 1)
+      syncMainStageSubviewAttr()
+    }
+  }, [active])
+  return null
 }
 
 const PageModalSlotInner: React.FC<
@@ -175,7 +202,12 @@ const PageModalSlotInner: React.FC<
     </PageSubView>
   )
 
-  return slot ? createPortal(content, slot) : content
+  return slot ? (
+    <>
+      <PortalSubviewPresence active />
+      {createPortal(content, slot)}
+    </>
+  ) : content
 }
 
 const RouterAwarePageModalSlot: React.FC<PageModalSlotProps> = (props) => {

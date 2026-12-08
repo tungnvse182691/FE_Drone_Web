@@ -3,7 +3,7 @@ import brandLogoUrl from '@/assets/brand-logo.webp'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Bell, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, UserCircle } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
-import { useThemeStore, type ThemeMode } from '../../store/themeStore'
+import { useThemeStore, themeOriginFromEvent, type ThemeMode } from '../../store/themeStore'
 import { RoleCode } from '../../types/enums'
 import { resolveRouteMeta } from '../../config/navigation'
 import { Tooltip } from '../ui/Tooltip'
@@ -36,6 +36,7 @@ export const Header: React.FC<HeaderProps> = ({
   const navigate = useNavigate()
   const { open, isMobile, openMobile } = useSidebar()
   const [avatarError, setAvatarError] = useState(false)
+  const lastThemeOriginRef = React.useRef<{ x: number; y: number } | undefined>(undefined)
 
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
@@ -148,21 +149,26 @@ export const Header: React.FC<HeaderProps> = ({
           </Tooltip>
         )}
 
-        <div className="hidden xl:flex items-center">
+        <div
+          className="hidden xl:flex items-center"
+          onPointerDownCapture={(e) => {
+            lastThemeOriginRef.current = { x: e.clientX, y: e.clientY }
+          }}
+        >
           <SegmentedControl
             label="Chế độ giao diện"
             value={theme}
-            onValueChange={(value) => setTheme(value as ThemeMode)}
+            onValueChange={(value) => setTheme(value as ThemeMode, lastThemeOriginRef.current)}
             options={[
               {
                 value: 'light',
                 label: 'Sáng',
-                accessory: <Sun className="inline w-3.5 h-3.5 ml-1" aria-hidden="true" />,
+                accessory: <Sun className="inline w-3.5 h-3.5 ml-1 transition-transform duration-200" aria-hidden="true" />,
               },
               {
                 value: 'dark',
                 label: 'Tối',
-                accessory: <Moon className="inline w-3.5 h-3.5 ml-1" aria-hidden="true" />,
+                accessory: <Moon className="inline w-3.5 h-3.5 ml-1 transition-transform duration-200" aria-hidden="true" />,
               },
             ]}
           />
@@ -176,7 +182,7 @@ export const Header: React.FC<HeaderProps> = ({
             <Button
               variant="secondary"
               size="sm"
-              onClick={toggleTheme}
+              onClick={(e) => toggleTheme(themeOriginFromEvent(e))}
               aria-label={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
               className="!h-9 !px-2.5"
             >

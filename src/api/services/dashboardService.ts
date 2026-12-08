@@ -33,7 +33,13 @@ export interface DashboardRepairRow {
   name: string
   status: string
   defect_count: number
-  item_count: number
+  item_count?: number | null
+}
+
+export interface PMDashboardAiSummary {
+  mockPendingCount: number
+  includesRealAi: false
+  status: 'PARTIAL' | 'MISSING'
 }
 
 export interface PMDashboardStats {
@@ -74,7 +80,42 @@ const errorText = (e: unknown): string => {
   return 'Vui lòng thử lại.'
 }
 
-const humanizeKind = (kind: string): string => kind.replace(/([a-z])([A-Z])/g, '$1 $2')
+const CLOCK_KIND_LABELS: Record<string, string> = {
+  FinishedDataSync: 'Hoàn tất đồng bộ dữ liệu',
+  ProjectManagerReview: 'Chỉ huy trưởng thẩm định',
+  SupervisorInitialApproval: 'Giám sát phê duyệt ban đầu',
+  SupervisorFinalConfirmation: 'Giám sát xác nhận nghiệm thu cuối',
+  FieldInspectionSubmission: 'Nộp kết quả đo đạc hiện trường',
+  CrewExecution: 'Thi công sửa chữa',
+  NormalRepairApproval: 'Phê duyệt gói sửa chữa',
+  FastTrackConfirmation: 'Xác nhận điều phối nhanh',
+  SURVEY_VERIFICATION: 'Thẩm định đợt bay',
+  FIELD_INSPECTION: 'Đo đạc hiện trường',
+  CONSTRUCTION_DECLARATION: 'Khai báo hoàn công',
+}
+
+const APPOINTED_ROLE_LABELS: Record<string, string> = {
+  PM: 'Chỉ huy trưởng (PM)',
+  PROJECT_MANAGER: 'Chỉ huy trưởng (PM)',
+  SUPERVISOR: 'Kỹ sư Giám sát',
+  OPERATOR: 'Phi công Drone',
+  DRONE_OPERATOR: 'Phi công Drone',
+  CREW: 'Đội thi công',
+  REPAIR_CREW: 'Đội thi công',
+  REPORTER: 'Người phản ánh',
+}
+
+const humanizeKind = (kind: string): string => {
+  const trimmed = kind.trim()
+  if (!trimmed) return 'Nhiệm vụ nghiệp vụ'
+  return CLOCK_KIND_LABELS[trimmed] ?? trimmed.replace(/([a-z])([A-Z])/g, '$1 $2')
+}
+
+const formatAppointedRole = (role?: string | null): string => {
+  const trimmed = (role || '').trim()
+  if (!trimmed) return ''
+  return APPOINTED_ROLE_LABELS[trimmed.toUpperCase()] ?? trimmed
+}
 
 const formatRemaining = (dueAt: string): string => {
   const diff = new Date(dueAt).getTime() - Date.now()
@@ -95,7 +136,7 @@ const mapClockItem = (c: ClockViewDto): H6ClockItem => ({
   currentDueAt: c.currentDueAt,
   overdue: c.overdue,
   remainingTime: formatRemaining(c.currentDueAt),
-  appointedRole: c.appointedRole || '',
+  appointedRole: formatAppointedRole(c.appointedRole),
   version: c.version || '',
 })
 
@@ -105,14 +146,14 @@ const mapRepairRow = (p: {
   title: string
   status: string
   defect_count: number
-  total_items: number
+  total_items?: number | null
 }): DashboardRepairRow => ({
   id: p.id,
   code: p.code,
   name: p.title,
   status: p.status,
   defect_count: p.defect_count,
-  item_count: p.total_items,
+  item_count: p.total_items ?? null,
 })
 
 export const dashboardService = {
@@ -136,6 +177,23 @@ export const dashboardService = {
     const count = await surveyService.countPendingAiDetections(sourceProjects, signal)
     if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
     return count
+  },
+
+  /**
+   * BE chưa có endpoint tổng hợp AI REAL pending detections; không fan-out hàng trăm candidate facts trên Dashboard.
+   * Phân biệt rõ: PARTIAL (có số đếm AI mô phỏng nhưng chưa gồm AI thực) vs MISSING (0 AI mô phỏng, chưa có tổng AI thực).
+   */
+  async getPMPendingAIDefectsSummary(
+    sourceProjects: HubProject[],
+    authEpoch: number,
+    signal?: AbortSignal,
+  ): Promise<PMDashboardAiSummary> {
+    const mockPendingCount = await this.getPMPendingAIDefectsCount(sourceProjects, authEpoch, signal)
+    return {
+      mockPendingCount,
+      includesRealAi: false,
+      status: mockPendingCount > 0 ? 'PARTIAL' : 'MISSING',
+    }
   },
 
   async getPMRepairBatches(sourceProjects: HubProject[], authEpoch: number, signal?: AbortSignal): Promise<DashboardRepairRow[]> {

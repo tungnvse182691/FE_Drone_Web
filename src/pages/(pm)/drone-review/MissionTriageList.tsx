@@ -1,5 +1,6 @@
 import React from 'react'
 import { surveyService } from '../../../api/services'
+import { RgSelect } from '../../../components/ui/FormControls'
 import type { AIDetectionItem } from './types'
 
 const filters = [
@@ -15,6 +16,31 @@ export function filterDetections(detections: AIDetectionItem[], filter: Detectio
   return filter === 'ALL' ? detections : detections.filter(item => item.status === filter)
 }
 
+export function summarizeDetectionHydration(detections: AIDetectionItem[], candidateLoadingId?: string) {
+  let verifiedCount = 0
+  let errorCount = 0
+  let loadingCount = 0
+  let unreadCount = 0
+  for (const item of detections) {
+    if (item.detailState === 'error') {
+      errorCount++
+    } else if (item.detailState === 'ready' && !item.stateUnknown) {
+      verifiedCount++
+    } else if (item.detailState === 'loading' || (candidateLoadingId && item.id === candidateLoadingId)) {
+      loadingCount++
+    } else {
+      unreadCount++
+    }
+  }
+  return {
+    loadedCount: detections.length,
+    verifiedCount,
+    errorCount,
+    loadingCount,
+    unreadCount,
+  }
+}
+
 interface MissionTriageListProps {
   playbackDetectionId?: string | null
   prioritySelectedItem?: AIDetectionItem | null
@@ -25,6 +51,8 @@ interface MissionTriageListProps {
   candidateLoadingId?: string
   onVisibleDetection?: (id: string) => void
   loadedCount?: number
+  prefetchedFrameCount?: number
+  totalUniqueFrames?: number
   detections: AIDetectionItem[]
   selectedDetectionId: string
   onSelectDetection: (item: AIDetectionItem) => void
@@ -41,7 +69,7 @@ interface MissionTriageListProps {
 export function MissionTriageList({
   playbackDetectionId, detections, prioritySelectedItem, listComplete = true,
   isLoadingDetections, loadingNextBatch, statisticsComplete = true, candidateLoadingId,
-  onVisibleDetection, loadedCount = detections.length, selectedDetectionId, onSelectDetection,
+  onVisibleDetection, loadedCount = detections.length, prefetchedFrameCount, totalUniqueFrames, selectedDetectionId, onSelectDetection,
   onRetryDetection, statusFilter, setStatusFilter, totalCount, approvedCount, rejectedCount,
   pendingCount, detectionScope,
 }: MissionTriageListProps) {
@@ -64,37 +92,89 @@ export function MissionTriageList({
   }, [visibleIds, detectionScope, onVisibleDetection])
 
   const counts = { ALL: totalCount, PENDING: pendingCount, APPROVED: approvedCount, REJECTED: rejectedCount }
+  const hydration = summarizeDetectionHydration(detections, candidateLoadingId)
+  const incompleteOrError = !listComplete || !statisticsComplete || hydration.errorCount > 0
 
   return (
     <section
-      className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 space-y-2 text-[var(--foreground)]"
+      data-testid="ai-triage-panel"
+      className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5 space-y-3 text-[var(--foreground)]"
       aria-label="Danh sách phát hiện AI"
     >
-      <h2 className="text-sm font-bold text-[var(--foreground)]">Phát hiện AI</h2>
-      <label className="block text-xs font-medium text-[var(--text-secondary)]">
-        Trạng thái
-        <select
-          className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-1.5 text-sm text-[var(--foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
-          value={statusFilter}
-          onChange={event => setStatusFilter(event.target.value as DetectionFilter)}
-        >
-          {filters.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}{Number.isFinite(counts[value]) ? ' (' + counts[value] + ')' : ''}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p role="status" className="text-xs text-[var(--text-secondary)]">
-        {isLoadingDetections ? 'Đang tải phát hiện…' : 'Đã tải ' + loadedCount + ' phát hiện'}
-        {loadingNextBatch ? ' · Đang tải thêm…' : (!listComplete || !statisticsComplete) && ' · Dữ liệu chưa đầy đủ'}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-bold tracking-tight text-[var(--foreground)]">Phát hiện AI</h2>
+        {Number.isFinite(totalCount) && (
+          <span className="inline-flex items-center h-5 px-2 rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] font-mono text-[11px] font-semibold text-[var(--text-secondary)]">
+            {totalCount}
+          </span>
+        )}
+      </div>
+
+      <RgSelect
+        label="Trạng thái"
+        value={statusFilter}
+        onValueChange={(val) => setStatusFilter(val as DetectionFilter)}
+        options={filters.map(([value, label]) => {
+          const countText = Number.isFinite(counts[value])
+            ? ` (${counts[value]}${value !== 'ALL' && !statisticsComplete ? '…' : ''})`
+            : ''
+          return {
+            value,
+            label: `${label}${countText}`,
+          }
+        })}
+      />
+
+      <div
+        role="status"
+        data-testid="ai-triage-status-summary"
+        className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-2 space-y-1 text-xs leading-relaxed text-[var(--text-secondary)]"
+      >
+        <p className="font-semibold text-[var(--foreground)]">
+          {isLoadingDetections ? 'Đang tải danh sách phát hiện…' : `Đã tải ${loadedCount} phát hiện`}
+          {loadingNextBatch && <span className="ml-1.5 font-normal text-[var(--accent-ink)]">· Đang tải thêm…</span>}
+        </p>
+        {!isLoadingDetections && incompleteOrError && (
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] leading-snug">
+            <span className="font-medium text-[var(--foreground)]">
+              Đã đọc trạng thái {hydration.verifiedCount}/{loadedCount}
+            </span>
+            {hydration.loadingCount > 0 && (
+              <span className="text-[var(--accent-ink)]">Đang đọc {hydration.loadingCount}</span>
+            )}
+            {hydration.unreadCount > 0 && (
+              <span>Chưa đọc {hydration.unreadCount}</span>
+            )}
+            {hydration.errorCount > 0 && (
+              <span className="font-semibold text-[var(--danger)]">Đọc lỗi {hydration.errorCount}</span>
+            )}
+          </div>
+        )}
+        {!isLoadingDetections && typeof totalUniqueFrames === 'number' && totalUniqueFrames > 0 && (
+          <p className="text-[11px] text-[var(--text-secondary)]">
+            Ảnh xem trước đã sẵn sàng:{' '}
+            <strong className="font-mono text-[var(--foreground)]">
+              {prefetchedFrameCount ?? 0}/{totalUniqueFrames}
+            </strong>
+          </p>
+        )}
+        {!isLoadingDetections && !loadingNextBatch && (!listComplete || !statisticsComplete) && (
+          <p className="text-[11px] text-[var(--text-muted)]">Dữ liệu chưa đầy đủ · đang hoàn thiện theo nhóm…</p>
+        )}
+      </div>
+
+      {statusFilter !== 'ALL' && incompleteOrError && !isLoadingDetections && (
+        <p className="rounded-lg border border-amber-500/35 bg-amber-500/12 px-2.5 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+          Phạm vi lọc: đang lọc trên {hydration.verifiedCount}/{loadedCount} phát hiện đã đọc trạng thái
+          {hydration.errorCount > 0 ? ` (${hydration.errorCount} đọc lỗi)` : ''}.
+        </p>
+      )}
       {pinned && (
         <p className="rounded-lg bg-[var(--accent-subtle)] border border-[var(--accent-border)] px-2 py-1.5 text-xs break-words text-[var(--foreground)]">
           <strong>{pinned.code}</strong> · Phát hiện đang chọn chưa tới trang danh sách.
         </p>
       )}
-      <div ref={railRef} data-review-rail className="max-h-56 overflow-y-auto overscroll-contain pr-1">
+      <div ref={railRef} data-review-rail className="relative max-h-56 overflow-y-auto overscroll-contain pr-1">
         {!filtered.length && !isLoadingDetections && (
           <p className="rg-empty text-xs">
             {statisticsComplete ? 'Không có phát hiện phù hợp.' : 'Chưa có phát hiện đã xác minh trong bộ lọc này.'}
@@ -128,7 +208,7 @@ export function MissionTriageList({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => onSelectDetection(item)}
-                  className="block w-full cursor-pointer rounded-lg px-2 py-2 text-left hover:bg-[var(--hover-bg)] focus-visible:outline-[var(--accent)]"
+                  className="relative block w-full cursor-pointer rounded-lg px-2 py-2 text-left hover:bg-[var(--hover-bg)] focus-visible:outline-[var(--accent)]"
                 >
                   <strong className="block break-all text-xs text-[var(--foreground)] font-mono">{item.code}</strong>
                   <span className="block break-words text-xs text-[var(--text-secondary)]">{label}</span>

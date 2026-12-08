@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
+import { getMainScrollTop, scrollMainTo } from '../../utils/mainScroll'
 import { useQuery } from '@tanstack/react-query'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import { useAuthStore } from '../../store/authStore'
@@ -7,7 +8,6 @@ import { RoleCode } from '../../types/enums'
 import { type SurveyMissionItem as SurveyMission, type HubProject } from '../../api/services'
 import { surveyPlanningService, type SurveyRecord, type SurveyPresentation } from '../../api/services/surveyPlanningService'
 import { SurveyHeader } from './surveys/SurveyHeader'
-import { SurveyKpiCards } from './surveys/SurveyKpiCards'
 import { SurveyTable } from './surveys/SurveyTable'
 import { DroneSimulatorModal } from './surveys/DroneSimulatorModal'
 import { useDroneSimulator } from './surveys/useDroneSimulator'
@@ -121,10 +121,10 @@ const SurveyRequestsContent: React.FC = () => {
   useLayoutEffect(() => {
     if (selectedRecord) {
       if (Number.isFinite(navState?.surveyListY)) listScroll.current = navState?.surveyListY
-      window.scrollTo(0, 0)
+      scrollMainTo(0, 'auto')
     } else if (list.isSuccess && Number.isFinite(listScroll.current)) {
       listOpener.current?.focus({ preventScroll: true })
-      window.scrollTo(0, listScroll.current!)
+      scrollMainTo(listScroll.current!, 'auto')
       listScroll.current = undefined
     }
   }, [selectedRecord, list.isSuccess, navState?.surveyListY])
@@ -179,7 +179,7 @@ const SurveyRequestsContent: React.FC = () => {
   const openDetail = (mission: SurveyMission) => {
     if (selectedRecord === mission.id && selectedKind === mission.serverRecordKind) return
     if (!selectedRecord) {
-      listScroll.current = window.scrollY
+      listScroll.current = getMainScrollTop()
       listOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     }
     const next = new URLSearchParams(searchParams)
@@ -207,7 +207,7 @@ const SurveyRequestsContent: React.FC = () => {
     const id = path.match(/surveys\/([^/]+)\/review/)?.[1]
     const mission = missions.find(m => m.id === id)
     if (mission) openDetail(mission)
-    else navigate(path, { state: { surveyListSearch: surveyListSearch(searchParams).toString(), surveyListY: window.scrollY } })
+    else navigate(path, { state: { surveyListSearch: surveyListSearch(searchParams).toString(), surveyListY: getMainScrollTop() } })
   }
   const sim = useDroneSimulator(() => { void fetchMissions() })
 
@@ -248,7 +248,7 @@ const SurveyRequestsContent: React.FC = () => {
   const detailPanel = !readError && selectedMission && detailTarget?.project_id === selectedProjectId
     && detailTarget?.id === selectedRecord && detailTarget?.serverRecordKind === selectedKind && (
     <SurveyRecordDetailModal
-      key={selectedRecord}
+      key={JSON.stringify([authEpoch, selectedProjectId, selectedKind, selectedRecord])}
       projectName={detailTarget.project_name}
       target={selectedMission}
       planTasks={planTasks}
@@ -288,9 +288,6 @@ const SurveyRequestsContent: React.FC = () => {
           isSupervisor={isSupervisor}
           onNavigate={navigate}
         />
-
-        {/* 2. KPI Metrics Summary Cards */}
-        <SurveyKpiCards missions={scopedMissions} projectScoped={isPM} serverReadOnly loading={isLoading} readError={readError} />
 
         {selectedRecord && !selectedMission && !list.isFetching && list.isSuccess && (
           <ArcAlert tone="danger" title="Không tìm thấy hồ sơ khảo sát">

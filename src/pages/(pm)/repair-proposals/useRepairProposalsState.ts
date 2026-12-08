@@ -1,4 +1,5 @@
 import {useToastStore} from '../../../store/toastStore'
+import {getMainScrollTop} from '../../../utils/mainScroll'
 import {useState,useEffect,useLayoutEffect,useRef} from 'react'
 import {useNavigate,useSearchParams} from 'react-router-dom'
 import {useAuthStore} from '../../../store/authStore'
@@ -6,7 +7,7 @@ import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {projectCatalogQuery} from '../../../api/services/projectQueries'
 import {repairWorkflowService} from '../../../api/services/repairWorkflowService'
 import {invalidateRepairWorkflow} from '../../../api/services/repairQueryInvalidation'
-import {presentProposalPackage,readProposalCoverage,readProposalPackageRows,readProposalPlanning} from '../../../api/services/proposalReadModel'
+import {presentProposalPackage,readProposalCoverage,repairPlanningQuery,repairPackageRowsQuery,type PackageRow} from '../../../api/services/proposalReadModel'
 import {triageGeometryService} from '../../../api/services/triageGeometryService'
 import {useProposalChainage} from './useProposalChainage'
 import {fastTrackPending,fastTrackStorage} from '../../../api/services/fastTrackJournal'
@@ -15,6 +16,20 @@ import {exportError} from '../../../api/services/projectExportService'
 import type {ProposalCreateApi,ProposalWorkPackage,UnassignedDefectItem} from './types'
 const uiKey=(id:string,role:string,p:string)=>`rg_proposal_ui:${id}:${role}:${p}`
 const blank={mode:'NORMAL' as 'NORMAL'|'FAST_TRACK',fromMeters:'',toMeters:'',offsetFromMeters:'',offsetToMeters:'',checklistVersion:''}
+
+function proposalSupplementQueries(actor: string, requested: string, projects: { id: string; name: string }[], rows: PackageRow[]) {
+  const ids = projects.map(project => project.id).sort()
+  const populated = projects.filter(project => rows.some(row => row.project.id === project.id))
+  return {
+    planning: repairPlanningQuery(actor, requested, projects, rows),
+    coverage: {
+      queryKey: ['repair-package-coverage', actor, requested, ids, populated.map(project => project.id)] as const,
+      queryFn: ({ signal }: { signal: AbortSignal }) => readProposalCoverage(populated, signal),
+      enabled: !!populated.length,
+    },
+  }
+}
+
 export function useRepairProposalsState(){
   const authUser=useAuthStore((s)=>s.user),authEpoch=useAuthStore((s)=>s.authEpoch),auth={user:authUser,authEpoch},isSupervisor=auth.user?.role==='SUPERVISOR',isPM=auth.user?.role==='PROJECT_MANAGER',basePath=isSupervisor?'/sup':'/pm',navigate=useNavigate(),[params,setParams]=useSearchParams()
   const actor=`${auth.authEpoch}:${auth.user?.id}:${auth.user?.role}`,requested=params.get('projectId')||'ALL'
@@ -24,26 +39,16 @@ export function useRepairProposalsState(){
   const projects = catalog.data ?? []
   const selection = requested === 'ALL' ? projects : projects.filter(p => p.id === requested)
   const invalidProject = !!catalog.data && requested !== 'ALL' && !selection.length
-  const projectIds = selection.map(p => p.id).sort()
   const canReadList = !!catalog.data && !invalidProject
   const list = useQuery({
-    queryKey: ['repair-packages', actor, requested, projectIds],
-    queryFn: ({ signal }) => readProposalPackageRows(selection, signal),
+    ...repairPackageRowsQuery(actor, requested, selection),
     enabled: canReadList,
   })
   const hasList = canReadList && list.data !== undefined
   const sourceRows = hasList ? list.data ?? [] : []
-  const populatedProjects = selection.filter(project => sourceRows.some(row => row.project.id === project.id))
-  const planning = useQuery({
-    queryKey: ['repair-package-planning', actor, requested, projectIds, sourceRows.map(row => [row.project.id, row.pkg.id])],
-    queryFn: ({ signal }) => readProposalPlanning(sourceRows, signal),
-    enabled: !!sourceRows.length,
-  })
-  const coverage = useQuery({
-    queryKey: ['repair-package-coverage', actor, requested, projectIds, populatedProjects.map(project => project.id)],
-    queryFn: ({ signal }) => readProposalCoverage(populatedProjects, signal),
-    enabled: !!populatedProjects.length,
-  })
+  const supplemental = proposalSupplementQueries(actor, requested, selection, sourceRows)
+  const planning = useQuery(supplemental.planning)
+  const coverage = useQuery(supplemental.coverage)
   const currentProjects = new Map(selection.map(project => [project.id, project]))
   const rows = sourceRows.map(row => presentProposalPackage({ ...row, project: currentProjects.get(row.project.id) ?? row.project }, true,
     planning.data?.find(plan => plan.projectId === row.project.id && plan.packageId === row.pkg.id),
@@ -55,7 +60,15 @@ export function useRepairProposalsState(){
   const loading = catalog.isLoading || list.isLoading
   const reloadPackages = () => {
     if (catalog.isError) void catalog.refetch()
-    if (canReadList) void list.refetch()
+    if (canReadList) {
+      const projectIds = new Set(selection.map(project => project.id))
+      void queryClient.invalidateQueries({
+        queryKey: ['repair-packages', actor],
+        predicate: ({ queryKey: [, , scope, , resource] }) =>
+          (resource === 'catalog' && scope === requested) || (resource === 'items' && typeof scope === 'string' && projectIds.has(scope)),
+        refetchType: 'none',
+      }).then(() => list.refetch())
+    }
     if (sourceRows.length) {
       void planning.refetch()
       void coverage.refetch()
@@ -160,7 +173,7 @@ export function useRepairProposalsState(){
   const openPackage = (pkg: ProposalWorkPackage) => {
     const next = new URLSearchParams(params)
     next.set('repairPackageId', pkg.id)
-    setParams(next, { state: { proposalListEntry: true, proposalListScroll: window.scrollY } })
+    setParams(next, { state: { proposalListEntry: true, proposalListScroll: getMainScrollTop() } })
   }
   const openSource=(id:string)=>{const row=rows.find(r=>r.raw.id===id);if(row)navigate(`${basePath}/fast-track?${new URLSearchParams({projectId:row.view.route_id,defectId:row.raw.defectId,open:'prepare'})}`)}
   return {reloadPackages,isSupervisor,isPM,basePath,packages,searchTerm,setSearchTerm,activeFilterTab,handleTabChange:(v:typeof activeFilterTab)=>{setTab(v);setCurrentPage(1)},isPDFPreviewModalOpen,setIsPDFPreviewModalOpen,currentPage,setCurrentPage,pageSize,totalPages:Math.max(1,Math.ceil(filteredPackages.length/pageSize)),advRoute:requested,setAdvRoute,advScale,setAdvScale,advContractor,setAdvContractor,packageId,selectedPackage,openPackage,showToast,isCreateModalOpen:readScope===`${actor}:${requested}`&&isCreateModalOpen,setIsCreateModalOpen,formRouteId,formSegmentId,formPackageName,setFormPackageName,formContractor,setFormContractor,formDurationDays,setFormDurationDays,formTechnicalMethod,setFormTechnicalMethod,currentRoute,currentRouteSegments,currentSegment,unassignedDefects,handleRouteChange,handleSegmentChange:setFormSegmentId,modalCalculations:{count:unassignedDefects.filter(d=>d.selected).length,description:'Một package gắn một khiếm khuyết; phạm vi do PM nhập có căn cứ.'},handleToggleDefect:(id:string)=>setDefects(old=>old.map(d=>({...d,selected:d.id===id&&!d.selected}))),handleUpdateDefectSolution:(id:string,text:string)=>{setFormTechnicalMethod(text);setDefects(old=>old.map(d=>d.id===id?{...d,custom_solution:text}:d))},handleSaveDraft,handleSubmitDraftPackage:openSource,handleDeleteDraft:()=>showToast('Không có API xóa package. Đọc hạng mục và dùng nghiệp vụ hủy/tiếp nối khi có căn cứ.'),handleQuickApprove:(id:string)=>{const row=rows.find(r=>r.raw.id===id);if(row)openPackage(row.view)},stats,filteredPackages,paginatedPackages:filteredPackages.slice((currentPage-1)*pageSize,currentPage*pageSize),projects:ownedProjects,currentProject,availableRoutes:ownedProjects.map(p=>({id:p.id,name:p.name,code:p.code})),projectMembers:[],apiError,loading,searchLoading,hasList,apiForm,setApiForm,creating,createError,lockedCreate:!!pending||!!fastHeld,createApi:{fields:apiForm,onChange:(key:keyof typeof blank,value:string)=>{setCreateError('');setApiForm(old=>({...old,[key]:value}))},chainage,defectReadStatus,onRetryDefects:()=>setDefectRevision(value=>value+1),error:createError||journalError,busy:creating,locked:!!pending||!!fastHeld,onResumeOriginal:fastHeld&&apiForm.mode!=='FAST_TRACK'?()=>navigate(`${basePath}/fast-track?${new URLSearchParams({projectId:formRouteId,defectId:chosen,open:'prepare'})}`):undefined}}

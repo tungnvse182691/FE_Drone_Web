@@ -19,6 +19,7 @@ import {
 } from '../ui/StateBlocks'
 import { RouteErrorBoundary } from '../ui/ErrorBoundaries'
 import { isFullBleedWorkspace } from '../../config/navigation'
+import { scrollMainTo } from '../../utils/mainScroll'
 import './officeLayout.css'
 
 const SIDEBAR_STORAGE_KEY = 'roadguard.sidebar.open'
@@ -59,7 +60,7 @@ function initialSidebarOpen(): boolean {
 }
 
 export function OfficeLayout() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const queryClient = useQueryClient()
   const authStatus = useAuthStore((s) => s.status)
   const authEpoch = useAuthStore((s) => s.authEpoch)
@@ -109,10 +110,11 @@ export function OfficeLayout() {
     return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [])
 
-  // Settle top route progress bar & clear pending navigation state once route settles
+  // Settle top route progress bar, clear pending navigation state, and reset scroll on route change
   useEffect(() => {
     setPendingPath(null)
     finishRouteProgress()
+    scrollMainTo(0, 'auto')
   }, [pathname])
 
   const handleSidebarOpenChange = useCallback((nextOpen: boolean) => {
@@ -130,7 +132,7 @@ export function OfficeLayout() {
   return (
     <NavigationIntentContext.Provider value={navIntentValue}>
       <ArcProvider link={ArcRouterLink}>
-      <div className="rg-office-layout min-h-svh relative">
+      <div className="rg-office-layout min-h-dvh md:h-dvh md:overflow-hidden relative">
         {/* Ambient Holographic Stage */}
         <div className="rg-ambient-stage" aria-hidden="true">
           <div className="rg-orb rg-orb-1" />
@@ -142,7 +144,7 @@ export function OfficeLayout() {
         <SidebarProvider
           open={sidebarOpen}
           onOpenChange={handleSidebarOpenChange}
-          className="relative z-10 min-h-svh w-full"
+          className="relative z-10 min-h-dvh md:h-full md:min-h-0 md:overflow-hidden w-full"
           style={
             {
               '--sidebar-width': '16rem',
@@ -160,21 +162,24 @@ export function OfficeLayout() {
 
           <Sidebar />
 
-          <SidebarInset>
+          <SidebarInset className="md:h-full md:min-h-0 md:overflow-hidden">
             <Header onOpenCommandPalette={() => handleCommandOpenChange(true)} />
 
             <main
               id="main-content"
-              className={
-                isFullBleed
-                  ? 'flex-1 min-w-0 w-full px-3 py-3 sm:px-4 sm:py-4'
-                  : 'flex-1 min-w-0 w-full max-w-[1640px] mx-auto px-4 py-5 sm:px-6 sm:py-6 xl:px-8'
-              }
+              className="flex-1 min-h-0 min-w-0 w-full md:overflow-y-auto md:overscroll-contain"
             >
-              <div id="rg-main-stage" className="min-w-0 space-y-5">
+              <div
+                id="rg-main-stage"
+                className={
+                  isFullBleed
+                    ? 'min-w-0 w-full space-y-5 px-3 py-3 sm:px-4 sm:py-4'
+                    : 'min-w-0 w-full max-w-[1640px] mx-auto space-y-5 px-4 py-5 sm:px-6 sm:py-6 xl:px-8'
+                }
+              >
                 <div id="rg-main-subview" className="min-w-0" />
                 <div id="rg-main-content" className="min-w-0">
-                  <RouteErrorBoundary resetKeys={[pathname]}>
+                  <RouteErrorBoundary resetKeys={[pathname, search]}>
                     <Suspense fallback={<RouteSuspenseFallback variant={skeletonVariant} />}>
                       <Outlet />
                     </Suspense>

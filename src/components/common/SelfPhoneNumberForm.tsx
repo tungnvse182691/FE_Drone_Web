@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { getPhoneSessionKey, selfPhoneService, type SelfPhoneNumberFact } from '../../api/services/profileService'
 
 export const SelfPhoneNumberForm: React.FC = () => {
+  const queryClient = useQueryClient()
   const session = getPhoneSessionKey()
   const active = useRef(true)
   const busy = useRef(false)
@@ -57,6 +60,7 @@ export const SelfPhoneNumberForm: React.FC = () => {
       await selfPhoneService.save(command?.phoneNumber || draft, command?.etag || fact.etag, replay)
       committed = true
       await read(false)
+      void queryClient.invalidateQueries({ queryKey: ['profile-me'] })
       if (current()) setMessage('Đã lưu số điện thoại. Trạng thái xác minh hiển thị theo dữ liệu hiện tại.')
     } catch (err: any) {
       if (!current()) return
@@ -87,27 +91,54 @@ export const SelfPhoneNumberForm: React.FC = () => {
   }
 
   return (
-    <div className="space-y-2">
-      <label htmlFor="self-phone-number" className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-        Số điện thoại liên hệ
-      </label>
-      {loading && <p role="status" className="text-xs text-slate-500">Đang tải số điện thoại...</p>}
-      {fact && <p className="text-xs text-slate-500">Đang lưu: {fact.phoneNumber || 'Chưa có số điện thoại'} • {fact.phoneNumberConfirmed ? 'Đã xác minh' : 'Chưa xác minh'}</p>}
-      <input id="self-phone-number" type="tel" value={draft} disabled={loading || saving || !!pending}
-        onChange={event => setDraft(event.target.value)} autoComplete="tel"
-        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); save() } }}
-        className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 disabled:bg-slate-100" />
-      <p className="text-xs text-slate-500">7–15 chữ số, có thể bắt đầu bằng +. Số mới cần được xác minh; thao tác này không xác minh số.</p>
-      {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
-      {message && <p role="status" className="text-xs text-emerald-700">{message}</p>}
-      {pending && <p role="alert" className="text-xs text-amber-800">Lệnh trước chưa rõ kết quả. Bản nháp, khóa và phiên bản được giữ trong phiên hiện tại. Tải lại dữ liệu để đối chiếu; chỉ gửi lại đúng lệnh khi bạn xác nhận.</p>}
-      <div className="flex gap-2">
-        <button type="button" disabled={loading || saving || !!pending || !fact} onClick={() => save()}
-          className="px-3 py-2 rounded-lg bg-slate-800 text-white text-xs disabled:opacity-50">
+    <div data-testid="self-phone-form" className="space-y-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label htmlFor="self-phone-number" className="block text-xs font-bold text-[var(--foreground)] uppercase tracking-wider">
+          Số điện thoại liên hệ
+        </label>
+        {fact && (
+          <span
+            data-testid="self-phone-status"
+            className="text-[11px] font-medium text-[var(--text-secondary)]"
+          >
+            {fact.phoneNumberConfirmed ? 'Đã xác minh' : 'Chưa xác minh'}
+          </span>
+        )}
+      </div>
+      {loading && <p role="status" className="text-xs text-[var(--text-muted)]">Đang tải số điện thoại...</p>}
+      {fact && (
+        <p className="text-xs text-[var(--text-secondary)]">
+          Đang lưu: <span className="font-mono font-semibold text-[var(--foreground)]">{fact.phoneNumber || 'Chưa có số điện thoại'}</span>
+        </p>
+      )}
+      <input
+        id="self-phone-number"
+        data-testid="self-phone-input"
+        type="tel"
+        value={draft}
+        disabled={loading || saving || !!pending}
+        onChange={event => setDraft(event.target.value)}
+        autoComplete="tel"
+        placeholder="VD: 0912345678 hoặc +84912345678"
+        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void save() } }}
+        className="rg-input w-full h-10 px-3 text-sm font-mono"
+      />
+      <p className="text-[11px] text-[var(--text-muted)]">7–15 chữ số, có thể bắt đầu bằng +. Số mới cần được xác minh; thao tác này không tự xác minh OTP.</p>
+      {error && <p role="alert" className="text-xs text-[var(--danger)]">{error}</p>}
+      {message && <p role="status" className="text-xs text-[var(--success)]">{message}</p>}
+      {pending && <p role="alert" className="text-xs text-[var(--warning)]">Lệnh trước chưa rõ kết quả. Bản nháp, khóa và phiên bản được giữ trong phiên hiện tại. Tải lại dữ liệu để đối chiếu; chỉ gửi lại đúng lệnh khi bạn xác nhận.</p>}
+      <div className="flex flex-wrap gap-2 pt-1">
+        <ArcButton type="button" variant="primary" size="sm" disabled={loading || saving || !!pending || !fact} onClick={() => void save()} data-testid="self-phone-save-btn">
           {saving ? 'Đang lưu số điện thoại...' : 'Lưu số điện thoại'}
-        </button>
-        <button type="button" disabled={loading || saving} onClick={refresh} className="rg-btn text-xs">Tải lại số điện thoại</button>
-        {pending && <button type="button" disabled={loading || saving || pending.busy || !fact} onClick={() => save(true)} className="rg-btn text-xs">Gửi lại đúng lệnh</button>}
+        </ArcButton>
+        <ArcButton type="button" variant="secondary" size="sm" disabled={loading || saving} onClick={() => void refresh()}>
+          Tải lại số điện thoại
+        </ArcButton>
+        {pending && (
+          <ArcButton type="button" variant="secondary" size="sm" disabled={loading || saving || pending.busy || !fact} onClick={() => void save(true)}>
+            Gửi lại đúng lệnh
+          </ArcButton>
+        )}
       </div>
     </div>
   )

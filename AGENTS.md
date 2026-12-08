@@ -154,3 +154,55 @@ Phiên bản Web Dashboard phục vụ **2 vai trò chính tại văn phòng**:
 5. **Zustand Selector Slicing & ObjectURL Cleanup:**
    - Trong UI components thông thường, luôn dùng atomic selector (`useAuthStore((s) => s.user)`, `useThemeStore((s) => s.theme)`) hoặc `useToastStore.getState()` trong callbacks — ngoại trừ các module đang được mock `new Function` trong `tests/*.test.mjs` khi chưa có adapter selector.
    - Mọi URL tạo từ `URL.createObjectURL` phải dùng `useBlobUrl` hoặc quản lý ref (`imagesRef`) thu hồi sạch khi đổi item/project và unmount.
+
+---
+
+## 🧭 ROADGUARD V2 — MANDATORY DEVELOPMENT GUARDRAILS
+
+Mọi Developer hoặc AI Coding Agent khi bắt đầu task trên repository này **BẮT BUỘC** thực hiện theo trình tự sau:
+
+1. Đọc `AGENTS.md` (file này).
+2. Đọc [`docs/ai-handover/00_START_HERE.md`](docs/ai-handover/00_START_HERE.md) (hoặc [`docs/ai-handover/01_MASTER_HANDOVER.md`](docs/ai-handover/01_MASTER_HANDOVER.md) khi cần 1 file tổng hợp độc lập).
+3. Đọc đúng tài liệu chuyên sâu theo bảng bên dưới trước khi sửa code.
+4. Kiểm tra source code thực tế tại `HEAD` và hợp đồng `docs/contracts/openapi.json` — không đoán mò.
+5. Tìm component, service, query factory có sẵn trước khi tạo mới.
+6. Bảo toàn **RoadGuard V2 Design System** (Solar Orange Light & Obsidian Dark, semantic tokens, không blur GPU nặng).
+7. Bảo toàn kiến trúc **Cache-First & Progressive Loading** (`projectCatalogQuery`, `projectOverviewsQuery`, `AbortSignal`, `mapConcurrent`).
+8. Bảo toàn **Auth, RBAC, Zero Money, ETag/If-Match, Idempotency-Key, Readback** và nguyên tắc **ONE ERROR — ONE OWNER — ONE NOTIFICATION**.
+9. Chạy đủ cổng kiểm chứng: `tsc -b`, `node --test tests/*.test.mjs`, clean `npm run build` (unset `VITE_ENABLE_SYSTEM_LAB`, xác nhận `LAB_CHUNKS=0`).
+10. Báo cáo trung thực mọi regression, blocker hoặc phần chưa đo trên backend thật (`NOT VERIFIED`).
+11. Cập nhật tài liệu trong `docs/ai-handover/` ngay trong cùng PR nếu thay đổi component dùng chung, token, query convention, auth hoặc baseline hiệu năng.
+
+### Task-Based Reading Matrix
+
+| Loại công việc | Tài liệu cần đọc trong `docs/ai-handover/` |
+|---|---|
+| **UI / Giao diện / Styling** | `02_DESIGN_SYSTEM.md` + `03_COMPONENT_CATALOG.md` + `04_UI_PATTERNS.md` |
+| **API / Query / Cache / Hiệu năng** | `05_ARCHITECTURE.md` + `06_DATA_AND_PERFORMANCE.md` + `08_BUSINESS_CONTRACTS.md` |
+| **Auth / Session / RBAC / Bảo mật** | `07_AUTH_AND_SECURITY.md` + `08_BUSINESS_CONTRACTS.md` |
+| **GIS (MapLibre) / AI / Video** | `06_DATA_AND_PERFORMANCE.md` + `05_ARCHITECTURE.md` |
+| **Thêm tính năng mới** | `09_FEATURE_DEVELOPMENT.md` + `12_AI_PROMPT_LIBRARY.md` |
+| **Sửa bug / Regression** | `11_KNOWN_ISSUES.md` + tài liệu kiến trúc vùng ảnh hưởng |
+| **Trước khi mở PR / Merge** | `10_QUALITY_GATE.md` + `13_VISUAL_BASELINE.md` + `14_PERFORMANCE_BASELINE.md` |
+
+---
+
+## ✨ ROADGUARD AUTONOMOUS PRODUCT QUALITY GATE (PERMANENT RULE)
+
+Khi thực hiện **bất kỳ nhiệm vụ nào có ảnh hưởng đến giao diện RoadGuard**, AI Coding Agent bắt buộc chủ động đánh giá chất lượng UI/UX của phần được sửa và các component liên quan trực tiếp — **không chỉ hoàn thành tối thiểu yêu cầu chức năng**.
+
+1. **Information Minimalism:**
+   - Không hiển thị dữ liệu chỉ vì backend trả về; không đưa metadata kỹ thuật nội bộ (UUID dài, File ID, SHA-256, raw payload, câu nội bộ `BE`/`FE`) lên UI thông thường.
+   - Không lặp lại nội dung, trạng thái, mức độ hay mô tả trùng với button/title; không tạo card-in-card, badge hay separator thừa; không hiển thị hướng dẫn dài dòng hoặc placeholder thiếu dữ liệu phụ (như "Chưa có tọa độ quan sát") tràn lan.
+   - Phân tầng rõ P0 (Essential) → P1 (Supporting) → P2 (Contextual / Progressive disclosure) → P3 (Internal technical — ẩn khỏi UI thường nhưng bảo toàn dữ liệu & khả năng kiểm toán).
+2. **Theme, Typography & Action Hierarchy:**
+   - Tuyệt đối dùng semantic CSS tokens (`--foreground`, `--text-secondary`, `--text-muted`, `--surface-raised`, `--surface-subtle`, `--border`, `--row-hover`, `--accent`, `--danger`, `rg-badge-*`) và Lucide `<Icon />`; **CẤM** hardcode nền sáng (`bg-white`, `bg-[#FFF...]`, `bg-slate-50`, `bg-rose-50`, `text-brand-navy`, `text-[#1E293B]`), rainbow KPI cards, hoặc `material-symbols-outlined`.
+   - Kiểm tra độ tương phản WCAG 2.2 AA trên cả Solar Orange Light và Obsidian Dark ở mọi trạng thái (default, hover, active, selected, focus, disabled, error).
+   - Phân cấp hành động rõ Primary / Secondary / Tertiary / Destructive bằng `ArcButton`; không dùng màu cam cho mọi nút và không nhồi UUID dài vào tên nút.
+3. **Responsive Data Workspace:**
+   - Không horizontal overflow toàn trang (`documentElement.scrollWidth <= clientWidth`) và hạn chế tối đa cuộn ngang ở bảng danh sách thông thường.
+   - Ưu tiên phân cấp cột (Essential → Supporting → Secondary chuyển vào chi tiết); ưu tiên hiển thị 1 dòng (`whitespace-nowrap truncate` + `title` / detail view) cho tên dự án, tên nhân sự, email, mã hồ sơ; không thu nhỏ chữ quá mức hoặc dùng `overflow-hidden` để che lỗi cắt nội dung.
+4. **Performance, Business Preservation & Definition of Done:**
+   - Bảo toàn 100% RBAC, Zero Money, APPROVED read-only, WebSession Cookie + CSRF, `authEpoch`, `ETag`/`If-Match`, `Idempotency-Key`, audit trail, evidence integrity và các tối ưu hiệu năng (lazy loading, scoped query cache, `AbortSignal`, `ObjectURL` cleanup).
+   - Các quyết định presentation an toàn được phép thực hiện tự chủ mà không hỏi lại từng chi tiết nhỏ; thay đổi business rules/API/security phải xin xác nhận.
+   - **Build PASS không đồng nghĩa với hoàn thành:** Tác vụ UI chỉ xong khi đã kiểm tra trực quan (Light + Dark), responsive, interaction, nghiệp vụ liên quan và chạy đủ cổng kiểm chứng (`node --test`, clean `npm run build` với `LAB_CHUNKS=0`).

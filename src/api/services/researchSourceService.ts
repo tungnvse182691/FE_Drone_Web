@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { readProjectCatalog } from './projectCatalog'
 import type { AiCandidateFactsDto } from './surveyService'
 import type { DatasetListItem, ProcessingJob } from './surveyDatasetService'
 import { workflowCollection } from './workflowCollection'
@@ -6,7 +7,6 @@ import { mapConcurrent } from '../../utils/mapConcurrent'
 
 interface CursorPage<T> { items: T[]; nextCursor?: string | null }
 interface OffsetPage<T> { items: T[]; offset: number; limit: number; hasMore: boolean }
-interface ResearchProject { projectId: string; name: string; projectCode?: string }
 interface ResearchTask { id: string; projectId: string; operatorDisplayName?: string | null }
 export interface ResearchDataset extends DatasetListItem { operator?: string | null }
 interface AiWork { workId: string; jobId: string; currentAttemptId: string; state: string; errorCode?: string | null }
@@ -39,7 +39,7 @@ function checkPage<T>(page: OffsetPage<T>, offset: number) {
 
 export const researchSourceService = {
   async projects(signal: AbortSignal) {
-    const rows = await cursorRows<ResearchProject>('/projects', signal)
+    const { items: rows } = await readProjectCatalog(signal)
     if (rows.some(row => !row.projectId || !row.name)) throw new Error('Danh sách dự án thiếu mã hoặc tên.')
     return rows
   },

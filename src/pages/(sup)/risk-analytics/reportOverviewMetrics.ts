@@ -13,3 +13,10 @@ export function readAcceptanceRate(row?: Metric) {
     !Number.isFinite(row.value) || row.value < 0 || row.value > 100) return null
   return row.value
 }
+
+export function readRepairItemCounts(rows: Metric[]) {
+  const confirmed = readStatusCount(rows, 'CONFIRMED')
+  if (confirmed === null || new Set(rows.map(row => row.dimensions.status)).size !== rows.length) return null
+  const total = rows.reduce((sum, row) => sum + row.value!, 0)
+  return { confirmed, other: total - confirmed }
+}

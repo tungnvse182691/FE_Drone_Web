@@ -34,14 +34,14 @@ export function gpsAtDetection(telemetry: DroneTelemetry, item: AIDetectionItem)
       (estimate && measured !== 'MISSING_TELEMETRY')) {
     return { text: 'Không đọc được dữ liệu GPS drone.', retry: true }
   }
-  if (!estimate && measured === 'MISSING_TELEMETRY') return { text: 'Chưa có GPS đo được' }
+  if (!estimate && measured === 'MISSING_TELEMETRY') return { text: 'Chưa có GPS' }
 
   const timestamp = item.timestampMs
   const matching = telemetry.intervals.filter(interval => interval && timestamp != null &&
     Number.isSafeInteger(timestamp) && Number.isSafeInteger(interval.startMs) && Number.isSafeInteger(interval.endMs) &&
     interval.startMs >= 0 && interval.startMs <= timestamp && timestamp < interval.endMs)
   const point = matching[0]
-  if (!point) return { text: estimate ? 'Chưa có GPS đo được tại khung hình này' : 'Chưa có GPS tại khung hình này' }
+  if (!point) return { text: 'Chưa có GPS' }
   if (matching.length !== 1 || !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude) ||
       Math.abs(point.latitude) > 90 || Math.abs(point.longitude) > 180) {
     return { text: 'Không đọc được tọa độ GPS của khung hình.', retry: true }

@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import { readProjectCatalog } from './projectCatalog'
 import {
   MeasurementValidationSample,
   MeasurementValidationRun
@@ -99,24 +100,17 @@ export const validationService = {
    * BE KHÔNG có API liệt kê mẫu đối soát hay các đợt kiểm định: chỉ có tạo theo danh sách cặp id và đọc số liệu theo id
    * (POST /projects/{id}/validation-runs, GET /validation-runs/{id}). Vì vậy mẫu và đợt chạy luôn rỗng, không giả lập.
    */
-  async getValidationOverview(signal?: AbortSignal): Promise<{
+  async getValidationOverview(signal?: AbortSignal, fresh = false): Promise<{
     activeRun: ExtendedValidationRun | null
     samples: ExtendedValidationSample[]
     runs: ExtendedValidationRun[]
     activeJob: AsyncValidationJob | null
     projects: ValidationProjectOption[]
   }> {
-    const projects: ValidationProjectOption[] = []
-    let cursor: string | null | undefined
-    for (let page = 0; page < 20; page++) {
-      const res = await apiClient.get<any>('/projects', { params: cursor ? { cursor } : undefined, signal })
-      if (!Array.isArray(res.data?.items)) throw new Error('Không đọc được danh mục dự án kiểm định.')
-      for (const p of res.data?.items || []) {
-        projects.push({ id: p.projectId, name: p.name, code: p.projectCode, chainage: '—', surface_type: '—' })
-      }
-      cursor = res.data?.nextCursor
-      if (!cursor) break
-    }
+    const { items } = await readProjectCatalog(signal, fresh)
+    const projects = items.map(p => ({
+      id: p.projectId, name: p.name, code: p.projectCode, chainage: '—', surface_type: '—',
+    }))
     return {
       activeRun: null,
       samples: [],

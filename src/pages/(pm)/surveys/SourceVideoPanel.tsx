@@ -8,7 +8,15 @@ import { RoleCode } from '../../../types/enums'
 
 const videoErrorText = (error: SourceVideoError) => ({ pending: "Tệp chưa được xác minh.", forbidden: "Bạn không có quyền đọc video.", auth: "Phiên đăng nhập không còn hiệu lực.", "not-found": "Không tìm thấy video.", storage: "Kho lưu trữ video tạm thời không khả dụng.", integrity: "Tệp video không vượt qua kiểm tra tính toàn vẹn.", mime: "Tệp có định dạng không phù hợp.", size: "Tệp vượt giới hạn cho phép.", timeout: "Quá thời gian đọc video.", network: "Mất kết nối khi đọc video.", transport: "Chưa thể kết nối đến nguồn video.", aborted: "Đã dừng đọc video.", other: "Không đọc được video nguồn." }[error.kind])
 
-const mb = (n?: number) => (typeof n !== 'number' ? '—' : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`)
+const mb = (n?: number) => (typeof n !== 'number' ? '—' : n < 1048576 ? `${(n / 1024).toFixed(1).replace('.', ',')} KB` : `${(n / 1048576).toFixed(2).replace('.', ',')} MB`)
+const videoFormatLabel = (mediaType?: string | null) => {
+  if (!mediaType) return 'Video'
+  const lower = mediaType.toLowerCase()
+  if (lower.includes('mp4')) return 'MP4'
+  if (lower.includes('webm')) return 'WebM'
+  if (lower.includes('quicktime') || lower.includes('mov')) return 'MOV'
+  return 'Video'
+}
 const clock = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '—')
 const MEDIA_ERROR: Record<number, string> = {
   1: 'Trình phát bị hủy tải.',
@@ -51,10 +59,10 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
   useEffect(() => () => release(), [release])
   useEffect(() => { close() }, [epoch, close])
 
-  const open = useCallback(async (ref: SourceVideoRef, mode: 'preview' | 'original' | 'retry' | 'refresh' = 'preview') => {
+  const open = useCallback(async (ref: SourceVideoRef, mode: 'preview' | 'original' | 'retry' | 'refresh' | 'diagnose' = 'preview') => {
     if (mode === 'retry' && abortRef.current) return
     release()
-    if (mode !== 'refresh') {
+    if (mode !== 'refresh' && mode !== 'diagnose') {
       if (mode !== 'retry') setPreview(null)
       setLoaded(null); setMediaError(''); setDuration(null)
       setLoading(true)
@@ -68,7 +76,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
         if (stale()) { stream.release(); return }
         loadedRef.current = stream; setLoaded(stream)
       } else {
-        const result = await sourceVideoService.openPreview(ref, ctl.signal, mode === 'retry')
+        const result = await sourceVideoService.openPreview(ref, ctl.signal, mode === 'retry', mode === 'diagnose')
         if (stale()) return
         if (result.status !== 'READY') { setMediaError(''); setDuration(null) }
         setPreview(result)
@@ -149,14 +157,14 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
           {videos.map((f) => {
             const active = openId === f.fileId
             return (
-              <li key={f.fileId} className={`rounded-lg border px-3 py-2 ${active ? 'border-brand-navy bg-brand-surfaceAlt' : 'border-brand-border bg-white'}`}>
+              <li key={f.fileId} className={`rounded-lg border px-3 py-2 transition-colors ${active ? 'border-[var(--border-strong)] bg-[var(--accent-subtle)]' : 'border-[var(--border)] bg-[var(--surface-raised)]'}`}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <span className="rg-panel-icon !h-7 !w-7"><Icon name="smart_display" size={16} /></span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-brand-dark truncate">{active && loaded?.fileName ? loaded.fileName : "Video nguồn"}</p>
-                    <p className="mt-0.5 text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className="text-xs font-semibold text-[var(--foreground)] truncate">{active && loaded?.fileName ? loaded.fileName : "Video nguồn"}</p>
+                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)] flex flex-wrap items-center gap-x-2 gap-y-1">
                       <Pill tone="neutral">Video khảo sát</Pill>
-                      <span>{f.mediaType || 'MIME chưa rõ'}</span><span>·</span><span>{mb(f.sizeBytes)}</span>
+                      <span>{videoFormatLabel(f.mediaType)}</span><span>·</span><span className="tabular-nums">{mb(f.sizeBytes)}</span>
                     </p>
                   </div>
                   {active
@@ -168,7 +176,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                   <div className="mt-3 space-y-2">
                     {loading && (
                       <MediaLoadingOverlay
-                        label="Đang kiểm tra quyền và mở luồng phát (HTTP Range)..."
+                        label="Đang kiểm tra quyền và mở luồng phát..."
                         hint="Đang nạp siêu dữ liệu video nguồn"
                         onCancel={close}
                         cancelLabel="Hủy tải"
@@ -204,13 +212,13 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                             console.warn('Survey video media error:', playerError.code, playerError.message)
                             setMediaError(MEDIA_ERROR[playerError.code] || 'Không phát được video.')
                             // The media element does not expose the HTTP status. Recheck preview metadata and Range.
-                            if (!loaded && !abortRef.current) void open(f, 'refresh')
+                            if (!loaded && !abortRef.current) void open(f, 'diagnose')
                           }}
                         />
                         {mediaError && <Feedback error={mediaError} />}
                         <p className="text-[11px] text-slate-500" data-testid="source-video-info">
                           {loaded ? 'Video gốc' : 'Bản xem trước'} · {duration !== null ? `Thời lượng ${clock(duration)} · ` : ''}{mb(player.sizeBytes)}
-                          {!player.rangeSupported && ' · Tua có thể phải chờ tải.'}
+                          {player.rangeSupported === false && ' · Tua có thể phải chờ tải.'}
                         </p>
                       </>
                     )}

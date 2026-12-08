@@ -1,5 +1,5 @@
 import React from 'react'
-import { useThemeStore } from '../../../store/themeStore'
+import { useThemeStore, themeOriginFromEvent } from '../../../store/themeStore'
 import { Button } from '@/components/arc/button/button'
 import { SunMoonIcon } from '@/components/arc/icon-morph/icon-morph'
 import brandLogoUrl from '@/assets/brand-logo.webp'
@@ -36,7 +36,7 @@ export const AuthTopbar: React.FC = () => {
         <Button
           variant="secondary"
           size="sm"
-          onClick={toggleTheme}
+          onClick={(e) => toggleTheme(themeOriginFromEvent(e))}
           aria-label={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
         >
           <SunMoonIcon state={theme === 'dark'} size={15} />

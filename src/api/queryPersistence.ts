@@ -31,8 +31,20 @@ export interface PersistedStaticEntry {
 export interface VerifiedSessionContext {
   status: string
   isAuthenticated: boolean
+  mustChangePassword?: boolean
   authEpoch: number
   user: { id: string; role: RoleCode | string } | null
+}
+
+export function shouldPurgeSessionCache(
+  state: VerifiedSessionContext,
+  previous: VerifiedSessionContext,
+): boolean {
+  if (state.authEpoch !== previous.authEpoch) return true
+  if (previous.isAuthenticated && !state.isAuthenticated) return true
+  const hadPreviousIdentity = Boolean(previous.isAuthenticated || previous.user?.id || previous.user?.role)
+  if (!hadPreviousIdentity) return false
+  return state.user?.id !== previous.user?.id || state.user?.role !== previous.user?.role
 }
 
 export function isPersistAllowedQueryKey(queryKey: readonly unknown[]): boolean {
@@ -55,6 +67,7 @@ export function isSessionVerifiedForPersistence(
     session &&
       session.status === 'authenticated' &&
       session.isAuthenticated &&
+      !session.mustChangePassword &&
       session.user?.id &&
       session.user?.role,
   )

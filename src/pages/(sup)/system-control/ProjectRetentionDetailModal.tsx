@@ -1,5 +1,5 @@
 import { warrantyStatus } from './warrantyStatus'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { LegalHoldProject } from '../../../types/domain'
@@ -27,6 +27,7 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
   const [fileInfo, setFileInfo] = useState<Record<string, string>>({})
   const [fileDetails, setFileDetails] = useState<Record<string, any>>({})
   const [fileReasons, setFileReasons] = useState<Record<string, string[]>>({})
+  const fileReads = useRef<{ controller: AbortController; pending: Set<string> } | null>(null)
   const [reloadTick, setReloadTick] = useState(0)
   const [evalBusy, setEvalBusy] = useState(false)
 
@@ -39,6 +40,7 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
   useEffect(() => {
     if (!isOpen || !project) return
     const controller = new AbortController()
+    fileReads.current = { controller, pending: new Set() }
     setEvalItems([]); setEvalMeta(null); setEvalError(null); setFileInfo({}); setFileDetails({}); setFileReasons({}); setEvalLoading(true)
     ;(async () => {
       try {
@@ -83,8 +85,13 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
 
   const showFile = async (fileId: string) => {
     if (!project) return
+    const scope = fileReads.current
+    if (!scope || scope.controller.signal.aborted || scope.pending.has(fileId)) return
+    scope.pending.add(fileId)
     try {
-      const f = await retentionService.getRetentionFile(project.project_id, fileId)
+      const f = await retentionService.getRetentionFile(project.project_id, fileId, scope.controller.signal)
+      if (scope.controller.signal.aborted) return
+      if (f.fileId && f.fileId !== fileId) throw new Error('BE trả thông tin lưu trữ không khớp mã tệp đã chọn.')
       setFileDetails((prev) => ({ ...prev, [fileId]: f }))
       setFileReasons((prev) => ({ ...prev, [fileId]: Array.isArray(f.inventoryReasonCodes) ? f.inventoryReasonCodes : [] }))
       setFileInfo((prev) => ({
@@ -92,7 +99,11 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
         [fileId]: `Phân loại: ${f.classification} • Kiểm kê ${f.inventoryComplete ? 'đầy đủ' : 'chưa đầy đủ'} • Nghĩa vụ bảo hành: ${(f.applicableObligations || []).length} • Lệnh phong tỏa đang hiệu lực: ${f.activeHoldCount}`,
       }))
     } catch (err) {
-      setFileInfo((prev) => ({ ...prev, [fileId]: 'Không đọc được: ' + beErr(err) }))
+      if (!scope.controller.signal.aborted) {
+        setFileInfo((prev) => ({ ...prev, [fileId]: 'Không đọc được: ' + beErr(err) }))
+      }
+    } finally {
+      scope.pending.delete(fileId)
     }
   }
 

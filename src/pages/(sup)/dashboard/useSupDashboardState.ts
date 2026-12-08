@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
 import { projectCatalogQuery, projectOverviewsQuery } from '../../../api/services/projectQueries'
+import { projectCatalogOptions } from '../../../api/services/projectCatalog'
 import {
   supDashboardService,
   dashboardErrorText,
@@ -77,8 +78,11 @@ export function useSupDashboardState() {
     if (timelineQuery.data?.error) errors.timeline = timelineQuery.data.error
     if (timelineQuery.isError) errors.timeline = errors.timeline || dashboardErrorText(timelineQuery.error)
 
+    const rawCatalog = queryClient.getQueryData(
+      projectCatalogOptions(authEpoch, user?.id, user?.role).queryKey,
+    )
     return {
-      asOf: catalogQuery.dataUpdatedAt ? new Date(catalogQuery.dataUpdatedAt).toISOString() : null,
+      asOf: rawCatalog?.asOf ?? null,
       projects,
       overviews: overviewsQuery.data ?? {},
       summaries: summariesQuery.data?.summaries ?? {},
@@ -89,7 +93,10 @@ export function useSupDashboardState() {
     hasProjects,
     catalogQuery.isError,
     catalogQuery.error,
-    catalogQuery.dataUpdatedAt,
+    authEpoch,
+    user?.id,
+    user?.role,
+    queryClient,
     projects,
     overviewsQuery.data,
     overviewsQuery.isError,

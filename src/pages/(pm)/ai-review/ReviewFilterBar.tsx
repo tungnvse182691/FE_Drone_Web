@@ -145,7 +145,10 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
           options={[
             { value: 'ALL', label: 'Tất cả dự án' },
             ...(projectsList && projectsList.length > 0
-              ? projectsList.map((p) => ({ value: p.name, label: `${p.name} (${p.code})` }))
+              ? projectsList.map((p) => ({
+                  value: p.id,
+                  label: (p.name || '').trim() || (p.code || '').trim() || 'Dự án chưa có tên',
+                }))
               : Array.from(
                   new Set(
                     cases

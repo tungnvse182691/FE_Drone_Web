@@ -46,8 +46,11 @@ export const ProposalApprovalDetail: React.FC = () => {
     setViewingPhotoItem,
     isBatchApproveConfirmOpen,
     setIsBatchApproveConfirmOpen,
+    pendingApproveItemId,
+    setPendingApproveItemId,
     showToast,
     handleQuickApproveItem,
+    executeQuickApproveItem,
     handleBatchApproveAll,
     activeProjectId,
     activePackageId,
@@ -146,6 +149,9 @@ export const ProposalApprovalDetail: React.FC = () => {
         isBatchApproveConfirmOpen={isBatchApproveConfirmOpen}
         onCloseBatchApproveConfirm={() => setIsBatchApproveConfirmOpen(false)}
         onBatchApproveAll={handleBatchApproveAll}
+        pendingApproveItemId={pendingApproveItemId}
+        onCloseQuickApprove={() => setPendingApproveItemId(null)}
+        onConfirmQuickApprove={executeQuickApproveItem}
         viewingPhotoItem={viewingPhotoItem}
         onCloseViewingPhoto={() => setViewingPhotoItem(null)}
       />

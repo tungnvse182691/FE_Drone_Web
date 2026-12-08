@@ -1,7 +1,7 @@
 import { geometrySubmissionService, type GeometrySubmission } from '../../../api/services/geometrySubmissionService'
 import { useSearchParams } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
-import { apiClient } from '../../../api/client'
+import { readProjectCatalog } from '../../../api/services/projectCatalog'
 import { alignmentService, type RoadGeometryVersionView } from '../../../api/services/alignmentService'
 import { useAuthStore } from '../../../store/authStore'
 import {RoleCode} from '../../../types/enums'
@@ -46,13 +46,20 @@ export function useGeometryReadModel(projectId: string) {
     return()=>{active=false}
   },[scope,reload])
   useEffect(() => {
-    let active = true
-    setProfiles([]); setProfileError(''); setDraft(null); setReadiness(null); setDraftError(''); setDraftLoading(false)
+    setProfiles([]); setProfileError('')
     if (!projectId) { setProfilesLoading(false); return }
+    const controller = new AbortController()
+    const { signal } = controller
     setProfilesLoading(true)
-    alignmentService.fetchCrsProfiles(projectId).then(value => { if (active) setProfiles(value) })
-      .catch(() => { if (active) setProfileError('Không tải được hồ sơ CRS từ máy chủ.') })
-      .finally(() => { if (active) setProfilesLoading(false) })
+    alignmentService.fetchCrsProfiles(projectId, signal).then(value => { if (!signal.aborted) setProfiles(value) })
+      .catch(() => { if (!signal.aborted) setProfileError('Không tải được hồ sơ CRS từ máy chủ.') })
+      .finally(() => { if (!signal.aborted) setProfilesLoading(false) })
+    return () => controller.abort()
+  }, [projectId, epoch, reload])
+  useEffect(() => {
+    let active = true
+    setDraft(null); setReadiness(null); setDraftError(''); setDraftLoading(false)
+    if (!projectId) return
     if (draftId) {
       if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(draftId)) { setDraftError('ID bản nháp không hợp lệ.'); return () => { active = false } }
       setDraftLoading(true)
@@ -85,35 +92,26 @@ export function useGeometryReadModel(projectId: string) {
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true); setError(''); setProjects([])
-    ;(async () => {
-      const all: Array<{projectId: string; name: string; projectCode: string}> = [], seen = new Set<string>()
-      let cursor: string | undefined
-      do {
-        const response = await apiClient.get('/projects', {params:{limit:100,cursor},signal:controller.signal})
-        if (!Array.isArray(response.data?.items)) throw new Error('Danh sách dự án trả sai contract')
-        all.push(...response.data.items)
-        cursor = response.data.nextCursor || undefined
-        if (cursor && seen.has(cursor)) throw new Error('Cursor lặp')
-        if (cursor) seen.add(cursor)
-      } while (cursor)
-      if (!controller.signal.aborted) setProjects(all)
-    })().catch(() => {if (!controller.signal.aborted) setError('Không thể tải danh sách dự án. Vui lòng thử lại.')})
+    void readProjectCatalog(controller.signal, reload > 0)
+      .then(({ items }) => { if (!controller.signal.aborted) setProjects(items) })
+      .catch(() => {if (!controller.signal.aborted) setError('Không thể tải danh sách dự án. Vui lòng thử lại.')})
       .finally(() => {if (!controller.signal.aborted) setLoading(false)})
     return () => controller.abort()
   }, [epoch, reload])
   useEffect(() => {
-    let active = true
+    const controller = new AbortController()
+    const { signal } = controller
     setContext(null); setContextScope(''); setContextError(''); setContextLoading(!!projectId)
     if (projectId && projects.some(project => project.projectId === projectId)) {
-      alignmentService.readProjectContext(projectId).then(value => {if (active) {
+      alignmentService.readProjectContext(projectId, signal).then(value => {if (!signal.aborted) {
         setContext(value); setContextScope(scope)
         setGeometryError(error => error === 'Không thể tải phạm vi tuyến. Vui lòng kiểm tra quyền đọc.' ? '' : error)
       }})
-        .catch(() => {if (active) setContextError('Không thể tải phạm vi tuyến. Vui lòng kiểm tra quyền đọc.')})
-        .finally(() => { if (active) setContextLoading(false) })
+        .catch(() => {if (!signal.aborted) setContextError('Không thể tải phạm vi tuyến. Vui lòng kiểm tra quyền đọc.')})
+        .finally(() => { if (!signal.aborted) setContextLoading(false) })
     }
     else if (!loading) { setContextLoading(false); if (projectId) setContextError('Dự án không thuộc danh sách server được phép đọc.') }
-    return () => { active = false }
+    return () => controller.abort()
   }, [projectId, epoch, projects, loading, reload])
   useEffect(() => {
     if (submissionLoading || submissionError || activeSubmission?.status !== 'CONFIRMED' || explicitDraft !== activeSubmission.draftId || explicitRoad || explicitVersion) return
@@ -132,12 +130,12 @@ export function useGeometryReadModel(projectId: string) {
     setParams(next, {replace: true})
   }, [activeContext, contextLoading, contextError, submissionLoading, submissionError, activeSubmission, explicitRoad, explicitVersion, explicitDraft, newSectionDraft])
   const invalidate = () => {attempt.current++;setGeometry(null);setGeometryError('');setGeometryLoading(false)}
-  const read = async (roadId: string, versionId: string) => {
+  const read = async (roadId: string, versionId: string, signal?: AbortSignal) => {
     const currentAttempt = ++attempt.current, actorEpoch = epoch, selectedProject = projectId, selectedDraft = draftId, selectedRoad = roadReference, selectedVersion = versionReference
-    const current = () => attempt.current === currentAttempt && selection.current.projectId === selectedProject && selection.current.epoch === actorEpoch && selection.current.draftId === selectedDraft && selection.current.roadReference === selectedRoad && selection.current.versionReference === selectedVersion
+    const current = () => !signal?.aborted && attempt.current === currentAttempt && selection.current.projectId === selectedProject && selection.current.epoch === actorEpoch && selection.current.draftId === selectedDraft && selection.current.roadReference === selectedRoad && selection.current.versionReference === selectedVersion
     setGeometry(null);setGeometryError('');setGeometryLoading(true)
     try {
-      const value = await alignmentService.readConfirmedGeometry(selectedProject, roadId, versionId)
+      const value = await alignmentService.readConfirmedGeometry(selectedProject, roadId, versionId, signal)
       if (!current()) return
       if (value.projectId !== selectedProject || value.routeVersionId !== versionId || value.roadSectionId !== roadId || selectedDraft && value.sourceDraftId !== selectedDraft) throw new Error('Sai reference')
       const currentRef = activeContext?.roadSections.find(section => section.roadSectionId === roadId && section.currentVersionId === versionId)
@@ -149,9 +147,10 @@ export function useGeometryReadModel(projectId: string) {
   useEffect(() => {
     if ((contextLoading || loading) && !historicalLayout || !activeContext && !explicitGeometry) { invalidate(); return }
     if (!!explicitRoad !== !!explicitVersion) { invalidate(); setGeometryError('Cần đủ cặp tuyến và phiên bản; không tự chọn thay reference thiếu.'); return }
-    if (projectId && roadReference && versionReference) void read(roadReference, versionReference)
-    else invalidate()
-    return () => { attempt.current++ }
+    if (!projectId || !roadReference || !versionReference) { invalidate(); return }
+    const controller = new AbortController()
+    void read(roadReference, versionReference, controller.signal)
+    return () => { attempt.current++; controller.abort() }
   }, [projectId, epoch, draftId, roadReference, versionReference, reload, activeContext, contextLoading, loading])
   const openDraft = (id: string) => {
     invalidate()

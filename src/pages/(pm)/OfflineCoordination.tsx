@@ -9,6 +9,7 @@ import { RoleCode } from '../../types/enums'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill } from '../../components/ui/PanelKit'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { PageSubView } from '../../components/ui/PageSubView'
+import { RgSelect } from '../../components/ui/FormControls'
 import { ConflictRecoveryBanner, ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
@@ -186,44 +187,65 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
         title="Điều phối ngoại tuyến"
         subtitle="Đọc nguồn ngoại tuyến theo dự án và quyền hiện tại"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Dự án"
-              className="rg-input !w-auto min-w-[200px]"
-              value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
-              disabled={!projects?.length}
-            >
-              {(projects || []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.code} · {p.name}
-                </option>
-              ))}
-            </select>
-            <div className="inline-flex items-center gap-1.5 flex-wrap">
-              {(Object.keys(TABS) as (OfflineKind | 'sync')[]).map((k) => (
-                <ArcButton
-                  key={k}
-                  type="button"
-                  size="sm"
-                  variant={k === (showSync ? 'sync' : kind) ? 'primary' : 'secondary'}
-                  onClick={() => {
-                    setShowSync(k === 'sync')
-                    if (k !== 'sync') setKind(k)
-                  }}
-                >
-                  {TABS[k]}
-                </ArcButton>
-              ))}
-            </div>
-            {!showSync && (
-              <ArcButton type="button" variant="secondary" size="sm" onClick={() => { void load() }}>
-                Tải lại
-              </ArcButton>
-            )}
-          </div>
+          !showSync ? (
+            <ArcButton type="button" variant="secondary" size="sm" onClick={() => { void load() }}>
+              Tải lại
+            </ArcButton>
+          ) : undefined
         }
       />
+
+      <div
+        data-testid="offline-controls-bar"
+        className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3.5"
+      >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+            <span className="text-xs font-semibold text-[var(--text-secondary)] shrink-0">Dự án</span>
+            <div className="min-w-0 w-full sm:max-w-md">
+              <RgSelect
+                hideLabel
+                label="Dự án"
+                placeholder={projects === null ? 'Đang tải dự án…' : 'Chọn dự án'}
+                value={projectId}
+                onValueChange={setProjectId}
+                disabled={!projects?.length}
+                options={(projects || []).map((p) => ({
+                  value: p.id,
+                  label: `${p.code} · ${p.name}`,
+                }))}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Phân mục điều phối ngoại tuyến"
+          data-testid="offline-tabs-bar"
+          className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-3"
+        >
+          {(Object.keys(TABS) as (OfflineKind | 'sync')[]).map((k) => {
+            const active = k === (showSync ? 'sync' : kind)
+            return (
+              <ArcButton
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                size="sm"
+                variant={active ? 'primary' : 'secondary'}
+                onClick={() => {
+                  setShowSync(k === 'sync')
+                  if (k !== 'sync') setKind(k)
+                }}
+              >
+                {TABS[k]}
+              </ArcButton>
+            )
+          })}
+        </div>
+      </div>
 
       {selected && !showSync ? (
         <PageSubView

@@ -183,28 +183,26 @@ export const repairWorkflowService = {
   },
   async packages(p: string, signal?: AbortSignal) {
     const path = `/projects/${p}/repair-packages`
-    try { return await workflowCollection<RepairPackage>(path, p, signal) }
-    catch (e: any) {
-      if (!String(e?.message).startsWith('Danh sách sai phạm vi dự án')) throw e
-      // Gói của nghĩa vụ đã nhận chuyển vẫn mang projectId GỐC: chỉ nhận khi lifecycle xác nhận trách nhiệm hiện tại thuộc p trên đúng gói đó.
-      const origins = await this.responsibilities(p, signal)
-      const rows = await workflowCollection<RepairPackage>(path, p, signal, [...new Set(origins.map(o => o.originProjectId))])
-      for (const r of rows) if (r.projectId !== p && !origins.some(o => o.packageId === r.id && o.originProjectId === r.projectId)) throw new Error('Gói sửa chữa mang projectId khác nhưng lifecycle không xác nhận trách nhiệm hiện tại của dự án này.')
-      return rows
-    }
+    let origins: RepairResponsibility[] | undefined
+    // Gói nhận chuyển giữ projectId gốc. Xác minh đúng gói trước khi đọc tiếp cursor.
+    return workflowCollection<RepairPackage>(path, p, signal, async transferred => {
+      origins ??= await this.responsibilities(p, signal)
+      for (const row of transferred) {
+        if (!origins.some(origin => origin.packageId === row.id && origin.originProjectId === row.projectId)) {
+          throw new Error('Gói sửa chữa mang projectId khác nhưng lifecycle không xác nhận trách nhiệm hiện tại của dự án này.')
+        }
+      }
+    })
   },
   async items(p: string, pkg: string, signal?: AbortSignal) {
     const path = `/projects/${p}/repair-packages/${pkg}/items`
-    let origins: RepairResponsibility[] = []
-    let rows: RepairItem[]
-    try { rows = await workflowCollection<RepairItem>(path, p, signal) }
-    catch (e: any) {
-      if (!String(e?.message).startsWith('Danh sách sai phạm vi dự án')) throw e
-      // Có thể là hạng mục nhận chuyển (projectId gốc): đối chiếu trách nhiệm hiện tại từ lifecycle rồi đọc lại.
-      origins = await this.responsibilities(p, signal)
-      rows = await workflowCollection<RepairItem>(path, p, signal, [...new Set(origins.map(o => o.originProjectId))])
-    }
-    rows.forEach(row => validate(row, p, undefined, origins)); return rows
+    let origins: RepairResponsibility[] | undefined
+    const rows = await workflowCollection<RepairItem>(path, p, signal, async transferred => {
+      origins ??= await this.responsibilities(p, signal)
+      for (const row of transferred) validate(row, p, undefined, origins)
+    })
+    for (const row of rows) if (row.projectId === p) validate(row, p)
+    return rows
   },
   async detail(p: string, pkg: string, id: string, signal?: AbortSignal) {
     const s = identity(), r = await apiClient.get<RepairItem>(`/projects/${p}/repair-packages/${pkg}/items/${id}`, { signal })

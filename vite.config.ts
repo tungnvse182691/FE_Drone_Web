@@ -14,6 +14,37 @@ const resolveRadixSingleton = (pkg: string) => {
 const upstreamHttpAgent = new HttpAgent({ keepAlive: true, maxSockets: 16, maxFreeSockets: 8 })
 const upstreamHttpsAgent = new HttpsAgent({ keepAlive: true, maxSockets: 16, maxFreeSockets: 8 })
 
+// Vite's bundled http-proxy only listens to deprecated req 'aborted' (which does not fire
+// for completed GET requests on Node 18+/22). Destroy upstream requests/streams when the
+// browser aborts before the response completes so keep-alive agent sockets are never starved.
+const attachProxyAbortCleanup = (proxy: import('vite').HttpProxy.Server) => {
+  proxy.on('proxyReq', (proxyReq, req, res) => {
+    const abortUpstream = () => {
+      if (!res.writableEnded && !proxyReq.destroyed) {
+        proxyReq.destroy()
+      }
+    }
+    if (res.destroyed || res.closed) {
+      abortUpstream()
+      return
+    }
+    res.once('close', abortUpstream)
+    req.once('aborted', abortUpstream)
+  })
+  proxy.on('proxyRes', (proxyRes, _req, res) => {
+    const abortUpstreamRes = () => {
+      if (!res.writableEnded && !proxyRes.destroyed) {
+        proxyRes.destroy()
+      }
+    }
+    if (res.destroyed || res.closed) {
+      abortUpstreamRes()
+      return
+    }
+    res.once('close', abortUpstreamRes)
+  })
+}
+
 const ubuntuDevServer = () => ({
   host: 'localhost',
   port: 3000,
@@ -28,6 +59,9 @@ const ubuntuDevServer = () => ({
       agent: upstreamHttpsAgent,
       changeOrigin: true,
       secure: true,
+      configure: (proxy: import('vite').HttpProxy.Server) => {
+        attachProxyAbortCleanup(proxy)
+      },
     },
   },
 })
@@ -47,6 +81,7 @@ const createApiProxy = () => ({
       'X-Forwarded-Proto': 'https',
     },
     configure: (proxy: import('vite').HttpProxy.Server) => {
+      attachProxyAbortCleanup(proxy)
       proxy.on('proxyReq', (proxyReq) => {
         const authHeader = proxyReq.getHeader('authorization')
         if (authHeader) {

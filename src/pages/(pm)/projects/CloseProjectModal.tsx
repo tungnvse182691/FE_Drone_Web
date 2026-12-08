@@ -15,6 +15,7 @@ import { RgTextarea, StickyFormFooter } from '../../../components/ui/FormControl
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useAuthStore } from '../../../store/authStore'
 import { projectClosureLabel, projectClosureQuery } from './projectClosureQuery'
+import { extractServerFieldErrors } from '../../../utils/serverValidation'
 import type { HubProject } from './types'
 
 interface CloseProjectModalProps {
@@ -45,6 +46,7 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({ project, o
   const [reload, setReload] = useState(0)
   const [readError, setReadError] = useState('')
   const [submitError, setSubmitError] = useState('')
+  const [serverReasonError, setServerReasonError] = useState<string | undefined>(undefined)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const submitGuard = useSubmitGuard()
   const mounted = useRef(false)
@@ -139,6 +141,7 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({ project, o
     if (!submitGuard.acquire()) return
     setIsSubmitting(true)
     setSubmitError('')
+    setServerReasonError(undefined)
     try {
       const result = await projectService.closeProject(project.id, payload)
       const { queryKey } = projectClosureQuery(authEpoch, project.id)
@@ -162,6 +165,8 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({ project, o
         setReadError(pendingReadError)
         return
       }
+      const serverFields = extractServerFieldErrors(err, { reason: ['reason'] })
+      if (serverFields.reason) setServerReasonError(serverFields.reason)
       const rejection = !held && projectClosureRejection(err)
       setPending(held)
       if (rejection) {
@@ -268,11 +273,15 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({ project, o
               maxLength={PROJECT_CLOSURE_REASON_MAX_LENGTH}
               value={pending?.reason ?? reason}
               placeholder="Nhập lý do đóng vận hành"
-              error={showReasonError ? reasonError : undefined}
+              error={serverReasonError || (showReasonError ? reasonError : undefined)}
               onBlur={() => setReasonTouched(true)}
               readOnly={!!pending}
               disabled={isSubmitting}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value)
+                if (serverReasonError) setServerReasonError(undefined)
+                if (submitError) setSubmitError('')
+              }}
             />
           )}
 

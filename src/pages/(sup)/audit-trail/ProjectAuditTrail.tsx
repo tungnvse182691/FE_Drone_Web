@@ -172,19 +172,19 @@ function ProjectHistory({ projectId, projectName, session, projectPicker }: {
     <div className="space-y-2 px-4 empty:hidden">
       {query.isFetching && !data && <Loading>Đang tải lịch sử dự án…</Loading>}
       {query.error && <Feedback error={readError(query.error, 'lịch sử dự án')} />}
-      {coverage === 'UNAVAILABLE' && <p role="status" className="text-sm font-medium text-brand-navy">Nguồn lịch sử chưa khả dụng</p>}
-      {coverage === 'PARTIAL' && <details className="text-xs text-brand-navy">
+      {coverage === 'UNAVAILABLE' && <p role="status" className="text-sm font-medium text-[var(--foreground)]">Nguồn lịch sử chưa khả dụng</p>}
+      {coverage === 'PARTIAL' && <details className="text-xs text-[var(--text-secondary)]">
         <summary className="w-fit cursor-pointer"><Pill tone="warn">Nguồn lịch sử chưa đầy đủ</Pill></summary>
         {limits.length > 0 && <ul className="mt-2 space-y-1 pl-3">{limits.map(reason => <li key={reason}>{reason}</li>)}</ul>}
       </details>}
       {coverage === 'AVAILABLE' && <span className="sr-only">Nguồn lịch sử khả dụng</span>}
       {data && coverage !== 'UNAVAILABLE' && !rows.length && <Empty icon="history">Không có sự kiện phù hợp bộ lọc.</Empty>}
     </div>
-    {coverage !== 'UNAVAILABLE' && rows.length > 0 && <table className="mt-3 w-full table-fixed text-left text-xs sm:text-sm">
-      <thead className="border-y border-brand-border bg-brand-surfaceAlt/60 text-xs text-brand-navy">
+    {coverage !== 'UNAVAILABLE' && rows.length > 0 && <table className="mt-3 w-full table-fixed text-left text-xs sm:text-[13px]">
+      <thead className="border-y border-[var(--border)] bg-[var(--table-head)] text-xs font-semibold text-[var(--table-head-text)]">
         <tr>
-          <th scope="col" className="w-[30%] py-2 pl-4 pr-2 sm:w-[26%]">Thời điểm <span className="hidden sm:inline">(UTC+7)</span></th>
-          <th scope="col" className="w-[27%] px-2">Người thực hiện</th>
+          <th scope="col" className="w-[24%] py-2.5 pl-4 pr-2">Thời điểm <span className="hidden sm:inline">(UTC+7)</span></th>
+          <th scope="col" className="w-[26%] px-2">Người thực hiện</th>
           <th scope="col" className="px-2 pr-4">Hoạt động</th>
         </tr>
       </thead>
@@ -194,27 +194,30 @@ function ProjectHistory({ projectId, projectName, session, projectPicker }: {
           const expanded = selectedId === key
           const action = actions[row.action] ?? 'Sự kiện từ máy chủ'
           const summary = describeEvent(row.summary, row.action)
+          const actor = actorName(row)
           return <Fragment key={key}>
-            <tr className={`border-b border-brand-border/70 last:border-0 hover:bg-brand-surfaceAlt/60 ${expanded ? 'bg-brand-surfaceAlt' : ''}`}>
-              <td className="break-words py-2.5 pl-4 pr-2 tabular-nums">{formatTime(row.occurredAt)}</td>
-              <td className="break-words px-2 py-2.5">{actorName(row)}</td>
+            <tr className={`border-b border-[var(--border-subtle)] last:border-0 transition-colors hover:bg-[var(--row-hover)] ${expanded ? 'bg-[var(--surface-subtle)]' : ''}`}>
+              <td className="whitespace-nowrap py-2.5 pl-4 pr-2 font-mono text-xs tabular-nums text-[var(--text-secondary)]">{formatTime(row.occurredAt)}</td>
+              <td className="px-2 py-2.5">
+                <span className="block truncate text-[var(--foreground)]" title={actor}>{actor}</span>
+              </td>
               <td className="px-2 pr-4">
                 <button type="button" aria-expanded={expanded} onClick={() => setSelectedId(expanded ? '' : key)}
-                  className="w-full cursor-pointer break-words rounded py-2.5 text-left font-semibold text-brand-navy hover:underline">
+                  className="w-full cursor-pointer truncate rounded py-2.5 text-left font-medium text-[var(--foreground)] hover:text-[var(--accent-ink)] hover:underline" title={action}>
                   {action}
                 </button>
               </td>
             </tr>
-            {expanded && <tr className="border-b border-brand-border bg-brand-surfaceAlt/60">
-              <td colSpan={3} className="break-words px-4 py-3">
+            {expanded && <tr className="border-b border-[var(--border)] bg-[var(--surface-subtle)]">
+              <td colSpan={3} className="break-words px-4 py-3 text-[var(--text-secondary)]">
                 <section aria-label="Chi tiết sự kiện" className="space-y-2">
                   <KV items={[
                     { k: 'Dự án', v: projectName },
                     { k: 'Nguồn', v: sourceTypes[row.source.type] ?? 'Nguồn từ máy chủ' },
                   ]} />
                   {row.actorKind === 'USER' && row.actorDisplay?.trim() && row.actorDisplaySemantics === 'CURRENT_ACCOUNT'
-                    && <p>Tên hiển thị theo tài khoản hiện tại.</p>}
-                  {summary !== action + '.' && <p>{summary}</p>}
+                    && <p className="text-xs text-[var(--text-muted)]">Tên hiển thị theo tài khoản hiện tại.</p>}
+                  {summary !== action + '.' && <p className="text-[var(--foreground)]">{summary}</p>}
                 </section>
               </td>
             </tr>}

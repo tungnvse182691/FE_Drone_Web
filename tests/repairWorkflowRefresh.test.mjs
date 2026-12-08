@@ -14,12 +14,16 @@ test('a repair write expires the affected planning, coverage and task detail wit
   const client = new QueryClient()
   const relevant = [
     ['repair-packages', '2:pm:PROJECT_MANAGER', 'ALL', ['project', 'other']],
+    ['repair-packages', '2:pm:PROJECT_MANAGER', 'project', ['project'], 'items', 'package', '1'],
+    ['package-execution-times', 2, 'project', 'package', '1', '2:pm:PROJECT_MANAGER'],
     ['repair-package-planning', '2:pm:PROJECT_MANAGER', 'ALL', ['project', 'other'], 'package'],
     ['repair-package-coverage', '2:pm:PROJECT_MANAGER', 'project', ['project']],
     ['field-task-detail', 2, 'pm', 'PROJECT_MANAGER', 'project', 'task'],
     ['field-current-submission', 2, 'project', 'task', 'submission'],
   ]
   const irrelevant = [
+    ['package-execution-times', 2, 'other', 'package', '1', '2:pm:PROJECT_MANAGER'],
+    ['package-execution-times', 1, 'project', 'package', '1', '1:pm:PROJECT_MANAGER'],
     ['repair-package-planning', '2:pm:PROJECT_MANAGER', 'ALL', ['other']],
     ['repair-package-coverage', '2:another-pm:PROJECT_MANAGER', 'project', ['project']],
     ['field-task-detail', 2, 'pm', 'PROJECT_MANAGER', 'project', 'another-task'],

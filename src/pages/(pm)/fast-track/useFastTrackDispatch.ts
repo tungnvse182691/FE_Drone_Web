@@ -6,11 +6,17 @@ import {
 } from './types'
 import { useFastTrackPeople } from './useFastTrackPeople'
 import { useAuthStore } from '../../../store/authStore'
+import { dueAtValidationMessage } from '../../../utils/errorNormalizer'
 import { exportError } from '../../../api/services/projectExportService'
 import { fastTrackService } from '../../../api/services/fastTrackService'
 import { repairWorkflowService } from '../../../api/services/repairWorkflowService'
 import { fastTrackPending } from '../../../api/services/fastTrackJournal'
 import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
+
+export const fastTrackDefectsQuery = (epoch: number, id: string | undefined, role: string | undefined, projectId: string) => ({
+  queryKey: ['fasttrack-defects', epoch, id, role, projectId] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => fastTrackService.getDefects(projectId, signal),
+})
 
 export function useFastTrackDispatch(
   selectedProjectId: string,
@@ -20,10 +26,10 @@ export function useFastTrackDispatch(
   const actionBusy=useRef(false),scope=useRef({project:selectedProjectId,epoch});scope.current={project:selectedProjectId,epoch}
   const actor = useAuthStore(state => state.user)
   const queryClient = useQueryClient()
-  const defectKey = ['fasttrack-defects', epoch, actor?.id, actor?.role, selectedProjectId] as const
+  const defectOptions = fastTrackDefectsQuery(epoch, actor?.id, actor?.role, selectedProjectId)
+  const defectKey = defectOptions.queryKey
   const defectRead = useQuery({
-    queryKey: defectKey,
-    queryFn: ({ signal }) => fastTrackService.getDefects(selectedProjectId, signal),
+    ...defectOptions,
     enabled: !!actor && !!selectedProjectId,
   })
   const crews = useQuery({
@@ -127,7 +133,12 @@ export function useFastTrackDispatch(
       if(scope.current.project!==project || scope.current.epoch!==version)return
       setIsDispatchModalOpen(false)
       showToast('Đã đối chiếu nhiệm vụ giao việc. Đội hiện trường vẫn cần kiểm tra điều kiện thi công.')
-    }catch(e){if(scope.current.project===project && scope.current.epoch===version)setDispatchError({ project, epoch: version, message: exportError(e) })}finally{actionBusy.current=false}
+    } catch (e) {
+      if (scope.current.project !== project || scope.current.epoch !== version) return
+      const deadlineError = dueAtValidationMessage(e)
+      if (deadlineError) return deadlineError
+      setDispatchError({ project, epoch: version, message: exportError(e) })
+    } finally { actionBusy.current = false }
   }
 
   return {

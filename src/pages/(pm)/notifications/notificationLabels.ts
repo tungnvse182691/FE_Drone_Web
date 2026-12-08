@@ -23,13 +23,17 @@ const eventLabels: Record<string, string> = {
   'review.weekly_pending.v1': 'Tóm tắt yêu cầu đang chờ trong tuần',
   'project.obligation_transferred.v1': 'Đã chuyển giao nghĩa vụ dự án',
   'project.handling_renewed.v1': 'Đã gia hạn xử lý dự án',
+  'field.observation.review_required.v1': 'Lỗi phát sinh cần xem xét',
+  'field.observation.pending_pm.v1': 'Lỗi phát sinh cần xem xét',
 }
 
-export const notificationTitle = (scope?: NotificationIdentity) => eventLabels[scope?.eventCode ?? ''] ?? 'Thông báo'
+export const notificationTitle = (scope?: NotificationIdentity & { sourceKind?: string | null }) =>
+  eventLabels[scope?.eventCode ?? ''] ?? (scope?.sourceKind === 'FieldObservation' ? 'Lỗi phát sinh cần xem xét' : 'Thông báo')
 const sourceLabels: Record<string, string> = {
   SurveyTask: 'Nhiệm vụ khảo sát',
   FieldTask: 'Nhiệm vụ hiện trường',
   FieldInspectionTask: 'Nhiệm vụ hiện trường',
+  FieldObservation: 'Lỗi phát sinh hiện trường',
   RepairWork: 'Hạng mục sửa chữa',
   TemporarySafetyMeasure: 'Biện pháp an toàn tạm thời',
   ReviewDigest: 'Bản tóm tắt tuần',
@@ -47,6 +51,11 @@ export function notificationClockLink(basePath: string, projectId: string, clock
 }
 
 export function notificationLink(scope: NotificationScopeDto | undefined, basePath: string) {
+  if (scope?.sourceKind === 'FieldObservation' && scope.sourceId) {
+    const params = new URLSearchParams({ tab: 'field-observations', observationId: scope.sourceId })
+    if (scope.projectId) params.set('projectId', scope.projectId)
+    return `${basePath}/ai-inbox?${params}`
+  }
   if (scope?.eventCode === 'deadline.breached.v1' && scope.sourceKind === 'DeadlineClock' && scope.projectId) {
     return notificationClockLink(basePath, scope.projectId, scope.sourceId)
   }

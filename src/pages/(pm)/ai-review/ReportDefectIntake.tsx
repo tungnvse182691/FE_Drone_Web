@@ -107,11 +107,43 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
   const isActive = () => canceled.current === operationScope && useAuthStore.getState().authEpoch === auth.authEpoch
   const catalogScope=`${auth.authEpoch}:${auth.user?.id}`
   useEffect(()=>{const c=new AbortController();setCatalog(null);defectTypeCatalog.read(c.signal).then(items=>{if(!c.signal.aborted)setCatalog({scope:catalogScope,items,error:''})}).catch(e=>{if(!c.signal.aborted)setCatalog({scope:catalogScope,items:[],error:`Không đọc được loại lỗi: HTTP ${e?.response?.status||''} ${e?.response?.data?.code||e.message}`})});return()=>c.abort()},[catalogScope,reload])
-  useEffect(()=>{const c=new AbortController();setRoads([]);setRoadError('');if(allowed)triageGeometryService.routes(selectedCase.project_id!,c.signal).then(rows=>{if(!c.signal.aborted)setRoads(rows)}).catch(e=>{if(!c.signal.aborted)setRoadError(e.message)});return()=>c.abort()},[caseScope,allowed,reload])
+  const savedRoutingSource = selectedCase.routingSource?.source
+  useEffect(()=>{const c=new AbortController();setRoads([]);setRoadError('');if(allowed)triageGeometryService.routes(selectedCase.project_id!,c.signal).then(rows=>{
+    if(!c.signal.aborted){
+      setRoads(rows)
+      if (savedRoutingSource) {
+        const matched = rows.find(r => (savedRoutingSource.roadSectionId && r.roadSectionId === savedRoutingSource.roadSectionId) || (savedRoutingSource.routeVersionId && r.currentVersionId === savedRoutingSource.routeVersionId))
+        if (matched) {
+          setForm(old => old.scope === scope && old.roadId ? old : {
+            scope,
+            severity: old.scope === scope ? old.severity : '',
+            reason: old.scope === scope ? old.reason : '',
+            defectTypeCode: old.scope === scope ? old.defectTypeCode : '',
+            roadId: matched.roadSectionId,
+            setId: old.scope === scope ? old.setId : '',
+          })
+        }
+      }
+    }
+  }).catch(e=>{if(!c.signal.aborted)setRoadError(e.message)});return()=>c.abort()},[caseScope,allowed,reload,scope,savedRoutingSource?.roadSectionId,savedRoutingSource?.routeVersionId])
   const roadId=form.scope===scope?form.roadId:'', defectTypeCode=form.scope===scope?form.defectTypeCode:''
   const setId=form.scope===scope?form.setId:'',road=roads.find(r=>r.roadSectionId===roadId), packageScope=`${scope}:${roadId}:${setId}`
   const [sets,setSets]=useState<TriagePublishedSet[]>([]),[setError,setSetError]=useState('')
-  useEffect(()=>{const c=new AbortController();setSets([]);setSetError('');if(road)triageGeometryService.sets(selectedCase.project_id!,road,c.signal).then(rows=>{if(!c.signal.aborted)setSets(rows)}).catch(e=>{if(!c.signal.aborted)setSetError(e.message)});return()=>c.abort()},[caseScope,roadId,road?.currentVersionId,reload])
+  useEffect(()=>{const c=new AbortController();setSets([]);setSetError('');if(road)triageGeometryService.sets(selectedCase.project_id!,road,c.signal).then(rows=>{
+    if(!c.signal.aborted){
+      setSets(rows)
+      if (savedRoutingSource?.segmentSetId && rows.some(s => s.id === savedRoutingSource.segmentSetId)) {
+        setForm(old => old.scope === scope && old.setId ? old : {
+          scope,
+          severity: old.scope === scope ? old.severity : '',
+          reason: old.scope === scope ? old.reason : '',
+          defectTypeCode: old.scope === scope ? old.defectTypeCode : '',
+          roadId: road.roadSectionId,
+          setId: savedRoutingSource.segmentSetId!,
+        })
+      }
+    }
+  }).catch(e=>{if(!c.signal.aborted)setSetError(e.message)});return()=>c.abort()},[caseScope,roadId,road?.currentVersionId,reload,scope,savedRoutingSource?.segmentSetId])
   useEffect(()=>{const c=new AbortController();setPackageRead(null);if(road&&sets.some(s=>s.id===setId))triageGeometryService.package(selectedCase.project_id!,road,setId,c.signal).then(p=>{if(!c.signal.aborted)setPackageRead({scope:packageScope,version:p.geometryVersion,error:''})}).catch(e=>{if(!c.signal.aborted)setPackageRead({scope:packageScope,version:'',error:e.message})});return()=>c.abort()},[packageScope,road?.currentVersionId,sets,reload])
   const activeCatalog=catalog?.scope===catalogScope?catalog:null
   const currentPackage=packageRead?.scope===packageScope?packageRead:null
@@ -399,12 +431,19 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
     {recordedError && <p role="alert" className="text-[var(--danger)]">{recordedError}</p>}
     {recordedResult.defect && <p>Trạng thái khiếm khuyết: {drawerStatus(recordedResult.defect.status)} · Mức độ: {drawerStatus(recordedResult.defect.severity)}</p>}
     {recordedResult.decision.reason && <p className="break-words">Lý do: {recordedResult.decision.reason}</p>}
-    {recordedResult.defect && <Link className="inline-block underline text-[var(--accent-ink)]" to={`/pm/defects/${recordedResult.defect.id}/verify`}>Xem khiếm khuyết</Link>}
-    {recordedResult.defect && <div className="flex flex-wrap gap-2"><Link className="border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] rounded-lg px-3 py-2" to={`/pm/field-tasks?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,reportId,decisionId:recordedResult.decision.id})}`}>Lập phiếu hiện trường cho khiếm khuyết này</Link><Link className="border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] rounded-lg px-3 py-2" to={`/pm/fast-track?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,open:'prepare'})}`}>Lập phương án Fast Track</Link></div>}
-    <Link className="inline-block underline text-[var(--accent-ink)]" to={`/pm/ai-inbox?${new URLSearchParams({projectId:selectedCase.project_id!,caseId:selectedCase.id,reportId,decisionId:recordedResult.decision.id})}`}>Liên kết đọc lại kết quả đã lưu</Link>
+    {recordedResult.defect && (
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <Link className="inline-flex items-center rounded-lg bg-[var(--accent)] px-3 py-1.5 font-semibold text-white hover:bg-[var(--accent-strong)] transition-colors" to={`/pm/field-tasks?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,reportId,decisionId:recordedResult.decision.id})}`}>Lập phiếu hiện trường</Link>
+        <Link className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] px-3 py-1.5 font-medium text-[var(--foreground)] transition-colors" to={`/pm/fast-track?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,open:'prepare'})}`}>Lập phương án Fast Track</Link>
+        <Link className="inline-flex items-center font-medium text-[var(--accent-ink)] hover:underline px-1" to={`/pm/defects/${recordedResult.defect.id}/verify`}>Xem khiếm khuyết</Link>
+      </div>
+    )}
+    <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-[var(--text-muted)]">
+      <Link className="hover:underline text-[var(--text-secondary)]" to={`/pm/ai-inbox?${new URLSearchParams({projectId:selectedCase.project_id!,caseId:selectedCase.id,reportId,decisionId:recordedResult.decision.id})}`}>Đọc lại kết quả đã lưu</Link>
+      <button type="button" disabled={commandBusy} onClick={() => { setGroupRead(undefined); setDecisionReload(n => n + 1) }} className="hover:underline text-[var(--text-secondary)] cursor-pointer">Tải lại</button>
+    </div>
     {pendingActions}
     {!group && commandError}
-    <button type="button" disabled={commandBusy} onClick={() => { setGroupRead(undefined); setDecisionReload(n => n + 1) }} className="text-xs underline text-[var(--accent-ink)]">Đọc lại kết quả ghi nhận</button>
   </div>
   if (!undecided) return <div className="min-w-0 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--foreground)]">
     {reportSelector}

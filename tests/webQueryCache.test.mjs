@@ -162,7 +162,9 @@ test('confirmed repair writes invalidate related cached screens for the same acc
     ['repair-packages', scope, 'ALL', ['p1', 'p2']],
     ['field-task-page', scope, 'p1', 'ALL'],
     ['fasttrack-defects', 1, 'pm', 'PROJECT_MANAGER', 'p1'],
-    ['pm-dashboard', 1, 'pm', 'PROJECT_MANAGER'],
+    ['pm-dashboard', 1, 'pm', 'PROJECT_MANAGER', 'repair-batches'],
+    ['sup-dashboard', 1, 'pm', 'PROJECT_MANAGER'],
+    ['project-overviews', 1, 'pm', 'PROJECT_MANAGER'],
   ]
   const unaffected = [
     ['repair-packages', scope, 'p2', ['p2']],
