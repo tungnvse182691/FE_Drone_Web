@@ -114,6 +114,20 @@ function assertSameActor(expected: { authEpoch: number; userId: string; role: Ro
   }
 }
 
+export function grantDistanceError(from: number, to: number): string {
+  return !Number.isFinite(from) || !Number.isFinite(to) || to <= from
+    ? 'Khoảng lý trình chưa hợp lệ. Điểm đến phải lớn hơn điểm bắt đầu.'
+    : ''
+}
+
+export function grantPeriodError(startsAt: string, endsAt: string): string {
+  const start = Date.parse(startsAt)
+  const end = Date.parse(endsAt)
+  return !Number.isFinite(start) || !Number.isFinite(end) || end <= start
+    ? 'Thời hạn quyền chưa hợp lệ. Thời điểm kết thúc phải sau thời điểm bắt đầu.'
+    : ''
+}
+
 export function validateCreateGrantInput(input: CreateFieldObservationGrantInput): CreateFieldObservationGrantInput {
   if (!input.assignmentId.trim()) throw new Error('Cần chọn phân công (assignment) đang hiệu lực.')
   if (!input.policyRevisionId.trim()) throw new Error('Cần chọn phiên bản chính sách Fast Track đã công bố.')
@@ -121,23 +135,19 @@ export function validateCreateGrantInput(input: CreateFieldObservationGrantInput
   if (!input.scope.physicalRoadId.trim() || !input.scope.routeVersionId.trim()) {
     throw new Error('Phạm vi tuyến thiếu physicalRoadId hoặc routeVersionId.')
   }
-  if (!Number.isFinite(input.scope.fromMeters) || !Number.isFinite(input.scope.toMeters) || input.scope.toMeters <= input.scope.fromMeters) {
-    throw new Error('Khoảng lý trình áp dụng (fromMeters → toMeters) chưa hợp lệ.')
-  }
+  const distanceError = grantDistanceError(input.scope.fromMeters, input.scope.toMeters)
+  if (distanceError) throw new Error('Khoảng lý trình áp dụng (fromMeters → toMeters) chưa hợp lệ.')
   const repairPlan = input.repairPlan.trim()
   if (!repairPlan || repairPlan.length > 2000) {
     throw new Error('Phương án sửa chữa bắt buộc và tối đa 2.000 ký tự.')
   }
-  const startMs = Date.parse(input.startsAt)
-  const endMs = Date.parse(input.endsAt)
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
-    throw new Error('Thời hạn quyền (startsAt → endsAt) chưa hợp lệ.')
-  }
+  const periodError = grantPeriodError(input.startsAt, input.endsAt)
+  if (periodError) throw new Error('Thời hạn quyền (startsAt → endsAt) chưa hợp lệ.')
   return {
     ...input,
     repairPlan,
-    startsAt: new Date(startMs).toISOString(),
-    endsAt: new Date(endMs).toISOString(),
+    startsAt: new Date(input.startsAt).toISOString(),
+    endsAt: new Date(input.endsAt).toISOString(),
   }
 }
 

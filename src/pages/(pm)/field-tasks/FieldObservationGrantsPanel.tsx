@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgInput, RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
+import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { RoleCode } from '../../../types/enums'
 import { fastTrackService } from '../../../api/services/fastTrackService'
 import { triageGeometryService } from '../../../api/services/triageGeometryService'
@@ -13,6 +14,8 @@ import {
   fieldGrantErrorText,
   fieldObservationGrantService,
   GRANT_STATUS_LABEL,
+  grantDistanceError,
+  grantPeriodError,
   type FieldObservationGrantDto,
 } from '../../../api/services/fieldObservationGrantService'
 import { fieldTime } from './FieldSubmissionBlock'
@@ -34,6 +37,8 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
   const user = useAuthStore(s => s.user)
   const isPM = user?.role === RoleCode.PROJECT_MANAGER
   const queryClient = useQueryClient()
+  const createGuard = useSubmitGuard()
+  const revokeGuard = useSubmitGuard()
 
   const grantsKey = ['field-observation-grants', epoch, user?.id, user?.role, projectId, taskId] as const
   const grantsQuery = useQuery({
@@ -59,6 +64,11 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
   const [endsAt, setEndsAt] = useState('')
   const [createBusy, setCreateBusy] = useState(false)
   const [createError, setCreateError] = useState('')
+  const [validateRanges, setValidateRanges] = useState(false)
+  const toMetersRef = useRef<HTMLInputElement>(null)
+  const endsAtRef = useRef<HTMLInputElement>(null)
+  const distanceError = grantDistanceError(Number(fromMeters), Number(toMeters))
+  const periodError = grantPeriodError(startsAt, endsAt)
 
   const [revokingGrantId, setRevokingGrantId] = useState<string | null>(null)
   const [revokeReason, setRevokeReason] = useState('')
@@ -113,7 +123,15 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
 
   const handleCreateGrant = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!isPM || createBusy || !selectedRoad) return
+    if (!isPM || !selectedRoad || createBusy) return
+    if (distanceError || periodError) {
+      setCreateError('')
+      setValidateRanges(true)
+      const invalidField = distanceError ? toMetersRef : endsAtRef
+      invalidField.current?.focus()
+      return
+    }
+    if (!createGuard.acquire()) return
     setCreateBusy(true)
     setCreateError('')
     try {
@@ -140,18 +158,20 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
       useToastStore.getState().show('success', 'Đã cấp quyền Fast Track theo chuyến.', 'amber')
       setShowCreateForm(false)
       setRepairPlan('')
+      setValidateRanges(false)
       setSegmentId('')
       await queryClient.invalidateQueries({ queryKey: grantsKey })
     } catch (err) {
       if (useAuthStore.getState().authEpoch !== epoch) return
       setCreateError(fieldGrantErrorText(err))
     } finally {
+      createGuard.release()
       if (useAuthStore.getState().authEpoch === epoch) setCreateBusy(false)
     }
   }
 
   const handleRevokeGrant = async (grant: FieldObservationGrantDto) => {
-    if (!isPM || revokeBusy) return
+    if (!isPM || !revokeGuard.acquire()) return
     setRevokeBusy(true)
     setRevokeError('')
     try {
@@ -172,6 +192,7 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
       setRevokeError(fieldGrantErrorText(err))
       void grantsQuery.refetch()
     } finally {
+      revokeGuard.release()
       if (useAuthStore.getState().authEpoch === epoch) setRevokeBusy(false)
     }
   }
@@ -322,7 +343,7 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
             )}
             <div className="grid grid-cols-2 gap-2">
               <RgInput label="Từ (mét)" type="number" required value={fromMeters} disabled={createBusy} onValueChange={setFromMeters} />
-              <RgInput label="Đến (mét)" type="number" required value={toMeters} disabled={createBusy} onValueChange={setToMeters} />
+              <RgInput label="Đến (mét)" ref={toMetersRef} error={validateRanges ? distanceError : undefined} type="number" required value={toMeters} disabled={createBusy} onValueChange={setToMeters} />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <RgInput label="Offset từ (m)" type="number" required value={offsetFromMeters} disabled={createBusy} onValueChange={setOffsetFromMeters} />
@@ -330,7 +351,7 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
             </div>
             <div className="grid grid-cols-2 gap-2">
               <RgInput label="Hiệu lực từ (startsAt)" type="datetime-local" required value={startsAt} disabled={createBusy} onValueChange={setStartsAt} />
-              <RgInput label="Hiệu lực đến (endsAt)" type="datetime-local" required value={endsAt} disabled={createBusy} onValueChange={setEndsAt} />
+              <RgInput label="Hiệu lực đến (endsAt)" ref={endsAtRef} error={validateRanges ? periodError : undefined} type="datetime-local" required value={endsAt} disabled={createBusy} onValueChange={setEndsAt} />
             </div>
           </div>
 
