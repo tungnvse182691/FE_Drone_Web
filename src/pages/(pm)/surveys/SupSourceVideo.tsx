@@ -1,3 +1,4 @@
+import { Film, FolderX } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 import { surveyDatasetService, type DatasetDetail, type DatasetListItem } from '../../../api/services/surveyDatasetService'
 import type { SurveyRecord } from '../../../api/services/surveyPlanningService'
@@ -41,9 +42,9 @@ export const SupSourceVideo: React.FC<{ record: SurveyRecord }> = ({ record }) =
   }, [datasetId, record.id, record.projectId])
 
   return (
-    <PanelShell icon="movie" title="Video nguồn khảo sát" subtitle="Chỉ xem — Supervisor không đánh giá hay khóa baseline">
+    <PanelShell icon={<Film aria-hidden="true" size={18} />} title="Video nguồn khảo sát" subtitle="Chỉ xem — Supervisor không đánh giá hay khóa baseline">
       {list === null && <Loading>Đang tải danh sách bản nộp…</Loading>}
-      {list && list.length === 0 && !error && <Empty icon="folder_off">Chưa có bộ dữ liệu cho nhiệm vụ này.</Empty>}
+      {list && list.length === 0 && !error && <Empty icon={<FolderX aria-hidden="true" size={18} className="text-[var(--accent-ink)] shrink-0" />}>Chưa có bộ dữ liệu cho nhiệm vụ này.</Empty>}
       {error && <Feedback error={error} />}
       {list && (list.length > 0 || linkedDatasetId) && (
         <div className="space-y-3">

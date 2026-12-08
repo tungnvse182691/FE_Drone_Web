@@ -7,7 +7,7 @@ import { Skeleton as ArcSkeleton } from '@/components/arc/skeleton/skeleton'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 
 interface PanelShellProps extends Omit<React.HTMLAttributes<HTMLElement>, 'title'> {
-  icon: string
+  icon: string | React.ReactElement
   title: string
   subtitle?: string
   actions?: React.ReactNode
@@ -28,7 +28,7 @@ export const PanelShell: React.FC<PanelShellProps> = ({
   return (
     <Tag className={`rg-panel rg-holo-card ${className}`} {...rest}>
       <div className="rg-panel-head">
-        <span className="rg-panel-icon"><Icon name={icon} size={18} /></span>
+        <span className="rg-panel-icon">{typeof icon === 'string' ? <Icon name={icon} size={18} /> : icon}</span>
         <div className="min-w-0 flex-1">
           <h4 className="rg-panel-title">{title}</h4>
           {subtitle && <p className="rg-panel-sub">{subtitle}</p>}
@@ -40,9 +40,9 @@ export const PanelShell: React.FC<PanelShellProps> = ({
   )
 }
 
-export const SectionTitle: React.FC<{ icon: string; children: React.ReactNode }> = ({ icon, children }) => (
+export const SectionTitle: React.FC<{ icon: string | React.ReactElement; children: React.ReactNode }> = ({ icon, children }) => (
   <div className="rg-section-title">
-    <Icon name={icon} size={16} className="text-[var(--accent-ink)]" />
+    {typeof icon === 'string' ? <Icon name={icon} size={16} className="text-[var(--accent-ink)]" /> : icon}
     <p>{children}</p>
   </div>
 )
@@ -93,9 +93,9 @@ export const Feedback: React.FC<{ error?: string; message?: string }> = ({ error
   </>
 )
 
-export const Empty: React.FC<{ icon?: string; children: React.ReactNode }> = ({ icon = 'inbox', children }) => (
+export const Empty: React.FC<{ icon?: string | React.ReactElement; children: React.ReactNode }> = ({ icon = 'inbox', children }) => (
   <div role="status" className="rg-empty">
-    <Icon name={icon} size={18} className="text-[var(--accent-ink)] shrink-0" />
+    {typeof icon === 'string' ? <Icon name={icon} size={18} className="text-[var(--accent-ink)] shrink-0" /> : icon}
     <p>{children}</p>
   </div>
 )

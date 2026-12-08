@@ -1,8 +1,8 @@
+import { Film, MonitorPlay, VideoOff } from 'lucide-react'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sourceVideoService, sourceVideosOf, SourceVideoError, type SourceVideoPreview, type SourceVideoStream, type SourceVideoRef } from '../../../api/services/sourceVideoService'
 import { Empty, Feedback, PanelButton, Pill, SectionTitle } from '../../../components/ui/PanelKit'
 import { BackgroundRefreshPill, MediaLoadingOverlay } from '../../../components/ui/StateBlocks'
-import { Icon } from '../../../components/ui/Icon'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 
@@ -148,10 +148,10 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
   }
   return (
     <div className="space-y-3" data-testid="source-video-panel">
-      <SectionTitle icon="movie">Video nguồn của bản nộp{typeof versionNo === 'number' ? ` · bản ${versionNo}` : ''}</SectionTitle>
+      <SectionTitle icon={<Film aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0" />}>Video nguồn của bản nộp{typeof versionNo === 'number' ? ` · bản ${versionNo}` : ''}</SectionTitle>
       {dlError && <Feedback error={videoErrorText(dlError)} />}
       {videos.length === 0 ? (
-        <Empty icon="videocam_off">Chưa có video nguồn trong bản nộp</Empty>
+        <Empty icon={<VideoOff aria-hidden="true" size={18} className="text-[var(--accent-ink)] shrink-0" />}>Chưa có video nguồn trong bản nộp</Empty>
       ) : (
         <ul className="space-y-2" data-testid="source-video-list">
           {videos.map((f) => {
@@ -159,7 +159,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
             return (
               <li key={f.fileId} className={`rounded-lg border px-3 py-2 transition-colors ${active ? 'border-[var(--border-strong)] bg-[var(--accent-subtle)]' : 'border-[var(--border)] bg-[var(--surface-raised)]'}`}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <span className="rg-panel-icon !h-7 !w-7"><Icon name="smart_display" size={16} /></span>
+                  <span className="rg-panel-icon !h-7 !w-7"><MonitorPlay aria-hidden="true" size={16} /></span>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold text-[var(--foreground)] truncate">{active && loaded?.fileName ? loaded.fileName : "Video nguồn"}</p>
                     <p className="mt-0.5 text-[11px] text-[var(--text-muted)] flex flex-wrap items-center gap-x-2 gap-y-1">

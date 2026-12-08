@@ -833,6 +833,9 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
       currentType={effectiveTypeCode}
       onTypeChange={setCustomDefectType}
       aiTypeCode={detectionItem?.rawTypeCode}
+      savedAiTypeCode={detectionItem?.decisionKind === 'KEEP_NEW' && detectionItem.disposition
+        ? detectionItem.reviewedTypeCode ?? undefined : undefined}
+      decisionReadUnavailable={!detectionItem || Boolean(detectionItem.stateUnknown || detectionItem.decisionRestricted)}
       droneGps={droneGps?.text}
       droneGpsError={droneTelemetry.isError ? aiApiErrorText(droneTelemetry.error, 'Không tải được GPS Drone') : undefined}
       onRetryGps={workspace?.retryGps ?? (() => void droneTelemetry.refetch())}

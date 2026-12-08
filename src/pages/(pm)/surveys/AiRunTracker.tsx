@@ -1,3 +1,4 @@
+import { Activity, Bot } from 'lucide-react'
 import React, { useEffect, useRef, useState } from 'react'
 import { getMainScrollTop } from '../../../utils/mainScroll'
 import { useQueryClient } from '@tanstack/react-query'
@@ -87,10 +88,10 @@ export const AiRunTracker: React.FC<{
 
   return (
     <div className="space-y-2" data-testid="ai-run-tracker">
-      <SectionTitle icon="timeline">Các lần chạy AI của bản nộp này</SectionTitle>
+      <SectionTitle icon={<Activity aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0" />}>Các lần chạy AI của bản nộp này</SectionTitle>
       {error && <p role="alert" className="rg-alert rg-alert-error text-xs">{error} <button type="button" className="underline ml-2" onClick={() => setManual((n) => n + 1)}>Thử lại</button></p>}
       {runs === null && !error && <Loading>Đang đọc các lần chạy AI…</Loading>}
-      {runs && runs.length === 0 && !error && <Empty icon="smart_toy">Bản nộp này chưa có lần chạy AI.</Empty>}
+      {runs && runs.length === 0 && !error && <Empty icon={<Bot aria-hidden="true" size={18} className="text-[var(--accent-ink)] shrink-0" />}>Bản nộp này chưa có lần chạy AI.</Empty>}
       {stalled && <p role="note" className="rg-alert rg-alert-warn text-xs">Đã ngừng tự đọc lại sau {Math.round((MAX_POLLS * POLL_MS) / 60000)} phút mà lần chạy vẫn chưa kết thúc. <button type="button" className="underline ml-2" onClick={() => setManual((n) => n + 1)}>Đọc lại</button></p>}
       {runs?.map((r) => (
         <div key={r.id} data-testid="ai-run-row" data-run-id={r.id} data-status={r.status || ''} className={`rg-row space-y-1.5 ${highlightRunId === r.id ? '!border-[var(--accent)]' : ''}`}>

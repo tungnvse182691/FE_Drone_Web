@@ -88,7 +88,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
   return (
     <section
       className={`ai-review-media min-w-0 rg-holo-card border border-[var(--border)] bg-[var(--surface-raised)] rounded-xl overflow-hidden flex flex-col ${
-        isCanvasFullscreen ? 'fixed inset-4 z-50 max-w-none h-auto' : ''
+        isCanvasFullscreen ? 'fixed inset-4 z-50 max-w-none h-auto overflow-y-auto' : ''
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
@@ -121,14 +121,16 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
             type="button"
             size="sm"
             variant={viewerMode === 'ORTHO' ? 'primary' : 'secondary'}
+            aria-pressed={viewerMode === 'ORTHO'}
             onClick={() => setViewerMode('ORTHO')}
           >
-            Không ảnh
+            Ảnh và video
           </ArcButton>
           <ArcButton
             type="button"
             size="sm"
             variant={viewerMode === 'GIS_MAP' ? 'primary' : 'secondary'}
+            aria-pressed={viewerMode === 'GIS_MAP'}
             onClick={() => setViewerMode('GIS_MAP')}
             className="gap-1"
           >

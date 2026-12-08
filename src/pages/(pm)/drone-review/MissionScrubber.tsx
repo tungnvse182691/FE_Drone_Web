@@ -128,7 +128,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
             className="font-mono text-[11px] font-semibold text-[var(--foreground)] hover:text-[var(--accent-ink)] ml-2 px-2.5 py-1 rounded-md bg-[var(--surface-muted)] border border-[var(--border)] cursor-pointer transition-colors"
             type="button"
           >
-            {playbackSpeed}x Speed
+            Tốc độ {String(playbackSpeed).replace('.', ',')}×
           </button>
         </div>
 

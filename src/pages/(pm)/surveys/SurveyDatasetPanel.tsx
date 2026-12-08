@@ -1,3 +1,4 @@
+import { Activity, Archive, Bot, ChartPie, ClipboardCheck, Clock, Cpu, Database, FolderX, ListChecks, MapPin, TriangleAlert, VideoOff } from 'lucide-react'
 import React, { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../../store/authStore'
@@ -11,7 +12,6 @@ import { surveyDetailLabel } from './surveyPlanAppearance'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { Empty, Feedback, Field, KV, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../../components/ui/PanelKit'
 import { RgCheckbox, RgSelect, RgTextarea } from '../../../components/ui/FormControls'
-import { Icon } from '../../../components/ui/Icon'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { SourceVideoPanel } from './SourceVideoPanel'
 import { AiRunTracker } from './AiRunTracker'
@@ -378,7 +378,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
   const cls = 'rg-field w-full'
   const dt = (v?: string | null) => (v ? new Date(v).toLocaleString('vi-VN') : '—')
   return (
-    <PanelShell icon="dataset" title="Bộ dữ liệu khảo sát của nhiệm vụ" className="mt-4" data-testid="survey-dataset-panel"
+    <PanelShell icon={<Database aria-hidden="true" size={18} />} title="Bộ dữ liệu khảo sát của nhiệm vụ" className="mt-4" data-testid="survey-dataset-panel"
       actions={<PanelButton disabled={!!busy} loading={busy === 'wp'} onClick={() => { void run('wp', async () => { const w = await surveyDatasetService.workPackage(record.id); setWorkPackage({ dueAt: w.dueAt, accessPoint: w.accessPoint ?? null, geometryRefs: w.geometryRefs }) }) }}>{busy === 'wp' ? 'Đang đọc…' : 'Xem gói công việc'}</PanelButton>}>
       {workPackage && (() => {
         const apInfo = formatAccessPointDisplay(workPackage.accessPoint)
@@ -386,13 +386,13 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
         const segCount = (workPackage.geometryRefs || []).reduce((n, g) => n + g.segmentIds.length, 0)
         return (
           <div className="rg-alert bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--foreground)] items-start">
-            <Icon name="inventory_2" size={16} className="text-[var(--accent-ink)] shrink-0 mt-0.5" />
+            <Archive aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0 mt-0.5" />
             <div data-testid="work-package-info" className="min-w-0 flex-1 space-y-1 text-xs break-words">
               <div>
                 Gói công việc: hạn {workPackage.dueAt ? new Date(workPackage.dueAt).toLocaleString('vi-VN') : '—'} · {refCount} tham chiếu hình học ({segCount} phân đoạn)
               </div>
               <div data-testid="work-package-access-point" className="flex flex-wrap items-center gap-1.5 text-[var(--text-secondary)]">
-                <Icon name="pin_drop" size={14} className="text-[#7C3AED] shrink-0" />
+                <MapPin aria-hidden="true" size={14} className="text-[#7C3AED] shrink-0" />
                 <span className="font-medium text-[var(--foreground)]">Điểm tiếp cận:</span>
                 {apInfo.status === 'present' ? (
                   <span className="font-mono tabular-nums text-[var(--foreground)]">
@@ -411,7 +411,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
       })()}
       <div className="space-y-2" data-testid="dataset-list">
         {dsList === null && <Loading>Đang tải danh sách bản nộp…</Loading>}
-        {dsList && dsList.length === 0 && !error && <Empty icon="folder_off">Chưa có bộ dữ liệu cho nhiệm vụ này.</Empty>}
+        {dsList && dsList.length === 0 && !error && <Empty icon={<FolderX aria-hidden="true" size={18} className="text-[var(--accent-ink)] shrink-0" />}>Chưa có bộ dữ liệu cho nhiệm vụ này.</Empty>}
         {dsList && dsList.length > 0 && (
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-[16rem] flex-1">
@@ -456,9 +456,9 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
             <SourceVideoPanel key={dataset.id} sourceFiles={dataset.sourceFiles} versionNo={dsList?.find((d) => d.id === dataset.id)?.versionNo} />
           </div>
           <div ref={gpsPanel} className="rg-subcard space-y-2" data-testid="dataset-video-gps">
-            <SectionTitle icon="location_on">Kiểm tra GPS video nguồn</SectionTitle>
+            <SectionTitle icon={<MapPin aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0" />}>Kiểm tra GPS video nguồn</SectionTitle>
             <Feedback error={gpsGateError || (detail.isError ? aiApiErrorText(detail.error, 'Không cập nhật được kết quả GPS.') : undefined)} />
-            {!sourceVideosOf(dataset.sourceFiles).length && <Empty icon="videocam_off">Bản nộp chưa có video nguồn.</Empty>}
+            {!sourceVideosOf(dataset.sourceFiles).length && <Empty icon={<VideoOff aria-hidden="true" size={18} className="text-[var(--accent-ink)] shrink-0" />}>Bản nộp chưa có video nguồn.</Empty>}
             {sourceVideosOf(dataset.sourceFiles).map((video, index) => {
               const check = dataset.videoGpsChecks?.find(result => result.videoFileId === video.fileId)
               const gpsState = readGpsState(dataset, video.fileId, gpsReadCount)
@@ -488,7 +488,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
                 {gpsState === 'limit' && !detail.isError && (
                   <div role="status" className="rg-alert rg-alert-warn flex flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-1 items-start gap-2">
-                      <Icon name="schedule" size={16} className="mt-0.5 shrink-0" />
+                      <Clock aria-hidden="true" size={16} className="mt-0.5 shrink-0" />
                       <p className="min-w-0 text-xs">Đã tạm dừng tự cập nhật GPS. Bạn có thể đọc lại thủ công để kiểm tra kết quả mới.</p>
                     </div>
                     <PanelButton disabled={!!busy || detail.isFetching} onClick={() => { void load() }}>Kiểm tra lại GPS</PanelButton>
@@ -501,7 +501,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
               <Feedback error="Video cần kiểm lại GPS không thuộc danh sách video nguồn của bản nộp." />}
           </div>
           <div className="rg-subcard" data-testid="dataset-coverage">
-            <SectionTitle icon="donut_large">Độ phủ</SectionTitle>
+            <SectionTitle icon={<ChartPie aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0" />}>Độ phủ</SectionTitle>
             {readingCoverage && <Loading>Đang đọc độ phủ và đánh giá…</Loading>}
             <div className="space-y-1.5">
               {coverage?.items.map((c, i) => (
@@ -517,7 +517,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
           </div>
           {datasetId === linkedDatasetId && linkedAssessmentId && sourceAssessmentError && <Feedback error={sourceAssessmentError} />}
           {datasetId === linkedDatasetId && sourceAssessment?.id === linkedAssessmentId && <div className="rg-subcard">
-            <SectionTitle icon="fact_check">Đánh giá từ thông báo</SectionTitle>
+            <SectionTitle icon={<ListChecks aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0" />}>Đánh giá từ thông báo</SectionTitle>
             {sourceAssessment.reviewedAt && <p>{new Date(sourceAssessment.reviewedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>}
             {sourceAssessment.items.map((item, index) => <p className="rg-row" key={index}>
               {BAND_LABEL[item.targetBand] || 'Dải khảo sát'} · Vị trí {VERDICT_LABEL[item.positionStatus]} · Chất lượng {VERDICT_LABEL[item.qualityStatus]} · Độ phủ {VERDICT_LABEL[item.coverageStatus]}
@@ -525,8 +525,8 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
           </div>}
           {assessment ? (
             <div className="rg-subcard" data-testid="dataset-assessment">
-              <SectionTitle icon="fact_check">Đánh giá bộ dữ liệu · {assessment.reviewedAt ? new Date(assessment.reviewedAt).toLocaleString('vi-VN') : ''}</SectionTitle>
-              {notLatest && <div className="rg-alert rg-alert-warn"><Icon name="warning" size={16} /><p role="note" className="min-w-0" data-testid="not-latest-warning">Bạn đang chọn bản nộp không phải bản mới nhất (bản mới nhất: {dsList![0].versionNo}). BE vẫn cho khóa baseline từ bản này nếu đoạn/dải đủ điều kiện; bản mới không tự thay baseline đang áp dụng.</p></div>}
+              <SectionTitle icon={<ListChecks aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0" />}>Đánh giá bộ dữ liệu · {assessment.reviewedAt ? new Date(assessment.reviewedAt).toLocaleString('vi-VN') : ''}</SectionTitle>
+              {notLatest && <div className="rg-alert rg-alert-warn"><TriangleAlert aria-hidden="true" size={16} /><p role="note" className="min-w-0" data-testid="not-latest-warning">Bạn đang chọn bản nộp không phải bản mới nhất (bản mới nhất: {dsList![0].versionNo}). BE vẫn cho khóa baseline từ bản này nếu đoạn/dải đủ điều kiện; bản mới không tự thay baseline đang áp dụng.</p></div>}
               <p className="font-semibold text-[var(--text-secondary)]">Chọn đoạn/dải để khóa baseline (chỉ đoạn/dải có đủ vị trí, chất lượng, độ phủ = Đạt)</p>
               <div className="space-y-1.5">
                 {assessment.items.map((a, i) => { const el = eligibility(a); const cur = current?.assessment === assessment ? current.entries[key(a)] : undefined; return (
@@ -572,7 +572,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
             </div>
           ) : (
             <div className="rg-subcard" data-testid="dataset-assessment-form">
-              <SectionTitle icon="rule">Tạo đánh giá bộ dữ liệu</SectionTitle>
+              <SectionTitle icon={<ClipboardCheck aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0" />}>Tạo đánh giá bộ dữ liệu</SectionTitle>
               <div className="hidden sm:grid grid-cols-12 gap-2 px-2 rg-label !mb-0">
                 <span className="col-span-3">Phân đoạn</span><span className="col-span-3">Vị trí</span><span className="col-span-3">Chất lượng</span><span className="col-span-3">Độ phủ</span>
               </div>
@@ -618,7 +618,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
             </div>
           )}
           {Boolean(false) && <><div className="rg-subcard" data-testid="processing-job-create">
-            <SectionTitle icon="memory">Tạo job xử lý AI</SectionTitle>
+            <SectionTitle icon={<Cpu aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0" />}>Tạo job xử lý AI</SectionTitle>
             <div className="rg-grid">
               <Field label="Phạm vi xử lý" span="col-span-12 md:col-span-6">
                 <select aria-label="Phạm vi xử lý" disabled={!!busy} value={scopeIndex} onChange={(e) => { setScopeIndex(Number(e.target.value)); setAiGeometry('') }} className={cls}>
@@ -637,7 +637,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
             </div>
           </div>
           <div className="rg-subcard" data-testid="ai-run-create">
-            <SectionTitle icon="smart_toy">Chạy AI mock trên bộ dữ liệu</SectionTitle>
+            <SectionTitle icon={<Bot aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0" />}>Chạy AI mock trên bộ dữ liệu</SectionTitle>
             <p className="text-slate-500">Dùng phạm vi, mô hình, phiên bản tiền xử lý và cấu hình đã nhập ở khung trên.</p>
             <div className="rg-grid">
               <Field label="Giai đoạn AI" span="col-span-12 md:col-span-4"><select aria-label="Giai đoạn AI" disabled={!!busy} value={aiStage} onChange={(e) => setAiStage(e.target.value as 'VIDEO_ANALYSIS' | 'DUPLICATE_MATCHING')} className={cls}><option value="VIDEO_ANALYSIS">VIDEO_ANALYSIS</option><option value="DUPLICATE_MATCHING">DUPLICATE_MATCHING</option></select></Field>
@@ -657,7 +657,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
         </div>
       )}
       <div className="rg-subcard" data-testid="processing-job-view">
-        <SectionTitle icon="monitoring">Theo dõi xử lý</SectionTitle>
+        <SectionTitle icon={<Activity aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0" />}>Theo dõi xử lý</SectionTitle>
         <div className="flex flex-wrap items-center gap-2">
           <PanelButton disabled={!!busy} loading={busy === 'jobs'} onClick={() => { void listJobs() }}>{busy === 'jobs' ? 'Đang tải…' : 'Danh sách xử lý của dự án'}</PanelButton>
         </div>

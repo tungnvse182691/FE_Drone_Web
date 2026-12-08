@@ -1,10 +1,10 @@
+import { CalendarCheck, CalendarDays, Network, RefreshCw, Route, Shapes, User } from 'lucide-react'
 import { SurveyOccurrenceSchedule } from './SurveyOccurrenceSchedule'
 import React from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
-import { Icon } from '../../../components/ui/Icon'
 import { Pill } from '../../../components/ui/PanelKit'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
@@ -94,6 +94,7 @@ export function SurveyRecordDetailModal({
     if (goldHeader && readError) showToast('error', readError, 'amber')
   }, [goldHeader, readError, showToast])
 
+  const backLabel = isSup ? 'Giám sát Drone' : 'Đợt bay Drone'
   const modalTitle = isPlan
     ? 'Chi tiết kế hoạch khảo sát'
     : isTask
@@ -105,18 +106,18 @@ export function SurveyRecordDetailModal({
       isOpen
       onClose={onClose}
       breadcrumbs={[
-        { label: 'Đợt bay Drone', onClick: onClose },
+        { label: backLabel, onClick: onClose },
         { label: modalTitle },
       ]}
       title={modalTitle}
       subtitle={displayProjectName}
-      backLabel="Đợt bay Drone"
+      backLabel={backLabel}
     >
       <div className="rg-holo-card p-6 space-y-5">
         {loading && !record && <SkeletonLayout variant="detail" />}
         {loading && record && (
           <p role="status" className="text-xs text-[var(--text-secondary)] flex items-center gap-2">
-            <Icon name="sync" size={16} className="animate-spin" />
+            <RefreshCw aria-hidden="true" size={16} className="animate-spin" />
             Đang tải chi tiết khảo sát…
           </p>
         )}
@@ -183,7 +184,7 @@ export function SurveyRecordDetailModal({
               {(isTask || ownSchedule) && (
                 <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
                   <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                    <Icon name="calendar_month" size={16} className="text-[var(--accent-ink)]" />
+                    <CalendarDays aria-hidden="true" size={16} className="text-[var(--accent-ink)]" />
                     {showPlanSchedule ? 'Lịch bay dự kiến theo kế hoạch' : 'Lịch bay dự kiến'}
                   </p>
                   <p className="mt-2 text-sm font-bold text-[var(--foreground)]">
@@ -195,7 +196,7 @@ export function SurveyRecordDetailModal({
               {record.recordKind === 'PLAN' && (
                 <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
                   <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                    <Icon name="person" size={16} className="text-[var(--accent-ink)]" />
+                    <User aria-hidden="true" size={16} className="text-[var(--accent-ink)]" />
                     Người điều khiển thiết bị bay
                   </p>
                   <p className="mt-2 break-words text-sm font-bold text-[var(--foreground)]">
@@ -206,7 +207,7 @@ export function SurveyRecordDetailModal({
               {record.recordKind === 'TASK' && (
                 <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
                   <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                    <Icon name="event" size={16} className="text-[var(--accent-ink)]" />
+                    <CalendarCheck aria-hidden="true" size={16} className="text-[var(--accent-ink)]" />
                     Hạn hoàn thành
                   </p>
                   <p className="mt-2 text-sm font-bold text-[var(--foreground)]">
@@ -217,7 +218,7 @@ export function SurveyRecordDetailModal({
               )}
               <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
                 <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                  <Icon name="category" size={16} className="text-[var(--accent-ink)]" />
+                  <Shapes aria-hidden="true" size={16} className="text-[var(--accent-ink)]" />
                   Loại khảo sát
                 </p>
                 <p className="mt-2 text-sm font-bold text-[var(--foreground)]">
@@ -228,7 +229,7 @@ export function SurveyRecordDetailModal({
               {record.recordKind === 'TASK' && (
                 <div className="rounded-xl border border-[var(--border)] p-4 min-w-0">
                   <p className="text-[11px] text-[var(--text-muted)] flex gap-2 items-center">
-                    <Icon name="person" size={16} className="text-[var(--accent-ink)]" />
+                    <User aria-hidden="true" size={16} className="text-[var(--accent-ink)]" />
                     Người điều khiển thiết bị bay
                   </p>
                   <p className="mt-2 break-words text-sm font-bold text-[var(--foreground)]">
@@ -283,7 +284,7 @@ export function SurveyRecordDetailModal({
                   aria-label={heading}
                 >
                   <h4 className="text-xs font-bold text-[var(--foreground)] flex gap-2 items-center">
-                    <Icon name="account_tree" size={16} className="text-[var(--accent-ink)]" />
+                    <Network aria-hidden="true" size={16} className="text-[var(--accent-ink)]" />
                     {heading}
                   </h4>
                   <ul className="divide-y divide-[var(--row-border)]">
@@ -316,7 +317,7 @@ export function SurveyRecordDetailModal({
             {description?.scopes.map((s, i) => (
               <section key={i} className="bg-[var(--surface-subtle)] border border-[var(--border)] rounded-xl p-4 space-y-2">
                 <h4 className="text-xs font-bold text-[var(--foreground)] flex gap-2 items-center">
-                  <Icon name="route" size={16} className="text-[var(--accent-ink)]" />
+                  <Route aria-hidden="true" size={16} className="text-[var(--accent-ink)]" />
                   Phạm vi khảo sát
                 </h4>
                 <p className="text-xs font-semibold text-[var(--foreground)] break-words">

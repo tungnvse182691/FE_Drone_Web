@@ -464,7 +464,33 @@ export const DroneMissionAIReview: React.FC = () => {
         reviewProgressPercent={reviewProgressPercent}
       />
 
-      <div className="ai-review-workspace grid items-start gap-3">
+      <div className="ai-review-workspace grid gap-3">
+        {/* Detection rail */}
+        <MissionTriageList
+          prioritySelectedItem={selectedItem}
+          playbackDetectionId={isPlaying ? playbackDetectionId : null}
+          listComplete={listComplete}
+          isLoadingDetections={isLoadingDetections}
+          loadingNextBatch={loadingNextBatch}
+          statisticsComplete={statisticsComplete}
+          candidateLoadingId={candidateLoadingId}
+          onVisibleDetection={onVisibleDetection}
+          loadedCount={loadedCount}
+          prefetchedFrameCount={prefetchedFrameCount}
+          totalUniqueFrames={totalUniqueFrames}
+          detections={detections}
+          detectionScope={detectionScope}
+          selectedDetectionId={selectedDetectionId}
+          onSelectDetection={handleSelectDetection}
+          onRetryDetection={retryDetection}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
+          totalCount={totalCount}
+          approvedCount={approvedCount}
+          rejectedCount={rejectedCount}
+          pendingCount={pendingCount}
+        />
+
         {/* Main review canvas */}
         <MissionViewer
           previousItem={selectedIndex > 0 ? filtered[selectedIndex - 1] : undefined}
@@ -520,32 +546,8 @@ export const DroneMissionAIReview: React.FC = () => {
           showToast={showToast}
         />
 
-        {/* Detection rail */}
-        <MissionTriageList
-          prioritySelectedItem={selectedItem}
-          playbackDetectionId={isPlaying ? playbackDetectionId : null}
-          listComplete={listComplete}
-          isLoadingDetections={isLoadingDetections}
-          loadingNextBatch={loadingNextBatch}
-          statisticsComplete={statisticsComplete}
-          candidateLoadingId={candidateLoadingId}
-          onVisibleDetection={onVisibleDetection}
-          loadedCount={loadedCount}
-          prefetchedFrameCount={prefetchedFrameCount}
-          totalUniqueFrames={totalUniqueFrames}
-          detections={detections}
-          detectionScope={detectionScope}
-          selectedDetectionId={selectedDetectionId}
-          onSelectDetection={handleSelectDetection}
-          onRetryDetection={retryDetection}
-          statusFilter={statusFilter}
-          setStatusFilter={setStatusFilter}
-          totalCount={totalCount}
-          approvedCount={approvedCount}
-          rejectedCount={rejectedCount}
-          pendingCount={pendingCount}
-        />
-        <aside className="ai-review-decision min-w-0 space-y-2" aria-label="Quyết định thẩm định">
+        <aside className="ai-review-decision min-w-0 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 rg-holo-card"
+          aria-label={isSupervisor ? 'Thẩm tra kỹ thuật khiếm khuyết' : 'Quyết định thẩm định'}>
           {selectedItem?.detailState === 'ready' && selectedItem.projectId ? (
             <DefectDetailVerify key={decisionScope}
               workspace={{ item: selectedItem, update: updateDetection, gps: droneGps?.(selectedItem), retryGps: reloadDroneGps,
@@ -553,8 +555,8 @@ export const DroneMissionAIReview: React.FC = () => {
                 preserveNotes: text => { staleNotes.current = { scope: decisionScope, text } },
                 baselineLocked: isBaselineLocked || currentSurvey?.status === 'BASELINE_LOCKED', onDraftChange, onBusyChange }} />
           ) : (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 text-sm space-y-2.5" role="status" data-testid="ai-review-detail-placeholder">
-              <h2 className="font-bold text-[var(--foreground)]">Quyết định thẩm định</h2>
+            <div className="text-sm space-y-2.5" role="status" data-testid="ai-review-detail-placeholder">
+              <h2 className="font-bold text-[var(--foreground)]">{isSupervisor ? 'Thẩm tra kỹ thuật khiếm khuyết' : 'Quyết định thẩm định'}</h2>
               {selectedItem?.detailState === 'error' ? (
                 <>
                   <p className="text-xs text-[var(--danger)]">

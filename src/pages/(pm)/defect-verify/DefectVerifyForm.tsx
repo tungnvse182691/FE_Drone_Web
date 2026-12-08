@@ -23,6 +23,8 @@ interface DefectVerifyFormProps {
   currentType?: DefectType | string
   onTypeChange?: (val: DefectType | string) => void
   aiTypeCode?: string
+  savedAiTypeCode?: string
+  decisionReadUnavailable?: boolean
   droneGps?: string
   droneGpsError?: string
   onRetryGps?: () => void
@@ -61,6 +63,8 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
   onTypeChange,
   typeCatalog,
   aiTypeCode,
+  savedAiTypeCode,
+  decisionReadUnavailable,
   droneGps,
   droneGpsError,
   onRetryGps,
@@ -111,6 +115,8 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
   const origCode = aiTypeCode || effectiveType
   const origTypeLabel = origCode ? formatDefectTypeLabel(origCode) : 'Chưa có loại khiếm khuyết'
   const effectiveTypeLabel = formatDefectTypeLabel(effectiveType)
+  const aiDetection = defect.source_kind === 'AI_DETECTION'
+  const showSavedClassification = aiDetection && (isSupervisor || Boolean(defect.decision_kind))
   const actionClass = 'w-full min-h-10 rounded-[10px] font-bold'
   const isTypeAdjusted = Boolean(currentType && origCode && currentType !== origCode)
 
@@ -147,7 +153,7 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
 
   return (
     <>
-      <div className={compact ? 'min-w-0 rg-holo-card rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3' : 'rounded-[20px] rg-holo-card p-5 overflow-hidden relative'}>
+      <div className={compact ? 'min-w-0' : 'rounded-[20px] rg-holo-card p-5 overflow-hidden relative'}>
         {!compact && <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[var(--accent)] via-[var(--accent-strong)] to-transparent opacity-80" />}
         <div className="flex items-center gap-2.5 pb-3 mb-3 border-b border-[var(--border)]">
           <div className="w-8 h-8 rounded-[10px] bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-ink)] shrink-0">
@@ -246,16 +252,23 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="block font-semibold text-[var(--text-secondary)] uppercase tracking-wider text-[11px]">
-                {defect.source_kind === 'AI_DETECTION' ? 'Phân loại của PM' : 'Loại Khiếm Khuyết Mặt Đường'}
+                {aiDetection ? (showSavedClassification ? 'Kết quả phân loại của PM' : 'Phân loại dự kiến') : 'Loại khiếm khuyết mặt đường'}
               </span>
-              {isTypeAdjusted && (
+              {isTypeAdjusted && !showSavedClassification && (
                 <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300 bg-amber-500/12 px-2 py-0.5 rounded-full border border-amber-500/25">
                   Đã đổi: {origTypeLabel} → {effectiveTypeLabel}
                 </span>
               )}
             </div>
-            {isSupervisor ? (
-              <p className="px-3 py-2 bg-[var(--surface-subtle)] border border-[var(--border)] rounded-[10px] font-semibold text-[var(--foreground)] opacity-80">{effectiveType ? effectiveTypeLabel : 'Chưa có dữ liệu'}</p>
+            {showSavedClassification || isSupervisor ? (
+              <p className="px-3 py-2 bg-[var(--surface-subtle)] border border-[var(--border)] rounded-[10px] font-semibold text-[var(--foreground)] opacity-80">
+                {showSavedClassification
+                  ? savedAiTypeCode ? formatDefectTypeLabel(savedAiTypeCode)
+                    : defect.decision_kind === 'KEEP_NEW' ? 'Chưa đọc được phân loại đã lưu'
+                    : defect.decision_kind ? 'Quyết định này không ghi phân loại mới'
+                    : decisionReadUnavailable || defect.disposition_id ? 'Chưa đọc được quyết định của PM' : 'Chưa có quyết định của PM'
+                  : effectiveType ? effectiveTypeLabel : 'Chưa có dữ liệu'}
+              </p>
             ) : (
               <>
                 <RgSelect
@@ -277,6 +290,11 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                   onValueChange={val => { clearDecisionError?.('classification'); onTypeChange?.(val) }}
                   options={(typeCatalog?.items ?? []).map(t => ({ value: t.code, label: formatDefectTypeLabel(t.code) }))}
                 />
+                {aiDetection && typeInCatalog && (
+                  <p className="text-[11px] text-[var(--text-secondary)]">
+                    {effectiveType === aiTypeCode ? 'Gợi ý AI · Chưa lưu' : 'Lựa chọn của PM · Chưa lưu'}
+                  </p>
+                )}
                 {typeCatalog?.status === 'error' && (
                   <p role="alert" className="text-[11px] text-[var(--danger)]">{typeCatalog.error} <button type="button" onClick={typeCatalog.retry} className="underline">Thử lại</button></p>
                 )}
@@ -344,25 +362,6 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 <span className="text-[var(--text-muted)] block">Loại AI nhận diện</span>
                 <strong>{aiTypeCode ? formatDefectTypeLabel(aiTypeCode) : 'Chưa có loại khiếm khuyết'}</strong>
               </div>}
-              {displayBbox && <div
-                className={`p-2 rounded-[10px] border transition-colors ${
-                  isBboxModified ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)]' : 'bg-[var(--surface-raised)] border-[var(--border)]'
-                }`}
-              >
-                <span className="text-[var(--text-muted)] text-[10px] block">
-                  Tọa độ khung bao (X, Y, Rộng, Cao):
-                </span>
-                <div className="font-mono font-bold text-[var(--foreground)] mt-0.5">
-                  ({displayBbox.x.toFixed(2)}, {displayBbox.y.toFixed(2)},{' '}
-                  {displayBbox.width.toFixed(2)}, {displayBbox.height.toFixed(2)})
-                </div>
-                {isBboxModified && (
-                  <span className="text-[10px] font-semibold text-[var(--accent-ink)] block mt-0.5">
-                    Đã chỉnh trên khung ảnh
-                  </span>
-                )}
-              </div>}
-
               <div className="bg-[var(--surface-raised)] p-2 rounded-[10px] border border-[var(--border)]">
                 <span className="text-[var(--text-muted)] text-[10px] block">Độ tin cậy AI:</span>
                 <div className="font-mono font-bold text-[var(--foreground)] mt-0.5">
@@ -393,6 +392,24 @@ export const DefectVerifyForm: React.FC<DefectVerifyFormProps> = ({
                 </p>}
               </div>
             </div>
+              {displayBbox && <details
+                className={`p-2 rounded-[10px] border transition-colors ${
+                  isBboxModified ? 'bg-[var(--accent-subtle)] border-[var(--accent-border)]' : 'bg-[var(--surface-raised)] border-[var(--border)]'
+                }`}
+              >
+                <summary className="cursor-pointer text-[var(--text-secondary)]">
+                  Tọa độ khung bao
+                </summary>
+                <div className="font-mono font-bold text-[var(--foreground)] mt-0.5">
+                  X, Y, rộng, cao: ({displayBbox.x.toFixed(2)}, {displayBbox.y.toFixed(2)},{' '}
+                  {displayBbox.width.toFixed(2)}, {displayBbox.height.toFixed(2)})
+                </div>
+                {isBboxModified && (
+                  <span className="text-[10px] font-semibold text-[var(--accent-ink)] block mt-0.5">
+                    Đã chỉnh trên khung ảnh
+                  </span>
+                )}
+              </details>}
           </InfoGroup>
 
           {/* 4. Ghi Chú / Ý Kiến Thẩm Định */}

@@ -23,3 +23,22 @@ test('Survey AI Review keeps video status and retry outside the media frame', ()
   assert.match(viewport, /<\/div>\s*\{viewerMode !== 'GIS_MAP' && activeItem && \(videoError \|\| slowSeek/)
   assert.match(viewport, /data-video-detection=\{item.id\}/)
 })
+
+test('Survey AI Review stretches desktop panels without scrolling the decision pane', () => {
+  const layout = source('drone-review/reviewWorkspace.css')
+  assert.match(layout, /align-items: stretch/)
+  assert.doesNotMatch(layout, /\.ai-review-decision\s*\{[^}]*\b(?:max-height|overflow)\s*:/)
+  assert.match(layout, /\[data-review-rail\]\s*\{[^}]*max-height/)
+})
+
+test('Survey AI Review labels the evidence, playback rate and role-specific return link', () => {
+  assert.match(source('drone-review/MissionHeader.tsx'), /'Giám sát Drone' : 'Đợt bay Drone'/)
+  assert.match(source('drone-review/MissionViewer.tsx'), /Ảnh và video/)
+  assert.match(source('drone-review/MissionScrubber.tsx'), /Tốc độ.*×/)
+})
+
+test('Survey AI Review requires a verified decision and server-backed type to show a saved classification', () => {
+  assert.match(source('DefectDetailVerify.tsx'), /decisionKind === 'KEEP_NEW' && detectionItem\.disposition/)
+  assert.match(source('defect-verify/DefectVerifyForm.tsx'), /formatDefectTypeLabel\(savedAiTypeCode\)/)
+  assert.match(source('defect-verify/DefectVerifyForm.tsx'), /Chưa có quyết định của PM/)
+})

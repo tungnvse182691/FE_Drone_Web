@@ -101,3 +101,32 @@ Các mục phối hợp Backend hiện hành được giữ. HTTP 404 đối v�
 - Còn mở kiểm chứng đổi phiên giữa GET/CSRF/POST, đối chiếu frame đã decode và bounding box với nguồn độc lập, marker có GPS, auto-pause/buffering và benchmark cùng điều kiện với 1801a78c. Live mutation và bản đồ nền qua tile bên thứ ba vẫn BLOCKED_UAT. Không có số liệu mới để kết luận Full Data Ready hoặc tốc độ media.
 - TypeScript và production build đạt. Toàn repo 457/457, Inbox 25/25, Drone/Survey/AI 127/127. Regression mới kiểm tra nội dung kỹ thuật bị bỏ, vị trí trạng thái dưới khung và sự hiện diện của logic đánh dấu bounding box. Vite vẫn cảnh báo chunk MapLibre lớn.
 - Figure 14(a) được chụp lại ở PM Light tại survey-ai-figure14-confirmed/pm-tracker.png. Ảnh cho thấy job Thành công, lần chạy 1 và Đã có kết quả. Một số icon Material Symbols trên tracker vẫn hiện tên chữ khi font không tải. Đây là bằng chứng nội bộ, cần xử lý tài nguyên font trước khi dùng làm hình công bố.
+
+## Nghiệm thu bố cục Thẩm định AI cho PM và Supervisor
+
+CSS desktop giới hạn chiều cao panel quyết định theo viewport, tạo vùng cuộn riêng và chặn lan truyền cuộn. Grid căn mỗi cột theo mép trên nên mép dưới lệch nhau. Grid giờ kéo dài ba panel cùng hàng theo nội dung. Trên tablet và mobile, thứ tự đọc là danh sách phát hiện, vùng bằng chứng, panel thẩm định. Danh sách phát hiện giữ giới hạn cuộn riêng. Khung media giữ tỷ lệ 16:10, video dùng object-fit contain.
+
+| Vai trò, 1440×900 Light, Thông số AI mở | Trước, vùng hiển thị / nội dung | Sau, vùng hiển thị / nội dung | Hành vi |
+| --- | --- | --- | --- |
+| PM | 708 / 927 px | 901 / 901 px | Cuộn trang chính tới liên kết chi tiết và ảnh đa kỳ. Trường lý do nhận 580 ký tự trong phép thử đọc, sau đó xóa nội dung thử. |
+| Supervisor | 708 / 929 px | 879 / 879 px | Cuộn trang chính tới thông số cuối. Có thông báo chưa có quyết định của PM trong finding mẫu và không có nút Chấp nhận hoặc Báo sai. |
+
+- LIVE_READ_VERIFIED với dữ liệu thật 156 phát hiện tại localhost:5175. CSRF, đăng nhập và session sau đăng nhập trả HTTP 200 cho cả hai vai trò. Mỗi vai trò đạt 12/12 tổ hợp viewport và theme ở 1920×1080, 1440×900, 1366×768, 1280×720, 768×1024 và 390×844. Khi đóng/mở Thông số AI, kiểm tra rect, scrollHeight, clientHeight và phần tử cuối tại điểm cuộn. Desktop trùng mép trên/dưới. Tablet và mobile xếp dọc, không tràn ngang.
+- Canvas giữ mã phát hiện, nguồn bằng chứng và bounding box. Vị trí các mẫu sau khi bấm Trước/Sau được ghi theo currentTime và có overlay trên cả hai vai trò. GPS của finding minh họa chưa có dữ liệu. GIS hiển thị canvas, chưa nghiệm thu marker có GPS và bản đồ nền. Bản đồ tile thật từ tọa độ khảo sát vẫn bị cơ chế phê duyệt tự động từ chối.
+- PM thấy phân loại dự kiến và nhãn chưa lưu. Tên loại AI nhận diện nằm trong Thông số AI. Phân loại đã lưu chỉ hiển thị khi có quyết định KEEP_NEW đã xác minh và đọc được loại khiếm khuyết từ Backend. Trạng thái đọc lỗi hoặc bị giới hạn quyền có thông báo riêng. Breadcrumb dùng Đợt bay Drone hoặc Giám sát Drone theo role và giữ scope điều hướng.
+- Thay icon tracker và các panel liên quan bằng Lucide. Lượt kiểm tra riêng ở Light khi chặn CDN font hiển thị Thành công, lần chạy 1, Đã có kết quả và ghi 0 icon dạng chữ bên trong tracker. Lượt kiểm tra toàn canvas từng timeout khi chờ CTA tracker. Lượt kiểm tra riêng mở được chi tiết kết quả mà không tăng timeout.
+- FIXTURE_VERIFIED cho 4 ca gồm lỗi trường lý do 400 và focus, ghi KEEP_NEW theo contract, lấy lại quyết định sau GET 503 với một POST, và Supervisor chỉ xem với 0 POST. Giữ các ca còn mở về quyết định tái phát, đổi phiên khi request đang chạy, một số validation, decoded frame, GPS, buffering và benchmark. Ca ghi thật vẫn BLOCKED_UAT. Giữ nguyên 11 mục phối hợp Backend. Report 3 chưa được chỉnh sửa.
+- Quality gates đạt TypeScript, production build, git diff --check, 460/460 toàn repo, Inbox 25/25, Drone/Survey/AI 127/127 và 6/6 test tập trung. LAB_CHUNKS=0. Build còn cảnh báo kích thước chunk MapLibre.
+
+Ảnh và JSON nằm ngoài Git trong thư mục visualizations của chat ngày 2026-12-03.
+
+| Bằng chứng | Tệp |
+| --- | --- |
+| BEFORE, PM và Supervisor 1440×900 Light | survey-ai-layout-before/pm-1440-light-top.png và sup-1440-light-top.png |
+| AFTER, PM và Supervisor 1440×900 Light | survey-ai-layout-final/pm-1440-light-top.png và sup-1440-light-top.png |
+| Figure 14(a), tracker PM Light | survey-ai-layout-tracker/pm-tracker.png |
+| Figure 14(b), canvas PM Light và bounding box | survey-ai-layout-final/pm-finding.png |
+| Canvas Supervisor, quyền chỉ xem | survey-ai-layout-final/sup-finding.png |
+| Live rect, overflow, signin và hành vi, gồm lượt cho phép tải font và lượt chặn font | survey-ai-layout-after/results.json và survey-ai-layout-final/results.json |
+| Fallback icon tracker khi CDN font bị chặn | survey-ai-layout-tracker/results.json và tracker-crop.png |
+| Fixture cho quyết định, lỗi và readback | survey-ai-layout-fixture.json |

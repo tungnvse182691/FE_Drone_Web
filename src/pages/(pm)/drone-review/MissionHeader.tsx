@@ -43,7 +43,7 @@ export function MissionHeader({
             onClick={event => { if (!canLeave()) event.preventDefault() }}
             className="inline-flex items-center gap-1 hover:underline"
           >
-            <ArrowLeft aria-hidden="true" size={14}/> Đợt bay Drone
+            <ArrowLeft aria-hidden="true" size={14}/> {basePath === '/sup' ? 'Giám sát Drone' : 'Đợt bay Drone'}
           </Link>
           {detailHref && basePath === '/pm' && (
             <Link
