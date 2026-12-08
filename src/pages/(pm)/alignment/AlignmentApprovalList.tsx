@@ -48,10 +48,6 @@ export const AlignmentApprovalList: React.FC = () => {
   return (
     <div className="space-y-5">
       <PageHeader
-        breadcrumbs={[
-          { label: 'Tổng quan', to: '/sup/dashboard' },
-          { label: 'Thẩm định tim tuyến' },
-        ]}
         title="Thẩm định & Phê duyệt tim tuyến"
         subtitle="Kiểm tra hình học tim tuyến, bề rộng và nhánh rẽ trước khi khóa phiên bản chính thức."
         actions={

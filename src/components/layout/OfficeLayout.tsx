@@ -5,6 +5,7 @@ import { ArcProvider, type ArcLinkProps } from '@/components/arc/lib/arc-provide
 import { useAuthStore } from '../../store/authStore'
 import { scheduleAuthenticatedPreload } from '../../utils/appPreloader'
 import { NavigationIntentContext } from './navigationIntent'
+import { BreadcrumbProvider } from './BreadcrumbContext'
 import { SidebarInset, SidebarProvider } from '../ui/sidebar'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
@@ -131,6 +132,7 @@ export function OfficeLayout() {
 
   return (
     <NavigationIntentContext.Provider value={navIntentValue}>
+      <BreadcrumbProvider>
       <ArcProvider link={ArcRouterLink}>
       <div className="rg-office-layout min-h-dvh md:h-dvh md:overflow-hidden relative">
         {/* Ambient Holographic Stage */}
@@ -197,6 +199,7 @@ export function OfficeLayout() {
         </SidebarProvider>
       </div>
     </ArcProvider>
+      </BreadcrumbProvider>
     </NavigationIntentContext.Provider>
   )
 }

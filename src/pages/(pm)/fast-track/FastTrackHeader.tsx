@@ -12,18 +12,12 @@ export interface FastTrackHeaderProps {
 }
 
 export const FastTrackHeader: React.FC<FastTrackHeaderProps> = ({
-  basePath,
   isSupervisor = false,
   onOpenPolicyModal,
   onScrollToDispatch
 }) => {
   return (
     <PageHeader
-      breadcrumbs={[
-        { label: 'Trang chủ', to: `${basePath}/dashboard` },
-        { label: 'Quản lý tuyến', to: `${basePath}/projects` },
-        { label: 'Xử lý nhanh' }
-      ]}
       title="Chính sách & Điều phối xử lý nhanh"
       badge={
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-orange-500/15 text-orange-400 border border-orange-500/30">

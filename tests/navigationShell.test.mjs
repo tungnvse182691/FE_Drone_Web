@@ -8,12 +8,18 @@ const { code } = await transform(source, { loader: 'ts', format: 'esm' })
 const modUrl = `data:text/javascript;base64,${Buffer.from(code, 'utf8').toString('base64')}`
 const nav = await import(modUrl)
 
+function materializePattern(pattern) {
+  return pattern
+    .replace(/:batchId\b/g, 'batch-sample-01')
+    .replace(/:id\b/g, 'item-sample-01')
+}
+
 test('getNavGroupsData isolates PM and SUP navigation trees', () => {
   const pmGroups = nav.getNavGroupsData('PROJECT_MANAGER')
   const supGroups = nav.getNavGroupsData('SUPERVISOR')
 
-  assert.ok(pmGroups.length === 5)
-  assert.ok(supGroups.length === 5)
+  assert.equal(pmGroups.length, 5)
+  assert.equal(supGroups.length, 5)
 
   const pmPaths = pmGroups.flatMap((g) => (g.directPath ? [g.directPath] : g.items.map((i) => i.path)))
   const supPaths = supGroups.flatMap((g) => (g.directPath ? [g.directPath] : g.items.map((i) => i.path)))
@@ -25,21 +31,94 @@ test('getNavGroupsData isolates PM and SUP navigation trees', () => {
   assert.deepEqual(nav.getNavGroupsData(undefined), [])
 })
 
+test('100% of rendered /pm and /sup routes in App.tsx map to an explicit ROUTE_REGISTRY node', async () => {
+  const appSrc = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  const pmSection = appSrc.slice(appSrc.indexOf('path="/pm"'), appSrc.indexOf('path="/sup"'))
+  const supSection = appSrc.slice(appSrc.indexOf('path="/sup"'), appSrc.indexOf('{/* Default route */}'))
+
+  const extractRoutes = (section, prefix) => {
+    const routes = []
+    const regex = /<Route\s+path="([^"]+)"\s+element=\{([^}]+)\}/g
+    let m
+    while ((m = regex.exec(section)) !== null) {
+      const [, relPath, el] = m
+      if (el.includes('<Navigate')) continue
+      routes.push(`${prefix}/${relPath}`)
+    }
+    return routes
+  }
+
+  const pmRoutes = extractRoutes(pmSection, '/pm')
+  const supRoutes = extractRoutes(supSection, '/sup')
+
+  assert.ok(pmRoutes.length >= 40, `Expected >=40 PM routes, got ${pmRoutes.length}`)
+  assert.ok(supRoutes.length >= 40, `Expected >=40 SUP routes, got ${supRoutes.length}`)
+
+  for (const pattern of pmRoutes) {
+    const sample = materializePattern(pattern)
+    const meta = nav.resolveRouteMeta(sample, 'PROJECT_MANAGER')
+    assert.notEqual(meta.routeId, 'pm-unknown', `PM route ${pattern} (${sample}) must exist in PM_ROUTE_REGISTRY`)
+    assert.equal(meta.basePath, '/pm')
+  }
+
+  for (const pattern of supRoutes) {
+    const sample = materializePattern(pattern)
+    const meta = nav.resolveRouteMeta(sample, 'SUPERVISOR')
+    assert.notEqual(meta.routeId, 'sup-unknown', `SUP route ${pattern} (${sample}) must exist in SUP_ROUTE_REGISTRY`)
+    assert.equal(meta.basePath, '/sup')
+  }
+})
+
+test('Every ancestor breadcrumb across ALL PM and SUP routes is a valid clickable role-safe route (no fake group labels)', () => {
+  for (const node of nav.ROUTE_REGISTRY) {
+    const patterns = [node.pattern, ...(node.aliases ?? [])]
+    const expectedPrefix = node.role === 'SUPERVISOR' ? '/sup/' : '/pm/'
+    for (const pattern of patterns) {
+      const sample = materializePattern(pattern)
+      const meta = nav.resolveRouteMeta(sample, node.role)
+      assert.ok(meta.breadcrumbs.length >= 1, `${sample} must have at least 1 breadcrumb`)
+      assert.equal(meta.breadcrumbs[0].isHome, true, `${sample} first crumb must be Home`)
+      const last = meta.breadcrumbs[meta.breadcrumbs.length - 1]
+      assert.equal(last.isCurrent, true, `${sample} last crumb must be current`)
+      assert.equal(last.href, undefined, `${sample} current crumb must not link to itself`)
+
+      for (let i = 0; i < meta.breadcrumbs.length - 1; i++) {
+        const ancestor = meta.breadcrumbs[i]
+        assert.ok(
+          typeof ancestor.href === 'string' && ancestor.href.startsWith(expectedPrefix),
+          `${sample} ancestor "${ancestor.label}" must have valid role-scoped href (got ${String(ancestor.href)})`,
+        )
+        assert.notEqual(ancestor.href, '#')
+        assert.equal(ancestor.href.includes('javascript:'), false)
+        assert.notEqual(ancestor.href, sample, `${sample} ancestor must not link to itself`)
+
+        const ancestorMatch = nav.matchRouteNode(ancestor.href, node.role)
+        assert.ok(
+          ancestorMatch,
+          `${sample} ancestor href "${ancestor.href}" must resolve to a valid route for ${node.role}`,
+        )
+      }
+    }
+  }
+})
+
 test('isSubItemActive highlights alignment cleanly on /projects/:id/alignment without highlighting projects', () => {
-  const pmProjects = { path: '/pm/projects' }
-  const pmAlignment = { path: '/pm/alignment', matchPrefixes: ['/pm/alignment'] }
+  const pmProjects = { id: 'pm-projects', path: '/pm/projects' }
+  const pmAlignment = { id: 'pm-alignment', path: '/pm/alignment', matchPrefixes: ['/pm/alignment'] }
+  const supProjects = { id: 'sup-projects', path: '/sup/projects' }
+  const supAlignment = { id: 'sup-alignment', path: '/sup/alignment', matchPrefixes: ['/sup/alignment'] }
 
   assert.equal(nav.isSubItemActive('/pm/projects/prj-001', pmProjects), true)
   assert.equal(nav.isSubItemActive('/pm/projects/prj-001/alignment', pmProjects), false)
   assert.equal(nav.isSubItemActive('/pm/projects/prj-001/alignment', pmAlignment), true)
-  assert.equal(nav.isSubItemActive('/sup/projects/prj-002/alignment', { path: '/sup/alignment', matchPrefixes: ['/sup/alignment'] }), true)
-  assert.equal(nav.isSubItemActive('/sup/projects/prj-002/alignment', { path: '/sup/projects' }), false)
+  assert.equal(nav.isSubItemActive('/sup/projects/prj-002/alignment', supAlignment), true)
+  assert.equal(nav.isSubItemActive('/sup/projects/prj-002/alignment', supProjects), false)
 })
 
 test('isSubItemActive resolves legacy aliases for PM and SUP', () => {
-  const pmProposals = { path: '/pm/proposals', matchPrefixes: ['/pm/proposals', '/pm/work-packages', '/pm/repair-batches'] }
-  const supProposals = { path: '/sup/proposals', matchPrefixes: ['/sup/proposals', '/sup/work-packages', '/sup/repair-batches', '/sup/approvals'] }
-  const supSystem = { path: '/sup/system-control', matchPrefixes: ['/sup/system-control', '/sup/admin', '/sup/retention', '/sup/wf-12', '/sup/legal-hold'] }
+  const pmProposals = { id: 'pm-proposals', path: '/pm/proposals', matchPrefixes: ['/pm/proposals', '/pm/work-packages', '/pm/repair-batches'] }
+  const supProposals = { id: 'sup-proposals', path: '/sup/proposals', matchPrefixes: ['/sup/proposals', '/sup/work-packages', '/sup/repair-batches', '/sup/approvals'] }
+  const supSystem = { id: 'sup-system-control', path: '/sup/system-control', matchPrefixes: ['/sup/system-control', '/sup/admin', '/sup/retention', '/sup/wf-12', '/sup/legal-hold'] }
 
   assert.equal(nav.isSubItemActive('/pm/work-packages/wp-12', pmProposals), true)
   assert.equal(nav.isSubItemActive('/sup/approvals/ap-9', supProposals), true)
@@ -57,22 +136,57 @@ test('isFullBleedWorkspace identifies GIS map and AI split views cleanly', () =>
   assert.equal(nav.isFullBleedWorkspace('/sup/drones'), false)
 })
 
-test('resolveRouteMeta builds accurate breadcrumbs for direct, list, and detail routes', () => {
+test('resolveRouteMeta builds clickable business breadcrumbs with dynamic entity labels', () => {
   const dash = nav.resolveRouteMeta('/pm/dashboard', 'PROJECT_MANAGER')
   assert.equal(dash.pageTitle, 'Tổng quan')
   assert.equal(dash.breadcrumbs.length, 1)
+  assert.equal(dash.breadcrumbs[0].isHome, true)
+  assert.equal(dash.breadcrumbs[0].isCurrent, true)
 
-  const prjDetail = nav.resolveRouteMeta('/pm/projects/123', 'PROJECT_MANAGER')
-  assert.deepEqual(prjDetail.breadcrumbs, [
-    { label: 'Tổng quan', href: '/pm/dashboard' },
-    { label: 'Dự án bảo hành' },
-    { label: 'Danh mục dự án', href: '/pm/projects' },
-    { label: 'Chi tiết dự án' },
-  ])
+  const prjDetail = nav.resolveRouteMeta('/pm/projects/123', 'PROJECT_MANAGER', {
+    currentLabel: 'QL1A-BH-01 · Tuyến QL1A',
+  })
+  assert.deepEqual(
+    prjDetail.breadcrumbs.map((b) => ({ label: b.label, href: b.href })),
+    [
+      { label: 'Tổng quan', href: '/pm/dashboard' },
+      { label: 'Danh mục dự án', href: '/pm/projects' },
+      { label: 'QL1A-BH-01 · Tuyến QL1A', href: undefined },
+    ],
+  )
 
-  const supApprove = nav.resolveRouteMeta('/sup/approvals/88', 'SUPERVISOR')
+  const prjAlign = nav.resolveRouteMeta('/pm/projects/123/alignment', 'PROJECT_MANAGER', {
+    dynamicLabels: { project: 'QL1A-BH-01' },
+  })
+  assert.equal(prjAlign.sidebarItemId, 'pm-alignment')
+  assert.deepEqual(
+    prjAlign.breadcrumbs.map((b) => ({ label: b.label, href: b.href })),
+    [
+      { label: 'Tổng quan', href: '/pm/dashboard' },
+      { label: 'Danh mục dự án', href: '/pm/projects' },
+      { label: 'QL1A-BH-01', href: '/pm/projects/123' },
+      { label: 'Tim tuyến & Phân đoạn', href: undefined },
+    ],
+  )
+
+  const supApprove = nav.resolveRouteMeta('/sup/approvals/88', 'SUPERVISOR', {
+    currentLabel: 'RP-2026-014',
+  })
   assert.equal(supApprove.basePath, '/sup')
-  assert.equal(supApprove.breadcrumbs.at(-1)?.label, 'Thẩm duyệt gói sửa chữa')
+  assert.deepEqual(
+    supApprove.breadcrumbs.map((b) => ({ label: b.label, href: b.href })),
+    [
+      { label: 'Tổng quan', href: '/sup/dashboard' },
+      { label: 'Phê duyệt gói', href: '/sup/proposals' },
+      { label: 'RP-2026-014', href: undefined },
+    ],
+  )
+
+  // Cross-role path must never leak foreign role breadcrumbs
+  const crossRole = nav.resolveRouteMeta('/sup/projects/123', 'PROJECT_MANAGER')
+  assert.equal(crossRole.basePath, '/pm')
+  assert.equal(crossRole.dashboardPath, '/pm/dashboard')
+  assert.ok(crossRole.breadcrumbs.every((b) => !b.href || b.href.startsWith('/pm/')))
 })
 
 test('getAuthorizedCommandsData enforces strict RBAC isolation between PM and SUP', () => {
@@ -98,7 +212,7 @@ test('getAuthorizedCommandsData enforces strict RBAC isolation between PM and SU
   assert.equal(anonCommands.every((c) => !c.path), true, 'Unauthenticated role gets zero route commands')
 })
 
-test('BUG-02 regression: reporting routes keep primary/secondary paths while synchronizing titles, breadcrumbs, and rolePrefix', async () => {
+test('BUG-02 & Global Breadcrumb regression: reporting routes keep asymmetry and no duplicate in-page breadcrumbs exist', async () => {
   const pmPrimary = nav.resolveRouteMeta('/pm/reports', 'PROJECT_MANAGER')
   const pmSecondary = nav.resolveRouteMeta('/pm/risk-analytics', 'PROJECT_MANAGER')
   const supPrimary = nav.resolveRouteMeta('/sup/risk-analytics', 'SUPERVISOR')
@@ -107,14 +221,28 @@ test('BUG-02 regression: reporting routes keep primary/secondary paths while syn
   assert.equal(pmPrimary.pageTitle, 'Báo cáo KPI')
   assert.equal(pmSecondary.pageTitle, 'Báo cáo KPI & Hồ sơ')
   assert.equal(pmSecondary.basePath, '/pm')
+  assert.equal(pmSecondary.breadcrumbs[1].href, '/pm/reports')
 
   assert.equal(supPrimary.pageTitle, 'Báo cáo KPI & Rủi ro')
   assert.equal(supSecondary.pageTitle, 'Báo cáo KPI & Hồ sơ')
   assert.equal(supSecondary.basePath, '/sup')
+  assert.equal(supSecondary.breadcrumbs[1].href, '/sup/risk-analytics')
 
   const riskHeaderSrc = await readFile(new URL('../src/pages/(sup)/risk-analytics/RiskHeader.tsx', import.meta.url), 'utf8')
   assert.equal(riskHeaderSrc.includes("to: '/sup/dashboard'"), false, 'RiskHeader must not hardcode /sup/dashboard')
-  assert.ok(riskHeaderSrc.includes('`${rolePrefix}/dashboard`'), 'RiskHeader must build dashboard link from rolePrefix')
+  assert.equal(riskHeaderSrc.includes('breadcrumbs='), false, 'RiskHeader must not render in-page breadcrumbs')
+
+  const researchHeaderSrc = await readFile(new URL('../src/pages/(sup)/research/ResearchHeader.tsx', import.meta.url), 'utf8')
+  assert.equal(researchHeaderSrc.includes("to: '/sup/dashboard'"), false, 'ResearchHeader must not hardcode /sup/dashboard')
+
+  const pageHeaderSrc = await readFile(new URL('../src/components/ui/PageHeader.tsx', import.meta.url), 'utf8')
+  assert.equal(pageHeaderSrc.includes('<Breadcrumb'), false, 'PageHeader must not render duplicate in-page Breadcrumb')
+
+  const acceptanceSrc = await readFile(new URL('../src/pages/(sup)/AcceptanceList.tsx', import.meta.url), 'utf8')
+  assert.equal(acceptanceSrc.includes('aria-label="Breadcrumb"'), false, 'AcceptanceList must not render duplicate breadcrumb')
+
+  const droneReviewSrc = await readFile(new URL('../src/pages/(pm)/DroneMissionAIReview.tsx', import.meta.url), 'utf8')
+  assert.equal(droneReviewSrc.includes('aria-label="Breadcrumb"'), false, 'DroneMissionAIReview must not render duplicate breadcrumb')
 
   const reportingMenuSrc = await readFile(new URL('../src/pages/(sup)/risk-analytics/ReportingMenu.tsx', import.meta.url), 'utf8')
   assert.ok(reportingMenuSrc.includes("isPM ? 'Báo cáo KPI' : 'Báo cáo KPI & Rủi ro'"))

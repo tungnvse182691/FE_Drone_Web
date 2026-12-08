@@ -2,8 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../../api/client'
 import { scrollMainTo } from '../../utils/mainScroll'
 import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { useParams, Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
+import { useParams, Link, useNavigate, useSearchParams, useLocation, useBlocker } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
+import { useToastStore } from '../../store/toastStore'
+import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { surveyBaselineKey } from './surveys/surveyMissionQuery'
 import { aiReviewMissionQuery } from './drone-review/aiReviewMissionQuery'
 import { RoleCode } from '../../types/enums'
@@ -77,6 +79,32 @@ export const DroneMissionAIReview: React.FC = () => {
     })
     return false
   }, [navigate])
+
+  const navBlocker = useBlocker(({ currentLocation, nextLocation }) => {
+    if (useAuthStore.getState().authEpoch !== authEpoch) return false
+    if (currentLocation.pathname === nextLocation.pathname) return false
+    return draft.current || decisionBusy.current
+  })
+
+  useEffect(() => {
+    if (navBlocker.state !== 'blocked') return
+    if (decisionBusy.current) {
+      navBlocker.reset()
+      useToastStore.getState().show('info', 'Hồ sơ đang được cập nhật. Vui lòng đợi thao tác hoàn tất.')
+    }
+  }, [navBlocker])
+
+  const surveyBreadcrumbLabel = currentSurvey
+    ? currentSurvey.code && currentSurvey.title && !currentSurvey.title.toLowerCase().includes(currentSurvey.code.toLowerCase())
+      ? `${currentSurvey.code} · ${currentSurvey.title}`
+      : currentSurvey.code || currentSurvey.title || undefined
+    : !isLoadingSurvey && surveyError
+      ? 'Không tìm thấy đợt bay'
+      : undefined
+  useRouteBreadcrumb({
+    currentLabel: surveyBreadcrumbLabel,
+    parentOverride: { href: listHref, state: listState },
+  })
   const canSelect = useCallback((nextId: string, currentId: string) => {
     if (nextId === currentId) return true
     if (decisionBusy.current) return false
@@ -306,20 +334,15 @@ export const DroneMissionAIReview: React.FC = () => {
   if (currentSurvey && currentSurvey.status === 'SCHEDULED') {
     return (
       <div className="space-y-4">
-        {/* Breadcrumb */}
-        <div className="bg-[var(--surface-raised)] rounded-xl px-5 py-3.5 shadow-2xs border border-[var(--border)] flex items-center justify-between">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] font-medium">
-            <Link to={`${basePath}/dashboard`} className="hover:text-[var(--accent-ink)] transition-colors flex items-center gap-1">
-              <Icon name="home" size={14} />
-              <span>Trang chủ</span>
-            </Link>
-            <Icon name="chevron_right" size={14} className="text-[var(--text-muted)]" />
-            <Link to={listHref} state={listState} className="hover:text-[var(--accent-ink)] transition-colors">
-              Khảo sát & Đợt bay Drone
-            </Link>
-            <Icon name="chevron_right" size={14} className="text-[var(--text-muted)]" />
-            <span className="text-[var(--foreground)] font-semibold truncate">{currentSurvey.code}</span>
-          </nav>
+        <div className="bg-[var(--surface-raised)] rounded-xl px-5 py-3.5 shadow-2xs border border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+          <Link
+            to={listHref}
+            state={listState}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-ink)] hover:underline transition-colors"
+          >
+            <Icon name="arrow_back" size={14} />
+            <span>Quay lại danh sách đợt bay</span>
+          </Link>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)]">
             <Icon name="schedule" size={14} className="text-[var(--accent-ink)]" />
             Trạng thái: Lên lịch bay
@@ -577,13 +600,26 @@ export const DroneMissionAIReview: React.FC = () => {
       </div>
 
       <AppDialog
-        open={Boolean(pendingDiscardAction)}
-        onOpenChange={(open) => { if (!open) setPendingDiscardAction(null) }}
+        open={Boolean(pendingDiscardAction) || (navBlocker.state === 'blocked' && !decisionBusy.current)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingDiscardAction(null)
+            if (navBlocker.state === 'blocked') navBlocker.reset()
+          }
+        }}
         title="Thay đổi chưa được lưu"
         size="sm"
         footer={
           <>
-            <ArcButton type="button" variant="secondary" size="sm" onClick={() => setPendingDiscardAction(null)}>
+            <ArcButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setPendingDiscardAction(null)
+                if (navBlocker.state === 'blocked') navBlocker.reset()
+              }}
+            >
               Ở lại
             </ArcButton>
             <ArcButton
@@ -592,7 +628,14 @@ export const DroneMissionAIReview: React.FC = () => {
               onClick={() => {
                 const action = pendingDiscardAction
                 setPendingDiscardAction(null)
-                action?.()
+                if (action) {
+                  action()
+                  return
+                }
+                if (navBlocker.state === 'blocked') {
+                  draft.current = false
+                  navBlocker.proceed()
+                }
               }}
             >
               Bỏ thay đổi và tiếp tục

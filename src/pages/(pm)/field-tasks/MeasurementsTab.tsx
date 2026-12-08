@@ -23,6 +23,7 @@ import React, { useState } from 'react'
 import { Card } from '../../../components/ui/Card'
 import { Icon } from '../../../components/ui/Icon'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { useRouteBreadcrumb } from '../../../components/layout/BreadcrumbContext'
 import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { TableCellTitle } from '../../../components/ui/DataTable'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -203,6 +204,17 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
       ? openedTask
       : fieldTasks.find(task => task.id === taskReference.id && task.project_id === taskReference.projectId)
   )
+  const taskDetailBreadcrumb = React.useMemo(
+    () =>
+      detailOpen
+        ? {
+            trailExtension: [{ label: listedTask?.code || 'Chi tiết nhiệm vụ hiện trường' }],
+            onExitTrailExtension: onCloseTask,
+          }
+        : null,
+    [detailOpen, listedTask?.code, onCloseTask],
+  )
+  useRouteBreadcrumb(taskDetailBreadcrumb)
   // Modal Lightbox Phóng to ảnh & So sánh song song
   const [lightboxTask, setLightboxTask] = useState<FieldTask | null>(null)
   const [lightboxInitialMode, setLightboxInitialMode] = useState<'PRIMARY' | 'SECONDARY' | 'SPLIT'>('PRIMARY')

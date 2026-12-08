@@ -99,10 +99,6 @@ const LegacyAuditTrail: React.FC = () => {
   return (
     <div className="space-y-4 pb-10" data-testid="audit-trail">
       <PageHeader
-        breadcrumbs={[
-          { label: 'Trang chủ', to: user?.role === RoleCode.SUPERVISOR ? '/sup/dashboard' : '/pm/dashboard' },
-          { label: 'Nhật ký hoạt động' }
-        ]}
         title="Nhật ký hoạt động"
         subtitle={`${scopeLabel} · Nguồn lịch sử báo cáo từ máy chủ`}
       />

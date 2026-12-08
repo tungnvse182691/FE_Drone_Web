@@ -265,10 +265,6 @@ export function ProjectAuditTrail() {
 
   return <div className="space-y-4 pb-10" data-testid="audit-trail">
     <PageHeader
-      breadcrumbs={[
-        { label: 'Trang chủ', to: `${user?.role === RoleCode.SUPERVISOR ? '/sup' : '/pm'}/dashboard` },
-        { label: 'Nhật ký hoạt động' }
-      ]}
       title="Nhật ký hoạt động"
     />
     {allowed ? <ProjectPicker key={session} session={session} /> : <Feedback error="Bạn chưa có quyền đọc lịch sử dự án." />}

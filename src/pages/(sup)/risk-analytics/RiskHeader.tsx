@@ -4,8 +4,6 @@ import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgSearchField, RgSelect } from '../../../components/ui/FormControls'
 import { ProjectConfig } from './types'
 import { HubProject } from '../../../api/services/projectService'
-import { useAuthStore } from '../../../store/authStore'
-import { RoleCode } from '../../../types/enums'
 
 interface RiskHeaderProps {
   currentProject: ProjectConfig
@@ -54,16 +52,9 @@ export const RiskHeader: React.FC<RiskHeaderProps> = ({
   projects,
   projectsConfig
 }) => {
-  const role = useAuthStore((s) => s.user?.role)
-  const rolePrefix = role === RoleCode.PROJECT_MANAGER ? '/pm' : '/sup'
-
   return (
     <div className="space-y-4">
       <PageHeader
-        breadcrumbs={[
-          { label: 'Trang chủ', to: `${rolePrefix}/dashboard` },
-          { label: 'Báo cáo KPI & Hồ sơ' }
-        ]}
         title="Báo cáo KPI & Hồ sơ"
         subtitle="Danh mục export đọc lại định kỳ từ máy chủ"
         badge={

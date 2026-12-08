@@ -17,6 +17,7 @@ import { invalidateRepairWorkflow } from '../../api/services/repairQueryInvalida
 import { ReviewModalVariant } from './evidence-closeout/DeclareConstructionModal'
 import { beErrorText } from './evidence-closeout/acceptanceLabels'
 import { ConflictRecoveryBanner, EmptyState, ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
 
 export type { RepairTrackType, ItemReviewStatus, CaseItem }
@@ -138,6 +139,22 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
     if (!caseItems.length) return null
     return caseItems.find((it) => it.id === selectedItemId) || caseItems[0]
   }, [caseItems, selectedItemId])
+
+  const acceptanceListSearch =
+    typeof locationState?.acceptanceListSearch === 'string' ? locationState.acceptanceListSearch : ''
+  const closeoutBreadcrumbLabel = currentPackage
+    ? currentPackage.code && currentPackage.title && !currentPackage.title.toLowerCase().includes(currentPackage.code.toLowerCase())
+      ? `${currentPackage.code} · ${currentPackage.title}`
+      : currentPackage.code || currentPackage.title || undefined
+    : !isLoading && loadError
+      ? 'Không tìm thấy hồ sơ'
+      : undefined
+  useRouteBreadcrumb({
+    currentLabel: closeoutBreadcrumbLabel,
+    parentOverride: acceptanceListSearch
+      ? { href: `${basePath}/acceptance${acceptanceListSearch}` }
+      : undefined,
+  })
 
   // View mode comparison: Side-by-side vs Slider
   const [viewMode, setViewMode] = useState<'side' | 'slider'>('side')

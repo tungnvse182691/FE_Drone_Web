@@ -296,7 +296,6 @@ export const PMDashboard: React.FC = () => {
   return (
     <div className="pm-dashboard min-w-0 space-y-5 break-words pb-10">
       <PageHeader
-        breadcrumbs={[{ label: 'Tổng quan', to: '/pm' }, { label: 'Chỉ huy trưởng' }]}
         title="Tổng quan Chỉ huy trưởng (PM)"
         subtitle="Điều hành bay khảo sát, thẩm định AI và điều phối đợt sửa chữa."
         actions={

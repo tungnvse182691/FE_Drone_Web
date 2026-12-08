@@ -1,8 +1,6 @@
 import React from 'react'
-import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/arc/button/button'
-import { Breadcrumb, type BreadcrumbItem as ArcBreadcrumbItem } from '@/components/arc/breadcrumb/breadcrumb'
 
 export interface BreadcrumbItem {
   label: string
@@ -11,6 +9,10 @@ export interface BreadcrumbItem {
 }
 
 export interface PageHeaderProps {
+  /**
+   * @deprecated Breadcrumb navigation is rendered exclusively in the Global Header.
+   * Retained optionally for backward type compatibility; not rendered inside page content.
+   */
   breadcrumbs?: BreadcrumbItem[]
   title: React.ReactNode
   subtitle?: string
@@ -23,9 +25,7 @@ export interface PageHeaderProps {
 }
 
 export const PageHeader: React.FC<PageHeaderProps> = ({
-  breadcrumbs,
   title,
-  subtitle,
   badge,
   onBack,
   backLabel = 'Quay lại',
@@ -33,50 +33,14 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   filters,
   className = '',
 }) => {
-  const navigate = useNavigate()
-
-  const arcBreadcrumbs: ArcBreadcrumbItem[] | undefined = breadcrumbs?.map((item, idx) => {
-    const isLast = idx === breadcrumbs.length - 1
-    if (isLast) {
-      return { label: item.label }
-    }
-    return {
-      label: item.label,
-      href: item.to,
-      onClick: (event) => {
-        if (item.onClick) {
-          event.preventDefault()
-          item.onClick()
-        } else if (item.to) {
-          event.preventDefault()
-          navigate(item.to)
-        }
-      },
-    }
-  })
-
-  const showHeaderBreadcrumbs = Boolean(
-    onBack || (arcBreadcrumbs && arcBreadcrumbs.length >= 3),
-  )
-
   return (
     <header className={`relative pb-4 sm:pb-5 border-b border-[var(--border)] space-y-3.5 ${className}`}>
-      {((showHeaderBreadcrumbs && arcBreadcrumbs?.length) || onBack) && (
+      {onBack && (
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {showHeaderBreadcrumbs && arcBreadcrumbs && arcBreadcrumbs.length > 0 ? (
-            <div className="rg-breadcrumb-wrap min-w-0">
-              <Breadcrumb items={arcBreadcrumbs} />
-            </div>
-          ) : (
-            <span />
-          )}
-
-          {onBack && (
-            <Button variant="secondary" size="sm" onClick={onBack}>
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>{backLabel}</span>
-            </Button>
-          )}
+          <Button variant="secondary" size="sm" onClick={onBack}>
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>{backLabel}</span>
+          </Button>
         </div>
       )}
 

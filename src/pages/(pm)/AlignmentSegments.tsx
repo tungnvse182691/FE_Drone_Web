@@ -7,6 +7,7 @@ import { RoleCode } from '../../types/enums'
 import { alignmentService } from '../../api/services'
 import { Icon } from '../../components/ui/Icon'
 import { PageModalSlot } from '../../components/ui/PageSubView'
+import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { FormField, RgTextarea, StickyFormFooter } from '../../components/ui/FormControls'
 
@@ -94,6 +95,16 @@ export const AlignmentSegments: React.FC = () => {
   } = useAlignmentState()
 
   const submissionWorkflow = useGeometrySubmission(selectedProjectId, geometryRead, draftContentSaved, showToast)
+  const alignmentProjectLabel =
+    urlProjectId && activeProject?.id === urlProjectId
+      ? activeProject.code?.trim() ||
+        (activeProject.name && activeProject.name !== 'Chưa có dự án' ? activeProject.name.trim() : '')
+      : ''
+  useRouteBreadcrumb(
+    urlProjectId && alignmentProjectLabel
+      ? { dynamicLabels: { project: alignmentProjectLabel } }
+      : null,
+  )
   const submitted = geometryRead.submission?.status === 'SUBMITTED' || geometryRead.draft?.data.status === 'SUBMITTED'
   const contentLocked = !!geometryRead.geometry || submissionWorkflow.busy || !!submissionWorkflow.held || submitted || !!geometryRead.submission && geometryRead.submission.status !== 'REJECTED' || geometryRead.submissionLoading || !!geometryRead.submissionError || !geometryRead.submissionReady
   const viewingPublishedSet = !segmentWorkflow.preview && segmentWorkflow.snapshot?.data.status === 'PUBLISHED'

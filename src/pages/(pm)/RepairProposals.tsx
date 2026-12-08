@@ -1,10 +1,11 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { scrollMainTo } from '../../utils/mainScroll'
 import { PanelButton, PanelShell } from '../../components/ui/PanelKit'
 import { ArrowLeft } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { useAuthStore } from '../../store/authStore'
 import { ProposalHeader } from './repair-proposals/ProposalHeader'
 import { ProposalStats } from './repair-proposals/ProposalStats'
@@ -158,7 +159,7 @@ function RepairProposalsContent() {
     }
     wasDetailOpen.current = detailOpen
   }, [detailOpen, location.state, packageId])
-  const closePackage = () => {
+  const closePackage = useCallback(() => {
     if (location.state?.proposalListEntry === true) {
       navigate(-1)
       return
@@ -166,7 +167,27 @@ function RepairProposalsContent() {
     const next = new URLSearchParams(params)
     next.delete('repairPackageId')
     setParams(next, { replace: true })
-  }
+  }, [location.state, navigate, params, setParams])
+
+  const detailTrail = useMemo(() => {
+    if (!detailOpen) return undefined
+    const label = selectedPackage
+      ? selectedPackage.view.code &&
+        selectedPackage.view.title &&
+        !selectedPackage.view.title.toLowerCase().includes(selectedPackage.view.code.toLowerCase())
+        ? `${selectedPackage.view.code} · ${selectedPackage.view.title}`
+        : selectedPackage.view.code || selectedPackage.view.title || 'Chi tiết gói sửa chữa'
+      : loading
+        ? 'Chi tiết gói sửa chữa'
+        : 'Không tìm thấy gói sửa chữa'
+    return [{ label }]
+  }, [detailOpen, selectedPackage, loading])
+
+  useRouteBreadcrumb(
+    detailTrail
+      ? { trailExtension: detailTrail, onExitTrailExtension: closePackage }
+      : null,
+  )
 
   return (
     <>

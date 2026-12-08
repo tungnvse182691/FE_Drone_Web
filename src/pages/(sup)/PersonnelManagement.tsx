@@ -26,15 +26,10 @@ export const PersonnelManagement: React.FC = () => {
   }, [show])
 
   const p = usePersonnelState(triggerNotice)
-  const basePath = isSupervisor ? '/sup' : '/pm'
 
   return (
     <div className="flex flex-col gap-4 min-w-0 max-w-[1720px] mx-auto w-full pb-8">
       <PageHeader
-        breadcrumbs={[
-          { label: 'Trang chủ', to: `${basePath}/dashboard` },
-          { label: isSupervisor ? 'Nhân sự & Phân quyền' : 'Nhân sự dự án' }
-        ]}
         title="Nhân sự & Phân quyền"
         actions={
           isSupervisor ? (

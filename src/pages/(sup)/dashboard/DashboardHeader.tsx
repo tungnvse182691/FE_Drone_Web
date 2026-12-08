@@ -30,7 +30,6 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
   return (
     <PageHeader
-      breadcrumbs={[{ label: 'Tổng quan', to: '/sup' }, { label: 'Danh mục bảo hành' }]}
       title="Dashboard danh mục bảo hành"
       subtitle="Theo dõi dự án, rủi ro bảo hành và các hạng mục cần ưu tiên."
       actions={

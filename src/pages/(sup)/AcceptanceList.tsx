@@ -116,17 +116,6 @@ export const AcceptanceList: React.FC = () => {
       <section className="rg-holo-card rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[var(--rg-text-muted)] font-medium mb-1">
-              <button
-                type="button"
-                onClick={() => navigate(`${basePath}/dashboard`)}
-                className="hover:text-[var(--rg-text)] transition-colors cursor-pointer"
-              >
-                Trang chủ
-              </button>
-              <Icon name="chevron_right" size={14} className="text-[var(--rg-text-muted)]" />
-              <span className="text-[var(--rg-text)] font-medium">Nghiệm thu</span>
-            </nav>
             <h1 className="text-2xl font-bold text-[var(--rg-text)] font-display">
               Nghiệm thu gói sửa chữa
             </h1>

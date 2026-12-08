@@ -1,12 +1,13 @@
 // @refresh reset
 // Custom hooks in .ts are not signature-instrumented; remount this boundary after edits.
-import React, { useEffect, useLayoutEffect, useRef } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { scrollMainTo } from '../../utils/mainScroll'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { Skeleton as ArcSkeleton } from '@/components/arc/skeleton/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/arc/tabs/tabs'
+import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { FieldObservationsTab } from './ai-review/FieldObservationsTab'
 import { useAuthStore } from '../../store/authStore'
 import { useToastStore } from '../../store/toastStore'
@@ -94,6 +95,42 @@ function InboxContent() {
     handleResetConclusion, handleOpenPublishModal, handleConfirmPublishResult,
     handleExecuteMerge
   } = state
+
+  const exitCaseDetail = useCallback(() => {
+    setSelectedCaseId('')
+  }, [setSelectedCaseId])
+
+  const exitObservationDetail = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        const copy = new URLSearchParams(prev)
+        copy.delete('observationId')
+        return copy
+      },
+      { replace: true },
+    )
+  }, [setSearchParams])
+
+  const inboxTrail = useMemo(() => {
+    if (caseId) {
+      const caseLabel =
+        selectedCase?.id === caseId && selectedCase.code
+          ? selectedCase.code
+          : state.intake.detailError
+            ? 'Không tìm thấy hồ sơ'
+            : 'Chi tiết hồ sơ tiếp nhận'
+      return { trailExtension: [{ label: caseLabel }], onExitTrailExtension: exitCaseDetail }
+    }
+    if (inboxTab === 'field-observations' && obsIdParam) {
+      return {
+        trailExtension: [{ label: 'Chi tiết ghi nhận hiện trường' }],
+        onExitTrailExtension: exitObservationDetail,
+      }
+    }
+    return null
+  }, [caseId, selectedCase?.id, selectedCase?.code, state.intake.detailError, exitCaseDetail, inboxTab, obsIdParam, exitObservationDetail])
+
+  useRouteBreadcrumb(inboxTrail)
 
   useEffect(() => {
     setIsLinkReportsModalOpen(false)

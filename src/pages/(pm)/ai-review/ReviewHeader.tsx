@@ -1,5 +1,4 @@
 import React from 'react'
-import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Radio } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageHeader } from '../../../components/ui/PageHeader'
@@ -16,20 +15,13 @@ export interface ReviewHeaderProps {
 }
 
 export const ReviewHeader: React.FC<ReviewHeaderProps> = ({
-  basePath,
   isSupervisor,
   pendingCount,
   selectedCase,
   onNavigateFastTrack,
 }) => {
-  const navigate = useNavigate()
-
   return (
     <PageHeader
-      breadcrumbs={[
-        { label: 'Tổng quan', onClick: () => navigate(`${basePath}/dashboard`) },
-        { label: isSupervisor ? 'Khiếm khuyết AI' : 'Sàng lọc phản ánh' },
-      ]}
       title={isSupervisor ? 'Hộp thư giám sát khiếm khuyết AI' : 'Hộp thư tiếp nhận & sàng lọc lỗi'}
       subtitle={
         isSupervisor

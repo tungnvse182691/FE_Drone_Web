@@ -6,6 +6,7 @@ import { RoleCode } from '../../types/enums'
 import { projectService, personnelService } from '../../api/services'
 import { useToastStore } from '../../store/toastStore'
 import { ErrorState, PartialFailureBanner, SkeletonLayout } from '../../components/ui/StateBlocks'
+import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { Segment, ProjectMember } from './project-overview/types'
 import { projectListKey } from '../../api/services/projectQueries'
 import { ProjectOverviewHeader } from './project-overview/ProjectOverviewHeader'
@@ -50,6 +51,16 @@ export const ProjectOverview: React.FC = () => {
   const projectError = detail.isError ? 'Không tải được hồ sơ dự án. Vui lòng thử lại.'
     : project === null ? 'Không tìm thấy dự án trong phạm vi được phép.' : null
   const { refetch: loadProjectData } = detail
+
+  const dynamicProjectLabel =
+    project && project.id === projectId
+      ? project.code && project.name && !project.name.toLowerCase().includes(project.code.toLowerCase())
+        ? `${project.code} · ${project.name}`
+        : project.name || project.code
+      : !isLoading && project === null
+        ? 'Không tìm thấy dự án'
+        : undefined
+  useRouteBreadcrumb(dynamicProjectLabel ? { currentLabel: dynamicProjectLabel } : null)
   const memberRead = useQuery({
     queryKey: ['project-members', ...actor, projectId, includeHistory],
     queryFn: ({ signal }) => projectService.fetchProjectMembers(projectId, includeHistory, signal),

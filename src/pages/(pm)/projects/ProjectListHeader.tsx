@@ -11,15 +11,11 @@ interface ProjectListHeaderProps {
 
 export const ProjectListHeader: React.FC<ProjectListHeaderProps> = ({
   isSupervisor,
-  onNavigateHome,
+  onNavigateHome: _onNavigateHome,
   onOpenCreateModal,
 }) => {
   return (
     <PageHeader
-      breadcrumbs={[
-        { label: 'Tổng quan', onClick: onNavigateHome },
-        { label: 'Danh mục dự án' },
-      ]}
       title="Quản lý dự án bảo hành"
       subtitle="Theo dõi tuyến đường, thời hạn bảo hành và nhân sự phụ trách."
       actions={
