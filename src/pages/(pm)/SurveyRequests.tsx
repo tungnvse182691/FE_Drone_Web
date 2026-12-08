@@ -8,7 +8,6 @@ import { RoleCode } from '../../types/enums'
 import { type SurveyMissionItem as SurveyMission, type HubProject } from '../../api/services'
 import { surveyPlanningService, type SurveyRecord, type SurveyPresentation } from '../../api/services/surveyPlanningService'
 import { SurveyHeader } from './surveys/SurveyHeader'
-import { SurveyKpiCards } from './surveys/SurveyKpiCards'
 import { SurveyTable } from './surveys/SurveyTable'
 import { DroneSimulatorModal } from './surveys/DroneSimulatorModal'
 import { useDroneSimulator } from './surveys/useDroneSimulator'
@@ -289,9 +288,6 @@ const SurveyRequestsContent: React.FC = () => {
           isSupervisor={isSupervisor}
           onNavigate={navigate}
         />
-
-        {/* 2. KPI Metrics Summary Cards */}
-        <SurveyKpiCards missions={scopedMissions} projectScoped={isPM} serverReadOnly loading={isLoading} readError={readError} />
 
         {selectedRecord && !selectedMission && !list.isFetching && list.isSuccess && (
           <ArcAlert tone="danger" title="Không tìm thấy hồ sơ khảo sát">

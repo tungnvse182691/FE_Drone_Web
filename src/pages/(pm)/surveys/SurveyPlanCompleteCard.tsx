@@ -7,6 +7,7 @@ import { surveyPlanningService, surveyStatusLabel, type SurveyRecord } from '../
 import { Feedback, Field, KV, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useToastStore } from '../../../store/toastStore'
+import { extractServerFieldErrors, type FieldErrorMap } from '../../../utils/serverValidation'
 import { surveyPlanPrimaryClass } from './surveyPlanAppearance'
 
 const cls = 'rg-field w-full'
@@ -49,6 +50,8 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap<'reason'>>({})
+  const [reasonTouched, setReasonTouched] = useState(false)
   const guard = useSubmitGuard()
   const showToast = useToastStore(s => s.show)
   const open = record.status === 'IN_PROGRESS'
@@ -74,19 +77,23 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
   }
 
   const chosen = Object.entries(picks)
-  const ready = chosen.length > 0 && chosen.every(([, p]) => p.assessmentId) && !!reason.trim()
+  const reasonError = fieldErrors.reason || (reasonTouched ? (!reason.trim() ? 'Vui lòng nhập lý do xác nhận hoàn tất kế hoạch.' : reason.length > 1000 ? 'Lý do xác nhận tối đa 1.000 ký tự.' : undefined) : undefined)
+  const ready = chosen.length > 0 && chosen.every(([, p]) => p.assessmentId) && !!reason.trim() && reason.length <= 1000
 
   async function submit() {
+    setReasonTouched(true)
     if (!ready || !guard.acquire()) return
-    setBusy(true); setError(''); setMessage('')
+    setBusy(true); setError(''); setMessage(''); setFieldErrors({})
     try {
       await surveyActions.completePlan(record.projectId, record.id, { sources: chosen.map(([taskId, p]) => ({ taskId, datasetId: p.datasetId, assessmentId: p.assessmentId })), reason })
       const now = await surveyPlanningService.detail(record.projectId, record.id, 'PLAN')
       const confirmation = `Trạng thái kế hoạch: ${surveyStatusLabel(now.status)}.`
       setMessage(confirmation)
       showToast('success', confirmation, 'amber')
+      setReasonTouched(false)
       onDone?.()
     } catch (e) {
+      setFieldErrors(extractServerFieldErrors(e, { reason: ['reason'] }))
       const notice = explain(e, 'Không xác nhận được kết quả đóng kế hoạch.')
       setError(notice)
       showToast('error', notice, 'amber')
@@ -102,7 +109,7 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
           { k: 'Lý do', v: c.reason },
           { k: 'Số nguồn', v: String(c.sources.length) },
         ]} /></div>
-        {c.sources.map((s) => <p key={s.datasetId} className="text-xs text-slate-600">{shortOf(s.taskId)} · bản nộp <span className="font-mono">{s.datasetId.slice(0, 8)}</span> · đánh giá <span className="font-mono">{s.assessmentId.slice(0, 8)}</span></p>)}
+        {c.sources.map((s) => <p key={s.datasetId} className="text-xs text-[var(--text-secondary)]">{shortOf(s.taskId)} · bản nộp <span className="font-mono">{s.datasetId.slice(0, 8)}</span> · đánh giá <span className="font-mono">{s.assessmentId.slice(0, 8)}</span></p>)}
       </PanelShell>
     )
   }
@@ -111,21 +118,21 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
 
   return (
     <PanelShell icon="task_alt" title="Xác nhận hoàn tất kế hoạch khảo sát">
-      {planTasks.length === 0 && <p className="text-xs text-amber-800">Kế hoạch chưa có nhiệm vụ nào.</p>}
+      {planTasks.length === 0 && <p className="text-xs text-[var(--warning)]">Kế hoạch chưa có nhiệm vụ nào.</p>}
       <div className="space-y-3">
         {planTasks.map((t) => (
           <div key={t.id} className="rg-subcard text-xs space-y-1">
             <p><b>{shortOf(t.id)}</b> · {surveyStatusLabel(t.status)}</p>
-            <select aria-label={`Bản nộp của ${shortOf(t.id)}`} className={cls} disabled={busy} value={picks[t.id]?.datasetId || ''} onChange={(e) => { void choose(t.id, e.target.value) }}>
+            <select aria-label={`Bản nộp của ${shortOf(t.id)}`} className={cls} disabled={busy} value={picks[t.id]?.datasetId || ''} onChange={(e) => { if (error) setError(''); void choose(t.id, e.target.value) }}>
               <option value="">{(datasets[t.id] || []).length ? 'Không dùng nhiệm vụ này làm nguồn' : 'Chưa có bản nộp'}</option>
               {(datasets[t.id] || []).map((d) => <option key={d.id} value={d.id}>{`Bản ${d.versionNo} · ${d.submittedAt ? new Date(d.submittedAt).toLocaleString('vi-VN') : 'chưa rõ giờ nộp'}`}</option>)}
             </select>
-            {picks[t.id] && <p className={picks[t.id].assessmentId ? 'text-slate-600' : 'text-amber-800'}>{picks[t.id].note}</p>}
+            {picks[t.id] && <p className={picks[t.id].assessmentId ? 'text-[var(--text-secondary)]' : 'text-[var(--warning)]'}>{picks[t.id].note}</p>}
           </div>
         ))}
       </div>
-      <Field label="Lý do xác nhận">
-        <textarea aria-label="Lý do đóng kế hoạch" rows={2} maxLength={1000} className={cls} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ví dụ: PM xác nhận đủ phạm vi kế hoạch qua hồ sơ đã đánh giá" />
+      <Field label="Lý do xác nhận" required hint="Tối đa 1.000 ký tự." error={reasonError}>
+        <textarea aria-label="Lý do đóng kế hoạch" aria-invalid={Boolean(reasonError) || undefined} rows={2} maxLength={1000} className={cls} disabled={busy} value={reason} onBlur={() => setReasonTouched(true)} onChange={(e) => { setReason(e.target.value); if (error) setError(''); if (fieldErrors.reason) setFieldErrors({}) }} placeholder="Ví dụ: PM xác nhận đủ phạm vi kế hoạch qua hồ sơ đã đánh giá" />
       </Field>
       <Feedback error={error} message={message} />
       <div className="rg-footer">

@@ -5,6 +5,7 @@ import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { Icon } from '../../../components/ui/Icon'
+import { Pill } from '../../../components/ui/PanelKit'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { SurveyRecordActions } from './SurveyRecordActions'
@@ -132,13 +133,11 @@ export function SurveyRecordDetailModal({
               <div>
                 <p className="text-xs font-bold text-[var(--foreground)]">{displayProjectName}</p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-1 flex flex-wrap items-center gap-2">
-                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${record.recordKind === 'PLAN' ? 'bg-sky-50 text-sky-800 border-sky-200' : 'bg-teal-50 text-teal-800 border-teal-200'}`}>
-                    {record.recordKind === 'PLAN' ? 'KẾ HOẠCH' : 'NHIỆM VỤ'}
-                  </span>
+                  <Pill tone={record.recordKind === 'PLAN' ? 'info' : 'ok'}>
+                    {record.recordKind === 'PLAN' ? 'Kế hoạch khảo sát' : 'Nhiệm vụ khảo sát'}
+                  </Pill>
                   {(record.parentTaskId || target?.parent_task_id) && (
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold border bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200">
-                      Bổ sung
-                    </span>
+                    <Pill tone="warn">Bổ sung</Pill>
                   )}
                   {isPlan && <span className="font-mono">{`KH-${record.id.slice(0, 8).toUpperCase()}`}</span>}
                 </p>

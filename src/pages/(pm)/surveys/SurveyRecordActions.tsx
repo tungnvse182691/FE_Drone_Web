@@ -15,6 +15,7 @@ import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import type { DatasetDetail } from '../../../api/services/surveyDatasetService'
 import { normalizeAppError } from '../../../utils/errorNormalizer'
 import { validateFutureDueAt } from '../../../utils/taskDeadline'
+import { extractServerFieldErrors } from '../../../utils/serverValidation'
 import { canPostpone, taskActions, type TaskAct } from './surveyActionAvailability'
 
 const TASK_LABEL: Record<TaskAct, string> = { reassign: 'Giao lại cho người điều khiển thiết bị bay khác', cancel: 'Hủy nhiệm vụ', supplement: 'Tạo nhiệm vụ bổ sung' }
@@ -54,8 +55,12 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
   const showToast = useToastStore(state => state.show)
   const [error, setError] = useState('')
   const [errorField, setErrorField] = useState('')
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
+  const clearFieldError = (field: string) => {
+    if (errorField === field) { setError(''); setErrorField('') }
+  }
   const fieldFeedback = (field: string) => errorField === field && error
-    ? <small id={'survey-action-error-' + field} role="alert" className="block text-rose-700">{error}</small> : null
+    ? <small id={'survey-action-error-' + field} role="alert" className="block text-[var(--danger)]">{error}</small> : null
   const fieldAttributes = (field: string) => ({
     'aria-invalid': errorField === field,
     'aria-describedby': errorField === field ? 'survey-action-error-' + field : undefined,
@@ -138,11 +143,20 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
         return
       }
       const issue = surveyScheduleIssue(e)
-      const fields = reschedule ? ['plannedAt', 'reason', 'warrantyId'] : act === 'reassign' ? ['dueAt', 'operatorId', 'reason'] : []
-      setErrorField(issue?.field && fields.includes(issue.field) ? issue.field : '')
-      const notice = e instanceof SurveyOccurrenceRefreshRequired && !e.refreshed
+      const serverFields = extractServerFieldErrors(e, {
+        operatorId: ['operatorId'],
+        plannedAt: ['plannedAt'],
+        dueAt: ['dueAt'],
+        reason: ['reason'],
+        scope: ['scope'],
+      })
+      const firstServerKey = (Object.keys(serverFields) as Array<keyof typeof serverFields>).find(k => serverFields[k])
+      const fields = reschedule ? ['plannedAt', 'reason', 'warrantyId'] : act === 'reassign' ? ['dueAt', 'operatorId', 'reason'] : ['dueAt', 'operatorId', 'reason', 'scope']
+      const resolvedField = issue?.field && fields.includes(issue.field) ? issue.field : (firstServerKey ?? '')
+      setErrorField(resolvedField)
+      const notice = (firstServerKey && serverFields[firstServerKey]) || (e instanceof SurveyOccurrenceRefreshRequired && !e.refreshed
         ? `${issue?.hint || 'Lệnh đã bị từ chối.'} Chưa đọc lại được lịch. Hãy thử đối chiếu lại.`
-        : issue?.hint || (isTask ? 'Chưa xác nhận được kết quả cập nhật nhiệm vụ.' : 'Chưa xác nhận được kết quả cập nhật kế hoạch.')
+        : issue?.hint || (isTask ? 'Chưa xác nhận được kết quả cập nhật nhiệm vụ.' : 'Chưa xác nhận được kết quả cập nhật kế hoạch.'))
       setError(notice)
       showToast('error', notice, 'amber')
       if (e instanceof SurveyOccurrenceRefreshRequired && e.refreshed) onDone()
@@ -171,7 +185,7 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
           </Field>
         )}
         {needOperator && !priorSupplement && (
-          <Field label="Người điều khiển thiết bị bay nhận nhiệm vụ" span="col-span-12 md:col-span-6">
+          <Field label="Người điều khiển thiết bị bay nhận nhiệm vụ" required span="col-span-12 md:col-span-6">
             <RgSelect
               hideLabel
               aria-label="Người điều khiển thiết bị bay nhận nhiệm vụ"
@@ -179,7 +193,7 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
               {...fieldAttributes('operatorId')}
               placeholder={operators.isPending ? 'Đang tải người điều khiển…' : 'Chọn người điều khiển thiết bị bay'}
               value={operatorId}
-              onValueChange={setOperatorId}
+              onValueChange={(v) => { setOperatorId(v); clearFieldError('operatorId') }}
               options={candidates.map((o) => ({ value: o.id, label: o.name }))}
             />
             {fieldFeedback('operatorId')}
@@ -193,13 +207,13 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
             )}
           </Field>
         )}
-        {reschedule && <Field label="Lịch mới (UTC+07:00)" span="col-span-12 md:col-span-6">
-          <input aria-label="Lịch mới" type="datetime-local" disabled={busy || !!priorSchedule} {...fieldAttributes('plannedAt')} value={plannedAt} onChange={e => setPlannedAt(e.target.value)} className={cls} />{fieldFeedback('plannedAt')}
+        {reschedule && <Field label="Lịch mới (UTC+07:00)" required span="col-span-12 md:col-span-6">
+          <input aria-label="Lịch mới" type="datetime-local" disabled={busy || !!priorSchedule} {...fieldAttributes('plannedAt')} value={plannedAt} onChange={e => { setPlannedAt(e.target.value); clearFieldError('plannedAt') }} className={cls} />{fieldFeedback('plannedAt')}
         </Field>}
         {reschedule && errorField === 'warrantyId' && <Field label="Hồ sơ bảo hành gắn với kế hoạch">{fieldFeedback('warrantyId')}</Field>}
         {isTask && (act === 'reassign' || act === 'supplement') && !priorSupplement && (
-          <Field label="Hạn hoàn thành mới (UTC+07:00)" span="col-span-12 md:col-span-6">
-            <input aria-label="Hạn hoàn thành mới" type="datetime-local" disabled={busy} {...fieldAttributes('dueAt')} value={dueAt} onChange={(e) => { setDueAt(e.target.value); if (errorField === 'dueAt') { setError(''); setErrorField('') } }} className={cls} />{fieldFeedback('dueAt')}
+          <Field label="Hạn hoàn thành mới (UTC+07:00) (tùy chọn)" span="col-span-12 md:col-span-6">
+            <input aria-label="Hạn hoàn thành mới" type="datetime-local" disabled={busy} {...fieldAttributes('dueAt')} value={dueAt} onChange={(e) => { setDueAt(e.target.value); clearFieldError('dueAt') }} className={cls} />{fieldFeedback('dueAt')}
           </Field>
         )}
       </div>
@@ -223,7 +237,7 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
                     <RgCheckbox
                       disabled={busy}
                       checked={!!picked[scopeKey(s, id)]}
-                      onCheckedChange={() => setPicked((p) => ({ ...p, [scopeKey(s, id)]: !p[scopeKey(s, id)] }))}
+                      onCheckedChange={() => { setPicked((p) => ({ ...p, [scopeKey(s, id)]: !p[scopeKey(s, id)] })); clearFieldError('scope') }}
                       label={surveySegmentLabel(description, { ...s, segmentId: id })}
                     />
                   </div>
@@ -236,15 +250,18 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
       {!priorSupplement && <RgTextarea
         aria-label="Lý do thao tác khảo sát"
         label="Lý do thao tác khảo sát"
+        required
+        description="Tối đa 2.000 ký tự."
         rows={2}
         maxLength={2000}
         disabled={busy || !!priorSchedule}
         {...fieldAttributes('reason')}
+        error={errorField === 'reason' ? error : touched.reason && !reason.trim() ? 'Vui lòng nhập lý do thao tác khảo sát.' : undefined}
         value={reason}
-        onValueChange={setReason}
-        placeholder="Lý do"
+        onBlur={() => setTouched((p) => ({ ...p, reason: true }))}
+        onValueChange={(v) => { setReason(v); clearFieldError('reason') }}
+        placeholder="Nhập lý do thực hiện thao tác…"
       />}
-      {fieldFeedback('reason')}
       {noOtherOperator && <p role="alert" className="rg-alert rg-alert-warn text-xs">Không có người điều khiển thiết bị bay nào khác trong dự án để giao lại. Nhiệm vụ vẫn giữ người điều khiển hiện tại; không thể xác nhận giao lại.</p>}
       <Feedback error={errorField ? undefined : error} message={message} />
       <div className="rg-footer">

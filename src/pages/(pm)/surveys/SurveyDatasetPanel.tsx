@@ -18,6 +18,19 @@ import { AiRunTracker } from './AiRunTracker'
 import { sourceVideosOf } from '../../../api/services/sourceVideoService'
 import { useSearchParams } from 'react-router-dom'
 import { normalizeAppError } from '../../../utils/errorNormalizer'
+import { extractServerFieldErrors, type FieldErrorMap } from '../../../utils/serverValidation'
+
+const formatMediaLabel = (mediaType?: string | null) => {
+  if (!mediaType) return 'Chưa rõ định dạng'
+  const lower = mediaType.toLowerCase()
+  if (lower.includes('mp4')) return 'MP4'
+  if (lower.includes('webm')) return 'WebM'
+  if (lower.includes('quicktime') || lower.includes('mov')) return 'MOV'
+  if (lower.includes('srt') || lower.includes('subrip')) return 'SRT'
+  if (lower.includes('json')) return 'JSON'
+  if (lower.includes('csv')) return 'CSV'
+  return mediaType
+}
 
 const VERDICT_LABEL: Record<Verdict, string> = { PASS: 'Đạt', FAIL: 'Không đạt', UNKNOWN: 'Chưa rõ' }
 const GPS_STATUS: Record<VideoGpsCheck['status'], string> = {
@@ -162,12 +175,28 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
   const notify = (text: string) => { setMessage(text); showToast('success', text, 'amber') }
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [formErrors, setFormErrors] = useState<FieldErrorMap<'reason' | 'baselineReason' | 'jobReason'>>({})
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
+
+  const fromMsNum = Number(fromMs)
+  const toMsNum = Number(toMs)
+  const msRangeError =
+    (touched.fromMs || touched.toMs) &&
+    (!fromMs.trim() || !toMs.trim() || !Number.isInteger(fromMsNum) || !Number.isInteger(toMsNum) || fromMsNum < 0 || toMsNum <= fromMsNum)
+      ? 'Khoảng thời gian phải là số nguyên không âm và mốc kết thúc lớn hơn mốc bắt đầu.'
+      : undefined
+  const assessReasonError = formErrors.reason || (touched.reason ? (!reason.trim() ? 'Vui lòng nhập lý do đánh giá.' : reason.length > 2000 ? 'Lý do đánh giá tối đa 2.000 ký tự.' : undefined) : undefined)
+  const baselineReasonError = formErrors.baselineReason || (touched.baselineReason ? (!baselineReason.trim() ? 'Vui lòng nhập lý do khóa baseline.' : baselineReason.length > 2000 ? 'Lý do khóa baseline tối đa 2.000 ký tự.' : undefined) : undefined)
+  const retryReasonError = formErrors.jobReason || (touched.jobReason ? (!jobReason.trim() ? 'Vui lòng nhập lý do xử lý lại.' : jobReason.length > 1000 ? 'Lý do xử lý lại tối đa 1.000 ký tự.' : undefined) : undefined)
 
   const run = async (name: string, fn: () => Promise<void>) => {
     if (!guard.acquire()) return
-    setBusy(name); setError(''); setMessage('')
+    setBusy(name); setError(''); setMessage(''); setFormErrors({})
     if (name === 'assess' || name === 'lock') setGpsGateError('')
     try { await fn() } catch (e) {
+      if (name === 'assess') setFormErrors(extractServerFieldErrors(e, { reason: ['reason'] }))
+      else if (name === 'lock') setFormErrors(extractServerFieldErrors(e, { baselineReason: ['reason'] }))
+      else if (name === 'retry') setFormErrors(extractServerFieldErrors(e, { jobReason: ['reason'] }))
       const { status, code } = normalizeAppError(e)
       if ((name === 'assess' || name === 'lock') && status === 409 &&
           (code === 'survey_gps_not_ready' || code === 'survey_gps_supplement_required')) {
@@ -469,11 +498,15 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
               <RgTextarea
                 aria-label="Lý do khóa baseline"
                 label="Lý do khóa baseline"
+                required
+                description="Tối đa 2.000 ký tự."
+                error={baselineReasonError}
                 rows={2}
                 maxLength={2000}
                 disabled={!!busy}
                 value={baselineReason}
-                onValueChange={setBaselineReason}
+                onBlur={() => setTouched(p => ({ ...p, baselineReason: true }))}
+                onValueChange={(v) => { setBaselineReason(v); if (formErrors.baselineReason) setFormErrors(p => ({ ...p, baselineReason: undefined })) }}
                 placeholder="Lý do khóa baseline"
               />
               <div className="rg-footer">
@@ -509,7 +542,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
                 </div>
               ))}
               <div className="rg-grid">
-                <Field label="Tệp bằng chứng" span="col-span-12 md:col-span-6">
+                <Field label="Tệp bằng chứng" required span="col-span-12 md:col-span-6">
                   <RgSelect
                     hideLabel
                     aria-label="Tệp bằng chứng"
@@ -519,13 +552,13 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
                     onValueChange={setFileId}
                     options={dataset.sourceFiles.map((f) => ({
                       value: f.fileId,
-                      label: `${f.purpose === 'SURVEY_VIDEO' ? 'Video nguồn' : f.purpose === 'SURVEY_TELEMETRY' ? 'Dữ liệu hành trình' : 'Tệp bằng chứng'} · ${f.mediaType || 'Chưa rõ định dạng'}`,
+                      label: `${f.purpose === 'SURVEY_VIDEO' ? 'Video nguồn' : f.purpose === 'SURVEY_TELEMETRY' ? 'Dữ liệu hành trình' : 'Tệp bằng chứng'} · ${formatMediaLabel(f.mediaType)}`,
                     }))}
                   />
                 </Field>
-                <Field label="Từ mili-giây" span="col-span-6 md:col-span-3"><input aria-label="Từ mili-giây" inputMode="numeric" disabled={!!busy} value={fromMs} onChange={(e) => setFromMs(e.target.value)} className={`${cls} font-mono`} /></Field>
-                <Field label="Đến mili-giây" span="col-span-6 md:col-span-3"><input aria-label="Đến mili-giây" inputMode="numeric" disabled={!!busy} value={toMs} onChange={(e) => setToMs(e.target.value)} className={`${cls} font-mono`} /></Field>
-                <Field label="Lý do đánh giá"><textarea aria-label="Lý do đánh giá" rows={2} maxLength={2000} disabled={!!busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do đánh giá" className={cls} /></Field>
+                <Field label="Từ mili-giây" required error={msRangeError} span="col-span-6 md:col-span-3"><input aria-label="Từ mili-giây" aria-invalid={Boolean(msRangeError) || undefined} inputMode="numeric" disabled={!!busy} value={fromMs} onBlur={() => setTouched(p => ({ ...p, fromMs: true }))} onChange={(e) => setFromMs(e.target.value)} className={`${cls} font-mono`} /></Field>
+                <Field label="Đến mili-giây" required span="col-span-6 md:col-span-3"><input aria-label="Đến mili-giây" aria-invalid={Boolean(msRangeError) || undefined} inputMode="numeric" disabled={!!busy} value={toMs} onBlur={() => setTouched(p => ({ ...p, toMs: true }))} onChange={(e) => setToMs(e.target.value)} className={`${cls} font-mono`} /></Field>
+                <Field label="Lý do đánh giá" required hint="Tối đa 2.000 ký tự." error={assessReasonError}><textarea aria-label="Lý do đánh giá" aria-invalid={Boolean(assessReasonError) || undefined} rows={2} maxLength={2000} disabled={!!busy} value={reason} onBlur={() => setTouched(p => ({ ...p, reason: true }))} onChange={(e) => { setReason(e.target.value); if (formErrors.reason) setFormErrors(p => ({ ...p, reason: undefined })) }} placeholder="Lý do đánh giá" className={cls} /></Field>
               </div>
               <div className="rg-footer">
                 <PanelButton variant="primary" disabled={!!busy || !coverage || readingCoverage || !!coverage.assessmentId || !rows.length || !reason.trim() || !fileId} loading={busy === 'assess'} onClick={() => { void createAssessment() }}>{busy === 'assess' ? 'Đang gửi…' : 'Lưu đánh giá'}</PanelButton>
@@ -576,9 +609,9 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
         <div className="flex flex-wrap items-center gap-2">
           <PanelButton disabled={!!busy} loading={busy === 'jobs'} onClick={() => { void listJobs() }}>{busy === 'jobs' ? 'Đang tải…' : 'Danh sách xử lý của dự án'}</PanelButton>
         </div>
-        {jobList.length > 0 && <div data-testid="job-list" className="space-y-1">{jobList.map((j) => (<button key={j.id} type="button" onClick={() => setJobId(j.id)} className={`rg-row block w-full text-left font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-brand-gold ${jobId === j.id ? '!border-brand-navy' : ''}`}>{surveyDetailLabel(j.jobType)} · {surveyDetailLabel(j.status)} · lần {j.attemptNumber ?? '—'}</button>))}</div>}
+        {jobList.length > 0 && <div data-testid="job-list" className="space-y-1">{jobList.map((j) => (<button key={j.id} type="button" onClick={() => setJobId(j.id)} className={`rg-row block w-full text-left text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-[var(--accent)] ${jobId === j.id ? '!border-[var(--accent)]' : ''}`}>{surveyDetailLabel(j.jobType)} · {surveyDetailLabel(j.status)} · lần {j.attemptNumber ?? '—'}</button>))}</div>}
         <details className="text-xs">
-          <summary className="cursor-pointer font-semibold text-slate-600">Nâng cao: tra cứu mã xử lý thủ công</summary>
+          <summary className="cursor-pointer font-semibold text-[var(--text-secondary)]">Nâng cao: tra cứu mã xử lý thủ công</summary>
           <div className="flex items-end gap-2 mt-2">
             <div className="flex-1"><span className="rg-label">Mã xử lý</span><input aria-label="Mã job xử lý" disabled={!!busy} value={jobId} onChange={(e) => setJobId(e.target.value)} placeholder="Mã job (GUID)" className={`${cls} font-mono`} /></div>
             <PanelButton className="whitespace-nowrap" disabled={!!busy || !jobId.trim()} loading={busy === 'job'} onClick={() => { void readJob() }}>{busy === 'job' ? 'Đang đọc…' : 'Đọc thông tin xử lý'}</PanelButton>
@@ -593,8 +626,8 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
               { k: 'Lần chạy', v: job.attemptNumber ?? '—' },
               ...(job.resultId ? [{ k: 'Kết quả', v: 'Đã có kết quả' }] : []),
             ]} />
-            <Field label="Lý do xử lý lại"><textarea aria-label="Lý do xử lý lại" rows={2} maxLength={2000} disabled={!!busy} value={jobReason} onChange={(e) => setJobReason(e.target.value)} placeholder="Lý do chạy lại" className={cls} /></Field>
-            <div className="rg-footer"><PanelButton variant="primary" disabled={!!busy || !jobReason.trim()} loading={busy === 'retry'} onClick={() => { void retry() }}>{busy === 'retry' ? 'Đang gửi…' : 'Xử lý lại'}</PanelButton></div>
+            <Field label="Lý do xử lý lại" required hint="Tối đa 1.000 ký tự." error={retryReasonError}><textarea aria-label="Lý do xử lý lại" aria-invalid={Boolean(retryReasonError) || undefined} rows={2} maxLength={1000} disabled={!!busy} value={jobReason} onBlur={() => setTouched(p => ({ ...p, jobReason: true }))} onChange={(e) => { setJobReason(e.target.value); if (formErrors.jobReason) setFormErrors(p => ({ ...p, jobReason: undefined })) }} placeholder="Lý do chạy lại" className={cls} /></Field>
+            <div className="rg-footer"><PanelButton variant="primary" disabled={!!busy || !jobReason.trim() || jobReason.length > 1000} loading={busy === 'retry'} onClick={() => { void retry() }}>{busy === 'retry' ? 'Đang gửi…' : 'Xử lý lại'}</PanelButton></div>
           </div>
         )}
       </div>

@@ -8,7 +8,15 @@ import { RoleCode } from '../../../types/enums'
 
 const videoErrorText = (error: SourceVideoError) => ({ pending: "Tệp chưa được xác minh.", forbidden: "Bạn không có quyền đọc video.", auth: "Phiên đăng nhập không còn hiệu lực.", "not-found": "Không tìm thấy video.", storage: "Kho lưu trữ video tạm thời không khả dụng.", integrity: "Tệp video không vượt qua kiểm tra tính toàn vẹn.", mime: "Tệp có định dạng không phù hợp.", size: "Tệp vượt giới hạn cho phép.", timeout: "Quá thời gian đọc video.", network: "Mất kết nối khi đọc video.", transport: "Chưa thể kết nối đến nguồn video.", aborted: "Đã dừng đọc video.", other: "Không đọc được video nguồn." }[error.kind])
 
-const mb = (n?: number) => (typeof n !== 'number' ? '—' : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`)
+const mb = (n?: number) => (typeof n !== 'number' ? '—' : n < 1048576 ? `${(n / 1024).toFixed(1).replace('.', ',')} KB` : `${(n / 1048576).toFixed(2).replace('.', ',')} MB`)
+const videoFormatLabel = (mediaType?: string | null) => {
+  if (!mediaType) return 'Video'
+  const lower = mediaType.toLowerCase()
+  if (lower.includes('mp4')) return 'MP4'
+  if (lower.includes('webm')) return 'WebM'
+  if (lower.includes('quicktime') || lower.includes('mov')) return 'MOV'
+  return 'Video'
+}
 const clock = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '—')
 const MEDIA_ERROR: Record<number, string> = {
   1: 'Trình phát bị hủy tải.',
@@ -156,7 +164,7 @@ export const SourceVideoPanel: React.FC<{ sourceFiles: SourceVideoRef[]; version
                     <p className="text-xs font-semibold text-[var(--foreground)] truncate">{active && loaded?.fileName ? loaded.fileName : "Video nguồn"}</p>
                     <p className="mt-0.5 text-[11px] text-[var(--text-muted)] flex flex-wrap items-center gap-x-2 gap-y-1">
                       <Pill tone="neutral">Video khảo sát</Pill>
-                      <span>{f.mediaType || 'MIME chưa rõ'}</span><span>·</span><span>{mb(f.sizeBytes)}</span>
+                      <span>{videoFormatLabel(f.mediaType)}</span><span>·</span><span className="tabular-nums">{mb(f.sizeBytes)}</span>
                     </p>
                   </div>
                   {active

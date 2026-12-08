@@ -9,6 +9,7 @@ import { useToastStore } from '../../../store/toastStore'
 import { surveyDetailLabel } from './surveyPlanAppearance'
 import { Feedback, Field, KV, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
+import { extractServerFieldErrors, type FieldErrorMap } from '../../../utils/serverValidation'
 
 const cls = 'rg-field w-full'
 const METHOD = 'pm-evidence-review.v1'
@@ -28,6 +29,8 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap<'datasetId' | 'reason'>>({})
+  const [touched, setTouched] = useState<{ datasetId?: boolean; reason?: boolean }>({})
   const guard = useSubmitGuard()
   const showToast = useToastStore(state => state.show)
   useCaseNavigationState(record.status === 'SUBMITTED' && !!(datasetId || reason.trim()), busy)
@@ -58,18 +61,23 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
   const hasAssessment = !!coverage?.assessmentId && coverage.methodVersion === METHOD
   const summary = coverage?.items?.map((i, idx) => ({ idx, band: i.scope.targetBand, overall: i.overallCoverage || i.coverageStatus || 'UNKNOWN' })) || []
 
+  const datasetError = fieldErrors.datasetId || (touched.datasetId && !datasetId ? 'Vui lòng chọn bản nộp bộ dữ liệu dùng để xác nhận.' : undefined)
+  const reasonError = fieldErrors.reason || (touched.reason ? (!reason.trim() ? 'Vui lòng nhập lý do xác nhận hoàn tất nhiệm vụ.' : reason.length > 2000 ? 'Lý do xác nhận tối đa 2.000 ký tự.' : undefined) : undefined)
+
   async function submit() {
-    if (!coverage?.assessmentId || !guard.acquire()) return
-    setBusy(true); setError(''); setMessage('')
+    setTouched({ datasetId: true, reason: true })
+    if (!coverage?.assessmentId || !reason.trim() || reason.length > 2000 || !guard.acquire()) return
+    setBusy(true); setError(''); setMessage(''); setFieldErrors({})
     try {
       await surveyActions.completeTask(record.projectId, record.id, { datasetId, assessmentId: coverage.assessmentId, reason })
       const now = await surveyPlanningService.detail(record.projectId, record.id, 'TASK')
       const notice = 'Trạng thái nhiệm vụ: ' + surveyStatusLabel(now.status) + '.'
       setMessage(notice)
       showToast('success', notice, 'amber')
-      setReason('')
+      setReason(''); setTouched({})
       onDone?.()
     } catch (e) {
+      setFieldErrors(extractServerFieldErrors(e, { datasetId: ['datasetId'], reason: ['reason'] }))
       const { code } = normalizeAppError(e)
       const notice = aiApiErrorText(e, code === 'survey_gps_not_ready' ? 'GPS của bản nộp chưa sẵn sàng.'
         : code === 'survey_gps_supplement_required' ? 'Bản nộp cần bay bổ sung trước khi hoàn tất nhiệm vụ.'
@@ -84,8 +92,8 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
   return (
     <PanelShell icon="task_alt" title="Xác nhận hoàn tất nhiệm vụ khảo sát">
       <div className="rg-grid">
-        <Field label="Bản nộp bộ dữ liệu dùng để xác nhận" span="col-span-12 md:col-span-8">
-          <select aria-label="Bản nộp xác nhận hoàn tất" className={cls} disabled={busy || !loaded} value={datasetId} onChange={(e) => setDatasetId(e.target.value)}>
+        <Field label="Bản nộp bộ dữ liệu dùng để xác nhận" required error={datasetError} span="col-span-12 md:col-span-8">
+          <select aria-label="Bản nộp xác nhận hoàn tất" aria-invalid={Boolean(datasetError) || undefined} className={cls} disabled={busy || !loaded} value={datasetId} onBlur={() => setTouched(p => ({ ...p, datasetId: true }))} onChange={(e) => { setDatasetId(e.target.value); if (error) setError(''); if (fieldErrors.datasetId) setFieldErrors(p => ({ ...p, datasetId: undefined })) }}>
             <option value="">{loaded ? (datasets.length ? 'Chọn bản nộp' : 'Nhiệm vụ chưa có bản nộp') : 'Đang đọc…'}</option>
             {datasets.map((d) => (<option key={d.id} value={d.id}>{`Bản ${d.versionNo} · ${d.submittedAt ? new Date(d.submittedAt).toLocaleString('vi-VN') : 'chưa rõ giờ nộp'}`}</option>))}
           </select>
@@ -98,11 +106,11 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
             { k: 'Phương pháp', v: coverage.methodVersion === METHOD ? 'Đánh giá bằng chứng' : 'Chưa xác định' },
           ]} />
           {summary.map((s) => (<p key={s.idx}>Dải <b>{surveyDetailLabel(s.band)}</b>: độ phủ <b>{surveyDetailLabel(s.overall)}</b></p>))}
-          {!hasAssessment && <p role="alert" className="text-amber-800">Bản nộp chưa có đánh giá bằng chứng hiện hành. Tạo đánh giá bằng chứng cho bản nộp trước khi hoàn tất.</p>}
+          {!hasAssessment && <p role="alert" className="text-[var(--warning)]">Bản nộp chưa có đánh giá bằng chứng hiện hành. Tạo đánh giá bằng chứng cho bản nộp trước khi hoàn tất.</p>}
         </div>
       )}
-      <Field label="Lý do xác nhận">
-        <textarea aria-label="Lý do xác nhận hoàn tất nhiệm vụ" rows={2} maxLength={2000} className={cls} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ví dụ: hồ sơ đáp ứng đủ phạm vi nhiệm vụ" />
+      <Field label="Lý do xác nhận" required hint="Tối đa 2.000 ký tự." error={reasonError}>
+        <textarea aria-label="Lý do xác nhận hoàn tất nhiệm vụ" aria-invalid={Boolean(reasonError) || undefined} rows={2} maxLength={2000} className={cls} disabled={busy} value={reason} onBlur={() => setTouched(p => ({ ...p, reason: true }))} onChange={(e) => { setReason(e.target.value); if (error) setError(''); if (fieldErrors.reason) setFieldErrors(p => ({ ...p, reason: undefined })) }} placeholder="Ví dụ: hồ sơ đáp ứng đủ phạm vi nhiệm vụ" />
       </Field>
       <Feedback error={error} message={message} />
       <div className="rg-footer">

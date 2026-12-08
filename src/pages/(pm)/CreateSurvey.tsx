@@ -356,9 +356,9 @@ export const CreateSurvey: React.FC = () => {
   const projectSelect = (
     <div className="max-w-md">
       <RgSelect
-        label="Dự án server"
+        label="Dự án"
         aria-label="Dự án khảo sát server"
-        placeholder="Chọn dự án được phép đọc"
+        placeholder="Chọn dự án"
         value={selectedCatalogueProjectId}
         onValueChange={(val) => navigate(`/pm/surveys/create${val ? `?projectId=${encodeURIComponent(val)}` : ''}`)}
         options={projectCatalogue.map(p => ({ value: p.projectId, label: `${p.projectCode} · ${p.name}` }))}
@@ -378,9 +378,9 @@ export const CreateSurvey: React.FC = () => {
         <div className="w-full max-w-md text-left space-y-3">
           {projectSelect}
           <RgSelect
-            label="Tuyến đường server"
+            label="Tuyến đường"
             aria-label="Chọn tuyến server"
-            placeholder={routes.length ? 'Chọn tuyến' : queryProject ? 'Chưa có route đã xác nhận trong dự án' : 'Chọn dự án trước'}
+            placeholder={routes.length ? 'Chọn tuyến' : queryProject ? 'Chưa có tuyến đã xác nhận trong dự án' : 'Chọn dự án trước'}
             value={projectId}
             onValueChange={handleProjectChange}
             options={routes.map(r => ({ value: r.id, label: `${r.parentProjectCode} · ${r.code} · ${r.name}` }))}
@@ -388,8 +388,9 @@ export const CreateSurvey: React.FC = () => {
         </div>
         <div className="flex items-center gap-3 mt-4">
           <button
+            type="button"
             onClick={() => navigate('/pm/projects')}
-            className="px-4 py-2 bg-[var(--cta-bg)] text-[var(--cta-fg)] text-xs font-semibold rounded-lg hover:bg-[var(--cta-hover-bg)] transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 bg-[var(--accent)] text-white text-xs font-semibold rounded-lg hover:bg-[var(--accent-strong)] transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
           >
             <Icon name="route" size={15} />
             <span>Đến thiết lập tim tuyến dự án</span>

@@ -67,8 +67,10 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
     ? `${relations.tasksByPlan.get(mission)?.length ?? 0} nhiệm vụ` : null
   const eventLabel = (mission: SurveyMissionItem, start: number, end: number) =>
     [`${clockLabel(start)}–${clockLabel(end)}`, missionKind(mission), mission.title, taskCount(mission), mission.status_label || surveyStatusLabel(mission.serverStatus || '')].filter(Boolean).join(' · ')
+  const compactCode = (mission: SurveyMissionItem) =>
+    mission.short_code || (/^[0-9a-f-]{32,}$/i.test(mission.code) ? `#${mission.code.slice(0, 8).toUpperCase()}` : mission.code)
   const recordWithoutSlot = (mission: SurveyMissionItem, showStatus = false) => {
-    const recordLabel = [missionKind(mission), taskCount(mission), mission.code].filter(Boolean).join(' · ')
+    const recordLabel = [missionKind(mission), taskCount(mission), compactCode(mission)].filter(Boolean).join(' · ')
     return (
       <button key={missionKey(mission)} type="button" onClick={() => onOpen(mission)} className={`${buttonClass(mission)} py-2 space-y-0.5`} title={`${recordLabel} · ${mission.title}`}>
         <span className="block truncate text-[11px]">{recordLabel}</span>
