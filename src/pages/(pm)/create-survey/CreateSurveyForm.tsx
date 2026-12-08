@@ -3,6 +3,7 @@ import { Button } from '../../../components/ui/Button'
 import { Icon } from '../../../components/ui/Icon'
 import { ProjectRouteConfig, AvailablePilot } from './types'
 import { warrantyDueError, warrantyHint, warrantyMaxDateTime } from '../../../utils/warrantyDeadline'
+import { formatKm2 } from '../../../utils/accessPoint'
 import { FormField, FormSection, RgSelect, StickyFormFooter } from '../../../components/ui/FormControls'
 
 interface CreateSurveyFormProps {
@@ -179,8 +180,8 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
                       <div className="truncate">
                         <span className="font-bold text-[var(--foreground)]">[{p.code}]</span> {p.name}
                         {p.hasAlignment ? (
-                          <span className="text-[11px] text-[var(--text-muted)] ml-2 font-mono">
-                            (Km {p.startKm} → Km {p.endKm})
+                          <span className="text-[11px] text-[var(--text-muted)] ml-2 font-mono tabular-nums">
+                            (Km {formatKm2(p.startKm)} → Km {formatKm2(p.endKm)})
                           </span>
                         ) : (
                           <span className="text-[10px] bg-[var(--accent-subtle)] text-[var(--accent-ink)] px-2 py-0.5 rounded-md ml-2 font-semibold">
@@ -241,7 +242,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
               { value: '', label: 'Chọn mốc lý trình' },
               ...(currentProject.serverSet?.segments.map((s) => ({
                 value: String(s.startStationMeters / 1000),
-                label: `Km ${(s.startStationMeters / 1000).toFixed(3)}`,
+                label: `Km ${formatKm2(s.startStationMeters / 1000)}`,
               })) ?? []),
             ]}
           />
@@ -256,7 +257,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
               { value: '', label: 'Chọn mốc lý trình' },
               ...(currentProject.serverSet?.segments.map((s) => ({
                 value: String(s.endStationMeters / 1000),
-                label: `Km ${(s.endStationMeters / 1000).toFixed(3)}`,
+                label: `Km ${formatKm2(s.endStationMeters / 1000)}`,
               })) ?? []),
             ]}
           />

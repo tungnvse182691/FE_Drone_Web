@@ -1,4 +1,5 @@
 import { apiClient } from '../client'
+import type { SurveyAccessPoint } from '../../utils/accessPoint'
 import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 
@@ -72,9 +73,9 @@ export const surveyDatasetService = {
     datasetPageReads.set(key, request)
     return request
   },
-  /** GET /survey-tasks/{taskId}/work-package — gói công việc của nhiệm vụ khảo sát (hạn, phạm vi, tham chiếu hình học). */
+  /** GET /survey-tasks/{taskId}/work-package — gói công việc của nhiệm vụ khảo sát (hạn, phạm vi, điểm tiếp cận, tham chiếu hình học). */
   async workPackage(taskId: string) {
-    const { data } = await apiClient.get<{ schemaVersion?: string; task?: { id: string; status?: string; operatorId?: string }; dueAt?: string; geometryRefs?: { routeVersionId: string; segmentSetId: string; segmentIds: string[] }[]; scopeVersion?: string }>(`/survey-tasks/${taskId}/work-package`)
+    const { data } = await apiClient.get<{ schemaVersion?: string; task?: { id: string; status?: string; operatorId?: string }; dueAt?: string; accessPoint?: SurveyAccessPoint | null; geometryRefs?: { routeVersionId: string; segmentSetId: string; segmentIds: string[] }[]; scopeVersion?: string }>(`/survey-tasks/${taskId}/work-package`)
     if (data?.task?.id !== taskId) throw new Error('BE trả gói công việc sai nhiệm vụ.')
     return data
   },

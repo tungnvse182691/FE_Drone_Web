@@ -19,6 +19,7 @@ import { sourceVideosOf } from '../../../api/services/sourceVideoService'
 import { useSearchParams } from 'react-router-dom'
 import { normalizeAppError } from '../../../utils/errorNormalizer'
 import { extractServerFieldErrors, type FieldErrorMap } from '../../../utils/serverValidation'
+import { formatAccessPointDisplay, type SurveyAccessPoint } from '../../../utils/accessPoint'
 
 const formatMediaLabel = (mediaType?: string | null) => {
   if (!mediaType) return 'Chưa rõ định dạng'
@@ -138,7 +139,11 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
   const [jobId, setJobId] = useState('')
   const [job, setJob] = useState<ProcessingJob | null>(null)
   const [jobReason, setJobReason] = useState('')
-  const [workInfo, setWorkInfo] = useState('')
+  const [workPackage, setWorkPackage] = useState<{
+    dueAt?: string
+    accessPoint?: SurveyAccessPoint | null
+    geometryRefs?: { routeVersionId: string; segmentSetId: string; segmentIds: string[] }[]
+  } | null>(null)
   const [dsList, setDsList] = useState<DatasetListItem[] | null>(null)
   const [dsNext, setDsNext] = useState<string | null>(null)
   const [aiStage, setAiStage] = useState<'VIDEO_ANALYSIS' | 'DUPLICATE_MATCHING'>('VIDEO_ANALYSIS')
@@ -359,8 +364,36 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
   const dt = (v?: string | null) => (v ? new Date(v).toLocaleString('vi-VN') : '—')
   return (
     <PanelShell icon="dataset" title="Bộ dữ liệu khảo sát của nhiệm vụ" className="mt-4" data-testid="survey-dataset-panel"
-      actions={<PanelButton disabled={!!busy} loading={busy === 'wp'} onClick={() => { void run('wp', async () => { const w = await surveyDatasetService.workPackage(record.id); setWorkInfo(`Gói công việc: hạn ${w.dueAt ? new Date(w.dueAt).toLocaleString('vi-VN') : '—'} · ${w.geometryRefs?.length ?? 0} tham chiếu hình học (${(w.geometryRefs || []).reduce((n, g) => n + g.segmentIds.length, 0)} phân đoạn)`) }) }}>{busy === 'wp' ? 'Đang đọc…' : 'Xem gói công việc'}</PanelButton>}>
-      {workInfo && <div className="rg-alert bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--foreground)]"><Icon name="inventory_2" size={16} className="text-[var(--accent-ink)]" /><span data-testid="work-package-info" className="min-w-0 break-words">{workInfo}</span></div>}
+      actions={<PanelButton disabled={!!busy} loading={busy === 'wp'} onClick={() => { void run('wp', async () => { const w = await surveyDatasetService.workPackage(record.id); setWorkPackage({ dueAt: w.dueAt, accessPoint: w.accessPoint ?? null, geometryRefs: w.geometryRefs }) }) }}>{busy === 'wp' ? 'Đang đọc…' : 'Xem gói công việc'}</PanelButton>}>
+      {workPackage && (() => {
+        const apInfo = formatAccessPointDisplay(workPackage.accessPoint)
+        const refCount = workPackage.geometryRefs?.length ?? 0
+        const segCount = (workPackage.geometryRefs || []).reduce((n, g) => n + g.segmentIds.length, 0)
+        return (
+          <div className="rg-alert bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--foreground)] items-start">
+            <Icon name="inventory_2" size={16} className="text-[var(--accent-ink)] shrink-0 mt-0.5" />
+            <div data-testid="work-package-info" className="min-w-0 flex-1 space-y-1 text-xs break-words">
+              <div>
+                Gói công việc: hạn {workPackage.dueAt ? new Date(workPackage.dueAt).toLocaleString('vi-VN') : '—'} · {refCount} tham chiếu hình học ({segCount} phân đoạn)
+              </div>
+              <div data-testid="work-package-access-point" className="flex flex-wrap items-center gap-1.5 text-[var(--text-secondary)]">
+                <Icon name="pin_drop" size={14} className="text-[#7C3AED] shrink-0" />
+                <span className="font-medium text-[var(--foreground)]">Điểm tiếp cận:</span>
+                {apInfo.status === 'present' ? (
+                  <span className="font-mono tabular-nums text-[var(--foreground)]">
+                    Vĩ độ {apInfo.latText} · Kinh độ {apInfo.lonText}
+                    <span className="font-sans text-[var(--text-muted)] ml-1">({apInfo.sourceText})</span>
+                  </span>
+                ) : (
+                  <span className={apInfo.status === 'invalid' ? 'text-[var(--danger)]' : 'text-[var(--text-muted)]'}>
+                    {apInfo.text}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
       <div className="space-y-2" data-testid="dataset-list">
         {dsList === null && <Loading>Đang tải danh sách bản nộp…</Loading>}
         {dsList && dsList.length === 0 && !error && <Empty icon="folder_off">Chưa có bộ dữ liệu cho nhiệm vụ này.</Empty>}
