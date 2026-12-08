@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { constructionEvidenceIds, constructionLifecycleService as api, type ConstructionAttempt, type ConstructionFile, type ConstructionView } from '../../../api/services/constructionLifecycleService'
 import { exportError } from '../../../api/services/projectExportService'
-import { Empty, Feedback, Field, Loading, PanelButton, PanelShell, SectionTitle } from '../../../components/ui/PanelKit'
+import { Empty, Feedback, Field, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../../components/ui/PanelKit'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 
 export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { projectId: string; actorId: string; isSupervisor: boolean }) {
@@ -17,6 +17,7 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
   const [evidenceError, setEvidenceError] = useState('')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [showExtraForm, setShowExtraForm] = useState(false)
   const attempt = useRef<ConstructionAttempt | null>(null)
   const uncertain = useRef(false)
   const controller = useRef<AbortController | null>(null)
@@ -47,9 +48,15 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
   }, [load])
 
   const declarations = view?.actions.filter(a => a.kind === 'DeclareConstruction' && constructionEvidenceIds(a).length > 0) ?? []
+  const isConfirmed = view?.constructionCompletion === 'CONFIRMED'
   const validSource = declarations.some(a => a.id === source)
   const locked = busy || loading || !!attempt.current
   const label = isSupervisor ? 'Xác nhận hoàn thành thi công' : 'Khai báo hoàn thành thi công'
+  const statusPill = isConfirmed
+    ? { tone: 'ok' as const, text: 'Đã xác nhận hoàn thành thi công' }
+    : declarations.length > 0
+      ? { tone: 'warn' as const, text: 'Đã khai báo · Chờ Giám sát xác nhận' }
+      : { tone: 'neutral' as const, text: 'Chưa khai báo hoàn thành thi công' }
 
   async function submit() {
     const signal = controller.current?.signal
@@ -83,41 +90,60 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
     }
   }
 
-  return <PanelShell icon="construction" title="Hoàn thành thi công" className="!p-5 !rounded-[16px]"
-    actions={<PanelButton disabled={locked} onClick={() => { if (controller.current) void load(controller.current.signal) }}>Tải lại</PanelButton>}>
+  return <PanelShell icon="construction" title="Hoàn thành thi công"
+    subtitle={isSupervisor
+      ? 'Đối chiếu và xác nhận bản khai báo hoàn thành thi công của Chỉ huy trưởng vào hồ sơ vòng đời dự án.'
+      : 'Gửi khai báo hoàn thành thi công kèm tệp minh chứng để Giám sát xác nhận vào hồ sơ vòng đời dự án.'}
+    className="!p-5 !rounded-[16px]"
+    actions={<div className="flex flex-wrap items-center gap-2">{view && <Pill tone={statusPill.tone}>{statusPill.text}</Pill>}<PanelButton disabled={locked} onClick={() => { if (controller.current) void load(controller.current.signal) }}>Tải lại</PanelButton></div>}>
     <Feedback error={readError || error} message={message} />
     {loading && <Loading />}
     {view && <>
       {view.actions.length > 0 && <div className="space-y-2">
         <SectionTitle icon="history">Bản ghi khai báo và xác nhận</SectionTitle>
-        {view.actions.map(a => <div key={a.id} className="rg-subcard space-y-1 text-xs break-all">
-          <p><strong>{a.kind === 'DeclareConstruction' ? 'Khai báo' : 'Xác nhận'}</strong> · {new Date(a.at).toLocaleString('vi-VN')}</p>
-          <p>Mã bản ghi: {a.id}</p>
-          {a.sourceActionId && <p>Khai báo được xác nhận: {a.sourceActionId}</p>}
-          {constructionEvidenceIds(a).map(id => <p key={id}>Tệp minh chứng: {id}</p>)}
-        </div>)}
+        {view.actions.map(a => {
+          const evIds = constructionEvidenceIds(a)
+          return <div key={a.id} className="rg-subcard space-y-1 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="text-[var(--foreground)]">{a.kind === 'DeclareConstruction' ? 'Khai báo hoàn thành thi công' : 'Xác nhận hoàn thành thi công'}</strong>
+              <span className="font-mono text-[11px] text-[var(--text-muted)]" title={a.id}>#{a.id.slice(0, 8)} · {new Date(a.at).toLocaleString('vi-VN')}</span>
+            </div>
+            {a.sourceActionId && <p className="text-[var(--text-secondary)]" title={a.sourceActionId}>Xác nhận cho bản khai báo <span className="font-mono">#{a.sourceActionId.slice(0, 8)}</span></p>}
+            {evIds.length > 0 && <p className="text-[var(--text-secondary)]">Đính kèm {evIds.length} tệp minh chứng ({evIds.map(id => `#${id.slice(0, 8)}`).join(', ')})</p>}
+          </div>
+        })}
       </div>}
       <Feedback error={evidenceError} />
-      {isSupervisor && declarations.length === 0 ? <Empty>Chưa có bản khai báo kèm minh chứng để xác nhận.</Empty> : <>
+      {isConfirmed && !showExtraForm && !attempt.current ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
+          <span>Hoàn thành thi công của dự án đã được Giám sát xác nhận trong hồ sơ vòng đời.</span>
+          <PanelButton onClick={() => setShowExtraForm(true)}>Ghi nhận bổ sung</PanelButton>
+        </div>
+      ) : isSupervisor && declarations.length === 0 ? <Empty>Chưa có bản khai báo hoàn thành thi công kèm minh chứng từ PM để xác nhận.</Empty> : <>
         {isSupervisor && <Field label="Bản khai báo cần xác nhận">
           <select className="rg-field w-full" value={validSource ? source : ''} disabled={locked} onChange={e => setSource(e.target.value)}>
             <option value="">Chọn bản khai báo</option>
-            {declarations.map(a => <option key={a.id} value={a.id}>{new Date(a.at).toLocaleString('vi-VN')} · {a.id}</option>)}
+            {declarations.map((a, idx) => <option key={a.id} value={a.id}>Khai báo #{idx + 1} · {new Date(a.at).toLocaleString('vi-VN')} (#{a.id.slice(0, 8)})</option>)}
           </select>
         </Field>}
-        <Field label="Lý do"><textarea className="rg-field w-full" value={reason} rows={2} maxLength={2000} disabled={locked} onChange={e => setReason(e.target.value)} /></Field>
+        <Field label="Lý do"><textarea className="rg-field w-full" value={reason} rows={2} maxLength={2000} disabled={locked} placeholder={isSupervisor ? 'Ghi nhận nội dung đối chiếu và xác nhận hoàn thành thi công…' : 'Mô tả nội dung hoàn thành thi công cần khai báo…'} onChange={e => setReason(e.target.value)} /></Field>
         <fieldset className="rg-subcard space-y-2" disabled={locked}>
           <legend className="text-sm font-semibold">{isSupervisor ? 'Minh chứng bổ sung (không bắt buộc)' : 'Tệp minh chứng (bắt buộc)'}</legend>
           {!evidenceError && files.length === 0 && !loading && <Empty>Chưa có tệp dự án đã xác minh trong nguồn độ phủ tuyến.</Empty>}
           {files.length > 0 && <div className="max-h-32 space-y-2 overflow-y-auto overscroll-contain">
-          {files.map(file => <label className="flex gap-2 text-xs break-all" key={file.id}>
-            <input type="checkbox" checked={selected.includes(file.id)} disabled={selected.length >= 100 && !selected.includes(file.id)}
+          {files.map((file, idx) => <label className="flex items-start gap-2 text-xs" key={file.id} title={file.id}>
+            <input type="checkbox" className="mt-0.5" checked={selected.includes(file.id)} disabled={selected.length >= 100 && !selected.includes(file.id)}
               onChange={e => setSelected(ids => e.target.checked ? [...ids, file.id] : ids.filter(id => id !== file.id))} />
-            <span>{file.kind === 'HANDOVER' ? 'Biên bản bàn giao' : 'Tệp thuộc dự án'} · {file.id}{file.provenance === 'TEST_ONLY' ? ' · Dữ liệu kiểm thử' : ''}</span>
+            <span className="min-w-0">
+              <strong className="font-medium text-[var(--foreground)]">{file.kind === 'HANDOVER' ? `Biên bản bàn giao #${idx + 1}` : `Tài liệu bảo trì #${idx + 1}`}</strong>
+              <span className="ml-1.5 font-mono text-[11px] text-[var(--text-muted)]">#{file.id.slice(0, 8)}</span>
+              {file.provenance === 'TEST_ONLY' && <span className="ml-1.5 text-[11px] text-[var(--warning)]">· Dữ liệu kiểm thử</span>}
+            </span>
           </label>)}
           </div>}
         </fieldset>
         <div className="rg-footer">
+          {isConfirmed && <PanelButton disabled={busy} onClick={() => setShowExtraForm(false)}>Thu gọn</PanelButton>}
           <PanelButton variant="primary" loading={busy} disabled={busy || loading || (!attempt.current && (!reason.trim() || (isSupervisor ? !validSource : !selected.length)))} onClick={() => { void submit() }}>
             {attempt.current ? 'Đối chiếu lệnh đang chờ' : label}
           </PanelButton>

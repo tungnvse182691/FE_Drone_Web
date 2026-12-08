@@ -5,6 +5,14 @@ import { Empty, Feedback, Field, KV, Loading, PanelButton, PanelShell, SectionTi
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { projectClosureLabel } from '../projects/projectClosureQuery'
 
+const LIFECYCLE_KIND_LABEL: Record<string, string> = {
+  DeclareConstruction: 'Khai báo hoàn thành thi công',
+  ConfirmConstruction: 'Xác nhận hoàn thành thi công',
+  OperationalClosure: 'Đóng vận hành dự án',
+  RenewedHandlingScope: 'Gia hạn phạm vi xử lý sau đóng vận hành',
+  '2': 'Đóng vận hành dự án',
+}
+
 /** Giám sát: gia hạn phạm vi xử lý sau khi dự án đã đóng vận hành. Dữ liệu vòng đời đọc từ BE. */
 export const ProjectRenewScopeCard: React.FC<{
   projectId: string
@@ -33,9 +41,15 @@ export const ProjectRenewScopeCard: React.FC<{
   const cls = 'rg-field w-full'
 
   return (
-    <PanelShell icon="event_repeat" title="Gia hạn phạm vi xử lý sau đóng vận hành" className="!p-5 !rounded-[16px]" data-testid="project-renew-scope">
+    <PanelShell
+      icon="event_repeat"
+      title="Gia hạn phạm vi xử lý sau đóng vận hành"
+      subtitle="Chỉ áp dụng sau khi dự án đã có bản ghi đóng vận hành, dùng để ghi nhận phạm vi cần tiếp tục xử lý kèm căn cứ vào lịch sử vòng đời. Thao tác này không tự thay đổi ngày bảo hành."
+      className="!p-5 !rounded-[16px]"
+      data-testid="project-renew-scope"
+    >
       <Feedback error={error} message={message} />
-      {readError && <div role="alert" className="text-sm text-rose-700">
+      {readError && <div role="alert" className="text-sm text-[var(--danger)]">
         Chưa tải được trạng thái đóng vận hành.
         <button type="button" className="ml-3 underline" onClick={() => { void onReload() }}>Thử lại</button>
       </div>}
@@ -71,7 +85,7 @@ export const ProjectRenewScopeCard: React.FC<{
         <div data-testid="lifecycle-history" className="space-y-2">
           <SectionTitle icon="history">Lịch sử vòng đời</SectionTitle>
           <div className="space-y-1.5">
-            {view.history.map((h) => (<p key={h.id} className="rg-row !py-2">{String(h.kind)} · {h.recordedAtUtc ? new Date(h.recordedAtUtc).toLocaleString('vi-VN') : '—'}{h.reason ? ` — ${h.reason}` : ''}{h.handlingScope ? ` · phạm vi: ${h.handlingScope}` : ''}</p>))}
+            {view.history.map((h) => (<p key={h.id} className="rg-row !py-2">{LIFECYCLE_KIND_LABEL[String(h.kind)] ?? String(h.kind)} · {h.recordedAtUtc ? new Date(h.recordedAtUtc).toLocaleString('vi-VN') : '—'}{h.reason ? ` — ${h.reason}` : ''}{h.handlingScope ? ` · phạm vi: ${h.handlingScope}` : ''}</p>))}
           </div>
         </div>
       )}

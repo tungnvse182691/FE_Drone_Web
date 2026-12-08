@@ -172,7 +172,7 @@ export const ProjectOverview: React.FC = () => {
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div className="min-w-0 space-y-4">
           <ProjectPersonnelCard
-            key={submissionScope}
+            key={`personnel:${submissionScope}`}
             members={members}
             loading={membersLoading}
             project={project}
@@ -187,7 +187,7 @@ export const ProjectOverview: React.FC = () => {
           <aside aria-label="Tài liệu, bàn giao và bảo hành" className="min-w-0">
             <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
           </aside>
-          {isSupervisor && <ProjectRenewScopeCard key={submissionScope} projectId={project.id}
+          {isSupervisor && <ProjectRenewScopeCard key={`renew:${submissionScope}`} projectId={project.id}
             view={closure.data?.data} readError={closure.isError} onReload={closure.refetch} />}
         </div>
         <div className="min-w-0 space-y-4">
