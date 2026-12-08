@@ -26,8 +26,13 @@ interface DispatchTableProps {
 }
 
 function rowAction(item: DefectItem, policies: RepairPolicyView[] | null, policyError: string, taskLabel?: string) {
+  const taskAction = { kind: 'task', label: taskLabel ? `Xem nhiệm vụ ${taskLabel}` : 'Xem nhiệm vụ', title: item.fieldTaskCode || undefined, reason: undefined } as const
+  const canOpenTask = item.crewReadState === 'ready' || !!item.assignedCrewId
   try {
-    if (item.itemId && item.packageId && item.defectId && fastTrackPending(item.projectId, `assign:${item.itemId}`)) {
+    const pending = item.itemId && item.packageId && item.defectId
+      ? fastTrackPending(item.projectId, `assign:${item.itemId}`) : null
+    if (pending?.reconciled && canOpenTask) return taskAction
+    if (pending) {
       return { kind: 'dispatch', label: 'Đối chiếu lệnh đã gửi' } as const
     }
   } catch {
@@ -47,7 +52,7 @@ function rowAction(item: DefectItem, policies: RepairPolicyView[] | null, policy
       policy.defectTypeCode === item.defectTypeCode && policy.checklistVersion === item.checklistVersion)
     return match ? { kind: 'dispatch', label: 'Giao việc' } as const : { kind: 'policy', label: 'Cấu hình chính sách' } as const
   }
-  if (item.crewReadState === 'ready' || item.assignedCrewId) return { kind: 'task', label: taskLabel ? `Xem nhiệm vụ ${taskLabel}` : 'Xem nhiệm vụ', title: item.fieldTaskCode || undefined } as const
+  if (canOpenTask) return taskAction
   if (item.crewReadState === 'forbidden') return { reason: 'Không có quyền đọc nhiệm vụ của hạng mục.' }
   if (item.crewReadState === 'error') return { reason: 'Không đọc được dữ liệu giao việc của hạng mục.' }
   return { reason: `Chưa thể giao việc ở trạng thái ${defectStatus(item.status)}.` }

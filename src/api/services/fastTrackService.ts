@@ -197,12 +197,13 @@ export const fastTrackService = {
       return row
     },'PUT')
   },
-  async revokePolicy(p:string,id:string,reason:string):Promise<RepairPolicyView> {
+  async revokePolicy(p:string,id:string,reason:string,expectedVersion:string):Promise<RepairPolicyView> {
     if(!reason.trim() || reason.length>2000)throw new Error('Nhập lý do thu hồi, tối đa 2000 ký tự.')
     return fastTrackCommand(p,`policy-revoke:${id}`,`/projects/${p}/repair-policies/revisions/${id}/revoke`,{reason},async()=>{
       const current=await this.getPolicyRevision(p,id)
       if(current.state!=='PUBLISHED')throw new Error('Chỉ PM được thu hồi bản đã xuất bản chưa thu hồi; bản cũ vẫn được xem.')
-      return `"${current.version}"`
+      if (current.version !== expectedVersion) throw new Error('Phiên bản chính sách đã thay đổi trước khi thu hồi. Đọc lại trước khi tiếp tục.')
+      return `"${expectedVersion}"`
     },async receipt=>{
       if(receipt?.id!==id || receipt.projectId!==p || receipt.state!=='REVOKED')throw new Error('Receipt thu hồi không đúng chính sách.')
       const row=await this.getPolicyRevision(p,id)

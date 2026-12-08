@@ -106,3 +106,30 @@ Giữ 11 mục phối hợp hiện có, gồm FIELD-CONTRACT-001. HTTP 403 trên
 - [Browser và Network sau sửa](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final>)
 - [Playwright fixture](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/field-final-fast-handoff-fast-track-final/results-selected.json>)
 - [Suite 461 tests](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-all-verified.log>)
+
+## 13. Nghiệm thu bổ sung từ c7804077
+
+| Vai trò | Luồng kiểm chứng trên route Fast Track | Bằng chứng | Phạm vi còn mở |
+| --- | --- | --- | --- |
+| PM | Danh sách, lịch sử, tạo dự thảo, sửa, ban hành, đọc revision và thu hồi chính sách | FIXTURE_VERIFIED. 5 ca, 73 request, 5 mutation fixture. GET 503 sau tạo phục hồi bằng GET. PUT 422 cho phép sửa và gửi lại. Thu hồi khi version đã đổi giữ lý do, không POST. Validator yếu hợp lệ khi đọc. If-Match mạnh khi ghi. | Ma trận lỗi theo từng trường, từng quy tắc đo và đổi phiên ở từng giai đoạn chưa đủ bằng chứng browser. |
+| PM | Lập gói mới và đề xuất item từ alias dispatch, deep link bằng projectId + defectId + open=prepare | FIXTURE_VERIFIED. Lý trình ngược chiều chặn ghi. Kiểm scope vật lý, payload gói/item, CSRF, key riêng, If-Match và GET đọc lại từng tài nguyên. | Ca tiếp tục gói đã có và đầy đủ xung đột nguồn chưa có bằng chứng browser. |
+| PM | Giao việc mới từ phiếu FIELD | FIXTURE_VERIFIED. Hai đội trùng tên giữ ID riêng, đội hết hiệu lực bị loại. Hạn quá khứ và nội dung trên 1.000 ký tự chặn ghi. Kiểm loại đo, tuyến, policy, hạn UTC+07:00, receipt, hai GET và đường dẫn Field Tasks với ID đầy đủ. | Chưa phủ toàn bộ tổ hợp quyền khác dự án, policy hết hiệu lực, thiếu pin, lỗi máy chủ theo trường và đổi phiên. |
+| PM | Đối soát assignment đã có receipt | FIXTURE_VERIFIED. GET item 200 → GET task 503, sau đó GET item 200 → GET task 200. Hai lượt gửi 0 POST. | Fixture có receipt tồn tại từ trước. |
+| Supervisor | Chọn nghĩa vụ và nguồn, phê duyệt độ phủ thay thế, đọc lại lịch sử | FIXTURE_VERIFIED. 2 ca, 17 request, 1 POST. Thiếu chứng từ hoặc xác nhận chặn ghi. Kiểm scope hash, version file, ngày UTC+07:00, bản thay thế, CSRF, key và ETag. GET 503 phục hồi bằng GET. Supervisor không thấy nút chỉnh chính sách. | Upload và ma trận lỗi theo từng trường bằng browser còn mở. |
+
+PM chọn một revision và xác nhận thu hồi dựa trên version của revision đang xem. GET trước ghi chỉ đối chiếu version đó. Journal assignment đánh dấu đã đối soát sau khi GET thành công trong phiên hiện tại. Khi danh sách có binding đã đọc, UI mở nhiệm vụ và vẫn giữ receipt để tránh gửi lại lệnh. Nếu GET thất bại, UI giữ hành động đối soát.
+
+Form chính sách PM và phê duyệt Supervisor có ảnh ở sáu viewport chuẩn trong Light/Dark, thao tác thử đến nút cuối thành công. Form lập gói và giao việc có thêm 24 ảnh ở cùng sáu viewport trong Light/Dark. Nút cuối cuộn tới và thao tác thử được trên mọi kích thước. Toast thành công của bước lập gói từng che nút giao việc tại viewport nhỏ. Lượt đạt đóng toast bằng nút dismiss có sẵn trước khi kiểm tra. GIS, filter đổi project, tham số xung đột, notification và session isolation trong lúc chờ CSRF hoặc sau POST vẫn chưa đủ bằng chứng. 9 ca Field Tasks kế thừa 232 request và 7 mutation. Các lượt Network khác phạm vi thao tác nên số đếm chỉ dùng mô tả, chưa có phép so trước/sau đồng điều kiện.
+
+Live read trên localhost:5175 dùng hai browser context riêng. CSRF 200, mỗi vai trò thấy hai hồ sơ, browser tải Be Vietnam Pro và JetBrains Mono, không có lỗi JavaScript trong mẫu. GET `/api/v1/projects/{projectId}/defects/{defectId}` của Supervisor trả 403 `access_forbidden`, correlation ID `3689bce3-51fe-4d07-bc33-9d13c07f3c70`. API Catalog API-071 quan sát PM và ghi quyền `NOT_VERIFIED`. OpenAPI có đường đọc `.../items/{itemId}/source-defect`, quyền Supervisor và tương đương dữ liệu trong hồ sơ mẫu vẫn `CONTRACT_UNVERIFIED`. Live mutation là BLOCKED_UAT. Danh sách 11 mục Backend được giữ, FIELD-CONTRACT-001 vẫn CONTRACT_UNVERIFIED. Report 3 tiếp tục hoãn.
+
+- [Playwright chính sách và ảnh](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-closeout-policy/>)
+- [Playwright độ phủ và ảnh](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-closeout-coverage/>)
+- [Playwright lập gói và giao việc](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-closeout-assign-new.json>)
+- [Ma trận ảnh lập phương án và giao việc](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-closeout-forms/>)
+- [Ảnh form lập phương án](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-closeout-prepare.png>)
+- [Ảnh form giao việc](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-closeout-assign-new.png>)
+- [Network đối soát assignment](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-closeout-assignment.json>)
+- [Network live PM và Supervisor](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-closeout-live/network-and-views.json>)
+- [Regression](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-closeout-final-regression.log>)
+- [Typecheck và build](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-closeout-final-build.log>)

@@ -1,7 +1,7 @@
 import { apiClient } from '../client'
 import { useAuthStore } from '../../store/authStore'
 
-interface Command { method?: 'POST'|'PUT'; path: string; body: unknown; etag?: string; key: string; uncertain?: boolean; receipt?: any }
+interface Command { method?: 'POST'|'PUT'; path: string; body: unknown; etag?: string; key: string; uncertain?: boolean; receipt?: any; reconciled?: boolean }
 const running = new Set<string>()
 export function fastTrackIdentity() {
   const s = useAuthStore.getState()
@@ -26,10 +26,21 @@ export async function fastTrackCommand<T>(project: string, operation: string, pa
   let held = fastTrackPending(project, operation)
   const signal = held ? undefined : freshSignal
   const save = () => localStorage.setItem(storage, JSON.stringify(held))
+  const reconcile = async (command: Command) => {
+    const result = await readback(command.receipt)
+    active()
+    if (operation.startsWith('assign:')) {
+      command.reconciled = true
+      save()
+    } else if (!/^(package:|propose:|policy-create$|policy-update:|policy-publish:|policy-revoke:)/.test(operation)) {
+      localStorage.removeItem(storage)
+    }
+    return result
+  }
   try {
     // A receipt always reconciles by GET, regardless of edits made after reload.
     if (held?.receipt) {
-      const result = await readback(held.receipt); active(); if (!/^(assign:|package:|propose:|policy-create$|policy-update:|policy-publish:|policy-revoke:)/.test(operation)) localStorage.removeItem(storage); return result
+      return await reconcile(held)
     }
     if (held && ((held.method || 'POST')!==method || held.path !== path || JSON.stringify(held.body) !== JSON.stringify(body))) throw new Error('Có yêu cầu chưa rõ kết quả. Giữ nguyên nội dung cũ để đối chiếu, không tạo yêu cầu mới.')
     if (!held) {
@@ -58,6 +69,6 @@ export async function fastTrackCommand<T>(project: string, operation: string, pa
       throw error
     }
     active()
-    const result = await readback(held.receipt); active(); if (!/^(assign:|package:|propose:|policy-create$|policy-update:|policy-publish:|policy-revoke:)/.test(operation)) localStorage.removeItem(storage); return result
+    return await reconcile(held)
   } finally { running.delete(storage) }
 }

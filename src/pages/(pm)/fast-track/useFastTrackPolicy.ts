@@ -217,7 +217,7 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
     if(busy.current || pending)return false
     busy.current=true;setPolicyBusy(true)
     const p=selectedProjectId,version=epoch
-    try{const result=await fastTrackService.revokePolicy(p,row.id,reason);if(!activeScope(p,version))return false;adopt({...result,draftId:row.draftId,draftVersion:row.draftVersion,draftChangeReason:row.draftChangeReason});await loadPolicyData(result.id);showToast('Đã xác nhận thu hồi chính sách.');return true}catch(e){setPolicyError(exportError(e));return false}finally{busy.current=false;setPolicyBusy(false)}
+    try{const result=await fastTrackService.revokePolicy(p,row.id,reason,row.version);if(!activeScope(p,version))return false;adopt({...result,draftId:row.draftId,draftVersion:row.draftVersion,draftChangeReason:row.draftChangeReason});await loadPolicyData(result.id);showToast('Đã xác nhận thu hồi chính sách.');return true}catch(e){setPolicyError(exportError(e));return false}finally{busy.current=false;setPolicyBusy(false)}
   }
   const handleReadHistory=(id:string)=>{const row=policies.find(r=>r.id===id);if(row){setIsPolicyModalOpen(true);void readPolicy(row)}}
   const handleActivateDraft=async(item:PolicyHistoryItem)=>{if(item.id)handleReadHistory(item.id)}
