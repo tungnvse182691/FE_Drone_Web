@@ -65,6 +65,14 @@ export const surveyCreateCommands = {
     if(c&&input&&!same(c.input,input))throw new Error('Giữ nguyên yêu cầu đang chờ; không tạo lại kế hoạch.')
     if(!c){
       if(!input||!input.scope.length||!['BASELINE','PERIODIC','AD_HOC'].includes(input.surveyType)||!Number.isFinite(Date.parse(input.plannedAt))||input.dueAt&&!Number.isFinite(Date.parse(input.dueAt)))throw new Error('Thiếu phạm vi, loại khảo sát hoặc lịch hợp lệ.')
+      const nowMs = Date.now()
+      const plannedMs = Date.parse(input.plannedAt)
+      if (plannedMs <= nowMs) throw new Error('Lịch bay dự kiến phải lớn hơn thời điểm hiện tại (UTC+07:00).')
+      if (input.dueAt) {
+        const dueMs = Date.parse(input.dueAt)
+        if (dueMs <= nowMs) throw new Error('Hạn hoàn thành nhiệm vụ phải lớn hơn thời điểm hiện tại (UTC+07:00).')
+        if (dueMs <= plannedMs) throw new Error('Hạn hoàn thành nhiệm vụ phải lớn hơn thời gian dự kiến bay (UTC+07:00).')
+      }
       const accessPointError = validateAccessPointInput(input.accessPoint)
       if (accessPointError) throw new Error(accessPointError)
       c={actor,projectId,input:JSON.parse(JSON.stringify(input)),planKey:crypto.randomUUID(),taskKey:crypto.randomUUID(),phase:'PLAN'}

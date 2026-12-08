@@ -206,3 +206,19 @@ Khi thực hiện **bất kỳ nhiệm vụ nào có ảnh hưởng đến giao 
    - Bảo toàn 100% RBAC, Zero Money, APPROVED read-only, WebSession Cookie + CSRF, `authEpoch`, `ETag`/`If-Match`, `Idempotency-Key`, audit trail, evidence integrity và các tối ưu hiệu năng (lazy loading, scoped query cache, `AbortSignal`, `ObjectURL` cleanup).
    - Các quyết định presentation an toàn được phép thực hiện tự chủ mà không hỏi lại từng chi tiết nhỏ; thay đổi business rules/API/security phải xin xác nhận.
    - **Build PASS không đồng nghĩa với hoàn thành:** Tác vụ UI chỉ xong khi đã kiểm tra trực quan (Light + Dark), responsive, interaction, nghiệp vụ liên quan và chạy đủ cổng kiểm chứng (`node --test`, clean `npm run build` với `LAB_CHUNKS=0`).
+
+---
+
+## 🧩 NGUYÊN TẮC VALIDATION 4 LỚP (PERMANENT WORKING RULE)
+
+Mọi form, modal, picker và command ghi dữ liệu trên RoadGuard Web **BẮT BUỘC** triển khai đầy đủ 4 lớp validation độc lập; FE phải chủ động chặn dữ liệu sai định dạng hoặc bất hợp lý ngay cả khi BE chưa chặn (và ghi nhận `BE_VALIDATION_GAP` để BE bổ sung chống bypass API trực tiếp), đồng thời tuyệt đối không tự sáng tạo giới hạn nghiệp vụ chưa có căn cứ:
+
+1. **`INPUT_VALIDATION` (Tính hợp lệ định dạng & kiểu dữ liệu):**
+   - Kiểm tra bắt buộc/tùy chọn, trim whitespace, kiểu số hữu hạn (`Number.isFinite`, chặn `NaN`/`Infinity`), miền tọa độ WGS84 (`longitude ∈ [-180, 180]`, `latitude ∈ [-90, 90]`), định dạng UUID, lịch Gregorian thực (chặn ngày không tồn tại như `29/02` năm không nhuận, `31/04`, năm bất thường, chặn JS `Date` rollover), độ dài chuỗi theo DTO.
+2. **`LOGICAL_VALIDATION` (Tính hợp lý giữa các trường & thời gian thực):**
+   - Kiểm tra quan hệ liên trường (ví dụ: `dueAt > plannedAt`, `toMilliseconds > fromMilliseconds`), chặn lịch tạo mới / dời lịch sang thời điểm đã qua (`<= now` theo `Asia/Ho_Chi_Minh` UTC+07:00), kiểm tra lại ngay trước khi submit và ở tầng command — nhưng **không bao giờ** dùng đồng hồ hiện tại để chặn replay nguyên bản của journal/command đã gửi với cùng `Idempotency-Key`.
+   - Không tự bịa giới hạn nghiệp vụ tùy ý (như bán kính tối đa cho `AccessPoint`, thời lượng bay tối thiểu hay giới hạn số lượt ngoài contract).
+3. **`BUSINESS_VALIDATION` (Quy tắc nghiệp vụ đã xác nhận từ Backend):**
+   - Kiểm tra cửa sổ bảo hành (`startDate..endDate` theo ngày Việt Nam UTC+07:00), trạng thái hợp lệ (`SUPPLEMENT_REQUIRED`, `SUBMITTED`, `IN_PROGRESS`), quyền vai trò (PM vs Supervisor), phạm vi thuộc bộ phân đoạn `PUBLISHED` và `If-Match` / `Idempotency-Key`.
+4. **`SERVER_VALIDATION` (Backend là nguồn quyết định cuối cùng):**
+   - Tái sử dụng `src/utils/serverValidation.ts` để ánh xạ `HTTP 400/403/409/412/422`, `ProblemDetails.errors` (kể cả field lồng nhau như `accessPoint.point.latitude`), `code`, `reasonCode` và `correlationId` về đúng trường inline trên UI, giữ nguyên dữ liệu người dùng đã nhập và có fallback rõ ràng.

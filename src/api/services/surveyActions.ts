@@ -143,6 +143,7 @@ export const surveyActions = {
         if (postpone) {
           const at = Date.parse(surveyTimeAtVietnam(input.plannedAt))
           if (!Number.isFinite(at) || !input.reason.trim()) throw new Error('Nhập thời gian và lý do dời lịch hợp lệ.')
+          if (at <= Date.now()) throw new Error('Lịch mới phải lớn hơn thời điểm hiện tại (UTC+07:00).')
           const body = { plannedAt: new Date(at).toISOString(), reason: input.reason.trim() }
           if (targetPlanId) {
             const actualPlan = targetPlanId === plan.id ? plan : await surveyPlanningService.detail(projectId, targetPlanId, 'PLAN')
@@ -155,6 +156,15 @@ export const surveyActions = {
         } else {
           if (!occurrence || !['SCHEDULED','PLANNED'].includes(occurrence.status.toUpperCase()) || !plan.scope || plan.surveyType !== 'PERIODIC') {
             throw new Error('Trạng thái của lượt không cho giao nhiệm vụ.')
+          }
+          if (input.dueAt) {
+            const dueErr = validateFutureDueAt(input.dueAt)
+            if (dueErr) throw new Error(dueErr)
+            const dueMs = Date.parse(surveyTimeAtVietnam(input.dueAt))
+            const startMs = Date.parse(occurrence.plannedStartAt)
+            if (Number.isFinite(startMs) && dueMs <= startMs) {
+              throw new Error('Hạn hoàn thành phải lớn hơn thời gian dự kiến bay (UTC+07:00).')
+            }
           }
           if (!(await surveyPlanningService.operators(projectId)).some(row => row.id === input.operatorId)) throw new Error('Operator không còn hiệu lực trong dự án.')
           command = {intent, key:crypto.randomUUID(), path:'/projects/' + projectId + '/survey-tasks',
@@ -243,8 +253,19 @@ export const surveyActions = {
   async reassignTask(projectId: string, taskId: string, input: { operatorId: string; reason: string; dueAt?: string }) {
     if (!input.operatorId) throw new Error('Chọn Operator nhận nhiệm vụ.')
     if (!input.reason.trim()) throw new Error('Cần nhập lý do giao lại.')
+    if (input.dueAt) {
+      const dueErr = validateFutureDueAt(input.dueAt)
+      if (dueErr) throw new Error(dueErr)
+    }
     const task = await surveyPlanningService.detail(projectId, taskId, 'TASK')
     if (!taskActions(task.status, task.supplementTaskId).includes('reassign')) throw new Error('Nhiệm vụ không còn đủ điều kiện giao lại.')
+    if (input.dueAt && task.plannedAt) {
+      const dueMs = Date.parse(surveyTimeAtVietnam(input.dueAt))
+      const plannedMs = Date.parse(task.plannedAt)
+      if (Number.isFinite(plannedMs) && dueMs <= plannedMs) {
+        throw new Error('Hạn hoàn thành mới phải lớn hơn thời gian dự kiến bay (UTC+07:00).')
+      }
+    }
     const body: Record<string, unknown> = { operatorId: input.operatorId, reason: input.reason.trim() }
     if (input.dueAt) body.dueAt = surveyTimeAtVietnam(input.dueAt)
     return (await apiClient.post(`/survey-tasks/${taskId}/reassign`, body, { headers: headers(task.version) })).data
@@ -271,6 +292,7 @@ export const surveyActions = {
     if (!input.sources.length) throw new Error('Chọn ít nhất một nguồn (nhiệm vụ + bản nộp) để đóng kế hoạch.')
     if (new Set(input.sources.map((x) => x.datasetId)).size !== input.sources.length) throw new Error('Mỗi bản nộp chỉ được chọn một lần.')
     if (!input.reason.trim()) throw new Error('Cần nhập lý do đóng kế hoạch.')
+    if (input.reason.length > 1000) throw new Error('Lý do đóng kế hoạch tối đa 1.000 ký tự.')
     const plan = await surveyPlanningService.detail(projectId, planId, 'PLAN')
     if (plan.status !== 'IN_PROGRESS') throw new Error('Kế hoạch không còn ở trạng thái đang thực hiện; không thể đóng.')
     return (await apiClient.post(`/survey-plans/${planId}/complete`, { sources: input.sources, reason: input.reason.trim() }, { headers: headers(plan.version) })).data

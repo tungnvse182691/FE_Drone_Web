@@ -237,6 +237,16 @@ export function validateSurveyPlannedAt(
     return { error: '', warning: '', instantMs: parsed.instantMs }
   }
 
+  // LOGICAL_VALIDATION (+ BE_VALIDATION_GAP if BE does not enforce plannedAt > now):
+  // New survey plans and rescheduled flights cannot be scheduled in the past or at the current instant.
+  if (parsed.instantMs <= nowMs) {
+    return {
+      error: `${label} phải lớn hơn thời điểm hiện tại (UTC+07:00).`,
+      warning: '',
+      instantMs: parsed.instantMs,
+    }
+  }
+
   const wCheck = isWithinVietnamWarrantyWindow(parsed.instantMs, warrantyStart, warrantyEnd, durationMs)
   if (!wCheck.valid) {
     const rangeLabel = `${formatViDate(warrantyStart)} – ${formatViDate(warrantyEnd)}`
@@ -249,13 +259,7 @@ export function validateSurveyPlannedAt(
     }
   }
 
-  // BUSINESS_RULE_UNVERIFIED: BE OpenAPI does not declare a universal `planned_at_must_be_future`
-  // rule for all survey types (e.g. historical baseline), so surface an advisory warning without hard-blocking.
-  const warning = parsed.instantMs < nowMs
-    ? 'Lưu ý: thời gian dự kiến bay đang nằm trong quá khứ (UTC+07:00). Máy chủ sẽ kiểm tra điều kiện cuối cùng.'
-    : ''
-
-  return { error: '', warning, instantMs: parsed.instantMs }
+  return { error: '', warning: '', instantMs: parsed.instantMs }
 }
 
 export interface DueAtValidationOptions {
@@ -306,12 +310,13 @@ export function validateSurveyDueAt(
     }
   }
 
-  // INPUT_INTEGRITY: deadline cannot precede planned flight start (dueAt === plannedAt is left to BE as BUSINESS_RULE_UNVERIFIED)
+  // LOGICAL_VALIDATION: deadline must be strictly after planned flight start
+  // (a drone mission cannot be completed at the exact instant it starts; no arbitrary minimum duration is invented).
   if (plannedAt && plannedAt.trim()) {
     const planned = parseVietnamDateTime(plannedAt)
-    if (planned.ok && parsed.instantMs < planned.instantMs) {
+    if (planned.ok && parsed.instantMs <= planned.instantMs) {
       return {
-        error: `${label} không được sớm hơn thời gian dự kiến bay (UTC+07:00).`,
+        error: `${label} phải lớn hơn thời gian dự kiến bay (UTC+07:00).`,
         instantMs: parsed.instantMs,
       }
     }

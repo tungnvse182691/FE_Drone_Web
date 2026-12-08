@@ -78,17 +78,18 @@ test('Vietnam timezone (+07:00) conversion crosses midnight cleanly without doub
   assert.equal(explicitVn.instantMs, vnEarlyMorning.instantMs)
 })
 
-test('validateSurveyPlannedAt enforces calendar integrity, warranty boundaries, advisory past warning, and replay pass-through', () => {
+test('validateSurveyPlannedAt blocks past and exact-now times, enforces calendar integrity & warranty bounds, and allows replay pass-through', () => {
   // Missing required
   assert.match(dt.validateSurveyPlannedAt('', { required: true, nowMs: FIXED_NOW_MS }).error, /Vui lòng nhập/)
 
   // Invalid date
   assert.match(dt.validateSurveyPlannedAt('2025-02-29T09:00', { nowMs: FIXED_NOW_MS }).error, /29\/02\/2025/)
 
-  // Past plannedAt: non-blocking advisory warning (BUSINESS_RULE_UNVERIFIED)
-  const past = dt.validateSurveyPlannedAt('2026-12-08T09:00', { nowMs: FIXED_NOW_MS })
-  assert.equal(past.error, '')
-  assert.match(past.warning, /quá khứ/)
+  // Past and exact-now plannedAt MUST be blocked for new plans/reschedules (LOGICAL_VALIDATION)
+  const past = dt.validateSurveyPlannedAt('2026-12-08T09:59', { nowMs: FIXED_NOW_MS })
+  assert.match(past.error, /lớn hơn thời điểm hiện tại/)
+  const exactNow = dt.validateSurveyPlannedAt('2026-12-08T10:00', { nowMs: FIXED_NOW_MS })
+  assert.match(exactNow.error, /lớn hơn thời điểm hiện tại/)
 
   // Future plannedAt: clean
   const future = dt.validateSurveyPlannedAt('2026-12-09T09:00', { nowMs: FIXED_NOW_MS })
@@ -150,19 +151,30 @@ test('validateSurveyDueAt enforces future instant, cross-field plannedAt relatio
   assert.match(dt.validateSurveyDueAt('2026-12-08T09:59', { nowMs: FIXED_NOW_MS }).error, /lớn hơn thời điểm hiện tại/)
   assert.match(dt.validateSurveyDueAt('2026-12-08T10:00', { nowMs: FIXED_NOW_MS }).error, /lớn hơn thời điểm hiện tại/)
 
-  // Cross-field: dueAt strictly before plannedAt MUST fail (INPUT_INTEGRITY)
+  // Cross-field: dueAt strictly before plannedAt (same day, earlier hour) MUST fail
   assert.match(
     dt.validateSurveyDueAt('2026-12-09T08:00', {
       plannedAt: '2026-12-09T10:00',
       nowMs: FIXED_NOW_MS,
     }).error,
-    /không được sớm hơn thời gian dự kiến bay/,
+    /phải lớn hơn thời gian dự kiến bay/,
   )
 
-  // Cross-field: dueAt === plannedAt allowed client-side (BUSINESS_RULE_UNVERIFIED, BE decides)
-  assert.equal(
+  // Cross-field: dueAt === plannedAt MUST fail (LOGICAL_VALIDATION: cannot finish at 0s start instant)
+  assert.match(
     dt.validateSurveyDueAt('2026-12-09T10:00', {
       plannedAt: '2026-12-09T10:00',
+      nowMs: FIXED_NOW_MS,
+    }).error,
+    /phải lớn hơn thời gian dự kiến bay/,
+  )
+
+  // Cross-field: dueAt 1 minute after plannedAt passes (no arbitrary minimum flight duration invented)
+  assert.equal(
+    dt.validateSurveyDueAt('2026-12-09T10:01', {
+      plannedAt: '2026-12-09T10:00',
+      warrantyStart: '2026-12-01',
+      warrantyEnd: '2026-12-31',
       nowMs: FIXED_NOW_MS,
     }).error,
     '',
@@ -187,7 +199,7 @@ test('validateSurveyDueAt enforces future instant, cross-field plannedAt relatio
       warrantyEnd: '2026-12-31',
       nowMs: FIXED_NOW_MS,
     }).error,
-    /không được sớm hơn/,
+    /phải lớn hơn thời gian dự kiến bay/,
   )
 
   // Outside warranty end (2027-01-01T00:00+07:00) MUST fail
@@ -270,4 +282,109 @@ test('Vietnam datetime instant calculation is invariant across non-Vietnam syste
       instantMs: Date.parse('2026-12-07T18:30:00.000Z'),
     })
   }
+})
+
+// Command-layer guard tests (surveyCreateCommands + surveyActions)
+test('command-layer guards block past plannedAt, dueAt <= plannedAt, and >1000-char completePlan reason while preserving replay', async () => {
+  const sources = await Promise.all([
+    '../src/api/versionEtag.ts',
+    '../src/api/services/surveyActions.ts',
+    '../src/api/services/surveyCreateCommands.ts',
+  ].map(p => readFile(new URL(p, import.meta.url), 'utf8')))
+  const { code } = await transform(sources.map(s => s.replace(/^import .+$/gm, '')).join('\n'), { loader: 'ts', format: 'esm' })
+
+  const storage = new Map()
+  const posts = []
+  const scope = [{ routeVersionId: 'rv-1', segmentSetId: 'ss-1', segmentIds: ['seg-1'], targetBand: 'SURFACE' }]
+  const futurePlannedIso = new Date(Date.now() + 2 * 3600_000).toISOString()
+
+  globalThis.droneCommandGuardFixture = {
+    isAxiosError: () => false,
+    RoleCode: { PROJECT_MANAGER: 'PROJECT_MANAGER' },
+    useAuthStore: { getState: () => ({ isAuthenticated: true, authEpoch: 1, user: { id: 'pm-1', role: 'PROJECT_MANAGER' } }) },
+    sessionStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
+    surveyTimeAtVietnam: v => (/(?:Z|[+-]\d{2}:\d{2})$/.test(v.trim()) ? v.trim() : v.trim() + '+07:00'),
+    validateFutureDueAt: v => {
+      const ms = Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/.test(v.trim()) ? v.trim() : v.trim() + '+07:00')
+      return !Number.isFinite(ms) ? 'Hạn xử lý không hợp lệ.' : ms <= Date.now() ? 'Hạn hoàn thành phải lớn hơn thời điểm hiện tại (UTC+07:00).' : ''
+    },
+    canPostpone: () => true,
+    taskActions: () => ['reassign', 'cancel', 'supplement'],
+    apiClient: {
+      async post(url, body) {
+        posts.push({ url, body })
+        return { data: { id: 'ok-1', projectId: 'p1', status: 'IN_PROGRESS' } }
+      },
+    },
+    surveyPlanningService: {
+      async operators() { return [{ id: 'op-1', name: 'Op 1' }] },
+      async projects() { return [{ projectId: 'p1', projectCode: 'P1', name: 'P1' }] },
+      async routes() { return [{ id: 'r1', routeVersionId: 'rv-1', serverSet: { id: 'ss-1', segments: [{ id: 'seg-1' }] } }] },
+      async detail(projectId, id, kind) {
+        if (kind === 'PLAN') return { id, projectId, status: 'IN_PROGRESS', plannedAt: '2025-01-01T01:00:00.000Z', scope, version: 'v1' }
+        return { id, projectId, status: 'ASSIGNED', plannedAt: futurePlannedIso, scope, operatorId: 'op-1', version: 'v1' }
+      },
+      async records() { return [] },
+    },
+    surveyDatasetService: {},
+  }
+
+  const hdr = 'const { isAxiosError, RoleCode, useAuthStore, sessionStorage, surveyTimeAtVietnam, validateFutureDueAt, canPostpone, taskActions, apiClient, surveyPlanningService, surveyDatasetService } = globalThis.droneCommandGuardFixture\n'
+  const mod = await import('data:text/javascript;base64,' + Buffer.from(hdr + code).toString('base64'))
+
+  // 1. surveyCreateCommands blocks past plannedAt before POST/journal
+  await assert.rejects(
+    mod.surveyCreateCommands.run('p1', {
+      scope,
+      plannedAt: '2025-01-01T01:00:00.000Z',
+      surveyType: 'AD_HOC',
+      operatorId: 'op-1',
+    }),
+    /lớn hơn thời điểm hiện tại/,
+  )
+  assert.equal(posts.length, 0)
+
+  // 2. surveyCreateCommands blocks dueAt === plannedAt before POST/journal
+  await assert.rejects(
+    mod.surveyCreateCommands.run('p1', {
+      scope,
+      plannedAt: futurePlannedIso,
+      dueAt: futurePlannedIso,
+      surveyType: 'AD_HOC',
+      operatorId: 'op-1',
+    }),
+    /lớn hơn thời gian dự kiến bay/,
+  )
+  assert.equal(posts.length, 0)
+
+  // 3. surveyActions.reassignTask blocks past dueAt and dueAt <= task.plannedAt
+  await assert.rejects(
+    mod.surveyActions.reassignTask('p1', 't1', { operatorId: 'op-2', reason: 'Đổi phi công', dueAt: '2025-01-01T08:00' }),
+    /lớn hơn thời điểm hiện tại/,
+  )
+  await assert.rejects(
+    mod.surveyActions.reassignTask('p1', 't1', { operatorId: 'op-2', reason: 'Đổi phi công', dueAt: futurePlannedIso }),
+    /lớn hơn thời gian dự kiến bay/,
+  )
+  assert.equal(posts.length, 0)
+
+  // 4. surveyActions.completePlan enforces DTO maxLength 1000
+  await assert.rejects(
+    mod.surveyActions.completePlan('p1', 'pl1', {
+      sources: [{ taskId: 't1', datasetId: 'd1', assessmentId: 'a1' }],
+      reason: 'x'.repeat(1001),
+    }),
+    /1\.000 ký tự/,
+  )
+  assert.equal(posts.length, 0)
+
+  // 5. Pending journal replay with elapsed plannedAt is NOT blocked!
+  storage.set('rg_web_survey_create_pm-1_p1', JSON.stringify({
+    actor: 'pm-1', projectId: 'p1', planId: 'pl1', planReceived: true, phase: 'TASK',
+    planKey: 'pk-old', taskKey: 'tk-old',
+    input: { scope, plannedAt: '2025-01-01T01:00:00.000Z', surveyType: 'AD_HOC', operatorId: 'op-1' },
+  }))
+  await mod.surveyCreateCommands.run('p1')
+  assert.equal(posts.length, 1)
+  assert.equal(posts[0].url, '/projects/p1/survey-tasks')
 })
