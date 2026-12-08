@@ -1,7 +1,7 @@
 import { fastTrackCrewName } from './defectPresentation'
 import React from 'react'
 import { RgSelect } from '../../../components/ui/FormControls'
-import { Icon } from '../../../components/ui/Icon'
+import { RotateCcw } from 'lucide-react'
 import { ProjectOption, CrewTeam } from './types'
 
 export interface DispatchFiltersProps {
@@ -62,7 +62,7 @@ export const DispatchFilters: React.FC<DispatchFiltersProps> = ({
           options={[
             { value: 'ALL', label: 'Tất cả nhân sự / tổ đội' },
             ...crews.map((c) => ({
-              value: c.name,
+              value: c.id,
               label: fastTrackCrewName(c.name),
             })),
           ]}
@@ -96,7 +96,7 @@ export const DispatchFilters: React.FC<DispatchFiltersProps> = ({
           type="button"
           className="w-full py-2 px-3.5 bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] text-[var(--foreground)] text-xs font-bold rounded-xl border border-[var(--border)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
         >
-          <Icon name="refresh" size={14} className="text-[var(--text-muted)]" />
+          <RotateCcw aria-hidden size={14} className="text-[var(--text-muted)]" />
           <span>Đặt lại bộ lọc</span>
         </button>
       </div>

@@ -1,0 +1,108 @@
+# Nghiệm thu Fast Track PM và Supervisor
+
+## 1. Phạm vi và nguồn
+
+Baseline `6ac18c04` trên `integration/hoang-khoa-release`. Nghiệm thu trên localhost:5175 dùng dữ liệu thật để đọc và localhost:5189 dùng fixture cho các command. Cổng fixture có proxy trỏ về loopback không có Backend và Playwright xử lý toàn bộ API.
+
+Nguồn nghiệp vụ gồm OpenAPI, FE API Catalog, tài liệu 17_10 và các biên bản Fast Track lịch sử. Nguồn thiết kế gồm AGENTS.md, RoadGuard Web Skill, Design System, Component Catalog và UI Patterns. Các tham chiếu legacy trong skill không được dùng để suy ra contract hiện tại.
+
+## 2. Function inventory và quyền
+
+| Bề mặt | PM | Supervisor | Bằng chứng |
+| --- | --- | --- | --- |
+| `/{role}/fast-track`, alias `/{role}/dispatch` | Điều phối nhanh | Xử lý cấp bách | LIVE_READ_VERIFIED riêng từng phiên. |
+| Chọn dự án, lọc đội và trạng thái, đặt lại | Dự án được phép đọc | Dự án được phép đọc | SOURCE_VERIFIED. Danh sách và bộ lọc hiện trên ảnh live. |
+| Deep link `projectId`, `defectId`, `itemId`, `open=prepare` | Chi tiết bản ghi phù hợp | Chi tiết trong phạm vi đọc | SOURCE_VERIFIED. Chưa có browser matrix cho link xung đột và notification. |
+| Chi tiết, hạng mục và điều kiện thi công | Đọc, lập phương án nếu phù hợp | Đọc theo scope | LIVE_READ_VERIFIED mở chi tiết. Một GET Defect chi tiết của Supervisor trả 403 và trang có cảnh báo. |
+| Chính sách, lịch sử, dự thảo, ban hành, thu hồi | Theo project và version | Đọc lịch sử trong phạm vi | PM mở form live. Ghi chính sách BLOCKED_UAT. |
+| Phạm vi độ phủ và chứng từ | Đọc dữ kiện được phép | Chọn nguồn, phê duyệt và thay thế có điều kiện | Supervisor mở form live. Ghi và upload BLOCKED_UAT. |
+| Lập phương án và giao việc có điều kiện | Kiểm tra trạng thái, hồ sơ nguồn, checklist, policy, đội | NOT_APPLICABLE cho command PM | SOURCE_VERIFIED. Ca đổi phiên khi chuẩn bị gửi đạt automated test. Chưa có hồ sơ live đủ nguồn để nghiệm thu giao việc. |
+| Xem nhiệm vụ, bản nộp và bằng chứng | Mở Field Tasks bằng project và task ID đầy đủ | Đọc qua các màn được cấp quyền | FIXTURE_VERIFIED bàn giao PM và ảnh ở Field Tasks cho cả hai vai trò. |
+| Cấp và thu hồi quyền phát sinh | Command trong scope hợp lệ | NOT_APPLICABLE cho command PM | FIXTURE_VERIFIED ca cấp, thu hồi và version conflict trên route Field Tasks. |
+| Field Discovery, khai báo muộn | Đọc và quyết định theo quyền | Đọc theo quyền | FIXTURE_VERIFIED ca late-fast và late-sup. FIELD-CONTRACT-001 vẫn CONTRACT_UNVERIFIED. |
+| Bản nộp và nghiệm thu | Rà soát bản nộp và ghi quyết định theo contract | Xác nhận ở bước được contract cấp | FIXTURE_VERIFIED cho đọc bằng chứng và lựa chọn rà soát PM. Xác nhận hoàn thành live BLOCKED_UAT. |
+
+## 3. Workflow và trạng thái
+
+- Hồ sơ nguồn có thể đi từ Report/Case hoặc Survey đến Defect. Luồng chuẩn bị dùng căn cứ nguồn hợp lệ để tạo hoặc tìm Repair Package và đề xuất Repair Item Fast Track trong phạm vi nghĩa vụ.
+- PM giao hạng mục `ReadyToAssign` theo policy revision, hồ sơ nguồn và đội được phép. Assignment nối đến Field Task. Receipt được đối soát qua GET hạng mục và GET nhiệm vụ. Giao việc có điều kiện còn phụ thuộc kiểm tra thi công hiện trường.
+- Crew dùng Mobile để nhận nhiệm vụ, đo, thực hiện các bước hiện trường được cấp và nộp bằng chứng. Field Observation, Observation Grant và Late Claim phát sinh theo điều kiện riêng của từng hồ sơ.
+- PM rà soát bản nộp. Bước xác nhận hoàn thành dành cho vai trò và trạng thái do contract quy định. Trạng thái hoàn thành Field Task không được dùng làm xác nhận nghiệm thu.
+- Normal dùng luồng kế hoạch và phê duyệt tương ứng. Fast Track dùng chính sách và nguồn đã ghim. Việc chuyển sang Normal là hành động riêng khi hồ sơ cho phép.
+
+## 4. API inventory
+
+Các đường dẫn bên dưới tương đối với `/api/v1`. Query lọc và phân trang được service truyền tới đúng tài nguyên. WebSession dùng cookie. Command gửi CSRF. Các command có journal dùng Idempotency-Key và If-Match theo contract. GET có version kiểm tra validator qua helper dùng chung.
+
+| Method và path | Query, DTO và phản hồi | Quyền, kiểm tra và readback |
+| --- | --- | --- |
+| GET `/auth/web/session`, GET `/auth/web/csrf` | Session web và request token | Hai phiên độc lập. Live quan sát HTTP 200. |
+| GET `/projects`, `/projects/overviews`, `/projects/{p}/members`, `/catalog/defect-types` | Project catalog, thành viên và tên loại | Catalog theo actor. Đội hiện trường được lọc theo role và hiệu lực. |
+| GET `/projects/{p}/defects`, `/projects/{p}/defects/{d}` | Danh sách và detail Defect có version | Phạm vi dự án và quyền đọc Defect. UI báo lỗi khi GET chi tiết bị từ chối. |
+| GET `/projects/{p}/repair-packages`, `/{pkg}/items` dưới collection gói, `/{item}`, `/{item}/history`, `/{item}/eligibility`, `/{item}/source-defect` dưới collection item | Package, item, history, eligibility, source Defect | Dùng project, package, item, Defect và obligation đầy đủ để đối chiếu. |
+| GET `/projects/{p}/field-inspection-tasks` và `/{task}` | Danh sách phân trang và task có assignment | Xác minh Defect, task và assignment. Hồ sơ nhận chuyển dùng dự án gốc khi phù hợp. |
+| GET `/projects/{p}/road-coverage` và geometry theo road section/version | Scope, source, hiệu lực, lịch sử và geometry | Đọc đúng phiên bản tuyến. Bổ sung layout/map publication theo hồ sơ nếu có. |
+| GET `/projects/{p}/repair-policies`, `/drafts/{id}`, `/revisions/{id}` dưới policy | Collection theo kind, limit và cursor. Chi tiết draft và revision | Collection policy PM. Đọc đúng checklist và phiên đã ban hành. |
+| POST `/projects/{p}/repair-policies/drafts`, PUT `/drafts/{id}`, POST `/drafts/{id}/publish`, POST `/revisions/{id}/revoke` | `RepairPolicyDefinitionInput` hoặc `RepairPolicyReasonInput`. Receipt có draft/revision và version | PM. Đối chiếu receipt với GET draft/revision, giữ nội dung và version khi đối soát. |
+| POST `/projects/{p}/road-coverage` | `RoadCoverageInputDto`, response có lịch sử xác nhận | Supervisor. Kiểm scope hash, hồ sơ nguồn, version, hiệu lực và bản thay thế. GET đối chiếu lịch sử. |
+| POST `/projects/{p}/repair-packages` và POST `/projects/{p}/repair-packages/{pkg}/items` | Nguồn Defect/phạm vi và `RepairItemProposeInput`. Receipt gói và hạng mục | PM. Dùng ETag chính xác của Defect/gói. Kiểm obligation và mode khi đọc lại. |
+| POST `/projects/{p}/repair-packages/{pkg}/items/{item}/assign` | `RepairItemAssignInput` gồm policy, lý do và task có hồ sơ nguồn. Receipt item, task, assignment | PM. Kiểm version của item, policy, checklist, đội và source. GET đối chiếu item và task. |
+| GET Survey/dataset/AI facts và evidence content qua source resolver | Detection, decision, frame, file version và nguồn tương ứng nếu có | Khớp đúng nguồn và version. Thiếu quyết định hoặc bằng chứng thì không dựng hồ sơ giả. |
+| Field Tasks, Field Discovery và hồ sơ sửa chữa liên kết | Grants, late claims, attempts, reviews và ảnh đã ký | Quyền và DTO của module đích. Chi tiết bằng chứng ở báo cáo Đo đạc. |
+
+## 5. Validation inventory
+
+| Form | Trường và điều kiện |
+| --- | --- |
+| Lập phương án | Phương án, checklist và lý do. Khoảng lý trình theo scope tuyến từ Backend. Kiểm đầu/cuối và đối chiếu lại phiên bản trước ghi. |
+| Giao việc | Đội hiện hành thuộc dự án đúng scope. Policy đã ban hành khớp loại lỗi và checklist. Source pins khớp hồ sơ. Loại số đo hợp lệ. Hạn UTC+07:00 có giá trị và còn ở tương lai đối với lệnh mới. Phạm vi và chỉ dẫn theo giới hạn 1.000 ký tự. Dữ liệu nguồn được kiểm tra lại trước ghi. |
+| Chính sách | Loại lỗi, checklist, danh sách phép đo, đơn vị, min/max, quy tắc dừng và lý do. Kiểm quy tắc số đo ở service và giữ version draft/revision. |
+| Độ phủ | Nghĩa vụ, scope hash, nguồn bàn giao và căn cứ có file/version, ngày hiệu lực, lý do, xác nhận cần thay thế. Tách ngày bắt đầu và kết thúc theo UTC+07:00. |
+| Cấp/thu hồi quyền | Assignment/Crew hiện hành, tuyến/segment, khoảng lý trình, thời gian bắt đầu/kết thúc, policy, phương án và lý do thu hồi. Fixture kiểm thứ tự ngày, focus, CSRF, idempotency, version và GET. |
+| Khai báo muộn và review | Giữ ảnh, ID/hash nguồn và lý do. Ba xác nhận độc lập đối với quyết định nhận kết quả nếu workflow yêu cầu. Quyết định PM và bước Supervisor có quyền riêng. |
+
+Ma trận inline error, focus đầu tiên và lỗi backend theo từng trường của form chính sách, tạo phương án, giao việc và độ phủ vẫn thiếu bằng chứng browser đầy đủ. Test Node kiểm tra các trường nguồn của form giao việc. Ca cấp quyền và thu hồi được kiểm trong browser fixture ở module đích.
+
+## 6. Thay đổi UI và dữ liệu
+
+- Icon Lucide trong các màn Fast Track thay các ligature hiện ra thành chữ khi font icon không tải. Tái sử dụng nút, select, modal và theme RoadGuard hiện có.
+- Bộ lọc đội sử dụng ID thật và đúng dự án, tránh gộp hai nhân sự trùng tên. Khi đổi project hoặc phiên, filter đội trở về toàn bộ.
+- Dùng token theme cho thông báo lỗi và phần tóm tắt giao việc. Thu gọn giải thích chỉ dẫn, giữ giới hạn và mục đích gửi nội dung cho đội.
+- Sau khi có receipt, form giao việc bỏ GET nguồn/chính sách chuẩn bị lệnh mới. Các GET đối soát được thực hiện qua journal theo receipt.
+
+## 7. GIS, hồ sơ nguồn và điểm bàn giao
+
+Các tham chiếu geometry, phiên bản tuyến, bộ phân đoạn và lý trình mang scope đọc từ Backend. Form giữ giá trị mét trong validation và payload. Chưa có ca live map tile được phép cho tọa độ thật. Fixture liên kết xác minh điều hướng theo task ID, hiển thị ảnh và dữ kiện nguồn. Chưa có bằng chứng full-route Fast Track cho mọi tình huống thiếu GPS, bản đồ và trích xuất metadata.
+
+## 8. Recovery và session isolation
+
+Journal phân biệt lệnh lỗi rõ ràng, transport chưa biết kết quả và receipt cần GET đối soát. Khi giữ lệnh chưa biết kết quả, command giữ method, path, body, key và ETag cũ. Sau receipt, service chỉ GET đối soát. Mock trong test đổi phiên giữa GET đội và bước đọc hồ sơ tiếp theo xác minh service dừng trước request tiếp theo và journal. Modal được gắn scope theo phiên và project. Browser fixture chưa bao phủ đầy đủ đổi phiên trong lúc chờ CSRF, sau khi POST phát đi và chuyển task khi ảnh đang tải.
+
+## 9. Browser, Network và responsive
+
+| Vai trò | Live read | Viewport và giao diện | Hạn chế |
+| --- | --- | --- | --- |
+| PM | Đăng nhập, mở Fast Track, xem hai hồ sơ mẫu, mở chi tiết và chính sách | Sáu viewport × Light/Dark. Các snapshot danh sách không tràn ngang. | Alias đã mở và phát sinh GET, lần lấy mẫu cuối đo trước khi card sẵn sàng. Chưa có hồ sơ phù hợp để phát lệnh trên live. |
+| Supervisor | Đăng nhập, mở Fast Track và alias, xem hai hồ sơ mẫu, mở chi tiết và phê duyệt độ phủ | Sáu viewport × Light/Dark. Các snapshot danh sách không tràn ngang. | Một GET chi tiết Defect HTTP 403. Form có cảnh báo theo dữ liệu đọc. Chưa submit live. |
+
+Viewport 1920×1080, 1440×900, 1366×768, 1280×720, 768×1024 và 390×844. Hai vai trò dùng context riêng. Browser cuối không ghi nhận lỗi JavaScript. Font bên ngoài không được báo loaded trong mẫu. Ảnh thu được thể hiện fallback font và icon SVG. Ảnh modal chỉ đại diện viewport đã mở. Viewport của từng form, keyboard focus và khả năng cuộn đến hành động cuối chưa có ma trận đầy đủ.
+
+Network đã bỏ ID thật khỏi path, không giữ cookie/body/token. Trước/sau có khác biệt số request vì mở thêm form và độ trễ tải khác nhau. Mẫu đủ xác nhận hoạt động đọc theo role và không có mutation nghiệp vụ, chưa dùng để kết luận tương đương request 1:1.
+
+## 10. Fixture và regression
+
+- Playwright fixture 9/9. Fast Track → Field Tasks, late-fast, late-sup, ảnh PM, ảnh Supervisor, cấp quyền, conflict khi cấp/thu hồi, ACCEPT và SUPPLEMENT bản nộp.
+- Automated tests 461/461. Inbox 25/25. Drone/Survey/AI 127/127. Fast Track 6/6.
+- TypeScript và production build exit 0. Vite cảnh báo chunk MapLibre trên 500 kB. Git diff --check đạt.
+- Runner forms CJS lịch sử lỗi `Unmocked ../versionEtag` khi load source với bộ mock cũ. Kết quả runner này không được dùng làm bằng chứng.
+
+## 11. Backend gaps và giới hạn nghiệm thu
+
+Giữ 11 mục phối hợp hiện có, gồm FIELD-CONTRACT-001. HTTP 403 trên một chi tiết Defect của Supervisor được ghi như bằng chứng quyền truy cập của mẫu, chưa đủ để kết luận lỗi Backend. Bản vá đạt regression và phần live read/fixture nêu trên. Các command nghiệp vụ trực tiếp Fast Track, ma trận lỗi từng form, tình huống đổi phiên ngoài case automated, và full-route GIS chưa đủ bằng chứng nghiệm thu toàn module.
+
+## 12. Artifact
+
+- [Browser và Network trước sửa](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-before>)
+- [Browser và Network sau sửa](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final>)
+- [Playwright fixture](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/field-final-fast-handoff-fast-track-final/results-selected.json>)
+- [Suite 461 tests](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-all-verified.log>)

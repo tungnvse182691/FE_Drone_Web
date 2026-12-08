@@ -391,8 +391,14 @@ export const fastTrackService = {
   },
   async executeDispatch(payload: DispatchPayload): Promise<{success: boolean; message: string; count: number}> {
     const p=payload.projectId
+    const { authEpoch } = useAuthStore.getState()
+    if (useAuthStore.getState().user?.role !== 'PROJECT_MANAGER') throw new Error('Chỉ PM được giao việc Fast Track.')
+    const assertSession = () => {
+      if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên Fast Track đã thay đổi.')
+    }
     if(!payload.items.length)throw new Error('Chọn hạng mục cần đối chiếu.')
     for (const row of payload.items) {
+      assertSession()
       if (!row.itemId || !row.packageId || !row.defectId) throw new Error('Chưa có hạng mục sửa chữa để giao việc.')
       const base=`/projects/${p}/repair-packages/${row.packageId}/items/${row.itemId}`
       const operation=`assign:${row.itemId}`
@@ -402,13 +408,16 @@ export const fastTrackService = {
       const ref:DerivedRowRef={projectId:p,defectId:row.defectId,packageId:row.packageId,itemId:row.itemId,obligationId:row.obligationId,originProjectId:row.originProjectId}
       const sourceProject=row.originProjectId || p
       const crew=(await this.getCrews(sourceProject)).find(c=>c.id===payload.crewName)
+      assertSession()
       if(!crew || !payload.notes?.trim())throw new Error(row.originProjectId ? 'Chọn Crew còn quyền ở dự án nguồn (nghĩa vụ nhận chuyển) và ghi rõ chỉ đạo.' : 'Chọn Crew hiện hành, hạng mục và ghi rõ chỉ đạo.')
       const d=await fastTrackFormSources.readDefect(ref)
+      assertSession()
       const {policyRevisionId,sourceTaskId,...pins}=payload.task
       const requestedTask={...pins,defectId:d.id,defectVersion:d.version,routeVersionId:d.roadSectionVersionId as string,purpose:'POST_REPAIR',assignedToUserId:crew.id,instructions:payload.notes}
       const saved=held?.body as {task:typeof requestedTask;policyRevisionId:string;reason:string} | undefined
       if(!sourceTaskId || sourceTaskId.startsWith('survey:'))throw new Error('Chưa có hồ sơ nguồn đã xác thực từ Backend. Không dùng mã nhiệm vụ khảo sát thay cho mã đợt khảo sát.')
       const source=await fastTrackFormSources.resolve(ref,sourceTaskId)
+      assertSession()
       if(source.derived ? ![1,2,3,4,5,6].includes(pins.requiredMeasurementType) : source.requiredMeasurementType!==pins.requiredMeasurementType)throw new Error(source.derived ? 'Chọn loại đo yêu cầu (mã 1–6 theo BE).' : 'Nguồn hoặc loại đo đã thay đổi; chọn lại hồ sơ.')
       if(Object.entries(source.pins).some(([key,value])=>(pins as any)[key]!==value))throw new Error('Các tham chiếu không còn khớp hồ sơ nguồn. Chọn lại hồ sơ; không nhập mã thay thế.')
       // Never migrate a pending command, including a legacy raw-text scope. Receipts remain GET-only.
@@ -432,6 +441,7 @@ export const fastTrackService = {
       }
       // Lệnh đang giữ đi thẳng qua journal, nên kiểm bộ pin đã lưu trước khi gọi.
       if (saved && !source.derived) await fastTrackFormSources.assertDispatchFieldFrame(ref, commandBody.task)
+      assertSession()
       await fastTrackCommand(p,operation,`${base}/assign`,commandBody,async()=> {
         const current=await versioned<any>(base), policy=await this.getPolicyRevision(sourceProject,commandPolicy)
         const checklist=proposalChecklist(p,row.packageId!,current.data)

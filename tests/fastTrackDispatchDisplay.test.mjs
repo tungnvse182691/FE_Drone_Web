@@ -1,3 +1,4 @@
+import { CircleAlert, CircleCheck, Send, X } from 'lucide-react'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -16,7 +17,7 @@ const dependencies = {
   fastTrackStorage: () => '', fastTrackPending: () => null,
   isFieldMeasurementCode: () => false, measurementTypeLabel: () => 'Loại đo',
   parseFieldDueAt: Date.parse, fieldTimeInput: () => '',
-  fastTrackCrewName: () => '', Icon: () => null,
+  fastTrackCrewName: () => '', CircleAlert, CircleCheck, Send, X,
 }
 new Function('module', ...Object.keys(dependencies), code)(module, ...Object.values(dependencies))
 

@@ -86,7 +86,7 @@ export const FastTrackDispatch: React.FC = () => {
         }}
       />
 
-      {(projectError || policyError || coverageError || dispatchError) && <p role="alert" className="text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl p-3">{[projectError,policyError,coverageError,dispatchError].filter(Boolean).join(' · ')}</p>}
+      {(projectError || policyError || coverageError || dispatchError) && <p role="alert" className="text-sm text-[var(--danger)] bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-3">{[projectError,policyError,coverageError,dispatchError].filter(Boolean).join(' · ')}</p>}
       {/* 2. SECTION A: QUY CHUẨN CHÍNH SÁCH XỬ LÝ NHANH ÁP DỤNG & ĐỘ PHỦ TUYẾN (API-175, API-176) */}
       <PolicySection
         key={`${authEpoch}:${selectedProjectId}`}
@@ -134,7 +134,7 @@ export const FastTrackDispatch: React.FC = () => {
         roadCoverage={roadCoverage}
         ruleSelection={ruleSelection}
         setRuleSelection={setRuleSelection}
-        key={selectedProjectId}
+        key={`${authEpoch}:${selectedProjectId}`}
         projectId={selectedProjectId}
         actionError={policyError || dispatchError}
         isPolicyModalOpen={isPolicyModalOpen}
@@ -170,7 +170,7 @@ export const FastTrackDispatch: React.FC = () => {
       {/* Modal Phê duyệt độ phủ tuyến đường bảo hành (API-176 - SUP-08) */}
       {roadCoverage && (
         <RoadCoverageConfirmModal
-          key={`coverage:${selectedProjectId}`}
+          key={`coverage:${authEpoch}:${selectedProjectId}`}
           isOpen={isRoadCoverageModalOpen}
           onClose={() => setIsRoadCoverageModalOpen(false)}
           roadCoverage={roadCoverage}

@@ -10,7 +10,7 @@ import { fastTrackService, type RepairPolicyView } from '../../../api/services/f
 import { useAuthStore } from '../../../store/authStore'
 import { exportError } from '../../../api/services/projectExportService'
 import { fastTrackStorage } from '../../../api/services/fastTrackJournal'
-import { Icon } from '../../../components/ui/Icon'
+import { TriangleAlert } from 'lucide-react'
 import { defectNotice, defectSeverity, defectStatus } from './defectPresentation'
 import { DefectItem, type RoadCoverageFact } from './types'
 import { ProposalSourcePanel } from '../repair-proposals/ProposalSourcePanel'
@@ -175,7 +175,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
           {!isEligible && (
             <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl space-y-1">
               <div className="flex items-center gap-1.5 text-xs font-bold text-rose-600 dark:text-rose-400">
-                <Icon name="report" size={14} className="shrink-0" />
+                <TriangleAlert aria-hidden size={14} className="shrink-0" />
                 <span>Lý do không đủ điều kiện xử lý nhanh:</span>
               </div>
               <ul className="list-disc list-inside text-[11px] text-rose-700 dark:text-rose-300 space-y-0.5 font-medium">

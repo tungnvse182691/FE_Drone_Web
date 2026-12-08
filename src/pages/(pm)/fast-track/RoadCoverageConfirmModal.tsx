@@ -4,7 +4,7 @@ import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgCheckbox, RgDatePicker, RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { buildCoverageInput, coverageDate, coverageFormErrors } from './coverageForm'
 import { HandoverAttachCard } from './HandoverAttachCard'
-import { Icon } from '../../../components/ui/Icon'
+import { CircleAlert, ShieldCheck, Wrench } from 'lucide-react'
 import { fastTrackPending } from '../../../api/services/fastTrackJournal'
 import { listHandoverDocuments, readHandoverContent, readHandoverFile, type HandoverDocumentRow } from '../../../api/services/handoverUploadService'
 import { useQuery } from '@tanstack/react-query'
@@ -240,7 +240,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
                     onChange={() => { setSourceKind('MAINTENANCE_BASIS'); setSourceId(''); setReviewedSources('') }}
                     className="sr-only"
                   />
-                  <Icon name="handyman" size={16} />
+                  <Wrench aria-hidden size={16} />
                   <span className="text-xs">Bảo dưỡng thường xuyên</span>
                 </div>
                 <span className="text-[10px] opacity-80 font-normal pl-6">
@@ -268,7 +268,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
                     }}
                     className="sr-only"
                   />
-                  <Icon name="verified_user" size={16} />
+                  <ShieldCheck aria-hidden size={16} />
                   <span className="text-xs">Hợp đồng bảo hành</span>
                 </div>
                 <span className="text-[10px] text-[var(--text-muted)] font-normal pl-6">
@@ -436,7 +436,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
           {/* Cảnh báo lỗi nếu phê duyệt không thành công */}
           {errorMessage && (
             <div className="p-3 bg-rose-500/10 border border-rose-500/25 rounded-xl text-rose-600 dark:text-rose-400 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
-              <Icon name="error" size={16} className="text-[var(--danger)] shrink-0 mt-0.5" />
+              <CircleAlert aria-hidden size={16} className="text-[var(--danger)] shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <div className="font-bold">Lỗi khi phê duyệt độ phủ tuyến:</div>
                 <div className="text-[11px] leading-relaxed break-words">{errorMessage}</div>

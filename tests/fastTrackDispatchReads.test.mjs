@@ -47,3 +47,37 @@ test('Fast Track reads each transferred item once per dispatch load and checks t
   assert.equal(detailReads.length, 2)
   assert.equal(taskReads.length, 2)
 })
+
+test('Fast Track assignment stops after a session change during source preparation', async () => {
+  let authEpoch = 1
+  let journalCalls = 0
+  const dependencies = {
+    '../../store/authStore': {
+      useAuthStore: { getState: () => ({ authEpoch, user: { role: 'PROJECT_MANAGER' } }) },
+    },
+    './fastTrackJournal': {
+      fastTrackPending: () => null,
+      fastTrackCommand: () => { journalCalls++ },
+    },
+    './fastTrackFormSources': {
+      fastTrackFormSources: {
+        readDefect: async () => { throw new Error('Must not read the defect under the new session') },
+      },
+    },
+  }
+  const module = { exports: {} }
+  new Function('module', 'require', code)(module, name => dependencies[name] ?? {})
+  const { fastTrackService } = module.exports
+  let releaseCrews
+  fastTrackService.getCrews = () => new Promise(resolve => { releaseCrews = resolve })
+  const assignment = fastTrackService.executeDispatch({
+    projectId: 'project',
+    items: [{ itemId: 'item', packageId: 'package', defectId: 'defect' }],
+    crewName: 'crew', notes: 'Kiểm tra hiện trường.',
+  })
+
+  authEpoch++
+  releaseCrews([{ id: 'crew' }])
+  await assert.rejects(assignment, /Phiên Fast Track đã thay đổi/)
+  assert.equal(journalCalls, 0)
+})

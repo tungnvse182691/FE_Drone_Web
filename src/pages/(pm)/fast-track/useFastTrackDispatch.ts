@@ -70,6 +70,7 @@ export function useFastTrackDispatch(
   useEffect(() => {
     setSelectedDefectIds([])
     setSelectedDispatchCrew('')
+    setCrewFilter('ALL')
     setDispatchError(undefined)
     setDetailSelection(null)
     setIsDispatchModalOpen(false)
@@ -86,12 +87,12 @@ export function useFastTrackDispatch(
 
   const filteredDefects = useMemo(() => {
     return namedDefects.filter((d) => {
-      if (crewFilter !== 'ALL' && d.assignedCrew !== crewFilter) return false
+      if (crewFilter !== 'ALL' && (d.assignedCrewId !== crewFilter || (d.originProjectId || d.projectId) !== selectedProjectId)) return false
       if (statusFilter === 'ELIGIBLE' && !d.isFastTrackEligible) return false
       if (statusFilter === 'VIOLATION' && d.canAssign) return false
       return true
     })
-  }, [namedDefects, crewFilter, statusFilter])
+  }, [namedDefects, crewFilter, selectedProjectId, statusFilter])
 
   const selectedItems = useMemo(() => {
     return currentDefects.filter((d) => selectedDefectIds.includes(d.id))
@@ -122,7 +123,7 @@ export function useFastTrackDispatch(
   }
   const handleExecuteDispatch = async(task:FastTrackTaskInput) => {
     const row = selectedItems[0]
-    if (actionBusy.current || !isDispatchModalOpen || selectedItems.length !== 1 || row.projectId !== selectedProjectId) return
+    if (useAuthStore.getState().authEpoch !== epoch || actionBusy.current || !isDispatchModalOpen || selectedItems.length !== 1 || row.projectId !== selectedProjectId) return
     actionBusy.current=true
     const project=selectedProjectId,version=epoch
     setDispatchError(undefined)
@@ -134,7 +135,7 @@ export function useFastTrackDispatch(
       setIsDispatchModalOpen(false)
       showToast('Đã đối chiếu nhiệm vụ giao việc. Đội hiện trường vẫn cần kiểm tra điều kiện thi công.')
     } catch (e) {
-      if (scope.current.project !== project || scope.current.epoch !== version) return
+      if (useAuthStore.getState().authEpoch !== version || scope.current.project !== project || scope.current.epoch !== version) return
       const deadlineError = dueAtValidationMessage(e)
       if (deadlineError) return deadlineError
       setDispatchError({ project, epoch: version, message: exportError(e) })

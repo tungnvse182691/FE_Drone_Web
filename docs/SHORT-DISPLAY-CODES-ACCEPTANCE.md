@@ -71,3 +71,7 @@ Cohort Inbox 25/25, Drone/Survey/AI 127/127 và toàn repo 454/454 đạt. CSRF 
 - [Ảnh và kết quả fixture](C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/field-closeout-browser)
 
 - Proposal Source ở Normal và Fast Track và Giao đội thi công chạy với PM. Chi tiết lần chạy AI và ghi nhận hiện trường chạy với PM và Supervisor. Mỗi tổ hợp có 12 ảnh cho bộ sáu viewport và hai theme. [Kết quả browser và ảnh](C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/short-code-components)
+
+## Bổ sung nghiệm thu Fast Track
+
+Fixture Fast Track → Field Tasks chạy lại trên bản sửa và xác minh điều hướng bằng project ID và task ID đầy đủ. Hai role đã mở danh sách và chi tiết live. Collision, clipboard và tìm kiếm trên toàn bộ bề mặt Fast Track vẫn cần ma trận riêng. [Nghiệm thu Fast Track](FAST-TRACK-ACCEPTANCE.md)

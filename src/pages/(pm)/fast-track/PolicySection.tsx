@@ -5,7 +5,7 @@ import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import React, { useState } from 'react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { Icon } from '../../../components/ui/Icon'
+import { BadgeCheck, Clock, History, Info, ListChecks, Map, Plus, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { policyRuleRange, policyRuleText, policyRuleSupported, policyRuleHasBounds } from '../../../api/services/fastTrackPolicyRules'
 import type { PolicyThresholdConfig, PolicyHistoryItem, RoadCoverageFact, AuditLogItem } from './types'
 
@@ -60,7 +60,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
           <div className="flex items-center gap-3 flex-wrap">
             <div className="w-10 h-10 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] flex items-center justify-center text-[var(--accent-ink)] shrink-0">
-              <Icon name="verified_user" size={20} />
+              <ShieldCheck aria-hidden size={20} />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -86,7 +86,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-xl shadow-2xs cursor-pointer transition-colors"
                 title="Chỉnh sửa hoặc lập dự thảo quy chuẩn kỹ thuật xử lý nhanh mới"
               >
-                <Icon name="tune" size={14} />
+                <SlidersHorizontal aria-hidden size={14} />
                 <span>Điều chỉnh chính sách</span>
               </button>
             )}
@@ -98,7 +98,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)] text-xs font-medium rounded-xl border border-[var(--border)] cursor-pointer transition-colors shadow-2xs"
               title="Xem nhật ký xác nhận độ phủ và lịch sử chính sách của dự án"
             >
-              <Icon name="history_edu" size={15} className="text-[var(--accent-ink)]" />
+              <History aria-hidden size={15} className="text-[var(--accent-ink)]" />
               <span>Nhật ký &amp; Lịch sử ({totalLogs})</span>
             </button>
           </div>
@@ -109,7 +109,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
           <div className="bg-[var(--surface-subtle)] rounded-xl p-3.5 sm:p-4 border border-[var(--border)] flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
               <div className="p-2 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] text-[var(--accent-ink)] shrink-0 mt-0.5">
-                <Icon name="map" size={18} />
+                <Map aria-hidden size={18} />
               </div>
               <div className="space-y-1 text-xs">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -126,10 +126,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                         : 'bg-amber-100 text-amber-900 border border-amber-300'
                     }`}
                   >
-                    <Icon
-                      name={roadCoverage.status === 'CONFIRMED' ? 'verified' : 'pending_actions'}
-                      size={12}
-                    />
+                    {roadCoverage.status === 'CONFIRMED' ? <BadgeCheck size={12} aria-hidden /> : <Clock size={12} aria-hidden />}
                     {roadCoverage.coverageMessage || 'Chưa có kết quả xác nhận theo phạm vi'}
                   </span>
                 </div>
@@ -159,7 +156,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                 type="button"
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-lg shadow-2xs shrink-0 cursor-pointer transition-colors"
               >
-                <Icon name="verified" size={14} />
+                <BadgeCheck aria-hidden size={14} />
                 <span>Phê duyệt độ phủ tuyến</span>
               </button>
             )}
@@ -220,7 +217,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
           </div>
         ) : !isSupervisor && (
           <div className="p-4 bg-[var(--accent-subtle)] rounded-xl border border-[var(--accent-border)] text-center space-y-2">
-            <Icon name="info" size={24} className="text-[var(--accent-ink)] mx-auto" />
+            <Info aria-hidden size={24} className="text-[var(--accent-ink)] mx-auto" />
             <p className="text-xs font-medium text-[var(--foreground)]">
               {emptyPolicyMessage}
             </p>
@@ -230,7 +227,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                 type="button"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] text-xs font-bold rounded-lg cursor-pointer transition-colors shadow-2xs"
               >
-                <Icon name="add" size={14} />
+                <Plus aria-hidden size={14} />
                 <span>Lập dự thảo chính sách mới</span>
               </button>
             )}
@@ -259,7 +256,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
               onClick={() => setActiveTab('audit')}
               className="gap-1.5"
             >
-              <Icon name="fact_check" size={14} />
+              <ListChecks aria-hidden size={14} />
               <span>Nhật ký xác nhận độ phủ ({auditLogs.length})</span>
             </ArcButton>
             <ArcButton
@@ -269,7 +266,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
               onClick={() => setActiveTab('history')}
               className="gap-1.5"
             >
-              <Icon name="history" size={14} />
+              <Clock aria-hidden size={14} />
               <span>Lịch sử các phiên bản quy chuẩn ({policyHistory.length})</span>
             </ArcButton>
           </div>

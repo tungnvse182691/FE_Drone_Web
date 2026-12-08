@@ -4,7 +4,7 @@ import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import React from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { EmptyState, SkeletonLayout } from '../../../components/ui/StateBlocks'
-import { Icon } from '../../../components/ui/Icon'
+import { ChevronRight, CircleAlert, CircleCheck } from 'lucide-react'
 import { DefectItem } from './types'
 import { defectNotice, defectSeverity, defectStatus } from './defectPresentation'
 import { DefectRepairProfiles } from '../repair-proposals/DefectRepairProfiles'
@@ -124,13 +124,13 @@ const DefectCard: React.FC<{
         <div>
           {isEligible ? (
             <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 px-2.5 py-1 rounded-full border border-emerald-500/25">
-              <Icon name="check_circle" size={13} className="shrink-0" />
+              <CircleCheck aria-hidden size={13} className="shrink-0" />
               <span>{isSupervisor ? 'Đủ điều kiện xử lý nhanh' : 'Đủ điều kiện thi công'}</span>
             </div>
           ) : (
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--danger)] bg-rose-500/12 px-2.5 py-1 rounded-full border border-rose-500/25">
-                <Icon name="error" size={13} className="shrink-0" />
+                <CircleAlert aria-hidden size={13} className="shrink-0" />
                 <span>Chưa đủ căn cứ thi công</span>
               </div>
               {missingReasons.length > 0 && (
@@ -176,7 +176,7 @@ const DefectCard: React.FC<{
           className="text-[var(--accent-ink)] font-semibold text-xs gap-1 shrink-0"
         >
           <span>Chi tiết</span>
-          <Icon name="chevron_right" size={14} />
+          <ChevronRight aria-hidden size={14} />
         </ArcButton>
       </div>
     </div>

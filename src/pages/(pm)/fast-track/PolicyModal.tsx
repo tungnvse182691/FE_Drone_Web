@@ -9,7 +9,7 @@ import { fastTrackService, type RepairPolicyView } from '../../../api/services/f
 import { policyRuleSupported, policyRuleText } from '../../../api/services/fastTrackPolicyRules'
 import { fastTrackPending } from '../../../api/services/fastTrackJournal'
 import { exportError } from '../../../api/services/projectExportService'
-import { Icon } from '../../../components/ui/Icon'
+import { CircleCheck } from 'lucide-react'
 import { PolicyThresholdConfig, PolicyRuleSelection } from './types'
 
 export interface PolicyModalProps {
@@ -278,7 +278,7 @@ export const PolicyModal: React.FC<PolicyModalProps> = ({
             className="gap-1.5"
             title="Xuất bản phiên bản chính sách để chọn cho lệnh phù hợp; không cấp quyền thi công"
           >
-            <Icon name="check_circle" size={14} />
+            <CircleCheck aria-hidden size={14} />
             <span>Xuất bản chính sách</span>
           </ArcButton>
         </StickyFormFooter>

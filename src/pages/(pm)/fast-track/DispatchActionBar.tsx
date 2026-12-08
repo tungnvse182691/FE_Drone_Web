@@ -1,5 +1,5 @@
 import React from 'react'
-import { Icon } from '../../../components/ui/Icon'
+import { Info, ListChecks, Send } from 'lucide-react'
 import { DefectItem } from './types'
 
 export interface DispatchActionBarProps {
@@ -27,7 +27,7 @@ export const DispatchActionBar: React.FC<DispatchActionBarProps> = ({
     <div className="bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-[var(--surface-raised)] border border-[var(--border)] flex items-center justify-center text-[var(--accent-ink)] shadow-2xs">
-          <Icon name="checklist" size={20} />
+          <ListChecks aria-hidden size={20} />
         </div>
         <div>
           <h4 className="text-sm font-bold text-slate-900">
@@ -46,7 +46,7 @@ export const DispatchActionBar: React.FC<DispatchActionBarProps> = ({
       <div className="flex items-center gap-2.5 flex-wrap">
         {isSupervisor ? (
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-200/70 text-slate-700 text-xs font-semibold">
-            <Icon name="info" size={14} className="text-slate-500" />
+            <Info aria-hidden size={14} className="text-slate-500" />
             <span>Vai trò Giám sát: Không có quyền phát lệnh (Chỉ xem)</span>
           </span>
         ) : (
@@ -71,7 +71,7 @@ export const DispatchActionBar: React.FC<DispatchActionBarProps> = ({
                     : 'bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)] text-[var(--cta-fg)] cursor-pointer'
                 }`}
               >
-                <Icon name="send" size={16} />
+                <Send aria-hidden size={16} />
                 <span>Phát lệnh xử lý nhanh ({selectedDefectIds.length})</span>
               </button>
             )}

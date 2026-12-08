@@ -1,5 +1,5 @@
 import React from 'react'
-import { Icon } from '../../../components/ui/Icon'
+import { Users } from 'lucide-react'
 import { DefectItem, ProjectOption, CrewTeam } from './types'
 import { DispatchFilters } from './DispatchFilters'
 import { DispatchTable } from './DispatchTable'
@@ -48,7 +48,7 @@ export const DispatchSection: React.FC<DispatchSectionProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-white/10">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400">
-            <Icon name="groups" size={22} />
+            <Users aria-hidden size={22} />
           </div>
           <div>
             <h2 className="text-lg font-bold">

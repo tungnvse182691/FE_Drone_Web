@@ -1,7 +1,7 @@
 import React from 'react'
 import { PageHeader } from '../../../components/ui/PageHeader'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { Icon } from '../../../components/ui/Icon'
+import { Send, SlidersHorizontal } from 'lucide-react'
 
 export interface FastTrackHeaderProps {
   basePath: string
@@ -36,7 +36,7 @@ export const FastTrackHeader: React.FC<FastTrackHeaderProps> = ({
               className="gap-1.5"
               title="Lập dự thảo hoặc điều chỉnh chính sách xử lý nhanh"
             >
-              <Icon name="tune" size={15} />
+              <SlidersHorizontal aria-hidden size={15} />
               <span>Điều chỉnh chính sách</span>
             </ArcButton>
             <ArcButton
@@ -45,7 +45,7 @@ export const FastTrackHeader: React.FC<FastTrackHeaderProps> = ({
               size="sm"
               className="gap-1.5"
             >
-              <Icon name="send" size={15} />
+              <Send aria-hidden size={15} />
               <span>Tạo lệnh giao việc</span>
             </ArcButton>
           </div>
