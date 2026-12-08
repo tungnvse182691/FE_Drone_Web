@@ -48,7 +48,7 @@ export const SidebarWidthProfileTab: React.FC<SidebarWidthProfileTabProps> = ({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 max-h-[380px] overflow-y-auto pr-0.5">
+      <div className="flex flex-col gap-2">
         {segments.map((seg) => {
           const width = seg.roadWidthM
           const halfWidth = Number.isFinite(width) && width > 0 ? formatQuantity(width / 2) : null

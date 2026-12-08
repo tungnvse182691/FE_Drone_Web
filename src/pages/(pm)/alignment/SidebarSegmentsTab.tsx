@@ -102,121 +102,123 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
 
   return (
     <>
-      {/* KHỐI 1: CHỌN ĐỐI TƯỢNG PHÂN ĐOẠN (TRỤC CHÍNH HOẶC TUYẾN NHÁNH) */}
-      <div className="bg-[var(--surface-subtle)] p-3 rounded-xl border border-[var(--border)] flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
-            <GitBranch className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            <span>Đối tượng Tuyến</span>
-          </span>
-          <div className="flex items-center gap-1.5">
-            {canEdit && selectedTargetType !== 'MAINLINE' && onDeleteBranch && (
-              <button
-                type="button"
-                onClick={() => {
-                  const br = branches.find((b) => b.id === selectedTargetType)
-                  setConfirmState({
-                    title: 'Xóa tuyến nhánh',
-                    message: `Bạn có chắc muốn xóa tuyến nhánh [${br?.name || ''}] để nhập lại không?`,
-                    onConfirm: () => onDeleteBranch(selectedTargetType),
-                  })
-                }}
-                className="text-[11px] font-bold text-rose-600 hover:text-rose-800 flex items-center gap-1 bg-rose-50 hover:bg-rose-100/80 px-2 py-0.5 rounded-md border border-rose-200 transition-colors cursor-pointer"
-                title="Xóa tuyến nhánh này nếu nhập sai muốn nhập lại"
-              >
-                <Trash2 className="w-3 h-3" />
-                <span>Xóa nhánh này</span>
-              </button>
-            )}
-            {canEdit && selectedTargetType === 'MAINLINE' && onClearMainline && currentCoords.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmState({
-                    title: 'Xóa toàn bộ tim tuyến chính',
-                    message: 'Bạn có chắc chắn muốn xóa toàn bộ tim tuyến trục chính và các mốc lý trình của dự án này không? Bản đồ sẽ trở về trạng thái trống để bạn nhập hoặc vẽ lại từ đầu.',
-                    onConfirm: () => onClearMainline(),
-                  })
-                }}
-                className="text-[11px] font-bold text-rose-600 hover:text-rose-800 flex items-center gap-1 bg-rose-50 hover:bg-rose-100/80 px-2 py-0.5 rounded-md border border-rose-200 transition-colors cursor-pointer"
-                title="Xóa toàn bộ tim tuyến chính để nhập hoặc vẽ lại từ đầu"
-              >
-                <Trash2 className="w-3 h-3" />
-                <span>Xóa tuyến chính</span>
-              </button>
-            )}
-            {canEdit && onOpenAddBranchModal && (
-              <button
-                type="button"
-                onClick={onOpenAddBranchModal}
-                className="text-[11px] font-bold text-[var(--accent-ink)] hover:underline flex items-center gap-1 bg-[var(--accent-subtle)] px-2 py-0.5 rounded-md border border-[var(--accent-border)] transition-colors cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-                <span>Tạo tuyến nhánh</span>
-              </button>
-            )}
+      {/* KHỐI THIẾT LẬP GỌN (Gộp Đối tượng Tuyến + Chia đoạn theo cự ly Km thành 1 thẻ liền mạch có divider) */}
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]/75 divide-y divide-[var(--border-subtle)]">
+        {/* Phần 1: Đối tượng Tuyến */}
+        <div className="px-3 py-2.5 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
+              <GitBranch className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
+              <span>Đối tượng Tuyến</span>
+            </span>
+            <div className="flex items-center gap-1.5">
+              {canEdit && selectedTargetType !== 'MAINLINE' && onDeleteBranch && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const br = branches.find((b) => b.id === selectedTargetType)
+                    setConfirmState({
+                      title: 'Xóa tuyến nhánh',
+                      message: `Bạn có chắc muốn xóa tuyến nhánh [${br?.name || ''}] để nhập lại không?`,
+                      onConfirm: () => onDeleteBranch(selectedTargetType),
+                    })
+                  }}
+                  className="text-[11px] font-bold text-rose-600 hover:text-rose-800 flex items-center gap-1 bg-rose-500/10 hover:bg-rose-500/20 px-2 py-0.5 rounded-md border border-rose-500/30 transition-colors cursor-pointer"
+                  title="Xóa tuyến nhánh này nếu nhập sai muốn nhập lại"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Xóa nhánh này</span>
+                </button>
+              )}
+              {canEdit && selectedTargetType === 'MAINLINE' && onClearMainline && currentCoords.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmState({
+                      title: 'Xóa toàn bộ tim tuyến chính',
+                      message: 'Bạn có chắc chắn muốn xóa toàn bộ tim tuyến trục chính và các mốc lý trình của dự án này không? Bản đồ sẽ trở về trạng thái trống để bạn nhập hoặc vẽ lại từ đầu.',
+                      onConfirm: () => onClearMainline(),
+                    })
+                  }}
+                  className="text-[11px] font-bold text-rose-600 hover:text-rose-800 flex items-center gap-1 bg-rose-500/10 hover:bg-rose-500/20 px-2 py-0.5 rounded-md border border-rose-500/30 transition-colors cursor-pointer"
+                  title="Xóa toàn bộ tim tuyến chính để nhập hoặc vẽ lại từ đầu"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Xóa tuyến chính</span>
+                </button>
+              )}
+              {canEdit && onOpenAddBranchModal && (
+                <button
+                  type="button"
+                  onClick={onOpenAddBranchModal}
+                  className="text-[11px] font-bold text-[var(--accent-ink)] hover:underline flex items-center gap-1 bg-[var(--accent-subtle)] px-2 py-0.5 rounded-md border border-[var(--accent-border)] transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Tạo tuyến nhánh</span>
+                </button>
+              )}
+            </div>
           </div>
+
+          {!isMain && (
+            <p
+              role="note"
+              data-testid="branch-local-preview-note"
+              className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-snug text-amber-800 dark:text-amber-300"
+            >
+              Nhánh hiện chỉ xem trước cục bộ, chưa lưu máy chủ. Lưu/trình/xác nhận nhánh cần form native với tuyến cha hiện hành, hệ tuyến và CRS phù hợp; Web chưa hỗ trợ form này.
+            </p>
+          )}
+
+          <RgSelect
+            hideLabel
+            label="Đối tượng tuyến"
+            value={selectedTargetType}
+            onValueChange={(val) => onSelectTargetType?.(val)}
+            options={[
+              {
+                value: 'MAINLINE',
+                label: `${routeLabel || 'Trục chính'} ${currentCoords.length === 0 ? '(Chưa có tim tuyến)' : `(${mainlineLenText})`}`,
+              },
+              ...branches.map((b) => ({
+                value: b.id,
+                label: `${b.name} (${displayRouteDistance(b.lengthKm)} · rẽ tại ${b.branchStationText})`,
+              })),
+            ]}
+          />
         </div>
 
-        {!isMain && (
-          <p
-            role="note"
-            data-testid="branch-local-preview-note"
-            className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-snug text-amber-800 dark:text-amber-300"
-          >
-            Nhánh hiện chỉ xem trước cục bộ, chưa lưu máy chủ. Lưu/trình/xác nhận nhánh cần form native với tuyến cha hiện hành, hệ tuyến và CRS phù hợp; Web chưa hỗ trợ form này.
-          </p>
-        )}
-
-        <RgSelect
-          hideLabel
-          label="Đối tượng tuyến"
-          value={selectedTargetType}
-          onValueChange={(val) => onSelectTargetType?.(val)}
-          options={[
-            {
-              value: 'MAINLINE',
-              label: `${routeLabel || 'Trục chính'} ${currentCoords.length === 0 ? '(Chưa có tim tuyến)' : `(${mainlineLenText})`}`,
-            },
-            ...branches.map((b) => ({
-              value: b.id,
-              label: `${b.name} (${displayRouteDistance(b.lengthKm)} · rẽ tại ${b.branchStationText})`,
-            })),
-          ]}
-        />
-      </div>
-
-      {/* KHỐI 2: CHIA ĐOẠN TỰ ĐỘNG THEO CỰ LY KM */}
-      <div className="bg-[var(--surface-subtle)] p-3 rounded-xl border border-[var(--border)] flex flex-col gap-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
-            <SplitSquareVertical className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            <span>Chia đoạn theo cự ly Km</span>
-          </span>
-          <span className="text-[11px] font-mono text-[var(--text-muted)] font-semibold">
-            Chiều dài: {displayRouteDistance(importedLengthKm)}
-          </span>
-        </div>
-
-        {isLocked && !segmentPlanning ? (
-          <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-lg flex items-center gap-2 text-xs text-emerald-900 font-medium">
-            <Lock className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>
-              {isConfirmed
-                ? 'Hình học tuyến đã được xác nhận.'
-                : 'Hồ sơ tim tuyến đang chờ Giám sát xác nhận.'}
+        {/* Phần 2: Chia đoạn theo cự ly Km */}
+        <div className="px-3 py-2.5 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
+              <SplitSquareVertical className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
+              <span>Chia đoạn theo cự ly Km</span>
+            </span>
+            <span className="text-[11px] font-mono text-[var(--text-muted)] font-semibold whitespace-nowrap">
+              Dài: {displayRouteDistance(importedLengthKm)}
             </span>
           </div>
-        ) : isSupervisor ? (
-          <div className="p-3 bg-slate-100 border border-slate-200 rounded-lg flex items-center gap-2 text-xs text-slate-700 font-medium">
-            <Lock className="w-4 h-4 text-slate-500 shrink-0" />
-            <span>
-              {currentCoords.length === 0
-                ? 'Chế độ Giám sát: Đang chờ Chỉ huy trưởng PM nạp tệp tim tuyến và chia phân đoạn.'
-                : 'Chế độ Giám sát: Hồ sơ tim tuyến đang ở bản nháp do PM quản lý. Giám sát sẽ thẩm duyệt khi PM gửi trình duyệt.'}
-            </span>
-          </div>
-        ) : (
+
+          {isLocked && !segmentPlanning ? (
+            <div className="px-2.5 py-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+              <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>
+                {isConfirmed
+                  ? 'Hình học tuyến đã được xác nhận.'
+                  : 'Hồ sơ tim tuyến đang chờ Giám sát xác nhận.'}
+              </span>
+            </div>
+          ) : isSupervisor ? (
+            <div className="px-2.5 py-1.5 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg flex items-center gap-2 text-xs text-[var(--text-secondary)] font-medium">
+              <Lock className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+              <span>
+                {currentCoords.length === 0
+                  ? 'Chế độ Giám sát: Đang chờ Chỉ huy trưởng PM nạp tệp tim tuyến và chia phân đoạn.'
+                  : 'Chế độ Giám sát: Hồ sơ tim tuyến đang ở bản nháp do PM quản lý. Giám sát sẽ thẩm duyệt khi PM gửi trình duyệt.'}
+              </span>
+            </div>
+          ) : (
           <>
             <div className="grid grid-cols-2 gap-2">
               <div className="relative flex items-center">
@@ -279,11 +281,12 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
               </button>
             </div>
           </>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* DANH SÁCH PHÂN ĐOẠN: MỤC TOÀN TUYẾN Ở TRÊN CÙNG, BÊN DƯỚI LÀ CÁC PHÂN ĐOẠN CHI TIẾT */}
-      <div className="flex flex-col gap-2 max-h-[420px] overflow-y-auto pr-0.5">
+      {/* DANH SÁCH PHÂN ĐOẠN (Cuộn trực tiếp theo vùng cuộn duy nhất của AlignmentSidebar) */}
+      <div className="flex flex-col gap-2">
         {/* CARD TOÀN TUYẾN (DÀNH CHO CẢ TUYẾN CHÍNH LẪN TUYẾN NHÁNH) */}
         {(() => {
           const isMain = selectedTargetType === 'MAINLINE'
@@ -370,9 +373,9 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
 
               {subTitle && <div className="text-[11px] text-[var(--text-secondary)] leading-relaxed">{subTitle}</div>}
 
-              <div className="flex items-center justify-between pt-1 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
-                <span>Nhấn để chọn và xem toàn bộ tuyến trên bản đồ</span>
-                <span className="font-mono font-bold text-[var(--accent-ink)]">
+              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
+                <span className="truncate">Nhấn để chọn toàn bộ tuyến trên bản đồ</span>
+                <span className="font-mono font-bold text-[var(--accent-ink)] whitespace-nowrap shrink-0">
                   {isAllSelected ? '● Đang chọn toàn tuyến' : 'Xem toàn tuyến'}
                 </span>
               </div>

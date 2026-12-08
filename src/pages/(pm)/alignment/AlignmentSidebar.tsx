@@ -116,14 +116,18 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
   editingDisabled = false
 }) => {
   return (
-    <aside aria-label="Thiết lập tuyến và phân đoạn" className="flex min-h-0 min-w-0 flex-col gap-3 xl:overflow-y-auto xl:overscroll-y-contain xl:[scrollbar-gutter:stable]">
-      <div className="rg-holo-card rounded-xl p-3.5 flex shrink-0 flex-col gap-3">
+    <aside
+      aria-label="Thiết lập tuyến và phân đoạn"
+      className="rg-holo-card flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl"
+    >
+      {/* Sticky Tab Header — luôn hiện rõ khi cuộn danh sách phân đoạn/bề rộng/tấm */}
+      <div className="shrink-0 border-b border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2.5 flex flex-col gap-2">
         {/* Tabs: Segments vs Road Width Profile vs Slabs */}
-        <div className="flex flex-wrap items-center bg-[var(--surface-subtle)] border border-[var(--border)] p-1 rounded-lg gap-1">
+        <div className="grid grid-cols-3 items-center bg-[var(--surface-subtle)] border border-[var(--border)] p-1 rounded-lg gap-1">
           <button
             type="button"
             onClick={() => onSetRightTab('SEGMENTS')}
-            className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
               rightTab === 'SEGMENTS'
                 ? '[background:var(--cta-bg)] text-[var(--cta-fg)] shadow-2xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
@@ -135,7 +139,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
           <button
             type="button"
             onClick={() => onSetRightTab('WIDTH_PROFILE')}
-            className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
               rightTab === 'WIDTH_PROFILE'
                 ? '[background:var(--cta-bg)] text-[var(--cta-fg)] shadow-2xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
@@ -147,7 +151,7 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
           <button
             type="button"
             onClick={() => onSetRightTab('SLABS')}
-            className={`flex-auto py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
               rightTab === 'SLABS'
                 ? '[background:var(--cta-bg)] text-[var(--cta-fg)] shadow-2xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
@@ -158,11 +162,15 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
           </button>
         </div>
         {segmentCount == null && segmentCountMessage && (
-          <div className="flex items-center justify-between px-2 py-1 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
+          <div className="flex items-center justify-between px-2.5 py-1 rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
             <span>Trạng thái bộ phân đoạn</span>
             <span className="font-mono font-semibold text-[var(--accent-ink)]">{segmentCountMessage}</span>
           </div>
         )}
+      </div>
+
+      {/* Single Unified Scrollable Body — loại bỏ hoàn toàn double scrollbar lồng nhau */}
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable] p-3 flex flex-col gap-3">
 
         {/* TAB CONTENT: SEGMENTS */}
         {rightTab === 'SEGMENTS' && (
@@ -249,16 +257,18 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
           <MapPublicationPanel workflow={pavementWorkflow} readOnly={!!isSupervisor} />
           <AsBuiltPanel workflow={pavementWorkflow} readOnly={!!isSupervisor} />
         </>}
-      </div>
 
-      {/* KPI TỔNG KẾT DƯỚI SIDEBAR */}
-      <SidebarFooterKpis
-        segmentCount={segmentCount}
-        segmentCountMessage={segmentCountMessage}
-        segments={segments}
-        importedLengthKm={importedLengthKm}
-        alignmentStatus={selectedTargetType === 'MAINLINE' ? alignmentStatus : 'DRAFT'}
-      />
+        {/* KPI TỔNG KẾT DƯỚI SIDEBAR */}
+        <div className="pt-1">
+          <SidebarFooterKpis
+            segmentCount={segmentCount}
+            segmentCountMessage={segmentCountMessage}
+            segments={segments}
+            importedLengthKm={importedLengthKm}
+            alignmentStatus={selectedTargetType === 'MAINLINE' ? alignmentStatus : 'DRAFT'}
+          />
+        </div>
+      </div>
     </aside>
   )
 }

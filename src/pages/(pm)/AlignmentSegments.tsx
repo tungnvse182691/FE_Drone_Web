@@ -1,4 +1,5 @@
 import React from 'react'
+import { useParams } from 'react-router-dom'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { getMapLibreStyle } from '../../utils/maplibre'
@@ -34,6 +35,15 @@ void RoleCode
 void alignmentService
 
 export const AlignmentSegments: React.FC = () => {
+  const user = useAuthStore((s) => s.user)
+  const { id: urlProjectId } = useParams<{ id?: string }>()
+  if (user?.role === RoleCode.SUPERVISOR && !urlProjectId) {
+    return <AlignmentApprovalList />
+  }
+  return <AlignmentSegmentsWorkspace key={urlProjectId || 'default'} />
+}
+
+const AlignmentSegmentsWorkspace: React.FC = () => {
   const [inspectorOpen, setInspectorOpen] = React.useState(true)
   const {
     isSupervisor,
@@ -168,11 +178,6 @@ export const AlignmentSegments: React.FC = () => {
         </>}
       </>}
     </>
-
-  // Nếu vai trò Supervisor truy cập danh mục menu /sup/alignment mà chưa chọn dự án: hiển thị danh sách thẩm duyệt thay vì trỏ thẳng vào 1 tuyến
-  if (isSupervisor && !urlProjectId) {
-    return <AlignmentApprovalList />
-  }
 
   const handleSelectAllRoute = () => {
     if (isMainline) {

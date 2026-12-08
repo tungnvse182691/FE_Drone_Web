@@ -290,11 +290,28 @@ export function useAlignmentMapState({
       if (fitOnStyleLoad && (!selectedSegmentId || selectedSegmentId === 'ALL') && currentCoords.length) handleFitBounds(currentCoords)
     })
 
+    map.on('load', () => {
+      try {
+        map.resize()
+      } catch {
+        // ignore if disposing
+      }
+    })
+
     mapRef.current = map
+    const initResizeRaf = requestAnimationFrame(() => {
+      try {
+        map.resize()
+      } catch {
+        // ignore if disposing
+      }
+    })
 
     return () => {
+      cancelAnimationFrame(initResizeRaf)
       markersRef.current.forEach((m) => m.remove())
       pickingMarkersRef.current.forEach((m) => m.remove())
+      mapRef.current = null
       map.remove()
     }
   }, [])

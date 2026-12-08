@@ -155,7 +155,7 @@ export const SidebarSlabsTab: React.FC<SidebarSlabsTabProps> = ({
             </span>
           </div>
         ) : (
-          <div className="flex max-h-64 flex-col gap-1.5 overflow-y-auto pr-0.5">
+          <div className="flex flex-col gap-1.5">
             {scopedSlabs.map((slab) => (
               <div
                 key={slab.id}
