@@ -1,0 +1,149 @@
+# RoadGuard — Danh sách validation cần Backend rà soát
+
+- **Ngày tổng hợp:** 08/12/2026
+- **Module hiện có:** Đợt bay Drone (PM / Supervisor)
+- **Nguồn đối chiếu:** Báo cáo Final Review & Remaining Fixes, commit FE local `4dd3c4503497c1e78a0f8454c8f9e6cbdabdd0aa` (`integration/hoang-khoa-release`).
+
+---
+
+## 1. Nguyên tắc sử dụng & Trạng thái xác minh
+
+- Ưu tiên tích hợp đầy đủ validation, điều kiện và lỗi hiện có của Backend vào Frontend trước.
+- Mỗi đề xuất ngoài contract được ghi riêng để BE xác nhận và bổ sung. Không tự coi đề xuất là quy định BE.
+- FE kiểm tra tính toàn vẹn dữ liệu đầu vào (`INPUT_VALIDATION`) và tính hợp lý cơ bản (`LOGICAL_VALIDATION`). Các hard rule nghiệp vụ bổ sung cần thống nhất; không áp dụng giới hạn tùy ý.
+- **Không kết luận BE thiếu validation chỉ vì OpenAPI chưa khai báo.** Chỉ đánh dấu `BE_MISSING_CONFIRMED` khi đã đối chiếu validator/service BE hiện hành hoặc thử nghiệm API được phép.
+- File này là **danh sách tích lũy duy nhất cho toàn dự án** theo từng module, không thay thế `docs/contracts/openapi.json`. Khi audit module mới, chỉ bổ sung tiếp — không xóa, không ghi đè và không tạo trùng các mục của module trước.
+
+### Quy ước trạng thái xác minh
+- `BE_MISSING_CONFIRMED`: Đã xác minh trực tiếp trên BE (source validator/service hoặc API test được phép) là BE thực sự thiếu validation.
+- `NEEDS_BE_VERIFICATION`: Chưa đủ bằng chứng xác nhận từ BE; ứng viên cần BE kiểm tra.
+- `CONTRACT_UNVERIFIED`: Quy định nghiệp vụ hoặc contract giữa BE/FE/Mobile chưa rõ.
+- `BE_FIXED`: BE đã bổ sung validation và công bố mã lỗi / hành vi chính thức.
+- `FE_ALIGNED`: FE đã đồng bộ hoàn toàn theo bản BE mới.
+
+---
+
+## 2. Module Đợt bay Drone — Ứng viên `BE_VALIDATION_GAP`
+
+### `DRONE-VAL-001`
+- **Module:** Đợt bay Drone (PM / Supervisor)
+- **Màn hình và trường dữ liệu:** Tạo đợt bay (`CreateSurvey` — `plannedAt`), Dời lượt kế hoạch (`SurveyRecordActions` — `plannedAt`), Dời lượt định kỳ (`SurveyOccurrenceSchedule` — `plannedAt`)
+- **Endpoint:** `POST /api/v1/projects/{projectId}/survey-plans`; `POST /api/v1/survey-plans/{planId}/postpone`; `POST /api/v1/survey-plans/{planId}/occurrences/{occurrenceId}/postpone`
+- **Validation hiện tại của BE:** OpenAPI khai báo `plannedAt` kiểu `date-time`; các mã lỗi đã thấy gồm `survey_time_range_invalid`, `survey_outside_warranty`. Chưa xác minh trực tiếp trong source BE có chặn `plannedAt <= now` hay không.
+- **Validation còn thiếu hoặc cần xác minh:** Quy tắc tạo lịch mới và dời lịch sang thời điểm quá khứ hoặc bằng thời điểm hiện tại (`<= now`).
+- **Trường hợp dữ liệu không hợp lý:** PM nhập thời gian dự kiến bay `2025-01-01T08:00` hoặc dời lịch sang thời điểm đã trôi qua theo giờ Việt Nam (`UTC+07:00`).
+- **FE đang xử lý như thế nào:** Đã chặn cứng ở UI, submit handler và command guard (`surveyCreateCommands.ts`, `surveyActions.ts`) đối với lệnh mới; **không** chặn replay nguyên bản của journal/command đã gửi với cùng `Idempotency-Key`.
+- **Đề xuất BE bổ sung:** Xác nhận quy tắc tạo/dời lịch tương lai (và ngoại lệ hồi tố nếu có), bổ sung kiểm tra server-side nếu thiếu, công bố mã lỗi/field chính thức và đảm bảo không chặn replay idempotency.
+- **Test case:**
+  1. Gửi `plannedAt = now - 1 phút` → kỳ vọng reject 422 kèm `field: "plannedAt"`.
+  2. Gửi `plannedAt = now` → kỳ vọng reject 422.
+  3. Replay nguyên bản request đã gửi trước đó với cùng `Idempotency-Key` sau khi thời gian đã trôi qua → kỳ vọng giữ nguyên hành vi idempotency.
+- **Trạng thái xác minh:** `NEEDS_BE_VERIFICATION`
+
+---
+
+### `DRONE-VAL-002`
+- **Module:** Đợt bay Drone (PM / Supervisor)
+- **Màn hình và trường dữ liệu:** Tạo đợt bay (`CreateSurvey` — `dueAt`, `plannedAt`), Giao lại nhiệm vụ & Bay bổ sung (`SurveyRecordActions` — `dueAt`), Giao lượt định kỳ (`SurveyOccurrenceSchedule` — `dueAt`, `plannedStartAt`)
+- **Endpoint:** `POST /api/v1/projects/{projectId}/survey-tasks`; `POST /api/v1/survey-tasks/{taskId}/reassign`; `POST /api/v1/survey-tasks/{taskId}/supplements`
+- **Validation hiện tại của BE:** Đã ghi nhận `due_at_must_be_future` và `survey_time_range_invalid` / `survey_supplement_due_at_required` trong hệ thống; chưa xác minh trực tiếp toàn bộ endpoint Drone có kiểm tra quan hệ `dueAt <= plannedAt` (bao gồm bằng nhau) hay chưa.
+- **Validation còn thiếu hoặc cần xác minh:** Quan hệ thời gian giữa `dueAt` và `plannedAt` / `plannedStartAt`, đặc biệt trường hợp `dueAt < plannedAt`, `dueAt === plannedAt`, và mốc so sánh của nhiệm vụ bay bổ sung.
+- **Trường hợp dữ liệu không hợp lý:** `plannedAt = 2026-12-20T10:00+07:00` nhưng `dueAt = 2026-12-19T08:00+07:00` (trước giờ bay) hoặc `dueAt = 2026-12-20T10:00+07:00` (trùng chính xác phút bắt đầu bay).
+- **FE đang xử lý như thế nào:** Đã chặn cứng `dueAt <= now` và `dueAt <= plannedAt` ở UI + command guard, tự re-validate ngay khi `plannedAt` hoặc `dueAt` thay đổi, không tự bịa thời lượng bay tối thiểu (`plannedAt + 1 phút` vẫn hợp lệ).
+- **Đề xuất BE bổ sung:** Xác nhận quan hệ thời gian cho từng endpoint (`createTask`, `reassign`, `supplements`, `occurrence assign`), bổ sung kiểm tra server-side nếu thiếu và công bố `code`/`field` lỗi chính thức.
+- **Test case:**
+  1. `dueAt < plannedAt` (cùng ngày khác giờ và khác ngày) → reject 422 tại `field: "dueAt"`.
+  2. `dueAt === plannedAt` → xác nhận BE reject hay allow.
+  3. `dueAt > plannedAt` và trong cửa sổ bảo hành (`+07:00`) → accept.
+- **Trạng thái xác minh:** `NEEDS_BE_VERIFICATION`
+
+---
+
+### `DRONE-VAL-003`
+- **Module:** Đợt bay Drone (PM / Supervisor)
+- **Màn hình và trường dữ liệu:** Lý do thao tác (`reason`) tại `SurveyRecordActions`, `SurveyOccurrenceSchedule`, `SurveyCompleteCard`, `SurveyDatasetPanel` (assessment & baseline)
+- **Endpoint:** `POST /survey-plans/{id}/postpone`, `POST /survey-tasks/{id}/cancel`, `POST /survey-tasks/{id}/reassign`, `POST /survey-tasks/{id}/supplements`, `POST /survey-tasks/{id}/complete`, `POST /datasets/{id}/assessments`, `POST /projects/{id}/baselines`
+- **Validation hiện tại của BE:** OpenAPI khai báo `minLength: 1` nhưng không khai báo `maxLength` cho các DTO này (trong khi `CompleteSurveyPlanRequestDto.reason` và `RetryProcessingJobRequestDto.reason` khai báo `maxLength: 1000`).
+- **Validation còn thiếu hoặc cần xác minh:** Giới hạn độ dài tối đa thực tế của từng DTO `reason` phía BE và việc đồng bộ lên OpenAPI.
+- **Trường hợp dữ liệu không hợp lý:** Người dùng dán chuỗi cực dài (> 2.000 hoặc > 10.000 ký tự) hoặc chỉ gồm khoảng trắng.
+- **FE đang xử lý như thế nào:** Trim khoảng trắng bắt buộc trên toàn bộ form; giữ `maxLength: 1000` đúng contract cho `CompletePlan` và `RetryJob`; giữ trần UI phòng vệ `2.000` ký tự cho các form còn lại (không coi `2.000` là contract BE).
+- **Đề xuất BE bổ sung:** Xác nhận giới hạn độ dài thực tế của từng DTO `reason`, cập nhật `docs/contracts/openapi.json` để FE đồng bộ chính xác.
+- **Test case:**
+  1. `reason = "   "` (chỉ khoảng trắng) → reject 400/422.
+  2. `reason` vượt `maxLength` của DTO → reject 400/422 với `errors.reason`.
+- **Trạng thái xác minh:** `NEEDS_BE_VERIFICATION`
+
+### Ghi chú kiểm tra độ phủ BE cho module Drone
+- Kiểm tra `dueAt` phải ở tương lai cho từng endpoint khảo sát; không suy rộng mã lỗi của module khác sang Drone.
+- Đối chiếu cả dữ liệu ngày giờ không tồn tại (`2025-02-29`, `2026-04-31`), giá trị thiếu/sai kiểu, tọa độ không hữu hạn hoặc ngoài miền, `scope` và `operatorId` sai quan hệ. Chỉ thêm mục `BE_MISSING_CONFIRMED` khi có bằng chứng trực tiếp từ BE.
+- Kiểm tra các biên thời gian theo timezone Việt Nam (`Asia/Ho_Chi_Minh`, `UTC+07:00`), thời điểm nhận request và replay idempotency. Không dùng giới hạn thời gian của lệnh mới để chặn replay nguyên bản.
+
+---
+
+## 3. Module Đợt bay Drone — `CONTRACT_UNVERIFIED` (Cần xác nhận nghiệp vụ / contract)
+
+### `DRONE-CONTRACT-001` — AccessPoint trong các luồng phụ & `GET Task`
+- **Module:** Đợt bay Drone
+- **Màn hình và trường dữ liệu:** Chi tiết nhiệm vụ, Giao lại (`reassign`), Bay bổ sung (`supplements`), Lượt định kỳ (`occurrences`) — `accessPoint`
+- **Endpoint:** `GET /api/v1/projects/{projectId}/survey-tasks/{taskId}`, `POST /survey-tasks/{taskId}/reassign`, `POST /survey-tasks/{taskId}/supplements`, `POST /survey-plans/{planId}/occurrences/{occurrenceId}/...`
+- **Validation hiện tại của BE:** `CreateSurveyTaskV2RequestDto` và `SurveyTaskWorkPackage` có khai báo `accessPoint?: PositionDto`; các DTO/endpoint còn lại không khai báo.
+- **Validation còn thiếu hoặc cần xác minh:** Cơ chế kế thừa `accessPoint` khi giao lại / tạo nhiệm vụ bổ sung / sinh occurrence tiếp theo; có cho phép sửa hay không; API nào trả điểm về cho Web.
+- **Trường hợp dữ liệu không hợp lý:** Operator Mobile mở nhiệm vụ bổ sung hoặc nhiệm vụ sau khi reassign nhưng không rõ điểm tiếp cận có được kế thừa hay không.
+- **FE đang xử lý như thế nào:** Chỉ gửi `accessPoint` trong `POST /survey-tasks` (tùy chọn) và đọc hiển thị từ `GET /survey-tasks/{taskId}/work-package`; tuyệt đối không gửi field ngoài contract vào `reassign` hoặc `supplements`.
+- **Đề xuất BE bổ sung:** Xác nhận cơ chế kế thừa/chỉnh sửa `accessPoint` và cập nhật OpenAPI nếu bổ sung field.
+- **Test case:** Tạo Task có `accessPoint` → thực hiện `reassign` / `supplements` → kiểm tra `GET /work-package` của task sau thao tác.
+- **Trạng thái xác minh:** `CONTRACT_UNVERIFIED`
+
+---
+
+### `DRONE-CONTRACT-002` — Cửa sổ khảo sát 1 giờ trong validation bảo hành
+- **Module:** Đợt bay Drone
+- **Màn hình và trường dữ liệu:** Tạo đợt bay (`CreateSurvey` — `plannedAt`), Dời lượt định kỳ (`SurveyOccurrenceSchedule` — `plannedAt`)
+- **Endpoint:** `POST /api/v1/projects/{projectId}/survey-plans`; `POST /survey-plans/{planId}/postpone`
+- **Validation hiện tại của BE:** Đang được tham chiếu qua test FE `surveyWarrantyWindow.test.mjs` (`23:00+07:00` hợp lệ, `23:01+07:00` ngoài bảo hành), chưa có xác nhận độc lập từ source BE hiện hành.
+- **Validation còn thiếu hoặc cần xác minh:** Thời lượng chuẩn (1 giờ hay giá trị khác) và cách tính tại ranh giới đầu/cuối ngày bảo hành theo `+07:00`, phân biệt rõ với quy tắc `dueAt`.
+- **Trường hợp dữ liệu không hợp lý:** Đặt `plannedAt = 23:01` ngày cuối bảo hành khiến lượt bay vượt qua `24:00+07:00`.
+- **FE đang xử lý như thế nào:** Giữ nguyên quy tắc `3_600_000 ms` theo test hiện có trong repo cho `plannedAt` và `0 ms` cho `dueAt`.
+- **Đề xuất BE bổ sung:** Xác nhận thời lượng chính thức và quy tắc biên bảo hành từ BE.
+- **Test case:** `plannedAt = <warrantyEnd>T23:00+07:00` vs `<warrantyEnd>T23:01+07:00`; `dueAt = <warrantyEnd>T23:59+07:00` vs `<warrantyEnd+1d>T00:00+07:00`.
+- **Trạng thái xác minh:** `CONTRACT_UNVERIFIED`
+
+---
+
+### `DRONE-CONTRACT-003` — Tính bắt buộc của `AccessPoint` theo loại nhiệm vụ
+- **Module:** Đợt bay Drone
+- **Màn hình và trường dữ liệu:** Tạo đợt bay (`CreateSurvey` / `FlightCorridorMap` — `accessPoint`)
+- **Endpoint:** `POST /api/v1/projects/{projectId}/survey-tasks`
+- **Validation hiện tại của BE:** OpenAPI khai báo `accessPoint` là optional.
+- **Validation còn thiếu hoặc cần xác minh:** Có loại nhiệm vụ nào (`BASELINE`, `PERIODIC`, `AD_HOC`) hoặc điều kiện nào bắt buộc phải có `accessPoint` hay không.
+- **Trường hợp dữ liệu không hợp lý:** Tạo nhiệm vụ bỏ trống `accessPoint` nếu một luồng nghiệp vụ đặc thù yêu cầu bắt buộc.
+- **FE đang xử lý như thế nào:** Giữ `accessPoint` là tùy chọn theo đúng OpenAPI; khi không chọn thì bỏ hẳn trường khỏi payload.
+- **Đề xuất BE bổ sung:** Xác nhận nếu có điều kiện bắt buộc thì công bố quy tắc và mã lỗi để FE đồng bộ.
+- **Test case:** Tạo Task `BASELINE`, `PERIODIC`, `AD_HOC` không có `accessPoint` → xác nhận BE trả `201` hay `422`.
+- **Trạng thái xác minh:** `CONTRACT_UNVERIFIED`
+
+---
+
+## 4. Kết quả kiểm chứng hiện tại & giới hạn bằng chứng
+- **Automated tests FE:** `433 / 433 PASS`, `tsc -b` PASS, `npm run build` PASS, `git diff --check` PASS.
+- **Browser verification:** Đã kiểm chứng trực tiếp trên `CreateSurvey` (PM) và `/sup/surveys` (Supervisor read-only); các modal hành động còn lại đã kiểm chứng ở tầng unit/command test nhưng chưa chạy browser fixture đầy đủ.
+- **Giới hạn:** Chưa chạy Backend/Mobile E2E ghi dữ liệu thật và chưa đối chiếu trực tiếp source code Backend. Các mục trên là ứng viên/đề xuất phối hợp, không phải kết luận BE đã thiếu validation.
+- Khi BE phản hồi, cập nhật trạng thái từng mục sang `BE_MISSING_CONFIRMED`, `BE_FIXED`, hoặc `FE_ALIGNED` (kèm commit BE, nguồn căn cứ và ngày xác nhận).
+
+---
+
+## 5. Mẫu bổ sung cho các module tiếp theo (Giữ nguyên các mục cũ)
+
+```markdown
+### `<MODULE>-VAL-<NNN>`
+- **Module:**
+- **Màn hình và trường dữ liệu:**
+- **Endpoint:**
+- **Validation hiện tại của BE:**
+- **Validation còn thiếu hoặc cần xác minh:**
+- **Trường hợp dữ liệu không hợp lý:**
+- **FE đang xử lý như thế nào:**
+- **Đề xuất BE bổ sung:**
+- **Test case:**
+- **Trạng thái xác minh:** `NEEDS_BE_VERIFICATION` | `BE_MISSING_CONFIRMED` | `CONTRACT_UNVERIFIED` | `BE_FIXED` | `FE_ALIGNED`
+```

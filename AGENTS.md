@@ -222,3 +222,14 @@ Mọi form, modal, picker và command ghi dữ liệu trên RoadGuard Web **BẮ
    - Kiểm tra cửa sổ bảo hành (`startDate..endDate` theo ngày Việt Nam UTC+07:00), trạng thái hợp lệ (`SUPPLEMENT_REQUIRED`, `SUBMITTED`, `IN_PROGRESS`), quyền vai trò (PM vs Supervisor), phạm vi thuộc bộ phân đoạn `PUBLISHED` và `If-Match` / `Idempotency-Key`.
 4. **`SERVER_VALIDATION` (Backend là nguồn quyết định cuối cùng):**
    - Tái sử dụng `src/utils/serverValidation.ts` để ánh xạ `HTTP 400/403/409/412/422`, `ProblemDetails.errors` (kể cả field lồng nhau như `accessPoint.point.latitude`), `code`, `reasonCode` và `correlationId` về đúng trường inline trên UI, giữ nguyên dữ liệu người dùng đã nhập và có fallback rõ ràng.
+
+### Quy trình 4 bước Đồng bộ & Duy trì Validation Backend–Frontend (BẮT BUỘC)
+
+Áp dụng cho mọi module hiện tại và các module tiếp theo của RoadGuard Web:
+
+1. **Bước 1 — Đồng bộ validation Backend trước:** Chủ động đọc toàn bộ DTO, validators, services, `docs/contracts/openapi.json` và tài liệu nghiệp vụ BE; tích hợp đầy đủ mọi điều kiện, giới hạn, quan hệ liên trường, quyền hạn và mã lỗi hiện có của BE vào FE trước.
+2. **Bước 2 — Rà soát validation còn thiếu:** Kiểm tra các trường hợp dữ liệu sai định dạng, bất hợp lý hoặc thiếu nhất quán mà BE chưa kiểm soát. Triển khai `INPUT_VALIDATION` và `LOGICAL_VALIDATION` phù hợp ngữ cảnh, không mâu thuẫn contract; tuyệt đối không tự đặt giới hạn nghiệp vụ tùy ý.
+3. **Bước 3 — Ghi nhận vào file tích lũy duy nhất `docs/ROADGUARD-BE-VALIDATION-GAPS.md`:**
+   - Mọi ứng viên thiếu validation hoặc điểm contract chưa rõ phải ghi đủ: Mã vấn đề, Module, Màn hình & trường, Endpoint, Validation BE hiện tại, Validation còn thiếu/cần xác minh, Trường hợp dữ liệu không hợp lý, Cách FE xử lý, Đề xuất BE bổ sung, Test case và Trạng thái xác minh.
+   - Phân biệt rõ trạng thái: `BE_MISSING_CONFIRMED` (đã xác minh BE thiếu), `NEEDS_BE_VERIFICATION` (chưa đủ bằng chứng), `CONTRACT_UNVERIFIED` (nghiệp vụ/contract chưa rõ), `BE_FIXED`, `FE_ALIGNED`. **Không kết luận BE thiếu validation chỉ vì OpenAPI chưa khai báo.**
+4. **Bước 4 — Duy trì tích lũy & không sửa Backend:** Khi audit module mới, bổ sung tiếp vào `docs/ROADGUARD-BE-VALIDATION-GAPS.md` (không xóa, không ghi đè, không tạo trùng mục của module trước); khi BE cập nhật thì đối chiếu và cập nhật trạng thái. Tuyệt đối không tự sửa source Backend.
