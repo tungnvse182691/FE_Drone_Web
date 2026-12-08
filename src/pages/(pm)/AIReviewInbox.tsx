@@ -1,6 +1,6 @@
 // @refresh reset
 // Custom hooks in .ts are not signature-instrumented; remount this boundary after edits.
-import React, { useEffect, useLayoutEffect, useRef } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { scrollMainTo } from '../../utils/mainScroll'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
@@ -52,6 +52,7 @@ function InboxContent() {
     }, { replace: true })
   }
   const caseId = state.intake.caseId
+  const [isRequestSurveyModalOpen, setIsRequestSurveyModalOpen] = useState(false)
   const listScroll = useRef((navigation as { caseInboxScroll?: number } | null)?.caseInboxScroll ?? 0)
   const previousCase = useRef(caseId)
   const openedCase = useRef<HTMLElement>(null)
@@ -77,8 +78,7 @@ function InboxContent() {
     linkAuditNotes, setLinkAuditNotes, isTriageProjectModalOpen, setIsTriageProjectModalOpen,
     targetTriageCase, selectedProjectId, setSelectedProjectId, isNoDefectModalOpen, setIsNoDefectModalOpen,
     noDefectReason, setNoDefectReason, isPublishModalOpen, setIsPublishModalOpen, publishPublicNote,
-    setPublishPublicNote, isRequestSurveyModalOpen, setIsRequestSurveyModalOpen, surveyMode, setSurveyMode,
-    surveyReason, setSurveyReason, surveyAssignedCrew, setSurveyAssignedCrew, surveySlaHours, setSurveySlaHours,
+    setPublishPublicNote,
     setSelectedCaseId, selectedCase, activeTab, setActiveTab,
     sourceFilter, setSourceFilter, lineTypeFilter, setLineTypeFilter, projectFilter, setProjectFilter, priorityFilter, setPriorityFilter,
     searchQuery, setSearchQuery, showToast,
@@ -86,13 +86,12 @@ function InboxContent() {
     isPhotoZoomModalOpen, setIsPhotoZoomModalOpen,
     currentSeverity, setCurrentSeverity, currentUrgency, setCurrentUrgency, currentArea, setCurrentArea,
     currentDepth, setCurrentDepth, currentNotes, setCurrentNotes, filteredCases, pendingCount,
-    criticalCount, mergedCount, surveyCount, handleSelectCase, handleToggleClusterItem, handleVerifyDefect,
-    handleOpenRequestSurveyModal, handleConfirmRequestSurvey, handleNavigateFastTrack,
+    criticalCount, mergedCount, surveyCount, handleSelectCase, handleToggleClusterItem,
+    handleNavigateFastTrack,
     handleToggleSelectReport, handleSelectAllReports, handleOpenLinkReportsModal,
     handleConfirmLinkReports, handleUnlinkReport, handleOpenTriageProject, handleConfirmTriageProject,
     handleOpenNoDefectModal, handleConfirmNoDefect, handleConclusionOutOfScope,
     handleResetConclusion, handleOpenPublishModal, handleConfirmPublishResult,
-    handleExecuteMerge
   } = state
 
   useEffect(() => {
@@ -251,11 +250,10 @@ function InboxContent() {
             setCurrentDepth={setCurrentDepth}
             currentNotes={currentNotes}
             setCurrentNotes={setCurrentNotes}
-            onVerifyDefect={handleVerifyDefect}
             onOpenNoDefectModal={handleOpenNoDefectModal}
             onConclusionOutOfScope={handleConclusionOutOfScope}
             onResetConclusion={handleResetConclusion}
-            onOpenRequestSurveyModal={handleOpenRequestSurveyModal}
+            onOpenRequestSurveyModal={() => setIsRequestSurveyModalOpen(true)}
             onOpenPublishModal={handleOpenPublishModal}
             onNavigateFastTrack={handleNavigateFastTrack}
             onUnlinkReport={handleUnlinkReport}
@@ -277,7 +275,6 @@ function InboxContent() {
           projects={activeProjects}
           isMergeModalOpen={isMergeModalOpen}
           setIsMergeModalOpen={setIsMergeModalOpen}
-          onExecuteMerge={handleExecuteMerge}
           isPhotoZoomModalOpen={isPhotoZoomModalOpen}
           setIsPhotoZoomModalOpen={setIsPhotoZoomModalOpen}
           isLinkReportsModalOpen={isLinkReportsModalOpen}
@@ -306,15 +303,9 @@ function InboxContent() {
           onConfirmPublishResult={handleConfirmPublishResult}
           isRequestSurveyModalOpen={isRequestSurveyModalOpen}
           setIsRequestSurveyModalOpen={setIsRequestSurveyModalOpen}
-          surveyMode={surveyMode}
-          setSurveyMode={setSurveyMode}
-          surveyReason={surveyReason}
-          setSurveyReason={setSurveyReason}
-          surveyAssignedCrew={surveyAssignedCrew}
-          setSurveyAssignedCrew={setSurveyAssignedCrew}
-          surveySlaHours={surveySlaHours}
-          setSurveySlaHours={setSurveySlaHours}
-          onConfirmRequestSurvey={handleConfirmRequestSurvey}
+          surveyReason={currentNotes}
+          setSurveyReason={setCurrentNotes}
+          evidenceRequest={state.evidenceRequest}
         />
       </div>
     </CaseReportMediaProvider>

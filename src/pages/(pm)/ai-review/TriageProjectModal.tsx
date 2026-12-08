@@ -10,6 +10,7 @@ import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
 import { useCaseReportMedia, evidenceGps } from './useCaseReportMedia'
 import { routingMapService, routingError } from '../../../api/services/routingMapService'
+import { formatKmTrunc2, formatRoutingMissingReason } from './drawerPresentation'
 
 export interface TriageGrounds { reportId: string; evidenceId?: string; roadSectionId?: string; routingEvaluationVersion?: string }
 
@@ -97,6 +98,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
   const evalBlocking = useGrounds && useEval && !!groundsMedia && !evalReady
   useEffect(()=>{if(isOpen){setUseGrounds(true);setUseEval(false)}},[isOpen,targetTriageCase?.id])
   useEffect(()=>{if(isOpen){setVerificationMethod(initialInput?.verificationMethod as any || '');setReason(initialInput?.reason || '');setSubmitAttempted(false)}},[isOpen,targetTriageCase?.id])
+  const modalBodyRef = React.useRef<HTMLDivElement>(null)
   if (!isOpen || !targetTriageCase) return null
 
   const selectedProj = projects.find((p) => p.id === selectedProjectId)
@@ -112,7 +114,14 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
 
   const handleConfirm = () => {
     setSubmitAttempted(true)
-    if (requiresDefectScope && !geometryPins || evalBlocking || projectsLoading || projectsError || busy || held || !selectedProj || !verificationMethod || !trimmedReason || trimmedReason.length > 1000) return
+    if (requiresDefectScope && !geometryPins || evalBlocking || projectsLoading || projectsError || busy || held || !selectedProj || !verificationMethod || !trimmedReason || trimmedReason.length > 1000) {
+      requestAnimationFrame(() => {
+        const invalidEl = modalBodyRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-testid^="triage-err-"]')
+        invalidEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        if (invalidEl && typeof invalidEl.focus === 'function') invalidEl.focus()
+      })
+      return
+    }
     const pins = requiresDefectScope ? geometryPins : undefined
     const grounds: TriageGrounds | undefined = useGrounds && groundsMedia ? {reportId: groundsMedia.reportId, evidenceId: groundsMedia.evidence.evidenceId, ...(pins && roadId ? {roadSectionId: roadId} : {}), ...(useEval && evalReady ? {routingEvaluationVersion: evalState.version} : {})} : undefined
     onConfirmTriageProject(verificationMethod, reason, pins, grounds)
@@ -131,7 +140,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
       backLabel="Quay lại"
     >
       {targetTriageCase && (
-      <div className="max-w-2xl rg-holo-card p-6 space-y-4">
+      <div ref={modalBodyRef} className="max-w-2xl rg-holo-card p-6 space-y-4">
 
         {/* Form Body */}
         <fieldset disabled={busy || held} className="space-y-3.5 text-xs border-0 p-0 m-0 min-w-0">
@@ -190,8 +199,8 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
             {projectsError && <span role="alert" className="text-xs text-[var(--danger)]">Không tải được dữ liệu để kiểm tra dự án: {projectsError} <button type="button" onClick={onRetryProjects} className="underline">Thử lại</button></span>}
             {!projectsLoading && !projectsError && projects.length === 0 && <span role="status" className="text-xs text-[var(--text-muted)]">Không có dự án đủ điều kiện điều phối.</span>}
             {selectedProj && Number.isFinite(selectedProj.start_km) && Number.isFinite(selectedProj.end_km) && (
-              <span className="text-[10px] text-[var(--text-muted)] mt-0.5 pl-1">
-                Phạm vi bảo hành: Km {selectedProj.start_km} đến Km {selectedProj.end_km}
+              <span className="text-[10px] text-[var(--text-muted)] mt-0.5 pl-1 tabular-nums">
+                Phạm vi bảo hành: Km {formatKmTrunc2(selectedProj.start_km)} đến Km {formatKmTrunc2(selectedProj.end_km)}
               </span>
             )}
           </div>
@@ -235,7 +244,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
                 </p>
                 {!evalState.complete && evalState.missingReasons && evalState.missingReasons.length > 0 && (
                   <p className="text-amber-700 dark:text-amber-300">
-                    Thiếu nguồn đối chiếu: {evalState.missingReasons.join(', ')}. Kết quả chưa đầy đủ không đồng nghĩa ngoài phạm vi.
+                    Thiếu nguồn đối chiếu: {evalState.missingReasons.map(formatRoutingMissingReason).join(', ')}. Kết quả chưa đầy đủ không đồng nghĩa ngoài phạm vi.
                   </p>
                 )}
                 {!evalState.complete && (!evalState.missingReasons || evalState.missingReasons.length === 0) && (

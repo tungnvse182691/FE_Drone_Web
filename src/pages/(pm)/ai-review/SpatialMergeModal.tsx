@@ -1,87 +1,40 @@
-import React from 'react'
-import { AlertTriangle } from 'lucide-react'
-import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { useAuthStore } from '../../../store/authStore'
+import { RoleCode } from '../../../types/enums'
+import { PossibleReportMatches } from './PossibleReportMatches'
+import { useCaseReportMedia } from './useCaseReportMedia'
 import type { TriageCase } from './types'
 
-export interface SpatialMergeModalProps {
-  isOpen: boolean
-  onClose: () => void
-  selectedCase: TriageCase
-  onExecuteMerge: () => void
-}
+export function SpatialMergeModal({ onClose, selectedCase }: { onClose: () => void; selectedCase: TriageCase }) {
+  const role = useAuthStore(state => state.user?.role)
+  const epoch = useAuthStore(state => state.authEpoch)
+  const media = useCaseReportMedia()
+  const selection = media?.caseId === selectedCase.id ? media.selected : null
+  const report = selection && media?.reports.find(row => row.reportId === selection.reportId)
+  if (role !== RoleCode.PROJECT_MANAGER) return null
 
-export const SpatialMergeModal: React.FC<SpatialMergeModalProps> = ({
-  isOpen,
-  onClose,
-  selectedCase,
-}) => {
   return (
     <PageModalSlot
-      isOpen={isOpen}
+      isOpen
       onClose={onClose}
       breadcrumbs={[
         { label: 'Hộp thư tiếp nhận', onClick: onClose },
-        { label: 'Gộp phản ánh trùng lặp' },
+        { label: selectedCase.code },
       ]}
-      title="Gợi ý phản ánh lân cận theo vị trí"
-      subtitle="Danh sách gợi ý tham khảo — không tự động gộp hồ sơ."
-      backLabel="Quay lại"
+      title="Phản ánh lân cận"
+      backLabel="Quay lại hồ sơ"
     >
-      <div className="max-w-xl rg-holo-card p-6 space-y-4 text-xs">
-        <div className="p-3.5 bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] rounded-xl space-y-1">
-          <span className="font-bold text-[var(--rg-text)]">Hồ sơ gốc tiếp nhận chính:</span>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[var(--rg-text-secondary)]">
-            <span className="font-mono font-bold text-[#f97316]">
-              {selectedCase.code} ({selectedCase.defect_title})
-            </span>
-            <span>
-              {selectedCase.stationing} - {selectedCase.project_name}
-            </span>
-          </div>
-        </div>
-
-        <div>
-          <span className="rg-label mb-1.5">
-            Danh sách phản ánh vệ tinh lân cận sẽ gộp vào hồ sơ gốc
-          </span>
-          <div className="space-y-2 max-h-56 overflow-y-auto">
-            {selectedCase.cluster_duplicates?.map((dup) => (
-              <div
-                key={dup.code}
-                className="p-3 rounded-xl border border-amber-500/35 bg-amber-500/10 flex items-center justify-between gap-2"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-[var(--rg-text)]">{dup.code}</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/35">
-                      Cách tâm {dup.distance_m}m
-                    </span>
-                  </div>
-                  <span className="text-[11px] text-[var(--rg-text-muted)]">
-                    {dup.source} · {dup.reporter}
-                  </span>
-                </div>
-                <span className="text-[10px] text-emerald-400 font-bold bg-emerald-500/15 px-2.5 py-1 rounded-lg border border-emerald-500/35">
-                  Sẽ gộp ảnh &amp; ghi chú
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="p-3 bg-amber-500/12 rounded-xl border border-amber-500/35 text-[11px] text-[var(--foreground)] flex items-start gap-2">
-          <AlertTriangle className="w-4 h-4 text-[var(--warning)] shrink-0 mt-0.5" />
-          <span>
-            Hệ thống không tự gộp hồ sơ từ gợi ý vị trí. Để liên kết phản ánh trùng lặp có kiểm soát phiên bản, hãy chọn các hồ sơ trên bảng danh sách và dùng chức năng <strong>Liên kết phản ánh</strong>.
-          </span>
-        </div>
-
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border)]">
-          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
-            Đóng lại
-          </ArcButton>
-        </div>
+      <div className="rg-holo-card max-w-4xl space-y-3 p-4 sm:p-6">
+        {selectedCase.project_id && selection && report ? (
+          <PossibleReportMatches
+            key={selection.evidence.evidenceId}
+            epoch={epoch}
+            projectId={selectedCase.project_id}
+            caseId={selectedCase.id}
+            report={report}
+            evidenceId={selection.evidence.evidenceId}
+          />
+        ) : <p role="status" className="text-sm text-[var(--text-secondary)]">Chọn một ảnh thuộc hồ sơ đã phân dự án để tìm phản ánh lân cận.</p>}
       </div>
     </PageModalSlot>
   )

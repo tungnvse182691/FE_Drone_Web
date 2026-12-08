@@ -25,20 +25,20 @@ export const DrawerClusterDeduplication: React.FC<DrawerClusterDeduplicationProp
   }
 
   return (
-    <div className="bg-amber-50/80 rounded-xl border border-amber-200 p-3.5 shadow-2xs space-y-2">
-      <div className="flex items-center justify-between text-amber-950">
+    <div className="bg-amber-500/10 rounded-xl border border-amber-500/30 p-3.5 shadow-2xs space-y-2">
+      <div className="flex items-center justify-between text-[var(--foreground)]">
         <div className="flex items-center gap-1.5 text-xs font-bold">
-          <Icon name="warning" size={16} className="text-amber-600 shrink-0" />
+          <Icon name="warning" size={16} className="text-[var(--warning)] shrink-0" />
           <span>
-            Phát hiện {selectedCase.cluster_duplicates.length} phản ánh lân cận (&lt; 2.5m)
+            Phát hiện {selectedCase.cluster_duplicates.length} phản ánh lân cận
           </span>
         </div>
         {!isSupervisor ? (
-          <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-brand-gold text-white">
-            Gợi ý gộp
+          <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-[var(--accent)] text-white">
+            Gợi ý đối chiếu
           </span>
         ) : (
-          <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+          <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border)]">
             Chế độ xem
           </span>
         )}
@@ -48,8 +48,8 @@ export const DrawerClusterDeduplication: React.FC<DrawerClusterDeduplicationProp
         {selectedCase.cluster_duplicates.map((dup, index) => (
           <div
             key={dup.code}
-            className={`flex items-start gap-2.5 p-2 rounded-lg bg-white border border-amber-200/60 ${
-              !isSupervisor ? 'cursor-pointer hover:bg-amber-50/50' : ''
+            className={`flex items-start gap-2.5 p-2 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] ${
+              !isSupervisor ? 'cursor-pointer hover:bg-[var(--hover-bg)]' : ''
             } transition-colors`}
             onClick={!isSupervisor ? () => onToggleClusterItem(dup.code) : undefined}
           >
@@ -58,19 +58,19 @@ export const DrawerClusterDeduplication: React.FC<DrawerClusterDeduplicationProp
                 type="checkbox"
                 checked={dup.selected}
                 onChange={() => onToggleClusterItem(dup.code)}
-                className="mt-1 w-3.5 h-3.5 rounded text-brand-gold focus:ring-brand-gold accent-brand-gold cursor-pointer"
+                className="mt-1 w-3.5 h-3.5 rounded accent-[var(--accent)] cursor-pointer"
               />
             ) : (
-              <Icon name="location_on" size={16} className="mt-0.5 text-slate-400 shrink-0" />
+              <Icon name="location_on" size={16} className="mt-0.5 text-[var(--text-muted)] shrink-0" />
             )}
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-brand-dark">Phản ánh {index + 1}</span>
-                <span className="text-[10px] text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full font-semibold">
+                <span className="font-mono text-xs font-bold text-[var(--foreground)]">Phản ánh {index + 1}</span>
+                <span className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-full font-semibold">
                   Cách: {dup.distance_m}m
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 truncate mt-0.5">
+              <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
                 {dup.source} • {drawerName(dup.reporter)}
               </p>
             </div>
@@ -83,19 +83,19 @@ export const DrawerClusterDeduplication: React.FC<DrawerClusterDeduplicationProp
           <button
             type="button"
             onClick={() => onOpenMergeModal(selectedCase)}
-            className="text-xs font-bold text-[#8F7212] hover:underline inline-flex items-center gap-1 cursor-pointer"
+            className="text-xs font-bold text-[var(--accent-ink)] hover:underline inline-flex items-center gap-1 cursor-pointer"
           >
             <Icon name="call_merge" size={14} />
-            <span>Tự động gộp dữ liệu ảnh &amp; mô tả vào hồ sơ gốc này</span>
+            <span>Xem gợi ý liên kết phản ánh lân cận</span>
           </button>
-          <span className="text-[10px] text-slate-500 bg-white px-2 py-0.5 rounded-full border border-slate-200">
+          <span className="text-[10px] text-[var(--text-secondary)] bg-[var(--surface-raised)] px-2 py-0.5 rounded-full border border-[var(--border)]">
             Đã chọn: {selectedCase.cluster_duplicates.filter((d) => d.selected).length}/{selectedCase.cluster_duplicates.length}
           </span>
         </div>
       ) : (
-        <div className="pt-1 text-[11px] text-slate-500 flex items-center gap-1.5">
-          <Icon name="info" size={14} className="text-slate-400 shrink-0" />
-          <span>Thẩm quyền gộp/tách phản ánh trùng do Chỉ huy trưởng (PM) phụ trách thẩm định.</span>
+        <div className="pt-1 text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5">
+          <Icon name="info" size={14} className="text-[var(--text-muted)] shrink-0" />
+          <span>Thẩm quyền liên kết/tách phản ánh trùng do Chỉ huy trưởng (PM) phụ trách thẩm định.</span>
         </div>
       )}
     </div>

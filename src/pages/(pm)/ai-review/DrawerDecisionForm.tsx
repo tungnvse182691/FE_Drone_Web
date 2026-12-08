@@ -4,7 +4,6 @@ import type { ReportDecisionResult } from '../../../api/services/reportKeepNewCo
 import type { CaseEvidenceRequestState } from './useCaseEvidenceRequest'
 import React, { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { RgTextarea } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
 import { useAuthStore } from '../../../store/authStore'
@@ -26,7 +25,6 @@ export interface DrawerDecisionFormProps {
   currentNotes: string
   setCurrentNotes: (n: string) => void
   isSupervisor?: boolean
-  onVerifyDefect: (c?: TriageCase) => void
   onOpenNoDefectModal: (c?: TriageCase) => void
   onConclusionOutOfScope: (c?: TriageCase) => void
   onOpenRequestSurveyModal: (c?: TriageCase) => void
@@ -47,10 +45,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
   setCurrentArea,
   currentDepth,
   setCurrentDepth,
-  currentNotes,
-  setCurrentNotes,
   isSupervisor = false,
-  onVerifyDefect,
   onOpenNoDefectModal,
   onConclusionOutOfScope,
   onOpenRequestSurveyModal,
@@ -164,7 +159,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
           {selectedCase.is_published && (
             <div className="text-[11px] text-sky-700 dark:text-sky-300 flex items-center gap-1 pt-1.5 border-t border-[var(--border-subtle)]">
               <Icon name="campaign" size={14} className="text-sky-600 dark:text-sky-400" />
-              <span>Đã công bố tiến độ cho người dân ({selectedCase.published_at || 'Hôm nay'})</span>
+              <span>Đã công bố tiến độ cho người dân{selectedCase.published_at ? ` (${selectedCase.published_at})` : ''}</span>
             </div>
           )}
         </div>
@@ -176,7 +171,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
             <span>Chờ Giám sát (Supervisor) điều phối dự án</span>
           </div>
           <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
-            Theo quy định Spec 17_10, phản ánh hiện trường phải được Giám sát điều phối gán vào dự án cụ thể trước khi Chỉ huy trưởng (PM) có thẩm quyền kết luận thẩm định.
+            Phản ánh hiện trường cần được Giám sát điều phối vào dự án cụ thể trước khi Chỉ huy trưởng (PM) có thẩm quyền kết luận thẩm định.
           </p>
         </div>
       ) : selectedCase.conclusion ? (
@@ -187,7 +182,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
             <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center justify-between">
               <span>Kết luận thẩm định kỹ thuật</span>
               <span className="text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/25">
-                Đã ghi nhận CSDL
+                Đã ghi nhận
               </span>
             </div>
 
@@ -213,7 +208,7 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
               {selectedCase.conclusion === 'OUT_OF_SCOPE' && (
                 <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-500/10 px-3 py-1.5 rounded-lg border border-amber-500/25 w-full">
                   <Icon name="warning" size={16} className="text-amber-600 dark:text-amber-400" />
-                  <span>Ngoài phạm vi bảo hành Hoàng Hải</span>
+                  <span>Ngoài phạm vi bảo hành</span>
                 </div>
               )}
             </div>
@@ -244,30 +239,15 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
         /* Khi hồ sơ chưa thẩm định: Hiển thị bộ nút thao tác thẩm định chuẩn nghiệp vụ */
         <div className="space-y-2.5 pt-1">
           {reportIntake}
-          <details className="rounded-xl border border-[var(--border)] p-3 space-y-2 bg-[var(--surface-raised)]">
-            <summary className="cursor-pointer text-xs font-bold text-[var(--foreground)]">Yêu cầu bổ sung bằng chứng</summary>
-            <RgTextarea
-              label="Lý do yêu cầu bổ sung bằng chứng"
-              aria-label="Lý do yêu cầu bổ sung bằng chứng"
-              rows={3}
-              value={currentNotes}
-              disabled={!!evidenceRequest?.busy || !!evidenceRequest?.pending}
-              onChange={e => setCurrentNotes(e.target.value)}
-              placeholder="Nhập lý do yêu cầu người phản ánh bổ sung bằng chứng…"
-            />
-          <button
-            type="button"
-            onClick={() => onVerifyDefect(selectedCase)}
-            disabled={!evidenceRequest?.canRequest}
-            title={evidenceRequest?.blockedReason || (!currentNotes.trim() ? 'Nhập lý do yêu cầu bổ sung bằng chứng' : evidenceRequest?.busy ? 'Đang xử lý yêu cầu' : undefined)}
-            className="w-full py-3 px-4 rounded-xl text-[var(--cta-fg)] text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer bg-[var(--cta-bg)] hover:bg-[var(--cta-hover-bg)]"
-          >
-            <Icon name="straighten" size={16} />
-            <span>Yêu cầu bổ sung bằng chứng</span>
-          </button>
-          </details>
-
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {selectedCase.case_status === 'OPEN' && <button
+              type="button"
+              onClick={() => onOpenRequestSurveyModal(selectedCase)}
+              disabled={!!evidenceRequest?.busy || !!evidenceRequest?.pending || !!evidenceRequest?.blockedReason}
+              className="rg-btn text-xs"
+            >
+              Yêu cầu bổ sung bằng chứng
+            </button>}
             <button
               type="button"
               onClick={() => onOpenNoDefectModal(selectedCase)}

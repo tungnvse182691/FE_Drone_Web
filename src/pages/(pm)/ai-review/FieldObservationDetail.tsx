@@ -18,6 +18,11 @@ import {
   type FieldObservationDecisionKind,
   type FieldObservationEvidenceDto,
 } from '../../../api/services/fieldObservationService'
+import {
+  drawerDefectType,
+  formatObservationHistoryEvent,
+  formatStopConditionLabel,
+} from './drawerPresentation'
 
 const vnDateTime = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh',
@@ -292,19 +297,28 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)]">
-              <p>Nhiệm vụ nguồn: <span className="font-mono text-[var(--foreground)]">{detail.taskId || '—'}</span></p>
-              <p>Crew ghi nhận: <span className="font-mono text-[var(--foreground)]">{detail.crewId || '—'}</span></p>
-              <p>Loại khiếm khuyết: <strong className="text-[var(--foreground)]">{detail.defectTypeCode || 'Chưa xác định'}</strong></p>
+              <p>Loại khiếm khuyết: <strong className="text-[var(--foreground)]">{detail.defectTypeCode ? drawerDefectType(detail.defectTypeCode, detail.defectTypeCode) : 'Chưa xác định'}</strong></p>
               <p>Mức độ nghiêm trọng: <strong className="text-[var(--foreground)]">{detail.severity ? FIELD_OBSERVATION_SEVERITY_LABEL[detail.severity] || `Mức ${detail.severity}` : 'Chưa xác định'}</strong></p>
-              <p>Thời điểm ghi nhận: <span className="font-mono">{formatTime(detail.observedAt)}</span></p>
-              <p>Grant liên quan: <span className="font-mono">{detail.grantId || 'Không gắn grant'}</span></p>
-              {detail.checklistVersion && <p>Checklist Version: <span className="font-mono">{detail.checklistVersion}</span></p>}
+              <p>Thời điểm ghi nhận: <span className="font-mono text-[var(--foreground)]">{formatTime(detail.observedAt)}</span></p>
+              <p>Nhiệm vụ nguồn: <span className="font-mono text-[var(--foreground)]" title={detail.taskId || undefined}>{detail.taskId ? `#${detail.taskId.slice(0, 8).toUpperCase()}` : '—'}</span></p>
             </div>
             {detail.description && (
               <p className="whitespace-pre-wrap break-words rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-2.5 text-[var(--foreground)]">
                 {detail.description}
               </p>
             )}
+            <details data-testid="observation-technical-details" className="text-[11px] text-[var(--text-muted)] pt-1 border-t border-[var(--border-subtle)]">
+              <summary className="cursor-pointer hover:text-[var(--foreground)] select-none font-medium">
+                Thông tin đối soát kỹ thuật
+              </summary>
+              <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 font-mono text-[10.5px] break-all">
+                <p>Mã hồ sơ: {detail.id}</p>
+                <p>Mã nhiệm vụ nguồn: {detail.taskId || '—'}</p>
+                <p>Mã tổ đội: {detail.crewId || '—'}</p>
+                {detail.grantId && <p>Mã grant: {detail.grantId}</p>}
+                {detail.checklistVersion && <p>Phiên bản checklist: {detail.checklistVersion}</p>}
+              </div>
+            </details>
           </div>
 
           {/* Liên kết Defect sau KEEP_NEW / LINK_EXISTING */}
@@ -315,7 +329,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
             >
               <div>
                 <p className="font-bold text-emerald-700 dark:text-emerald-300">Khiếm khuyết đã liên kết</p>
-                <p className="font-mono text-[11px] text-[var(--foreground)]">DEF-{detail.defectId.slice(0, 8).toUpperCase()} ({detail.defectId})</p>
+                <p className="font-mono text-[11px] text-[var(--foreground)]" title={detail.defectId}>DEF-{detail.defectId.slice(0, 8).toUpperCase()}</p>
               </div>
               <Link
                 to={`/pm/defects/${encodeURIComponent(detail.defectId)}/verify-a?project=${encodeURIComponent(projectId)}`}
@@ -366,9 +380,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
               <p className="font-bold text-amber-900 dark:text-amber-200">Lý do chuyển PM / điều kiện chưa đạt ({detail.reasonCodes.length})</p>
               <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-amber-900 dark:text-amber-200">
                 {detail.reasonCodes.map(code => (
-                  <li key={code}>
-                    {formatObservationReasonCode(code)} <span className="font-mono opacity-75">({code})</span>
-                  </li>
+                  <li key={code}>{formatObservationReasonCode(code)}</li>
                 ))}
               </ul>
             </div>
@@ -404,7 +416,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                 <ul className="space-y-1 text-[11px]">
                   {Object.entries(detail.stopConditions).map(([k, val]) => (
                     <li key={k} className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-subtle)] px-2.5 py-1.5 border border-[var(--border-subtle)]">
-                      <span className="font-mono text-[var(--foreground)]">{k}</span>
+                      <span className="font-medium text-[var(--foreground)]">{formatStopConditionLabel(k)}</span>
                       <span
                         className={
                           val === true
@@ -485,7 +497,9 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                 error={decisionError || undefined}
                 disabled={busy}
                 onValueChange={v => {
-                  setDecision(v as FieldObservationDecisionKind)
+                  const nextDecision = v as FieldObservationDecisionKind
+                  setDecision(nextDecision)
+                  if (nextDecision !== 'LINK_EXISTING') setLinkDefectId('')
                   setBeforePhotoError(false)
                   setSubmitError('')
                 }}
@@ -568,7 +582,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                 {detail.history.map(h => (
                   <li key={h.id} className="py-2 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap justify-between gap-2">
-                      <span className="font-semibold text-[var(--foreground)]">{h.kind || h.decision || 'Sự kiện'}</span>
+                      <span className="font-semibold text-[var(--foreground)]">{formatObservationHistoryEvent(h.kind, h.decision)}</span>
                       <span className="font-mono text-[var(--text-muted)]">{formatTime(h.recordedAt)}</span>
                     </div>
                     {h.reason && <p className="mt-1 whitespace-pre-wrap text-[var(--text-secondary)]">{h.reason}</p>}

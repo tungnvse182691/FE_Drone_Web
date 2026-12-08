@@ -125,20 +125,14 @@ function mapBackendCaseToDomain(
     conclusion = null
   } else if (item.conclusion?.outcome) {
     const outcome = item.conclusion.outcome
-    const reasonLower = (item.conclusion.reason || '').toLowerCase()
     if (outcome === 'CONFIRMED') {
       status = 'VERIFIED'
       status_label = 'Đã xác minh (Hợp lệ)'
       conclusion = 'DEFECT_FOUND'
     } else if (outcome === 'NO_DEFECT') {
       status = 'REJECTED'
-      if (reasonLower.includes('ngoài phạm vi') || reasonLower.includes('out_of_scope')) {
-        status_label = 'Ngoài phạm vi'
-        conclusion = 'OUT_OF_SCOPE'
-      } else {
-        status_label = 'Báo sai (Không có lỗi)'
-        conclusion = 'NO_DEFECT'
-      }
+      status_label = 'Báo sai (Không có lỗi)'
+      conclusion = 'NO_DEFECT'
     } else if (outcome === 'NEEDS_EVIDENCE' && item.status === 'AWAITING_EVIDENCE') {
       status = 'AWAITING_EVIDENCE'
       status_label = 'Chờ bổ sung bằng chứng'

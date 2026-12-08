@@ -235,7 +235,7 @@ export function RoutingMapView({ gps, company, selectionKey, focus }: { gps: { l
     <div className="relative">
       <div ref={box} className="h-64 w-full rounded-lg border border-slate-200 bg-slate-100 lg:h-72" />
       {renderError ? (
-        <div className="pointer-events-none absolute left-2 top-2 z-10 max-w-[85%] rounded-lg border border-rose-300 bg-rose-50/95 px-2.5 py-1.5 text-xs font-medium text-rose-800 shadow-sm" role="alert">
+        <div className="pointer-events-none absolute left-2 top-2 z-10 max-w-[85%] rounded-lg border border-[var(--danger-border)] bg-[var(--danger-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--danger)] shadow-sm" role="alert">
           {renderError}
         </div>
       ) : (

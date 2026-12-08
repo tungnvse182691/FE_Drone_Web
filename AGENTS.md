@@ -233,3 +233,24 @@ Mọi form, modal, picker và command ghi dữ liệu trên RoadGuard Web **BẮ
    - Mọi ứng viên thiếu validation hoặc điểm contract chưa rõ phải ghi đủ: Mã vấn đề, Module, Màn hình & trường, Endpoint, Validation BE hiện tại, Validation còn thiếu/cần xác minh, Trường hợp dữ liệu không hợp lý, Cách FE xử lý, Đề xuất BE bổ sung, Test case và Trạng thái xác minh.
    - Phân biệt rõ trạng thái: `BE_MISSING_CONFIRMED` (đã xác minh BE thiếu), `NEEDS_BE_VERIFICATION` (chưa đủ bằng chứng), `CONTRACT_UNVERIFIED` (nghiệp vụ/contract chưa rõ), `BE_FIXED`, `FE_ALIGNED`. **Không kết luận BE thiếu validation chỉ vì OpenAPI chưa khai báo.**
 4. **Bước 4 — Duy trì tích lũy & không sửa Backend:** Khi audit module mới, bổ sung tiếp vào `docs/ROADGUARD-BE-VALIDATION-GAPS.md` (không xóa, không ghi đè, không tạo trùng mục của module trước); khi BE cập nhật thì đối chiếu và cập nhật trạng thái. Tuyệt đối không tự sửa source Backend.
+
+---
+
+## 🎯 UI/UX INFORMATION SIMPLIFICATION & DATA QUALITY (PERMANENT WORKING RULE)
+
+Áp dụng bắt buộc song song với Backend-first validation, FE proactive validation, API-driven UI, Design System, Browser verification và Acceptance Matrix cho **mọi module RoadGuard Web**:
+
+1. **Chủ động rà soát từng màn hình theo góc nhìn người dùng thực tế (PM & Supervisor):**
+   - Kiểm tra toàn bộ Header, Dashboard, thẻ thống kê, danh sách, bảng, bộ lọc, tab, card, chi tiết, modal, drawer, bản đồ, timeline, tooltip, thông báo và form.
+   - Không hiển thị một trường chỉ vì Backend trả về. Đánh giá rõ từng thông tin: có giúp nhận diện/tìm kiếm/ra quyết định không, có bị trùng lặp ở chỗ khác không, có dữ liệu thật từ BE không, có thể đưa vào phần chi tiết mở rộng/đối soát không.
+2. **Loại bỏ thông tin không cần thiết & dữ liệu giả:**
+   - Loại bỏ/tinh gọn: thông tin trùng lặp, card thống kê không có giá trị, mô tả dư thừa, dữ liệu hardcode giả, KPI/SLA/tỷ lệ % không có căn cứ, giá trị mặc định giả (như `'Hôm nay'`, `'N/A'` thay cho dữ liệu thật), trạng thái nghiệp vụ tự suy diễn, UUID nội bộ dài trên UI thường, enum thô, JSON thô, SHA-256, ETag, Idempotency-Key, OriginId, thuật ngữ kỹ thuật nội bộ (`Spec 17_10`, `CSDL`, `BE`/`FE`), nút vô hiệu hóa không có chức năng (pagination giả), placeholder legacy.
+   - Không xóa nhãn tĩnh, design tokens hoặc hằng số hợp lệ; không tạo dữ liệu giả để lấp đầy giao diện; không xóa lịch sử, bằng chứng, cảnh báo phục vụ kiểm toán.
+3. **Giữ thông tin nghiệp vụ quan trọng & Mã nhận diện/tìm kiếm:**
+   - Ưu tiên hiển thị mã nghiệp vụ chính thức thay vì UUID nội bộ. Nếu chỉ có UUID, hiển thị dạng rút gọn không gây nhầm lẫn (ví dụ `OBS-XXXXXXXX`, `#DEF-XXXXXXXX`), kèm xem/đối soát mã đầy đủ khi cần (`title` hoặc khối thông tin đối soát mở rộng), không tự sinh mã giả và không thay đổi ID gốc.
+   - Bảo đảm tìm kiếm hoạt động chính xác theo cả mã đầy đủ và mã đang hiển thị trong phạm vi dữ liệu/API hỗ trợ.
+4. **Chuẩn hóa cách hiển thị dữ liệu:**
+   - **Lý trình Km và chiều dài đoạn lý trình:** **Cắt lấy đúng 2 chữ số sau dấu thập phân, KHÔNG làm tròn** (ví dụ `1.27999` hiển thị `1.27`, `0.001` hiển thị `0.00`). Tuyệt đối giữ nguyên độ chính xác của dữ liệu gốc, payload API, database và các phép tính. Không áp dụng máy móc cho tọa độ WGS84 hay các đại lượng có yêu cầu độ chính xác khác.
+   - Trạng thái và mã lý do phải được Việt hóa theo đúng nghĩa nghiệp vụ; ngày giờ dùng định dạng dễ đọc theo `Asia/Ho_Chi_Minh` (`UTC+07:00`); tuyệt đối không hiển thị `null`, `undefined`, `NaN` hoặc enum thô trên UI nghiệp vụ.
+5. **Tiêu chuẩn nghiệm thu bắt buộc:**
+   - Mỗi tài liệu Acceptance Matrix phải có mục riêng **`UI/UX Information Simplification & Data Quality`** báo cáo cụ thể: thông tin trùng lặp/dư thừa/hardcode giả đã loại bỏ, thông tin chuyển sang chi tiết mở rộng, mã nghiệp vụ giữ lại, cải thiện tìm kiếm, ảnh BEFORE/AFTER và kết quả browser verification. Không đánh dấu UI/UX `PASS` chỉ vì không overflow hay đúng màu/font.

@@ -354,7 +354,7 @@ export const TriageCard: React.FC<TriageCardProps> = ({
                   type="button"
                   onClick={() => onOpenMergeModal(item)}
                   className="p-1.5 rounded-xl bg-[var(--warning-subtle)] text-[var(--warning)] border border-[var(--warning-border)] transition-colors cursor-pointer"
-                  title={`Có ${item.cluster_duplicates.length} báo cáo trùng lân cận. Bấm để gộp.`}
+                  title={`Có ${item.cluster_duplicates.length} báo cáo trùng lân cận. Mở gợi ý đối chiếu.`}
                 >
                   <Icon name="call_merge" size={14} />
                 </button>

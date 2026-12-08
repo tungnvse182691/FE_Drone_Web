@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
@@ -61,11 +61,19 @@ export function LinkReportsModal({
       ? 'Lý do liên kết tối đa 1.000 ký tự.'
       : ''
 
+  const modalBodyRef = useRef<HTMLDivElement>(null)
   const submit = async () => {
     if (busy) return
     if (!pending) {
       setSubmitAttempted(true)
-      if (!selected.length || !trimmedNotes || trimmedNotes.length > 1000) return
+      if (!selected.length || !trimmedNotes || trimmedNotes.length > 1000) {
+        requestAnimationFrame(() => {
+          const invalidEl = modalBodyRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-testid^="link-err-"]')
+          invalidEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          if (invalidEl && typeof invalidEl.focus === 'function') invalidEl.focus()
+        })
+        return
+      }
     }
     setBusy(true)
     try { await onConfirmLinkReports(pending ? [] : selected) }
@@ -84,7 +92,7 @@ export function LinkReportsModal({
       subtitle="Đối chiếu tọa độ GPS từ ảnh hiện trường và liên kết phản ánh vào hồ sơ chính."
       backLabel="Quay lại"
     >
-      <div className="max-w-3xl rg-holo-card p-6 flex flex-col gap-4">
+      <div ref={modalBodyRef} className="max-w-3xl rg-holo-card p-6 flex flex-col gap-4">
         <div className="min-h-0 space-y-4 text-xs">
           <label className="block space-y-1">
             <span className="font-semibold">Hồ sơ chính</span>

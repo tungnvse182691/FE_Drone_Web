@@ -14,9 +14,9 @@ interface Props {
   caseId: string
   report: CaseReportDetail
   evidenceId: string
-  selected: readonly ReportLinkSelection[]
-  onToggle: (selection: ReportLinkSelection) => void
-  disabled: boolean
+  selected?: readonly ReportLinkSelection[]
+  onToggle?: (selection: ReportLinkSelection) => void
+  disabled?: boolean
 }
 
 const measured = (value: number | null): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
@@ -38,7 +38,7 @@ function ReportComparisonCard({ title, report, evidenceId, submittedAt }: {
   const photo = useComparisonReportPhoto(report.caseId, report.reportId, evidence)
   const gps = evidenceGps(evidence)
   const sentAt = submittedAt ?? report.receivedAt
-  return <section className="min-w-0 space-y-1 rounded-lg border border-slate-200 p-2 [overflow-wrap:anywhere]">
+  return <section className="min-w-0 space-y-1 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 [overflow-wrap:anywhere]">
     <h4 className="font-semibold">{title} · RPT-{report.reportId.slice(0, 8).toUpperCase()}</h4>
     <ComparisonPhoto key={evidenceId} title={`Ảnh ${title.toLowerCase()}`} {...photo} />
     {report.reporterDisplayName && <p>Người gửi: {report.reporterDisplayName}</p>}
@@ -48,7 +48,7 @@ function ReportComparisonCard({ title, report, evidenceId, submittedAt }: {
   </section>
 }
 
-export function PossibleReportMatches({ epoch, projectId, caseId, report, evidenceId, selected, onToggle, disabled }: Props) {
+export function PossibleReportMatches({ epoch, projectId, caseId, report, evidenceId, selected = [], onToggle, disabled = false }: Props) {
   const { reportId } = report
   const [activeReportId, setActiveReportId] = useState('')
   const viewId = useId()
@@ -117,10 +117,10 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
     return () => { cancelled = true }
   }, [epoch, report.caseId, report.reportId, evidenceId, candidateSig, prefetchCandidate, queryClient]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <section aria-label="Phản ánh gần theo ảnh" className="space-y-2 border-t pt-2 text-xs">
-    <p className="font-semibold text-slate-800">Có thể cùng sự việc</p>
+  return <section aria-label="Phản ánh gần theo ảnh" className="space-y-2 border-t border-[var(--border)] pt-3 text-sm">
+    <p className="font-semibold text-[var(--foreground)]">Có thể cùng sự việc</p>
     {query.isFetching && <p role="status">Đang tìm phản ánh gần…</p>}
-    {query.error && <p role="alert" className="text-rose-700">{readError(query.error)}</p>}
+    {query.error && <p role="alert" className="text-[var(--danger)]">{readError(query.error)}</p>}
     {repeatedCursor && <p role="alert">Danh sách chưa tải đủ. Hãy tải lại từ đầu.</p>}
     {!query.error && pages[0]?.locationStatus === 'GPS_MISSING' && (
       <p>Ảnh này thiếu GPS để tìm phản ánh gần.</p>
@@ -129,10 +129,10 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
       <p>Chưa có phản ánh phù hợp.</p>
     )}
     {!!rows.length && <ul className="space-y-1">
-      {rows.map(row => <li key={row.reportId} className="rounded border border-slate-200 px-2 py-1.5">
+      {rows.map(row => <li key={row.reportId} className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="flex items-center gap-2 font-medium">
-            <input type="checkbox" className="accent-brand-gold" disabled={disabled}
+          {onToggle ? <label className="flex items-center gap-2 font-medium">
+            <input type="checkbox" className="accent-[var(--accent)]" disabled={disabled}
               checked={selected.some(item => item.reportId === row.reportId)}
               onChange={() => {
                 const alreadyChecked = selected.some(item => item.reportId === row.reportId)
@@ -140,7 +140,7 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
                 onToggle(row)
               }} />
             RPT-{row.reportId.slice(0, 8).toUpperCase()}
-          </label>
+          </label> : <span className="font-mono" title={row.reportId}>RPT-{row.reportId.slice(0, 8).toUpperCase()}</span>}
           <button
             type="button"
             aria-pressed={activeReportId === row.reportId}
@@ -152,7 +152,7 @@ export function PossibleReportMatches({ epoch, projectId, caseId, report, eviden
             Đối chiếu
           </button>
         </div>
-        <div className="mt-1 flex flex-wrap gap-x-3 text-slate-600">
+        <div className="mt-1 flex flex-wrap gap-x-3 text-[var(--text-secondary)]">
           {row.submittedAt && Number.isFinite(Date.parse(row.submittedAt)) &&
             <span>Gửi lúc {new Date(row.submittedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>}
           {measured(row.distanceMeters) && <span>Cách {row.distanceMeters.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} m</span>}

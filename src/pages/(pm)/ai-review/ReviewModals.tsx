@@ -1,3 +1,4 @@
+import type { CaseEvidenceRequestState } from './useCaseEvidenceRequest'
 import type { ReportLinkSelection } from '../../../api/services/triageService'
 import React from 'react'
 import type { TriageCase } from './types'
@@ -21,7 +22,6 @@ export interface ReviewModalsProps {
   // Modal 1: Merge
   isMergeModalOpen: boolean
   setIsMergeModalOpen: (open: boolean) => void
-  onExecuteMerge: () => void
 
   // Modal 3: Photo Zoom
   isPhotoZoomModalOpen: boolean
@@ -64,15 +64,9 @@ export interface ReviewModalsProps {
   // Modal 8: Request Survey
   isRequestSurveyModalOpen: boolean
   setIsRequestSurveyModalOpen: (open: boolean) => void
-  surveyMode: 'MEASURE_ONLY' | 'DRONE_RESURVEY'
-  setSurveyMode: (m: 'MEASURE_ONLY' | 'DRONE_RESURVEY') => void
   surveyReason: string
-  setSurveyReason: React.Dispatch<React.SetStateAction<string>>
-  surveyAssignedCrew: string
-  setSurveyAssignedCrew: (crew: string) => void
-  surveySlaHours: number
-  setSurveySlaHours: (hours: number) => void
-  onConfirmRequestSurvey: () => void
+  setSurveyReason: (reason: string) => void
+  evidenceRequest: CaseEvidenceRequestState
 }
 
 export const ReviewModals: React.FC<ReviewModalsProps> = ({
@@ -84,7 +78,6 @@ export const ReviewModals: React.FC<ReviewModalsProps> = ({
   triagePending,
   isMergeModalOpen,
   setIsMergeModalOpen,
-  onExecuteMerge,
   isPhotoZoomModalOpen,
   setIsPhotoZoomModalOpen,
   isLinkReportsModalOpen,
@@ -112,25 +105,17 @@ export const ReviewModals: React.FC<ReviewModalsProps> = ({
   onConfirmPublishResult,
   isRequestSurveyModalOpen,
   setIsRequestSurveyModalOpen,
-  surveyMode,
-  setSurveyMode,
   surveyReason,
   setSurveyReason,
-  surveyAssignedCrew,
-  setSurveyAssignedCrew,
-  surveySlaHours,
-  setSurveySlaHours,
-  onConfirmRequestSurvey,
+  evidenceRequest,
 }) => {
   return (
     <>
       {/* MODAL 1: GỘP PHẢN ÁNH TRÙNG LẶP KHÔNG GIAN */}
-      <SpatialMergeModal
-        isOpen={isMergeModalOpen}
+      {isMergeModalOpen && <SpatialMergeModal
         onClose={() => setIsMergeModalOpen(false)}
         selectedCase={selectedCase}
-        onExecuteMerge={onExecuteMerge}
-      />
+      />}
 
       {/* MODAL 3: PHÓNG TO ẢNH HIỆN TRƯỜNG */}
       {isPhotoZoomModalOpen && <PhotoZoomModal
@@ -196,21 +181,14 @@ export const ReviewModals: React.FC<ReviewModalsProps> = ({
         onConfirmPublishResult={onConfirmPublishResult}
       />
 
-      {/* MODAL 8: LỆNH KHẢO SÁT & ĐO ĐẠC BỔ SUNG HIỆN TRƯỜNG (WF-11) */}
-      <RequestSurveyModal
-        isOpen={isRequestSurveyModalOpen}
+      {isRequestSurveyModalOpen && selectedCase.id && <RequestSurveyModal
+        key={selectedCase.id}
         onClose={() => setIsRequestSurveyModalOpen(false)}
-        targetTriageCase={targetTriageCase}
-        surveyMode={surveyMode}
-        setSurveyMode={setSurveyMode}
+        targetTriageCase={selectedCase}
         surveyReason={surveyReason}
         setSurveyReason={setSurveyReason}
-        surveyAssignedCrew={surveyAssignedCrew}
-        setSurveyAssignedCrew={setSurveyAssignedCrew}
-        surveySlaHours={surveySlaHours}
-        setSurveySlaHours={setSurveySlaHours}
-        onConfirmRequestSurvey={onConfirmRequestSurvey}
-      />
+        evidenceRequest={evidenceRequest}
+      />}
     </>
   )
 }

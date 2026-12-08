@@ -69,8 +69,8 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
           <div>
             <h2 className="font-display font-bold text-base text-[var(--rg-text)]">
               {isSupervisor
-                ? 'Danh sách khiếm khuyết giám sát'
-                : 'Danh sách khiếm khuyết tiếp nhận & thẩm định'}
+                ? 'Danh sách hồ sơ giám sát'
+                : 'Danh sách hồ sơ tiếp nhận'}
             </h2>
             <div className="flex items-center gap-3 text-xs text-[var(--rg-text-muted)] mt-1">
               <span className="font-mono font-semibold text-[#f97316]">
@@ -81,19 +81,19 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             {isSupervisor && <select aria-label="Nguồn tiếp nhận" value={sourceFilter}
               onChange={e => setSourceFilter(e.target.value)}
-              className="h-8 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-brand-gold">
+              className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3 text-xs text-[var(--foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]">
               <option value="ALL">Tất cả nguồn tiếp nhận</option>
               <option value="CITIZEN">Người dân phản ánh</option>
               <option value="PATROL">Đội tuần tra hiện trường</option>
             </select>}
             <div className="relative w-full sm:w-64">
-              <Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Icon name="search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
                 type="text"
-                placeholder="Tìm theo mã, người gửi, SĐT, lý trình..."
+                placeholder="Tìm theo mã hồ sơ, người gửi, SĐT..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-8 w-full pl-9 pr-3 bg-slate-50 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 border border-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-gold"
+                className="h-8 w-full pl-9 pr-3 bg-[var(--surface-subtle)] rounded-lg text-xs text-[var(--foreground)] placeholder:text-[var(--text-muted)] border border-[var(--border)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
               />
             </div>
           </div>
@@ -120,31 +120,6 @@ export const ReviewCasesTable: React.FC<ReviewCasesTableProps> = ({
         </div>
       </div>
 
-      {/* Pagination */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 mt-4 border-t border-slate-100 text-xs">
-        <span className="text-slate-500">
-          Tổng số {filteredCases.length} hồ sơ tiếp nhận
-        </span>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            disabled
-            className="p-1.5 rounded-lg text-slate-300 transition-colors disabled:opacity-40"
-          >
-            <Icon name="chevron_left" size={16} />
-          </button>
-          <span className="w-7 h-7 rounded-lg text-xs font-bold bg-brand-gold text-white shadow-2xs flex items-center justify-center">
-            1
-          </span>
-          <button
-            type="button"
-            disabled
-            className="p-1.5 rounded-lg text-slate-300 transition-colors disabled:opacity-40"
-          >
-            <Icon name="chevron_right" size={16} />
-          </button>
-        </div>
-      </div>
     </div>
   )
 }

@@ -269,7 +269,7 @@ export const CitizenTriageRow: React.FC<CitizenTriageRowProps> = ({
                   type="button"
                   onClick={() => onOpenMergeModal(item)}
                   className="p-1 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 transition-colors cursor-pointer"
-                  title={`Có ${item.cluster_duplicates.length} báo trùng lân cận. Bấm để gộp.`}
+                  title={`Có ${item.cluster_duplicates.length} báo trùng lân cận. Mở gợi ý đối chiếu.`}
                 >
                   <Icon name="call_merge" size={14} />
                 </button>

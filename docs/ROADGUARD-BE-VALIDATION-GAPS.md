@@ -77,6 +77,7 @@
 - Kiểm tra `dueAt` phải ở tương lai cho từng endpoint khảo sát; không suy rộng mã lỗi của module khác sang Drone.
 - Đối chiếu cả dữ liệu ngày giờ không tồn tại (`2025-02-29`, `2026-04-31`), giá trị thiếu/sai kiểu, tọa độ không hữu hạn hoặc ngoài miền, `scope` và `operatorId` sai quan hệ. Chỉ thêm mục `BE_MISSING_CONFIRMED` khi có bằng chứng trực tiếp từ BE.
 - Kiểm tra các biên thời gian theo timezone Việt Nam (`Asia/Ho_Chi_Minh`, `UTC+07:00`), thời điểm nhận request và replay idempotency. Không dùng giới hạn thời gian của lệnh mới để chặn replay nguyên bản.
+- **Ghi nhận FE follow-up riêng cho module Drone (KHÔNG sửa trong task Inbox):** Quy tắc hiển thị lý trình Km mới yêu cầu **cắt lấy đúng 2 chữ số sau dấu thập phân, không làm tròn** (ví dụ `1.27999` → `1.27`). Hàm `formatKm2` trong `src/utils/accessPoint.ts` (đang dùng ở `FlightCorridorMap.tsx`) hiện dùng `toFixed(2)` (có làm tròn) — ghi nhận để cập nhật sang cắt không làm tròn ở lượt bảo trì module Drone tiếp theo khi được yêu cầu.
 
 ---
 
@@ -138,13 +139,13 @@
 
 ### `INBOX-VAL-001`
 - **Module:** Hộp thư tiếp nhận lỗi (PM / Supervisor)
-- **Màn hình và trường dữ liệu:** `TriageProjectModal`, `LinkReportsModal`, `NoDefectModal`, `PublishModal`, `RequestSurveyModal` — trường `reason` / `summary`
-- **Endpoint:** `POST /api/v1/cases/{caseId}/triage`, `POST /api/v1/cases/{caseId}/report-links`, `POST /api/v1/cases/{caseId}/conclusions`, `POST /api/v1/cases/{caseId}/publications`
-- **Validation hiện tại của BE:** OpenAPI khai báo `reason`/`summary` kiểu `string` nhưng không khai báo `maxLength` nhất quán trên tất cả DTO.
+- **Màn hình và trường dữ liệu:** `TriageProjectModal`, `LinkReportsModal`, `DrawerReportDetails` (`report-splits`), `NoDefectModal`, `PublishModal`, `RequestSurveyModal`, `ReportRoutingPanel` (`routing-decisions`), `FieldObservationDetail` (`field-observation decisions`) — trường `reason` / `summary` / `scopeReason` / `conflictResolution` / `locationReason` / `responsibilityReason`
+- **Endpoint:** `POST /api/v1/cases/{caseId}/triage`, `POST /api/v1/cases/{caseId}/report-links`, `POST /api/v1/cases/{caseId}/report-splits`, `POST /api/v1/cases/{caseId}/conclusions`, `POST /api/v1/cases/{caseId}/publications`, `POST /api/v1/cases/{caseId}/routing-decisions`, `POST /api/v1/projects/{projectId}/field-observations/{observationId}/decisions`
+- **Validation hiện tại của BE:** OpenAPI khai báo `reason`/`summary` kiểu `string` nhưng không khai báo `maxLength` nhất quán trên tất cả DTO (kể cả `report-splits` và `field-observations`).
 - **Validation còn thiếu hoặc cần xác minh:** Giới hạn độ dài tối đa thực tế của từng trường `reason`/`summary` phía BE và việc từ chối chuỗi chỉ gồm khoảng trắng.
 - **Trường hợp dữ liệu không hợp lý:** Người dùng gửi chuỗi toàn khoảng trắng hoặc dán văn bản vượt ngưỡng lưu trữ.
-- **FE đang xử lý như thế nào:** Trim khoảng trắng bắt buộc, đặt trần phòng vệ UI `1.000` ký tự cho Case modals (`2.000` ký tự cho `FieldObservationDetail`), hiển thị lỗi inline tiếng Việt và chặn POST.
-- **Đề xuất BE bổ sung:** Xác nhận giới hạn độ dài từng DTO và đồng bộ vào `docs/contracts/openapi.json`.
+- **FE đang xử lý như thế nào:** Trim khoảng trắng bắt buộc, áp dụng trần phòng vệ UI (`1.000` ký tự cho Case modals; `2.000` ký tự cho `ReportRoutingPanel` và `FieldObservationDetail`) — **lưu ý đây là trần phòng vệ phía FE, KHÔNG coi là contract BE chính thức**, hiển thị lỗi inline tiếng Việt và chặn POST.
+- **Đề xuất BE bổ sung:** Xác nhận giới hạn độ dài từng DTO (kể cả `report-splits` và `field-observation decisions`) và đồng bộ vào `docs/contracts/openapi.json`.
 - **Test case:** Gửi `reason = "   "` và `reason` dài vượt ngưỡng → kỳ vọng 400/422 kèm `errors.reason`.
 - **Trạng thái xác minh:** `NEEDS_BE_VERIFICATION`
 
@@ -171,6 +172,15 @@
 - **Đề xuất BE bổ sung:** Xác nhận phạm vi nghiệp vụ chính thức cho `OUT_OF_SCOPE` và mở lại kết luận.
 - **Test case:** Đối chiếu enum outcome hợp lệ của `POST /api/v1/cases/{caseId}/conclusions`.
 - **Trạng thái xác minh:** `CONTRACT_UNVERIFIED`
+
+### `INBOX-CONTRACT-002` — Contract đối chiếu phản ánh lân cận
+
+- **Module** Hộp thư tiếp nhận lỗi, đối chiếu ảnh hồ sơ đã phân dự án (PM).
+- **Endpoint** `GET /api/v1/projects/{projectId}/reports/{reportId}/possible-matches`.
+- **Bằng chứng phía FE** `reportMatchingService.possibleMatches` đã tồn tại. `SpatialMergeModal` dùng service này. Fixture Chromium đã kiểm tra scope theo ảnh, việc mở modal chỉ đọc và việc Supervisor không gọi GET này.
+- **Contract cần xác minh** Chưa tìm thấy endpoint trong hai snapshot `docs/contracts/openapi.json` và `docs/contracts/FE-API-CATALOG.json` của worktree này. Cần xác nhận quyền PM theo dự án, tham số ảnh, `nextCursor` và response `source` trước khi đánh dấu tích hợp Backend thật.
+- **Ca phối hợp** Đọc với ảnh thuộc đúng phản ánh rồi thử ảnh thuộc phản ánh khác. Đối chiếu mã lỗi, scope và phân trang theo contract Backend công bố.
+- **Trạng thái** `CONTRACT_UNVERIFIED`.
 
 ---
 

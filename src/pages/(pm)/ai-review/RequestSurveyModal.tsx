@@ -1,39 +1,35 @@
-import React, { useEffect, useState } from 'react'
+import type { CaseEvidenceRequestState } from './useCaseEvidenceRequest'
+import React, { useEffect, useRef, useState } from 'react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
+import { useCaseNavigationState } from './CaseNavigationGuard'
+import { caseStationingLabel } from './drawerPresentation'
 
 export interface RequestSurveyModalProps {
-  isOpen: boolean
   onClose: () => void
-  targetTriageCase: TriageCase | null
-  surveyMode: 'MEASURE_ONLY' | 'DRONE_RESURVEY'
-  setSurveyMode: (m: 'MEASURE_ONLY' | 'DRONE_RESURVEY') => void
+  targetTriageCase: TriageCase
   surveyReason: string
-  setSurveyReason: React.Dispatch<React.SetStateAction<string>>
-  surveyAssignedCrew: string
-  setSurveyAssignedCrew: (crew: string) => void
-  surveySlaHours: number
-  setSurveySlaHours: (hours: number) => void
-  onConfirmRequestSurvey: () => void
+  setSurveyReason: (reason: string) => void
+  evidenceRequest: CaseEvidenceRequestState
 }
 
 export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
-  isOpen,
   onClose,
   targetTriageCase,
   surveyReason,
   setSurveyReason,
-  onConfirmRequestSurvey,
+  evidenceRequest,
 }) => {
   const [submitAttempted, setSubmitAttempted] = useState(false)
+  const { busy, pending, blockedReason, message } = evidenceRequest
+  useCaseNavigationState(!pending && !message && Boolean(surveyReason.trim()), busy)
+  const close = () => { if (!busy) onClose() }
   useEffect(() => {
-    if (isOpen) setSubmitAttempted(false)
-  }, [isOpen, targetTriageCase?.id])
-
-  if (!isOpen || !targetTriageCase) return null
+    if (message && !busy && !pending) onClose()
+  }, [message, busy, pending, onClose])
 
   const trimmedReason = surveyReason.trim()
   const reasonError = submitAttempted && !trimmedReason
@@ -42,25 +38,32 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
       ? `Lý do tối đa 1.000 ký tự (đang nhập ${trimmedReason.length}).`
       : ''
 
+  const modalBodyRef = useRef<HTMLDivElement>(null)
   const handleConfirm = () => {
     setSubmitAttempted(true)
-    if (!trimmedReason || trimmedReason.length > 1000) return
-    onConfirmRequestSurvey()
+    if (!trimmedReason || trimmedReason.length > 1000) {
+      requestAnimationFrame(() => {
+        const invalidEl = modalBodyRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], textarea')
+        invalidEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        invalidEl?.focus?.()
+      })
+      return
+    }
+    if (evidenceRequest.canRequest) void evidenceRequest.execute()
   }
 
   return (
     <PageModalSlot
-      isOpen={isOpen && Boolean(targetTriageCase)}
-      onClose={onClose}
+      isOpen
+      onClose={close}
       breadcrumbs={[
-        { label: 'Hộp thư tiếp nhận', onClick: onClose },
+        { label: 'Hộp thư tiếp nhận', onClick: close },
         { label: 'Yêu cầu bổ sung bằng chứng' },
       ]}
       title="Yêu cầu bổ sung bằng chứng khảo sát"
-      subtitle="Ghi nhận kết luận cần bổ sung bằng chứng cho hồ sơ (chưa tự tạo nhiệm vụ hiện trường hoặc đợt bay)."
       backLabel="Quay lại"
     >
-      <div className="max-w-xl rg-holo-card p-6 space-y-4">
+      <div ref={modalBodyRef} className="max-w-xl rg-holo-card p-6 space-y-4">
 
         <div className="space-y-4 text-xs">
           {/* Target Defect Info Card */}
@@ -73,11 +76,16 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
             </div>
             <div className="font-semibold text-[var(--foreground)]">{targetTriageCase.defect_title}</div>
             <div className="text-[var(--text-secondary)] text-[11px]">
-              Lý trình:{' '}
-              <span className="font-medium text-[var(--foreground)]">
-                {targetTriageCase.stationing} ({targetTriageCase.lane})
-              </span>{' '}
-              • Tuyến: <span className="font-medium text-[var(--foreground)]">{targetTriageCase.project_name}</span>
+              {caseStationingLabel(targetTriageCase.stationing) && (
+                <>
+                  Lý trình:{' '}
+                  <span className="font-medium text-[var(--foreground)]">
+                    {caseStationingLabel(targetTriageCase.stationing)}{targetTriageCase.lane ? ` (${targetTriageCase.lane})` : ''}
+                  </span>{' '}
+                  •{' '}
+                </>
+              )}
+              Tuyến: <span className="font-medium text-[var(--foreground)]">{targetTriageCase.project_name}</span>
             </div>
           </div>
 
@@ -102,7 +110,8 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
                 <button
                   key={tag}
                   type="button"
-                  onClick={() => setSurveyReason((prev) => (prev ? `${prev}. ${tag}` : tag))}
+                  onClick={() => setSurveyReason(surveyReason ? surveyReason + ". " + tag : tag)}
+                  disabled={busy || pending}
                   className="px-2 py-0.5 rounded-full bg-[var(--surface-muted)] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)] text-[10px] font-medium transition-colors cursor-pointer border border-[var(--border)]"
                 >
                   + {tag}
@@ -114,25 +123,30 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
               aria-label="Lý do kỹ thuật yêu cầu bổ sung bằng chứng"
               rows={3}
               maxLength={1000}
-              error={reasonError || undefined}
-              value={surveyReason}
+              error={reasonError || evidenceRequest.reasonError || undefined}
+              disabled={busy || pending}
+              value={evidenceRequest.pendingReason ?? surveyReason}
               onValueChange={setSurveyReason}
               placeholder="Ví dụ: Ảnh người dân gửi góc xiên và bị ngược sáng, cần bổ sung ảnh cận cảnh và số đo hiện trường..."
             />
           </div>
 
-          <p className="text-[11px] text-[var(--text-muted)] rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5 leading-relaxed">
-            Thao tác này chỉ ghi nhận yêu cầu bổ sung bằng chứng trên hồ sơ tiếp nhận. Việc giao tổ đội đo đạc hiện trường hoặc lập đợt bay Drone sẽ thực hiện tại các màn hình điều phối tương ứng.
-          </p>
+          {blockedReason && <p role="status">{blockedReason}</p>}
+          {evidenceRequest.error && !evidenceRequest.reasonError && <p role="alert" className="text-[var(--danger)]">{evidenceRequest.error}</p>}
+          {evidenceRequest.comparison && <p role="status">{evidenceRequest.comparison}</p>}
+          {evidenceRequest.retry && <button type="button" disabled={busy} onClick={evidenceRequest.retry} className="rg-btn">{evidenceRequest.retryLabel}</button>}
+          {evidenceRequest.read && <button type="button" disabled={busy} onClick={evidenceRequest.read} className="rg-btn">Đọc lại hồ sơ để đối chiếu</button>}
+          {evidenceRequest.accept && <button type="button" disabled={busy} onClick={() => { setSurveyReason(evidenceRequest.pendingReason ?? surveyReason); evidenceRequest.accept?.() }} className="rg-btn">Giữ lý do, tiếp tục với hồ sơ vừa đọc</button>}
         </div>
 
         <StickyFormFooter>
-          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
+          <ArcButton type="button" variant="secondary" size="sm" onClick={close} disabled={busy}>
             Hủy bỏ
           </ArcButton>
           <ArcButton
             type="button"
             size="sm"
+            disabled={busy || pending || !!blockedReason}
             onClick={handleConfirm}
             className="gap-1.5"
           >

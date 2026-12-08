@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { caseReportService, type CaseReportDetail } from '../../../api/services/caseReportService'
 import { apiClient } from '../../../api/client'
 import { useAuthStore } from '../../../store/authStore'
@@ -8,6 +8,7 @@ import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgCheckbox, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
+import { caseStationingLabel, drawerDefectType, drawerStatus, formatCaseDate } from './drawerPresentation'
 import type { TriageCase } from './types'
 
 export interface PublishModalProps {
@@ -19,7 +20,7 @@ export interface PublishModalProps {
   onConfirmPublishResult: (selection: { reportIds: string[]; defectIds: string[]; evidenceIds: string[] }) => void | Promise<void>
 }
 
-interface DefectLabel { id: string; text: string; error?: string }
+interface DefectLabel { id: string; code?: string; text: string; error?: string }
 
 export const PublishModal: React.FC<PublishModalProps> = ({
   isOpen,
@@ -38,7 +39,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   const [defects, setDefects] = useState<DefectLabel[]>([]), [showErrors, setShowErrors] = useState(false)
   useCaseNavigationState(isOpen && Boolean(publishPublicNote || recipients.length || defectIds.length || evidenceIds.length), isOpen && busy)
   // Nhánh công bố (contract BE): NO_DEFECT không kèm Defect; còn lại phải chọn Defect thuộc Case.
-  const noDefectBranch = targetTriageCase?.status === 'REJECTED'
+  const noDefectBranch = targetTriageCase?.conclusion === 'NO_DEFECT' && targetTriageCase.case_status !== 'OPEN'
   const caseDefectIds = targetTriageCase?.defect_ids || []
 
   useEffect(() => {
@@ -67,7 +68,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
     Promise.all(caseDefectIds.map(async (id): Promise<DefectLabel> => {
       try {
         const { data } = await apiClient.get(`/projects/${targetTriageCase.project_id}/defects/${id}`, { signal: controller.signal })
-        return { id, text: [data?.defectTypeCode, data?.severity, data?.status].filter(Boolean).join(' · ') || 'Chưa có dữ liệu' }
+        return { id, code: data?.defectCode, text: [data?.defectTypeCode ? drawerDefectType(undefined, data.defectTypeCode) : '', data?.severity ? drawerStatus(data.severity) : '', data?.status ? drawerStatus(data.status) : ''].filter(Boolean).join(' · ') || 'Chưa có dữ liệu' }
       } catch (e: any) {
         if (controller.signal.aborted) throw e
         return { id, text: '', error: 'Không đọc được Defect: HTTP ' + (e?.response?.status || '') + ' ' + (e?.response?.data?.code || e?.message || '') }
@@ -76,6 +77,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
     return () => controller.abort()
   }, [isOpen, targetTriageCase?.id, caseDefectIds.join(',')])
 
+  const modalBodyRef = useRef<HTMLDivElement>(null)
   if (!isOpen || !targetTriageCase) return null
 
   const evidenceChoices = reports.filter(r => recipients.includes(r.reportId)).flatMap(r => [...r.originalEvidence, ...r.supplements.flatMap(x => x.evidence)].map(e => ({ reportId: r.reportId, e })))
@@ -88,7 +90,15 @@ export const PublishModal: React.FC<PublishModalProps> = ({
 
   const confirm = async () => {
     if (busy || loading || error) return
-    if (Object.keys(problems).length) { setShowErrors(true); return }
+    if (Object.keys(problems).length) {
+      setShowErrors(true)
+      requestAnimationFrame(() => {
+        const invalidEl = modalBodyRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-testid^="publish-err-"], textarea')
+        invalidEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        if (invalidEl && typeof invalidEl.focus === 'function') invalidEl.focus()
+      })
+      return
+    }
     setBusy(true)
     try { await onConfirmPublishResult({ reportIds: recipients, defectIds: noDefectBranch ? [] : defectIds, evidenceIds: validEvidence }) } finally { setBusy(false) }
   }
@@ -106,24 +116,24 @@ export const PublishModal: React.FC<PublishModalProps> = ({
       subtitle="Đồng bộ thông báo công khai xuống ứng dụng người dân."
       backLabel="Quay lại"
     >
-      <div className="max-w-2xl rg-holo-card p-6 space-y-4">
+      <div ref={modalBodyRef} className="max-w-2xl rg-holo-card p-6 space-y-4">
         <div className="space-y-3.5 text-xs">
           <div className="p-3 bg-[var(--surface-muted)] rounded-xl border border-[var(--border)] space-y-1">
             <span className="font-bold text-[var(--foreground)] block">Hồ sơ phản ánh:</span>
             <span className="font-mono font-bold text-[var(--foreground)]">{targetTriageCase.code}</span>
             <p className="text-[var(--text-secondary)]">
-              {targetTriageCase.stationing} - {targetTriageCase.defect_title}
+              {[caseStationingLabel(targetTriageCase.stationing), targetTriageCase.defect_title].filter(Boolean).join(' - ')}
             </p>
             <span className="text-[10px] text-[var(--text-muted)] block">
-              Người gửi: {targetTriageCase.reporter_name || 'Người dân'} ({targetTriageCase.reporter_phone || 'N/A'})
+              Người gửi: {targetTriageCase.reporter_name || 'Người dân'} ({targetTriageCase.reporter_phone || 'Chưa có liên hệ'})
             </span>
           </div>
 
           <fieldset className="space-y-2 border-0 p-0 m-0" disabled={busy || loading}>
-            <legend className="font-bold text-[var(--foreground)]">Người nhận theo Report (chỉ gửi cho các mục đã chọn)</legend>
+            <legend className="font-bold text-[var(--foreground)]">Người nhận thông báo</legend>
             {loading && <p role="status">Đang đọc người nhận...</p>}
             {error && <p role="alert" className="text-[var(--danger)]">{error} <button type="button" className="underline cursor-pointer" onClick={() => setReload(n => n + 1)}>Thử đọc lại</button></p>}
-            {!loading && !error && !reports.length && <p className="text-[var(--text-muted)]">Không có Report trong CSDL.</p>}
+            {!loading && !error && !reports.length && <p className="text-[var(--text-muted)]">Chưa có phản ánh nào trong hồ sơ.</p>}
             {reports.map(report => (
               <RgCheckbox
                 key={report.reportId}
@@ -133,19 +143,17 @@ export const PublishModal: React.FC<PublishModalProps> = ({
               />
             ))}
             {fieldError('recipients')}
-            <p className="text-[var(--text-secondary)]">Kết luận nội bộ và công bố là hai thao tác riêng. Chỉ gửi Report, Defect và ảnh bạn chọn bên dưới; không tự chọn toàn bộ.</p>
           </fieldset>
 
           <fieldset className="space-y-2 border-0 p-0 m-0" disabled={busy || loading}>
             <legend className="font-bold text-[var(--foreground)]">{noDefectBranch ? 'Nhánh công bố: Hồ sơ đã kết luận không có khiếm khuyết' : 'Khiếm khuyết của hồ sơ được công bố (bắt buộc chọn)'}</legend>
-            {!noDefectBranch && !caseDefectIds.length && <p className="text-[var(--text-muted)]">Case chưa có Defect theo máy chủ.</p>}
+            {!noDefectBranch && !caseDefectIds.length && <p className="text-[var(--text-muted)]">Hồ sơ chưa có khiếm khuyết đã ghi nhận.</p>}
             {!noDefectBranch && defects.map(d => (
               <div key={d.id} className="space-y-0.5">
                 <RgCheckbox
-                  aria-label={`Defect ${d.id}`}
                   checked={defectIds.includes(d.id)}
                   onCheckedChange={(checked) => setDefectIds(ids => checked ? [...ids, d.id] : ids.filter(id => id !== d.id))}
-                  label={`#DEF-${d.id.slice(0, 8).toUpperCase()}${d.text ? ` · ${d.text}` : ''}`}
+                  label={`${d.code || 'Khiếm khuyết #' + d.id.slice(0, 8).toUpperCase()}${d.text ? ` · ${d.text}` : ''}`}
                 />
                 {d.error && <p role="alert" className="text-[var(--danger)] pl-7">{d.error}</p>}
               </div>
@@ -162,7 +170,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
                 aria-label={`Bằng chứng ${c.e.evidenceId}`}
                 checked={evidenceIds.includes(c.e.evidenceId)}
                 onCheckedChange={(checked) => setEvidenceIds(ids => checked ? [...ids, c.e.evidenceId] : ids.filter(id => id !== c.e.evidenceId))}
-                label={`${c.e.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'} ${i + 1}${c.e.capturedAt ? ` · ${c.e.capturedAt}` : ''}`}
+                label={`${c.e.supplementId ? 'Ảnh bổ sung' : 'Ảnh gốc'} ${i + 1}${formatCaseDate(c.e.capturedAt) ? ` · ${formatCaseDate(c.e.capturedAt)}` : ''}`}
               />
             ))}
           </fieldset>
@@ -170,6 +178,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
           <div className="space-y-1">
             <RgTextarea
               label="Nội dung thông báo công khai gửi người dân"
+              aria-invalid={showErrors && Boolean(problems.note)}
               rows={3}
               maxLength={1000}
               disabled={busy}

@@ -1,6 +1,7 @@
 import { useCaseReportMedia, reportSourceLabelForCase } from './useCaseReportMedia'
 import type { CaseEvidenceRequestState } from './useCaseEvidenceRequest'
 import React from 'react'
+import { Button as ArcButton } from '@/components/arc/button/button'
 import { DrawerReportDetails } from './DrawerReportDetails'
 import { ReportRoutingPanel } from './ReportRoutingPanel'
 import type { TriageCase } from './types'
@@ -30,7 +31,6 @@ export interface ReviewDetailDrawerProps {
   currentNotes: string
   setCurrentNotes: (n: string) => void
   isSupervisor?: boolean
-  onVerifyDefect: (c?: TriageCase) => void
   onOpenNoDefectModal: (c?: TriageCase) => void
   onConclusionOutOfScope: (c?: TriageCase) => void
   onResetConclusion: (c?: TriageCase) => void
@@ -62,7 +62,6 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
   currentNotes,
   setCurrentNotes,
   isSupervisor = false,
-  onVerifyDefect,
   onOpenNoDefectModal,
   onConclusionOutOfScope,
   onResetConclusion,
@@ -80,10 +79,7 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
 
   return (
     <div className="min-w-0 space-y-3">
-      <DrawerHeader
-        selectedCase={selectedCase}
-        onOpenPhotoZoomModal={onOpenPhotoZoomModal}
-      />
+      <DrawerHeader selectedCase={selectedCase} />
 
       <div className="min-w-0">
         {selectedCase.case_status === 'LINKED' ? <>
@@ -116,6 +112,12 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
                   />
                   {map}
                 </div>
+
+                {!isSupervisor && selectedCase.project_id && media?.caseId === selectedCase.id && media.selected && (
+                  <ArcButton type="button" variant="secondary" size="sm" onClick={() => onOpenMergeModal(selectedCase)}>
+                    Tìm phản ánh gần ảnh này
+                  </ArcButton>
+                )}
 
                 <DrawerClusterDeduplication
                   selectedCase={selectedCase}
@@ -150,7 +152,6 @@ export const ReviewDetailDrawer: React.FC<ReviewDetailDrawerProps> = ({
                       currentNotes={currentNotes}
                       setCurrentNotes={setCurrentNotes}
                       isSupervisor={isSupervisor}
-                      onVerifyDefect={onVerifyDefect}
                       onOpenNoDefectModal={onOpenNoDefectModal}
                       onConclusionOutOfScope={onConclusionOutOfScope}
                       onOpenRequestSurveyModal={onOpenRequestSurveyModal}
