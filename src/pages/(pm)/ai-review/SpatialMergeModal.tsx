@@ -1,5 +1,5 @@
 import React from 'react'
-import { AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import type { TriageCase } from './types'
@@ -15,7 +15,6 @@ export const SpatialMergeModal: React.FC<SpatialMergeModalProps> = ({
   isOpen,
   onClose,
   selectedCase,
-  onExecuteMerge,
 }) => {
   return (
     <PageModalSlot
@@ -25,8 +24,8 @@ export const SpatialMergeModal: React.FC<SpatialMergeModalProps> = ({
         { label: 'Hộp thư tiếp nhận', onClick: onClose },
         { label: 'Gộp phản ánh trùng lặp' },
       ]}
-      title="Gộp phản ánh trùng lặp không gian"
-      subtitle="Thuật toán Spatial Clustering bán kính R ≤ 2.5 mét."
+      title="Gợi ý phản ánh lân cận theo vị trí"
+      subtitle="Danh sách gợi ý tham khảo — không tự động gộp hồ sơ."
       backLabel="Quay lại"
     >
       <div className="max-w-xl rg-holo-card p-6 space-y-4 text-xs">
@@ -71,20 +70,16 @@ export const SpatialMergeModal: React.FC<SpatialMergeModalProps> = ({
           </div>
         </div>
 
-        <div className="p-3 bg-amber-500/12 rounded-xl border border-amber-500/35 text-[11px] text-amber-400 flex items-start gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+        <div className="p-3 bg-amber-500/12 rounded-xl border border-amber-500/35 text-[11px] text-[var(--foreground)] flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 text-[var(--warning)] shrink-0 mt-0.5" />
           <span>
-            Các hồ sơ phụ chuyển sang trạng thái <strong>MERGED</strong>, ảnh bằng chứng hiện trường được đính kèm vào Case gốc.
+            Hệ thống không tự gộp hồ sơ từ gợi ý vị trí. Để liên kết phản ánh trùng lặp có kiểm soát phiên bản, hãy chọn các hồ sơ trên bảng danh sách và dùng chức năng <strong>Liên kết phản ánh</strong>.
           </span>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--rg-border)]">
+        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border)]">
           <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
-            Hủy bỏ
-          </ArcButton>
-          <ArcButton type="button" variant="primary" size="sm" onClick={onExecuteMerge}>
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Xác nhận gộp phản ánh</span>
+            Đóng lại
           </ArcButton>
         </div>
       </div>

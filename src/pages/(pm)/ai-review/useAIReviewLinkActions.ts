@@ -91,6 +91,9 @@ export const useAIReviewLinkActions = ({
   // Tách hồ sơ con khỏi hồ sơ Master (Unlink - Tuân thủ BR-30, BR-31, API-023)
   const handleUnlinkReport = async (secondaryIdentifier: string, e?: React.MouseEvent) => {
     e?.stopPropagation()
+    if (useAuthStore.getState().user?.role !== RoleCode.PROJECT_MANAGER) {
+      throw new Error('Chỉ Chỉ huy trưởng (PM) mới được tách phản ánh khỏi hồ sơ.')
+    }
     const session = getCaseSessionKey(), context = latestReadback.current
     const masterId = selectedCaseId
     if (!masterId) throw new Error('Chưa xác định được Case để tách Report.')

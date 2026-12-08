@@ -152,13 +152,13 @@
 - **Module:** Hộp thư tiếp nhận lỗi — Lỗi phát sinh hiện trường (PM)
 - **Màn hình và trường dữ liệu:** `FieldObservationDetail` — `decision = KEEP_NEW` khi chưa có ảnh hiện trạng trước sửa chữa đã xác minh
 - **Endpoint:** `POST /api/v1/projects/{projectId}/field-observations/{observationId}/decisions`
-- **Validation hiện tại của BE:** Tài liệu handoff xác nhận BE trả `409 field_observation_before_photo_required` khi `KEEP_NEW` thiếu ảnh BEFORE đã VERIFIED; chưa có OpenAPI schema cho endpoint này.
-- **Validation còn thiếu hoặc cần xác minh:** Xác nhận schema OpenAPI chính thức cho `field-observations` và điều kiện ảnh BEFORE thuộc lần nộp hiện hành.
-- **Trường hợp dữ liệu không hợp lý:** PM chọn `KEEP_NEW` trên hồ sơ có `evidence = []` hoặc ảnh chưa xác minh.
-- **FE đang xử lý như thế nào:** Chặn ngay ở client khi `evidence.length === 0` với thông báo hướng dẫn chọn `"Yêu cầu đội hiện trường bổ sung hồ sơ"`; khi có ảnh nhưng BE vẫn trả `409 field_observation_before_photo_required` thì map lỗi inline ngay tại form quyết định và giữ nguyên dữ liệu nhập.
-- **Đề xuất BE bổ sung:** Công bố schema `field-observations` trong `docs/contracts/openapi.json` và xác nhận mã lỗi `409 field_observation_before_photo_required`.
-- **Test case:** Gửi `decision = KEEP_NEW` khi chưa có ảnh BEFORE → 409 `field_observation_before_photo_required`; gửi `REQUEST_SUPPLEMENT` → 200.
-- **Trạng thái xác minh:** `NEEDS_BE_VERIFICATION`
+- **Validation hiện tại của BE:** Tài liệu handoff **đã xác nhận BE triển khai validation** kiểm tra ảnh BEFORE đã VERIFIED và trả `409 field_observation_before_photo_required` khi `KEEP_NEW` chưa đạt điều kiện. Tuy nhiên, `docs/contracts/openapi.json` hiện chưa khai báo schema cho `field-observations` và `FieldObservationEvidenceDto` hiện chỉ có `fileId`, `checksumSha256`, `longitude`, `latitude`, `capturedAt` (chưa có trường trạng thái xác minh ảnh hay loại ảnh).
+- **Validation còn thiếu hoặc cần xác minh:** BE **không thiếu** validation này; phần cần phối hợp là bổ sung schema `field-observations` vào OpenAPI và công bố rõ liệu DTO chi tiết có trả trạng thái xác minh/loại ảnh để FE kiểm tra trước hay không.
+- **Trường hợp dữ liệu không hợp lý:** PM chọn `KEEP_NEW` khi hồ sơ không có ảnh (`evidence = []`) hoặc có ảnh nhưng chưa ở trạng thái VERIFIED / sai loại.
+- **FE đang xử lý như thế nào:** Chỉ chặn trước ở client khi server trả mảng rỗng tường minh (`Array.isArray(detail.evidence) && detail.evidence.length === 0`); không tự suy diễn khi trường `evidence` bị bỏ qua (`undefined`) và không tự tạo cờ `isVerified`. Khi BE trả `409 field_observation_before_photo_required`, FE hiển thị lỗi inline ngay khu vực quyết định, giữ nguyên lý do đã nhập và hướng dẫn chọn `"Yêu cầu đội hiện trường bổ sung hồ sơ"`.
+- **Đề xuất BE bổ sung:** Đồng bộ schema `field-observations` và `FieldObservationEvidenceDto` vào `docs/contracts/openapi.json` (xác nhận có trả trạng thái xác minh ảnh ở `GET detail` hay để BE kiểm cuối khi `POST /decisions`).
+- **Test case:** `decision = KEEP_NEW` với `evidence = []` → FE chặn trước; `decision = KEEP_NEW` với ảnh chưa VERIFIED → BE trả `409 field_observation_before_photo_required` và FE map lỗi inline; sau khi Crew nộp ảnh mới → đọc lại detail và cho phép quyết định.
+- **Trạng thái xác minh:** `CONTRACT_UNVERIFIED` (Validation BE đã xác nhận có trong tài liệu handoff; chờ đồng bộ schema OpenAPI & trường trạng thái ảnh)
 
 ### `INBOX-CONTRACT-001` — Kết luận `OUT_OF_SCOPE`, Mở lại kết luận, và Chuyển cơ quan khác
 - **Module:** Hộp thư tiếp nhận lỗi (PM / Supervisor)

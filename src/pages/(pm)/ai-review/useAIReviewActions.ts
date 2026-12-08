@@ -183,8 +183,8 @@ export const useAIReviewActions = ({
     } catch (e: any) {
       console.error('❌ Lỗi khi xuất bản kết quả tới backend:', e)
       if (!isCurrent() || useAuthStore.getState().authEpoch !== publicationEpoch || latestPublication.current !== publicationContext) return
-      const errorMsg = e?.response?.data?.message || e?.message || 'Lỗi khi xuất bản kết quả tới backend'
-      showToast(`❌ Lỗi Backend: ${errorMsg}`)
+      const errorMsg = e?.response?.data?.message || e?.message || 'Không thể công bố kết quả cho người dân.'
+      showToast(`Không thể công bố kết quả: ${errorMsg}`)
     } finally { publishing.current = false }
   }
 

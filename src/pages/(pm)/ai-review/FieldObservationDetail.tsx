@@ -167,7 +167,8 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
 
   const detail = detailQuery.data
   const canDecide = isPM && detail?.state === 'PENDING_PM'
-  const missingBeforePhotoForKeepNew = decision === 'KEEP_NEW' && (!detail?.evidence || detail.evidence.length === 0)
+  // Chỉ chặn trước khi máy chủ trả mảng evidence rỗng tường minh; nếu response thiếu field evidence (undefined) thì để BE kiểm tra và bắt 409 field_observation_before_photo_required.
+  const missingBeforePhotoForKeepNew = decision === 'KEEP_NEW' && Array.isArray(detail?.evidence) && detail.evidence.length === 0
   const decisionError = submitAttempted && !decision ? 'Vui lòng chọn hướng xử lý lỗi phát sinh.' : ''
   const linkDefectError = submitAttempted && decision === 'LINK_EXISTING' && !linkDefectId
     ? 'Vui lòng chọn khiếm khuyết hiện có trong dự án để liên kết.'

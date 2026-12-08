@@ -146,3 +146,102 @@ test('TriageProjectModal, LinkReportsModal, NoDefectModal, PublishModal, ReviewF
   assert.match(filterSrc, /Đã liên kết trùng/)
   assert.doesNotMatch(filterSrc, /Đã gộp trùng/)
 })
+
+test('FieldObservationDetail only pre-blocks KEEP_NEW when server explicitly returns empty evidence array, SpatialMergeModal is read-only advisory, and handleUnlinkReport enforces PM guard', async () => {
+  const [detailSrc, mergeSrc, linkActionsSrc, actionsSrc] = await Promise.all([
+    readFile(new URL('../src/pages/(pm)/ai-review/FieldObservationDetail.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(pm)/ai-review/SpatialMergeModal.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(pm)/ai-review/useAIReviewLinkActions.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(pm)/ai-review/useAIReviewActions.ts', import.meta.url), 'utf8'),
+  ])
+
+  assert.match(detailSrc, /Array\.isArray\(detail\?\.evidence\) && detail\.evidence\.length === 0/)
+  assert.doesNotMatch(mergeSrc, /Xác nhận gộp phản ánh/)
+  assert.doesNotMatch(mergeSrc, /trạng thái <strong>MERGED<\/strong>/)
+  assert.match(linkActionsSrc, /user\?\.role !== RoleCode\.PROJECT_MANAGER/)
+  assert.doesNotMatch(actionsSrc, /Lỗi Backend/)
+})
+
+test('caseEvidenceRequestService enforces PM-only RBAC, input integrity, If-Match, Idempotency-Key, and readback for NEEDS_EVIDENCE', async () => {
+  const storage = new Map()
+  globalThis.sessionStorage = {
+    getItem: k => storage.get(k) ?? null,
+    setItem: (k, v) => storage.set(k, v),
+    removeItem: k => storage.delete(k),
+  }
+  const posts = []
+  let role = 'SUPERVISOR'
+  let currentVersion = 'AAAAAAAAAAA='
+  let currentStatus = 'OPEN'
+  const CASE_ID = '11111111-1111-4111-8111-111111111111'
+  const PROJ_ID = '22222222-2222-4222-8222-222222222222'
+
+  const evSvc = await loadService('../src/api/services/caseEvidenceRequestService.ts', {
+    '../client': {
+      apiClient: {
+        async post(url, body, cfg) {
+          posts.push({ url, body, headers: cfg?.headers })
+          currentVersion = 'BBBBBBBBBBB='
+          currentStatus = 'AWAITING_EVIDENCE'
+          return {
+            headers: { etag: '"BBBBBBBBBBB="' },
+            data: {
+              id: CASE_ID,
+              projectId: PROJ_ID,
+              status: 'AWAITING_EVIDENCE',
+              version: 'BBBBBBBBBBB=',
+              conclusion: { outcome: 'NEEDS_EVIDENCE', reason: body.reason },
+            },
+          }
+        },
+      },
+    },
+    '../versionEtag': { verifiedVersionEtag: (h, v) => h === `"${v}"` },
+    '../../store/authStore': {
+      useAuthStore: { getState: () => ({ authEpoch: 1, user: { id: 'u1', role } }) },
+    },
+    '../../types/enums': { RoleCode: { PROJECT_MANAGER: 'PROJECT_MANAGER', SUPERVISOR: 'SUPERVISOR' } },
+    './triageService': {
+      getCaseSessionKey: () => '1:u1:' + role,
+      triageService: {
+        async getCaseById(id) {
+          return {
+            id,
+            project_id: PROJ_ID,
+            case_status: currentStatus,
+            version: currentVersion,
+            etag: `"${currentVersion}"`,
+            conclusion: currentStatus === 'AWAITING_EVIDENCE' ? 'NEEDS_EVIDENCE' : undefined,
+            conclusion_reason: currentStatus === 'AWAITING_EVIDENCE' ? 'Cần ảnh cận cảnh' : undefined,
+          }
+        },
+      },
+    },
+  })
+
+  // 1. Supervisor MUST be blocked by command guard
+  await assert.rejects(
+    evSvc.caseEvidenceRequestService.request(CASE_ID, PROJ_ID, 'Cần ảnh cận cảnh', '"AAAAAAAAAAA="'),
+    /Chỉ PM/,
+  )
+  assert.equal(posts.length, 0)
+
+  // 2. PM with empty reason MUST be blocked before POST
+  role = 'PROJECT_MANAGER'
+  await assert.rejects(
+    evSvc.caseEvidenceRequestService.request(CASE_ID, PROJ_ID, '   ', '"AAAAAAAAAAA="'),
+    /Thiếu Case\/dự án, lý do/,
+  )
+  assert.equal(posts.length, 0)
+
+  // 3. Valid PM NEEDS_EVIDENCE request sends If-Match & Idempotency-Key and confirms readback
+  const res = await evSvc.caseEvidenceRequestService.request(CASE_ID, PROJ_ID, 'Cần ảnh cận cảnh', '"AAAAAAAAAAA="')
+  assert.equal(posts.length, 1)
+  assert.equal(posts[0].url, `/cases/${CASE_ID}/conclusions`)
+  assert.equal(posts[0].body.outcome, 'NEEDS_EVIDENCE')
+  assert.equal(posts[0].body.reason, 'Cần ảnh cận cảnh')
+  assert.equal(posts[0].headers['If-Match'], '"AAAAAAAAAAA="')
+  assert.ok(posts[0].headers['Idempotency-Key'])
+  assert.equal(res.requestVerified, true)
+  assert.equal(evSvc.caseEvidenceRequestService.pending(CASE_ID), null)
+})
