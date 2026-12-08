@@ -46,7 +46,7 @@ export function PhotoZoomModal({ caseId, onClose }: { caseId: string; onClose: (
       isOpen
       onClose={onClose}
       breadcrumbs={[
-        { label: 'Thẩm định AI' },
+        { label: 'Hộp thư tiếp nhận' },
         { label: 'Ảnh gốc phản ánh' }
       ]}
       title="Ảnh gốc phản ánh"

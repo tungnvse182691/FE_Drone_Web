@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { useAuthStore } from '../../../store/authStore'
@@ -312,7 +313,10 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                 Thông tin đối soát kỹ thuật
               </summary>
               <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 font-mono text-[10.5px] break-all">
-                <p>Mã hồ sơ: {detail.id}</p>
+                <div>
+                  <p>Mã hồ sơ: {detail.id}</p>
+                  <CopyButton value={detail.id} label="Sao chép mã ghi nhận đầy đủ" variant="plain" />
+                </div>
                 <p>Mã nhiệm vụ nguồn: {detail.taskId || '—'}</p>
                 <p>Mã tổ đội: {detail.crewId || '—'}</p>
                 {detail.grantId && <p>Mã grant: {detail.grantId}</p>}

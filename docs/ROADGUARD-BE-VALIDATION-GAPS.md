@@ -178,7 +178,8 @@
 - **Module** Hộp thư tiếp nhận lỗi, đối chiếu ảnh hồ sơ đã phân dự án (PM).
 - **Endpoint** `GET /api/v1/projects/{projectId}/reports/{reportId}/possible-matches`.
 - **Bằng chứng phía FE** `reportMatchingService.possibleMatches` đã tồn tại. `SpatialMergeModal` dùng service này. Fixture Chromium đã kiểm tra scope theo ảnh, việc mở modal chỉ đọc và việc Supervisor không gọi GET này.
-- **Contract cần xác minh** Chưa tìm thấy endpoint trong hai snapshot `docs/contracts/openapi.json` và `docs/contracts/FE-API-CATALOG.json` của worktree này. Cần xác nhận quyền PM theo dự án, tham số ảnh, `nextCursor` và response `source` trước khi đánh dấu tích hợp Backend thật.
+- **Đọc Backend thật ngày 09/12/2026** PM Kênh Đông chọn ảnh thuộc phản ánh rồi mở đối chiếu. API trả HTTP 200, hai kết quả, correlation ID `70287f54-c8d9-4edd-8792-7a09bad5d219`. Trạng thái lượt đọc là `LIVE_READ_VERIFIED`. Fixture xác minh riêng trường hợp trả rỗng, 404, 503 và thử lại.
+- **Contract cần xác minh** Hai snapshot `docs/contracts/openapi.json` và `docs/contracts/FE-API-CATALOG.json` chưa có endpoint. Swagger tại môi trường kiểm thử trả HTTP 404. Cần xác nhận quyền PM theo dự án, tham số ảnh, `nextCursor`, trường `source` và mã lỗi khi ảnh nằm ngoài phản ánh.
 - **Ca phối hợp** Đọc với ảnh thuộc đúng phản ánh rồi thử ảnh thuộc phản ánh khác. Đối chiếu mã lỗi, scope và phân trang theo contract Backend công bố.
 - **Trạng thái** `CONTRACT_UNVERIFIED`.
 

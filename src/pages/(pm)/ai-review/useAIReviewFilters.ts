@@ -82,6 +82,7 @@ export const useAIReviewFilters = ({ cases, citizenOnly }: UseAIReviewFiltersPro
         const q = searchQuery.trim().toLowerCase()
         return (
           c.code.toLowerCase().includes(q) ||
+          c.id.toLowerCase() === q ||
           c.defect_title.toLowerCase().includes(q) ||
           c.stationing.toLowerCase().includes(q) ||
           c.project_name.toLowerCase().includes(q) ||

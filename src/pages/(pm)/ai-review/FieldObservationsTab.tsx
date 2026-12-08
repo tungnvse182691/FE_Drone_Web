@@ -160,7 +160,7 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
             data-testid="field-observation-search"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            placeholder="Mã OBS-, UUID, loại lỗi, mô tả..."
+            placeholder="Mã ghi nhận, loại lỗi, mô tả…"
             className="rg-field w-full h-9 text-xs"
           />
         </label>
@@ -209,7 +209,7 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
       {accumulated.length > 0 && visibleItems.length === 0 && (
         <EmptyState
           title="Không tìm thấy hồ sơ phát sinh khớp từ khóa"
-          description="Thử tìm theo mã OBS-XXXXXXXX, UUID đầy đủ, loại khiếm khuyết hoặc từ khóa mô tả."
+          description="Thử tìm theo mã OBS, mã đầy đủ, loại khiếm khuyết hoặc từ khóa mô tả."
           icon="search_off"
         />
       )}

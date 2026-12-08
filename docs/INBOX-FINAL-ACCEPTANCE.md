@@ -166,3 +166,25 @@ Chromium chạy bản production build tại localhost. Fixture chặn toàn b�
 | `git diff --check` | PASS |
 
 Ảnh và log nằm ngoài repository trong thư mục visualization của chat. Ảnh chính gồm `inbox-before-after.png`, `pm-nearby-mobile-scrolled.png`, `pm-triage-scope.png`, `publication-confirmed.png` và `sup-routing-outside-scope.png`. Log Chromium gồm `inbox-browser-final-verified.log`.
+
+## 9. Nghiệm thu giao diện và đọc Backend thật ngày 09/12/2026
+
+Đợt kiểm tra bắt đầu từ `334f9150` trên nhánh `integration/hoang-khoa-release`. Kết quả 29 ca fixture ở mục 8 là bằng chứng nghiệp vụ của baseline. Đợt này tập trung vào giao diện, tài nguyên trình duyệt và luồng đọc với phiên PM và Supervisor thật.
+
+| Phạm vi | Trạng thái | Bằng chứng |
+|---|---|---|
+| Đăng nhập tại `http://localhost:5175/login` | `LIVE_READ_VERIFIED` | Log Vite xác nhận phiên fixture cũ chuyển tiếp CSRF đến `127.0.0.1:1`, lỗi `ECONNREFUSED` thành HTTP 500. Sau khi thay tiến trình Vite bằng đúng worktree và proxy mặc định đến Backend Tailscale, CSRF, POST đăng nhập và GET phiên sau đăng nhập đều trả 200 cho cả PM và Supervisor |
+| Danh sách và chi tiết hồ sơ | `LIVE_READ_VERIFIED` | PM Kênh Đông đọc 12 hồ sơ, Supervisor đọc 15 hồ sơ. Có ảnh desktop và mobile ở Light/Dark, mở ảnh gốc 1864×4032 từ API chứng cứ riêng tư |
+| Lỗi phát sinh hiện trường | `LIVE_READ_VERIFIED` cho danh sách, `FIXTURE_VERIFIED` cho drawer có dữ liệu | GET FieldObservation trả 200 ở phiên PM. Fixture có hồ sơ để tìm theo mã đầy đủ, mở chi tiết và sao chép mã |
+| Danh sách, chi tiết và bộ lọc ở kích thước chuẩn | `FIXTURE_VERIFIED` | PM và Supervisor ở 1920×1080, 1440×900, 1366×768, 1280×720, 768×1024 và 390×844 trong cả Light và Dark. Ảnh được chụp sau khi mã hồ sơ xuất hiện hoặc ảnh đã giải mã. Đã xem lại cách xuống dòng, khoảng cách, mật độ và vị trí các thao tác |
+| Form và modal chính | `FIXTURE_VERIFIED` | Cuộn đến thao tác cuối ở cả sáu kích thước và hai theme cho điều phối, liên kết, tách, kết luận không có khiếm khuyết, bổ sung, công bố, phản ánh lân cận và xử lý ghi nhận hiện trường. Đạt 96 tổ hợp. Có ảnh modal điều phối sau khi cuộn ở 390×844 Dark |
+| Icon và font | `FIXTURE_VERIFIED` và `LIVE_READ_VERIFIED` trên các màn đã chụp | Chromium tái hiện icon thành chữ khi CDN không tải. Dùng subset Material Symbols Outlined cục bộ 4.912 byte, giấy phép Apache 2.0, giới hạn trong Inbox và portal của Inbox. Ca mất CDN và ma trận màn có CDN đều qua kiểm tra tên icon hiển thị. Phiên live ghi nhận Be Vietnam Pro và JetBrains Mono được tải |
+| Ảnh, GPS và bản đồ | `FIXTURE_VERIFIED` và `LIVE_READ_VERIFIED` cho đọc ảnh | Fixture dùng ảnh 1920×1080, 1440×2560 và 4096×3072. Kiểm tra tải, lỗi giải mã, thử lại, phóng ảnh, chuyển ảnh, GPS và marker theo ảnh. Tile Google trả 200 tại vị trí công khai. Với hồ sơ thật, ca tự động giữ GPS trong môi trường kiểm thử, nên chỉ xác minh marker, cảnh báo nền và thao tác thử lại |
+| Đối chiếu phản ánh lân cận | `LIVE_READ_VERIFIED` cho một lượt đọc, `CONTRACT_UNVERIFIED` cho contract | GET bằng phiên PM trả 200 với hai kết quả và correlation ID `70287f54-c8d9-4edd-8792-7a09bad5d219`. Fixture kiểm tra danh sách rỗng, HTTP 404, HTTP 503 và tải lại. Xem INBOX-CONTRACT-002 trong [hồ sơ phối hợp Backend](ROADGUARD-BE-VALIDATION-GAPS.md) |
+| Ghi dữ liệu thật và xác nhận trên Mobile | `BLOCKED_UAT` | Cần fixture ghi được chỉ định và quyền thực hiện trên Backend thật |
+
+Giữ mã CAS đang hiển thị để nhận diện nhanh và bổ sung thao tác sao chép mã đầy đủ bằng `CopyButton`. Tìm kiếm danh sách Case chấp nhận cả mã hiển thị và ID đầy đủ. Chi tiết ghi nhận hiện trường có nút sao chép riêng trong mục đối soát. Rút gọn nhãn thông tin và cho ô dự án chiếm một dòng ở 390 px. Breadcrumb của ảnh gốc trỏ đúng tên Hộp thư.
+
+Typecheck và production build với `LAB_CHUNKS=0` đạt. Vite ghi nhận cảnh báo kích thước chunk MapLibre. Node regression đạt 445/445 và nhóm Drone, Survey, AI Review đạt 93/93. Chromium đạt 14 ca nghiệm thu trực quan và hai ca tìm kiếm/sao chép theo vai trò. Ca tách đã chạy lại với điều kiện chờ nút xác nhận. Hai ca clipboard chạy lại với bộ chọn theo tên chính xác cho hai nút khác nhau.
+
+Bằng chứng lưu trong thư mục visualization của chat. `inbox-visual-acceptance.png` là ảnh tổng hợp fixture trước/sau. `inbox-fixture-visual-final/` chứa ảnh từng viewport và modal. `inbox-live-5175/` chứa 47 ảnh từ phiên thật. `inbox-live-after/results.json` lưu lượt GET đối chiếu thật. Ma trận trình duyệt ghi ở `inbox-fixture-visual-verified.json` và `inbox-forms-*.json`. Các log kiểm thử gồm `inbox-visual-build.log`, `inbox-visual-tests-network.log` và `inbox-visual-drone.log`.

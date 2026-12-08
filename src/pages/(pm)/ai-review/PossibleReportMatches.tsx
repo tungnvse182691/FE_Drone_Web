@@ -25,7 +25,7 @@ function readError(error: unknown) {
   if (isAxiosError(error)) {
     if (error.response?.status === 401) return 'Phiên đã hết hiệu lực. Vui lòng đăng nhập lại.'
     if (error.response?.status === 403) return 'Bạn không có quyền tìm phản ánh gần trong dự án này.'
-    if (error.response?.status === 404) return 'Không tìm thấy ảnh hoặc phản ánh. Hãy đọc lại hồ sơ.'
+    if (error.response?.status === 404) return 'Hiện chưa tìm được phản ánh gần cho ảnh này. Hãy đọc lại hồ sơ hoặc thử lại.'
   }
   return 'Không tải được phản ánh gần. Hãy tải lại từ đầu.'
 }

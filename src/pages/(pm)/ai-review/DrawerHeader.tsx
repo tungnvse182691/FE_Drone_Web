@@ -37,9 +37,10 @@ export const DrawerHeader: React.FC<DrawerHeaderProps> = ({
               </span>
             )}
           </div>
-          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Tạo hồ sơ lúc {formatCaseDate(selectedCase.created_at) ?? 'chưa có thời gian'}
-          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-secondary)]">
+            <p>Tạo hồ sơ lúc {formatCaseDate(selectedCase.created_at) ?? 'chưa có thời gian'}</p>
+            <CopyButton value={selectedCase.id} label="Sao chép mã hồ sơ đầy đủ" variant="plain" />
+          </div>
         </div>
       </div>
     </header>

@@ -18,6 +18,7 @@ import { ReviewCasesTable } from './ai-review/ReviewCasesTable'
 import { ReviewDetailPage } from './ai-review/ReviewDetailPage'
 import { CaseNavigationGuard } from './ai-review/CaseNavigationGuard'
 import { ReviewModals } from './ai-review/ReviewModals'
+import './ai-review/inbox-icons.css'
 import { useAIReviewState } from './ai-review/useAIReviewState'
 import { CaseReportMediaProvider } from './ai-review/useCaseReportMedia'
 
@@ -106,7 +107,7 @@ function InboxContent() {
 
   return (
     <CaseReportMediaProvider caseId={state.intake.selected?.id || ''} caseVersion={state.intake.selected?.version}>
-      <div className="space-y-5">
+      <div className="inbox-workspace space-y-5">
         <div hidden={!!caseId} ref={list} tabIndex={-1} className={caseId ? undefined : 'space-y-5 focus:outline-none'}>
           <ReviewHeader
             basePath={basePath}
