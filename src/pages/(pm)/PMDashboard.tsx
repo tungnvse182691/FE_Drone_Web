@@ -431,8 +431,14 @@ export const PMDashboard: React.FC = () => {
                             </span>
                             {renderSeverityBadge(item.severity)}
                           </div>
-                          <div className="text-xs text-[var(--rg-text-secondary)] mt-1 truncate">
-                            {item.reporter_name} · {item.stationing} · {item.defect_title}
+                          <div className="mt-1 space-y-0.5 text-xs">
+                            <div className="font-medium text-[var(--foreground)] truncate" title={item.reporter_name}>
+                              {item.reporter_name}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
+                              {item.stationing && <span>Lý trình: {item.stationing}</span>}
+                              {item.defect_title && <span className="truncate">{item.defect_title}</span>}
+                            </div>
                           </div>
                         </div>
                       </div>

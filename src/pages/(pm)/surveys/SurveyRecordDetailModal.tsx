@@ -245,7 +245,6 @@ export function SurveyRecordDetailModal({
                   links.push({
                     roleLabel: 'Kế hoạch khảo sát của nhiệm vụ',
                     summary: planTitle && planTitle !== plan ? planTitle : undefined,
-                    schedule: planSchedule || undefined,
                     actionLabel: 'Xem kế hoạch khảo sát',
                     id: plan,
                   })
