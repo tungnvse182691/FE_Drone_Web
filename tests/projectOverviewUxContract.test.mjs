@@ -30,4 +30,33 @@ test('ProjectWarrantyCard formats file sizes, media types, Vietnamese dates, and
   assert.match(warranty, /formatFileSize/)
   assert.match(warranty, /formatMediaType/)
   assert.match(warranty, /formatViDate/)
+  assert.doesNotMatch(warranty, /Hồ sơ hiện có:/)
+})
+
+test('Project detail UX simplification removes duplicated metrics, raw enums, and extra post-confirm form', async () => {
+  const overview = await read('src/pages/(pm)/ProjectOverview.tsx')
+  const header = await read('src/pages/(pm)/project-overview/ProjectOverviewHeader.tsx')
+  const highlights = await read('src/pages/(pm)/project-overview/ProjectHighlightsGrid.tsx')
+  const personnel = await read('src/pages/(pm)/project-overview/ProjectPersonnelCard.tsx')
+  const construction = await read('src/pages/(pm)/project-overview/ProjectConstructionCard.tsx')
+  const renew = await read('src/pages/(pm)/project-overview/ProjectRenewScopeCard.tsx')
+
+  assert.doesNotMatch(overview, /<ProjectTimelineStepper/)
+  assert.doesNotMatch(header, /Dự án hiện có/)
+  assert.doesNotMatch(highlights, /warranty_passed_percent/)
+  assert.doesNotMatch(highlights, /% đã qua/)
+  assert.doesNotMatch(highlights, /Dải lý trình trục chính/)
+  assert.match(personnel, /Đang hoạt động/)
+  assert.doesNotMatch(personnel, /\{mem\.role_code\}/)
+  assert.doesNotMatch(construction, /Ghi nhận bổ sung/)
+  assert.match(renew, /<details/)
+  assert.doesNotMatch(renew, /Bản ghi lịch sử/)
+})
+
+test('Global typography unifies Tailwind font tokens and .rg-row-meta onto Be Vietnam Pro', async () => {
+  const tw = await read('tailwind.config.js')
+  const css = await read('src/index.css')
+  assert.match(tw, /display:\s*\['var\(--font-display\)'/)
+  assert.match(tw, /body:\s*\['var\(--font-body\)'/)
+  assert.match(css, /\.rg-row-meta\s*\{[^}]*font-family:\s*var\(--rg-font-sans\)/)
 })

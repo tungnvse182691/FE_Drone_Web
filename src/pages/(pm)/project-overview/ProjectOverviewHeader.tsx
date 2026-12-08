@@ -43,11 +43,15 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
   onNavigate,
   onCloseProject,
 }) => {
-  const hasPendingProposals = project.repair_packages > 0
   const closureLabel = project.operationalClosure !== 'UNKNOWN' ? projectClosureLabel(project.operationalClosure) : undefined
   const closeAction = isSupervisor && onCloseProject && projectClosureAction(project)
   const submissionManaged =
     submissionReady || submissionLoading || !!submissionError || !!submission
+  const showSubmissionBanner =
+    submissionManaged &&
+    (submissionLoading ||
+      !!submissionError ||
+      (submission?.status !== 'CONFIRMED' && (!!submission || (submissionReady && !isSupervisor))))
   const dossierPath =
     `${basePath}/projects/${project.id}/alignment` +
     (submission?.status === 'CONFIRMED'
@@ -74,9 +78,7 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
             </span>
           </span>
         }
-        subtitle={`${project.stationing_text} · ${
-          project.region || project.location_detail || 'Chưa thiết lập địa bàn'
-        }`}
+        subtitle={project.region || project.location_detail || 'Chưa thiết lập địa bàn'}
         badge={
           <div className="flex flex-wrap items-center gap-1.5">
             <span
@@ -165,27 +167,6 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
             </p>
           </div>
         </div>
-      ) : hasPendingProposals ? (
-        <div className="rg-holo-card p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] text-[var(--accent-ink)] flex items-center justify-center shrink-0">
-              <Clock className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-sm font-bold text-[var(--rg-text)]">
-                Dự án hiện có {project.repair_packages} gói sửa chữa
-              </span>
-              <p className="text-xs text-[var(--rg-text-muted)] mt-0.5">
-                Mở danh sách gói sửa chữa để theo dõi trạng thái phê duyệt, giao việc và nghiệm thu từng hạng mục.
-              </p>
-            </div>
-          </div>
-
-          <ArcButton variant="primary" size="sm" onClick={() => onNavigate(`${basePath}/proposals`)}>
-            <span>{isSupervisor ? 'Xem & thẩm duyệt gói sửa chữa' : 'Xem gói sửa chữa'}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </ArcButton>
-        </div>
       ) : !submissionManaged && project.length_km === 0 ? (
         <div className="rg-holo-card border-amber-500/35 p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
@@ -253,7 +234,7 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
         </div>
       ) : null}
 
-      {submissionManaged && (
+      {showSubmissionBanner && (
         <div className="rg-holo-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--rg-text-secondary)]">
           <p role="status">
             {submissionLoading

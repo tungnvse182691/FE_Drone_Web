@@ -17,7 +17,6 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
   const [evidenceError, setEvidenceError] = useState('')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const [showExtraForm, setShowExtraForm] = useState(false)
   const attempt = useRef<ConstructionAttempt | null>(null)
   const uncertain = useRef(false)
   const controller = useRef<AbortController | null>(null)
@@ -114,10 +113,9 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
         })}
       </div>}
       <Feedback error={evidenceError} />
-      {isConfirmed && !showExtraForm && !attempt.current ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
-          <span>Hoàn thành thi công của dự án đã được Giám sát xác nhận trong hồ sơ vòng đời.</span>
-          <PanelButton onClick={() => setShowExtraForm(true)}>Ghi nhận bổ sung</PanelButton>
+      {isConfirmed && !attempt.current ? (
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
+          Hoàn thành thi công của dự án đã được Giám sát xác nhận trong hồ sơ vòng đời.
         </div>
       ) : isSupervisor && declarations.length === 0 ? <Empty>Chưa có bản khai báo hoàn thành thi công kèm minh chứng từ PM để xác nhận.</Empty> : <>
         {isSupervisor && <Field label="Bản khai báo cần xác nhận">
@@ -143,7 +141,6 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
           </div>}
         </fieldset>
         <div className="rg-footer">
-          {isConfirmed && <PanelButton disabled={busy} onClick={() => setShowExtraForm(false)}>Thu gọn</PanelButton>}
           <PanelButton variant="primary" loading={busy} disabled={busy || loading || (!attempt.current && (!reason.trim() || (isSupervisor ? !validSource : !selected.length)))} onClick={() => { void submit() }}>
             {attempt.current ? 'Đối chiếu lệnh đang chờ' : label}
           </PanelButton>

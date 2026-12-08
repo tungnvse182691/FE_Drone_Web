@@ -279,7 +279,6 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
     void workQuery.refetch()
     void coverageQuery.refetch()
   }
-  const maintenanceCount=coverage?.sources.filter(r=>r.kind==='MAINTENANCE_BASIS').length ?? 0
   const handovers = warrantyHandovers(coverage)
   const selectedHandover = handovers.find(row => row.id === form.handoverDocumentId)
   const sourceKey = selectedHandover ? `${selectedHandover.id}:${selectedHandover.fileId}:${selectedHandover.date}` : ''
@@ -345,7 +344,6 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
   const control='mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--foreground)] p-2 text-xs'
   return <section className="rg-holo-card rounded-2xl p-5 space-y-3 font-body"><h2 className="font-bold text-base text-[var(--foreground)]">Tài liệu, bàn giao &amp; bảo hành</h2>
     {loading && <p role="status" className="text-xs text-[var(--text-secondary)]">Đang đọc hồ sơ nguồn…</p>}
-    {coverage && <p className="text-xs text-[var(--text-secondary)]">{`Hồ sơ hiện có: ${coverage.sources.filter(r=>r.kind==='HANDOVER').length} biên bản bàn giao, ${maintenanceCount} tài liệu căn cứ bảo trì, ${coverage.sources.filter(r=>r.kind==='WARRANTY').length} hồ sơ bảo hành.`}</p>}
     {work && work.warranties.length > 0 && (
       <div className="space-y-2">
         {work.warranties.map((w, i) => {
