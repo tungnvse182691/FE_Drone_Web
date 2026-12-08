@@ -4,6 +4,8 @@ import { useAuthStore } from '../../store/authStore'
 import { surveyTimeAtVietnam } from './surveyWarrantySchedule'
 import { apiClient } from '../client'
 import { surveyPlanningService, type SurveyRecord, type SurveyScope } from './surveyPlanningService'
+import { surveyDatasetService } from './surveyDatasetService'
+import { validateFutureDueAt } from '../../utils/taskDeadline'
 import { canPostpone, taskActions } from '../../pages/(pm)/surveys/surveyActionAvailability'
 
 const quote = (v: string) => (v.startsWith('"') ? v : `"${v}"`)
@@ -13,6 +15,28 @@ type OccurrenceCommand = {
   intent: string; key: string; path: string; body: object; version?: string
   receipt?: { id?: string; projectId?: string; plannedStartAt?: string; plannedEndAt?: string; status?: string; surveyPlanId?: string | null; version?: string; etag?: string }
   rejected?: string
+}
+
+type SupplementInput = { operatorId: string; reason: string; scope: SurveyScope[]; dueAt?: string }
+type SupplementCommand = { body: SupplementInput; version: string; key: string; datasetId: string }
+const activeSupplements = new Set<string>()
+const supplementStorage = (actor: string, projectId: string, taskId: string) =>
+  `rg_survey_supplement:${actor}:${projectId}:${taskId}`
+
+export function pendingSurveySupplement(projectId: string, taskId: string): SupplementCommand | null {
+  const actor = useAuthStore.getState().user?.id
+  if (!actor) return null
+  const raw = sessionStorage.getItem(supplementStorage(actor, projectId, taskId))
+  return raw ? JSON.parse(raw) : null
+}
+
+export function surveySupplementScope(taskScope: SurveyScope[], submittedScope: SurveyScope[]): SurveyScope[] {
+  return taskScope.flatMap(scope => {
+    const submitted = submittedScope.filter(row => row.routeVersionId === scope.routeVersionId &&
+      row.segmentSetId === scope.segmentSetId && row.targetBand === scope.targetBand)
+    const segmentIds = scope.segmentIds.filter(id => submitted.some(row => row.segmentIds.includes(id)))
+    return segmentIds.length ? [{ ...scope, segmentIds }] : []
+  })
 }
 
 const activeOccurrenceCommands = new Set<string>()
@@ -255,20 +279,78 @@ export const surveyActions = {
    * POST /survey-tasks/{taskId}/supplements — tạo nhiệm vụ bổ sung (201). Body {operatorId, reason, scope[]};
    * trả {id, status: SUPPLEMENT_REQUIRED, supplementTaskId, version}, header Location trỏ nhiệm vụ con.
    */
-  async supplementTask(projectId: string, taskId: string, input: { operatorId: string; reason: string; scope: SurveyScope[] }) {
-    if (!input.operatorId) throw new Error('Chọn Operator nhận nhiệm vụ bổ sung.')
-    if (!input.reason.trim()) throw new Error('Cần nhập lý do bổ sung.')
-    if (!input.scope.length || input.scope.some((s) => !s.segmentIds.length)) throw new Error('Chọn ít nhất một phân đoạn cần bổ sung.')
-    const task = await surveyPlanningService.detail(projectId, taskId, 'TASK')
-    if (!taskActions(task.status, task.supplementTaskId).includes('supplement')) throw new Error('Nhiệm vụ không còn đủ điều kiện bổ sung.')
-    const res = await apiClient.post<{ id: string; status: string; supplementTaskId?: string | null; version: string }>(
-      `/survey-tasks/${taskId}/supplements`,
-      { operatorId: input.operatorId, reason: input.reason.trim(), scope: input.scope },
-      { headers: headers(task.version) }
-    )
-    const location = (res.headers?.location as string | undefined) || ''
-    const childId = res.data.supplementTaskId || location.split('/').pop() || ''
-    if (!childId) throw new Error('BE không trả nhiệm vụ bổ sung (supplementTaskId/Location).')
-    return { ...res.data, supplementTaskId: childId }
+  async supplementTask(projectId: string, taskId: string, datasetId: string, input: SupplementInput) {
+    const { user, authEpoch } = useAuthStore.getState()
+    if (!user?.id || user.role !== 'PROJECT_MANAGER') throw new Error('Chỉ PM có quyền yêu cầu bay bổ sung.')
+    const active = () => {
+      if (useAuthStore.getState().authEpoch !== authEpoch || useAuthStore.getState().user?.id !== user.id) {
+        throw new Error('Phiên khảo sát đã thay đổi.')
+      }
+    }
+    const storage = supplementStorage(user.id, projectId, taskId)
+    if (activeSupplements.has(storage)) throw new Error('Đang gửi yêu cầu bay bổ sung.')
+    activeSupplements.add(storage)
+    try {
+      const body: SupplementInput = {
+        operatorId: input.operatorId, reason: input.reason.trim(), scope: input.scope,
+        ...(input.dueAt ? { dueAt: /(?:Z|[+-]\d{2}:\d{2})$/.test(input.dueAt) ? input.dueAt : surveyTimeAtVietnam(input.dueAt) } : {}),
+      }
+      let command = pendingSurveySupplement(projectId, taskId)
+      if (command && (command.datasetId !== datasetId || JSON.stringify(command.body) !== JSON.stringify(body))) {
+        throw new Error('Giữ nguyên nội dung yêu cầu bay bổ sung đang chờ đối chiếu.')
+      }
+      if (!command) {
+        if (!body.operatorId || !body.reason || !body.scope.length || body.scope.some(row => !row.segmentIds.length)) {
+          throw new Error('Chọn người điều khiển, phạm vi và nhập lý do bay bổ sung.')
+        }
+        const dueError = body.dueAt && validateFutureDueAt(body.dueAt)
+        if (dueError) throw new Error(dueError)
+        const [task, list, { dataset }] = await Promise.all([
+          surveyPlanningService.detail(projectId, taskId, 'TASK'),
+          surveyDatasetService.listDatasets(taskId),
+          surveyDatasetService.dataset(datasetId, { projectId, taskId }),
+        ])
+        active()
+        if (!taskActions(task.status, task.supplementTaskId).includes('supplement')) {
+          throw new SurveyOccurrenceRefreshRequired('survey_invalid_state_transition')
+        }
+        const allowed = surveySupplementScope(task.scope ?? [], dataset.scope)
+        if (list.items[0]?.id !== datasetId || body.scope.some(scope => !allowed.some(row =>
+          row.routeVersionId === scope.routeVersionId && row.segmentSetId === scope.segmentSetId &&
+          row.targetBand === scope.targetBand && scope.segmentIds.every(id => row.segmentIds.includes(id))))) {
+          throw new Error('Phạm vi bổ sung phải thuộc nhiệm vụ và bản nộp mới nhất của nhiệm vụ này.')
+        }
+        command = { body, key: crypto.randomUUID(), version: quote(task.version), datasetId }
+        sessionStorage.setItem(storage, JSON.stringify(command))
+      }
+      try {
+        const res = await apiClient.post<{ supplementTaskId?: string | null }>(
+          `/survey-tasks/${taskId}/supplements`, command.body,
+          { headers: { 'Idempotency-Key': command.key, 'If-Match': command.version },
+            transformRequest: [(body: unknown) => { active(); return JSON.stringify(body) }] },
+        )
+        active()
+        const location = typeof res.headers.location === 'string' ? res.headers.location : ''
+        const fromLocation = /(?:^|\/)survey-tasks\/([a-f0-9-]+)\/?$/i.exec(location)?.[1]
+        const childId = res.data?.supplementTaskId || fromLocation
+        if (res.status !== 201 || !childId || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(childId) ||
+            childId === taskId || (fromLocation && fromLocation !== childId)) {
+          throw new Error('BE không trả nhiệm vụ bổ sung hợp lệ (supplementTaskId/Location).')
+        }
+        sessionStorage.removeItem(storage)
+        return { supplementTaskId: childId }
+      } catch (error) {
+        active()
+        if (isAxiosError(error)) {
+          const status = error.response?.status
+          const code = error.response?.data?.code
+          if (status === 412 || status === 409 && code === 'survey_invalid_state_transition' ||
+              status === 422 && code === 'survey_supplement_due_at_required') sessionStorage.removeItem(storage)
+        }
+        throw error
+      }
+    } finally {
+      activeSupplements.delete(storage)
+    }
   },
 }

@@ -8,6 +8,8 @@ import { Icon } from '../../../components/ui/Icon'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { SurveyRecordActions } from './SurveyRecordActions'
+import type { DatasetDetail } from '../../../api/services/surveyDatasetService'
+import { taskActions } from './surveyActionAvailability'
 import { SurveyDatasetPanel } from './SurveyDatasetPanel'
 import { SurveyCompleteCard } from './SurveyCompleteCard'
 import { SurveyPlanCompleteCard } from './SurveyPlanCompleteCard'
@@ -66,6 +68,8 @@ export function SurveyRecordDetailModal({
   linkedPlan?: SurveyMissionItem
   refreshingAfterChange: boolean
 }) {
+  const [selectedDataset, setSelectedDataset] = React.useState<DatasetDetail | null>(null)
+  const [supplementRequest, requestSupplement] = React.useState<{ taskId: string; count: number } | null>(null)
   const isPM = useAuthStore((s) => s.user?.role) === RoleCode.PROJECT_MANAGER
   const isSup = useAuthStore((s) => s.user?.role) === RoleCode.SUPERVISOR
   const isPlan = (record?.recordKind ?? target?.serverRecordKind) === 'PLAN'
@@ -336,12 +340,14 @@ export function SurveyRecordDetailModal({
               <SurveyOccurrenceSchedule key={record.id} record={record} editable={isPM} onDone={() => onChanged?.()} />
             )}
 
-            {isPM && isTask && <SurveyDatasetPanel record={record} description={description} />}
+            {isPM && isTask && <SurveyDatasetPanel key={record.id} record={record} description={description} onSelectedDataset={setSelectedDataset}
+              onRequestSupplement={taskActions(record.status, record.supplementTaskId).includes('supplement') ? () => requestSupplement(current => ({ taskId: record.id, count: (current?.count ?? 0) + 1 })) : undefined} />}
 
             {isPM && (
               <div className="flex flex-wrap items-start gap-2 [&>section]:w-full empty:hidden">
                 {!record.occurrences?.length && (
-                  <SurveyRecordActions key={record.id} record={record} description={description} onDone={() => onChanged?.()} />
+                  <SurveyRecordActions key={record.id} record={record} description={description} selectedDataset={selectedDataset?.surveyTaskId === record.id ? selectedDataset : null}
+                    supplementRequest={supplementRequest?.taskId === record.id ? supplementRequest.count : 0} onDone={() => onChanged?.()} />
                 )}
                 {isPlan && (
                   <SurveyPlanCompleteCard key={`complete-plan:${record.id}`} record={record} planTasks={planTasks || []} onDone={() => onChanged?.()} />

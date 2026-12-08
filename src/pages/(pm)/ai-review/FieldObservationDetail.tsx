@@ -169,10 +169,12 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
     reason.trim().length <= 2000 &&
     (decision !== 'LINK_EXISTING' || !!linkDefectId)
 
+  const [beforePhotoError, setBeforePhotoError] = useState(false)
   const handleSubmit = async (replayPending = false) => {
     if (!detail || busy) return
     if (!replayPending && !formValid) return
     setBusy(true)
+    setBeforePhotoError(false)
     setSubmitError('')
     setSubmitNotice('')
     try {
@@ -201,7 +203,13 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
       onChanged?.()
     } catch (err) {
       if (useAuthStore.getState().authEpoch !== epoch) return
-      setSubmitError(fieldObservationErrorText(err))
+      const response = (err as { response?: { status?: number; data?: { code?: string } } })?.response
+      const intendedDecision = replayPending ? pending?.decision : decision
+      if (intendedDecision === 'KEEP_NEW' && response?.status === 409 && response.data?.code === 'field_observation_before_photo_required') {
+        setBeforePhotoError(true)
+      } else {
+        setSubmitError(fieldObservationErrorText(err))
+      }
       void detailQuery.refetch()
     } finally {
       if (useAuthStore.getState().authEpoch === epoch) {
@@ -440,6 +448,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                 disabled={busy}
                 onValueChange={v => {
                   setDecision(v as FieldObservationDecisionKind)
+                  setBeforePhotoError(false)
                   setSubmitError('')
                 }}
                 options={[
@@ -482,6 +491,9 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                 placeholder="Nêu căn cứ quyết định xử lý lỗi phát sinh..."
               />
 
+              {beforePhotoError && <p role="alert" className="text-xs text-[var(--danger)]">
+                Cần ảnh trước sửa chữa (BEFORE) đã xác minh (VERIFIED) để tạo khiếm khuyết. Chọn Yêu cầu Crew bổ sung hồ sơ để nhận ảnh ở lần nộp mới.
+              </p>}
               {submitError && <p role="alert" className="text-xs text-[var(--danger)]">{submitError}</p>}
               {submitNotice && <p role="status" className="text-xs text-[var(--success)]">{submitNotice}</p>}
 

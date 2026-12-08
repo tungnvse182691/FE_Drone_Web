@@ -8,6 +8,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 const source = await readFile(new URL('../src/pages/(pm)/AssignCrew.tsx', import.meta.url), 'utf8')
 const { code } = await transform(source.replace(/^import .*$/gm, ''), { loader: 'tsx', format: 'cjs' })
 const module = { exports: {} }
+const timeModule = { exports: {} }
+const timeSource = await readFile(new URL('../src/utils/fieldDueAt.ts', import.meta.url), 'utf8')
+new Function('module', (await transform(timeSource, { loader: 'ts', format: 'cjs' })).code)(timeModule)
+const deadlineModule = { exports: {} }
+const deadlineSource = await readFile(new URL('../src/utils/taskDeadline.ts', import.meta.url), 'utf8')
+new Function('module', 'require', (await transform(deadlineSource, { loader: 'ts', format: 'cjs' })).code)(deadlineModule, () => timeModule.exports)
 const Card = ({ children }) => React.createElement('div', null, children)
 const Button = ({ children, disabled }) => React.createElement('button', { disabled }, children)
 let initialItems
@@ -50,7 +56,9 @@ const dependencies = {
     pendingNormalAssignments: () => workflow.pending,
     fetchAssignableItems: async () => [],
   },
-  fieldTimeInput: () => '2026-12-10', parseFieldDueAt: Date.parse,
+  fieldTimeInput: () => '2027-01-01',
+  validateFutureDueAt: dueAt => deadlineModule.exports.validateFutureDueAt(dueAt, Date.parse('2026-12-01T00:00:00Z')),
+  dueAtValidationMessage: () => '',
   Users2: () => null, ClipboardCheck: () => null, ShieldAlert: () => null,
 }
 new Function('module', ...Object.keys(dependencies), code)(module, ...Object.values(dependencies))

@@ -21,7 +21,7 @@ export interface FastTrackDispatchModalProps {
   crewTeams: CrewTeam[]
   dispatchNotes: string
   setDispatchNotes: (notes: string) => void
-  handleExecuteDispatch: (task:FastTrackTaskInput) => void
+  handleExecuteDispatch: (task:FastTrackTaskInput) => Promise<string | undefined>
   currentPolicy?: PolicyThresholdConfig | null
 }
 
@@ -38,9 +38,11 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
   setDispatchNotes,
   handleExecuteDispatch
 }) => {
+  const [deadlineError, setDeadlineError] = useState('')
   const [task,setTask]=useState<FastTrackTaskInput>(()=>JSON.parse(localStorage.getItem(fastTrackStorage(projectId,'task-form')) || 'null') || {sourceKind:'',surveyId:null,segmentSetId:null,layoutRevisionId:null,slabId:null,mapPublicationId:null,crsProfileRevisionId:null,requiredMeasurementType:0,measurementScope:'',dueAt:'',policyRevisionId:''})
   const update=(key:keyof FastTrackTaskInput,value:string|number|null)=>setTask(previous=>{const next={...previous,[key]:value};localStorage.setItem(fastTrackStorage(projectId,'task-form'),JSON.stringify(next));return next})
   const selectedKey=selectedItems.map(r=>r.id).join(':')
+  useEffect(() => { setDeadlineError('') }, [isOpen, projectId, selectedKey])
   useEffect(()=>{
     if(!isOpen || selectedItems.length!==1)return
     const item=selectedItems[0]
@@ -206,7 +208,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
                 </select>
               </label>
             })}
-            <label className="col-span-2">Hạn hoàn thành (UTC+07:00) *<input aria-label="Hạn hoàn thành giao việc" required type="datetime-local" value={fieldTimeInput(task.dueAt)} onChange={e=>update('dueAt',e.target.value)} disabled={!!pending} className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"/></label>
+            <label className="col-span-2">Hạn hoàn thành (UTC+07:00) *<input aria-label="Hạn hoàn thành giao việc" required type="datetime-local" value={fieldTimeInput(task.dueAt)} aria-invalid={!!deadlineError} aria-describedby={deadlineError ? 'fast-track-due-error' : undefined} onChange={e=>{update('dueAt',e.target.value);setDeadlineError('')}} disabled={!!pending} className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"/>{deadlineError && <small id="fast-track-due-error" role="alert" className="mt-1 block text-[var(--danger)]">{deadlineError}</small>}</label>
             <label className="col-span-2">
               <span className="flex items-center justify-between gap-2">
                 <span>Mô tả phạm vi đo và chỉ dẫn hiện trường *</span>
@@ -259,7 +261,17 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
           </button>
           <button
             type="button"
-            onClick={async()=>{if(submitting || !(validDate || pending))return;setSubmitting(true);try{await handleExecuteDispatch({...task,dueAt:pending ? task.dueAt : validDate ? new Date(due).toISOString() : task.dueAt})}finally{setSubmitting(false)}}}
+            onClick={async () => {
+              if (submitting || !(validDate || pending)) return
+              if (!pending && due <= Date.now()) {
+                setDeadlineError('Hạn hoàn thành phải lớn hơn thời điểm hiện tại (UTC+07:00).')
+                return
+              }
+              setSubmitting(true)
+              setDeadlineError('')
+              try { setDeadlineError(await handleExecuteDispatch(task) ?? '') }
+              finally { setSubmitting(false) }
+            }}
             disabled={submitting || selectedDefectIds.length === 0 || (!pending?.receipt && (hasViolation || !!source?.frameError || !selectedDispatchCrew || (!pending && (loading || !!sourceError || !!formError || !validSource || !policies.some(p=>p.id===task.policyRevisionId) || !validDate || !task.measurementScope.trim()))))}
             className="px-5 py-2 text-xs font-bold [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] rounded-xl shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >

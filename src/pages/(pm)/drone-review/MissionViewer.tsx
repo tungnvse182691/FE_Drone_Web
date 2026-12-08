@@ -139,7 +139,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
             {gps?.point ? (
               <>
                 <span className="font-mono text-[11px] text-[var(--text-secondary)]">
-                  GPS: {gps.point.lat.toFixed(6)}, {gps.point.lng.toFixed(6)}
+                  Vị trí drone lúc ghi hình · {gps.point.lat.toFixed(6)}, {gps.point.lng.toFixed(6)}
                 </span>
                 <ArcButton
                   type="button"
@@ -155,7 +155,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
               </>
             ) : (
               <span className="text-[11px] text-[var(--text-muted)]" data-testid="gis-gps-missing-note">
-                {gps?.text || 'Phát hiện đang chọn chưa có dữ liệu GPS.'}
+                {gps?.text || 'Chưa có GPS'}
               </span>
             )}
           </div>
@@ -260,7 +260,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-1 break-words">
               {selectedItem.description && <p>{selectedItem.description}</p>}
-              {gps && <p><strong>GPS drone</strong> · {gps.text}{gps.source && ' · ' + gps.source}</p>}
+              {gps && <p>{gps.point && <strong>Vị trí drone lúc ghi hình · </strong>}{gps.text}{gps.source && ' · ' + gps.source}</p>}
               {gps?.retry && (
                 <button type="button" className="underline text-[var(--accent-ink)]" onClick={onRetryGps}>
                   Tải lại GPS

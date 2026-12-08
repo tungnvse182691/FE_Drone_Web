@@ -47,7 +47,7 @@ interface FastTrackModalsProps {
   crewTeams: CrewTeam[]
   dispatchNotes: string
   setDispatchNotes: (notes: string) => void
-  handleExecuteDispatch: (task: FastTrackTaskInput) => void
+  handleExecuteDispatch: (task: FastTrackTaskInput) => Promise<string | undefined>
   showToast?: (message: string) => void
 }
 

@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import React, { useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../../store/authStore'
 import { surveyBaselineKey } from './surveyMissionQuery'
 import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
-import { surveyDatasetService, type AssessmentItem, type AssessmentView, type DatasetCoverage, type DatasetDetail, type DatasetListItem, type ProcessingJob, type Verdict } from '../../../api/services/surveyDatasetService'
+import { surveyDatasetService, type AssessmentItem, type AssessmentView, type DatasetCoverage, type DatasetDetail, type DatasetListItem, type ProcessingJob, type Verdict, type VideoGpsCheck } from '../../../api/services/surveyDatasetService'
 import type { SurveyPresentation, SurveyRecord } from '../../../api/services/surveyPlanningService'
 import { surveySegmentLabel } from './surveySegmentLabel'
 import { useToastStore } from '../../../store/toastStore'
@@ -17,8 +17,23 @@ import { SourceVideoPanel } from './SourceVideoPanel'
 import { AiRunTracker } from './AiRunTracker'
 import { sourceVideosOf } from '../../../api/services/sourceVideoService'
 import { useSearchParams } from 'react-router-dom'
+import { normalizeAppError } from '../../../utils/errorNormalizer'
 
 const VERDICT_LABEL: Record<Verdict, string> = { PASS: 'Đạt', FAIL: 'Không đạt', UNKNOWN: 'Chưa rõ' }
+const GPS_STATUS: Record<VideoGpsCheck['status'], string> = {
+  PENDING: 'Đang kiểm tra GPS',
+  PASSED: 'GPS đạt yêu cầu',
+  SUPPLEMENT_REQUIRED: 'Cần bay bổ sung',
+  SYSTEM_RETRY: 'Đang thử kiểm GPS lại',
+  SYSTEM_ERROR: 'Lỗi kiểm GPS trên hệ thống',
+}
+const GPS_REASON: Record<NonNullable<VideoGpsCheck['reasonCode']>, string> = {
+  NO_SUBTITLE_STREAM: 'Video thiếu luồng phụ đề GPS.',
+  INVALID_TELEMETRY: 'Dữ liệu GPS trong video không hợp lệ.',
+  GPS_COVERAGE_GAP: 'Dữ liệu GPS chưa phủ đủ phạm vi khảo sát.',
+  SRT_CHECK_RETRY: 'Hệ thống đang thử đọc lại dữ liệu GPS.',
+  SRT_CHECK_FAILED: 'Hệ thống không đọc được dữ liệu GPS.',
+}
 const evidenceRangeError = 'Hãy chọn tệp bằng chứng và nhập khoảng thời gian hợp lệ.'
 const BAND_LABEL: Record<string, string> = { SURFACE: 'Mặt đường', LEFT_EDGE: 'Lề trái', RIGHT_EDGE: 'Lề phải' }
 type Row = { routeVersionId: string; segmentSetId: string; segmentId: string; targetBand: string; positionStatus: Verdict; qualityStatus: Verdict; coverageStatus: Verdict }
@@ -27,17 +42,40 @@ type Row = { routeVersionId: string; segmentSetId: string; segmentId: string; ta
  * PM-06/PM-07: bộ dữ liệu của nhiệm vụ khảo sát — độ phủ, đánh giá, khóa baseline, processing-jobs.
  * Danh sách bản nộp lấy theo nhiệm vụ: GET /survey-tasks/{taskId}/datasets (mới nhất trước, phân trang cursor); mặc định mở bản đầu.
  */
-export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: SurveyPresentation | null }> = ({ record, description }) => {
+export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: SurveyPresentation | null; onSelectedDataset: (dataset: DatasetDetail | null) => void; onRequestSupplement?: () => void }> = ({ record, description, onSelectedDataset, onRequestSupplement }) => {
   const queryClient = useQueryClient()
   const authEpoch = useAuthStore(state => state.authEpoch)
   const [params] = useSearchParams()
   const linkedDatasetId = params.get('surveyRecordId') === record.id ? params.get('datasetId') : null
   const linkedAssessmentId = linkedDatasetId ? params.get('assessmentId') : null
   const [datasetId, setDatasetId] = useState('')
-  const [dataset, setDataset] = useState<DatasetDetail | null>(null)
-  const [etag, setEtag] = useState('')
-  const [coverage, setCoverage] = useState<DatasetCoverage | null>(null)
-  const [assessment, setAssessment] = useState<AssessmentView | null>(null)
+  const [gpsRecheck, setGpsRecheck] = useState<{ datasetId: string; videoFileId: string } | null>(null)
+  const [gpsGateError, setGpsGateError] = useState('')
+  const gpsPanel = useRef<HTMLDivElement>(null)
+  const detail = useQuery({
+    queryKey: ['survey-dataset-detail', authEpoch, record.projectId, record.id, datasetId],
+    queryFn: ({ signal }) => surveyDatasetService.dataset(datasetId, { taskId: record.id, projectId: record.projectId }, signal),
+    enabled: !!datasetId,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchInterval: ({ state }) => {
+      const data = state.data?.dataset
+      if (!data) return false
+      return sourceVideosOf(data.sourceFiles).some(video => {
+        const status = data.videoGpsChecks?.find(check => check.videoFileId === video.fileId)?.status
+        return !status || status === 'PENDING' || status === 'SYSTEM_RETRY'
+      }) ? 4000 : false
+    },
+  })
+  const dataset = detail.data?.dataset ?? null
+  const etag = detail.data?.etag ?? ''
+  const [readingCoverage, setReadingCoverage] = useState(false)
+  const [coverageResult, setCoverage] = useState<DatasetCoverage | null>(null)
+  const [assessmentResult, setAssessment] = useState<AssessmentView | null>(null)
+  const coverage = coverageResult?.datasetId === dataset?.id ? coverageResult : null
+  const assessment = assessmentResult?.datasetId === dataset?.id ? assessmentResult : null
   const [sourceAssessment, setSourceAssessment] = useState<AssessmentView | null>(null)
   const [sourceAssessmentError, setSourceAssessmentError] = useState('')
   const [rows, setRows] = useState<Row[]>([])
@@ -70,6 +108,15 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
   const [lastRunId, setLastRunId] = useState('') // lần chạy AI vừa tạo (runId), để làm nổi bật trong AiRunTracker
   const [trackKey, setTrackKey] = useState(0)
   const [busy, setBusy] = useState('')
+  useEffect(() => {
+    onSelectedDataset(dataset && dataset.id === dsList?.[0]?.id && !detail.isError ? dataset : null)
+  }, [dataset, dsList, detail.isError, onSelectedDataset])
+  useEffect(() => () => onSelectedDataset(null), [onSelectedDataset])
+
+  useEffect(() => {
+    if (gpsRecheck?.datasetId === dataset?.id) gpsPanel.current?.scrollIntoView({ block: 'nearest' })
+  }, [gpsRecheck, dataset?.id])
+
   const saving = ['assess', 'lock', 'create-job', 'retry', 'ai-run'].includes(busy)
   const assessmentDraft = !assessment && (reason.trim() || fromMs !== '0' || toMs !== '5000' ||
     fileId !== (sourceVideosOf(dataset?.sourceFiles ?? [])[0]?.fileId || '') ||
@@ -83,18 +130,55 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
   const run = async (name: string, fn: () => Promise<void>) => {
     if (!guard.acquire()) return
     setBusy(name); setError(''); setMessage('')
+    if (name === 'assess' || name === 'lock') setGpsGateError('')
     try { await fn() } catch (e) {
+      const { status, code } = normalizeAppError(e)
+      if ((name === 'assess' || name === 'lock') && status === 409 &&
+          (code === 'survey_gps_not_ready' || code === 'survey_gps_supplement_required')) {
+        setGpsGateError(aiApiErrorText(e, code === 'survey_gps_not_ready' ? 'GPS chưa sẵn sàng.' : 'Bản nộp cần bay bổ sung.'))
+        gpsPanel.current?.scrollIntoView({ block: 'nearest' })
+        void detail.refetch({ cancelRefetch: false })
+        return
+      }
       const notice = e instanceof Error && e.message === evidenceRangeError ? evidenceRangeError : ({ load: 'Không đọc được bản nộp.', dsmore: 'Không tải được thêm bản nộp.', assess: 'Chưa xác nhận được kết quả lưu đánh giá.', lock: 'Chưa xác nhận được kết quả chọn mốc.', baseline: 'Không đọc được mốc tham chiếu.', jobs: 'Không đọc được danh sách xử lý.', job: 'Không đọc được thông tin xử lý.', retry: 'Chưa xác nhận được yêu cầu chạy lại.', wp: 'Không đọc được gói công việc.' } as Record<string, string>)[name] || 'Không hoàn tất được thao tác.'
       setError(notice); showToast('error', notice, 'amber')
     } finally { setBusy(''); guard.release() }
   }
-  const load = (id: string) => run('load', async () => {
-    const { dataset: d, etag: t } = await surveyDatasetService.dataset(id, { taskId: record.id, projectId: record.projectId })
-    const c = await surveyDatasetService.coverage(d.id)
-    setDataset(d); setEtag(t); setCoverage(c); setAssessment(null); setScopeIndex(0); setAiGeometry('')
+  useEffect(() => {
+    setGpsGateError('')
+    setReadingCoverage(!!dataset)
+    setCoverage(null)
+    setAssessment(null)
+    setRows([])
+    setScopeIndex(0)
+    setAiGeometry('')
+    if (!dataset) return
+    const d = dataset
+    let current = true
     setFileId(sourceVideosOf(d.sourceFiles)[0]?.fileId || '') // chỉ mặc định theo video nguồn; telemetry/tệp khác phải do PM chọn
     setRows(d.scope.flatMap((s) => s.segmentIds.map((segmentId) => ({ routeVersionId: s.routeVersionId, segmentSetId: s.segmentSetId, segmentId, targetBand: s.targetBand, positionStatus: 'UNKNOWN' as Verdict, qualityStatus: 'UNKNOWN' as Verdict, coverageStatus: 'UNKNOWN' as Verdict }))))
-    if (c.assessmentId) setAssessment(await surveyDatasetService.assessment(d.id, c.assessmentId))
+    async function readCoverage() {
+      const value = await surveyDatasetService.coverage(d.id)
+      if (current) setCoverage(value)
+      if (value.assessmentId && current) {
+        const saved = await surveyDatasetService.assessment(d.id, value.assessmentId)
+        if (current) setAssessment(saved)
+      }
+    }
+    void readCoverage()
+      .catch(() => { if (current) setError('Không đọc được độ phủ hoặc đánh giá của bản nộp.') })
+      .finally(() => { if (current) setReadingCoverage(false) })
+    return () => { current = false }
+  }, [dataset?.id, authEpoch]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const load = () => run('load', async () => {
+    const result = await detail.refetch({ cancelRefetch: false })
+    if (result.isError) throw result.error
+    if (!result.data) return
+    const d = result.data.dataset
+    const value = await surveyDatasetService.coverage(d.id)
+    setCoverage(value)
+    setAssessment(value.assessmentId ? await surveyDatasetService.assessment(d.id, value.assessmentId) : null)
   })
   useEffect(() => {
     setSourceAssessment(null)
@@ -109,17 +193,17 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
   // Tải danh sách bản nộp khi mở nhiệm vụ (và khi tải lại trang): mặc định mở bản đầu tiên.
   useEffect(() => {
     let alive = true
-    setDsList(null); setDsNext(null); setDatasetId(''); setDataset(null); setCoverage(null); setAssessment(null)
+    setDsList(null); setDsNext(null); setDatasetId(''); setCoverage(null); setAssessment(null)
     surveyDatasetService.listDatasets(record.id).then((p) => {
       if (!alive) return
       setDsList(p.items); setDsNext(p.nextCursor || null)
       const selectedId = linkedDatasetId || p.items[0]?.id
-      if (selectedId) { setDatasetId(selectedId); void load(selectedId) }
+      if (selectedId) setDatasetId(selectedId)
     }).catch((e) => { if (alive) { setDsList([]); setError('Không đọc được danh sách bản nộp.') } })
     return () => { alive = false }
-  }, [record.id, linkedDatasetId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [record.id, linkedDatasetId, authEpoch]) // eslint-disable-line react-hooks/exhaustive-deps
   const more = () => run('dsmore', async () => { if (!dsNext) return; const p = await surveyDatasetService.listDatasets(record.id, dsNext); setDsList((l) => [...(l || []), ...p.items]); setDsNext(p.nextCursor || null) })
-  const pick = (id: string) => { setDatasetId(id); if (id) void load(id) }
+  const pick = (id: string) => { setError(''); setDatasetId(id) }
   const setRow = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, k) => (k === i ? { ...x, ...patch } : x)))
   const createAssessment = () => run('assess', async () => {
     if (!dataset) return
@@ -173,7 +257,20 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
     if (created.id) setJob((await surveyDatasetService.job(created.id)).job)
   })
   const retry = () => run('retry', async () => {
-    await surveyDatasetService.retryJob(jobId, jobReason)
+    if (job?.id !== jobId) return
+    const result = await surveyDatasetService.retryJob(jobId, jobReason)
+    if (useAuthStore.getState().authEpoch !== authEpoch) return
+    if (result.kind === 'gps-recheck') {
+      setGpsRecheck(result)
+      if (result.datasetId === datasetId) {
+        // Start a read after the accepted retry, even if a pre-retry poll is running.
+        await detail.refetch({ cancelRefetch: true })
+      } else {
+        setDatasetId(result.datasetId)
+      }
+      notify('Đã yêu cầu kiểm tra lại GPS của video nguồn.')
+      return
+    }
     setJob((await surveyDatasetService.job(jobId)).job); notify('Đã yêu cầu xử lý lại.')
   })
 
@@ -196,6 +293,9 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
                 disabled={!!busy}
                 onValueChange={pick}
                 options={[
+                  ...(gpsRecheck && !dsList.some(row => row.id === gpsRecheck.datasetId) && gpsRecheck.datasetId !== linkedDatasetId
+                    ? [{ value: gpsRecheck.datasetId, label: 'Bản nộp đang được kiểm lại GPS' }]
+                    : []),
                   ...(linkedDatasetId && !dsList?.some(row => row.id === linkedDatasetId)
                     ? [{ value: linkedDatasetId, label: 'Bản nộp từ thông báo' }]
                     : []),
@@ -207,11 +307,13 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
               />
             </div>
             {dsNext && <PanelButton disabled={!!busy} loading={busy === 'dsmore'} onClick={() => { void more() }}>{busy === 'dsmore' ? 'Đang tải…' : 'Tải thêm bản nộp'}</PanelButton>}
-            <PanelButton disabled={!!busy || !datasetId} loading={busy === 'load'} onClick={() => { void load(datasetId) }}>{busy === 'load' ? 'Đang đọc…' : 'Đọc lại bản đang chọn'}</PanelButton>
+            <PanelButton disabled={!!busy || !datasetId || detail.isPending || readingCoverage} loading={busy === 'load'} onClick={() => { void load() }}>{busy === 'load' ? 'Đang đọc…' : 'Đọc lại bản đang chọn'}</PanelButton>
           </div>
         )}
       </div>
       <Feedback error={error} message={message} />
+      {datasetId && detail.isPending && <Loading>Đang đọc bản nộp…</Loading>}
+      {datasetId && detail.isError && !dataset && <Feedback error={aiApiErrorText(detail.error, 'Không đọc được bản nộp.')} />}
       {dataset && (
         <div className="space-y-3">
           <div className="rg-subcard">
@@ -224,8 +326,30 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
           <div className="rg-subcard">
             <SourceVideoPanel key={dataset.id} sourceFiles={dataset.sourceFiles} versionNo={dsList?.find((d) => d.id === dataset.id)?.versionNo} />
           </div>
+          <div ref={gpsPanel} className="rg-subcard space-y-2" data-testid="dataset-video-gps">
+            <SectionTitle icon="location_on">Kiểm tra GPS video nguồn</SectionTitle>
+            <Feedback error={gpsGateError || (detail.isError ? aiApiErrorText(detail.error, 'Không cập nhật được kết quả GPS.') : undefined)} />
+            {!sourceVideosOf(dataset.sourceFiles).length && <Empty icon="videocam_off">Bản nộp chưa có video nguồn.</Empty>}
+            {sourceVideosOf(dataset.sourceFiles).map(video => {
+              const check = dataset.videoGpsChecks?.find(result => result.videoFileId === video.fileId)
+              const checkingAgain = gpsRecheck?.datasetId === dataset.id && gpsRecheck.videoFileId === video.fileId
+              const canSupplement = dataset.id === dsList?.[0]?.id && check?.status === 'SUPPLEMENT_REQUIRED' && !detail.isError && onRequestSupplement
+              return <div key={video.fileId} className="rg-row space-y-1">
+                <p className="break-words font-semibold">{video.fileId}</p>
+                <p role={check?.status === 'SYSTEM_ERROR' ? 'alert' : 'status'}>
+                  {checkingAgain && detail.isFetching ? 'Đang đọc kết quả kiểm GPS mới…' : check ? GPS_STATUS[check.status] || 'Trạng thái GPS chưa được hỗ trợ' : 'Chưa có bản ghi kiểm tra GPS'}
+                  {check?.reasonCode && GPS_REASON[check.reasonCode] && ' · ' + GPS_REASON[check.reasonCode]}
+                  {check?.status === 'SYSTEM_ERROR' && detail.data?.correlationId && ' · Mã tham chiếu ' + detail.data.correlationId}
+                </p>
+                {canSupplement && <PanelButton onClick={onRequestSupplement}>Yêu cầu bay bổ sung</PanelButton>}
+              </div>
+            })}
+            {gpsRecheck?.datasetId === dataset.id && !sourceVideosOf(dataset.sourceFiles).some(video => video.fileId === gpsRecheck.videoFileId) &&
+              <Feedback error="Video cần kiểm lại GPS không thuộc danh sách video nguồn của bản nộp." />}
+          </div>
           <div className="rg-subcard" data-testid="dataset-coverage">
             <SectionTitle icon="donut_large">Độ phủ</SectionTitle>
+            {readingCoverage && <Loading>Đang đọc độ phủ và đánh giá…</Loading>}
             <div className="space-y-1.5">
               {coverage?.items.map((c, i) => (
                 <div key={i} className="grid grid-cols-12 items-center gap-2 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] px-3 py-2">
@@ -328,7 +452,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
                 <Field label="Lý do đánh giá"><textarea aria-label="Lý do đánh giá" rows={2} maxLength={2000} disabled={!!busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do đánh giá" className={cls} /></Field>
               </div>
               <div className="rg-footer">
-                <PanelButton variant="primary" disabled={!!busy || !reason.trim() || !fileId} loading={busy === 'assess'} onClick={() => { void createAssessment() }}>{busy === 'assess' ? 'Đang gửi…' : 'Lưu đánh giá'}</PanelButton>
+                <PanelButton variant="primary" disabled={!!busy || !coverage || readingCoverage || !!coverage.assessmentId || !rows.length || !reason.trim() || !fileId} loading={busy === 'assess'} onClick={() => { void createAssessment() }}>{busy === 'assess' ? 'Đang gửi…' : 'Lưu đánh giá'}</PanelButton>
               </div>
             </div>
           )}
@@ -367,6 +491,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
             </div>
           </div></>}
             <AiRunTracker projectId={record.projectId} taskId={record.id} datasetId={dataset.id} refreshKey={trackKey} highlightRunId={lastRunId}
+              gpsPassedKey={(dataset.videoGpsChecks ?? []).filter(check => check.status === 'PASSED').map(check => check.videoFileId).sort().join(',')}
               onViewJob={(id) => { setJobId(id); void run('job', async () => { setJob((await surveyDatasetService.job(id)).job) }) }} />
         </div>
       )}
@@ -383,8 +508,8 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
             <PanelButton className="whitespace-nowrap" disabled={!!busy || !jobId.trim()} loading={busy === 'job'} onClick={() => { void readJob() }}>{busy === 'job' ? 'Đang đọc…' : 'Đọc thông tin xử lý'}</PanelButton>
           </div>
         </details>
-        {jobId && !job && <PanelButton disabled={!!busy} loading={busy === 'job'} onClick={() => { void readJob() }}>Đọc thông tin xử lý đang chọn</PanelButton>}
-        {job && (
+        {jobId && job?.id !== jobId && <PanelButton disabled={!!busy} loading={busy === 'job'} onClick={() => { void readJob() }}>Đọc thông tin xử lý đang chọn</PanelButton>}
+        {job?.id === jobId && (
           <div className="space-y-2 rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] p-3">
             <KV items={[
               { k: 'Trạng thái', v: <Pill tone={/FAIL|ERROR/i.test(String(job.status)) ? 'bad' : /SUCCE|DONE|COMPLET/i.test(String(job.status)) ? 'ok' : 'info'}>{surveyDetailLabel(job.status)}</Pill> },

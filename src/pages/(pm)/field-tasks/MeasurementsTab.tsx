@@ -34,6 +34,7 @@ import {
   fieldTaskService,
 } from '../../../api/services/fieldTaskService'
 import { PhotoLightboxModal } from '../../../components/common/PhotoLightboxModal'
+import { dueAtValidationMessage } from '../../../utils/errorNormalizer'
 import { evaluateTaskDeadline, validateFutureDueAt } from '../../../utils/taskDeadline'
 
 function MeasurementDefectDialog({ option, names, repairProfiles, onClose }: {
@@ -162,6 +163,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   const catalogError = defectCatalog.isError ? 'Không tải được danh sách khiếm khuyết.' : ''
   const crewError = crewCatalog.isError ? 'Không tải được danh sách đội hiện trường.' : ''
   const [isDefectDetailOpen, setIsDefectDetailOpen] = useState(false)
+  const [createDueError, setCreateDueError] = useState('')
   const [createModalError, setCreateModalError] = useState<{ kind: 'input' | 'server' | 'check'; message: string } | null>(null)
   const [isSubmittingCreate, setIsSubmittingCreate] = useState(false)
 
@@ -185,7 +187,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   const handleSelectDefect=(id:string)=>{setCreateScope({project:selectedProjectId});setNewMeasurementType(0);setSelectedDefectId(id)}
   const handleOpenCreateModal=()=>{
     if(isSupervisor||selectedProjectId==='ALL'){notify('Chọn một dự án thật trước khi tạo FIELD.','error');return}
-    setCreateModalError(null);setCreateScope({project:selectedProjectId});setIsDefectDetailOpen(false)
+    setCreateModalError(null);setCreateDueError('');setCreateScope({project:selectedProjectId});setIsDefectDetailOpen(false)
     const intended=heldCreate?.input.defectId || linkedDefectId
     setSelectedDefectId(intended);setNewNotes(heldCreate?.input.instructions||'');setSelectedCrewId(heldCreate?.input.assignedToUserId||'');setNewMeasurementType(heldCreate?.input.requiredMeasurementType||0);setNewDueAt(heldCreate?.input.dueAt||'');setIsCreateModalOpen(true)
   }
@@ -246,7 +248,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   const handleCreateTask = async (e:React.FormEvent)=>{
     e.preventDefault();if(isSubmittingCreate||isSupervisor)return
     const context=createContext.current,current=()=>context.active&&createContext.current===context
-    setCreateModalError(null);setIsSubmittingCreate(true)
+    setCreateModalError(null);setCreateDueError('');setIsSubmittingCreate(true)
     try{
       if(selectedProjectId==='ALL')throw new Error('Chọn dự án cụ thể; không tự lấy dự án đầu tiên.')
       const target=availableDefects.find(d=>d.id===selectedDefectId)
@@ -257,6 +259,8 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
       setIsCreateModalOpen(false);await onRefreshTasks();if(current())showCreateToast('success', 'Đã tạo nhiệm vụ đo đạc.', 'amber')
     }catch(e:any){
       if(!current())return
+      const dueError = dueAtValidationMessage(e)
+      if (dueError) { setCreateDueError(dueError); return }
       const status = e?.response?.status
       const message = e instanceof FieldInputError ? e.message
         : status === 403 ? 'Bạn không có quyền thực hiện yêu cầu này.'
@@ -804,8 +808,9 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 />
               </div>
               <label className="grid min-w-0 gap-1">Hạn xử lý <span className="sr-only">(bắt buộc)</span>
-                <input aria-label="Hạn xử lý nhiệm vụ đo đạc (UTC+07:00)" type="datetime-local" value={newDueAt} required disabled={!!heldCreate || isSubmittingCreate} onChange={e=>setNewDueAt(e.target.value)} className="rg-field w-full min-w-0" />
-                {!heldCreate && newDueAt && fieldDueError(newDueAt) && <span role="alert" className="text-[var(--danger)]">{fieldDueError(newDueAt)}</span>}
+                <input aria-label="Hạn xử lý nhiệm vụ đo đạc (UTC+07:00)" type="datetime-local" value={newDueAt} required disabled={!!heldCreate || isSubmittingCreate} aria-invalid={!!createDueError} aria-describedby={createDueError ? 'field-create-due-error' : undefined} onChange={e=>{setNewDueAt(e.target.value);setCreateDueError('')}} className="rg-field w-full min-w-0" />
+                {createDueError && <span id="field-create-due-error" role="alert" className="text-[var(--danger)]">{createDueError}</span>}
+                {!createDueError && !heldCreate && newDueAt && fieldDueError(newDueAt) && <span role="alert" className="text-[var(--danger)]">{fieldDueError(newDueAt)}</span>}
               </label>
               <div className="flex flex-col space-y-1">
                 <span className="font-medium text-[var(--foreground)]">Ghi chú chỉ dẫn</span>

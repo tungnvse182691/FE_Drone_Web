@@ -8,7 +8,8 @@ import {fieldTaskReadService,type FieldTaskDetail} from './fieldTaskReadService'
 import {surveyService} from './surveyService'
 import {isFieldMeasurementCode} from './fieldMeasurementTypes'
 import {taskAssigneeDisplayName} from './taskAssigneeService'
-import {parseFieldDueAt} from '../../utils/fieldDueAt'
+import { dueAtValidationMessage } from '../../utils/errorNormalizer'
+import {formatFieldDueAt,parseFieldDueAt} from '../../utils/fieldDueAt'
 // Lỗi nhập liệu do FE tự kiểm (KHÁC lỗi máy chủ/CSDL): UI hiển thị theo trường, không gán cho máy chủ.
 export class FieldInputError extends Error{constructor(message:string){super(message);this.name='FieldInputError'}}
 export interface FieldDefectOption {id:string;code:string;project_id:string;defect_type:string;severity:string|null;status:string;version:string;route_version_id:string}
@@ -82,13 +83,17 @@ export const fieldCreateCommands={
     if(input.pins){const sets=await triageGeometryService.sets(project,road);active(s);if(!sets.some(r=>r.id===input.pins!.segmentSetId))throw new Error('Bộ phân đoạn không còn PUBLISHED.');const geometry=await triageGeometryService.package(project,road,input.pins.segmentSetId);active(s);if(geometry.geometryVersion!==input.pins.geometryVersion)throw new Error('Hash package đã thay đổi; chọn lại phạm vi trước khi tạo FIELD.')}
     const instructions=[input.measurementScope?.trim(),input.instructions.trim()].filter(Boolean).join('\n')
     if(instructions.length>1000)throw new FieldInputError('Ghi chú chỉ dẫn vượt quá 1000 ký tự.')
-    c={projectId:project,input:JSON.parse(JSON.stringify(input)),body:{defectId:input.defectId,defectVersion:input.defectVersion,routeVersionId:routeVersionId!,...(input.pins?{segmentSetId:input.pins.segmentSetId}:{}),crsProfileRevisionId:route.crsProfileRevisionId,purpose:'PRE_MEASUREMENT',requiredMeasurementType:input.requiredMeasurementType,measurementScope:'{}',instructions,assignedToUserId:input.assignedToUserId,dueAt:new Date(parseFieldDueAt(input.dueAt)).toISOString(),...source},key:crypto.randomUUID()};sessionStorage.setItem(k,JSON.stringify(c))
+    c={projectId:project,input:JSON.parse(JSON.stringify(input)),body:{defectId:input.defectId,defectVersion:input.defectVersion,routeVersionId:routeVersionId!,...(input.pins?{segmentSetId:input.pins.segmentSetId}:{}),crsProfileRevisionId:route.crsProfileRevisionId,purpose:'PRE_MEASUREMENT',requiredMeasurementType:input.requiredMeasurementType,measurementScope:'{}',instructions,assignedToUserId:input.assignedToUserId,dueAt:formatFieldDueAt(input.dueAt),...source},key:crypto.randomUUID()};sessionStorage.setItem(k,JSON.stringify(c))
    }
    // Never rewrite an existing unknown command, even if its original scope was invalid.
    if(!c.received){let scope:unknown;try{scope=JSON.parse(c.body.measurementScope)}catch{throw new Error('Journal cũ chứa measurementScope không hợp lệ; giữ nguyên body/key để đối chiếu, không POST lại.')};if(!scope||typeof scope!=='object'||Array.isArray(scope))throw new Error('Journal cũ không chứa scope object; giữ nguyên body/key để đối chiếu.')}
    if(!c.received){const r=await apiClient.post(`/projects/${project}/field-inspection-tasks`,c.body,{headers:{'Idempotency-Key':c.key},transformRequest:[(body:unknown)=>{active(s);return JSON.stringify(body)}]});active(s);c.received=true;c.receipt=r.data;sessionStorage.setItem(k,JSON.stringify(c))}
    const receipt=c.receipt;if(!receipt?.id||receipt.projectId!==project||receipt.defectId!==input.defectId||receipt.assignedToUserId!==input.assignedToUserId||receipt.routeVersionId!==c.body.routeVersionId||(receipt.segmentSetId??null)!==(c.body.segmentSetId??null)||(receipt.crsProfileRevisionId??null)!==(c.body.crsProfileRevisionId??null)||receipt.requiredMeasurementType!==input.requiredMeasurementType||Date.parse(receipt.dueAt||'')!==Date.parse(c.body.dueAt)||!receipt.version)throw new Error('Receipt tạo FIELD sai reference; giữ receipt để đối chiếu GET.')
    const task=await fieldTaskReadService.detail(project,receipt.id);active(s);if(task.defectId!==receipt.defectId||task.assignedToUserId!==receipt.assignedToUserId||task.version!==receipt.version||task.routeVersionId!==receipt.routeVersionId||(task.segmentSetId??null)!==(receipt.segmentSetId??null)||(task.crsProfileRevisionId??null)!==(receipt.crsProfileRevisionId??null)||task.requiredMeasurementType!==receipt.requiredMeasurementType)throw new Error('GET FIELD chưa khớp receipt; chỉ đọc lại, không POST mới.');sessionStorage.removeItem(k);return task
+  }catch(error){
+   active(s)
+   if(c && !c.received && dueAtValidationMessage(error))sessionStorage.removeItem(k)
+   throw error
   }finally{busy.delete(k)}
  }
 }

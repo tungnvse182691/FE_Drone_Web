@@ -6,6 +6,7 @@ import {
 } from './types'
 import { useFastTrackPeople } from './useFastTrackPeople'
 import { useAuthStore } from '../../../store/authStore'
+import { dueAtValidationMessage } from '../../../utils/errorNormalizer'
 import { exportError } from '../../../api/services/projectExportService'
 import { fastTrackService } from '../../../api/services/fastTrackService'
 import { repairWorkflowService } from '../../../api/services/repairWorkflowService'
@@ -132,7 +133,12 @@ export function useFastTrackDispatch(
       if(scope.current.project!==project || scope.current.epoch!==version)return
       setIsDispatchModalOpen(false)
       showToast('Đã đối chiếu nhiệm vụ giao việc. Đội hiện trường vẫn cần kiểm tra điều kiện thi công.')
-    }catch(e){if(scope.current.project===project && scope.current.epoch===version)setDispatchError({ project, epoch: version, message: exportError(e) })}finally{actionBusy.current=false}
+    } catch (e) {
+      if (scope.current.project !== project || scope.current.epoch !== version) return
+      const deadlineError = dueAtValidationMessage(e)
+      if (deadlineError) return deadlineError
+      setDispatchError({ project, epoch: version, message: exportError(e) })
+    } finally { actionBusy.current = false }
   }
 
   return {

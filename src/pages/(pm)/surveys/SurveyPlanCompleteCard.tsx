@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
+import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { surveyActions } from '../../../api/services/surveyActions'
 import { surveyDatasetService, type DatasetListItem } from '../../../api/services/surveyDatasetService'
 import { surveyPlanningService, surveyStatusLabel, type SurveyRecord } from '../../../api/services/surveyPlanningService'
@@ -26,8 +27,9 @@ const BLOCK_REASONS: Record<string, string> = {
 const explain = (e: any, fallback: string) => {
   const data = e?.response?.data
   if (e?.response?.status === 409 && data?.code === 'survey_plan_completion_blocked') {
-    return Object.prototype.hasOwnProperty.call(BLOCK_REASONS, data.reasonCode)
+    const hint = Object.prototype.hasOwnProperty.call(BLOCK_REASONS, data.reasonCode)
       ? BLOCK_REASONS[data.reasonCode] : 'Kế hoạch chưa đủ điều kiện hoàn tất.'
+    return aiApiErrorText(e, hint)
   }
   return fallback
 }

@@ -5,7 +5,7 @@ import { fastTrackFormSources, type DerivedRowRef } from './fastTrackFormSources
 import { defectTypeCatalog } from './defectTypeCatalog'
 import { apiClient } from '../client'
 import { verifiedVersionEtag } from '../versionEtag'
-import { parseFieldDueAt } from '../../utils/fieldDueAt'
+import { formatFieldDueAt, parseFieldDueAt } from '../../utils/fieldDueAt'
 import { mapConcurrent } from '../../utils/mapConcurrent'
 import { type FieldTaskDetail } from './fieldTaskReadService'
 import { workflowCollection } from './workflowCollection'
@@ -417,11 +417,13 @@ export const fastTrackService = {
         if(!held?.receipt) {
           assertFastTrackMeasurementScope(saved.task.measurementScope)
           const expected=JSON.stringify({...saved.task,defectVersion:d.version})
+          const reviewedTask={...requestedTask,dueAt:saved.task.dueAt}
           if(saved.reason!==payload.notes || saved.policyRevisionId!==policyRevisionId ||
-            (expected!==JSON.stringify(requestedTask) && expected!==JSON.stringify({...requestedTask,...fastTrackMeasurementScope(pins.measurementScope,payload.notes)}))) throw new Error('Có lệnh giao việc chưa rõ kết quả. Giữ đúng Crew, chỉ đạo, phạm vi và hạn đã gửi để đối chiếu.')
+            parseFieldDueAt(requestedTask.dueAt)!==parseFieldDueAt(saved.task.dueAt) ||
+            (expected!==JSON.stringify(reviewedTask) && expected!==JSON.stringify({...reviewedTask,...fastTrackMeasurementScope(pins.measurementScope,payload.notes)}))) throw new Error('Có lệnh giao việc chưa rõ kết quả. Giữ đúng Crew, chỉ đạo, phạm vi và hạn đã gửi để đối chiếu.')
         }
         task=saved.task
-      } else task={...requestedTask,...fastTrackMeasurementScope(pins.measurementScope,payload.notes)}
+      } else task={...requestedTask,...fastTrackMeasurementScope(pins.measurementScope,payload.notes),dueAt:formatFieldDueAt(requestedTask.dueAt)}
       const commandPolicy=saved?.policyRevisionId || policyRevisionId
       const commandBody=saved || {task,policyRevisionId:commandPolicy,reason:payload.notes}
       if(!held?.receipt) {

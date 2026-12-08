@@ -1,7 +1,7 @@
 import { apiClient } from '../client'
 import { surveyService, type AiCandidateFactsDto } from './surveyService'
 import { aiApiErrorText } from './aiRunDetailService'
-import { parseFieldDueAt } from '../../utils/fieldDueAt'
+import { formatFieldDueAt, parseFieldDueAt } from '../../utils/fieldDueAt'
 import { mapConcurrent } from '../../utils/mapConcurrent'
 import { useAuthStore } from '../../store/authStore'
 import { verifiedVersionEtag } from '../versionEtag'
@@ -166,7 +166,7 @@ async function finishNormalAssignment(command: NormalAssignmentCommand, storage:
       const rejectedByAssignment = status === 409 && ['concurrency_conflict', 'invalid_state_transition',
         'repair_source_conflict', 'repair_scope_frame_mismatch'].includes(data?.code ?? '')
       // On replay an access/admission denial may occur before the server determines the old result.
-      if (rejectedByAssignment || (!replay && [400, 401, 403, 404, 415, 422, 428].includes(status ?? 0))) {
+      if (rejectedByAssignment || status === 422 && data?.code === 'due_at_must_be_future' || (!replay && [400, 401, 403, 404, 415, 422, 428].includes(status ?? 0))) {
         sessionStorage.removeItem(storage)
       }
       throw error
@@ -686,7 +686,7 @@ export const repairService = {
           measurementScope: '{}',
           instructions: input.instructions,
           assignedToUserId: input.crewId,
-          dueAt: new Date(due).toISOString(),
+          dueAt: formatFieldDueAt(input.dueAt),
         },
         reason: input.instructions,
       }

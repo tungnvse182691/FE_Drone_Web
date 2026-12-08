@@ -54,6 +54,8 @@ export interface CreateProjectModalProps {
   pendingCreate?: boolean
   receivedCreate?: boolean
   isSubmitting?: boolean
+  handoverDateError?: string
+  warrantyEndDateError?: string
   errorMessage?: string | null
   onSubmit: (e: React.FormEvent) => void
 }
@@ -85,6 +87,8 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   pendingCreate = false,
   receivedCreate = false,
   isSubmitting = false,
+  handoverDateError,
+  warrantyEndDateError,
   errorMessage = null,
   onSubmit,
 }) => {
@@ -275,6 +279,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 disabled={busy}
                 value={startDate}
                 onValueChange={onChangeStartDate}
+                error={handoverDateError}
               />
               <RgDatePicker
                 id="project-warranty-end"
@@ -285,9 +290,9 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 onValueChange={onChangeEndDate}
                 minDate={startDate || undefined}
                 error={
-                  isDateInvalid
+                  warrantyEndDateError || (isDateInvalid
                     ? `Ngày hết hạn (${endDate}) không được nhỏ hơn ngày bàn giao (${startDate}).`
-                    : undefined
+                    : undefined)
                 }
               />
             </div>

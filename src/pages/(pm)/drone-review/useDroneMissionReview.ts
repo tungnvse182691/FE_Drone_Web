@@ -516,7 +516,7 @@ const isBaselineLocked = isLockedSuccess
           <div style="font-family:sans-serif; font-size:12px; padding:4px;">
             <strong style="color:#EA580C;">${selectedItem?.code || selectedItem?.id || 'Phát hiện AI'}</strong><br/>
             <span style="font-family:monospace;">${pt[1].toFixed(6)}, ${pt[0].toFixed(6)}</span><br/>
-            <span style="color:#64748B;">${selectedGps?.source || 'GPS từ telemetry drone'} · Vị trí thực, không tự gắn vào tim tuyến</span>
+            <span style="color:#64748B;">${selectedGps?.source || 'GPS từ telemetry drone'} · Vị trí drone lúc ghi hình</span>
           </div>
         `),
       )

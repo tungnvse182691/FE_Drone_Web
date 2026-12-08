@@ -11,6 +11,7 @@ import {
 import { staffDirectoryQuery } from '../../api/services/personnelQueries'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
+import { projectCreateDateIssue } from '../../utils/projectWarranty'
 import { projectService } from '../../api/services'
 import { useToastStore } from '../../store/toastStore'
 import {
@@ -138,6 +139,7 @@ export const ProjectList: React.FC = () => {
   const [handoverFile, setHandoverFile] = useState<File | null>(null)
   const [stepLabel, setStepLabel] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [dateIssue, setDateIssue] = useState<ReturnType<typeof projectCreateDateIssue>>(null)
   const [createErrorMessage, setCreateErrorMessage] = useState<string | null>(null)
 
   const [newEngineeringCrs, setNewEngineeringCrs] = useState('')
@@ -186,6 +188,7 @@ export const ProjectList: React.FC = () => {
     const current = () => mounted.current && useAuthStore.getState().authEpoch === epoch
     setIsSubmitting(true)
     setCreateErrorMessage(null)
+    setDateIssue(null)
     try {
       if (!pendingCreate && !availablePms.some(pm => pm.id === newProjectPM && pm.status === 'ACTIVE')) {
         throw new Error('Hãy chọn PM đang hoạt động từ danh sách nhân sự đã tải.')
@@ -218,6 +221,11 @@ export const ProjectList: React.FC = () => {
       setReceivedCreate(!!pending?.hasReceipt)
       // BE đã ghi dự án (có receipt 201) dù bước đọc lại lỗi: đọc lại danh sách thật để dự án hiện ra, không tạo lại.
       if (pending?.hasReceipt) void loadProjects()
+      const dateIssue = !pending?.hasReceipt && projectCreateDateIssue(err?.response?.status, err?.response?.data)
+      if (dateIssue) {
+        setDateIssue(dateIssue)
+        return
+      }
       const msg = err.message || 'Lỗi khởi tạo dự án'
       setCreateErrorMessage(msg)
       showToast(msg)
@@ -455,6 +463,7 @@ export const ProjectList: React.FC = () => {
         onClose={() => {
           setIsModalOpen(false)
           setCreateErrorMessage(null)
+          setDateIssue(null)
         }}
         projectName={newProjectName}
         onChangeProjectName={(val) => {
@@ -479,9 +488,11 @@ export const ProjectList: React.FC = () => {
         pendingCreate={pendingCreate}
         receivedCreate={receivedCreate}
         startDate={newStartDate}
-        onChangeStartDate={setNewStartDate}
+        onChangeStartDate={(value) => { setNewStartDate(value); setDateIssue(null) }}
         endDate={newEndDate}
-        onChangeEndDate={setNewEndDate}
+        onChangeEndDate={(value) => { setNewEndDate(value); setDateIssue(null) }}
+        handoverDateError={dateIssue?.field === 'handoverDate' ? dateIssue.message : undefined}
+        warrantyEndDateError={dateIssue?.field === 'warrantyEndDate' ? dateIssue.message : undefined}
         handoverFile={handoverFile}
         onChangeHandoverFile={setHandoverFile}
         stepLabel={stepLabel}

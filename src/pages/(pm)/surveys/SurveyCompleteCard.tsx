@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
+import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
+import { normalizeAppError } from '../../../utils/errorNormalizer'
 import { surveyActions } from '../../../api/services/surveyActions'
 import { surveyDatasetService, type DatasetCoverage, type DatasetListItem } from '../../../api/services/surveyDatasetService'
 import { surveyPlanningService, surveyStatusLabel, type SurveyRecord } from '../../../api/services/surveyPlanningService'
@@ -68,7 +70,10 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
       setReason('')
       onDone?.()
     } catch (e) {
-      const notice = 'Chưa xác nhận được kết quả hoàn tất nhiệm vụ.'
+      const { code } = normalizeAppError(e)
+      const notice = aiApiErrorText(e, code === 'survey_gps_not_ready' ? 'GPS của bản nộp chưa sẵn sàng.'
+        : code === 'survey_gps_supplement_required' ? 'Bản nộp cần bay bổ sung trước khi hoàn tất nhiệm vụ.'
+        : 'Chưa xác nhận được kết quả hoàn tất nhiệm vụ.')
       setError(notice)
       showToast('error', notice, 'amber')
     } finally {
