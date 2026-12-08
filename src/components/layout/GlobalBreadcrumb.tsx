@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import * as DropdownPrimitive from '@radix-ui/react-dropdown-menu'
@@ -60,7 +60,7 @@ function isPlainPrimaryClick(event: React.MouseEvent<HTMLElement>): boolean {
   )
 }
 
-export const GlobalBreadcrumb: React.FC<GlobalBreadcrumbProps> = ({
+export const GlobalBreadcrumb: React.FC<GlobalBreadcrumbProps> = React.memo(({
   items,
   dashboardPath,
 }) => {
@@ -68,12 +68,12 @@ export const GlobalBreadcrumb: React.FC<GlobalBreadcrumbProps> = ({
   const { markNavigating } = useNavigationIntent()
   const tier = useViewportTier()
 
-  const handlePrefetch = (href?: string) => {
+  const handlePrefetch = useCallback((href?: string) => {
     if (!href) return
     prefetchRouteIntent(href, queryClient)
-  }
+  }, [queryClient])
 
-  const handleLinkClick = (
+  const handleLinkClick = useCallback((
     event: React.MouseEvent<HTMLAnchorElement>,
     item: GlobalBreadcrumbNode,
   ) => {
@@ -86,36 +86,40 @@ export const GlobalBreadcrumb: React.FC<GlobalBreadcrumbProps> = ({
     if (item.href) {
       markNavigating(item.href)
     }
-  }
+  }, [markNavigating])
 
-  const homeItem = items.find((item) => item.isHome) ?? {
-    id: 'home',
-    label: 'Tổng quan',
-    href: items.length > 1 ? dashboardPath : undefined,
-    isHome: true,
-    isCurrent: items.length <= 1,
-  }
-
-  const tailItems = items.filter((item) => !item.isHome)
-  const isDashboardOnly = tailItems.length === 0
-
-  // Determine how many tail crumbs remain directly visible vs collapsed into overflow menu
-  // Always keep current page visible; preserve immediate ancestors as space allows.
-  let collapsedItems: GlobalBreadcrumbNode[] = []
-  let visibleTail: GlobalBreadcrumbNode[] = tailItems
-
-  if (!isDashboardOnly) {
-    if (tier === 'compact' && tailItems.length >= 2) {
-      collapsedItems = tailItems.slice(0, -1)
-      visibleTail = tailItems.slice(-1)
-    } else if (tier === 'laptop' && tailItems.length >= 3) {
-      collapsedItems = tailItems.slice(0, -2)
-      visibleTail = tailItems.slice(-2)
-    } else if (tier === 'desktop' && tailItems.length >= 4) {
-      collapsedItems = tailItems.slice(0, -3)
-      visibleTail = tailItems.slice(-3)
+  const { homeItem, isDashboardOnly, collapsedItems, visibleTail } = useMemo(() => {
+    const resolvedHome = items.find((item) => item.isHome) ?? {
+      id: 'home',
+      label: 'Tổng quan',
+      href: items.length > 1 ? dashboardPath : undefined,
+      isHome: true,
+      isCurrent: items.length <= 1,
     }
-  }
+    const tail = items.filter((item) => !item.isHome)
+    const dashboardOnly = tail.length === 0
+    let collapsed: GlobalBreadcrumbNode[] = []
+    let visible: GlobalBreadcrumbNode[] = tail
+
+    if (!dashboardOnly) {
+      if (tier === 'compact' && tail.length >= 2) {
+        collapsed = tail.slice(0, -1)
+        visible = tail.slice(-1)
+      } else if (tier === 'laptop' && tail.length >= 3) {
+        collapsed = tail.slice(0, -2)
+        visible = tail.slice(-2)
+      } else if (tier === 'desktop' && tail.length >= 4) {
+        collapsed = tail.slice(0, -3)
+        visible = tail.slice(-3)
+      }
+    }
+    return {
+      homeItem: resolvedHome,
+      isDashboardOnly: dashboardOnly,
+      collapsedItems: collapsed,
+      visibleTail: visible,
+    }
+  }, [items, dashboardPath, tier])
 
   const focusRing =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--surface-raised)]'
@@ -270,4 +274,5 @@ export const GlobalBreadcrumb: React.FC<GlobalBreadcrumbProps> = ({
       </ol>
     </nav>
   )
-}
+})
+GlobalBreadcrumb.displayName = 'GlobalBreadcrumb'

@@ -54,16 +54,20 @@ export function useSupDashboardState() {
     enabled: enabled && hasProjects,
   })
 
+  // Progressive Priority Staging (Level 1): let the single batch /projects/overviews request settle
+  // first (isSuccess || isError) so top KPI cards paint immediately without competing with per-project summary/timeline fan-out.
+  const overviewsSettled = overviewsQuery.isSuccess || overviewsQuery.isError
+
   const summariesQuery = useQuery({
     queryKey: [...scopeKey, 'summaries', sortedProjectIds],
-    enabled: enabled && hasProjects && projects.length > 0,
+    enabled: enabled && hasProjects && projects.length > 0 && overviewsSettled,
     staleTime: 60_000,
     queryFn: ({ signal }) => supDashboardService.loadSummaries(projects, signal),
   })
 
   const timelineQuery = useQuery({
     queryKey: [...scopeKey, 'timeline', sortedProjectIds],
-    enabled: enabled && hasProjects && projects.length > 0,
+    enabled: enabled && hasProjects && projects.length > 0 && overviewsSettled,
     staleTime: 60_000,
     queryFn: ({ signal }) => supDashboardService.loadTimeline(projects, signal),
   })

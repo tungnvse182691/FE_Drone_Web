@@ -56,12 +56,6 @@ export const PMDashboard: React.FC = () => {
     queryFn: ({ signal }) => dashboardService.getPMSurveysCount(sourceProjects!, authEpoch, signal),
   })
 
-  const aiDefectsQuery = useQuery<PMDashboardAiSummary>({
-    queryKey: [...scopeKey, 'defects'],
-    enabled: enabled && hasCatalog,
-    queryFn: ({ signal }) => dashboardService.getPMPendingAIDefectsSummary(sourceProjects!, authEpoch, signal),
-  })
-
   const citizenCasesQuery = useQuery<TriageCase[]>({
     queryKey: [...scopeKey, 'citizen-cases'],
     enabled: enabled && (hasCatalog || catalogQuery.isError),
@@ -78,6 +72,18 @@ export const PMDashboard: React.FC = () => {
     queryKey: [...scopeKey, 'clocks'],
     enabled: enabled && hasCatalog,
     queryFn: ({ signal }) => dashboardService.getPMClocks(sourceProjects!, authEpoch, signal),
+  })
+
+  // Progressive Priority Staging (Level 1): defer secondary 3-tier AI mock scan until primary
+  // above-the-fold sections (citizen cases + SLA clocks) actually settle (isSuccess || isError;
+  // note: TanStack Query v5 isLoading is false while disabled).
+  const primarySectionsSettled =
+    (citizenCasesQuery.isSuccess || citizenCasesQuery.isError) &&
+    (clocksQuery.isSuccess || clocksQuery.isError)
+  const aiDefectsQuery = useQuery<PMDashboardAiSummary>({
+    queryKey: [...scopeKey, 'defects'],
+    enabled: enabled && hasCatalog && primarySectionsSettled,
+    queryFn: ({ signal }) => dashboardService.getPMPendingAIDefectsSummary(sourceProjects!, authEpoch, signal),
   })
 
   const isFetchingAny =

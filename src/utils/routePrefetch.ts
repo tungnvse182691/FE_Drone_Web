@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../store/authStore'
 import { RoleCode } from '../types/enums'
 import { projectCatalogQuery, projectOverviewsQuery } from '../api/services/projectQueries'
+import { staffDirectoryQuery } from '../api/services/personnelQueries'
 
 type NetworkConnectionLike = {
   saveData?: boolean
@@ -148,8 +149,26 @@ export function prefetchRouteIntent(path: string, queryClient: QueryClient): voi
   if (now - prev < PREFETCH_COOLDOWN_MS) return
   lastPrefetchAt.set(normalizedPath, now)
 
-  // 1. Preload lightweight lazy JS chunk
+  // 1. Preload lightweight lazy JS chunk (+ role layout shell in parallel to eliminate layout->page waterfall on login)
+  if (normalizedPath === '/pm/dashboard') {
+    void import('../pages/(pm)/PMLayout').catch(() => {})
+  } else if (normalizedPath === '/sup/dashboard') {
+    void import('../pages/(sup)/SupLayout').catch(() => {})
+  }
   void chunkLoader().catch(() => {})
+
+  // 2b. Warm staff directory on personnel routes within global concurrency budget
+  if (normalizedPath === '/pm/personnel' || normalizedPath === '/sup/personnel') {
+    const staffOpts = staffDirectoryQuery(authEpoch, user.id, user.role)
+    if (!isQueryFreshOrFetching(queryClient, staffOpts.queryKey)) {
+      runWithBudget(() =>
+        queryClient.prefetchQuery({
+          ...staffOpts,
+          staleTime: DEFAULT_FRESH_MS,
+        }),
+      )
+    }
+  }
 
   // 2. Warm canonical shared queries within global concurrency budget
   if (!CATALOG_WARM_ROUTES.has(normalizedPath)) return

@@ -127,6 +127,10 @@ export function OfficeLayout() {
     }
   }, [])
 
+  const handleOpenCommandPalette = useCallback(() => {
+    handleCommandOpenChange(true)
+  }, [handleCommandOpenChange])
+
   const skeletonVariant = inferSkeletonVariant(pathname)
   const isFullBleed = isFullBleedWorkspace(pathname)
 
@@ -165,7 +169,7 @@ export function OfficeLayout() {
           <Sidebar />
 
           <SidebarInset className="md:h-full md:min-h-0 md:overflow-hidden">
-            <Header onOpenCommandPalette={() => handleCommandOpenChange(true)} />
+            <Header onOpenCommandPalette={handleOpenCommandPalette} />
 
             <main
               id="main-content"

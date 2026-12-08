@@ -392,7 +392,7 @@ export const triageService = {
         ...(actor.role === RoleCode.SUPERVISOR ? [{projectId: undefined as string | undefined, status: statusFilter}] : []),
         ...projects.map(project => ({ projectId: project.id as string | undefined, status: statusFilter }))
       ]
-      const reads = await mapConcurrent(scopes, 3, async ({ projectId, status }) => {
+      const reads = await mapConcurrent(scopes, 4, async ({ projectId, status }) => {
         const items: InternalCaseDto[] = []
         try {
           let cursor: string | undefined
