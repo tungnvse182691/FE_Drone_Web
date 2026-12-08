@@ -20,6 +20,7 @@ import { useSearchParams } from 'react-router-dom'
 import { normalizeAppError } from '../../../utils/errorNormalizer'
 import { extractServerFieldErrors, type FieldErrorMap } from '../../../utils/serverValidation'
 import { formatAccessPointDisplay, type SurveyAccessPoint } from '../../../utils/accessPoint'
+import { isValidUuid } from '../../../utils/surveyDateTimeValidation'
 
 const formatMediaLabel = (mediaType?: string | null) => {
   if (!mediaType) return 'Chưa rõ định dạng'
@@ -153,6 +154,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
   const [aiGeometry, setAiGeometry] = useState('')
   const [jobList, setJobList] = useState<ProcessingJob[]>([])
   const [baselineId, setBaselineId] = useState('')
+  const [baselineIdError, setBaselineIdError] = useState('')
   const [baselineInfo, setBaselineInfo] = useState('')
   const [mode, setMode] = useState<'MOCK' | 'REAL'>('MOCK')
   const [pre, setPre] = useState('')
@@ -327,10 +329,16 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
     notify('Đã cập nhật mốc tham chiếu.')
     setAssessment((x) => (x ? { ...x } : x)) // nạp lại baseline hiện hành sau khi khóa
   })
-  const readBaseline = () => run('baseline', async () => {
-    const v = await surveyDatasetService.baselineView(record.projectId, baselineId)
-    setBaselineInfo(`Mốc tham chiếu · ${v.items.length} phân đoạn · ${dt(v.selectedAt)}`)
-  })
+  const readBaseline = () => {
+    const trimmed = baselineId.trim()
+    if (!trimmed) { setBaselineIdError('Vui lòng nhập mã lần khóa baseline.'); return }
+    if (!isValidUuid(trimmed)) { setBaselineIdError('Mã lần khóa baseline phải đúng định dạng UUID.'); return }
+    setBaselineIdError('')
+    return run('baseline', async () => {
+      const v = await surveyDatasetService.baselineView(record.projectId, trimmed)
+      setBaselineInfo(`Mốc tham chiếu · ${v.items.length} phân đoạn · ${dt(v.selectedAt)}`)
+    })
+  }
   const listJobs = () => run('jobs', async () => { setJobList(await surveyDatasetService.jobs(record.projectId)) })
   const readJob = () => run('job', async () => { const r = await surveyDatasetService.job(jobId); setJob(r.job) })
   const createJob = () => run('create-job', async () => {
@@ -546,7 +554,11 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
                 <PanelButton variant="primary" disabled={!!busy || !baselineReason.trim() || pickedItems.length === 0} loading={busy === 'lock'} onClick={() => { void lock() }}>{busy === 'lock' ? 'Đang gửi…' : `Khóa baseline (${pickedItems.length} đoạn/dải)`}</PanelButton>
               </div>
               <div className="flex items-end gap-2 border-t border-[var(--border)] pt-3">
-                <div className="flex-1"><span className="rg-label">Mã lần khóa baseline</span><input aria-label="Mã lần khóa baseline" disabled={!!busy} value={baselineId} onChange={(e) => setBaselineId(e.target.value)} placeholder="Mã lần khóa baseline (GUID)" className={`${cls} font-mono`} /></div>
+                <div className="flex-1">
+                  <span className="rg-label">Mã lần khóa baseline</span>
+                  <input aria-label="Mã lần khóa baseline" aria-invalid={Boolean(baselineIdError)} aria-describedby={baselineIdError ? 'baseline-id-error' : undefined} disabled={!!busy} value={baselineId} onChange={(e) => { setBaselineId(e.target.value); if (baselineIdError) setBaselineIdError('') }} placeholder="Mã lần khóa baseline (GUID)" className={`${cls} font-mono`} />
+                  {baselineIdError && <small id="baseline-id-error" role="alert" className="block text-[var(--danger)] mt-1">{baselineIdError}</small>}
+                </div>
                 <PanelButton className="whitespace-nowrap" disabled={!!busy || !baselineId.trim()} onClick={() => { void readBaseline() }}>Xem lần khóa</PanelButton>
               </div>
               {baselineInfo && <p data-testid="baseline-view" className="rounded-lg bg-[var(--surface-raised)] border border-[var(--border)] px-3 py-2 break-words">{baselineInfo}</p>}

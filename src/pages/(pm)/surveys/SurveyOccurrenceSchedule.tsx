@@ -10,6 +10,7 @@ import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useAuthStore } from '../../../store/authStore'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { extractServerFieldErrors } from '../../../utils/serverValidation'
+import { validateSurveyDueAt, validateSurveyPlannedAt, validateSurveyReason } from '../../../utils/surveyDateTimeValidation'
 import { surveyWarrantyKey } from './surveyMissionQuery'
 
 export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record: SurveyRecord; editable: boolean; onDone: () => void }) {
@@ -20,15 +21,11 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [errorField, setErrorField] = useState('')
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
+  const [submitAttempted, setSubmitAttempted] = useState(false)
   const clearField = (field: string) => {
     if (errorField === field) { setError(''); setErrorField('') }
   }
-  const fieldFeedback = (field: string) => errorField === field && error
-    ? <small id={'survey-action-error-' + field} role="alert" className="block text-[var(--danger)]">{error}</small> : null
-  const fieldAttributes = (field: string) => ({
-    'aria-invalid': errorField === field,
-    'aria-describedby': errorField === field ? 'survey-action-error-' + field : undefined,
-  })
   const [busy, setBusy] = useState(false)
   const guard = useSubmitGuard()
   const showToast = useToastStore(state => state.show)
@@ -49,12 +46,86 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
   const durationMs = selectedRow ? Date.parse(selectedRow.plannedEndAt) - Date.parse(selectedRow.plannedStartAt) : NaN
   const heldSelection = editable && selection && pendingSurveyOccurrence(record.projectId, record.id, selection.id, selection.action)
   useCaseNavigationState(editable && !!selection && !heldSelection && !!(operator || dueAt || plannedAt || reason.trim()), busy)
+  const isReplay = Boolean(heldSelection)
+  const occPlannedCheck = selection?.action === 'postpone'
+    ? validateSurveyPlannedAt(plannedAt, {
+        required: true,
+        warrantyStart: warranty?.warrantyStartDate,
+        warrantyEnd: warranty?.warrantyEndDate,
+        durationMs: Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 3_600_000,
+        isReplay,
+        label: 'Lịch mới',
+      })
+    : { error: '', warning: '' }
+  const occDueCheck = selection?.action === 'assign'
+    ? validateSurveyDueAt(dueAt, {
+        required: false,
+        plannedAt: selectedRow?.plannedStartAt,
+        warrantyStart: warranty?.warrantyStartDate,
+        warrantyEnd: warranty?.warrantyEndDate,
+        isReplay,
+        label: 'Hạn hoàn thành',
+      })
+    : { error: '' }
+  const occReasonCheck = selection?.action === 'postpone'
+    ? validateSurveyReason(reason, { required: true, maxLength: 2000, label: 'Lý do dời lịch' })
+    : ''
   const outside = !heldSelection && inputAt && warranty?.warrantyStartDate && warranty.warrantyEndDate &&
     !warrantyScheduleContains(warranty.warrantyStartDate, warranty.warrantyEndDate, surveyTimeAtVietnam(inputAt),
-      selection?.action === 'postpone' ? durationMs : 0)
+      selection?.action === 'postpone' ? (Number.isFinite(durationMs) ? durationMs : 0) : 0)
+  const clientFieldErrors: Record<string, string> = isReplay ? {} : {
+    operatorId: selection?.action === 'assign' && (submitAttempted || touched.operatorId) && !operator ? 'Vui lòng chọn người điều khiển thiết bị bay.' : '',
+    dueAt: selection?.action === 'assign' && (submitAttempted || touched.dueAt || !!dueAt) ? occDueCheck.error : '',
+    plannedAt: selection?.action === 'postpone' && (submitAttempted || touched.plannedAt || !!plannedAt) ? occPlannedCheck.error : '',
+    reason: selection?.action === 'postpone' && (submitAttempted || touched.reason) ? occReasonCheck : '',
+  }
+  const resolvedErr = (field: string) => (errorField === field && error) || clientFieldErrors[field] || ''
+  const fieldFeedback = (field: string) => {
+    const msg = resolvedErr(field)
+    return msg ? <small id={'survey-action-error-' + field} role="alert" className="block text-[var(--danger)]">{msg}</small> : null
+  }
+  const fieldAttributes = (field: string) => {
+    const hasErr = Boolean(resolvedErr(field))
+    return {
+      'aria-invalid': hasErr,
+      'aria-describedby': hasErr ? 'survey-action-error-' + field : undefined,
+    }
+  }
 
   async function submit() {
-    if (!editable || !selection || outside || !guard.acquire()) return
+    if (!editable || !selection || !guard.acquire()) return
+    if (!isReplay) {
+      setSubmitAttempted(true)
+      const nowMs = Date.now()
+      if (selection.action === 'assign') {
+        const freshDue = validateSurveyDueAt(dueAt, {
+          required: false,
+          plannedAt: selectedRow?.plannedStartAt,
+          warrantyStart: warranty?.warrantyStartDate,
+          warrantyEnd: warranty?.warrantyEndDate,
+          nowMs,
+          label: 'Hạn hoàn thành',
+        })
+        if (!operator || !operators.isSuccess || freshDue.error || outside) {
+          guard.release()
+          return
+        }
+      } else {
+        const freshPlanned = validateSurveyPlannedAt(plannedAt, {
+          required: true,
+          warrantyStart: warranty?.warrantyStartDate,
+          warrantyEnd: warranty?.warrantyEndDate,
+          durationMs: Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 3_600_000,
+          nowMs,
+          label: 'Lịch mới',
+        })
+        const freshReason = validateSurveyReason(reason, { required: true, maxLength: 2000, label: 'Lý do dời lịch' })
+        if (freshPlanned.error || freshReason || outside) {
+          guard.release()
+          return
+        }
+      }
+    }
     setError(''); setErrorField(''); setBusy(true)
     try {
       await surveyActions.scheduleOccurrence(record.projectId, record.id, selection.id, selection.action === 'assign'
@@ -94,7 +165,7 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
     setDueAt(assignment?.dueAt ?? '')
     setPlannedAt(postponement?.plannedAt ?? '')
     setReason(postponement?.reason ?? '')
-    setSelection({id,action}); setError(''); setErrorField('')
+    setSelection({id,action}); setError(''); setErrorField(''); setTouched({}); setSubmitAttempted(false)
   }
 
   if (!record.occurrences?.length) return null
@@ -133,11 +204,12 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
               </div>
               {operators.error && <p role="alert" className="text-[var(--danger)]">Không đọc được danh sách người điều khiển thiết bị bay.</p>}
               <label className="grid gap-1">Hạn hoàn thành (UTC+07:00) (tùy chọn)
-                <input className="rg-input" type="datetime-local" {...fieldAttributes('dueAt')} value={dueAt} disabled={busy || !!pendingAssign} onChange={event => { setDueAt(event.target.value); clearField('dueAt') }} />{fieldFeedback('dueAt')}
+                <input className="rg-input" type="datetime-local" {...fieldAttributes('dueAt')} value={dueAt} disabled={busy || !!pendingAssign} onBlur={() => setTouched(p => ({ ...p, dueAt: true }))} onChange={event => { setDueAt(event.target.value); clearField('dueAt') }} />{fieldFeedback('dueAt')}
               </label>
             </> : <>
               <label className="grid gap-1"><span>Lịch mới (UTC+07:00) <span aria-hidden="true" className="text-[var(--danger)] font-bold">*</span></span>
-                <input className="rg-input" type="datetime-local" {...fieldAttributes('plannedAt')} value={plannedAt} disabled={busy || !!pendingPostpone} onChange={event => { setPlannedAt(event.target.value); clearField('plannedAt') }} />{fieldFeedback('plannedAt')}
+                <input className="rg-input" type="datetime-local" {...fieldAttributes('plannedAt')} value={plannedAt} disabled={busy || !!pendingPostpone} onBlur={() => setTouched(p => ({ ...p, plannedAt: true }))} onChange={event => { setPlannedAt(event.target.value); clearField('plannedAt') }} />{fieldFeedback('plannedAt')}
+                {!resolvedErr('plannedAt') && occPlannedCheck.warning && <small role="status" className="block text-[var(--warning)]">{occPlannedCheck.warning}</small>}
               </label>
               <div className="grid gap-1">
                 <RgTextarea
@@ -149,16 +221,17 @@ export function SurveyOccurrenceSchedule({ record, editable, onDone }: { record:
                   value={reason}
                   disabled={busy || !!pendingPostpone}
                   maxLength={2000}
+                  onBlur={() => setTouched(p => ({ ...p, reason: true }))}
                   onValueChange={(v) => { setReason(v); clearField('reason') }}
                 />
                 {fieldFeedback('reason')}
               </div>
             </>}
-            {outside && <p role="alert">Thời gian vượt giới hạn của hồ sơ bảo hành đã gắn.</p>}
+            {outside && !resolvedErr(selection.action === 'postpone' ? 'plannedAt' : 'dueAt') && <p role="alert" className="text-[var(--danger)]">Thời gian vượt giới hạn của hồ sơ bảo hành đã gắn.</p>}
             {errorField === 'warrantyId' && <div>Hồ sơ bảo hành gắn với lượt{fieldFeedback('warrantyId')}</div>}
             {fieldFeedback('occurrenceId')}
-            {error && !errorField && <p role="alert">{error}</p>}
-            <button type="button" className="rg-btn" {...fieldAttributes('occurrenceId')} disabled={busy || !!outside || !heldSelection && (selection.action === 'assign' ? !operator || !operators.isSuccess : !plannedAt || !reason.trim())} onClick={() => { void submit() }}>
+            {error && !errorField && <p role="alert" className="text-[var(--danger)]">{error}</p>}
+            <button type="button" className="rg-btn" {...fieldAttributes('occurrenceId')} disabled={busy} onClick={() => { void submit() }}>
               {heldSelection ? 'Đối chiếu lệnh đã gửi' : selection.action === 'assign' ? 'Xác nhận giao nhiệm vụ' : 'Xác nhận dời lượt'}
             </button>
           </div>}

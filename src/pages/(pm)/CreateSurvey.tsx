@@ -3,7 +3,8 @@ import { projectWarrantyService } from '../../api/services/projectWarrantyServic
 import { surveyScheduleIssue, surveyTimeAtVietnam, surveyTimeInput, warrantyScheduleContains } from '../../api/services/surveyWarrantySchedule'
 import { surveyCreateCommands, type SurveyCreateInput } from '../../api/services/surveyCreateCommands'
 import { formatAccessPointDisplay, validateAccessPoint, type SurveyAccessPoint } from '../../utils/accessPoint'
-import { extractServerFieldErrors } from '../../utils/serverValidation'
+import { extractServerFieldErrors, type FieldErrorMap } from '../../utils/serverValidation'
+import { toSurveyUtcIso, validateSurveyDueAt, validateSurveyPlannedAt } from '../../utils/surveyDateTimeValidation'
 import { utm48NToWgs84 } from '../../api/services/alignmentService'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -94,6 +95,9 @@ export const CreateSurvey: React.FC = () => {
   const [pickingAccessPoint, setPickingAccessPoint] = useState(false)
   const [accessPointNotice, setAccessPointNotice] = useState('')
   const [accessPointError, setAccessPointError] = useState('')
+  const [submitAttempted, setSubmitAttempted] = useState(false)
+  const [touchedFields, setTouchedFields] = useState<Partial<Record<'surveyType' | 'plannedAt' | 'dueAt' | 'operatorId', boolean>>>({})
+  const [serverFieldErrors, setServerFieldErrors] = useState<FieldErrorMap<'scope' | 'surveyType' | 'plannedAt' | 'dueAt' | 'operatorId' | 'warrantyId' | 'recurrence'>>({})
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const user = useAuthStore((s) => s.user)
   const [targetBand, setTargetBand] = useState('')
@@ -160,6 +164,9 @@ export const CreateSurvey: React.FC = () => {
     setPickingAccessPoint(false)
     setAccessPointNotice('')
     setAccessPointError('')
+    setSubmitAttempted(false)
+    setTouchedFields({})
+    setServerFieldErrors({})
   }, [authEpoch, queryProject, queryStartKm, queryEndKm])
 
   useEffect(() => {
@@ -272,14 +279,38 @@ export const CreateSurvey: React.FC = () => {
     (w.scope === 'PROJECT' || w.scope === 'ROAD_SECTION' && w.roadSectionId === currentProject?.roadSectionId))
   const selectedWarranty = surveyType === 'PERIODIC' ? eligibleWarranties.find(w => warrantyChoice.route === currentProject?.id && w.warrantyId === warrantyChoice.id) : undefined
   const recurring = surveyType === 'PERIODIC' && frequency !== 'NONE'
+  const effectiveWarrantyStart = selectedWarranty?.warrantyStartDate
+    ?? (currentProject?.warrantyWindow.status === 'ready' ? currentProject.warrantyWindow.startDate : undefined)
+  const effectiveWarrantyEnd = selectedWarranty?.warrantyEndDate
+    ?? (currentProject?.warrantyWindow.status === 'ready' ? currentProject.warrantyWindow.endDate : undefined)
   const windowStart = selectedWarranty?.warrantyStartDate, windowEnd = selectedWarranty?.warrantyEndDate
-  const scheduleBlock = recurring && !selectedWarranty ? 'Chọn hồ sơ bảo hành cho chu kỳ đã chọn.'
-      : windowStart && windowEnd && date && !warrantyScheduleContains(windowStart, windowEnd, surveyTimeAtVietnam(date), 3600000)
-        ? 'Toàn bộ lượt bay một giờ phải nằm trong thời hạn bảo hành đã chọn.'
-        : windowStart && windowEnd && dueAt && !warrantyScheduleContains(windowStart, windowEnd, surveyTimeAtVietnam(dueAt), 0)
-          ? 'Hạn hoàn thành phải nằm trong thời hạn bảo hành đã chọn.' : ''
+  const isReplay = !!pendingCommand
+  const plannedCheck = validateSurveyPlannedAt(date, {
+    required: true,
+    warrantyStart: windowStart,
+    warrantyEnd: windowEnd,
+    durationMs: 3_600_000,
+    isReplay,
+  })
+  const dueCheck = validateSurveyDueAt(dueAt, {
+    required: false,
+    plannedAt: date,
+    warrantyStart: effectiveWarrantyStart,
+    warrantyEnd: effectiveWarrantyEnd,
+    isReplay,
+  })
+  const showField = (key: 'surveyType' | 'plannedAt' | 'dueAt' | 'operatorId') => submitAttempted || !!touchedFields[key]
+  const inlineFieldErrors = {
+    scope: serverFieldErrors.scope || (submitAttempted ? scopeError : '') || undefined,
+    surveyType: serverFieldErrors.surveyType || (showField('surveyType') && !surveyType ? 'Vui lòng chọn loại hình khảo sát.' : '') || undefined,
+    plannedAt: serverFieldErrors.plannedAt || (showField('plannedAt') || !!date ? plannedCheck.error : '') || undefined,
+    dueAt: serverFieldErrors.dueAt || (showField('dueAt') || !!dueAt ? dueCheck.error : '') || undefined,
+    operatorId: serverFieldErrors.operatorId || (showField('operatorId') && !pilotId ? (operatorError || 'Vui lòng chọn phi công điều khiển Drone.') : '') || undefined,
+    warrantyId: serverFieldErrors.warrantyId || (submitAttempted && recurring && !selectedWarranty ? 'Chọn hồ sơ bảo hành cho chu kỳ đã chọn.' : '') || undefined,
+    recurrence: serverFieldErrors.recurrence || undefined,
+  }
   const hasBaseline = false, hasActivePeriodic = false, hasActiveAdHoc = false
-  const conflictReason = operatorError || (!surveyType?'Chọn loại khảo sát.':'') || (!date?'Nhập lịch bay.':'') || (!pilotId?'Chọn Operator hiệu lực.':'') || scheduleBlock || pendingError
+  const conflictReason = pendingError || (submitAttempted && operatorError ? operatorError : '')
   const submitSelection=useRef('');submitSelection.current=`${authEpoch}:${queryProject}:${projectId}`
   const resultScope=`${authEpoch}:${queryProject}`
   const verifiedResult=verified?.scope===resultScope && verified.result.plan.projectId===currentProject?.parentProjectId ? verified.result : null
@@ -291,28 +322,80 @@ export const CreateSurvey: React.FC = () => {
   },[resultScope,currentProject?.id,pendingCommand?.phase,commandReload,!!verifiedResult])
   const handleSubmit = async (e:React.FormEvent)=>{
     e.preventDefault();if(commandBusy||!currentProject)return
-    const selected=submitSelection.current;setCommandBusy(true);setSubmitError(null);setConflict(null);setScheduleField('');setAccessPointError('')
+    const selected=submitSelection.current
+    const old=surveyCreateCommands.pending(currentProject.parentProjectId)
+    if (!old) {
+      // Fresh submit-time validation (uses current clock so elapsed time is caught before POST)
+      setSubmitAttempted(true)
+      setServerFieldErrors({})
+      const nowMs = Date.now()
+      const freshPlanned = validateSurveyPlannedAt(date, {
+        required: true,
+        warrantyStart: windowStart,
+        warrantyEnd: windowEnd,
+        durationMs: 3_600_000,
+        nowMs,
+      })
+      const freshDue = validateSurveyDueAt(dueAt, {
+        required: false,
+        plannedAt: date,
+        warrantyStart: effectiveWarrantyStart,
+        warrantyEnd: effectiveWarrantyEnd,
+        nowMs,
+      })
+      const apErr = accessPoint ? validateAccessPoint(accessPoint) : null
+      if (apErr) setAccessPointError(apErr)
+      const hasClientError = Boolean(
+        pendingError ||
+        scopeError ||
+        !surveyType ||
+        freshPlanned.error ||
+        freshDue.error ||
+        !pilotId ||
+        operatorError ||
+        (recurring && !selectedWarranty) ||
+        apErr,
+      )
+      if (hasClientError) {
+        setSubmitError('Vui lòng kiểm tra và hoàn thiện các trường được đánh dấu lỗi bên trên.')
+        requestAnimationFrame(() => {
+          const invalidEl = document.querySelector<HTMLElement>('[aria-invalid="true"], [data-testid="access-point-error"]')
+          invalidEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          invalidEl?.focus?.()
+        })
+        return
+      }
+    }
+    setCommandBusy(true);setSubmitError(null);setConflict(null);setScheduleField('');setAccessPointError('');setServerFieldErrors({})
     let sentScope:SurveyScope[]|undefined
     try{
-      const old=surveyCreateCommands.pending(currentProject.parentProjectId)
       if (old?.taskRejected) {
-        if (dueAt && old.input.warrantyId && (!windowStart || !windowEnd ||
-          !warrantyScheduleContains(windowStart, windowEnd, surveyTimeAtVietnam(dueAt), 0))) {
-          setScheduleField('dueAt')
-          throw new Error('Kiểm tra hạn hoàn thành theo hồ sơ bảo hành đã chọn.')
+        if (!pilotId) {
+          setScheduleField('operatorId')
+          throw new Error('Vui lòng chọn phi công điều khiển Drone.')
         }
-        surveyCreateCommands.reviseRejectedAssignment(currentProject.parentProjectId, pilotId, dueAt ? surveyTimeAtVietnam(dueAt) : undefined)
+        if (dueAt) {
+          const revisedDue = validateSurveyDueAt(dueAt, {
+            required: false,
+            plannedAt: old.input.plannedAt,
+            warrantyStart: windowStart,
+            warrantyEnd: windowEnd,
+            nowMs: Date.now(),
+          })
+          if (revisedDue.error) {
+            setScheduleField('dueAt')
+            throw new Error(revisedDue.error)
+          }
+          if (old.input.warrantyId && (!windowStart || !windowEnd ||
+            !warrantyScheduleContains(windowStart, windowEnd, surveyTimeAtVietnam(dueAt), 0))) {
+            setScheduleField('dueAt')
+            throw new Error('Kiểm tra hạn hoàn thành theo hồ sơ bảo hành đã chọn.')
+          }
+        }
+        surveyCreateCommands.reviseRejectedAssignment(currentProject.parentProjectId, pilotId, dueAt ? toSurveyUtcIso(dueAt) : undefined)
       }
       const alreadyVerified=old?.phase==='DONE'
-      if(!old&&(conflictReason||scopeError))throw new Error(conflictReason||scopeError)
-      if (!old && accessPoint) {
-        const apErr = validateAccessPoint(accessPoint)
-        if (apErr) {
-          setAccessPointError(apErr)
-          throw new Error(apErr)
-        }
-      }
-      const input:SurveyCreateInput|undefined=old?undefined:{scope:[scopeForStations(currentProject,startKm,endKm,targetBand)],plannedAt:new Date(surveyTimeAtVietnam(date)).toISOString(),surveyType:surveyType as SurveyCreateInput['surveyType'],operatorId:pilotId,...(dueAt?{dueAt:new Date(surveyTimeAtVietnam(dueAt)).toISOString()}:{}),...(selectedWarranty?{warrantyId:selectedWarranty.warrantyId}:{}),...(recurring?{recurrence:{frequency:frequency as 'WEEKLY'|'MONTHLY',untilWarrantyEnd:true}}:{}),...(accessPoint?{accessPoint}:{})}
+      const input:SurveyCreateInput|undefined=old?undefined:{scope:[scopeForStations(currentProject,startKm,endKm,targetBand)],plannedAt:toSurveyUtcIso(date),surveyType:surveyType as SurveyCreateInput['surveyType'],operatorId:pilotId,...(dueAt?{dueAt:toSurveyUtcIso(dueAt)}:{}),...(selectedWarranty?{warrantyId:selectedWarranty.warrantyId}:{}),...(recurring?{recurrence:{frequency:frequency as 'WEEKLY'|'MONTHLY',untilWarrantyEnd:true}}:{}),...(accessPoint?{accessPoint}:{})}
       sentScope=input?.scope??old?.input.scope
       const result=await surveyCreateCommands.run(currentProject.parentProjectId,input)
       if(selected!==submitSelection.current)return
@@ -354,7 +437,14 @@ export const CreateSurvey: React.FC = () => {
         if (selected !== submitSelection.current) return
         setConflict({ plans, correlationId })
       }
-      const serverApErrors = extractServerFieldErrors(error, {
+      const extractedServerFields = extractServerFieldErrors(error, {
+        scope: ['scope'],
+        surveyType: ['surveyType'],
+        plannedAt: ['plannedAt', 'plannedStartAt', 'plannedEndAt', 'newPlannedStartAt'],
+        dueAt: ['dueAt'],
+        operatorId: ['operatorId'],
+        warrantyId: ['warrantyId'],
+        recurrence: ['recurrence', 'recurrence.frequency', 'recurrence.untilWarrantyEnd'],
         accessPoint: [
           'accessPoint',
           'accessPoint.point',
@@ -365,11 +455,16 @@ export const CreateSurvey: React.FC = () => {
           'accessPoint.capturedAt',
         ],
       })
-      if (serverApErrors.accessPoint) {
-        setAccessPointError(serverApErrors.accessPoint)
+      if (extractedServerFields.accessPoint) {
+        setAccessPointError(extractedServerFields.accessPoint)
       }
-      setSubmitError(serverApErrors.accessPoint || message)
-      toast.show('error', serverApErrors.accessPoint || message, 'amber')
+      const { accessPoint: _apErr, ...formServerErrors } = extractedServerFields
+      if (Object.keys(formServerErrors).length > 0) {
+        setServerFieldErrors(formServerErrors)
+      }
+      const firstServerFieldMsg = extractedServerFields.accessPoint || Object.values(formServerErrors).find(Boolean)
+      setSubmitError(firstServerFieldMsg || message)
+      toast.show('error', firstServerFieldMsg || message, 'amber')
     }
     finally {
       if (sentScope && useAuthStore.getState().authEpoch === authEpoch) {
@@ -548,12 +643,12 @@ export const CreateSurvey: React.FC = () => {
             showOverlapHelp={showOverlapHelp}
             setShowOverlapHelp={setShowOverlapHelp}
             date={date}
-            setDate={setDate}
+            setDate={(v) => { setDate(v); if (serverFieldErrors.plannedAt) setServerFieldErrors((p) => ({ ...p, plannedAt: undefined })); if (serverFieldErrors.dueAt) setServerFieldErrors((p) => ({ ...p, dueAt: undefined })) }}
             surveyType={surveyType}
-            setSurveyType={setSurveyType}
+            setSurveyType={(v) => { setSurveyType(v); if (serverFieldErrors.surveyType) setServerFieldErrors((p) => ({ ...p, surveyType: undefined })) }}
             pilots={pilots}
             pilotId={pilotId}
-            setPilotId={setPilotId}
+            setPilotId={(v) => { setPilotId(v); if (serverFieldErrors.operatorId) setServerFieldErrors((p) => ({ ...p, operatorId: undefined })) }}
             notes={notes}
             setNotes={setNotes}
             hasBaseline={hasBaseline}
@@ -569,14 +664,17 @@ export const CreateSurvey: React.FC = () => {
             onViewResult={()=>setShowResult(true)}
             scheduleField={scheduleField}
             scheduleFieldError={submitError}
+            fieldErrors={inlineFieldErrors}
+            plannedAtWarning={plannedCheck.warning}
+            onBlurField={(field) => setTouchedFields((p) => ({ ...p, [field]: true }))}
             usesSelectedWarranty={!!selectedWarranty}
             scheduleControls={surveyType === 'PERIODIC' && <>
               <div className="space-y-1">
                 <RgSelect
                   label="Chu kỳ"
                   value={frequency}
-                  aria-invalid={scheduleField === 'recurrence'}
-                  aria-describedby={scheduleField === 'recurrence' ? 'survey-create-recurrence-error' : undefined}
+                  aria-invalid={scheduleField === 'recurrence' || Boolean(inlineFieldErrors.recurrence)}
+                  aria-describedby={scheduleField === 'recurrence' || inlineFieldErrors.recurrence ? 'survey-create-recurrence-error' : undefined}
                   onValueChange={(v) => setFrequency(v as typeof frequency)}
                   options={[
                     { value: 'NONE', label: 'Một lượt' },
@@ -584,26 +682,26 @@ export const CreateSurvey: React.FC = () => {
                     { value: 'MONTHLY', label: 'Hằng tháng đến hết bảo hành' },
                   ]}
                 />
-                {scheduleField === 'recurrence' && <small role="alert" className="block text-[var(--danger)] text-xs" id="survey-create-recurrence-error">{submitError}</small>}
+                {(scheduleField === 'recurrence' || inlineFieldErrors.recurrence) && <small role="alert" className="block text-[var(--danger)] text-xs" id="survey-create-recurrence-error">{inlineFieldErrors.recurrence || submitError}</small>}
               </div>
               <div className="space-y-1">
                 <RgSelect
                   label="Hồ sơ bảo hành"
                   placeholder="Chọn hồ sơ bảo hành áp dụng"
                   value={selectedWarranty?.warrantyId ?? ''}
-                  aria-invalid={scheduleField === 'warrantyId'}
-                  aria-describedby={scheduleField === 'warrantyId' ? 'survey-create-warrantyId-error' : undefined}
-                  onValueChange={(v) => setWarrantyChoice({ route: currentProject.id, id: v })}
+                  aria-invalid={scheduleField === 'warrantyId' || Boolean(inlineFieldErrors.warrantyId)}
+                  aria-describedby={scheduleField === 'warrantyId' || inlineFieldErrors.warrantyId ? 'survey-create-warrantyId-error' : undefined}
+                  onValueChange={(v) => { setWarrantyChoice({ route: currentProject.id, id: v }); if (serverFieldErrors.warrantyId) setServerFieldErrors((p) => ({ ...p, warrantyId: undefined })) }}
                   options={eligibleWarranties.map(w => ({ value: w.warrantyId, label: `${w.warrantyStartDate} – ${w.warrantyEndDate} · ${w.scope === 'PROJECT' ? 'Dự án' : 'Tuyến'}` }))}
                 />
-                {scheduleField === 'warrantyId' && <small role="alert" className="block text-[var(--danger)] text-xs" id="survey-create-warrantyId-error">{submitError}</small>}
+                {(scheduleField === 'warrantyId' || inlineFieldErrors.warrantyId) && <small role="alert" className="block text-[var(--danger)] text-xs" id="survey-create-warrantyId-error">{inlineFieldErrors.warrantyId || submitError}</small>}
                 {warrantyQuery.isFetching && <small className="block text-[var(--text-muted)] text-xs">Đang đọc hồ sơ bảo hành…</small>}
                 {warrantyQuery.error && <small role="alert" className="block text-[var(--danger)] text-xs">Không đọc được hồ sơ bảo hành.</small>}
                 {warrantyQuery.isSuccess && !eligibleWarranties.length && <small className="block text-[var(--text-muted)] text-xs">Máy chủ chưa trả hồ sơ bảo hành áp dụng cho tuyến này.</small>}
               </div>
             </>}
             dueAt={dueAt}
-            setDueAt={setDueAt}
+            setDueAt={(v) => { setDueAt(v); if (serverFieldErrors.dueAt) setServerFieldErrors((p) => ({ ...p, dueAt: undefined })) }}
             scopeError={scopeError}
             operatorError={operatorError}
             operatorLoading={operatorLoading}

@@ -14,8 +14,8 @@ import { Icon } from '../../../components/ui/Icon'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import type { DatasetDetail } from '../../../api/services/surveyDatasetService'
 import { normalizeAppError } from '../../../utils/errorNormalizer'
-import { validateFutureDueAt } from '../../../utils/taskDeadline'
 import { extractServerFieldErrors } from '../../../utils/serverValidation'
+import { validateSurveyDueAt, validateSurveyPlannedAt, validateSurveyReason } from '../../../utils/surveyDateTimeValidation'
 import { canPostpone, taskActions, type TaskAct } from './surveyActionAvailability'
 
 const TASK_LABEL: Record<TaskAct, string> = { reassign: 'Giao lại cho người điều khiển thiết bị bay khác', cancel: 'Hủy nhiệm vụ', supplement: 'Tạo nhiệm vụ bổ sung' }
@@ -56,15 +56,10 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
   const [error, setError] = useState('')
   const [errorField, setErrorField] = useState('')
   const [touched, setTouched] = useState<Record<string, boolean>>({})
+  const [submitAttempted, setSubmitAttempted] = useState(false)
   const clearFieldError = (field: string) => {
     if (errorField === field) { setError(''); setErrorField('') }
   }
-  const fieldFeedback = (field: string) => errorField === field && error
-    ? <small id={'survey-action-error-' + field} role="alert" className="block text-[var(--danger)]">{error}</small> : null
-  const fieldAttributes = (field: string) => ({
-    'aria-invalid': errorField === field,
-    'aria-describedby': errorField === field ? 'survey-action-error-' + field : undefined,
-  })
   const [message, setMessage] = useState(saved.message || '')
   const isTask = record.recordKind === 'TASK'
   const allowed = isTask ? taskActions(record.status, record.supplementTaskId) : []
@@ -72,6 +67,37 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
   const closed = isTask ? !act : reschedule ? !priorSchedule && !canRescheduleSurvey(record.status) : !canPostpone(record.status)
   const epoch = useAuthStore(state => state.authEpoch)
   const needOperator = isTask && (act === 'reassign' || act === 'supplement')
+  const isReplay = Boolean(priorSchedule || priorSupplement)
+  const plannedCheck = reschedule
+    ? validateSurveyPlannedAt(plannedAt, { required: true, isReplay, label: 'Lịch mới' })
+    : { error: '', warning: '' }
+  const dueCheck = isTask && (act === 'reassign' || act === 'supplement')
+    ? validateSurveyDueAt(dueAt, {
+        required: false,
+        plannedAt: record.plannedAt ?? undefined,
+        isReplay,
+        label: 'Hạn hoàn thành mới',
+      })
+    : { error: '' }
+  const reasonCheck = validateSurveyReason(reason, { required: true, maxLength: 2000, label: 'Lý do thao tác khảo sát' })
+  const clientFieldErrors: Record<string, string> = isReplay ? {} : {
+    operatorId: needOperator && (submitAttempted || touched.operatorId) && !operatorId ? 'Vui lòng chọn người điều khiển thiết bị bay.' : '',
+    plannedAt: reschedule && (submitAttempted || touched.plannedAt || !!plannedAt) ? plannedCheck.error : '',
+    dueAt: isTask && (act === 'reassign' || act === 'supplement') && (submitAttempted || touched.dueAt || !!dueAt) ? dueCheck.error : '',
+    reason: (submitAttempted || touched.reason) ? reasonCheck : '',
+  }
+  const resolvedInlineError = (field: string) => (errorField === field && error) || clientFieldErrors[field] || ''
+  const fieldFeedback = (field: string) => {
+    const msg = resolvedInlineError(field)
+    return msg ? <small id={'survey-action-error-' + field} role="alert" className="block text-[var(--danger)]">{msg}</small> : null
+  }
+  const fieldAttributes = (field: string) => {
+    const hasErr = Boolean(resolvedInlineError(field))
+    return {
+      'aria-invalid': hasErr,
+      'aria-describedby': hasErr ? 'survey-action-error-' + field : undefined,
+    }
+  }
   const operators = useQuery({
     queryKey: ['survey-occurrence-operators', epoch, record.projectId],
     queryFn: ({ signal }) => surveyPlanningService.operators(record.projectId, signal),
@@ -100,9 +126,29 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
   const submit = async () => {
     if (closed || !guard.acquire()) return
     const epoch = useAuthStore.getState().authEpoch
-    if (act === 'supplement' && !priorSupplement && dueAt) {
-      const issue = validateFutureDueAt(dueAt)
-      if (issue) { setErrorField('dueAt'); setError(issue); guard.release(); return }
+    if (!isReplay) {
+      setSubmitAttempted(true)
+      const nowMs = Date.now()
+      const freshPlanned = reschedule ? validateSurveyPlannedAt(plannedAt, { required: true, nowMs, label: 'Lịch mới' }) : { error: '', warning: '' }
+      const freshDue = isTask && (act === 'reassign' || act === 'supplement')
+        ? validateSurveyDueAt(dueAt, { required: false, plannedAt: record.plannedAt ?? undefined, nowMs, label: 'Hạn hoàn thành mới' })
+        : { error: '' }
+      const freshReason = validateSurveyReason(reason, { required: true, maxLength: 2000, label: 'Lý do thao tác khảo sát' })
+      const missingOp = needOperator && (!operatorId || operators.isFetching || operators.isError)
+      const missingScope = isTask && act === 'supplement' && !hasSupplementScope
+      if (freshPlanned.error || freshDue.error || freshReason || missingOp || noOtherOperator || missingScope) {
+        if (missingScope) {
+          setErrorField('scope')
+          setError('Vui lòng chọn ít nhất một phân đoạn cần bay bổ sung.')
+        }
+        guard.release()
+        requestAnimationFrame(() => {
+          const invalidEl = actionPanel.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
+          invalidEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          invalidEl?.focus?.()
+        })
+        return
+      }
     }
     setBusy(true); setError(''); setErrorField(''); setMessage(''); setChildId('')
     try { sessionStorage.removeItem(memo) } catch { /* không bắt buộc */ }
@@ -128,6 +174,8 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
       setDueAt('')
       setPlannedAt('')
       setPicked({})
+      setSubmitAttempted(false)
+      setTouched({})
       onDone()
     } catch (e) {
       if (useAuthStore.getState().authEpoch !== epoch) return
@@ -208,18 +256,20 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
           </Field>
         )}
         {reschedule && <Field label="Lịch mới (UTC+07:00)" required span="col-span-12 md:col-span-6">
-          <input aria-label="Lịch mới" type="datetime-local" disabled={busy || !!priorSchedule} {...fieldAttributes('plannedAt')} value={plannedAt} onChange={e => { setPlannedAt(e.target.value); clearFieldError('plannedAt') }} className={cls} />{fieldFeedback('plannedAt')}
+          <input aria-label="Lịch mới" type="datetime-local" disabled={busy || !!priorSchedule} {...fieldAttributes('plannedAt')} value={plannedAt} onBlur={() => setTouched((p) => ({ ...p, plannedAt: true }))} onChange={e => { setPlannedAt(e.target.value); clearFieldError('plannedAt') }} className={cls} />{fieldFeedback('plannedAt')}
+          {!resolvedInlineError('plannedAt') && plannedCheck.warning && <small role="status" className="block text-[var(--warning)] mt-1">{plannedCheck.warning}</small>}
         </Field>}
         {reschedule && errorField === 'warrantyId' && <Field label="Hồ sơ bảo hành gắn với kế hoạch">{fieldFeedback('warrantyId')}</Field>}
         {isTask && (act === 'reassign' || act === 'supplement') && !priorSupplement && (
           <Field label="Hạn hoàn thành mới (UTC+07:00) (tùy chọn)" span="col-span-12 md:col-span-6">
-            <input aria-label="Hạn hoàn thành mới" type="datetime-local" disabled={busy} {...fieldAttributes('dueAt')} value={dueAt} onChange={(e) => { setDueAt(e.target.value); clearFieldError('dueAt') }} className={cls} />{fieldFeedback('dueAt')}
+            <input aria-label="Hạn hoàn thành mới" type="datetime-local" disabled={busy} {...fieldAttributes('dueAt')} value={dueAt} onBlur={() => setTouched((p) => ({ ...p, dueAt: true }))} onChange={(e) => { setDueAt(e.target.value); clearFieldError('dueAt') }} className={cls} />{fieldFeedback('dueAt')}
           </Field>
         )}
       </div>
       {isTask && act === 'supplement' && !priorSupplement && (
         <div className="rg-subcard" data-testid="supplement-scope">
           <SectionTitle icon="route">Phạm vi cần bổ sung (chọn phân đoạn của nhiệm vụ gốc)</SectionTitle>
+          {fieldFeedback('scope')}
           {!availableScope.length && <p>Chọn bản nộp mới nhất để xác định phạm vi bay bổ sung.</p>}
           {availableScope.map((s, i) => (
             <div key={i} className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-3 space-y-2">
@@ -256,7 +306,7 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
         maxLength={2000}
         disabled={busy || !!priorSchedule}
         {...fieldAttributes('reason')}
-        error={errorField === 'reason' ? error : touched.reason && !reason.trim() ? 'Vui lòng nhập lý do thao tác khảo sát.' : undefined}
+        error={resolvedInlineError('reason') || undefined}
         value={reason}
         onBlur={() => setTouched((p) => ({ ...p, reason: true }))}
         onValueChange={(v) => { setReason(v); clearFieldError('reason') }}
@@ -267,7 +317,7 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
       <div className="rg-footer">
         <PanelButton disabled={busy} onClick={() => setOpen(false)}>Thu gọn</PanelButton>
         {openChild}
-        <PanelButton variant={!isTask ? 'secondary' : act === 'cancel' ? 'danger' : 'primary'} className={isTask ? undefined : surveyPlanPrimaryClass} loading={busy} disabled={busy || !priorSchedule && !priorSupplement && (!reason.trim() || (reschedule && !plannedAt) || (needOperator && (!operatorId || operators.isFetching || operators.isError)) || noOtherOperator || (isTask && act === 'supplement' && !hasSupplementScope))} onClick={() => { void submit() }}>
+        <PanelButton variant={!isTask ? 'secondary' : act === 'cancel' ? 'danger' : 'primary'} className={isTask ? undefined : surveyPlanPrimaryClass} loading={busy} disabled={busy || (!isReplay && noOtherOperator)} onClick={() => { void submit() }}>
           {busy ? 'Đang xử lý…' : priorSchedule || priorSupplement ? 'Đối chiếu lệnh đã gửi' : reschedule ? 'Xác nhận dời lượt' : !isTask ? 'Xác nhận hoãn kế hoạch' : act === 'cancel' ? 'Xác nhận hủy nhiệm vụ' : act === 'supplement' ? 'Xác nhận tạo nhiệm vụ bổ sung' : 'Xác nhận giao lại'}
         </PanelButton>
       </div>

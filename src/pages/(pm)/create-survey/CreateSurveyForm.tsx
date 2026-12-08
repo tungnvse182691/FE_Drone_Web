@@ -34,6 +34,17 @@ interface CreateSurveyFormProps {
   setShowOverlapHelp: (val: boolean) => void
   scheduleField?: string
   scheduleFieldError?: string | null
+  fieldErrors?: {
+    scope?: string
+    surveyType?: string
+    plannedAt?: string
+    dueAt?: string
+    operatorId?: string
+    warrantyId?: string
+    recurrence?: string
+  }
+  plannedAtWarning?: string
+  onBlurField?: (field: 'surveyType' | 'plannedAt' | 'dueAt' | 'operatorId') => void
   scheduleControls?: React.ReactNode
   corridorMap: React.ReactNode
   usesSelectedWarranty?: boolean
@@ -72,7 +83,7 @@ interface CreateSurveyFormProps {
 }
 
 export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
-  scheduleField, scheduleFieldError, scheduleControls, corridorMap, usesSelectedWarranty,
+  scheduleField, scheduleFieldError, fieldErrors = {}, plannedAtWarning = '', onBlurField, scheduleControls, corridorMap, usesSelectedWarranty,
   dueAt='',setDueAt,commandBusy=false,recoveryLabel,resultVerified=false,onViewResult,scopeError='',
   scopeSummary = '', targetBand = '', onTargetBandChange, commandBlockedReason = '', operatorError = '', operatorLoading = false, onRetryOperators,
   projects,
@@ -118,8 +129,13 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
 
   const warranty = currentProject.warrantyWindow
   const dueWarrantyErr = usesSelectedWarranty ? '' : warrantyDueError(warranty, dueAt, 'Hạn hoàn thành nhiệm vụ')
+  const surveyTypeErr = fieldErrors.surveyType || undefined
+  const plannedAtErr = fieldErrors.plannedAt || (scheduleField === 'plannedAt' ? scheduleFieldError || undefined : undefined)
+  const operatorFieldErr = fieldErrors.operatorId || (scheduleField === 'operatorId' ? scheduleFieldError || undefined : undefined)
+  const dueAtErr = fieldErrors.dueAt || (scheduleField === 'dueAt' ? scheduleFieldError || undefined : undefined) || dueWarrantyErr || undefined
+  const effectiveScopeErr = fieldErrors.scope || scopeError
   return (
-    <form onSubmit={onSubmit} className="space-y-5 font-body">
+    <form noValidate onSubmit={onSubmit} className="space-y-5 font-body">
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <div className="min-w-0 space-y-4">
       <fieldset disabled={commandBusy || !!recoveryLabel} className="relative z-30 min-w-0 border-0 p-0 m-0">
@@ -228,7 +244,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           )}
         </div>
 
-        {scopeError && <p role="alert" className="text-xs text-[var(--danger)]">{scopeError}</p>}
+        {effectiveScopeErr && <p role="alert" id="survey-create-scope-error" className="text-xs text-[var(--danger)]">{effectiveScopeErr}</p>}
         {/* 1.2 LÝ TRÌNH BẮT ĐẦU & KẾT THÚC */}
         <div className="grid gap-4 sm:grid-cols-2">
           <RgSelect
@@ -270,9 +286,10 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
             label="Loại hình khảo sát"
             required
             value={surveyType}
-            error={conflictReason || undefined}
+            error={surveyTypeErr}
             onValueChange={(val) => {
               setSurveyType(val as any)
+              onBlurField?.('surveyType')
               onClearError?.()
             }}
             placeholder="Chọn loại khảo sát"
@@ -297,18 +314,24 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           <FormField
             label="Lịch bay dự kiến (UTC+07:00)"
             required
-            error={scheduleField === 'plannedAt' ? scheduleFieldError : undefined}
+            error={plannedAtErr}
           >
             <input
               type="datetime-local"
               aria-label="Ngày bay dự kiến"
-              aria-invalid={scheduleField === 'plannedAt'}
-              aria-describedby={scheduleField === 'plannedAt' ? 'survey-create-time-error' : undefined}
+              aria-invalid={Boolean(plannedAtErr)}
+              aria-describedby={plannedAtErr ? 'survey-create-time-error' : undefined}
               value={date}
+              onBlur={() => onBlurField?.('plannedAt')}
               onChange={(e) => setDate(e.target.value)}
               required
               className="rg-input w-full h-10 px-3 text-sm"
             />
+            {!plannedAtErr && plannedAtWarning && (
+              <p role="status" data-testid="planned-at-warning" className="text-[11px] text-[var(--warning)] mt-1">
+                {plannedAtWarning}
+              </p>
+            )}
           </FormField>
 
           <div className="space-y-1.5">
@@ -317,9 +340,12 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
               required
               disabled={operatorLoading}
               value={pilotId}
-              onValueChange={setPilotId}
+              onValueChange={(val) => {
+                setPilotId(val)
+                onBlurField?.('operatorId')
+              }}
               placeholder={operatorLoading ? 'Đang tải danh sách phi công…' : 'Chọn phi công điều khiển Drone'}
-              error={scheduleField === 'operatorId' ? scheduleFieldError || undefined : undefined}
+              error={operatorFieldErr}
               options={[
                 {
                   value: '',
@@ -352,19 +378,16 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
                 ? warrantyHint({ ...warranty, note: undefined })
                 : undefined
             }
-            error={
-              (scheduleField === 'dueAt' ? scheduleFieldError : undefined) ||
-              dueWarrantyErr ||
-              undefined
-            }
+            error={dueAtErr}
           >
             <input
               type="datetime-local"
               aria-label="Hạn hoàn thành nhiệm vụ"
               value={dueAt}
-              aria-invalid={scheduleField === 'dueAt'}
-              aria-describedby={scheduleField === 'dueAt' ? 'survey-create-due-error' : undefined}
+              aria-invalid={Boolean(dueAtErr)}
+              aria-describedby={dueAtErr ? 'survey-create-due-error' : undefined}
               max={usesSelectedWarranty ? undefined : warrantyMaxDateTime(warranty)}
+              onBlur={() => onBlurField?.('dueAt')}
               onChange={(e) => setDueAt?.(e.target.value)}
               className="rg-input w-full h-10 px-3 text-sm"
             />
@@ -387,7 +410,7 @@ export const CreateSurveyForm: React.FC<CreateSurveyFormProps> = ({
           <Button
             type={resultVerified ? 'button' : 'submit'}
             onClick={resultVerified ? onViewResult : undefined}
-            disabled={commandBusy || !!commandBlockedReason || !recoveryLabel && (!!dueWarrantyErr || !currentProject.hasAlignment || Boolean(conflictReason) || !!scopeError)}
+            disabled={commandBusy || !!commandBlockedReason || (!recoveryLabel && !currentProject.hasAlignment)}
             title={
               commandBlockedReason || (!currentProject.hasAlignment
                 ? 'Dự án chưa có tim tuyến kỹ thuật để lập kế hoạch bay'

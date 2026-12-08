@@ -11,13 +11,20 @@ export const warrantyMaxDateTime = (w: WarrantyWindow): string | undefined => (w
 
 const fmt = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '')
 
-/** Trả về thông báo lỗi nếu hạn vượt thời hạn bảo hành; chuỗi rỗng nếu hợp lệ hoặc chưa đủ dữ liệu để kết luận. */
+/** Trả về thông báo lỗi nếu hạn vượt thời hạn bảo hành (so sánh theo UTC+07:00); chuỗi rỗng nếu hợp lệ hoặc chưa đủ dữ liệu để kết luận. */
 export function warrantyDueError(w: WarrantyWindow, value: string, label: string): string {
   if (!value || w.status !== 'ready' || !w.endDate) return ''
-  const limit = new Date(`${w.endDate}T23:59:59.999`).getTime()
-  const due = value.length <= 10 ? new Date(`${value}T23:59:59`).getTime() : new Date(value).getTime()
-  if (!Number.isFinite(due)) return ''
-  return due > limit ? `${label} vượt thời hạn bảo hành của dự án (đến ${fmt(w.endDate)}). Chọn hạn không muộn hơn ngày này.` : ''
+  const endMs = Date.parse(`${w.endDate}T23:59:59.999+07:00`)
+  const startMs = w.startDate ? Date.parse(`${w.startDate}T00:00:00.000+07:00`) : NaN
+  const normalized = value.length <= 10
+    ? `${value}T23:59:59+07:00`
+    : /(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : `${value}+07:00`
+  const due = Date.parse(normalized)
+  if (!Number.isFinite(due) || !Number.isFinite(endMs)) return ''
+  if (Number.isFinite(startMs) && due < startMs) {
+    return `${label} sớm hơn ngày bắt đầu bảo hành của dự án (${fmt(w.startDate)}).`
+  }
+  return due > endMs ? `${label} vượt thời hạn bảo hành của dự án (đến ${fmt(w.endDate)}). Chọn hạn không muộn hơn ngày này.` : ''
 }
 
 /** Ghi chú hiển thị dưới ô nhập. */
