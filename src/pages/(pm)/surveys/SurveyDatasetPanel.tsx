@@ -27,6 +27,13 @@ const GPS_STATUS: Record<VideoGpsCheck['status'], string> = {
   SYSTEM_RETRY: 'Đang thử kiểm GPS lại',
   SYSTEM_ERROR: 'Lỗi kiểm GPS trên hệ thống',
 }
+const GPS_TONE: Record<VideoGpsCheck['status'], 'ok' | 'bad' | 'warn' | 'info' | 'neutral'> = {
+  PENDING: 'info',
+  PASSED: 'ok',
+  SUPPLEMENT_REQUIRED: 'warn',
+  SYSTEM_RETRY: 'info',
+  SYSTEM_ERROR: 'bad',
+}
 const GPS_REASON: Record<NonNullable<VideoGpsCheck['reasonCode']>, string> = {
   NO_SUBTITLE_STREAM: 'Video thiếu luồng phụ đề GPS.',
   INVALID_TELEMETRY: 'Dữ liệu GPS trong video không hợp lệ.',
@@ -375,22 +382,42 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
             <SectionTitle icon="location_on">Kiểm tra GPS video nguồn</SectionTitle>
             <Feedback error={gpsGateError || (detail.isError ? aiApiErrorText(detail.error, 'Không cập nhật được kết quả GPS.') : undefined)} />
             {!sourceVideosOf(dataset.sourceFiles).length && <Empty icon="videocam_off">Bản nộp chưa có video nguồn.</Empty>}
-            {sourceVideosOf(dataset.sourceFiles).map(video => {
+            {sourceVideosOf(dataset.sourceFiles).map((video, index) => {
               const check = dataset.videoGpsChecks?.find(result => result.videoFileId === video.fileId)
               const gpsState = readGpsState(dataset, video.fileId, gpsReadCount)
               const checkingAgain = gpsRecheck?.datasetId === dataset.id && gpsRecheck.videoFileId === video.fileId &&
                 gpsState === 'waiting' && !detail.isError
               const canSupplement = dataset.id === dsList?.[0]?.id && check?.status === 'SUPPLEMENT_REQUIRED' && !detail.isError && onRequestSupplement
-              return <div key={video.fileId} className="rg-row space-y-1">
-                <p className="break-words font-semibold">{video.fileId}</p>
-                <p role={check?.status === 'SYSTEM_ERROR' ? 'alert' : 'status'}>
-                  {checkingAgain ? (detail.isFetching ? 'Đang đọc kết quả kiểm GPS mới…' : 'Đang chờ kết quả kiểm GPS mới…')
-                    : check ? GPS_STATUS[check.status] || 'Trạng thái GPS chưa được hỗ trợ' : 'Chưa có bản ghi kiểm tra GPS'}
-                  {!checkingAgain && check?.reasonCode && GPS_REASON[check.reasonCode] && ' · ' + GPS_REASON[check.reasonCode]}
-                  {check?.status === 'SYSTEM_ERROR' && detail.data?.correlationId && ' · Mã tham chiếu ' + detail.data.correlationId}
-                </p>
-                {gpsState === 'limit' && !detail.isError && <Feedback error="Đã dừng tự cập nhật GPS. Chọn Đọc lại bản đang chọn để kiểm tra tiếp." />}
-                {canSupplement && <PanelButton onClick={onRequestSupplement}>Yêu cầu bay bổ sung</PanelButton>}
+              const statusTone = checkingAgain ? 'info' : check ? (GPS_TONE[check.status] ?? 'neutral') : 'neutral'
+              const statusText = checkingAgain
+                ? (detail.isFetching ? 'Đang đọc kết quả kiểm GPS mới…' : 'Đang chờ kết quả kiểm GPS mới…')
+                : check ? GPS_STATUS[check.status] || 'Trạng thái GPS chưa được hỗ trợ' : 'Chưa có bản ghi kiểm tra GPS'
+              return <div key={video.fileId} data-video-file-id={video.fileId} className="rg-row space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0 flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-[var(--foreground)]">Video nguồn #{index + 1}</span>
+                    <span className="font-mono text-[11px] text-[var(--text-muted)]" title={video.fileId}>#{video.fileId.slice(0, 8)}</span>
+                  </div>
+                  <div role={check?.status === 'SYSTEM_ERROR' ? 'alert' : 'status'} aria-live="polite">
+                    <Pill tone={statusTone}>{statusText}</Pill>
+                  </div>
+                </div>
+                {!checkingAgain && check?.reasonCode && GPS_REASON[check.reasonCode] && (
+                  <p className="text-xs text-[var(--text-secondary)]">{GPS_REASON[check.reasonCode]}</p>
+                )}
+                {check?.status === 'SYSTEM_ERROR' && detail.data?.correlationId && (
+                  <p role="alert" className="font-mono text-[11px] text-[var(--danger)] break-all">Mã tham chiếu: {detail.data.correlationId}</p>
+                )}
+                {gpsState === 'limit' && !detail.isError && (
+                  <div role="status" className="rg-alert rg-alert-warn flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
+                      <Icon name="schedule" size={16} className="mt-0.5 shrink-0" />
+                      <p className="min-w-0 text-xs">Đã tạm dừng tự cập nhật GPS. Bạn có thể đọc lại thủ công để kiểm tra kết quả mới.</p>
+                    </div>
+                    <PanelButton disabled={!!busy || detail.isFetching} onClick={() => { void load() }}>Kiểm tra lại GPS</PanelButton>
+                  </div>
+                )}
+                {canSupplement && <div className="pt-0.5"><PanelButton onClick={onRequestSupplement}>Yêu cầu bay bổ sung</PanelButton></div>}
               </div>
             })}
             {gpsRecheck?.datasetId === dataset.id && !sourceVideosOf(dataset.sourceFiles).some(video => video.fileId === gpsRecheck.videoFileId) &&

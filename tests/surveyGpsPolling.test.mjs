@@ -25,3 +25,10 @@ test('GPS polling is bounded for a missing record, a pending clip, and an unchan
   assert.equal(gpsPollState(undefined, 32), 'limit')
   assert.equal(gpsPollState('SYSTEM_ERROR', 35, 5, false), 'limit')
 })
+
+test('GPS panel uses semantic status pills, human clip labels, and non-error status notice when auto-polling pauses', () => {
+  assert.match(source, /<Pill tone=\{statusTone\}>\{statusText\}<\/Pill>/)
+  assert.match(source, /Video nguồn #\{index \+ 1\}/)
+  assert.doesNotMatch(source, /<Feedback error="Đã dừng tự cập nhật GPS/)
+  assert.match(source, /role="status" className="rg-alert rg-alert-warn/)
+})
