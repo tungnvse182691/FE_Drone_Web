@@ -99,10 +99,32 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
       {/* TOOLBAR: Filter Tabs & Route / Search Controls */}
       <div className="rg-holo-surface rounded-2xl p-4 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* 1. Filter Tabs & View Toggle */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setCalendarView('WEEK')} className={`h-9 px-3 rounded-lg text-xs font-semibold border transition-colors ${calendarView ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--accent-ink)]' : 'bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'}`}>Lịch</button>
-            <button type="button" onClick={() => setCalendarView(null)} className={`h-9 px-3 rounded-lg text-xs font-semibold border transition-colors ${!calendarView ? 'bg-[var(--selected-bg)] border-[var(--accent-border)] text-[var(--accent-ink)]' : 'bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'}`}>Danh sách</button>
+          {/* 1. Separated View Mode Toggle (Lịch/Danh sách) & Record Type Filter */}
+          <div className="flex flex-wrap items-center gap-3">
+            <div
+              role="group"
+              aria-label="Chế độ xem"
+              className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-1 gap-1"
+            >
+              <button
+                type="button"
+                aria-pressed={Boolean(calendarView)}
+                onClick={() => setCalendarView('WEEK')}
+                className={`h-7 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${calendarView ? 'bg-[var(--selected-bg)] text-[var(--accent-ink)] ring-1 ring-[var(--accent-border)]' : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'}`}
+              >
+                Lịch
+              </button>
+              <button
+                type="button"
+                aria-pressed={!calendarView}
+                onClick={() => setCalendarView(null)}
+                className={`h-7 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${!calendarView ? 'bg-[var(--selected-bg)] text-[var(--accent-ink)] ring-1 ring-[var(--accent-border)]' : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'}`}
+              >
+                Danh sách
+              </button>
+            </div>
+            <span aria-hidden="true" className="hidden sm:inline-block h-5 w-px bg-[var(--border)]" />
+            <div role="group" aria-label="Lọc theo loại hồ sơ" className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setActiveTab('ALL')}
@@ -125,7 +147,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
             >
               <span>{serverReadOnly ? 'Nhiệm vụ khảo sát' : 'Chờ Thẩm Định AI'}</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
                   activeTab === 'PENDING'
                     ? 'bg-black/20 text-current'
                     : 'bg-[var(--accent-subtle)] text-[var(--accent-ink)]'
@@ -157,6 +179,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
             >
               {serverReadOnly ? 'Chưa đọc trạng thái Baseline' : `Đã khóa Baseline (${completedCount})`}
             </button>}
+            </div>
           </div>
 
           {/* 2. Filter Controls: Route Select Dropdown & Search Input */}

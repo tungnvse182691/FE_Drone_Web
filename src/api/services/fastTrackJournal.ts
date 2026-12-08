@@ -54,7 +54,7 @@ export async function fastTrackCommand<T>(project: string, operation: string, pa
       const status = error.response?.status
       if (signal?.aborted && !dispatched) localStorage.removeItem(storage)
       else if (!status || status >= 500 || status === 408 || status === 429) {held.uncertain = true; save()}
-      else if (!held.uncertain) localStorage.removeItem(storage)
+      else if (!held.uncertain || operation.startsWith('assign:') && status === 422 && error.response?.data?.code === 'due_at_must_be_future') localStorage.removeItem(storage)
       throw error
     }
     active()

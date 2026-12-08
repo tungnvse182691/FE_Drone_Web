@@ -356,9 +356,9 @@ export const CreateSurvey: React.FC = () => {
   const projectSelect = (
     <div className="max-w-md">
       <RgSelect
-        label="Dự án server"
+        label="Dự án"
         aria-label="Dự án khảo sát server"
-        placeholder="Chọn dự án được phép đọc"
+        placeholder="Chọn dự án"
         value={selectedCatalogueProjectId}
         onValueChange={(val) => navigate(`/pm/surveys/create${val ? `?projectId=${encodeURIComponent(val)}` : ''}`)}
         options={projectCatalogue.map(p => ({ value: p.projectId, label: `${p.projectCode} · ${p.name}` }))}
@@ -368,33 +368,49 @@ export const CreateSurvey: React.FC = () => {
   if (readError) return <div className="space-y-4">{projectSelect}<div role="alert" className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-6 text-sm text-[var(--foreground)]">{readError}<button type="button" onClick={() => { void catalogQuery.refetch(); void routesQuery.refetch() }} className="ml-3 underline cursor-pointer">Thử lại</button></div></div>
 
   if (!currentProject) {
+    const noConfirmedRouteInProject = Boolean(queryProject && !routesQuery.isFetching && routes.length === 0)
     return (
-      <div className="w-full max-w-6xl mx-auto p-12 flex flex-col items-center justify-center space-y-3 bg-[var(--surface-raised)] border border-[var(--border)] rounded-2xl shadow-2xs min-h-[360px] text-center">
-        <Icon name="wrong_location" size={48} className="text-[var(--accent-ink)]" />
-        <p className="text-base font-bold text-[var(--foreground)]">Chọn tuyến đã xác nhận từ máy chủ</p>
-        <p className="text-xs text-[var(--text-muted)] max-w-md">
-          Theo quy chuẩn kỹ thuật bay trắc địa mặt đường UAV, dự án cần được Chỉ huy trưởng (PM) lập tim tuyến và được Giám sát (Supervisor) phê duyệt trước khi ban hành lệnh bay.
+      <div className="w-full max-w-6xl mx-auto p-10 flex flex-col items-center justify-center space-y-3 bg-[var(--surface-raised)] border border-[var(--border)] rounded-2xl shadow-2xs min-h-[360px] text-center">
+        <Icon name="flight_takeoff" size={44} className="text-[var(--accent-ink)]" />
+        <p className="text-base font-bold text-[var(--foreground)]">Tạo đợt bay khảo sát Drone</p>
+        <p className="text-xs text-[var(--text-secondary)] max-w-md leading-relaxed">
+          {noConfirmedRouteInProject
+            ? 'Dự án đã chọn chưa có tuyến đường nào được xác nhận tim tuyến. Hãy hoàn tất tim tuyến trước khi tạo kế hoạch bay.'
+            : 'Chọn dự án và tuyến đường đã xác nhận tim tuyến để thiết lập lịch bay và giao nhiệm vụ khảo sát.'}
         </p>
-        <div className="w-full max-w-md text-left space-y-3">
+        <div className="w-full max-w-md text-left space-y-3 pt-1">
           {projectSelect}
           <RgSelect
-            label="Tuyến đường server"
+            label="Tuyến đường"
             aria-label="Chọn tuyến server"
-            placeholder={routes.length ? 'Chọn tuyến' : queryProject ? 'Chưa có route đã xác nhận trong dự án' : 'Chọn dự án trước'}
+            disabled={routesQuery.isFetching}
+            placeholder={
+              routesQuery.isFetching
+                ? 'Đang tải danh sách tuyến…'
+                : routes.length
+                  ? 'Chọn tuyến đường'
+                  : queryProject
+                    ? 'Chưa có tuyến đã xác nhận trong dự án'
+                    : 'Chọn dự án trước'
+            }
             value={projectId}
             onValueChange={handleProjectChange}
             options={routes.map(r => ({ value: r.id, label: `${r.parentProjectCode} · ${r.code} · ${r.name}` }))}
           />
         </div>
-        <div className="flex items-center gap-3 mt-4">
+        <div className="flex flex-wrap items-center justify-center gap-3 mt-4">
+          {noConfirmedRouteInProject && (
+            <button
+              type="button"
+              onClick={() => navigate('/pm/projects')}
+              className="px-4 py-2 bg-[var(--accent)] text-white text-xs font-semibold rounded-lg hover:bg-[var(--accent-strong)] transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+            >
+              <Icon name="route" size={15} />
+              <span>Đến thiết lập tim tuyến dự án</span>
+            </button>
+          )}
           <button
-            onClick={() => navigate('/pm/projects')}
-            className="px-4 py-2 bg-[var(--cta-bg)] text-[var(--cta-fg)] text-xs font-semibold rounded-lg hover:bg-[var(--cta-hover-bg)] transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <Icon name="route" size={15} />
-            <span>Đến thiết lập tim tuyến dự án</span>
-          </button>
-          <button
+            type="button"
             onClick={() => navigate('/pm/surveys')}
             className="px-4 py-2 bg-[var(--surface-subtle)] text-[var(--foreground)] border border-[var(--border)] text-xs font-semibold rounded-lg hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
           >

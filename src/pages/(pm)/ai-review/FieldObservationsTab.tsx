@@ -86,6 +86,7 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
   if (selectedObservationId && selectedProjectId) {
     return (
       <FieldObservationDetail
+        key={JSON.stringify([epoch, user?.id, user?.role, selectedProjectId, selectedObservationId])}
         projectId={selectedProjectId}
         observationId={selectedObservationId}
         onBack={() => {

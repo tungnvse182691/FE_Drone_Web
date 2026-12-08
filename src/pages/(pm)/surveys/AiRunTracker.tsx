@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { getMainScrollTop } from '../../../utils/mainScroll'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { aiRunDetailService, isAiRunTerminal, type AiRunDetail } from '../../../api/services/aiRunDetailService'
@@ -21,9 +22,9 @@ const dt = (v?: string | null) => (v ? new Date(v).toLocaleString('vi-VN') : 'â€
  */
 export const AiRunTracker: React.FC<{
   projectId: string; taskId: string; datasetId: string
-  refreshKey: number; highlightRunId?: string
+  refreshKey: number; gpsPassedKey: string; highlightRunId?: string
   onViewJob: (jobId: string) => void
-}> = ({ projectId, taskId, datasetId, refreshKey, highlightRunId, onViewJob }) => {
+}> = ({ projectId, taskId, datasetId, refreshKey, gpsPassedKey, highlightRunId, onViewJob }) => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [searchParams] = useSearchParams()
@@ -54,11 +55,11 @@ export const AiRunTracker: React.FC<{
     }
     setRuns(null); setError(''); setStalled(false); void load()
     return () => { alive = false; ctl.abort(); if (timer) clearTimeout(timer) }
-  }, [projectId, taskId, datasetId, refreshKey, manual])
+  }, [projectId, taskId, datasetId, refreshKey, gpsPassedKey, manual])
 
   const open = (r: AiRunDetail) => navigate(
     `/pm/surveys/${taskId}?work=${encodeURIComponent(r.workId!)}&job=${encodeURIComponent(r.processingJobId!)}&dataset=${encodeURIComponent(datasetId)}${r.firstDetectionId ? `&det=${encodeURIComponent(r.firstDetectionId)}` : ''}`,
-    { state: { surveyListSearch: surveyListSearch(searchParams).toString(), surveyListY: window.scrollY } },
+    { state: { surveyListSearch: surveyListSearch(searchParams).toString(), surveyListY: getMainScrollTop() } },
   )
 
   const prepareReview = async (run: AiRunDetail) => {

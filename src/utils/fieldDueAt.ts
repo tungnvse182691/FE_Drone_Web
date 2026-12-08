@@ -8,6 +8,12 @@ export function parseFieldDueAt(value: string): number {
   return instant === Date.parse('0001-01-01T00:00:00Z') ? NaN : instant
 }
 
+export function formatFieldDueAt(value: string): string {
+  const instant = parseFieldDueAt(value)
+  if (!Number.isFinite(instant)) throw new Error('Hạn hoàn thành không hợp lệ.')
+  return new Date(instant + 7 * 3600000).toISOString().replace(/Z$/, '+07:00')
+}
+
 export function fieldTimeInput(value: string): string {
   const instant = parseFieldDueAt(value)
   return Number.isFinite(instant) ? new Date(instant + 7 * 3600000).toISOString().slice(0, 16) : ''

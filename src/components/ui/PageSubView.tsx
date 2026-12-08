@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useInRouterContext, useLocation } from 'react-router-dom'
 import { PageHeader, type BreadcrumbItem } from './PageHeader'
 import { AppDialog, AppDrawer, type OverlaySize } from './OverlayKit'
+import { scrollMainTo } from '../../utils/mainScroll'
 
 export interface PageSubViewProps {
   breadcrumbs: BreadcrumbItem[]
@@ -32,7 +33,7 @@ export const PageSubView: React.FC<PageSubViewProps> = ({
   className = '',
 }) => {
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' })
+    scrollMainTo(0, 'auto')
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         const activeTag = document.activeElement?.tagName

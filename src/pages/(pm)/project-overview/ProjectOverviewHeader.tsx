@@ -43,11 +43,15 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
   onNavigate,
   onCloseProject,
 }) => {
-  const hasPendingProposals = project.repair_packages > 0
   const closureLabel = project.operationalClosure !== 'UNKNOWN' ? projectClosureLabel(project.operationalClosure) : undefined
   const closeAction = isSupervisor && onCloseProject && projectClosureAction(project)
   const submissionManaged =
     submissionReady || submissionLoading || !!submissionError || !!submission
+  const showSubmissionBanner =
+    submissionManaged &&
+    (submissionLoading ||
+      !!submissionError ||
+      (submission?.status !== 'CONFIRMED' && (!!submission || (submissionReady && !isSupervisor))))
   const dossierPath =
     `${basePath}/projects/${project.id}/alignment` +
     (submission?.status === 'CONFIRMED'
@@ -74,9 +78,7 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
             </span>
           </span>
         }
-        subtitle={`${project.stationing_text} · ${
-          project.region || project.location_detail || 'Chưa thiết lập địa bàn'
-        }`}
+        subtitle={project.region || project.location_detail || 'Chưa thiết lập địa bàn'}
         badge={
           <div className="flex flex-wrap items-center gap-1.5">
             <span
@@ -133,18 +135,18 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
                 </span>
               </div>
               <p className="text-xs text-[var(--rg-text-secondary)] mt-0.5">
-                Đóng bởi <strong>{project.closed_by || 'Giám sát'}</strong> ngày{' '}
-                {project.closed_at ? new Date(project.closed_at).toLocaleDateString('vi-VN') : '15/01/2026'}.
+                Đóng bởi <strong>{project.closed_by || 'Giám sát'}</strong>
+                {project.closed_at ? ` ngày ${new Date(project.closed_at).toLocaleDateString('vi-VN')}` : ''}.
                 {project.closed_reason && ` Kết luận: "${project.closed_reason}"`}
               </p>
             </div>
           </div>
-          <div className="text-xs text-[var(--rg-text-secondary)] font-mono shrink-0 bg-[var(--rg-surface-subtle)] px-3 py-1.5 rounded-xl border border-[var(--rg-border)]">
-            Hạn lưu trữ:{' '}
-            <strong className="text-[var(--rg-text)]">
-              {project.retention_until || 'Tối thiểu 5 năm'}
-            </strong>
-          </div>
+          {project.retention_until && (
+            <div className="text-xs text-[var(--rg-text-secondary)] font-mono shrink-0 bg-[var(--rg-surface-subtle)] px-3 py-1.5 rounded-xl border border-[var(--rg-border)]">
+              Hạn lưu trữ:{' '}
+              <strong className="text-[var(--rg-text)]">{project.retention_until}</strong>
+            </div>
+          )}
         </div>
       ) : project.status === 'RESTRICTED' ? (
         <div className="rg-holo-card border-amber-500/40 p-4 flex items-start gap-3">
@@ -164,32 +166,6 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
               Các hoạt động tạo yêu cầu bay Drone và lập đợt sửa chữa tạm thời bị hạn chế theo quyết định điều hành.
             </p>
           </div>
-        </div>
-      ) : hasPendingProposals ? (
-        <div className="rg-holo-card p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-500 flex items-center justify-center shrink-0">
-              <Clock className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-bold text-[var(--rg-text)]">
-                  Đang chờ Giám sát duyệt: {project.repair_packages} đề xuất phương án sửa chữa
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/35">
-                  SLA CẢNH BÁO
-                </span>
-              </div>
-              <p className="text-xs text-[var(--rg-text-muted)] mt-0.5">
-                Trách nhiệm hiện tại: <strong>Giám sát trưởng</strong>.
-              </p>
-            </div>
-          </div>
-
-          <ArcButton variant="primary" size="sm" onClick={() => onNavigate(`${basePath}/proposals`)}>
-            <span>{isSupervisor ? 'Thẩm duyệt phương án' : 'Xem các đề xuất'}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </ArcButton>
         </div>
       ) : !submissionManaged && project.length_km === 0 ? (
         <div className="rg-holo-card border-amber-500/35 p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -258,7 +234,7 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
         </div>
       ) : null}
 
-      {submissionManaged && (
+      {showSubmissionBanner && (
         <div className="rg-holo-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--rg-text-secondary)]">
           <p role="status">
             {submissionLoading

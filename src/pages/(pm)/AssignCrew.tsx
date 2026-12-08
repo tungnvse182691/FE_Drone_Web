@@ -12,7 +12,9 @@ import { Users2, Calendar, ShieldAlert, ClipboardCheck, Smartphone, CheckCircle2
 import { useToastStore } from '../../store/toastStore'
 import { useAuthStore } from '../../store/authStore'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
-import { fieldTimeInput, parseFieldDueAt } from '../../utils/fieldDueAt'
+import { fieldTimeInput } from '../../utils/fieldDueAt'
+import { validateFutureDueAt } from '../../utils/taskDeadline'
+import { dueAtValidationMessage } from '../../utils/errorNormalizer'
 
 type PendingAssignment = ReturnType<typeof repairService.pendingNormalAssignments>[number]
 
@@ -101,8 +103,10 @@ export const AssignCrew: React.FC = () => {
   const selected = items.find((it) => `${it.projectId}:${it.itemId}` === selectedItemKey) || null
   const selectedPending = results.some(result =>
     result.projectId === selected?.projectId && result.packageId === selected?.packageId && result.itemId === selected?.itemId)
-  const due = parseFieldDueAt(deadline + 'T23:59:59')
-  const deadlineError = !Number.isFinite(due) ? 'Chọn ngày hoàn thành hợp lệ (UTC+07:00).' : ''
+  const [serverDeadlineError, setServerDeadlineError] = useState('')
+  const dueAt = deadline + 'T23:59:59'
+  const deadlineError = validateFutureDueAt(dueAt)
+  useEffect(() => { setServerDeadlineError('') }, [selected?.itemId, authEpoch])
 
   useEffect(() => {
     setCrews([])
@@ -146,12 +150,14 @@ export const AssignCrew: React.FC = () => {
     if (selected.mode !== 'Normal') return toast.error('Hạng mục Fast Track được giao ở màn Điều phối nhanh.')
     if (!crewId) return toast.error('Chọn đội thi công.')
     if (!safetyNotes.trim()) return toast.error('Nhập chỉ dẫn và biện pháp an toàn giao thông.')
-    if (deadlineError) return toast.error(deadlineError)
+    const invalidDeadline = validateFutureDueAt(dueAt)
+    if (invalidDeadline) { setServerDeadlineError(invalidDeadline); return }
     if (!chosenSource) return toast.error(src.status === 'ready' ? 'Chọn nguồn khuyết tật hợp lệ do máy chủ xác định.' : 'Chưa xác định được nguồn khuyết tật của hạng mục; không thể giao việc.')
     if (selectedPending) return toast.error('Lệnh giao trước đó chưa đối chiếu xong; bấm "Đối chiếu lại" thay vì gửi lệnh mới.')
     if (!submitGuard.acquire()) return
     try {
       setSubmitting(true)
+      setServerDeadlineError('')
       const crewName = crews.find((c) => c.id === crewId)?.name || 'Crew đã chọn'
       await repairService.assignNormalItem({
         projectId: selected.projectId,
@@ -160,7 +166,7 @@ export const AssignCrew: React.FC = () => {
         defectId: selected.defectId,
         crewId,
         crewName,
-        dueAt: new Date(due).toISOString(),
+        dueAt,
         instructions: safetyNotes.trim(),
         sourceKind: chosenSource.pins.sourceKind as 'REPORTER' | 'SURVEY',
         surveyId: chosenSource.pins.surveyId || undefined,
@@ -170,6 +176,8 @@ export const AssignCrew: React.FC = () => {
     } catch (err) {
       if (useAuthStore.getState().authEpoch !== authEpoch) return
       const pending = refreshPending()
+      const rejectedDeadline = dueAtValidationMessage(err)
+      if (rejectedDeadline) { setServerDeadlineError(rejectedDeadline); return }
       if (pending.some(entry => entry.projectId === selected.projectId && entry.packageId === selected.packageId && entry.itemId === selected.itemId)) {
         toast.warning(`Chưa xác nhận được kết quả giao ${selected.itemCode}. Vui lòng đối chiếu lại.`)
       } else toast.error('Không giao được việc: ' + errText(err))
@@ -282,9 +290,9 @@ export const AssignCrew: React.FC = () => {
                 label="Hạn Chót Hoàn Thành"
                 type="date"
                 value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
+                onChange={(e) => { setDeadline(e.target.value); setServerDeadlineError('') }}
                 required
-                error={deadlineError || undefined}
+                error={serverDeadlineError || deadlineError || undefined}
                 helperText="Hạn tính đến 23:59:59 giờ Việt Nam."
               />
 

@@ -46,6 +46,14 @@ export function extractCorrelationId(error: unknown): string | undefined {
   )
 }
 
+export function dueAtValidationMessage(error: unknown): string | undefined {
+  const response = (error as ErrorLike | null | undefined)?.response
+  if (response?.status !== 422 || response.data?.code !== 'due_at_must_be_future') return
+  const reference = extractCorrelationId(error)
+  return 'Hạn hoàn thành phải sau thời điểm máy chủ nhận yêu cầu (UTC+07:00).' +
+    (reference ? ' Mã tham chiếu ' + reference + '.' : '')
+}
+
 export function isNetworkError(error: unknown): boolean {
   const err = error as ErrorLike | null | undefined
   if (!err || typeof err !== 'object') return false

@@ -10,7 +10,6 @@ import { Segment, ProjectMember } from './project-overview/types'
 import { projectListKey } from '../../api/services/projectQueries'
 import { ProjectOverviewHeader } from './project-overview/ProjectOverviewHeader'
 import { ProjectHighlightsGrid } from './project-overview/ProjectHighlightsGrid'
-import { ProjectTimelineStepper } from './project-overview/ProjectTimelineStepper'
 import { ProjectPersonnelCard } from './project-overview/ProjectPersonnelCard'
 import { CloseProjectModal } from './projects/CloseProjectModal'
 import { projectClosureQuery } from './projects/projectClosureQuery'
@@ -164,6 +163,10 @@ export const ProjectOverview: React.FC = () => {
       {/* 2. PROJECT HIGHLIGHTS GRID (3 CARDS) */}
       <ProjectHighlightsGrid
         project={project}
+        basePath={basePath}
+        isSupervisor={isSupervisor}
+        onNavigate={navigate}
+        submission={submission.data}
         mainlineLengthKm={alignmentDetail.mainlineLengthKm}
         branchesLengthKm={alignmentDetail.branchesLengthKm}
         branchesCount={alignmentDetail.branchesCount}
@@ -172,7 +175,7 @@ export const ProjectOverview: React.FC = () => {
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div className="min-w-0 space-y-4">
           <ProjectPersonnelCard
-            key={submissionScope}
+            key={`personnel:${submissionScope}`}
             members={members}
             loading={membersLoading}
             project={project}
@@ -187,21 +190,14 @@ export const ProjectOverview: React.FC = () => {
           <aside aria-label="Tài liệu, bàn giao và bảo hành" className="min-w-0">
             <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
           </aside>
-          {isSupervisor && <ProjectRenewScopeCard key={submissionScope} projectId={project.id}
-            view={closure.data?.data} readError={closure.isError} onReload={closure.refetch} />}
         </div>
         <div className="min-w-0 space-y-4">
-          <ProjectTimelineStepper
-            geometryStatus={project.geometry_read_error ? null : project.server_facts?.geometryState === 'CONFIRMED' ? 'CONFIRMED' : submission.data?.status === 'CONFIRMED' ? null : submission.data?.status ?? null}
-            project={projectWithClosure}
-            basePath={basePath}
-            isSupervisor={isSupervisor}
-            onNavigate={navigate}
-          />
           {(user?.role === RoleCode.SUPERVISOR || user?.role === RoleCode.PROJECT_MANAGER) && (
             <ProjectConstructionCard key={`${authEpoch}:${user.id}:${project.id}`} projectId={project.id} actorId={user.id} isSupervisor={isSupervisor} />
           )}
           {isSupervisor && <ProjectLocalityCard projectId={project.id} onSaved={() => { void loadProjectData(); refreshProjectList() }} />}
+          {isSupervisor && <ProjectRenewScopeCard key={`renew:${submissionScope}`} projectId={project.id}
+            view={closure.data?.data} readError={closure.isError} onReload={closure.refetch} />}
         </div>
       </div>
 

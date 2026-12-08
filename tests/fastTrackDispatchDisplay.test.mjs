@@ -11,7 +11,7 @@ const module = { exports: {} }
 let sources
 let state
 const dependencies = {
-  React, useState: initial => React.useState(state++ === 4 ? sources : initial),
+  React, useState: initial => React.useState(state++ === 5 ? sources : initial),
   useEffect: React.useEffect, localStorage: { getItem: () => '{"sourceTaskId":"source","measurementScope":""}' },
   fastTrackStorage: () => '', fastTrackPending: () => null,
   isFieldMeasurementCode: () => false, measurementTypeLabel: () => 'Loại đo',

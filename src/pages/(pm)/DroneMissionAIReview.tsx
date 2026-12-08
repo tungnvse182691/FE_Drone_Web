@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../../api/client'
+import { scrollMainTo } from '../../utils/mainScroll'
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams, Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
@@ -88,6 +89,7 @@ export const DroneMissionAIReview: React.FC = () => {
   }, [])
 
   useEffect(() => {
+    scrollMainTo(0, 'auto')
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [id, workId, jobId, datasetId])
 
