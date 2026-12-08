@@ -37,6 +37,7 @@ import { CloseProjectModal } from './projects/CloseProjectModal'
 import { projectClosureQuery } from './projects/projectClosureQuery'
 import { projectSubmissionQuery } from './projects/projectSubmissionQuery'
 import { EditProjectModal } from './projects/EditProjectModal'
+import { extractServerFieldErrors, type FieldErrorMap } from '../../utils/serverValidation'
 
 export type { HubProject }
 
@@ -141,6 +142,7 @@ export const ProjectList: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [dateIssue, setDateIssue] = useState<ReturnType<typeof projectCreateDateIssue>>(null)
   const [createErrorMessage, setCreateErrorMessage] = useState<string | null>(null)
+  const [createFieldErrors, setCreateFieldErrors] = useState<FieldErrorMap<'code' | 'name' | 'description' | 'primaryPmId' | 'engineeringUtmSrid' | 'handoverDate' | 'warrantyEndDate' | 'handoverFile'>>({})
 
   const [newEngineeringCrs, setNewEngineeringCrs] = useState('')
   const [pendingCreate, setPendingCreate] = useState(false)
@@ -163,6 +165,7 @@ export const ProjectList: React.FC = () => {
       setNewProjectRegion(pending.body.description || '')
       setHandoverFile(null)
       setCreateErrorMessage(null)
+      setCreateFieldErrors({})
       setIsModalOpen(true)
       return
     }
@@ -177,6 +180,7 @@ export const ProjectList: React.FC = () => {
     setNewEndDate(d.toISOString().split('T')[0])
     setHandoverFile(null)
     setCreateErrorMessage(null)
+    setCreateFieldErrors({})
     setIsModalOpen(true)
   }
 
@@ -188,6 +192,7 @@ export const ProjectList: React.FC = () => {
     const current = () => mounted.current && useAuthStore.getState().authEpoch === epoch
     setIsSubmitting(true)
     setCreateErrorMessage(null)
+    setCreateFieldErrors({})
     setDateIssue(null)
     try {
       if (!pendingCreate && !availablePms.some(pm => pm.id === newProjectPM && pm.status === 'ACTIVE')) {
@@ -226,6 +231,17 @@ export const ProjectList: React.FC = () => {
         setDateIssue(dateIssue)
         return
       }
+      const serverFields = extractServerFieldErrors(err, {
+        code: ['code', 'projectCode'],
+        name: ['name'],
+        description: ['description'],
+        primaryPmId: ['primaryPmId', 'primaryProjectManagerUserId'],
+        engineeringUtmSrid: ['engineeringUtmSrid'],
+        handoverDate: ['handoverDate'],
+        warrantyEndDate: ['warrantyEndDate'],
+        handoverFile: ['handoverFileIds', 'fileId'],
+      })
+      setCreateFieldErrors(serverFields)
       const msg = err.message || 'Lỗi khởi tạo dự án'
       setCreateErrorMessage(msg)
       showToast(msg)
@@ -463,24 +479,36 @@ export const ProjectList: React.FC = () => {
         onClose={() => {
           setIsModalOpen(false)
           setCreateErrorMessage(null)
+          setCreateFieldErrors({})
           setDateIssue(null)
         }}
         projectName={newProjectName}
         onChangeProjectName={(val) => {
           setNewProjectName(val)
           if (createErrorMessage) setCreateErrorMessage(null)
+          if (createFieldErrors.name) setCreateFieldErrors((prev) => ({ ...prev, name: undefined }))
         }}
         projectCode={newProjectCode}
         onChangeProjectCode={(val) => {
           setNewProjectCode(val)
           if (createErrorMessage) setCreateErrorMessage(null)
+          if (createFieldErrors.code) setCreateFieldErrors((prev) => ({ ...prev, code: undefined }))
         }}
         engineeringCrs={newEngineeringCrs}
-        onChangeEngineeringCrs={setNewEngineeringCrs}
+        onChangeEngineeringCrs={(val) => {
+          setNewEngineeringCrs(val)
+          if (createFieldErrors.engineeringUtmSrid) setCreateFieldErrors((prev) => ({ ...prev, engineeringUtmSrid: undefined }))
+        }}
         projectRegion={newProjectRegion}
-        onChangeProjectRegion={setNewProjectRegion}
+        onChangeProjectRegion={(val) => {
+          setNewProjectRegion(val)
+          if (createFieldErrors.description) setCreateFieldErrors((prev) => ({ ...prev, description: undefined }))
+        }}
         projectPM={newProjectPM}
-        onChangeProjectPM={setNewProjectPM}
+        onChangeProjectPM={(val) => {
+          setNewProjectPM(val)
+          if (createFieldErrors.primaryPmId) setCreateFieldErrors((prev) => ({ ...prev, primaryPmId: undefined }))
+        }}
         pmOptions={availablePms}
         pmLoading={pmLoading}
         pmError={pmError}
@@ -493,8 +521,12 @@ export const ProjectList: React.FC = () => {
         onChangeEndDate={(value) => { setNewEndDate(value); setDateIssue(null) }}
         handoverDateError={dateIssue?.field === 'handoverDate' ? dateIssue.message : undefined}
         warrantyEndDateError={dateIssue?.field === 'warrantyEndDate' ? dateIssue.message : undefined}
+        fieldErrors={createFieldErrors}
         handoverFile={handoverFile}
-        onChangeHandoverFile={setHandoverFile}
+        onChangeHandoverFile={(file) => {
+          setHandoverFile(file)
+          if (createFieldErrors.handoverFile) setCreateFieldErrors((prev) => ({ ...prev, handoverFile: undefined }))
+        }}
         stepLabel={stepLabel}
         isSubmitting={isSubmitting}
         errorMessage={createErrorMessage}
