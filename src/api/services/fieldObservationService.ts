@@ -186,7 +186,8 @@ export function fieldObservationErrorText(error: unknown): string {
     if (code === 'field_observation_grant_not_active') return fmt('Quyền Fast Track theo chuyến không còn hiệu lực.')
     if (code === 'field_observation_parent_assignment_changed') return fmt('Phân công nhiệm vụ nguồn đã thay đổi.')
     if (code === 'field_observation_location_changed') return fmt('Vị trí / phạm vi tuyến đã thay đổi so với quyền đã cấp.')
-    if (code === 'field_observation_online_start_required') return fmt('Nhiệm vụ Fast Track phát sinh bắt buộc Crew START trực tuyến; không được dùng khai báo muộn để vượt điều kiện này.')
+    if (code === 'field_observation_before_photo_required') return fmt('Cần ảnh hiện trạng trước sửa chữa đã xác minh để tạo khiếm khuyết mới. Hãy chọn "Yêu cầu đội hiện trường bổ sung hồ sơ".')
+    if (code === 'field_observation_online_start_required') return fmt('Nhiệm vụ Fast Track phát sinh bắt buộc tổ đội bắt đầu trực tuyến; không được dùng khai báo muộn để vượt điều kiện này.')
     return fmt(data?.detail || 'Yêu cầu xung đột với trạng thái hiện tại của hồ sơ.')
   }
   if (status === 428) return fmt('Thiếu điều kiện phiên bản If-Match; hãy tải lại hồ sơ.')

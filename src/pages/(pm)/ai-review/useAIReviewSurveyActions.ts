@@ -46,7 +46,8 @@ export const useAIReviewSurveyActions = ({
 
   const handleConfirmRequestSurvey = async () => {
     const finalReason = surveyReason.trim()
-    if (!finalReason) { showToast('Vui lòng nhập lý do yêu cầu bổ sung.'); return }
+    if (!finalReason) { showToast('Vui lòng nhập lý do yêu cầu bổ sung bằng chứng.'); return }
+    if (finalReason.length > 1000) { showToast('Lý do yêu cầu bổ sung tối đa 1.000 ký tự.'); return }
     const targetId = targetTriageCase ? targetTriageCase.id : selectedCase.id
     const targetCode = targetTriageCase ? targetTriageCase.code : selectedCase.code
     const epoch = useAuthStore.getState().authEpoch
@@ -59,7 +60,7 @@ export const useAIReviewSurveyActions = ({
       })
       if (useAuthStore.getState().authEpoch !== epoch) return
       setCases(prev => prev.map(item => item.id === targetId ? { ...item, ...result, project_name: item.project_name } : item))
-      showToast(`Đã ghi nhận yêu cầu bổ sung bằng chứng cho ${targetCode}. Chưa tạo/giao FIELD (P2-07).`)
+      showToast(`Đã ghi nhận yêu cầu bổ sung bằng chứng cho hồ sơ ${targetCode}.`)
       setIsRequestSurveyModalOpen(false)
     } catch (error: any) {
       if (useAuthStore.getState().authEpoch !== epoch) return

@@ -9,6 +9,7 @@ import {
   FIELD_OBSERVATION_STATE_LABEL,
   fieldObservationErrorText,
   fieldObservationService,
+  formatObservationReasonCode,
   type FieldObservationListItemDto,
   type FieldObservationState,
 } from '../../../api/services/fieldObservationService'
@@ -126,8 +127,8 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
           onValueChange={val => setStateFilter(val as FieldObservationState | 'ALL')}
           options={[
             { value: 'ALL', label: 'Tất cả trạng thái' },
-            { value: 'PENDING_PM', label: 'Chờ PM xem xét (PENDING_PM)' },
-            { value: 'SUPPLEMENT_REQUIRED', label: 'Cần Crew bổ sung' },
+            { value: 'PENDING_PM', label: 'Chờ PM xem xét' },
+            { value: 'SUPPLEMENT_REQUIRED', label: 'Cần đội hiện trường bổ sung' },
             { value: 'FAST_TRACK_READY', label: 'Đạt chuẩn Fast Track' },
             { value: 'KEEP_NEW', label: 'Đã tạo khiếm khuyết mới' },
             { value: 'LINK_EXISTING', label: 'Đã liên kết khiếm khuyết' },
@@ -202,8 +203,11 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
                     {item.description?.trim() || 'Chưa có mô tả chi tiết.'}
                   </p>
                   {item.reasonCodes && item.reasonCodes.length > 0 && (
-                    <p className="text-[10.5px] text-amber-700 dark:text-amber-300 truncate">
-                      Lý do: {item.reasonCodes.join(', ')}
+                    <p
+                      className="text-[10.5px] text-amber-700 dark:text-amber-300 line-clamp-2"
+                      title={item.reasonCodes.map(formatObservationReasonCode).join(' · ')}
+                    >
+                      Lý do chuyển xử lý: {item.reasonCodes.map(formatObservationReasonCode).join(' · ')}
                     </p>
                   )}
                 </div>

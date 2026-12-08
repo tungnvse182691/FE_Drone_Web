@@ -48,7 +48,7 @@ export const NoDefectModal: React.FC<NoDefectModalProps> = ({
   else if (!evidence.some(e => e.item.evidenceId === evidenceId)) problems.evidence = 'Bằng chứng đã chọn không còn trong hồ sơ; chọn lại.'
   if (media?.reportsError) problems.source = 'Chưa đọc được bằng chứng của hồ sơ; tải lại trước khi gửi.'
   else if (media?.reportsLoading) problems.source = 'Đang đọc bằng chứng; chờ hoàn tất.'
-  const fieldError = (k: string) => showErrors && problems[k] ? <p role="alert" data-testid={`nodefect-err-${k}`} className="text-rose-700 font-semibold">{problems[k]}</p> : null
+  const fieldError = (k: string) => showErrors && problems[k] ? <p role="alert" data-testid={`nodefect-err-${k}`} className="text-[var(--danger)] font-semibold">{problems[k]}</p> : null
   const review = async () => {
     if (!onReviewNoDefect || running.current || !held?.rejected) return
     const selected = scope, oldEvidence = held.body.evidenceIds[0]
@@ -91,13 +91,15 @@ export const NoDefectModal: React.FC<NoDefectModalProps> = ({
               {targetTriageCase.code} ({targetTriageCase.stationing})
             </span>
             <p className="text-[var(--text-secondary)]">{targetTriageCase.defect_title}</p>
-            <p className="text-[11px] text-[var(--text-muted)]">Đây là kết luận của CASE (NO_DEFECT). Từ chối một Report nguồn (REJECT) là thao tác khác trong khung “Quyết định nguồn Report”.</p>
+            <p className="text-[11px] text-[var(--text-muted)]">Đây là kết luận Không có khiếm khuyết cho toàn bộ hồ sơ. Từ chối riêng một phản ánh nguồn là thao tác khác trong khung &ldquo;Quyết định nguồn phản ánh&rdquo;.</p>
           </div>
 
           <div className="space-y-1">
             <RgTextarea
               label="Lý do kết luận kỹ thuật"
               required
+              maxLength={1000}
+              description="Tối đa 1.000 ký tự."
               rows={3}
               disabled={busy || !!held}
               value={held?.body.reason || noDefectReason}

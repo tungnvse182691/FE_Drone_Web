@@ -84,7 +84,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   if (!recipients.length) problems.recipients = 'Chọn ít nhất một Report nhận công bố.'
   if (!publishPublicNote.trim()) problems.note = 'Nhập nội dung công bố (bắt buộc).'
   else if (publishPublicNote.trim().length > 1000) problems.note = 'Nội dung tối đa 1.000 ký tự (đang nhập ' + publishPublicNote.trim().length + ').'
-  if (!noDefectBranch && !defectIds.length) problems.defects = caseDefectIds.length ? 'Chọn ít nhất một Defect của Case để công bố.' : 'Case chưa có Defect theo máy chủ và chưa kết luận NO_DEFECT: BE không cho công bố.'
+  if (!noDefectBranch && !defectIds.length) problems.defects = caseDefectIds.length ? 'Chọn ít nhất một khiếm khuyết của hồ sơ để công bố.' : 'Hồ sơ chưa có khiếm khuyết được xác nhận và chưa có kết luận không có lỗi nên chưa đủ điều kiện công bố.'
 
   const confirm = async () => {
     if (busy || loading || error) return
@@ -129,7 +129,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
                 key={report.reportId}
                 checked={recipients.includes(report.reportId)}
                 onCheckedChange={(checked) => setRecipients(ids => checked ? [...ids, report.reportId] : ids.filter(id => id !== report.reportId))}
-                label={`${report.reporterDisplayName || 'Chưa có tên người gửi'} · ${report.reporterPhoneNumber || 'Chưa có liên hệ'} · Report ${report.reportId}`}
+                label={`${report.reporterDisplayName || 'Chưa có tên người gửi'} · ${report.reporterPhoneNumber || 'Chưa có liên hệ'} · Phản ánh #${report.reportId.slice(0, 8).toUpperCase()}`}
               />
             ))}
             {fieldError('recipients')}
@@ -137,7 +137,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({
           </fieldset>
 
           <fieldset className="space-y-2 border-0 p-0 m-0" disabled={busy || loading}>
-            <legend className="font-bold text-[var(--foreground)]">{noDefectBranch ? 'Nhánh công bố: Case đã kết luận NO_DEFECT (không kèm Defect)' : 'Defect của Case được công bố (bắt buộc chọn)'}</legend>
+            <legend className="font-bold text-[var(--foreground)]">{noDefectBranch ? 'Nhánh công bố: Hồ sơ đã kết luận không có khiếm khuyết' : 'Khiếm khuyết của hồ sơ được công bố (bắt buộc chọn)'}</legend>
             {!noDefectBranch && !caseDefectIds.length && <p className="text-[var(--text-muted)]">Case chưa có Defect theo máy chủ.</p>}
             {!noDefectBranch && defects.map(d => (
               <div key={d.id} className="space-y-0.5">

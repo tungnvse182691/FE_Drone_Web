@@ -55,6 +55,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
 }) => {
   const [verificationMethod, setVerificationMethod] = useState<'FIELD' | 'DRONE' | 'EXISTING_EVIDENCE' | ''>('')
   const [reason, setReason] = useState<string>('')
+  const [submitAttempted, setSubmitAttempted] = useState(false)
   const geometryScope = `${useAuthStore(s => s.authEpoch)}:${targetTriageCase?.id}:${selectedProjectId}:${isOpen}`
   const [geometrySelection, setGeometrySelection] = useState<{scope:string; required:boolean; pins?:TriageGeometryPins}>({scope:'',required:false})
   const requiresDefectScope = assignedCase || geometrySelection.scope === geometryScope && geometrySelection.required
@@ -95,13 +96,23 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
   const evalReady = evalState.key === evalKey && !!evalState.version && !evalState.loading
   const evalBlocking = useGrounds && useEval && !!groundsMedia && !evalReady
   useEffect(()=>{if(isOpen){setUseGrounds(true);setUseEval(false)}},[isOpen,targetTriageCase?.id])
-  useEffect(()=>{if(isOpen){setVerificationMethod(initialInput?.verificationMethod as any || '');setReason(initialInput?.reason || '')}},[isOpen,targetTriageCase?.id])
+  useEffect(()=>{if(isOpen){setVerificationMethod(initialInput?.verificationMethod as any || '');setReason(initialInput?.reason || '');setSubmitAttempted(false)}},[isOpen,targetTriageCase?.id])
   if (!isOpen || !targetTriageCase) return null
 
   const selectedProj = projects.find((p) => p.id === selectedProjectId)
+  const trimmedReason = reason.trim()
+  const projectErr = submitAttempted && !selectedProj ? 'Vui lòng chọn dự án bảo hành phụ trách.' : ''
+  const geometryErr = submitAttempted && requiresDefectScope && !geometryPins ? 'Vui lòng chọn đầy đủ tuyến và bộ phân đoạn đã công bố.' : ''
+  const methodErr = submitAttempted && !verificationMethod ? 'Vui lòng chọn phương thức xác minh.' : ''
+  const reasonErr = submitAttempted && !trimmedReason
+    ? 'Vui lòng nhập lý do điều phối.'
+    : trimmedReason.length > 1000
+      ? `Lý do tối đa 1.000 ký tự (đang nhập ${trimmedReason.length}).`
+      : ''
 
   const handleConfirm = () => {
-    if (requiresDefectScope && !geometryPins || evalBlocking || projectsLoading || projectsError || busy || held || !selectedProj || !verificationMethod || !reason.trim() || reason.trim().length > 1000)return
+    setSubmitAttempted(true)
+    if (requiresDefectScope && !geometryPins || evalBlocking || projectsLoading || projectsError || busy || held || !selectedProj || !verificationMethod || !trimmedReason || trimmedReason.length > 1000) return
     const pins = requiresDefectScope ? geometryPins : undefined
     const grounds: TriageGrounds | undefined = useGrounds && groundsMedia ? {reportId: groundsMedia.reportId, evidenceId: groundsMedia.evidence.evidenceId, ...(pins && roadId ? {roadSectionId: roadId} : {}), ...(useEval && evalReady ? {routingEvaluationVersion: evalState.version} : {})} : undefined
     onConfirmTriageProject(verificationMethod, reason, pins, grounds)
@@ -168,6 +179,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
             <RgSelect
               label="1. Dự án / Tuyến đường bảo hành phụ trách:"
               required
+              error={projectErr || undefined}
               placeholder="Chọn dự án"
               value={selectedProjectId}
               disabled={assignedCase || projectsLoading || !!projectsError}
@@ -192,6 +204,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
             onRoad={setRoadId}
             onChange={(required,pins)=>setGeometrySelection(old=>old.scope===geometryScope && old.required===required && old.pins?.routeVersionId===pins?.routeVersionId && old.pins?.segmentSetId===pins?.segmentSetId && old.pins?.geometryVersion===pins?.geometryVersion ? old : {scope:geometryScope,required,pins})}
           />
+          {geometryErr && <p role="alert" data-testid="triage-err-geometry" className="text-xs text-[var(--danger)]">{geometryErr}</p>}
 
           {groundsMedia && <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5 space-y-2 min-w-0" data-testid="triage-grounds">
             <p className="text-[11px] font-semibold text-[var(--foreground)]">Căn cứ đối chiếu ảnh & tuyến (tùy chọn)</p>
@@ -237,7 +250,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
           {/* 2. Định hướng phương thức xác minh (Spec 17_10 CaseTriageDto.verificationMethod) */}
           <div className="flex flex-col">
             <label className="font-bold text-[var(--foreground)] mb-1.5">
-              2. Định hướng phương thức xác minh:
+              2. Định hướng phương thức xác minh: <span className="text-[var(--danger)]">*</span>
             </label>
             <div className="grid grid-cols-3 gap-2">
               <button
@@ -285,6 +298,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
                 </div>
               </button>
             </div>
+            {methodErr && <p role="alert" data-testid="triage-err-method" className="text-xs text-[var(--danger)] mt-1">{methodErr}</p>}
           </div>
 
           {/* 3. Chỉ đạo của Giám sát (Spec 17_10 CaseTriageDto.reason) */}
@@ -292,6 +306,7 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
             <RgTextarea
               label={assignedCase ? '3. Lý do cập nhật phương thức/phạm vi:' : '3. Chỉ đạo / Căn cứ điều phối của Giám sát:'}
               required
+              error={reasonErr || undefined}
               maxLength={1000}
               rows={2}
               value={reason}
@@ -316,16 +331,11 @@ export const TriageProjectModal: React.FC<TriageProjectModalProps> = ({
             size="sm"
             loading={busy}
             disabled={
-              (requiresDefectScope && !geometryPins) ||
               evalBlocking ||
               projectsLoading ||
               !!projectsError ||
               busy ||
-              held ||
-              !selectedProj ||
-              !verificationMethod ||
-              !reason.trim() ||
-              reason.trim().length > 1000
+              held
             }
             onClick={handleConfirm}
           >

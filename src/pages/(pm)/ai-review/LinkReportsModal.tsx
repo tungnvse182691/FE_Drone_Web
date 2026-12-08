@@ -31,6 +31,7 @@ export function LinkReportsModal({
   const [photoChoice, setPhotoChoice] = useState('')
   const [selected, setSelected] = useState<ReportLinkSelection[]>([])
   const [busy, setBusy] = useState(false)
+  const [submitAttempted, setSubmitAttempted] = useState(false)
   const pending = triageService.pendingD2(linkMasterCaseId, 'report-links')
   useCaseNavigationState(!pending && Boolean(photoChoice || selected.length || linkAuditNotes), busy)
   const source = useQuery({
@@ -52,8 +53,20 @@ export function LinkReportsModal({
     setSelected(previous => previous.some(row => row.reportId === reportId)
       ? previous.filter(row => row.reportId !== reportId) : [...previous, { caseId, reportId }])
   }
+  const trimmedNotes = linkAuditNotes.trim()
+  const reportsError = submitAttempted && !pending && !selected.length ? 'Vui lòng chọn ít nhất một phản ánh để liên kết.' : ''
+  const notesError = submitAttempted && !pending && !trimmedNotes
+    ? 'Vui lòng nhập lý do liên kết phản ánh.'
+    : trimmedNotes.length > 1000
+      ? 'Lý do liên kết tối đa 1.000 ký tự.'
+      : ''
+
   const submit = async () => {
     if (busy) return
+    if (!pending) {
+      setSubmitAttempted(true)
+      if (!selected.length || !trimmedNotes || trimmedNotes.length > 1000) return
+    }
     setBusy(true)
     try { await onConfirmLinkReports(pending ? [] : selected) }
     finally { setBusy(false) }
@@ -68,7 +81,7 @@ export function LinkReportsModal({
         { label: 'Liên kết báo trùng' },
       ]}
       title="Liên kết phản ánh trùng lặp"
-      subtitle="Đối chiếu tọa độ GPS từ ảnh hiện trường và gộp vào hồ sơ chính."
+      subtitle="Đối chiếu tọa độ GPS từ ảnh hiện trường và liên kết phản ánh vào hồ sơ chính."
       backLabel="Quay lại"
     >
       <div className="max-w-3xl rg-holo-card p-6 flex flex-col gap-4">
@@ -86,10 +99,10 @@ export function LinkReportsModal({
               )}
             </select>
           </label>
-          {pending ? <p role="status" className="text-amber-800">Có yêu cầu liên kết đang chờ đối soát.</p> : <>
+          {pending ? <p role="status" className="text-[var(--warning)]">Có yêu cầu liên kết đang chờ đối soát.</p> : <>
             <section aria-label="Tìm theo GPS ảnh" className="space-y-2">
               {source.isFetching && <p role="status">Đang tải ảnh hồ sơ chính…</p>}
-              {source.error && <p role="alert" className="text-rose-700">{reportError(source.error)} <button type="button" className="underline" onClick={() => void source.refetch()}>Thử lại</button></p>}
+              {source.error && <p role="alert" className="text-[var(--danger)]">{reportError(source.error)} <button type="button" className="underline" onClick={() => void source.refetch()}>Thử lại</button></p>}
               {source.isSuccess && !photos.length && <p>Hồ sơ chính chưa có ảnh để đối chiếu GPS.</p>}
               {photo && master?.project_id && <>
                 <label className="block space-y-1">
@@ -102,15 +115,17 @@ export function LinkReportsModal({
                   caseId={master.id} report={source.data!.find(row => row.reportId === photo.reportId)!} evidenceId={photo.evidenceId}
                   selected={selected} onToggle={toggleReport} disabled={busy} />
               </>}
+              {reportsError && <p role="alert" data-testid="link-err-reports" className="text-[var(--danger)] font-medium">{reportsError}</p>}
             </section>
-            <label className="block space-y-1 border-t border-slate-100 pt-3">
-              <span className="font-semibold">Lý do liên kết</span>
-              <textarea rows={2} maxLength={1000} disabled={busy} value={linkAuditNotes} onChange={event => setLinkAuditNotes(event.target.value)} className="rg-field w-full" />
+            <label className="block space-y-1 border-t border-[var(--border)] pt-3">
+              <span className="font-semibold">Lý do liên kết <span className="text-[var(--danger)]">*</span></span>
+              <textarea aria-label="Lý do liên kết" aria-invalid={Boolean(notesError)} aria-describedby={notesError ? 'link-err-notes' : undefined} rows={2} maxLength={1000} disabled={busy} value={linkAuditNotes} onChange={event => setLinkAuditNotes(event.target.value)} className="rg-field w-full" placeholder="Nhập lý do liên kết các phản ánh trùng lặp (tối đa 1.000 ký tự)..." />
+              {notesError && <p id="link-err-notes" role="alert" data-testid="link-err-notes" className="text-[var(--danger)] font-medium">{notesError}</p>}
             </label>
           </>}
         </div>
 
-        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--rg-border)] pt-3 text-xs">
+        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] pt-3 text-xs">
           <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={onClose}>
             Hủy
           </ArcButton>
@@ -119,7 +134,7 @@ export function LinkReportsModal({
             variant="primary"
             size="sm"
             loading={busy}
-            disabled={busy || (!pending && (!selected.length || !linkAuditNotes.trim()))}
+            disabled={busy}
             onClick={() => void submit()}
           >
             {busy ? 'Đang xác nhận…' : pending ? 'Đối soát yêu cầu liên kết' : `Xác nhận liên kết ${selected.length} phản ánh`}

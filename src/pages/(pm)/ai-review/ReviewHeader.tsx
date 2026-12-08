@@ -39,10 +39,10 @@ export const ReviewHeader: React.FC<ReviewHeaderProps> = ({
       badge={
         isSupervisor ? (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400 border border-rose-500/35">
-              {pendingCount} ca chờ xác minh
+            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)]">
+              {pendingCount} ca chưa kết luận (danh sách đang tải)
             </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/12 text-emerald-400 border border-emerald-500/35">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35">
               <Radio className="w-3 h-3" />
               <span>Trực tuyến</span>
             </span>
@@ -51,7 +51,7 @@ export const ReviewHeader: React.FC<ReviewHeaderProps> = ({
       }
       actions={
         isSupervisor ? (
-          <ArcButton variant="primary" size="sm" onClick={() => onNavigateFastTrack(selectedCase)}>
+          <ArcButton variant="primary" size="sm" disabled={!selectedCase?.id} onClick={() => onNavigateFastTrack(selectedCase)}>
             <span>Theo dõi ca cấp bách</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </ArcButton>

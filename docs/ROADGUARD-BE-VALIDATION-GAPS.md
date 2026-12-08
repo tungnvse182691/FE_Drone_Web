@@ -1,8 +1,8 @@
 # RoadGuard — Danh sách validation cần Backend rà soát
 
 - **Ngày tổng hợp:** 08/12/2026
-- **Module hiện có:** Đợt bay Drone (PM / Supervisor)
-- **Nguồn đối chiếu:** Báo cáo Final Review & Remaining Fixes, commit FE local `4dd3c4503497c1e78a0f8454c8f9e6cbdabdd0aa` (`integration/hoang-khoa-release`).
+- **Module hiện có:** Đợt bay Drone (PM / Supervisor); Hộp thư tiếp nhận lỗi (PM / Supervisor)
+- **Nguồn đối chiếu:** Báo cáo nghiệm thu FE Drone (`4c1f3ef5`) và Hộp thư tiếp nhận lỗi (`integration/hoang-khoa-release`).
 
 ---
 
@@ -85,7 +85,7 @@
 ### `DRONE-CONTRACT-001` — AccessPoint trong các luồng phụ & `GET Task`
 - **Module:** Đợt bay Drone
 - **Màn hình và trường dữ liệu:** Chi tiết nhiệm vụ, Giao lại (`reassign`), Bay bổ sung (`supplements`), Lượt định kỳ (`occurrences`) — `accessPoint`
-- **Endpoint:** `GET /api/v1/projects/{projectId}/survey-tasks/{taskId}`, `POST /survey-tasks/{taskId}/reassign`, `POST /survey-tasks/{taskId}/supplements`, `POST /survey-plans/{planId}/occurrences/{occurrenceId}/...`
+- **Endpoint:** `GET /api/v1/survey-tasks/{taskId}`, `POST /api/v1/survey-tasks/{taskId}/reassign`, `POST /api/v1/survey-tasks/{taskId}/supplements`, `POST /api/v1/survey-plans/{planId}/occurrences/{occurrenceId}/postpone`
 - **Validation hiện tại của BE:** `CreateSurveyTaskV2RequestDto` và `SurveyTaskWorkPackage` có khai báo `accessPoint?: PositionDto`; các DTO/endpoint còn lại không khai báo.
 - **Validation còn thiếu hoặc cần xác minh:** Cơ chế kế thừa `accessPoint` khi giao lại / tạo nhiệm vụ bổ sung / sinh occurrence tiếp theo; có cho phép sửa hay không; API nào trả điểm về cho Web.
 - **Trường hợp dữ liệu không hợp lý:** Operator Mobile mở nhiệm vụ bổ sung hoặc nhiệm vụ sau khi reassign nhưng không rõ điểm tiếp cận có được kế thừa hay không.
@@ -132,7 +132,49 @@
 
 ---
 
-## 5. Mẫu bổ sung cho các module tiếp theo (Giữ nguyên các mục cũ)
+---
+
+## 5. Module Hộp thư tiếp nhận lỗi — Ứng viên `BE_VALIDATION_GAP` & `CONTRACT_UNVERIFIED`
+
+### `INBOX-VAL-001`
+- **Module:** Hộp thư tiếp nhận lỗi (PM / Supervisor)
+- **Màn hình và trường dữ liệu:** `TriageProjectModal`, `LinkReportsModal`, `NoDefectModal`, `PublishModal`, `RequestSurveyModal` — trường `reason` / `summary`
+- **Endpoint:** `POST /api/v1/cases/{caseId}/triage`, `POST /api/v1/cases/{caseId}/report-links`, `POST /api/v1/cases/{caseId}/conclusions`, `POST /api/v1/cases/{caseId}/publications`
+- **Validation hiện tại của BE:** OpenAPI khai báo `reason`/`summary` kiểu `string` nhưng không khai báo `maxLength` nhất quán trên tất cả DTO.
+- **Validation còn thiếu hoặc cần xác minh:** Giới hạn độ dài tối đa thực tế của từng trường `reason`/`summary` phía BE và việc từ chối chuỗi chỉ gồm khoảng trắng.
+- **Trường hợp dữ liệu không hợp lý:** Người dùng gửi chuỗi toàn khoảng trắng hoặc dán văn bản vượt ngưỡng lưu trữ.
+- **FE đang xử lý như thế nào:** Trim khoảng trắng bắt buộc, đặt trần phòng vệ UI `1.000` ký tự cho Case modals (`2.000` ký tự cho `FieldObservationDetail`), hiển thị lỗi inline tiếng Việt và chặn POST.
+- **Đề xuất BE bổ sung:** Xác nhận giới hạn độ dài từng DTO và đồng bộ vào `docs/contracts/openapi.json`.
+- **Test case:** Gửi `reason = "   "` và `reason` dài vượt ngưỡng → kỳ vọng 400/422 kèm `errors.reason`.
+- **Trạng thái xác minh:** `NEEDS_BE_VERIFICATION`
+
+### `INBOX-VAL-002`
+- **Module:** Hộp thư tiếp nhận lỗi — Lỗi phát sinh hiện trường (PM)
+- **Màn hình và trường dữ liệu:** `FieldObservationDetail` — `decision = KEEP_NEW` khi chưa có ảnh hiện trạng trước sửa chữa đã xác minh
+- **Endpoint:** `POST /api/v1/projects/{projectId}/field-observations/{observationId}/decisions`
+- **Validation hiện tại của BE:** Tài liệu handoff xác nhận BE trả `409 field_observation_before_photo_required` khi `KEEP_NEW` thiếu ảnh BEFORE đã VERIFIED; chưa có OpenAPI schema cho endpoint này.
+- **Validation còn thiếu hoặc cần xác minh:** Xác nhận schema OpenAPI chính thức cho `field-observations` và điều kiện ảnh BEFORE thuộc lần nộp hiện hành.
+- **Trường hợp dữ liệu không hợp lý:** PM chọn `KEEP_NEW` trên hồ sơ có `evidence = []` hoặc ảnh chưa xác minh.
+- **FE đang xử lý như thế nào:** Chặn ngay ở client khi `evidence.length === 0` với thông báo hướng dẫn chọn `"Yêu cầu đội hiện trường bổ sung hồ sơ"`; khi có ảnh nhưng BE vẫn trả `409 field_observation_before_photo_required` thì map lỗi inline ngay tại form quyết định và giữ nguyên dữ liệu nhập.
+- **Đề xuất BE bổ sung:** Công bố schema `field-observations` trong `docs/contracts/openapi.json` và xác nhận mã lỗi `409 field_observation_before_photo_required`.
+- **Test case:** Gửi `decision = KEEP_NEW` khi chưa có ảnh BEFORE → 409 `field_observation_before_photo_required`; gửi `REQUEST_SUPPLEMENT` → 200.
+- **Trạng thái xác minh:** `NEEDS_BE_VERIFICATION`
+
+### `INBOX-CONTRACT-001` — Kết luận `OUT_OF_SCOPE`, Mở lại kết luận, và Chuyển cơ quan khác
+- **Module:** Hộp thư tiếp nhận lỗi (PM / Supervisor)
+- **Màn hình và trường dữ liệu:** `ReviewDetailPage` / `useAIReviewActions` — các nhánh `OUT_OF_SCOPE`, mở lại kết luận Case đã đóng, chuyển cơ quan khác
+- **Endpoint:** `POST /api/v1/cases/{caseId}/conclusions` (chưa có endpoint mở lại hoặc chuyển cơ quan trong OpenAPI)
+- **Validation hiện tại của BE:** OpenAPI chưa khai báo outcome `OUT_OF_SCOPE` hay command mở lại kết luận Case.
+- **Validation còn thiếu hoặc cần xác minh:** Xác nhận BE có hỗ trợ outcome `OUT_OF_SCOPE` / mở lại kết luận hay chỉ mở lại tự động khi người dân nộp bổ sung.
+- **Trường hợp dữ liệu không hợp lý:** Nếu FE tự ép `OUT_OF_SCOPE` thành `NO_DEFECT` sẽ sai lệch bản chất nghiệp vụ.
+- **FE đang xử lý như thế nào:** Không gửi request giả, không thay thế bằng `NO_DEFECT`, thông báo trung thực chưa có contract hỗ trợ.
+- **Đề xuất BE bổ sung:** Xác nhận phạm vi nghiệp vụ chính thức cho `OUT_OF_SCOPE` và mở lại kết luận.
+- **Test case:** Đối chiếu enum outcome hợp lệ của `POST /api/v1/cases/{caseId}/conclusions`.
+- **Trạng thái xác minh:** `CONTRACT_UNVERIFIED`
+
+---
+
+## 6. Mẫu bổ sung cho các module tiếp theo (Giữ nguyên các mục cũ)
 
 ```markdown
 ### `<MODULE>-VAL-<NNN>`

@@ -83,7 +83,7 @@ export const ReviewFilterBar: React.FC<ReviewFilterBarProps> = ({
               : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] border-[var(--border)]'
           }`}
         >
-          Đã gộp trùng <span className="ml-1 opacity-75">({mergedCount})</span>
+          Đã liên kết trùng <span className="ml-1 opacity-75">({mergedCount})</span>
         </button>
         <button
           onClick={() => setActiveTab('NEED_SURVEY')}

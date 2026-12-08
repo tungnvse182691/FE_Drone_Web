@@ -59,11 +59,8 @@ function ObservationBeforePhoto({ evidence }: { evidence: FieldObservationEviden
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
-          <p className="font-mono font-semibold text-[var(--foreground)] break-all">
-            Ảnh BEFORE · {evidence.fileId}
-          </p>
-          <p className="text-[11px] text-[var(--text-muted)] break-all">
-            SHA-256: <span className="font-mono">{evidence.checksumSha256}</span>
+          <p className="font-semibold text-[var(--foreground)]">
+            Ảnh hiện trạng trước sửa chữa · <span className="font-mono text-[11px] text-[var(--text-muted)]">#{evidence.fileId.slice(0, 8).toUpperCase()}</span>
           </p>
           <p className="text-[11px] text-[var(--text-secondary)]">
             {hasGps
@@ -71,23 +68,28 @@ function ObservationBeforePhoto({ evidence }: { evidence: FieldObservationEviden
               : 'Ảnh chưa có tọa độ GPS.'}
             {evidence.capturedAt ? ` · Chụp lúc: ${formatTime(evidence.capturedAt)}` : ''}
           </p>
+          <details className="text-[10.5px] text-[var(--text-muted)]">
+            <summary className="cursor-pointer hover:text-[var(--foreground)]">Thông tin đối soát tệp</summary>
+            <p className="font-mono break-all mt-0.5">Mã tệp: {evidence.fileId}</p>
+            <p className="font-mono break-all">SHA-256: {evidence.checksumSha256}</p>
+          </details>
         </div>
         <ArcButton type="button" size="sm" variant="secondary" onClick={() => setOpen(v => !v)}>
-          {open ? 'Ẩn ảnh BEFORE' : 'Xem ảnh BEFORE'}
+          {open ? 'Ẩn ảnh hiện trạng' : 'Xem ảnh hiện trạng'}
         </ArcButton>
       </div>
       {open && (
         <div className="border-t border-[var(--border-subtle)] pt-2">
-          {query.isFetching && <p role="status" className="text-[11px] text-[var(--text-muted)]">Đang tải ảnh BEFORE riêng tư…</p>}
+          {query.isFetching && <p role="status" className="text-[11px] text-[var(--text-muted)]">Đang tải ảnh hiện trạng…</p>}
           {query.isError && (
             <p role="alert" className="text-[11px] text-[var(--danger)]">
-              Không tải được ảnh BEFORE: {fieldObservationErrorText(query.error)}
+              Không tải được ảnh hiện trạng: {fieldObservationErrorText(query.error)}
             </p>
           )}
           {blobUrl && (
             <img
               src={blobUrl}
-              alt={`Ảnh BEFORE ${evidence.fileId}`}
+              alt={`Ảnh hiện trạng trước sửa chữa #${evidence.fileId.slice(0, 8).toUpperCase()}`}
               className="max-h-[45dvh] max-w-full rounded-lg border border-[var(--border)] object-contain bg-slate-950"
             />
           )}
@@ -130,6 +132,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
   const [busy, setBusy] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [submitNotice, setSubmitNotice] = useState('')
+  const [submitAttempted, setSubmitAttempted] = useState(false)
   const [pendingTick, setPendingTick] = useState(0)
 
   useEffect(() => {
@@ -138,6 +141,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
     setLinkDefectId('')
     setSubmitError('')
     setSubmitNotice('')
+    setSubmitAttempted(false)
   }, [epoch, user?.id, projectId, observationId])
 
   const defectsQuery = useQuery({
@@ -163,13 +167,26 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
 
   const detail = detailQuery.data
   const canDecide = isPM && detail?.state === 'PENDING_PM'
+  const missingBeforePhotoForKeepNew = decision === 'KEEP_NEW' && (!detail?.evidence || detail.evidence.length === 0)
+  const decisionError = submitAttempted && !decision ? 'Vui lòng chọn hướng xử lý lỗi phát sinh.' : ''
+  const linkDefectError = submitAttempted && decision === 'LINK_EXISTING' && !linkDefectId
+    ? 'Vui lòng chọn khiếm khuyết hiện có trong dự án để liên kết.'
+    : ''
+  const reasonTrimmed = reason.trim()
+  const reasonError = submitAttempted && !reasonTrimmed
+    ? 'Vui lòng nhập lý do quyết định.'
+    : reasonTrimmed.length > 2000
+      ? 'Lý do quyết định tối đa 2.000 ký tự.'
+      : ''
   const formValid =
     !!decision &&
-    reason.trim().length > 0 &&
-    reason.trim().length <= 2000 &&
+    !missingBeforePhotoForKeepNew &&
+    reasonTrimmed.length > 0 &&
+    reasonTrimmed.length <= 2000 &&
     (decision !== 'LINK_EXISTING' || !!linkDefectId)
 
   const [beforePhotoError, setBeforePhotoError] = useState(false)
+  const formSectionRef = useRef<HTMLElement>(null)
   const mounted = useRef(false)
   useLayoutEffect(() => {
     mounted.current = true
@@ -178,7 +195,21 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
   const current = () => mounted.current && useAuthStore.getState().authEpoch === epoch
   const handleSubmit = async (replayPending = false) => {
     if (!detail || busy) return
-    if (!replayPending && !formValid) return
+    if (!replayPending) {
+      setSubmitAttempted(true)
+      if (missingBeforePhotoForKeepNew) {
+        setBeforePhotoError(true)
+        return
+      }
+      if (!formValid) {
+        requestAnimationFrame(() => {
+          const invalidEl = formSectionRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
+          invalidEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          invalidEl?.focus?.()
+        })
+        return
+      }
+    }
     setBusy(true)
     setBeforePhotoError(false)
     setSubmitError('')
@@ -301,17 +332,15 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
               className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 space-y-2"
             >
               <p className="font-bold text-amber-900 dark:text-amber-200">
-                Đạt chuẩn Fast Track (FAST_TRACK_READY) — Chưa tự động cấp quyền thi công
+                Đạt chuẩn xử lý nhanh — Chưa tự động cấp quyền thi công
               </p>
               <p className="text-[11px] text-amber-900 dark:text-amber-200">
-                Lưu ý nghiệp vụ: Crew bắt buộc nhận việc, bắt đầu nhiệm vụ, đo đạc/đánh giá và gọi <strong>execution-start trực tuyến</strong> được máy chủ chấp nhận trước khi thi công. Không dùng hồ sơ khai báo muộn để vượt điều kiện START trực tuyến.
+                Lưu ý nghiệp vụ: Tổ đội bắt buộc nhận việc, bắt đầu nhiệm vụ, đo đạc/đánh giá và gọi <strong>execution-start trực tuyến</strong> được máy chủ chấp nhận trước khi thực hiện. Không dùng hồ sơ khai báo muộn để bỏ qua bước xác nhận trực tuyến.
               </p>
               {detail.repair ? (
                 <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2.5 space-y-1 text-[11px]">
-                  <p className="font-mono">Package: {detail.repair.packageId}</p>
-                  <p className="font-mono">Item: {detail.repair.itemId} · Version: {detail.repair.version}</p>
-                  <p className="font-mono">Nhiệm vụ con (Task): {detail.repair.taskId}</p>
-                  <p className="font-mono">Assignment: {detail.repair.assignmentId}</p>
+                  <p className="font-mono">Gói sửa chữa: #{detail.repair.packageId.slice(0, 8).toUpperCase()}</p>
+                  <p className="font-mono">Nhiệm vụ con: #{detail.repair.taskId.slice(0, 8).toUpperCase()}</p>
                   <div className="pt-1.5">
                     <Link
                       to={`/pm/field-tasks?projectId=${encodeURIComponent(projectId)}&highlightCode=${encodeURIComponent(detail.repair.taskId)}`}
@@ -324,7 +353,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                 </div>
               ) : (
                 <p className="text-[11px] text-[var(--text-secondary)]" data-testid="observation-repair-null">
-                  Hạng mục sửa chữa đã hủy hoặc liên kết nhiệm vụ con không còn hiệu lực (repair: null). Hồ sơ chỉ lưu lịch sử, không mở nhiệm vụ giả.
+                  Hạng mục sửa chữa đã hủy hoặc liên kết nhiệm vụ con không còn hiệu lực. Hồ sơ chỉ lưu lịch sử, không mở nhiệm vụ giả.
                 </p>
               )}
             </div>
@@ -355,11 +384,11 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                       <span className="font-semibold text-[var(--foreground)]">{m.type}</span>
                       {m.state === 'KNOWN' ? (
                         <span className="ml-2 font-mono text-emerald-700 dark:text-emerald-300">
-                          KNOWN: {m.value} {m.unit || ''}
+                          Đã đo: {m.value} {m.unit || ''}
                         </span>
                       ) : (
                         <span className="ml-2 font-semibold text-amber-700 dark:text-amber-300">
-                          UNKNOWN (chưa xác minh){m.unknownReason ? ` — ${m.unknownReason}` : ''}
+                          Chưa xác minh được số đo{m.unknownReason ? ` — ${m.unknownReason}` : ''}
                         </span>
                       )}
                     </li>
@@ -385,10 +414,10 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                         }
                       >
                         {val === true
-                          ? 'Có điều kiện dừng (true)'
+                          ? 'Có điều kiện dừng'
                           : val === false
-                            ? 'Đã kiểm, không thấy (false)'
-                            : 'Chưa xác minh (null — không coi là an toàn)'}
+                            ? 'Đã kiểm, không có điều kiện dừng'
+                            : 'Chưa xác minh — không coi là an toàn'}
                       </span>
                     </li>
                   ))}
@@ -397,13 +426,13 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
             )}
           </div>
 
-          {/* Ảnh BEFORE */}
+          {/* Ảnh hiện trạng trước sửa chữa */}
           <div className="space-y-2">
             <h6 className="font-bold text-[var(--foreground)]">
-              Minh chứng ảnh BEFORE ({detail.evidence?.length ?? 0})
+              Minh chứng ảnh hiện trạng trước sửa chữa ({detail.evidence?.length ?? 0})
             </h6>
             {!detail.evidence?.length ? (
-              <p className="text-[var(--text-muted)]">Hồ sơ chưa có ảnh BEFORE đính kèm.</p>
+              <p className="text-[var(--text-muted)]">Hồ sơ chưa có ảnh hiện trạng trước sửa chữa đính kèm.</p>
             ) : (
               detail.evidence.map(ev => <ObservationBeforePhoto key={ev.fileId} evidence={ev} />)
             )}
@@ -412,6 +441,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
           {/* Form PM Quyết định */}
           {canDecide && (
             <section
+              ref={formSectionRef}
               data-testid="observation-decision-form"
               className="rounded-xl border border-[var(--accent-border)] bg-[var(--surface-subtle)] p-4 space-y-3"
             >
@@ -422,7 +452,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                   <p className="text-[11px] text-amber-900 dark:text-amber-200">
                     {pending.conflict
                       ? 'Hồ sơ đã thay đổi trên máy chủ (409). Hãy đọc lại rồi xác nhận ý định mới.'
-                      : 'Lệnh quyết định trước chưa rõ kết quả. Có thể thử lại nguyên vẹn cùng Idempotency-Key & originId gốc.'}
+                      : 'Lệnh quyết định trước chưa rõ kết quả. Có thể thử lại nguyên vẹn yêu cầu đã gửi.'}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {!pending.conflict && (
@@ -451,6 +481,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                 required
                 placeholder="Chọn quyết định..."
                 value={decision}
+                error={decisionError || undefined}
                 disabled={busy}
                 onValueChange={v => {
                   setDecision(v as FieldObservationDecisionKind)
@@ -458,17 +489,18 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                   setSubmitError('')
                 }}
                 options={[
-                  { value: 'REQUEST_SUPPLEMENT', label: 'Yêu cầu Crew bổ sung hồ sơ' },
-                  { value: 'KEEP_NEW', label: 'Tạo khiếm khuyết mới (KEEP_NEW)' },
-                  { value: 'LINK_EXISTING', label: 'Liên kết khiếm khuyết hiện có (LINK_EXISTING)' },
-                  { value: 'REJECT', label: 'Từ chối hồ sơ phát sinh (REJECT)' },
+                  { value: 'REQUEST_SUPPLEMENT', label: 'Yêu cầu đội hiện trường bổ sung hồ sơ' },
+                  { value: 'KEEP_NEW', label: 'Tạo khiếm khuyết mới' },
+                  { value: 'LINK_EXISTING', label: 'Liên kết khiếm khuyết hiện có' },
+                  { value: 'REJECT', label: 'Từ chối hồ sơ phát sinh' },
                 ]}
               />
 
               {decision === 'LINK_EXISTING' && (
                 <RgSelect
-                  label="Chọn khiếm khuyết hiện có trong dự án (defectId)"
+                  label="Khiếm khuyết hiện có trong dự án"
                   required
+                  error={linkDefectError || undefined}
                   placeholder={
                     defectsQuery.isPending
                       ? 'Đang tải danh sách khiếm khuyết dự án...'
@@ -487,8 +519,10 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
               )}
 
               <RgTextarea
-                label="Lý do quyết định (bắt buộc, tối đa 2.000 ký tự)"
+                label="Lý do quyết định"
                 required
+                description="Tối đa 2.000 ký tự."
+                error={reasonError || undefined}
                 rows={3}
                 maxLength={2000}
                 value={reason}
@@ -497,8 +531,8 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                 placeholder="Nêu căn cứ quyết định xử lý lỗi phát sinh..."
               />
 
-              {beforePhotoError && <p role="alert" className="text-xs text-[var(--danger)]">
-                Cần ảnh trước sửa chữa (BEFORE) đã xác minh (VERIFIED) để tạo khiếm khuyết. Chọn Yêu cầu Crew bổ sung hồ sơ để nhận ảnh ở lần nộp mới.
+              {(beforePhotoError || missingBeforePhotoForKeepNew) && <p role="alert" data-testid="observation-before-photo-error" className="text-xs text-[var(--danger)] font-medium">
+                Cần ảnh hiện trạng trước sửa chữa đã được xác minh để tạo khiếm khuyết mới. Hãy chọn &ldquo;Yêu cầu đội hiện trường bổ sung hồ sơ&rdquo; để nhận ảnh ở lần nộp mới.
               </p>}
               {submitError && <p role="alert" className="text-xs text-[var(--danger)]">{submitError}</p>}
               {submitNotice && <p role="status" className="text-xs text-[var(--success)]">{submitNotice}</p>}
@@ -509,7 +543,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                   size="sm"
                   variant="primary"
                   loading={busy}
-                  disabled={busy || !formValid || (!!pending && !pending.conflict)}
+                  disabled={busy || (!!pending && !pending.conflict)}
                   onClick={() => void handleSubmit(false)}
                   data-testid="observation-decision-submit"
                 >

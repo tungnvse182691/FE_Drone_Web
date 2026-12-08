@@ -1,7 +1,7 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
+import { RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
 import type { TriageCase } from './types'
 
@@ -24,17 +24,29 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
   isOpen,
   onClose,
   targetTriageCase,
-  surveyMode,
-  setSurveyMode,
   surveyReason,
   setSurveyReason,
-  surveyAssignedCrew,
-  setSurveyAssignedCrew,
-  surveySlaHours,
-  setSurveySlaHours,
   onConfirmRequestSurvey,
 }) => {
+  const [submitAttempted, setSubmitAttempted] = useState(false)
+  useEffect(() => {
+    if (isOpen) setSubmitAttempted(false)
+  }, [isOpen, targetTriageCase?.id])
+
   if (!isOpen || !targetTriageCase) return null
+
+  const trimmedReason = surveyReason.trim()
+  const reasonError = submitAttempted && !trimmedReason
+    ? 'Vui lòng nhập lý do kỹ thuật yêu cầu bổ sung bằng chứng.'
+    : trimmedReason.length > 1000
+      ? `Lý do tối đa 1.000 ký tự (đang nhập ${trimmedReason.length}).`
+      : ''
+
+  const handleConfirm = () => {
+    setSubmitAttempted(true)
+    if (!trimmedReason || trimmedReason.length > 1000) return
+    onConfirmRequestSurvey()
+  }
 
   return (
     <PageModalSlot
@@ -42,10 +54,10 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
       onClose={onClose}
       breadcrumbs={[
         { label: 'Hộp thư tiếp nhận', onClick: onClose },
-        { label: 'Lệnh khảo sát & đo đạc bổ sung' },
+        { label: 'Yêu cầu bổ sung bằng chứng' },
       ]}
-      title="Lệnh khảo sát & đo đạc bổ sung"
-      subtitle="Ghi yêu cầu bổ sung bằng chứng; chưa tạo hoặc giao nhiệm vụ."
+      title="Yêu cầu bổ sung bằng chứng khảo sát"
+      subtitle="Ghi nhận kết luận cần bổ sung bằng chứng cho hồ sơ (chưa tự tạo nhiệm vụ hiện trường hoặc đợt bay)."
       backLabel="Quay lại"
     >
       <div className="max-w-xl rg-holo-card p-6 space-y-4">
@@ -69,91 +81,23 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
             </div>
           </div>
 
-          {/* 1. Chọn hình thức khảo sát */}
-          <div className="space-y-1.5">
-            <label className="font-bold text-[var(--foreground)] block">
-              1. Hình thức khảo sát / đo đạc lại: <span className="text-[var(--danger)]">*</span>
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <label
-                className={`p-3 rounded-xl border cursor-pointer flex flex-col justify-between transition-all ${
-                  surveyMode === 'MEASURE_ONLY'
-                    ? 'bg-blue-500/12 border-blue-500/50 ring-1 ring-blue-500/40'
-                    : 'bg-[var(--surface-raised)] border-[var(--border)] hover:bg-[var(--hover-bg)]'
-                }`}
-              >
-                <div className="flex items-start gap-2">
-                  <input disabled
-                    type="radio"
-                    name="survey_mode"
-                    checked={surveyMode === 'MEASURE_ONLY'}
-                    onChange={() => {
-                      setSurveyMode('MEASURE_ONLY')
-                      setSurveyAssignedCrew('')
-                    }}
-                    className="mt-0.5 accent-blue-600"
-                  />
-                  <div>
-                    <span className="font-bold text-[var(--foreground)] block text-xs">Đo đạc hiện trường</span>
-                    <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold uppercase">
-                      Chế độ đo đạc thực địa
-                    </span>
-                    <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">
-                      Kỹ sư/Tổ đội đi thực địa dùng thước đo độ sâu lòng hố (depth) và đo diện tích nứt vỡ chuẩn xác.
-                    </p>
-                  </div>
-                </div>
-              </label>
-
-              <label
-                className={`p-3 rounded-xl border cursor-pointer flex flex-col justify-between transition-all ${
-                  surveyMode === 'DRONE_RESURVEY'
-                    ? 'bg-blue-500/12 border-blue-500/50 ring-1 ring-blue-500/40'
-                    : 'bg-[var(--surface-raised)] border-[var(--border)] hover:bg-[var(--hover-bg)]'
-                }`}
-              >
-                <div className="flex items-start gap-2">
-                  <input disabled
-                    type="radio"
-                    name="survey_mode"
-                    checked={surveyMode === 'DRONE_RESURVEY'}
-                    onChange={() => {
-                      setSurveyMode('DRONE_RESURVEY')
-                      setSurveyAssignedCrew('')
-                    }}
-                    className="mt-0.5 accent-blue-600"
-                  />
-                  <div>
-                    <span className="font-bold text-[var(--foreground)] block text-xs">Bay Drone bổ sung</span>
-                    <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold uppercase">
-                      Chế độ DRONE_RESURVEY
-                    </span>
-                    <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">
-                      Chỉ định phi công bay quét lại ở độ cao thấp hơn hoặc góc chụp xiên do ảnh cũ bị mờ, ngược sáng.
-                    </p>
-                  </div>
-                </div>
-              </label>
-            </div>
-          </div>
-
-          {/* 2. Lý do kỹ thuật yêu cầu đo lại (Bắt buộc) */}
-          <div className="space-y-1.5">
+          {/* Lý do kỹ thuật yêu cầu bổ sung bằng chứng (Bắt buộc) */}
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-bold text-[var(--foreground)]">
-                2. Lý do kỹ thuật yêu cầu đo đạc lại: <span className="text-[var(--danger)]">*</span>
+                Lý do kỹ thuật yêu cầu bổ sung bằng chứng <span className="text-[var(--danger)]">*</span>
               </span>
-              <span className="text-[10px] text-[var(--text-muted)]">Bắt buộc theo chuẩn thẩm định</span>
+              <span className="text-[10px] text-[var(--text-muted)]">Bắt buộc · tối đa 1.000 ký tự</span>
             </div>
 
             {/* Quick Tags */}
             <div className="flex items-center gap-1.5 flex-wrap">
               {[
                 'Ảnh bị mờ / che khuất tầm nhìn',
-                'Cần đo độ sâu lòng hố (depth)',
+                'Cần đo độ sâu lòng hố và kích thước thực tế',
                 'Nghi ngờ nứt kết cấu tầng dưới',
-                'Xác định lại chính xác lý trình Km',
-                'Góc chụp xiên không đủ cơ sở tính diện tích',
+                'Cần xác định lại chính xác lý trình Km',
+                'Góc chụp xiên chưa đủ cơ sở thẩm định',
               ].map((tag) => (
                 <button
                   key={tag}
@@ -167,50 +111,19 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
             </div>
 
             <RgTextarea
-              aria-label="Lý do kỹ thuật yêu cầu đo đạc lại"
+              aria-label="Lý do kỹ thuật yêu cầu bổ sung bằng chứng"
               rows={3}
+              maxLength={1000}
+              error={reasonError || undefined}
               value={surveyReason}
               onValueChange={setSurveyReason}
-              placeholder="Ví dụ: Ảnh người dân gửi góc xiên và bị ngược sáng, cần tổ đội ra đo thước kiểm tra lòng sâu hố sụt và diện tích hư hại thực tế..."
+              placeholder="Ví dụ: Ảnh người dân gửi góc xiên và bị ngược sáng, cần bổ sung ảnh cận cảnh và số đo hiện trường..."
             />
           </div>
 
-          {/* 3. Phân công đơn vị thực hiện */}
-          <RgSelect
-            label="3. Phân công đơn vị thực hiện"
-            required
-            disabled
-            value=""
-            onValueChange={setSurveyAssignedCrew}
-            placeholder="Mặc định theo tổ đội phụ trách tuyến"
-            options={[]}
-          />
-
-          {/* 4. Cam kết thời hạn SLA */}
-          <div className="space-y-1.5">
-            <label className="font-bold text-[var(--foreground)] block">4. Cam kết thời hạn hoàn thành (SLA):</label>
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { value: 24, label: 'Khẩn cấp (24h)', note: 'Ưu tiên hàng đầu' },
-                { value: 48, label: 'Tiêu chuẩn (48h)', note: 'Theo ca trực chuẩn' },
-                { value: 168, label: 'Định kỳ (7 ngày)', note: 'Đợt khảo sát tuần' },
-              ].map((sla) => (
-                <button
-                  key={sla.value}
-                  type="button"
-                  onClick={() => setSurveySlaHours(sla.value)}
-                  className={`p-2 rounded-lg border text-center transition-all cursor-pointer ${
-                    surveySlaHours === sla.value
-                      ? 'bg-[var(--accent-subtle)] border-[var(--accent)] text-[var(--accent-ink)] font-bold shadow-2xs'
-                      : 'bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--hover-bg)]'
-                  }`}
-                >
-                  <span className="block text-xs font-bold">{sla.label}</span>
-                  <span className="block text-[10px] text-[var(--text-muted)]">{sla.note}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <p className="text-[11px] text-[var(--text-muted)] rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5 leading-relaxed">
+            Thao tác này chỉ ghi nhận yêu cầu bổ sung bằng chứng trên hồ sơ tiếp nhận. Việc giao tổ đội đo đạc hiện trường hoặc lập đợt bay Drone sẽ thực hiện tại các màn hình điều phối tương ứng.
+          </p>
         </div>
 
         <StickyFormFooter>
@@ -220,8 +133,7 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
           <ArcButton
             type="button"
             size="sm"
-            disabled={!surveyReason.trim()}
-            onClick={onConfirmRequestSurvey}
+            onClick={handleConfirm}
             className="gap-1.5"
           >
             <Icon name="check" size={16} />
