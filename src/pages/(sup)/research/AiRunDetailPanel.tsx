@@ -1,3 +1,5 @@
+import { shortDisplayCode, shortDisplayCodes } from '../../../utils/shortDisplayCodes'
+import { CopyButton } from '../../../components/arc/copy-button/copy-button'
 import React, { useEffect, useState } from 'react'
 import { validationService, type AiMockRun } from '../../../api/services/candidate3ValidationService'
 import { aiRunDetailService, type AiRunDetail } from '../../../api/services/aiRunDetailService'
@@ -25,6 +27,7 @@ export const AiRunDetailPanel: React.FC<{ projectId: string }> = ({ projectId })
     try { setDetail(await aiRunDetailService.read(projectId, id)) } catch (e) { setError(exportError(e)) }
   }
 
+  const runLabels = shortDisplayCodes(runs.map(run => run.id), 'RUN')
   const cls = 'rg-field'
 
   return (
@@ -32,7 +35,7 @@ export const AiRunDetailPanel: React.FC<{ projectId: string }> = ({ projectId })
       <Field label="Lần chạy AI">
         <select aria-label="Lần chạy AI" value={runId} disabled={loading} onChange={(e) => { void open(e.target.value) }} className={`${cls} w-full`}>
           <option value="">Chọn lần chạy ({runs.length})</option>
-          {runs.map((r) => (<option key={r.id} value={r.id}>#{r.id.slice(0, 8)} · {r.stage || '—'} · {r.status || '—'} · {r.fixtureVersion || '—'}</option>))}
+          {runs.map((r) => (<option key={r.id} value={r.id} title={r.id}>{runLabels.get(r.id)} · {r.stage || '—'} · {r.status || '—'} · {r.fixtureVersion || '—'}</option>))}
         </select>
       </Field>
       {loading && <Loading />}
@@ -45,11 +48,23 @@ export const AiRunDetailPanel: React.FC<{ projectId: string }> = ({ projectId })
             { k: 'Giai đoạn', v: detail.stage || '—' },
             { k: 'Chế độ', v: detail.mode || '—' },
             { k: 'Mã lỗi', v: detail.errorCode || 'không có' },
-            { k: 'Job', v: detail.processingJobId || '—', mono: true },
-            { k: 'Lần thử', v: detail.attemptId || '—', mono: true },
-            { k: 'Kết quả', v: detail.resultId || '—', mono: true },
             { k: 'Version', v: detail.version || '—' },
           ]} />
+          <dl className="grid gap-2 sm:grid-cols-3">
+            {([
+              ['Job', detail.processingJobId, 'JOB'],
+              ['Lần thử', detail.attemptId, 'TRY'],
+              ['Kết quả', detail.resultId, 'RES'],
+            ] as const).map(([label, id, prefix]) => (
+              <div key={prefix} className="min-w-0">
+                <dt className="rg-kv-k">{label}</dt>
+                <dd className="flex flex-wrap items-center gap-1 break-all font-mono" title={id || undefined}>
+                  {shortDisplayCode(id, prefix) || '—'}
+                  {id && <CopyButton value={id} label={`Sao chép mã ${label.toLowerCase()}`} iconOnly />}
+                </dd>
+              </div>
+            ))}
+          </dl>
           <div className="min-w-0"><p className="rg-kv-k">Manifest hash</p><p className="rg-kv-v font-mono break-all">{detail.manifestHash || '—'}</p></div>
         </div>
       )}

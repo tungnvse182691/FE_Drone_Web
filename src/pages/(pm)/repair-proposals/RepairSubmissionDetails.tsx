@@ -1,3 +1,4 @@
+import { shortDisplayCode } from '../../../utils/shortDisplayCodes'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { acceptanceService, type SubmissionLineage, type SubmissionVersion } from '../../../api/services/acceptanceService'
@@ -141,7 +142,7 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
     <header className="space-y-1 text-[var(--text-secondary)]">
       <h5 className="text-sm font-bold text-[var(--foreground)]">Hồ sơ kết quả sửa chữa</h5>
       <p>Trạng thái hạng mục · <strong>{proposalStateLabel(item.state)}</strong></p>
-      {task.data?.taskCode && <p className="min-w-0 break-words">Nhiệm vụ liên kết · <strong>{task.data.taskCode}</strong></p>}
+      {task.data?.taskCode && <p className="min-w-0 break-words">Nhiệm vụ liên kết · <strong title={task.data.taskCode}>{shortDisplayCode(task.data.taskCode, 'TASK')}</strong></p>}
       {selectedPerson && <p>{selectedPerson}</p>}
       {currentAssigneeId && !selectedPerson && <p>Người đang được giao nhiệm vụ · <Account id={currentAssigneeId}
         name={currentAssignee?.userId === currentAssigneeId ? currentAssignee.displayName : undefined} /></p>}

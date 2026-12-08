@@ -122,3 +122,53 @@ test('MANUAL-QA-25 UI contract: 3 separated statuses, 3 checkboxes default false
   assert.ok(subSrc.includes('Hồ sơ khai báo muộn'))
   assert.ok(subSrc.includes('Sửa chữa chính thức'))
 })
+
+test('MANUAL-QA-25 recovery reads a received decision without a second POST', async (t) => {
+  const storage = new Map()
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key),
+    },
+  })
+  t.after(() => {
+    if (descriptor) Object.defineProperty(globalThis, 'sessionStorage', descriptor)
+    else delete globalThis.sessionStorage
+  })
+
+  const ctx = { projectId: 'p1', packageId: 'pkg1', itemId: 'it1', taskId: 't1' }
+  const claimId = 'claim1'
+  const intent = { decision: 'REQUEST_SUPPLEMENT', reason: 'Thiếu ảnh AFTER' }
+  const version = '"AAAAAAAAAAE="'
+  const readbackFailure = Object.assign(new Error('GET unavailable'), {
+    isAxiosError: true,
+    response: { status: 503 },
+  })
+  let posts = 0
+  let reads = 0
+  const { repairLateClaimService: service } = await loadTsModule('../src/api/services/repairLateClaimService.ts', {
+    axios: fakeAxios,
+    '../client': {
+      apiClient: {
+        post: async () => { posts++; return { status: 201 } },
+        get: async () => {
+          if (++reads === 1) throw readbackFailure
+          return { data: { id: claimId, state: 'SUPPLEMENT_REQUIRED', history: [] }, headers: { etag: version } }
+        },
+      },
+    },
+    '../../store/authStore': fakeAuth,
+    '../../types/enums': fakeEnums,
+  })
+
+  await assert.rejects(service.decide(ctx, claimId, intent, version), readbackFailure)
+  assert.equal(service.pendingDecision(ctx, claimId)?.received, true)
+  const result = await service.decide(ctx, claimId, intent, version, { replayPending: true })
+  assert.equal(posts, 1)
+  assert.equal(reads, 2)
+  assert.equal(result.detail.state, 'SUPPLEMENT_REQUIRED')
+  assert.equal(service.pendingDecision(ctx, claimId), null)
+})

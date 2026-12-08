@@ -421,36 +421,39 @@ export const repairLateClaimService = {
     activeWrites.add(storeKey)
     try {
       sessionStorage.setItem(storeKey, JSON.stringify(journal))
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': journal.key,
-        'If-Match': journal.etag,
-      }
-      if (!useAuthStore.getState().token) {
-        headers['X-CSRF-TOKEN'] = await useAuthStore.getState().ensureCsrfToken()
-      }
-      assertActorScope(scope)
+      let replayed = Boolean(journal.received)
+      if (!journal.received) {
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': journal.key,
+          'If-Match': journal.etag,
+        }
+        if (!useAuthStore.getState().token) {
+          headers['X-CSRF-TOKEN'] = await useAuthStore.getState().ensureCsrfToken()
+        }
+        assertActorScope(scope)
 
-      const response = await apiClient.post(journal.path, journal.bodyJson, {
-        headers,
-        transformRequest: [
-          (data: unknown) => {
-            assertActorScope(scope)
-            return typeof data === 'string' ? data : JSON.stringify(data)
-          },
-        ],
-      })
-      assertActorScope(scope)
+        const response = await apiClient.post(journal.path, journal.bodyJson, {
+          headers,
+          transformRequest: [
+            (data: unknown) => {
+              assertActorScope(scope)
+              return typeof data === 'string' ? data : JSON.stringify(data)
+            },
+          ],
+        })
+        assertActorScope(scope)
 
-      if (response.status !== 200 && response.status !== 201) {
-        throw new Error(`Phản hồi quyết định không đúng contract (HTTP ${response.status}).`)
+        if (response.status !== 200 && response.status !== 201) {
+          throw new Error(`Phản hồi quyết định không đúng contract (HTTP ${response.status}).`)
+        }
+        journal.received = true
+        sessionStorage.setItem(storeKey, JSON.stringify(journal))
+
+        replayed =
+          response.status === 200 ||
+          String(response.headers?.['idempotency-replayed'] || '').toLowerCase() === 'true'
       }
-      journal.received = true
-      sessionStorage.setItem(storeKey, JSON.stringify(journal))
-
-      const replayed =
-        response.status === 200 ||
-        String(response.headers?.['idempotency-replayed'] || '').toLowerCase() === 'true'
 
       // Always GET fresh detail readback so UI reflects current authoritative state (especially on 200 replay)
       const freshDetail = await this.detail(ctx, claimId)

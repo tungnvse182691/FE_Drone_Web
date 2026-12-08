@@ -1,3 +1,4 @@
+import { shortDisplayCode } from '../../../utils/shortDisplayCodes'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -301,7 +302,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
               <p>Loại khiếm khuyết: <strong className="text-[var(--foreground)]">{detail.defectTypeCode ? drawerDefectType(detail.defectTypeCode, detail.defectTypeCode) : 'Chưa xác định'}</strong></p>
               <p>Mức độ nghiêm trọng: <strong className="text-[var(--foreground)]">{detail.severity ? FIELD_OBSERVATION_SEVERITY_LABEL[detail.severity] || `Mức ${detail.severity}` : 'Chưa xác định'}</strong></p>
               <p>Thời điểm ghi nhận: <span className="font-mono text-[var(--foreground)]">{formatTime(detail.observedAt)}</span></p>
-              <p>Nhiệm vụ nguồn: <span className="font-mono text-[var(--foreground)]" title={detail.taskId || undefined}>{detail.taskId ? `#${detail.taskId.slice(0, 8).toUpperCase()}` : '—'}</span></p>
+              <p>Nhiệm vụ nguồn: <span className="font-mono text-[var(--foreground)]" title={detail.taskId || undefined}>{shortDisplayCode(detail.taskId, 'TASK') || '—'}</span></p>
             </div>
             {detail.description && (
               <p className="whitespace-pre-wrap break-words rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-2.5 text-[var(--foreground)]">
@@ -318,8 +319,8 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                   <CopyButton value={detail.id} label="Sao chép mã ghi nhận đầy đủ" variant="plain" />
                 </div>
                 <p>Mã nhiệm vụ nguồn: {detail.taskId || '—'}</p>
-                <p>Mã tổ đội: {detail.crewId || '—'}</p>
-                {detail.grantId && <p>Mã grant: {detail.grantId}</p>}
+                <p>Mã tổ đội: <span title={detail.crewId || undefined}>{shortDisplayCode(detail.crewId, 'CREW') || '—'}</span></p>
+                {detail.grantId && <p>Mã cấp quyền: <span title={detail.grantId}>{shortDisplayCode(detail.grantId, 'GRANT')}</span></p>}
                 {detail.checklistVersion && <p>Phiên bản checklist: {detail.checklistVersion}</p>}
               </div>
             </details>
@@ -358,8 +359,8 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
               </p>
               {detail.repair ? (
                 <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2.5 space-y-1 text-[11px]">
-                  <p className="font-mono">Gói sửa chữa: #{detail.repair.packageId.slice(0, 8).toUpperCase()}</p>
-                  <p className="font-mono">Nhiệm vụ con: #{detail.repair.taskId.slice(0, 8).toUpperCase()}</p>
+                  <p className="font-mono" title={detail.repair.packageId}>Gói sửa chữa: {shortDisplayCode(detail.repair.packageId, 'PKG')}</p>
+                  <p className="font-mono" title={detail.repair.taskId}>Nhiệm vụ con: {shortDisplayCode(detail.repair.taskId, 'TASK')}</p>
                   <div className="pt-1.5">
                     <Link
                       to={`/pm/field-tasks?projectId=${encodeURIComponent(projectId)}&highlightCode=${encodeURIComponent(detail.repair.taskId)}`}

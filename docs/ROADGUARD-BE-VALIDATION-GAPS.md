@@ -1,8 +1,8 @@
 # RoadGuard — Danh sách validation cần Backend rà soát
 
-- **Ngày tổng hợp:** 08/12/2026
-- **Module hiện có:** Đợt bay Drone (PM / Supervisor); Hộp thư tiếp nhận lỗi (PM / Supervisor)
-- **Nguồn đối chiếu:** Báo cáo nghiệm thu FE Drone (`4c1f3ef5`) và Hộp thư tiếp nhận lỗi (`integration/hoang-khoa-release`).
+- **Ngày tổng hợp:** 09/12/2026
+- **Module hiện có:** Đợt bay Drone (PM / Supervisor); Hộp thư tiếp nhận lỗi (PM / Supervisor), Đo đạc hiện trường (PM / Supervisor)
+- **Nguồn đối chiếu:** Báo cáo nghiệm thu FE Drone (`4c1f3ef5`), Hộp thư tiếp nhận lỗi và Đo đạc hiện trường (`integration/hoang-khoa-release`).
 
 ---
 
@@ -200,3 +200,25 @@
 - **Test case:**
 - **Trạng thái xác minh:** `NEEDS_BE_VERIFICATION` | `BE_MISSING_CONFIRMED` | `CONTRACT_UNVERIFIED` | `BE_FIXED` | `FE_ALIGNED`
 ```
+
+## 7. Module Đo đạc hiện trường
+
+### FIELD-CONTRACT-001 — Phạm vi hồ sơ khai báo muộn
+
+- Trạng thái **CONTRACT_UNVERIFIED**.
+- Web đọc GET /api/v1/projects/{projectId}/repair-packages/{packageId}/items/{itemId}/tasks/{taskId}/late-claims khi nhiệm vụ sửa chữa có liên kết hạng mục đã đối chiếu.
+- Browser ghi nhận HTTP 200 ở một hồ sơ Normal. Fixture riêng kiểm tra list, detail, evidence và quyết định của Normal/Fast Track. OpenAPI trong worktree thiếu endpoint này.
+- Cần xác nhận phạm vi Normal và Fast Track, phân quyền theo vai trò, schema phản hồi và quy ước phản hồi khi không áp dụng. Giữ điều kiện hiển thị hiện tại trong khi chờ xác nhận.
+
+### Ghi chú xác minh riêng về Field Discovery trên Mobile
+
+Bàn giao Mobile nêu các trường type, dimension, unit, precision, cận trên value và capturedAt tương lai. Fixture Web xác minh backlink và phạm vi hồ sơ. Cần nguồn Backend chính thức hoặc kết quả kiểm thử Mobile được phép để xác nhận quy tắc. Ghi chú này theo dõi nguồn Field Discovery riêng với FIELD-CONTRACT-001 về khai báo muộn.
+
+### Kiểm tra lại CSRF qua môi trường live
+
+| Đường gọi GET /api/v1/auth/web/csrf | Thời điểm ICT ngày 09/12/2026 | HTTP | Correlation ID |
+|---|---|---|---|
+| localhost:5175 | 03:43:55.963 | 200 | 6ec757f6-1542-42f2-ae5d-06210de27d70 |
+| roadguardsystem.tail79aea8.ts.net | 03:43:56.313 | 200 | b6b839cc-f04d-4881-8048-6fd42c911665 |
+
+Lần thử lại xác nhận endpoint truy cập được sau lần ghi nhận 502. Nghiệm thu mutation nghiệp vụ trên Backend thật vẫn BLOCKED_UAT. FIELD-CONTRACT-001 vẫn CONTRACT_UNVERIFIED.

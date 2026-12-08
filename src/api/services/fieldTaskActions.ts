@@ -123,6 +123,14 @@ export const fieldTaskActions = {
    * action: VERIFY | CONTINUE | STOP | REASSIGN; REASSIGN cần Crew nhận; nhiệm vụ đã bắt đầu cần handover.
    */
   async locationImpact(projectId: string, taskId: string, input: { impactId: string; action: 'VERIFY' | 'CONTINUE' | 'STOP' | 'REASSIGN'; reason: string; assignedToUserId?: string; handover?: TaskActionInput['handover'] }) {
+    const { user, authEpoch } = useAuthStore.getState()
+    if (user?.role !== 'PROJECT_MANAGER') throw new Error('Bạn không có quyền cập nhật nhiệm vụ.')
+    const active = () => {
+      const current = useAuthStore.getState()
+      if (current.authEpoch !== authEpoch || current.user?.id !== user.id || current.user?.role !== user.role) {
+        throw new Error('Phiên làm việc đã thay đổi.')
+      }
+    }
     if (!input.impactId) throw new Error('Chọn đánh giá ảnh hưởng hình học.')
     if (!input.reason.trim()) throw new Error('Cần nhập lý do.')
     if (input.action === 'REASSIGN' && !input.assignedToUserId) throw new Error('Chọn Crew nhận việc.')
@@ -140,6 +148,7 @@ export const fieldTaskActions = {
         recipientUserId: input.action === 'REASSIGN' ? input.assignedToUserId : null,
       }
     }
-    return (await apiClient.post(`/projects/${projectId}/field-inspection-tasks/${taskId}/location-impact-decisions`, body, { headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': quote(task.version) } })).data
+    active()
+    return (await apiClient.post(`/projects/${projectId}/field-inspection-tasks/${taskId}/location-impact-decisions`, body, { headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': quote(task.version) }, transformRequest: [(data: unknown) => { active(); return JSON.stringify(data) }] })).data
   },
 }

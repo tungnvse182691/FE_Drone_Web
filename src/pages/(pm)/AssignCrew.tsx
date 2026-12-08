@@ -1,3 +1,5 @@
+import { shortDisplayCode } from '../../utils/shortDisplayCodes'
+import { CopyButton } from '../../components/arc/copy-button/copy-button'
 import React, { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { invalidateRepairWorkflow } from '../../api/services/repairQueryInvalidation'
@@ -38,7 +40,6 @@ export const AssignCrew: React.FC = () => {
   const [srcId, setSrcId] = useState('')
   const srcSeq = useRef(0)
   const [results, setResults] = useState<PendingAssignment[]>([])
-  const [copied, setCopied] = useState('')
   const [safetyNotes, setSafetyNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
   // Điều hướng từ danh sách/modal gói: ?projectId=&packageId=&itemId= → chọn sẵn hạng mục, không bắt nhập tay.
@@ -220,7 +221,13 @@ export const AssignCrew: React.FC = () => {
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <button type="button" className="font-semibold underline" disabled={submitting} onClick={() => void reconcileAssignment(result)}>Đối chiếu lại</button>
           </div>
-          {result.taskId && <details className="mt-2"><summary className="cursor-pointer">Chi tiết</summary><div className="mt-1 flex flex-wrap items-center gap-2 font-mono break-all"><span data-testid="assign-task-id">Mã nhiệm vụ: {result.taskId}</span><button type="button" className="rounded border border-current px-2 py-0.5 font-sans" onClick={() => { const taskId = result.taskId; if (!taskId) return; void navigator.clipboard?.writeText(taskId).then(() => { setCopied(taskId); setTimeout(() => setCopied(current => current === taskId ? '' : current), 2000) }).catch(() => toast.error('Không sao chép được; chọn và sao chép thủ công.')) }}>{copied === result.taskId ? 'Đã sao chép' : 'Sao chép mã'}</button></div></details>}
+          {result.taskId && <details className="mt-2">
+            <summary className="cursor-pointer">Chi tiết</summary>
+            <div className="mt-1 flex flex-wrap items-center gap-2 font-mono break-all">
+              <span data-testid="assign-task-id" title={result.taskId}>ID nhiệm vụ: {shortDisplayCode(result.taskId, 'TASK')}</span>
+              <CopyButton value={result.taskId} label="Sao chép ID nhiệm vụ" />
+            </div>
+          </details>}
         </div>
       ))}
 

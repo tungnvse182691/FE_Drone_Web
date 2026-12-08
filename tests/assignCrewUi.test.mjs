@@ -14,6 +14,9 @@ new Function('module', (await transform(timeSource, { loader: 'ts', format: 'cjs
 const deadlineModule = { exports: {} }
 const deadlineSource = await readFile(new URL('../src/utils/taskDeadline.ts', import.meta.url), 'utf8')
 new Function('module', 'require', (await transform(deadlineSource, { loader: 'ts', format: 'cjs' })).code)(deadlineModule, () => timeModule.exports)
+const displayCodes = { exports: {} }
+const displayCodeSource = await readFile(new URL('../src/utils/shortDisplayCodes.ts', import.meta.url), 'utf8')
+new Function('module', (await transform(displayCodeSource, { loader: 'ts', format: 'cjs' })).code)(displayCodes)
 const Card = ({ children }) => React.createElement('div', null, children)
 const Button = ({ children, disabled }) => React.createElement('button', { disabled }, children)
 let initialItems
@@ -29,7 +32,7 @@ const useState = (initial) => {
     [8, 'source'], [9, initialResults],
   ])
   if (workflow) {
-    const values = new Map([[4, [{ id: 'crew', name: 'Crew' }]], [5, 'crew'], [7, { status: 'ready', sources: [{ id: 'source', pins: { sourceKind: 'REPORTER' } }], issues: [] }], [11, 'An toàn']])
+    const values = new Map([[4, [{ id: 'crew', name: 'Crew' }]], [5, 'crew'], [7, { status: 'ready', sources: [{ id: 'source', pins: { sourceKind: 'REPORTER' } }], issues: [] }], [10, 'An toàn']])
     const value = values.get(index) ?? seeded.get(index) ?? initial
     return [typeof value === 'function' ? value() : value, () => {}]
   }
@@ -39,6 +42,8 @@ const useAuthStore = select => select(useAuthStore.getState())
 useAuthStore.getState = () => ({ authEpoch: 1, user: { id: 'pm', role: 'PROJECT_MANAGER' } })
 const queryClient = {}
 const dependencies = {
+  shortDisplayCode: displayCodes.exports.shortDisplayCode,
+  CopyButton: ({ value, label }) => React.createElement('button', { 'data-copy-value': value }, label),
   React, useState, useEffect: (...args) => { if (!workflow) React.useEffect(...args) },
   useRef: initial => workflow ? { current: initial } : React.useRef(initial), Card, Button,
   InputField: () => null, useSearchParams: () => [new URLSearchParams()],
@@ -141,3 +146,10 @@ for (const action of ['submit', 'reconcile']) {
     })
   }
 }
+
+test('assignment receipts display the short task ID and copy its complete value', () => {
+  const taskId = '0012abcd-1234-4567-8910-abcdef123456'
+  const html = render([], '', [{ ...ready, taskId, crewName: 'Crew', state: 'pending' }])
+  assert.match(html, /TASK-0012ABCD/)
+  assert.ok(html.includes('data-copy-value="' + taskId + '"'))
+})

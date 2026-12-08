@@ -1,3 +1,4 @@
+import { shortDisplayCodes } from '../../../utils/shortDisplayCodes'
 import {fieldEvidenceReuseCommands,type FieldReuseChoice} from '../../../api/services/fieldEvidenceReuseCommands'
 import { fastTrackTypeName } from '../fast-track/defectPresentation'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
@@ -13,13 +14,13 @@ import { DefectSourcesPanel } from '../defect-verify/DefectSourcesPanel'
 import {TriageGeometryScope} from '../ai-review/TriageGeometryScope'
 import type {TriageGeometryPins} from '../../../api/services/triageGeometryService'
 import { FieldTaskReadDetails } from './FieldTaskReadDetails'
-import { fieldTaskKindLabel, fieldTime } from './FieldSubmissionBlock'
+import { fieldChainageKm, fieldTaskKindLabel, fieldTime } from './FieldSubmissionBlock'
 import { fieldReadError } from '../../../api/services/fieldTaskReadService'
 import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FIELD_MEASUREMENT_TYPES } from '../../../api/services/fieldMeasurementTypes'
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { Card } from '../../../components/ui/Card'
 import { Icon } from '../../../components/ui/Icon'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
@@ -167,6 +168,10 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
   const [createDueError, setCreateDueError] = useState('')
   const [createModalError, setCreateModalError] = useState<{ kind: 'input' | 'server' | 'check'; message: string } | null>(null)
   const [isSubmittingCreate, setIsSubmittingCreate] = useState(false)
+  const createDueRef = React.useRef<HTMLInputElement>(null)
+  React.useEffect(() => {
+    if (createDueError && !isSubmittingCreate) createDueRef.current?.focus()
+  }, [createDueError, isSubmittingCreate])
 
 
   const [selectedDefectId, setSelectedDefectId] = useState<string>('')
@@ -252,6 +257,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
     () => fieldTasks.filter((t) => evaluateTaskDeadline({ status: t.status, dueAt: t.due_at, assignedAt: t.assigned_at }).isOverdue).length,
     [fieldTasks],
   )
+  const taskCodeLabels = useMemo(() => shortDisplayCodes(fieldTasks.flatMap(task => task.taskCode ? [task.taskCode] : []), 'TASK'), [fieldTasks])
   const filteredTasks = overdueOnly
     ? fieldTasks.filter((t) => evaluateTaskDeadline({ status: t.status, dueAt: t.due_at, assignedAt: t.assigned_at }).isOverdue)
     : fieldTasks
@@ -264,7 +270,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
     try{
       if(selectedProjectId==='ALL')throw new Error('Chọn dự án cụ thể; không tự lấy dự án đầu tiên.')
       const target=availableDefects.find(d=>d.id===selectedDefectId)
-      if(!heldCreate){const missing:string[]=[];if(!target)missing.push('Khiếm khuyết');else if(!isSelectedDefectEligible)missing.push('Khiếm khuyết phải ở trạng thái OPEN');if(createScope.project!==selectedProjectId||createScope.enabled&&!createScope.pins)missing.push('Phạm vi hình học đã công bố (PUBLISHED)');if(missing.length)throw new FieldInputError('Chưa nhập hoặc nhập sai: '+missing.join('; ')+'.');const due=fieldDueError(newDueAt) || validateFutureDueAt(newDueAt);if(due)throw new FieldInputError(due)}
+      if(!heldCreate){const missing:string[]=[];if(!target)missing.push('Khiếm khuyết');else if(!isSelectedDefectEligible)missing.push('Khiếm khuyết phải ở trạng thái OPEN');if(createScope.project!==selectedProjectId||createScope.enabled&&!createScope.pins)missing.push('Phạm vi hình học đã công bố (PUBLISHED)');if(missing.length)throw new FieldInputError('Chưa nhập hoặc nhập sai: '+missing.join('; ')+'.');const due=validateFutureDueAt(newDueAt);if(due){setCreateDueError(due);return}}
       const choice=heldCreate?.input||{defectId:target!.id,defectVersion:target!.version,routeVersionId:target!.route_version_id,assignedToUserId:selectedCrewId,requiredMeasurementType:newMeasurementType,instructions:newNotes,dueAt:newDueAt,...(createScope.pins?{pins:createScope.pins}:{})}
       await fieldCreateCommands.request(selectedProjectId,choice)
       if(!current())return
@@ -524,10 +530,10 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                         type="button"
                         onClick={() => onOpenTask(task)}
                         className="text-left cursor-pointer group/btn"
-                        title="Bấm để xem chi tiết & ảnh phóng to"
+                        title={task.taskCode || undefined}
                       >
                         <TableCellTitle
-                          title={fieldTaskCodeLabel(task.taskCode)}
+                          title={(task.taskCode && taskCodeLabels.get(task.taskCode)) || fieldTaskCodeLabel(task.taskCode)}
                           meta={`${fieldTaskKindLabel(task.task_mode)}${isHighlighted ? ' · Nổi bật' : ''}`}
                         />
                       </button>
@@ -820,9 +826,9 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                 />
               </div>
               <label className="grid min-w-0 gap-1">Hạn xử lý <span className="sr-only">(bắt buộc)</span>
-                <input aria-label="Hạn xử lý nhiệm vụ đo đạc (UTC+07:00)" type="datetime-local" value={newDueAt} required disabled={!!heldCreate || isSubmittingCreate} aria-invalid={!!createDueError} aria-describedby={createDueError ? 'field-create-due-error' : undefined} onChange={e=>{setNewDueAt(e.target.value);setCreateDueError('')}} className="rg-field w-full min-w-0" />
+                <input ref={createDueRef} aria-label="Hạn xử lý nhiệm vụ đo đạc (UTC+07:00)" type="datetime-local" value={newDueAt} required disabled={!!heldCreate || isSubmittingCreate} aria-invalid={!!(createDueError || (!heldCreate && newDueAt && fieldDueError(newDueAt)))} aria-describedby={createDueError || (!heldCreate && newDueAt && fieldDueError(newDueAt)) ? 'field-create-due-error' : undefined} onChange={e=>{setNewDueAt(e.target.value);setCreateDueError('')}} className="rg-field w-full min-w-0" />
                 {createDueError && <span id="field-create-due-error" role="alert" className="text-[var(--danger)]">{createDueError}</span>}
-                {!createDueError && !heldCreate && newDueAt && fieldDueError(newDueAt) && <span role="alert" className="text-[var(--danger)]">{fieldDueError(newDueAt)}</span>}
+                {!createDueError && !heldCreate && newDueAt && fieldDueError(newDueAt) && <span id="field-create-due-error" role="alert" className="text-[var(--danger)]">{fieldDueError(newDueAt)}</span>}
               </label>
               <div className="flex flex-col space-y-1">
                 <span className="font-medium text-[var(--foreground)]">Ghi chú chỉ dẫn</span>
@@ -959,6 +965,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
               key={taskReference.projectId + ':' + taskReference.id}
               projectId={taskReference.projectId}
               taskId={taskReference.id}
+              taskCodeLabels={taskCodeLabels}
               onReviewed={onTaskChanged}
               renderTaskAction={(task) => {
                 const status = mapBackendTaskStatus(task.status)
@@ -1076,7 +1083,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   {reusePhoto?<img src={reusePhoto.url} alt="Ảnh bằng chứng Report được phép đọc" className="w-full h-full object-cover block" />:<p className="text-slate-200 p-4">{reuseSource?'Đang đọc ảnh gốc…':'Chọn bằng chứng để xem ảnh gốc.'}</p>}
                   <div className="absolute top-2 left-2 bg-slate-900/80 backdrop-blur-xs text-white text-[10px] px-2 py-1 rounded flex items-center gap-1 font-semibold">
                     <Icon name="location_on" size={12} className="text-amber-400" />
-                    <span>{taskForReuse.chainage_km!=null?`Km ${taskForReuse.chainage_km}`:'Chưa có lý trình'}</span>
+                    <span>{fieldChainageKm(taskForReuse.chainage_km)}</span>
                   </div>
                 </div>
 
@@ -1128,7 +1135,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">Vị trí:</span>
                     <span className="text-[var(--foreground)] font-medium">
-                      {taskForReuse.chainage_km!=null?`Km ${taskForReuse.chainage_km}`:'Chưa có lý trình'} • {taskForReuse.lane || 'Chưa có làn'}
+                      {fieldChainageKm(taskForReuse.chainage_km)} • {taskForReuse.lane || 'Chưa có làn'}
                     </span>
                   </div>
                 </div>

@@ -1,3 +1,4 @@
+import { shortDisplayCode, shortDisplayCodes } from '../../../utils/shortDisplayCodes'
 import React, { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -45,6 +46,7 @@ export const RepairLateClaimsPanel: React.FC<RepairLateClaimsPanelProps> = ({
   const [stateFilter, setStateFilter] = useState<LateClaimState | 'ALL'>('ALL')
   const [afterId, setAfterId] = useState<string | null>(null)
   const [accumulated, setAccumulated] = useState<LateClaimListItemDto[]>([])
+  const crewLabels = shortDisplayCodes(accumulated.map(item => item.crewId), 'CREW')
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null)
 
   const contextKey = `${epoch}:${user?.id}:${user?.role}:${ctx.projectId}:${ctx.packageId}:${ctx.itemId}:${ctx.taskId}:${stateFilter}`
@@ -162,7 +164,7 @@ export const RepairLateClaimsPanel: React.FC<RepairLateClaimsPanelProps> = ({
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono font-bold text-[var(--foreground)]">
-                      {taskCode || item.taskId.slice(0, 8).toUpperCase()}
+                      <span title={taskCode || item.taskId}>{shortDisplayCode(taskCode || item.taskId, 'TASK')}</span>
                     </span>
                     <span className="rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--foreground)]">
                       {LATE_CLAIM_STATE_LABEL[item.state]}
@@ -170,7 +172,7 @@ export const RepairLateClaimsPanel: React.FC<RepairLateClaimsPanelProps> = ({
                     <span className="font-mono text-[10px] text-[var(--text-muted)]">r{item.revision}</span>
                   </div>
                   <p className="text-[11px] text-[var(--text-secondary)] break-all">
-                    Crew (actorId): <span className="font-mono">{item.crewId}</span> · Tạo lúc: {formatCreatedAt(item.createdAt)}
+                    Tổ đội khai báo: <span className="font-mono" title={item.crewId}>{crewLabels.get(item.crewId)}</span> · Tạo lúc: {formatCreatedAt(item.createdAt)}
                   </p>
                 </div>
                 <ArcButton

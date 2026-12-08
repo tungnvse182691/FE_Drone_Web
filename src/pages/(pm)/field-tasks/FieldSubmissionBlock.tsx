@@ -119,6 +119,18 @@ export function fieldMeasurementName(code?: number, name?: string | null) {
   return FIELD_MEASUREMENT_TYPES.find(t => code != null ? t.code === code : t.enumName.toLowerCase() === name?.toLowerCase())?.label || 'Chưa xác định'
 }
 
+const kmDisplayOptions = {
+  useGrouping: false,
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  roundingMode: 'trunc',
+} as const
+const kmDisplay = new Intl.NumberFormat('en', kmDisplayOptions)
+
+export function fieldChainageKm(value?: number | null) {
+  return typeof value === 'number' && Number.isFinite(value) ? 'Km ' + kmDisplay.format(value) : 'Chưa có lý trình'
+}
+
 export function fieldChainage(submission: FieldSubmission | null) {
   const meters = submission?.locationProof?.observedChainageMeters
   return typeof meters === 'number' && Number.isFinite(meters) && meters >= 0 ? `${meters} m` : null
@@ -174,20 +186,15 @@ function EvidenceGroup({ projectId, taskId, role, label, files, submission, repa
         setBrokenUrl('')
         void photo.refetch()
       }}>Thử lại</button>
-    </div> : url ? <>
+    </div> : url ?
       <button type="button" aria-label={`${expanded ? 'Thu nhỏ' : 'Phóng to'} ${label.toLowerCase()}`}
         aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
         className={`relative block w-full rounded-xl overflow-hidden border border-[var(--border)] bg-slate-950 ${expanded ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}>
         <img src={url} alt={label} onError={() => setBrokenUrl(url)} className={`w-full object-contain ${expanded ? 'h-[min(65vh,32rem)]' : 'h-48'}`} />
-        {fieldGps(evidence?.coordinates) && <span className="absolute bottom-2 left-2 right-2 rounded bg-slate-950/85 px-2 py-1 text-left text-[11px] text-white">
-          GPS ảnh · {fieldPhotoGps(evidence?.coordinates)}
-        </span>}
       </button>
-      <button type="button" onClick={() => setExpanded(!expanded)} className="text-xs font-medium text-[var(--accent-ink)] hover:underline cursor-pointer">
-        {expanded ? 'Thu nhỏ' : 'Phóng to'}
-      </button>
-    </> : fileId ? <p role="status" className="text-xs text-[var(--text-muted)]">Đang đọc ảnh…</p>
+    : fileId ? <p role="status" className="text-xs text-[var(--text-muted)]">Đang đọc ảnh…</p>
       : <p className="text-xs text-[var(--text-muted)]">{files.length ? 'Bản nộp chưa có tệp cho ảnh này.' : `Thiếu ${label.toLowerCase()} trong bản nộp.`}</p>}
+    {fieldGps(evidence?.coordinates) && <p className="break-words text-xs text-[var(--text-secondary)]">GPS ảnh · {fieldPhotoGps(evidence?.coordinates)}</p>}
     {evidence?.capturedAt && <p className="text-[11px] text-[var(--text-muted)]">Chụp lúc {fieldTime(evidence.capturedAt)}</p>}
     {files.length > 1 && <select aria-label={`Chọn ${label.toLowerCase()}`} value={choice} onChange={e => { setExpanded(false); setChoice(Number(e.target.value)) }} className="rg-field w-full text-xs">
       {files.map((file, index) => <option key={`${file.captureOriginId}:${index}`} value={index}>
@@ -260,12 +267,12 @@ export function FieldSubmissionSummary({ submission, phase }: { submission: Fiel
     </div>}
     {!measurements.length ? <p className="text-[var(--text-muted)]">Bản nộp không có số đo.</p> : <div className="overflow-x-auto">
       <table className="w-full text-left text-xs">
-        <thead><tr className="text-[var(--text-muted)]"><th>Loại đo</th><th>Giá trị</th><th>Đơn vị</th><th>Lý trình bản nộp</th><th>Trạng thái</th></tr></thead>
+        <thead><tr className="text-[var(--text-muted)]"><th>Loại đo</th><th>Giá trị</th><th>Đơn vị</th><th>Vị trí đo</th><th>Trạng thái</th></tr></thead>
         <tbody>{measurements.map((m, i) => <tr key={m.sampleId || i} className="border-t border-[var(--border-subtle)] align-top">
           <td className="py-1.5 pr-2 font-medium">{fieldMeasurementName(undefined, m.type)}</td>
-          <td className="py-1.5 pr-2 font-mono">{m.value ?? '—'}</td><td className="py-1.5 pr-2">{m.unit || '—'}</td>
+          <td className="py-1.5 pr-2 font-mono">{Number.isFinite(m.value) ? m.value : '—'}</td><td className="py-1.5 pr-2">{m.unit || '—'}</td>
           <td className="py-1.5 pr-2">
-            {chainage && <p>{chainage}</p>}
+
             {fieldGps(m) && <p className="text-[var(--text-muted)] font-mono" data-testid="measurement-gps">{fieldGps(m)}</p>}
             {m.locationReason && !/chưa có tọa độ quan sát/i.test(m.locationReason) && <p className="text-[var(--text-muted)]">{m.locationReason}</p>}
           </td>

@@ -13,12 +13,13 @@ interface NotificationsFeedProps {
   basePath: string
   expanded: string | null
   filteredNotifications: NotificationItem[]
+  codeLabels: ReadonlyMap<string, string>
   onMarkAsRead: (id: string, e?: React.MouseEvent) => void
   onNavigateAction: (item: NotificationItem) => void
 }
 
 export const NotificationsFeed: React.FC<NotificationsFeedProps> = ({
-  loading, error, busy, expanded, filteredNotifications, onMarkAsRead, onNavigateAction,
+  loading, error, busy, expanded, filteredNotifications, codeLabels, onMarkAsRead, onNavigateAction,
 }) => (
   <div className="min-w-0 space-y-3">
     {loading && <SkeletonLayout variant="grid" />}
@@ -42,7 +43,7 @@ export const NotificationsFeed: React.FC<NotificationsFeedProps> = ({
           </span>
           {!item.read && <span className="font-semibold text-orange-400">· Chưa đọc</span>}
           {item.projectName && <span className="break-words">· {item.projectName}</span>}
-          {item.code && <span className="break-all font-mono font-semibold text-orange-400">{item.code}</span>}
+          {item.code && <span className="break-all font-mono font-semibold text-orange-400" title={item.code}>{codeLabels.get(item.code)}</span>}
           {item.sender && <span>· {item.sender}</span>}
         </div>
         {item.message !== item.title && <p className="whitespace-pre-wrap break-words text-xs opacity-80">{item.message}</p>}

@@ -1,3 +1,4 @@
+import { shortDisplayCode } from '../../utils/shortDisplayCodes'
 import { missingAssigneeName, taskAssigneeDisplayName, taskAssigneeService, type TaskAssignee } from './taskAssigneeService'
 import { apiClient } from '../client'
 import { FieldTask, FieldTaskStatus, HubProject } from '../../types/domain'
@@ -105,7 +106,7 @@ export function fieldTaskStatusLabel(status?: string | null): string {
 
 export function fieldTaskCodeLabel(code?: string | null): string {
   if (code == null) return 'Máy chủ chưa cung cấp mã'
-  return code === '' ? 'Chưa có mã' : code
+  return code === '' ? 'Chưa có mã' : shortDisplayCode(code, 'TASK')
 }
 
 function generateUuid(): string {

@@ -1,3 +1,4 @@
+import { shortDisplayCodes } from '../../../utils/shortDisplayCodes'
 import { fastTrackTypeName, fastTrackCrewLabel } from './defectPresentation'
 import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
 import React from 'react'
@@ -24,7 +25,7 @@ interface DispatchTableProps {
   isSupervisor?: boolean
 }
 
-function rowAction(item: DefectItem, policies: RepairPolicyView[] | null, policyError: string) {
+function rowAction(item: DefectItem, policies: RepairPolicyView[] | null, policyError: string, taskLabel?: string) {
   try {
     if (item.itemId && item.packageId && item.defectId && fastTrackPending(item.projectId, `assign:${item.itemId}`)) {
       return { kind: 'dispatch', label: 'Đối chiếu lệnh đã gửi' } as const
@@ -46,7 +47,7 @@ function rowAction(item: DefectItem, policies: RepairPolicyView[] | null, policy
       policy.defectTypeCode === item.defectTypeCode && policy.checklistVersion === item.checklistVersion)
     return match ? { kind: 'dispatch', label: 'Giao việc' } as const : { kind: 'policy', label: 'Cấu hình chính sách' } as const
   }
-  if (item.crewReadState === 'ready' || item.assignedCrewId) return { kind: 'task', label: 'Xem nhiệm vụ', title: item.fieldTaskCode || undefined } as const
+  if (item.crewReadState === 'ready' || item.assignedCrewId) return { kind: 'task', label: taskLabel ? `Xem nhiệm vụ ${taskLabel}` : 'Xem nhiệm vụ', title: item.fieldTaskCode || undefined } as const
   if (item.crewReadState === 'forbidden') return { reason: 'Không có quyền đọc nhiệm vụ của hạng mục.' }
   if (item.crewReadState === 'error') return { reason: 'Không đọc được dữ liệu giao việc của hạng mục.' }
   return { reason: `Chưa thể giao việc ở trạng thái ${defectStatus(item.status)}.` }
@@ -187,6 +188,7 @@ export const DispatchTable: React.FC<DispatchTableProps> = ({
   filteredDefects, setDetailDefect, dispatchPolicies, policyError, onOpenPolicy, onOpenDispatch, onOpenTask,
   isSupervisor = false
 }) => {
+  const taskLabels = shortDisplayCodes(filteredDefects.flatMap(defect => defect.fieldTaskCode ? [defect.fieldTaskCode] : []), 'TASK')
   return (
     <div className="space-y-4">
       {/* Grid danh sách thẻ */}
@@ -205,7 +207,7 @@ export const DispatchTable: React.FC<DispatchTableProps> = ({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredDefects.map((defect, index) => {
-            const action = isSupervisor || loading ? undefined : rowAction(defect, dispatchPolicies, policyError)
+            const action = isSupervisor || loading ? undefined : rowAction(defect, dispatchPolicies, policyError, defect.fieldTaskCode ? taskLabels.get(defect.fieldTaskCode) : undefined)
             return (
               <DefectCard
                 key={defect.id}

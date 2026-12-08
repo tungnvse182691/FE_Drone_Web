@@ -1,3 +1,4 @@
+import { shortDisplayCodes } from '../../utils/shortDisplayCodes'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -22,6 +23,7 @@ export function NotificationBell({ inboxPath }: { inboxPath: string }) {
   const markInFlight = useRef(false)
   const { key: locationKey } = useLocation()
   const recent = page?.items ?? []
+  const taskLabels = shortDisplayCodes(recent.flatMap(item => item.metadata?.taskCode ? [item.metadata.taskCode] : []), 'TASK')
   const hasUnread = recent.some(item => !item.read)
   const pendingBatch = open && notificationService.hasPendingBatch()
   const canMarkAll = pendingBatch || (head.isSuccess && (hasUnread || !!page?.nextCursor))
@@ -156,7 +158,9 @@ export function NotificationBell({ inboxPath }: { inboxPath: string }) {
             </p>
           )}
           {recent.filter(item => !unreadOnly || !item.read).map(item => {
-            const context = projects?.find(project => project.projectId === item.metadata?.projectId)?.name || item.metadata?.taskCode
+            const taskCode = item.metadata?.taskCode
+            const projectName = projects?.find(project => project.projectId === item.metadata?.projectId)?.name
+            const context = projectName || (taskCode ? taskLabels.get(taskCode) : undefined)
             const title = notificationTitle(item.metadata ?? undefined)
             const pending = notificationService.hasPendingRead(item.id)
             return (
@@ -177,7 +181,7 @@ export function NotificationBell({ inboxPath }: { inboxPath: string }) {
                     <p className="mt-1 text-xs text-[var(--text-secondary)]">{item.message}</p>
                   )}
                   <p className="mt-1 text-xs text-[var(--text-muted)]">
-                    {[context, notificationTime(item.occurredAt)].filter(Boolean).join(' · ')}
+                    <span title={projectName ? undefined : taskCode ?? undefined}>{[context, notificationTime(item.occurredAt)].filter(Boolean).join(' · ')}</span>
                   </p>
                 </div>
                 {(!item.read || pending) && (

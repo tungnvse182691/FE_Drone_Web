@@ -1,3 +1,4 @@
+import { shortDisplayCodes } from '../../../utils/shortDisplayCodes'
 import { fieldTaskCodeLabel, fieldTaskStatusLabel } from '../../../api/services/fieldTaskService'
 import React, { useCallback, useEffect, useState } from 'react'
 import { apiClient } from '../../../api/client'
@@ -100,6 +101,7 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
   )
   const row = (k: string, v: React.ReactNode) => <div className="flex justify-between gap-3"><span className="text-slate-500">{k}</span><span className="font-semibold text-slate-800 text-right break-words min-w-0">{v}</span></div>
   const d = defect.data
+  const taskCodeLabels = shortDisplayCodes(tasks.data?.flatMap(task => task.taskCode ? [task.taskCode] : []) ?? [], 'TASK')
   const FieldSection = fastTrackUi ? 'details' : 'section'
 
   return (
@@ -143,8 +145,8 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
           const assignedChainage = chainageOf(t.measurementScope)
           const observedChainage = t.submission?.observedChainageMeters
           return (
-            <div key={t.id} className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2 space-y-1">
-              {row('Nhiệm vụ', [fieldTaskCodeLabel(t.taskCode), t.mode === 'CONDITIONAL_FT' ? 'Xử lý nhanh có điều kiện' : t.mode === 'NORMAL' ? 'Thông thường' : t.mode ? defectStatus(t.mode) : 'Nhiệm vụ hiện trường', fieldTaskStatusLabel(t.status)].filter(Boolean).join(' · '))}
+            <div key={t.id} title={t.taskCode || undefined} className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2 space-y-1">
+              {row('Nhiệm vụ', [(t.taskCode && taskCodeLabels.get(t.taskCode)) || fieldTaskCodeLabel(t.taskCode), t.mode === 'CONDITIONAL_FT' ? 'Xử lý nhanh có điều kiện' : t.mode === 'NORMAL' ? 'Thông thường' : t.mode ? defectStatus(t.mode) : 'Nhiệm vụ hiện trường', fieldTaskStatusLabel(t.status)].filter(Boolean).join(' · '))}
               {row('Loại đo yêu cầu', typeof t.requiredMeasurementType === 'number' ? (FIELD_MEASUREMENT_TYPES.find(m => m.code === t.requiredMeasurementType)?.label || none) : none)}
               {assignedChainage && row('Lý trình giao trong nhiệm vụ', assignedChainage)}
               {fastTrackUi && t.submission && row('Lý trình đo trong bản nộp',

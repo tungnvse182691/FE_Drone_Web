@@ -1,3 +1,4 @@
+import { shortDisplayCode } from '../../utils/shortDisplayCodes'
 import { useEffect, useRef, useState } from 'react'
 import { canReconcileOfflineStart, offlineError, offlineResultReason, readOfflineArtifact, readOwnOfflineResults, reconcileOfflineStart, registerOfflineArtifact, type OfflineSyncItem } from '../../api/services/offlineCoordinationService'
 import { Empty, Feedback, PanelButton, Pill } from '../../components/ui/PanelKit'
@@ -130,9 +131,9 @@ export function OfflineSyncResults({ projectId, isPM }: { projectId: string; isP
     </details>}
     <Feedback error={error} message={registeredId ? 'Đã xác nhận tệp ngoại tuyến được đăng ký.' : ''} />
     {artifact && <dl className="grid gap-2 break-all text-sm sm:grid-cols-2">
-      <div><dt className="rg-label">Gói ngoại tuyến</dt><dd>{artifact.parentPackageId}</dd></div>
-      <div><dt className="rg-label">Nhiệm vụ</dt><dd>{artifact.taskId}</dd></div>
-      <div><dt className="rg-label">Mã minh chứng</dt><dd>{artifact.captureOriginId}</dd></div>
+      <div><dt className="rg-label">Gói ngoại tuyến</dt><dd title={artifact.parentPackageId}>{shortDisplayCode(artifact.parentPackageId, 'PKG')}</dd></div>
+      <div><dt className="rg-label">Nhiệm vụ</dt><dd title={artifact.taskId}>{shortDisplayCode(artifact.taskId, 'TASK')}</dd></div>
+      <div><dt className="rg-label">Mã minh chứng</dt><dd title={artifact.captureOriginId}>{shortDisplayCode(artifact.captureOriginId, 'EVD')}</dd></div>
       <div><dt className="rg-label">Phần tệp</dt><dd>{artifact.chunkIndex + 1}</dd></div>
     </dl>}
     {items?.length === 0 && <Empty>Chưa có kết quả xử lý trong lô.</Empty>}

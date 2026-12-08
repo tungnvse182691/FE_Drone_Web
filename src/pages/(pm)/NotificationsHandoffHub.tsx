@@ -1,3 +1,4 @@
+import { shortDisplayCodes } from '../../utils/shortDisplayCodes'
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { useToastStore } from '../../store/toastStore'
 import { notificationTitle, notificationTime, notificationLink } from './notifications/notificationLabels'
@@ -251,12 +252,13 @@ const NotificationInbox: React.FC = () => {
     finally { if(current())setDetailLoading('') }
   }
 
+  const codeLabels = useMemo(() => shortDisplayCodes(notifications.flatMap(item => item.code ? [item.code] : []), 'TASK'), [notifications])
   const filtered = useMemo(() => notifications.filter((n) => {
     if (priorityFilter !== 'ALL' && n.priority !== priorityFilter) return false
     if (unreadOnly && n.read) return false
     const q = searchQuery.trim().toLowerCase()
-    return !q || [n.message, n.title, n.code, n.projectName].some(value => value?.toLowerCase().includes(q))
-  }), [notifications, priorityFilter, unreadOnly, searchQuery])
+    return !q || [n.message, n.title, n.code, n.code ? codeLabels.get(n.code) : undefined, n.projectName].some(value => value?.toLowerCase().includes(q))
+  }), [notifications, priorityFilter, unreadOnly, searchQuery, codeLabels])
   const unreadCount = notifications.filter((n) => !n.read).length
   const selectedItem = expanded ? filtered.find((n) => n.id === expanded) || notifications.find((n) => n.id === expanded) : undefined
 
@@ -295,7 +297,7 @@ const NotificationInbox: React.FC = () => {
         <PageSubView
           breadcrumbs={[
             { label: 'Trung tâm thông báo', onClick: () => setExpanded(null) },
-            { label: selectedItem.code || selectedItem.title }
+            { label: (selectedItem.code && codeLabels.get(selectedItem.code)) || selectedItem.title }
           ]}
           title={selectedItem.title}
           subtitle={`${selectedItem.projectName ? `${selectedItem.projectName} · ` : ''}${selectedItem.timeAgo}`}
@@ -322,7 +324,7 @@ const NotificationInbox: React.FC = () => {
               }`}>
                 {selectedItem.priority === 'HIGH' ? 'Ưu tiên cao' : selectedItem.priority === 'NORMAL' ? 'Ưu tiên thường' : 'Chưa xác định ưu tiên'}
               </span>
-              {selectedItem.code && <span className="font-mono font-semibold px-2.5 py-0.5 rounded-full bg-[var(--surface-muted)] border border-[var(--border)]">{selectedItem.code}</span>}
+              {selectedItem.code && <span className="font-mono font-semibold px-2.5 py-0.5 rounded-full bg-[var(--surface-muted)] border border-[var(--border)]" title={selectedItem.code}>{codeLabels.get(selectedItem.code)}</span>}
             </div>
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{selectedItem.message}</p>
             <div className="space-y-2 border-t border-[var(--border)] pt-3">
@@ -403,7 +405,7 @@ const NotificationInbox: React.FC = () => {
           </div>
           <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <section aria-label="Thông báo đã nhận" className="min-w-0 space-y-3">
-              <NotificationsFeed basePath={basePath} expanded={expanded} loading={loading} error={apiError || (head.error || history.error ? 'Không tải được thông báo. Vui lòng thử lại.' : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} detailLoading={detailLoading} detailError={detailError} busy={busy} filteredNotifications={filtered} onMarkAsRead={handleMarkAsRead} onNavigateAction={handleNavigateAction} />
+              <NotificationsFeed basePath={basePath} expanded={expanded} loading={loading} error={apiError || (head.error || history.error ? 'Không tải được thông báo. Vui lòng thử lại.' : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} detailLoading={detailLoading} detailError={detailError} busy={busy} filteredNotifications={filtered} codeLabels={codeLabels} onMarkAsRead={handleMarkAsRead} onNavigateAction={handleNavigateAction} />
               {hasNextPage && !repeatedCursor && (
                 <ArcButton type="button" variant="secondary" size="sm" disabled={history.isFetching || busy} onClick={() => void loadMore()}>
                   Tải thêm thông báo
