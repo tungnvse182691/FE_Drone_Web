@@ -34,6 +34,17 @@ const GPS_REASON: Record<NonNullable<VideoGpsCheck['reasonCode']>, string> = {
   SRT_CHECK_RETRY: 'Hệ thống đang thử đọc lại dữ liệu GPS.',
   SRT_CHECK_FAILED: 'Hệ thống không đọc được dữ liệu GPS.',
 }
+const GPS_POLL_LIMIT = 30
+type GpsRecheck = { datasetId: string; videoFileId: string; afterCount: number; sawProgress: boolean }
+
+export function gpsPollState(status: VideoGpsCheck['status'] | undefined, count: number, afterCount?: number, sawProgress = false) {
+  const pending = !status || status === 'PENDING' || status === 'SYSTEM_RETRY'
+  // A read immediately after HTTP 202 can still show the pre-retry SYSTEM_ERROR.
+  const awaitingRecheck = afterCount !== undefined && (count <= afterCount || (status === 'SYSTEM_ERROR' && !sawProgress))
+  if (!pending && !awaitingRecheck) return 'complete'
+  return count - (afterCount ?? 1) >= GPS_POLL_LIMIT ? 'limit' : 'waiting'
+}
+
 const evidenceRangeError = 'Hãy chọn tệp bằng chứng và nhập khoảng thời gian hợp lệ.'
 const BAND_LABEL: Record<string, string> = { SURFACE: 'Mặt đường', LEFT_EDGE: 'Lề trái', RIGHT_EDGE: 'Lề phải' }
 type Row = { routeVersionId: string; segmentSetId: string; segmentId: string; targetBand: string; positionStatus: Verdict; qualityStatus: Verdict; coverageStatus: Verdict }
@@ -49,11 +60,12 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
   const linkedDatasetId = params.get('surveyRecordId') === record.id ? params.get('datasetId') : null
   const linkedAssessmentId = linkedDatasetId ? params.get('assessmentId') : null
   const [datasetId, setDatasetId] = useState('')
-  const [gpsRecheck, setGpsRecheck] = useState<{ datasetId: string; videoFileId: string } | null>(null)
+  const [gpsRecheck, setGpsRecheck] = useState<GpsRecheck | null>(null)
+  const datasetKey = (id: string) => ['survey-dataset-detail', authEpoch, record.projectId, record.id, id] as const
   const [gpsGateError, setGpsGateError] = useState('')
   const gpsPanel = useRef<HTMLDivElement>(null)
   const detail = useQuery({
-    queryKey: ['survey-dataset-detail', authEpoch, record.projectId, record.id, datasetId],
+    queryKey: datasetKey(datasetId),
     queryFn: ({ signal }) => surveyDatasetService.dataset(datasetId, { taskId: record.id, projectId: record.projectId }, signal),
     enabled: !!datasetId,
     gcTime: 0,
@@ -62,14 +74,28 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
     refetchOnWindowFocus: false,
     refetchInterval: ({ state }) => {
       const data = state.data?.dataset
-      if (!data) return false
-      return sourceVideosOf(data.sourceFiles).some(video => {
-        const status = data.videoGpsChecks?.find(check => check.videoFileId === video.fileId)?.status
-        return !status || status === 'PENDING' || status === 'SYSTEM_RETRY'
-      }) ? 4000 : false
+      if (!data || state.status === 'error') return false
+      return sourceVideosOf(data.sourceFiles).some(video =>
+        readGpsState(data, video.fileId, state.dataUpdateCount) === 'waiting'
+      ) ? 4000 : false
     },
   })
+  function readGpsState(data: DatasetDetail, videoFileId: string, count: number) {
+    const check = data.videoGpsChecks?.find(result => result.videoFileId === videoFileId)
+    const recheck = gpsRecheck?.datasetId === data.id && gpsRecheck.videoFileId === videoFileId ? gpsRecheck : null
+    return gpsPollState(check?.status, count, recheck?.afterCount, recheck?.sawProgress)
+  }
   const dataset = detail.data?.dataset ?? null
+  const gpsReadCount = queryClient.getQueryState(datasetKey(datasetId))?.dataUpdateCount ?? 0
+  useEffect(() => {
+    if (!gpsRecheck || dataset?.id !== gpsRecheck.datasetId || detail.isError || gpsReadCount <= gpsRecheck.afterCount) return
+    const status = dataset.videoGpsChecks?.find(check => check.videoFileId === gpsRecheck.videoFileId)?.status
+    if (gpsPollState(status, gpsReadCount, gpsRecheck.afterCount, gpsRecheck.sawProgress) === 'complete') {
+      setGpsRecheck(null)
+    } else if ((status === 'PENDING' || status === 'SYSTEM_RETRY') && !gpsRecheck.sawProgress) {
+      setGpsRecheck({ ...gpsRecheck, sawProgress: true })
+    }
+  }, [dataset, detail.isError, gpsReadCount, gpsRecheck])
   const etag = detail.data?.etag ?? ''
   const [readingCoverage, setReadingCoverage] = useState(false)
   const [coverageResult, setCoverage] = useState<DatasetCoverage | null>(null)
@@ -85,7 +111,10 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
   const [reason, setReason] = useState('')
   const [baselineReason, setBaselineReason] = useState('')
   const [lockPick, setLockPick] = useState<Record<string, boolean>>({})
-  const [current, setCurrent] = useState<Record<string, { selectionId: string; datasetId: string }>>({})
+  const [current, setCurrent] = useState<{
+    assessment: AssessmentView
+    entries: Record<string, { selectionId: string; datasetId: string }>
+  } | null>(null)
   const [jobId, setJobId] = useState('')
   const [job, setJob] = useState<ProcessingJob | null>(null)
   const [jobReason, setJobReason] = useState('')
@@ -193,7 +222,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
   // Tải danh sách bản nộp khi mở nhiệm vụ (và khi tải lại trang): mặc định mở bản đầu tiên.
   useEffect(() => {
     let alive = true
-    setDsList(null); setDsNext(null); setDatasetId(''); setCoverage(null); setAssessment(null)
+    setDsList(null); setDsNext(null); setDatasetId(''); setCoverage(null); setAssessment(null); setGpsRecheck(null)
     surveyDatasetService.listDatasets(record.id).then((p) => {
       if (!alive) return
       setDsList(p.items); setDsNext(p.nextCursor || null)
@@ -203,7 +232,11 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
     return () => { alive = false }
   }, [record.id, linkedDatasetId, authEpoch]) // eslint-disable-line react-hooks/exhaustive-deps
   const more = () => run('dsmore', async () => { if (!dsNext) return; const p = await surveyDatasetService.listDatasets(record.id, dsNext); setDsList((l) => [...(l || []), ...p.items]); setDsNext(p.nextCursor || null) })
-  const pick = (id: string) => { setError(''); setDatasetId(id) }
+  const pick = (id: string) => {
+    setError('')
+    if (id !== datasetId) setGpsRecheck(null)
+    setDatasetId(id)
+  }
   const setRow = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, k) => (k === i ? { ...x, ...patch } : x)))
   const createAssessment = () => run('assess', async () => {
     if (!dataset) return
@@ -221,18 +254,27 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
     if (assessment?.methodVersion !== 'pm-evidence-review.v1') bad.unshift('phương pháp đánh giá chưa phù hợp')
     return { ok: bad.length === 0, reason: bad.join(', ') }
   }
-  const key = (a: { segmentId: string; targetBand: string }) => `${a.segmentId}:${a.targetBand}`
+  const key = (a: { segmentSetId: string; segmentId: string; targetBand: string }) =>
+    JSON.stringify([a.segmentSetId, a.segmentId, a.targetBand])
   const lockDraft = assessment?.items.some(item => (lockPick[key(item)] ?? eligibility(item).ok) !== eligibility(item).ok)
   const processingDraft = pre.trim() || cfg.trim() || modelVersionId.trim() || mode !== 'MOCK' || aiStage !== 'VIDEO_ANALYSIS' || aiFixture.trim()
   useCaseNavigationState(!!dataset && !!(assessmentDraft || lockDraft || baselineReason.trim() || jobReason.trim() || processingDraft), saving)
   useEffect(() => {
-    if (!assessment) { setLockPick({}); setCurrent({}); return }
+    setCurrent(null)
+    if (!assessment) { setLockPick({}); return }
+    const controller = new AbortController()
     setLockPick(Object.fromEntries(assessment.items.map((a) => [key(a), eligibility(a).ok])))
     const setIds = Array.from(new Set(assessment.items.map((a) => a.segmentSetId)))
-    Promise.all(setIds.map((sid) => surveyDatasetService.currentBaselines(record.projectId, sid))).then((lists) => {
-      setCurrent(Object.fromEntries(lists.flat().map((b) => [key(b), { selectionId: b.selectionId, datasetId: b.datasetId }])))
-    }).catch((e) => setError('Không đọc được mốc tham chiếu hiện tại.'))
-  }, [assessment]) // eslint-disable-line react-hooks/exhaustive-deps
+    Promise.all(setIds.map(async segmentSetId => {
+      const results = await surveyDatasetService.currentBaselines(record.projectId, segmentSetId, controller.signal)
+      return results.map(result => [key({ ...result, segmentSetId }), result] as const)
+    })).then(lists => {
+      if (!controller.signal.aborted) setCurrent({ assessment, entries: Object.fromEntries(lists.flat()) })
+    }).catch(() => {
+      if (!controller.signal.aborted) setError('Không đọc được mốc tham chiếu hiện tại.')
+    })
+    return () => controller.abort()
+  }, [assessment, authEpoch, record.projectId]) // eslint-disable-line react-hooks/exhaustive-deps
   const pickedItems = assessment ? assessment.items.filter((a) => lockPick[key(a)] && eligibility(a).ok) : []
   const notLatest = !!dsList && dsList.length > 0 && datasetId !== dsList[0].id
   const lock = () => run('lock', async () => {
@@ -261,13 +303,16 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
     const result = await surveyDatasetService.retryJob(jobId, jobReason)
     if (useAuthStore.getState().authEpoch !== authEpoch) return
     if (result.kind === 'gps-recheck') {
-      setGpsRecheck(result)
-      if (result.datasetId === datasetId) {
-        // Start a read after the accepted retry, even if a pre-retry poll is running.
-        await detail.refetch({ cancelRefetch: true })
-      } else {
-        setDatasetId(result.datasetId)
-      }
+      const key = datasetKey(result.datasetId)
+      await queryClient.cancelQueries({ queryKey: key, exact: true })
+      if (useAuthStore.getState().authEpoch !== authEpoch) return
+      setGpsRecheck({
+        ...result,
+        afterCount: queryClient.getQueryState(key)?.dataUpdateCount ?? 0,
+        sawProgress: false,
+      })
+      if (result.datasetId === datasetId) void detail.refetch({ cancelRefetch: false })
+      else setDatasetId(result.datasetId)
       notify('Đã yêu cầu kiểm tra lại GPS của video nguồn.')
       return
     }
@@ -332,15 +377,19 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
             {!sourceVideosOf(dataset.sourceFiles).length && <Empty icon="videocam_off">Bản nộp chưa có video nguồn.</Empty>}
             {sourceVideosOf(dataset.sourceFiles).map(video => {
               const check = dataset.videoGpsChecks?.find(result => result.videoFileId === video.fileId)
-              const checkingAgain = gpsRecheck?.datasetId === dataset.id && gpsRecheck.videoFileId === video.fileId
+              const gpsState = readGpsState(dataset, video.fileId, gpsReadCount)
+              const checkingAgain = gpsRecheck?.datasetId === dataset.id && gpsRecheck.videoFileId === video.fileId &&
+                gpsState === 'waiting' && !detail.isError
               const canSupplement = dataset.id === dsList?.[0]?.id && check?.status === 'SUPPLEMENT_REQUIRED' && !detail.isError && onRequestSupplement
               return <div key={video.fileId} className="rg-row space-y-1">
                 <p className="break-words font-semibold">{video.fileId}</p>
                 <p role={check?.status === 'SYSTEM_ERROR' ? 'alert' : 'status'}>
-                  {checkingAgain && detail.isFetching ? 'Đang đọc kết quả kiểm GPS mới…' : check ? GPS_STATUS[check.status] || 'Trạng thái GPS chưa được hỗ trợ' : 'Chưa có bản ghi kiểm tra GPS'}
-                  {check?.reasonCode && GPS_REASON[check.reasonCode] && ' · ' + GPS_REASON[check.reasonCode]}
+                  {checkingAgain ? (detail.isFetching ? 'Đang đọc kết quả kiểm GPS mới…' : 'Đang chờ kết quả kiểm GPS mới…')
+                    : check ? GPS_STATUS[check.status] || 'Trạng thái GPS chưa được hỗ trợ' : 'Chưa có bản ghi kiểm tra GPS'}
+                  {!checkingAgain && check?.reasonCode && GPS_REASON[check.reasonCode] && ' · ' + GPS_REASON[check.reasonCode]}
                   {check?.status === 'SYSTEM_ERROR' && detail.data?.correlationId && ' · Mã tham chiếu ' + detail.data.correlationId}
                 </p>
+                {gpsState === 'limit' && !detail.isError && <Feedback error="Đã dừng tự cập nhật GPS. Chọn Đọc lại bản đang chọn để kiểm tra tiếp." />}
                 {canSupplement && <PanelButton onClick={onRequestSupplement}>Yêu cầu bay bổ sung</PanelButton>}
               </div>
             })}
@@ -376,7 +425,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
               {notLatest && <div className="rg-alert rg-alert-warn"><Icon name="warning" size={16} /><p role="note" className="min-w-0" data-testid="not-latest-warning">Bạn đang chọn bản nộp không phải bản mới nhất (bản mới nhất: {dsList![0].versionNo}). BE vẫn cho khóa baseline từ bản này nếu đoạn/dải đủ điều kiện; bản mới không tự thay baseline đang áp dụng.</p></div>}
               <p className="font-semibold text-[var(--text-secondary)]">Chọn đoạn/dải để khóa baseline (chỉ đoạn/dải có đủ vị trí, chất lượng, độ phủ = Đạt)</p>
               <div className="space-y-1.5">
-                {assessment.items.map((a, i) => { const el = eligibility(a); const cur = current[key(a)]; return (
+                {assessment.items.map((a, i) => { const el = eligibility(a); const cur = current?.assessment === assessment ? current.entries[key(a)] : undefined; return (
                   <div key={i} className="rg-row flex flex-wrap items-start gap-2" data-testid="baseline-candidate">
                     <div className="min-w-0 flex-1 break-words">
                       <RgCheckbox

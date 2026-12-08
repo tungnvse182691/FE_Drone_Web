@@ -347,7 +347,7 @@ export function SurveyRecordDetailModal({
               <div className="flex flex-wrap items-start gap-2 [&>section]:w-full empty:hidden">
                 {!record.occurrences?.length && (
                   <SurveyRecordActions key={record.id} record={record} description={description} selectedDataset={selectedDataset?.surveyTaskId === record.id ? selectedDataset : null}
-                    supplementRequest={supplementRequest?.taskId === record.id ? supplementRequest.count : 0} onDone={() => onChanged?.()} />
+                    supplementRequest={supplementRequest?.taskId === record.id ? supplementRequest.count : 0} onDone={() => onChanged?.()} onOpenRelated={onOpenRelated} />
                 )}
                 {isPlan && (
                   <SurveyPlanCompleteCard key={`complete-plan:${record.id}`} record={record} planTasks={planTasks || []} onDone={() => onChanged?.()} />

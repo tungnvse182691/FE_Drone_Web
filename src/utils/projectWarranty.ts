@@ -8,7 +8,7 @@ export function validWarrantyDates(start?: string, end?: string): boolean {
 
 export function projectCreateDateIssue(status?: number, data?: { code?: string; field?: string; errors?: unknown }):
   { field: 'handoverDate' | 'warrantyEndDate'; message: string } | null {
-  let field = data?.field
+  let field = typeof data?.field === 'string' ? data.field : undefined
   if (status === 400 && !field && data?.errors && typeof data.errors === 'object') {
     field = Object.keys(data.errors).find(key => ['warrantyenddate', 'enddate', 'handoverdate'].includes(key.toLowerCase()))
   }

@@ -17,7 +17,7 @@ function fixture() {
   const stored = new Map()
   const posts = [], reads = [], versions = new Map([[a, 'A'], [b, 'B']])
   let epoch = 1, key = 0, send = async () => ({ status: 201, data: { supplementTaskId: b }, headers: {} })
-  const state = { user: { id: 'pm', role: 'PROJECT_MANAGER' } }
+  const state = { user: { id: 'pm', role: 'PROJECT_MANAGER' }, isAuthenticated: true }
   const dependencies = {
     useAuthStore: { getState: () => ({ ...state, authEpoch: epoch }) },
     surveyTimeAtVietnam: value => value + '+07:00',
@@ -47,7 +47,7 @@ function fixture() {
   new Function('module', ...Object.keys(dependencies), code)(module, ...Object.values(dependencies))
   const { surveyActions, pendingSurveySupplement } = module.exports
   return { post: (task = a, data = input, dataset = 'dataset-' + task) => surveyActions.supplementTask('project', task, dataset, data),
-    pending: () => pendingSurveySupplement('project', a), posts, reads, versions,
+    pending: () => pendingSurveySupplement('project', a), posts, reads, versions, state,
     setSend: fn => { send = fn }, changeSession: () => { epoch++ } }
 }
 
@@ -111,4 +111,27 @@ test('a late supplement response cannot publish a result after the session chang
   })
   await assert.rejects(f.post(), /Phiên khảo sát đã thay đổi/)
   assert.ok(f.pending())
+})
+
+test('supplement rejects a Location for another route and retains its command for reconciliation', async () => {
+  const f = fixture()
+  f.setSend(async () => ({ status: 201, data: { supplementTaskId: b }, headers: { location: '/other/survey-tasks/' + b } }))
+  await assert.rejects(f.post(), /không trả nhiệm vụ bổ sung hợp lệ/)
+  assert.ok(f.pending())
+})
+
+test('supplement journal is only visible to the authenticated PM that sent it', async () => {
+  const f = fixture()
+  f.setSend(async () => { throw new Error('lost response') })
+  await assert.rejects(f.post(), /lost response/)
+  const original = f.pending()
+  f.state.isAuthenticated = false
+  assert.equal(f.pending(), null)
+  f.state.isAuthenticated = true
+  f.state.user.role = 'SUPERVISOR'
+  assert.equal(f.pending(), null)
+  f.state.user = { id: 'other-pm', role: 'PROJECT_MANAGER' }
+  assert.equal(f.pending(), null)
+  f.state.user.id = 'pm'
+  assert.deepEqual(f.pending(), original)
 })

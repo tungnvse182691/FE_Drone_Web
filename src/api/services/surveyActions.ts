@@ -24,9 +24,9 @@ const supplementStorage = (actor: string, projectId: string, taskId: string) =>
   `rg_survey_supplement:${actor}:${projectId}:${taskId}`
 
 export function pendingSurveySupplement(projectId: string, taskId: string): SupplementCommand | null {
-  const actor = useAuthStore.getState().user?.id
-  if (!actor) return null
-  const raw = sessionStorage.getItem(supplementStorage(actor, projectId, taskId))
+  const { isAuthenticated, user } = useAuthStore.getState()
+  if (!isAuthenticated || !user?.id || user.role !== 'PROJECT_MANAGER') return null
+  const raw = sessionStorage.getItem(supplementStorage(user.id, projectId, taskId))
   return raw ? JSON.parse(raw) : null
 }
 
@@ -280,10 +280,12 @@ export const surveyActions = {
    * trả {id, status: SUPPLEMENT_REQUIRED, supplementTaskId, version}, header Location trỏ nhiệm vụ con.
    */
   async supplementTask(projectId: string, taskId: string, datasetId: string, input: SupplementInput) {
-    const { user, authEpoch } = useAuthStore.getState()
-    if (!user?.id || user.role !== 'PROJECT_MANAGER') throw new Error('Chỉ PM có quyền yêu cầu bay bổ sung.')
+    const { isAuthenticated, user, authEpoch } = useAuthStore.getState()
+    if (!isAuthenticated || !user?.id || user.role !== 'PROJECT_MANAGER') throw new Error('Chỉ PM có quyền yêu cầu bay bổ sung.')
     const active = () => {
-      if (useAuthStore.getState().authEpoch !== authEpoch || useAuthStore.getState().user?.id !== user.id) {
+      const session = useAuthStore.getState()
+      if (!session.isAuthenticated || session.authEpoch !== authEpoch ||
+          session.user?.id !== user.id || session.user.role !== user.role) {
         throw new Error('Phiên khảo sát đã thay đổi.')
       }
     }
@@ -331,10 +333,10 @@ export const surveyActions = {
         )
         active()
         const location = typeof res.headers.location === 'string' ? res.headers.location : ''
-        const fromLocation = /(?:^|\/)survey-tasks\/([a-f0-9-]+)\/?$/i.exec(location)?.[1]
-        const childId = res.data?.supplementTaskId || fromLocation
-        if (res.status !== 201 || !childId || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(childId) ||
-            childId === taskId || (fromLocation && fromLocation !== childId)) {
+        const fromLocation = /^(?:https?:\/\/[^/?#]+)?\/api\/v1\/survey-tasks\/([a-f0-9-]+)\/?$/i.exec(location)?.[1]
+        const childId = res.data?.supplementTaskId ?? fromLocation
+        if (res.status !== 201 || typeof childId !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(childId) ||
+            childId.toLowerCase() === taskId.toLowerCase() || (location && fromLocation?.toLowerCase() !== childId.toLowerCase())) {
           throw new Error('BE không trả nhiệm vụ bổ sung hợp lệ (supplementTaskId/Location).')
         }
         sessionStorage.removeItem(storage)

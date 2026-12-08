@@ -109,8 +109,8 @@ export const surveyDatasetService = {
     return res.data
   },
   /** Baseline đang áp dụng theo đoạn/dải của một bộ phân đoạn: GET /projects/{p}/baseline-selections?segmentSetId= (Bearer tạm). */
-  async currentBaselines(projectId: string, segmentSetId: string) {
-    const { data } = await apiClient.get<{ items?: { selectionId: string; segmentId: string; targetBand: string; datasetId: string; assessmentId: string }[] }>(`/projects/${projectId}/baseline-selections`, { params: { segmentSetId } })
+  async currentBaselines(projectId: string, segmentSetId: string, signal?: AbortSignal) {
+    const { data } = await apiClient.get<{ items?: { selectionId: string; segmentId: string; targetBand: string; datasetId: string; assessmentId: string }[] }>(`/projects/${projectId}/baseline-selections`, { params: { segmentSetId }, signal })
     if (!Array.isArray(data?.items)) throw new Error('BE trả baseline-selections sai contract.')
     return data.items
   },

@@ -248,7 +248,7 @@ const SurveyRequestsContent: React.FC = () => {
   const detailPanel = !readError && selectedMission && detailTarget?.project_id === selectedProjectId
     && detailTarget?.id === selectedRecord && detailTarget?.serverRecordKind === selectedKind && (
     <SurveyRecordDetailModal
-      key={selectedRecord}
+      key={JSON.stringify([authEpoch, selectedProjectId, selectedKind, selectedRecord])}
       projectName={detailTarget.project_name}
       target={selectedMission}
       planTasks={planTasks}

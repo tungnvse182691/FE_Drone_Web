@@ -474,7 +474,7 @@ const isBaselineLocked = isLockedSuccess
     return gps.data ? gpsAtDetection(gps.data, item) : { text: 'Đang tải GPS drone…' }
   }
 
-  const selectedGps = selectedItem && gps.data ? gpsAtDetection(gps.data, selectedItem) : undefined
+  const selectedGps = selectedItem ? droneGps(selectedItem) : undefined
   const selectedGpsLng = selectedGps?.point?.lng
   const selectedGpsLat = selectedGps?.point?.lat
 

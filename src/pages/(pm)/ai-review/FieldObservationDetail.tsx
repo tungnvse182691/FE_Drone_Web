@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -170,6 +170,12 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
     (decision !== 'LINK_EXISTING' || !!linkDefectId)
 
   const [beforePhotoError, setBeforePhotoError] = useState(false)
+  const mounted = useRef(false)
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+  const current = () => mounted.current && useAuthStore.getState().authEpoch === epoch
   const handleSubmit = async (replayPending = false) => {
     if (!detail || busy) return
     if (!replayPending && !formValid) return
@@ -189,7 +195,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
         detail.etag,
         { replayPending },
       )
-      if (useAuthStore.getState().authEpoch !== epoch) return
+      if (!current()) return
       queryClient.setQueryData(detailKey, result.detail)
       void queryClient.invalidateQueries({ queryKey: ['field-observations-list', epoch, user?.id, user?.role, projectId] })
       const msg = result.replayed
@@ -202,7 +208,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
       setLinkDefectId('')
       onChanged?.()
     } catch (err) {
-      if (useAuthStore.getState().authEpoch !== epoch) return
+      if (!current()) return
       const response = (err as { response?: { status?: number; data?: { code?: string } } })?.response
       const intendedDecision = replayPending ? pending?.decision : decision
       if (intendedDecision === 'KEEP_NEW' && response?.status === 409 && response.data?.code === 'field_observation_before_photo_required') {
@@ -212,7 +218,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
       }
       void detailQuery.refetch()
     } finally {
-      if (useAuthStore.getState().authEpoch === epoch) {
+      if (current()) {
         setBusy(false)
         setPendingTick(n => n + 1)
       }

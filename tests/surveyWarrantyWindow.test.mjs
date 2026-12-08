@@ -70,6 +70,7 @@ test('project create maps missing and reversed date errors to the visible field'
   const { projectCreateDateIssue } = await load('utils/projectWarranty.ts', {})
   assert.equal(projectCreateDateIssue(400, { field: 'warrantyEndDate' }).field, 'warrantyEndDate')
   assert.equal(projectCreateDateIssue(400, { field: 'handoverDate' }).field, 'handoverDate')
+  assert.equal(projectCreateDateIssue(400, { field: { unexpected: true } }), null)
   assert.equal(projectCreateDateIssue(400, { errors: { WarrantyEndDate: ['Required'] } }).field, 'warrantyEndDate')
   assert.match(projectCreateDateIssue(422, { code: 'warranty_dates_invalid', field: 'warrantyEndDate' }).message, /ngày bàn giao/)
   assert.match(projectCreateDateIssue(422, { code: 'project_dates_invalid', field: 'endDate' }).message, /ngày bắt đầu/)

@@ -2,7 +2,6 @@ import { surveyScheduleIssue } from '../../../api/services/surveyWarrantySchedul
 import React, { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useCaseNavigationState } from '../ai-review/CaseNavigationGuard'
-import { useSearchParams } from 'react-router-dom'
 import { canRescheduleSurvey, pendingSurveyOccurrence, pendingSurveySupplement, surveyActions, surveySupplementScope, SurveyOccurrenceRefreshRequired } from '../../../api/services/surveyActions'
 import { useAuthStore } from '../../../store/authStore'
 import { surveyPlanningService, surveyStatusLabel, type SurveyPresentation, type SurveyRecord, type SurveyScope } from '../../../api/services/surveyPlanningService'
@@ -22,7 +21,7 @@ const TASK_LABEL: Record<TaskAct, string> = { reassign: 'Giao lại cho người
 const BAND_LABEL: Record<string, string> = { SURFACE: 'Mặt đường', LEFT_EDGE: 'Lề trái', RIGHT_EDGE: 'Lề phải' }
 
 /** PM-06: hoãn kế hoạch khảo sát; giao lại, hủy hoặc tạo nhiệm vụ bổ sung cho nhiệm vụ khảo sát. Hiển thị sau khi đã đọc chi tiết từ BE. */
-export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: SurveyPresentation | null; selectedDataset: DatasetDetail | null; supplementRequest: number; onDone: () => void }> = ({ record, description, selectedDataset, supplementRequest, onDone }) => {
+export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: SurveyPresentation | null; selectedDataset: DatasetDetail | null; supplementRequest: number; onDone: () => void; onOpenRelated?: (id: string) => void }> = ({ record, description, selectedDataset, supplementRequest, onDone, onOpenRelated }) => {
   const [selectedAct, setAct] = useState<TaskAct>('reassign')
   const [open, setOpen] = useState(false)
   const actionPanel = useRef<HTMLDivElement>(null)
@@ -46,7 +45,8 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
   const [dueAt, setDueAt] = useState('')
   const [picked, setPicked] = useState<Record<string, boolean>>({})
   // Giữ kết quả thao tác khi người dùng quay lại hồ sơ.
-  const memo = `rg_survey_action_${record.id}`
+  const actorId = useAuthStore(state => state.user?.id)
+  const memo = `rg_survey_action:${actorId}:${record.projectId}:${record.id}`
   const saved = (() => { try { return JSON.parse(sessionStorage.getItem(memo) || '{}') as { message?: string; childId?: string } } catch { return {} } })()
   const [childId, setChildId] = useState(saved.childId || '')
   const [busy, setBusy] = useState(false)
@@ -61,7 +61,6 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
     'aria-describedby': errorField === field ? 'survey-action-error-' + field : undefined,
   })
   const [message, setMessage] = useState(saved.message || '')
-  const [params, setParams] = useSearchParams()
   const isTask = record.recordKind === 'TASK'
   const allowed = isTask ? taskActions(record.status, record.supplementTaskId) : []
   const act = priorSupplement ? 'supplement' : allowed.includes(selectedAct) ? selectedAct : allowed[0]
@@ -76,7 +75,11 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
   })
   useCaseNavigationState(!closed && !priorSchedule && !!(reason.trim() || operatorId || dueAt || plannedAt || Object.values(picked).some(Boolean)), busy)
 
-  if (closed && message) return <div className="rg-alert rg-alert-ok"><Icon name="check_circle" size={16} className="mt-px" /><p role="status" className="min-w-0">{message}</p></div>
+  const openChild = childId && onOpenRelated &&
+    <PanelButton onClick={() => onOpenRelated(childId)}>Mở nhiệm vụ bổ sung #{childId.slice(0, 8)}</PanelButton>
+  if (closed && message) return <div className="rg-alert rg-alert-ok flex-wrap">
+    <Icon name="check_circle" size={16} className="mt-px" /><p role="status" className="min-w-0">{message}</p>{openChild}
+  </div>
   if (closed) return null
 
   const actionTitle = isTask ? 'Thao tác nhiệm vụ' : reschedule ? 'Dời lượt khảo sát' : 'Hoãn kế hoạch'
@@ -146,14 +149,6 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
     } finally {
       setBusy(false); guard.release()
     }
-  }
-  const openChild = () => {
-    const next = new URLSearchParams(params)
-    next.set('surveyRecordId', childId)
-    next.set('surveyRecordKind', 'TASK')
-    next.delete('datasetId')
-    next.delete('assessmentId')
-    setParams(next)
   }
   // Giao lại: không cho chọn lại Operator đang giữ nhiệm vụ (lịch sử Operator cũ vẫn do BE giữ).
   const candidates = (operators.data ?? []).filter((o) => !(isTask && act === 'reassign' && o.id === record.operatorId))
@@ -254,7 +249,7 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
       <Feedback error={errorField ? undefined : error} message={message} />
       <div className="rg-footer">
         <PanelButton disabled={busy} onClick={() => setOpen(false)}>Thu gọn</PanelButton>
-        {childId && <PanelButton onClick={openChild}>Mở nhiệm vụ bổ sung #{childId.slice(0, 8)}</PanelButton>}
+        {openChild}
         <PanelButton variant={!isTask ? 'secondary' : act === 'cancel' ? 'danger' : 'primary'} className={isTask ? undefined : surveyPlanPrimaryClass} loading={busy} disabled={busy || !priorSchedule && !priorSupplement && (!reason.trim() || (reschedule && !plannedAt) || (needOperator && (!operatorId || operators.isFetching || operators.isError)) || noOtherOperator || (isTask && act === 'supplement' && !hasSupplementScope))} onClick={() => { void submit() }}>
           {busy ? 'Đang xử lý…' : priorSchedule || priorSupplement ? 'Đối chiếu lệnh đã gửi' : reschedule ? 'Xác nhận dời lượt' : !isTask ? 'Xác nhận hoãn kế hoạch' : act === 'cancel' ? 'Xác nhận hủy nhiệm vụ' : act === 'supplement' ? 'Xác nhận tạo nhiệm vụ bổ sung' : 'Xác nhận giao lại'}
         </PanelButton>
