@@ -1,5 +1,5 @@
 import { surveyBandDisplay } from './surveyBandDisplay'
-import React, { useRef, useEffect } from 'react'
+import React, { useRef, useEffect, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { getMapLibreStyle } from '../../../utils/maplibre'
@@ -48,6 +48,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
   const mapInstanceRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef<maplibregl.Marker[]>([])
   const accessPointMarkerRef = useRef<maplibregl.Marker | null>(null)
+  const [mapLoadError, setMapLoadError] = useState(false)
 
   const hasGeometry = !!currentProject?.hasAlignment && fullRouteCoords.length >= 2
   const lastFocus = useRef<[number, number][] | null>(null)
@@ -72,6 +73,7 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
 
     map.on('load', () => {
+      setMapLoadError(false)
       // Full Route Source
       map.addSource('full-route-source', {
         type: 'geojson',
@@ -144,6 +146,10 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
       map.addSource('selected-band-source',{type:'geojson',data:{type:'FeatureCollection',features:[]}})
       map.addLayer({id:'selected-band-fill',type:'fill',source:'selected-band-source',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#f97316','fill-opacity':0.25}})
       map.addLayer({id:'selected-band-line',type:'line',source:'selected-band-source',paint:{'line-width':4,'line-color':'#f97316'}})
+    })
+
+    map.on('error', () => {
+      setMapLoadError(true)
     })
 
     const resize = new ResizeObserver(() => map.resize())
@@ -472,6 +478,12 @@ export const FlightCorridorMap: React.FC<FlightCorridorMapProps> = ({
             {accessPointError && (
               <p role="alert" data-testid="access-point-error" className="text-[11px] text-[var(--danger)] font-medium">
                 {accessPointError}
+              </p>
+            )}
+
+            {mapLoadError && (
+              <p role="status" data-testid="map-load-error" className="text-[11px] text-[var(--warning)]">
+                Một phần nền bản đồ vệ tinh chưa tải được. Vẫn có thể thử lại hoặc bỏ trống điểm tiếp cận.
               </p>
             )}
           </div>

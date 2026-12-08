@@ -138,6 +138,7 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
     entries: Record<string, { selectionId: string; datasetId: string }>
   } | null>(null)
   const [jobId, setJobId] = useState('')
+  const [jobIdError, setJobIdError] = useState('')
   const [job, setJob] = useState<ProcessingJob | null>(null)
   const [jobReason, setJobReason] = useState('')
   const [workPackage, setWorkPackage] = useState<{
@@ -340,7 +341,13 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
     })
   }
   const listJobs = () => run('jobs', async () => { setJobList(await surveyDatasetService.jobs(record.projectId)) })
-  const readJob = () => run('job', async () => { const r = await surveyDatasetService.job(jobId); setJob(r.job) })
+  const readJob = () => {
+    const trimmed = jobId.trim()
+    if (!trimmed) { setJobIdError('Vui lòng nhập mã xử lý.'); return }
+    if (!isValidUuid(trimmed)) { setJobIdError('Mã xử lý phải đúng định dạng UUID.'); return }
+    setJobIdError('')
+    return run('job', async () => { const r = await surveyDatasetService.job(trimmed); setJob(r.job) })
+  }
   const createJob = () => run('create-job', async () => {
     if (!dataset) return
     const created = await surveyDatasetService.createJob(dataset, { scopeIndex, mode, preprocessingVersion: pre, configVersion: cfg, modelVersionId })
@@ -658,7 +665,11 @@ export const SurveyDatasetPanel: React.FC<{ record: SurveyRecord; description: S
         <details className="text-xs">
           <summary className="cursor-pointer font-semibold text-[var(--text-secondary)]">Nâng cao: tra cứu mã xử lý thủ công</summary>
           <div className="flex items-end gap-2 mt-2">
-            <div className="flex-1"><span className="rg-label">Mã xử lý</span><input aria-label="Mã job xử lý" disabled={!!busy} value={jobId} onChange={(e) => setJobId(e.target.value)} placeholder="Mã job (GUID)" className={`${cls} font-mono`} /></div>
+            <div className="flex-1">
+              <span className="rg-label">Mã xử lý</span>
+              <input aria-label="Mã job xử lý" aria-invalid={Boolean(jobIdError)} aria-describedby={jobIdError ? 'job-id-error' : undefined} disabled={!!busy} value={jobId} onChange={(e) => { setJobId(e.target.value); if (jobIdError) setJobIdError('') }} placeholder="Mã xử lý (UUID)" className={`${cls} font-mono`} />
+              {jobIdError && <small id="job-id-error" role="alert" className="block text-[var(--danger)] mt-1">{jobIdError}</small>}
+            </div>
             <PanelButton className="whitespace-nowrap" disabled={!!busy || !jobId.trim()} loading={busy === 'job'} onClick={() => { void readJob() }}>{busy === 'job' ? 'Đang đọc…' : 'Đọc thông tin xử lý'}</PanelButton>
           </div>
         </details>
