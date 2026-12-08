@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Button as ArcButton } from '@/components/arc/button/button'
-import { Icon } from '../../../components/ui/Icon'
+import { ArrowLeft, Eye } from 'lucide-react'
 import { MissionQualitySection, type MissionQualitySectionProps } from './MissionQualitySection'
 
 interface MissionHeaderProps extends MissionQualitySectionProps {
@@ -44,7 +43,7 @@ export function MissionHeader({
             onClick={event => { if (!canLeave()) event.preventDefault() }}
             className="inline-flex items-center gap-1 hover:underline"
           >
-            <Icon name="arrow_back" size={14} /> Đợt bay Drone
+            <ArrowLeft aria-hidden="true" size={14}/> Đợt bay Drone
           </Link>
           {detailHref && basePath === '/pm' && (
             <Link
@@ -57,13 +56,14 @@ export function MissionHeader({
           )}
         </nav>
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <h1 className="font-sansation text-xl font-bold text-[var(--foreground)]">Thẩm định AI</h1>
-          {basePath === '/sup' ? (
-            <ArcButton type="button" variant="secondary" size="sm" disabled className="!h-6 !px-2 !text-[11px]">
-              <Icon name="visibility" size={12} />
+          <h1 className="font-headline text-xl font-bold text-[var(--foreground)]">Thẩm định AI</h1>
+          {basePath === '/sup' && (
+            <div className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+              <Eye aria-hidden="true" size={12}/>
               <span>Giám sát chỉ xem</span>
-            </ArcButton>
-          ) : status && (
+            </div>
+          )}
+          {status && (
             <span className="rg-badge-accent rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
               {status}
             </span>

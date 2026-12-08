@@ -170,6 +170,8 @@ interface WorkspaceDecision {
   gps?: DroneGps
   retryGps: () => void
   update: (item: AIDetectionItem) => void
+  initialNotes: string
+  preserveNotes: (text: string) => void
   onDraftChange: (dirty: boolean) => void
   onBusyChange: (busy: boolean) => void
 }
@@ -212,7 +214,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   const [customDefectType, setCustomDefectType] = useState<DefectType | string | null>(null)
   // Mức độ: không mặc định; chỉ lấy khi máy chủ có giá trị hợp lệ, còn lại PM phải tự chọn.
   const [severity, setSeverity] = useState<Severity | ''>('')
-  const [notes, setNotes] = useState('')
+  const [notes, setNotes] = useState(workspace?.initialNotes ?? '')
   const [isRecurrent, setIsRecurrent] = useState(false)
   const [linkedPriorCode, setLinkedPriorCode] = useState<string | null>(null)
 
@@ -499,6 +501,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     if (!isDetailCurrent()) return
     console.warn('Không hoàn tất được quyết định thẩm định', error)
     if (detectionItem && error instanceof AiDecisionSourceChanged) {
+      workspace?.preserveNotes(notes)
       replaceDetection({ ...detectionItem, stateUnknown: true })
     }
     const pending = !!detectionItem?.projectId && surveyService.hasPendingCandidate(detectionItem.projectId, detectionItem.id)
@@ -582,7 +585,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     refetchOnWindowFocus: false,
   })
 
-  useEffect(() => { setNotes('') }, [id, detailProjectId, detailDatasetId, authEpoch])
+  useEffect(() => { if (!workspace) setNotes('') }, [id, detailProjectId, detailDatasetId, authEpoch, Boolean(workspace)])
 
   useEffect(() => {
     if (defect) {

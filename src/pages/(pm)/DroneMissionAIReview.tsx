@@ -1,3 +1,4 @@
+import { formatKmTrunc2 } from './ai-review/drawerPresentation'
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../../api/client'
 import { scrollMainTo } from '../../utils/mainScroll'
@@ -10,7 +11,7 @@ import { surveyBaselineKey } from './surveys/surveyMissionQuery'
 import { aiReviewMissionQuery } from './drone-review/aiReviewMissionQuery'
 import { RoleCode } from '../../types/enums'
 import { surveyService, type SurveyMissionItem } from '../../api/services'
-import { Icon } from '../../components/ui/Icon'
+import { ArrowLeft, Bot, Clock, Info, PlaneTakeoff, RefreshCw } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { AppDialog } from '../../components/ui/OverlayKit'
 import { ErrorState } from '../../components/ui/StateBlocks'
@@ -65,20 +66,24 @@ export const DroneMissionAIReview: React.FC = () => {
     : legacySurveyLoading
 
   const draft = useRef(false)
+  const staleNotes = useRef<{ scope: string; text: string } | null>(null)
   const decisionBusy = useRef(false)
   const [pendingDiscardAction, setPendingDiscardAction] = useState<(() => void) | null>(null)
   const selectDetectionRef = useRef<((nextId: string) => void) | null>(null)
-  const onDraftChange = useCallback((dirty: boolean) => { draft.current = dirty }, [])
+  const onDraftChange = useCallback((dirty: boolean) => {
+    draft.current = dirty
+    if (!dirty) staleNotes.current = null
+  }, [])
   const onBusyChange = useCallback((busy: boolean) => { decisionBusy.current = busy }, [])
   const canLeave = useCallback(() => {
     if (decisionBusy.current) return false
     if (!draft.current) return true
     setPendingDiscardAction(() => () => {
-      draft.current = false
+      onDraftChange(false)
       navigate(-1)
     })
     return false
-  }, [navigate])
+  }, [navigate, onDraftChange])
 
   const navBlocker = useBlocker(({ currentLocation, nextLocation }) => {
     if (useAuthStore.getState().authEpoch !== authEpoch) return false
@@ -110,7 +115,7 @@ export const DroneMissionAIReview: React.FC = () => {
     if (decisionBusy.current) return false
     if (!draft.current) return true
     setPendingDiscardAction(() => () => {
-      draft.current = false
+      onDraftChange(false)
       selectDetectionRef.current?.(nextId)
     })
     return false
@@ -299,7 +304,7 @@ export const DroneMissionAIReview: React.FC = () => {
         data-testid="ai-review-loading"
         className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-12 flex flex-col items-center justify-center space-y-3 min-h-[400px]"
       >
-        <Icon name="sync" size={32} className="text-[var(--accent-ink)] animate-spin" />
+        <RefreshCw aria-hidden="true" size={32} className="text-[var(--accent-ink)] animate-spin"/>
         <p className="text-xs text-[var(--text-muted)] font-medium">Đang tải hồ sơ đợt bay và dữ liệu thẩm định AI từ máy chủ...</p>
       </div>
     )
@@ -332,6 +337,8 @@ export const DroneMissionAIReview: React.FC = () => {
 
   // TRƯỜNG HỢP: ĐỢT BAY ĐANG LÊN LỊCH BAY (CHƯA THỰC HIỆN BAY - CHƯA CÓ DỮ LIỆU AI)
   if (currentSurvey && currentSurvey.status === 'SCHEDULED') {
+    const startKm = currentSurvey.start_km.trim() ? Number(currentSurvey.start_km) : Number.NaN
+    const endKm = currentSurvey.end_km.trim() ? Number(currentSurvey.end_km) : Number.NaN
     return (
       <div className="space-y-4">
         <div className="bg-[var(--surface-raised)] rounded-xl px-5 py-3.5 shadow-2xs border border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
@@ -340,11 +347,11 @@ export const DroneMissionAIReview: React.FC = () => {
             state={listState}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-ink)] hover:underline transition-colors"
           >
-            <Icon name="arrow_back" size={14} />
+            <ArrowLeft aria-hidden="true" size={14}/>
             <span>Quay lại danh sách đợt bay</span>
           </Link>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)]">
-            <Icon name="schedule" size={14} className="text-[var(--accent-ink)]" />
+            <Clock aria-hidden="true" size={14} className="text-[var(--accent-ink)]"/>
             Trạng thái: Lên lịch bay
           </span>
         </div>
@@ -353,7 +360,7 @@ export const DroneMissionAIReview: React.FC = () => {
         <div className="bg-[var(--surface-raised)] rounded-xl p-6 shadow-2xs border border-[var(--border)] space-y-6">
           <div className="border-b border-[var(--border)] pb-4">
             <div className="flex items-center gap-2 text-[var(--foreground)]">
-              <Icon name="flight_takeoff" size={24} className="text-[var(--accent-ink)]" />
+              <PlaneTakeoff aria-hidden="true" size={24} className="text-[var(--accent-ink)]"/>
               <h1 className="text-lg font-bold">{currentSurvey.title}</h1>
             </div>
             <p className="text-xs text-[var(--text-secondary)] mt-1">
@@ -362,7 +369,7 @@ export const DroneMissionAIReview: React.FC = () => {
           </div>
 
           <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-4 flex items-start gap-3">
-            <Icon name="info" size={20} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <Info aria-hidden="true" size={20} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"/>
             <div className="text-xs text-[var(--foreground)] leading-relaxed">
               <p className="font-bold mb-1">Chuyến bay đang ở trạng thái Chuẩn bị / Lên lịch bay:</p>
               <p className="text-[var(--text-secondary)]">
@@ -375,7 +382,9 @@ export const DroneMissionAIReview: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
             <div className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
               <span className="text-[var(--text-muted)] block text-[11px]">Đoạn lý trình:</span>
-              <span className="font-bold text-[var(--foreground)] text-sm mt-0.5 block">{currentSurvey.start_km} → {currentSurvey.end_km}</span>
+              <span className="font-bold text-[var(--foreground)] text-sm mt-0.5 block">{Number.isFinite(startKm) && Number.isFinite(endKm)
+                ? <>Km {formatKmTrunc2(startKm)} → Km {formatKmTrunc2(endKm)}</>
+                : 'Chưa có lý trình'}</span>
             </div>
             <div className="p-3.5 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)]">
               <span className="text-[var(--text-muted)] block text-[11px]">Phi công chỉ định:</span>
@@ -398,7 +407,7 @@ export const DroneMissionAIReview: React.FC = () => {
               onClick={() => navigate(listHref, { state: listState })}
               className="px-4 py-2 text-xs font-semibold rounded-lg border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors flex items-center gap-1.5 cursor-pointer"
             >
-              <Icon name="arrow_back" size={16} />
+              <ArrowLeft aria-hidden="true" size={16}/>
               <span>Quay lại danh sách khảo sát</span>
             </button>
 
@@ -415,13 +424,15 @@ export const DroneMissionAIReview: React.FC = () => {
     if (datasetId) backSearch.set('datasetId', datasetId)
   }
 
+  const decisionScope = JSON.stringify([authEpoch, projectId, id, runId, datasetId, workId, jobId, selectedItem?.id])
+
   // TRƯỜNG HỢP: ĐÃ BAY VÀ SẴN SÀNG THẨM ĐỊNH AI CANVAS
   return (
     <div className="ai-review space-y-3">
       {!id && <div role="alert" className="rg-alert rg-alert-warn"><p className="flex-1 min-w-0">Chưa chọn đợt khảo sát: đường dẫn thiếu mã nhiệm vụ. Mở từ danh sách khảo sát để xem phát hiện AI của đúng đợt.</p></div>}
       {(runId || workId) && (
         <div role="note" data-testid="ai-run-scope-banner" className="rg-alert bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--foreground)]">
-          <Icon name="smart_toy" size={16} className="text-[var(--accent-ink)] shrink-0" />
+          <Bot aria-hidden="true" size={16} className="text-[var(--accent-ink)] shrink-0"/>
           <p className="flex-1 min-w-0 text-xs">
             {datasetId ? 'Kết quả nhận diện từ bản nộp khảo sát' : 'Kết quả nhận diện khảo sát'}{workId ? ' · AI thực' : ''}.
           </p>
@@ -536,8 +547,10 @@ export const DroneMissionAIReview: React.FC = () => {
         />
         <aside className="ai-review-decision min-w-0 space-y-2" aria-label="Quyết định thẩm định">
           {selectedItem?.detailState === 'ready' && selectedItem.projectId ? (
-            <DefectDetailVerify key={JSON.stringify([authEpoch, projectId, id, runId, datasetId, workId, jobId, selectedItem.id])}
+            <DefectDetailVerify key={decisionScope}
               workspace={{ item: selectedItem, update: updateDetection, gps: droneGps?.(selectedItem), retryGps: reloadDroneGps,
+                initialNotes: staleNotes.current?.scope === decisionScope ? staleNotes.current.text : '',
+                preserveNotes: text => { staleNotes.current = { scope: decisionScope, text } },
                 baselineLocked: isBaselineLocked || currentSurvey?.status === 'BASELINE_LOCKED', onDraftChange, onBusyChange }} />
           ) : (
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 text-sm space-y-2.5" role="status" data-testid="ai-review-detail-placeholder">
@@ -586,7 +599,7 @@ export const DroneMissionAIReview: React.FC = () => {
                   const dest = basePath + '/defects/' + encodeURIComponent(selectedItem.id) + '/verify-a?' + verifyParams.toString()
                   const from = window.location.pathname + '?' + searchParams.toString()
                   setPendingDiscardAction(() => () => {
-                    draft.current = false
+                    onDraftChange(false)
                     navigate(dest, { state: { from } })
                   })
                 }
@@ -633,7 +646,7 @@ export const DroneMissionAIReview: React.FC = () => {
                   return
                 }
                 if (navBlocker.state === 'blocked') {
-                  draft.current = false
+                  onDraftChange(false)
                   navBlocker.proceed()
                 }
               }}

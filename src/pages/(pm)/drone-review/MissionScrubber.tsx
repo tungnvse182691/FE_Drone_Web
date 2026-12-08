@@ -1,7 +1,7 @@
 import { detectionLocation } from './detectionLocation'
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { Icon } from '../../../components/ui/Icon'
+import { Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { AIDetectionItem } from './types'
 
 export interface MissionScrubberProps {
@@ -53,6 +53,8 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
     )
   }), [detections, totalFrames, onSelectDetection])
 
+  const PlaybackIcon = isPlaying ? Pause : Play
+
   return (
     <div className="p-3 bg-[var(--surface-raised)] flex flex-col gap-2 border-t border-[var(--border)]">
       <div className="flex items-center justify-between font-mono text-xs text-[var(--text-secondary)]">
@@ -98,7 +100,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
             title="Lùi 5 giây"
             type="button"
           >
-            <Icon name="skip_previous" size={16} />
+            <SkipBack aria-hidden="true" size={16}/>
           </button>
 
           <button
@@ -108,7 +110,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
             aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
             type="button"
           >
-            <Icon name={isPlaying ? 'pause' : 'play_arrow'} size={18} />
+            <PlaybackIcon aria-hidden="true" size={18}/>
           </button>
 
           <button
@@ -117,7 +119,7 @@ export const MissionScrubber: React.FC<MissionScrubberProps> = ({
             title="Tiến 5 giây"
             type="button"
           >
-            <Icon name="skip_next" size={16} />
+            <SkipForward aria-hidden="true" size={16}/>
           </button>
 
           {/* Speed toggle */}

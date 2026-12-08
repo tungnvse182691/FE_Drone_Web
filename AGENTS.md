@@ -255,3 +255,9 @@ Mọi form, modal, picker và command ghi dữ liệu trên RoadGuard Web **BẮ
    - Trạng thái và mã lý do phải được Việt hóa theo đúng nghĩa nghiệp vụ; ngày giờ dùng định dạng dễ đọc theo `Asia/Ho_Chi_Minh` (`UTC+07:00`); tuyệt đối không hiển thị `null`, `undefined`, `NaN` hoặc enum thô trên UI nghiệp vụ.
 5. **Tiêu chuẩn nghiệm thu bắt buộc:**
    - Mỗi tài liệu Acceptance Matrix phải có mục riêng **`UI/UX Information Simplification & Data Quality`** báo cáo cụ thể: thông tin trùng lặp/dư thừa/hardcode giả đã loại bỏ, thông tin chuyển sang chi tiết mở rộng, mã nghiệp vụ giữ lại, cải thiện tìm kiếm, ảnh BEFORE/AFTER và kết quả browser verification. Không đánh dấu UI/UX `PASS` chỉ vì không overflow hay đúng màu/font.
+
+## Nghiệm thu module theo vai trò PM và Supervisor
+
+- Đăng nhập bằng từng vai trò và kiểm tra menu, submenu, route, deep link, chi tiết, drawer, modal và hành động được cung cấp trong phạm vi dự án.
+- Với từng vai trò, ghi bằng chứng riêng về quyền, phạm vi dự án, API, validation, UI/UX, responsive và hành vi trình duyệt. Kết quả của component dùng chung phải được kiểm tra trong phiên của mỗi vai trò.
+- Với chức năng chỉ đọc, xác minh quyền đọc và chặn thao tác ghi trái quyền theo contract Backend. Ghi `NOT_APPLICABLE` kèm căn cứ cho ca ngoài phạm vi của vai trò.

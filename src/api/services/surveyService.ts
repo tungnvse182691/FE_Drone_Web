@@ -1016,11 +1016,16 @@ async readSurveyPage(path: string, signal?: AbortSignal): Promise<any[]> {
             current()
             sessionStorage.removeItem(journalKey)
           }
-          if (body.sourceKind === 'AI_DETECTION' && !command.receipt &&
-              error?.response?.status === 409 && error.response.data?.code === 'candidate_stale') {
-            current()
-            sessionStorage.removeItem(journalKey)
-            throw new AiDecisionSourceChanged()
+          if (body.sourceKind === 'AI_DETECTION' && !command.receipt) {
+            const status = error?.response?.status
+            const code = error?.response?.data?.code
+            const sourceChanged = (status === 409 && code === 'candidate_stale') ||
+              (status === 412 && code === 'concurrency_conflict')
+            if (sourceChanged || (status === 400 && code === 'validation_error')) {
+              current()
+              sessionStorage.removeItem(journalKey)
+              if (sourceChanged) throw new AiDecisionSourceChanged()
+            }
           }
           throw error
         }

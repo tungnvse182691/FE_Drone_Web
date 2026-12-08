@@ -2,7 +2,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { useDetectionFrame } from './DetectionFrame'
 import React, { useState, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react'
 import { flushSync } from 'react-dom'
-import { Icon } from '../../../components/ui/Icon'
+import { CircleCheck, Hand, ImageOff, PlaneTakeoff, RefreshCw, Ruler, Sparkles } from 'lucide-react'
 import { AIDetectionItem } from './types'
 import { detectionLocation } from './detectionLocation'
 
@@ -456,7 +456,7 @@ export const MissionViewport = React.memo(function MissionViewport({
           <div ref={corridorMapContainerRef} className="w-full h-full" />
           <div className="absolute top-3 left-3 bg-black/85 backdrop-blur-md px-3.5 py-2 rounded-xl text-white font-mono text-[11px] border border-white/10 z-10 pointer-events-none shadow-lg">
             <div className="flex items-center gap-1.5 font-bold text-[#F97316]">
-              <Icon name="flight_takeoff" size={14} />
+              <PlaneTakeoff aria-hidden="true" size={14}/>
               <span>Hành lang bay Drone{location ? ` · ${location}` : ''}</span>
             </div>
             <div className="text-slate-300 text-[10px] mt-0.5">
@@ -470,12 +470,12 @@ export const MissionViewport = React.memo(function MissionViewport({
             <div className="absolute inset-0 z-[1] flex flex-col items-center justify-center bg-slate-900 text-slate-400 gap-2">
               {frame.isLoading && !isCurrentImgError ? (
                 <>
-                  <Icon name="sync" size={28} className="animate-spin text-[var(--accent-ink)]" />
+                  <RefreshCw aria-hidden="true" size={28} className="animate-spin text-[var(--accent-ink)]"/>
                   <p className="text-xs">Đang tải khung hình phát hiện…</p>
                 </>
               ) : (
                 <>
-                  <Icon name="image_not_supported" size={32} />
+                  <ImageOff aria-hidden="true" size={32}/>
                   <p className="text-xs">{frameError || 'Chưa có bằng chứng hình ảnh được phép đọc.'}</p>
                 </>
               )}
@@ -500,7 +500,7 @@ export const MissionViewport = React.memo(function MissionViewport({
               className="absolute bottom-10 left-3 right-3 z-[4] flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-slate-900/90 backdrop-blur-xs px-3 py-2 text-xs text-amber-100 shadow-lg"
             >
               <span className="inline-flex items-center gap-2 font-medium">
-                <Icon name="sync" size={14} className="animate-spin text-amber-400" />
+                <RefreshCw aria-hidden="true" size={14} className="animate-spin text-amber-400"/>
                 Đang tải thêm dữ liệu video (đã đệm {activeBuffering.aheadSec.toFixed(1)}s) · Bạn vẫn có thể bấm Sau/Trước để thẩm định ảnh.
               </span>
             </div>
@@ -562,7 +562,7 @@ export const MissionViewport = React.memo(function MissionViewport({
                     style={{ backgroundColor: item.bbox?.borderColor || '#F97316' }}
                     className="absolute -top-7 left-0 text-white px-2 py-0.5 rounded shadow flex items-center gap-1.5 whitespace-nowrap text-[11px] font-mono font-bold"
                   >
-                    <Icon name="auto_awesome" size={13} className="text-white" />
+                    <Sparkles aria-hidden="true" size={13} className="text-white"/>
                     <span>
                       {item.type}{Number.isFinite(item.confidence) ? ' · ' + item.confidence + '%' : ''}
                     </span>
@@ -576,11 +576,7 @@ export const MissionViewport = React.memo(function MissionViewport({
                         : 'bg-slate-900/95 text-amber-300 border-slate-700/60'
                     }`}
                   >
-                    <Icon
-                      name={item.status === 'APPROVED' ? 'check_circle' : 'straighten'}
-                      size={12}
-                      className={item.status === 'APPROVED' ? 'text-emerald-400' : 'text-amber-400'}
-                    />
+                    <>{item.status === 'APPROVED' ? <CircleCheck aria-hidden="true" size={12} className="text-emerald-400" /> : <Ruler aria-hidden="true" size={12} className="text-amber-400" />}</>
                     <span>{item.bbox?.dims || 'Chờ đo thực tế'}</span>
                   </div>
                 </div>
@@ -601,7 +597,7 @@ export const MissionViewport = React.memo(function MissionViewport({
         /* Màn hình chờ khi chưa chọn lỗi nào */
         <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-slate-900">
           <div className="w-16 h-16 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-[#F97316] mb-3 shadow-lg">
-            <Icon name="touch_app" size={32} />
+            <Hand aria-hidden="true" size={32}/>
           </div>
           <h4 className="text-white text-sm font-bold mb-1">Chưa trích xuất khung hình</h4>
           <p className="text-slate-400 text-xs max-w-sm leading-relaxed">

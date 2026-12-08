@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { Icon } from '../../../components/ui/Icon'
+import { Camera, Eye, EyeOff, LocateFixed, Map, Maximize, Minimize } from 'lucide-react'
 import { AIDetectionItem } from './types'
 import { MissionViewport } from './MissionViewport'
 import { MissionScrubber } from './MissionScrubber'
@@ -82,6 +82,9 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
     setScrubSeek({ ms: typeof value === 'function' ? value(currentFrame) : value })
   }
 
+  const OverlayIcon = isAiOverlayVisible ? Eye : EyeOff
+  const FullscreenIcon = isCanvasFullscreen ? Minimize : Maximize
+
   return (
     <section
       className={`ai-review-media min-w-0 rg-holo-card border border-[var(--border)] bg-[var(--surface-raised)] rounded-xl overflow-hidden flex flex-col ${
@@ -129,7 +132,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
             onClick={() => setViewerMode('GIS_MAP')}
             className="gap-1"
           >
-            <Icon name="map" size={14} />
+            <Map aria-hidden="true" size={14}/>
             <span>Bản đồ GIS</span>
           </ArcButton>
         </div>
@@ -149,7 +152,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
                   className="gap-1"
                   data-testid="gis-locate-detection-btn"
                 >
-                  <Icon name="my_location" size={14} />
+                  <LocateFixed aria-hidden="true" size={14}/>
                   <span>Định vị lỗi trên tuyến</span>
                 </ArcButton>
               </>
@@ -182,7 +185,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
               }}
               className="gap-1"
             >
-              <Icon name={isAiOverlayVisible ? 'visibility' : 'visibility_off'} size={14} />
+              <OverlayIcon aria-hidden="true" size={14}/>
               <span>Lớp AI ({isAiOverlayVisible ? 'Bật' : 'Tắt'})</span>
             </ArcButton>
 
@@ -197,7 +200,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
               aria-label="Chụp ảnh khung hình"
               type="button"
             >
-              <Icon name="photo_camera" size={15} />
+              <Camera aria-hidden="true" size={15}/>
             </ArcButton>
 
             <ArcButton
@@ -209,7 +212,7 @@ export const MissionViewer: React.FC<MissionViewerProps> = ({
               aria-label="Toàn màn hình Canvas"
               type="button"
             >
-              <Icon name={isCanvasFullscreen ? 'fullscreen_exit' : 'fullscreen'} size={15} />
+              <FullscreenIcon aria-hidden="true" size={15}/>
             </ArcButton>
           </div>
         )}

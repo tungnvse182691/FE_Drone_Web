@@ -3,12 +3,14 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { transform } from 'esbuild'
 import React from 'react'
+import { Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { renderToStaticMarkup } from 'react-dom/server'
 async function component(file, name) {
   const source = await readFile(new URL(`../src/pages/(pm)/drone-review/${file}.tsx`, import.meta.url), 'utf8')
   const stripped = source.replace(/^import .*$/gm, '')
-  const { code } = await transform(`const React = globalThis.reviewUiReact; const Icon = () => null; const useAuthStore = () => ({user: {role: 'PROJECT_MANAGER'}}); const RoleCode = {SUPERVISOR: 'SUPERVISOR'}; const useLocation = () => ({search: '', pathname: '/review'}); const surveyService = {hasPendingCandidate: () => false}; const Link = () => null; const DetectionFrame = () => null; const DetectionFrameDialog = () => null; const detectionLocation = () => ''; const RgSelect = ({ label, value, options = [] }) => React.createElement('label', null, label, React.createElement('select', { value }, options.map(o => React.createElement('option', { key: o.value, value: o.value }, o.label)))); ${stripped}`, { loader: 'tsx', format: 'esm', jsx: 'transform' })
+  const { code } = await transform(`const React = globalThis.reviewUiReact; const { Pause, Play, SkipBack, SkipForward } = globalThis.reviewUiIcons; const Icon = () => null; const useAuthStore = () => ({user: {role: 'PROJECT_MANAGER'}}); const RoleCode = {SUPERVISOR: 'SUPERVISOR'}; const useLocation = () => ({search: '', pathname: '/review'}); const surveyService = {hasPendingCandidate: () => false}; const Link = () => null; const DetectionFrame = () => null; const DetectionFrameDialog = () => null; const detectionLocation = () => ''; const RgSelect = ({ label, value, options = [] }) => React.createElement('label', null, label, React.createElement('select', { value }, options.map(o => React.createElement('option', { key: o.value, value: o.value }, o.label)))); ${stripped}`, { loader: 'tsx', format: 'esm', jsx: 'transform' })
   globalThis.reviewUiReact = React
+  globalThis.reviewUiIcons = { Pause, Play, SkipBack, SkipForward }
   return (await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64')))[name]
 }
 const Quality = await component('MissionQualitySection', 'MissionQualitySection')

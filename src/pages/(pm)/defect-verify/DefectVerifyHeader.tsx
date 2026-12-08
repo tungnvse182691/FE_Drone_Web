@@ -3,7 +3,8 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { Defect } from '../../../types/domain'
 import { Severity } from '../../../types/enums'
-import { Icon } from '../../../components/ui/Icon'
+import { ArrowLeft, ArrowLeftRight, CircleCheck, CircleX, Columns2, Layers, Link2, Map } from 'lucide-react'
+import { formatKmTrunc2 } from '../ai-review/drawerPresentation'
 
 interface DefectVerifyHeaderProps {
   defect: Defect
@@ -42,7 +43,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
           className="p-2 bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] rounded-xl text-[var(--text-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer border border-[var(--border)]"
           title="Quay lại danh sách"
         >
-          <Icon name="arrow_back" size={20} />
+          <ArrowLeft aria-hidden="true" size={20}/>
         </button>
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
@@ -54,7 +55,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
             {severity && <StatusBadge status={severity} />}
             {defect.decision_kind === 'LINK_EXISTING' && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)] shadow-2xs">
-                <Icon name="link" size={14} className="text-[var(--accent-ink)]" />
+                <Link2 aria-hidden="true" size={14} className="text-[var(--accent-ink)]"/>
                 <span>
                   Đã gom vào hồ sơ cũ ({linkedPriorCode || (defect.linked_defect_id ? `#DEF-${defect.linked_defect_id.slice(0, 8).toUpperCase()}` : 'Khiếm khuyết')})
                 </span>
@@ -62,7 +63,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
             )}
             {defect.decision_kind === 'KEEP_NEW' && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs">
-                <Icon name="check_circle" size={14} className="text-emerald-600" />
+                <CircleCheck aria-hidden="true" size={14} className="text-emerald-600"/>
                 <span>
                   Đã duyệt tạo mới {defect.linked_defect_id ? `(#DEF-${defect.linked_defect_id.slice(0, 8).toUpperCase()})` : ''}
                 </span>
@@ -70,7 +71,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
             )}
             {defect.decision_kind === 'REJECT' && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200 shadow-2xs">
-                <Icon name="cancel" size={14} className="text-rose-600" />
+                <CircleX aria-hidden="true" size={14} className="text-rose-600"/>
                 <span>Đã từ chối (Báo sai)</span>
               </span>
             )}
@@ -78,7 +79,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
             {/* Selector nhanh giữa các AI Candidate / Defect thực tế trong CSDL */}
             {availableItems.length > 0 && (
               <div className="ml-2 flex items-center gap-1.5 text-xs bg-[var(--surface-subtle)] px-3 py-1 rounded-full border border-[var(--border)]">
-                <Icon name="swap_horiz" size={16} className="text-[var(--text-muted)]" />
+                <ArrowLeftRight aria-hidden="true" size={16} className="text-[var(--text-muted)]"/>
                 <span className="text-[var(--text-muted)] font-semibold">Hồ sơ CSDL:</span>
                 <select
                   value={defect.id}
@@ -105,7 +106,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
             {Number.isFinite(defect.chainage_km) && <>
               {' '}• Lý trình:{' '}
               <strong className="text-[var(--foreground)] font-mono">
-                {`Km ${Math.floor(defect.chainage_km)}+${String(Math.round((defect.chainage_km % 1) * 1000)).padStart(3, '0')}`}
+                Km {formatKmTrunc2(defect.chainage_km)}
               </strong>
             </>}
             {defect.fixture_version && (
@@ -132,7 +133,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
               : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
           }`}
         >
-          <Icon name="layers" size={16} className={viewMode === 'SINGLE' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'} />
+          <Layers aria-hidden="true" size={16} className={viewMode === 'SINGLE' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'}/>
           <span>Khung bao AI (Đơn kỳ)</span>
         </button>
 
@@ -148,7 +149,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
               : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
           }`}
         >
-          <Icon name="compare" size={16} className={viewMode === 'TEMPORAL' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'} />
+          <Columns2 aria-hidden="true" size={16} className={viewMode === 'TEMPORAL' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'}/>
           <span>So sánh đa kỳ (Trước / Sau)</span>
         </button>
 
@@ -161,7 +162,7 @@ export const DefectVerifyHeader: React.FC<DefectVerifyHeaderProps> = ({
               : 'text-[var(--text-secondary)] hover:text-[var(--foreground)]'
           }`}
         >
-          <Icon name="map" size={16} className={viewMode === 'GIS_MAP' ? 'text-[var(--cta-fg)]' : 'text-[var(--text-muted)]'} />
+          <Map aria-hidden="true" size={16} className={viewMode === 'GIS_MAP' ? 'text-[var(--cta-fg)]' : 'text-[var(--text-muted)]'}/>
           <span>Vị trí GIS & Không gian</span>
         </button>
       </div>
