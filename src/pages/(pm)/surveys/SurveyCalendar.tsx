@@ -7,8 +7,8 @@ export type { SurveyCalendarView } from './surveyCalendarDates'
 
 const fullDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' })
 const monthDate = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', month: 'long', year: 'numeric' })
-const weekday = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', weekday: 'short' })
-const dayLabel = (day: number) => `${weekday.format(day)} ${fullDate.format(day)}`
+const VI_WEEKDAYS = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'] as const
+const dayLabel = (day: number) => `${VI_WEEKDAYS[new Date(day).getUTCDay()]} · ${fullDate.format(day)}`
 
 const clockLabel = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(Math.floor(minutes % 60)).padStart(2, '0')}`
 const missionKey = (mission: SurveyMissionItem) => `${mission.project_id}:${mission.serverRecordKind}:${mission.id}`
@@ -65,17 +65,28 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
   }
   const taskCount = (mission: SurveyMissionItem) => mission.serverRecordKind === 'PLAN'
     ? `${relations.tasksByPlan.get(mission)?.length ?? 0} nhiệm vụ` : null
+  const primaryName = (mission: SurveyMissionItem) => {
+    const project = (mission.projectDisplayName || mission.project_name || '').trim()
+    return project && project !== '—' ? project : mission.title
+  }
+  const pilotLabel = (mission: SurveyMissionItem) => {
+    const pilot = (mission.pilot_name || '').trim()
+    return pilot && !/^(-|—|Chưa phân công|Chưa có|Không rõ)$/i.test(pilot) ? pilot : null
+  }
+  const statusText = (mission: SurveyMissionItem) => mission.status_label || surveyStatusLabel(mission.serverStatus || '')
   const eventLabel = (mission: SurveyMissionItem, start: number, end: number) =>
-    [`${clockLabel(start)}–${clockLabel(end)}`, missionKind(mission), mission.title, taskCount(mission), mission.status_label || surveyStatusLabel(mission.serverStatus || '')].filter(Boolean).join(' · ')
+    [`${clockLabel(start)}–${clockLabel(end)}`, missionKind(mission), primaryName(mission), pilotLabel(mission), taskCount(mission), statusText(mission)].filter(Boolean).join(' · ')
   const compactCode = (mission: SurveyMissionItem) =>
     mission.short_code || (/^[0-9a-f-]{32,}$/i.test(mission.code) ? `#${mission.code.slice(0, 8).toUpperCase()}` : mission.code)
   const recordWithoutSlot = (mission: SurveyMissionItem, showStatus = false) => {
-    const recordLabel = [missionKind(mission), taskCount(mission), compactCode(mission)].filter(Boolean).join(' · ')
+    const recordLabel = [missionKind(mission), compactCode(mission)].filter(Boolean).join(' · ')
+    const subMeta = [taskCount(mission), pilotLabel(mission), statusText(mission)].filter(Boolean).join(' · ')
     return (
-      <button key={missionKey(mission)} type="button" onClick={() => onOpen(mission)} className={`${buttonClass(mission)} py-2 space-y-0.5`} title={`${recordLabel} · ${mission.title}`}>
-        <span className="block truncate text-[11px]">{recordLabel}</span>
-        <span className="block break-words text-xs font-semibold leading-snug line-clamp-2">{mission.title}</span>
-        {showStatus && <span className="block text-[11px] text-[var(--text-secondary)]">Chưa đủ khung giờ</span>}
+      <button key={missionKey(mission)} type="button" onClick={() => onOpen(mission)} className={`${buttonClass(mission)} py-2 space-y-0.5`} title={[recordLabel, primaryName(mission), subMeta].filter(Boolean).join(' · ')}>
+        <span className="block truncate text-[11px] tabular-nums">{recordLabel}</span>
+        <span className="block break-words text-xs font-semibold leading-snug line-clamp-2 text-[var(--foreground)]">{primaryName(mission)}</span>
+        {subMeta && <span className="block truncate text-[11px] text-[var(--text-secondary)]">{subMeta}</span>}
+        {showStatus && <span className="block text-[11px] text-[var(--text-muted)]">Chưa đủ khung giờ</span>}
       </button>
     )
   }
@@ -125,9 +136,9 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
                   <h3 className={`rounded px-1 text-xs font-bold ${day === today ? 'bg-[var(--accent-subtle)] text-[var(--accent-ink)]' : 'text-[var(--text-secondary)]'}`}>{dayLabel(day)}</h3>
                   {layoutDay(byDay.get(day) ?? []).map(({ mission, start, end }) => (
                     <button key={missionKey(mission)} type="button" onClick={() => onOpen(mission)} className={`${buttonClass(mission)} py-1.5`} title={eventLabel(mission, start, end)}>
-                      <span className="block text-[11px]">{clockLabel(start)} · {missionKind(mission)}</span>
-                      <span className="block truncate text-xs font-semibold">{mission.title}</span>
-                      {taskCount(mission) && <span className="block text-[11px]">{taskCount(mission)}</span>}
+                      <span className="block text-[11px] tabular-nums">{clockLabel(start)} · {missionKind(mission)}</span>
+                      <span className="block truncate text-xs font-semibold text-[var(--foreground)]">{primaryName(mission)}</span>
+                      {(taskCount(mission) || statusText(mission)) && <span className="block truncate text-[11px] text-[var(--text-secondary)]">{[taskCount(mission), statusText(mission)].filter(Boolean).join(' · ')}</span>}
                     </button>
                   ))}
                   {(dateOnlyByDay.get(day) ?? []).map(({ mission }) => recordWithoutSlot(mission, true))}
@@ -165,7 +176,7 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
                     </h3>
                     <div className="flex flex-1 flex-col gap-2 p-2">
                       {timedEntries.map(({ mission, start, end }) => {
-                        const meta = [taskCount(mission), mission.status_label || surveyStatusLabel(mission.serverStatus || '')].filter(Boolean).join(' · ')
+                        const meta = [taskCount(mission), pilotLabel(mission), statusText(mission)].filter(Boolean).join(' · ')
                         return (
                           <button
                             key={`${missionKey(mission)}:${start}:${end}`}
@@ -175,11 +186,11 @@ export function SurveyCalendar({ missions, relations, view, selectedId, selected
                             aria-label={eventLabel(mission, start, end)}
                             className={`${buttonClass(mission)} py-2 space-y-1`}
                           >
-                            <span className="block text-[11px] font-mono tabular-nums font-semibold">
+                            <span className="block text-[11px] tabular-nums font-semibold">
                               {clockLabel(start)}–{clockLabel(end)} · {missionKind(mission)}
                             </span>
                             <span className="block break-words text-xs font-semibold leading-snug line-clamp-2 text-[var(--foreground)]">
-                              {mission.title}
+                              {primaryName(mission)}
                             </span>
                             {meta && (
                               <span className="block break-words text-[11px] leading-snug text-[var(--text-secondary)]">

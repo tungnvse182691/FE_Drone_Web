@@ -23,7 +23,15 @@ test('Drone Survey module removes redundant KPI cards, developer jargon, raw MIM
   assert.match(sourceVideo, /videoFormatLabel/)
   assert.doesNotMatch(detailModal, /bg-sky-50 text-sky-800/)
   const calendar = await read('src/pages/(pm)/surveys/SurveyCalendar.tsx')
+  const table = await read('src/pages/(pm)/surveys/SurveyTable.tsx')
   assert.match(calendar, /compactCode/)
+  assert.match(calendar, /VI_WEEKDAYS/)
+  assert.match(calendar, /primaryName/)
+  assert.doesNotMatch(calendar, /font-mono tabular-nums/)
+  assert.match(table, /aria-label="Chế độ xem"/)
+  assert.match(table, /aria-label="Lọc theo loại hồ sơ"/)
+  assert.doesNotMatch(createSurvey, /Theo quy chuẩn kỹ thuật bay trắc địa mặt đường UAV/)
+  assert.doesNotMatch(createSurvey, /Chọn tuyến đã xác nhận từ máy chủ/)
 })
 
 test('Drone Survey forms align with Backend DTO limits, reuse serverValidation.ts, and preserve GPS 5-state contract', async () => {
