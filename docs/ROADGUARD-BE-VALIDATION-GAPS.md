@@ -62,7 +62,7 @@
 ### `DRONE-VAL-003`
 - **Module:** Đợt bay Drone (PM / Supervisor)
 - **Màn hình và trường dữ liệu:** Lý do thao tác (`reason`) tại `SurveyRecordActions`, `SurveyOccurrenceSchedule`, `SurveyCompleteCard`, `SurveyDatasetPanel` (assessment & baseline)
-- **Endpoint:** `POST /survey-plans/{id}/postpone`, `POST /survey-tasks/{id}/cancel`, `POST /survey-tasks/{id}/reassign`, `POST /survey-tasks/{id}/supplements`, `POST /survey-tasks/{id}/complete`, `POST /datasets/{id}/assessments`, `POST /projects/{id}/baselines`
+- **Endpoint:** `POST /api/v1/survey-plans/{planId}/postpone`, `POST /api/v1/survey-tasks/{taskId}/cancel`, `POST /api/v1/survey-tasks/{taskId}/reassign`, `POST /api/v1/survey-tasks/{taskId}/supplements`, `POST /api/v1/survey-tasks/{taskId}/complete`, `POST /api/v1/datasets/{datasetId}/assessments`, `POST /api/v1/projects/{projectId}/baseline-selections`
 - **Validation hiện tại của BE:** OpenAPI khai báo `minLength: 1` nhưng không khai báo `maxLength` cho các DTO này (trong khi `CompleteSurveyPlanRequestDto.reason` và `RetryProcessingJobRequestDto.reason` khai báo `maxLength: 1000`).
 - **Validation còn thiếu hoặc cần xác minh:** Giới hạn độ dài tối đa thực tế của từng DTO `reason` phía BE và việc đồng bộ lên OpenAPI.
 - **Trường hợp dữ liệu không hợp lý:** Người dùng dán chuỗi cực dài (> 2.000 hoặc > 10.000 ký tự) hoặc chỉ gồm khoảng trắng.
@@ -125,8 +125,8 @@
 ---
 
 ## 4. Kết quả kiểm chứng hiện tại & giới hạn bằng chứng
-- **Automated tests FE:** `433 / 433 PASS`, `tsc -b` PASS, `npm run build` PASS, `git diff --check` PASS.
-- **Browser verification:** Đã kiểm chứng trực tiếp trên `CreateSurvey` (PM) và `/sup/surveys` (Supervisor read-only); các modal hành động còn lại đã kiểm chứng ở tầng unit/command test nhưng chưa chạy browser fixture đầy đủ.
+- **Automated tests FE:** Toàn repository `433 / 433 PASS` (`0` fail, `0` skipped); riêng module Drone/Survey (18 file test) `90 / 90 PASS`, `tsc -b` PASS, `npm run build` PASS, `git diff --check` PASS.
+- **Browser verification:** Đã kiểm chứng trực tiếp trên Chromium cho `CreateSurvey`, `/sup/surveys` (Supervisor read-only) và toàn bộ modal bằng fixture (`SurveyDatasetPanel`, `SurveyRecordActions`, `SurveyOccurrenceSchedule`, `SurveyCompleteCard`, `SurveyPlanCompleteCard`) với `0` write mutation.
 - **Giới hạn:** Chưa chạy Backend/Mobile E2E ghi dữ liệu thật và chưa đối chiếu trực tiếp source code Backend. Các mục trên là ứng viên/đề xuất phối hợp, không phải kết luận BE đã thiếu validation.
 - Khi BE phản hồi, cập nhật trạng thái từng mục sang `BE_MISSING_CONFIRMED`, `BE_FIXED`, hoặc `FE_ALIGNED` (kèm commit BE, nguồn căn cứ và ngày xác nhận).
 
