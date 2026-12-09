@@ -208,14 +208,14 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
   }
 
   return (
-    <article aria-labelledby="repair-package-detail-title" className="space-y-5 text-xs">
+    <article aria-labelledby="repair-package-detail-title" className="w-full space-y-5 text-sm">
       <div className="space-y-5">
         <header className="rg-holo-card p-5 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 space-y-1">
             <h1 id="repair-package-detail-title" className="font-display text-lg sm:text-xl font-bold text-[var(--rg-text)]">
               {selectedPackageForDetail.title}
             </h1>
-            <p className="text-xs text-[var(--rg-text-secondary)]">
+            <p className="text-sm text-[var(--rg-text-secondary)]">
               Dự án: <strong className="text-[var(--rg-text)]">{selectedPackageForDetail.route_name}</strong> ·{' '}
               <span className="font-mono">{selectedPackageForDetail.chainage_display}</span>
             </p>
@@ -291,10 +291,10 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
 
 
 
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
-          <section aria-label="Hồ sơ và hạng mục sửa chữa" className="xl:col-span-2 space-y-3">
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.45fr)_minmax(380px,1fr)] gap-5 items-start">
+          <section aria-label="Hồ sơ và hạng mục sửa chữa" className="min-w-0 space-y-4">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <h4 className="font-display font-bold text-sm text-[var(--rg-text)]">
+              <h4 className="font-display font-bold text-base text-[var(--rg-text)]">
                 Danh sách hạng mục sửa chữa ({items.length})
               </h4>
               <span className="text-xs font-mono text-[#f97316] font-semibold">
@@ -415,8 +415,8 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
             )}
           </section>
 
-          <aside aria-label="Xử lý hồ sơ" className="space-y-4">
-            <SourceDefectPanel key={scope} projectId={projectId} packageId={packageId} items={items} />
+          <aside aria-label="Xử lý hồ sơ" className="min-w-0 space-y-4">
+            <SourceDefectPanel key={scope} projectId={projectId} packageId={packageId} items={items} autoLoad />
             {newApprovalItems.length > 0 && (
               <div className="rg-holo-card p-4 space-y-3">
                 <h4 className="font-display font-bold text-sm text-[var(--rg-text)] flex items-center gap-1.5">
