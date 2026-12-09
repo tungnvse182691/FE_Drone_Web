@@ -222,3 +222,12 @@ Bàn giao Mobile nêu các trường type, dimension, unit, precision, cận tr�
 | roadguardsystem.tail79aea8.ts.net | 03:43:56.313 | 200 | b6b839cc-f04d-4881-8048-6fd42c911665 |
 
 Lần thử lại xác nhận endpoint truy cập được sau lần ghi nhận 502. Nghiệm thu mutation nghiệp vụ trên Backend thật vẫn BLOCKED_UAT. FIELD-CONTRACT-001 vẫn CONTRACT_UNVERIFIED.
+
+## 8. Module Xử lý nhanh
+
+### FASTTRACK-CONTRACT-001 — Quyền và phạm vi dữ liệu nguồn khiếm khuyết của Supervisor
+
+- Trạng thái **CONTRACT_UNVERIFIED** cho quyền đọc Defect trực tiếp của Supervisor và nguồn có quyền đọc cho trường phiên bản tuyến/phân đoạn.
+- `GET /api/v1/projects/{projectId}/defects/{defectId}` trả HTTP 403 `access_forbidden` khi dùng phiên Supervisor trong ca Fast Track đã kiểm. Correlation ID lần kiểm lại `f17cf2e7-a1c0-42f0-ae05-d25cfa2640ef`. Mẫu trước có ID `3689bce3-51fe-4d07-bc33-9d13c07f3c70`. API-071 vẫn ghi quyền `NOT_VERIFIED`.
+- `GET /api/v1/projects/{projectId}/repair-packages/{packageId}/items/{itemId}/source-defect` trả HTTP 200 bằng cùng phiên Supervisor. Correlation ID `ad219224-3e3c-479f-9735-8c69b0c2be5f`. Handoff quy định guard ReadItem theo item, package, nghĩa vụ, dự án và trách nhiệm chuyển giao. Response quan sát có đúng Defect ID, `CURRENT_SOURCE`, nguồn và bằng chứng. Hai trường phiên bản tuyến và phân đoạn vắng mặt trong mẫu.
+- Cần xác nhận 403 có phải kết quả phân quyền dự kiến cho hồ sơ này và endpoint được phép dùng để đọc các trường tuyến/phân đoạn nếu nghiệp vụ Supervisor cần chúng. Dữ kiện nguồn có quyền đọc tiếp tục dùng DTO theo hạng mục. [Handoff Backend](<C:/Users/Admin/Downloads/RoadGuard_FE_Handoff_Full_4934103.md:189>) · [Bằng chứng Network](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-defect-live/network-and-views.json>)

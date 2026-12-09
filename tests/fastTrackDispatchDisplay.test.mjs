@@ -11,9 +11,10 @@ const { code } = await transform(source.replace(/^import .*$/gm, ''), { loader: 
 const module = { exports: {} }
 let sources
 let state
+let draft
 const dependencies = {
   React, useState: initial => React.useState(state++ === 5 ? sources : initial),
-  useEffect: React.useEffect, localStorage: { getItem: () => '{"sourceTaskId":"source","measurementScope":""}' },
+  useEffect: React.useEffect, localStorage: { getItem: () => JSON.stringify(draft) },
   fastTrackStorage: () => '', fastTrackPending: () => null,
   isFieldMeasurementCode: () => false, measurementTypeLabel: () => 'Loại đo',
   parseFieldDueAt: Date.parse, fieldTimeInput: () => '',
@@ -21,7 +22,8 @@ const dependencies = {
 }
 new Function('module', ...Object.keys(dependencies), code)(module, ...Object.values(dependencies))
 
-function render(pins) {
+function render(pins, fields = {}) {
+  draft = { sourceTaskId: 'source', measurementScope: '', ...fields }
   state = 0
   sources = [{ id: 'source', defectId: 'defect', pins, requiredMeasurementType: 1 }]
   return renderToStaticMarkup(React.createElement(module.exports.FastTrackDispatchModal, {
@@ -41,4 +43,15 @@ test('Fast Track dispatch only shows the four optional geometry pins when presen
   for (const field of ['layoutRevisionId', 'slabId', 'mapPublicationId', 'crsProfileRevisionId']) {
     assert.match(withPins, new RegExp(`Nguồn ${field}`))
   }
+})
+
+test('Fast Track dispatch attaches invalid deadline and combined instructions to their fields', () => {
+  const html = render({ sourceKind: 'REPORTER' }, {
+    dueAt: '2020-01-01T09:00',
+    measurementScope: 'x'.repeat(1001),
+  })
+  assert.match(html, /aria-label="Hạn hoàn thành giao việc"[^>]*aria-invalid="true" aria-describedby="fast-track-due-error"/)
+  assert.match(html, /id="fast-track-due-error"[^>]*>Hạn hoàn thành phải lớn hơn/)
+  assert.match(html, /aria-label="Mô tả phạm vi giao việc"[^>]*aria-invalid="true" aria-describedby="fast-track-scope-error"/)
+  assert.match(html, /id="fast-track-scope-error"[^>]*>Tổng phạm vi và chỉ dẫn vượt 1.000 ký tự/)
 })

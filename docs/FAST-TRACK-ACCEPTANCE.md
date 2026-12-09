@@ -133,3 +133,34 @@ Live read trên localhost:5175 dùng hai browser context riêng. CSRF 200, mỗi
 - [Network live PM và Supervisor](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-closeout-live/network-and-views.json>)
 - [Regression](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-closeout-final-regression.log>)
 - [Typecheck và build](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-closeout-final-build.log>)
+
+## 14. Nghiệm thu cuối trên baseline f565aedf
+
+| Phạm vi | Trạng thái | Kết quả |
+| --- | --- | --- |
+| PM · toast và thao tác giao việc | FE_IMPLEMENTATION_ACCEPTED · FIXTURE_VERIFIED | Modal chừa khoảng theo chiều cao vùng toast ở màn nhỏ. Playwright kiểm 390×844, 768×1024, 1366×768, 1440×900 trong Light/Dark khi toast còn hiện. Ca 390×844 Dark bấm thật, giữ thao tác và thời gian hiển thị toast. |
+| PM · validation và preflight giao việc | FIXTURE_VERIFIED | Hạn quá khứ và tổng chỉ dẫn trên 1.000 ký tự có lỗi inline và liên kết hỗ trợ đọc màn hình. Policy bị thu hồi, pin phân đoạn thay đổi và đội mất quyền đều chặn POST. Lỗi `422 due_at_must_be_future` đưa focus về trường hạn, hiện mã tham chiếu, giữ dữ liệu. Sửa hạn gửi với key mới. |
+| PM · giao việc và đối soát | FIXTURE_VERIFIED | Lập gói → đề xuất item → một POST assign → receipt → GET task 503 → đối soát → GET task 200 → Xem nhiệm vụ theo đúng task/project. Tiếp tục từ receipt gói đã GET xác minh chỉ POST item. Quy trình bắt đầu với gói tạo ngoài pipeline vẫn mở. |
+| PM · dự án và liên kết | FIXTURE_VERIFIED | Tham số item/Defect xung đột không mở chi tiết. Đổi dự án xóa các tham số hồ sơ cũ và reset bộ lọc đội. Giữ GET của dự án A đến sau khi chuyển sang B không làm hiện hồ sơ A ở B. |
+| Supervisor · chứng từ và độ phủ | FIXTURE_VERIFIED | Kiểm kiểu và dung lượng PDF, thay hoặc bỏ tệp, trạng thái đang xác minh, lỗi signed PUT và retry cùng phiên. Đọc lại file ID, checksum, version và nguồn gắn với nghĩa vụ. Phê duyệt lần đầu và GET lịch sử thành công. UI hiện trạng thái bận, chưa có tiến độ theo byte. |
+| Cách ly phiên PM/Supervisor | FIXTURE_VERIFIED | Sáu ca Chromium tại lớp command, dùng journal, Axios và auth store thực. Đổi tài khoản khi chờ GET hoặc CSRF tạo 0 POST. Đổi sau khi gửi ghi nhận một POST, không trả thành công từ phiên cũ và không có journal tương ứng ở tài khoản mới. |
+| Localhost:5175 | LIVE_READ_VERIFIED | PM và Supervisor đăng nhập, CSRF 200, mở Fast Track và đọc dữ liệu. Font Be Vietnam Pro và JetBrains Mono đã tải. Mọi lệnh ghi trong lượt nghiệm thu chạy bằng fixture. |
+| Supervisor · đọc nguồn | LIVE_READ_VERIFIED · CONTRACT_UNVERIFIED | GET Defect trực tiếp trả 403 `access_forbidden`, correlation ID `f17cf2e7-a1c0-42f0-ae05-d25cfa2640ef`. Cùng phiên Supervisor đọc GET item `source-defect` được 200, correlation ID `ad219224-3e3c-479f-9735-8c69b0c2be5f`. Handoff xác nhận quyền theo ReadItem. DTO mẫu khớp Defect và có nguồn/bằng chứng. Phiên bản tuyến và phân đoạn vắng mặt, quyền đọc Defect trực tiếp còn cần xác nhận. |
+| Ghi live | BLOCKED_UAT | Chưa có fixture nghiệp vụ được duyệt ghi trên Backend thật. |
+
+Ảnh trước sửa được dựng lại từ bố cục baseline trong fixture vì bản chụp đầu bị ghi đè. Lần chạy trực tiếp trên bố cục cũ ghi nhận toast chặn pointer. Ảnh sau sửa được chụp với toast đang hiện và nút cuối trong viewport.
+
+Còn thiếu bằng chứng browser cho đổi ảnh khi request đang chạy, notification handoff, tổ hợp lỗi từng trường của các form khác và GIS đầy đủ của hai role. Ca lập phương án xác minh lý trình cùng routeVersionId trong payload fixture. Chưa có nghiệm thu map tile live. FIELD-CONTRACT-001 giữ CONTRACT_UNVERIFIED. Report 3 tiếp tục hoãn.
+
+Typecheck, production build và `git diff --check` đạt. Regression 462/462, Fast Track 7/7. Đối chiếu đúng tên ca trên lượt regression cuối xác nhận Inbox 25/25 và Drone/Survey/AI 127/127. Build còn cảnh báo kích thước chunk MapLibre.
+
+- [Ảnh BEFORE](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-before-forms/assign-390-light.png>)
+- [Ảnh AFTER và ma trận toast](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-recovery-forms>)
+- [Giao việc và đối soát](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-recovery-forms.json>)
+- [Preflight và lỗi hạn từ server](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-preflight.json>)
+- [Đổi dự án và liên kết](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-scope.json>)
+- [Đọc lại gói đã có receipt](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-existing-forms.json>)
+- [Tải chứng từ và độ phủ](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-upload/results.json>)
+- [Cách ly phiên](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-session.json>)
+- [Network live PM và Supervisor](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-defect-live/network-and-views.json>)
+- [Regression 462 ca](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-verified-all.log>)

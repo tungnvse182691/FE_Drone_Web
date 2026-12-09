@@ -63,6 +63,7 @@ export const ToastContainer: React.FC = () => (
   <>
     <ToastStoreBridge />
     <ToastStack
+      className="rg-system-toasts"
       position="bottom-right"
       visibleToasts={1}
       hotkey

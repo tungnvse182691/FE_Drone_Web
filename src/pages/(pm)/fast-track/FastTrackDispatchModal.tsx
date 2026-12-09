@@ -38,7 +38,33 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
   setDispatchNotes,
   handleExecuteDispatch
 }) => {
+  const overlayRef = React.useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    const overlay = overlayRef.current
+    const toasts = document.querySelector('.rg-system-toasts')
+    if (!isOpen || !overlay || !toasts) return
+
+    const reserveToastSpace = () => {
+      const toast = toasts.getBoundingClientRect()
+      const inset = toast.height > 0 ? Math.ceil(window.innerHeight - toast.top) : 0
+      overlay.style.setProperty('--dispatch-toast-inset', `${inset}px`)
+    }
+
+    const observer = new ResizeObserver(reserveToastSpace)
+    observer.observe(toasts)
+    window.addEventListener('resize', reserveToastSpace)
+    reserveToastSpace()
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', reserveToastSpace)
+    }
+  }, [isOpen])
+
+  const deadlineRef = React.useRef<HTMLInputElement>(null)
   const [deadlineError, setDeadlineError] = useState('')
+  useEffect(() => {
+    if (deadlineError) deadlineRef.current?.focus()
+  }, [deadlineError])
   const [task,setTask]=useState<FastTrackTaskInput>(()=>JSON.parse(localStorage.getItem(fastTrackStorage(projectId,'task-form')) || 'null') || {sourceKind:'',surveyId:null,segmentSetId:null,layoutRevisionId:null,slabId:null,mapPublicationId:null,crsProfileRevisionId:null,requiredMeasurementType:0,measurementScope:'',dueAt:'',policyRevisionId:''})
   const update=(key:keyof FastTrackTaskInput,value:string|number|null)=>setTask(previous=>{const next={...previous,[key]:value};localStorage.setItem(fastTrackStorage(projectId,'task-form'),JSON.stringify(next));return next})
   const selectedKey=selectedItems.map(r=>r.id).join(':')
@@ -99,16 +125,22 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
   const due = parseFieldDueAt(task.dueAt)
   const validDate = Number.isFinite(due)
   const pastDue = !pending && validDate && due <= Date.now()
+  const pastDueMessage = 'Hạn hoàn thành phải lớn hơn thời điểm hiện tại (UTC+07:00).'
+  const dueError = deadlineError || (pastDue ? pastDueMessage : !pending && task.dueAt && !validDate
+    ? 'Hạn hoàn thành phải là thời điểm hợp lệ.' : '')
+  const scopeError = !pending && instructionLength > 1000
+    ? 'Tổng phạm vi và chỉ dẫn vượt 1.000 ký tự.'
+    : ''
   const validSource=!!source && !source.frameError && Object.entries(source.pins).every(([key,v])=>(task as any)[key]===v) && (source.derived ? isFieldMeasurementCode(task.requiredMeasurementType) : source.requiredMeasurementType===task.requiredMeasurementType)
   const missingChecklist=selectedItems.some(i=>!i.checklistVersion)
-  const formError=!selectedItems.length ? 'Chọn hạng mục cần giao việc trước khi lập lệnh.' : mixed ? 'Mỗi lệnh sử dụng một hồ sơ nguồn. Chọn các hạng mục cùng một khiếm khuyết.' : !loading && !sources.length ? `Chưa dựng/đọc được hồ sơ nguồn để giao việc.${derivedNote ? ' Lý do: '+derivedNote : ''}` : missingChecklist ? 'Chưa đọc được checklist phương án của hạng mục. Chưa thể chọn chính sách để giao lệnh mới.' : !loading && !policies.length ? 'Chưa có chính sách đang hiệu lực khớp loại lỗi và danh sách kiểm tra của phương án.' : instructionLength>1000 ? 'Tổng phạm vi và chỉ dẫn vượt 1000 ký tự; cần rút gọn, hệ thống không tự cắt nội dung.' : task.dueAt && !validDate ? 'Hạn hoàn thành phải là thời điểm hợp lệ.' : pastDue ? 'Hạn hoàn thành phải lớn hơn thời điểm hiện tại (UTC+07:00).' : ''
+  const formError=!selectedItems.length ? 'Chọn hạng mục cần giao việc trước khi lập lệnh.' : mixed ? 'Mỗi lệnh sử dụng một hồ sơ nguồn. Chọn các hạng mục cùng một khiếm khuyết.' : !loading && !sources.length ? `Chưa dựng/đọc được hồ sơ nguồn để giao việc.${derivedNote ? ' Lý do: '+derivedNote : ''}` : missingChecklist ? 'Chưa đọc được checklist phương án của hạng mục. Chưa thể chọn chính sách để giao lệnh mới.' : !loading && !policies.length ? 'Chưa có chính sách đang hiệu lực khớp loại lỗi và danh sách kiểm tra của phương án.' : ''
   if (!isOpen) return null
 
   const hasViolation = selectedItems.some((item) => !item.canAssign)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-      <div className="bg-[var(--surface-raised)] text-[var(--foreground)] rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-[var(--border)] space-y-5 animate-in fade-in zoom-in-95 duration-200">
+    <div ref={overlayRef} className="fixed inset-0 z-50 flex items-center justify-center p-4 pb-[calc(1rem+max(env(safe-area-inset-bottom),var(--dispatch-toast-inset,0px)))] xl:pb-4 bg-slate-900/60 backdrop-blur-xs">
+      <div className="bg-[var(--surface-raised)] text-[var(--foreground)] rounded-2xl max-w-lg w-full max-h-full overflow-y-auto p-6 shadow-2xl border border-[var(--border)] space-y-5 animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-brand-gold">
@@ -210,7 +242,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
                 </select>
               </label>
             })}
-            <label className="col-span-2">Hạn hoàn thành (UTC+07:00) *<input aria-label="Hạn hoàn thành giao việc" required type="datetime-local" value={fieldTimeInput(task.dueAt)} aria-invalid={!!deadlineError} aria-describedby={deadlineError ? 'fast-track-due-error' : undefined} onChange={e=>{update('dueAt',e.target.value);setDeadlineError('')}} disabled={!!pending} className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"/>{deadlineError && <small id="fast-track-due-error" role="alert" className="mt-1 block text-[var(--danger)]">{deadlineError}</small>}</label>
+            <label className="col-span-2">Hạn hoàn thành (UTC+07:00) *<input ref={deadlineRef} aria-label="Hạn hoàn thành giao việc" required type="datetime-local" value={fieldTimeInput(task.dueAt)} aria-invalid={!!dueError} aria-describedby={dueError ? 'fast-track-due-error' : undefined} onChange={e=>{update('dueAt',e.target.value);setDeadlineError('')}} disabled={!!pending} className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"/>{dueError && <small id="fast-track-due-error" role="alert" className="mt-1 block text-[var(--danger)]">{dueError}</small>}</label>
             <label className="col-span-2">
               <span className="flex items-center justify-between gap-2">
                 <span>Mô tả phạm vi đo và chỉ dẫn hiện trường *</span>
@@ -220,6 +252,8 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
               </span>
               <textarea
                 aria-label="Mô tả phạm vi giao việc"
+                aria-invalid={!!scopeError}
+                aria-describedby={scopeError ? "fast-track-scope-error" : undefined}
                 required
                 rows={3}
                 value={task.measurementScope}
@@ -228,6 +262,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
                 placeholder="Nhập phạm vi đo đạc và chỉ dẫn thực địa cho đội hiện trường..."
                 className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"
               />
+              {scopeError && <small id="fast-track-scope-error" role="alert" className="mt-1 block text-[var(--danger)]">{scopeError}</small>}
             </label>
             <p className="col-span-2 text-[var(--text-secondary)] text-[11px] leading-relaxed">
               Phạm vi đo và ghi chú được gửi cùng nhau cho đội hiện trường. Tổng nội dung tối đa 1.000 ký tự.
@@ -242,6 +277,8 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
               <textarea
                 rows={2}
                 aria-label="Chỉ đạo giao việc"
+                aria-invalid={!!scopeError}
+                aria-describedby={scopeError ? "fast-track-scope-error" : undefined}
                 disabled={!!pending}
                 value={dispatchNotes}
                 onChange={(e) => setDispatchNotes(e.target.value)}
@@ -266,7 +303,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
             onClick={async () => {
               if (submitting || !(validDate || pending)) return
               if (!pending && due <= Date.now()) {
-                setDeadlineError('Hạn hoàn thành phải lớn hơn thời điểm hiện tại (UTC+07:00).')
+                setDeadlineError(pastDueMessage)
                 return
               }
               setSubmitting(true)
@@ -274,7 +311,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
               try { setDeadlineError(await handleExecuteDispatch(task) ?? '') }
               finally { setSubmitting(false) }
             }}
-            disabled={submitting || selectedDefectIds.length === 0 || (!pending?.receipt && (hasViolation || !!source?.frameError || !selectedDispatchCrew || (!pending && (loading || !!sourceError || !!formError || !validSource || !policies.some(p=>p.id===task.policyRevisionId) || !validDate || !task.measurementScope.trim()))))}
+            disabled={submitting || selectedDefectIds.length === 0 || (!pending?.receipt && (hasViolation || !!source?.frameError || !selectedDispatchCrew || (!pending && (loading || !!sourceError || !!formError || !!scopeError || pastDue || !validSource || !policies.some(p=>p.id===task.policyRevisionId) || !validDate || !task.measurementScope.trim()))))}
             className="px-5 py-2 text-xs font-bold [background:var(--cta-bg)] hover:[background:var(--cta-hover-bg)] text-[var(--cta-fg)] rounded-xl shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             {submitting?'Đang đối chiếu…':pending ? 'Đối chiếu lệnh đã gửi' : 'Xác nhận phát lệnh'}
