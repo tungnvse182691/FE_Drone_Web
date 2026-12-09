@@ -53,7 +53,7 @@ export function applyProjectOverviewToHub(base: HubProject, ov?: ProjectOverview
 
   const lengthKm =
     ov.lengthAvailability === 'AVAILABLE' && typeof ov.totalLengthMeters === 'number' && Number.isFinite(ov.totalLengthMeters)
-      ? Math.round((ov.totalLengthMeters / 1000) * 100) / 100
+      ? ov.totalLengthMeters / 1000
       : ov.lengthAvailability === 'UNAVAILABLE'
         ? Number.NaN
         : base.length_km

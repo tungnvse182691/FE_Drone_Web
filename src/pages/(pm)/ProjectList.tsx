@@ -13,6 +13,11 @@ import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { projectCreateDateIssue } from '../../utils/projectWarranty'
 import { projectService } from '../../api/services'
+import {
+  handoverUploadService,
+  type HandoverStaged,
+  type HandoverUploadProgress,
+} from '../../api/services/handoverUploadService'
 import { useToastStore } from '../../store/toastStore'
 import {
   BackgroundRefreshPill,
@@ -76,9 +81,12 @@ export const ProjectList: React.FC = () => {
   }, [catalogQuery.data, overviewsQuery.data])
 
   const isLoading = catalogQuery.isPending
+  const catalogErrorStatus = (catalogQuery.error as { response?: { status?: number } } | null)?.response?.status
   const loadError =
     catalogQuery.isError && !catalogQuery.data
-      ? 'Không thể tải danh sách dự án. Vui lòng thử lại.'
+      ? catalogErrorStatus === 403
+        ? 'Bạn không có quyền truy cập danh mục dự án này (403).'
+        : 'Không thể tải danh sách dự án. Vui lòng thử lại.'
       : null
   const loadProjects = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: projectKey, refetchType: 'none' })
@@ -138,6 +146,10 @@ export const ProjectList: React.FC = () => {
     return d.toISOString().split('T')[0]
   })
   const [handoverFile, setHandoverFile] = useState<File | null>(null)
+  const [stagedHandover, setStagedHandover] = useState<HandoverStaged | null>(null)
+  const [handoverUploadProgress, setHandoverUploadProgress] = useState<HandoverUploadProgress | null>(null)
+  const [handoverUploadError, setHandoverUploadError] = useState<string | null>(null)
+  const [isStagingHandover, setIsStagingHandover] = useState(false)
   const [stepLabel, setStepLabel] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [dateIssue, setDateIssue] = useState<ReturnType<typeof projectCreateDateIssue>>(null)
@@ -147,6 +159,58 @@ export const ProjectList: React.FC = () => {
   const [newEngineeringCrs, setNewEngineeringCrs] = useState('')
   const [pendingCreate, setPendingCreate] = useState(false)
   const [receivedCreate, setReceivedCreate] = useState(false)
+
+  // Xóa trạng thái tệp bàn giao đã xác minh ngay khi phiên đăng nhập hoặc tài khoản thay đổi
+  useEffect(() => {
+    setStagedHandover(null)
+    setHandoverUploadProgress(null)
+    setHandoverUploadError(null)
+    setIsStagingHandover(false)
+  }, [authEpoch, user?.id])
+
+  const handleStageHandover = useCallback(async () => {
+    if (!handoverFile || isStagingHandover || isSubmitting) return
+    const epoch = authEpoch
+    const actorId = user?.id
+    const selectedFile = handoverFile
+    const current = () =>
+      mounted.current &&
+      useAuthStore.getState().authEpoch === epoch &&
+      useAuthStore.getState().user?.id === actorId
+    setIsStagingHandover(true)
+    setHandoverUploadError(null)
+    setStagedHandover(null)
+    setCreateFieldErrors((prev) => ({ ...prev, handoverFile: undefined }))
+    setHandoverUploadProgress({ phase: 'hashing', label: 'Đang tính SHA-256…' })
+    try {
+      const staged = await handoverUploadService.stage(
+        selectedFile,
+        (label) => {
+          if (current()) setStepLabel(label)
+        },
+        undefined,
+        (progress) => {
+          if (current()) setHandoverUploadProgress(progress)
+        },
+      )
+      if (!current()) return
+      setStagedHandover(staged)
+      setHandoverUploadProgress({
+        phase: 'verified',
+        label: 'Biên bản đã được xác minh (VERIFIED).',
+        fileId: staged.fileId,
+        status: 'VERIFIED',
+      })
+    } catch (err: any) {
+      if (!current()) return
+      setStagedHandover(null)
+      const msg = err?.message || 'Chưa xác minh được biên bản bàn giao. Vui lòng thử lại.'
+      setHandoverUploadError(msg)
+      setHandoverUploadProgress({ phase: 'error', label: msg })
+    } finally {
+      if (current()) setIsStagingHandover(false)
+    }
+  }, [handoverFile, isStagingHandover, isSubmitting, authEpoch, user?.id])
 
   // Reset form sạch khi mở modal tạo mới (dứt khoát không để mock data)
   const handleOpenCreateModal = () => {
@@ -164,6 +228,9 @@ export const ProjectList: React.FC = () => {
       setNewEndDate(pending.body.warrantyEndDate)
       setNewProjectRegion(pending.body.description || '')
       setHandoverFile(null)
+      setStagedHandover(null)
+      setHandoverUploadProgress(null)
+      setHandoverUploadError(null)
       setCreateErrorMessage(null)
       setCreateFieldErrors({})
       setIsModalOpen(true)
@@ -179,6 +246,9 @@ export const ProjectList: React.FC = () => {
     d.setFullYear(d.getFullYear() + 3)
     setNewEndDate(d.toISOString().split('T')[0])
     setHandoverFile(null)
+    setStagedHandover(null)
+    setHandoverUploadProgress(null)
+    setHandoverUploadError(null)
     setCreateErrorMessage(null)
     setCreateFieldErrors({})
     setIsModalOpen(true)
@@ -206,12 +276,16 @@ export const ProjectList: React.FC = () => {
         handoverDate: newStartDate,
         warrantyEndDate: newEndDate,
         handoverFile,
+        stagedHandover,
         onStep: current() ? setStepLabel : undefined,
         region: newProjectRegion
       }, pendingCreate)
       if (!current()) return
       setPendingCreate(false)
       setReceivedCreate(false)
+      setStagedHandover(null)
+      setHandoverUploadProgress(null)
+      setHandoverUploadError(null)
       void queryClient.cancelQueries({ queryKey: catalogKey, exact: true })
       queryClient.setQueryData<HubProject[]>(catalogKey, previous => previous && [...previous.filter(p => p.id !== created.id), created])
       refreshCatalog()
@@ -412,7 +486,7 @@ export const ProjectList: React.FC = () => {
       {!isLoading && !loadError && !statusFilterLoading && filteredProjects.length === 0 && (
         projects.length === 0 ? (
           <EmptyState
-            title="Không có dự án trong phạm vi được cấp từ CSDL"
+            title="Chưa có dự án nào trong phạm vi phụ trách"
             description="Liên hệ Giám sát viên nếu bạn cần được cấp quyền truy cập dự án."
           />
         ) : (
@@ -525,8 +599,16 @@ export const ProjectList: React.FC = () => {
         handoverFile={handoverFile}
         onChangeHandoverFile={(file) => {
           setHandoverFile(file)
+          setStagedHandover(null)
+          setHandoverUploadProgress(null)
+          setHandoverUploadError(null)
           if (createFieldErrors.handoverFile) setCreateFieldErrors((prev) => ({ ...prev, handoverFile: undefined }))
         }}
+        stagedHandover={stagedHandover}
+        handoverUploadProgress={handoverUploadProgress}
+        handoverUploadError={handoverUploadError}
+        isStagingHandover={isStagingHandover}
+        onStageHandover={handleStageHandover}
         stepLabel={stepLabel}
         isSubmitting={isSubmitting}
         errorMessage={createErrorMessage}

@@ -11,7 +11,7 @@ import { HubProject } from '../../types/domain'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { userDirectory } from './userDirectory'
-import { handoverUploadService, validateHandoverFile } from './handoverUploadService'
+import { handoverUploadService, validateHandoverFile, type HandoverStaged } from './handoverUploadService'
 import type { LifecycleView } from './lifecycleRenewService'
 
 export type { HubProject }
@@ -28,6 +28,8 @@ export interface ProjectCreatePayload {
   warrantyEndDate: string
   /** Biên bản bàn giao (PDF) — BẮT BUỘC; được tải lên staging trước khi tạo dự án. */
   handoverFile?: File | null
+  /** Bản đã tải lên & xác minh (VERIFIED) từ bước UI-02; tái sử dụng nếu khớp đúng tệp đang chọn. */
+  stagedHandover?: HandoverStaged | null
   onStep?: (label: string) => void
   region?: string
 }
@@ -558,7 +560,18 @@ export const projectService = {
         throw new Error('Yêu cầu trước chưa rõ kết quả. Chỉ gửi lại cùng nội dung và khóa đã giữ; không tạo ý định mới.')
       }
       let staged = projectCreateCommand?.staged
-      if (!projectCreateCommand) staged = await handoverUploadService.stage(handoverFile!, payload.onStep)
+      if (!projectCreateCommand) {
+        const canReuseStaged =
+          payload.stagedHandover &&
+          handoverFile &&
+          payload.stagedHandover.fileName === handoverFile.name &&
+          payload.stagedHandover.sizeBytes === handoverFile.size &&
+          Boolean(payload.stagedHandover.fileId) &&
+          Boolean(payload.stagedHandover.etag)
+        staged = canReuseStaged
+          ? payload.stagedHandover!
+          : await handoverUploadService.stage(handoverFile!, payload.onStep)
+      }
       if (useAuthStore.getState().authEpoch !== epoch) throw new Error('Phiên đã thay đổi; bỏ kết quả tạo dự án cũ.')
       const command = projectCreateCommand || { epoch, fingerprint, key: crypto.randomUUID(), body: { ...body, handoverFileIds: [staged!.fileId] }, staged, fileKey, busy: false }
       projectCreateCommand = command
