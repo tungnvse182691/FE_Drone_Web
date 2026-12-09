@@ -20,7 +20,7 @@ import {RepairLateClaimsPanel} from '../repair-proposals/RepairLateClaimsPanel'
 import {Link} from 'react-router-dom'
 import {useFieldActionCrews} from './useFieldActionCrews'
 import {useSubmitGuard} from '../../../hooks/useSubmitGuard'
-import {AcceptanceStaleError,resolveRepairTaskBinding,reviewRepairTaskSubmission,type RepairTaskBinding} from '../../../api/services/acceptanceService'
+import {resolveRepairTaskBinding,type RepairTaskBinding} from '../../../api/services/acceptanceService'
 import {beErrorText,REPAIR_ITEM_STATE_LABEL} from '../../(sup)/evidence-closeout/acceptanceLabels'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { extractServerFieldErrors } from '../../../utils/serverValidation'
@@ -76,9 +76,8 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
  useEffect(()=>setOpenAction(null),[scope])
  useEffect(()=>{setAct(null);setActReason('');setActSummary('');setActError('');setActFields({});setActCrew('')},[scope])
  useEffect(()=>{setDecision('');setReason('');setReviewError('');setReviewFields({});setReviewing(false)},[scope])
- // Task sửa chữa có binding: review qua repair attempts/reviews (ACCEPT/SUPPLEMENT), không chặn bằng readiness của FIELD.
- const [binding,setBinding]=useState<{scope:string;value:RepairTaskBinding|null}|null>(null),[bindingError,setBindingError]=useState(''),[rDecision,setRDecision]=useState<'ACCEPT'|'SUPPLEMENT'|''>(''),[rReason,setRReason]=useState(''),[rBusy,setRBusy]=useState(false),[rError,setRError]=useState(''),[rDone,setRDone]=useState('')
- useEffect(()=>{setRDecision('');setRReason('');setRError('');setRDone('')},[scope])
+ // Task sửa chữa gắn hạng mục: chỉ đọc tiến độ tại đây; thẩm định và nghiệm thu chính thức thực hiện duy nhất tại màn Nghiệm thu.
+ const [binding,setBinding]=useState<{scope:string;value:RepairTaskBinding|null}|null>(null),[bindingError,setBindingError]=useState('')
  let held:ReturnType<typeof fieldReviewCommands.pending>=null,journalError=''
  try{if(role==='PROJECT_MANAGER')held=fieldReviewCommands.pending(projectId,taskId)}catch(e){journalError=(e as Error).message}
  const review=async()=>{
@@ -123,13 +122,8 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
  const bindingScope=current?`${scope}:${current.task.version}:${current.task.latestSubmissionId}`:''
  const rb=binding?.scope===bindingScope?binding.value:null
  const repairSubmission=current?.submission
- const repairProjection=repairSubmission?.currentRepair
- const canReviewRepair=role==='PROJECT_MANAGER'&&current?.task.status?.toUpperCase()==='SUBMITTED'&&
-  rb?.state==='Submitted'&&!!rb.submissionId&&rb.submissionId===current.task.latestSubmissionId&&
-  rb.submissionId===repairSubmission?.id&&(repairProjection===undefined||!!repairProjection&&
-   repairProjection.itemId===rb.itemId&&repairProjection.itemStatus==='Submitted'&&
-   repairProjection.isEffectiveSubmission===true&&repairProjection.effectiveSubmissionId===rb.submissionId&&
-   repairProjection.reviewDecision!=='SUPPLEMENT')
+ const basePath=role==='SUPERVISOR'?'/sup':'/pm'
+ const isFastTrackRepair=!!rb&&(rb.mode==='FastTrack'||rb.mode==='CONDITIONAL_FT')
  useEffect(()=>{
   if(!isRepairTask||!current)return
   const c=new AbortController()
@@ -139,25 +133,6 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
    .catch(e=>{if(!c.signal.aborted)setBindingError(beErrorText(e))})
   return()=>c.abort()
  },[isRepairTask,bindingScope,reload])
-
- const repairReview=async()=>{
-  if(rBusy||!canReviewRepair||!rb?.submissionId||!rDecision)return
-  const start=scope;setRBusy(true);setRError('');setRDone('')
-  try {
-   await reviewRepairTaskSubmission(rb,rb.submissionId,rDecision,rReason)
-   if(useAuthStore.getState().authEpoch!==epoch)return
-   invalidateRepairWorkflow(queryClient,epoch,user?.id,role,projectId,taskId)
-   if(latest.current!==start)return
-   setRDone(rDecision==='ACCEPT'?'PM đã chấp nhận hồ sơ. Xác nhận cuối thực hiện riêng tại màn Nghiệm thu.':'Đã yêu cầu bổ sung. Đang chờ Crew nộp lại.')
-   setRDecision('');setRReason('')
-   setReload(n=>n+1)
-   await detail.refetch()
-  } catch(e) {
-   if(latest.current!==start)return
-   setRError(beErrorText(e))
-   if(e instanceof AcceptanceStaleError) { setRDecision('');reloadDetail() }
-  } finally { if(latest.current===start)setRBusy(false) }
- }
  const people=useFastTrackPeople([projectId])
  const [assignees,setAssignees]=useState<TaskAssignee[]>([])
  const [defectStatus,setDefectStatus]=useState('')
@@ -380,26 +355,31 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
    </details>
   </>}
   {isRepairTask&&bindingError&&<p role="alert" className="text-[var(--danger)]">Không đọc được liên kết hạng mục sửa chữa: {bindingError}</p>}
-  {isRepairTask&&current&&current.task.status?.toUpperCase()==='SUBMITTED'&&!bindingError&&(
-   binding?.scope!==bindingScope?<p role="status" className="text-[var(--text-muted)]">Đang đối chiếu liên kết hạng mục sửa chữa…</p>
-    :!canReviewRepair?(role==='PROJECT_MANAGER'||!rb||rb.state!=='Submitted'||!rb.submissionId)&&
-     <div role="status" className="space-y-1 text-amber-700 dark:text-amber-300">
-      <p>Đội thi công đã nộp kết quả. Hồ sơ sửa chữa chưa đủ điều kiện thẩm định.</p>
-      {!rb?<p>Chưa tìm thấy hạng mục sửa chữa gắn với nhiệm vụ này.</p>:rb.state!=='Submitted'
-       ?<p>Trạng thái hạng mục: {REPAIR_ITEM_STATE_LABEL[rb.state]||'Chưa xác định'}.</p>
-       :<p>Chưa đối chiếu được bản nộp hiện hành đủ điều kiện thẩm định.</p>}
-      {repairSubmission?.currentRepair&&<FieldRepairProjection submission={repairSubmission} showMissingDecisions={false}/>}
+  {isRepairTask&&current&&!bindingError&&(
+   binding?.scope!==bindingScope
+    ?<p role="status" className="text-[var(--text-muted)]">Đang đối chiếu liên kết hồ sơ nghiệm thu…</p>
+    :<div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3.5 space-y-2.5 text-xs" data-testid="repair-acceptance-redirect">
+      <div className="space-y-1">
+       <p className="font-semibold text-[var(--foreground)]">Thẩm định &amp; nghiệm thu hồ sơ sửa chữa</p>
+       <p className="text-[var(--text-secondary)]">
+        Thẩm định bản nộp sửa chữa, đối chiếu ảnh BEFORE/AFTER, căn cứ ngoại tuyến và xác nhận cuối được thực hiện thống nhất tại màn <strong>Nghiệm thu</strong>.
+       </p>
+       {rb&&<p className="text-[var(--text-secondary)]">Trạng thái hạng mục hiện hành: <strong className="text-[var(--foreground)]">{REPAIR_ITEM_STATE_LABEL[rb.state]||'Chưa xác định'}</strong></p>}
+       {repairSubmission?.currentRepair&&<FieldRepairProjection submission={repairSubmission} showMissingDecisions={false}/>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+       {rb?(
+        <Link to={`${basePath}/acceptance/${rb.packageId}?${new URLSearchParams({projectId:rb.projectId,itemId:rb.itemId,taskId})}`}>
+         <ArcButton type="button" size="sm" variant="primary">Mở hồ sơ nghiệm thu</ArcButton>
+        </Link>
+       ):(
+        <Link to={`${basePath}/acceptance?${new URLSearchParams({projectId})}`}>
+         <ArcButton type="button" size="sm" variant="secondary">Mở danh sách nghiệm thu dự án</ArcButton>
+        </Link>
+       )}
+      </div>
      </div>
-    :openAction!=='review'?<ArcButton type="button" size="sm" variant="primary" disabled={actBusy} onClick={()=>setOpenAction('review')}>Thẩm định bản nộp sửa chữa</ArcButton>
-    :<div ref={reviewSection} tabIndex={-1} className="border-t border-[var(--border)] pt-3 space-y-2 max-w-3xl">
-   <p className="font-semibold text-[var(--foreground)]">PM thẩm định bản nộp sửa chữa hiện hành</p>
-   <select aria-label="Quyết định review sửa chữa" disabled={rBusy} value={rDecision} onChange={e=>setRDecision(e.target.value as 'ACCEPT'|'SUPPLEMENT')} className="rg-field w-full"><option value="">Chọn quyết định</option><option value="ACCEPT">{rb.mode === 'FastTrack' ? 'Chấp nhận hồ sơ Fast Track' : 'Chấp nhận hồ sơ và trình Giám sát'}</option><option value="SUPPLEMENT">Yêu cầu bổ sung</option></select>
-   <textarea aria-label="Ghi chú review sửa chữa" rows={2} maxLength={2000} disabled={rBusy} value={rReason} onChange={e=>setRReason(e.target.value)} placeholder="Lý do quyết định (bắt buộc)" className="rg-field w-full" />
-   {rError&&<p role="alert" className="text-[var(--danger)]">{rError}</p>}
-   <div className="flex flex-wrap gap-2"><ArcButton type="button" size="sm" variant="secondary" disabled={rBusy} onClick={()=>setOpenAction(null)}>Thu gọn</ArcButton><ArcButton type="button" size="sm" variant="primary" loading={rBusy} disabled={rBusy||!rDecision||!rReason.trim()} onClick={()=>{void repairReview()}}>{rBusy?'Đang gửi…':'Xác nhận thẩm định sửa chữa'}</ArcButton></div>
-   <Link className="text-[var(--accent-ink)] underline" to={`/pm/acceptance/${rb.packageId}?${new URLSearchParams({projectId: rb.projectId, itemId: rb.itemId})}`}>Xem căn cứ Offline và xác nhận cuối tại Nghiệm thu</Link>
-  </div>)}
-  {rDone&&<p role="status" className="text-emerald-700 dark:text-emerald-300">{rDone}</p>}
+  )}
   {role==='PROJECT_MANAGER'&&current&&!isRepairTask&&(current.task.status?.toUpperCase()==='SUBMITTED'||held)&&(openAction!=='review'?
    <ArcButton type="button" size="sm" variant="primary" disabled={actBusy} onClick={()=>setOpenAction('review')}>{held?'Mở yêu cầu thẩm định đang chờ':'Thẩm định kết quả đo'}</ArcButton>
    :<div ref={reviewSection} tabIndex={-1} className="border-t border-[var(--border)] pt-3 space-y-2 max-w-3xl">
@@ -417,7 +397,7 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
   </div>}
   {role==='PROJECT_MANAGER'&&!hasPendingAction&&current&&taskOpen&&current.task.mode&&current.task.mode!=='MEASURE_ONLY'&&<p className="border-t border-[var(--border)] pt-3 text-[var(--text-secondary)]">Nhiệm vụ sửa chữa gắn với hạng mục: giao/giao lại ở màn Giao đội thi công hoặc Điều phối nhanh, không thao tác ở đây.</p>}
   {current&&(canAssign||canCancel)&&(openAction!=='manage'?
-   <ArcButton type="button" size="sm" variant="secondary" disabled={reviewing||rBusy} onClick={()=>setOpenAction('manage')}>Giao việc hoặc hủy nhiệm vụ đo</ArcButton>
+   <ArcButton type="button" size="sm" variant="secondary" disabled={reviewing} onClick={()=>setOpenAction('manage')}>Giao việc hoặc hủy nhiệm vụ đo</ArcButton>
    :<div className="border-t border-[var(--border)] pt-3 space-y-2 max-w-3xl">
    <p className="font-semibold text-[var(--foreground)]">PM giao lại hoặc hủy nhiệm vụ đo</p>
    {awaitingSupplement&&<p className="text-[var(--text-secondary)]">Đang chờ đội hiện trường được phân công bổ sung bản nộp.</p>}
@@ -447,7 +427,7 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
     resolveUserName={(uid, aid) => assigneeName(uid, aid)}
    />
   )}
-  {current && isRepairTask && rb && (
+  {current && isRepairTask && isFastTrackRepair && rb && (
    <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 space-y-3" data-testid="field-task-late-claims-section">
     <summary className="cursor-pointer font-semibold text-xs text-[var(--foreground)]">
      Hồ sơ khai báo muộn (Fast Track Late Claims)

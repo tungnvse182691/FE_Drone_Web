@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { retentionService, type RetentionBasisSnapshot } from '../../../api/services/retentionService'
 import { Empty, Feedback, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
-import { RgCheckbox, RgTextarea } from '../../../components/ui/FormControls'
+import { RgTextarea } from '../../../components/ui/FormControls'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { retentionClassificationLabel } from './retentionReasonLabels'
 
@@ -95,19 +95,14 @@ export const RetentionBasisForm: React.FC<{
       displayLabel: formatObligationLabel(o, idx, projectName, warrantyEndDate),
     }))
     .filter((o) => o.id)
-  const [chosen, setChosen] = useState<string[]>(() => obligations.map((o) => o.id))
+  const chosen = obligations.map((o) => o.id)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const guard = useSubmitGuard()
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const missingRequiredObligations = obligations.length > 0 && chosen.length !== obligations.length
 
   const submit = async () => {
-    if (missingRequiredObligations) {
-      setError('Cần chọn đầy đủ tất cả nghĩa vụ bảo hành hiện hành áp dụng cho tệp này theo quy định máy chủ.')
-      return
-    }
     if (!guard.acquire()) return
     setBusy(true); setError(''); setMessage('')
     try {
@@ -120,33 +115,32 @@ export const RetentionBasisForm: React.FC<{
       setError(formatBasisError(e))
     } finally { setBusy(false); guard.release() }
   }
-  const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
 
   return (
     <PanelShell as="div" icon="verified_user" title="Xác nhận căn cứ lưu trữ" className="mt-3" data-testid="retention-basis-form">
       <p className="text-[11px] text-[var(--text-secondary)]">
-        Thao tác này xác nhận các nghĩa vụ bảo hành liên quan đến tệp làm căn cứ đánh giá thời hạn lưu trữ; không phải nghiệm thu sửa chữa và không tự động xóa tệp.
+        Thao tác này xác nhận toàn bộ nghĩa vụ bảo hành hiện hành liên quan đến tệp làm căn cứ đánh giá thời hạn lưu trữ; không phải nghiệm thu sửa chữa và không tự động xóa tệp.
       </p>
       {obligations.length === 0 && <Empty icon="shield">Tệp không có nghĩa vụ bảo hành áp dụng; xác nhận với danh sách rỗng nếu phù hợp.</Empty>}
       {obligations.length > 0 && (
-        <div className="space-y-1.5">
-          {obligations.map((o) => (
-            <div key={o.id} className={`rg-row rounded-lg border p-2.5 space-y-1 ${chosen.includes(o.id) ? '!border-[var(--accent)] bg-[var(--accent-subtle)]' : 'border-[var(--border)]'}`}>
-              <RgCheckbox
-                disabled={busy}
-                checked={chosen.includes(o.id)}
-                onCheckedChange={() => toggle(o.id)}
-                label={o.displayLabel}
-              />
-              <details className="pl-6 text-[11px] text-[var(--text-muted)]">
-                <summary className="cursor-pointer">Mã kỹ thuật nghĩa vụ</summary>
-                <div className="mt-1 flex items-center gap-2 font-mono">
-                  <span className="truncate">{o.id}</span>
-                  <CopyButton value={o.id} label="Sao chép" variant="plain" />
-                </div>
-              </details>
-            </div>
-          ))}
+        <div className="space-y-1.5" aria-label="Danh sách nghĩa vụ bảo hành áp dụng">
+          <p className="text-[11px] font-semibold text-[var(--foreground)]">
+            Nghĩa vụ bảo hành áp dụng ({obligations.length} mục — xác nhận đầy đủ theo quy định máy chủ):
+          </p>
+          <ul className="space-y-1.5">
+            {obligations.map((o) => (
+              <li key={o.id} className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2.5 space-y-1">
+                <p className="text-xs font-medium text-[var(--foreground)]">{o.displayLabel}</p>
+                <details className="text-[11px] text-[var(--text-muted)]">
+                  <summary className="cursor-pointer">Mã kỹ thuật nghĩa vụ</summary>
+                  <div className="mt-1 flex items-center gap-2 font-mono">
+                    <span className="truncate">{o.id}</span>
+                    <CopyButton value={o.id} label="Sao chép" variant="plain" />
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       <RgTextarea
@@ -159,14 +153,9 @@ export const RetentionBasisForm: React.FC<{
         onValueChange={setReason}
         placeholder="Nhập lý do xác nhận căn cứ lưu trữ (bắt buộc)..."
       />
-      {missingRequiredObligations && (
-        <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-          Cần chọn đầy đủ tất cả nghĩa vụ bảo hành đang áp dụng cho tệp này trước khi xác nhận.
-        </p>
-      )}
       <Feedback error={error} message={message} />
       <div className="rg-footer">
-        <PanelButton variant="primary" loading={busy} disabled={busy || !reason.trim() || missingRequiredObligations} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận căn cứ'}</PanelButton>
+        <PanelButton variant="primary" loading={busy} disabled={busy || !reason.trim()} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận căn cứ'}</PanelButton>
       </div>
     </PanelShell>
   )

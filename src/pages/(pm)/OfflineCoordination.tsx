@@ -258,7 +258,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = () => {
   return (
     <div className="space-y-4" data-testid="offline-coordination">
       <PageHeader
-        title="Điều phối ngoại tuyến"
+        title="Thiết bị ngoại tuyến"
         subtitle="Quản lý thiết bị hiện trường đã đăng ký theo dự án và điều hướng nhanh sang hồ sơ sửa chữa, nghiệm thu"
         actions={
           <ArcButton type="button" variant="secondary" size="sm" onClick={() => { void load() }}>
@@ -301,7 +301,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = () => {
       {selected ? (
         <PageSubView
           breadcrumbs={[
-            { label: 'Điều phối ngoại tuyến', onClick: () => setSelected(null) },
+            { label: 'Thiết bị ngoại tuyến', onClick: () => setSelected(null) },
             { label: `Thiết bị ${short(selected.id)}` },
           ]}
           title={`Chi tiết thiết bị đăng ký ${short(selected.id)}`}

@@ -28,17 +28,18 @@ export const EvidenceCloseoutDetail: React.FC = () => {
   const [params] = useSearchParams()
   const requestedItem = params.get('itemId')
   const requestedProject = params.get('projectId')
+  const requestedTask = params.get('taskId')
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const packageId = batchId || id || ''
-  const scope = JSON.stringify([authEpoch, user?.id, user?.role, packageId, requestedProject, requestedItem])
-  return <CloseoutDetail key={scope} packageId={packageId} requestedProject={requestedProject} requestedItem={requestedItem} />
+  const scope = JSON.stringify([authEpoch, user?.id, user?.role, packageId, requestedProject, requestedItem, requestedTask])
+  return <CloseoutDetail key={scope} packageId={packageId} requestedProject={requestedProject} requestedItem={requestedItem} requestedTask={requestedTask} />
 }
 
 class CloseoutReadSuperseded extends Error {}
 
-const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | null; requestedItem: string | null }> = ({
-  packageId, requestedProject, requestedItem,
+const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | null; requestedItem: string | null; requestedTask: string | null }> = ({
+  packageId, requestedProject, requestedItem, requestedTask,
 }) => {
   const navigate = useNavigate()
   const { state: locationState } = useLocation()
@@ -109,12 +110,16 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
       }
       setCloseoutRead(read)
       setIsCaseClosed(statusInfo.isCaseClosed)
-      setSelectedItemId((prev) => (keepSelection && items.some((it) => it.id === prev) ? prev : requestedItem || items[0]?.id || ''))
+      const matchedRequested = (requestedItem && items.find((it) => it.id === requestedItem)?.id)
+        || (requestedTask && items.find((it) => it.task_id === requestedTask)?.id)
+        || items[0]?.id
+        || ''
+      setSelectedItemId((prev) => (keepSelection && items.some((it) => it.id === prev) ? prev : matchedRequested))
       return items
     } finally {
       externalSignal?.removeEventListener('abort', onExternalAbort)
     }
-  }, [packageId, requestedItem, requestedProject, isCurrentSession, queryClient, authEpoch, user?.id, user?.role])
+  }, [packageId, requestedItem, requestedProject, requestedTask, isCurrentSession, queryClient, authEpoch, user?.id, user?.role])
 
   useEffect(() => {
     const controller = new AbortController()

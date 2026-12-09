@@ -130,4 +130,23 @@ test('5-module UX reorganization contracts are present in source', async () => {
   assert.doesNotMatch(reportingSrc, /DossierMenuPanel/)
   assert.doesNotMatch(reportingSrc, /Nguồn & lịch sử/)
   assert.doesNotMatch(reportingSrc, /Xuất hồ sơ/)
+
+  // 6. Unify Repair Review into Nghiệm thu + Offline Devices rename + Retention Basis non-checkbox list
+  const [fieldDetailSrc, closeoutSrc, criteriaSrc, invalidationSrc] = await Promise.all([
+    readFile(new URL('../src/pages/(pm)/field-tasks/FieldTaskReadDetails.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(sup)/EvidenceCloseoutDetail.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(sup)/evidence-closeout/TechnicalCriteriaCard.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/api/services/repairQueryInvalidation.ts', import.meta.url), 'utf8'),
+  ])
+  assert.doesNotMatch(fieldDetailSrc, /reviewRepairTaskSubmission/)
+  assert.match(fieldDetailSrc, /data-testid="repair-acceptance-redirect"/)
+  assert.match(fieldDetailSrc, /Mở hồ sơ nghiệm thu/)
+  assert.match(fieldDetailSrc, /isFastTrackRepair/)
+  assert.match(closeoutSrc, /params\.get\('taskId'\)/)
+  assert.match(criteriaSrc, /data-testid="acceptance-measurements"/)
+  assert.match(criteriaSrc, /AFTER_ATTEMPT_BINDING_UNAVAILABLE/)
+  assert.match(invalidationSrc, /'report-menu'/)
+  assert.doesNotMatch(basisFormSrc, /<RgCheckbox/)
+  assert.match(navSrc, /label:\s*'Thiết bị ngoại tuyến'/)
+  assert.match(offlineSrc, /title="Thiết bị ngoại tuyến"/)
 })

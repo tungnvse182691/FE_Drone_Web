@@ -31,6 +31,7 @@ export function invalidateRepairWorkflow(
   }
   refresh({ queryKey: ['acceptance-packages', epoch, userId, role] })
   refresh({ queryKey: ['pm-dashboard', epoch, userId, role, 'repair-batches'] })
+  refresh({ queryKey: ['report-menu', epoch, projectId] })
   refresh({ queryKey: ['sup-dashboard', epoch, userId, role] })
   refresh({ queryKey: ['project-overviews', epoch, userId, role] })
 }
