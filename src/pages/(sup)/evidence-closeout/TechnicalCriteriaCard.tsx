@@ -21,10 +21,10 @@ export const TechnicalCriteriaCard: React.FC<TechnicalCriteriaCardProps> = ({
   const rework = currentItem.status === 'REWORK_REQUIRED'
   const hasNotes = Boolean(currentItem.load_notes && currentItem.load_notes.length > 0)
   const measurements = currentItem.measurements || []
-  const missingReasons = currentItem.missing_reasons || []
+  const missingReasons = (currentItem.missing_reasons || []).filter(
+    (code) => code !== 'AFTER_ATTEMPT_BINDING_UNAVAILABLE',
+  )
   const hasCurrentDecision = Boolean(currentItem.current_repair?.reviewId && currentItem.current_repair?.reviewDecision)
-  const onlyAttemptBindingNote =
-    missingReasons.length > 0 && missingReasons.every((c) => c === 'AFTER_ATTEMPT_BINDING_UNAVAILABLE')
 
   const hasExecutionMeta = Boolean(
     currentItem.crew_display ||
@@ -158,17 +158,11 @@ export const TechnicalCriteriaCard: React.FC<TechnicalCriteriaCardProps> = ({
           </details>
         ) : (
           <div
-            className={`rounded-xl border p-3 space-y-1.5 ${
-              onlyAttemptBindingNote
-                ? 'border-sky-500/25 bg-sky-500/10 text-sky-900 dark:text-sky-200'
-                : 'border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200'
-            }`}
+            className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-1.5 text-amber-900 dark:text-amber-200"
             role="status"
           >
             <p className="font-semibold">
-              {onlyAttemptBindingNote
-                ? 'Lưu ý đối chiếu ảnh sau thi công'
-                : 'Cảnh báo bằng chứng tại thời điểm tiếp nhận'}
+              Cảnh báo bằng chứng tại thời điểm tiếp nhận
             </p>
             <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
               {missingReasons.map((code) => (

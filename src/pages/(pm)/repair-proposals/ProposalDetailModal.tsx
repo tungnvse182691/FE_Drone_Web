@@ -18,7 +18,7 @@ import type { ProposalWorkPackage } from './types'
 import { repairWorkflowService, type RepairItem } from '../../../api/services/repairWorkflowService'
 import { useAuthStore } from '../../../store/authStore'
 import { exportError } from '../../../api/services/projectExportService'
-import { RepairItemActions } from './RepairItemActions'
+import { RepairItemActionTrigger } from './RepairItemActions'
 import { NotificationSupervisorPanel } from './NotificationSupervisorPanel'
 import { SourceDefectPanel } from './SourceDefectPanel'
 import { RepairSubmissionDetails } from './RepairSubmissionDetails'
@@ -408,6 +408,20 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                           item={item}
                         />
                       )}
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <RepairItemActionTrigger
+                          projectId={selectedPackageForDetail.route_id}
+                          packageId={selectedPackageForDetail.id}
+                          item={isSupervisor && !isPM ? (d?.item ?? item) : item}
+                          itemIndex={items.indexOf(item)}
+                          isPM={isPM}
+                          isSupervisor={isSupervisor}
+                          onDone={() => {
+                            refreshWorkflowQueries()
+                            setReload((n) => n + 1)
+                          }}
+                        />
+                      </div>
                     </div>
                   )
                 })}
@@ -507,18 +521,6 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                   ))}
               </div>
             )}
-
-            <RepairItemActions
-              projectId={selectedPackageForDetail.route_id}
-              packageId={selectedPackageForDetail.id}
-              items={isSupervisor && !isPM ? items.map((item) => detailOf(item.id)?.item ?? item) : items}
-              isPM={isPM}
-              isSupervisor={isSupervisor}
-              onDone={() => {
-                refreshWorkflowQueries()
-                setReload((n) => n + 1)
-              }}
-            />
           </aside>
         </div>
         <footer className="border-t border-[var(--rg-border)] pt-3 text-xs text-[var(--rg-text-muted)]">
