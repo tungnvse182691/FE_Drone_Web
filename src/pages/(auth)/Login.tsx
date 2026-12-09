@@ -5,6 +5,8 @@ import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { authService } from '../../api/services/authService'
 import { webLoginErrorMessage, webSessionErrorMessage } from '../../api/auth'
+import { formatLoginRateLimitMessage, isAuthRateLimitError, parseRetryAfterSeconds } from '../../api/authRateLimit'
+import { useRateLimitCooldown } from './login/useRateLimitCooldown'
 import { normalizeAppError } from '../../utils/errorNormalizer'
 import { prefetchRouteIntent } from '../../utils/routePrefetch'
 import { LoginViewMode } from './login/types'
@@ -43,7 +45,21 @@ export const Login: React.FC = () => {
   const [rememberMe, setRememberMe] = useState(true)
   const [loginError, setLoginError] = useState(false)
   const [loginErrorMessage, setLoginErrorMessage] = useState('')
+  const [isRateLimited, setIsRateLimited] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const loginCooldown = useRateLimitCooldown()
+
+  useEffect(() => {
+    const prevTitle = document.title
+    document.title =
+      viewMode === 'force'
+        ? 'Đổi mật khẩu — HOÀNG HẢI WARRANTY SYSTEM'
+        : 'Đăng nhập — HOÀNG HẢI WARRANTY SYSTEM'
+    const restoreTitle = () => {
+      document.title = prevTitle
+    }
+    return restoreTitle
+  }, [viewMode])
 
   // State cho Form Đổi mật khẩu bắt buộc
   const [tempPassword, setTempPassword] = useState('')
@@ -67,13 +83,16 @@ export const Login: React.FC = () => {
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (isLoading || loginCooldown.isCoolingDown) return
     setIsLoading(true)
     setLoginError(false)
     setLoginErrorMessage('')
+    setIsRateLimited(false)
     clearAuthError()
 
     try {
       const res = await authService.login({ email, password })
+      loginCooldown.clearCooldown()
 
       if (res.user.must_change_password) {
         setViewMode('force')
@@ -85,16 +104,25 @@ export const Login: React.FC = () => {
     } catch (err: any) {
       // ONE ERROR — ONE OWNER — ONE NOTIFICATION:
       // Login form inline alert is the sole owner of login failure presentation.
-      const detailMsg =
-        err?.authContext === 'session' ? webSessionErrorMessage(err) : webLoginErrorMessage(err)
+      if (isAuthRateLimitError(err)) {
+        const retrySec = parseRetryAfterSeconds(err)
+        loginCooldown.startCooldown(retrySec)
+        setIsRateLimited(true)
+        setLoginError(true)
+        setLoginErrorMessage(formatLoginRateLimitMessage(retrySec))
+      } else {
+        const detailMsg =
+          err?.authContext === 'session' ? webSessionErrorMessage(err) : webLoginErrorMessage(err)
+        setIsRateLimited(false)
+        setLoginError(true)
+        setLoginErrorMessage(detailMsg)
+      }
       console.warn('[Web login]', {
         status: err?.response?.status,
         code: err?.response?.data?.code,
         correlationId:
           err?.response?.data?.correlationId || err?.response?.headers?.['x-correlation-id'],
       })
-      setLoginError(true)
-      setLoginErrorMessage(detailMsg)
     } finally {
       setIsLoading(false)
     }
@@ -128,8 +156,18 @@ export const Login: React.FC = () => {
 
   // Single unified inline alert inside the Login card (never above Header, never duplicated)
   const hasInlineError = loginError || Boolean(authError)
-  const inlineErrorTitle = loginError ? 'Đăng nhập không thành công' : 'Trạng thái phiên làm việc'
-  const inlineErrorMessage = loginError ? loginErrorMessage : authError || ''
+  const inlineErrorTitle = isRateLimited
+    ? 'Tạm giới hạn đăng nhập'
+    : loginError
+      ? 'Đăng nhập không thành công'
+      : 'Trạng thái phiên làm việc'
+  const inlineErrorMessage = isRateLimited
+    ? loginCooldown.isCoolingDown
+      ? formatLoginRateLimitMessage(loginCooldown.remainingSeconds)
+      : loginErrorMessage
+    : loginError
+      ? loginErrorMessage
+      : authError || ''
   const showRetryLogout =
     !loginError && Boolean(authError && authError.includes('chưa xác nhận thu hồi'))
 
@@ -157,7 +195,7 @@ export const Login: React.FC = () => {
                 <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full border-[3px] border-[#f97316]/75 shadow-[0_16px_44px_rgba(0,0,0,0.55)] overflow-hidden bg-white mb-4">
                   <img
                     src={brandLogoUrl}
-                    alt="Logo Hoàng Hải RoadGuard"
+                    alt="Logo Hoàng Hải Warranty System"
                     width={144}
                     height={144}
                     decoding="async"
@@ -165,8 +203,8 @@ export const Login: React.FC = () => {
                   />
                 </div>
 
-                <div className="inline-flex items-center gap-2 rounded-full border border-[#f97316]/40 bg-[#0d111a]/70 px-3.5 py-1 text-[11px] sm:text-xs font-extrabold tracking-[0.26em] uppercase text-[#fb923c] backdrop-blur-md">
-                  HOÀNG HẢI ROADGUARD
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#f97316]/40 bg-[#0d111a]/70 px-3.5 py-1 text-[11px] sm:text-xs font-extrabold tracking-[0.16em] uppercase text-[#fb923c] backdrop-blur-md max-w-full whitespace-nowrap">
+                  HOÀNG HẢI WARRANTY SYSTEM
                 </div>
               </div>
 
@@ -187,19 +225,28 @@ export const Login: React.FC = () => {
                     email={email}
                     setEmail={(val) => {
                       setEmail(val)
-                      if (loginError) setLoginError(false)
+                      if (loginError && !loginCooldown.isCoolingDown) {
+                        setLoginError(false)
+                        setIsRateLimited(false)
+                      }
                     }}
                     password={password}
                     setPassword={(val) => {
                       setPassword(val)
-                      if (loginError) setLoginError(false)
+                      if (loginError && !loginCooldown.isCoolingDown) {
+                        setLoginError(false)
+                        setIsRateLimited(false)
+                      }
                     }}
                     showPassword={showPassword}
                     setShowPassword={setShowPassword}
                     rememberMe={rememberMe}
                     setRememberMe={setRememberMe}
                     loginError={hasInlineError}
-                    setLoginError={setLoginError}
+                    setLoginError={(val) => {
+                      setLoginError(val)
+                      if (!val) setIsRateLimited(false)
+                    }}
                     errorTitle={inlineErrorTitle}
                     errorMessage={inlineErrorMessage}
                     onDismissError={clearAuthError}
@@ -207,6 +254,7 @@ export const Login: React.FC = () => {
                       showRetryLogout ? () => void useAuthStore.getState().logout() : undefined
                     }
                     isLoading={isLoading}
+                    cooldownSeconds={loginCooldown.remainingSeconds}
                     onSubmit={handleLoginSubmit}
                     onSwitchToForce={() => setViewMode('force')}
                   />
@@ -222,7 +270,7 @@ export const Login: React.FC = () => {
               <div className="w-24 h-24 rounded-full border-[3px] border-[#f97316]/75 shadow-[0_14px_38px_rgba(0,0,0,0.5)] mb-4 overflow-hidden bg-white">
                 <img
                   src={brandLogoUrl}
-                  alt="Logo Hoàng Hải RoadGuard"
+                  alt="Logo Hoàng Hải Warranty System"
                   width={96}
                   height={96}
                   decoding="async"
@@ -230,8 +278,8 @@ export const Login: React.FC = () => {
                 />
               </div>
 
-              <div className="text-xs font-bold tracking-[0.34em] uppercase text-[#fb923c] mb-2">
-                HOÀNG HẢI ROADGUARD
+              <div className="text-xs font-bold tracking-[0.2em] uppercase text-[#fb923c] mb-2 text-center">
+                HOÀNG HẢI WARRANTY SYSTEM
               </div>
 
               <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">

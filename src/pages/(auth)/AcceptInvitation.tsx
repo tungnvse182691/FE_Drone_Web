@@ -14,6 +14,14 @@ import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 export const AcceptInvitation: React.FC = () => {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+
+  useEffect(() => {
+    const prevTitle = document.title
+    document.title = 'Kích hoạt tài khoản — HOÀNG HẢI WARRANTY SYSTEM'
+    return () => {
+      document.title = prevTitle
+    }
+  }, [])
   const { token: paramToken } = useParams<{ token?: string }>()
   const activeToken = searchParams.get('token') || paramToken || ''
 

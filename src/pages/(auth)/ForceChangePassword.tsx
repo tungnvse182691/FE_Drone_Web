@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import brandLogoUrl from '@/assets/brand-logo.webp'
 import { useNavigate } from 'react-router-dom'
 import { RoleCode } from '../../types/enums'
@@ -11,6 +11,14 @@ import './auth-light-aurora.css'
 export const ForceChangePassword: React.FC = () => {
   const toast = useToastStore.getState()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    const prevTitle = document.title
+    document.title = 'Đổi mật khẩu — HOÀNG HẢI WARRANTY SYSTEM'
+    return () => {
+      document.title = prevTitle
+    }
+  }, [])
 
   // State cho Form Đổi mật khẩu bắt buộc
   const [tempPassword, setTempPassword] = useState('')
@@ -73,7 +81,7 @@ export const ForceChangePassword: React.FC = () => {
           <div className="w-24 h-24 rounded-full border-3 border-[#f97316]/60 shadow-[0_14px_40px_rgba(249,115,22,0.25)] float-logo mb-4 overflow-hidden bg-white shrink-0">
             <img
               src={brandLogoUrl}
-              alt="Logo Hoàng Hải RoadGuard"
+              alt="Logo Hoàng Hải Warranty System"
               width={96}
               height={96}
               decoding="async"
@@ -81,8 +89,8 @@ export const ForceChangePassword: React.FC = () => {
             />
           </div>
 
-          <div className="text-xs font-bold tracking-[0.34em] uppercase text-[#f97316] mb-2">
-            HOÀNG HẢI ROADGUARD
+          <div className="text-xs font-bold tracking-[0.2em] uppercase text-[#f97316] mb-2 text-center">
+            HOÀNG HẢI WARRANTY SYSTEM
           </div>
 
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--rg-text)] leading-tight mb-6 text-center">
