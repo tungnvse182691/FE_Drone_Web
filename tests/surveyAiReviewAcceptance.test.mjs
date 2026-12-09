@@ -28,7 +28,9 @@ test('Survey AI Review stretches desktop panels without scrolling the decision p
   const layout = source('drone-review/reviewWorkspace.css')
   assert.match(layout, /align-items: stretch/)
   assert.doesNotMatch(layout, /\.ai-review-decision\s*\{[^}]*\b(?:max-height|overflow)\s*:/)
-  assert.match(layout, /\[data-review-rail\]\s*\{[^}]*max-height/)
+  assert.match(layout, /\[data-review-rail\]\s*\{[^}]*flex: 1 0 0px;[^}]*max-block-size: none/)
+  assert.match(layout, /\.ai-review-viewport\s*\{[^}]*flex-grow: 1/)
+  assert.match(source('drone-review/MissionViewport.tsx'), /object-contain/)
 })
 
 test('Survey AI Review labels the evidence, playback rate and role-specific return link', () => {

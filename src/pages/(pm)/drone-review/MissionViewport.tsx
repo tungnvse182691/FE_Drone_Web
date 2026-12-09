@@ -440,7 +440,7 @@ export const MissionViewport = React.memo(function MissionViewport({
 
   return (
     <>
-    <div className="relative w-full shrink-0 aspect-[16/10] bg-slate-900 overflow-hidden select-none group">
+    <div className="ai-review-viewport relative w-full shrink-0 aspect-[16/10] bg-slate-900 overflow-hidden select-none group">
       {videoId && <video key={`${videoKey}:${videoRevision}`} ref={video}
         src={`/api/v1/files/${encodeURIComponent(videoId)}/content`}
         className={`absolute inset-0 w-full h-full object-contain ${viewerMode === 'GIS_MAP' ? 'invisible' : ''}`} playsInline preload="auto"

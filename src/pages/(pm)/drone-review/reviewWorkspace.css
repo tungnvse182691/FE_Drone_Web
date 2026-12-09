@@ -6,6 +6,10 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.ai-review-workspace [data-review-rail] {
+  max-block-size: 14rem;
+}
+
 @container ai-review (min-width: 58rem) {
   .ai-review-workspace {
     align-items: stretch;
@@ -17,7 +21,13 @@
   }
 
   .ai-review-workspace [data-review-rail] {
-    max-height: max(14rem, calc(100dvh - 17rem));
+    /* The media and decision panels set the row height. Fit the rail to that space. */
+    flex: 1 0 0px;
+    min-block-size: 12rem;
+    max-block-size: none;
   }
 
+  .ai-review-media:not(.fixed) > .ai-review-viewport {
+    flex-grow: 1;
+  }
 }

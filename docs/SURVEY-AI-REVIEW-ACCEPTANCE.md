@@ -130,3 +130,21 @@ CSS desktop giới hạn chiều cao panel quyết định theo viewport, tạo 
 | Live rect, overflow, signin và hành vi, gồm lượt cho phép tải font và lượt chặn font | survey-ai-layout-after/results.json và survey-ai-layout-final/results.json |
 | Fallback icon tracker khi CDN font bị chặn | survey-ai-layout-tracker/results.json và tracker-crop.png |
 | Fixture cho quyết định, lỗi và readback | survey-ai-layout-fixture.json |
+
+
+## Bố cục ba cột và vùng cuộn danh sách
+
+Giới hạn chiều cao theo viewport của danh sách khiến card bị cắt sớm dù panel còn chỗ. Trên desktop, danh sách dùng phần chiều cao còn lại của panel và cuộn riêng. Khi đổi phát hiện, danh sách đưa card đang chọn vào vùng nhìn mà không cuộn trang. Tablet và mobile xếp dọc, với danh sách cuộn riêng tối đa 14 rem. Khung media dùng phần chiều cao còn dư trên desktop, giữ `object-fit: contain` cho video nguồn 1920×1080. Bằng chứng nguồn vẫn đóng/mở theo thao tác người dùng. Panel quyết định theo chiều cao nội dung và dùng cuộn trang chính.
+
+| Kiểm tra | PM | Supervisor |
+| --- | --- | --- |
+| Chrome đọc thật, cùng bản nộp 156 phát hiện | 12/12 viewport và theme, cuộn được tới card cuối và tự cuộn khi bấm Trước/Sau | 12/12 viewport và theme, cuộn được tới card cuối và tự cuộn khi bấm Trước/Sau |
+| 1440×900 Light, Thông số AI đóng | Hàng desktop khoảng 863 → 670 px | Hàng desktop khoảng 863 → 668 px |
+| Thông số AI mở | Ba panel cùng mép trên/dưới, phần tử cuối truy cập được qua cuộn trang | Ba panel cùng mép trên/dưới, phần tử cuối truy cập được qua cuộn trang |
+| Quyền trên giao diện | Có Chấp nhận và Báo sai | Chỉ đọc, 0 nút Chấp nhận/Báo sai |
+
+- LIVE_READ_VERIFIED tại localhost:5175. Sáu viewport là 1920×1080, 1440×900, 1366×768, 1280×720, 768×1024 và 390×844 ở Light và Dark. Đã thử bộ lọc Hợp lệ rỗng và trở về danh sách đầy đủ, đổi kích thước desktop/mobile, đóng/mở Bằng chứng nguồn. Trang không tràn ngang trong 24 tổ hợp role, viewport và theme. Browser luôn chặn lệnh ghi nghiệp vụ trong lượt đọc thật.
+- FIXTURE_VERIFIED với một phát hiện và lỗi máy chủ HTTP 400 ở trường lý do. Panel PM tăng từ 719 lên 727 px ở 1440×900, bằng chiều cao nội dung, textarea và nút quyết định còn trong panel. Lỗi nhận focus và hết khi sửa lý do. Supervisor chỉ đọc, 0 POST.
+- TypeScript, production build, git diff --check, 6/6 test tập trung và 465/465 regression đạt. Build còn cảnh báo chunk MapLibre.
+- Artifacts ngoài Git gồm `survey-ai-panel-before/results.json` và `survey-ai-panel-after/results.json` cùng ảnh trước/sau theo từng role, viewport và theme. `survey-ai-panel-after/pm-finding.png` là ảnh PM Light 3360×2880 cho Figure 14(b), UI-08, gồm ba cột, video, bounding box, Bằng chứng nguồn và controls PM. Phát hiện minh họa chưa có GPS. Validation fixture nằm tại `survey-ai-panel-validation.json`. Lượt canvas PM có timeout riêng khi chờ CTA trên tracker sau khi hoàn tất các kiểm tra layout. Các giới hạn live mutation, GPS và đối chứng frame ở phần trên vẫn còn.
+- Sau khi API yên ít nhất 3 giây, lượt tách riêng đối chứng, mở Bằng chứng nguồn, đổi viewport và đóng Bằng chứng nguồn ghi 0 request API cho mỗi vai trò. Lượt gộp trước đó còn ghi GET media ở PM, trong khi lượt đo sớm còn trùng với quá trình tải facts của Supervisor. Log tách pha nằm ở `survey-ai-panel-network/results.json`.
