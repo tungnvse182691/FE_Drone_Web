@@ -2,6 +2,7 @@ import { shortDisplayCode } from '../../../utils/shortDisplayCodes'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { acceptanceService, type SubmissionLineage, type SubmissionVersion } from '../../../api/services/acceptanceService'
+import { UNVERIFIED_CLAIM_LABEL } from '../../../api/services/acceptanceExecutionTime'
 import { fieldTaskReadService, type FieldMeasurement } from '../../../api/services/fieldTaskReadService'
 import { taskAssigneeService } from '../../../api/services/taskAssigneeService'
 import type { RepairItem } from '../../../api/services/repairWorkflowService'
@@ -219,13 +220,36 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
               : <p role="status" className="text-[var(--text-muted)]">Đang tải số đo và ảnh của bản nộp…</p>}
         </div>}
         {data.attempts.length > 0 && <div className="space-y-2 rounded-lg border border-[var(--border)] p-3">
-          <h6 className="font-semibold text-[var(--foreground)]">Lượt thi công thực tế</h6>
-          {data.attempts.map(attempt => <div key={attempt.id} className="space-y-0.5">
-            <p className="font-semibold">Lượt {attempt.number}{attempt.id === selectedAttempt?.id && ' · Bản nộp đang xem'}</p>
-            <p>Bắt đầu {fieldTime(attempt.startedAt)} · Kết thúc {fieldTime(attempt.finishedAt)}</p>
-            <p>{renderAttemptPerson(attempt)}</p>
-            {attempt.unperformedReason && <p className="whitespace-pre-wrap">{attempt.unperformedReason}</p>}
-          </div>)}
+          <h6 className="font-semibold text-[var(--foreground)]">Thời gian thi công</h6>
+          {data.attempts.map(attempt => {
+            const et = attempt.executionTime
+            const startDisplay = et ? et.start.displayAt : attempt.startedAt
+            const finishDisplay = et ? et.finish.displayAt : attempt.finishedAt
+            return (
+              <div key={attempt.id} className="space-y-0.5">
+                <p className="font-semibold">Lượt {attempt.number}{attempt.id === selectedAttempt?.id && ' · Bản nộp đang xem'}</p>
+                {et && !et.performed ? (
+                  <p>Chưa thực hiện thi công{et.unperformedReason ? ` (${et.unperformedReason})` : ''}</p>
+                ) : (
+                  <>
+                    <p>Bắt đầu {fieldTime(startDisplay)} · Kết thúc {fieldTime(finishDisplay)}</p>
+                    {et?.hasUnverifiedClaim && (
+                      <p className="text-[11px] text-amber-700 dark:text-amber-300">{UNVERIFIED_CLAIM_LABEL}</p>
+                    )}
+                    {et &&
+                      ((et.start.status === 'CLAIMED_UNVERIFIED' || et.start.status === 'SERVER_ONLY') && et.start.serverReceivedAt ||
+                        (et.finish.status === 'CLAIMED_UNVERIFIED' || et.finish.status === 'SERVER_ONLY') && et.finish.serverReceivedAt) && (
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          Máy chủ tiếp nhận: bắt đầu {fieldTime(et.start.serverReceivedAt)} · kết thúc {fieldTime(et.finish.serverReceivedAt)}
+                        </p>
+                      )}
+                  </>
+                )}
+                <p>{renderAttemptPerson(attempt)}</p>
+                {attempt.unperformedReason && et?.performed !== false && <p className="whitespace-pre-wrap">{attempt.unperformedReason}</p>}
+              </div>
+            )
+          })}
         </div>}
         {data.decisions.length > 0 && <div className="space-y-2 rounded-lg border border-[var(--border)] p-3">
           <h6 className="text-xs font-semibold text-[var(--foreground)]">Lịch sử quyết định của hạng mục</h6>

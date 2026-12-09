@@ -1,4 +1,5 @@
 import type { RepairExecutionTime } from '../../../api/services/acceptanceService'
+import type { ExecutionPatternInfo, ResolvedAttemptExecutionTime } from '../../../api/services/acceptanceExecutionTime'
 import type { FieldCurrentRepair, FieldPhotoCoordinates } from '../../../api/services/fieldTaskReadService'
 
 export type RepairTrackType = 'APPROVAL_TRACK' | 'FAST_TRACK' | 'EMERGENCY'
@@ -77,6 +78,8 @@ export interface CaseItem {
   construction_start?: string | null
   construction_end?: string | null
   execution_time?: RepairExecutionTime | null
+  execution_time_display?: ResolvedAttemptExecutionTime | null
+  execution_pattern?: ExecutionPatternInfo | null
   time_provenance?: string | null
   crew_id?: string | null
   crew_display?: string | null

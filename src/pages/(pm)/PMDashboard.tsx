@@ -276,7 +276,7 @@ export const PMDashboard: React.FC = () => {
       tone: 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)]',
     },
     {
-      label: 'Nhiệm vụ đang thực hiện',
+      label: 'Nhiệm vụ đang xử lý',
       value:
         errors.workQueue || (hasCatalog && workQueueQuery.isLoading) || catalogQuery.isLoading
           ? null
@@ -304,7 +304,7 @@ export const PMDashboard: React.FC = () => {
       onClick: () => navigate('/pm/field-tasks'),
     },
     {
-      label: 'Hồ sơ chờ PM thẩm định',
+      label: 'Hồ sơ chờ xem xét',
       value:
         errors.workQueue || (hasCatalog && workQueueQuery.isLoading) || catalogQuery.isLoading
           ? null

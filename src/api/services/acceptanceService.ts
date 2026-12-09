@@ -13,6 +13,12 @@ import type { PackageRow } from './proposalReadModel'
 import type { FieldHistory, FieldSubmission } from './fieldTaskReadService'
 import type { CaseItem, PendingStep, PhotoRef, SubmissionMeasurement } from '../../pages/(sup)/evidence-closeout/types'
 import { STEP_LABEL, repairStateLabel, beErrorText } from '../../pages/(sup)/evidence-closeout/acceptanceLabels'
+import {
+  classifyExecutionPattern,
+  resolveAttemptExecutionTime,
+  type ExecutionPatternInfo,
+  type ResolvedAttemptExecutionTime,
+} from './acceptanceExecutionTime'
 
 export interface AcceptanceRecord {
   id: string
@@ -44,6 +50,8 @@ export interface AcceptancePackageItem {
   step_label: string
   task_id: string | null
   task_code?: string | null
+  crew_name?: string | null
+  execution_pattern?: ExecutionPatternInfo | null
 }
 
 export interface AcceptancePackage {
@@ -98,13 +106,27 @@ type RepairExecutionEvent = {
   sync?: { state: string; durableAcknowledgment: boolean } | null
 }
 export type RepairExecutionTime = {
+  bindingId?: string | null
+  taskId?: string | null
+  assignmentId?: string | null
   start?: RepairExecutionEvent | null
   finish?: RepairExecutionEvent | null
+  attempt?: {
+    attemptId?: string | null
+    effectiveSubmissionId?: string | null
+    startedAt?: string | null
+    finishedAt?: string | null
+    timeProvenance?: string | null
+  } | null
   missingReasons?: string[]
   normalOfflineReview?: OfflinePreflight | null
   fastTrack?: {
+    supportedWorkflow?: string | null
+    timeReadiness?: string | null
     originalVerifiedStart?: string | null
     executionExpiresAt?: string | null
+    assessmentSource?: string | null
+    signedAssessmentAdmissionId?: string | null
     timeReconciliation?: { eventPattern?: string; status?: string; startSource?: string; finishSource?: string; timingExceptionRequired?: boolean } | null
     offlineReview?: OfflinePreflight | null
     reconciledReview?: OfflinePreflight | null
@@ -441,10 +463,10 @@ export interface SubmissionVersion {
 type RepairDecision = { id: string; itemId: string; result?: string | null; reason?: string | null; at?: string | null; actorId?: string | null; role?: string | null }
 type RepairAttempt = {
   id: string; taskId: string; itemId: string; assignmentId?: string | null; crewId?: string | null; performed?: boolean
-  startedAt?: string | null; finishedAt?: string | null; unperformedReason?: string | null
+  startedAt?: string | null; finishedAt?: string | null; timeProvenance?: string | null; unperformedReason?: string | null
 }
 type RepairLineageHistory = {
-  item: { id: string; projectId: string; currentBinding?: { taskId: string; assignmentId: string } | null }
+  item: { id: string; projectId: string; currentBinding?: { taskId: string; assignmentId: string } | null; executionTime?: RepairExecutionTime | null }
   attempts?: RepairAttempt[] | null
   taskBindings?: Array<{ taskId: string }> | null
   intakeSubmissions?: Array<{ submissionId: string; taskId?: string | null; attemptId?: string | null; effective: boolean }> | null
@@ -472,7 +494,7 @@ export interface SubmissionLineage {
   currentBinding: NonNullable<RepairLineageHistory['item']['currentBinding']> | null
   assignments: Array<FieldHistory['assignments'][number] & { taskId: string }>
   versions: SubmissionVersion[]
-  attempts: Array<RepairAttempt & { number: number }>
+  attempts: Array<RepairAttempt & { number: number; executionTime?: ResolvedAttemptExecutionTime }>
   decisions: RepairDecision[]
   notes: string[]
 }
@@ -596,20 +618,103 @@ export async function loadAcceptancePhoto(projectId: string, ref: PhotoRef, sign
   }
 }
 
-interface ItemCore { raw: any; taskId: string | null; taskStatus: string | null; attempts: any[] }
+interface ItemCore {
+  raw: any
+  taskId: string | null
+  taskStatus: string | null
+  attempts: any[]
+  crewId: string | null
+  executionTime: RepairExecutionTime | null
+  executionPattern: ExecutionPatternInfo
+}
+
+async function readProjectTaskCodes(projectId: string, signal?: AbortSignal): Promise<Map<string, string>> {
+  const { authEpoch, user } = useAuthStore.getState()
+  try {
+    const entries = await webQueryClient.fetchQuery({
+      queryKey: ['acceptance-project-task-codes', authEpoch, user?.id, user?.role, projectId],
+      staleTime: 60_000,
+      queryFn: async ({ signal: qSignal }) => {
+        const map: Array<[string, string]> = []
+        const seen = new Set<string>()
+        let cursor: string | null | undefined
+        for (let page = 0; page < 20; page++) {
+          const { data } = await apiClient.get<{ items?: Array<{ id?: string; taskCode?: string | null }>; nextCursor?: string | null }>(
+            `/projects/${projectId}/field-inspection-tasks`,
+            { params: cursor ? { limit: 100, cursor } : { limit: 100 }, signal: qSignal ?? signal },
+          )
+          for (const t of data?.items ?? []) {
+            if (t?.id && t?.taskCode && !seen.has(t.id)) {
+              seen.add(t.id)
+              map.push([t.id, t.taskCode.trim()])
+            }
+          }
+          cursor = data?.nextCursor
+          if (!cursor) break
+        }
+        return map
+      },
+    })
+    return new Map(entries)
+  } catch {
+    return new Map()
+  }
+}
+
+async function readPackagePlanningName(projectId: string, packageId: string, signal?: AbortSignal): Promise<string | null> {
+  const { authEpoch, user } = useAuthStore.getState()
+  try {
+    return await webQueryClient.fetchQuery({
+      queryKey: ['acceptance-package-planning', authEpoch, user?.id, user?.role, projectId, packageId],
+      staleTime: 60_000,
+      queryFn: async ({ signal: qSignal }) => {
+        const { data } = await apiClient.get<{ id?: string; name?: string | null }>(
+          `/projects/${projectId}/repair-packages/${packageId}/planning`,
+          { signal: qSignal ?? signal },
+        )
+        return data?.id === packageId ? data.name?.trim() || null : null
+      },
+    })
+  } catch {
+    return null
+  }
+}
+
 async function readItemCore(projectId: string, packageId: string, it: any, withTask: boolean, signal?: AbortSignal): Promise<ItemCore> {
   const hist = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${it.id}/history`, { signal })
   const attempts: any[] = hist.data?.attempts || []
   const taskId: string | null = hist.data?.item?.currentBinding?.taskId ?? attempts[attempts.length - 1]?.taskId ?? null
   let taskStatus: string | null = null
+  let effectiveAttemptId: string | null = null
   if (withTask && taskId) {
     const submission = await readEffectiveRepairSubmission(projectId, packageId, it.id, taskId, hist.data, signal)
     taskStatus = submission?.currentRepair?.reviewDecision === 'SUPPLEMENT' ? 'SupplementRequired' : null
+    effectiveAttemptId = submission?.currentRepair?.attemptId ?? null
   }
-  return { raw: it, taskId, taskStatus, attempts }
+  const linkedAttempt = (effectiveAttemptId ? attempts.find((a) => a.id === effectiveAttemptId && a.taskId === taskId) : null)
+    ?? attempts.filter((a) => a.taskId === taskId).at(-1)
+    ?? attempts[attempts.length - 1]
+  const executionTime: RepairExecutionTime | null = hist.data?.item?.executionTime ?? null
+  const executionPattern = classifyExecutionPattern(it.mode, executionTime)
+  return {
+    raw: it,
+    taskId,
+    taskStatus,
+    attempts,
+    crewId: linkedAttempt?.crewId ? String(linkedAttempt.crewId) : null,
+    executionTime,
+    executionPattern,
+  }
 }
 
-function buildPackage(pkg: any, projectId: string, projectName: string, items: any[], cores: Map<string, ItemCore>): AcceptancePackage | null {
+function buildPackage(
+  pkg: any,
+  projectId: string,
+  projectName: string,
+  items: any[],
+  cores: Map<string, ItemCore>,
+  extras?: { planningName?: string | null; taskCodes?: Map<string, string>; crewMap?: Map<string, string> },
+): AcceptancePackage | null {
   const inAcceptance = items.filter((it) => ACCEPTANCE_STATES.includes(it.state || ''))
   if (inAcceptance.length === 0) return null
   const live = items.filter((it) => it.state !== 'Cancelled')
@@ -618,23 +723,42 @@ function buildPackage(pkg: any, projectId: string, projectName: string, items: a
   const rework = live.filter((it) => it.state === 'CorrectionRequired').length
   const pending = live.filter((it) => it.state === 'Submitted' || it.state === 'Reviewed').length
   const status: AcceptancePackage['status'] = live.length > 0 && accepted === live.length ? 'PASSED' : rework > 0 ? 'REWORK_REQUIRED' : 'PENDING_INSPECTION'
+  const crewDisplaySet = new Set<string>()
   const rows: AcceptancePackageItem[] = items
     .filter((it) => ACCEPTANCE_STATES.includes(it.state || '') || it.state === 'Cancelled')
     .map((it) => {
       const core = cores.get(it.id)
       const step = pendingStepOf(it.state, it.mode, core?.taskStatus)
-      return { id: it.id, code: `ITEM-${short(it.id)}`, mode: it.mode, state: it.state, step, step_label: STEP_LABEL[step], task_id: core?.taskId ?? null }
+      const taskId = core?.taskId ?? null
+      const taskCode = taskId ? extras?.taskCodes?.get(taskId) ?? null : null
+      const crewName = core?.crewId ? extras?.crewMap?.get(core.crewId) ?? null : null
+      if (crewName) crewDisplaySet.add(crewName)
+      return {
+        id: it.id,
+        code: `ITEM-${short(it.id)}`,
+        mode: it.mode,
+        state: it.state,
+        step,
+        step_label: STEP_LABEL[step],
+        task_id: taskId,
+        task_code: taskCode,
+        crew_name: crewName,
+        execution_pattern: core?.executionPattern ?? null,
+      }
     })
   const open = rows.find((r) => r.step !== 'ACCEPTED' && r.step !== 'CANCELLED')
+  const pkgCode = `PKG-${short(pkg.id)}`
+  const resolvedTitle = extras?.planningName?.trim() || (typeof pkg.name === 'string' && pkg.name.trim()) || 'Gói sửa chữa'
+  const contractorDisplay = crewDisplaySet.size > 0 ? [...crewDisplaySet].join(', ') : 'Chưa có dữ liệu'
   return {
     id: pkg.id,
-    code: '',
+    code: pkgCode,
     case_code: `#CASE-${pkg.defectId ? short(pkg.defectId) : '0000'}`,
-    title: `Gói ${short(pkg.id)}`,
+    title: resolvedTitle,
     project_id: projectId,
     project_name: projectName,
     chainage_display: 'Chưa có dữ liệu',
-    contractor_name: 'Chưa có dữ liệu',
+    contractor_name: contractorDisplay,
     total_items: live.length,
     accepted_items: accepted,
     pending_items: pending,
@@ -686,13 +810,32 @@ export const acceptanceService = {
     await sendCloseout(h, held)
   },
   async listFromRepairPackages(rows: PackageRow[], signal: AbortSignal): Promise<AcceptancePackage[]> {
-    const reads = await mapConcurrent(rows, 3, async ({ project, pkg, items }) => {
-      if (!items.some(item => ACCEPTANCE_STATES.includes(item.state || ''))) return null
+    const activeRows = rows.filter(({ items }) => items.some(item => ACCEPTANCE_STATES.includes(item.state || '')))
+    const projectIds = [...new Set(activeRows.map(({ project }) => project.id))]
+    const projectContextEntries = await mapConcurrent(projectIds, 3, async (projectId) => {
+      const [taskCodes, crew] = await Promise.all([
+        readProjectTaskCodes(projectId, signal),
+        crewNames(projectId),
+      ])
+      return [projectId, { taskCodes, crewMap: crew.names }] as const
+    }, signal)
+    const projectContext = new Map(projectContextEntries)
+
+    const reads = await mapConcurrent(activeRows, 3, async ({ project, pkg, items }) => {
       const cores = new Map<string, ItemCore>()
-      await mapConcurrent(items.filter(item => item.state === 'Submitted'), 3, async item => {
-        cores.set(item.id, await readItemCore(project.id, pkg.id, item, true, signal))
-      }, signal)
-      return buildPackage(pkg, project.id, project.name, items, cores)
+      const relevantItems = items.filter(item => ACCEPTANCE_STATES.includes(item.state || ''))
+      const [planningName] = await Promise.all([
+        readPackagePlanningName(project.id, pkg.id, signal),
+        mapConcurrent(relevantItems, 3, async item => {
+          cores.set(item.id, await readItemCore(project.id, pkg.id, item, item.state === 'Submitted', signal))
+        }, signal),
+      ])
+      const ctx = projectContext.get(project.id)
+      return buildPackage(pkg, project.id, project.name, items, cores, {
+        planningName,
+        taskCodes: ctx?.taskCodes,
+        crewMap: ctx?.crewMap,
+      })
     }, signal)
     return reads.filter((pkg): pkg is AcceptancePackage => pkg !== null)
   },
@@ -842,9 +985,13 @@ export const acceptanceService = {
         const routeName = task?.id === taskId && task?.projectId === pkg.project_id
           ? routes.rows.find(route => route.currentVersionId === task.routeVersionId)?.name?.trim()
           : undefined
+        const taskAttempts = attempts.filter(row => row.taskId === taskId)
         const attempt = evidenceMatches && submission?.currentRepair?.attemptId
           ? attempts.find(row => row.id === submission.currentRepair?.attemptId && row.taskId === taskId)
-          : attempts.filter(row => row.taskId === taskId).at(-1)
+          : taskAttempts.at(-1)
+        const executionTime: RepairExecutionTime | null = hist.data?.item?.executionTime ?? null
+        const resolvedExecutionTime = resolveAttemptExecutionTime(attempt, executionTime, taskAttempts.length === 1)
+        const executionPattern = classifyExecutionPattern(it.mode, executionTime)
         const crewId: string | null = attempt?.crewId ?? null
         const crewName = crewId ? crew.names.get(String(crewId)) ?? null : null
         const measurements: SubmissionMeasurement[] = evidenceMatches ? mapSubmissionMeasurements(submission?.measurements) : []
@@ -880,7 +1027,7 @@ export const acceptanceService = {
           before_source: beforeRef ? 'Ảnh trước trong bản nộp của đội hiện trường' : 'Chưa có ảnh trước',
           after_image: '',
           after_hash: afterRef?.checksum || 'Chưa có dữ liệu',
-          after_time: last?.finishedAt ? new Date(last.finishedAt).toLocaleString('vi-VN') : 'Chưa có dữ liệu',
+          after_time: resolvedExecutionTime.finish.displayAt ? new Date(resolvedExecutionTime.finish.displayAt).toLocaleString('vi-VN') : 'Chưa có dữ liệu',
           after_gps: 'Chưa có dữ liệu',
           after_crew: taskAssigneeDisplayName(crewName),
           after_equipment: 'Chưa có dữ liệu',
@@ -902,7 +1049,9 @@ export const acceptanceService = {
           time_provenance: attempt?.timeProvenance ?? null,
           crew_id: crewId,
           crew_display: crewName,
-          execution_time: hist.data?.item?.executionTime,
+          execution_time: executionTime,
+          execution_time_display: resolvedExecutionTime,
+          execution_pattern: executionPattern,
           current_repair: evidenceMatches ? submission?.currentRepair : undefined,
           readiness: submission?.readiness ?? null,
           missing_reasons: submission?.missingReasons || [],
@@ -1032,7 +1181,14 @@ export const acceptanceService = {
       assignments: [...histories].flatMap(([taskId, history]) =>
         (history?.assignments ?? []).map(assignment => ({ ...assignment, taskId }))),
       versions,
-      attempts: (attempts ?? []).map((attempt, index) => ({ ...attempt, number: index + 1 })),
+      attempts: (attempts ?? []).map((attempt, index) => {
+        const sameTaskCount = (attempts ?? []).filter(a => a.taskId === attempt.taskId).length
+        return {
+          ...attempt,
+          number: index + 1,
+          executionTime: resolveAttemptExecutionTime(attempt, item.executionTime, sameTaskCount === 1),
+        }
+      }),
       decisions: (data.decisions ?? []).filter(decision => decision.itemId === itemId),
       notes,
     }

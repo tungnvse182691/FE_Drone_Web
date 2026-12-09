@@ -86,7 +86,7 @@ export const DashboardTopMetrics: React.FC<DashboardTopMetricsProps> = ({
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <Card
         index={0}
-        title="Hạng mục Normal chờ duyệt"
+        title="Hạng mục sửa chữa chờ phê duyệt"
         icon={<CheckSquare className="w-4 h-4" />}
         tone="text-[var(--accent-ink)] bg-[var(--accent-subtle)] border-[var(--accent-border)]"
         value={pendingNormalApprovals}
@@ -96,7 +96,7 @@ export const DashboardTopMetrics: React.FC<DashboardTopMetricsProps> = ({
       />
       <Card
         index={1}
-        title="Hồ sơ Normal chờ nghiệm thu"
+        title="Hồ sơ chờ nghiệm thu"
         icon={<ClipboardCheck className="w-4 h-4" />}
         tone="text-[var(--accent-ink)] bg-[var(--accent-subtle)] border-[var(--accent-border)]"
         value={pendingNormalAcceptances}
@@ -116,7 +116,7 @@ export const DashboardTopMetrics: React.FC<DashboardTopMetricsProps> = ({
       />
       <Card
         index={3}
-        title="Quá hạn thuộc trách nhiệm SUP"
+        title="Công việc quá hạn của Giám sát"
         icon={<AlarmClock className="w-4 h-4" />}
         tone="text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/25"
         value={overdueSupClocks}

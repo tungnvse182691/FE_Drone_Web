@@ -38,6 +38,7 @@ test('proposal and acceptance share current crew names but refresh item history,
     './fieldTaskReadService': { fieldTaskReadService: { detail: async () => ({ id: 'task' }) } },
     '../../pages/(sup)/evidence-closeout/acceptanceLabels': await load('pages/(sup)/evidence-closeout/acceptanceLabels'),
     './taskAssigneeService': await load('api/services/taskAssigneeService'),
+    './acceptanceExecutionTime': await load('api/services/acceptanceExecutionTime'),
   }
   dependencies['../queryClient'] = await load('api/queryClient', dependencies)
   const { webQueryClient } = dependencies['../queryClient']
@@ -122,6 +123,7 @@ test('closeout lineage shares the verified history and current submission within
     '../../utils/mapConcurrent': await load('utils/mapConcurrent'),
     './projectQueries': { projectMembersQuery: () => ({}) },
     './taskAssigneeService': await load('api/services/taskAssigneeService'),
+    './acceptanceExecutionTime': await load('api/services/acceptanceExecutionTime'),
     './triageGeometryService': { triageGeometryService: { routes: async () => [] } },
     './fieldTaskReadService': { fieldTaskReadService: {
       detail: async () => null,
@@ -185,6 +187,7 @@ test('each acceptance detail reload reads one complete item collection for the s
     '../../utils/mapConcurrent': await load('utils/mapConcurrent'),
     './projectQueries': { projectMembersQuery: () => ({}) },
     './taskAssigneeService': await load('api/services/taskAssigneeService'),
+    './acceptanceExecutionTime': await load('api/services/acceptanceExecutionTime'),
     './triageGeometryService': { triageGeometryService: { routes: async () => [] } },
     '../../pages/(sup)/evidence-closeout/acceptanceLabels': await load('pages/(sup)/evidence-closeout/acceptanceLabels'),
   }

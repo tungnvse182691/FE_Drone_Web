@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { acceptanceService, type CloseoutLineageSource, type SubmissionLineage, type SubmissionVersion } from '../../../api/services/acceptanceService'
+import { UNVERIFIED_CLAIM_LABEL } from '../../../api/services/acceptanceExecutionTime'
 import { EvidencePhoto } from './EvidencePhoto'
 import { beErrorText, fmtTime, NO_DATA } from './acceptanceLabels'
 import { formatMeasurementMethodInstrument } from './TechnicalCriteriaCard'
@@ -117,11 +118,46 @@ export const SubmissionHistoryPanel: React.FC<{ projectId: string; packageId: st
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{pane(lv, 'Trái')}{pane(rv, 'Phải')}</div>
         </div>
       )}
-      <div className="pt-2.5 border-t border-[var(--border-subtle)] text-xs space-y-1">
-        <span className="font-semibold text-[var(--text-secondary)] block">Mốc thi công (theo lần thi công, tách khỏi thời điểm nộp bản)</span>
-        {data.attempts.length === 0 ? <p className="text-[var(--text-muted)]">{NO_DATA}</p> : data.attempts.map((a) => (
-          <p key={a.id} className="text-[var(--text-secondary)]">Lần thi công #{a.number}: bắt đầu {fmtTime(a.startedAt)} · kết thúc {fmtTime(a.finishedAt)}</p>
-        ))}
+      <div className="pt-2.5 border-t border-[var(--border-subtle)] text-xs space-y-1.5" data-testid="submission-execution-time">
+        <span className="font-semibold text-[var(--text-secondary)] block">Thời gian thi công</span>
+        {data.attempts.length === 0 ? (
+          <p className="text-[var(--text-muted)]">{NO_DATA}</p>
+        ) : (
+          data.attempts.map((a) => {
+            const et = a.executionTime
+            if (et && !et.performed) {
+              return (
+                <div key={a.id} className="space-y-0.5 text-[var(--text-secondary)]">
+                  <p>
+                    Lần thi công #{a.number}: Chưa thực hiện thi công
+                    {et.unperformedReason ? ` (${et.unperformedReason})` : ''}
+                  </p>
+                </div>
+              )
+            }
+            const startDisplay = et ? et.start.displayAt : a.startedAt
+            const finishDisplay = et ? et.finish.displayAt : a.finishedAt
+            const hasServerReceiptOnly =
+              Boolean(et) &&
+              ((et!.start.status === 'CLAIMED_UNVERIFIED' || et!.start.status === 'SERVER_ONLY') && et!.start.serverReceivedAt ||
+                (et!.finish.status === 'CLAIMED_UNVERIFIED' || et!.finish.status === 'SERVER_ONLY') && et!.finish.serverReceivedAt)
+            return (
+              <div key={a.id} className="space-y-0.5 text-[var(--text-secondary)]">
+                <p>
+                  Lần thi công #{a.number}: bắt đầu {fmtTime(startDisplay)} · kết thúc {fmtTime(finishDisplay)}
+                </p>
+                {et?.hasUnverifiedClaim && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300">{UNVERIFIED_CLAIM_LABEL}</p>
+                )}
+                {hasServerReceiptOnly && (
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Máy chủ tiếp nhận: bắt đầu {fmtTime(et!.start.serverReceivedAt)} · kết thúc {fmtTime(et!.finish.serverReceivedAt)}
+                  </p>
+                )}
+              </div>
+            )
+          })
+        )}
       </div>
     </>
   )

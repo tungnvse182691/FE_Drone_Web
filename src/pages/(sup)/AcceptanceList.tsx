@@ -46,6 +46,8 @@ export const AcceptanceList: React.FC = () => {
   const [params, setParams] = useSearchParams()
   const selectedStatus = params.get('status') || 'ALL'
   const selectedProject = params.get('projectId') || 'ALL'
+  const selectedMode = params.get('mode') || 'ALL'
+  const selectedPattern = params.get('pattern') || 'ALL'
   const searchQuery = params.get('q') || ''
   const setFilter = (key: string, value: string) => {
     const next = new URLSearchParams(params)
@@ -114,17 +116,31 @@ export const AcceptanceList: React.FC = () => {
         matchStatus = pkg.status === selectedStatus
       }
 
+      const items = pkg.items || []
+      const matchMode = selectedMode === 'ALL' || items.some((it) => it.mode === selectedMode)
+      const matchPattern =
+        selectedPattern === 'ALL' ||
+        items.some((it) => it.execution_pattern?.code === selectedPattern)
+
       const q = searchQuery.trim().toLowerCase()
       const matchQuery =
         !q ||
         pkg.code.toLowerCase().includes(q) ||
+        pkg.id.toLowerCase().includes(q) ||
         pkg.case_code.toLowerCase().includes(q) ||
         pkg.title.toLowerCase().includes(q) ||
         pkg.project_name.toLowerCase().includes(q) ||
-        pkg.chainage_display.toLowerCase().includes(q)
-      return matchStatus && matchQuery
+        pkg.contractor_name.toLowerCase().includes(q) ||
+        pkg.chainage_display.toLowerCase().includes(q) ||
+        items.some(
+          (it) =>
+            (it.task_code && it.task_code.toLowerCase().includes(q)) ||
+            it.code.toLowerCase().includes(q) ||
+            (it.crew_name && it.crew_name.toLowerCase().includes(q)),
+        )
+      return matchStatus && matchMode && matchPattern && matchQuery
     })
-  }, [projectScopedPackages, selectedStatus, searchQuery])
+  }, [projectScopedPackages, selectedStatus, selectedMode, selectedPattern, searchQuery])
 
   // Thống kê nhanh KPI đúng phạm vi dự án đang xem + tách rõ chờ PM và chờ Giám sát
   const stats = useMemo(() => {
@@ -245,19 +261,46 @@ export const AcceptanceList: React.FC = () => {
             ))}
           </div>
 
-          {/* Search & Project Filter */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          {/* Search & Filters */}
+          <div className="flex flex-wrap items-stretch sm:items-center gap-2">
             <div className="relative">
               <Icon name="search" size={16} className="text-[var(--rg-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 aria-label="Tìm gói nghiệm thu"
-                placeholder="Tìm mã gói, mã vụ việc, lý trình..."
+                placeholder="Tìm mã nhiệm vụ, mã gói, tên gói, dự án..."
                 value={searchQuery}
                 onChange={(e) => setFilter('q', e.target.value)}
-                className="rg-field !pl-9 h-9 w-full sm:w-60"
+                className="rg-field !pl-9 h-9 w-full sm:w-64"
               />
             </div>
+
+            <select
+              aria-label="Chế độ sửa chữa"
+              data-testid="acceptance-mode-filter"
+              value={selectedMode}
+              onChange={(e) => setFilter('mode', e.target.value)}
+              className="rg-field h-9 text-xs font-semibold cursor-pointer"
+            >
+              <option value="ALL">Tất cả chế độ</option>
+              <option value="Normal">Thông thường (Normal)</option>
+              <option value="FastTrack">Xử lý nhanh (Fast Track)</option>
+            </select>
+
+            <select
+              aria-label="Hình thức thực hiện"
+              data-testid="acceptance-pattern-filter"
+              value={selectedPattern}
+              onChange={(e) => setFilter('pattern', e.target.value)}
+              className="rg-field h-9 text-xs font-semibold cursor-pointer"
+            >
+              <option value="ALL">Tất cả hình thức</option>
+              <option value="ONLINE">Trực tuyến (Online)</option>
+              <option value="NORMAL_OFFLINE">Ngoại tuyến (Offline)</option>
+              <option value="HYBRID">Kết hợp (Hybrid)</option>
+              <option value="FULL_SIGNED">Ký ngoại tuyến (FULL_SIGNED)</option>
+              <option value="MIXED">Kết hợp nguồn thời gian (MIXED)</option>
+            </select>
 
             <div className="relative min-w-0">
               <select
@@ -399,15 +442,54 @@ export const AcceptanceList: React.FC = () => {
                     <span className="font-medium text-[var(--rg-text)] truncate">{pkg.project_name}</span>
                   </div>
                   {(pkg.items || []).length > 0 && (
-                    <div className="space-y-1" data-testid="card-items">
-                      {(pkg.items || []).map((it) => (
-                        <div key={it.id} className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                          <span title={it.id} className="font-semibold text-[var(--rg-text)]">
-                            {it.mode === 'Normal' ? 'Hạng mục thông thường' : it.mode === 'FastTrack' ? 'Hạng mục điều phối nhanh' : 'Hạng mục'}
-                          </span>
-                          <span className="font-medium text-[var(--rg-text-secondary)] break-words min-w-0">{it.step_label}</span>
-                        </div>
-                      ))}
+                    <div className="space-y-1.5" data-testid="card-items">
+                      {(pkg.items || []).slice(0, 3).map((it) => {
+                        const shortTaskCode = it.task_code
+                          ? it.task_code.length > 18
+                            ? `${it.task_code.slice(0, 15)}…`
+                            : it.task_code
+                          : null
+                        return (
+                          <div key={it.id} className="rounded-lg border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] px-2.5 py-1.5 space-y-1 text-[11px]">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-semibold text-[var(--rg-text)]">
+                                {it.mode === 'Normal' ? 'Thông thường' : it.mode === 'FastTrack' ? 'Xử lý nhanh' : 'Hạng mục'}
+                              </span>
+                              {it.execution_pattern?.determinable && (
+                                <span
+                                  data-testid="card-item-pattern"
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                                    it.execution_pattern.code === 'ONLINE'
+                                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                                      : it.execution_pattern.code === 'HYBRID'
+                                        ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25'
+                                        : 'bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/25'
+                                  }`}
+                                >
+                                  {it.execution_pattern.shortLabel}
+                                </span>
+                              )}
+                              {shortTaskCode && (
+                                <span
+                                  data-testid="card-item-task-code"
+                                  title={it.task_code || undefined}
+                                  className="font-mono text-[10px] font-semibold text-[#f97316] bg-[#f97316]/10 border border-[#f97316]/25 px-1.5 py-0.5 rounded"
+                                >
+                                  {shortTaskCode}
+                                </span>
+                              )}
+                            </div>
+                            <div className="font-medium text-[var(--rg-text-secondary)] break-words min-w-0">
+                              {it.step_label}
+                            </div>
+                          </div>
+                        )
+                      })}
+                      {(pkg.items || []).length > 3 && (
+                        <p className="text-[11px] text-[var(--rg-text-muted)] font-medium">
+                          +{(pkg.items || []).length - 3} hạng mục khác trong gói
+                        </p>
+                      )}
                     </div>
                   )}
                   {pkg.chainage_display?.trim() && pkg.chainage_display !== NO_DATA && <div className="flex items-center gap-1.5 font-mono text-[11px]">
