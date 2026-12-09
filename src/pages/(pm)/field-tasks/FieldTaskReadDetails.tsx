@@ -419,10 +419,15 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
    {actError&&<p role="alert" className="text-[var(--danger)]">{actError}</p>}
   </div>)}
   {role==='PROJECT_MANAGER'&&current&&taskOpen&&(!current.task.mode||current.task.mode==='MEASURE_ONLY')&&<FieldTaskImpactPanel projectId={projectId} taskId={taskId} started={!!current.task.firstStartOriginId} onDone={()=>setReload(n=>n+1)} />}
-  {current && !isRepairTask && (
+  {role === 'PROJECT_MANAGER' && current && (
    <FieldObservationGrantsPanel
     projectId={projectId}
     taskId={taskId}
+    taskCode={current.task.taskCode}
+    taskStatus={current.task.status}
+    taskDueAt={current.task.dueAt}
+    taskRouteVersionId={current.task.routeVersionId}
+    taskSegmentSetId={current.task.segmentSetId}
     assignments={current.history.assignments}
     resolveUserName={(uid, aid) => assigneeName(uid, aid)}
    />

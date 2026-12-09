@@ -60,7 +60,39 @@ test('MANUAL-QA-26 behavior: computeGrantStatus and validateCreateGrantInput enf
     repairPlan: 'Vá ổ gà',
     startsAt: '2026-12-07T08:00:00Z',
     endsAt: '2026-12-07T12:00:00Z',
-  }), /fromMeters → toMeters/)
+  }, { nowMs: now }), /Lý trình kết thúc phải lớn hơn lý trình bắt đầu/)
+
+  // Out-of-segment bounds, invalid offset, and endsAt > taskDueAt
+  assert.match(grantSvc.grantDistanceError(0, 250, { min: 10, max: 200 }), /nhỏ hơn mốc đầu phân đoạn/)
+  assert.match(grantSvc.grantDistanceError(20, 250, { min: 10, max: 200 }), /vượt quá mốc cuối phân đoạn/)
+  assert.equal(grantSvc.grantDistanceError(20, 180, { min: 10, max: 200 }), '')
+  assert.match(grantSvc.grantOffsetError(3, 3), /Độ lệch ngang đến phải lớn hơn/)
+  assert.equal(grantSvc.grantOffsetError(-2, 3.5), '')
+  assert.match(
+    grantSvc.grantPeriodError('2026-12-07T10:30:00Z', '2026-12-08T12:00:00Z', {
+      assignedAt: '2026-12-07T09:00:00Z',
+      dueAt: '2026-12-08T00:00:00Z',
+      nowMs: now,
+    }),
+    /không được vượt quá hạn hoàn thành nhiệm vụ gốc/,
+  )
+  assert.match(
+    grantSvc.grantPeriodError('2026-12-07T08:00:00Z', '2026-12-07T12:00:00Z', {
+      assignedAt: '2026-12-07T09:00:00Z',
+      dueAt: '2026-12-08T00:00:00Z',
+      nowMs: now,
+    }),
+    /không được sớm hơn thời điểm phân công/,
+  )
+
+  // Policy eligibility & task status eligibility
+  assert.equal(grantSvc.isPolicySupportedForFieldDiscovery({ state: 'PUBLISHED', revision: 1, measurements: [{ code: 'DepressionDepth' }] }), true)
+  assert.equal(grantSvc.isPolicySupportedForFieldDiscovery({ state: 'DRAFT', revision: 1, measurements: [{ code: 'DepressionDepth' }] }), false)
+  assert.equal(grantSvc.isPolicySupportedForFieldDiscovery({ state: 'PUBLISHED', revision: 1, measurements: [{ code: 'UnknownCode' }] }), false)
+  assert.equal(grantSvc.isTaskStatusEligibleForGrant('NewAssigned'), true)
+  assert.equal(grantSvc.isTaskStatusEligibleForGrant('InProgress'), true)
+  assert.equal(grantSvc.isTaskStatusEligibleForGrant('Submitted'), false)
+  assert.equal(grantSvc.isTaskStatusEligibleForGrant('Completed'), false)
 })
 
 test('MANUAL-QA-26 behavior: buildFieldObservationDecisionBody & formatObservationReasonCode', async () => {
@@ -142,4 +174,17 @@ test('MANUAL-QA-26 architecture: integrated into PM AI Inbox & FieldTaskReadDeta
   assert.ok(fieldSrc.includes('field-discovery-backlink'))
   assert.ok(obsDetailSrc.includes('observation-fast-track-ready'))
   assert.ok(obsDetailSrc.includes('execution-start trực tuyến'))
+  assert.ok(obsDetailSrc.includes('/pm/ai-inbox/defects/'))
+  assert.ok(!obsDetailSrc.includes('/verify-a?project='))
+
+  const grantPanelSrc = await readFile(new URL('../src/pages/(pm)/field-tasks/FieldObservationGrantsPanel.tsx', import.meta.url), 'utf8')
+  assert.ok(grantPanelSrc.includes('Cấp quyền sửa nhanh theo chuyến'))
+  assert.ok(grantPanelSrc.includes('Độ lệch ngang từ (m)'))
+  assert.ok(grantPanelSrc.includes('Mở cấu hình chính sách'))
+  assert.ok(!grantPanelSrc.includes('(assignmentId)'))
+  assert.ok(!grantPanelSrc.includes('(segmentId UUID)'))
+  assert.ok(!grantPanelSrc.includes('(startsAt)'))
+  assert.ok(!grantPanelSrc.includes('(endsAt)'))
+  assert.ok(!grantPanelSrc.includes('(repairPlan)'))
+  assert.ok(!grantPanelSrc.includes('(PUBLISHED)'))
 })

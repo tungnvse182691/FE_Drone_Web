@@ -337,7 +337,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                 <p className="font-mono text-[11px] text-[var(--foreground)]" title={detail.defectId}>DEF-{detail.defectId.slice(0, 8).toUpperCase()}</p>
               </div>
               <Link
-                to={`/pm/defects/${encodeURIComponent(detail.defectId)}/verify-a?project=${encodeURIComponent(projectId)}`}
+                to={`/pm/ai-inbox/defects/${encodeURIComponent(detail.defectId)}?project=${encodeURIComponent(projectId)}&from=field-observations&observationId=${encodeURIComponent(observationId)}`}
                 className="font-semibold underline text-[var(--accent-ink)]"
               >
                 Mở chi tiết khiếm khuyết →
@@ -533,7 +533,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
                   onValueChange={setLinkDefectId}
                   options={(defectsQuery.data ?? []).map(d => ({
                     value: d.id,
-                    label: `${d.defectCode || `DEF-${d.id.slice(0, 8).toUpperCase()}`} · ${d.defectTypeCode || 'Khiếm khuyết'}`,
+                    label: `${d.defectCode || `DEF-${d.id.slice(0, 8).toUpperCase()}`} · ${d.defectTypeCode ? drawerDefectType(d.defectTypeCode, d.defectTypeCode) : 'Khiếm khuyết'}`,
                   }))}
                 />
               )}
