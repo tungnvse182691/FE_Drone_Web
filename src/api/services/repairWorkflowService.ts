@@ -3,6 +3,7 @@ import { apiClient } from '../client'
 import { verifiedVersionEtag } from '../versionEtag'
 import { useAuthStore } from '../../store/authStore'
 import { workflowCollection } from './workflowCollection'
+import { projectService } from './projectService'
 
 export interface RepairPackage { id: string; projectId: string; defectId: string; allMandatoryResolved: boolean; version: string }
 export interface RepairItem { id: string; projectId: string; defectId: string; obligationId: string; mode: string; state: string; result: string; version: string; effectiveDecisionId?: string | null; repairPlan?: string | null; checklistVersion?: string | null; proposalPlanHash?: string | null; approvedPlanHash?: string | null }
@@ -34,9 +35,14 @@ interface RepairLifecycle {
   responsibilities?: RepairResponsibility[]
   transferableObligations?: Array<{ id: string; defectId: string }>
 }
+export interface DefectRepairProfileItem extends Pick<RepairItem, 'id' | 'mode' | 'state' | 'obligationId'> {
+  taskCode?: string | null
+  taskStatus?: string | null
+  assignedCrewName?: string | null
+}
 export interface DefectRepairProfile {
   packageId: string
-  items: Pick<RepairItem, 'id' | 'mode' | 'state' | 'obligationId'>[]
+  items: DefectRepairProfileItem[]
   allMandatoryResolved?: boolean
 }
 interface Creation {
@@ -105,11 +111,59 @@ export const repairWorkflowService = {
   },
   async defectProfiles(p: string, signal?: AbortSignal): Promise<Map<string, DefectRepairProfile[]>> {
     const profiles = new Map<string, DefectRepairProfile[]>()
-    for (const pkg of await this.packages(p, signal)) {
+    const assignedStates = new Set(['Assigned', 'InProgress', 'Submitted', 'Reviewed', 'CorrectionRequired', 'Confirmed'])
+    const packages = await this.packages(p, signal)
+    const rawPackages: Array<{ pkg: RepairPackage; items: DefectRepairProfileItem[] }> = []
+    let hasAssignedItem = false
+    for (const pkg of packages) {
       const items = await this.items(p, pkg.id, signal)
       if (!pkg.defectId || typeof pkg.allMandatoryResolved !== 'boolean' || items.some(item => item.defectId !== pkg.defectId)) {
         throw new Error('Hồ sơ sửa chữa thiếu thông tin hoặc không khớp khiếm khuyết.')
       }
+      const mappedItems: DefectRepairProfileItem[] = items.map(item => {
+        if (assignedStates.has(item.state)) hasAssignedItem = true
+        return { id: item.id, mode: item.mode, state: item.state, obligationId: item.obligationId }
+      })
+      rawPackages.push({ pkg, items: mappedItems })
+    }
+    if (hasAssignedItem) {
+      let tasks: Array<{ id: string; projectId: string; taskCode?: string | null; status?: string | null; assignedToUserId?: string | null }> = []
+      const crewNames = new Map<string, string>()
+      try {
+        tasks = await workflowCollection<{ id: string; projectId: string; taskCode?: string | null; status?: string | null; assignedToUserId?: string | null }>(`/projects/${p}/field-inspection-tasks`, p, signal)
+      } catch (e) {
+        if (signal?.aborted) throw e
+      }
+      if (tasks.length > 0) {
+        try {
+          const members = await projectService.fetchProjectMembers(p, false, signal)
+          for (const m of members as Array<{ userId?: string; displayName?: string }>) {
+            if (m.userId && m.displayName) crewNames.set(m.userId, m.displayName)
+          }
+        } catch (e) {
+          if (signal?.aborted) throw e
+        }
+        const taskById = new Map(tasks.map(t => [t.id, t]))
+        for (const { pkg, items } of rawPackages) {
+          for (const item of items) {
+            if (!assignedStates.has(item.state)) continue
+            try {
+              const detail = await this.detail(p, pkg.id, item.id, signal) as RepairItem & { currentBinding?: { taskId?: string } | null }
+              const taskId = detail.currentBinding?.taskId
+              const task = taskId ? taskById.get(taskId) : undefined
+              if (task) {
+                item.taskCode = task.taskCode || null
+                item.taskStatus = task.status || null
+                item.assignedCrewName = task.assignedToUserId ? (crewNames.get(task.assignedToUserId) || null) : null
+              }
+            } catch (e) {
+              if (signal?.aborted) throw e
+            }
+          }
+        }
+      }
+    }
+    for (const { pkg, items } of rawPackages) {
       const key = pkg.defectId.toLowerCase()
       const current = profiles.get(key) || []
       current.push({ packageId: pkg.id, items, allMandatoryResolved: pkg.allMandatoryResolved })

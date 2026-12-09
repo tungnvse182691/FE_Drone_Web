@@ -12,6 +12,7 @@ import { fastTrackService } from '../../../api/services/fastTrackService'
 import { repairWorkflowService } from '../../../api/services/repairWorkflowService'
 import { fastTrackPending } from '../../../api/services/fastTrackJournal'
 import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
+import { classifyDefectForFastTrackList, isFastTrackListIncluded } from '../../../api/services/defectProposalEligibility'
 
 export const fastTrackDefectsQuery = (epoch: number, id: string | undefined, role: string | undefined, projectId: string) => ({
   queryKey: ['fasttrack-defects', epoch, id, role, projectId] as const,
@@ -85,14 +86,28 @@ export function useFastTrackDispatch(
     return { ...d, assignedCrew: name, crewReadState: name ? 'ready' as const : d.crewReadState === 'ready' && lookup === 'forbidden' ? 'forbidden' as const : d.crewReadState === 'ready' && lookup === 'error' ? 'error' as const : d.crewReadState }
   })
 
+  const activeFastTrackDefects = useMemo(() => {
+    return namedDefects.filter((d) =>
+      isFastTrackListIncluded(
+        classifyDefectForFastTrackList({
+          itemId: d.itemId,
+          status: d.status,
+          defectStatus: d.defectStatus,
+          repairProfiles: d.repairProfiles,
+          repairProfilesIncomplete: d.repairProfilesIncomplete,
+        }),
+      ),
+    )
+  }, [namedDefects])
+
   const filteredDefects = useMemo(() => {
-    return namedDefects.filter((d) => {
+    return activeFastTrackDefects.filter((d) => {
       if (crewFilter !== 'ALL' && (d.assignedCrewId !== crewFilter || (d.originProjectId || d.projectId) !== selectedProjectId)) return false
       if (statusFilter === 'ELIGIBLE' && !d.isFastTrackEligible) return false
       if (statusFilter === 'VIOLATION' && d.canAssign) return false
       return true
     })
-  }, [namedDefects, crewFilter, selectedProjectId, statusFilter])
+  }, [activeFastTrackDefects, crewFilter, selectedProjectId, statusFilter])
 
   const selectedItems = useMemo(() => {
     return currentDefects.filter((d) => selectedDefectIds.includes(d.id))
@@ -146,7 +161,7 @@ export function useFastTrackDispatch(
     dispatchError: dispatchError || (defectRead.error || crews.error ? exportError(defectRead.error ?? crews.error) : ''),
     dispatchLoading,
     crewTeams: crews.data ?? [],
-    defects: currentDefects,
+    defects: activeFastTrackDefects,
     selectedDefectIds,
     crewFilter,
     setCrewFilter,

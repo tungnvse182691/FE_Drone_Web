@@ -104,7 +104,7 @@ export function useRepairProposalsState(){
     setDefectRead(undefined)
     repairWorkflowService.defects(formRouteId, request.signal).then(rows => {
       if (request.signal.aborted) return
-      setDefects(rows.filter(d => String(d.status).toUpperCase() === 'OPEN').map(d => ({
+      setDefects(rows.filter(d => ['OPEN', 'VERIFIED'].includes(String(d.status).toUpperCase())).map(d => ({
         id: d.id, code: `DEF-${d.id.slice(0,8).toUpperCase()}`, title: formatDefectTypeLabel(d.defectTypeCode) || 'Theo hồ sơ nguồn',
         defect_type_code: d.defectTypeCode, status: d.status, severity: d.severity ?? undefined,
         version: d.version, selected: (pending?.input.defectId || wantedDefect.current) === d.id,

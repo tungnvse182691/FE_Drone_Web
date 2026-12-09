@@ -273,7 +273,7 @@ export const fastTrackService = {
       const repairProfiles: DefectRepairProfile[] = packageRows.map(({pkg, items}) => ({
         packageId: pkg.id, items, allMandatoryResolved: pkg.allMandatoryResolved,
       }))
-      const items = packageRows.flatMap(row=>row.items.filter(i=>i.mode==='FastTrack').map(i=>({...i,packageId:row.pkg.id})))
+      const items = packageRows.flatMap(row=>row.items.filter(i=>i.mode==='FastTrack' && i.state!=='Cancelled').map(i=>({...i,packageId:row.pkg.id})))
       for (const summary of items.length ? items : [null]) {
         const i=summary && !supervisor && summary.state==='ReadyToAssign'
           ? {...await repairWorkflowService.detail(p,summary.packageId,summary.id,signal),packageId:summary.packageId} : summary
@@ -287,7 +287,7 @@ export const fastTrackService = {
             reason=`Không đọc được điều kiện: HTTP ${error.response?.status || 'network'} ${error.response?.data?.code || error.message}`
           }
         }
-        result.push({id:i?.id || d.id,defectId:d.id,code:`DEF-${d.id.slice(0,8)}${i ? ' · FT' : ''}`,projectId:p,defectTypeCode:d.defectTypeCode || '',severity:(d as any).severity || 'Chưa có thông tin',status:i?.state || d.status || '',version:i?.version || d.version,
+        result.push({id:i?.id || d.id,defectId:d.id,code:`DEF-${d.id.slice(0,8)}${i ? ' · FT' : ''}`,projectId:p,defectTypeCode:d.defectTypeCode || '',severity:(d as any).severity || 'Chưa có thông tin',status:i?.state || d.status || '',defectStatus:d.status || '',version:i?.version || d.version,
           packageId:i?.packageId,itemId:i?.id,obligationId:i?.obligationId,repairProfiles,checklistVersion:i?proposalChecklist(p,i.packageId,i):undefined,checklistSource:i && proposalChecklist(p,i.packageId,i)?'Receipt đề xuất đã GET đối chiếu':undefined,canAssign:!!i && (i.state==='ReadyToAssign' || !!fastTrackPending(p,`assign:${i.id}`)),eligibilityKnown:known,isFastTrackEligible:eligible,violationReason:reason})
       }
     }

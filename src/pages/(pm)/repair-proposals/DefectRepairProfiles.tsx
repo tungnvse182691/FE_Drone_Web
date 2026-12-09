@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { repairWorkflowService, type DefectRepairProfile } from '../../../api/services/repairWorkflowService'
 import { useAuthStore } from '../../../store/authStore'
 import { repairStateLabel } from '../../(sup)/evidence-closeout/acceptanceLabels'
+import { defectStatus } from '../fast-track/defectPresentation'
 
 export function useDefectRepairProfiles(projectId?: string) {
   const epoch = useAuthStore(s => s.authEpoch)
@@ -44,16 +45,30 @@ export function DefectRepairProfiles({ profiles, projectId, isSupervisor, loadin
               </Link>
             </div>
             {profile.items.length ? (
-              <ul className="space-y-0.5 text-[var(--text-secondary)]">
-                {profile.items.map(item => (
-                  <li key={item.id}>
-                    <span className="font-medium text-[var(--foreground)]">
-                      {item.mode === 'Normal' ? 'Sửa chữa thông thường' : item.mode === 'FastTrack' ? 'Xử lý nhanh' : 'Chưa xác định loại'}
-                    </span>
-                    {' · '}
-                    {repairStateLabel(item.state)}
-                  </li>
-                ))}
+              <ul className="space-y-1 text-[var(--text-secondary)]">
+                {profile.items.map(item => {
+                  const taskMeta = [
+                    item.taskCode ? `Nhiệm vụ ${item.taskCode}` : null,
+                    item.assignedCrewName ? `Đội: ${item.assignedCrewName}` : null,
+                    item.taskStatus ? defectStatus(item.taskStatus) : null,
+                  ].filter(Boolean)
+                  return (
+                    <li key={item.id} className="space-y-0.5">
+                      <div>
+                        <span className="font-medium text-[var(--foreground)]">
+                          {item.mode === 'Normal' ? 'Sửa chữa thông thường' : item.mode === 'FastTrack' ? 'Xử lý nhanh' : 'Chưa xác định loại'}
+                        </span>
+                        {' · '}
+                        {repairStateLabel(item.state)}
+                      </div>
+                      {taskMeta.length > 0 && (
+                        <div className="text-[10px] text-[var(--text-muted)]">
+                          {taskMeta.join(' · ')}
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
               </ul>
             ) : (
               <p className="text-[var(--text-muted)]">Chưa có hạng mục sửa chữa</p>

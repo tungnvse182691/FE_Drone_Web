@@ -36,6 +36,7 @@ export const useFastTrackState = (isSupervisor = false) => {
       (itemId ? row.itemId === itemId && (!defectId || row.defectId === defectId) : row.defectId === defectId || row.id === defectId))
     if (matches.length === 1 || isSupervisor && matches.length > 0) dispatch.setDetailDefect(matches[0])
     else if (matches.length > 1) showToast('Chọn Chi tiết tại đúng hạng mục trong danh sách.')
+    else if (defectId || itemId) showToast('Khiếm khuyết này đã có hồ sơ sửa chữa hiện hành hoặc không thuộc diện lập phương án xử lý nhanh.')
     else return
     const next = new URLSearchParams(params)
     next.delete('open')

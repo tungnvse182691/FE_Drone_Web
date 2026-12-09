@@ -20,6 +20,8 @@ export interface DefectItem {
   defectTypeCode: string
   severity: string
   status: string
+  /** Trạng thái gốc của khiếm khuyết (OPEN/VERIFIED/CLOSED) khi đọc được từ danh mục khiếm khuyết. */
+  defectStatus?: string
   reportedAt?: string
   version?: string
   defectId?: string

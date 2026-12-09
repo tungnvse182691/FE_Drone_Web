@@ -70,6 +70,10 @@ const DefectCard: React.FC<{
   const missingReasons = defect.violationReason ? [defect.violationReason] : []
   const { names: typeNames } = useDefectTypeNames()
   const isCritical = defect.severity === 'CRITICAL'
+  const shortDefectCode = defect.code ? defect.code.replace(/\s*·\s*FT.*$/, '') : ''
+  const isUnplannedNewDefect = !defect.itemId && (action?.kind === 'detail' || (isSupervisor && !defect.repairProfilesIncomplete))
+  const hasAssignedInfo = Boolean(defect.assignedCrew?.trim()) || defect.crewReadState === 'forbidden' || defect.crewReadState === 'error'
+  const showProfiles = Boolean(defect.repairProfilesIncomplete) || Boolean(defect.repairProfiles?.length)
 
   return (
     <div
@@ -80,17 +84,24 @@ const DefectCard: React.FC<{
       {isCritical && <div className="absolute top-0 left-0 right-0 h-[3px] bg-[var(--danger)]" />}
 
       <div className="space-y-3">
-        {/* Header thẻ: Loại khiếm khuyết & chỉ số */}
+        {/* Header thẻ: Loại khiếm khuyết & mã ngắn */}
         <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                isCritical ? 'bg-[var(--danger)]' : 'bg-[var(--accent)]'
-              }`}
-            />
-            <span className="text-sm font-semibold text-[var(--foreground)] truncate" title={defect.defectTypeCode ? fastTrackTypeName(defect.defectTypeCode, typeNames) : undefined}>
-              {defect.defectTypeCode ? fastTrackTypeName(defect.defectTypeCode, typeNames) : 'Chưa có thông tin'}
-            </span>
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  isCritical ? 'bg-[var(--danger)]' : 'bg-[var(--accent)]'
+                }`}
+              />
+              <span className="text-sm font-semibold text-[var(--foreground)] truncate" title={defect.defectTypeCode ? fastTrackTypeName(defect.defectTypeCode, typeNames) : undefined}>
+                {defect.defectTypeCode ? fastTrackTypeName(defect.defectTypeCode, typeNames) : 'Chưa có thông tin'}
+              </span>
+            </div>
+            {shortDefectCode && (
+              <span className="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                {shortDefectCode}
+              </span>
+            )}
           </div>
 
           {isSupervisor && (
@@ -120,14 +131,20 @@ const DefectCard: React.FC<{
           </div>
         </div>
 
-        <div className="text-[11px] text-[var(--text-secondary)]">
-          <DefectRepairProfiles projectId={defect.projectId} profiles={defect.repairProfiles}
-            isSupervisor={isSupervisor} incomplete={defect.repairProfilesIncomplete} hideCodes />
-        </div>
+        {showProfiles && (
+          <div className="text-[11px] text-[var(--text-secondary)]">
+            <DefectRepairProfiles projectId={defect.projectId} profiles={defect.repairProfiles}
+              isSupervisor={isSupervisor} incomplete={defect.repairProfilesIncomplete} hideCodes />
+          </div>
+        )}
 
-        {/* Trạng thái thỏa mãn tiêu chuẩn xử lý nhanh */}
+        {/* Trạng thái phương án / điều kiện xử lý nhanh */}
         <div>
-          {isEligible ? (
+          {isUnplannedNewDefect ? (
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-secondary)] bg-[var(--surface-subtle)] px-2.5 py-1 rounded-full border border-[var(--border)]">
+              <span>Chưa lập phương án</span>
+            </div>
+          ) : isEligible ? (
             <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 px-2.5 py-1 rounded-full border border-emerald-500/25">
               <CircleCheck aria-hidden size={13} className="shrink-0" />
               <span>{isSupervisor ? 'Đủ điều kiện xử lý nhanh' : 'Đủ điều kiện thi công'}</span>
@@ -148,9 +165,6 @@ const DefectCard: React.FC<{
         </div>
       </div>
 
-      {!isSupervisor && defect.itemId && defect.packageId && (
-        <p className="mt-2 text-[11px] text-[var(--text-muted)]">Hạng mục trong gói sửa chữa</p>
-      )}
       {action?.reason && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">{action.reason}</p>}
       {action?.kind && (
         <ArcButton
@@ -167,8 +181,19 @@ const DefectCard: React.FC<{
 
       {/* Footer thẻ */}
       <div className="pt-3 mt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs gap-2">
-        <div className="text-[11px] text-[var(--text-secondary)] truncate" title={fastTrackCrewLabel(defect)}>
-          Phụ trách: <strong className="text-[var(--foreground)]">{fastTrackCrewLabel(defect)}</strong>
+        <div className="text-[11px] text-[var(--text-secondary)] truncate space-y-0.5" title={hasAssignedInfo ? fastTrackCrewLabel(defect) : undefined}>
+          {hasAssignedInfo ? (
+            <div>
+              Phụ trách: <strong className="text-[var(--foreground)]">{fastTrackCrewLabel(defect)}</strong>
+            </div>
+          ) : (
+            <span className="text-[var(--text-muted)]">Chưa phân công</span>
+          )}
+          {defect.fieldTaskCode && (
+            <div className="text-[10px] font-mono text-[var(--text-muted)] truncate">
+              Nhiệm vụ: {defect.fieldTaskCode}
+            </div>
+          )}
         </div>
         <ArcButton
           type="button"
