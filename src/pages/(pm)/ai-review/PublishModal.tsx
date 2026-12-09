@@ -48,25 +48,31 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   const [error, setError] = useState(''), [loading, setLoading] = useState(false), [reload, setReload] = useState(0)
   const [busy, setBusy] = useState(false)
   const [defectIds, setDefectIds] = useState<string[]>([]), [evidenceIds, setEvidenceIds] = useState<string[]>([])
+  const [serverDefectIds, setServerDefectIds] = useState<string[]>([])
   const [repairProgressStatus, setRepairProgressStatus] = useState<RepairProgressStatus | ''>('')
   const [repairProfiles, setRepairProfiles] = useState<Map<string, DefectRepairProfile[]>>(new Map())
   const [defects, setDefects] = useState<DefectLabel[]>([]), [showErrors, setShowErrors] = useState(false)
   useCaseNavigationState(isOpen && Boolean(publishPublicNote || recipients.length || defectIds.length || evidenceIds.length || repairProgressStatus), isOpen && busy)
   // Nhánh công bố (contract BE): NO_DEFECT không kèm Defect; còn lại phải chọn Defect thuộc Case.
   const noDefectBranch = targetTriageCase?.conclusion === 'NO_DEFECT' && targetTriageCase.case_status !== 'OPEN'
-  const caseDefectIds = targetTriageCase?.defect_ids || []
+  const caseDefectIds = serverDefectIds.length ? serverDefectIds : (targetTriageCase?.defect_ids || [])
 
   useEffect(() => {
     const controller = new AbortController()
-    setReports([]); setRecipients([]); setError(''); setBusy(false); setDefectIds([]); setEvidenceIds([]); setRepairProgressStatus(''); setRepairProfiles(new Map()); setShowErrors(false)
+    setReports([]); setRecipients([]); setError(''); setBusy(false); setDefectIds([]); setServerDefectIds([]); setEvidenceIds([]); setRepairProgressStatus(''); setRepairProfiles(new Map()); setShowErrors(false)
     if (!isOpen || !targetTriageCase) return () => controller.abort()
     setLoading(true)
-    caseReportService.read(targetTriageCase.id, controller.signal).then(rows => {
+    Promise.all([
+      caseReportService.read(targetTriageCase.id, controller.signal),
+      apiClient.get<{ defectIds?: string[] | null }>(`/cases/${targetTriageCase.id}`, { signal: controller.signal }).then(r => r.data?.defectIds ?? []).catch(() => targetTriageCase.defect_ids || []),
+    ]).then(([rows, freshDefectIds]) => {
       if (!controller.signal.aborted) {
+        const mergedDefects = [...new Set([...(freshDefectIds || []), ...(targetTriageCase.defect_ids || [])])]
+        setServerDefectIds(mergedDefects)
         setReports(rows)
         const held = triageService.pendingD2(targetTriageCase.id, 'publications')
         setRecipients(held?.body.reportIds || (rows.length === 1 ? [rows[0].reportId] : []))
-        setDefectIds(held?.body.defectIds || (caseDefectIds.length === 1 && !noDefectBranch ? [caseDefectIds[0]] : []))
+        setDefectIds(held?.body.defectIds || (mergedDefects.length === 1 && !noDefectBranch ? [mergedDefects[0]] : []))
         setEvidenceIds(held?.body.evidenceIds || [])
         setRepairProgressStatus((held?.body.repairProgressStatus as RepairProgressStatus | undefined) || '')
       }
