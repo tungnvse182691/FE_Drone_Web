@@ -124,6 +124,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="drone-mission" element={<DroneMissionAIReview />} />
         <Route path="drone-mission/:id" element={<DroneMissionAIReview />} />
         <Route path="ai-inbox" element={<AIReviewInbox />} />
+        <Route path="ai-inbox/defects/:id" element={<DefectDetailVerify />} />
         <Route path="defects/:id/verify" element={<DefectDetailVerify />} />
         <Route path="defects/:id/verify-a" element={<DefectDetailVerify />} />
         <Route path="defects/:id/verify-b" element={<DefectDetailVerify />} />
@@ -182,6 +183,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="drone-mission/:id" element={<DroneMissionAIReview />} />
         <Route path="cases" element={<AIReviewInbox />} />
         <Route path="ai-inbox" element={<AIReviewInbox />} />
+        <Route path="ai-inbox/defects/:id" element={<DefectDetailVerify />} />
         <Route path="fast-track" element={<FastTrackDispatch />} />
         <Route path="dispatch" element={<FastTrackDispatch />} />
         <Route path="field-tasks" element={<FieldTasks />} />

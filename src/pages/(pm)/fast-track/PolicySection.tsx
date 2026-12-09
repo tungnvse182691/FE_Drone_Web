@@ -130,7 +130,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                     {roadCoverage.coverageMessage || 'Chưa có kết quả xác nhận theo phạm vi'}
                   </span>
                 </div>
-                {onSelectCoverageScope && <select aria-label="Phạm vi độ phủ đang xem" value={roadCoverage.scopeObligationId} onChange={e=>onSelectCoverageScope(e.target.value)} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"><option value="">Chọn phạm vi</option>{roadCoverage.scopes?.map((s,i)=><option key={s.obligationId} value={s.obligationId}>Phạm vi {i+1}: {s.from}–{s.to} m · lệch {s.offsetFrom}–{s.offsetTo} m</option>)}</select>}
+                {onSelectCoverageScope && <select aria-label="Phạm vi độ phủ đang xem" value={roadCoverage.scopeObligationId} onChange={e=>onSelectCoverageScope(e.target.value)} className="px-3 py-2 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg text-xs text-[var(--foreground)]"><option value="">Chọn phạm vi</option>{roadCoverage.scopes?.map((s,i)=><option key={s.obligationId} value={s.obligationId}>Phạm vi {i+1}: {s.from}–{s.to} m · lệch {s.offsetFrom}–{s.offsetTo} m{roadCoverage.scopeModeLabels?.[s.obligationId] ? ` · ${roadCoverage.scopeModeLabels[s.obligationId]}` : ''}</option>)}</select>}
                 <div className="text-[11px] text-slate-600 flex items-center gap-3 flex-wrap">
                   <span>Căn cứ pháp lý: <strong className="text-slate-800">{roadCoverage.sourceId ? (roadCoverage.sourceKind === 'WARRANTY' ? 'Hợp đồng bảo hành' : 'Bảo dưỡng thường xuyên') : 'Chưa có căn cứ đã xác nhận'}</strong></span>
                   {roadCoverage.documentNo?.trim() && <>

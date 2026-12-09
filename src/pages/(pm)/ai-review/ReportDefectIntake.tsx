@@ -435,7 +435,13 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <Link className="inline-flex items-center rounded-lg bg-[var(--accent)] px-3 py-1.5 font-semibold text-white hover:bg-[var(--accent-strong)] transition-colors" to={`/pm/field-tasks?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,reportId,decisionId:recordedResult.decision.id})}`}>Lập phiếu hiện trường</Link>
         <Link className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] px-3 py-1.5 font-medium text-[var(--foreground)] transition-colors" to={`/pm/fast-track?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,open:'prepare'})}`}>Lập phương án Fast Track</Link>
-        <Link className="inline-flex items-center font-medium text-[var(--accent-ink)] hover:underline px-1" to={`/pm/defects/${recordedResult.defect.id}/verify`}>Xem khiếm khuyết</Link>
+        <Link
+          className="inline-flex items-center font-medium text-[var(--accent-ink)] hover:underline px-1"
+          to={`/pm/ai-inbox/defects/${recordedResult.defect.id}?${new URLSearchParams({ project: selectedCase.project_id!, caseId: selectedCase.id, reportId })}`}
+          state={{ from: `/pm/ai-inbox?${new URLSearchParams({ projectId: selectedCase.project_id!, caseId: selectedCase.id, reportId, decisionId: recordedResult.decision.id })}` }}
+        >
+          Xem khiếm khuyết
+        </Link>
       </div>
     )}
     <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-[var(--text-muted)]">

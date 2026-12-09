@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { extractServerFieldErrors } from '../../utils/serverValidation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { DefectRecurrenceHistory } from './defect-verify/DefectRecurrenceHistory'
 import { DefectSourcesPanel } from './defect-verify/DefectSourcesPanel'
 import { DefectRecurrenceForm } from './defect-verify/DefectRecurrenceForm'
@@ -152,7 +152,7 @@ function mapBackendDefectDtoToDomain(
     gps_lng: gps?.lng ?? NaN,
     defect_type: resolveDomainDefectType(dto.defectTypeCode),
     severity: sevMap[dto.severity || 'HIGH'] || Severity.HIGH,
-    confidence_score: 1.0,
+    confidence_score: Number.NaN,
     status,
     image_url: '',
     bounding_box: { x: 0, y: 0, width: 0, height: 0 },
@@ -231,6 +231,17 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     setApiError(null)
     setAllDetections([]); setAllDefects([])
     try {
+      const isInboxDefectRoute = location.pathname.includes('/ai-inbox/defects/')
+      if (isInboxDefectRoute && detailProjectId && id) {
+        const [{ data: dto }, projects] = await Promise.all([
+          apiClient.get<BackendDefectDto>(`/projects/${detailProjectId}/defects/${id}`, { signal }),
+          queryClient.fetchQuery(projectCatalogQuery(authEpoch, user?.id, user?.role)).catch(() => []),
+        ])
+        signal.throwIfAborted()
+        const projName = projects.find((p) => p.id === detailProjectId)?.name || ''
+        if (current()) setAllDefects([{ dto, projectId: detailProjectId, projectName: projName }])
+        return
+      }
       if (detailDatasetId || detailProjectId) {
         let projectId = detailProjectId
         if (detailDatasetId) {
@@ -823,6 +834,107 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     )
   }
 
+
+  const isRecordedDefect = !workspace && defect.source_kind === 'DEFECT'
+  const recordedStatusLabel = (() => {
+    const raw = (defect.lifecycle_status || defect.verification_status || defect.status || '').toUpperCase()
+    if (raw === 'OPEN') return 'Đang mở'
+    if (raw === 'VERIFIED') return 'Đã xác minh'
+    if (raw === 'RESOLVED') return 'Đã xử lý'
+    if (raw === 'REJECTED') return 'Đã từ chối'
+    return raw || 'Chưa xác định'
+  })()
+  const recordedSeverityLabel = (() => {
+    const raw = (severity || defect.severity || '').toUpperCase()
+    if (raw === 'CRITICAL') return 'Nghiêm trọng'
+    if (raw === 'HIGH') return 'Cao'
+    if (raw === 'MEDIUM') return 'Trung bình'
+    if (raw === 'LOW') return 'Thấp'
+    return 'Chưa phân loại'
+  })()
+
+  if (isRecordedDefect) {
+    return (
+      <div className="space-y-5" data-testid="recorded-defect-dossier">
+        {apiError && (
+          <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-800 dark:text-rose-200 flex items-start justify-between gap-3 text-xs">
+            <div className="flex items-start gap-2.5">
+              <Icon name="error" size={18} className="text-[var(--danger)] shrink-0 mt-0.5" />
+              <div className="mt-0.5">{apiError}</div>
+            </div>
+            <button type="button" onClick={() => setApiError(null)} className="text-rose-600 dark:text-rose-300 hover:opacity-80 cursor-pointer">
+              <Icon name="close" size={16} />
+            </button>
+          </div>
+        )}
+
+        <div className="relative rg-holo-card rounded-[20px] p-5 overflow-hidden flex items-center justify-between gap-4 flex-wrap">
+          <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[var(--accent)] via-[var(--accent-strong)] to-transparent opacity-80" />
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => navigate(returnUrl)}
+              className="p-2 bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] rounded-xl text-[var(--text-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer border border-[var(--border)] shrink-0"
+              title="Quay lại hồ sơ nguồn"
+              aria-label="Quay lại hồ sơ nguồn"
+            >
+              <Icon name="arrow_back" size={18} />
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-xl md:text-2xl font-bold text-[var(--foreground)] tracking-tight font-headline">
+                  Hồ sơ khiếm khuyết: {defect.code}
+                </h1>
+                <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)]">
+                  {recordedStatusLabel}
+                </span>
+                <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border)]">
+                  Mức độ: {recordedSeverityLabel}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-muted)] mt-1">
+                Dự án: <span className="font-semibold text-[var(--text-secondary)]">{defect.project_name}</span>
+                {' '}• Loại hư hỏng: <span className="font-semibold text-[var(--text-secondary)]">{typeCatalogName || formatDefectTypeLabel(effectiveTypeCode || defect.defect_type)}</span>
+                {Number.isFinite(defect.gps_lat) && Number.isFinite(defect.gps_lng) && (
+                  <> • Tọa độ: <span className="font-mono">{defect.gps_lat.toFixed(6)}, {defect.gps_lng.toFixed(6)}</span></>
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {user?.role === RoleCode.PROJECT_MANAGER && defect.project_id && (
+              <>
+                <Link to={`/pm/field-tasks?${new URLSearchParams({ projectId: defect.project_id, defectId: defect.id })}`}>
+                  <ArcButton type="button" variant="secondary" size="sm">Lập phiếu hiện trường</ArcButton>
+                </Link>
+                <Link to={`/pm/fast-track?${new URLSearchParams({ projectId: defect.project_id, defectId: defect.id, open: 'prepare' })}`}>
+                  <ArcButton type="button" variant="primary" size="sm">Điều phối xử lý</ArcButton>
+                </Link>
+              </>
+            )}
+            <ArcButton type="button" variant="secondary" size="sm" onClick={() => navigate(returnUrl)}>
+              Quay lại
+            </ArcButton>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+          <div className="lg:col-span-2 space-y-4 min-w-0">
+            {defect.project_id && (
+              <Card className="p-5">
+                <DefectSourcesPanel projectId={defect.project_id} defectId={defect.id} />
+              </Card>
+            )}
+          </div>
+          <div className="space-y-4 min-w-0">
+            {defect.project_id && (
+              <DefectRecurrenceHistory key={`${authEpoch}:${defect.project_id}:${defect.id}`} projectId={defect.project_id} defectId={defect.id} />
+            )}
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   const form = (
     <DefectVerifyForm

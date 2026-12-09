@@ -116,6 +116,7 @@ export interface RoadCoverageInputDto {
 
 export interface RoadCoverageFact {
   readFact?:RoadCoverageReadFact
+  scopeModeLabels?:Record<string, string>
   coverageReadAt?:number
   coverageStatus?:string
   coverageMessage?:string

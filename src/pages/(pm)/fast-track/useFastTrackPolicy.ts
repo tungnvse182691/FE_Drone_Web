@@ -103,8 +103,13 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
     if (coverageGeneration.current === coverageGen) {
       if(cov.status==='fulfilled'){
         const selected = localStorage.getItem(fastTrackStorage(selectedProjectId,'coverage-scope')) || undefined
-        const { readFact, etag, coverageReadAt } = cov.value
-        setRoadCoverage(readFact && etag ? coverageScopeView(readFact, etag, selected, coverageReadAt) : cov.value)
+        const { readFact, etag, coverageReadAt, scopes: visibleScopes, scopeModeLabels } = cov.value
+        const validSelected = selected && visibleScopes?.some(s => s.obligationId === selected) ? selected : undefined
+        setRoadCoverage(
+          readFact && etag
+            ? { ...coverageScopeView({ ...readFact, scopes: visibleScopes ?? readFact.scopes }, etag, validSelected, coverageReadAt), readFact, scopeModeLabels }
+            : cov.value,
+        )
         setCoverageError(null);setAuditLogs((cov.value.history||[]).filter(h=>h.projectId===selectedProjectId).map(h=>({title:'Xác nhận độ phủ đã lưu',time:h.confirmedAtUtc,user:h.actorId,actorDisplay:h.actorDisplay,actorDisplaySemantics:h.actorDisplaySemantics,actorUnavailableReason:h.actorUnavailableReason,hash:h.id,note:h.reason,provenance:h.provenance})))
       }else{setRoadCoverage(null);setAuditLogs([]);setCoverageError(exportError(cov.reason))}
     }
@@ -221,11 +226,19 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
   }
   const handleReadHistory=(id:string)=>{const row=policies.find(r=>r.id===id);if(row){setIsPolicyModalOpen(true);void readPolicy(row)}}
   const handleActivateDraft=async(item:PolicyHistoryItem)=>{if(item.id)handleReadHistory(item.id)}
-  const selectCoverageScope=(id:string)=>{localStorage.setItem(fastTrackStorage(selectedProjectId,'coverage-scope'),id);setRoadCoverage(current=>current?.readFact && current.etag ? coverageScopeView(current.readFact,current.etag,id,current.coverageReadAt):current)}
+  const selectCoverageScope=(id:string)=>{localStorage.setItem(fastTrackStorage(selectedProjectId,'coverage-scope'),id);setRoadCoverage(current=>current?.readFact && current.etag ? {...coverageScopeView({...current.readFact, scopes: current.scopes ?? current.readFact.scopes},current.etag,id,current.coverageReadAt), readFact: current.readFact, scopeModeLabels: current.scopeModeLabels}:current)}
   const adoptCoverage = (data: RoadCoverageReadFact, etag: string) => {
     if (!activeScope(data.projectId, epoch)) return
     coverageGeneration.current++
-    setRoadCoverage(current => coverageScopeView(data, etag, current?.scopeObligationId))
+    setRoadCoverage(current => {
+      const visibleIds = current?.scopes ? new Set(current.scopes.map(s => s.obligationId)) : null
+      const visibleScopes = visibleIds ? data.scopes.filter(s => visibleIds.has(s.obligationId)) : data.scopes
+      return {
+        ...coverageScopeView({ ...data, scopes: visibleScopes }, etag, current?.scopeObligationId),
+        readFact: data,
+        scopeModeLabels: current?.scopeModeLabels,
+      }
+    })
     setCoverageError(null)
   }
   const handleConfirmRoadCoverage=async(input:RoadCoverageInputDto)=>{

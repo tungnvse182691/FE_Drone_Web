@@ -1,5 +1,6 @@
 import { requireAvailableFormalScope } from './formalRepairScope'
 import { coverageScopeView } from './fastTrackCoverage'
+import { classifyCoverageScopes } from './fastTrackCoverageScopeFilter'
 import { assertPolicyRules } from './fastTrackPolicyRules'
 import { fastTrackFormSources, type DerivedRowRef } from './fastTrackFormSources'
 import { defectTypeCatalog } from './defectTypeCatalog'
@@ -93,14 +94,33 @@ export const fastTrackService = {
     requireProject(projectId)
     const {data, headers, etag} = await versioned<RoadCoverageReadFact>(`/projects/${projectId}/road-coverage`, signal)
     if (data.projectId !== projectId || !Array.isArray(data.scopes) || !Array.isArray(data.sources) || !Array.isArray(data.history)) throw new Error('Hồ sơ độ phủ sai phạm vi/cấu trúc.')
-    return coverageScopeView(data,etag,localStorage.getItem(fastTrackStorage(projectId,'coverage-scope')) || undefined,Number.isFinite(Date.parse(headers.date))?Date.parse(headers.date):Date.now())
+    let allItems: RepairItem[] | null = null
+    let itemsReadFailed = false
+    try {
+      const pkgs = await repairWorkflowService.packages(projectId, signal)
+      const itemLists = await Promise.all(pkgs.map((pkg) => repairWorkflowService.items(projectId, pkg.id, signal)))
+      allItems = itemLists.flat()
+    } catch (err) {
+      if (signal?.aborted) throw err
+      itemsReadFailed = true
+    }
+    const { visibleScopes, scopeModeLabels } = classifyCoverageScopes(data.scopes, data.history, allItems, itemsReadFailed)
+    const storedScope = localStorage.getItem(fastTrackStorage(projectId, 'coverage-scope')) || undefined
+    const validStoredScope = storedScope && visibleScopes.some((s) => s.obligationId === storedScope) ? storedScope : undefined
+    const view = coverageScopeView(
+      { ...data, scopes: visibleScopes },
+      etag,
+      validStoredScope,
+      Number.isFinite(Date.parse(headers.date)) ? Date.parse(headers.date) : Date.now(),
+    )
+    return { ...view, readFact: data, scopeModeLabels }
   },
   async confirmRoadCoverage(p: string, requested: RoadCoverageInputDto, ifMatch: string): Promise<RoadCoverageReadFact> {
     const input=(fastTrackPending(p,'coverage')?.body as RoadCoverageInputDto | undefined) || requested
     return fastTrackCommand(p, 'coverage', `/projects/${p}/road-coverage`, input, async () => {
       if (input.provenance !== 'REAL_SOURCE') throw new Error('Xác nhận mới phải sử dụng hồ sơ thực tế.')
       const current = await this.getRoadCoverage(p)
-      const scope = current.scopes?.find(s=>s.obligationId===input.scopeObligationId)
+      const scope = (current.readFact?.scopes ?? current.scopes)?.find(s=>s.obligationId===input.scopeObligationId)
       const handover = current.sources?.find(s=>s.kind==='HANDOVER' && s.id===input.handoverDocumentId && s.version===input.handoverVersion)
       const source = current.sources?.find(s=>s.kind===input.sourceKind && s.id===input.sourceId && s.version===input.sourceVersion)
       if (!scope || scope.scopeHash!==input.expectedScopeHash || !handover?.fileId || !source?.fileId || current.etag!==ifMatch) throw new Error('Căn cứ độ phủ thiếu hoặc đã thay đổi; đọc lại hồ sơ trước khi xác nhận.')
