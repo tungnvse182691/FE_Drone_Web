@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { acceptanceService, type CloseoutLineageSource, type SubmissionLineage, type SubmissionVersion } from '../../../api/services/acceptanceService'
 import { EvidencePhoto } from './EvidencePhoto'
 import { beErrorText, fmtTime, NO_DATA } from './acceptanceLabels'
+import { formatMeasurementMethodInstrument } from './TechnicalCriteriaCard'
+import { fieldMeasurementName } from '../../(pm)/field-tasks/FieldSubmissionBlock'
 
 const DECISION_LABEL: Record<string, string> = { SUPPLEMENT: 'PM yêu cầu bổ sung', ACCEPT: 'PM chấp nhận hồ sơ', CONFIRM: 'Xác nhận kết quả đo', NO_DEFECT: 'Kết quả FIELD không có lỗi' }
 const label = (v: SubmissionVersion) => `Bản nộp #${v.revision ?? '?'}${v.effective ? ' (hiện hành)' : ''}`
@@ -88,6 +90,21 @@ export const SubmissionHistoryPanel: React.FC<{ projectId: string; packageId: st
               <p className="text-[var(--text-muted)]">{v.effective ? 'Bản hiện hành chưa được PM đánh giá.' : 'Bản này chưa có đánh giá riêng.'}</p>
             )}
             <p className="text-[var(--text-muted)]">{v.evidence.length} ảnh · {v.measurements.length} số đo</p>
+            {v.measurements.length > 0 && (
+              <ul className="mt-1 space-y-0.5 text-[11px] text-[var(--text-secondary)]">
+                {v.measurements.map((m, idx) => (
+                  <li key={m.sampleId || idx}>
+                    <span className="font-medium text-[var(--foreground)]">{fieldMeasurementName(undefined, m.type)}:</span>{' '}
+                    <span className="tabular-nums font-semibold text-[var(--foreground)]">
+                      {m.value != null ? `${m.value}${m.unit ? ` ${m.unit}` : ''}` : m.unknownReason || 'Chưa có thông tin'}
+                    </span>
+                    {' · '}
+                    <span>{formatMeasurementMethodInstrument(m.method, m.instrument)}</span>
+                    {m.notes?.trim() ? ` · Ghi chú: ${m.notes.trim()}` : ''}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         ))}
       </div>

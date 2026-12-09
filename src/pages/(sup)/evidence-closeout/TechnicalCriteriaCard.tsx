@@ -4,6 +4,38 @@ import { Icon } from '../../../components/ui/Icon'
 import { fmtTime, missingReasonText, NO_DATA } from './acceptanceLabels'
 import { fieldMeasurementName } from '../../(pm)/field-tasks/FieldSubmissionBlock'
 
+const KNOWN_METHOD_OR_INSTRUMENT_LABELS: Record<string, string> = {
+  MANUAL: 'Đo thủ công',
+  VISUAL: 'Quan sát trực quan',
+  ESTIMATE: 'Ước lượng',
+  LASER: 'Máy đo laser',
+  LASER_SCAN: 'Quét laser',
+  RULER: 'Thước đo',
+  TAPE: 'Thước dây',
+  TAPE_MEASURE: 'Thước dây',
+  MEASURING_TAPE: 'Thước dây',
+  STRAIGHTEDGE: 'Thước thẳng 3m',
+  CALIPER: 'Thước kẹp',
+  DEPTH_GAUGE: 'Thước đo độ sâu',
+  LEVEL: 'Máy thủy bình',
+  TOTAL_STATION: 'Máy toàn đạc',
+}
+
+export function formatMeasurementDetailLabel(raw?: string | null): string | null {
+  if (!raw) return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  const key = trimmed.toUpperCase().replace(/[\s-]+/g, '_')
+  return KNOWN_METHOD_OR_INSTRUMENT_LABELS[key] || trimmed
+}
+
+export function formatMeasurementMethodInstrument(method?: string | null, instrument?: string | null): string {
+  const parts = [formatMeasurementDetailLabel(method), formatMeasurementDetailLabel(instrument)].filter(
+    (v): v is string => Boolean(v),
+  )
+  return [...new Set(parts)].join(' · ') || 'Chưa có thông tin'
+}
+
 export interface TechnicalCriteriaCardProps {
   currentItem: CaseItem
   isSupervisorView: boolean
@@ -110,39 +142,46 @@ export const TechnicalCriteriaCard: React.FC<TechnicalCriteriaCardProps> = ({
         </div>
       )}
 
-      {measurements.length > 0 && (
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2" data-testid="acceptance-measurements">
-          <h3 className="font-bold text-sm text-[var(--foreground)]">Số đo bản nộp ({measurements.length})</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
-                  <th className="py-1.5 pr-3 font-semibold">Loại đo</th>
-                  <th className="py-1.5 pr-3 font-semibold">Giá trị</th>
-                  <th className="py-1.5 pr-3 font-semibold">Phương pháp / Dụng cụ</th>
-                  <th className="py-1.5 font-semibold">Ghi chú</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {measurements.map((m, idx) => (
-                  <tr key={m.sampleId || idx}>
-                    <td className="py-1.5 pr-3 font-medium text-[var(--foreground)]">
-                      {fieldMeasurementName(undefined, m.type)}
-                    </td>
-                    <td className="py-1.5 pr-3 tabular-nums font-semibold text-[var(--foreground)]">
-                      {m.value != null ? `${m.value}${m.unit ? ` ${m.unit}` : ''}` : m.unknownReason || NO_DATA}
-                    </td>
-                    <td className="py-1.5 pr-3 text-[var(--text-secondary)]">
-                      {[m.method, m.instrument].filter(Boolean).join(' · ') || '—'}
-                    </td>
-                    <td className="py-1.5 text-[var(--text-secondary)]">{m.notes || '—'}</td>
+      {measurements.length > 0 && (() => {
+        const hasAnyNotes = measurements.some((m) => Boolean(m.notes?.trim()))
+        return (
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2" data-testid="acceptance-measurements">
+            <h3 className="font-bold text-sm text-[var(--foreground)]">Số đo bản nộp ({measurements.length})</h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
+                    <th className="py-1.5 pr-3 font-semibold">Loại đo</th>
+                    <th className="py-1.5 pr-3 font-semibold">Giá trị</th>
+                    <th className={`py-1.5 ${hasAnyNotes ? 'pr-3 ' : ''}font-semibold`}>Phương pháp / Dụng cụ</th>
+                    {hasAnyNotes && <th className="py-1.5 font-semibold">Ghi chú</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {measurements.map((m, idx) => (
+                    <tr key={m.sampleId || idx}>
+                      <td className="py-1.5 pr-3 font-medium text-[var(--foreground)]">
+                        {fieldMeasurementName(undefined, m.type)}
+                      </td>
+                      <td className="py-1.5 pr-3 tabular-nums font-semibold text-[var(--foreground)]">
+                        {m.value != null ? `${m.value}${m.unit ? ` ${m.unit}` : ''}` : m.unknownReason || 'Chưa có thông tin'}
+                      </td>
+                      <td className={`py-1.5 ${hasAnyNotes ? 'pr-3 ' : ''}text-[var(--text-secondary)]`}>
+                        {formatMeasurementMethodInstrument(m.method, m.instrument)}
+                      </td>
+                      {hasAnyNotes && (
+                        <td className="py-1.5 text-[var(--text-secondary)] whitespace-pre-wrap">
+                          {m.notes?.trim() || 'Chưa có thông tin'}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       {missingReasons.length > 0 && (
         hasCurrentDecision ? (

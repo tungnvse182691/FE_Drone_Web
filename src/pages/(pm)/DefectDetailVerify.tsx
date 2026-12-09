@@ -187,8 +187,16 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
   const queryClient = useQueryClient()
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
   const basePath = isSupervisor ? '/sup' : '/pm'
-  const fallbackReturnUrl = isSupervisor ? '/sup/ai-inbox' : '/pm/ai-inbox'
   const detailParams = new URLSearchParams(location.search)
+  const fromFieldObservation = !isSupervisor && detailParams.get('from') === 'field-observations' && detailParams.get('observationId')
+  const detailProjectParam = detailParams.get('project') || detailParams.get('projectId') || ''
+  const fallbackReturnUrl = fromFieldObservation
+    ? `/pm/ai-inbox?${new URLSearchParams({
+        tab: 'field-observations',
+        ...(detailProjectParam ? { projectId: detailProjectParam } : {}),
+        observationId: fromFieldObservation,
+      }).toString()}`
+    : isSupervisor ? '/sup/ai-inbox' : '/pm/ai-inbox'
   const detailDatasetId = detailParams.get('dataset') || ''
   const detailProjectId = detailParams.get('project') || ''
   const detailScope = JSON.stringify([authEpoch, id, detailDatasetId, detailProjectId])

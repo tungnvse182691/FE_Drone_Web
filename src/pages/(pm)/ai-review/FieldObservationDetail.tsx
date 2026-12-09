@@ -10,6 +10,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
 import { useBlobUrl } from '../../../hooks/useBlobUrl'
 import { RoleCode } from '../../../types/enums'
+import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
 import { workflowCollection } from '../../../api/services/workflowCollection'
 import {
   FIELD_OBSERVATION_SEVERITY_LABEL,
@@ -237,6 +238,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
       if (!current()) return
       queryClient.setQueryData(detailKey, result.detail)
       void queryClient.invalidateQueries({ queryKey: ['field-observations-list', epoch, user?.id, user?.role, projectId] })
+      invalidateRepairWorkflow(queryClient, epoch, user?.id, user?.role, projectId)
       const msg = result.replayed
         ? 'Đã đối chiếu kết quả thao tác trước (replay) và cập nhật trạng thái hiện hành.'
         : 'Đã ghi quyết định xử lý lỗi phát sinh hiện trường.'

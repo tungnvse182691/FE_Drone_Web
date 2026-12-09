@@ -652,6 +652,25 @@ function buildPackage(pkg: any, projectId: string, projectName: string, items: a
   }
 }
 
+export function mapSubmissionMeasurements(raw?: ReadonlyArray<Record<string, any>> | null): SubmissionMeasurement[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map((m) => ({
+    sampleId: m?.sampleId ?? null,
+    type: m?.type ?? null,
+    value: typeof m?.value === 'number' && Number.isFinite(m.value) ? m.value : null,
+    state: m?.state ?? null,
+    dimension: m?.dimension ?? null,
+    unit: m?.unit ?? null,
+    unknownReason: m?.unknownReason ?? null,
+    instrument: typeof m?.instrument === 'string' && m.instrument.trim() ? m.instrument.trim() : null,
+    method: typeof m?.method === 'string' && m.method.trim() ? m.method.trim() : null,
+    notes: typeof m?.notes === 'string' && m.notes.trim() ? m.notes.trim() : null,
+    locationReason: typeof m?.locationReason === 'string' && m.locationReason.trim() ? m.locationReason.trim() : null,
+    longitude: typeof m?.longitude === 'number' && Number.isFinite(m.longitude) ? m.longitude : null,
+    latitude: typeof m?.latitude === 'number' && Number.isFinite(m.latitude) ? m.latitude : null,
+  }))
+}
+
 export const acceptanceService = {
   hasPendingCloseout(itemId: string) {
     const scope = itemMeta.get(itemId)
@@ -828,7 +847,7 @@ export const acceptanceService = {
           : attempts.filter(row => row.taskId === taskId).at(-1)
         const crewId: string | null = attempt?.crewId ?? null
         const crewName = crewId ? crew.names.get(String(crewId)) ?? null : null
-        const measurements: SubmissionMeasurement[] = (submission?.measurements || []).map((m: any) => ({ sampleId: m.sampleId, type: m.type, value: m.value, state: m.state, unit: m.unit, unknownReason: m.unknownReason }))
+        const measurements: SubmissionMeasurement[] = evidenceMatches ? mapSubmissionMeasurements(submission?.measurements) : []
         mapped.push({
           id: it.id,
           package_id: pkg.id,
