@@ -125,22 +125,46 @@ export function useRepairProposalsState(){
     setRoad(null)
     setSets([])
     setSelectedDefect(null)
-    if (!isCreateModalOpen || !chosen || !scopedDefects?.rows) return
-    if (!sourceDefect) {
+    if (!isCreateModalOpen || !formRouteId) return
+    if (chosen && scopedDefects?.rows && !sourceDefect) {
       setCreateError('Khiếm khuyết đã đổi hoặc không còn trong nguồn.')
       return
     }
     void (async () => {
       const roads = await triageGeometryService.routes(formRouteId, request.signal)
-      const route = roads.find(row => row.currentVersionId === sourceDefect.roadSectionVersionId)
-      if (!route) throw new Error('Tuyến hiện hành không khớp khiếm khuyết.')
-      const sets = await triageGeometryService.sets(formRouteId, route, request.signal)
       if (request.signal.aborted) return
-      setSelectedDefect(sourceDefect)
-      setRoad(route)
-      setSets(sets.map((set, index) => ({
-        id: set.id, code: `Bộ ${index + 1}`, name: `Bộ phân đoạn đã công bố ${index + 1}`,
-      })))
+      if (chosen && sourceDefect) {
+        const route = roads.find(row => row.currentVersionId === sourceDefect.roadSectionVersionId)
+        if (!route) throw new Error('Tuyến hiện hành không khớp khiếm khuyết.')
+        const sets = await triageGeometryService.sets(formRouteId, route, request.signal)
+        if (request.signal.aborted) return
+        setSelectedDefect(sourceDefect)
+        setRoad(route)
+        setSets(sets.map((set, index) => ({
+          id: set.id,
+          code: route.name?.trim() || route.code || `Bộ ${index + 1}`,
+          name: `Bộ phân đoạn đã công bố ${index + 1}`,
+        })))
+        setFormSegmentId(prev => (prev && !sets.some(s => s.id === prev) ? '' : prev))
+        return
+      }
+      // Chưa chọn khiếm khuyết: vẫn tải trước các bộ phân đoạn đã công bố của tuyến hiện hành thuộc dự án
+      // để PM thấy ngay lựa chọn trong dropdown "Bộ phân đoạn tham chiếu".
+      const preloaded: Array<{ id: string; code: string; name: string }> = []
+      for (const route of roads) {
+        if (request.signal.aborted) return
+        const sets = await triageGeometryService.sets(formRouteId, route, request.signal)
+        sets.forEach((set, index) => {
+          preloaded.push({
+            id: set.id,
+            code: route.name?.trim() || route.code || `Bộ ${index + 1}`,
+            name: `Bộ phân đoạn đã công bố ${index + 1}`,
+          })
+        })
+      }
+      if (request.signal.aborted) return
+      setSets(preloaded)
+      setFormSegmentId(prev => (prev && !preloaded.some(s => s.id === prev) ? '' : prev))
     })().catch(error => {
       if (!request.signal.aborted) setCreateError(exportError(error))
     })
