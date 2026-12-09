@@ -1,19 +1,18 @@
 import React from 'react'
 import { PageHeader } from '../../../components/ui/PageHeader'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { Send, SlidersHorizontal } from 'lucide-react'
+import { Send } from 'lucide-react'
 
 export interface FastTrackHeaderProps {
   basePath: string
   isSupervisor?: boolean
   onNavigateDashboard: () => void
-  onOpenPolicyModal: () => void
+  onOpenPolicyModal?: () => void
   onScrollToDispatch: () => void
 }
 
 export const FastTrackHeader: React.FC<FastTrackHeaderProps> = ({
   isSupervisor = false,
-  onOpenPolicyModal,
   onScrollToDispatch
 }) => {
   return (
@@ -27,28 +26,15 @@ export const FastTrackHeader: React.FC<FastTrackHeaderProps> = ({
       }
       actions={
         !isSupervisor ? (
-          <div className="flex items-center gap-2 flex-wrap">
-            <ArcButton
-              onClick={onOpenPolicyModal}
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="gap-1.5"
-              title="Lập dự thảo hoặc điều chỉnh chính sách xử lý nhanh"
-            >
-              <SlidersHorizontal aria-hidden size={15} />
-              <span>Điều chỉnh chính sách</span>
-            </ArcButton>
-            <ArcButton
-              onClick={onScrollToDispatch}
-              type="button"
-              size="sm"
-              className="gap-1.5"
-            >
-              <Send aria-hidden size={15} />
-              <span>Tạo lệnh giao việc</span>
-            </ArcButton>
-          </div>
+          <ArcButton
+            onClick={onScrollToDispatch}
+            type="button"
+            size="sm"
+            className="gap-1.5"
+          >
+            <Send aria-hidden size={15} />
+            <span>Tạo lệnh giao việc</span>
+          </ArcButton>
         ) : undefined
       }
     />

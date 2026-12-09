@@ -89,7 +89,7 @@ export const FastTrackDispatch: React.FC = () => {
       {(projectError || policyError || coverageError || dispatchError) && <p role="alert" className="text-sm text-[var(--danger)] bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-3">{[projectError,policyError,coverageError,dispatchError].filter(Boolean).join(' · ')}</p>}
       {/* 2. SECTION A: QUY CHUẨN CHÍNH SÁCH XỬ LÝ NHANH ÁP DỤNG & ĐỘ PHỦ TUYẾN (API-175, API-176) */}
       <PolicySection
-        key={`${authEpoch}:${selectedProjectId}`}
+        key={`policy:${authEpoch}:${selectedProjectId}`}
         projectId={selectedProjectId}
         onSelectCoverageScope={selectCoverageScope}
         onReadPolicy={handleReadHistory}
@@ -134,7 +134,7 @@ export const FastTrackDispatch: React.FC = () => {
         roadCoverage={roadCoverage}
         ruleSelection={ruleSelection}
         setRuleSelection={setRuleSelection}
-        key={`${authEpoch}:${selectedProjectId}`}
+        key={`modals:${authEpoch}:${selectedProjectId}`}
         projectId={selectedProjectId}
         actionError={policyError || dispatchError}
         isPolicyModalOpen={isPolicyModalOpen}

@@ -77,8 +77,8 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
     if(!activeScope(selectedProjectId,epoch))return
     const gen=++generation.current
     const coverageGen = coverageGeneration.current
+    if(!selectedProjectId){setPolicyRead({project:'',epoch,status:'ready'});setPolicies([]);setCurrentPolicy(null);setRoadCoverage(null);return}
     setPolicyRead({project:selectedProjectId,epoch,status:'loading'})
-    if(!selectedProjectId){setPolicies([]);setCurrentPolicy(null);setRoadCoverage(null);return}
     const policies = fastTrackPolicyQuery(epoch, userId, role, selectedProjectId)
     const coverage = roadCoverageQuery(epoch, userId, role, selectedProjectId)
     if (refresh) {

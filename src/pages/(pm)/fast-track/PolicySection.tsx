@@ -55,7 +55,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
 
   return (
     <>
-      <div className="rg-holo-card rounded-2xl p-5 sm:p-6 space-y-5">
+      <div className="rg-holo-card rounded-2xl p-5 sm:p-6 space-y-5" data-testid="fasttrack-policy-section">
         {/* 1. HEADER SECTION: THÔNG TIN QUY CHUẨN KỸ THUẬT */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
           <div className="flex items-center gap-3 flex-wrap">
@@ -138,7 +138,7 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
                     <span>Số hiệu văn bản: <strong className="font-mono text-slate-800">{roadCoverage.documentNo}</strong></span>
                   </>}
                   <span>•</span>
-                  <span>Hiệu lực áp dụng: <strong className="text-slate-800">{!roadCoverage.applicableFromUtc || roadCoverage.applicableFromUtc === '—' ? 'Chưa xác lập ngày' : `${fastTrackTime(roadCoverage.applicableFromUtc)} → ${fastTrackTime(roadCoverage.applicableToUtc)}`}</strong></span>
+                  <span>Hiệu lực áp dụng: <strong className="text-[var(--foreground)]">{!roadCoverage.applicableFromUtc || roadCoverage.applicableFromUtc === '—' ? (roadCoverage.scopes && roadCoverage.scopes.length > 1 && !roadCoverage.scopeObligationId ? 'Chọn phạm vi nghĩa vụ để xem hiệu lực' : 'Chưa xác lập ngày') : `${fastTrackTime(roadCoverage.applicableFromUtc)} → ${fastTrackTime(roadCoverage.applicableToUtc)}`}</strong></span>
                   {(roadCoverage.confirmedBy || roadCoverage.confirmedAt) && (
                     <>
                       <span>•</span>
@@ -161,9 +161,13 @@ export const PolicySection: React.FC<PolicySectionProps> = ({
               </button>
             )}
           </div>
+        ) : policyReadStatus === 'loading' ? (
+          <div className="p-3 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] text-xs text-[var(--text-muted)] text-center" role="status">
+            Đang tải thông tin độ phủ tuyến đường bảo hành…
+          </div>
         ) : (
-          <div className="p-3 bg-slate-50 rounded-xl border border-dashed border-slate-300 text-xs text-slate-500 text-center">
-            Chưa có thông tin độ phủ tuyến đường bảo hành cho dự án này trong CSDL.
+          <div className="p-3 bg-[var(--surface-subtle)] rounded-xl border border-dashed border-[var(--border)] text-xs text-[var(--text-secondary)] text-center">
+            Chưa có thông tin độ phủ tuyến đường bảo hành cho dự án này.
           </div>
         )}
 
