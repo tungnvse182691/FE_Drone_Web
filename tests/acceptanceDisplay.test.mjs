@@ -9,8 +9,8 @@ async function loadComponent(name, dependencies) {
   const source = await readFile(new URL(`../src/pages/(sup)/evidence-closeout/${name}.tsx`, import.meta.url), 'utf8')
   const { code } = await transform(source.replace(/^import .*$/gm, ''), { loader: 'tsx', format: 'cjs' })
   const module = { exports: {} }
-  new Function('module', 'React', 'useState', ...Object.keys(dependencies), code)(
-    module, React, React.useState, ...Object.values(dependencies),
+  new Function('module', 'React', 'useState', 'useRef', 'useId', ...Object.keys(dependencies), code)(
+    module, React, React.useState, React.useRef, React.useId, ...Object.values(dependencies),
   )
   return module.exports[name]
 }
@@ -18,6 +18,7 @@ async function loadComponent(name, dependencies) {
 const NO_DATA = 'Chưa có dữ liệu'
 const BeforeViewer = await loadComponent('BeforeViewer', { EvidencePhoto: () => null, NO_DATA })
 const DeclareConstructionModal = await loadComponent('DeclareConstructionModal', {
+  ClipboardCheck: () => null, Send: () => null, X: () => null, offlineReviewOptions: () => [],
   NO_DATA, fmtTime: () => NO_DATA, missingReasonText: reason => reason, repairStateLabel: () => 'Đã nộp',
 })
 const PackageThumbs = await loadComponent('PackageThumbs', {

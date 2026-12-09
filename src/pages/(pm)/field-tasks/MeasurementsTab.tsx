@@ -663,10 +663,10 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
                             title="Xem chi tiết phiếu đo & ảnh phóng to"
                           >
                             <Icon name="visibility" size={13} className="text-[var(--text-muted)]" />
-                            <span>Chi tiết & Ảnh</span>
+                            <span>{task.task_mode === 'MEASURE_ONLY' ? 'Chi tiết & Ảnh' : 'Xem hồ sơ'}</span>
                           </button>
 
-                          {!isSupervisor && task.status === 'Submitted' && (
+                          {!isSupervisor && task.task_mode === 'MEASURE_ONLY' && task.status === 'Submitted' && task.latest_submission_id && (
                             <button
                               type="button"
                               onClick={() => onOpenTask(task)}

@@ -14,6 +14,7 @@ import { DefectClosurePanel } from './evidence-closeout/DefectClosurePanel'
 import { SubmissionHistoryPanel } from './evidence-closeout/SubmissionHistoryPanel'
 import { acceptanceService, AcceptancePackage, AcceptanceStaleError, AcceptanceStepError, type CloseoutItemsRead } from '../../api/services/acceptanceService'
 import { invalidateRepairWorkflow } from '../../api/services/repairQueryInvalidation'
+import type { OfflineReviewInput } from '../../api/services/acceptanceService'
 import { ReviewModalVariant } from './evidence-closeout/DeclareConstructionModal'
 import { beErrorText } from './evidence-closeout/acceptanceLabels'
 import { ConflictRecoveryBanner, EmptyState, ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
@@ -266,7 +267,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
 
   const handlePMCloseFastTrack = () => {
     if (!currentItem) return
-    setModalError(''); setReviewVariant('fast-track'); setIsDeclareModalOpen(true)
+    setModalError(''); setReviewVariant(currentItem.be_state === 'Reviewed' ? 'fast-track' : 'fast-track-review'); setIsDeclareModalOpen(true)
   }
 
   const handlePMSubmitToSupervisor = () => {
@@ -274,7 +275,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
   }
 
   // Xác nhận trong hộp thoại: gọi đúng thao tác theo vai trò/nhánh, đọc lại BE rồi mới báo kết quả
-  const handleConfirmDeclaration = async (notes: string) => {
+  const handleConfirmDeclaration = async (notes: string, offline?: OfflineReviewInput) => {
     if (!currentItem) return
     if (!writeGuard.acquire()) return
     setBusy(true); setModalError('')
@@ -291,10 +292,10 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
         setIsDeclareModalOpen(false); setReconcileNote('')
         showToast(fresh?.be_state === 'Confirmed' ? 'Đã nghiệm thu hạng mục xử lý nhanh.' : 'Đã gửi yêu cầu nghiệm thu. Tải lại để đối chiếu kết quả.')
       } else {
-        await acceptanceService.pmAcceptReview(currentItem.id, notes, expect)
+        await acceptanceService.pmAcceptReview(currentItem.id, notes, expect, offline)
         const fresh = await refreshAfterWrite(currentItem)
         setIsDeclareModalOpen(false); setReconcileNote('')
-        showToast(fresh?.be_state === 'Reviewed' ? 'PM đã chấp nhận hồ sơ. Đang chờ Giám sát xác nhận.' : 'Đã gửi đánh giá. Tải lại để đối chiếu kết quả.')
+        showToast(fresh?.be_state === 'Reviewed' ? (reviewVariant === 'fast-track-review' ? 'PM đã chấp nhận hồ sơ. Có thể xác nhận hoàn thành Fast Track.' : 'PM đã chấp nhận hồ sơ. Đang chờ Giám sát xác nhận.') : 'Đã gửi đánh giá. Tải lại để đối chiếu kết quả.')
       }
     } catch (err) {
       await onWriteError(err, reviewVariant === 'supervisor-final' ? 'Không xác nhận được nghiệm thu' : reviewVariant === 'fast-track' ? 'Không đóng được Fast Track' : 'Không chấp nhận được hồ sơ')

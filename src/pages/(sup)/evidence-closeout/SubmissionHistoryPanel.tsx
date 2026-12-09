@@ -75,6 +75,13 @@ export const SubmissionHistoryPanel: React.FC<{ projectId: string; packageId: st
                 <span className="font-semibold">{DECISION_LABEL[v.review.decision] || v.review.decision}</span>
                 {v.review.at ? ` · ${fmtTime(v.review.at)}` : ''}
                 {v.review.current ? ' · đánh giá hiện hành' : ' · đánh giá của bản này'}
+                {v.review.offline && <span className="block mt-0.5">
+                  {v.review.offline.basis === 'NORMAL_OFFLINE_EVIDENCE_V1' ? 'Chứng cứ Normal Offline'
+                    : v.review.offline.basis === 'FT_SIGNED_EVIDENCE_REVIEW_V1' ? 'Chứng cứ Fast Track ký Offline'
+                    : 'Chứng cứ Fast Track đã đối soát mốc thời gian'}
+                  {(v.review.offline.originalTimeVerified === false || v.review.offline.executionTimeCompliance === 'NOT_VERIFIED')
+                    && ' · Thời gian thi công gốc chưa được xác minh'}
+                </span>}
                 <span className="block text-[var(--text-secondary)] mt-0.5">Lý do: {v.review.reason || NO_DATA}</span>
               </p>
             ) : (

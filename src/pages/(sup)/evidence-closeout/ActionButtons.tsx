@@ -1,5 +1,5 @@
 import React from 'react'
-import { CheckCircle2, ClipboardCheck, Download, FilePlus2, RotateCcw, ShieldCheck, XCircle, Zap } from 'lucide-react'
+import { CheckCircle2, ClipboardCheck, Download, FilePlus2, ShieldCheck, XCircle, Zap } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CaseItem } from './types'
 import { repairStateLabel } from './acceptanceLabels'
@@ -51,14 +51,15 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
       : step === 'SUPPLEMENT'
       ? 'Đã yêu cầu bổ sung; chờ Crew nộp bản bổ sung mới rồi mới đánh giá tiếp.'
       : null
-  const ftCloseWhy: string | null = be === 'Reviewed' ? null : pmReviewWhy
+  const finalWhy = currentItem.can_confirm ? null : 'Chưa xác minh được quyết định chấp nhận hiện hành của PM.'
+  const ftCloseWhy: string | null = be === 'Reviewed' ? finalWhy : pmReviewWhy
   const supConfirmWhy: string | null =
     cancelled
       ? 'Hạng mục đã hủy.'
       : isFT
       ? 'Fast Track do PM xác nhận cuối, Giám sát không xác nhận ở nhánh này.'
       : be === 'Reviewed'
-      ? null
+      ? finalWhy
       : be === 'Submitted'
       ? step === 'SUPPLEMENT'
         ? 'PM đã yêu cầu bổ sung; chưa có bản nộp mới được PM chấp nhận.'
@@ -100,20 +101,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
 
         {isSupervisorView && !cancelled && (
           <>
-            {!isCaseClosed && (
-              <ArcButton
-                type="button"
-                variant="danger"
-                size="sm"
-                disabled
-                title="Giám sát không gửi được review SUPPLEMENT (chỉ PM)."
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Yêu cầu sửa lại</span>
-              </ArcButton>
-            )}
-
-            {!accepted ? (
+            {!accepted && isFT ? null : !accepted ? (
               <ArcButton
                 type="button"
                 variant="primary"
@@ -159,11 +147,11 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
                   size="sm"
                   loading={busy}
                   disabled={busy || !!ftCloseWhy}
-                  title={ftCloseWhy || 'Chấp nhận hồ sơ rồi xác nhận cuối Fast Track'}
+                  title={ftCloseWhy || (be === 'Reviewed' ? 'Xác nhận hoàn thành Fast Track' : 'Thẩm định hồ sơ Fast Track')}
                   onClick={onPMCloseFastTrack}
                 >
                   <Zap className="w-3.5 h-3.5" />
-                  <span>Chấp thuận &amp; Đóng Fast Track</span>
+                  <span>{be === 'Reviewed' ? 'Xác nhận hoàn thành Fast Track' : 'Chấp nhận hồ sơ Fast Track'}</span>
                 </ArcButton>
               ) : (
                 <span className={doneChip}>

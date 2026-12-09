@@ -2,7 +2,7 @@ import React from 'react'
 import { CaseItem } from './types'
 import { EvidencePhoto } from './EvidencePhoto'
 import { NO_DATA, fmtTime } from './acceptanceLabels'
-import { Icon } from '../../../components/ui/Icon'
+import { Users } from 'lucide-react'
 
 export interface AfterViewerProps {
   currentItem: CaseItem
@@ -34,18 +34,12 @@ export const AfterViewer: React.FC<AfterViewerProps> = ({ currentItem }) => {
       {/* Vùng hiển thị ảnh */}
       <div className="relative group aspect-video w-full overflow-hidden bg-slate-950">
         <EvidencePhoto projectId={currentItem.project_id} photo={ref} alt="Mặt đường sau khi sửa chữa (ảnh AFTER của bản nộp)" emptyText="Chưa có ảnh sau: bản nộp hiện hành không có ảnh AFTER" fit="contain" />
-
-        {/* HUD Crew */}
-        <div className="absolute top-3 left-3 bg-[var(--surface-raised)]/95 px-2.5 py-1 rounded-md text-xs text-[var(--foreground)] shadow-2xs flex items-center gap-1.5 border border-[var(--border)] font-medium max-w-[85%]">
-          <Icon name="engineering" size={14} className="text-[var(--accent-ink)] shrink-0" />
-          <span className="truncate">{currentItem.after_crew}</span>
-        </div>
       </div>
 
       {/* Thông tin đối chứng phẳng */}
       <div className="p-4 space-y-3 text-xs bg-[var(--surface-raised)]">
         <div className="flex items-center gap-1.5 text-[var(--text-secondary)]">
-          <Icon name="groups" size={15} className="text-[var(--text-muted)] shrink-0" />
+          <Users aria-hidden size={15} className="text-[var(--text-muted)] shrink-0" />
           <span>
             Đội hiện trường: <strong className="text-[var(--foreground)] font-medium">{currentItem.after_crew}</strong>
           </span>

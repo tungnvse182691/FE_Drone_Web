@@ -208,6 +208,7 @@
 - Trạng thái **CONTRACT_UNVERIFIED**.
 - Web đọc GET /api/v1/projects/{projectId}/repair-packages/{packageId}/items/{itemId}/tasks/{taskId}/late-claims khi nhiệm vụ sửa chữa có liên kết hạng mục đã đối chiếu.
 - Browser ghi nhận HTTP 200 ở một hồ sơ Normal. Fixture riêng kiểm tra list, detail, evidence và quyết định của Normal/Fast Track. OpenAPI trong worktree thiếu endpoint này.
+- Handoff Backend FAST-TRACK-LATE-CLAIMS tại SHA 1591721595c13988aa1960ad16176ece20aa70eb xác nhận quyền GET Fast Track cho Crew gốc và PM đúng project/duty. Quyền Supervisor, phạm vi Normal và runtime cần đối chiếu riêng. [Handoff Backend](https://github.com/HoangAnhVu2207/RoadGuardSystem/blob/1591721595c13988aa1960ad16176ece20aa70eb/deploy/fe-handoff/FAST-TRACK-LATE-CLAIMS.md)
 - Cần xác nhận phạm vi Normal và Fast Track, phân quyền theo vai trò, schema phản hồi và quy ước phản hồi khi không áp dụng. Giữ điều kiện hiển thị hiện tại trong khi chờ xác nhận.
 
 ### Ghi chú xác minh riêng về Field Discovery trên Mobile

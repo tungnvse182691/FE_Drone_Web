@@ -81,7 +81,79 @@ interface AcceptancePackageRead {
  * Quy tắc bất biến: PM review decision bắt buộc là "ACCEPT" hoặc "SUPPLEMENT", tuyệt đối không dùng wire "REWORK".
  * DTO chỉ có fieldSubmissionId, decision, reason (không có evidenceIds/notes/directives).
  */
+export type OfflineReviewBasis = 'NORMAL_OFFLINE_EVIDENCE_V1' | 'FT_SIGNED_EVIDENCE_REVIEW_V1' | 'FT_RECONCILED_EVIDENCE_REVIEW_V2'
+export type OfflineReviewInput = { basis: OfflineReviewBasis; acknowledgements: boolean[] }
+type OfflineAcknowledgements = {
+  evidenceReviewed: true
+  originalTimeUnverifiedAcknowledged: true
+  afterEvidenceConfirmed: true
+}
+type OfflineSnapshot = { basis: OfflineReviewBasis; reviewId?: string; submissionId?: string; attemptId?: string; originalTimeVerified?: boolean; executionTimeCompliance?: string }
+type OfflinePreflight = { eligible?: boolean; missingReasons?: string[]; currentDecision?: OfflineSnapshot | null }
+type RepairExecutionEvent = {
+  claimedAt?: string | null
+  serverReceivedAt?: string | null
+  verifiedOriginalAt?: string | null
+  timeProvenance?: string | null
+  sync?: { state: string; durableAcknowledgment: boolean } | null
+}
+export type RepairExecutionTime = {
+  start?: RepairExecutionEvent | null
+  finish?: RepairExecutionEvent | null
+  missingReasons?: string[]
+  normalOfflineReview?: OfflinePreflight | null
+  fastTrack?: {
+    originalVerifiedStart?: string | null
+    executionExpiresAt?: string | null
+    timeReconciliation?: { eventPattern?: string; status?: string; startSource?: string; finishSource?: string; timingExceptionRequired?: boolean } | null
+    offlineReview?: OfflinePreflight | null
+    reconciledReview?: OfflinePreflight | null
+  } | null
+}
+
+export function offlineReviewOptions(mode: string, time?: RepairExecutionTime | null): [OfflineReviewBasis, OfflinePreflight | null | undefined][] {
+  if (mode === 'Normal') return [['NORMAL_OFFLINE_EVIDENCE_V1', time?.normalOfflineReview]]
+  if (mode === 'FastTrack') return [
+    ['FT_SIGNED_EVIDENCE_REVIEW_V1', time?.fastTrack?.offlineReview],
+    ['FT_RECONCILED_EVIDENCE_REVIEW_V2', time?.fastTrack?.reconciledReview],
+  ]
+  return []
+}
+
+export function buildRepairReviewInput(
+  fieldSubmissionId: string, mode: string, executionTime: RepairExecutionTime | null | undefined,
+  decision: 'ACCEPT' | 'SUPPLEMENT', notes?: string, offline?: OfflineReviewInput,
+): RepairAttemptReviewInput {
+  const reason = notes?.trim() ?? ''
+  if (reason.length > 2000) throw new Error('Lý do tối đa 2.000 ký tự.')
+  if (!reason) throw new Error(decision === 'SUPPLEMENT' ? 'Cần nhập nội dung yêu cầu bổ sung.' : 'Cần nhập lý do chấp nhận hồ sơ.')
+  const body: RepairAttemptReviewInput = { fieldSubmissionId, decision, ...(reason ? { reason } : {}) }
+  if (!offline) return body
+  const { basis, acknowledgements } = offline
+  const preflight = offlineReviewOptions(mode, executionTime).find(([candidate]) => candidate === basis)?.[1]
+  if (decision !== 'ACCEPT' || preflight?.eligible !== true) {
+    throw new AcceptanceStaleError('Hồ sơ hiện hành chưa đủ điều kiện thẩm định Offline theo căn cứ đã chọn.')
+  }
+  if ((reason.match(/[\p{L}\p{Nd}]/gu)?.length ?? 0) < 10) throw new Error('Lý do cần ít nhất 10 ký tự chữ hoặc số.')
+  const normal = basis === 'NORMAL_OFFLINE_EVIDENCE_V1'
+  const reconciled = basis === 'FT_RECONCILED_EVIDENCE_REVIEW_V2'
+  const count = normal ? 3 : reconciled ? 5 : 4
+  if (acknowledgements.length !== count || !Array.from(acknowledgements).every(value => value === true)) {
+    throw new Error('Vui lòng hoàn thành từng xác nhận bắt buộc.')
+  }
+  const common = { evidenceReviewed: true, originalTimeUnverifiedAcknowledged: true, afterEvidenceConfirmed: true } as const
+  if (normal) body.normalOfflineAcceptance = { basis, ...common }
+  else body.fastTrackOfflineAcceptance = { basis, ...common, authorizationWindowReviewed: true, ...(reconciled ? { timingExceptionAcknowledged: true } : {}) }
+  return body
+}
+
 export interface RepairAttemptReviewInput {
+  normalOfflineAcceptance?: OfflineAcknowledgements & { basis: 'NORMAL_OFFLINE_EVIDENCE_V1' }
+  fastTrackOfflineAcceptance?: OfflineAcknowledgements & {
+    basis: 'FT_SIGNED_EVIDENCE_REVIEW_V1' | 'FT_RECONCILED_EVIDENCE_REVIEW_V2'
+    authorizationWindowReviewed: true
+    timingExceptionAcknowledged?: true
+  }
   fieldSubmissionId: string
   decision: 'ACCEPT' | 'SUPPLEMENT'
   reason?: string // maxLength: 2000 ký tự
@@ -150,33 +222,69 @@ export function pendingStepOf(state: string, mode: string, taskStatus?: string |
   }
 }
 
-async function itemEtag(projectId: string, packageId: string, itemId: string): Promise<{ etag: string; state: string; mode: string }> {
+async function itemEtag(projectId: string, packageId: string, itemId: string): Promise<{ etag: string; state: string; mode: string; executionTime?: RepairExecutionTime | null }> {
   const res = await apiClient.get<any>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}`)
   const { id, version, state, mode } = res.data ?? {}
   const etag = typeof version === 'string' ? verifiedVersionEtag(res.headers?.etag, quoted(version).slice(1, -1)) : null
   if (id !== itemId || !etag || !/^"[A-Za-z0-9+/]{11}="$/.test(etag) || !state || !mode) {
     throw new AcceptanceStaleError('Chưa xác minh được phiên bản hạng mục.')
   }
-  return { etag, state, mode }
+  return { etag, state, mode, executionTime: res.data?.executionTime }
 }
 
-interface Head { itemId: string; projectId: string; packageId: string; taskId: string | null; submissionId: string | null; etag: string; state: string; mode: string; taskStatus: string | null }
+interface Head { currentBinding: boolean; canConfirm: boolean; itemId: string; projectId: string; packageId: string; taskId: string | null; submissionId: string | null; etag: string; state: string; mode: string; taskStatus: string | null; executionTime?: RepairExecutionTime | null }
+export function currentRepairIntake(history: Pick<RepairLineageHistory, 'item' | 'intakeSubmissions'>, taskId: string) {
+  if (history.item?.currentBinding?.taskId !== taskId || !Array.isArray(history.intakeSubmissions)) return null
+  const links = history.intakeSubmissions.filter(link => link.effective === true && link.taskId === taskId)
+  return links.length === 1 && links[0].submissionId ? links[0] : null
+}
+
+function hasCurrentRepairAccept(history: RepairLineageHistory, taskId: string, submission: FieldSubmission | null) {
+  const intake = currentRepairIntake(history, taskId)
+  if (!intake || !submission || intake.submissionId !== submission.id) return false
+  const reviews = (history.attemptReviews ?? []).filter(review =>
+    review.current === true && review.decision === 'ACCEPT' && review.submissionId === submission.id &&
+    !!intake.attemptId && review.attemptId === intake.attemptId)
+  if (reviews.length !== 1) return false
+  const projection = submission.currentRepair
+  return projection === undefined || !!projection && projection.reviewDecision === 'ACCEPT' &&
+    projection.reviewId === reviews[0].id && projection.attemptId === reviews[0].attemptId
+}
+
 async function readEffectiveRepairSubmission(projectId: string, packageId: string, itemId: string, taskId: string, history: any, signal?: AbortSignal) {
   const links = (Array.isArray(history?.intakeSubmissions) ? history.intakeSubmissions : [])
     .filter((link: { effective?: boolean; taskId?: string }) => link.effective === true && link.taskId === taskId)
   if (links.length === 0) return null
   if (links.length !== 1 || !links[0].submissionId) throw new AcceptanceStaleError('Chưa xác minh được bản nộp hiện hành của hạng mục.')
   const submission = await fieldTaskReadService.submission(projectId, taskId, links[0].submissionId, signal, { packageId, itemId })
-  if (submission.currentRepair && (!submission.currentRepair.isEffectiveSubmission || submission.currentRepair.effectiveSubmissionId !== submission.id)) {
+  if (submission.currentRepair !== undefined && (!submission.currentRepair ||
+      submission.currentRepair.itemId !== itemId || !submission.currentRepair.isEffectiveSubmission ||
+      submission.currentRepair.effectiveSubmissionId !== submission.id ||
+      links[0].attemptId && submission.currentRepair.attemptId !== links[0].attemptId)) {
     throw new AcceptanceStaleError('Bản nộp hiện hành đã đổi. Hãy đọc lại hồ sơ.')
   }
   return submission
 }
 /** Đọc lại đầu hồ sơ hiện hành từ BE ngay trước khi ghi: item (state/version), task, bản nộp mới nhất. */
+function closeoutSession() {
+  const { authEpoch, user } = useAuthStore.getState()
+  return () => {
+    const state = useAuthStore.getState()
+    if (!user || !state.isAuthenticated || state.mustChangePassword ||
+        state.authEpoch !== authEpoch || state.user?.id !== user.id || state.user.role !== user.role) {
+      throw new Error('Phiên đã thay đổi. Tiến độ đối soát vẫn được giữ.')
+    }
+  }
+}
+
 async function readHead(itemId: string, meta = itemMeta.get(itemId)): Promise<Head> {
   if (!meta) throw new AcceptanceStaleError('Thiếu thông tin BE của hạng mục; hãy tải lại trang.')
+  const assertSession = closeoutSession()
+  assertSession()
   const it = await itemEtag(meta.projectId, meta.packageId, itemId)
+  assertSession()
   const hist = await apiClient.get<any>(`/projects/${meta.projectId}/repair-packages/${meta.packageId}/items/${itemId}/history`)
+  assertSession()
   if (hist.data?.item?.id !== itemId || quoted(hist.data.item.version ?? '') !== it.etag) {
     throw new AcceptanceStaleError('Hồ sơ và lịch sử chưa cùng phiên bản. Hãy đọc lại hồ sơ.')
   }
@@ -184,12 +292,15 @@ async function readHead(itemId: string, meta = itemMeta.get(itemId)): Promise<He
   const taskId: string | null = hist.data?.item?.currentBinding?.taskId ?? attempts[attempts.length - 1]?.taskId ?? null
   let submissionId: string | null = null
   let taskStatus: string | null = null
+  let canConfirm = false
   if (taskId) {
     const submission = await readEffectiveRepairSubmission(meta.projectId, meta.packageId, itemId, taskId, hist.data)
+    assertSession()
     submissionId = submission?.id ?? null
+    canConfirm = hasCurrentRepairAccept(hist.data, taskId, submission)
     taskStatus = submission?.currentRepair?.reviewDecision === 'SUPPLEMENT' ? 'SupplementRequired' : null
   }
-  return { itemId, ...meta, taskId, submissionId, etag: it.etag, state: it.state, mode: it.mode, taskStatus }
+  return { itemId, ...meta, currentBinding: !!taskId && hist.data?.item?.currentBinding?.taskId === taskId, canConfirm, taskId, submissionId, etag: it.etag, state: it.state, mode: it.mode, taskStatus, executionTime: it.executionTime }
 }
 
 export interface ReviewExpect { submissionId?: string | null; version?: string | null }
@@ -227,6 +338,7 @@ const closeoutFinalRejections: Readonly<Record<string, string>> = {
 // Limit rejections to codes produced by the closeout command after the receipt lookup.
 function closeoutRejectionMessage(status: number, code: string, review: boolean): string | undefined {
   if ((status === 409 || status === 412) && code === 'concurrency_conflict') return 'Phiên bản hạng mục đã thay đổi.'
+  if (status === 400 && code === 'validation_error') return 'Dữ liệu lệnh nghiệm thu không hợp lệ.'
   if (status !== 409) return undefined
   if (code === 'invalid_state_transition') return 'Trạng thái hồ sơ không còn cho phép thao tác này.'
   const messages = review ? closeoutReviewRejections : closeoutFinalRejections
@@ -241,11 +353,8 @@ async function sendCloseout(h: Pick<Head, 'projectId' | 'packageId' | 'itemId'>,
       !command.key || !command.etag || (review
         ? !command.path.startsWith(base + '/tasks/') || !command.path.endsWith('/attempts/reviews')
         : command.path !== base + '/final-confirmation')) throw new Error('Chưa xác minh được quyền hoặc phạm vi lệnh nghiệm thu.')
-  const assertActor = () => {
-    if (useAuthStore.getState().authEpoch !== auth.authEpoch || useAuthStore.getState().user?.id !== actor.id) {
-      throw new Error('Phiên đã thay đổi. Tiến độ đối soát vẫn được giữ.')
-    }
-  }
+  const assertActor = closeoutSession()
+  assertActor()
   const storage = closeoutKey(h)
   if (closeoutBusy.has(storage)) throw new Error('Đang đối soát hạng mục.')
   closeoutBusy.add(storage)
@@ -292,9 +401,11 @@ async function sendCloseout(h: Pick<Head, 'projectId' | 'packageId' | 'itemId'>,
     const { data: history } = await apiClient.get(base + '/history')
     assertActor()
     const receipt = command.receipt!
+    const submittedBasis = review?.normalOfflineAcceptance?.basis ?? review?.fastTrackOfflineAcceptance?.basis
     const matched = review
       ? receipt.itemId === h.itemId && !!receipt.reviewId && receipt.decision === review.decision && receipt.submissionId === review.fieldSubmissionId &&
-        history?.attemptReviews?.some((row: RepairTaskReview) => row.id === receipt.reviewId && row.submissionId === review.fieldSubmissionId && row.decision === review.decision)
+        history?.attemptReviews?.some((row: RepairTaskReview) => row.id === receipt.reviewId && row.submissionId === review.fieldSubmissionId && row.decision === review.decision &&
+          (row.normalOfflineAcceptance?.basis ?? row.fastTrackOfflineAcceptance?.basis) === submittedBasis)
       : receipt.id === h.itemId && !!receipt.effectiveDecisionId &&
         history?.decisions?.some((row: { id: string }) => row.id === receipt.effectiveDecisionId)
     if (history?.item?.id !== h.itemId || !matched) throw new Error('Chưa đọc lại được biên nhận nghiệm thu trong lịch sử.')
@@ -304,10 +415,10 @@ async function sendCloseout(h: Pick<Head, 'projectId' | 'packageId' | 'itemId'>,
   }
 }
 
-async function postReview(h: Head, decision: 'ACCEPT' | 'SUPPLEMENT', reason?: string) {
-  if (!h.taskId) throw new Error('Hạng mục chưa có lần thi công (attempt) để review.')
+async function postReview(h: Head, decision: 'ACCEPT' | 'SUPPLEMENT', reason?: string, offline?: OfflineReviewInput) {
+  if (!h.taskId || !h.currentBinding) throw new AcceptanceStaleError('Nhiệm vụ không còn gắn với hạng mục sửa chữa hiện hành.')
   if (!h.submissionId) throw new Error('Nhiệm vụ chưa có bản nộp (submission) để review.')
-  const body: RepairAttemptReviewInput = { fieldSubmissionId: h.submissionId, decision, ...(reason && reason.trim() ? { reason: reason.trim().slice(0, 2000) } : {}) }
+  const body = buildRepairReviewInput(h.submissionId, h.mode, h.executionTime, decision, reason, offline)
   await sendCloseout(h, {
     path: `/projects/${h.projectId}/repair-packages/${h.packageId}/items/${h.itemId}/tasks/${h.taskId}/attempts/reviews`,
     body, key: idemKey(), etag: h.etag,
@@ -322,7 +433,7 @@ export interface SubmissionVersion {
   receivedAt: string | null
   parentSubmissionId: string | null
   effective: boolean
-  review: { decision: string; reason?: string | null; at?: string | null; role?: string | null; actorId?: string | null; current: boolean } | null
+  review: { decision: string; reason?: string | null; at?: string | null; role?: string | null; actorId?: string | null; current: boolean; offline?: OfflineSnapshot | null } | null
   evidence: PhotoRef[]
   measurements: SubmissionMeasurement[]
 }
@@ -376,6 +487,8 @@ interface RepairTaskReview {
   reason?: string | null
   at: string
   current: boolean
+  normalOfflineAcceptance?: OfflineSnapshot | null
+  fastTrackOfflineAcceptance?: OfflineSnapshot | null
 }
 export interface RepairTaskBinding { projectId: string; packageId: string; itemId: string; taskId: string; mode: string; state: string; version: string; submissionId: string | null; taskStatus: string | null; reviews?: RepairTaskReview[] }
 const normStatus = (v: string | null | undefined) => String(v || '').toUpperCase().replace(/_/g, '')
@@ -393,9 +506,10 @@ export async function resolveRepairTaskBinding(projectId: string, taskId: string
     for (const it of items) {
       if (it.defectId !== defectId) continue
       const { data: h } = await apiClient.get<{
-        item: { id: string; projectId: string; defectId: string; currentBinding?: { taskId: string } | null }
-        attempts?: Array<{ id: string; taskId: string }>
-        taskBindings?: Array<{ taskId: string }>
+        item: RepairLineageHistory['item'] & { defectId: string }
+        attempts?: RepairLineageHistory['attempts']
+        taskBindings?: RepairLineageHistory['taskBindings']
+        intakeSubmissions?: RepairLineageHistory['intakeSubmissions']
         attemptReviews?: RepairTaskReview[]
       }>(`${base}/${it.id}/history`, { signal })
       if (h.item?.id !== it.id || h.item.projectId !== projectId || h.item.defectId !== defectId) throw new Error('Lịch sử sửa chữa không khớp hạng mục/dự án/khiếm khuyết.')
@@ -406,7 +520,9 @@ export async function resolveRepairTaskBinding(projectId: string, taskId: string
       const task = await fieldTaskReadService.detail(projectId, taskId, signal)
       if (task.defectId !== defectId) throw new Error('Nhiệm vụ không còn khớp khiếm khuyết của hạng mục.')
       const reviews = (h.attemptReviews || []).filter(r => attempts.some(a => a.id === r.attemptId))
-      return { projectId, packageId: pkg.id, itemId: it.id, taskId, mode: cur.mode, state: cur.state, version: cur.etag, submissionId: task.latestSubmissionId ?? null, taskStatus: task.status ?? null, reviews }
+      const intake = currentRepairIntake(h, taskId)
+      const submissionId = intake?.submissionId === task.latestSubmissionId ? intake?.submissionId ?? null : null
+      return { projectId, packageId: pkg.id, itemId: it.id, taskId, mode: cur.mode, state: cur.state, version: cur.etag, submissionId, taskStatus: task.status ?? null, reviews }
     }
   }
   return null
@@ -424,7 +540,8 @@ export async function reviewRepairTaskSubmission(b: RepairTaskBinding, submissio
   const held = pendingCloseout(meta)
   if (held) {
     if (!('decision' in held.body) || held.body.fieldSubmissionId !== submissionId || held.body.decision !== decision ||
-        (held.body.reason ?? '') !== reason.trim().slice(0, 2000)) throw new Error('Hạng mục còn lệnh khác chưa đối soát.')
+        held.body.normalOfflineAcceptance || held.body.fastTrackOfflineAcceptance ||
+        (held.body.reason ?? '') !== reason.trim()) throw new Error('Hạng mục còn lệnh khác chưa đối soát.')
     await sendCloseout(meta, held)
     const after = await readHead(b.itemId)
     return { state: after.state, taskStatus: after.taskStatus }
@@ -443,11 +560,11 @@ export async function reviewRepairTaskSubmission(b: RepairTaskBinding, submissio
 }
 
 async function postFinal(h: Head, reason: string) {
-  if (!reason.trim()) throw new Error('Cần nhập lý do/ghi chú xác nhận cuối (BE bắt buộc).')
+  if (!reason.trim() || reason.trim().length > 2000) throw new Error('Nhập lý do xác nhận cuối, tối đa 2.000 ký tự.')
   if (useAuthStore.getState().user?.role !== (h.mode === 'Normal' ? 'SUPERVISOR' : 'PROJECT_MANAGER')) throw new Error('Bạn không có quyền xác nhận hạng mục này.')
   await sendCloseout(h, {
     path: `/projects/${h.projectId}/repair-packages/${h.packageId}/items/${h.itemId}/final-confirmation`,
-    body: { reason: reason.trim().slice(0, 2000) }, key: idemKey(), etag: h.etag,
+    body: { reason: reason.trim() }, key: idemKey(), etag: h.etag,
   })
 }
 
@@ -757,7 +874,8 @@ export const acceptanceService = {
           task_code: task?.taskCode,
           task_status: task?.status ?? null,
           pending_step: step,
-          submission_id: submission?.id ?? null,
+          submission_id: evidenceMatches && taskId && currentRepairIntake(hist.data, taskId)?.submissionId === submission?.id ? submission?.id ?? null : null,
+          can_confirm: !!taskId && evidenceMatches && hasCurrentRepairAccept(hist.data, taskId, submission),
           submission_revision: submission?.revision ?? null,
           submitted_at: evidenceMatches ? submission?.serverReceivedAt ?? null : null,
           construction_start: attempt?.startedAt ?? null,
@@ -765,6 +883,7 @@ export const acceptanceService = {
           time_provenance: attempt?.timeProvenance ?? null,
           crew_id: crewId,
           crew_display: crewName,
+          execution_time: hist.data?.item?.executionTime,
           current_repair: evidenceMatches ? submission?.currentRepair : undefined,
           readiness: submission?.readiness ?? null,
           missing_reasons: submission?.missingReasons || [],
@@ -871,6 +990,7 @@ export const acceptanceService = {
         review: repairReview ? {
           decision: repairReview.decision, reason: repairReview.reason, at: repairReview.at,
           role: repairReview.role, actorId: repairReview.actorId,
+          offline: repairReview.normalOfflineAcceptance ?? repairReview.fastTrackOfflineAcceptance,
           current: effective && (detail?.currentRepair === undefined ? !!repairReview.current
             : detail.currentRepair?.isEffectiveSubmission === true && detail.currentRepair.effectiveSubmissionId === id && detail.currentRepair.reviewId === repairReview.id),
         } : fieldReview ? {
@@ -927,7 +1047,7 @@ export const acceptanceService = {
   async supervisorFinalConfirm(itemId: string, reason: string, expect?: ReviewExpect): Promise<void> {
     const h = await readHead(itemId)
     assertFresh(h, expect)
-    if (h.state !== 'Reviewed') throw new AcceptanceStaleError(`Hạng mục đang ở "${repairStateLabel(h.state)}", chưa có PM ACCEPT hợp lệ nên chưa xác nhận cuối được.`)
+    if (h.mode !== 'Normal' || h.state !== 'Reviewed' || !h.canConfirm) throw new AcceptanceStaleError(`Hạng mục đang ở "${repairStateLabel(h.state)}", chưa có PM ACCEPT hợp lệ nên chưa xác nhận cuối được.`)
     await postFinal(h, reason)
   },
 
@@ -945,35 +1065,20 @@ export const acceptanceService = {
   },
 
   /** PM chấp nhận hồ sơ và trình Giám sát (review ACCEPT). notes = ghi chú PM (gửi vào trường reason của contract). */
-  async pmAcceptReview(itemId: string, notes: string, expect?: ReviewExpect): Promise<void> {
+  async pmAcceptReview(itemId: string, notes: string, expect?: ReviewExpect, offline?: OfflineReviewInput): Promise<void> {
     const h = await readHead(itemId)
     assertFresh(h, expect)
     if (h.state !== 'Submitted') throw new AcceptanceStaleError(`Hạng mục đang ở "${repairStateLabel(h.state)}", không còn ở bước PM đánh giá.`)
     if (String(h.taskStatus || '').toUpperCase().replace(/_/g, '') === 'SUPPLEMENTREQUIRED') throw new AcceptanceStaleError('Hồ sơ đang ở trạng thái Cần bổ sung; chờ Crew nộp bản bổ sung rồi mới chấp nhận được.')
-    await postReview(h, 'ACCEPT', notes)
+    await postReview(h, 'ACCEPT', notes, offline)
   },
 
-  /**
-   * Fast Track (HUY-BUG-001): đảm bảo có PM ACCEPT hợp lệ rồi mới final-confirmation.
-   *  - state Submitted: gửi review ACCEPT → đọc lại (phải là Reviewed) → final-confirmation.
-   *  - state Reviewed: đã có ACCEPT hợp lệ → KHÔNG gửi review trùng, chỉ final-confirmation.
-   * Lỗi giữa chừng ném AcceptanceStepError nêu bước đã xong; không tự đánh dấu đã đóng.
-   */
-  async closeFastTrackItem(itemId: string, note: string, expect?: ReviewExpect): Promise<{ completed: string[] }> {
-    const completed: string[] = []
-    let h = await readHead(itemId)
+  async closeFastTrackItem(itemId: string, note: string, expect?: ReviewExpect): Promise<void> {
+    const h = await readHead(itemId)
     assertFresh(h, expect)
-    if (h.state === 'Submitted') {
-      if (String(h.taskStatus || '').toUpperCase().replace(/_/g, '') === 'SUPPLEMENTREQUIRED') throw new AcceptanceStaleError('Hồ sơ đang ở trạng thái Cần bổ sung; chờ Crew nộp bản bổ sung.')
-      try { await postReview(h, 'ACCEPT', note) } catch (e) { throw new AcceptanceStepError(completed, 'PM chấp nhận hồ sơ (review ACCEPT)', e) }
-      completed.push('PM chấp nhận hồ sơ (review ACCEPT)')
-      try { h = await readHead(itemId) } catch (e) { throw new AcceptanceStepError(completed, 'đọc lại trạng thái sau ACCEPT', e) }
-      if (h.state !== 'Reviewed') throw new AcceptanceStepError(completed, 'đọc lại trạng thái sau ACCEPT', new Error(`Hạng mục đang ở "${repairStateLabel(h.state)}", chưa ở trạng thái PM đã chấp nhận.`))
-    } else if (h.state !== 'Reviewed') {
-      throw new AcceptanceStaleError(`Hạng mục đang ở "${repairStateLabel(h.state)}", không ở bước đóng Fast Track.`)
+    if (h.mode !== 'FastTrack' || h.state !== 'Reviewed' || !h.canConfirm) {
+      throw new AcceptanceStaleError('Fast Track cần có quyết định chấp nhận hiện hành của PM trước khi xác nhận cuối.')
     }
-    try { await postFinal(h, note) } catch (e) { throw new AcceptanceStepError(completed, 'xác nhận cuối (final-confirmation)', e) }
-    completed.push('xác nhận cuối (final-confirmation)')
-    return { completed }
+    await postFinal(h, note)
   },
 }
