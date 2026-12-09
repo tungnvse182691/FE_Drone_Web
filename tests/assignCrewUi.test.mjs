@@ -22,19 +22,21 @@ const Button = ({ children, disabled }) => React.createElement('button', { disab
 let initialItems
 let initialSelection
 let initialResults
+let initialCrews = []
 let stateIndex
 let workflow
+let stateUpdates
 const useState = (initial) => {
   const index = stateIndex++
   const seeded = new Map([
-    [0, initialItems], [1, false], [3, initialSelection],
+    [0, initialItems], [1, false], [3, initialSelection], [4, initialCrews],
     [7, { status: 'ready', sources: [{ id: 'source', label: 'Nguồn đã xác nhận' }], issues: [] }],
     [8, 'source'], [9, initialResults],
   ])
   if (workflow) {
     const values = new Map([[4, [{ id: 'crew', name: 'Crew' }]], [5, 'crew'], [7, { status: 'ready', sources: [{ id: 'source', pins: { sourceKind: 'REPORTER' } }], issues: [] }], [10, 'An toàn']])
     const value = values.get(index) ?? seeded.get(index) ?? initial
-    return [typeof value === 'function' ? value() : value, () => {}]
+    return [typeof value === 'function' ? value() : value, next => stateUpdates.set(index, next)]
   }
   return React.useState(seeded.has(index) ? seeded.get(index) : initial)
 }
@@ -43,6 +45,8 @@ useAuthStore.getState = () => ({ authEpoch: 1, user: { id: 'pm', role: 'PROJECT_
 const queryClient = {}
 const dependencies = {
   shortDisplayCode: displayCodes.exports.shortDisplayCode,
+  shortDisplayCodes: displayCodes.exports.shortDisplayCodes,
+  Link: ({ to, children }) => React.createElement('a', { href: to }, children),
   CopyButton: ({ value, label }) => React.createElement('button', { 'data-copy-value': value }, label),
   React, useState, useEffect: (...args) => { if (!workflow) React.useEffect(...args) },
   useRef: initial => workflow ? { current: initial } : React.useRef(initial), Card, Button,
@@ -83,7 +87,7 @@ test('the assignment action is absent when a previously selected item is no long
 const ready = { projectId: 'project', projectName: 'Kênh Đông', packageId: 'package', itemId: 'item', itemCode: 'ITEM-A', mode: 'Normal' }
 test('a selected ready item shows its assignment action and no generated package code', () => {
   const html = render([ready], 'project:item')
-  assert.match(html, /Kênh Đông • ITEM-A \(Normal\)/)
+  assert.match(html, /Kênh Đông • ITEM-A \(Sửa chữa thường\)/)
   assert.match(html, /Ban Hành Lệnh Giao Việc/)
 })
 
@@ -113,8 +117,9 @@ function findElement(node, matches) {
 
 for (const action of ['submit', 'reconcile']) {
   for (const outcome of ['confirmed', 'unresolved']) {
-    test(`${action} ${outcome} only returns to proposals after confirmed readback`, async () => {
+    test(`${action} ${outcome} only exposes a confirmed task after successful readback`, async () => {
       const pending = { ...ready, taskId: null, crewName: 'Crew', state: 'pending' }
+      stateUpdates = new Map()
       let settle
       workflow = { calls: [], pending: [pending], completion: new Promise((resolve, reject) => { settle = outcome === 'confirmed' ? resolve : reject }) }
       try {
@@ -131,12 +136,10 @@ for (const action of ['submit', 'reconcile']) {
         await run
         await new Promise(resolve => setImmediate(resolve))
         if (outcome === 'confirmed') {
-          assert.deepEqual(workflow.calls, [
-            ['invalidate', 1, 'pm', 'PROJECT_MANAGER', 'project'],
-            ['success', 'Đã giao ITEM-A cho Crew.'],
-            ['navigate', '/pm/proposals?projectId=project', { replace: true }],
-          ])
+          assert.deepEqual(workflow.calls, [['invalidate', 1, 'pm', 'PROJECT_MANAGER', 'project']])
+          assert.ok([...stateUpdates.values()].some(value => value?.taskId === 'task' && value.itemId === 'item'))
         } else {
+          assert.ok(![...stateUpdates.values()].some(value => value?.taskId))
           assert.equal(workflow.calls.length, 1)
           assert.equal(workflow.calls[0][0], action === 'submit' ? 'warning' : 'error')
         }
@@ -152,4 +155,18 @@ test('assignment receipts display the short task ID and copy its complete value'
   const html = render([], '', [{ ...ready, taskId, crewName: 'Crew', state: 'pending' }])
   assert.match(html, /TASK-0012ABCD/)
   assert.ok(html.includes('data-copy-value="' + taskId + '"'))
+})
+test('duplicate crew names show distinct choices and the list identifies each real ID', () => {
+  const a = '0012abcd-1234-4567-8910-abcdef123456'
+  const b = '0212abcd-1234-4567-8910-abcdef123456'
+  initialCrews = [{ id: a, name: 'Tổ A' }, { id: b, name: 'Tổ A' }]
+  try {
+    const html = render([ready], 'project:item')
+    assert.match(html, /Tổ A · CREW-0012ABCD/)
+    assert.match(html, /Tổ A · CREW-0212ABCD/)
+    assert.ok(html.includes('value="' + a + '"'))
+    assert.ok(html.includes('value="' + b + '"'))
+  } finally {
+    initialCrews = []
+  }
 })

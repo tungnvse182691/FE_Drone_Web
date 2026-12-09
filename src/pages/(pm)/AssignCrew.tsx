@@ -1,16 +1,16 @@
-import { shortDisplayCode } from '../../utils/shortDisplayCodes'
+import { shortDisplayCode, shortDisplayCodes } from '../../utils/shortDisplayCodes'
 import { CopyButton } from '../../components/arc/copy-button/copy-button'
 import React, { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { invalidateRepairWorkflow } from '../../api/services/repairQueryInvalidation'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { InputField } from '../../components/ui/InputField'
 import { repairService, AssignableRepairItem } from '../../api/services/repairService'
 import { fastTrackService } from '../../api/services/fastTrackService'
 import { fastTrackFormSources, type FastTrackSource } from '../../api/services/fastTrackFormSources'
-import { Users2, Calendar, ShieldAlert, ClipboardCheck, Smartphone, CheckCircle2 } from 'lucide-react'
+import { Users2, ClipboardCheck } from 'lucide-react'
 import { useToastStore } from '../../store/toastStore'
 import { useAuthStore } from '../../store/authStore'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
@@ -24,7 +24,6 @@ const assignmentKey = ({ projectId, packageId, itemId }: PendingAssignment) => `
 
 export const AssignCrew: React.FC = () => {
   const toast = useToastStore()
-  const navigate = useNavigate()
   const submitGuard = useSubmitGuard()
   const authEpoch = useAuthStore(s => s.authEpoch)
   const queryClient = useQueryClient()
@@ -47,6 +46,9 @@ export const AssignCrew: React.FC = () => {
   const preselected = useRef(false)
   const mounted = useRef(true)
   const [navNote, setNavNote] = useState('')
+  const [fieldError, setFieldError] = useState<{ field: string; message: string }>()
+  const [confirmed, setConfirmed] = useState<{ projectId: string; itemCode: string; crewName: string; taskId: string }>()
+  const [crewStatus, setCrewStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
 
   const errText = (err: unknown): string => {
     const e = err as { response?: { status?: number; data?: { detail?: string; title?: string; code?: string } }; message?: string }
@@ -97,7 +99,7 @@ export const AssignCrew: React.FC = () => {
     if (loadError) return
     const pool = items.filter((it) => it.projectId === pid && (!pkg || it.packageId === pkg) && (!iid || it.itemId === iid) && it.mode === 'Normal')
     if (pool.length === 1) { setSelectedItemKey(`${pool[0].projectId}:${pool[0].itemId}`); setNavNote('') }
-    else if (pool.length === 0) setNavNote('Hạng mục được chọn không còn ở trạng thái chờ giao (ReadyToAssign) hoặc không phải hạng mục Normal.')
+    else if (pool.length === 0) setNavNote('Hạng mục được chọn không còn chờ giao sửa chữa thường.')
     else setNavNote('Gói có nhiều hạng mục chờ giao — chọn hạng mục cần giao trong danh sách.')
   }, [isLoading, items, params, loadError])
 
@@ -106,61 +108,90 @@ export const AssignCrew: React.FC = () => {
     result.projectId === selected?.projectId && result.packageId === selected?.packageId && result.itemId === selected?.itemId)
   const [serverDeadlineError, setServerDeadlineError] = useState('')
   const dueAt = deadline + 'T23:59:59'
-  const deadlineError = validateFutureDueAt(dueAt)
-  useEffect(() => { setServerDeadlineError('') }, [selected?.itemId, authEpoch])
+  useEffect(() => { setServerDeadlineError(''); setFieldError(undefined) }, [selectedItemKey, authEpoch])
+  useEffect(() => { setConfirmed(undefined) }, [authEpoch])
+
+  const crewCodes = shortDisplayCodes(crews.map(crew => crew.id), 'CREW')
+  const nameCounts = new Map<string, number>()
+  for (const crew of crews) {
+    const name = crew.name.trim().toLocaleLowerCase('vi')
+    nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1)
+  }
+  const crewLabel = (crew: (typeof crews)[number]) =>
+    (nameCounts.get(crew.name.trim().toLocaleLowerCase('vi')) ?? 0) > 1
+      ? crew.name + ' · ' + crewCodes.get(crew.id)
+      : crew.name
+  const crewProject = selected?.mode === 'Normal' ? selected.projectId : undefined
 
   useEffect(() => {
     setCrews([])
     setCrewId('')
-    if (!selected) return
-    let active = true
-    fastTrackService
-      .getCrews(selected.projectId)
-      .then((rows) => { if (active) setCrews(rows.map((c) => ({ id: c.id, name: c.name }))) })
-      .catch((err) => { if (active) toast.error('Không tải được danh sách đội thi công: ' + errText(err)) })
-    return () => { active = false }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedItemKey])
+    setCrewStatus(crewProject ? 'loading' : 'idle')
+    if (!crewProject) return
+    const controller = new AbortController()
+    const current = () => !controller.signal.aborted && useAuthStore.getState().authEpoch === authEpoch
+    fastTrackService.getCrews(crewProject, controller.signal)
+      .then(rows => {
+        if (!current()) return
+        setCrews(rows.map(c => ({ id: c.id, name: c.name })))
+        setCrewStatus('ready')
+      })
+      .catch(() => { if (current()) setCrewStatus('error') })
+    return () => controller.abort()
+  }, [crewProject, authEpoch])
 
   useEffect(() => {
     const my = ++srcSeq.current
+    const current = () => srcSeq.current === my && useAuthStore.getState().authEpoch === authEpoch
     setSrcId('')
-    if (!selected) { setSrc({ status: 'idle', sources: [], issues: [] }); return }
+    if (selected?.mode !== 'Normal') { setSrc({ status: 'idle', sources: [], issues: [] }); return }
     setSrc({ status: 'loading', sources: [], issues: [] })
     // Chỉ Normal dùng resolver trực tiếp; giữ nguyên resolver và hành vi FastTrack.
     const normalSources = { ...fastTrackFormSources, surveyIdForDetection: (projectId: string, detectionId: string) => repairService.surveyIdForRepairDetection(projectId, selected.defectId, detectionId) }
     normalSources.derive({ projectId: selected.projectId, defectId: selected.defectId, packageId: selected.packageId, itemId: selected.itemId, obligationId: selected.obligationId })
-      .then((r) => { if (srcSeq.current !== my) return; setSrc({ status: r.sources.length ? 'ready' : 'error', sources: r.sources, issues: r.issues }); if (r.sources.length === 1) setSrcId(r.sources[0].id) })
-      .catch((err) => { if (srcSeq.current === my) setSrc({ status: 'error', sources: [], issues: [errText(err)] }) })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedItemKey])
+      .then((r) => { if (!current()) return; setSrc({ status: r.sources.length ? 'ready' : 'error', sources: r.sources, issues: r.issues }); if (r.sources.length === 1) setSrcId(r.sources[0].id) })
+      .catch((err) => { if (current()) setSrc({ status: 'error', sources: [], issues: [errText(err)] }) })
+    return () => { srcSeq.current++ }
+  }, [selected, authEpoch])
   const chosenSource = src.sources.find((x) => x.id === srcId) || null
 
-  const confirmAssignment = ({ projectId, itemCode, crewName }: Pick<PendingAssignment, 'projectId' | 'itemCode' | 'crewName'>) => {
+  const errorFor = (field: string) => fieldError?.field === field ? fieldError.message : undefined
+  const clearError = (field: string) => setFieldError(error => error?.field === field ? undefined : error)
+
+  const confirmAssignment = (result: Pick<PendingAssignment, 'projectId' | 'packageId' | 'itemId' | 'itemCode' | 'crewName'> & { taskId: string }) => {
     const session = useAuthStore.getState()
     if (session.authEpoch !== authEpoch) return
-    invalidateRepairWorkflow(queryClient, authEpoch, session.user?.id, session.user?.role, projectId)
+    invalidateRepairWorkflow(queryClient, authEpoch, session.user?.id, session.user?.role, result.projectId)
     if (!mounted.current) return
-    toast.success(`Đã giao ${itemCode} cho ${crewName}.`)
-    navigate(`/pm/proposals?${new URLSearchParams({ projectId })}`, { replace: true })
+    setConfirmed(result)
+    setResults(rows => rows.filter(row => assignmentKey(row) !== assignmentKey(result)))
+    setItems(rows => rows.filter(row => row.projectId !== result.projectId || row.packageId !== result.packageId || row.itemId !== result.itemId))
   }
 
-  const handleAssign = async (e: React.FormEvent) => {
+  const handleAssign = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!selected) return toast.error('Chọn hạng mục cần giao việc.')
     if (selected.mode !== 'Normal') return toast.error('Hạng mục Fast Track được giao ở màn Điều phối nhanh.')
-    if (!crewId) return toast.error('Chọn đội thi công.')
-    if (!safetyNotes.trim()) return toast.error('Nhập chỉ dẫn và biện pháp an toàn giao thông.')
+    const form = e.currentTarget
+    const rejectField = (field: string, message: string) => {
+      setFieldError({ field, message })
+      const input = form?.elements.namedItem(field) as HTMLElement | null
+      input?.focus()
+    }
+    const crew = crews.find(entry => entry.id === crewId)
+    if (!crew) return rejectField('crew', 'Chọn đội thi công.')
     const invalidDeadline = validateFutureDueAt(dueAt)
-    if (invalidDeadline) { setServerDeadlineError(invalidDeadline); return }
-    if (!chosenSource) return toast.error(src.status === 'ready' ? 'Chọn nguồn khuyết tật hợp lệ do máy chủ xác định.' : 'Chưa xác định được nguồn khuyết tật của hạng mục; không thể giao việc.')
+    if (invalidDeadline) return rejectField('deadline', invalidDeadline)
+    if (!chosenSource) return rejectField('source', 'Chọn nguồn khiếm khuyết.')
+    if (!safetyNotes.trim()) return rejectField('instructions', 'Nhập chỉ dẫn và biện pháp an toàn giao thông.')
     if (selectedPending) return toast.error('Lệnh giao trước đó chưa đối chiếu xong; bấm "Đối chiếu lại" thay vì gửi lệnh mới.')
     if (!submitGuard.acquire()) return
     try {
       setSubmitting(true)
       setServerDeadlineError('')
-      const crewName = crews.find((c) => c.id === crewId)?.name || 'Crew đã chọn'
-      await repairService.assignNormalItem({
+      setFieldError(undefined)
+      const crewName = crewLabel(crew)
+      const { taskId } = await repairService.assignNormalItem({
         projectId: selected.projectId,
         packageId: selected.packageId,
         itemId: selected.itemId,
@@ -173,18 +204,22 @@ export const AssignCrew: React.FC = () => {
         surveyId: chosenSource.pins.surveyId || undefined,
         pins: { segmentSetId: chosenSource.pins.segmentSetId ?? null, layoutRevisionId: chosenSource.pins.layoutRevisionId ?? null, slabId: chosenSource.pins.slabId ?? null, mapPublicationId: chosenSource.pins.mapPublicationId ?? null, crsProfileRevisionId: chosenSource.pins.crsProfileRevisionId ?? null },
       })
-      confirmAssignment({ itemCode: selected.itemCode, crewName, projectId: selected.projectId })
+      confirmAssignment({ ...selected, crewName, taskId })
     } catch (err) {
-      if (useAuthStore.getState().authEpoch !== authEpoch) return
+      if (!mounted.current || useAuthStore.getState().authEpoch !== authEpoch) return
       const pending = refreshPending()
       const rejectedDeadline = dueAtValidationMessage(err)
-      if (rejectedDeadline) { setServerDeadlineError(rejectedDeadline); return }
+      if (rejectedDeadline) {
+        setServerDeadlineError(rejectedDeadline)
+        setFieldError({ field: 'deadline', message: rejectedDeadline })
+        return
+      }
       if (pending.some(entry => entry.projectId === selected.projectId && entry.packageId === selected.packageId && entry.itemId === selected.itemId)) {
         toast.warning(`Chưa xác nhận được kết quả giao ${selected.itemCode}. Vui lòng đối chiếu lại.`)
       } else toast.error('Không giao được việc: ' + errText(err))
     } finally {
       submitGuard.release()
-      setSubmitting(false)
+      if (mounted.current && useAuthStore.getState().authEpoch === authEpoch) setSubmitting(false)
     }
   }
 
@@ -192,15 +227,15 @@ export const AssignCrew: React.FC = () => {
     if (!submitGuard.acquire()) return
     setSubmitting(true)
     try {
-      await repairService.reconcileNormalAssignment(result)
-      confirmAssignment(result)
+      const { taskId } = await repairService.reconcileNormalAssignment(result)
+      confirmAssignment({ ...result, taskId })
     } catch (err) {
-      if (useAuthStore.getState().authEpoch !== authEpoch) return
+      if (!mounted.current || useAuthStore.getState().authEpoch !== authEpoch) return
       refreshPending()
       toast.error('Chưa đối chiếu được: ' + errText(err))
     } finally {
       submitGuard.release()
-      setSubmitting(false)
+      if (mounted.current && useAuthStore.getState().authEpoch === authEpoch) setSubmitting(false)
     }
   }
 
@@ -210,10 +245,17 @@ export const AssignCrew: React.FC = () => {
         <h1 className="text-2xl font-bold text-brand-dark tracking-tight">
           Phân Công Đội Thi Công
         </h1>
-        <p className="text-xs text-[var(--text-muted)] mt-1">
-          Chỉ định tổ đội thi công hiện trường thực hiện đợt sửa chữa đã được phê duyệt
-        </p>
       </div>
+
+      {confirmed && (
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 text-sm">
+          <p role="status" className="font-semibold text-[var(--success)]">Đã giao {confirmed.itemCode} cho {confirmed.crewName}.</p>
+          <div className="mt-2 flex flex-wrap gap-4">
+            <Link className="font-semibold text-[var(--accent-ink)] underline" to={'/pm/field-tasks?' + new URLSearchParams({ projectId: confirmed.projectId, taskId: confirmed.taskId })}>Xem nhiệm vụ</Link>
+            <Link className="text-[var(--text-secondary)] underline" to={'/pm/proposals?' + new URLSearchParams({ projectId: confirmed.projectId })}>Về gói sửa chữa</Link>
+          </div>
+        </div>
+      )}
 
       {results.map(result => (
         <div key={assignmentKey(result)} data-testid="assign-result" className="p-4 rounded-xl border text-xs bg-amber-500/12 border-amber-500/35 text-amber-700 dark:text-amber-300">
@@ -234,8 +276,8 @@ export const AssignCrew: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Cột trái: Card Form phân công */}
         <div className="lg:col-span-2">
-          <Card className="p-6">
-            <form onSubmit={handleAssign} className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <Card className="p-4 sm:p-6">
+            <form onSubmit={handleAssign} noValidate className="grid min-w-0 gap-4 sm:grid-cols-2">
               {loadError && (
                 <div role="alert" className="p-3 text-xs text-rose-600 dark:text-rose-400 bg-rose-500/12 border border-rose-500/35 rounded-lg sm:col-span-2">
                   Không tải được hạng mục chờ giao việc: {loadError}
@@ -248,21 +290,25 @@ export const AssignCrew: React.FC = () => {
                 <select
                   aria-label="Hạng mục cần giao việc"
                   value={selectedItemKey}
-                  onChange={(e) => setSelectedItemKey(e.target.value)}
+                  onChange={(e) => {
+                    setSrcId('')
+                    setNavNote('')
+                    setSelectedItemKey(e.target.value)
+                  }}
                   disabled={submitting}
                   className="w-full px-3.5 py-2 text-sm bg-[var(--surface-raised)] text-[var(--foreground)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#f97316]/35 cursor-pointer"
                 >
                   <option value="">{isLoading ? 'Đang tải...' : '— Chọn hạng mục chờ giao việc —'}</option>
                   {items.map((it) => (
                     <option key={`${it.projectId}:${it.itemId}`} value={`${it.projectId}:${it.itemId}`}>
-                      {it.projectName} • {it.itemCode} ({it.mode})
+                      {it.projectName} • {it.itemCode} ({it.mode === 'Normal' ? 'Sửa chữa thường' : 'Điều phối nhanh'})
                     </option>
                   ))}
                 </select>
                 {navNote && <p role="status" className="text-[11px] text-amber-700 mt-1">{navNote}</p>}
                 {!isLoading && !loadError && items.length === 0 && (
                   <p className="text-[11px] text-[var(--text-muted)] mt-1">
-                    Không có hạng mục nào chờ giao việc trong CSDL. Hạng mục thường cần Giám sát duyệt trước khi giao.
+                    Chưa có hạng mục chờ giao việc. Hạng mục thường cần Giám sát duyệt trước khi giao.
                   </p>
                 )}
                 {selected && selected.mode !== 'Normal' && (
@@ -278,30 +324,43 @@ export const AssignCrew: React.FC = () => {
                 </label>
                 <select
                   aria-label="Đội thi công"
+                  name="crew"
+                  aria-invalid={!!errorFor('crew')}
+                  aria-describedby={errorFor('crew') ? 'assign-crew-error' : undefined}
                   value={crewId}
-                  onChange={(e) => setCrewId(e.target.value)}
-                  disabled={!selected}
+                  onChange={(e) => { setCrewId(e.target.value); clearError('crew') }}
+                  disabled={crewStatus !== 'ready' || submitting}
                   className="w-full px-3.5 py-2 text-sm bg-[var(--surface-raised)] text-[var(--foreground)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#f97316]/35 cursor-pointer"
                 >
                   <option value="">{selected ? '— Chọn đội thi công —' : 'Chọn hạng mục trước'}</option>
                   {crews.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
+                    <option key={c.id} value={c.id}>{crewLabel(c)}</option>
                   ))}
                 </select>
-                {selected && crews.length === 0 && (
-                  <p className="text-[11px] text-[var(--text-muted)] mt-1">Dự án chưa có thành viên Crew còn hiệu lực.</p>
+                {errorFor('crew') && <p id="assign-crew-error" role="alert" className="mt-1 text-xs text-[var(--danger)]">{errorFor('crew')}</p>}
+                {crewStatus === 'loading' && <p role="status" className="mt-1 text-xs text-[var(--text-muted)]">Đang tải đội thi công…</p>}
+                {crewStatus === 'error' && <p role="alert" className="mt-1 text-xs text-[var(--danger)]">Không tải được danh sách đội thi công.</p>}
+                {crewStatus === 'ready' && crews.length === 0 && (
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">Dự án chưa có đội thi công còn hiệu lực.</p>
                 )}
               </div>
 
-              <InputField
-                label="Hạn Chót Hoàn Thành"
-                type="date"
-                value={deadline}
-                onChange={(e) => { setDeadline(e.target.value); setServerDeadlineError('') }}
-                required
-                error={serverDeadlineError || deadlineError || undefined}
-                helperText="Hạn tính đến 23:59:59 giờ Việt Nam."
-              />
+              <div>
+                <InputField
+                  label="Hạn Chót Hoàn Thành"
+                  name="deadline"
+                  type="date"
+                  value={deadline}
+                  aria-describedby="assign-deadline-details"
+                  aria-invalid={!!(serverDeadlineError || errorFor('deadline'))}
+                  onChange={(e) => { setDeadline(e.target.value); setServerDeadlineError(''); clearError('deadline') }}
+                  disabled={submitting}
+                  required
+                />
+                <p id="assign-deadline-details" role={serverDeadlineError || errorFor('deadline') ? 'alert' : undefined} className={serverDeadlineError || errorFor('deadline') ? 'mt-1 text-xs text-[var(--danger)]' : 'mt-1 text-xs text-[var(--text-muted)]'}>
+                  {serverDeadlineError || errorFor('deadline') || 'Hạn tính đến 23:59:59 giờ Việt Nam.'}
+                </p>
+              </div>
 
               <div className="min-w-0 sm:col-span-2">
                 <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5">
@@ -310,14 +369,15 @@ export const AssignCrew: React.FC = () => {
                 {!selected && <p className="text-[11px] text-[var(--text-muted)]">Chọn hạng mục để đọc nguồn khuyết tật từ máy chủ.</p>}
                 {src.status === 'loading' && <p role="status" className="text-[11px] text-[var(--text-muted)]">Đang đọc nguồn khuyết tật từ máy chủ…</p>}
                 {src.status === 'ready' && src.sources.length === 1 && (
-                  <input readOnly aria-label="Nguồn khuyết tật" data-testid="assign-source" value={src.sources[0].label} className="w-full px-3.5 py-2 text-sm bg-[var(--surface-subtle)] text-[var(--foreground)] border border-[var(--border)] rounded-lg text-[var(--text-secondary)]" />
+                  <p data-testid="assign-source" className="break-words rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2 text-sm text-[var(--text-secondary)]">{src.sources[0].label}</p>
                 )}
                 {src.status === 'ready' && src.sources.length > 1 && (
-                  <select aria-label="Nguồn khuyết tật" data-testid="assign-source" value={srcId} onChange={(e) => setSrcId(e.target.value)} className="w-full px-3.5 py-2 text-sm bg-[var(--surface-raised)] text-[var(--foreground)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#f97316]/35 cursor-pointer">
+                  <select aria-label="Nguồn khuyết tật" data-testid="assign-source" name="source" aria-invalid={!!errorFor('source')} aria-describedby={errorFor('source') ? 'assign-source-field-error' : undefined} value={srcId} disabled={submitting} onChange={(e) => { setSrcId(e.target.value); clearError('source') }} className="w-full px-3.5 py-2 text-sm bg-[var(--surface-raised)] text-[var(--foreground)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#f97316]/35 cursor-pointer">
                     <option value="">— Chọn nguồn khuyết tật —</option>
                     {src.sources.map((x) => (<option key={x.id} value={x.id}>{x.label}</option>))}
                   </select>
                 )}
+                {errorFor('source') && <p id="assign-source-field-error" role="alert" className="mt-1 text-xs text-[var(--danger)]">{errorFor('source')}</p>}
                 {src.status === 'error' && (
                   <div role="alert" data-testid="assign-source-error" className="p-3 text-xs text-rose-600 dark:text-rose-400 bg-rose-500/12 border border-rose-500/35 rounded-lg">
                     Không xác định được nguồn khuyết tật của hạng mục nên khóa giao việc: {src.issues.join(' · ') || 'máy chủ không trả nguồn.'}
@@ -332,76 +392,35 @@ export const AssignCrew: React.FC = () => {
                 </label>
                 <textarea
                   aria-label="Biện pháp đảm bảo an toàn giao thông"
+                  name="instructions"
+                  aria-invalid={!!errorFor('instructions')}
+                  aria-describedby={errorFor('instructions') ? 'assign-instructions-error' : undefined}
                   value={safetyNotes}
-                  onChange={(e) => setSafetyNotes(e.target.value)}
+                  disabled={submitting}
+                  onChange={(e) => { setSafetyNotes(e.target.value); clearError('instructions') }}
                   rows={3}
                   placeholder="Chỉ dẫn thi công và biện pháp an toàn giao thông..."
                   className="w-full px-3.5 py-2 text-sm bg-[var(--surface-raised)] text-[var(--foreground)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#f97316]/35"
                 />
+                {errorFor('instructions') && <p id="assign-instructions-error" role="alert" className="mt-1 text-xs text-[var(--danger)]">{errorFor('instructions')}</p>}
               </div>
 
-              {selected?.mode === 'Normal' && <Button type="submit" disabled={submitting || selectedPending || !chosenSource || !!deadlineError} className="w-full sm:col-span-2 sm:w-auto sm:justify-self-end" size="lg" icon={<Users2 className="w-4 h-4" />}>
+              {selected?.mode === 'Normal' && <Button type="submit" disabled={submitting || selectedPending || src.status !== 'ready' || crewStatus === 'loading' || crewStatus === 'error'} className="w-full sm:col-span-2 sm:w-auto sm:justify-self-end" size="lg" icon={<Users2 className="w-4 h-4" />}>
                 Ban Hành Lệnh Giao Việc
               </Button>}
             </form>
           </Card>
         </div>
 
-        {/* Cột phải: Panel hướng dẫn quy trình phân công */}
-        <div className="space-y-4">
-          <Card className="p-5 border border-[var(--border)] bg-[var(--surface-subtle)]">
-            <h3 className="text-sm font-bold text-[var(--foreground)] mb-3.5 flex items-center gap-2">
-              <ClipboardCheck className="w-4 h-4 text-[#f97316]" />
-              <span>Các bước phân công hiện trường</span>
-            </h3>
-
-            <ol className="space-y-3.5 text-xs text-[var(--text-secondary)]">
-              <li className="flex items-start gap-3">
-                <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-900 font-bold flex items-center justify-center shrink-0 text-[11px] mt-0.5">
-                  1
-                </span>
-                <div>
-                  <strong className="text-[var(--foreground)] block text-xs font-semibold">Chọn đội chuyên môn</strong>
-                  <span className="text-[11px] text-[var(--text-muted)] leading-relaxed block mt-0.5">
-                    Chỉ định tổ đội có năng lực kỹ thuật và trang thiết bị phù hợp với tính chất hư hỏng mặt đường.
-                  </span>
-                </div>
-              </li>
-
-              <li className="flex items-start gap-3">
-                <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-900 font-bold flex items-center justify-center shrink-0 text-[11px] mt-0.5">
-                  2
-                </span>
-                <div>
-                  <strong className="text-[var(--foreground)] block text-xs font-semibold">Đồng bộ qua ứng dụng di động</strong>
-                  <span className="text-[11px] text-[var(--text-muted)] leading-relaxed block mt-0.5">
-                    Lệnh giao việc cùng tọa độ GPS và yêu cầu kỹ thuật được chuyển ngay đến điện thoại tổ trưởng.
-                  </span>
-                </div>
-              </li>
-
-              <li className="flex items-start gap-3">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-900 font-bold flex items-center justify-center shrink-0 text-[11px] mt-0.5">
-                  3
-                </span>
-                <div>
-                  <strong className="text-[var(--foreground)] block text-xs font-semibold">Ghi nhận và nghiệm thu</strong>
-                  <span className="text-[11px] text-[var(--text-muted)] leading-relaxed block mt-0.5">
-                    Tổ đội chụp ảnh trước/sau và lập nhật ký thi công để chuyển sang khâu nghiệm thu chất lượng.
-                  </span>
-                </div>
-              </li>
-            </ol>
-          </Card>
-
-          <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5">
-            <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-            <div className="leading-relaxed">
-              <strong className="font-semibold block mb-0.5">Lưu ý an toàn thi công:</strong>
-              Mọi vị trí thi công trên tuyến bắt buộc phải bố trí biển báo cảnh báo từ xa tối thiểu 150m và có người phân luồng giao thông.
-            </div>
-          </div>
-        </div>
+        <Card className="p-5">
+          <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--foreground)]">
+            <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+            Sau khi giao việc
+          </h2>
+          <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+            Mở nhiệm vụ để theo dõi đội thi công và hồ sơ hiện trường trước khi chuyển nghiệm thu.
+          </p>
+        </Card>
       </div>
     </div>
   )
