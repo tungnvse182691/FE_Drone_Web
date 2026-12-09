@@ -4,6 +4,43 @@ import type { SupDashboardActivity } from '../../../api/services/supDashboardSer
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CountUpNumber, StaggerReveal } from '../../../components/ui/StateBlocks'
 
+const ACTIVITY_ACTION_LABELS: Record<string, string> = {
+  'REPAIR.PROPOSED': 'Đề xuất hạng mục sửa chữa',
+  'REPAIR.APPROVED': 'Phê duyệt hạng mục sửa chữa',
+  'REPAIR.REJECTED': 'Từ chối hạng mục sửa chữa',
+  'REPAIR.ASSIGNED': 'Giao đội thi công',
+  'REPAIR.CONFIRMED': 'Nghiệm thu đóng hạng mục',
+  'REPAIR.CANCELLED': 'Hủy hạng mục sửa chữa',
+  'REPAIR.PACKAGE_CREATED': 'Tạo gói sửa chữa',
+  'FIELD.ASSIGNED': 'Giao nhiệm vụ hiện trường',
+  'FIELD.ACCEPTED': 'Đội hiện trường nhận việc',
+  'FIELD.STARTED': 'Bắt đầu thực hiện hiện trường',
+  'FIELD.SUBMITTED': 'Nộp kết quả hiện trường',
+  'FIELD.REVIEWED': 'PM thẩm định kết quả',
+  'FIELD.COMPLETED': 'Hoàn thành nhiệm vụ hiện trường',
+  'SURVEY.CREATED': 'Tạo kế hoạch bay khảo sát',
+  'SURVEY.COMPLETED': 'Hoàn thành đợt bay khảo sát',
+  'PROJECT.CREATED': 'Khởi tạo dự án',
+  'PROJECT.UPDATED': 'Cập nhật dự án',
+  'CASE.CONCLUDED': 'Kết luận phản ánh',
+  'DEFECT.CREATED': 'Ghi nhận khiếm khuyết mới',
+  'DEFECT.CLOSED': 'Đóng khiếm khuyết',
+}
+
+export function formatSupActivityAction(action?: string | null): string {
+  const key = String(action || '').trim().toUpperCase()
+  if (!key) return 'Cập nhật nghiệp vụ'
+  return ACTIVITY_ACTION_LABELS[key] || (key.startsWith('REPAIR.') ? 'Cập nhật sửa chữa' : key.startsWith('FIELD.') ? 'Cập nhật hiện trường' : key.startsWith('SURVEY.') ? 'Cập nhật khảo sát' : 'Cập nhật nghiệp vụ')
+}
+
+export function formatSupActivitySummary(summary?: string | null, action?: string | null): string {
+  const text = String(summary || '').trim()
+  if (!text || /^(repair|field|survey|project|case|defect)\s+workflow\s+event\s+recorded\.?$/i.test(text)) {
+    return formatSupActivityAction(action)
+  }
+  return text
+}
+
 export interface DashboardRightCardsProps {
   /** Tổng hạng mục sửa chữa theo repairItemsByStatus (CONFIRMED / còn lại) từ BE; null khi chưa tải được. */
   repairItems: { confirmed: number; other: number } | null
@@ -11,7 +48,7 @@ export interface DashboardRightCardsProps {
   activities: SupDashboardActivity[]
   isLoading: boolean
   onNavigateAuditTrail: () => void
-  onNavigateRiskAnalytics: () => void
+  onNavigateAcceptance?: () => void
 }
 
 export const DashboardRightCards: React.FC<DashboardRightCardsProps> = ({
@@ -19,7 +56,7 @@ export const DashboardRightCards: React.FC<DashboardRightCardsProps> = ({
   activities,
   isLoading,
   onNavigateAuditTrail,
-  onNavigateRiskAnalytics,
+  onNavigateAcceptance,
 }) => {
   const repairTotal = repairItems ? repairItems.confirmed + repairItems.other : 0
   const confirmedRatio = repairTotal > 0 && repairItems ? repairItems.confirmed / repairTotal : 0
@@ -31,7 +68,7 @@ export const DashboardRightCards: React.FC<DashboardRightCardsProps> = ({
 
   return (
     <>
-      {/* Card: Hiệu suất xử lý khiếm khuyết (MET-05 & tiến độ hạng mục BE) */}
+      {/* Card: Tiến độ xử lý hạng mục sửa chữa */}
       <StaggerReveal index={3}>
         <div className="rg-holo-card p-5 flex flex-col justify-between h-full">
           <div>
@@ -40,9 +77,14 @@ export const DashboardRightCards: React.FC<DashboardRightCardsProps> = ({
                 <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-[#f97316]/12 border border-[#f97316]/30 text-[#f97316]">
                   <CheckCircle2 className="w-4 h-4" />
                 </div>
-                <h3 className="font-display font-bold text-[var(--rg-text)] text-sm">
-                  Hiệu suất xử lý khiếm khuyết
-                </h3>
+                <div>
+                  <h3 className="font-display font-bold text-[var(--rg-text)] text-sm">
+                    Tiến độ xử lý hạng mục sửa chữa
+                  </h3>
+                  <p className="text-[11px] text-[var(--rg-text-muted)]">
+                    Tỷ lệ hạng mục đã nghiệm thu trên tổng số hạng mục sửa chữa
+                  </p>
+                </div>
               </div>
 
               {/* Donut sweep SVG trực quan tỷ lệ đã nghiệm thu */}
@@ -74,19 +116,7 @@ export const DashboardRightCards: React.FC<DashboardRightCardsProps> = ({
               </div>
             </div>
 
-            <div className="mb-4">
-              <span className="text-xs text-[var(--rg-text-secondary)] font-medium">
-                Chỉ số hoàn thành đúng hạn (SLA)
-              </span>
-              <div className="font-display text-2xl font-bold tracking-tight mt-0.5 text-[#f97316]">
-                —
-              </div>
-              <p className="text-[11px] text-[var(--rg-text-muted)] mt-0.5">
-                Máy chủ chưa cung cấp dữ liệu này
-              </p>
-            </div>
-
-            <div className="space-y-3">
+            <div className="space-y-3.5 pt-2">
               <div className="space-y-1.5">
                 <div className="flex justify-between items-center text-xs font-semibold">
                   <span className="text-[var(--rg-text-secondary)]">Đã nghiệm thu đóng hồ sơ</span>
@@ -118,10 +148,19 @@ export const DashboardRightCards: React.FC<DashboardRightCardsProps> = ({
               </div>
             </div>
           </div>
+
+          {onNavigateAcceptance && (
+            <div className="pt-4 mt-4 border-t border-[var(--rg-border)]">
+              <ArcButton variant="secondary" size="sm" onClick={onNavigateAcceptance} className="w-full">
+                <span>Mở danh sách nghiệm thu</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </ArcButton>
+            </div>
+          )}
         </div>
       </StaggerReveal>
 
-      {/* Card: Hoạt động gần đây (Audit Trail - RPT-10) */}
+      {/* Card: Hoạt động gần đây */}
       <StaggerReveal index={4}>
         <div className="rg-holo-card p-5 flex-1 flex flex-col justify-between h-full">
           <div>
@@ -129,15 +168,12 @@ export const DashboardRightCards: React.FC<DashboardRightCardsProps> = ({
               <h3 className="font-display font-bold text-[var(--rg-text)] text-sm">
                 Hoạt động gần đây
               </h3>
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text-muted)]">
-                RPT-10
-              </span>
             </div>
 
             <div className="space-y-3">
               {activities.length === 0 && (
                 <p className="text-xs text-[var(--rg-text-muted)] text-center py-6">
-                  {isLoading ? 'Đang tải hoạt động từ máy chủ...' : 'Không có hoạt động nào trong CSDL.'}
+                  {isLoading ? 'Đang tải hoạt động từ máy chủ...' : 'Chưa có hoạt động gần đây trên dự án được chọn.'}
                 </p>
               )}
               {activities.map((act) => (
@@ -149,14 +185,14 @@ export const DashboardRightCards: React.FC<DashboardRightCardsProps> = ({
                   <div className="flex-1 rounded-xl p-3 bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)]">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#f97316]/15 text-[#f97316] border border-[#f97316]/30">
-                        {act.action}
+                        {formatSupActivityAction(act.action)}
                       </span>
                       <span className="text-[11px] font-mono text-[var(--rg-text-muted)]">
                         {new Date(act.occurredAt).toLocaleString('vi-VN', { hour12: false })}
                       </span>
                     </div>
                     <p className="text-xs text-[var(--rg-text-secondary)] font-medium leading-relaxed">
-                      {act.summary} · <span className="font-mono text-[#f97316]">{act.projectCode}</span>
+                      {formatSupActivitySummary(act.summary, act.action)} · <span className="font-mono text-[#f97316]">{act.projectCode}</span>
                       {act.actorDisplay ? ` · ${act.actorDisplay}` : ''}
                     </p>
                   </div>
@@ -167,28 +203,10 @@ export const DashboardRightCards: React.FC<DashboardRightCardsProps> = ({
 
           <div className="pt-4 mt-4 border-t border-[var(--rg-border)]">
             <ArcButton variant="secondary" size="sm" onClick={onNavigateAuditTrail} className="w-full">
-              <span>Xem toàn bộ nhật ký kiểm toán (RPT-10)</span>
+              <span>Xem toàn bộ nhật ký hệ thống</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </ArcButton>
           </div>
-        </div>
-      </StaggerReveal>
-
-      {/* Card: Chỉ số chất lượng mặt đường PCI */}
-      <StaggerReveal index={5} className="lg:col-span-2">
-        <div className="rg-holo-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h3 className="font-display font-bold text-[var(--rg-text)] text-sm">
-              Chỉ số chất lượng mặt đường (PCI)
-            </h3>
-            <p className="text-xs text-[var(--rg-text-muted)] mt-1">
-              Máy chủ chưa cung cấp dữ liệu này cho bộ lọc hiện tại.
-            </p>
-          </div>
-          <ArcButton variant="secondary" size="sm" onClick={onNavigateRiskAnalytics} className="shrink-0">
-            <span>Xem bản đồ nhiệt &amp; rủi ro chuyên sâu</span>
-            <ArrowRight className="w-3.5 h-3.5 text-[#f97316]" />
-          </ArcButton>
         </div>
       </StaggerReveal>
     </>

@@ -1,6 +1,7 @@
 import React from 'react'
 import { BarChart3, AlarmClock, TriangleAlert, Route as RouteIcon, TrendingUp, Bug } from 'lucide-react'
 import { CountUpNumber, StaggerReveal } from '../../../components/ui/StateBlocks'
+import { truncateKmDisplay } from '../../../utils/projectDistanceDisplay'
 
 export interface DashboardTopMetricsProps {
   /** Số dự án ACTIVE (GET /projects); null khi chưa tải được. */
@@ -10,9 +11,11 @@ export interface DashboardTopMetricsProps {
   lengthIncomplete: boolean
   /** Số dự án có hồ sơ bảo hành hết hạn trong 30 ngày tới (từ warranties[].endDate); null khi chưa tải được. */
   expiringSoon: number | null
-  /** Tổng số khiếm khuyết mở (OpenDefectMetric defect.open.v2); null nếu có dự án INCOMPLETE. */
+  /** Tổng số khiếm khuyết mở; null nếu có dự án chưa đủ dữ liệu. */
   openDefects: number | null
   isLoading: boolean
+  onNavigateProjects?: () => void
+  onNavigateProposals?: () => void
 }
 
 const Card: React.FC<{
@@ -24,9 +27,25 @@ const Card: React.FC<{
   isLoading: boolean
   note: string
   noteIcon: React.ReactNode
-}> = ({ index, title, icon, tone, value, isLoading, note, noteIcon }) => (
+  onClick?: () => void
+}> = ({ index, title, icon, tone, value, isLoading, note, noteIcon, onClick }) => (
   <StaggerReveal index={index}>
-    <div className="rg-holo-card p-5 h-full flex flex-col justify-between transition-all hover:border-[#f97316]/50">
+    <div
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onClick()
+              }
+            }
+          : undefined
+      }
+      className={`rg-holo-card p-5 h-full flex flex-col justify-between transition-all hover:border-[#f97316]/50 ${onClick ? 'cursor-pointer' : ''}`}
+    >
       <div className="flex items-start justify-between gap-3">
         <span className="text-xs font-bold uppercase tracking-wider text-[var(--rg-text-secondary)]">
           {title}
@@ -59,6 +78,8 @@ export const DashboardTopMetrics: React.FC<DashboardTopMetricsProps> = ({
   expiringSoon,
   openDefects,
   isLoading,
+  onNavigateProjects,
+  onNavigateProposals,
 }) => {
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -71,10 +92,11 @@ export const DashboardTopMetrics: React.FC<DashboardTopMetricsProps> = ({
         isLoading={isLoading}
         note={
           totalLengthMeters != null
-            ? `Tổng chiều dài tuyến hiện hành: ${(totalLengthMeters / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 3 })} km${lengthIncomplete ? ' (chưa đủ dự án)' : ''}`
-            : 'Chưa có chiều dài tuyến từ máy chủ'
+            ? `Tổng chiều dài tuyến hiện hành: ${truncateKmDisplay(totalLengthMeters / 1000)} km${lengthIncomplete ? ' (chưa đủ dự án)' : ''}`
+            : 'Chưa có dữ liệu chiều dài tuyến'
         }
         noteIcon={<RouteIcon className="w-3.5 h-3.5 text-[var(--accent-ink)]" />}
+        onClick={onNavigateProjects}
       />
       <Card
         index={1}
@@ -83,8 +105,9 @@ export const DashboardTopMetrics: React.FC<DashboardTopMetricsProps> = ({
         tone="text-[var(--text-secondary)] bg-[var(--surface-subtle)] border-[var(--border)]"
         value={expiringSoon}
         isLoading={isLoading}
-        note="Theo ngày kết thúc hồ sơ bảo hành do máy chủ trả"
+        note="Theo ngày kết thúc hiệu lực bảo hành"
         noteIcon={<TriangleAlert className="w-3.5 h-3.5 text-rose-500" />}
+        onClick={onNavigateProjects}
       />
       <Card
         index={2}
@@ -93,8 +116,9 @@ export const DashboardTopMetrics: React.FC<DashboardTopMetricsProps> = ({
         tone="text-[var(--text-secondary)] bg-[var(--surface-subtle)] border-[var(--border)]"
         value={openDefects}
         isLoading={isLoading}
-        note="Trạng thái OPEN/VERIFIED (defect.open.v2)"
+        note="Khiếm khuyết đang chờ xử lý trên các dự án"
         noteIcon={<TrendingUp className="w-3.5 h-3.5 text-[var(--accent-ink)]" />}
+        onClick={onNavigateProposals}
       />
     </div>
   )

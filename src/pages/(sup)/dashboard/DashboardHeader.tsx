@@ -28,10 +28,12 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 }) => {
   const navigate = useNavigate()
 
+  const projectQuery = selectedProject !== 'ALL' ? `?projectId=${encodeURIComponent(selectedProject)}` : ''
+
   return (
     <PageHeader
-      title="Dashboard danh mục bảo hành"
-      subtitle="Theo dõi dự án, rủi ro bảo hành và các hạng mục cần ưu tiên."
+      title="Tổng quan Giám sát bảo hành"
+      subtitle="Theo dõi dự án, tiến độ sửa chữa và các hồ sơ cần phê duyệt hoặc nghiệm thu."
       actions={
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="text-xs text-[var(--rg-text-secondary)] flex items-center gap-1.5 font-medium px-2.5 py-1.5 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)]">
@@ -56,12 +58,12 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             <span>Làm mới</span>
           </ArcButton>
 
-          <ArcButton variant="secondary" size="sm" onClick={() => navigate('/sup/projects')}>
+          <ArcButton variant="secondary" size="sm" onClick={() => navigate(`/sup/acceptance${projectQuery}`)}>
             <FolderGit2 className="w-3.5 h-3.5" />
-            <span>Khởi tạo dự án</span>
+            <span>Nghiệm thu</span>
           </ArcButton>
 
-          <ArcButton variant="primary" size="sm" onClick={() => navigate('/sup/proposals')}>
+          <ArcButton variant="primary" size="sm" onClick={() => navigate(`/sup/proposals${projectQuery}`)}>
             <CheckSquare className="w-3.5 h-3.5" />
             <span>Thẩm duyệt đợt sửa</span>
           </ArcButton>

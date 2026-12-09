@@ -36,7 +36,7 @@ export const ExpiredInvitationView: React.FC<ExpiredInvitationViewProps> = ({
         </p>
 
         <p className="text-xs text-slate-500 mb-6">
-          Vui lòng liên hệ <strong className="text-slate-800">Giám sát trưởng</strong> hoặc Quản trị viên hệ thống Hoàng Hải RoadGuard để được tái cấp liên kết truy cập mới.
+          Vui lòng liên hệ <strong className="text-slate-800">Giám sát trưởng</strong> hoặc Quản trị viên hệ thống Hoàng Hải Warranty System để được tái cấp liên kết truy cập mới.
         </p>
 
         {/* Actions */}

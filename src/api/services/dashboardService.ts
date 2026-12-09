@@ -29,6 +29,7 @@ export interface H6ClockItem {
 
 export interface DashboardRepairRow {
   id: string
+  projectId?: string
   code: string
   name: string
   status: string
@@ -142,6 +143,7 @@ const mapClockItem = (c: ClockViewDto): H6ClockItem => ({
 
 const mapRepairRow = (p: {
   id: string
+  route_id?: string
   code: string
   title: string
   status: string
@@ -149,6 +151,7 @@ const mapRepairRow = (p: {
   total_items?: number | null
 }): DashboardRepairRow => ({
   id: p.id,
+  projectId: p.route_id,
   code: p.code,
   name: p.title,
   status: p.status,

@@ -82,9 +82,9 @@ export const SupDashboard: React.FC = () => {
     : null
 
   const dashboardErrors = [
-    loadError && `Không tải được dữ liệu dashboard: ${loadError}`,
-    dashboardData?.errors.projects && `Danh sách dự án (GET /projects): ${dashboardData.errors.projects}`,
-    dashboardData?.errors.overviews && `Tổng quan dự án (GET /projects/overviews): ${dashboardData.errors.overviews}`,
+    loadError && `Không tải được dữ liệu tổng quan: ${loadError}`,
+    dashboardData?.errors.projects && `Danh sách dự án: ${dashboardData.errors.projects}`,
+    dashboardData?.errors.overviews && `Tổng quan dự án: ${dashboardData.errors.overviews}`,
     dashboardData?.errors.summaries && `Báo cáo tổng hợp: ${dashboardData.errors.summaries}`,
     dashboardData?.errors.timeline && `Hoạt động gần đây: ${dashboardData.errors.timeline}`,
   ].filter(Boolean) as string[]
@@ -136,6 +136,10 @@ export const SupDashboard: React.FC = () => {
           expiringSoon={expiringSoon}
           openDefects={openDefects}
           isLoading={isLoading}
+          onNavigateProjects={() => navigate('/sup/projects')}
+          onNavigateProposals={() =>
+            navigate(selectedProject === 'ALL' ? '/sup/proposals' : `/sup/proposals?projectId=${encodeURIComponent(selectedProject)}`)
+          }
         />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
           <DashboardRightCards
@@ -143,7 +147,9 @@ export const SupDashboard: React.FC = () => {
             activities={activities}
             isLoading={isLoading}
             onNavigateAuditTrail={() => navigate('/sup/audit-trail')}
-            onNavigateRiskAnalytics={() => navigate('/sup/risk-analytics')}
+            onNavigateAcceptance={() =>
+              navigate(selectedProject === 'ALL' ? '/sup/acceptance' : `/sup/acceptance?projectId=${encodeURIComponent(selectedProject)}`)
+            }
           />
         </div>
       </div>

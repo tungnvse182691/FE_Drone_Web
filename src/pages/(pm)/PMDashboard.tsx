@@ -28,8 +28,8 @@ import {
   StaggerReveal,
 } from '../../components/ui/StateBlocks'
 import { useAuthStore } from '../../store/authStore'
-import { dashboardService, type DashboardRepairRow, type H6ClockItem, type PMDashboardAiSummary } from '../../api/services/dashboardService'
-import { projectCatalogQuery } from '../../api/services/projectQueries'
+import { dashboardService, type DashboardRepairRow, type H6ClockItem } from '../../api/services/dashboardService'
+import { projectCatalogQuery, projectOverviewsQuery } from '../../api/services/projectQueries'
 import type { TriageCase } from '../../types/domain'
 import { OperationalClocksWidget } from './dashboard/OperationalClocksWidget'
 
@@ -74,22 +74,16 @@ export const PMDashboard: React.FC = () => {
     queryFn: ({ signal }) => dashboardService.getPMClocks(sourceProjects!, authEpoch, signal),
   })
 
-  // Progressive Priority Staging (Level 1): defer secondary 3-tier AI mock scan until primary
-  // above-the-fold sections (citizen cases + SLA clocks) actually settle (isSuccess || isError;
-  // note: TanStack Query v5 isLoading is false while disabled).
-  const primarySectionsSettled =
-    (citizenCasesQuery.isSuccess || citizenCasesQuery.isError) &&
-    (clocksQuery.isSuccess || clocksQuery.isError)
-  const aiDefectsQuery = useQuery<PMDashboardAiSummary>({
-    queryKey: [...scopeKey, 'defects'],
-    enabled: enabled && hasCatalog && primarySectionsSettled,
-    queryFn: ({ signal }) => dashboardService.getPMPendingAIDefectsSummary(sourceProjects!, authEpoch, signal),
+  const projectIds = (sourceProjects ?? []).map((p) => p.id)
+  const overviewsQuery = useQuery({
+    ...projectOverviewsQuery(authEpoch, user?.id, user?.role, projectIds),
+    enabled: enabled && hasCatalog && projectIds.length > 0,
   })
 
   const isFetchingAny =
     catalogQuery.isFetching ||
     surveysQuery.isFetching ||
-    aiDefectsQuery.isFetching ||
+    overviewsQuery.isFetching ||
     citizenCasesQuery.isFetching ||
     repairBatchesQuery.isFetching ||
     clocksQuery.isFetching
@@ -103,7 +97,7 @@ export const PMDashboard: React.FC = () => {
     void citizenCasesQuery.refetch()
     if (hasCatalog) {
       void surveysQuery.refetch()
-      void aiDefectsQuery.refetch()
+      void overviewsQuery.refetch()
       void repairBatchesQuery.refetch()
       void clocksQuery.refetch()
     }
@@ -162,7 +156,17 @@ export const PMDashboard: React.FC = () => {
 
   const catalogErrorMsg = catalogQuery.isError ? 'Vui lòng thử lại.' : undefined
   const surveysCount = surveysQuery.data ?? 0
-  const aiSummary = aiDefectsQuery.data
+  const overviewsMap = overviewsQuery.data ?? {}
+  const overviewList = projectIds.map((pid) => overviewsMap[pid]).filter(Boolean)
+  const openDefectsCount =
+    hasCatalog && projectIds.length === 0
+      ? 0
+      : hasCatalog &&
+          !overviewsQuery.isError &&
+          overviewList.length === projectIds.length &&
+          overviewList.every((o) => o.openDefects?.availability === 'AVAILABLE' && typeof o.openDefects.value === 'number')
+        ? overviewList.reduce((sum, o) => sum + (o.openDefects!.value as number), 0)
+        : null
   const citizenCases = citizenCasesQuery.data ?? []
   const repairBatches = repairBatchesQuery.data ?? []
   const clocks = clocksQuery.data?.clocks ?? []
@@ -170,7 +174,7 @@ export const PMDashboard: React.FC = () => {
 
   const errors = {
     surveys: catalogErrorMsg ?? (surveysQuery.isError ? 'Vui lòng thử lại.' : undefined),
-    defects: catalogErrorMsg ?? (aiDefectsQuery.isError ? 'Vui lòng thử lại.' : undefined),
+    defects: catalogErrorMsg ?? (overviewsQuery.isError ? 'Vui lòng thử lại.' : undefined),
     citizenCases: citizenCasesQuery.isError ? 'Vui lòng thử lại.' : undefined,
     repairBatches: catalogErrorMsg ?? (repairBatchesQuery.isError ? 'Vui lòng thử lại.' : undefined),
     clocks: catalogErrorMsg ?? (clocksQuery.isError ? 'Vui lòng thử lại.' : undefined),
@@ -182,7 +186,7 @@ export const PMDashboard: React.FC = () => {
       return
     }
     if (section === 'surveys') void surveysQuery.refetch()
-    else if (section === 'defects') void aiDefectsQuery.refetch()
+    else if (section === 'defects') void overviewsQuery.refetch()
     else if (section === 'citizenCases') void citizenCasesQuery.refetch()
     else if (section === 'repairBatches') void repairBatchesQuery.refetch()
     else if (section === 'clocks') void clocksQuery.refetch()
@@ -205,9 +209,9 @@ export const PMDashboard: React.FC = () => {
           Không tải được · Thử lại
         </button>
       ) : (
-        <span className="flex items-center gap-1 text-emerald-500">
+        <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Đã số hóa bản đồ trực ảnh</span>
+          <span>{surveysCount > 0 ? 'Xem kế hoạch & dữ liệu bay' : 'Chưa có đợt bay khảo sát'}</span>
         </span>
       ),
       icon: <PlaneTakeoff className="w-5 h-5" />,
@@ -215,12 +219,12 @@ export const PMDashboard: React.FC = () => {
       onClick: () => navigate('/pm/surveys'),
     },
     {
-      label: 'Lỗi AI cần thẩm định',
+      label: 'Khiếm khuyết đang mở',
       value:
-        errors.defects || (hasCatalog && aiDefectsQuery.isLoading) || catalogQuery.isLoading || !aiSummary || aiSummary.status === 'MISSING'
+        errors.defects || (hasCatalog && overviewsQuery.isLoading) || catalogQuery.isLoading
           ? null
-          : aiSummary.mockPendingCount,
-      loading: catalogQuery.isLoading || (hasCatalog && aiDefectsQuery.isLoading),
+          : openDefectsCount,
+      loading: catalogQuery.isLoading || (hasCatalog && overviewsQuery.isLoading),
       sub: errors.defects ? (
         <button
           type="button"
@@ -232,20 +236,15 @@ export const PMDashboard: React.FC = () => {
         >
           Không tải được · Thử lại
         </button>
-      ) : aiSummary?.status === 'PARTIAL' ? (
-        <span className="flex items-center gap-1 text-[var(--accent-ink)]">
-          <Clock3 className="w-3.5 h-3.5 shrink-0" />
-          <span>AI mô phỏng · AI thực xem tại Đợt bay Drone</span>
-        </span>
       ) : (
         <span className="flex items-center gap-1 text-[var(--rg-text-secondary)]">
           <Clock3 className="w-3.5 h-3.5 shrink-0" />
-          <span>AI thực chưa có API tổng hợp · Mở Đợt bay Drone</span>
+          <span>{openDefectsCount === null ? 'Chưa có số liệu tổng hợp' : 'Cần lập phương án hoặc theo dõi'}</span>
         </span>
       ),
       icon: <Bug className="w-5 h-5" />,
       tone: 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)]',
-      onClick: () => navigate('/pm/surveys'),
+      onClick: () => navigate('/pm/fast-track'),
     },
     {
       label: 'Phản ánh cần kết luận',
@@ -265,7 +264,7 @@ export const PMDashboard: React.FC = () => {
       ) : (
         <span className="flex items-center gap-1 text-[var(--rg-text-secondary)]">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Đã gán dự án · Chờ kết luận (PM-11)</span>
+          <span>Đã gán dự án · Chờ kết luận</span>
         </span>
       ),
       icon: <Users className="w-5 h-5" />,
@@ -273,7 +272,7 @@ export const PMDashboard: React.FC = () => {
       onClick: () => navigate('/pm/ai-inbox'),
     },
     {
-      label: 'Đợt sửa chữa đang chạy',
+      label: 'Gói sửa chữa đang xử lý',
       value: errors.repairBatches || (hasCatalog && repairBatchesQuery.isLoading) || catalogQuery.isLoading ? null : repairBatches.length,
       loading: catalogQuery.isLoading || (hasCatalog && repairBatchesQuery.isLoading),
       sub: errors.repairBatches ? (
@@ -441,14 +440,20 @@ export const PMDashboard: React.FC = () => {
                               {item.reporter_name}
                             </div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[var(--text-muted)]">
-                              {item.stationing && <span>Lý trình: {item.stationing}</span>}
+                              {item.stationing && item.stationing !== 'Chưa có dữ liệu lý trình' && (
+                                <span>Lý trình: {item.stationing}</span>
+                              )}
                               {item.defect_title && <span className="truncate">{item.defect_title}</span>}
                             </div>
                           </div>
                         </div>
                       </div>
 
-                      <ArcButton variant="secondary" size="sm" onClick={() => navigate('/pm/ai-inbox')}>
+                      <ArcButton
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => navigate(`/pm/ai-inbox?caseId=${encodeURIComponent(item.id)}`)}
+                      >
                         <ClipboardCheck className="w-3.5 h-3.5" />
                         <span>Xử lý</span>
                       </ArcButton>
@@ -556,7 +561,7 @@ export const PMDashboard: React.FC = () => {
                         <span>Quy mô kỹ thuật:</span>
                         <span className="font-semibold text-[#f97316] font-mono">
                           {batch.item_count != null
-                            ? `${batch.defect_count} điểm · ${batch.item_count} hạng mục TCVN`
+                            ? `${batch.defect_count} khiếm khuyết · ${batch.item_count} hạng mục`
                             : batch.defect_count > 0
                             ? `${batch.defect_count} khiếm khuyết · Xem chi tiết`
                             : 'Xem chi tiết hạng mục'}
@@ -566,9 +571,11 @@ export const PMDashboard: React.FC = () => {
                         <ArcButton
                           variant="secondary"
                           size="sm"
-                          onClick={() =>
-                            navigate(`/pm/proposals?repairPackageId=${encodeURIComponent(batch.id)}`)
-                          }
+                          onClick={() => {
+                            const params = new URLSearchParams({ repairPackageId: batch.id })
+                            if (batch.projectId) params.set('projectId', batch.projectId)
+                            navigate(`/pm/proposals?${params.toString()}`)
+                          }}
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                           <span>
