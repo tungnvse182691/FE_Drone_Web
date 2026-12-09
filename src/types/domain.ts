@@ -853,6 +853,7 @@ export interface ProposalWorkPackage {
 }
 
 export type ItemApprovalStatus =
+  | 'NOT_APPLICABLE'
   | 'APPROVED'
   | 'REQUEST_EVIDENCE'
   | 'REQUEST_RECONSIDER'
@@ -860,6 +861,7 @@ export type ItemApprovalStatus =
   | 'PENDING'
 
 export interface RepairItemDetail {
+  approvalReadback?: boolean
   id: string
   item_code: string
   defect_code: string

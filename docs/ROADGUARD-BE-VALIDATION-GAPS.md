@@ -1,8 +1,8 @@
 # RoadGuard — Danh sách validation cần Backend rà soát
 
 - **Ngày tổng hợp:** 09/12/2026
-- **Module hiện có:** Đợt bay Drone (PM / Supervisor); Hộp thư tiếp nhận lỗi (PM / Supervisor), Đo đạc hiện trường (PM / Supervisor)
-- **Nguồn đối chiếu:** Báo cáo nghiệm thu FE Drone (`4c1f3ef5`), Hộp thư tiếp nhận lỗi và Đo đạc hiện trường (`integration/hoang-khoa-release`).
+- **Module hiện có:** Đợt bay Drone (PM / Supervisor); Hộp thư tiếp nhận lỗi (PM / Supervisor), Đo đạc hiện trường (PM / Supervisor), Xử lý nhanh và Gói sửa chữa (PM / Supervisor)
+- **Nguồn đối chiếu:** Báo cáo nghiệm thu FE Drone (`4c1f3ef5`), Hộp thư tiếp nhận lỗi và Đo đạc hiện trường (`integration/hoang-khoa-release`), [Xử lý nhanh](FAST-TRACK-ACCEPTANCE.md) và [Gói sửa chữa](REPAIR-PACKAGES-ACCEPTANCE.md).
 
 ---
 

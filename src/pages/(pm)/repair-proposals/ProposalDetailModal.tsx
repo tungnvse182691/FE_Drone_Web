@@ -20,6 +20,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { exportError } from '../../../api/services/projectExportService'
 import { RepairItemActions } from './RepairItemActions'
 import { NotificationSupervisorPanel } from './NotificationSupervisorPanel'
+import { SourceDefectPanel } from './SourceDefectPanel'
 import { RepairSubmissionDetails } from './RepairSubmissionDetails'
 import { useToastStore } from '../../../store/toastStore'
 
@@ -347,12 +348,6 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
 
                       <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-[var(--rg-text-secondary)] md:grid-cols-2">
                         <div>
-                          <span className="text-[var(--rg-text-muted)]">Phạm vi: </span>
-                          <span className="font-mono text-[#f97316]">
-                            {selectedPackageForDetail.chainage_display}
-                          </span>
-                        </div>
-                        <div>
                           <span className="text-[var(--rg-text-muted)]">Danh sách kiểm tra: </span>
                           {!d ? (
                             <span>Đang đọc chi tiết…</span>
@@ -421,6 +416,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
           </section>
 
           <aside aria-label="Xử lý hồ sơ" className="space-y-4">
+            <SourceDefectPanel key={scope} projectId={projectId} packageId={packageId} items={items} />
             {newApprovalItems.length > 0 && (
               <div className="rg-holo-card p-4 space-y-3">
                 <h4 className="font-display font-bold text-sm text-[var(--rg-text)] flex items-center gap-1.5">

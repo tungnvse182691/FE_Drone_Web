@@ -39,10 +39,10 @@ export const ItemsFilterBar: React.FC<ItemsFilterBarProps> = ({
     { key: 'APPROVED', label: 'Đã duyệt', count: stats.approved },
     {
       key: 'REQUEST_EVIDENCE',
-      label: 'Cần minh chứng',
+      label: 'Cần khắc phục',
       count: stats.evidence + stats.reconsider,
     },
-    { key: 'REJECTED', label: 'Từ chối', count: stats.rejected },
+    { key: 'REJECTED', label: 'Đã hủy', count: stats.rejected },
   ]
 
   return (

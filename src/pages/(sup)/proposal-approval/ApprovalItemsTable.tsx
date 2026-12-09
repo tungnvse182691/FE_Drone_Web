@@ -75,7 +75,7 @@ export const ApprovalItemsTable: React.FC<ApprovalItemsTableProps> = ({
               <tr>
                 <th className="w-14 text-center">STT</th>
                 <th>Mã &amp; hư hỏng</th>
-                <th>Vị trí &amp; lý trình</th>
+                <th>Phạm vi nghĩa vụ</th>
                 <th>Hư hại &amp; đo đạc</th>
                 <th>Phương án kỹ thuật</th>
                 <th className="text-right">Khối lượng</th>

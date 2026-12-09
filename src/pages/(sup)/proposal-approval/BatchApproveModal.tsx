@@ -10,9 +10,7 @@ export interface BatchApproveModalProps {
   onClose: () => void
   packageCode: string
   stats: {
-    total: number
-    approved: number
-    totalProposedArea: number
+    pending: number
   }
   onConfirm: (reason: string) => void | Promise<void>
 }
@@ -52,7 +50,7 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
             <CheckCheck className="w-5 h-5" />
           </div>
           <p className="text-[var(--rg-text-secondary)] leading-relaxed">
-            Xác nhận phê duyệt thông qua toàn bộ các hạng mục chưa duyệt trong gói{' '}
+            Xác nhận phê duyệt thông qua các hạng mục thông thường đang chờ duyệt trong gói{' '}
             <strong className="text-[var(--rg-text)] font-mono">{packageCode}</strong>.
           </p>
         </div>
@@ -61,12 +59,8 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
           <div className="flex justify-between">
             <span className="text-[var(--rg-text-muted)]">Số hạng mục sẽ duyệt:</span>
             <span className="font-mono font-bold text-[var(--rg-text)]">
-              {stats.total - stats.approved} mục
+              {stats.pending} mục
             </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-[var(--rg-text-muted)]">Tổng diện tích thi công hoàn tất:</span>
-            <span className="font-mono font-bold text-[#f97316]">{stats.totalProposedArea} m²</span>
           </div>
         </div>
 

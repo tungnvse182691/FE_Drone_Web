@@ -3,6 +3,8 @@ import { CheckCheck, FileText, MapPin, Truck, User } from 'lucide-react'
 import { ActionButton } from '@/components/arc/action-button/action-button'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
+import { shortDisplayCode } from '../../../utils/shortDisplayCodes'
+import { proposalStatusLabel } from '../../(pm)/repair-proposals/proposalLabels'
 import { PageHeader } from '../../../components/ui/PageHeader'
 
 export interface ApprovalDetailHeaderProps {
@@ -26,6 +28,7 @@ export interface ApprovalDetailHeaderProps {
   createdByName?: string
   createdAt?: string
   status?: string
+  statusLabel: string
   onNavigateHome: () => void
   onNavigateProposals: () => void
   onOpenBatchApprove: () => void
@@ -43,31 +46,12 @@ export const ApprovalDetailHeader: React.FC<ApprovalDetailHeaderProps> = ({
   createdByName,
   createdAt,
   status,
+  statusLabel,
   onNavigateProposals,
   onOpenBatchApprove,
   onExportPdf,
   onOpenDispatch,
 }) => {
-  const statusBadge =
-    status === 'DISPATCHED' ? (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#f97316]/15 text-[#fb923c] border border-[#f97316]/35">
-        <Truck className="w-3.5 h-3.5" />
-        <span>Đã giao việc</span>
-      </span>
-    ) : status === 'DRAFT' ? (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--rg-surface-subtle)] text-[var(--rg-text-secondary)] border border-[var(--rg-border)]">
-        Bản nháp
-      </span>
-    ) : status === 'DECIDED' || (stats.total > 0 && stats.approved === stats.total) ? (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/35">
-        Đã duyệt {Math.round(stats.percent)}%
-      </span>
-    ) : (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/35">
-        Chờ Giám sát phê duyệt
-      </span>
-    )
-
   return (
     <PageHeader
       onBack={onNavigateProposals}
@@ -76,8 +60,8 @@ export const ApprovalDetailHeader: React.FC<ApprovalDetailHeaderProps> = ({
       subtitle={`${routeDisplay || '—'} · ${chainageDisplay || '—'}`}
       badge={
         <div className="flex flex-wrap items-center gap-2">
-          <CopyButton value={packageCode} label={packageCode} variant="outline" />
-          {statusBadge}
+          {packageCode && <CopyButton value={packageCode} label={shortDisplayCode(packageCode, 'PKG')} variant="outline" />}
+          {statusLabel && <span className="rg-badge">{proposalStatusLabel(statusLabel)}</span>}
         </div>
       }
       actions={
@@ -92,7 +76,7 @@ export const ApprovalDetailHeader: React.FC<ApprovalDetailHeaderProps> = ({
               }}
             />
           )}
-          {isSupervisor && (
+          {isSupervisor && stats.pending > 0 && (
             <ArcButton variant="primary" size="sm" onClick={onOpenBatchApprove}>
               <CheckCheck className="w-3.5 h-3.5" />
               <span>Duyệt nhanh tất cả mục</span>

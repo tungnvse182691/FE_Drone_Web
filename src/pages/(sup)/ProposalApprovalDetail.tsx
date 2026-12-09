@@ -1,5 +1,5 @@
 import React from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { projectExportService, exportError } from '../../api/services/projectExportService'
@@ -16,6 +16,13 @@ export type { ItemApprovalStatus, RepairItemDetail }
 
 export const ProposalApprovalDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
+  const { search } = useLocation()
+  const epoch = useAuthStore((s) => s.authEpoch)
+  const params = new URLSearchParams(search)
+  return <ApprovalDetail key={JSON.stringify([epoch, id, params.get('projectId'), params.get('itemId')])} id={id} />
+}
+
+const ApprovalDetail = ({ id }: { id?: string }) => {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
 
@@ -25,6 +32,7 @@ export const ProposalApprovalDetail: React.FC = () => {
   const {
     loading,
     loadError,
+    approvalError,
     packageCode,
     packageName,
     routeDisplay,
@@ -32,6 +40,8 @@ export const ProposalApprovalDetail: React.FC = () => {
     createdByName,
     createdAt,
     packageStatus,
+    packageStatusLabel,
+    rawItems,
     items,
     stats,
     filterTab,
@@ -106,13 +116,14 @@ export const ProposalApprovalDetail: React.FC = () => {
     }
   }
 
-  if (loading && items.length === 0 && !packageCode) {
+  if (!activePackageId && !loadError) {
     return <SkeletonLayout variant="detail" />
   }
 
+  if (loadError) return <ErrorState title="Không đọc được gói sửa chữa" message={loadError} />
+
   return (
     <div className="space-y-6 pb-20">
-      {loadError && <ErrorState title="Không đọc được gói sửa chữa" message={loadError} />}
 
       <ApprovalDetailHeader
         packageCode={packageCode}
@@ -122,6 +133,7 @@ export const ProposalApprovalDetail: React.FC = () => {
         createdByName={createdByName}
         createdAt={createdAt}
         status={packageStatus}
+        statusLabel={packageStatusLabel}
         basePath={basePath}
         stats={stats}
         isSupervisor={isSupervisor}
@@ -134,6 +146,7 @@ export const ProposalApprovalDetail: React.FC = () => {
 
       <ApprovalStatsBar stats={stats} />
 
+      {approvalError && !pendingApproveItemId && <p role="alert" className="text-sm text-[var(--danger)]">{approvalError}</p>}
       <ApprovalItemsTable
         items={items}
         filteredItems={filteredItems}
@@ -154,11 +167,14 @@ export const ProposalApprovalDetail: React.FC = () => {
       <ApprovalModals
         packageCode={packageCode}
         stats={stats}
-        onViewPhoto={(item) => setViewingPhotoItem(item)}
+        projectId={activeProjectId}
+        packageId={activePackageId}
+        sourceItem={rawItems.find(item => item.id === viewingPhotoItem?.id)}
         isBatchApproveConfirmOpen={isBatchApproveConfirmOpen}
         onCloseBatchApproveConfirm={() => setIsBatchApproveConfirmOpen(false)}
         onBatchApproveAll={handleBatchApproveAll}
         pendingApproveItemId={pendingApproveItemId}
+        approvalError={approvalError}
         onCloseQuickApprove={() => setPendingApproveItemId(null)}
         onConfirmQuickApprove={executeQuickApproveItem}
         viewingPhotoItem={viewingPhotoItem}

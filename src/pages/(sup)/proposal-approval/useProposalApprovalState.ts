@@ -1,4 +1,6 @@
-import { useState, useMemo, useEffect, useCallback } from 'react'
+import { useState, useMemo, useEffect, useCallback, useLayoutEffect, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
 import { useSearchParams } from 'react-router-dom'
 import { projectService } from '../../../api/services/projectService'
 import { repairWorkflowService, type RepairItem } from '../../../api/services/repairWorkflowService'
@@ -7,17 +9,20 @@ import { exportError } from '../../../api/services/projectExportService'
 import { useAuthStore } from '../../../store/authStore'
 import { useToastStore } from '../../../store/toastStore'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
+import { shortDisplayCodes } from '../../../utils/shortDisplayCodes'
+import { proposalModeLabel, proposalStateLabel } from '../../(pm)/repair-proposals/proposalLabels'
 import { ItemApprovalStatus, RepairItemDetail } from './types'
 
 const NO_SOURCE = '—'
-const NO_API = 'Máy chủ chưa có API cho thao tác này trên màn phê duyệt; chưa gửi và chưa lưu gì.'
 
 // Trạng thái hạng mục theo RepairItemState (docs/specs/17_10/02_Business-Workflows/07_NORMAL-Repair-and-Acceptance.md)
-function toApprovalStatus(state: string): ItemApprovalStatus {
+function toApprovalStatus({ mode, state }: RepairItem): ItemApprovalStatus {
+  if (mode !== 'Normal') return 'NOT_APPLICABLE'
   if (state === 'AwaitingApproval') return 'PENDING'
   if (state === 'Cancelled') return 'REJECTED'
   if (state === 'CorrectionRequired') return 'REQUEST_RECONSIDER'
-  return 'APPROVED'
+  if (['ReadyToAssign', 'Assigned', 'InProgress', 'Submitted', 'Reviewed', 'Confirmed'].includes(state)) return 'APPROVED'
+  return 'NOT_APPLICABLE'
 }
 
 export function useProposalApprovalState(id: string | undefined) {
@@ -32,6 +37,15 @@ export function useProposalApprovalState(id: string | undefined) {
   const [loadError, setLoadError] = useState('')
   const [revision, setRevision] = useState(0)
   const approveGuard = useSubmitGuard()
+  const queryClient = useQueryClient()
+  const mounted = useRef(false)
+  const [approvalError, setApprovalError] = useState('')
+  const [journalRevision, refreshJournal] = useState(0)
+
+  useLayoutEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
 
   // Đọc gói + hạng mục thật từ BE (GET repair-packages, items, road-coverage, defects)
   useEffect(() => {
@@ -74,42 +88,55 @@ export function useProposalApprovalState(id: string | undefined) {
 
   const rawItems: RepairItem[] = read?.items.filter(item => !requestedItem || item.id === requestedItem) ?? []
   const items = useMemo<RepairItemDetail[]>(
-    () =>
-      rawItems.map((it) => {
-        const sc = scopes.find((s) => s.obligationId === it.obligationId)
+    () => {
+      const itemCodes = shortDisplayCodes(rawItems.map(item => item.id), 'ITEM')
+      const defectCodes = shortDisplayCodes(rawItems.map(item => item.defectId), 'DEF')
+      return rawItems.map((it) => {
+        const itemScopes = scopes.filter((s) => s.obligationId === it.obligationId)
+        let pending: ReturnType<typeof repairWorkflowService.pending> = null
+        if (isSupervisorRole && it.mode === 'Normal' && read) {
+          try {
+            pending = repairWorkflowService.pending(read.view.route_id, read.raw.id, it.id, 'approve')
+          } catch {
+            // The approval action surfaces journal errors and does not submit a new command.
+          }
+        }
         return {
+          approvalReadback: Boolean(pending?.received),
           id: it.id,
-          item_code: `ITEM-${it.id.slice(0, 8).toUpperCase()}`,
-          defect_code: `DEF-${it.defectId.slice(0, 8).toUpperCase()}`,
-          chainage: sc ? `${sc.from}–${sc.to} m` : NO_SOURCE,
-          lane_info: sc ? `Lệch ${sc.offsetFrom}–${sc.offsetTo} m` : NO_SOURCE,
+          item_code: itemCodes.get(it.id) ?? it.id,
+          defect_code: defectCodes.get(it.defectId) ?? it.defectId,
+          chainage: itemScopes.map(sc => `${sc.from}–${sc.to} m`).join('; ') || NO_SOURCE,
+          lane_info: itemScopes.map(sc => `Lệch ${sc.offsetFrom}–${sc.offsetTo} m`).join('; ') || NO_SOURCE,
           defect_title: defectTypes[it.defectId] || NO_SOURCE,
           defect_measurements: NO_SOURCE,
-          solution_title: `Luồng ${it.mode}`,
+          solution_title: proposalModeLabel(it.mode),
           solution_standard: NO_SOURCE,
           volume_display: NO_SOURCE,
           volume_sub: NO_SOURCE,
-          area_m2: 0,
-          status: toApprovalStatus(it.state),
-          status_label: `${it.mode}: ${it.state}`,
+          area_m2: Number.NaN,
+          status: toApprovalStatus(it),
+          status_label: proposalStateLabel(it.state),
           assigned_crew: '',
           image_url: '',
           ortho_code: NO_SOURCE,
           gps_coords: NO_SOURCE,
           resolution: NO_SOURCE
         }
-      }),
-    [rawItems, scopes, defectTypes]
+      })
+    },
+    [rawItems, scopes, defectTypes, read, isSupervisorRole, journalRevision]
   )
 
   // Package Data State (chỉ dữ liệu BE; thiếu nguồn thì hiện "—")
-  const packageCode = read?.view.code || NO_SOURCE
+  const packageCode = read?.view.code || read?.raw.id || ''
   const packageName = read?.view.title || NO_SOURCE
   const routeDisplay = read?.view.route_name || NO_SOURCE
   const chainageDisplay = read?.view.chainage_display || NO_SOURCE
-  const createdByName = NO_SOURCE
-  const createdAt = NO_SOURCE
+  const createdByName = read?.view.created_by_name || NO_SOURCE
+  const createdAt = read?.view.created_at || NO_SOURCE
   const packageStatus = read?.view.status || ''
+  const packageStatusLabel = read?.view.status_label || ''
   const activeProjectId = read?.view.route_id || ''
   const activePackageId = read?.raw.id || ''
 
@@ -149,10 +176,12 @@ export function useProposalApprovalState(id: string | undefined) {
       .filter((i) => i.status === 'APPROVED')
       .reduce((sum, item) => sum + item.area_m2, 0)
     const totalProposedArea = items.reduce((sum, item) => sum + item.area_m2, 0)
-    const percent = total > 0 ? Math.round((approved / total) * 1000) / 10 : 0
+    const applicable = total - items.filter(item => item.status === 'NOT_APPLICABLE').length
+    const percent = applicable > 0 ? Math.round((approved / applicable) * 1000) / 10 : 0
 
     return {
       total,
+      applicable,
       approved,
       evidence,
       reconsider,
@@ -175,8 +204,8 @@ export function useProposalApprovalState(id: string | undefined) {
 
       if (searchTerm.trim()) {
         const q = searchTerm.toLowerCase()
-        const matchCode = item.item_code.toLowerCase().includes(q)
-        const matchDefect = item.defect_code.toLowerCase().includes(q)
+        const matchCode = item.item_code.toLowerCase().includes(q) || item.id.toLowerCase().includes(q)
+        const matchDefect = item.defect_code.toLowerCase().includes(q) || rawItems.some(raw => raw.id === item.id && raw.defectId.toLowerCase().includes(q))
         const matchChainage = item.chainage.toLowerCase().includes(q)
         const matchTitle = item.defect_title.toLowerCase().includes(q)
         const matchSol = item.solution_title.toLowerCase().includes(q)
@@ -185,7 +214,7 @@ export function useProposalApprovalState(id: string | undefined) {
 
       return true
     })
-  }, [items, filterTab, searchTerm])
+  }, [items, rawItems, filterTab, searchTerm])
 
   const totalPages = Math.ceil(filteredItems.length / pageSize) || 1
   const displayedItems = useMemo(() => {
@@ -195,9 +224,14 @@ export function useProposalApprovalState(id: string | undefined) {
 
   // Phê duyệt hạng mục Normal: POST .../items/{id}/approve qua repairWorkflowService.decide (Idempotency-Key + If-Match), rồi GET đối chiếu
   const approveOne = async (itemId: string, reasonInput: string) => {
-    if (!activeProjectId || !activePackageId) throw new Error('Chưa đọc được gói sửa chữa từ máy chủ.')
+    if (!isSupervisorRole || !activeProjectId || !activePackageId) throw new Error('Chưa đọc được gói sửa chữa từ máy chủ.')
     const held = repairWorkflowService.pending(activeProjectId, activePackageId, itemId, 'approve')
-    return repairWorkflowService.decide(activeProjectId, activePackageId, itemId, 'approve', held?.body.reason || reasonInput)
+    const { authEpoch, user } = useAuthStore.getState()
+    const row = await repairWorkflowService.decide(activeProjectId, activePackageId, itemId, 'approve', held?.body.reason || reasonInput)
+    if (useAuthStore.getState().authEpoch === authEpoch) {
+      invalidateRepairWorkflow(queryClient, authEpoch, user?.id, user?.role, activeProjectId)
+    }
+    return row
   }
 
   const [pendingApproveItemId, setPendingApproveItemId] = useState<string | null>(null)
@@ -206,13 +240,18 @@ export function useProposalApprovalState(id: string | undefined) {
     if (!isSupervisorRole) return showToast('Chỉ Giám sát được phê duyệt hạng mục.')
     if (!reasonInput.trim()) return showToast('Cần nhập lý do để phê duyệt.')
     if (!approveGuard.acquire()) return
+    setApprovalError('')
     try {
-      const row = await approveOne(itemId, reasonInput)
+      await approveOne(itemId, reasonInput)
+      if (!mounted.current) return
       setPendingApproveItemId(null)
-      showToast(`Đã GET đối chiếu hạng mục ${row.id.slice(0, 8).toUpperCase()}: ${row.state}.`)
+      showToast('Đã phê duyệt và đối chiếu hạng mục sửa chữa.')
       setRevision((n) => n + 1)
     } catch (e) {
-      showToast(exportError(e))
+      if (mounted.current) {
+        setApprovalError(exportError(e))
+        refreshJournal(n => n + 1)
+      }
     } finally {
       approveGuard.release()
     }
@@ -220,12 +259,19 @@ export function useProposalApprovalState(id: string | undefined) {
 
   const handleQuickApproveItem = async (itemId: string) => {
     if (!isSupervisorRole) return showToast('Chỉ Giám sát được phê duyệt hạng mục.')
-    const held = repairWorkflowService.pending(activeProjectId, activePackageId, itemId, 'approve')
-    if (held?.body.reason) {
-      await executeQuickApproveItem(itemId, held.body.reason)
-      return
+    setApprovalError('')
+    try {
+      const held = repairWorkflowService.pending(activeProjectId, activePackageId, itemId, 'approve')
+      if (held?.body.reason) {
+        await executeQuickApproveItem(itemId, held.body.reason)
+        return
+      }
+      if (rawItems.some(item => item.id === itemId && item.mode === 'Normal' && item.state === 'AwaitingApproval')) {
+        setPendingApproveItemId(itemId)
+      }
+    } catch (e) {
+      setApprovalError(exportError(e))
     }
-    setPendingApproveItemId(itemId)
   }
 
   // Chưa có endpoint BE cho yêu cầu bổ sung/xem lại/từ chối từ màn này: không giả vờ lưu
@@ -240,12 +286,15 @@ export function useProposalApprovalState(id: string | undefined) {
     if (!approveGuard.acquire()) return
     try {
       for (const it of targets) {
+        if (!mounted.current) return
         await approveOne(it.id, reason)
         done++
       }
+      if (!mounted.current) return
       showToast(`Đã duyệt và GET đối chiếu ${done}/${targets.length} hạng mục.`)
     } catch (e) {
-      showToast(`Đã duyệt ${done}/${targets.length}; dừng do lỗi: ${exportError(e)}`)
+      if (!mounted.current) return
+      setApprovalError(`Đã duyệt ${done}/${targets.length} hạng mục. ${exportError(e)}`)
     } finally { approveGuard.release() }
     setRevision((n) => n + 1)
   }
@@ -253,6 +302,7 @@ export function useProposalApprovalState(id: string | undefined) {
   return {
     loading,
     loadError,
+    approvalError,
     packageCode,
     packageName,
     routeDisplay,
@@ -260,6 +310,8 @@ export function useProposalApprovalState(id: string | undefined) {
     createdByName,
     createdAt,
     packageStatus,
+    packageStatusLabel,
+    rawItems,
     items,
     stats,
     filterTab,

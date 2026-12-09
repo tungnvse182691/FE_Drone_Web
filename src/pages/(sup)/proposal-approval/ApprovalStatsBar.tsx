@@ -4,6 +4,7 @@ import { CountUpNumber } from '../../../components/ui/StateBlocks'
 export interface ApprovalStatsBarProps {
   stats: {
     total: number
+    applicable: number
     approved: number
     evidence: number
     reconsider: number
@@ -30,13 +31,13 @@ export const ApprovalStatsBar: React.FC<ApprovalStatsBarProps> = ({ stats }) => 
                 Tiến độ thẩm định kỹ thuật
               </span>
               <span className="font-mono text-xs bg-[var(--rg-surface-subtle)] px-2.5 py-0.5 rounded-full text-[#f97316] font-bold border border-[var(--rg-border)]">
-                {stats.approved}/{stats.total} hạng mục
+                {stats.approved}/{stats.applicable} hạng mục
               </span>
             </div>
             <span className="text-xs text-[var(--rg-text-muted)]">
               Tỷ lệ thông qua:{' '}
               <strong className="text-[var(--rg-text)] font-mono">
-                <CountUpNumber value={Math.round(stats.percent)} suffix="%" />
+                {stats.applicable ? <CountUpNumber value={Math.round(stats.percent)} suffix="%" /> : '—'}
               </strong>
             </span>
           </div>
@@ -55,7 +56,7 @@ export const ApprovalStatsBar: React.FC<ApprovalStatsBarProps> = ({ stats }) => 
             <div
               className="bg-rose-500 h-full rg-bar-fill"
               style={{ width: `${rejectedPct}%` }}
-              title={`${stats.rejected} Từ chối`}
+              title={`${stats.rejected} Đã hủy`}
             />
           </div>
 
@@ -70,7 +71,7 @@ export const ApprovalStatsBar: React.FC<ApprovalStatsBarProps> = ({ stats }) => 
               Cần bằng chứng: <strong className="font-mono">{stats.evidence}</strong>
             </span>
             <span className="px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/35">
-              Từ chối: <strong className="font-mono">{stats.rejected}</strong>
+              Đã hủy: <strong className="font-mono">{stats.rejected}</strong>
             </span>
           </div>
         </div>
