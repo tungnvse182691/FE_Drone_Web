@@ -21,6 +21,12 @@ test('Notification localization translates known English BE templates and preser
   assert.equal(awaitingReview.text, 'Kết quả nhiệm vụ đang chờ Chỉ huy trưởng thẩm định.')
   assert.equal(awaitingReview.isLocalized, true)
 
+  const digestRecovery = mod.localizeNotificationMessage(
+    '1 review duties pending at recovery 2026-12-07T02:00:04.5988604+00:00; latest Monday period 2026-12-07T02:00:00.0000000+00:00. Digest d092498b-8145-44e5-bbcb-227976b0f4eb.',
+  )
+  assert.equal(digestRecovery.text, 'Có 1 yêu cầu thẩm duyệt tồn đọng cần xử lý trong kỳ tóm tắt tuần.')
+  assert.equal(digestRecovery.isLocalized, true)
+
   // User-entered or already-Vietnamese text must be preserved verbatim
   const userText = 'Đội trưởng Nguyễn Văn A đã ghi chú: cần bổ sung ảnh đo chênh cao tấm tại Km 0.50.'
   const preserved = mod.localizeNotificationMessage(userText)
@@ -86,10 +92,13 @@ test('5-module UX reorganization contracts are present in source', async () => {
     readFile(new URL('../src/pages/(sup)/risk-analytics/ReportingMenu.tsx', import.meta.url), 'utf8'),
   ])
 
-  // 1. Offline Coordination: legacy 42A opt-in toggle + Acceptance/Proposals quick nav + member name resolution
+  // 1. Offline Coordination: legacy 42A opt-in toggle + Acceptance/Proposals quick nav + member name resolution + no dev handover copy
   assert.match(offlineSrc, /showLegacy42A/)
   assert.match(offlineSrc, /projectMembersQuery/)
   assert.match(offlineSrc, /\/acceptance/)
+  assert.match(offlineSrc, /Lịch sử bàn giao ngoại tuyến/)
+  assert.doesNotMatch(offlineSrc, /28\/11\/2026/)
+  assert.doesNotMatch(offlineSrc, /FULL_SIGNED/)
 
   // 2. Notifications: renamed menu label + tabbed DutyPanel + collapsed weekly digest UUID input
   assert.doesNotMatch(navSrc, /label:\s*'Thông báo bàn giao'/)
@@ -102,7 +111,10 @@ test('5-module UX reorganization contracts are present in source', async () => {
   assert.match(retentionModalSrc, /Kiểm tra lại điều kiện lưu trữ/)
   assert.match(retentionModalSrc, /retentionEvalStatusLabel/)
   assert.match(retentionModalSrc, /BR-45/)
-  assert.match(basisFormSrc, /Nghĩa vụ bảo hành #/)
+  assert.match(basisFormSrc, /Nghĩa vụ bảo hành/)
+  const legalHoldCardSrc = await readFile(new URL('../src/pages/(sup)/system-control/LegalHoldCard.tsx', import.meta.url), 'utf8')
+  assert.match(legalHoldCardSrc, /Chưa ghi nhận lệnh phong tỏa/)
+  assert.doesNotMatch(legalHoldCardSrc, /Chưa xác định/)
 
   // 4. Defect Catalog: renamed header + immutable code badge in Vietnamese
   assert.match(defectTabSrc, /Danh mục loại hư hỏng mặt đường/)

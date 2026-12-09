@@ -343,7 +343,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
             }}
             className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--foreground)] underline cursor-pointer"
           >
-            {showLegacy42A ? 'Ẩn dữ liệu bàn giao 42A (lịch sử)' : 'Xem dữ liệu bàn giao 42A (lịch sử)'}
+            {showLegacy42A ? 'Ẩn lịch sử bàn giao ngoại tuyến' : 'Lịch sử bàn giao ngoại tuyến'}
           </button>
         </div>
       </div>
@@ -351,10 +351,10 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
       <div className="rg-holo-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
         <div className="space-y-1 min-w-0">
           <p className="font-semibold text-[var(--foreground)]">
-            Hồ sơ thi công &amp; Nghiệm thu ngoại tuyến (Normal Offline · Fast Track FULL_SIGNED / MIXED)
+            Hồ sơ thi công &amp; Nghiệm thu ngoại tuyến
           </p>
           <p className="text-[var(--text-secondary)]">
-            Mobile đã ngừng giao diện bàn giao ngoại tuyến 42A từ 28/11/2026. Để thẩm định và nghiệm thu bản nộp ngoại tuyến của tổ đội (START/FINISH đã ký, đối soát thời gian), mở trực tiếp màn Nghiệm thu hoặc Gói sửa chữa.
+            Để thẩm định và nghiệm thu hồ sơ sửa chữa ngoại tuyến của tổ đội (gồm hồ sơ ký đủ thời điểm bắt đầu/kết thúc và hồ sơ kết hợp), mở trực tiếp màn Nghiệm thu hoặc Gói sửa chữa của dự án đang chọn.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">

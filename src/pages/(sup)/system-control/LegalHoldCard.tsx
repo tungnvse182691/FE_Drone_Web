@@ -88,8 +88,11 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
                       onClick={() => onOpenLegalHoldModal?.(proj, true)}
                       className="text-xs font-semibold text-[var(--accent-ink)] underline cursor-pointer"
                     >Thêm lệnh</button>}
-                    <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
-                      {proj.is_legal_hold ? 'Đang phong tỏa' : proj.hold_read_error ? 'Không đọc được lệnh' : 'Chưa xác định'}
+                    <span
+                      className="text-[10px] font-semibold text-[var(--text-secondary)]"
+                      title={!proj.is_legal_hold && !proj.hold_read_error ? 'Hệ thống chỉ hiển thị các lệnh phong tỏa đã tra cứu trên phiên này; mở chi tiết dự án để đối chiếu.' : undefined}
+                    >
+                      {proj.is_legal_hold ? 'Đang phong tỏa' : proj.hold_read_error ? 'Không đọc được lệnh' : 'Chưa ghi nhận lệnh phong tỏa'}
                     </span>
                     {proj.is_legal_hold && proj.hold_read_error && <span className="text-[10px] text-[var(--text-muted)]">Có lệnh chưa đọc được</span>}
                   </>
@@ -104,7 +107,7 @@ export const LegalHoldCard: React.FC<LegalHoldCardProps> = ({
                     <span className="material-symbols-outlined text-[13px]">
                       {proj.is_legal_hold ? 'lock' : 'check'}
                     </span>
-                    {proj.is_legal_hold ? 'ĐANG PHONG TỎA' : proj.hold_read_error ? 'KHÔNG ĐỌC ĐƯỢC LỆNH' : 'CHƯA XÁC ĐỊNH'}
+                    {proj.is_legal_hold ? 'ĐANG PHONG TỎA' : proj.hold_read_error ? 'KHÔNG ĐỌC ĐƯỢC LỆNH' : 'CHƯA GHI NHẬN LỆNH'}
                   </span>
                 )}
               </div>

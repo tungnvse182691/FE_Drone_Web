@@ -9,23 +9,43 @@ import { retentionClassificationLabel } from './retentionReasonLabels'
 interface Obligation {
   id?: string
   warrantyId?: string
+  obligationType?: string | null
+  type?: string | null
+  sourceType?: string | null
   scope?: string | null
   status?: string | null
   handoverDate?: string | null
+  warrantyStartDate?: string | null
+  startDate?: string | null
   warrantyEndDate?: string | null
   endDate?: string | null
   roadSectionName?: string | null
+  description?: string | null
   [key: string]: unknown
 }
 
+const OBLIGATION_TYPE_VI: Record<string, string> = {
+  WARRANTY: 'Nghĩa vụ bảo hành',
+  HANDOVER: 'Nghĩa vụ bàn giao',
+  PROJECT_WARRANTY: 'Nghĩa vụ bảo hành dự án',
+  ROAD_SECTION_WARRANTY: 'Nghĩa vụ bảo hành tuyến đường',
+}
+
 function formatObligationLabel(o: Obligation, idx: number, projectName?: string, fallbackWarrantyEnd?: string): string {
-  const parts: string[] = [`Nghĩa vụ bảo hành #${idx + 1}`]
+  const rawType = String(o.obligationType || o.type || o.sourceType || '').toUpperCase()
+  const typeLabel = OBLIGATION_TYPE_VI[rawType] || 'Nghĩa vụ bảo hành'
+  const parts: string[] = [`${typeLabel} #${idx + 1}`]
   if (o.roadSectionName) parts.push(`Tuyến ${o.roadSectionName}`)
   else if (projectName) parts.push(`Dự án ${projectName}`)
   if (o.scope) parts.push(o.scope === 'PROJECT' ? 'Phạm vi toàn dự án' : String(o.scope))
+  const startDate = o.warrantyStartDate || o.startDate || o.handoverDate
   const endDate = o.warrantyEndDate || o.endDate || fallbackWarrantyEnd
-  if (endDate) parts.push(`Hết hạn bảo hành: ${endDate}`)
-  if (o.status) parts.push(o.status === 'ACTIVE' ? 'Đang hiệu lực' : String(o.status))
+  if (startDate && endDate) parts.push(`Thời hạn: ${startDate} → ${endDate}`)
+  else if (endDate) parts.push(`Hết hạn bảo hành: ${endDate}`)
+  if (o.status) {
+    const st = String(o.status).toUpperCase()
+    parts.push(st === 'ACTIVE' ? 'Đang hiệu lực' : st === 'EXPIRED' ? 'Đã hết hạn' : String(o.status))
+  }
   return parts.join(' · ')
 }
 

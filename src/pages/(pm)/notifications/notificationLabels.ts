@@ -91,13 +91,28 @@ const systemMessagePatterns: Array<[RegExp, string]> = [
     /^Weekly pending review summary is ready\.?$/i,
     'Bản tóm tắt các yêu cầu tồn đọng trong tuần đã sẵn sàng.',
   ],
+  [
+    /^(\d+)\s+review duties pending at recovery\s+[^;]+;\s*latest Monday period\s+.+?\.\s*Digest\s+[0-9a-f-]+\.?$/i,
+    'Có $1 yêu cầu thẩm duyệt tồn đọng cần xử lý trong kỳ tóm tắt tuần.',
+  ],
 ]
 
 const eventFallbackMessages: Record<string, string> = {
   'deadline.breached.v1': 'Đã quá hạn xử lý. Thông báo này không tự động phê duyệt hoặc đóng công việc.',
+  'field.task.assigned.v1': 'Nhiệm vụ hiện trường đã được phân công cho tổ đội.',
   'field.task.submitted.v1': 'Kết quả nhiệm vụ hiện trường đang chờ Chỉ huy trưởng thẩm định.',
+  'field.task.supplement_requested.v1': 'Nhiệm vụ hiện trường có yêu cầu bổ sung minh chứng.',
+  'survey.task.assigned.v1': 'Nhiệm vụ khảo sát Drone mới đã được phân công.',
+  'survey.task.submitted.v1': 'Đã tiếp nhận kết quả nộp của nhiệm vụ khảo sát.',
+  'survey.dataset.assessed.v1': 'Bộ dữ liệu khảo sát đã được đánh giá.',
+  'repair.work.assigned.v1': 'Hạng mục sửa chữa đã được phân công cho tổ đội.',
   'repair.work.submitted.v1': 'Kết quả sửa chữa đang chờ thẩm định.',
+  'repair.work.rework_requested.v1': 'Hạng mục sửa chữa có yêu cầu thi công khắc phục lại.',
+  'repair.work.fast_track_confirmed.v1': 'Hồ sơ sửa chữa nhanh đã được xác nhận.',
   'review.supervisor_required.v1': 'Hồ sơ đang chờ Kỹ sư giám sát xem xét.',
+  'review.weekly_pending.v1': 'Bản tóm tắt các yêu cầu tồn đọng trong tuần đã sẵn sàng.',
+  'field.observation.review_required.v1': 'Phát sinh lỗi hiện trường đang chờ Chỉ huy trưởng xem xét.',
+  'field.observation.pending_pm.v1': 'Phát sinh lỗi hiện trường đang chờ Chỉ huy trưởng xem xét.',
 }
 
 export function localizeNotificationMessage(
@@ -110,7 +125,7 @@ export function localizeNotificationMessage(
     return { text: fallback || 'Chưa có nội dung thông báo.', isLocalized: Boolean(fallback) }
   }
   for (const [pattern, vi] of systemMessagePatterns) {
-    if (pattern.test(trimmed)) return { text: vi, isLocalized: true }
+    if (pattern.test(trimmed)) return { text: trimmed.replace(pattern, vi), isLocalized: true }
   }
   // Nếu chuỗi hoàn toàn là câu tiếng Anh chuẩn hệ thống (không dấu tiếng Việt) và khớp eventCode đã biết
   if (

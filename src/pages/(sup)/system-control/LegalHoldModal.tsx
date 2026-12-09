@@ -134,7 +134,7 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
                   : 'bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)]'
               }`}
             >
-              {project.is_legal_hold ? 'ĐANG PHONG TỎA' : 'CHƯA XÁC ĐỊNH'}
+              {project.is_legal_hold ? 'ĐANG PHONG TỎA' : 'CHƯA GHI NHẬN LỆNH'}
             </span>
           </div>
         </div>
