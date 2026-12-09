@@ -12,7 +12,7 @@ import { extractServerFieldErrors, type FieldErrorMap } from '../../../utils/ser
  * Giám sát nhập/sửa ĐỊA BÀN của dự án: GET /projects/overviews?ids= (locality + version) → PUT /projects/{p}/locality
  * {locality (≤500, nullable), reason} với If-Match = version của overview. Reload đọc lại overview.
  */
-export const ProjectLocalityCard: React.FC<{ projectId: string; onSaved?: () => void }> = ({ projectId, onSaved }) => {
+export const ProjectLocalityCard: React.FC<{ projectId: string; fallbackDescription?: string; onSaved?: () => void }> = ({ projectId, fallbackDescription, onSaved }) => {
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const queryClient = useQueryClient()
@@ -33,9 +33,12 @@ export const ProjectLocalityCard: React.FC<{ projectId: string; onSaved?: () => 
   const rawOverview = overviewQuery.data?.[projectId] ?? Object.values(overviewQuery.data ?? {}).find((x) => x.projectId?.toLowerCase() === projectId.toLowerCase())
   const loaded = rawOverview?.version ? { locality: rawOverview.locality ?? null, version: rawOverview.version } : null
 
+  const fallbackText = fallbackDescription?.trim() || ''
+  const effectiveLocality = loaded?.locality?.trim() || fallbackText
+
   useEffect(() => {
-    if (loaded) setLocality(loaded.locality ?? '')
-  }, [loaded?.locality, loaded?.version, projectId])
+    if (loaded) setLocality(loaded.locality ?? fallbackText)
+  }, [loaded?.locality, loaded?.version, fallbackText, projectId])
 
   useEffect(() => {
     if (overviewQuery.isError) {
@@ -99,8 +102,15 @@ export const ProjectLocalityCard: React.FC<{ projectId: string; onSaved?: () => 
       <Feedback error={error} message={message} />
       {loaded && (
         <div className="space-y-3">
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
-            Địa bàn hiện tại: <strong className="text-[var(--foreground)]">{loaded.locality || 'Chưa thiết lập'}</strong>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)] space-y-1">
+            <div>
+              Địa bàn hiện tại: <strong className="text-[var(--foreground)]">{effectiveLocality || 'Chưa thiết lập'}</strong>
+            </div>
+            {!loaded.locality && fallbackText && (
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Đang hiển thị từ thông tin địa bàn khi khởi tạo dự án. Lưu tại đây sẽ đồng bộ sang trường địa bàn hành chính chính thức.
+              </p>
+            )}
           </div>
           <Field label="Địa bàn mới (tùy chọn)" hint="Tối đa 500 ký tự. Để trống nếu muốn xóa thông tin địa bàn." error={localityError} span="">
             <input

@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   applyProjectOverviewToHub,
   projectCatalogQuery,
+  projectFallbackDescriptionsQuery,
   projectListKey,
   projectOverviewsQuery,
 } from '../../api/services/projectQueries'
@@ -74,11 +75,29 @@ export const ProjectList: React.FC = () => {
     enabled: !!user && catalogIds.length > 0,
   })
 
+  // 2b. Khi BE trả overviews.locality = null (dự án vừa tạo qua POST /projects lưu ở description), đọc fallback từ work-package.description
+  const missingLocalityIds = useMemo(() => {
+    if (!overviewsQuery.isSuccess) return []
+    const overviews = overviewsQuery.data ?? {}
+    return catalogIds.filter((id) => !overviews[id]?.locality?.trim())
+  }, [overviewsQuery.isSuccess, overviewsQuery.data, catalogIds])
+
+  const fallbackDescriptionsQuery = useQuery({
+    ...projectFallbackDescriptionsQuery(authEpoch, user?.id, user?.role, missingLocalityIds),
+    enabled: !!user && missingLocalityIds.length > 0,
+  })
+
   const projects: HubProject[] = useMemo(() => {
     if (!catalogQuery.data) return []
     const overviews = overviewsQuery.data ?? {}
-    return catalogQuery.data.map((base) => applyProjectOverviewToHub(base, overviews[base.id]))
-  }, [catalogQuery.data, overviewsQuery.data])
+    const fallbackDescriptions = fallbackDescriptionsQuery.data ?? {}
+    return catalogQuery.data.map((base) => {
+      const hub = applyProjectOverviewToHub(base, overviews[base.id])
+      if (hub.region) return hub
+      const fallbackDesc = fallbackDescriptions[base.id]
+      return fallbackDesc ? { ...hub, region: fallbackDesc } : hub
+    })
+  }, [catalogQuery.data, overviewsQuery.data, fallbackDescriptionsQuery.data])
 
   const isLoading = catalogQuery.isPending
   const catalogErrorStatus = (catalogQuery.error as { response?: { status?: number } } | null)?.response?.status
@@ -97,6 +116,7 @@ export const ProjectList: React.FC = () => {
     void queryClient.cancelQueries({ queryKey: catalogKey })
     void queryClient.invalidateQueries({ queryKey: catalogKey })
     void queryClient.invalidateQueries({ queryKey: ['project-overviews', authEpoch, user?.id, user?.role] })
+    void queryClient.invalidateQueries({ queryKey: ['project-fallback-descriptions', authEpoch, user?.id, user?.role] })
     void queryClient.invalidateQueries({ queryKey: projectKey, refetchType: 'none' })
   }, [queryClient, catalogKey, authEpoch, user?.id, user?.role, projectKey])
 

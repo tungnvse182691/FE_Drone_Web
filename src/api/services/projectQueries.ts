@@ -2,6 +2,8 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { apiClient } from '../client'
 import { mapBackendProjectToHub, projectService } from './projectService'
 import { readProjectCatalog } from './projectCatalog'
+import { readProjectWorkPackage } from './projectServerFacts'
+import { mapConcurrent } from '../../utils/mapConcurrent'
 import { RoleCode } from '../../types/enums'
 import type { HubProject } from '../../types/domain'
 
@@ -186,6 +188,43 @@ export const projectContactsQuery = (
   queryFn: ({ signal }) => projectService.fetchMemberContacts(projectId, signal),
 })
 
+export async function fetchProjectFallbackDescriptions(
+  projectIds: readonly string[],
+  signal?: AbortSignal,
+): Promise<Record<string, string>> {
+  const descriptions: Record<string, string> = {}
+  await mapConcurrent(projectIds, 4, async (projectId) => {
+    signal?.throwIfAborted()
+    try {
+      const wp = await readProjectWorkPackage(projectId, signal)
+      if (
+        typeof wp?.projectId === 'string' &&
+        wp.projectId.toLowerCase() === projectId.toLowerCase() &&
+        typeof wp.description === 'string' &&
+        wp.description.trim()
+      ) {
+        descriptions[projectId] = wp.description.trim()
+      }
+    } catch {
+      // Fallback đọc work-package.description là best-effort; không làm lỗi danh mục dự án.
+    }
+  })
+  return descriptions
+}
+
+export const projectFallbackDescriptionsQuery = (
+  epoch: number,
+  id: string | undefined,
+  role: string | undefined,
+  projectIds: readonly string[],
+) =>
+  queryOptions({
+    queryKey: ['project-fallback-descriptions', epoch, id, role, [...projectIds].sort()] as const,
+    enabled: !!id && projectIds.length > 0,
+    staleTime: 60_000,
+    queryFn: ({ signal }) => fetchProjectFallbackDescriptions(projectIds, signal),
+  })
+
 export const projectOverviewsQuery = (
   epoch: number,
   id: string | undefined,
@@ -226,5 +265,6 @@ export function refreshProjectFacts(
     void client.invalidateQueries({ queryKey, exact: queryKey[0] !== 'project-list' })
   }
   void client.invalidateQueries({ queryKey: ['project-overviews', epoch, id, role] })
+  void client.invalidateQueries({ queryKey: ['project-fallback-descriptions', epoch, id, role] })
   void client.invalidateQueries({ queryKey: ['project-catalog', epoch, id, role] })
 }

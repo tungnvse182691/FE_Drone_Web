@@ -8,7 +8,7 @@ import { useToastStore } from '../../store/toastStore'
 import { ErrorState, PartialFailureBanner, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { Segment, ProjectMember } from './project-overview/types'
-import { projectListKey } from '../../api/services/projectQueries'
+import { projectListKey, refreshProjectFacts } from '../../api/services/projectQueries'
 import { ProjectOverviewHeader } from './project-overview/ProjectOverviewHeader'
 import { ProjectHighlightsGrid } from './project-overview/ProjectHighlightsGrid'
 import { ProjectPersonnelCard } from './project-overview/ProjectPersonnelCard'
@@ -206,7 +206,17 @@ export const ProjectOverview: React.FC = () => {
           {(user?.role === RoleCode.SUPERVISOR || user?.role === RoleCode.PROJECT_MANAGER) && (
             <ProjectConstructionCard key={`${authEpoch}:${user.id}:${project.id}`} projectId={project.id} actorId={user.id} isSupervisor={isSupervisor} />
           )}
-          {isSupervisor && <ProjectLocalityCard projectId={project.id} onSaved={() => { void loadProjectData(); refreshProjectList() }} />}
+          {isSupervisor && (
+            <ProjectLocalityCard
+              projectId={project.id}
+              fallbackDescription={project.region}
+              onSaved={() => {
+                refreshProjectFacts(queryClient, authEpoch, user?.id, user?.role, project.id)
+                void loadProjectData()
+                refreshProjectList()
+              }}
+            />
+          )}
           {isSupervisor && <ProjectRenewScopeCard key={`renew:${submissionScope}`} projectId={project.id}
             view={closure.data?.data} readError={closure.isError} onReload={closure.refetch} />}
         </div>

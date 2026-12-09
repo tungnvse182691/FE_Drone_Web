@@ -5,6 +5,7 @@ import {
   Clock,
   GitBranch,
   Lock,
+  MapPin,
   PauseCircle,
 } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
@@ -101,6 +102,13 @@ export const ProjectOverviewHeader: React.FC<ProjectOverviewHeaderProps> = ({
               {closureLabel ?? (project.status === 'RESTRICTED' ? 'Tạm dừng vận hành' : project.status_label)}
             </span>
             <ProjectLegalHoldBadge projectId={project.id} />
+            <span
+              data-testid="project-overview-locality"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-secondary)]"
+            >
+              <MapPin className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+              <span>Địa bàn: {project.region || project.location_detail || 'Chưa thiết lập địa bàn'}</span>
+            </span>
           </div>
         }
         actions={

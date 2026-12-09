@@ -206,3 +206,85 @@ test('CreateProjectModal and ProjectList implement UI-02 pre-verification, focus
   assert.match(projectService, /stagedHandover\?: HandoverStaged \| null/)
   assert.match(projectService, /canReuseStaged/)
 })
+
+test('fetchProjectFallbackDescriptions resolves work-package.description when overviews.locality is null', async () => {
+  const [mapSrc, queriesSrc] = await Promise.all([
+    read('src/utils/mapConcurrent.ts'),
+    read('src/api/services/projectQueries.ts'),
+  ])
+  const strippedQueries = queriesSrc.replace(/^import .+$/gm, '')
+  const { code } = await transform(mapSrc + '\n' + strippedQueries, {
+    loader: 'ts',
+    format: 'cjs',
+  })
+  const calls = []
+  const module = { exports: {} }
+  const readProjectWorkPackage = async (projectId) => {
+    calls.push(projectId)
+    if (projectId === 'p-thu-duc') {
+      return { projectId: 'p-thu-duc', description: '  Thủ Đức  ' }
+    }
+    if (projectId === 'p-empty') {
+      return { projectId: 'p-empty', description: null }
+    }
+    throw new Error('network error')
+  }
+  new Function(
+    'module',
+    'queryOptions',
+    'apiClient',
+    'mapBackendProjectToHub',
+    'projectService',
+    'readProjectCatalog',
+    'readProjectWorkPackage',
+    'RoleCode',
+    code,
+  )(
+    module,
+    (opts) => opts,
+    {},
+    (x) => x,
+    {},
+    async () => ({ items: [] }),
+    readProjectWorkPackage,
+    { SUPERVISOR: 'SUPERVISOR', PROJECT_MANAGER: 'PROJECT_MANAGER' },
+  )
+
+  const { fetchProjectFallbackDescriptions, applyProjectOverviewToHub } = module.exports
+  const fallback = await fetchProjectFallbackDescriptions(['p-thu-duc', 'p-empty', 'p-err'])
+  assert.deepEqual(fallback, { 'p-thu-duc': 'Thủ Đức' })
+  assert.deepEqual(calls.sort(), ['p-empty', 'p-err', 'p-thu-duc'])
+
+  // Precedence: explicit overviews.locality wins over fallback description
+  const withLocality = applyProjectOverviewToHub(
+    { id: 'p-thu-duc', name: 'Kênh Đông Report', region: 'Thủ Đức', length_km: 0, open_defects: 0 },
+    { projectId: 'p-thu-duc', locality: 'TP. Thủ Đức (chính thức)' },
+  )
+  assert.equal(withLocality.region, 'TP. Thủ Đức (chính thức)')
+
+  // Null overviews.locality preserves base/fallback region without wiping it to empty
+  const withNullLocality = applyProjectOverviewToHub(
+    { id: 'p-thu-duc', name: 'Kênh Đông Report', region: 'Thủ Đức', length_km: 0, open_defects: 0 },
+    { projectId: 'p-thu-duc', locality: null },
+  )
+  assert.equal(withNullLocality.region, 'Thủ Đức')
+})
+
+test('ProjectList, ProjectOverview, and ProjectLocalityCard consistently display and refresh fallback locality without localStorage hacks', async () => {
+  const [projectList, projectOverview, localityCard] = await Promise.all([
+    read('src/pages/(pm)/ProjectList.tsx'),
+    read('src/pages/(pm)/ProjectOverview.tsx'),
+    read('src/pages/(pm)/project-overview/ProjectLocalityCard.tsx'),
+  ])
+
+  assert.match(projectList, /projectFallbackDescriptionsQuery/)
+  assert.match(projectList, /project-fallback-descriptions/)
+  assert.doesNotMatch(projectList, /localStorage/)
+
+  assert.match(projectOverview, /fallbackDescription=\{project\.region\}/)
+  assert.match(projectOverview, /refreshProjectFacts\(/)
+
+  assert.match(localityCard, /fallbackDescription\?: string/)
+  assert.match(localityCard, /effectiveLocality/)
+  assert.doesNotMatch(localityCard, /localStorage/)
+})
