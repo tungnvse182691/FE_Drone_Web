@@ -14,6 +14,7 @@ import { TriangleAlert } from 'lucide-react'
 import { defectNotice, defectSeverity, defectStatus } from './defectPresentation'
 import { DefectItem, type RoadCoverageFact } from './types'
 import { ProposalSourcePanel } from '../repair-proposals/ProposalSourcePanel'
+import { ProposalChainagePicker } from '../repair-proposals/ProposalChainagePicker'
 import { useProposalChainage } from '../repair-proposals/useProposalChainage'
 import { dispatchPreparation } from './dispatchPreparation'
 import { truncateKmDisplay } from '../../../utils/projectDistanceDisplay'
@@ -219,6 +220,13 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
           {!pending && <p className="text-xs text-[var(--text-secondary)]" role="status">{chainage.bounds
             ? `Phạm vi lý trình hợp lệ: ${formatMetersDisplay(chainage.bounds.min)} – ${formatMetersDisplay(chainage.bounds.max)} m`
             : chainage.status}</p>}
+          {!pending && !heldScope && <ProposalChainagePicker projectId={detailDefect.projectId}
+            defectId={detailDefect.defectId || detailDefect.id} segmentSetId={form.segmentSetId}
+            bounds={chainage.bounds} disabled={preparing || (!!detailDefect.originProjectId && detailDefect.originProjectId !== detailDefect.projectId)}
+            onConfirm={range => { setForm(current => ({ ...current, ...range })); setPrepareError('') }} />}
+          {!pending && detailDefect.originProjectId && detailDefect.originProjectId !== detailDefect.projectId &&
+            <p className="text-xs text-[var(--text-secondary)]">Hồ sơ chuyển dự án: cần đối chiếu tuyến tại dự án chịu trách nhiệm hoặc giao đo đạc; không chuyển lý trình từ GPS nguồn.</p>}
+
           <p className="text-xs text-[var(--text-secondary)]">Độ lệch ngang xác định phạm vi ngang mặt đường, không phải sai số lý trình.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {preparationFieldKeys.map(key=>{

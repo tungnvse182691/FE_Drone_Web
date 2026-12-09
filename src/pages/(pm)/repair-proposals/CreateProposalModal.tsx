@@ -7,6 +7,7 @@ import { ErrorState } from '../../../components/ui/StateBlocks'
 import type { RouteSegmentOption, UnassignedDefectItem, ProposalCreateApi } from './types'
 import { ProposalBOQCard } from './ProposalBOQCard'
 import { ProposalSourcePanel } from './ProposalSourcePanel'
+import { ProposalChainagePicker } from './ProposalChainagePicker'
 
 export interface CreateProposalModalProps {
   createApi?: ProposalCreateApi
@@ -180,6 +181,12 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                         : createApi.chainage.status}
                     </p>
                     <p className="text-[var(--rg-text-secondary)]">Độ lệch ngang xác định phạm vi ngang mặt đường, không phải sai số lý trình.</p>
+                    <ProposalChainagePicker projectId={formRouteId} defectId={picked?.id || ''} segmentSetId={formSegmentId}
+                      bounds={bounds} disabled={createApi.busy || createApi.locked}
+                      onConfirm={range => {
+                        createApi.onChange('fromMeters', range.fromMeters)
+                        createApi.onChange('toMeters', range.toMeters)
+                      }} />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {(['fromMeters', 'toMeters', 'offsetFromMeters', 'offsetToMeters'] as const).map(
                         (key, i) => {

@@ -212,3 +212,27 @@ Bằng chứng: [PM Dark live](<C:/Users/Admin/.codex/visualizations/2026/12/03/
 - HTTPS localhost:3000 listener PID 31336 launches Vite from the integration worktree. Browser GET of FastTrackDispatchModal.tsx returned 200; transformed fileName identifies C:/Users/Admin/.codex/worktrees/roadguard-hoang-khoa-release/FE_Drone_Web and contains the c3b944ea unified instructions/recovery logic.
 - No live mutation, Backend investigation, Playwright matrix or build repeated. This is a test-only regression closeout; previous live/UAT limitations remain unchanged.
 - Evidence outside production source: final-check-full.tap (517/517), final-check-baseline-full.tap (509/510), final-check-current.tap (discarded force-exit count), under C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/.
+
+### PM chainage assistance — 2026-12-10 (baseline d5b7b4e6)
+
+- Added the shared **Chọn phạm vi trên bản đồ** action to Normal/Fast Track proposal creation and the Fast Track preparation form. The map is lazy-loaded only when opened. Existing ProposalSourcePanel continues to show Crew submission `observedChainageMeters`, submission revision and review provenance; no Crew value is silently copied into the form.
+- Existing alignmentService/segmentSetService GETs resolve Defect → current route → confirmed geometry → published segmentation. Defect ID/project, unique current route, returned geometry scope and publication state are verified. A containing segment is displayed only when its ID matches Defect.segmentId. Missing relations remain unknown.
+- Selection projects a manually picked route point onto metric LineString EPSG:32648, then applies piecewise chainageCalibration controls. Display distinguishes calibrated stationMeters from geometricOffsetMeters. Source reference is visible. No GPS-distance stationing, stationOrigin fallback, extrapolation, rescaling, or inference from Drone/image GPS.
+- Defect geometry and evidence GPS retain separate labels. Drone and image GPS are reference positions, never promoted to precise Defect coordinates. Sources reuse the existing epoch/project/Defect infinite-query key; additional source pages load explicitly. No image/video content is downloaded by this picker.
+- Only explicit confirmation updates fromMeters/toMeters; original numeric precision is preserved in the form. Lateral offsets remain manual. Existing range validation, submit guards, DTOs, journal, receipt/recovery and API contracts are unchanged. Pending/locked preparation cannot overwrite held scope. Transferred Fast Track defects cannot transplant location from the origin project; they require responsible-route verification or measurement.
+- Fail-closed limits: missing sourced monotone calibration, incomplete/historical/sample geometry, unsupported CRS, ambiguous self-crossing, or canonical-length/polyline mismatch prevents a suggestion. Native curved alignment whose display tessellation does not reproduce canonical metric length is intentionally unsupported for station inference; no approximate station is invented. PM can use sourced Crew data/manual entry or assign measurement.
+
+Verification:
+
+- Targeted tests: **13/13 PASS** (12 new behavioral calculation/scope tests plus existing ProposalSourcePanel cancellation test). Scope checks cover foreign Defect, ambiguous route, historical/foreign geometry, changed publication and unknown segment relation.
+- Standard full regression run once after implementation: `node --test --test-reporter=tap tests/*.test.mjs` → **529/529 PASS**, zero failed/cancelled/skipped/todo, exit 0; 527 top-level plus two nested tests. Baseline 517 + 12 new tests = 529. No force-exit or test removal.
+- `npm run build` (TypeScript build + Vite production build): **PASS**, exit 0, Vite 31.23s. Existing MapLibre large-chunk warning remains. `git diff --check`: PASS.
+- **FIXTURE_VERIFIED**: real MapLibre component in browser at 1440×900 Light and 390×844 Obsidian Dark; real map-tile requests allowed. Route clicks produced increasing calibrated station values; form unchanged before confirmation, manual lateral values preserved after confirmation; Escape cancellation preserved form; project/account changes closed old selection; absent calibration disabled confirmation; Supervisor had no picker and no picker API requests. No browser page exceptions. Mobile dialog scroll reaches confirmation with no dialog horizontal overflow.
+- Browser fixture mounted the production shared picker using GET fixtures, not an authenticated live acceptance of both complete forms. Form integration is source-reviewed/typechecked/regression-tested; live PM creation/submission and production dataset calibration remain **IMPLEMENTED_UNVERIFIED**. No live mutation was sent.
+- Initial fixture timeout was caused by importing a second Vite-versioned authStore instance; aligning its module URL with the production component resolved it. No production auth change or timeout increase. Browser logs retain a Vite HMR WebSocket local-network warning; app/map interactions passed.
+
+Evidence outside source production (no temporary scripts/screenshots committed):
+
+- `C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/proposal-chainage-full.tap`
+- `proposal-chainage-build.log`, `proposal-chainage-build.exit`, `proposal-chainage-regression.exit` in the same directory.
+- `chainage-browser.json`, `chainage-browser.log`, `chainage-desktop.png`, `chainage-mobile-dark.png`, `chainage-mobile-dark-confirm.png` in the same directory.
