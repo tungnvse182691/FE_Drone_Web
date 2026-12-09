@@ -32,7 +32,7 @@ export const DefectPhotoModal: React.FC<DefectPhotoModalProps> = ({
       backLabel="Quay lại bảng hạng mục"
     >
       {sourceItem && (
-        <SourceDefectPanel key={sourceItem.id} projectId={projectId} packageId={packageId} items={[sourceItem]} />
+        <SourceDefectPanel key={sourceItem.id} projectId={projectId} packageId={packageId} items={[sourceItem]} autoLoad />
       )}
     </PageModalSlot>
   )
