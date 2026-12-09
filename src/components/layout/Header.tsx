@@ -377,7 +377,7 @@ export const Header: React.FC<HeaderProps> = ({
                 onSelect: () => navigate(`${basePath}/profile`),
               },
               {
-                label: 'Thông báo bàn giao',
+                label: 'Thông báo',
                 icon: <Bell className="w-4 h-4" />,
                 onSelect: () => navigate(`${basePath}/notifications`),
               },

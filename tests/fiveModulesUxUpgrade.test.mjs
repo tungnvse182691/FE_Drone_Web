@@ -1,0 +1,114 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { transform } from 'esbuild'
+
+async function loadTsModule(relativePath, preamble = '') {
+  const source = await readFile(new URL(relativePath, import.meta.url), 'utf8')
+  const stripped = source.replace(/^import .+$/gm, '')
+  const { code } = await transform(preamble + '\n' + stripped, { loader: 'ts', format: 'esm' })
+  return import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+}
+
+test('Notification localization translates known English BE templates and preserves user text', async () => {
+  const mod = await loadTsModule('../src/pages/(pm)/notifications/notificationLabels.ts')
+
+  const deadline = mod.localizeNotificationMessage('A business deadline has passed. This notification does not approve or close any work.')
+  assert.equal(deadline.text, 'Đã quá hạn xử lý. Thông báo này không tự động phê duyệt hoặc đóng công việc.')
+  assert.equal(deadline.isLocalized, true)
+
+  const awaitingReview = mod.localizeNotificationMessage('A task submission is awaiting project manager review.')
+  assert.equal(awaitingReview.text, 'Kết quả nhiệm vụ đang chờ Chỉ huy trưởng thẩm định.')
+  assert.equal(awaitingReview.isLocalized, true)
+
+  // User-entered or already-Vietnamese text must be preserved verbatim
+  const userText = 'Đội trưởng Nguyễn Văn A đã ghi chú: cần bổ sung ảnh đo chênh cao tấm tại Km 0.50.'
+  const preserved = mod.localizeNotificationMessage(userText)
+  assert.equal(preserved.text, userText)
+  assert.equal(preserved.isLocalized, false)
+  assert.equal(mod.localizeNotificationMessage('').text, 'Chưa có nội dung thông báo.')
+})
+
+test('Retention labels localize evaluation status, eligibility, classification and reason codes', async () => {
+  const mod = await loadTsModule('../src/pages/(sup)/system-control/retentionReasonLabels.ts')
+
+  assert.equal(mod.retentionEvalStatusLabel('COMPLETE'), 'Đã hoàn tất đánh giá')
+  assert.equal(mod.retentionEvalStatusLabel('PENDING'), 'Đang chờ đánh giá')
+  assert.equal(mod.retentionEligibilityLabel('WAITING_RETENTION_BASIS'), 'Chờ xác nhận căn cứ lưu trữ')
+  assert.equal(mod.retentionEligibilityLabel('RETAINED'), 'Đang trong thời hạn lưu trữ')
+  assert.equal(mod.retentionClassificationLabel('EVIDENCE'), 'Tệp bằng chứng')
+  assert.equal(mod.retentionClassificationLabel('HANDOVER'), 'Biên bản bàn giao')
+
+  const unconfirmed = mod.describeRetentionReason('BASIS_UNCONFIRMED')
+  assert.ok(unconfirmed.text && unconfirmed.text.includes('chưa được xác nhận'))
+  const stale = mod.describeRetentionReason('BASIS_STALE')
+  assert.ok(stale.text && stale.text.includes('cập nhật lại'))
+  const unknown = mod.describeRetentionReason('UNKNOWN_FUTURE_CODE')
+  assert.equal(unknown.text, null)
+})
+
+test('Defect catalog localization translates the 6 default defect types while preserving custom entries and machine codes', async () => {
+  const source = await readFile(new URL('../src/pages/(sup)/system-control/DefectTypeAdminPanel.tsx', import.meta.url), 'utf8')
+  const start = source.indexOf('const DEFAULT_DEFECT_VI')
+  const end = source.indexOf('export const DefectTypeAdminPanel')
+  assert.ok(start > 0 && end > start, 'Expected localizeDefectType helper in DefectTypeAdminPanel.tsx')
+  const snippet = source.slice(start, end)
+  const { code } = await transform(snippet, { loader: 'ts', format: 'esm' })
+  const mod = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+
+  const pothole = mod.localizeDefectType('POTHOLE', 'Pothole', 'Surface pothole defect')
+  assert.equal(pothole.name, 'Ổ gà')
+  assert.ok(pothole.description.includes('Hố bong bật'))
+
+  const alligator = mod.localizeDefectType('ALLIGATOR_CRACK', 'Alligator Crack', '')
+  assert.equal(alligator.name, 'Nứt da cá sấu')
+
+  // Custom user-created defect type must stay untouched
+  const custom = mod.localizeDefectType(
+    'CUSTOM_EDGE_SPALL',
+    'Vỡ mép tấm bê tông',
+    'Người dùng tự định nghĩa theo dự án thực tế',
+  )
+  assert.equal(custom.name, 'Vỡ mép tấm bê tông')
+  assert.equal(custom.description, 'Người dùng tự định nghĩa theo dự án thực tế')
+})
+
+test('5-module UX reorganization contracts are present in source', async () => {
+  const [offlineSrc, notifSrc, dutySrc, navSrc, headerSrc, retentionModalSrc, basisFormSrc, defectTabSrc, reportingSrc] = await Promise.all([
+    readFile(new URL('../src/pages/(pm)/OfflineCoordination.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(pm)/NotificationsHandoffHub.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(pm)/notifications/DutyPanel.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/config/navigationCore.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/layout/Header.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(sup)/system-control/ProjectRetentionDetailModal.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(sup)/system-control/RetentionBasisForm.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(sup)/system-control/DefectCatalogTab.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(sup)/risk-analytics/ReportingMenu.tsx', import.meta.url), 'utf8'),
+  ])
+
+  // 1. Offline Coordination: legacy 42A opt-in toggle + Acceptance/Proposals quick nav + member name resolution
+  assert.match(offlineSrc, /showLegacy42A/)
+  assert.match(offlineSrc, /projectMembersQuery/)
+  assert.match(offlineSrc, /\/acceptance/)
+
+  // 2. Notifications: renamed menu label + tabbed DutyPanel + collapsed weekly digest UUID input
+  assert.doesNotMatch(navSrc, /label:\s*'Thông báo bàn giao'/)
+  assert.doesNotMatch(headerSrc, /label:\s*'Thông báo bàn giao'/)
+  assert.match(notifSrc, /localizeNotificationMessage/)
+  assert.match(notifSrc, /Tiếp nhận (&|&amp;) Phân công nghiệp vụ/)
+  assert.match(dutySrc, /<details/)
+
+  // 3. Retention: renamed evaluation button + localized helpers + non-UUID business label
+  assert.match(retentionModalSrc, /Kiểm tra lại điều kiện lưu trữ/)
+  assert.match(retentionModalSrc, /retentionEvalStatusLabel/)
+  assert.match(retentionModalSrc, /BR-45/)
+  assert.match(basisFormSrc, /Nghĩa vụ bảo hành #/)
+
+  // 4. Defect Catalog: renamed header + immutable code badge in Vietnamese
+  assert.match(defectTabSrc, /Danh mục loại hư hỏng mặt đường/)
+  assert.match(defectTabSrc, /Mã kỹ thuật cố định/)
+
+  // 5. KPI Reporting: advanced tools collapsed in <details data-testid="kpi-advanced-tools">
+  assert.match(reportingSrc, /data-testid="kpi-advanced-tools"/)
+  assert.match(reportingSrc, /Công cụ nâng cao/)
+})

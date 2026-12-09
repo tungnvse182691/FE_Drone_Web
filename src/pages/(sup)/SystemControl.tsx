@@ -54,7 +54,7 @@ const SystemControlWorkspace: React.FC = () => {
               className="gap-1.5 whitespace-nowrap"
             >
               <span className="material-symbols-outlined text-[16px]">fact_check</span>
-              <span>Danh mục khiếm khuyết TCVN</span>
+              <span>Danh mục loại hư hỏng mặt đường</span>
               {isPM && s.activeTab === 'defect-catalog' && !s.defectCatalogLoading && !s.defectCatalogError && (
                 <span className="ml-1 px-2 py-0.2 rounded-full text-[10px] font-bold bg-black/20">
                   {s.defectCatalog.length} quy tắc

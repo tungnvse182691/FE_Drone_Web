@@ -1,7 +1,7 @@
 import { shortDisplayCodes } from '../../utils/shortDisplayCodes'
 import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { useToastStore } from '../../store/toastStore'
-import { notificationTitle, notificationTime, notificationLink } from './notifications/notificationLabels'
+import { notificationTitle, notificationTime, notificationLink, localizeNotificationMessage } from './notifications/notificationLabels'
 import { RoleCode } from '../../types/enums'
 import { projectCatalogQuery } from '../../api/services/projectQueries'
 import { mapConcurrent } from '../../utils/mapConcurrent'
@@ -11,7 +11,7 @@ import { notificationService, notificationError, type NotificationDto } from '..
 import { NotificationsFeed } from './notifications/NotificationsFeed'
 import { DutyPanel } from './notifications/DutyPanel'
 import { notificationClockLink, notificationSourceLabel } from './notifications/notificationLabels'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { PageSubView } from '../../components/ui/PageSubView'
 import { RgCheckbox, RgSearchField, RgSelect } from '../../components/ui/FormControls'
@@ -67,6 +67,12 @@ const NotificationInbox: React.FC = () => {
   const pendingDetail = useRef<AbortController | null>(null)
   const [priorityFilter, setPriorityFilter] = useState<NotificationPriorityFilter>('ALL')
   const [searchQuery, setSearchQuery] = useState(''), [unreadOnly, setUnreadOnly] = useState(false)
+  const [urlParams] = useSearchParams()
+  const hasDutyParams = Boolean(urlParams.get('dutyProject') || urlParams.get('clockId') || urlParams.get('digestId'))
+  const [activeTab, setActiveTab] = useState<'feed' | 'duty'>(hasDutyParams ? 'duty' : 'feed')
+  useEffect(() => {
+    if (hasDutyParams) setActiveTab('duty')
+  }, [hasDutyParams])
   const show = useToastStore(state => state.show)
   const [expanded, setExpanded] = useState<string | null>(null)
   const role = user?.role
@@ -84,11 +90,12 @@ const NotificationInbox: React.FC = () => {
   const mapNotification = (n: NotificationDto, detail?: typeof details[string]): NotificationItem => {
     const identity = detail?.scope ?? n.metadata ?? undefined
     const projectName = n.metadata?.projectId ? projectNames.get(n.metadata.projectId) : undefined
+    const localized = localizeNotificationMessage(n.message, identity)
     return {
       ...detail,
       id: n.id,
       title: notificationTitle(identity),
-      message: n.message ?? 'Chưa có nội dung thông báo.',
+      message: localized.text,
       sender: identity?.senderKind === 'SYSTEM' && identity.eventCode ? 'Hệ thống' : '',
       code: detail?.scope ? detail.code : n.metadata?.taskCode?.trim() ? n.metadata.taskCode : undefined,
       projectName: projectName?.trim() ? projectName : detail?.projectName,
@@ -265,7 +272,7 @@ const NotificationInbox: React.FC = () => {
   return (
     <div className="space-y-5" data-testid="notifications-hub">
       <PageHeader
-        title="Trung tâm thông báo"
+        title="Thông báo"
         subtitle={
           head.isSuccess
             ? `${unreadCount} chưa đọc / ${notifications.length} thông báo đã tải`
@@ -373,49 +380,79 @@ const NotificationInbox: React.FC = () => {
         </PageSubView>
       ) : (
         <>
-          <div className="rg-holo-card p-4 flex flex-wrap items-center gap-3 text-xs">
-            <RgSearchField
-              aria-label="Tìm trong thông báo đã tải"
-              placeholder="Tìm trong thông báo đã tải"
-              value={searchQuery}
-              onValueChange={setSearchQuery}
-              className="w-64 max-w-full"
-            />
-            <div className="w-44">
-              <RgSelect
-                hideLabel
-                label="Lọc theo ưu tiên"
-                value={priorityFilter}
-                onValueChange={(val) => setPriorityFilter(val as NotificationPriorityFilter)}
-                options={[
-                  { value: 'ALL', label: 'Mọi mức ưu tiên' },
-                  { value: 'HIGH', label: 'Cao' },
-                  { value: 'NORMAL', label: 'Thường' },
-                  { value: 'UNKNOWN', label: 'Chưa xác định' },
-                ]}
-              />
+          <div className="rg-holo-card p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div role="tablist" aria-label="Phân mục thông báo" className="inline-flex items-center gap-1.5">
+              <ArcButton
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'feed'}
+                size="sm"
+                variant={activeTab === 'feed' ? 'primary' : 'secondary'}
+                onClick={() => setActiveTab('feed')}
+              >
+                Hộp thư thông báo ({notifications.length})
+              </ArcButton>
+              <ArcButton
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'duty'}
+                size="sm"
+                variant={activeTab === 'duty' ? 'primary' : 'secondary'}
+                onClick={() => setActiveTab('duty')}
+              >
+                Tiếp nhận &amp; Phân công nghiệp vụ
+              </ArcButton>
             </div>
-            <RgCheckbox
-              checked={unreadOnly}
-              onCheckedChange={() => setUnreadOnly(!unreadOnly)}
-              label="Chỉ chưa đọc"
-            />
-            <span className="text-[var(--text-muted)]">Tìm theo nội dung, tên dự án và mã hiện có</span>
-            {projectQuery.isError && <span className="text-rose-600 dark:text-rose-400" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</span>}
+            <span className="text-[var(--text-muted)]">
+              {unreadCount > 0 ? `${unreadCount} thông báo chưa đọc` : 'Đã đọc hết thông báo đã tải'}
+            </span>
           </div>
-          <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <section aria-label="Thông báo đã nhận" className="min-w-0 space-y-3">
-              <NotificationsFeed basePath={basePath} expanded={expanded} loading={loading} error={apiError || (head.error || history.error ? 'Không tải được thông báo. Vui lòng thử lại.' : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} detailLoading={detailLoading} detailError={detailError} busy={busy} filteredNotifications={filtered} codeLabels={codeLabels} onMarkAsRead={handleMarkAsRead} onNavigateAction={handleNavigateAction} />
-              {hasNextPage && !repeatedCursor && (
-                <ArcButton type="button" variant="secondary" size="sm" disabled={history.isFetching || busy} onClick={() => void loadMore()}>
-                  Tải thêm thông báo
-                </ArcButton>
-              )}
-            </section>
-            <aside aria-label="Tiếp nhận và phân công" className="min-w-0">
+
+          {activeTab === 'feed' ? (
+            <>
+              <div className="rg-holo-card p-4 flex flex-wrap items-center gap-3 text-xs">
+                <RgSearchField
+                  aria-label="Tìm trong thông báo đã tải"
+                  placeholder="Tìm theo nội dung, tên dự án, mã nhiệm vụ..."
+                  value={searchQuery}
+                  onValueChange={setSearchQuery}
+                  className="w-72 max-w-full"
+                />
+                <div className="w-44">
+                  <RgSelect
+                    hideLabel
+                    label="Lọc theo ưu tiên"
+                    value={priorityFilter}
+                    onValueChange={(val) => setPriorityFilter(val as NotificationPriorityFilter)}
+                    options={[
+                      { value: 'ALL', label: 'Mọi mức ưu tiên' },
+                      { value: 'HIGH', label: 'Ưu tiên cao' },
+                      { value: 'NORMAL', label: 'Ưu tiên thường' },
+                      { value: 'UNKNOWN', label: 'Chưa xác định' },
+                    ]}
+                  />
+                </div>
+                <RgCheckbox
+                  checked={unreadOnly}
+                  onCheckedChange={() => setUnreadOnly(!unreadOnly)}
+                  label="Chỉ chưa đọc"
+                />
+                {projectQuery.isError && <span className="text-rose-600 dark:text-rose-400" role="status">{lookupNote(projectQuery.error, 'tên dự án')}</span>}
+              </div>
+              <section aria-label="Thông báo đã nhận" className="min-w-0 space-y-3">
+                <NotificationsFeed basePath={basePath} expanded={expanded} loading={loading} error={apiError || (head.error || history.error ? 'Không tải được thông báo. Vui lòng thử lại.' : repeatedCursor ? 'Máy chủ trả trang đã đọc. Hãy tải lại.' : '')} detailLoading={detailLoading} detailError={detailError} busy={busy} filteredNotifications={filtered} codeLabels={codeLabels} onMarkAsRead={handleMarkAsRead} onNavigateAction={handleNavigateAction} />
+                {hasNextPage && !repeatedCursor && (
+                  <ArcButton type="button" variant="secondary" size="sm" disabled={history.isFetching || busy} onClick={() => void loadMore()}>
+                    Tải thêm thông báo
+                  </ArcButton>
+                )}
+              </section>
+            </>
+          ) : (
+            <section aria-label="Tiếp nhận và phân công" className="min-w-0">
               <DutyPanel key={sessionScope} projects={projectCatalog} projectError={projectQuery.isError ? lookupNote(projectQuery.error, 'danh sách dự án') : ''} onRetryProjects={() => { void projectQuery.refetch() }} />
-            </aside>
-          </div>
+            </section>
+          )}
         </>
       )}
     </div>

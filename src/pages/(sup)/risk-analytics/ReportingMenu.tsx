@@ -271,70 +271,75 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
         </PanelShell>
       })}
     </div>}
-    <div className="space-y-3">
-      <div role="tablist" aria-label="Chi tiết báo cáo" className="flex flex-wrap gap-x-5 border-b border-brand-border px-1"
-        onKeyDown={event => {
-          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-          event.preventDefault()
-          const next = event.key === 'Home' ? 'sources' : event.key === 'End' ? 'export' : tab === 'sources' ? 'export' : 'sources'
-          setTab(next)
-          if (next === 'export') setExportOpened(true)
-          event.currentTarget.querySelector<HTMLButtonElement>(`[data-report-tab="${next}"]`)?.focus()
-        }}>
-        {(Object.keys(reportTabs) as (keyof typeof reportTabs)[]).map(name =>
-          <button key={name} id={`${tabsId}-${name}-tab`} data-report-tab={name} type="button" role="tab"
-            aria-selected={tab === name} aria-controls={`${tabsId}-${name}`} tabIndex={tab === name ? 0 : -1} onClick={() => { setTab(name); if (name === 'export') setExportOpened(true) }}
-            className={`border-b-2 px-1 py-2.5 text-sm font-semibold ${tab === name ? 'border-[var(--accent)] text-[var(--accent-ink)]' : 'border-transparent text-[var(--text-secondary)]'}`}>
-            {reportTabs[name]}
-          </button>)}
-      </div>
-      <div id={`${tabsId}-sources`} role="tabpanel" aria-labelledby={`${tabsId}-sources-tab`} hidden={tab !== 'sources'}>
-        <section className={`rg-panel ${card}`}>
-          {summary.data && <details className="text-xs text-[var(--text-secondary)]">
-            <summary className="cursor-pointer">Thông tin chỉ số</summary>
-            <p className="mt-2">Thời điểm đọc {dateLabel(summary.data.readAt)}</p>
-            {renderMetrics(metrics)}
-          </details>}
-          {!!metricCodes.length && (
-            <div className="max-w-xl">
-              <RgSelect
-                label="Chỉ số cần đối chiếu"
-                placeholder="Chọn chỉ số"
-                value={selectedMetric}
-                onValueChange={setMetric}
-                options={[
-                  { value: '', label: 'Chọn chỉ số' },
-                  ...metricCodes.map(code => ({ value: code, label: metricTitle(code) })),
-                ]}
-              />
-            </div>
-          )}
-          <PanelButton aria-expanded={showTimeline} onClick={() => setShowTimeline(value => !value)}>{showTimeline ? 'Ẩn lịch sử dự án' : 'Xem lịch sử dự án'}</PanelButton>
-          {selectedMetric && <ReportPages key={`${selectedMetric}:${JSON.stringify(filters)}`} title={metricTitle(selectedMetric)}
-            queryKey={[...key, 'items', selectedMetric, filters]} load={(cursor, signal) => reportingMenuService.items(projectId, selectedMetric, filters, cursor, signal)}>
-            {(row) => <li key={row.id} className="space-y-1 p-3">
-              <SourceReference source={row} />
-              <p className="text-xs text-[var(--text-secondary)]">{[row.status && label(row.status), row.band && label(row.band), row.segmentId && segmentName(row.segmentId),
-                row.measurementType && label(row.measurementType), row.sizeBytes != null && `${numberLabel(row.sizeBytes)} byte`, row.unit && unitLabel(row.unit)].filter(Boolean).join(' · ')}</p>
-            </li>}
-          </ReportPages>}
-          {showTimeline && <>
-            <p className="text-xs text-[var(--text-secondary)]">Lịch sử cấp dự án theo khoảng thời gian đã chọn.</p>
-            <ReportPages key={`timeline:${from}:${to}`} title="Lịch sử dự án" queryKey={[...key, 'timeline', from, to]}
-              load={(cursor, signal) => reportingMenuService.timeline(projectId, { from, to }, cursor, signal)}>
-              {(row) => <li key={row.eventId} className="space-y-1 p-3 text-xs">
-                <p className="text-[var(--text-secondary)]">{dateLabel(row.occurredAt)} · {row.actorDisplay || 'Chưa có tên người thực hiện'}</p>
-                <p className="font-semibold text-[var(--foreground)]">{row.summary || label(row.action)}</p>
-                <SourceReference source={row.source} />
+    <details className="rg-holo-card rounded-xl px-4 py-3" data-testid="kpi-advanced-tools">
+      <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">
+        Công cụ nâng cao (Nguồn đối chiếu, lịch sử &amp; xuất hồ sơ)
+      </summary>
+      <div className="mt-3 space-y-3">
+        <div role="tablist" aria-label="Chi tiết báo cáo" className="flex flex-wrap gap-x-5 border-b border-brand-border px-1"
+          onKeyDown={event => {
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+            event.preventDefault()
+            const next = event.key === 'Home' ? 'sources' : event.key === 'End' ? 'export' : tab === 'sources' ? 'export' : 'sources'
+            setTab(next)
+            if (next === 'export') setExportOpened(true)
+            event.currentTarget.querySelector<HTMLButtonElement>(`[data-report-tab="${next}"]`)?.focus()
+          }}>
+          {(Object.keys(reportTabs) as (keyof typeof reportTabs)[]).map(name =>
+            <button key={name} id={`${tabsId}-${name}-tab`} data-report-tab={name} type="button" role="tab"
+              aria-selected={tab === name} aria-controls={`${tabsId}-${name}`} tabIndex={tab === name ? 0 : -1} onClick={() => { setTab(name); if (name === 'export') setExportOpened(true) }}
+              className={`border-b-2 px-1 py-2.5 text-sm font-semibold ${tab === name ? 'border-[var(--accent)] text-[var(--accent-ink)]' : 'border-transparent text-[var(--text-secondary)]'}`}>
+              {reportTabs[name]}
+            </button>)}
+        </div>
+        <div id={`${tabsId}-sources`} role="tabpanel" aria-labelledby={`${tabsId}-sources-tab`} hidden={tab !== 'sources'}>
+          <section className={`rg-panel ${card}`}>
+            {summary.data && <details className="text-xs text-[var(--text-secondary)]">
+              <summary className="cursor-pointer">Thông tin chỉ số</summary>
+              <p className="mt-2">Thời điểm đọc {dateLabel(summary.data.readAt)}</p>
+              {renderMetrics(metrics)}
+            </details>}
+            {!!metricCodes.length && (
+              <div className="max-w-xl">
+                <RgSelect
+                  label="Chỉ số cần đối chiếu"
+                  placeholder="Chọn chỉ số"
+                  value={selectedMetric}
+                  onValueChange={setMetric}
+                  options={[
+                    { value: '', label: 'Chọn chỉ số' },
+                    ...metricCodes.map(code => ({ value: code, label: metricTitle(code) })),
+                  ]}
+                />
+              </div>
+            )}
+            <PanelButton aria-expanded={showTimeline} onClick={() => setShowTimeline(value => !value)}>{showTimeline ? 'Ẩn lịch sử dự án' : 'Xem lịch sử dự án'}</PanelButton>
+            {selectedMetric && <ReportPages key={`${selectedMetric}:${JSON.stringify(filters)}`} title={metricTitle(selectedMetric)}
+              queryKey={[...key, 'items', selectedMetric, filters]} load={(cursor, signal) => reportingMenuService.items(projectId, selectedMetric, filters, cursor, signal)}>
+              {(row) => <li key={row.id} className="space-y-1 p-3">
+                <SourceReference source={row} />
+                <p className="text-xs text-[var(--text-secondary)]">{[row.status && label(row.status), row.band && label(row.band), row.segmentId && segmentName(row.segmentId),
+                  row.measurementType && label(row.measurementType), row.sizeBytes != null && `${numberLabel(row.sizeBytes)} byte`, row.unit && unitLabel(row.unit)].filter(Boolean).join(' · ')}</p>
               </li>}
-            </ReportPages>
-          </>}
-        </section>
+            </ReportPages>}
+            {showTimeline && <>
+              <p className="text-xs text-[var(--text-secondary)]">Lịch sử cấp dự án theo khoảng thời gian đã chọn.</p>
+              <ReportPages key={`timeline:${from}:${to}`} title="Lịch sử dự án" queryKey={[...key, 'timeline', from, to]}
+                load={(cursor, signal) => reportingMenuService.timeline(projectId, { from, to }, cursor, signal)}>
+                {(row) => <li key={row.eventId} className="space-y-1 p-3 text-xs">
+                  <p className="text-[var(--text-secondary)]">{dateLabel(row.occurredAt)} · {row.actorDisplay || 'Chưa có tên người thực hiện'}</p>
+                  <p className="font-semibold text-[var(--foreground)]">{row.summary || label(row.action)}</p>
+                  <SourceReference source={row.source} />
+                </li>}
+              </ReportPages>
+            </>}
+          </section>
+        </div>
+        <div id={`${tabsId}-export`} role="tabpanel" aria-labelledby={`${tabsId}-export-tab`} hidden={tab !== 'export'}>
+          {exportOpened && <DossierMenuPanel projectId={projectId} epoch={epoch} geometry={geometry.data} />}
+        </div>
       </div>
-      <div id={`${tabsId}-export`} role="tabpanel" aria-labelledby={`${tabsId}-export-tab`} hidden={tab !== 'export'}>
-        {exportOpened && <DossierMenuPanel projectId={projectId} epoch={epoch} geometry={geometry.data} />}
-      </div>
-    </div>
+    </details>
   </>
 }
 

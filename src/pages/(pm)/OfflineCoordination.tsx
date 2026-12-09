@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { type HubProject } from '../../api/services/projectService'
-import { projectCatalogQuery } from '../../api/services/projectQueries'
+import { projectCatalogQuery, projectMembersQuery } from '../../api/services/projectQueries'
 import { GRANT_EFFECT_LABEL, deviceState, grantEffect, intentJournal, isUnknownOutcome, offlineCoordinationService, offlineError, type GrantEffect, type OfflineDetail, type OfflineKind, type OfflineRow } from '../../api/services/offlineCoordinationService'
 import { useAuthStore } from '../../store/authStore'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
@@ -17,8 +18,19 @@ import { OfflineSupervisorActions } from './OfflineSupervisorActions'
 import { OfflinePackagePrepare } from './OfflinePackagePrepare'
 import { OfflineSyncResults } from './OfflineSyncResults'
 
-const KIND_LABEL: Record<OfflineKind, string> = { devices: 'Thiết bị', packages: 'Gói ngoại tuyến', grants: 'Cấp quyền bàn giao' }
-const TABS = { ...KIND_LABEL, sync: 'Trạng thái đồng bộ' }
+const KIND_LABEL: Record<OfflineKind, string> = {
+  devices: 'Thiết bị đăng ký',
+  packages: 'Gói ngoại tuyến (42A lịch sử)',
+  grants: 'Cấp quyền bàn giao (42A lịch sử)',
+}
+const PRIMARY_TABS: Array<{ key: OfflineKind | 'sync'; label: string }> = [
+  { key: 'devices', label: 'Thiết bị đăng ký' },
+  { key: 'sync', label: 'Tra cứu đồng bộ kỹ thuật' },
+]
+const LEGACY_42A_TABS: Array<{ key: OfflineKind; label: string }> = [
+  { key: 'packages', label: 'Gói bàn giao 42A (lịch sử)' },
+  { key: 'grants', label: 'Quyền bàn giao 42A (lịch sử)' },
+]
 const ROLE_LABEL: Record<string, string> = {
   ProjectManager: 'Chỉ huy trưởng (PM)',
   PROJECT_MANAGER: 'Chỉ huy trưởng (PM)',
@@ -61,6 +73,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
   const [selectedProjectId, setProjectId] = useState('')
   const [kind, setKind] = useState<OfflineKind>('devices')
   const [showSync, setShowSync] = useState(initialSync)
+  const [showLegacy42A, setShowLegacy42A] = useState(false)
   const [actionError, setError] = useState('')
   const [message, setMessage] = useState('')
   const [selected, setSelected] = useState<{ id: string; detail?: OfflineDetail; loading: boolean; error?: string } | null>(null)
@@ -96,6 +109,26 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
     staleTime: 30_000,
     queryFn: ({ signal }) => offlineCoordinationService.list(projectId, kind, signal),
   })
+  const membersQuery = useQuery({
+    ...projectMembersQuery([epoch, user?.id, role], projectId, false),
+    enabled: !!user?.id && !!projectId,
+    staleTime: 60_000,
+    retry: false,
+  })
+  const actorNames = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const m of membersQuery.data ?? []) {
+      const uid = String(m.userId || '').toLowerCase()
+      if (uid && m.displayName) map.set(uid, m.displayName)
+    }
+    return map
+  }, [membersQuery.data])
+  const actorDisplay = (uid: unknown) => {
+    if (typeof uid !== 'string' || !uid.trim()) return '—'
+    const name = actorNames.get(uid.toLowerCase())
+    return name ? name : `Tài khoản ${uid.slice(0, 8)}`
+  }
+  const basePath = isSup ? '/sup' : '/pm'
   const rows: OfflineRow[] | null = showSync
     ? null
     : listQuery.data ?? (listQuery.isError ? [] : null)
@@ -257,27 +290,80 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
           role="tablist"
           aria-label="Phân mục điều phối ngoại tuyến"
           data-testid="offline-tabs-bar"
-          className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-3"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3"
         >
-          {(Object.keys(TABS) as (OfflineKind | 'sync')[]).map((k) => {
-            const active = k === (showSync ? 'sync' : kind)
-            return (
-              <ArcButton
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                size="sm"
-                variant={active ? 'primary' : 'secondary'}
-                onClick={() => {
-                  setShowSync(k === 'sync')
-                  if (k !== 'sync') setKind(k)
-                }}
-              >
-                {TABS[k]}
-              </ArcButton>
-            )
-          })}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {PRIMARY_TABS.map(({ key: k, label }) => {
+              const active = k === (showSync ? 'sync' : kind)
+              return (
+                <ArcButton
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  size="sm"
+                  variant={active ? 'primary' : 'secondary'}
+                  onClick={() => {
+                    setShowSync(k === 'sync')
+                    if (k !== 'sync') setKind(k)
+                  }}
+                >
+                  {label}
+                </ArcButton>
+              )
+            })}
+            {showLegacy42A && LEGACY_42A_TABS.map(({ key: k, label }) => {
+              const active = !showSync && kind === k
+              return (
+                <ArcButton
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  size="sm"
+                  variant={active ? 'primary' : 'secondary'}
+                  onClick={() => {
+                    setShowSync(false)
+                    setKind(k)
+                  }}
+                >
+                  {label}
+                </ArcButton>
+              )
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const next = !showLegacy42A
+              setShowLegacy42A(next)
+              if (!next && (kind === 'packages' || kind === 'grants')) {
+                setKind('devices')
+              }
+            }}
+            className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--foreground)] underline cursor-pointer"
+          >
+            {showLegacy42A ? 'Ẩn dữ liệu bàn giao 42A (lịch sử)' : 'Xem dữ liệu bàn giao 42A (lịch sử)'}
+          </button>
+        </div>
+      </div>
+
+      <div className="rg-holo-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
+        <div className="space-y-1 min-w-0">
+          <p className="font-semibold text-[var(--foreground)]">
+            Hồ sơ thi công &amp; Nghiệm thu ngoại tuyến (Normal Offline · Fast Track FULL_SIGNED / MIXED)
+          </p>
+          <p className="text-[var(--text-secondary)]">
+            Mobile đã ngừng giao diện bàn giao ngoại tuyến 42A từ 28/11/2026. Để thẩm định và nghiệm thu bản nộp ngoại tuyến của tổ đội (START/FINISH đã ký, đối soát thời gian), mở trực tiếp màn Nghiệm thu hoặc Gói sửa chữa.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link to={`${basePath}/acceptance${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`}>
+            <ArcButton type="button" variant="primary" size="sm">Mở màn Nghiệm thu</ArcButton>
+          </Link>
+          <Link to={`${basePath}/proposals${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`}>
+            <ArcButton type="button" variant="secondary" size="sm">Mở Gói sửa chữa</ArcButton>
+          </Link>
         </div>
       </div>
 
@@ -433,7 +519,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
                         <span className="font-mono text-xs font-semibold text-[var(--accent-ink)]" title={r.id}>{short(r.id)}</span>
                         {kind === 'devices' && (
                           <span className="text-xs text-[var(--text-secondary)]">
-                            Thiết bị {short(r.deviceId)} · {roleLabel(r.role)} · phiên bản {String(r.revision ?? '—')}
+                            <strong className="text-[var(--foreground)]">{actorDisplay(r.actorId)}</strong> · {roleLabel(r.role)} · Thiết bị {short(r.deviceId)} · đăng ký {when(r.registeredAt) || '—'}
                             {r.actorId === actorId ? ' · của bạn' : ''}
                           </span>
                         )}

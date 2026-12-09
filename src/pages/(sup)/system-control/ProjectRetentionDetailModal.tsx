@@ -3,7 +3,12 @@ import React, { useEffect, useRef, useState } from 'react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { LegalHoldProject } from '../../../types/domain'
-import { describeRetentionReason } from './retentionReasonLabels'
+import {
+  describeRetentionReason,
+  retentionClassificationLabel,
+  retentionEligibilityLabel,
+  retentionEvalStatusLabel,
+} from './retentionReasonLabels'
 import { retentionService } from '../../../api/services/retentionService'
 import { RetentionBasisForm } from './RetentionBasisForm'
 
@@ -96,7 +101,7 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
       setFileReasons((prev) => ({ ...prev, [fileId]: Array.isArray(f.inventoryReasonCodes) ? f.inventoryReasonCodes : [] }))
       setFileInfo((prev) => ({
         ...prev,
-        [fileId]: `Phân loại: ${f.classification} • Kiểm kê ${f.inventoryComplete ? 'đầy đủ' : 'chưa đầy đủ'} • Nghĩa vụ bảo hành: ${(f.applicableObligations || []).length} • Lệnh phong tỏa đang hiệu lực: ${f.activeHoldCount}`,
+        [fileId]: `Phân loại: ${retentionClassificationLabel(f.classification)} • Kiểm kê ${f.inventoryComplete ? 'đầy đủ' : 'chưa đầy đủ'} • Nghĩa vụ bảo hành: ${(f.applicableObligations || []).length} • Lệnh phong tỏa đang hiệu lực: ${f.activeHoldCount}`,
       }))
     } catch (err) {
       if (!scope.controller.signal.aborted) {
@@ -172,43 +177,67 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
             <div><dt className="text-[var(--text-muted)]">Tình trạng bảo hành</dt><dd className="font-semibold text-[var(--foreground)]">{warrantyStatus(project.warranty_end_iso)}</dd></div>
           </dl>
           <div className="space-y-1 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-[11px] text-[var(--text-secondary)]">
-            <p className="font-semibold text-[var(--foreground)]">Thời hạn lưu trữ hồ sơ công trình</p>
-            <p>Theo quy định quản lý chất lượng công trình giao thông và quy tắc <strong>BR-45</strong>, toàn bộ ảnh khảo sát Drone, video hành trình tuần đường, hồ sơ đo đạc và biên bản nghiệm thu phải được lưu trữ tối thiểu <strong>hết hạn bảo hành + 5 năm</strong>.</p>
+            <p className="font-semibold text-[var(--foreground)]">Chính sách lưu trữ hồ sơ dự án</p>
+            <p>Theo quy định vận hành nội bộ RoadGuard (quy tắc <strong>BR-45</strong>), toàn bộ ảnh khảo sát Drone, video hành trình, hồ sơ đo đạc và biên bản nghiệm thu được lưu trữ theo mốc <strong>hết hạn bảo hành + 5 năm</strong> (hoặc theo chính sách phiên bản đang áp dụng trên máy chủ).</p>
           </div>
         </div>
         </div>
-        <section aria-label="Kết quả đánh giá lưu trữ" className="min-w-0 text-xs">
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <h4 className="font-bold text-[var(--foreground)]">Kết quả đánh giá lưu trữ từ hệ thống</h4>
-            <button type="button" disabled={evalBusy || evalLoading} onClick={() => { void runEvaluation() }} className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-[11px] font-semibold text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:opacity-50 cursor-pointer">{evalBusy ? 'Đang đánh giá…' : 'Chạy đánh giá mới'}</button>
+        <section aria-label="Kết quả đánh giá lưu trữ" className="min-w-0 text-xs space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="font-bold text-[var(--foreground)]">Tình trạng kiểm tra điều kiện lưu trữ</h4>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Kiểm tra lại nghĩa vụ bảo hành, căn cứ lưu trữ và lệnh phong tỏa cho từng tệp trong dự án (ghi nhận lượt đánh giá mới trên máy chủ).
+              </p>
+            </div>
+            <button type="button" disabled={evalBusy || evalLoading} onClick={() => { void runEvaluation() }} className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:opacity-50 cursor-pointer shrink-0">{evalBusy ? 'Đang kiểm tra…' : 'Kiểm tra lại điều kiện lưu trữ'}</button>
           </div>
-          {evalLoading && <p className="text-slate-500">Đang tải...</p>}
+          {evalLoading && <p className="text-[var(--text-muted)]">Đang tải kết quả đánh giá...</p>}
           {evalError && (
             <p className="p-2 text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">Không tải được đánh giá lưu trữ: {evalError}</p>
           )}
-          {!evalLoading && !evalError && !evalMeta && <p className="text-slate-500">Chưa có đánh giá lưu trữ nào trong CSDL.</p>}
+          {!evalLoading && !evalError && !evalMeta && <p className="text-[var(--text-muted)]">Chưa có lượt kiểm tra điều kiện lưu trữ nào cho dự án này.</p>}
           {evalMeta && (
-            <div className="space-y-1.5">
-              <p className="text-[11px] text-slate-500">
-                Trạng thái: <strong>{evalMeta.status}</strong> • Chính sách {evalMeta.policyVersion} • Đánh giá lúc {new Date(evalMeta.evaluatedAt).toLocaleString('vi-VN')}
-              </p>
+            <div className="space-y-2">
+              <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[11px] text-[var(--text-secondary)]">
+                Trạng thái lượt kiểm tra: <strong className="text-[var(--foreground)]">{retentionEvalStatusLabel(evalMeta.status)}</strong> · Chính sách <strong className="font-mono">{evalMeta.policyVersion}</strong> · Kiểm tra lúc {new Date(evalMeta.evaluatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
+              </div>
               {evalItems.map((it) => (
-                <div key={it.fileId} className="p-2 rounded-lg border border-slate-200 bg-slate-50">
+                <div key={it.fileId} className="p-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] text-slate-700">Tệp {it.fileId.slice(0, 8).toUpperCase()}</span>
-                    <button type="button" onClick={() => showFile(it.fileId)} className="text-[11px] text-blue-700 hover:underline cursor-pointer">Xem chi tiết tệp</button>
+                    <span className="font-mono text-xs font-semibold text-[var(--foreground)]" title={it.fileId}>Tệp #{it.fileId.slice(0, 8).toUpperCase()}</span>
+                    <button type="button" onClick={() => showFile(it.fileId)} className="text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer">Xem chi tiết &amp; xác nhận căn cứ</button>
                   </div>
-                  <div className="text-[11px] text-slate-700 mt-0.5">Điều kiện: <strong>{it.eligibility}</strong></div>
-                  {it.reasonCodes?.length > 0 && <div className="text-[11px] text-slate-500 mt-0.5">Lý do: {it.reasonCodes.join(', ')}</div>}
-                  {fileInfo[it.fileId] && <div className="text-[11px] text-slate-600 mt-1 pt-1 border-t border-slate-200">{fileInfo[it.fileId]}</div>}
+                  <div className="text-xs text-[var(--text-secondary)]">Tình trạng: <strong className="text-[var(--foreground)]">{retentionEligibilityLabel(it.eligibility)}</strong></div>
+                  {it.reasonCodes?.length > 0 && (
+                    <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-amber-700 dark:text-amber-300">
+                      {it.reasonCodes.map((code) => {
+                        const d = describeRetentionReason(code)
+                        return <li key={code}>{d.text || code}</li>
+                      })}
+                    </ul>
+                  )}
+                  <details className="text-[11px] text-[var(--text-muted)]">
+                    <summary className="cursor-pointer">Thông tin kỹ thuật đối soát</summary>
+                    <p className="mt-1 font-mono break-all">fileId: {it.fileId} · eligibility: {it.eligibility}{it.reasonCodes?.length ? ` · reasons: ${it.reasonCodes.join(', ')}` : ''}</p>
+                  </details>
+                  {fileInfo[it.fileId] && <div className="text-xs text-[var(--text-secondary)] mt-1 pt-1.5 border-t border-[var(--border)]">{fileInfo[it.fileId]}</div>}
                   {fileInfo[it.fileId] && (fileReasons[it.fileId] || []).length > 0 && (
-                    <ul className="mt-1 space-y-0.5 text-[11px] text-amber-800" aria-label="Lý do kiểm kê chưa đầy đủ">
+                    <ul className="mt-1 space-y-0.5 text-[11px] text-amber-700 dark:text-amber-300" aria-label="Lý do kiểm kê chưa đầy đủ">
                       {(fileReasons[it.fileId] || []).map((code) => { const d = describeRetentionReason(code); return (
-                        <li key={code}><span className="font-mono">{code}</span>{d.text ? ' — ' + d.text + ' · Xử lý: ' + d.owner : ''}</li>
+                        <li key={code}>{d.text ? `${d.text} · Hướng xử lý: ${d.owner}` : code}</li>
                       ) })}
                     </ul>
                   )}
-                  {fileInfo[it.fileId] && !fileInfo[it.fileId].startsWith('Không đọc được') && <RetentionBasisForm projectId={project.project_id} fileId={it.fileId} initialFile={fileDetails[it.fileId]} />}
+                  {fileInfo[it.fileId] && !fileInfo[it.fileId].startsWith('Không đọc được') && (
+                    <RetentionBasisForm
+                      projectId={project.project_id}
+                      projectName={project.project_name}
+                      warrantyEndDate={project.warranty_end_date}
+                      fileId={it.fileId}
+                      initialFile={fileDetails[it.fileId]}
+                    />
+                  )}
                 </div>
               ))}
             </div>

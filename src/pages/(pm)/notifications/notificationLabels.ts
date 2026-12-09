@@ -29,6 +29,100 @@ const eventLabels: Record<string, string> = {
 
 export const notificationTitle = (scope?: NotificationIdentity & { sourceKind?: string | null }) =>
   eventLabels[scope?.eventCode ?? ''] ?? (scope?.sourceKind === 'FieldObservation' ? 'Lỗi phát sinh cần xem xét' : 'Thông báo')
+
+/**
+ * Việt hóa các câu thông báo hệ thống tiếng Anh do Backend phát theo mẫu chuẩn.
+ * Không ghi đè nội dung tự do do người dùng nhập; trả về `{ text, raw }` để giữ nguyên bản gốc trong vùng đối soát.
+ */
+const systemMessagePatterns: Array<[RegExp, string]> = [
+  [
+    /^A business deadline has passed\.\s*This notification does not approve or close any work\.?$/i,
+    'Đã quá hạn xử lý. Thông báo này không tự động phê duyệt hoặc đóng công việc.',
+  ],
+  [
+    /^A task submission is awaiting project manager review\.?$/i,
+    'Kết quả nhiệm vụ đang chờ Chỉ huy trưởng thẩm định.',
+  ],
+  [
+    /^A survey task has been assigned\.?$/i,
+    'Nhiệm vụ khảo sát Drone mới đã được phân công.',
+  ],
+  [
+    /^A survey task submission has been received\.?$/i,
+    'Đã tiếp nhận kết quả nộp của nhiệm vụ khảo sát.',
+  ],
+  [
+    /^A survey dataset has been assessed\.?$/i,
+    'Bộ dữ liệu khảo sát đã được đánh giá.',
+  ],
+  [
+    /^A field task has been assigned\.?$/i,
+    'Nhiệm vụ hiện trường đã được phân công cho tổ đội.',
+  ],
+  [
+    /^A field task submission has been received\.?$/i,
+    'Đã tiếp nhận bản nộp đo đạc / hiện trường mới.',
+  ],
+  [
+    /^A field observation requires project manager review\.?$/i,
+    'Phát sinh lỗi hiện trường đang chờ Chỉ huy trưởng xem xét.',
+  ],
+  [
+    /^A repair work submission is awaiting review\.?$/i,
+    'Bản nộp kết quả sửa chữa đang chờ thẩm định.',
+  ],
+  [
+    /^A repair item requires supervisor approval\.?$/i,
+    'Hạng mục sửa chữa thông thường đang chờ Kỹ sư giám sát phê duyệt.',
+  ],
+  [
+    /^Supervisor review is required\.?$/i,
+    'Hồ sơ đang chờ Kỹ sư giám sát xem xét và xác nhận.',
+  ],
+  [
+    /^Additional evidence or supplement has been requested\.?$/i,
+    'Hồ sơ có yêu cầu bổ sung minh chứng.',
+  ],
+  [
+    /^Rework has been requested for a repair item\.?$/i,
+    'Hạng mục sửa chữa có yêu cầu thi công khắc phục lại.',
+  ],
+  [
+    /^Weekly pending review summary is ready\.?$/i,
+    'Bản tóm tắt các yêu cầu tồn đọng trong tuần đã sẵn sàng.',
+  ],
+]
+
+const eventFallbackMessages: Record<string, string> = {
+  'deadline.breached.v1': 'Đã quá hạn xử lý. Thông báo này không tự động phê duyệt hoặc đóng công việc.',
+  'field.task.submitted.v1': 'Kết quả nhiệm vụ hiện trường đang chờ Chỉ huy trưởng thẩm định.',
+  'repair.work.submitted.v1': 'Kết quả sửa chữa đang chờ thẩm định.',
+  'review.supervisor_required.v1': 'Hồ sơ đang chờ Kỹ sư giám sát xem xét.',
+}
+
+export function localizeNotificationMessage(
+  rawMessage?: string | null,
+  scope?: NotificationIdentity & { sourceKind?: string | null },
+): { text: string; isLocalized: boolean } {
+  const trimmed = rawMessage?.trim() || ''
+  if (!trimmed) {
+    const fallback = scope?.eventCode ? eventFallbackMessages[scope.eventCode] : undefined
+    return { text: fallback || 'Chưa có nội dung thông báo.', isLocalized: Boolean(fallback) }
+  }
+  for (const [pattern, vi] of systemMessagePatterns) {
+    if (pattern.test(trimmed)) return { text: vi, isLocalized: true }
+  }
+  // Nếu chuỗi hoàn toàn là câu tiếng Anh chuẩn hệ thống (không dấu tiếng Việt) và khớp eventCode đã biết
+  if (
+    scope?.eventCode &&
+    eventFallbackMessages[scope.eventCode] &&
+    /^[A-Za-z0-9\s.,:;'"()/-]+$/.test(trimmed) &&
+    /(deadline|submission|awaiting|review|supervisor|notification|project manager)/i.test(trimmed)
+  ) {
+    return { text: eventFallbackMessages[scope.eventCode], isLocalized: true }
+  }
+  return { text: trimmed, isLocalized: false }
+}
 const sourceLabels: Record<string, string> = {
   SurveyTask: 'Nhiệm vụ khảo sát',
   FieldTask: 'Nhiệm vụ hiện trường',
