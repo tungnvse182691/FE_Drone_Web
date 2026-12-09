@@ -39,6 +39,7 @@ export function useProposalApprovalState(id: string | undefined) {
   const approveGuard = useSubmitGuard()
   const queryClient = useQueryClient()
   const mounted = useRef(false)
+  const [batchResults, setBatchResults] = useState<{ id: string; label: string; outcome: string; detail?: string }[]>([])
   const [approvalError, setApprovalError] = useState('')
   const [journalRevision, refreshJournal] = useState(0)
 
@@ -275,28 +276,52 @@ export function useProposalApprovalState(id: string | undefined) {
   }
 
   // Chưa có endpoint BE cho yêu cầu bổ sung/xem lại/từ chối từ màn này: không giả vờ lưu
+  const batchTargets = rawItems.filter(it => it.mode === 'Normal' && it.state === 'AwaitingApproval' &&
+    !batchResults.some(result => result.id === it.id && result.outcome === 'Bị từ chối'))
+
   const handleBatchApproveAll = async (reasonInput: string) => {
-    setIsBatchApproveConfirmOpen(false)
     if (!isSupervisorRole) return showToast('Chỉ Giám sát được phê duyệt hạng mục.')
-    const targets = rawItems.filter((it) => it.mode === 'Normal' && it.state === 'AwaitingApproval')
+    const targets = batchTargets
     if (!targets.length) return showToast('Không có hạng mục Normal nào đang chờ duyệt.')
     const reason = reasonInput.trim()
     if (!reason) return showToast('Cần nhập lý do để phê duyệt.')
-    let done = 0
     if (!approveGuard.acquire()) return
+    const epoch = useAuthStore.getState().authEpoch
+    const isCurrent = () => mounted.current && useAuthStore.getState().authEpoch === epoch
+    const results: typeof batchResults = targets.map(it => ({
+      id: it.id, label: items.find(item => item.id === it.id)?.item_code || it.id, outcome: 'Chưa thực hiện',
+    }))
+    const confirmed = new Map<string, RepairItem>()
     try {
-      for (const it of targets) {
-        if (!mounted.current) return
-        await approveOne(it.id, reason)
-        done++
+      for (const [index, it] of targets.entries()) {
+        if (!isCurrent()) return
+        try {
+          const row = await approveOne(it.id, reason)
+          confirmed.set(it.id, row)
+          results[index] = { ...results[index], outcome: 'Đã phê duyệt' }
+        } catch (e) {
+          if (!isCurrent()) return
+          const held = repairWorkflowService.pending(activeProjectId, activePackageId, it.id, 'approve')
+          const detail = exportError(e)
+          const rejected = /^HTTP (400|401|403|404|412|422)\b/.test(detail)
+          results[index] = { ...results[index], outcome: held && (held.received || !rejected)
+            ? 'Chưa xác định kết quả' : 'Bị từ chối', detail }
+          break
+        }
       }
-      if (!mounted.current) return
-      showToast(`Đã duyệt và GET đối chiếu ${done}/${targets.length} hạng mục.`)
-    } catch (e) {
-      if (!mounted.current) return
-      setApprovalError(`Đã duyệt ${done}/${targets.length} hạng mục. ${exportError(e)}`)
-    } finally { approveGuard.release() }
-    setRevision((n) => n + 1)
+    } finally {
+      approveGuard.release()
+      if (isCurrent()) {
+        setBatchResults(previous => [
+          ...previous.filter(result => !results.some(next => next.id === result.id)),
+          ...results,
+        ])
+        if (confirmed.size) setRead(previous => previous && ({
+          ...previous, items: previous.items.map(item => confirmed.get(item.id) ?? item),
+        }))
+        refreshJournal(n => n + 1)
+      }
+    }
   }
 
   return {
@@ -335,6 +360,8 @@ export function useProposalApprovalState(id: string | undefined) {
     handleQuickApproveItem,
     executeQuickApproveItem,
     handleBatchApproveAll,
+    batchResults,
+    batchPendingCount: batchTargets.length,
     activeProjectId,
     activePackageId
   }

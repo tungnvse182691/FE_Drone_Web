@@ -63,6 +63,8 @@ const ApprovalDetail = ({ id }: { id?: string }) => {
     handleQuickApproveItem,
     executeQuickApproveItem,
     handleBatchApproveAll,
+    batchResults,
+    batchPendingCount,
     activeProjectId,
     activePackageId,
   } = useProposalApprovalState(id)
@@ -166,12 +168,13 @@ const ApprovalDetail = ({ id }: { id?: string }) => {
 
       <ApprovalModals
         packageCode={packageCode}
-        stats={stats}
+        batchPendingCount={batchPendingCount}
         projectId={activeProjectId}
         packageId={activePackageId}
         sourceItem={rawItems.find(item => item.id === viewingPhotoItem?.id)}
         isBatchApproveConfirmOpen={isBatchApproveConfirmOpen}
         onCloseBatchApproveConfirm={() => setIsBatchApproveConfirmOpen(false)}
+        batchResults={batchResults}
         onBatchApproveAll={handleBatchApproveAll}
         pendingApproveItemId={pendingApproveItemId}
         approvalError={approvalError}

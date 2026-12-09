@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { CheckCheck } from 'lucide-react'
-import { ActionButton } from '@/components/arc/action-button/action-button'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
@@ -12,6 +11,7 @@ export interface BatchApproveModalProps {
   stats: {
     pending: number
   }
+  results: { id: string; label: string; outcome: string; detail?: string }[]
   onConfirm: (reason: string) => void | Promise<void>
 }
 
@@ -20,9 +20,12 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
   onClose,
   packageCode,
   stats,
+  results,
   onConfirm,
 }) => {
   const [reason, setReason] = useState('')
+  const reasonField = useRef<HTMLTextAreaElement>(null)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -35,13 +38,13 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
   return (
     <PageModalSlot
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={() => { if (!busy) onClose() }}
       breadcrumbs={[
-        { label: `Gói ${packageCode}`, onClick: onClose },
+        { label: `Gói ${packageCode}`, onClick: () => { if (!busy) onClose() } },
         { label: 'Phê duyệt tất cả mục' },
       ]}
       title="Phê duyệt nhanh tất cả mục hợp lệ"
-      subtitle={`Gói đề xuất ${packageCode} — PM có thể phát lệnh thi công ngay sau khi duyệt.`}
+      subtitle={`Gói đề xuất ${packageCode}`}
       backLabel="Quay lại gói đề xuất"
     >
       <div className="max-w-lg rg-holo-card p-6 space-y-5 text-xs">
@@ -67,6 +70,10 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
         <div className="space-y-1.5">
           <RgTextarea
             label="Lý do phê duyệt *"
+            ref={reasonField}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? 'batch-approval-reason-error' : undefined}
+            disabled={busy}
             rows={3}
             value={reason}
             onValueChange={(val) => {
@@ -75,25 +82,34 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
             }}
             placeholder="Nhập lý do phê duyệt các hạng mục hợp lệ..."
           />
-          {error && <p className="text-xs text-rose-500 font-medium">{error}</p>}
+          {error && <p id="batch-approval-reason-error" role="alert" className="text-xs text-[var(--danger)] font-medium">{error}</p>}
         </div>
 
+        {!!results.length && <ul aria-label="Kết quả từng hạng mục" className="space-y-2 break-words">
+          {results.map(result => <li key={result.id}>
+            <span className="font-mono">{result.label}</span> · <strong>{result.outcome}</strong>
+            {result.detail && <p>{result.detail}</p>}
+          </li>)}
+        </ul>}
         <StickyFormFooter>
-          <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>
+          <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={onClose}>
             Hủy bỏ
           </ArcButton>
-          <ActionButton
-            label="Xác nhận phê duyệt"
-            pendingLabel="Đang phê duyệt"
-            successLabel="Đã phê duyệt"
-            onAction={async () => {
-              if (!reason.trim()) {
-                setError('Cần nhập lý do để phê duyệt.')
-                return
-              }
-              await Promise.resolve(onConfirm(reason.trim()))
-            }}
-          />
+          <ArcButton type="button" size="sm" disabled={busy || stats.pending === 0} onClick={async () => {
+            if (!reason.trim()) {
+              setError('Cần nhập lý do để phê duyệt.')
+              reasonField.current?.focus()
+              return
+            }
+            setBusy(true)
+            try {
+              await onConfirm(reason.trim())
+            } finally {
+              setBusy(false)
+            }
+          }}>
+            {busy ? 'Đang phê duyệt…' : results.length ? 'Tiếp tục phê duyệt' : 'Xác nhận phê duyệt'}
+          </ArcButton>
         </StickyFormFooter>
       </div>
     </PageModalSlot>

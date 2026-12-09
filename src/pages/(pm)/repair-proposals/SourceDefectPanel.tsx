@@ -4,14 +4,19 @@ import { apiClient } from '../../../api/client'
 import { exportError } from '../../../api/services/projectExportService'
 import { Empty, Feedback, KV, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../../components/ui/PanelKit'
 import type { RepairItem } from '../../../api/services/repairWorkflowService'
-import { defectTypeLabel, useDefectTypeNames } from '../../../api/services/defectTypeNames'
+import { useDefectTypeNames } from '../../../api/services/defectTypeNames'
+import { DEFECT_TYPE_LABELS } from '../../../api/services/surveyService'
+import { defectSeverity, defectStatus, fastTrackTypeName } from '../fast-track/defectPresentation'
 
 interface SourceDefect {
   defectId: string; defectTypeCode?: string | null; severity?: string | null; status?: string | null; geometryWkt?: string | null; srid?: number | null
   dataKind?: string | null; version?: string | null; missingSections?: string[] | null
   evidence?: Array<{ evidenceId: string; contentPath?: string | null; sourceKind?: string | null; capturedAt?: string | null }> | null
 }
-const KIND: Record<string, string> = { CURRENT_SOURCE: 'Defect hiện hành (khác phương án đã ghim của hạng mục)' }
+const MISSING_SECTION_LABELS: Record<string, string> = {
+  AI_SOURCE_UNAVAILABLE: 'Chưa có thông tin về phát hiện AI gốc.',
+  SOURCE_EVIDENCE_UNAVAILABLE: 'Chưa có minh chứng từ hồ sơ nguồn.',
+}
 
 /** Khiếm khuyết gốc của hạng mục: GET …/items/{itemId}/source-defect (PM/Sup). Ảnh bằng chứng mở theo contentPath do BE trả (kiểm quyền mỗi lần). */
 export const SourceDefectPanel: React.FC<{ projectId: string; packageId: string; items: RepairItem[] }> = ({ projectId, packageId, items }) => {
@@ -21,6 +26,7 @@ export const SourceDefectPanel: React.FC<{ projectId: string; packageId: string;
   const [data, setData] = useState<SourceDefect | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [errorDetails, setErrorDetails] = useState('')
   const [images, setImages] = useState<Record<string, string>>({})
   const imagesRef = useRef<Record<string, string>>({})
   const itemSeq = useRef(0)
@@ -50,6 +56,7 @@ export const SourceDefectPanel: React.FC<{ projectId: string; packageId: string;
     setData(null)
     setLoading(false)
     setError('')
+    setErrorDetails('')
     setImages({})
     setImgError('')
   }, [itemId, projectId, packageId, revokeAllImages])
@@ -62,14 +69,20 @@ export const SourceDefectPanel: React.FC<{ projectId: string; packageId: string;
     const controller = new AbortController()
     request.current = controller
     const my = ++itemSeq.current
-    setLoading(true); setError(''); setData(null); setImgError('')
+    setLoading(true); setError(''); setErrorDetails(''); setData(null); setImgError('')
     revokeAllImages(); setImages({})
     try {
       const { data: d } = await apiClient.get<SourceDefect>(`/projects/${projectId}/repair-packages/${packageId}/items/${itemId}/source-defect`, { signal: controller.signal })
       if (d?.defectId !== item.defectId) throw new Error('Khiếm khuyết gốc không khớp hạng mục đang xem.')
       if (mountedRef.current && itemSeq.current === my) setData(d)
     } catch (e) {
-      if (mountedRef.current && itemSeq.current === my) setError(exportError(e))
+      if (mountedRef.current && itemSeq.current === my) {
+        const details = exportError(e)
+        setErrorDetails(details)
+        setError(/^HTTP 403\b/.test(details) ? 'Bạn không có quyền xem khiếm khuyết gốc của hạng mục này.'
+          : /^HTTP 404\b/.test(details) ? 'Không tìm thấy hồ sơ nguồn của hạng mục này.'
+            : 'Không tải được hồ sơ nguồn. Vui lòng thử lại.')
+      }
     } finally {
       if (mountedRef.current && itemSeq.current === my) setLoading(false)
     }
@@ -108,17 +121,35 @@ export const SourceDefectPanel: React.FC<{ projectId: string; packageId: string;
         <PanelButton variant="primary" loading={loading} disabled={loading || !itemId} onClick={() => { void load() }}>Xem khiếm khuyết gốc</PanelButton>
       </div>
       <Feedback error={error || imgError} />
+      {errorDetails && <details className="text-xs break-words">
+        <summary className="cursor-pointer">Thông tin lỗi để đối soát</summary>
+        <p>{errorDetails}</p>
+      </details>}
       {loading && <Loading>Đang đọc khiếm khuyết gốc…</Loading>}
       {data && (
         <div className="space-y-3">
           <KV items={[
-            { k: 'Loại hư hỏng', v: defectTypeLabel(data.defectTypeCode, typeNames) },
-            { k: 'Mức độ', v: data.severity || 'Chưa có' },
-            { k: 'Trạng thái', v: data.status || 'Chưa có' },
-            { k: 'Nguồn dữ liệu', v: KIND[data.dataKind || ''] || data.dataKind || 'Chưa rõ' },
-            { k: 'Vị trí', v: data.geometryWkt ? `${data.geometryWkt}${data.srid ? ` (SRID ${data.srid})` : ''}` : 'Chưa có hình học', mono: true },
+            { k: 'Loại hư hỏng', v: DEFECT_TYPE_LABELS[data.defectTypeCode?.toUpperCase() || ''] || fastTrackTypeName(data.defectTypeCode, typeNames) },
+            { k: 'Mức độ', v: defectSeverity(data.severity ?? undefined) },
+            { k: 'Trạng thái', v: defectStatus(data.status) },
+            { k: 'Nguồn dữ liệu', v: data.dataKind === 'CURRENT_SOURCE' ? 'Khiếm khuyết hiện tại' : 'Chưa xác định' },
+            { k: 'Vị trí', v: data.geometryWkt ? 'Có dữ liệu hình học' : 'Chưa có hình học' },
           ]} />
-          {(data.missingSections?.length || 0) > 0 && <div className="flex flex-wrap gap-1.5">{data.missingSections!.map((m) => <Pill key={m} tone="warn">Thiếu: {m}</Pill>)}</div>}
+          {data.dataKind === 'CURRENT_SOURCE' && <p className="text-xs text-[var(--rg-text-muted)]">Thông tin có thể khác dữ liệu đã lưu khi lập phương án.</p>}
+          {!!data.missingSections?.length && (
+            <ul className="text-xs text-[var(--rg-text-secondary)]">
+              {[...new Set(data.missingSections.map(code => MISSING_SECTION_LABELS[code] || 'Một phần hồ sơ nguồn chưa được cung cấp.'))].map(label => <li key={label}>{label}</li>)}
+            </ul>
+          )}
+          <details className="text-xs break-words">
+            <summary className="cursor-pointer">Thông tin đối soát</summary>
+            <KV items={[
+              { k: 'Mã khiếm khuyết', v: data.defectId, mono: true },
+              ...[data.defectTypeCode, data.severity, data.status, data.dataKind, ...(data.missingSections || [])]
+                .filter(Boolean).map((code, index) => ({ k: 'Mã nguồn ' + (index + 1), v: code, mono: true })),
+              ...(data.geometryWkt ? [{ k: 'Hình học', v: `${data.geometryWkt}${data.srid ? ` (SRID ${data.srid})` : ''}`, mono: true }] : []),
+            ]} />
+          </details>
           <SectionTitle icon={<Images size={16} className="text-[var(--accent-ink)]" aria-hidden="true" />}>Ảnh/bằng chứng gốc</SectionTitle>
           {!data.evidence?.length ? <Empty icon={<ImageOff size={18} className="text-[var(--accent-ink)] shrink-0" aria-hidden="true" />}>Không có ảnh bằng chứng được phép đọc cho khiếm khuyết này.</Empty> : (
             <ul className="space-y-2">

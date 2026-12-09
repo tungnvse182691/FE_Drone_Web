@@ -9,13 +9,14 @@ import { DefectPhotoModal } from './DefectPhotoModal'
 
 export interface ApprovalModalsProps {
   packageCode: string
-  stats: { total: number; approved: number; evidence: number; reconsider: number; rejected: number; pending: number; percent: number; approvedArea: number; totalProposedArea: number }
   projectId: string
   packageId: string
   sourceItem?: RepairItem
 
   isBatchApproveConfirmOpen: boolean
   onCloseBatchApproveConfirm: () => void
+  batchPendingCount: number
+  batchResults: React.ComponentProps<typeof BatchApproveModal>['results']
   onBatchApproveAll: (reason: string) => void | Promise<void>
 
   pendingApproveItemId: string | null
@@ -29,13 +30,14 @@ export interface ApprovalModalsProps {
 
 export const ApprovalModals: React.FC<ApprovalModalsProps> = ({
   packageCode,
-  stats,
   projectId,
   packageId,
   sourceItem,
   isBatchApproveConfirmOpen,
   onCloseBatchApproveConfirm,
   onBatchApproveAll,
+  batchPendingCount,
+  batchResults,
   pendingApproveItemId,
   approvalError,
   onCloseQuickApprove,
@@ -115,7 +117,8 @@ export const ApprovalModals: React.FC<ApprovalModalsProps> = ({
         isOpen={isBatchApproveConfirmOpen}
         onClose={onCloseBatchApproveConfirm}
         packageCode={packageCode}
-        stats={stats}
+        stats={{ pending: batchPendingCount }}
+        results={batchResults}
         onConfirm={onBatchApproveAll}
       />
 

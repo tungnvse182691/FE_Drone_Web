@@ -2,7 +2,6 @@ import React from 'react'
 import { Check, Clock3, Info, RefreshCw, X, ZoomIn } from 'lucide-react'
 import { ActionButton } from '@/components/arc/action-button/action-button'
 import { TableCellTitle } from '../../../components/ui/DataTable'
-import { Tooltip } from '../../../components/ui/Tooltip'
 import { RepairItemDetail } from './types'
 
 export interface ItemsTableRowProps {
@@ -32,25 +31,23 @@ export const ItemsTableRow: React.FC<ItemsTableRowProps> = ({
       {/* Mã & ảnh */}
       <td className="align-top">
         <div className="flex items-start gap-2.5">
-          <Tooltip content="Xem ảnh và thông tin nguồn">
-            <button
-              type="button"
-              onClick={() => onViewPhoto(item)}
-              aria-label={`Xem hồ sơ nguồn ${item.item_code}`}
-              className="w-10 h-10 rounded-xl overflow-hidden border border-[var(--rg-border)] shrink-0 cursor-pointer relative group/img bg-[var(--rg-surface-subtle)]"
-            >
-              {item.image_url && (
-                <img
-                  src={item.image_url}
-                  alt=""
-                  className="w-full h-full object-cover group-hover/img:scale-105 transition-transform"
-                />
-              )}
-              <div className="absolute inset-0 bg-black/40 opacity-100 flex items-center justify-center transition-opacity text-white">
-                <ZoomIn className="w-3.5 h-3.5" />
-              </div>
-            </button>
-          </Tooltip>
+          <button
+            type="button"
+            onClick={() => onViewPhoto(item)}
+            aria-label={`Xem hồ sơ nguồn ${item.item_code}`}
+            className="w-10 h-10 rounded-xl overflow-hidden border border-[var(--rg-border)] shrink-0 cursor-pointer relative group/img bg-[var(--rg-surface-subtle)]"
+          >
+            {item.image_url && (
+              <img
+                src={item.image_url}
+                alt=""
+                className="w-full h-full object-cover group-hover/img:scale-105 transition-transform"
+              />
+            )}
+            <div className="absolute inset-0 bg-black/40 opacity-100 flex items-center justify-center transition-opacity text-white">
+              <ZoomIn className="w-3.5 h-3.5" />
+            </div>
+          </button>
           <div className="min-w-0">
             <div className="font-mono font-bold text-[var(--rg-text)] text-xs truncate">
               <span title={item.id}>{item.item_code}</span>
