@@ -89,5 +89,17 @@ test('Reporter defect link preserves ai-inbox sidebar context and DefectDetailVe
   assert.match(navSrc, /id: 'pm-ai-inbox-defect'[\s\S]*sidebarItemId: 'pm-ai-inbox'/)
   assert.doesNotMatch(verifySrc, /confidence_score:\s*1\.0/)
   assert.match(verifySrc, /data-testid="recorded-defect-dossier"/)
-  assert.match(verifySrc, /if \(raw === 'OPEN'\) return 'Đang mở'/)
+  // Execute the status projection as written in the component, independent of local variable names.
+  const statusProjection = verifySrc.match(/const (\w+) = \(defect\.lifecycle_status[\s\S]*?const recordedStatusLabel = \(\(\) => \{([\s\S]*?)\}\)\(\)/)
+  assert.ok(statusProjection, 'recorded dossier must derive a status label from its actual status')
+  const prefix = statusProjection[0].split('  const recordedStatusLabel =')[0]
+  const label = new Function('defect', `${prefix}; return (() => {${statusProjection[2]}})()` )
+  for (const [status, expected] of Object.entries({OPEN: 'Đang mở', VERIFIED: 'Đã xác minh', RESOLVED: 'Đã xử lý', CLOSED: 'Đã đóng', REJECTED: 'Đã từ chối'})) {
+    assert.equal(label({lifecycle_status: status.toLowerCase()}), expected)
+  }
+  assert.equal(label({verification_status: 'OPEN'}), 'Đang mở')
+  assert.equal(label({status: 'OPEN'}), 'Đang mở')
+  assert.equal(label({lifecycle_status: 'CLOSED', status: 'OPEN'}), 'Đã đóng')
+  assert.equal(label({}), 'Chưa xác định')
+  assert.match(verifySrc, /\{recordedStatusLabel\}/)
 })
