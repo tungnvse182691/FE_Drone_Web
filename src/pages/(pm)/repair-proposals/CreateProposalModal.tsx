@@ -147,13 +147,11 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                         .map((s) => ({ value: s.id, label: `${s.code} - ${s.name}` })),
                     ]}
                   />
-                  {createApi && (
+                  {createApi && currentRouteSegments.length === 0 && (
                     <p className="text-[11px] text-[var(--rg-text-muted)]">
-                      {currentRouteSegments.length > 0
-                        ? 'Chọn bộ phân đoạn đã công bố nếu cần ghim segmentSetId cho gói tải ngoại tuyến Mobile; để trống nếu chỉ giao theo lý trình.'
-                        : formRouteId
-                          ? 'Chưa có bộ phân đoạn đã công bố cho phiên bản tuyến hiện hành.'
-                          : 'Chọn dự án trước để tải bộ phân đoạn đã công bố.'}
+                      {formRouteId
+                        ? 'Chưa có bộ phân đoạn đã công bố cho phiên bản tuyến hiện hành.'
+                        : 'Chọn dự án trước để tải bộ phân đoạn đã công bố.'}
                     </p>
                   )}
                 </div>

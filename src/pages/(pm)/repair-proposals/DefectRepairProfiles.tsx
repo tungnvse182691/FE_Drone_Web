@@ -16,7 +16,7 @@ export function useDefectRepairProfiles(projectId?: string) {
   })
 }
 
-export function DefectRepairProfiles({ profiles, projectId, isSupervisor, loading, incomplete, hideCodes = false }: {
+export function DefectRepairProfiles({ profiles, projectId, isSupervisor, loading, incomplete }: {
   profiles?: DefectRepairProfile[]
   projectId: string
   isSupervisor?: boolean
@@ -24,26 +24,43 @@ export function DefectRepairProfiles({ profiles, projectId, isSupervisor, loadin
   incomplete?: boolean
   hideCodes?: boolean
 }) {
-  if (loading) return <span role="status">Đang tải hồ sơ sửa chữa…</span>
-  if (!profiles || (incomplete && !profiles.length)) return <span>Chưa xác định được tình trạng hồ sơ sửa chữa</span>
-  if (!profiles.length) return <span>Chưa có hồ sơ sửa chữa</span>
+  if (loading) return <span role="status" className="text-[11px] text-[var(--text-muted)]">Đang tải hồ sơ sửa chữa…</span>
+  if (!profiles || (incomplete && !profiles.length)) return <span className="text-[11px] text-[var(--text-muted)]">Chưa xác định được tình trạng hồ sơ sửa chữa</span>
+  if (!profiles.length) return <span className="text-[11px] text-[var(--text-muted)]">Chưa có hồ sơ sửa chữa</span>
 
-  return <details className="min-w-0" onClick={event => event.stopPropagation()}>
-    <summary className="cursor-pointer text-[#8F7212]">Hồ sơ sửa chữa ({profiles.length})</summary>
-    {incomplete && <p>Chưa đọc được đầy đủ hồ sơ sửa chữa.</p>}
-    <ul className="mt-1 space-y-2">
-      {profiles.map(profile => <li key={profile.packageId} className="rounded border border-slate-200 bg-white p-2">
-        <div className="flex flex-wrap items-center justify-between gap-1">
-          <strong>Gói sửa chữa</strong>
-          <Link className="underline text-[#8F7212]" to={`${isSupervisor ? '/sup' : '/pm'}/proposals?${new URLSearchParams({ projectId, repairPackageId: profile.packageId })}`}>{hideCodes ? 'Mở gói sửa chữa' : 'Mở gói'}</Link>
-        </div>
-        {profile.items.length ? <ul className="mt-1 space-y-0.5">
-          {profile.items.map(item => <li key={item.id}>
-            {item.mode === 'Normal' ? (hideCodes ? 'Sửa chữa thông thường' : 'Normal') : item.mode === 'FastTrack' ? (hideCodes ? 'Xử lý nhanh' : 'FastTrack') : 'Luồng chưa xác định'} · {repairStateLabel(item.state)}
-          </li>)}
-        </ul> : <p className="mt-1">Chưa có hạng mục</p>}
-        {profile.allMandatoryResolved === true && <p className="mt-1">Các nghĩa vụ bắt buộc đã giải quyết</p>}
-      </li>)}
-    </ul>
-  </details>
+  return (
+    <div className="min-w-0 space-y-1.5 pt-1" onClick={event => event.stopPropagation()}>
+      {incomplete && <p className="text-[11px] text-amber-600 dark:text-amber-300">Chưa đọc được đầy đủ hồ sơ sửa chữa.</p>}
+      <ul className="space-y-1.5">
+        {profiles.map(profile => (
+          <li key={profile.packageId} className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2 text-[11px] space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="text-[var(--foreground)]">Hồ sơ sửa chữa hiện có</strong>
+              <Link
+                className="font-semibold text-[var(--accent-ink)] underline"
+                to={`${isSupervisor ? '/sup' : '/pm'}/proposals?${new URLSearchParams({ projectId, repairPackageId: profile.packageId })}`}
+              >
+                Mở gói sửa chữa
+              </Link>
+            </div>
+            {profile.items.length ? (
+              <ul className="space-y-0.5 text-[var(--text-secondary)]">
+                {profile.items.map(item => (
+                  <li key={item.id}>
+                    <span className="font-medium text-[var(--foreground)]">
+                      {item.mode === 'Normal' ? 'Sửa chữa thông thường' : item.mode === 'FastTrack' ? 'Xử lý nhanh' : 'Chưa xác định loại'}
+                    </span>
+                    {' · '}
+                    {repairStateLabel(item.state)}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[var(--text-muted)]">Chưa có hạng mục sửa chữa</p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }

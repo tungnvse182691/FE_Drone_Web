@@ -6,6 +6,7 @@ import {useAuthStore} from '../../../store/authStore'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {projectCatalogQuery} from '../../../api/services/projectQueries'
 import {repairWorkflowService} from '../../../api/services/repairWorkflowService'
+import {formatDefectTypeLabel} from '../../../api/services/surveyService'
 import {invalidateRepairWorkflow} from '../../../api/services/repairQueryInvalidation'
 import {presentProposalPackage,readProposalCoverage,repairPlanningQuery,repairPackageRowsQuery,type PackageRow} from '../../../api/services/proposalReadModel'
 import {triageGeometryService} from '../../../api/services/triageGeometryService'
@@ -104,7 +105,7 @@ export function useRepairProposalsState(){
     repairWorkflowService.defects(formRouteId, request.signal).then(rows => {
       if (request.signal.aborted) return
       setDefects(rows.filter(d => String(d.status).toUpperCase() === 'OPEN').map(d => ({
-        id: d.id, code: `DEF-${d.id.slice(0,8)}`, title: d.defectTypeCode || 'Theo hồ sơ nguồn',
+        id: d.id, code: `DEF-${d.id.slice(0,8).toUpperCase()}`, title: formatDefectTypeLabel(d.defectTypeCode) || 'Theo hồ sơ nguồn',
         defect_type_code: d.defectTypeCode, status: d.status, severity: d.severity ?? undefined,
         version: d.version, selected: (pending?.input.defectId || wantedDefect.current) === d.id,
         area_m2: Number.NaN, depth_cm: Number.NaN,
