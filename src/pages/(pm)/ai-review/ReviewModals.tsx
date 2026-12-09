@@ -59,7 +59,12 @@ export interface ReviewModalsProps {
   setIsPublishModalOpen: (open: boolean) => void
   publishPublicNote: string
   setPublishPublicNote: (note: string) => void
-  onConfirmPublishResult: (selection: { reportIds: string[]; defectIds: string[]; evidenceIds: string[] }) => void | Promise<void>
+  onConfirmPublishResult: (selection: {
+    reportIds: string[]
+    defectIds: string[]
+    evidenceIds: string[]
+    repairProgressStatus?: 'NOT_STARTED' | 'IN_PROGRESS' | 'ACCEPTED'
+  }) => void | Promise<void>
 
   // Modal 8: Request Survey
   isRequestSurveyModalOpen: boolean

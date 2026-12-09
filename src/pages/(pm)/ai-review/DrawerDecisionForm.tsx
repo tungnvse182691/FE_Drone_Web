@@ -1,5 +1,5 @@
 import { CaseClassification } from './CaseClassification'
-import { ReportDefectIntake } from './ReportDefectIntake'
+import { ReportDefectIntake, type IntakeRepairSummary } from './ReportDefectIntake'
 import type { ReportDecisionResult } from '../../../api/services/reportKeepNewCommands'
 import type { CaseEvidenceRequestState } from './useCaseEvidenceRequest'
 import React, { useCallback, useState } from 'react'
@@ -72,8 +72,27 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
   }, [sourceScope])
   const currentSource = sourceDecisions?.scope === sourceScope ? sourceDecisions : undefined
   const activeSource = currentSource?.reportId === activeReportId ? currentSource : undefined
+  const [repairSummary, setRepairSummary] = useState<IntakeRepairSummary>({
+    hasRecordedDefect: false,
+    defectClosed: false,
+    hasActiveRepair: false,
+    allAccepted: false,
+  })
   const hasReportSources = !isSupervisor && !!selectedCase.project_id && !!selectedCase.report_ids?.length
-  const reportIntake = <ReportDefectIntake selectedCase={selectedCase} onRecorded={onDefectRecorded} onSourceDecision={onSourceDecision} />
+  const reportIntake = (
+    <ReportDefectIntake
+      selectedCase={selectedCase}
+      onRecorded={onDefectRecorded}
+      onSourceDecision={onSourceDecision}
+      onRepairSummary={setRepairSummary}
+    />
+  )
+  const hasRecordedDefect = repairSummary.hasRecordedDefect || Boolean(selectedCase.defect_ids?.length)
+  const canPublishProgress =
+    !isSupervisor &&
+    Boolean(selectedCase.project_id) &&
+    (selectedCase.source === 'CITIZEN' || Boolean(selectedCase.report_ids?.length)) &&
+    (Boolean(selectedCase.conclusion) || hasRecordedDefect)
   const navigate = useNavigate()
   const basePath = isSupervisor ? '/sup' : '/pm'
 
@@ -236,31 +255,54 @@ export const DrawerDecisionForm: React.FC<DrawerDecisionFormProps> = ({
           </div>
         </div>
       ) : (
-        /* Khi hồ sơ chưa thẩm định: Hiển thị bộ nút thao tác thẩm định chuẩn nghiệp vụ */
+        /* Khi hồ sơ chưa có kết luận Case: hiển thị ghi nhận phản ánh, công bố tiến độ nếu đã có Defect, và chỉ hiện Báo sai / Bổ sung bằng chứng khi chưa ghi nhận Defect */
         <div className="space-y-2.5 pt-1">
           {reportIntake}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {selectedCase.case_status === 'OPEN' && <button
-              type="button"
-              onClick={() => onOpenRequestSurveyModal(selectedCase)}
-              disabled={!!evidenceRequest?.busy || !!evidenceRequest?.pending || !!evidenceRequest?.blockedReason}
-              className="rg-btn text-xs"
-            >
-              Yêu cầu bổ sung bằng chứng
-            </button>}
-            <button
-              type="button"
-              onClick={() => onOpenNoDefectModal(selectedCase)}
-              disabled={selectedCase.case_status !== 'OPEN' || !selectedCase.project_id || !!evidenceRequest?.busy || !!evidenceRequest?.pending}
-              className="border px-3 py-2.5 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer bg-[var(--surface-raised)] border-[var(--border)] hover:bg-rose-500/10 text-rose-600 dark:text-rose-400"
-              title="Không có khiếm khuyết (Báo sai)"
-            >
-              <Icon name="close" size={15} />
-              <span>Báo sai (Không có lỗi)</span>
-            </button>
-
-
-          </div>
+          {canPublishProgress && (
+            <div className="pt-1 flex justify-end">
+              <button
+                type="button"
+                data-testid="open-publish-progress-btn"
+                onClick={() => onOpenPublishModal(selectedCase)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 cursor-pointer ${
+                  repairSummary.allAccepted
+                    ? 'bg-[#f97316] hover:bg-[#ea580c] text-white border-[#ea580c] shadow-xs'
+                    : 'bg-sky-500/12 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 border-sky-500/25'
+                }`}
+              >
+                <Icon name="campaign" size={15} />
+                <span>
+                  {repairSummary.allAccepted
+                    ? 'Công bố kết quả cho người dân'
+                    : selectedCase.is_published
+                      ? 'Cập nhật tiến độ cho người dân'
+                      : 'Công bố tiến độ cho người dân'}
+                </span>
+              </button>
+            </div>
+          )}
+          {!hasRecordedDefect && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {selectedCase.case_status === 'OPEN' && <button
+                type="button"
+                onClick={() => onOpenRequestSurveyModal(selectedCase)}
+                disabled={!!evidenceRequest?.busy || !!evidenceRequest?.pending || !!evidenceRequest?.blockedReason}
+                className="rg-btn text-xs"
+              >
+                Yêu cầu bổ sung bằng chứng
+              </button>}
+              <button
+                type="button"
+                onClick={() => onOpenNoDefectModal(selectedCase)}
+                disabled={selectedCase.case_status !== 'OPEN' || !selectedCase.project_id || !!evidenceRequest?.busy || !!evidenceRequest?.pending}
+                className="border px-3 py-2.5 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer bg-[var(--surface-raised)] border-[var(--border)] hover:bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                title="Không có khiếm khuyết (Báo sai)"
+              >
+                <Icon name="close" size={15} />
+                <span>Báo sai (Không có lỗi)</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

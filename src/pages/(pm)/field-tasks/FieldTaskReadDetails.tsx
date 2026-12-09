@@ -31,7 +31,7 @@ const taskLabels: Record<string, string> = {
  COMPLETED:'Đã hoàn thành', SUPPLEMENTREQUIRED:'Cần bổ sung', REJECTED:'Đã từ chối', CANCELLED:'Đã hủy',
 }
 const taskLabel = (value?: string | null) => taskLabels[String(value || '').toUpperCase().replace(/_/g,'')] || 'Chưa xác định'
-const defectLabels: Record<string, string> = { OPEN:'Đang mở', VERIFIED:'Đã xác minh', RESOLVED:'Đã xử lý', REJECTED:'Đã từ chối' }
+const defectLabels: Record<string, string> = { OPEN:'Đang mở', VERIFIED:'Đã xác minh', RESOLVED:'Đã xử lý', CLOSED:'Đã đóng', REJECTED:'Đã từ chối' }
 const reviewLabels: Record<string, string> = { CONFIRM:'Đã xác nhận kết quả đo', NO_DEFECT:'Kết quả đo không có lỗi', SUPPLEMENT:'Đã yêu cầu bổ sung', ACCEPT:'PM đã chấp nhận hồ sơ sửa chữa' }
 
 export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed,renderTaskAction,children}:{
@@ -58,6 +58,11 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
  const error=detail.error && (isAxiosError(detail.error) && detail.error.response?.status===403
   ? 'Bạn không có quyền đọc nhiệm vụ này.'
   : 'Không đọc được hồ sơ nhiệm vụ. Vui lòng thử lại.')
+ useEffect(()=>{
+  if(detail.error){
+   console.error('Lỗi đọc hồ sơ nhiệm vụ hiện trường',{projectId,taskId,error:detail.error})
+  }
+ },[detail.error,projectId,taskId])
  const reloadDetail=()=>{setReload(n=>n+1);void detail.refetch()}
  const role=user?.role
  const [decision,setDecision]=useState<FieldReviewInput['decision']|''>(''),[reason,setReason]=useState(''),[reviewError,setReviewError]=useState(''),[reviewing,setReviewing]=useState(false)

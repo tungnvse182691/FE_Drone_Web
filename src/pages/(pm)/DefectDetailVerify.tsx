@@ -133,10 +133,15 @@ function mapBackendDefectDtoToDomain(
     MEDIUM: Severity.MEDIUM,
     LOW: Severity.LOW
   }
+  const rawStatus = String(dto.status || '').trim().toUpperCase()
   const status =
-    dto.status === 'VERIFIED'
+    rawStatus === 'CLOSED'
+      ? DefectStatus.CLOSED
+      : rawStatus === 'RESOLVED'
+      ? DefectStatus.RESOLVED
+      : rawStatus === 'VERIFIED'
       ? DefectStatus.VERIFIED
-      : dto.status === 'REJECTED'
+      : rawStatus === 'REJECTED'
       ? DefectStatus.REJECTED
       : DefectStatus.OPEN
 
@@ -844,13 +849,15 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
 
 
   const isRecordedDefect = !workspace && defect.source_kind === 'DEFECT'
+  const recordedStatusRaw = (defect.lifecycle_status || defect.verification_status || defect.status || '').toUpperCase()
+  const isClosedOrRejectedDefect = ['CLOSED', 'RESOLVED', 'REJECTED'].includes(recordedStatusRaw)
   const recordedStatusLabel = (() => {
-    const raw = (defect.lifecycle_status || defect.verification_status || defect.status || '').toUpperCase()
-    if (raw === 'OPEN') return 'Đang mở'
-    if (raw === 'VERIFIED') return 'Đã xác minh'
-    if (raw === 'RESOLVED') return 'Đã xử lý'
-    if (raw === 'REJECTED') return 'Đã từ chối'
-    return raw || 'Chưa xác định'
+    if (recordedStatusRaw === 'OPEN') return 'Đang mở'
+    if (recordedStatusRaw === 'VERIFIED') return 'Đã xác minh'
+    if (recordedStatusRaw === 'RESOLVED') return 'Đã xử lý'
+    if (recordedStatusRaw === 'CLOSED') return 'Đã đóng'
+    if (recordedStatusRaw === 'REJECTED') return 'Đã từ chối'
+    return recordedStatusRaw || 'Chưa xác định'
   })()
   const recordedSeverityLabel = (() => {
     const raw = (severity || defect.severity || '').toUpperCase()
@@ -893,7 +900,11 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
                 <h1 className="text-xl md:text-2xl font-bold text-[var(--foreground)] tracking-tight font-headline">
                   Hồ sơ khiếm khuyết: {defect.code}
                 </h1>
-                <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold bg-[var(--accent-subtle)] text-[var(--accent-ink)] border border-[var(--accent-border)]">
+                <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold border ${
+                  recordedStatusRaw === 'CLOSED' || recordedStatusRaw === 'RESOLVED'
+                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                    : 'bg-[var(--accent-subtle)] text-[var(--accent-ink)] border-[var(--accent-border)]'
+                }`}>
                   {recordedStatusLabel}
                 </span>
                 <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border)]">
@@ -910,7 +921,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {user?.role === RoleCode.PROJECT_MANAGER && defect.project_id && (
+            {user?.role === RoleCode.PROJECT_MANAGER && defect.project_id && !isClosedOrRejectedDefect && (
               <>
                 <Link to={`/pm/field-tasks?${new URLSearchParams({ projectId: defect.project_id, defectId: defect.id })}`}>
                   <ArcButton type="button" variant="secondary" size="sm">Lập phiếu hiện trường</ArcButton>

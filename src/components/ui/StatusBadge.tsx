@@ -41,6 +41,7 @@ const STATUS_TONE: Record<string, string> = {
 
   // Success (Completed & Verified)
   RESOLVED: 'rg-badge-success',
+  CLOSED: 'rg-badge-success',
   COMPLETED: 'rg-badge-success',
   PASSED: 'rg-badge-success',
   APPROVED: 'rg-badge-success font-medium',
@@ -67,6 +68,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, label, classNa
       case 'VERIFIED': return 'Đã thẩm định'
       case 'REJECTED': return 'Từ chối'
       case 'RESOLVED': return 'Đã xử lý'
+      case 'CLOSED': return 'Đã đóng'
 
       // Severity
       case 'CRITICAL': return SEVERITY_LABEL[Severity.CRITICAL]

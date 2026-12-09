@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fieldEvidenceReference, fieldTaskReadService, type FieldSubmission } from '../../../api/services/fieldTaskReadService'
+import { fieldEvidenceFileId, fieldEvidenceReference, fieldTaskReadService, type FieldSubmission } from '../../../api/services/fieldTaskReadService'
 import { FIELD_MEASUREMENT_TYPES } from '../../../api/services/fieldMeasurementTypes'
 import { useAuthStore } from '../../../store/authStore'
 import { missingReasonText, REPAIR_ITEM_STATE_LABEL } from '../../(sup)/evidence-closeout/acceptanceLabels'
@@ -152,8 +152,8 @@ function EvidenceGroup({ projectId, taskId, role, label, files, submission, repa
   const [brokenUrl, setBrokenUrl] = useState('')
   const epoch = useAuthStore(state => state.authEpoch)
   const evidence = files[choice]
-  const fileId = evidence?.fileId
   const reference = evidence && fieldEvidenceReference(submission, evidence)
+  const fileId = evidence ? fieldEvidenceFileId(submission, evidence) : null
   const checksum = reference?.checksumSha256 ?? evidence?.checksumSha256
   const photo = useQuery({
     queryKey: ['field-evidence-photo', epoch, projectId, taskId, repair?.packageId, repair?.itemId,
@@ -213,7 +213,7 @@ export function FieldEvidenceList({ projectId, taskId, submission, repair }: { p
   return <div className="space-y-2">
     <div className="flex flex-wrap gap-1.5">
       {groups.map(group => {
-        const fileCount = group.files.filter(file => !!file.fileId).length
+        const fileCount = group.files.filter(file => !!fieldEvidenceFileId(submission, file)).length
         if (!fileCount) return <span key={group.role} className="rounded border border-dashed border-[var(--border)] px-2 py-1 text-[var(--text-muted)]">
           {group.files.length ? group.label + ' · Chưa có tệp' : 'Thiếu ' + group.label.toLowerCase()}
         </span>

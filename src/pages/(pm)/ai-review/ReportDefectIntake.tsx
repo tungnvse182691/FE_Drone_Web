@@ -18,12 +18,23 @@ import { CandidateComparison } from './CandidateComparison'
 import { useComparisonReportPhoto } from './ComparisonPhoto'
 import { SEVERITY_OPTIONS } from '../../../utils/severity'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
+import { repairWorkflowService, type DefectRepairProfile } from '../../../api/services/repairWorkflowService'
+import { evaluateDefectForNewPackage } from '../../../api/services/defectProposalEligibility'
+import { REPAIR_ITEM_STATE_LABEL } from '../../(sup)/evidence-closeout/acceptanceLabels'
 import type { TriageCase } from './types'
 
-export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision }: {
+export interface IntakeRepairSummary {
+  hasRecordedDefect: boolean
+  defectClosed: boolean
+  hasActiveRepair: boolean
+  allAccepted: boolean
+}
+
+export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision, onRepairSummary }: {
   selectedCase: TriageCase
   onRecorded?: (message: string) => void
   onSourceDecision: (reportId: string, result: ReportDecisionResult | null | undefined, error?: string) => void
+  onRepairSummary?: (summary: IntakeRepairSummary) => void
 }) {
   const caseMedia = useCaseReportMedia(), auth = useAuthStore()
   const media = caseMedia?.caseId === selectedCase.id ? caseMedia : null
@@ -37,6 +48,7 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
   const [kindState, setKindState] = useState<{scope: string; kind: 'KEEP_NEW' | 'LINK_EXISTING' | 'REJECT'; targetId: string; shown: boolean}>({scope: '', kind: 'KEEP_NEW', targetId: '', shown: false})
   const [reload, setReload] = useState(0)
   const [decisionReload, setDecisionReload] = useState(0)
+  const [repairProfile, setRepairProfile] = useState<{ defectId: string; status: 'loading' | 'ready' | 'error'; profiles: DefectRepairProfile[] } | null>(null)
   const [form, setForm] = useState({scope: '', severity: '', reason: '', defectTypeCode:'', roadId:'',setId:''})
   const severity = form.scope === scope ? form.severity : ''
   const decisionReason = form.scope === scope ? form.reason : ''
@@ -411,6 +423,38 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
     {heldDecision && <button type="button" disabled={commandBusy || matchingBusy} onClick={() => void execute()} className="text-xs underline text-[var(--accent-ink)]">Đối chiếu yêu cầu ghi nhận đang chờ</button>}
   </>
   const commandError = command.scope === scope && command.error && <p role="alert" className="text-[var(--danger)]">{command.error}</p>
+  const recordedDefectId = recordedResult?.defect?.id || ''
+  const recordedDefectStatus = String(recordedResult?.defect?.status || '').trim().toUpperCase()
+  useEffect(() => {
+    if (!recordedDefectId || !selectedCase.project_id) {
+      setRepairProfile(null)
+      onRepairSummary?.({ hasRecordedDefect: false, defectClosed: false, hasActiveRepair: false, allAccepted: false })
+      return
+    }
+    const controller = new AbortController()
+    setRepairProfile({ defectId: recordedDefectId, status: 'loading', profiles: [] })
+    repairWorkflowService
+      .defectProfiles(selectedCase.project_id, controller.signal)
+      .then((map) => {
+        if (controller.signal.aborted) return
+        const profiles = map.get(recordedDefectId) ?? []
+        setRepairProfile({ defectId: recordedDefectId, status: 'ready', profiles })
+        const defectClosed = recordedDefectStatus === 'CLOSED' || recordedDefectStatus === 'RESOLVED'
+        const activeItems = profiles.flatMap((p) => p.items.filter((it) => it.state !== 'Cancelled'))
+        const hasActiveRepair = activeItems.length > 0
+        const allAccepted =
+          defectClosed ||
+          (activeItems.length > 0 && activeItems.every((it) => it.state === 'Confirmed'))
+        onRepairSummary?.({ hasRecordedDefect: true, defectClosed, hasActiveRepair, allAccepted })
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return
+        const defectClosed = recordedDefectStatus === 'CLOSED' || recordedDefectStatus === 'RESOLVED'
+        setRepairProfile({ defectId: recordedDefectId, status: 'error', profiles: [] })
+        onRepairSummary?.({ hasRecordedDefect: true, defectClosed, hasActiveRepair: false, allAccepted: defectClosed })
+      })
+    return () => controller.abort()
+  }, [recordedDefectId, recordedDefectStatus, selectedCase.project_id, decisionReload])
   if (!media || media.reportsLoading) return <p role="status" className="text-xs text-[var(--text-secondary)]">Đang tải phản ánh nguồn…</p>
   if (media.reportsError) return <div className="space-y-2 text-xs text-[var(--danger)]">
     <p role="alert">{media.reportsError}</p>
@@ -429,21 +473,70 @@ export function ReportDefectIntake({ selectedCase, onRecorded, onSourceDecision 
     {groupProgress}
     {reports.length > 1 && matchingPanel}
     {recordedError && <p role="alert" className="text-[var(--danger)]">{recordedError}</p>}
-    {recordedResult.defect && <p>Trạng thái khiếm khuyết: {drawerStatus(recordedResult.defect.status)} · Mức độ: {drawerStatus(recordedResult.defect.severity)}</p>}
-    {recordedResult.decision.reason && <p className="break-words">Lý do: {recordedResult.decision.reason}</p>}
-    {recordedResult.defect && (
-      <div className="flex flex-wrap items-center gap-2 pt-1">
-        <Link className="inline-flex items-center rounded-lg bg-[var(--accent)] px-3 py-1.5 font-semibold text-white hover:bg-[var(--accent-strong)] transition-colors" to={`/pm/field-tasks?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,reportId,decisionId:recordedResult.decision.id})}`}>Lập phiếu hiện trường</Link>
-        <Link className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] px-3 py-1.5 font-medium text-[var(--foreground)] transition-colors" to={`/pm/fast-track?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:recordedResult.defect.id,open:'prepare'})}`}>Lập phương án Fast Track</Link>
-        <Link
-          className="inline-flex items-center font-medium text-[var(--accent-ink)] hover:underline px-1"
-          to={`/pm/ai-inbox/defects/${recordedResult.defect.id}?${new URLSearchParams({ project: selectedCase.project_id!, caseId: selectedCase.id, reportId })}`}
-          state={{ from: `/pm/ai-inbox?${new URLSearchParams({ projectId: selectedCase.project_id!, caseId: selectedCase.id, reportId, decisionId: recordedResult.decision.id })}` }}
-        >
-          Xem khiếm khuyết
-        </Link>
-      </div>
-    )}
+    {recordedResult.defect && (() => {
+      const def = recordedResult.defect
+      const defStatus = String(def.status || '').trim().toUpperCase()
+      const isClosedOrResolved = defStatus === 'CLOSED' || defStatus === 'RESOLVED'
+      const profState = repairProfile?.defectId === def.id ? repairProfile : null
+      const profiles = profState?.profiles ?? []
+      const eligibility = evaluateDefectForNewPackage(def.status, profiles, profState?.status ?? 'loading')
+      const activePackages = profiles.filter((p) => p.items.some((it) => it.state !== 'Cancelled'))
+      const defectHref = `/pm/ai-inbox/defects/${def.id}?${new URLSearchParams({ project: selectedCase.project_id!, caseId: selectedCase.id, reportId })}`
+      const defectState = { from: `/pm/ai-inbox?${new URLSearchParams({ projectId: selectedCase.project_id!, caseId: selectedCase.id, reportId, decisionId: recordedResult.decision.id })}` }
+      return (
+        <div className="space-y-2 pt-1">
+          <p>
+            Khiếm khuyết:{' '}
+            <Link
+              to={defectHref}
+              state={defectState}
+              className="font-mono font-semibold text-[var(--accent-ink)] hover:underline"
+              data-testid="intake-defect-link"
+            >
+              #DEF-{def.id.slice(0, 8).toUpperCase()}
+            </Link>
+            {' · '}Trạng thái: <strong>{defStatus === 'CLOSED' ? 'Đã đóng' : drawerStatus(def.status)}</strong>
+            {' · '}Mức độ: {drawerStatus(def.severity)}
+          </p>
+          {recordedResult.decision.reason && <p className="break-words">Lý do: {recordedResult.decision.reason}</p>}
+          {isClosedOrResolved ? (
+            <p className="font-semibold text-emerald-700 dark:text-emerald-300" data-testid="intake-defect-completed">
+              {defStatus === 'CLOSED' ? 'Khiếm khuyết đã hoàn tất và đóng hồ sơ.' : 'Khiếm khuyết đã nghiệm thu hoàn thành.'}
+            </p>
+          ) : activePackages.length > 0 ? (
+            <div className="space-y-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] p-2.5" data-testid="intake-active-repairs">
+              <p className="font-semibold text-[var(--foreground)]">Tiến độ xử lý sửa chữa</p>
+              {activePackages.map((pkg) => {
+                const liveItems = pkg.items.filter((it) => it.state !== 'Cancelled')
+                const rep = liveItems[0]
+                const inAcceptance = liveItems.some((it) => ['Submitted', 'Reviewed', 'Confirmed'].includes(it.state))
+                const linkTo = inAcceptance
+                  ? `/pm/acceptance/${encodeURIComponent(pkg.packageId)}?${new URLSearchParams({ projectId: selectedCase.project_id! })}`
+                  : `/pm/proposals?${new URLSearchParams({ projectId: selectedCase.project_id!, repairPackageId: pkg.packageId })}`
+                return (
+                  <div key={pkg.packageId} className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="text-[var(--text-secondary)]">
+                      {rep?.mode === 'FastTrack' ? 'Xử lý nhanh' : 'Sửa chữa thông thường'} ·{' '}
+                      <strong className="text-[var(--foreground)]">{REPAIR_ITEM_STATE_LABEL[rep?.state || ''] || rep?.state || 'Đang xử lý'}</strong>
+                    </span>
+                    <Link to={linkTo} className="font-semibold text-[var(--accent-ink)] hover:underline">
+                      {inAcceptance ? 'Mở hồ sơ nghiệm thu' : 'Mở gói sửa chữa'}
+                    </Link>
+                  </div>
+                )
+              })}
+            </div>
+          ) : null}
+          {!isClosedOrResolved && eligibility.eligible && (
+            <div className="flex flex-wrap items-center gap-2 pt-0.5" data-testid="intake-create-actions">
+              <Link className="inline-flex items-center rounded-lg bg-[var(--accent)] px-3 py-1.5 font-semibold text-white hover:bg-[var(--accent-strong)] transition-colors" to={`/pm/field-tasks?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:def.id,reportId,decisionId:recordedResult.decision.id})}`}>Lập phiếu hiện trường</Link>
+              <Link className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] hover:bg-[var(--hover-bg)] px-3 py-1.5 font-medium text-[var(--foreground)] transition-colors" to={`/pm/fast-track?${new URLSearchParams({projectId:selectedCase.project_id!,defectId:def.id,open:'prepare'})}`}>Lập phương án Fast Track</Link>
+            </div>
+          )}
+        </div>
+      )
+    })()}
+    {!recordedResult.defect && recordedResult.decision.reason && <p className="break-words">Lý do: {recordedResult.decision.reason}</p>}
     <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-[var(--text-muted)]">
       <Link className="hover:underline text-[var(--text-secondary)]" to={`/pm/ai-inbox?${new URLSearchParams({projectId:selectedCase.project_id!,caseId:selectedCase.id,reportId,decisionId:recordedResult.decision.id})}`}>Đọc lại kết quả đã lưu</Link>
       <button type="button" disabled={commandBusy} onClick={() => { setGroupRead(undefined); setDecisionReload(n => n + 1) }} className="hover:underline text-[var(--text-secondary)] cursor-pointer">Tải lại</button>

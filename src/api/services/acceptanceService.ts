@@ -7,7 +7,7 @@ import { useAuthStore } from '../../store/authStore'
 import { projectMembersQuery } from './projectQueries'
 import { repairWorkflowService, type RepairItem } from './repairWorkflowService'
 import { triageGeometryService } from './triageGeometryService'
-import { fieldEvidenceReference, fieldTaskReadService } from './fieldTaskReadService'
+import { fieldEvidenceFileId, fieldEvidenceReference, fieldTaskReadService } from './fieldTaskReadService'
 import { workflowCollection } from './workflowCollection'
 import type { PackageRow } from './proposalReadModel'
 import type { FieldHistory, FieldSubmission } from './fieldTaskReadService'
@@ -972,11 +972,15 @@ export const acceptanceService = {
           })
         }
         const evidence = evidenceMatches ? submission?.evidence ?? [] : []
-        const refs: PhotoRef[] = evidence.filter(e => e.fileId).map(e => ({
-          fileId: e.fileId!, purpose: String(e.purpose || ''), taskId: taskId as string,
-          checksum: fieldEvidenceReference(submission, e)?.checksumSha256 ?? e.checksumSha256 ?? undefined, capturedAt: e.capturedAt ?? null, coordinates: e.coordinates, source: 'SUBMISSION',
-          repair: { packageId: pkg.id, itemId: it.id },
-        }))
+        const refs: PhotoRef[] = evidence.flatMap(e => {
+          const resolvedFileId = fieldEvidenceFileId(submission, e)
+          if (!resolvedFileId) return []
+          return [{
+            fileId: resolvedFileId, purpose: String(e.purpose || ''), taskId: taskId as string,
+            checksum: fieldEvidenceReference(submission, e)?.checksumSha256 ?? e.checksumSha256 ?? undefined, capturedAt: e.capturedAt ?? null, coordinates: e.coordinates, source: 'SUBMISSION' as const,
+            repair: { packageId: pkg.id, itemId: it.id },
+          }]
+        })
         const beforeRef = refs.find(e => e.purpose === 'BEFORE') ?? null
         const afterRef = refs.find(e => e.purpose === 'AFTER') ?? null
         const others = refs.filter(e => e !== beforeRef && e !== afterRef)
@@ -1165,11 +1169,14 @@ export const acceptanceService = {
           decision: fieldReview.decision, reason: fieldReview.reason, at: fieldReview.occurredAt,
           actorId: fieldReview.actorId, current: false,
         } : null,
-        evidence: taskId ? (detail?.evidence ?? []).flatMap((photo): PhotoRef[] => photo.fileId ? [{
-          fileId: photo.fileId, purpose: photo.purpose ?? '', taskId,
-          checksum: fieldEvidenceReference(detail, photo)?.checksumSha256 ?? photo.checksumSha256 ?? undefined,
-          capturedAt: photo.capturedAt, coordinates: photo.coordinates, source: 'SUBMISSION', repair,
-        }] : []) : [],
+        evidence: taskId ? (detail?.evidence ?? []).flatMap((photo): PhotoRef[] => {
+          const resolvedFileId = fieldEvidenceFileId(detail, photo)
+          return resolvedFileId ? [{
+            fileId: resolvedFileId, purpose: photo.purpose ?? '', taskId,
+            checksum: fieldEvidenceReference(detail, photo)?.checksumSha256 ?? photo.checksumSha256 ?? undefined,
+            capturedAt: photo.capturedAt, coordinates: photo.coordinates, source: 'SUBMISSION', repair,
+          }] : []
+        }) : [],
         measurements: detail?.measurements ?? [],
       }
     }, signal)
@@ -1203,10 +1210,13 @@ export const acceptanceService = {
     if (!taskId) return []
     const sub = await readEffectiveRepairSubmission(projectId, packageId, itemId, taskId, history, signal)
     if (!sub) return []
-    return (sub.evidence || []).flatMap((e): PhotoRef[] => e.fileId ? [{
-      fileId: e.fileId, purpose: e.purpose || '', taskId, checksum: fieldEvidenceReference(sub, e)?.checksumSha256 ?? e.checksumSha256 ?? undefined,
-      capturedAt: e.capturedAt, coordinates: e.coordinates, source: 'SUBMISSION', repair: { packageId, itemId },
-    }] : [])
+    return (sub.evidence || []).flatMap((e): PhotoRef[] => {
+      const resolvedFileId = fieldEvidenceFileId(sub, e)
+      return resolvedFileId ? [{
+        fileId: resolvedFileId, purpose: e.purpose || '', taskId, checksum: fieldEvidenceReference(sub, e)?.checksumSha256 ?? e.checksumSha256 ?? undefined,
+        capturedAt: e.capturedAt, coordinates: e.coordinates, source: 'SUBMISSION', repair: { packageId, itemId },
+      }] : []
+    })
   },
 
   /** Trạng thái đóng tổng thể vụ việc: BE chưa có API → luôn chưa đóng (không giả lập). */
