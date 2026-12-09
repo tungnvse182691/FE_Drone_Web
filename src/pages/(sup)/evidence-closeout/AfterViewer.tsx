@@ -2,7 +2,6 @@ import React from 'react'
 import { CaseItem } from './types'
 import { EvidencePhoto } from './EvidencePhoto'
 import { NO_DATA, fmtTime } from './acceptanceLabels'
-import { UNVERIFIED_CLAIM_LABEL } from '../../../api/services/acceptanceExecutionTime'
 import { Users } from 'lucide-react'
 
 export interface AfterViewerProps {
@@ -53,16 +52,10 @@ export const AfterViewer: React.FC<AfterViewerProps> = ({ currentItem }) => {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2.5 border-t border-[var(--border-subtle)] text-xs">
           <div>
-            <span className="text-[var(--text-muted)] block text-[11px] font-medium">Kết thúc thi công</span>
+            <span className="text-[var(--text-muted)] block text-[11px] font-medium">
+              {finishUnverified ? 'Kết thúc thi công (khai báo)' : 'Kết thúc thi công'}
+            </span>
             <span className="font-medium text-[var(--foreground)] mt-0.5 block">{finishText}</span>
-            {finishUnverified && (
-              <span className="text-[10px] text-amber-700 dark:text-amber-300 mt-0.5 block">{UNVERIFIED_CLAIM_LABEL}</span>
-            )}
-            {finishInfo?.status === 'SERVER_ONLY' && finishInfo.serverReceivedAt && (
-              <span className="text-[10px] text-[var(--text-muted)] mt-0.5 block">
-                Máy chủ tiếp nhận: {fmtTime(finishInfo.serverReceivedAt)}
-              </span>
-            )}
           </div>
           <div>
             <span className="text-[var(--text-muted)] block text-[11px] font-medium">Thời điểm nộp</span>

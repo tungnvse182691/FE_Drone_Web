@@ -2,7 +2,6 @@ import React from 'react'
 import { CaseItem } from './types'
 import { Icon } from '../../../components/ui/Icon'
 import { fmtTime, missingReasonText, NO_DATA } from './acceptanceLabels'
-import { UNVERIFIED_CLAIM_LABEL } from '../../../api/services/acceptanceExecutionTime'
 import { fieldMeasurementName } from '../../(pm)/field-tasks/FieldSubmissionBlock'
 
 const KNOWN_METHOD_OR_INSTRUMENT_LABELS: Record<string, string> = {
@@ -66,7 +65,6 @@ export const TechnicalCriteriaCard: React.FC<TechnicalCriteriaCardProps> = ({
     currentItem.crew_display ||
       currentItem.task_code ||
       currentItem.route_name ||
-      currentItem.execution_pattern?.determinable ||
       startDisplayAt ||
       finishDisplayAt ||
       execDisplay?.performed === false ||
@@ -109,25 +107,9 @@ export const TechnicalCriteriaCard: React.FC<TechnicalCriteriaCardProps> = ({
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-bold text-sm text-[var(--foreground)]">Thông tin thi công &amp; bản nộp</h3>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--surface-subtle)] border border-[var(--border)] text-[var(--foreground)]">
-                {currentItem.track_type === 'FAST_TRACK' ? 'Xử lý nhanh (Fast Track)' : 'Sửa chữa thông thường (Normal)'}
-              </span>
-              {currentItem.execution_pattern?.determinable && (
-                <span
-                  data-testid="acceptance-execution-pattern"
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                    currentItem.execution_pattern.code === 'ONLINE'
-                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
-                      : currentItem.execution_pattern.code === 'HYBRID'
-                        ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25'
-                        : 'bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/25'
-                  }`}
-                >
-                  {currentItem.execution_pattern.label}
-                </span>
-              )}
-            </div>
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--surface-subtle)] border border-[var(--border)] text-[var(--foreground)]">
+              {currentItem.track_type === 'FAST_TRACK' ? 'Xử lý nhanh' : 'Sửa chữa thông thường'}
+            </span>
           </div>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
             {currentItem.task_code && (
@@ -170,30 +152,16 @@ export const TechnicalCriteriaCard: React.FC<TechnicalCriteriaCardProps> = ({
             ) : (
               <>
                 <div>
-                  <dt className="text-[var(--text-muted)]">Bắt đầu thi công</dt>
+                  <dt className="text-[var(--text-muted)]">
+                    {execDisplay?.start.status === 'CLAIMED_UNVERIFIED' ? 'Bắt đầu thi công (khai báo)' : 'Bắt đầu thi công'}
+                  </dt>
                   <dd className="font-semibold text-[var(--foreground)]">{startDisplayAt ? fmtTime(startDisplayAt) : NO_DATA}</dd>
-                  {execDisplay?.start.status === 'CLAIMED_UNVERIFIED' && (
-                    <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-0.5">{UNVERIFIED_CLAIM_LABEL}</p>
-                  )}
-                  {(execDisplay?.start.status === 'CLAIMED_UNVERIFIED' || execDisplay?.start.status === 'SERVER_ONLY') &&
-                    execDisplay.start.serverReceivedAt && (
-                      <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                        Máy chủ tiếp nhận: {fmtTime(execDisplay.start.serverReceivedAt)}
-                      </p>
-                    )}
                 </div>
                 <div>
-                  <dt className="text-[var(--text-muted)]">Kết thúc thi công</dt>
+                  <dt className="text-[var(--text-muted)]">
+                    {execDisplay?.finish.status === 'CLAIMED_UNVERIFIED' ? 'Kết thúc thi công (khai báo)' : 'Kết thúc thi công'}
+                  </dt>
                   <dd className="font-semibold text-[var(--foreground)]">{finishDisplayAt ? fmtTime(finishDisplayAt) : NO_DATA}</dd>
-                  {execDisplay?.finish.status === 'CLAIMED_UNVERIFIED' && (
-                    <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-0.5">{UNVERIFIED_CLAIM_LABEL}</p>
-                  )}
-                  {(execDisplay?.finish.status === 'CLAIMED_UNVERIFIED' || execDisplay?.finish.status === 'SERVER_ONLY') &&
-                    execDisplay.finish.serverReceivedAt && (
-                      <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                        Máy chủ tiếp nhận: {fmtTime(execDisplay.finish.serverReceivedAt)}
-                      </p>
-                    )}
                 </div>
               </>
             )}

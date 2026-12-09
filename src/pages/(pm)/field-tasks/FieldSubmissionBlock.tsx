@@ -245,20 +245,19 @@ export function FieldSubmissionPhotos({ read }: { read: FieldRead }) {
   </div>
 }
 
-const readinessLabels: Record<string, string> = { READY: 'Đầy đủ', INCOMPLETE: 'Chưa đầy đủ' }
 const measurementStates: Record<string, string> = { KNOWN: 'Có giá trị', UNKNOWN: 'Chưa có giá trị' }
 export function FieldSubmissionSummary({ submission, phase }: { submission: FieldSubmission | null; phase: string }) {
   if (!submission) return <p className="text-xs text-[var(--text-muted)]">Chưa có bản nộp từ Crew.</p>
   const measurements = submission.measurements || []
   const notes = measurements.filter(m => m.notes?.trim())
   const chainage = fieldChainage(submission)
+  const visibleMissingReasons = (submission.missingReasons || []).filter(reason => reason !== 'AFTER_ATTEMPT_BINDING_UNAVAILABLE')
   return <div className="p-3.5 bg-[var(--surface-raised)] rounded-xl border border-[var(--border)] space-y-2.5 text-[var(--foreground)]" data-testid="field-submission-summary">
     <h4 className="font-semibold">Bản nộp {submission.revision} · {fieldTime(submission.serverReceivedAt)}{phase && ' · ' + phase}</h4>
-    {submission.currentRepair && <FieldRepairProjection submission={submission} />}
+    {submission.currentRepair && <FieldRepairProjection submission={submission} showMissingDecisions={false} />}
     {chainage && <p className="text-[var(--text-secondary)]">Lý trình bản nộp: <strong className="text-[var(--foreground)]">{chainage}</strong></p>}
-    <p className="text-[var(--text-secondary)]">Tình trạng dữ liệu lúc tiếp nhận: <strong className="text-[var(--foreground)]">{readinessLabels[submission.readiness || ''] || 'Chưa xác định'}</strong></p>
-    {!!submission.missingReasons?.length && <ul className="list-disc pl-4 text-amber-800 dark:text-amber-300">
-      {submission.missingReasons.map(reason => <li key={reason}>{(reason === 'AFTER_ATTEMPT_BINDING_UNAVAILABLE' ? 'Ảnh sau chưa được đối chiếu với lượt sửa chữa khi tiếp nhận bản nộp.' : fieldMissingReasonText(reason))}</li>)}
+    {!!visibleMissingReasons.length && <ul className="list-disc pl-4 text-amber-800 dark:text-amber-300">
+      {visibleMissingReasons.map(reason => <li key={reason}>{fieldMissingReasonText(reason)}</li>)}
     </ul>}
     {(notes.length > 0 || submission.unrepairedReason?.trim()) && <div className="space-y-1">
       <p className="font-semibold">Nội dung của Crew</p>

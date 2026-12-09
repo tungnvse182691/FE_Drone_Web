@@ -47,7 +47,6 @@ export const AcceptanceList: React.FC = () => {
   const selectedStatus = params.get('status') || 'ALL'
   const selectedProject = params.get('projectId') || 'ALL'
   const selectedMode = params.get('mode') || 'ALL'
-  const selectedPattern = params.get('pattern') || 'ALL'
   const searchQuery = params.get('q') || ''
   const setFilter = (key: string, value: string) => {
     const next = new URLSearchParams(params)
@@ -118,9 +117,6 @@ export const AcceptanceList: React.FC = () => {
 
       const items = pkg.items || []
       const matchMode = selectedMode === 'ALL' || items.some((it) => it.mode === selectedMode)
-      const matchPattern =
-        selectedPattern === 'ALL' ||
-        items.some((it) => it.execution_pattern?.code === selectedPattern)
 
       const q = searchQuery.trim().toLowerCase()
       const matchQuery =
@@ -138,9 +134,9 @@ export const AcceptanceList: React.FC = () => {
             it.code.toLowerCase().includes(q) ||
             (it.crew_name && it.crew_name.toLowerCase().includes(q)),
         )
-      return matchStatus && matchMode && matchPattern && matchQuery
+      return matchStatus && matchMode && matchQuery
     })
-  }, [projectScopedPackages, selectedStatus, selectedMode, selectedPattern, searchQuery])
+  }, [projectScopedPackages, selectedStatus, selectedMode, searchQuery])
 
   // Thống kê nhanh KPI đúng phạm vi dự án đang xem + tách rõ chờ PM và chờ Giám sát
   const stats = useMemo(() => {
@@ -283,23 +279,8 @@ export const AcceptanceList: React.FC = () => {
               className="rg-field h-9 text-xs font-semibold cursor-pointer"
             >
               <option value="ALL">Tất cả chế độ</option>
-              <option value="Normal">Thông thường (Normal)</option>
-              <option value="FastTrack">Xử lý nhanh (Fast Track)</option>
-            </select>
-
-            <select
-              aria-label="Hình thức thực hiện"
-              data-testid="acceptance-pattern-filter"
-              value={selectedPattern}
-              onChange={(e) => setFilter('pattern', e.target.value)}
-              className="rg-field h-9 text-xs font-semibold cursor-pointer"
-            >
-              <option value="ALL">Tất cả hình thức</option>
-              <option value="ONLINE">Trực tuyến (Online)</option>
-              <option value="NORMAL_OFFLINE">Ngoại tuyến (Offline)</option>
-              <option value="HYBRID">Kết hợp (Hybrid)</option>
-              <option value="FULL_SIGNED">Ký ngoại tuyến (FULL_SIGNED)</option>
-              <option value="MIXED">Kết hợp nguồn thời gian (MIXED)</option>
+              <option value="Normal">Sửa chữa thông thường</option>
+              <option value="FastTrack">Xử lý nhanh</option>
             </select>
 
             <div className="relative min-w-0">
@@ -453,22 +434,8 @@ export const AcceptanceList: React.FC = () => {
                           <div key={it.id} className="rounded-lg border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] px-2.5 py-1.5 space-y-1 text-[11px]">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="font-semibold text-[var(--rg-text)]">
-                                {it.mode === 'Normal' ? 'Thông thường' : it.mode === 'FastTrack' ? 'Xử lý nhanh' : 'Hạng mục'}
+                                {it.mode === 'Normal' ? 'Sửa chữa thông thường' : it.mode === 'FastTrack' ? 'Xử lý nhanh' : 'Hạng mục'}
                               </span>
-                              {it.execution_pattern?.determinable && (
-                                <span
-                                  data-testid="card-item-pattern"
-                                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
-                                    it.execution_pattern.code === 'ONLINE'
-                                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
-                                      : it.execution_pattern.code === 'HYBRID'
-                                        ? 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25'
-                                        : 'bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/25'
-                                  }`}
-                                >
-                                  {it.execution_pattern.shortLabel}
-                                </span>
-                              )}
                               {shortTaskCode && (
                                 <span
                                   data-testid="card-item-task-code"

@@ -189,19 +189,35 @@ test('classifyExecutionPattern distinguishes Normal Online/Offline and Fast Trac
   assert.equal(unknown.determinable, false)
 })
 
-test('Acceptance UI uses concise Thời gian thi công label, avoids last?.finishedAt, and supports Mobile taskCode search', async () => {
-  const [svcSrc, histSrc, listSrc, techSrc] = await Promise.all([
+test('Acceptance & Field UI removes redundant notes, hides execution pattern UI & grant panel, and preserves Late Claims & taskCode search', async () => {
+  const [svcSrc, histSrc, listSrc, techSrc, afterSrc, blockSrc, taskSrc] = await Promise.all([
     readFile(new URL('../src/api/services/acceptanceService.ts', import.meta.url), 'utf8'),
     readFile(new URL('../src/pages/(sup)/evidence-closeout/SubmissionHistoryPanel.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/pages/(sup)/AcceptanceList.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/pages/(sup)/evidence-closeout/TechnicalCriteriaCard.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(sup)/evidence-closeout/AfterViewer.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(pm)/field-tasks/FieldSubmissionBlock.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(pm)/field-tasks/FieldTaskReadDetails.tsx', import.meta.url), 'utf8'),
   ])
 
   assert.doesNotMatch(svcSrc, /after_time:\s*last\?\.finishedAt/)
   assert.doesNotMatch(histSrc, /Mốc thi công \(theo lần thi công, tách khỏi thời điểm nộp bản\)/)
   assert.match(histSrc, /Thời gian thi công/)
+  assert.doesNotMatch(histSrc, /UNVERIFIED_CLAIM_LABEL|Máy chủ tiếp nhận/)
+  assert.doesNotMatch(afterSrc, /UNVERIFIED_CLAIM_LABEL|Máy chủ tiếp nhận/)
+  assert.doesNotMatch(techSrc, /UNVERIFIED_CLAIM_LABEL|Máy chủ tiếp nhận|acceptance-execution-pattern/)
+  assert.match(techSrc, /Bắt đầu thi công \(khai báo\)/)
+  assert.match(techSrc, /Kết thúc thi công \(khai báo\)/)
+
+  // Execution pattern filter & badges hidden; mode filter & Mobile taskCode search preserved
   assert.match(listSrc, /it\.task_code/)
   assert.match(listSrc, /acceptance-mode-filter/)
-  assert.match(listSrc, /acceptance-pattern-filter/)
-  assert.match(techSrc, /acceptance-execution-pattern/)
+  assert.doesNotMatch(listSrc, /acceptance-pattern-filter|card-item-pattern/)
+  assert.doesNotMatch(listSrc, /Thông thường \(Normal\)|Xử lý nhanh \(Fast Track\)/)
+
+  // Redundant submission/task notes removed
+  assert.doesNotMatch(blockSrc, /Tình trạng dữ liệu lúc tiếp nhận|Ảnh sau chưa được đối chiếu với lượt sửa chữa/)
+  assert.doesNotMatch(taskSrc, /không thao tác ở đây|FieldObservationGrantsPanel/)
+  // Fast Track Late Claims preserved!
+  assert.match(taskSrc, /RepairLateClaimsPanel/)
 })

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react'
 import { acceptanceService, type CloseoutLineageSource, type SubmissionLineage, type SubmissionVersion } from '../../../api/services/acceptanceService'
-import { UNVERIFIED_CLAIM_LABEL } from '../../../api/services/acceptanceExecutionTime'
 import { EvidencePhoto } from './EvidencePhoto'
 import { beErrorText, fmtTime, NO_DATA } from './acceptanceLabels'
 import { formatMeasurementMethodInstrument } from './TechnicalCriteriaCard'
@@ -137,23 +136,13 @@ export const SubmissionHistoryPanel: React.FC<{ projectId: string; packageId: st
             }
             const startDisplay = et ? et.start.displayAt : a.startedAt
             const finishDisplay = et ? et.finish.displayAt : a.finishedAt
-            const hasServerReceiptOnly =
-              Boolean(et) &&
-              ((et!.start.status === 'CLAIMED_UNVERIFIED' || et!.start.status === 'SERVER_ONLY') && et!.start.serverReceivedAt ||
-                (et!.finish.status === 'CLAIMED_UNVERIFIED' || et!.finish.status === 'SERVER_ONLY') && et!.finish.serverReceivedAt)
+            const startLabel = et?.start.status === 'CLAIMED_UNVERIFIED' ? 'bắt đầu (khai báo)' : 'bắt đầu'
+            const finishLabel = et?.finish.status === 'CLAIMED_UNVERIFIED' ? 'kết thúc (khai báo)' : 'kết thúc'
             return (
               <div key={a.id} className="space-y-0.5 text-[var(--text-secondary)]">
                 <p>
-                  Lần thi công #{a.number}: bắt đầu {fmtTime(startDisplay)} · kết thúc {fmtTime(finishDisplay)}
+                  Lần thi công #{a.number}: {startLabel} {fmtTime(startDisplay)} · {finishLabel} {fmtTime(finishDisplay)}
                 </p>
-                {et?.hasUnverifiedClaim && (
-                  <p className="text-[11px] text-amber-700 dark:text-amber-300">{UNVERIFIED_CLAIM_LABEL}</p>
-                )}
-                {hasServerReceiptOnly && (
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    Máy chủ tiếp nhận: bắt đầu {fmtTime(et!.start.serverReceivedAt)} · kết thúc {fmtTime(et!.finish.serverReceivedAt)}
-                  </p>
-                )}
               </div>
             )
           })

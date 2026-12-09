@@ -170,7 +170,7 @@ test('MANUAL-QA-26 architecture: integrated into PM AI Inbox & FieldTaskReadDeta
 
   assert.ok(inboxSrc.includes('Lỗi phát sinh hiện trường'))
   assert.ok(inboxSrc.includes('FieldObservationsTab'))
-  assert.ok(fieldSrc.includes('FieldObservationGrantsPanel'))
+  assert.ok(!fieldSrc.includes('FieldObservationGrantsPanel'))
   assert.ok(fieldSrc.includes('field-discovery-backlink'))
   assert.ok(obsDetailSrc.includes('observation-fast-track-ready'))
   assert.ok(obsDetailSrc.includes('execution-start trực tuyến'))

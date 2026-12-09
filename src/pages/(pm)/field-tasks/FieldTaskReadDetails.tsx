@@ -15,7 +15,6 @@ import {taskAssigneeDisplayName,taskAssigneeService, type TaskAssignee} from '..
 import {useFastTrackPeople} from '../fast-track/useFastTrackPeople'
 import {FieldRepairProjection,FieldSubmissionPhotos,FieldSubmissionSummary,fieldTime,fieldGps,fieldMeasurementName,fieldMeasurementPhase,fieldTaskKindLabel,fieldMissingReasonText} from './FieldSubmissionBlock'
 import {FieldTaskImpactPanel} from './FieldTaskImpactPanel'
-import {FieldObservationGrantsPanel} from './FieldObservationGrantsPanel'
 import {RepairLateClaimsPanel} from '../repair-proposals/RepairLateClaimsPanel'
 import {Link} from 'react-router-dom'
 import {useFieldActionCrews} from './useFieldActionCrews'
@@ -395,7 +394,6 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
    <ArcButton type="button" size="sm" variant="primary" disabled={actBusy} onClick={()=>void doAct(true)}>Đối soát yêu cầu đang chờ</ArcButton>
    {actError&&<p role="alert" className="text-[var(--danger)]">{actError}</p>}
   </div>}
-  {role==='PROJECT_MANAGER'&&!hasPendingAction&&current&&taskOpen&&current.task.mode&&current.task.mode!=='MEASURE_ONLY'&&<p className="border-t border-[var(--border)] pt-3 text-[var(--text-secondary)]">Nhiệm vụ sửa chữa gắn với hạng mục: giao/giao lại ở màn Giao đội thi công hoặc Điều phối nhanh, không thao tác ở đây.</p>}
   {current&&(canAssign||canCancel)&&(openAction!=='manage'?
    <ArcButton type="button" size="sm" variant="secondary" disabled={reviewing} onClick={()=>setOpenAction('manage')}>Giao việc hoặc hủy nhiệm vụ đo</ArcButton>
    :<div className="border-t border-[var(--border)] pt-3 space-y-2 max-w-3xl">
@@ -419,19 +417,6 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
    {actError&&<p role="alert" className="text-[var(--danger)]">{actError}</p>}
   </div>)}
   {role==='PROJECT_MANAGER'&&current&&taskOpen&&(!current.task.mode||current.task.mode==='MEASURE_ONLY')&&<FieldTaskImpactPanel projectId={projectId} taskId={taskId} started={!!current.task.firstStartOriginId} onDone={()=>setReload(n=>n+1)} />}
-  {role === 'PROJECT_MANAGER' && current && (
-   <FieldObservationGrantsPanel
-    projectId={projectId}
-    taskId={taskId}
-    taskCode={current.task.taskCode}
-    taskStatus={current.task.status}
-    taskDueAt={current.task.dueAt}
-    taskRouteVersionId={current.task.routeVersionId}
-    taskSegmentSetId={current.task.segmentSetId}
-    assignments={current.history.assignments}
-    resolveUserName={(uid, aid) => assigneeName(uid, aid)}
-   />
-  )}
   {current && isRepairTask && isFastTrackRepair && rb && (
    <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 space-y-3" data-testid="field-task-late-claims-section">
     <summary className="cursor-pointer font-semibold text-xs text-[var(--foreground)]">

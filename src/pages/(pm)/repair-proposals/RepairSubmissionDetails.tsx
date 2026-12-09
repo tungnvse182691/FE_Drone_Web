@@ -2,7 +2,6 @@ import { shortDisplayCode } from '../../../utils/shortDisplayCodes'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { acceptanceService, type SubmissionLineage, type SubmissionVersion } from '../../../api/services/acceptanceService'
-import { UNVERIFIED_CLAIM_LABEL } from '../../../api/services/acceptanceExecutionTime'
 import { fieldTaskReadService, type FieldMeasurement } from '../../../api/services/fieldTaskReadService'
 import { taskAssigneeService } from '../../../api/services/taskAssigneeService'
 import type { RepairItem } from '../../../api/services/repairWorkflowService'
@@ -225,25 +224,15 @@ export function RepairSubmissionDetails({ projectId, packageId, item }: { projec
             const et = attempt.executionTime
             const startDisplay = et ? et.start.displayAt : attempt.startedAt
             const finishDisplay = et ? et.finish.displayAt : attempt.finishedAt
+            const startLabel = et?.start.status === 'CLAIMED_UNVERIFIED' ? 'Bắt đầu (khai báo)' : 'Bắt đầu'
+            const finishLabel = et?.finish.status === 'CLAIMED_UNVERIFIED' ? 'Kết thúc (khai báo)' : 'Kết thúc'
             return (
               <div key={attempt.id} className="space-y-0.5">
                 <p className="font-semibold">Lượt {attempt.number}{attempt.id === selectedAttempt?.id && ' · Bản nộp đang xem'}</p>
                 {et && !et.performed ? (
                   <p>Chưa thực hiện thi công{et.unperformedReason ? ` (${et.unperformedReason})` : ''}</p>
                 ) : (
-                  <>
-                    <p>Bắt đầu {fieldTime(startDisplay)} · Kết thúc {fieldTime(finishDisplay)}</p>
-                    {et?.hasUnverifiedClaim && (
-                      <p className="text-[11px] text-amber-700 dark:text-amber-300">{UNVERIFIED_CLAIM_LABEL}</p>
-                    )}
-                    {et &&
-                      ((et.start.status === 'CLAIMED_UNVERIFIED' || et.start.status === 'SERVER_ONLY') && et.start.serverReceivedAt ||
-                        (et.finish.status === 'CLAIMED_UNVERIFIED' || et.finish.status === 'SERVER_ONLY') && et.finish.serverReceivedAt) && (
-                        <p className="text-[11px] text-[var(--text-muted)]">
-                          Máy chủ tiếp nhận: bắt đầu {fieldTime(et.start.serverReceivedAt)} · kết thúc {fieldTime(et.finish.serverReceivedAt)}
-                        </p>
-                      )}
-                  </>
+                  <p>{startLabel} {fieldTime(startDisplay)} · {finishLabel} {fieldTime(finishDisplay)}</p>
                 )}
                 <p>{renderAttemptPerson(attempt)}</p>
                 {attempt.unperformedReason && et?.performed !== false && <p className="whitespace-pre-wrap">{attempt.unperformedReason}</p>}
