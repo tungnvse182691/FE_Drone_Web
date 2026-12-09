@@ -8,7 +8,7 @@ import { Feedback, Field, KV, Loading, PanelButton, PanelShell } from '../../com
 
 const short = (v: unknown) => (typeof v === 'string' ? v.slice(0, 8) : '—')
 const same = (a: unknown, b: unknown) => String(a).toLowerCase() === String(b).toLowerCase()
-const when = (v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(v).toLocaleString('vi-VN') : '')
+const when = (v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(v).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '')
 
 type RecipientCheck = 'match' | 'mismatch' | 'unverified'
 interface IssueBody { packageId: string; recipientDeviceRegistrationId: string; items: GrantItemScope[]; reason: string }
@@ -175,7 +175,25 @@ export const OfflineSupervisorActions: React.FC<{ projectId: string; onChanged: 
                 </select>
               </Field>
               <div className="col-span-12"><KV items={[{ k: 'Số mục trong phạm vi', v: pkg.view.items.length }]} /></div>
-              <Field label="Lý do cấp quyền"><textarea aria-label="Lý do cấp quyền bàn giao" className="rg-field w-full" rows={2} maxLength={1000} value={reason} disabled={busy || !!entry} onChange={(e) => setReason(e.target.value)} /></Field>
+              <Field label="Lý do cấp quyền">
+                <textarea
+                  aria-label="Lý do cấp quyền bàn giao"
+                  aria-invalid={reason.length > 0 && !reason.trim()}
+                  aria-describedby={reason.length > 0 && !reason.trim() ? 'grant-reason-error' : undefined}
+                  placeholder="Nhập lý do cấp quyền bàn giao (bắt buộc, tối đa 1.000 ký tự)..."
+                  className="rg-field w-full"
+                  rows={2}
+                  maxLength={1000}
+                  value={reason}
+                  disabled={busy || !!entry}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+                {reason.length > 0 && !reason.trim() && (
+                  <p id="grant-reason-error" role="alert" data-testid="grant-reason-error" className="text-xs font-medium text-[var(--danger)] mt-1">
+                    Lý do cấp quyền không được chỉ gồm khoảng trắng.
+                  </p>
+                )}
+              </Field>
             </>
           )}
         </div>}

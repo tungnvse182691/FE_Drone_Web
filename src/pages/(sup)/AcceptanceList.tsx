@@ -67,17 +67,44 @@ export const AcceptanceList: React.FC = () => {
     if (list.isError) void list.refetch()
   }
   const packages = list.data ?? EMPTY_PACKAGES
+  const statusOf = (err: unknown) => (err as { response?: { status?: number } } | null | undefined)?.response?.status
+  const isForbidden =
+    statusOf(catalog.error) === 403 ||
+    statusOf(rows.error) === 403 ||
+    statusOf(list.error) === 403
 
-  // Danh sách dự án duy nhất để làm bộ lọc
+  // Danh mục dự án được cấp quyền từ projectCatalogQuery (đọc đủ pagination, gồm cả dự án chưa có gói nghiệm thu, không gộp dự án trùng tên)
   const projectsList = useMemo(() => {
-    const map = new Map<string, string>()
-    packages.forEach((p) => map.set(p.project_id, p.project_name))
-    return Array.from(map.entries()).map(([id, name]) => ({ id, name }))
-  }, [packages])
+    const items = catalog.data ?? []
+    const nameCounts = new Map<string, number>()
+    for (const proj of items) {
+      const key = (proj.name?.trim() || proj.code || proj.id).toLowerCase()
+      nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1)
+    }
+    return items.map((proj) => {
+      const baseName = proj.name?.trim() || proj.code || `#${proj.id.slice(0, 8).toUpperCase()}`
+      const isDup = (nameCounts.get(baseName.toLowerCase()) ?? 0) > 1
+      const disambiguator = proj.code?.trim() || `#${proj.id.slice(0, 6).toUpperCase()}`
+      return {
+        id: proj.id,
+        name: isDup ? `${baseName} (${disambiguator})` : baseName,
+      }
+    })
+  }, [catalog.data])
+
+  const selectedProjectName = useMemo(
+    () => (selectedProject === 'ALL' ? '' : projectsList.find((p) => p.id === selectedProject)?.name || ''),
+    [projectsList, selectedProject],
+  )
+
+  const projectScopedPackages = useMemo(
+    () => (selectedProject === 'ALL' ? packages : packages.filter((pkg) => pkg.project_id === selectedProject)),
+    [packages, selectedProject],
+  )
 
   // Lọc dữ liệu theo điều kiện
   const filteredPackages = useMemo(() => {
-    return packages.filter((pkg) => {
+    return projectScopedPackages.filter((pkg) => {
       let matchStatus = selectedStatus === 'ALL'
       if (selectedStatus === 'CLOSED') {
         matchStatus = Boolean(pkg.is_closed)
@@ -87,7 +114,6 @@ export const AcceptanceList: React.FC = () => {
         matchStatus = pkg.status === selectedStatus
       }
 
-      const matchProject = selectedProject === 'ALL' || pkg.project_id === selectedProject
       const q = searchQuery.trim().toLowerCase()
       const matchQuery =
         !q ||
@@ -96,19 +122,25 @@ export const AcceptanceList: React.FC = () => {
         pkg.title.toLowerCase().includes(q) ||
         pkg.project_name.toLowerCase().includes(q) ||
         pkg.chainage_display.toLowerCase().includes(q)
-      return matchStatus && matchProject && matchQuery
+      return matchStatus && matchQuery
     })
-  }, [packages, selectedStatus, selectedProject, searchQuery])
+  }, [projectScopedPackages, selectedStatus, searchQuery])
 
-  // Thống kê nhanh KPI
+  // Thống kê nhanh KPI đúng phạm vi dự án đang xem + tách rõ chờ PM và chờ Giám sát
   const stats = useMemo(() => {
-    const total = packages.length
-    const pending = packages.filter((p) => p.status === 'PENDING_INSPECTION').length
-    const rework = packages.filter((p) => p.status === 'REWORK_REQUIRED').length
-    const closed = packages.filter((p) => p.is_closed).length
-    const passed = packages.filter((p) => p.status === 'PASSED' && !p.is_closed).length
-    return { total, pending, rework, closed, passed }
-  }, [packages])
+    const total = projectScopedPackages.length
+    const pending = projectScopedPackages.filter((p) => p.status === 'PENDING_INSPECTION').length
+    const pendingPm = projectScopedPackages.filter((p) =>
+      (p.items || []).some((it) => it.step === 'PM_REVIEW' || it.step === 'PM_CONFIRM'),
+    ).length
+    const pendingSup = projectScopedPackages.filter((p) =>
+      (p.items || []).some((it) => it.step === 'SUP_CONFIRM'),
+    ).length
+    const rework = projectScopedPackages.filter((p) => p.status === 'REWORK_REQUIRED').length
+    const closed = projectScopedPackages.filter((p) => p.is_closed).length
+    const passed = projectScopedPackages.filter((p) => p.status === 'PASSED' && !p.is_closed).length
+    return { total, pending, pendingPm, pendingSup, rework, closed, passed }
+  }, [projectScopedPackages])
 
   return (
     <div className="min-w-0 space-y-6 pb-10 text-[var(--rg-text)]">
@@ -133,41 +165,57 @@ export const AcceptanceList: React.FC = () => {
           </div>
         </div>
 
-        {list.data && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-          <div className="rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] p-4 space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#f97316]" />
-              <span className="text-[11px] text-[var(--rg-text-muted)] font-bold uppercase tracking-wider">Tổng số gói thi công</span>
-            </div>
-            <div className="text-2xl font-extrabold text-[var(--rg-text)] font-display pt-1">{stats.total}</div>
-          </div>
+        {list.data && (
+          <div className="space-y-2 pt-1">
+            <p data-testid="acceptance-kpi-scope" className="text-[11px] text-[var(--rg-text-muted)]">
+              Phạm vi thống kê:{' '}
+              <strong className="text-[var(--rg-text-secondary)]">
+                {selectedProject === 'ALL'
+                  ? `Tất cả dự án được cấp quyền (${projectsList.length} dự án)`
+                  : selectedProjectName || 'Dự án đang chọn'}
+              </strong>
+            </p>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] p-4 space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#f97316]" />
+                  <span className="text-[11px] text-[var(--rg-text-muted)] font-bold uppercase tracking-wider">Tổng số gói thi công</span>
+                </div>
+                <div className="text-2xl font-extrabold text-[var(--rg-text)] font-display pt-1">{stats.total}</div>
+              </div>
 
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-              <span className="text-[11px] text-amber-500 font-bold uppercase tracking-wider">Chờ nghiệm thu</span>
-            </div>
-            <div className="text-2xl font-extrabold text-amber-500 font-display pt-1">{stats.pending}</div>
-          </div>
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                  <span className="text-[11px] text-amber-600 dark:text-amber-400 font-bold uppercase tracking-wider">Chờ nghiệm thu</span>
+                </div>
+                <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 font-display pt-1">{stats.pending}</div>
+                <div data-testid="acceptance-pending-breakdown" className="text-[11px] text-[var(--rg-text-secondary)] flex flex-wrap gap-x-2.5 gap-y-0.5">
+                  <span>Chờ PM: <strong>{stats.pendingPm}</strong></span>
+                  <span>Chờ Giám sát: <strong>{stats.pendingSup}</strong></span>
+                </div>
+              </div>
 
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-              <span className="text-[11px] text-rose-500 font-bold uppercase tracking-wider">Yêu cầu sửa lại</span>
-            </div>
-            <div className="text-2xl font-extrabold text-rose-500 font-display pt-1">{stats.rework}</div>
-          </div>
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
+                  <span className="text-[11px] text-rose-600 dark:text-rose-400 font-bold uppercase tracking-wider">Yêu cầu sửa lại</span>
+                </div>
+                <div className="text-2xl font-extrabold text-rose-600 dark:text-rose-400 font-display pt-1">{stats.rework}</div>
+              </div>
 
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-              <span className="text-[11px] text-emerald-500 font-bold uppercase tracking-wider">Đã nghiệm thu xong</span>
-            </div>
-            <div className="flex items-baseline gap-2 pt-1">
-              <span className="text-2xl font-extrabold text-emerald-500 font-display">{stats.passed + stats.closed}</span>
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider">Đã nghiệm thu xong</span>
+                </div>
+                <div className="flex items-baseline gap-2 pt-1">
+                  <span className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 font-display">{stats.passed + stats.closed}</span>
+                </div>
+              </div>
             </div>
           </div>
-        </div>}
+        )}
       </section>
 
       {/* FILTER & TOOLBAR */}
@@ -214,11 +262,19 @@ export const AcceptanceList: React.FC = () => {
             <div className="relative min-w-0">
               <select
                 aria-label="Dự án"
+                data-testid="acceptance-project-filter"
+                disabled={catalog.isLoading || catalog.isError}
                 value={selectedProject}
                 onChange={(e) => setFilter('projectId', e.target.value)}
-                className="rg-field w-full sm:max-w-56 h-9 font-semibold cursor-pointer"
+                className="rg-field w-full sm:max-w-64 h-9 font-semibold cursor-pointer disabled:opacity-60"
               >
-                <option value="ALL">Tất cả dự án bảo hành</option>
+                <option value="ALL">
+                  {catalog.isLoading
+                    ? 'Đang tải danh mục dự án...'
+                    : catalog.isError
+                      ? 'Lỗi tải danh mục dự án'
+                      : `Tất cả dự án bảo hành (${projectsList.length})`}
+                </option>
                 {projectsList.map((prj) => (
                   <option key={prj.id} value={prj.id}>
                     {prj.name}
@@ -242,6 +298,10 @@ export const AcceptanceList: React.FC = () => {
           <Icon name="sync" size={20} className="animate-spin text-[#f97316] mr-2" />
           <span className="text-xs font-semibold">Đang tải danh sách gói nghiệm thu...</span>
         </div>
+      ) : isForbidden ? (
+        <div role="alert" data-testid="acceptance-forbidden" className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-[var(--rg-text)] bg-amber-500/12 border border-amber-500/35 rounded-xl">
+          <p>Bạn không có quyền truy cập danh sách nghiệm thu hoặc danh mục dự án này (HTTP 403).</p>
+        </div>
       ) : readError && !list.data ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-[var(--rg-text)] bg-rose-500/12 border border-rose-500/35 rounded-xl">
           <p>Không thể tải danh sách nghiệm thu. Vui lòng thử lại.</p>
@@ -249,8 +309,16 @@ export const AcceptanceList: React.FC = () => {
         </div>
       ) : filteredPackages.length === 0 ? (
         <div className="rg-holo-card text-center p-10 rounded-2xl space-y-2">
-          <p className="text-sm font-semibold text-[var(--rg-text)]">{packages.length === 0 ? 'Chưa có gói nghiệm thu' : 'Không tìm thấy gói nghiệm thu phù hợp'}</p>
-          {packages.length > 0 && <p className="text-xs text-[var(--rg-text-muted)]">Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm.</p>}
+          <p className="text-sm font-semibold text-[var(--rg-text)]">
+            {projectScopedPackages.length === 0
+              ? selectedProject === 'ALL'
+                ? 'Chưa có gói nghiệm thu'
+                : 'Dự án đang chọn chưa có gói nghiệm thu'
+              : 'Không tìm thấy gói nghiệm thu phù hợp'}
+          </p>
+          {(packages.length > 0 || selectedProject !== 'ALL') && (
+            <p className="text-xs text-[var(--rg-text-muted)]">Thử thay đổi bộ lọc dự án, trạng thái hoặc từ khóa tìm kiếm.</p>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">

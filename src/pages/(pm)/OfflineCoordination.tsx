@@ -19,7 +19,18 @@ import { OfflineSyncResults } from './OfflineSyncResults'
 
 const KIND_LABEL: Record<OfflineKind, string> = { devices: 'Thiết bị', packages: 'Gói ngoại tuyến', grants: 'Cấp quyền bàn giao' }
 const TABS = { ...KIND_LABEL, sync: 'Trạng thái đồng bộ' }
-const when = (v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(v).toLocaleString('vi-VN') : '')
+const ROLE_LABEL: Record<string, string> = {
+  ProjectManager: 'Chỉ huy trưởng (PM)',
+  PROJECT_MANAGER: 'Chỉ huy trưởng (PM)',
+  Supervisor: 'Giám sát',
+  SUPERVISOR: 'Giám sát',
+  Crew: 'Tổ đội hiện trường',
+  CREW: 'Tổ đội hiện trường',
+  Operator: 'Phi công Drone',
+  OPERATOR: 'Phi công Drone',
+}
+const roleLabel = (v: unknown) => (typeof v === 'string' && v.trim() ? ROLE_LABEL[v.trim()] || v.trim() : '—')
+const when = (v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(v).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '')
 const short = (v: unknown) => (typeof v === 'string' ? v.slice(0, 8) : '—')
 const NO_DATA = 'Chưa có dữ liệu'
 
@@ -31,7 +42,8 @@ const FIELDS: Record<OfflineKind, Array<[string, string, ('time' | 'id')?]>> = {
 }
 const countIn = (json: unknown, path: 'items' | 'recipients') => { try { const o = JSON.parse(String(json)) as Record<string, unknown>; const a = o[path] ?? o[path[0].toUpperCase() + path.slice(1)]; return Array.isArray(a) ? a.length : null } catch { return null } }
 const effectTone = (e: GrantEffect) => (e === 'ACTIVE' ? 'ok' : e === 'MISSING' ? 'neutral' : e === 'EXPIRED' ? 'warn' : 'bad') as 'ok' | 'neutral' | 'warn' | 'bad'
-const fmtField = (v: unknown, t?: 'time' | 'id') => (v === undefined ? NO_DATA : v === null ? 'Chưa có' : t === 'time' ? (when(v) || NO_DATA) : String(v))
+const fmtField = (v: unknown, t?: 'time' | 'id', key?: string) =>
+  v === undefined ? NO_DATA : v === null ? 'Chưa có' : t === 'time' ? (when(v) || NO_DATA) : key === 'role' ? roleLabel(v) : String(v)
 
 interface Pending { reason: string; key: string; phase: 'sent' | 'received'; status?: number }
 const journalKey = (actor: string, project: string, kind: string, id: string) => `rg.offline.revoke.${actor}.${project}.${kind}.${id}`
@@ -54,7 +66,10 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
   const [selected, setSelected] = useState<{ id: string; detail?: OfflineDetail; loading: boolean; error?: string } | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
   const [reason, setReason] = useState('')
+  const [revokeAttempted, setRevokeAttempted] = useState(false)
+  const [listSearch, setListSearch] = useState('')
   const [busy, setBusy] = useState(false)
+  const revokeInputRef = useRef<HTMLInputElement>(null)
   const guard = useSubmitGuard()
 
   const catalogQuery = useQuery({
@@ -100,7 +115,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
   }, [epoch, actorId])
 
   useEffect(() => {
-    setSelected(null); setPending(null); setReason(''); setMessage(''); setError('')
+    setSelected(null); setPending(null); setReason(''); setRevokeAttempted(false); setListSearch(''); setMessage(''); setError('')
     return () => { detailAbort.current?.abort() }
   }, [ctx])
 
@@ -114,7 +129,7 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
   }
   const open = async (id: string) => {
     const c = ctxRef.current, seq = openSeq.current + 1
-    setSelected({ id, loading: true }); setReason(''); setMessage(''); setError('')
+    setSelected({ id, loading: true }); setReason(''); setRevokeAttempted(false); setMessage(''); setError('')
     setPending(kind === 'packages' || !actorId ? null : intentJournal.get<Pending>(journalKey(actorId, projectId, kind, id)))
     try { const detail = await readDetail(id); if (detail) setSelected({ id, loading: false, detail }) } catch (e) { if (openSeq.current === seq && ctxRef.current === c && !detailAbort.current?.signal.aborted) setSelected({ id, loading: false, error: `Không đọc được chi tiết: ${offlineError(e)}` }) }
   }
@@ -138,7 +153,16 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
     const c = ctxRef.current, id = selected.id, k = kind
     const jk = journalKey(actorId, projectId, k, id)
     let intent = intentJournal.get<Pending>(jk)
-    if (!intent) { if (!reason.trim()) { guard.release(); return } intent = { reason: reason.trim(), key: crypto.randomUUID(), phase: 'sent' }; intentJournal.set(jk, intent) } else if (!replay) { guard.release(); return }
+    if (!intent) {
+      setRevokeAttempted(true)
+      if (!reason.trim() || reason.trim().length > 1000) {
+        guard.release()
+        revokeInputRef.current?.focus()
+        return
+      }
+      intent = { reason: reason.trim(), key: crypto.randomUUID(), phase: 'sent' }
+      intentJournal.set(jk, intent)
+    } else if (!replay) { guard.release(); return }
     setBusy(true); setError(''); setMessage('')
     try {
       const out = await offlineCoordinationService.revoke(projectId, k, id, intent.reason, intent.key)
@@ -168,7 +192,21 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
     finally { setBusy(false); guard.release() }
   }
 
-  const scalars = detail ? FIELDS[kind].map(([k, label, t]) => ({ k: label, v: fmtField(detail[k], t), mono: t !== 'time' })) : []
+  const scalars = detail ? FIELDS[kind].map(([k, label, t]) => ({ k: label, v: fmtField(detail[k], t, k), mono: t !== 'time' && k !== 'role' })) : []
+  const revokeReasonError = revokeAttempted && !reason.trim()
+    ? 'Vui lòng nhập lý do thu hồi (bắt buộc).'
+    : reason.trim().length > 1000
+      ? 'Lý do thu hồi tối đa 1.000 ký tự.'
+      : ''
+  const filteredRows = useMemo(() => {
+    if (!rows) return null
+    const q = listSearch.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter((r) =>
+      [r.id, r.deviceId, r.packageId, r.sourceBatchId, r.sourceDeviceRegistrationId, r.role, roleLabel(r.role)]
+        .some((v) => typeof v === 'string' && v.toLowerCase().includes(q)),
+    )
+  }, [rows, listSearch])
   const extra: Array<{ k: string; v: React.ReactNode; mono?: boolean }> = []
   if (detail && kind === 'grants') {
     const e = grantEffect(detail), n = countIn(detail.scopeJson, 'items')
@@ -306,22 +344,32 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
                   </div>
                 )}
                 {canRevoke && !pending && (
-                  <div className="rg-subcard space-y-3">
-                    <input
-                      aria-label="Lý do thu hồi"
-                      className="rg-input w-full"
-                      placeholder="Lý do thu hồi"
-                      maxLength={1000}
-                      value={reason}
-                      disabled={busy}
-                      onChange={(e) => setReason(e.target.value)}
-                    />
+                  <div className="rg-subcard space-y-2.5">
+                    <div className="space-y-1">
+                      <input
+                        ref={revokeInputRef}
+                        aria-label="Lý do thu hồi"
+                        aria-invalid={Boolean(revokeReasonError)}
+                        aria-describedby={revokeReasonError ? 'offline-revoke-reason-err' : undefined}
+                        className="rg-input w-full"
+                        placeholder="Nhập lý do thu hồi (bắt buộc, tối đa 1.000 ký tự)"
+                        maxLength={1000}
+                        value={reason}
+                        disabled={busy}
+                        onChange={(e) => setReason(e.target.value)}
+                      />
+                      {revokeReasonError && (
+                        <p id="offline-revoke-reason-err" role="alert" data-testid="offline-revoke-reason-err" className="text-xs font-medium text-[var(--danger)]">
+                          {revokeReasonError}
+                        </p>
+                      )}
+                    </div>
                     <ArcButton
                       type="button"
                       variant="danger"
                       size="sm"
                       loading={busy}
-                      disabled={busy || !reason.trim()}
+                      disabled={busy}
                       onClick={() => { void send(false) }}
                     >
                       {kind === 'devices' ? 'Thu hồi thiết bị' : 'Thu hồi cấp quyền'}
@@ -354,50 +402,70 @@ export const OfflineCoordination: React.FC<{ initialSync?: boolean }> = ({ initi
             </Empty>
           )}
           {!showSync && rows && rows.length > 0 && (
-            <ul className="space-y-2.5">
-              {rows.map((r, idx) => {
-                const eff = grantEffect(r)
-                const dev = deviceState(r)
-                return (
-                  <li
-                    key={r.id}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3.5"
-                  >
-                    <span className="font-mono text-xs opacity-60 w-7">{idx + 1}.</span>
-                    <span className="font-mono text-xs font-semibold text-orange-400">{short(r.id)}</span>
-                    {kind === 'devices' && (
-                      <span className="text-xs opacity-80">
-                        Thiết bị {short(r.deviceId)} · vai trò {String(r.role || '—')} · rev {String(r.revision ?? '—')}
-                        {r.actorId === actorId ? ' · của bạn' : ''}
-                      </span>
-                    )}
-                    {kind === 'packages' && (
-                      <span className="text-xs opacity-80">
-                        Nguồn: thiết bị {short(r.sourceDeviceRegistrationId)} · lô {short(r.sourceBatchId)}
-                      </span>
-                    )}
-                    {kind === 'grants' && (
-                      <span className="text-xs opacity-80">
-                        Gói {short(r.packageId)} · cấp {when(r.issuedAt) || '—'} · hết hạn {when(r.expiresAt) || '—'}
-                      </span>
-                    )}
-                    {kind === 'grants' && (
-                      <Pill tone={effectTone(eff)}>
-                        {eff === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : GRANT_EFFECT_LABEL[eff]}
-                      </Pill>
-                    )}
-                    {kind === 'devices' && (
-                      <Pill tone={dev === 'REVOKED' ? 'bad' : dev === 'NOT_REVOKED' ? 'ok' : 'neutral'}>
-                        {dev === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : dev === 'NOT_REVOKED' ? 'Chưa thu hồi' : 'Thiếu thông tin'}
-                      </Pill>
-                    )}
-                    <ArcButton type="button" variant="secondary" size="sm" className="ml-auto" onClick={() => { void open(r.id) }}>
-                      Chi tiết
-                    </ArcButton>
-                  </li>
-                )
-              })}
-            </ul>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <input
+                  type="text"
+                  data-testid="offline-list-search"
+                  aria-label="Tìm theo mã hồ sơ ngoại tuyến"
+                  value={listSearch}
+                  onChange={(e) => setListSearch(e.target.value)}
+                  placeholder="Tìm theo mã rút gọn, UUID đầy đủ, mã thiết bị hoặc gói..."
+                  className="rg-field h-9 w-full sm:max-w-sm text-xs"
+                />
+                <span className="text-xs text-[var(--text-muted)]">
+                  Hiển thị {filteredRows?.length ?? 0} / {rows.length} bản ghi
+                </span>
+              </div>
+              {filteredRows && filteredRows.length === 0 ? (
+                <Empty icon="search_off">Không tìm thấy bản ghi khớp từ khóa.</Empty>
+              ) : (
+                <ul className="space-y-2.5">
+                  {(filteredRows ?? rows).map((r, idx) => {
+                    const eff = grantEffect(r)
+                    const dev = deviceState(r)
+                    return (
+                      <li
+                        key={r.id}
+                        className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-4 py-3.5"
+                      >
+                        <span className="font-mono text-xs opacity-60 w-7">{idx + 1}.</span>
+                        <span className="font-mono text-xs font-semibold text-[var(--accent-ink)]" title={r.id}>{short(r.id)}</span>
+                        {kind === 'devices' && (
+                          <span className="text-xs text-[var(--text-secondary)]">
+                            Thiết bị {short(r.deviceId)} · {roleLabel(r.role)} · phiên bản {String(r.revision ?? '—')}
+                            {r.actorId === actorId ? ' · của bạn' : ''}
+                          </span>
+                        )}
+                        {kind === 'packages' && (
+                          <span className="text-xs text-[var(--text-secondary)]">
+                            Nguồn: thiết bị {short(r.sourceDeviceRegistrationId)} · lô {short(r.sourceBatchId)}
+                          </span>
+                        )}
+                        {kind === 'grants' && (
+                          <span className="text-xs text-[var(--text-secondary)]">
+                            Gói {short(r.packageId)} · cấp {when(r.issuedAt) || '—'} · hết hạn {when(r.expiresAt) || '—'}
+                          </span>
+                        )}
+                        {kind === 'grants' && (
+                          <Pill tone={effectTone(eff)}>
+                            {eff === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : GRANT_EFFECT_LABEL[eff]}
+                          </Pill>
+                        )}
+                        {kind === 'devices' && (
+                          <Pill tone={dev === 'REVOKED' ? 'bad' : dev === 'NOT_REVOKED' ? 'ok' : 'neutral'}>
+                            {dev === 'REVOKED' ? `Đã thu hồi ${when(r.revokedAt)}` : dev === 'NOT_REVOKED' ? 'Chưa thu hồi' : 'Thiếu thông tin'}
+                          </Pill>
+                        )}
+                        <ArcButton type="button" variant="secondary" size="sm" className="ml-auto" onClick={() => { void open(r.id) }}>
+                          Chi tiết
+                        </ArcButton>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
           )}
         </PanelShell>
       )}
