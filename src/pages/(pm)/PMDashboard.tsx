@@ -29,6 +29,7 @@ import {
 } from '../../components/ui/StateBlocks'
 import { useAuthStore } from '../../store/authStore'
 import { dashboardService, type DashboardRepairRow, type H6ClockItem } from '../../api/services/dashboardService'
+import { roleDashboardActionService, type PmWorkQueueData } from '../../api/services/roleDashboardActionService'
 import { projectCatalogQuery, projectOverviewsQuery } from '../../api/services/projectQueries'
 import type { TriageCase } from '../../types/domain'
 import { OperationalClocksWidget } from './dashboard/OperationalClocksWidget'
@@ -80,10 +81,21 @@ export const PMDashboard: React.FC = () => {
     enabled: enabled && hasCatalog && projectIds.length > 0,
   })
 
+  const workQueueQuery = useQuery<PmWorkQueueData>({
+    queryKey: [...scopeKey, 'work-queue'],
+    enabled: enabled && hasCatalog,
+    queryFn: ({ signal }) =>
+      roleDashboardActionService.loadPmWorkQueue(
+        (sourceProjects ?? []).map((p) => ({ id: p.id, code: p.code, name: p.name })),
+        signal,
+      ),
+  })
+
   const isFetchingAny =
     catalogQuery.isFetching ||
     surveysQuery.isFetching ||
     overviewsQuery.isFetching ||
+    workQueueQuery.isFetching ||
     citizenCasesQuery.isFetching ||
     repairBatchesQuery.isFetching ||
     clocksQuery.isFetching
@@ -98,6 +110,7 @@ export const PMDashboard: React.FC = () => {
     if (hasCatalog) {
       void surveysQuery.refetch()
       void overviewsQuery.refetch()
+      void workQueueQuery.refetch()
       void repairBatchesQuery.refetch()
       void clocksQuery.refetch()
     }
@@ -171,10 +184,18 @@ export const PMDashboard: React.FC = () => {
   const repairBatches = repairBatchesQuery.data ?? []
   const clocks = clocksQuery.data?.clocks ?? []
   const clocksTruncated = clocksQuery.data?.clocksTruncated ?? false
+  const workQueue = workQueueQuery.data
+  const pendingReviewCount =
+    workQueue && !workQueue.errors.tasks && !workQueue.errors.repairs && !workQueue.errors.observations
+      ? workQueue.pendingMeasureReviews.length +
+        workQueue.pendingRepairReviews.length +
+        workQueue.pendingObservations.length
+      : null
 
   const errors = {
     surveys: catalogErrorMsg ?? (surveysQuery.isError ? 'Vui lòng thử lại.' : undefined),
     defects: catalogErrorMsg ?? (overviewsQuery.isError ? 'Vui lòng thử lại.' : undefined),
+    workQueue: catalogErrorMsg ?? (workQueueQuery.isError ? 'Vui lòng thử lại.' : undefined),
     citizenCases: citizenCasesQuery.isError ? 'Vui lòng thử lại.' : undefined,
     repairBatches: catalogErrorMsg ?? (repairBatchesQuery.isError ? 'Vui lòng thử lại.' : undefined),
     clocks: catalogErrorMsg ?? (clocksQuery.isError ? 'Vui lòng thử lại.' : undefined),
@@ -187,36 +208,45 @@ export const PMDashboard: React.FC = () => {
     }
     if (section === 'surveys') void surveysQuery.refetch()
     else if (section === 'defects') void overviewsQuery.refetch()
+    else if (section === 'workQueue') void workQueueQuery.refetch()
     else if (section === 'citizenCases') void citizenCasesQuery.refetch()
     else if (section === 'repairBatches') void repairBatchesQuery.refetch()
     else if (section === 'clocks') void clocksQuery.refetch()
   }
 
-  const kpis = [
+  const kpis: Array<{
+    label: string
+    value: number | null
+    loading: boolean
+    sub: React.ReactNode
+    icon: React.ReactNode
+    tone: string
+    onClick?: () => void
+  }> = [
     {
-      label: 'Đợt bay khảo sát',
-      value: errors.surveys || (hasCatalog && surveysQuery.isLoading) || catalogQuery.isLoading ? null : surveysCount,
-      loading: catalogQuery.isLoading || (hasCatalog && surveysQuery.isLoading),
-      sub: errors.surveys ? (
+      label: 'Phản ánh chờ xử lý',
+      value: errors.citizenCases || citizenCasesQuery.isLoading ? null : citizenCases.length,
+      loading: citizenCasesQuery.isLoading,
+      sub: errors.citizenCases ? (
         <button
           type="button"
           className="underline text-rose-500 cursor-pointer"
           onClick={(e) => {
             e.stopPropagation()
-            retrySection('surveys')
+            retrySection('citizenCases')
           }}
         >
           Không tải được · Thử lại
         </button>
       ) : (
-        <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>{surveysCount > 0 ? 'Xem kế hoạch & dữ liệu bay' : 'Chưa có đợt bay khảo sát'}</span>
+        <span className="flex items-center gap-1 text-[var(--rg-text-secondary)]">
+          <Users className="w-3.5 h-3.5 shrink-0" />
+          <span>Đã gán dự án · Chờ kết luận</span>
         </span>
       ),
-      icon: <PlaneTakeoff className="w-5 h-5" />,
+      icon: <Inbox className="w-5 h-5" />,
       tone: 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)]',
-      onClick: () => navigate('/pm/surveys'),
+      onClick: () => navigate('/pm/ai-inbox'),
     },
     {
       label: 'Khiếm khuyết đang mở',
@@ -238,63 +268,68 @@ export const PMDashboard: React.FC = () => {
         </button>
       ) : (
         <span className="flex items-center gap-1 text-[var(--rg-text-secondary)]">
-          <Clock3 className="w-3.5 h-3.5 shrink-0" />
-          <span>{openDefectsCount === null ? 'Chưa có số liệu tổng hợp' : 'Cần lập phương án hoặc theo dõi'}</span>
+          <Bug className="w-3.5 h-3.5 shrink-0" />
+          <span>{openDefectsCount === null ? 'Chưa có số liệu tổng hợp' : 'Tổng trên các dự án quản lý'}</span>
         </span>
       ),
       icon: <Bug className="w-5 h-5" />,
       tone: 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)]',
-      onClick: () => navigate('/pm/fast-track'),
     },
     {
-      label: 'Phản ánh cần kết luận',
-      value: errors.citizenCases || citizenCasesQuery.isLoading ? null : citizenCases.length,
-      loading: citizenCasesQuery.isLoading,
-      sub: errors.citizenCases ? (
+      label: 'Nhiệm vụ đang thực hiện',
+      value:
+        errors.workQueue || (hasCatalog && workQueueQuery.isLoading) || catalogQuery.isLoading
+          ? null
+          : (workQueue?.activeTasksCount ?? null),
+      loading: catalogQuery.isLoading || (hasCatalog && workQueueQuery.isLoading),
+      sub: errors.workQueue || workQueue?.errors.tasks ? (
         <button
           type="button"
           className="underline text-rose-500 cursor-pointer"
           onClick={(e) => {
             e.stopPropagation()
-            retrySection('citizenCases')
+            retrySection('workQueue')
           }}
         >
           Không tải được · Thử lại
         </button>
       ) : (
         <span className="flex items-center gap-1 text-[var(--rg-text-secondary)]">
-          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-          <span>Đã gán dự án · Chờ kết luận</span>
+          <Wrench className="w-3.5 h-3.5 shrink-0" />
+          <span>Đo đạc &amp; thi công hiện trường</span>
         </span>
       ),
-      icon: <Users className="w-5 h-5" />,
+      icon: <Wrench className="w-5 h-5" />,
       tone: 'bg-[var(--rg-surface-subtle)] border-[var(--rg-border)] text-[var(--rg-text-secondary)]',
-      onClick: () => navigate('/pm/ai-inbox'),
+      onClick: () => navigate('/pm/field-tasks'),
     },
     {
-      label: 'Gói sửa chữa đang xử lý',
-      value: errors.repairBatches || (hasCatalog && repairBatchesQuery.isLoading) || catalogQuery.isLoading ? null : repairBatches.length,
-      loading: catalogQuery.isLoading || (hasCatalog && repairBatchesQuery.isLoading),
-      sub: errors.repairBatches ? (
+      label: 'Hồ sơ chờ PM thẩm định',
+      value:
+        errors.workQueue || (hasCatalog && workQueueQuery.isLoading) || catalogQuery.isLoading
+          ? null
+          : pendingReviewCount,
+      loading: catalogQuery.isLoading || (hasCatalog && workQueueQuery.isLoading),
+      sub: errors.workQueue || workQueue?.errors.repairs || workQueue?.errors.observations ? (
         <button
           type="button"
           className="underline text-rose-500 cursor-pointer"
           onClick={(e) => {
             e.stopPropagation()
-            retrySection('repairBatches')
+            retrySection('workQueue')
           }}
         >
           Không tải được · Thử lại
         </button>
       ) : (
         <span className="flex items-center gap-1 text-[var(--accent-ink)]">
-          <Wrench className="w-3.5 h-3.5 shrink-0" />
-          <span>Theo dõi tiến độ hồ sơ</span>
+          <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />
+          <span>Đo đạc · Sửa chữa · Lỗi phát sinh</span>
         </span>
       ),
-      icon: <Package className="w-5 h-5" />,
+      icon: <ClipboardCheck className="w-5 h-5" />,
       tone: 'bg-[var(--accent-subtle)] border-[var(--accent-border)] text-[var(--accent-ink)]',
-      onClick: () => navigate('/pm/proposals'),
+      onClick: () => document.getElementById('pm-action-queue')?.scrollIntoView({ behavior: 'smooth' }),
     },
   ]
 
@@ -325,16 +360,22 @@ export const PMDashboard: React.FC = () => {
         {kpis.map((kpi, idx) => (
           <StaggerReveal key={kpi.label} index={idx}>
             <div
-              role="button"
-              tabIndex={0}
+              role={kpi.onClick ? 'button' : undefined}
+              tabIndex={kpi.onClick ? 0 : undefined}
               onClick={kpi.onClick}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  kpi.onClick()
-                }
-              }}
-              className="rg-holo-card p-5 h-full flex items-center justify-between gap-3 cursor-pointer hover:border-[#f97316]/60 transition-all text-left"
+              onKeyDown={
+                kpi.onClick
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        kpi.onClick!()
+                      }
+                    }
+                  : undefined
+              }
+              className={`rg-holo-card p-5 h-full flex items-center justify-between gap-3 transition-all text-left ${
+                kpi.onClick ? 'cursor-pointer hover:border-[#f97316]/60' : ''
+              }`}
             >
               <div className="space-y-1.5 min-w-0">
                 <span className="text-[11px] font-bold text-[var(--rg-text-muted)] uppercase tracking-wider block">
@@ -361,10 +402,211 @@ export const PMDashboard: React.FC = () => {
         ))}
       </div>
 
-      {/* Main Grid */}
+      {/* Công việc cần PM xử lý & Tiến độ sửa chữa */}
+      <div id="pm-action-queue" className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch min-w-0">
+        <StaggerReveal index={4} className="min-w-0">
+          <div className="rg-holo-card overflow-hidden h-full flex flex-col">
+            <div className="px-5 py-4 border-b border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-[#f97316]/12 border border-[#f97316]/30 text-[#f97316] flex items-center justify-center shrink-0">
+                  <ClipboardCheck className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-display font-bold text-sm text-[var(--rg-text)]">
+                    Công việc cần PM thẩm định
+                  </h3>
+                  <p className="text-xs text-[var(--rg-text-muted)] mt-0.5">
+                    Kết quả đo đạc, hồ sơ sửa chữa và lỗi phát sinh hiện trường đang chờ xử lý
+                  </p>
+                </div>
+              </div>
+              {pendingReviewCount != null && (
+                <span className="px-2.5 py-1 text-xs font-mono font-bold rounded-lg bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text)]">
+                  {pendingReviewCount} việc
+                </span>
+              )}
+            </div>
+
+            <div className="p-4 sm:p-5 flex-1 space-y-3 text-xs">
+              {catalogQuery.isLoading || (hasCatalog && workQueueQuery.isLoading) ? (
+                <div className="space-y-2.5" aria-label="Đang tải công việc cần xử lý">
+                  <div className="h-12 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+                  <div className="h-12 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+                </div>
+              ) : errors.workQueue ? (
+                <ErrorState
+                  title="Không tải được công việc cần thẩm định"
+                  message={errors.workQueue}
+                  onRetry={() => retrySection('workQueue')}
+                />
+              ) : (workQueue?.pendingMeasureReviews.length ?? 0) === 0 &&
+                (workQueue?.pendingRepairReviews.length ?? 0) === 0 &&
+                (workQueue?.pendingObservations.length ?? 0) === 0 ? (
+                <EmptyState
+                  embedded
+                  title="Không có hồ sơ tồn đọng chờ PM thẩm định"
+                  description="Tất cả kết quả đo đạc, hồ sơ sửa chữa và lỗi phát sinh hiện trường đã được xử lý."
+                />
+              ) : (
+                <div className="space-y-2.5">
+                  {(workQueue?.pendingRepairReviews ?? []).slice(0, 4).map((item) => (
+                    <div
+                      key={item.itemId}
+                      className="p-3 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[var(--rg-text)]">
+                          Hồ sơ sửa chữa chờ PM thẩm định ({item.mode === 'FastTrack' ? 'Xử lý nhanh' : 'Thông thường'})
+                        </div>
+                        <div className="text-[11px] text-[var(--rg-text-muted)] truncate">{item.projectName}</div>
+                      </div>
+                      <ArcButton
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          navigate(
+                            `/pm/acceptance/${encodeURIComponent(item.packageId)}?${new URLSearchParams({
+                              projectId: item.projectId,
+                              itemId: item.itemId,
+                            }).toString()}`,
+                          )
+                        }
+                      >
+                        Mở nghiệm thu
+                      </ArcButton>
+                    </div>
+                  ))}
+                  {(workQueue?.pendingMeasureReviews ?? []).slice(0, 4).map((task) => (
+                    <div
+                      key={task.taskId}
+                      className="p-3 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold text-[var(--rg-text)] truncate" title={task.taskCode}>
+                          Kết quả đo đạc chờ thẩm định ·{' '}
+                          <span className="font-mono text-[#f97316]">
+                            {task.taskCode.length > 18 ? `${task.taskCode.slice(0, 14)}…` : task.taskCode}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[var(--rg-text-muted)] truncate">{task.projectName}</div>
+                      </div>
+                      <ArcButton
+                        variant="secondary"
+                        size="sm"
+                        className="shrink-0"
+                        onClick={() =>
+                          navigate(
+                            `/pm/field-tasks?${new URLSearchParams({
+                              projectId: task.projectId,
+                              highlightCode: task.taskId,
+                            }).toString()}`,
+                          )
+                        }
+                      >
+                        Thẩm định đo
+                      </ArcButton>
+                    </div>
+                  ))}
+                  {(workQueue?.pendingObservations ?? []).slice(0, 4).map((obs) => (
+                    <div
+                      key={obs.id}
+                      className="p-3 rounded-xl bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[var(--rg-text)]">
+                          Lỗi phát sinh hiện trường chờ xem xét
+                        </div>
+                        <div className="text-[11px] text-[var(--rg-text-muted)] truncate">{obs.projectName}</div>
+                      </div>
+                      <ArcButton
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          navigate(
+                            `/pm/ai-inbox?${new URLSearchParams({
+                              tab: 'field-observations',
+                              projectId: obs.projectId,
+                              observationId: obs.id,
+                            }).toString()}`,
+                          )
+                        }
+                      >
+                        Xem hồ sơ
+                      </ArcButton>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </StaggerReveal>
+
+        <StaggerReveal index={5} className="min-w-0">
+          {catalogQuery.isLoading || (hasCatalog && clocksQuery.isLoading) ? (
+            <div className="rg-holo-card p-5 h-full space-y-3" aria-label="Đang tải đồng hồ điều hành">
+              <div className="h-5 w-48 rounded bg-[var(--surface-sunken)] animate-pulse" />
+              <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+              <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
+            </div>
+          ) : (
+            <OperationalClocksWidget
+              clocks={clocks}
+              loading={clocksQuery.isLoading}
+              error={errors.clocks}
+              truncated={clocksTruncated}
+              onRetry={() => retrySection('clocks')}
+              onChanged={() => retrySection('clocks')}
+            />
+          )}
+        </StaggerReveal>
+      </div>
+
+      {/* Tiến độ sửa chữa (theo hạng mục, tách biệt với số gói) */}
+      <StaggerReveal index={6}>
+        <div className="rg-holo-card p-5 space-y-3" data-testid="pm-repair-progress">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display font-bold text-sm text-[var(--rg-text)]">
+                Tiến độ hạng mục sửa chữa
+              </h3>
+              <p className="text-xs text-[var(--rg-text-muted)]">
+                Thống kê theo hạng mục đang hiệu lực (không tính hạng mục đã hủy)
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-[var(--rg-text-muted)]">
+              <span>Đợt bay khảo sát: <strong className="text-[var(--rg-text)]">{errors.surveys ? '—' : surveysCount}</strong></span>
+              <ArcButton variant="ghost" size="sm" onClick={() => navigate('/pm/surveys')}>
+                <span>Mở Đợt bay</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </ArcButton>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              { label: 'Chờ phân công', value: workQueue?.repairProgress?.waitingAssign ?? null },
+              { label: 'Đang thực hiện', value: workQueue?.repairProgress?.inProgress ?? null },
+              { label: 'Chờ nghiệm thu', value: workQueue?.repairProgress?.waitingAcceptance ?? null },
+              { label: 'Đã nghiệm thu', value: workQueue?.repairProgress?.confirmed ?? null },
+            ].map((stage) => (
+              <div
+                key={stage.label}
+                className="rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] p-3.5"
+              >
+                <span className="text-[11px] font-semibold text-[var(--rg-text-muted)] block">{stage.label}</span>
+                <span className="font-display text-2xl font-extrabold text-[var(--rg-text)] tabular-nums mt-1 block">
+                  {stage.value != null ? stage.value : workQueueQuery.isLoading ? '…' : '—'}
+                </span>
+                <span className="text-[11px] text-[var(--rg-text-muted)]">hạng mục</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </StaggerReveal>
+
+      {/* Main Grid: Phản ánh & Hồ sơ gói sửa chữa */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch min-w-0">
         {/* Hộp thư tiếp nhận */}
-        <StaggerReveal index={4} className="min-w-0">
+        <StaggerReveal index={7} className="min-w-0">
           <div className="rg-holo-card overflow-hidden h-full flex flex-col">
             <div className="px-5 py-4 border-b border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -478,27 +720,8 @@ export const PMDashboard: React.FC = () => {
           </div>
         </StaggerReveal>
 
-        <StaggerReveal index={5} className="min-w-0">
-          {catalogQuery.isLoading || (hasCatalog && clocksQuery.isLoading) ? (
-            <div className="rg-holo-card p-5 h-full space-y-3" aria-label="Đang tải đồng hồ điều hành">
-              <div className="h-5 w-48 rounded bg-[var(--surface-sunken)] animate-pulse" />
-              <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
-              <div className="h-16 rounded-xl bg-[var(--surface-sunken)] animate-pulse" />
-            </div>
-          ) : (
-            <OperationalClocksWidget
-              clocks={clocks}
-              loading={clocksQuery.isLoading}
-              error={errors.clocks}
-              truncated={clocksTruncated}
-              onRetry={() => retrySection('clocks')}
-              onChanged={() => retrySection('clocks')}
-            />
-          )}
-        </StaggerReveal>
-
         {/* Đợt sửa chữa đang xử lý */}
-        <StaggerReveal index={6} className="min-w-0 lg:col-span-2">
+        <StaggerReveal index={8} className="min-w-0">
           <div className="rg-holo-card overflow-hidden">
             <div className="px-5 py-4 border-b border-[var(--rg-border)] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">

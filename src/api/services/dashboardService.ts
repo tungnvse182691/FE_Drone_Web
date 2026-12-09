@@ -21,6 +21,7 @@ export interface H6ClockItem {
   targetPath: string
   currentDueAt: string
   overdue: boolean
+  completedAt?: string | null
   remainingTime: string
   appointedRole: string
   /** ETag/version của clock, cần cho If-Match khi gia hạn. */
@@ -71,6 +72,7 @@ interface ClockViewDto {
   targetId: string
   currentDueAt: string
   overdue: boolean
+  completedAt?: string | null
   version?: string | null
   appointedRole?: string | null
 }
@@ -88,6 +90,10 @@ const CLOCK_KIND_LABELS: Record<string, string> = {
   SupervisorFinalConfirmation: 'Giám sát xác nhận nghiệm thu cuối',
   FieldInspectionSubmission: 'Nộp kết quả đo đạc hiện trường',
   CrewExecution: 'Thi công sửa chữa',
+  FastTrackExecution: 'Thi công xử lý nhanh',
+  NormalExecution: 'Thi công sửa chữa thông thường',
+  PmProposalPreparation: 'Lập đề xuất sửa chữa',
+  CorrectionResubmission: 'Nộp bổ sung kết quả',
   NormalRepairApproval: 'Phê duyệt gói sửa chữa',
   FastTrackConfirmation: 'Xác nhận điều phối nhanh',
   SURVEY_VERIFICATION: 'Thẩm định đợt bay',
@@ -136,6 +142,7 @@ const mapClockItem = (c: ClockViewDto): H6ClockItem => ({
   targetPath: '',
   currentDueAt: c.currentDueAt,
   overdue: c.overdue,
+  completedAt: c.completedAt ?? null,
   remainingTime: formatRemaining(c.currentDueAt),
   appointedRole: formatAppointedRole(c.appointedRole),
   version: c.version || '',
@@ -220,7 +227,7 @@ export const dashboardService = {
       return res.data?.items || []
     }, signal)
     if (useAuthStore.getState().authEpoch !== authEpoch) throw new Error('Phiên đọc tổng quan đã thay đổi.')
-    return { clocks: lists.flat().map(mapClockItem), clocksTruncated }
+    return { clocks: lists.flat().filter((c) => !c.completedAt).map(mapClockItem), clocksTruncated }
   },
 
   /**

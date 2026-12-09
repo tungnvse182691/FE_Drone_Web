@@ -10,6 +10,10 @@ import {
   type SupDashboardData,
   type SupDashboardProject,
 } from '../../../api/services/supDashboardService'
+import {
+  roleDashboardActionService,
+  type SupWorkQueueData,
+} from '../../../api/services/roleDashboardActionService'
 
 /**
  * Dashboard Giám sát — TanStack Query-backed independent domain queries.
@@ -72,6 +76,17 @@ export function useSupDashboardState() {
     queryFn: ({ signal }) => supDashboardService.loadTimeline(projects, signal),
   })
 
+  const workQueueQuery = useQuery<SupWorkQueueData>({
+    queryKey: [...scopeKey, 'work-queue', sortedProjectIds],
+    enabled: enabled && hasProjects && projects.length > 0,
+    staleTime: 30_000,
+    queryFn: ({ signal }) =>
+      roleDashboardActionService.loadSupWorkQueue(
+        projects.map((p) => ({ id: p.projectId, code: p.projectCode, name: p.name })),
+        signal,
+      ),
+  })
+
   const dashboardData: SupDashboardData | null = useMemo(() => {
     if (!hasProjects && !catalogQuery.isError) return null
     const errors: SupDashboardData['errors'] = {}
@@ -119,7 +134,8 @@ export function useSupDashboardState() {
     (catalogQuery.isFetching ||
       overviewsQuery.isFetching ||
       summariesQuery.isFetching ||
-      timelineQuery.isFetching)
+      timelineQuery.isFetching ||
+      workQueueQuery.isFetching)
   const loadError =
     catalogQuery.isError && !dashboardData?.projects.length
       ? dashboardErrorText(catalogQuery.error)
@@ -145,6 +161,9 @@ export function useSupDashboardState() {
 
   return {
     dashboardData,
+    workQueue: workQueueQuery.data ?? null,
+    workQueueLoading: catalogQuery.isLoading || (hasProjects && projects.length > 0 && workQueueQuery.isLoading),
+    workQueueError: workQueueQuery.isError ? dashboardErrorText(workQueueQuery.error) : null,
     isLoading,
     loadError,
     selectedProject,
