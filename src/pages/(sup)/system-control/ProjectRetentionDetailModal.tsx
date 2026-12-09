@@ -11,6 +11,8 @@ import {
 } from './retentionReasonLabels'
 import { retentionService } from '../../../api/services/retentionService'
 import { RetentionBasisForm } from './RetentionBasisForm'
+import { useAuthStore } from '../../../store/authStore'
+import { RoleCode } from '../../../types/enums'
 
 export interface ProjectRetentionDetailModalProps {
   project: LegalHoldProject | null
@@ -25,10 +27,12 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
   onClose,
   onOpenCreateDeletionForProject
 }) => {
+  const isSupervisor = useAuthStore((s) => s.user?.role === RoleCode.SUPERVISOR)
   const [evalItems, setEvalItems] = useState<Array<{ fileId: string; eligibility: string; reasonCodes: string[] }>>([])
   const [evalMeta, setEvalMeta] = useState<{ status: string; evaluatedAt: string; policyVersion: string } | null>(null)
   const [evalError, setEvalError] = useState<string | null>(null)
   const [evalLoading, setEvalLoading] = useState(false)
+  const [activeFileId, setActiveFileId] = useState<string | null>(null)
   const [fileInfo, setFileInfo] = useState<Record<string, string>>({})
   const [fileDetails, setFileDetails] = useState<Record<string, any>>({})
   const [fileReasons, setFileReasons] = useState<Record<string, string[]>>({})
@@ -38,15 +42,25 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
 
   const beErr = (err: unknown): string => {
     const e = err as { response?: { status?: number; data?: { detail?: string; title?: string; code?: string } }; message?: string }
-    const d = e?.response?.data?.detail || e?.response?.data?.title || e?.response?.data?.code || e?.message || 'Lỗi không xác định'
-    return e?.response?.status ? `HTTP ${e.response.status}: ${d}` : d
+    const status = e?.response?.status
+    const code = e?.response?.data?.code
+    if (status === 403 || code === 'access_forbidden') {
+      return 'Tài khoản hiện tại không có quyền thực hiện thao tác quản trị lưu trữ này (chỉ Kỹ sư giám sát được phép).'
+    }
+    if (status === 412 || code === 'concurrency_conflict' || code === 'precondition_failed') {
+      return 'Phiên bản dữ liệu lưu trữ đã thay đổi; vui lòng tải lại trước khi thực hiện.'
+    }
+    if (status === 409) {
+      return 'Trạng thái hồ sơ hoặc kiểm kê hiện tại chưa cho phép thao tác này; vui lòng tải lại để kiểm tra.'
+    }
+    return e?.response?.data?.detail || e?.message || 'Không thể tải dữ liệu lưu trữ từ máy chủ.'
   }
 
   useEffect(() => {
     if (!isOpen || !project) return
     const controller = new AbortController()
     fileReads.current = { controller, pending: new Set() }
-    setEvalItems([]); setEvalMeta(null); setEvalError(null); setFileInfo({}); setFileDetails({}); setFileReasons({}); setEvalLoading(true)
+    setEvalItems([]); setEvalMeta(null); setEvalError(null); setActiveFileId(null); setFileInfo({}); setFileDetails({}); setFileReasons({}); setEvalLoading(true)
     ;(async () => {
       try {
         const list = await retentionService.getRetentionEvaluations(project.project_id, controller.signal)
@@ -90,13 +104,19 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
 
   const showFile = async (fileId: string) => {
     if (!project) return
+    if (activeFileId === fileId) {
+      setActiveFileId(null)
+      return
+    }
+    setActiveFileId(fileId)
+    if (fileDetails[fileId]) return
     const scope = fileReads.current
     if (!scope || scope.controller.signal.aborted || scope.pending.has(fileId)) return
     scope.pending.add(fileId)
     try {
       const f = await retentionService.getRetentionFile(project.project_id, fileId, scope.controller.signal)
       if (scope.controller.signal.aborted) return
-      if (f.fileId && f.fileId !== fileId) throw new Error('BE trả thông tin lưu trữ không khớp mã tệp đã chọn.')
+      if (f.fileId && f.fileId !== fileId) throw new Error('Máy chủ trả thông tin lưu trữ không khớp mã tệp đã chọn.')
       setFileDetails((prev) => ({ ...prev, [fileId]: f }))
       setFileReasons((prev) => ({ ...prev, [fileId]: Array.isArray(f.inventoryReasonCodes) ? f.inventoryReasonCodes : [] }))
       setFileInfo((prev) => ({
@@ -187,10 +207,14 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
             <div>
               <h4 className="font-bold text-[var(--foreground)]">Tình trạng kiểm tra điều kiện lưu trữ</h4>
               <p className="text-[11px] text-[var(--text-muted)]">
-                Kiểm tra lại nghĩa vụ bảo hành, căn cứ lưu trữ và lệnh phong tỏa cho từng tệp trong dự án (ghi nhận lượt đánh giá mới trên máy chủ).
+                {isSupervisor
+                  ? 'Kiểm tra lại nghĩa vụ bảo hành, căn cứ lưu trữ và lệnh phong tỏa cho từng tệp trong dự án (ghi nhận lượt đánh giá lịch sử mới, không tự động xóa tệp).'
+                  : 'Chế độ chỉ xem cho Chỉ huy trưởng. Thao tác đánh giá lại và xác nhận căn cứ lưu trữ do Kỹ sư giám sát thực hiện.'}
               </p>
             </div>
-            <button type="button" disabled={evalBusy || evalLoading} onClick={() => { void runEvaluation() }} className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:opacity-50 cursor-pointer shrink-0">{evalBusy ? 'Đang kiểm tra…' : 'Kiểm tra lại điều kiện lưu trữ'}</button>
+            {isSupervisor && (
+              <button type="button" disabled={evalBusy || evalLoading} onClick={() => { void runEvaluation() }} className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--hover-bg)] disabled:opacity-50 cursor-pointer shrink-0">{evalBusy ? 'Đang kiểm tra…' : 'Kiểm tra lại điều kiện lưu trữ'}</button>
+            )}
           </div>
           {evalLoading && <p className="text-[var(--text-muted)]">Đang tải kết quả đánh giá...</p>}
           {evalError && (
@@ -202,11 +226,20 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
               <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-[11px] text-[var(--text-secondary)]">
                 Trạng thái lượt kiểm tra: <strong className="text-[var(--foreground)]">{retentionEvalStatusLabel(evalMeta.status)}</strong> · Chính sách <strong className="font-mono">{evalMeta.policyVersion}</strong> · Kiểm tra lúc {new Date(evalMeta.evaluatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
               </div>
-              {evalItems.map((it) => (
+              {evalItems.map((it) => {
+                const isExpanded = activeFileId === it.fileId
+                const detail = fileDetails[it.fileId]
+                const needsBasis =
+                  it.eligibility === 'WAITING_RETENTION_BASIS' ||
+                  (it.reasonCodes || []).some((c) => c === 'BASIS_UNCONFIRMED' || c === 'BASIS_STALE') ||
+                  (detail && !detail.basisHeadId)
+                return (
                 <div key={it.fileId} className="p-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-semibold text-[var(--foreground)]" title={it.fileId}>Tệp #{it.fileId.slice(0, 8).toUpperCase()}</span>
-                    <button type="button" onClick={() => showFile(it.fileId)} className="text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer">Xem chi tiết &amp; xác nhận căn cứ</button>
+                    <button type="button" onClick={() => { void showFile(it.fileId) }} className="text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer">
+                      {isExpanded ? 'Thu gọn chi tiết' : isSupervisor && needsBasis ? 'Xem chi tiết & xác nhận căn cứ' : 'Xem chi tiết tệp'}
+                    </button>
                   </div>
                   <div className="text-xs text-[var(--text-secondary)]">Tình trạng: <strong className="text-[var(--foreground)]">{retentionEligibilityLabel(it.eligibility)}</strong></div>
                   {it.reasonCodes?.length > 0 && (
@@ -221,25 +254,32 @@ export const ProjectRetentionDetailModal: React.FC<ProjectRetentionDetailModalPr
                     <summary className="cursor-pointer">Thông tin kỹ thuật đối soát</summary>
                     <p className="mt-1 font-mono break-all">fileId: {it.fileId} · eligibility: {it.eligibility}{it.reasonCodes?.length ? ` · reasons: ${it.reasonCodes.join(', ')}` : ''}</p>
                   </details>
-                  {fileInfo[it.fileId] && <div className="text-xs text-[var(--text-secondary)] mt-1 pt-1.5 border-t border-[var(--border)]">{fileInfo[it.fileId]}</div>}
-                  {fileInfo[it.fileId] && (fileReasons[it.fileId] || []).length > 0 && (
+                  {isExpanded && fileInfo[it.fileId] && <div className="text-xs text-[var(--text-secondary)] mt-1 pt-1.5 border-t border-[var(--border)]">{fileInfo[it.fileId]}</div>}
+                  {isExpanded && fileInfo[it.fileId] && (fileReasons[it.fileId] || []).length > 0 && (
                     <ul className="mt-1 space-y-0.5 text-[11px] text-amber-700 dark:text-amber-300" aria-label="Lý do kiểm kê chưa đầy đủ">
                       {(fileReasons[it.fileId] || []).map((code) => { const d = describeRetentionReason(code); return (
                         <li key={code}>{d.text ? `${d.text} · Hướng xử lý: ${d.owner}` : code}</li>
                       ) })}
                     </ul>
                   )}
-                  {fileInfo[it.fileId] && !fileInfo[it.fileId].startsWith('Không đọc được') && (
-                    <RetentionBasisForm
-                      projectId={project.project_id}
-                      projectName={project.project_name}
-                      warrantyEndDate={project.warranty_end_date}
-                      fileId={it.fileId}
-                      initialFile={fileDetails[it.fileId]}
-                    />
+                  {isExpanded && isSupervisor && detail && !fileInfo[it.fileId]?.startsWith('Không đọc được') && needsBasis && (
+                    detail.inventoryComplete === false || !detail.basisSnapshot ? (
+                      <p className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
+                        Chưa thể xác nhận căn cứ lưu trữ vì dữ liệu kiểm kê hoặc phiên bản căn cứ của tệp chưa đầy đủ trên máy chủ.
+                      </p>
+                    ) : (
+                      <RetentionBasisForm
+                        projectId={project.project_id}
+                        projectName={project.project_name}
+                        warrantyEndDate={project.warranty_end_date}
+                        fileId={it.fileId}
+                        initialFile={fileDetails[it.fileId]}
+                      />
+                    )
                   )}
                 </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </section>

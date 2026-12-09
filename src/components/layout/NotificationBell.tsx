@@ -6,7 +6,7 @@ import { Bell, Check } from 'lucide-react'
 import { notificationError, notificationService, type NotificationDto } from '../../api/services/notificationService'
 import { reportingMenuService } from '../../api/services/reportingMenuService'
 import { applyNotificationRead, refreshNotificationInbox, useNotificationHead } from '../../hooks/useNotificationInbox'
-import { notificationTime, notificationTitle } from '../../pages/(pm)/notifications/notificationLabels'
+import { localizeNotificationMessage, notificationTime, notificationTitle } from '../../pages/(pm)/notifications/notificationLabels'
 import { useAuthStore } from '../../store/authStore'
 import { useToastStore } from '../../store/toastStore'
 import { PanelButton } from '../ui/PanelKit'
@@ -162,6 +162,7 @@ export function NotificationBell({ inboxPath }: { inboxPath: string }) {
             const projectName = projects?.find(project => project.projectId === item.metadata?.projectId)?.name
             const context = projectName || (taskCode ? taskLabels.get(taskCode) : undefined)
             const title = notificationTitle(item.metadata ?? undefined)
+            const localizedMessage = localizeNotificationMessage(item.message, item.metadata ?? undefined).text
             const pending = notificationService.hasPendingRead(item.id)
             return (
               <article
@@ -177,8 +178,8 @@ export function NotificationBell({ inboxPath }: { inboxPath: string }) {
                 />
                 <div className="min-w-0 flex-1 break-words">
                   <h3 className="text-sm font-semibold text-[var(--foreground)]">{title}</h3>
-                  {item.message && item.message !== title && (
-                    <p className="mt-1 text-xs text-[var(--text-secondary)]">{item.message}</p>
+                  {localizedMessage && localizedMessage !== title && (
+                    <p className="mt-1 text-xs text-[var(--text-secondary)]">{localizedMessage}</p>
                   )}
                   <p className="mt-1 text-xs text-[var(--text-muted)]">
                     <span title={projectName ? undefined : taskCode ?? undefined}>{[context, notificationTime(item.occurredAt)].filter(Boolean).join(' · ')}</span>

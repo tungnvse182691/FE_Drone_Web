@@ -92,25 +92,30 @@ test('5-module UX reorganization contracts are present in source', async () => {
     readFile(new URL('../src/pages/(sup)/risk-analytics/ReportingMenu.tsx', import.meta.url), 'utf8'),
   ])
 
-  // 1. Offline Coordination: legacy 42A opt-in toggle + Acceptance/Proposals quick nav + member name resolution + no dev handover copy
-  assert.match(offlineSrc, /showLegacy42A/)
+  // 1. Offline Coordination: project selector + Acceptance/Proposals quick nav + member name resolution; NO UUID sync lookup or 42A handover
   assert.match(offlineSrc, /projectMembersQuery/)
   assert.match(offlineSrc, /\/acceptance/)
-  assert.match(offlineSrc, /Lịch sử bàn giao ngoại tuyến/)
+  assert.match(offlineSrc, /\/proposals/)
+  assert.doesNotMatch(offlineSrc, /OfflineSyncResults/)
+  assert.doesNotMatch(offlineSrc, /showLegacy42A/)
   assert.doesNotMatch(offlineSrc, /28\/11\/2026/)
   assert.doesNotMatch(offlineSrc, /FULL_SIGNED/)
 
-  // 2. Notifications: renamed menu label + tabbed DutyPanel + collapsed weekly digest UUID input
+  // 2. Notifications: renamed menu label + Header Bell uses shared localizeNotificationMessage + tabbed DutyPanel
+  const bellSrc = await readFile(new URL('../src/components/layout/NotificationBell.tsx', import.meta.url), 'utf8')
   assert.doesNotMatch(navSrc, /label:\s*'Thông báo bàn giao'/)
   assert.doesNotMatch(headerSrc, /label:\s*'Thông báo bàn giao'/)
+  assert.match(bellSrc, /localizeNotificationMessage/)
   assert.match(notifSrc, /localizeNotificationMessage/)
   assert.match(notifSrc, /Tiếp nhận (&|&amp;) Phân công nghiệp vụ/)
   assert.match(dutySrc, /<details/)
 
-  // 3. Retention: renamed evaluation button + localized helpers + non-UUID business label
+  // 3. Retention: strict isSupervisor gating + localized errors (no raw HTTP 403) + business obligation labels
+  assert.match(retentionModalSrc, /isSupervisor/)
   assert.match(retentionModalSrc, /Kiểm tra lại điều kiện lưu trữ/)
   assert.match(retentionModalSrc, /retentionEvalStatusLabel/)
   assert.match(retentionModalSrc, /BR-45/)
+  assert.doesNotMatch(basisFormSrc, /HTTP \$\{err\.response\.status\}/)
   assert.match(basisFormSrc, /Nghĩa vụ bảo hành/)
   const legalHoldCardSrc = await readFile(new URL('../src/pages/(sup)/system-control/LegalHoldCard.tsx', import.meta.url), 'utf8')
   assert.match(legalHoldCardSrc, /Chưa ghi nhận lệnh phong tỏa/)
@@ -120,7 +125,9 @@ test('5-module UX reorganization contracts are present in source', async () => {
   assert.match(defectTabSrc, /Danh mục loại hư hỏng mặt đường/)
   assert.match(defectTabSrc, /Mã kỹ thuật cố định/)
 
-  // 5. KPI Reporting: advanced tools collapsed in <details data-testid="kpi-advanced-tools">
-  assert.match(reportingSrc, /data-testid="kpi-advanced-tools"/)
-  assert.match(reportingSrc, /Công cụ nâng cao/)
+  // 5. KPI Reporting: completely removed Nguồn & lịch sử, Xuất hồ sơ, and Công cụ nâng cao from KPI screen
+  assert.doesNotMatch(reportingSrc, /kpi-advanced-tools/)
+  assert.doesNotMatch(reportingSrc, /DossierMenuPanel/)
+  assert.doesNotMatch(reportingSrc, /Nguồn & lịch sử/)
+  assert.doesNotMatch(reportingSrc, /Xuất hồ sơ/)
 })

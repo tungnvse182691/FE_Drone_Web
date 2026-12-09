@@ -1,27 +1,22 @@
-import { lazy, Suspense, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { projectReportingService, type Metric, type ReportingFilters, type ReportingGeometry } from '../../../api/services/projectReportingService'
-import { reportingMenuService } from '../../../api/services/reportingMenuService'
 import { projectCatalogQuery } from '../../../api/services/projectQueries'
 import { exportPeriod } from '../../../api/services/projectExportService'
 import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { Empty, Feedback, Loading, PanelButton, PanelShell, Pill } from '../../../components/ui/PanelKit'
 import { RgSelect } from '../../../components/ui/FormControls'
-import { ButtonGroup } from '@/components/arc/button-group/button-group'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
-import { StatisticsMenuPanel } from './StatisticsMenuPanel'
-import { DossierMenuPanel } from './DossierMenuPanel'
 const ReportingGeometryMap = lazy(() => import('./ReportingGeometryMap').then(m => ({ default: m.ReportingGeometryMap })))
 import { ReportOverview } from './ReportOverview'
-import { availabilityLabel, availabilityTone, dateLabel, explainReasons, label, matchedDefectsLabel, numberLabel, sourceTypeLabel, unitLabel } from './reportMenuLabels'
+import { availabilityLabel, availabilityTone, explainReasons, label, matchedDefectsLabel, numberLabel, unitLabel } from './reportMenuLabels'
 
 const card = '!p-4 !rounded-xl'
 const listClass = 'divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]'
 const auditOnly = new Set(['validationMetrics'])
 const caseCodes = ['casesByStatus', 'repairItemsByStatus', 'matchedDistinctDefects']
 const surveyCodes = ['surveyTasksByStatus', 'legacyUnclassified', 'baselineCoverageByBand', 'verifiedSourceBytes']
-const reportTabs = { sources: 'Nguồn & lịch sử', export: 'Xuất hồ sơ' } as const
 const headerClass = 'rg-holo-card flex flex-wrap items-center justify-between gap-3 rounded-xl p-4'
 
 function Availability({ value }: { value: Pick<Metric, 'availability' | 'reasonCodes'> }) {
@@ -30,10 +25,6 @@ function Availability({ value }: { value: Pick<Metric, 'availability' | 'reasonC
     {value.availability !== 'AVAILABLE' && <Pill tone={availabilityTone(value.availability)}>{availabilityLabel(value.availability)}</Pill>}
     {!!value.reasonCodes.length && <span className="text-amber-700 dark:text-amber-300">{explainReasons(value.reasonCodes)}</span>}
   </div>
-}
-
-function SourceReference({ source }: { source: { type: string; id: string; version: string } }) {
-  return <p className="text-xs text-[var(--text-secondary)]">{sourceTypeLabel(source.type)}</p>
 }
 
 function MetricEntry({ metric, title, geometry, hasPeriod, compact = false, grouped = false }: {
@@ -46,7 +37,6 @@ function MetricEntry({ metric, title, geometry, hasPeriod, compact = false, grou
     d.routeVersionId && geometry?.routes.find(row => row.id === d.routeVersionId)?.name,
     d.segmentSetId && metric.code !== 'baselineCoverageByBand' && 'Bộ phân đoạn',
   ].filter(Boolean).join(' · ')
-  const sources = [...new Set(metric.sourceRefs.map(ref => sourceTypeLabel(ref.type)))]
   const coverage = metric.code === 'baselineCoverageByBand' && metric.numerator != null && metric.denominator != null
 
   return <div className={compact
@@ -65,63 +55,7 @@ function MetricEntry({ metric, title, geometry, hasPeriod, compact = false, grou
       </p>}
     </div>
     {(metric.availability !== 'AVAILABLE' || !!metric.reasonCodes.length) && <div className="mt-1"><Availability value={metric} /></div>}
-    {!!sources.length &&
-      <details className="mt-1 text-[11px] text-[var(--text-muted)]">
-        <summary className="cursor-pointer">Nguồn chỉ số</summary>
-        <p className="break-words pt-1">{sources.join(' · ')}</p>
-      </details>}
   </div>
-}
-
-function ReportPages<T>({ title, children, queryKey, load }: {
-  title: string; children: (row: T) => ReactNode; queryKey: readonly unknown[]
-  load: (cursor: string | undefined, signal: AbortSignal) => Promise<{
-    items: T[]; readAt: string; nextCursor?: string | null; availability: Pick<Metric, 'availability' | 'reasonCodes'>
-  }>
-}) {
-  const [cursors, setCursors] = useState<string[]>([])
-  const current = cursors.at(-1)
-  const query = useQuery({ queryKey: [...queryKey, current], queryFn: ({ signal }) => load(current, signal), retry: false })
-  const next = query.data?.nextCursor
-  const repeated = !!next && cursors.includes(next)
-  return <PanelShell icon="list_alt" title={title} className={card}>
-    {query.isLoading && <Loading>Đang tải dữ liệu…</Loading>}
-    {query.error && <Feedback error={aiApiErrorText(query.error, 'Không đọc được dữ liệu')} />}
-    {query.isSuccess && <>
-      <Availability value={query.data.availability} />
-      <p className="text-xs text-[var(--text-muted)]">Thời điểm đọc trang {dateLabel(query.data.readAt)}</p>
-      {query.data.items.length ? <ul className={listClass}>{query.data.items.map(children)}</ul> : <Empty>Chưa có bản ghi trong phạm vi đã chọn.</Empty>}
-    </>}
-    {repeated && <Feedback error="Máy chủ trả lặp trang dữ liệu." />}
-    {(current || next) && (
-      <div className="flex flex-wrap items-center gap-2 pt-2">
-        <ButtonGroup
-          label="Phân trang danh sách"
-          variant="outline"
-          size="sm"
-          items={[
-            {
-              id: 'prev',
-              label: 'Trang trước',
-              disabled: !current || query.isFetching,
-              onSelect: () => setCursors(rows => rows.slice(0, -1)),
-            },
-            {
-              id: 'current',
-              label: `Trang ${cursors.length + 1}`,
-              disabled: true,
-            },
-            {
-              id: 'next',
-              label: 'Trang sau',
-              disabled: !next || repeated || query.isFetching,
-              onSelect: () => { if (next) setCursors(rows => [...rows, next]) },
-            },
-          ]}
-        />
-      </div>
-    )}
-  </PanelShell>
 }
 
 function ReportFilter({ geometry, geometryError, onApply }: {
@@ -195,24 +129,15 @@ function ReportFilter({ geometry, geometryError, onApply }: {
   </form>
 }
 
-function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
-  projectId: string; projectName: string; isPM: boolean; epoch: number; pageHeading: ReactNode
+function ProjectReport({ projectId, projectName, epoch, pageHeading }: {
+  projectId: string; projectName: string; epoch: number; pageHeading: ReactNode
 }) {
   const [filters, setFilters] = useState<ReportingFilters>({})
-  const [metric, setMetric] = useState('')
-  const [showTimeline, setShowTimeline] = useState(false)
-  const [statisticsOpened, setStatisticsOpened] = useState(false)
-  const [exportOpened, setExportOpened] = useState(false)
-  const [tab, setTab] = useState<keyof typeof reportTabs>('sources')
-  const tabsId = useId()
-  const { from, to, ...spatial } = filters
+  const { from, ...spatial } = filters
   const key = ['report-menu', epoch, projectId]
   const summary = useQuery({ queryKey: [...key, 'summary', filters], queryFn: ({ signal }) => projectReportingService.summary(projectId, filters, signal), retry: false })
   const geometry = useQuery({ queryKey: [...key, 'geometry'], queryFn: ({ signal }) => projectReportingService.geometry(projectId, signal), retry: false })
-  const segmentName = (id: string) => geometry.data?.segments.find(row => row.id === id)?.name || 'Chưa có tên phân đoạn'
   const metrics = summary.isSuccess ? summary.data.metrics.filter(row => !auditOnly.has(row.code)) : []
-  const metricCodes = [...new Set(metrics.map(row => row.code))].filter(code => code !== 'explicitSharedParts' && code !== 'segmentRelatedDefects')
-  const selectedMetric = metricCodes.includes(metric) ? metric : ''
   const spatialScope = !!(spatial.routeVersionId || spatial.segmentSetId || spatial.segmentIds?.length)
   const metricTitle = (code: string) => code === 'matchedDistinctDefects' ? matchedDefectsLabel(spatialScope) : label(code)
   const renderMetrics = (rows: Metric[], compact = false, grouped = false) => rows.map((row, i) =>
@@ -245,21 +170,14 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
           </div>
         </div>} />
     </Suspense>
-    <details className="rg-holo-card rounded-xl px-4 py-3"
-      onToggle={event => { if (event.currentTarget.open) setStatisticsOpened(true) }}>
-      <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">Thống kê chi tiết và quan hệ nguồn</summary>
-      {statisticsOpened && <div className="mt-3">
-        <StatisticsMenuPanel projectId={projectId} epoch={epoch} isPM={isPM} spatial={spatial} segmentName={segmentName} />
-      </div>}
-    </details>
     {summary.isSuccess && !!metrics.length && <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
       {([
         { title: 'Trạng thái hồ sơ', icon: 'assignment', codes: caseCodes },
         { title: 'Khảo sát và độ phủ mốc tham chiếu', icon: 'map', codes: surveyCodes },
       ]).map(group => {
         const sections = group.codes.map(code => ({
-          code, rows: metrics.filter(row => row.code === code && (
-            row.value != null || row.numerator != null || row.denominator != null || row.reasonCodes.length > 0
+          code, rows: metrics.filter(row => row.code === code && row.availability !== 'UNAVAILABLE' && (
+            row.value != null || row.numerator != null || row.denominator != null
           )),
         })).filter(section => section.rows.length > 0)
         return !!sections.length && <PanelShell key={group.title} icon={group.icon} title={group.title} className={`${card} min-w-0`}>
@@ -271,75 +189,6 @@ function ProjectReport({ projectId, projectName, isPM, epoch, pageHeading }: {
         </PanelShell>
       })}
     </div>}
-    <details className="rg-holo-card rounded-xl px-4 py-3" data-testid="kpi-advanced-tools">
-      <summary className="cursor-pointer text-sm font-semibold text-[var(--foreground)]">
-        Công cụ nâng cao (Nguồn đối chiếu, lịch sử &amp; xuất hồ sơ)
-      </summary>
-      <div className="mt-3 space-y-3">
-        <div role="tablist" aria-label="Chi tiết báo cáo" className="flex flex-wrap gap-x-5 border-b border-brand-border px-1"
-          onKeyDown={event => {
-            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-            event.preventDefault()
-            const next = event.key === 'Home' ? 'sources' : event.key === 'End' ? 'export' : tab === 'sources' ? 'export' : 'sources'
-            setTab(next)
-            if (next === 'export') setExportOpened(true)
-            event.currentTarget.querySelector<HTMLButtonElement>(`[data-report-tab="${next}"]`)?.focus()
-          }}>
-          {(Object.keys(reportTabs) as (keyof typeof reportTabs)[]).map(name =>
-            <button key={name} id={`${tabsId}-${name}-tab`} data-report-tab={name} type="button" role="tab"
-              aria-selected={tab === name} aria-controls={`${tabsId}-${name}`} tabIndex={tab === name ? 0 : -1} onClick={() => { setTab(name); if (name === 'export') setExportOpened(true) }}
-              className={`border-b-2 px-1 py-2.5 text-sm font-semibold ${tab === name ? 'border-[var(--accent)] text-[var(--accent-ink)]' : 'border-transparent text-[var(--text-secondary)]'}`}>
-              {reportTabs[name]}
-            </button>)}
-        </div>
-        <div id={`${tabsId}-sources`} role="tabpanel" aria-labelledby={`${tabsId}-sources-tab`} hidden={tab !== 'sources'}>
-          <section className={`rg-panel ${card}`}>
-            {summary.data && <details className="text-xs text-[var(--text-secondary)]">
-              <summary className="cursor-pointer">Thông tin chỉ số</summary>
-              <p className="mt-2">Thời điểm đọc {dateLabel(summary.data.readAt)}</p>
-              {renderMetrics(metrics)}
-            </details>}
-            {!!metricCodes.length && (
-              <div className="max-w-xl">
-                <RgSelect
-                  label="Chỉ số cần đối chiếu"
-                  placeholder="Chọn chỉ số"
-                  value={selectedMetric}
-                  onValueChange={setMetric}
-                  options={[
-                    { value: '', label: 'Chọn chỉ số' },
-                    ...metricCodes.map(code => ({ value: code, label: metricTitle(code) })),
-                  ]}
-                />
-              </div>
-            )}
-            <PanelButton aria-expanded={showTimeline} onClick={() => setShowTimeline(value => !value)}>{showTimeline ? 'Ẩn lịch sử dự án' : 'Xem lịch sử dự án'}</PanelButton>
-            {selectedMetric && <ReportPages key={`${selectedMetric}:${JSON.stringify(filters)}`} title={metricTitle(selectedMetric)}
-              queryKey={[...key, 'items', selectedMetric, filters]} load={(cursor, signal) => reportingMenuService.items(projectId, selectedMetric, filters, cursor, signal)}>
-              {(row) => <li key={row.id} className="space-y-1 p-3">
-                <SourceReference source={row} />
-                <p className="text-xs text-[var(--text-secondary)]">{[row.status && label(row.status), row.band && label(row.band), row.segmentId && segmentName(row.segmentId),
-                  row.measurementType && label(row.measurementType), row.sizeBytes != null && `${numberLabel(row.sizeBytes)} byte`, row.unit && unitLabel(row.unit)].filter(Boolean).join(' · ')}</p>
-              </li>}
-            </ReportPages>}
-            {showTimeline && <>
-              <p className="text-xs text-[var(--text-secondary)]">Lịch sử cấp dự án theo khoảng thời gian đã chọn.</p>
-              <ReportPages key={`timeline:${from}:${to}`} title="Lịch sử dự án" queryKey={[...key, 'timeline', from, to]}
-                load={(cursor, signal) => reportingMenuService.timeline(projectId, { from, to }, cursor, signal)}>
-                {(row) => <li key={row.eventId} className="space-y-1 p-3 text-xs">
-                  <p className="text-[var(--text-secondary)]">{dateLabel(row.occurredAt)} · {row.actorDisplay || 'Chưa có tên người thực hiện'}</p>
-                  <p className="font-semibold text-[var(--foreground)]">{row.summary || label(row.action)}</p>
-                  <SourceReference source={row.source} />
-                </li>}
-              </ReportPages>
-            </>}
-          </section>
-        </div>
-        <div id={`${tabsId}-export`} role="tabpanel" aria-labelledby={`${tabsId}-export-tab`} hidden={tab !== 'export'}>
-          {exportOpened && <DossierMenuPanel projectId={projectId} epoch={epoch} geometry={geometry.data} />}
-        </div>
-      </div>
-    </details>
   </>
 }
 
@@ -386,6 +235,6 @@ export function ReportingMenu() {
     {projects.error && <Feedback error={aiApiErrorText(projects.error, 'Không đọc được dự án')} />}
     {projects.isSuccess && !projectId && <Empty>Chưa có dự án trong phạm vi tài khoản.</Empty>}
     {projectId && <ProjectReport key={`${epoch}:${role}:${projectId}`} projectId={projectId}
-      projectName={projectRows.find(row => row.projectId === projectId)?.name || ''} isPM={isPM} epoch={epoch} pageHeading={heading} />}
+      projectName={projectRows.find(row => row.projectId === projectId)?.name || ''} epoch={epoch} pageHeading={heading} />}
   </div>
 }

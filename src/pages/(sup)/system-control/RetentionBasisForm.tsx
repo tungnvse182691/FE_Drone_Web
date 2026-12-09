@@ -31,6 +31,37 @@ const OBLIGATION_TYPE_VI: Record<string, string> = {
   ROAD_SECTION_WARRANTY: 'Nghĩa vụ bảo hành tuyến đường',
 }
 
+function formatDateVN(value?: string | null): string {
+  if (!value) return ''
+  const trimmed = value.trim()
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) return trimmed
+  const ms = Date.parse(trimmed)
+  if (!Number.isFinite(ms)) return trimmed
+  const d = new Date(ms)
+  const dd = String(d.getDate()).padStart(2, '0')
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const yyyy = d.getFullYear()
+  return `${dd}/${mm}/${yyyy}`
+}
+
+function formatBasisError(e: unknown): string {
+  const err = e as { response?: { status?: number; data?: { code?: string; detail?: string; title?: string } }; message?: string }
+  const status = err.response?.status
+  const code = (err.response?.data?.code || '').toLowerCase()
+  if (status === 403 || code === 'access_forbidden') {
+    return 'Chỉ Kỹ sư giám sát có quyền xác nhận căn cứ lưu trữ cho dự án này.'
+  }
+  if (status === 412 || code.includes('concurrency') || code.includes('precondition') || code.includes('etag')) {
+    return 'Phiên bản căn cứ hoặc kiểm kê đã thay đổi bởi phiên khác. Vui lòng đóng và mở lại chi tiết tệp để đọc dữ liệu mới nhất.'
+  }
+  if (status === 409) {
+    if (code.includes('inventory')) return 'Dữ liệu kiểm kê của tệp chưa đầy đủ hoặc đã thay đổi; vui lòng kiểm tra lại điều kiện lưu trữ trước khi xác nhận.'
+    if (code.includes('warranty') || code.includes('obligation')) return 'Danh sách nghĩa vụ bảo hành đã chọn chưa khớp đầy đủ với nghĩa vụ hiện hành của tệp.'
+    return 'Không thể xác nhận căn cứ do trạng thái hồ sơ đã thay đổi. Vui lòng tải lại chi tiết tệp.'
+  }
+  return err.response?.data?.detail || err.message || 'Không thể xác nhận căn cứ lưu trữ. Vui lòng thử lại.'
+}
+
 function formatObligationLabel(o: Obligation, idx: number, projectName?: string, fallbackWarrantyEnd?: string): string {
   const rawType = String(o.obligationType || o.type || o.sourceType || '').toUpperCase()
   const typeLabel = OBLIGATION_TYPE_VI[rawType] || 'Nghĩa vụ bảo hành'
@@ -38,8 +69,8 @@ function formatObligationLabel(o: Obligation, idx: number, projectName?: string,
   if (o.roadSectionName) parts.push(`Tuyến ${o.roadSectionName}`)
   else if (projectName) parts.push(`Dự án ${projectName}`)
   if (o.scope) parts.push(o.scope === 'PROJECT' ? 'Phạm vi toàn dự án' : String(o.scope))
-  const startDate = o.warrantyStartDate || o.startDate || o.handoverDate
-  const endDate = o.warrantyEndDate || o.endDate || fallbackWarrantyEnd
+  const startDate = formatDateVN(o.warrantyStartDate || o.startDate || o.handoverDate)
+  const endDate = formatDateVN(o.warrantyEndDate || o.endDate || fallbackWarrantyEnd)
   if (startDate && endDate) parts.push(`Thời hạn: ${startDate} → ${endDate}`)
   else if (endDate) parts.push(`Hết hạn bảo hành: ${endDate}`)
   if (o.status) {
@@ -64,14 +95,19 @@ export const RetentionBasisForm: React.FC<{
       displayLabel: formatObligationLabel(o, idx, projectName, warrantyEndDate),
     }))
     .filter((o) => o.id)
-  const [chosen, setChosen] = useState<string[]>([])
+  const [chosen, setChosen] = useState<string[]>(() => obligations.map((o) => o.id))
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const guard = useSubmitGuard()
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const missingRequiredObligations = obligations.length > 0 && chosen.length !== obligations.length
 
   const submit = async () => {
+    if (missingRequiredObligations) {
+      setError('Cần chọn đầy đủ tất cả nghĩa vụ bảo hành hiện hành áp dụng cho tệp này theo quy định máy chủ.')
+      return
+    }
     if (!guard.acquire()) return
     setBusy(true); setError(''); setMessage('')
     try {
@@ -81,8 +117,7 @@ export const RetentionBasisForm: React.FC<{
       )
       setReason('')
     } catch (e) {
-      const err = e as { response?: { status?: number; data?: { code?: string; title?: string } }; message?: string }
-      setError(err.response ? `HTTP ${err.response.status} ${err.response.data?.code || err.response.data?.title || ''}` : err.message || 'Lỗi không xác định')
+      setError(formatBasisError(e))
     } finally { setBusy(false); guard.release() }
   }
   const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
@@ -90,7 +125,7 @@ export const RetentionBasisForm: React.FC<{
   return (
     <PanelShell as="div" icon="verified_user" title="Xác nhận căn cứ lưu trữ" className="mt-3" data-testid="retention-basis-form">
       <p className="text-[11px] text-[var(--text-secondary)]">
-        Chọn nghĩa vụ bảo hành áp dụng cho tệp này và nhập lý do xác nhận. Kết quả xác nhận sẽ làm căn cứ cho lượt kiểm tra điều kiện lưu trữ tiếp theo.
+        Thao tác này xác nhận các nghĩa vụ bảo hành liên quan đến tệp làm căn cứ đánh giá thời hạn lưu trữ; không phải nghiệm thu sửa chữa và không tự động xóa tệp.
       </p>
       {obligations.length === 0 && <Empty icon="shield">Tệp không có nghĩa vụ bảo hành áp dụng; xác nhận với danh sách rỗng nếu phù hợp.</Empty>}
       {obligations.length > 0 && (
@@ -124,9 +159,14 @@ export const RetentionBasisForm: React.FC<{
         onValueChange={setReason}
         placeholder="Nhập lý do xác nhận căn cứ lưu trữ (bắt buộc)..."
       />
+      {missingRequiredObligations && (
+        <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+          Cần chọn đầy đủ tất cả nghĩa vụ bảo hành đang áp dụng cho tệp này trước khi xác nhận.
+        </p>
+      )}
       <Feedback error={error} message={message} />
       <div className="rg-footer">
-        <PanelButton variant="primary" loading={busy} disabled={busy || !reason.trim()} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận căn cứ'}</PanelButton>
+        <PanelButton variant="primary" loading={busy} disabled={busy || !reason.trim() || missingRequiredObligations} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận căn cứ'}</PanelButton>
       </div>
     </PanelShell>
   )

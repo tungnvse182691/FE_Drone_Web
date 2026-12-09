@@ -22,10 +22,11 @@ test('AI-PERF-01: MissionViewport does not throttle candidate hydration while pa
   assert.ok(progSrc.includes('publishBackground'), 'progressiveDetectionReview must coalesce non-selected background updates')
 })
 
-test('OFFLINE-UX-01: OfflineCoordination separates PageHeader, project RgSelect bar, and tablist bar', async () => {
+test('OFFLINE-UX-01: OfflineCoordination separates PageHeader and project RgSelect controls bar without legacy tabs', async () => {
   const src = await readFile(new URL('../src/pages/(pm)/OfflineCoordination.tsx', import.meta.url), 'utf8')
   assert.ok(src.includes('data-testid="offline-controls-bar"'), 'OfflineCoordination must render dedicated controls bar below PageHeader')
-  assert.ok(src.includes('data-testid="offline-tabs-bar"') && src.includes('role="tablist"'), 'OfflineCoordination must render dedicated tablist bar')
+  assert.ok(!src.includes('OfflineSyncResults'), 'OfflineCoordination must not render UUID sync lookup')
+  assert.ok(!src.includes('showLegacy42A'), 'OfflineCoordination must not render legacy 42A handover tabs')
   assert.ok(src.includes('<RgSelect'), 'OfflineCoordination must use bounded shared RgSelect instead of wide native select in PageHeader')
   assert.ok(!src.includes('<select'), 'OfflineCoordination must not keep wide native select inside PageHeader actions')
 })

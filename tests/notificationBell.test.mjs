@@ -55,7 +55,7 @@ function action({ nextCursor, pending = false, operation = async () => 1, getHea
     useNotificationHead: () => ({ page, head: head.getCurrentResult(), queryKey }),
     useAuthStore,
     useToastStore: { getState: () => ({ show: (...params) => calls.push(params) }) },
-    notificationTime: () => '', notificationTitle: () => '', notificationError: error => error.message,
+    notificationTime: () => '', notificationTitle: () => '', localizeNotificationMessage: (m) => ({ text: m || '', isLocalized: false }), notificationError: error => error.message,
     notificationService: {
       hasPendingBatch: () => pending, hasPendingRead: () => false,
       markAllRead: cutoff => { calls.push(['read batch', cutoff]); return operation() },
