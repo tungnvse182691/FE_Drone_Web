@@ -55,3 +55,9 @@ test('Fast Track dispatch attaches invalid deadline and combined instructions to
   assert.match(html, /aria-label="Mô tả phạm vi giao việc"[^>]*aria-invalid="true" aria-describedby="fast-track-scope-error"/)
   assert.match(html, /id="fast-track-scope-error"[^>]*>Tổng phạm vi và chỉ dẫn vượt 1.000 ký tự/)
 })
+
+test('dispatch uses one field for instructions and contains no supplementary directive input', () => {
+  const html = render({ sourceKind: 'REPORTER' })
+  assert.doesNotMatch(html, /Ghi chú chỉ đạo bổ sung|aria-label="Chỉ đạo giao việc"/)
+  assert.match(html, /maxLength="1000"/i)
+})

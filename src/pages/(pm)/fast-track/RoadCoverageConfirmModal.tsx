@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgCheckbox, RgDatePicker, RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
-import { buildCoverageInput, coverageDate, coverageFormErrors } from './coverageForm'
+import { buildCoverageInput, coverageDate, coverageFormErrors, coverageConflicts } from './coverageForm'
 import { HandoverAttachCard } from './HandoverAttachCard'
 import { CircleAlert, ShieldCheck, Wrench } from 'lucide-react'
 import { fastTrackPending } from '../../../api/services/fastTrackJournal'
@@ -146,7 +146,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
   const scope = roadCoverage.scopes?.find(s => s.obligationId === scopeId)
   const handovers = roadCoverage.sources?.filter(s => s.kind === 'HANDOVER') ?? []
   const handover = handovers.find(s => s.id === handoverId && (!held || s.version === held.handoverVersion))
-  const sources = roadCoverage.sources?.filter(s => s.kind === sourceKind && (held ? s.id === held.sourceId : s.fileId && s.provenance === 'SOURCE_NOT_EXTERNALLY_VERIFIED')) ?? []
+  const sources = roadCoverage.sources?.filter(s => s.kind === sourceKind && (held ? s.id === held.sourceId : s.fileId && ['SOURCE_NOT_EXTERNALLY_VERIFIED', 'REAL_SOURCE'].includes(s.provenance || ''))) ?? []
   const source = sources.find(s => s.id === sourceId && (!held || s.version === held.sourceVersion))
   const handoverFile = useCoverageFile(handover?.fileId)
   const sourceFile = useCoverageFile(source?.fileId)
@@ -155,6 +155,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
   const currentConfirmations = roadCoverage.history?.filter(h => h.scopeObligationId === scopeId && h.provenance === (held?.provenance ?? 'REAL_SOURCE') && !roadCoverage.history?.some(next => next.supersedesId === h.id)) ?? []
   const form = { scopeId, handoverId, sourceId, sourceKind, from: applicableFrom, through: applicableTo, reason, supersedesId }
   const fieldErrors = coverageFormErrors(roadCoverage, form)
+  const conflicts = coverageConflicts(roadCoverage, form)
   const validation=Object.values(fieldErrors)[0] || ''
   const errorAt=(field:keyof typeof fieldErrors)=>!pending && fieldErrors[field] ? <p role="alert" className="text-red-700 text-[11px] mt-1">{fieldErrors[field]}</p>:null
   const showFile = (fileId: string | undefined, title: string) => { if (fileId) setPreview({ fileId, title }) }
@@ -199,6 +200,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
         <div className="h-[3px] w-full bg-gradient-to-r from-[#f97316] via-[#fb923c] to-[#ea580c]" />
         <div className="p-6 space-y-5">
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          {!pending && conflicts.length>0 && <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[var(--foreground)]">Có {conflicts.length} xác nhận chưa bị thay thế bao phủ phạm vi này và giao thời hạn đã chọn. Có nguy cơ nhiều xác nhận cùng áp dụng. Kiểm tra lịch sử trước khi xác nhận; không tự thay thế hồ sơ của nghĩa vụ khác.</p>}
           {/* Thông tin dự án và lý trình */}
           <div className="bg-[var(--surface-subtle)] p-3.5 rounded-xl border border-[var(--border)] space-y-2">
             <div className="flex justify-between items-center">
@@ -208,7 +210,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
               </span>
             </div>
             <div className="flex justify-between items-center text-[11px]">
-              <span className="text-[var(--text-secondary)]">Phạm vi nguồn:</span>
+              <span className="text-[var(--text-secondary)]">Phạm vi sửa chữa cần xác nhận:</span>
               <span className="font-mono font-semibold truncate max-w-[200px]">
                 {scope && (!held || scope.scopeHash === held.expectedScopeHash) ? `${scope.from}–${scope.to} m, lệch ${scope.offsetFrom}–${scope.offsetTo} m` : '—'}
               </span>
@@ -330,7 +332,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
             </div>
             <div>
               <RgSelect
-                label="Nguồn bảo hành / bảo trì"
+                label={sourceKind === 'WARRANTY' ? 'Hồ sơ bảo hành' : 'Tài liệu căn cứ bảo trì'}
                 placeholder="Chọn căn cứ"
                 disabled={!!held || !sources.length}
                 value={sourceId}
@@ -358,6 +360,10 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
                 <div>Trạng thái · {source.warranty.status === 'ACTIVE' ? 'Hiệu lực' : source.warranty.status}</div>
               </dl>}
               {errorAt('sourceId')}
+              {fieldErrors.sourceId && source?.warranty && <p className="mt-1 text-[var(--text-secondary)]">Chọn hồ sơ bảo hành đúng tuyến và hồ sơ bàn giao; bổ sung hoặc cập nhật hồ sơ qua nghiệp vụ bảo hành của dự án.</p>}
+              {!held && !sources.length && <p className="mt-2 text-[var(--text-secondary)]">{sourceKind === 'MAINTENANCE_BASIS'
+                ? 'Chưa có tài liệu căn cứ bảo trì đủ điều kiện trong nguồn đọc. Tải PDF căn cứ bảo trì ở trên và chờ xác minh hoàn tất; hồ sơ bàn giao không tự thay thế căn cứ bảo trì.'
+                : 'Chưa có hồ sơ bảo hành đủ điều kiện trong nguồn đọc. Kiểm tra hồ sơ bảo hành của dự án: trạng thái hiệu lực, tệp nguồn, tuyến, hồ sơ bàn giao và thời hạn.'}</p>}
             </div>
             {errorAt('provenance')}
             {held ? <p className="text-[var(--text-secondary)]">Yêu cầu đã gửi · {held.provenance === 'TEST_ONLY' ? 'Thử nghiệm' : 'Nguồn thực tế'}</p>
@@ -369,7 +375,7 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
                   label="Tôi đã đối chiếu hồ sơ thực tế."
                 />
               )}
-            <div>
+            {(currentConfirmations.length > 0 || !!held?.supersedesId) && <div>
               <RgSelect
                 label="Thay thế xác nhận đã lưu (nếu có)"
                 aria-label="Xác nhận độ phủ cần thay thế"
@@ -382,12 +388,12 @@ const CoverageForm: React.FC<RoadCoverageConfirmModalProps> = ({
                   ...(held && supersedesId && !currentConfirmations.some(h => h.id === supersedesId) ? [{ value: supersedesId, label: `Xác nhận đã chọn ${supersedesId.slice(0, 8)}` }] : []),
                   ...currentConfirmations.map(h => ({
                     value: h.id,
-                    label: `Xác nhận ${coverageDate(h.confirmedAtUtc)} · ${h.provenance === 'TEST_ONLY' ? 'Thử nghiệm' : 'Hồ sơ đã lưu'}`,
+                    label: `Xác nhận ${coverageDate(h.confirmedAtUtc)} · ${coverageDate(h.applicableFromUtc)}–${coverageDate(h.applicableToUtc, true)} · ${h.sourceKind === 'WARRANTY' ? 'Bảo hành' : 'Bảo trì'}${h.actorDisplay ? ' · ' + h.actorDisplay : ''}`,
                   })),
                 ]}
               />
               {errorAt('supersedesId')}
-            </div>
+            </div>}
           </div>
 
           {/* Thời hạn hiệu lực */}

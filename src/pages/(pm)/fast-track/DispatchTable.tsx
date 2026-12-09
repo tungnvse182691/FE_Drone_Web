@@ -156,7 +156,7 @@ const DefectCard: React.FC<{
                 <span>Chưa đủ căn cứ thi công</span>
               </div>
               {missingReasons.length > 0 && (
-                <p className="text-[11px] text-[var(--danger)] leading-snug">
+                <p className="text-[11px] text-[var(--danger)] leading-snug whitespace-pre-line">
                   {defectNotice(missingReasons.join('; '))}
                 </p>
               )}

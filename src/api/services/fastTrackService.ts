@@ -450,10 +450,10 @@ export const fastTrackService = {
           const reviewedTask={...requestedTask,dueAt:saved.task.dueAt}
           if(saved.reason!==payload.notes || saved.policyRevisionId!==policyRevisionId ||
             parseFieldDueAt(requestedTask.dueAt)!==parseFieldDueAt(saved.task.dueAt) ||
-            (expected!==JSON.stringify(reviewedTask) && expected!==JSON.stringify({...reviewedTask,...fastTrackMeasurementScope(pins.measurementScope,payload.notes)}))) throw new Error('Có lệnh giao việc chưa rõ kết quả. Giữ đúng Crew, chỉ đạo, phạm vi và hạn đã gửi để đối chiếu.')
+            (expected!==JSON.stringify(reviewedTask) && expected!==JSON.stringify({...reviewedTask,...fastTrackMeasurementScope('',payload.notes)}) && expected!==JSON.stringify({...reviewedTask,...fastTrackMeasurementScope(pins.measurementScope,payload.notes)}))) throw new Error('Có lệnh giao việc chưa rõ kết quả. Giữ đúng Crew, chỉ đạo, phạm vi và hạn đã gửi để đối chiếu.')
         }
         task=saved.task
-      } else task={...requestedTask,...fastTrackMeasurementScope(pins.measurementScope,payload.notes),dueAt:formatFieldDueAt(requestedTask.dueAt)}
+      } else task={...requestedTask,...fastTrackMeasurementScope('',payload.notes),dueAt:formatFieldDueAt(requestedTask.dueAt)}
       const commandPolicy=saved?.policyRevisionId || policyRevisionId
       const commandBody=saved || {task,policyRevisionId:commandPolicy,reason:payload.notes}
       if(!held?.receipt) {

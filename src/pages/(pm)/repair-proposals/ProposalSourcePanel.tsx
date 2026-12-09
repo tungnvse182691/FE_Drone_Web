@@ -66,7 +66,7 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
       })
     try {
       const rows = await workflowCollection<{ id: string; projectId: string; defectIds?: string[] | null; defectId?: string }>(`/projects/${projectId}/field-inspection-tasks`, projectId, signal)
-      const mine = rows.filter((t) => t.defectId === defectId || t.defectIds?.includes(defectId)).slice(0, 5)
+      const mine = rows.filter((t) => t.defectId === defectId || t.defectIds?.includes(defectId))
       const facts: TaskFacts[] = []
       for (const t of mine) {
         if (signal.aborted) return
@@ -74,7 +74,7 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
         const task = read.task as unknown as TaskFacts & { latestSubmissionId?: string | null }
         const sub = read.submission
         const reviews = read.history.details?.reviews
-        const reviewHistory = fastTrackUi && Array.isArray(reviews) ? reviews : undefined
+        const reviewHistory = Array.isArray(reviews) ? reviews : undefined
         const submissionReview = sub
           ? reviewHistory?.filter(review => review.submissionId === sub.id)
             .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt)).at(-1)
@@ -114,7 +114,7 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
         {d && <>
           {row('Loại', fastTrackTypeName(d.defectTypeCode, typeNames))}
           {row(fastTrackUi ? 'Trạng thái khiếm khuyết' : 'Trạng thái', d.status?.toUpperCase() === 'OPEN' ? 'Đang mở' : defectStatus(d.status))}
-          {row('Mức độ', defectSeverity(d.severity || undefined))}
+          {d.severity && row('Mức độ', defectSeverity(d.severity))}
         </>}
       </section>
       <section className="space-y-1" data-testid="source-location">
@@ -123,7 +123,7 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
         {(!fastTrackUi || defect.status !== 'error') && err('tuyến', route)}
         {fastTrackUi && defect.status === 'error' && <p className="text-slate-500">Chưa thể hiển thị vị trí khi chưa đọc được hồ sơ khiếm khuyết.</p>}
         {d && <>
-          {row('Tuyến', route.status === 'ready' ? (route.data || (fastTrackUi ? 'Chưa có thông tin tên' : none)) : none)}
+          {route.status === 'ready' && route.data && row('Tuyến', route.data)}
           {d.segmentId?.trim() && row('Phân đoạn', 'Có tham chiếu · Chưa có thông tin tên')}
           {d.geometry?.wkt?.trim() && row('Hình học khiếm khuyết', fastTrackUi ? d.geometry.wkt : `${d.geometry.wkt}${d.geometry.srid ? ` (SRID ${d.geometry.srid})` : ''}`)}
         </>}
@@ -132,7 +132,7 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
         <p className="font-semibold text-slate-600">Phạm vi đề xuất sửa chữa</p>
         {segmentSetLabel && row('Bộ phân đoạn tham chiếu', segmentSetLabel)}
         {range && (range.fromMeters || range.toMeters) && row('Lý trình', `${range.fromMeters || '—'} → ${range.toMeters || '—'} m`)}
-        {range && (range.offsetFromMeters || range.offsetToMeters) && row('Độ lệch', `${range.offsetFromMeters || '—'} → ${range.offsetToMeters || '—'} m`)}
+        {range && (range.offsetFromMeters || range.offsetToMeters) && row('Độ lệch ngang', `${range.offsetFromMeters || '—'} → ${range.offsetToMeters || '—'} m`)}
       </section>}
       {!transferred && <DefectSourcesPanel projectId={projectId} defectId={defectId} />}
       <FieldSection className="space-y-2" data-testid="source-field">
@@ -140,22 +140,19 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
         {tasks.status === 'loading' && <p role="status" className="text-slate-500">Đang đọc nhiệm vụ đo…</p>}
         {err(fastTrackUi ? 'nhiệm vụ đo hiện trường' : 'nhiệm vụ đo FIELD', tasks)}
         {tasks.status === 'ready' && !tasks.data?.length && <p className="text-slate-600">{fastTrackUi ? 'Chưa có nhiệm vụ đo hiện trường cho khiếm khuyết này.' : `${NONE} — Defect này chưa có nhiệm vụ đo FIELD.`}</p>}
-        {tasks.data?.map((t) => {
+      {tasks.data?.map((t) => {
           const known = (t.submission?.measurements || []).filter((m) => m.state === 'KNOWN' && m.value != null)
           const assignedChainage = chainageOf(t.measurementScope)
           const observedChainage = t.submission?.observedChainageMeters
           return (
             <div key={t.id} title={t.taskCode || undefined} className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-2 space-y-1">
               {row('Nhiệm vụ', [(t.taskCode && taskCodeLabels.get(t.taskCode)) || fieldTaskCodeLabel(t.taskCode), t.mode === 'CONDITIONAL_FT' ? 'Xử lý nhanh có điều kiện' : t.mode === 'NORMAL' ? 'Thông thường' : t.mode ? defectStatus(t.mode) : 'Nhiệm vụ hiện trường', fieldTaskStatusLabel(t.status)].filter(Boolean).join(' · '))}
-              {row('Loại đo yêu cầu', typeof t.requiredMeasurementType === 'number' ? (FIELD_MEASUREMENT_TYPES.find(m => m.code === t.requiredMeasurementType)?.label || none) : none)}
+              {typeof t.requiredMeasurementType === 'number' && row('Loại đo yêu cầu', FIELD_MEASUREMENT_TYPES.find(m => m.code === t.requiredMeasurementType)?.label || none)}
               {assignedChainage && row('Lý trình giao trong nhiệm vụ', assignedChainage)}
-              {fastTrackUi && t.submission && row('Lý trình đo trong bản nộp',
-                typeof observedChainage === 'number' && Number.isFinite(observedChainage)
-                  ? `${observedChainage} m`
-                  : observedChainage === null ? 'Chưa ghi nhận lý trình đo' : 'Thông tin lý trình đo chưa được cung cấp')}
-              {row('Bản nộp', t.submission ? `Phiên bản ${t.submission.revision}${t.submission.readiness ? ' · ' + defectStatus(t.submission.readiness) : ''}` : none)}
-              {row('Giá trị đo', known.length ? known.map((m) => `${(FIELD_MEASUREMENT_TYPES.find(t => t.enumName === m.type)?.label || none)}: ${m.value} ${m.unit || ''}`.trim()).join('; ') : none)}
-              {!fastTrackUi && row('Kết quả duyệt', t.reviews.length ? `${defectStatus(t.reviews[t.reviews.length - 1].kind)} — ${t.reviews[t.reviews.length - 1].reason}` : none)}
+              {typeof observedChainage === 'number' && Number.isFinite(observedChainage) && row('Lý trình đo trong bản nộp', `${observedChainage} m`)}
+              {row('Bản nộp', t.submission ? `Phiên bản ${t.submission.revision}${t.submission.readiness ? ' · ' + defectStatus(t.submission.readiness) : ''}` : 'Chưa nộp kết quả đo')}
+              {!!known.length && row('Giá trị đo', known.map((m) => `${(FIELD_MEASUREMENT_TYPES.find(t => t.enumName === m.type)?.label || none)}: ${m.value} ${m.unit || ''}`.trim()).join('; '))}
+              {!fastTrackUi && t.submissionReview && row('Kết quả duyệt bản nộp', [defectStatus(t.submissionReview.decision), t.submissionReview.reason].filter(Boolean).join(' — '))}
               {fastTrackUi && !!t.reviewHistory?.length && <details>
                 <summary className="cursor-pointer font-semibold text-slate-600">Lịch sử duyệt nhiệm vụ</summary>
                 <ul className="space-y-1 pt-1">{t.reviewHistory.map(review => (
@@ -166,8 +163,7 @@ export const ProposalSourcePanel: React.FC<{ projectId: string; defectId: string
                   </li>
                 ))}</ul>
               </details>}
-              {fastTrackUi && row('Kết quả duyệt bản nộp', t.submissionReview
-                ? [defectStatus(t.submissionReview.decision), t.submissionReview.reason].filter(Boolean).join(' — ') : none)}
+              {fastTrackUi && t.submissionReview && row('Kết quả duyệt bản nộp', [defectStatus(t.submissionReview.decision), t.submissionReview.reason].filter(Boolean).join(' — '))}
             </div>
           )
         })}

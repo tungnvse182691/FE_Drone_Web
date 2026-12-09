@@ -36,10 +36,10 @@ test('FIX-PERF-04: PossibleReportMatches prefetches candidate reports & comparis
   assert.ok(photoSrc.includes('h-36') && photoSrc.includes('Thử lại ảnh'), 'ComparisonPhoto must have fixed height skeleton and retry button')
 })
 
-test('FIX-UX-05: FastTrackDispatchModal merges primary scope/instructions and makes extra directive notes optional collapsible', async () => {
+test('FIX-UX-05: FastTrackDispatchModal uses one scope/instructions input without supplementary directives', async () => {
   const modalSrc = await readFile(new URL('../src/pages/(pm)/fast-track/FastTrackDispatchModal.tsx', import.meta.url), 'utf8')
-  assert.ok(modalSrc.includes('Mô tả phạm vi đo và chỉ dẫn hiện trường *'), 'primary textarea must be labeled clearly')
-  assert.ok(modalSrc.includes('Ghi chú chỉ đạo bổ sung (tùy chọn)'), 'extra directive notes must be optional collapsible')
+  assert.ok(modalSrc.includes('Phạm vi đo và chỉ dẫn hiện trường *'), 'primary textarea must be labeled clearly')
+  assert.ok(!modalSrc.includes('Ghi chú chỉ đạo bổ sung'), 'redundant directive input must be absent')
   assert.ok(!modalSrc.includes('!dispatchNotes.trim()'), 'submit must not be blocked when optional extra notes are empty')
 })
 

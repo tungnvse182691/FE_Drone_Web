@@ -48,9 +48,7 @@ export function useFastTrackDispatch(
 
   const [isDispatchModalOpen, setIsDispatchModalOpen] = useState(false)
   const [selectedDispatchCrew, setSelectedDispatchCrew] = useState('')
-  const [dispatchNotes, setDispatchNotes] = useState(
-    'Yêu cầu kiểm tra bằng thước cơ khí, chụp đầy đủ ảnh đối chiếu lý trình.'
-  )
+  const [dispatchNotes, setDispatchNotes] = useState('')
   const [detailSelection, setDetailSelection] = useState<{projectId: string; epoch: number; defect: DispatchDefectItem} | null>(null)
   const detailDefect = detailSelection?.projectId === selectedProjectId && detailSelection.epoch === epoch
     ? detailSelection.defect : null
@@ -143,7 +141,8 @@ export function useFastTrackDispatch(
     const project=selectedProjectId,version=epoch
     setDispatchError(undefined)
     try {
-      await fastTrackService.executeDispatch({projectId:selectedProjectId,items:selectedItems,task,defectIds:selectedDefectIds,crewName:selectedDispatchCrew,notes:dispatchNotes})
+      const held=row.itemId ? fastTrackPending(selectedProjectId,`assign:${row.itemId}`) : null
+      await fastTrackService.executeDispatch({projectId:selectedProjectId,items:selectedItems,task,defectIds:selectedDefectIds,crewName:selectedDispatchCrew,notes:held ? dispatchNotes : task.measurementScope})
       if (useAuthStore.getState().authEpoch !== version) return
       invalidateRepairWorkflow(queryClient, version, actor?.id, actor?.role, project)
       if(scope.current.project!==project || scope.current.epoch!==version)return

@@ -6,6 +6,7 @@ import { assertPolicyRules } from '../../../api/services/fastTrackPolicyRules'
 import { fastTrackService, type RepairPolicyDefinitionInput, type RepairPolicyView, type RoadCoverageReadFact } from '../../../api/services/fastTrackService'
 import { fastTrackStorage, fastTrackPending } from '../../../api/services/fastTrackJournal'
 import { exportError } from '../../../api/services/projectExportService'
+import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
 import { useAuthStore } from '../../../store/authStore'
 
 export const fastTrackPolicyQuery = (epoch: number, id: string | undefined, role: string | undefined, projectId: string) => ({
@@ -114,12 +115,13 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
       }else{setRoadCoverage(null);setAuditLogs([]);setCoverageError(exportError(cov.reason))}
     }
     setHistoryScope({project:selectedProjectId,epoch})
+    return cov.status==='fulfilled'
   },[selectedProjectId,epoch,userId,role,client])
   useEffect(() => {
     void loadPolicyData(undefined, false)
     const refresh = (event: Event) => {
       if (event instanceof CustomEvent && event.detail !== selectedProjectId) return
-      void loadPolicyData()
+      void loadPolicyData().then(ready=>{if(ready && activeScope(selectedProjectId,epoch))showToast('Đã cập nhật thông tin độ phủ')})
     }
     window.addEventListener('fasttrack-refresh', refresh)
     return () => {
@@ -243,7 +245,7 @@ export function useFastTrackPolicy(selectedProjectId:string,showToast:(msg:strin
   }
   const handleConfirmRoadCoverage=async(input:RoadCoverageInputDto)=>{
     if(busy.current)return;busy.current=true;setIsSubmittingCoverage(true);setCoverageError(null)
-    try{if(!roadCoverage?.etag)throw new Error('Đọc lại phiên bản độ phủ.');await fastTrackService.confirmRoadCoverage(selectedProjectId,input,roadCoverage.etag);if(!activeScope(selectedProjectId,epoch))return;localStorage.setItem(fastTrackStorage(selectedProjectId,'coverage-scope'),input.scopeObligationId);await loadPolicyData();setIsRoadCoverageModalOpen(false);showToast('Đã đối chiếu xác nhận độ phủ.')}catch(e){setCoverageError(exportError(e))}finally{busy.current=false;setIsSubmittingCoverage(false)}
+    try{if(!roadCoverage?.etag)throw new Error('Đọc lại phiên bản độ phủ.');await fastTrackService.confirmRoadCoverage(selectedProjectId,input,roadCoverage.etag);if(!activeScope(selectedProjectId,epoch))return;localStorage.setItem(fastTrackStorage(selectedProjectId,'coverage-scope'),input.scopeObligationId);invalidateRepairWorkflow(client,epoch,userId,role,selectedProjectId);await loadPolicyData();setIsRoadCoverageModalOpen(false);showToast('Đã xác nhận độ phủ tuyến.')}catch(e){setCoverageError(exportError(e))}finally{busy.current=false;setIsSubmittingCoverage(false)}
   }
   const policyEditor={mode,record,dirty,busy:policyBusy,pending,pendingInput,formType,setFormType,read:readPolicy,newPolicy,revoke:revokePolicy,pendingRead,pendingNew,cancelRead:()=>{setPendingRead(null);setPendingNew(false)}}
   const policyReadStatus = policyRead.project === selectedProjectId && policyRead.epoch === epoch ? policyRead.status : 'loading'

@@ -41,7 +41,7 @@ export function CoverageDocumentUpload({ projectId, onUploaded }: {
   }
   return <div className="space-y-2.5 text-xs">
     <RgFileDropzone
-      label="Tệp căn cứ bảo trì (tùy chọn)"
+      label="Tệp PDF căn cứ bảo trì"
       description="Kéo thả hoặc nhấn để chọn tài liệu PDF căn cứ bảo trì"
       inputAriaLabel="Tệp căn cứ độ phủ"
       accept="application/pdf,.pdf"

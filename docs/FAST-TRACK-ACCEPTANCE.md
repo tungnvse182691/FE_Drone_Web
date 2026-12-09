@@ -164,3 +164,39 @@ Typecheck, production build và `git diff --check` đạt. Regression 462/462, F
 - [Cách ly phiên](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-session.json>)
 - [Network live PM và Supervisor](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-defect-live/network-and-views.json>)
 - [Regression 462 ca](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-verified-all.log>)
+
+
+## Targeted Fast Track / Normal / FIELD / road coverage — 10/12/2026
+
+Baseline: `03ec031ffc65f2079fce84b3c5d2b0305275074d`, branch integration/hoang-khoa-release. Chỉ thay đổi FE trong worktree integration; không mutation/upload live, không sửa Backend/Mobile.
+
+### Thay đổi đã triển khai
+
+- Nguồn FIELD bỏ giới hạn 5 nhiệm vụ, đối chiếu review theo submissionId và thời gian mới nhất; bỏ các dòng tùy chọn rỗng, phân biệt lỗi đọc với chưa nộp. Giữ service chứng cứ Offline.
+- Normal/Fast Track dùng một ô Phương án và căn cứ sửa chữa (2.000 ký tự), ánh xạ repairPlan/reason cho lệnh mới. Giữ checklist, formal scope preflight và journal đang chờ.
+- Giao Fast Track bỏ hoàn toàn accordion bổ sung; một ô chỉ dẫn tối đa 1.000 ký tự. Lệnh mới gửi instructions/reason cùng nội dung, measurementScope JSON `{}`. Phục hồi cả journal cũ hai ô và journal mới một ô; không đổi body/key đã lưu.
+- Nhãn lý trình và lệch ngang được làm rõ; lệch ngang không phải dung sai lý trình. Hiển thị observedChainageMeters khi nguồn thực sự có. Không suy GPS thành lý trình.
+- Bổ sung mapping missingReasons thực tế, mỗi nguyên nhân một dòng, gộp mã thử nghiệm đồng nghĩa; không đổi eligibility.
+- Form độ phủ đổi nhãn theo loại nguồn, hướng dẫn thiếu căn cứ bảo trì, đọc tên PDF thật, chỉ hiện supersession khi có lựa chọn; đổi nghĩa vụ reset supersedesId và xác nhận đối chiếu. Cảnh báo advisory cho lịch sử chưa bị thay thế có cùng road/locationVersion, bao toàn phạm vi và giao thời hạn; không tạo guard BE.
+- GET thành công báo cập nhật thông tin; POST có receipt/readback khớp báo xác nhận độ phủ. Sau xác nhận làm mới query coverage và invalidation repair workflow/eligibility hiện hành. Xác nhận đã lưu không đồng nghĩa đủ điều kiện thi công.
+
+### LIVE_READ_VERIFIED
+
+Hai phiên được ủy quyền PM/Supervisor trên HTTPS localhost:3000, dự án **Kênh Đông Report**, PRJ-KENHDONG, `6c7a841c-c57d-4270-90f2-42ab7b25d74e`. Không dùng dự án tên gần giống.
+
+- Hai gói: `88e6d449-8b6a-4dcc-b4ec-44d53c713a50` / DEF-D0A2C62F và `8ac28023-b966-4e4d-914c-d6641d9f1233` / DEF-2A78A32D. GET road-coverage Supervisor HTTP 200.
+- Response không có MAINTENANCE_BASIS trong sources. Có HANDOVER `59248a21-2718-4be9-a846-d97db4559f03` và WARRANTY `3755193a-2c1c-435b-a30a-230d46a054a0`, cùng file `1389f937-6198-456a-97a0-a1cc224540a3`; metadata tên RG-DEMO-KENH-DONG-handover-DEMO.pdf. SOURCE_NOT_EXTERNALLY_VERIFIED không đồng nghĩa TEST_ONLY hoặc xác minh pháp lý.
+- Không thể từ response phân biệt chưa upload với upload chưa VERIFIED/sai purpose. SUP cần bổ sung PDF căn cứ bảo trì qua luồng upload hiện hữu, đúng project/target/purpose và VERIFIED, sau đó readback nguồn. HANDOVER không tự biến thành MAINTENANCE_BASIS. Chưa upload để nghiệm thu live.
+- Warranty đang ACTIVE, scope PROJECT, thời hạn 09/12/2026–09/12/2027; form hiển thị nguồn, tên PDF và thông tin thời hạn. Chuyển sang bảo trì hiển thị thiếu nguồn và hướng dẫn.
+- Supersession của nghĩa vụ 93b364b1 có hai lựa chọn chưa bị thay thế, mặc định không thay thế. Bản `82c10951` đã bị `17a4d80c` thay thế. `17a4d80c` và `a60b343d` cùng nghĩa vụ còn giao thời hạn. Không thay thế giữ bản cũ cùng tham gia resolver; thay thế loại bản cũ khỏi resolver kể cả successor hiệu lực tương lai. Không tự thay thế nghĩa vụ khác.
+- PM mở form phương án thật: một textarea, đủ bốn trường phạm vi và checklist. Supervisor không có command giao việc PM. Các hạng mục đã giao vẫn báo thiếu đánh giá/mốc bắt đầu/quyền thi công; không ép đạt.
+
+### Kiểm chứng và giới hạn
+
+- Targeted regression **16/16 PASS**, gồm payload JSON hợp lệ/giới hạn, journal cũ/mới, missingReasons, supersession/ambiguity và source panel.
+- Full regression lần đầu bị giữ tiến trình sau các test do handle/timer. Lần có --test-force-exit hoàn tất **497 tests: 495 PASS, 2 FAIL**. Một lỗi sandbox đọc vite.config.ts; ca proxy chạy lại với quyền phù hợp **1/1 PASS**. Lỗi còn lại có sẵn tại tests/defectContextAndCoverageFilter.test.mjs: assertion yêu cầu biến raw, HEAD source sử dụng recordedStatusRaw. Không báo toàn suite PASS, không sửa source ngoài phạm vi cho regex.
+- TypeScript --noEmit PASS; production build tsc -b + Vite PASS (33.39s); LAB_CHUNKS=0 theo đúng FormsControlsLab/SystemExperienceLab; git diff --check PASS. Cảnh báo chunk MapLibre lớn vẫn còn.
+- Live chỉ đọc. Mutation, upload, receipt/recovery trên Backend thật **BLOCKED_UAT**; không tuyên bố E2E. Chưa nghiệm thu mọi tổ hợp sparse source trong browser.
+- Source BE đọc tập trung ở SHA 5180ab9: Intake.ReadinessAsync kiểm POSITION_CHECKLIST theo tuyến/phân đoạn; Execution resolve coverage theo obligation.Scope. Chưa chứng minh tất cả guard có/không so observedChainageMeters với nghĩa vụ 10–20 m. Kết quả Crew 8/22 m: **NEEDS_BE_VERIFICATION**, không tự bổ sung quy tắc FE.
+
+Bằng chứng: [PM Dark live](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/targeted-pm-proposal.jpg>), [regression](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/targeted-final-regression-force-exit.tap>), [build](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/targeted-build-final.log>). Ảnh PM chỉ thể hiện phần đầu hồ sơ; không coi là bằng chứng toàn form. Form Supervisor quan sát trực tiếp Dark; chưa có ảnh lưu bàn giao. Không tuyên bố ma trận Light/Dark/responsive toàn bộ đạt.

@@ -91,7 +91,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
             )}
 
             <fieldset disabled={createApi?.busy || createApi?.locked} className="space-y-5 border-0 p-0 m-0 min-w-0">
-              <div className="space-y-1.5">
+              {!createApi && <div className="space-y-1.5">
                 <span className="rg-label block">
                   {createApi ? 'Căn cứ đề xuất hạng mục' : 'Tên gói đề xuất công việc'}{' '}
                   <span className="text-rose-500">*</span>
@@ -106,7 +106,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                   placeholder="Nhập căn cứ đề xuất"
                   className="w-full font-semibold"
                 />
-              </div>
+              </div>}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
@@ -179,6 +179,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                         ? `Phạm vi lý trình hợp lệ: ${bounds.min.toLocaleString('vi-VN', { maximumFractionDigits: 20 })} – ${bounds.max.toLocaleString('vi-VN', { maximumFractionDigits: 20 })} m`
                         : createApi.chainage.status}
                     </p>
+                    <p className="text-[var(--rg-text-secondary)]">Độ lệch ngang xác định phạm vi ngang mặt đường, không phải sai số lý trình.</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {(['fromMeters', 'toMeters', 'offsetFromMeters', 'offsetToMeters'] as const).map(
                         (key, i) => {
@@ -189,19 +190,19 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                             <div key={key} className="space-y-1">
                               <span className="block text-[var(--rg-text-secondary)]">
                                 {[
-                                  'Từ lý trình (m)',
-                                  'Đến lý trình (m)',
-                                  'Độ lệch từ (m)',
-                                  'Độ lệch đến (m)',
+                                  'Lý trình bắt đầu (m)',
+                                  'Lý trình kết thúc (m)',
+                                  'Độ lệch ngang từ (m)',
+                                  'Độ lệch ngang đến (m)',
                                 ][i]}
                               </span>
                               <RgNumberField
                                 hideLabel
                                 label={[
-                                  'Từ lý trình đề xuất',
-                                  'Đến lý trình đề xuất',
-                                  'Độ lệch từ đề xuất',
-                                  'Độ lệch đến đề xuất',
+                                  'Lý trình bắt đầu đề xuất',
+                                  'Lý trình kết thúc đề xuất',
+                                  'Độ lệch ngang từ đề xuất',
+                                  'Độ lệch ngang đến đề xuất',
                                 ][i]}
                                 step="any"
                                 min={isChainage ? bounds?.min : undefined}
@@ -295,7 +296,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                   <span className="font-bold text-[var(--rg-text)] uppercase text-[11px] flex items-center gap-1.5">
                     <Wrench className="w-3.5 h-3.5 text-[#f97316]" />
                     <span>
-                      Phương án kỹ thuật sửa chữa <span className="text-rose-500">*</span>
+                      {createApi ? 'Phương án và căn cứ sửa chữa' : 'Phương án kỹ thuật sửa chữa'} <span className="text-rose-500">*</span>
                     </span>
                   </span>
                   <span className="text-[11px] text-[#f97316] bg-[#f97316]/12 px-2.5 py-0.5 rounded-full border border-[#f97316]/35 font-medium">
@@ -307,12 +308,12 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
 
                 <RgTextarea
                   hideLabel
-                  label="Phương án đề xuất gói"
+                  label="Phương án và căn cứ sửa chữa"
                   rows={3}
                   value={formTechnicalMethod}
                   maxLength={2000}
                   onChange={(e) => setFormTechnicalMethod(e.target.value)}
-                  placeholder="Nhập phương án kỹ thuật sửa chữa cho khiếm khuyết được chọn..."
+                  placeholder="Nhập phương án và căn cứ sửa chữa cho khiếm khuyết được chọn..."
                   className="leading-relaxed"
                 />
               </div>

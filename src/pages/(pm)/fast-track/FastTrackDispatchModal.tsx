@@ -74,7 +74,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
     const item=selectedItems[0]
     const held=item.itemId ? fastTrackPending(projectId,`assign:${item.itemId}`) : null
     const body=held?.body as any
-    if(body?.task){const {defectId,defectVersion,routeVersionId,purpose,assignedToUserId,instructions,...pins}=body.task;const description=typeof instructions==='string' && instructions.startsWith(body.reason+'\n') ? instructions.slice(body.reason.length+1) : pins.measurementScope;setTask({...pins,measurementScope:description,policyRevisionId:body.policyRevisionId});setSelectedDispatchCrew(assignedToUserId);setDispatchNotes(body.reason)}
+    if(body?.task){const {defectId,defectVersion,routeVersionId,purpose,assignedToUserId,instructions,...pins}=body.task;const description=typeof instructions==='string' && instructions.startsWith(body.reason+'\n') ? instructions.slice(body.reason.length+1) : instructions===body.reason && pins.measurementScope==='{}' ? instructions : pins.measurementScope;setTask({...pins,measurementScope:description,policyRevisionId:body.policyRevisionId});setSelectedDispatchCrew(assignedToUserId);setDispatchNotes(body.reason)}
   },[isOpen,projectId,selectedKey])
   // Nghĩa vụ nhận chuyển: Crew + chính sách thuộc dự án gốc (BE kiểm Crew theo dự án nguồn).
   const originProjectId=selectedItems.length===1 ? selectedItems[0].originProjectId : undefined
@@ -121,7 +121,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
   }
   const pending=selectedItems.length===1 && selectedItems[0].itemId ? fastTrackPending(projectId,`assign:${selectedItems[0].itemId}`) : null
   const mixed=selectedItems.some(i=>i.defectId!==selectedItems[0]?.defectId)
-  const instructionLength=[dispatchNotes,task.measurementScope].filter(t=>t.length>0).join('\n').trim().length
+  const instructionLength=(pending ? (pending.body as {task:{instructions?:string}}).task.instructions ?? task.measurementScope : task.measurementScope).trim().length
   const due = parseFieldDueAt(task.dueAt)
   const validDate = Number.isFinite(due)
   const pastDue = !pending && validDate && due <= Date.now()
@@ -245,7 +245,7 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
             <label className="col-span-2">Hạn hoàn thành (UTC+07:00) *<input ref={deadlineRef} aria-label="Hạn hoàn thành giao việc" required type="datetime-local" value={fieldTimeInput(task.dueAt)} aria-invalid={!!dueError} aria-describedby={dueError ? 'fast-track-due-error' : undefined} onChange={e=>{update('dueAt',e.target.value);setDeadlineError('')}} disabled={!!pending} className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"/>{dueError && <small id="fast-track-due-error" role="alert" className="mt-1 block text-[var(--danger)]">{dueError}</small>}</label>
             <label className="col-span-2">
               <span className="flex items-center justify-between gap-2">
-                <span>Mô tả phạm vi đo và chỉ dẫn hiện trường *</span>
+                <span>Phạm vi đo và chỉ dẫn hiện trường *</span>
                 <span className={`font-mono text-[11px] ${instructionLength > 1000 ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-[var(--text-muted)]'}`}>
                   {instructionLength}/1000 ký tự
                 </span>
@@ -255,9 +255,10 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
                 aria-invalid={!!scopeError}
                 aria-describedby={scopeError ? "fast-track-scope-error" : undefined}
                 required
+                maxLength={1000}
                 rows={3}
                 value={task.measurementScope}
-                onChange={e=>update('measurementScope',e.target.value)}
+                onChange={e=>{update('measurementScope',e.target.value);setDispatchNotes(e.target.value)}}
                 disabled={!!pending}
                 placeholder="Nhập phạm vi đo đạc và chỉ dẫn thực địa cho đội hiện trường..."
                 className="block w-full px-3 py-2 bg-[var(--surface-subtle)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)] mt-1"
@@ -265,28 +266,9 @@ export const FastTrackDispatchModal: React.FC<FastTrackDispatchModalProps> = ({
               {scopeError && <small id="fast-track-scope-error" role="alert" className="mt-1 block text-[var(--danger)]">{scopeError}</small>}
             </label>
             <p className="col-span-2 text-[var(--text-secondary)] text-[11px] leading-relaxed">
-              Phạm vi đo và ghi chú được gửi cùng nhau cho đội hiện trường. Tổng nội dung tối đa 1.000 ký tự.
+              Nội dung được gửi cho đội hiện trường. Tối đa 1.000 ký tự.
             </p>
           </div>
-          {/* Ghi chú chỉ đạo bổ sung (tùy chọn, thu gọn để tránh trùng lặp bắt buộc) */}
-          <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]/50 px-3 py-2">
-            <summary className="cursor-pointer font-semibold text-xs text-[var(--foreground)] select-none">
-              Ghi chú chỉ đạo bổ sung (tùy chọn){dispatchNotes.trim() ? ` · ${dispatchNotes.trim().length} ký tự` : ''}
-            </summary>
-            <div className="pt-2 space-y-1.5">
-              <textarea
-                rows={2}
-                aria-label="Chỉ đạo giao việc"
-                aria-invalid={!!scopeError}
-                aria-describedby={scopeError ? "fast-track-scope-error" : undefined}
-                disabled={!!pending}
-                value={dispatchNotes}
-                onChange={(e) => setDispatchNotes(e.target.value)}
-                placeholder="Nếu cần tách riêng lưu ý an toàn hoặc chỉ đạo bổ sung cho đội hiện trường (sẽ ghép chung vào chỉ dẫn)..."
-                className="w-full px-3 py-2 bg-[var(--surface-raised)] rounded-xl border border-[var(--border)] font-medium text-[var(--foreground)]"
-              />
-            </div>
-          </details>
         </div>
 
         <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border)]">

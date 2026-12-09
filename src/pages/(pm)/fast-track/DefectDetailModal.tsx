@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
 import { PageModalSlot } from '../../../components/ui/PageSubView'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { RgInput, RgNumberField, RgSelect, StickyFormFooter } from '../../../components/ui/FormControls'
+import { RgTextarea, RgNumberField, RgSelect, StickyFormFooter } from '../../../components/ui/FormControls'
 import { fastTrackService, type RepairPolicyView } from '../../../api/services/fastTrackService'
 import { useAuthStore } from '../../../store/authStore'
 import { exportError } from '../../../api/services/projectExportService'
@@ -21,12 +21,12 @@ import { truncateKmDisplay } from '../../../utils/projectDistanceDisplay'
 const formatMetersDisplay = (value: number) => truncateKmDisplay(value).replace(/\.00$/, '')
 
 const preparationFields = {
-  fromMeters: 'Từ lý trình (m)',
-  toMeters: 'Đến lý trình (m)',
-  offsetFromMeters: 'Độ lệch từ (m)',
-  offsetToMeters: 'Độ lệch đến (m)',
+  fromMeters: 'Lý trình bắt đầu (m)',
+  toMeters: 'Lý trình kết thúc (m)',
+  offsetFromMeters: 'Độ lệch ngang từ (m)',
+  offsetToMeters: 'Độ lệch ngang đến (m)',
   segmentSetId: 'Bộ phân đoạn đã công bố (nếu có)',
-  repairPlan: 'Phương án kỹ thuật',
+  repairPlan: 'Phương án và căn cứ sửa chữa',
   checklistVersion: 'Danh sách kiểm tra áp dụng',
   reason: 'Căn cứ đề xuất sửa chữa',
 }
@@ -105,7 +105,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
         segmentSetId:heldScope ? heldScope.segmentSetId : form.segmentSetId || null,
         layoutRevisionId:heldScope?.layoutRevisionId ?? null,
         slabId:heldScope?.slabId ?? null,
-        repairPlan:form.repairPlan,checklistVersion:form.checklistVersion,reason:pending?.original?.reason ?? form.reason,
+        repairPlan:form.repairPlan,checklistVersion:form.checklistVersion,reason:pending?.original?.reason ?? form.repairPlan,
       },check.signal)
       const session = useAuthStore.getState()
       if (session.authEpoch === epoch) {
@@ -118,7 +118,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
     } catch(e){if(!check.signal.aborted)setPrepareError(exportError(e))}finally{setPreparing(false)}
   }
   const isEligible = detailDefect?.isFastTrackEligible === true
-  const missingReasons = detailDefect?.violationReason ? detailDefect.violationReason.split(';').filter((r) => r.trim()).map(r => defectNotice(r)) : []
+  const missingReasons = detailDefect?.violationReason ? defectNotice(detailDefect.violationReason).split('\n') : []
   const normalScopes = detailDefect && canPrepare && roadCoverage?.projectId === detailDefect.projectId
     ? roadCoverage.scopes?.filter(scope =>
       scope.defectId === detailDefect.defectId && detailDefect.repairProfiles?.some(profile =>
@@ -219,8 +219,10 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
           {!pending && <p className="text-xs text-[var(--text-secondary)]" role="status">{chainage.bounds
             ? `Phạm vi lý trình hợp lệ: ${formatMetersDisplay(chainage.bounds.min)} – ${formatMetersDisplay(chainage.bounds.max)} m`
             : chainage.status}</p>}
+          <p className="text-xs text-[var(--text-secondary)]">Độ lệch ngang xác định phạm vi ngang mặt đường, không phải sai số lý trình.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {preparationFieldKeys.map(key=>{
+              if (key === 'reason') return null
               const station = key==='fromMeters' || key==='toMeters'
               const numeric = station || key==='offsetFromMeters' || key==='offsetToMeters'
               const error = station && !pending ? chainage.errors[key] : undefined
@@ -228,9 +230,8 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
               if (heldScope && (key==='fromMeters' || key==='toMeters' || key==='offsetFromMeters' || key==='offsetToMeters' || key==='segmentSetId')) {
                 value = String(heldScope[key] ?? '')
               }
-              if (heldInput && (key==='repairPlan' || key==='checklistVersion' || key==='reason')) value = heldInput[key]
-              else if (pending?.original && key==='reason') value = pending.original.reason
-              const disabled = preparing || !!heldInput || !!heldScope && (numeric || key==='segmentSetId' || key==='reason')
+              if (heldInput && (key==='repairPlan' || key==='checklistVersion')) value = heldInput[key]
+              const disabled = preparing || !!heldInput || !!heldScope && (numeric || key==='segmentSetId')
               const change = (next:string)=>{
                 setPrepareError('')
                 setForm(previous=>({...previous,[key]:next}))
@@ -284,7 +285,7 @@ export const DefectDetailModal: React.FC<DefectDetailModalProps> = ({
                     error={error}
                   />
                 ) : (
-                  <RgInput
+                  <RgTextarea
                     hideLabel
                     label={key}
                     value={value}

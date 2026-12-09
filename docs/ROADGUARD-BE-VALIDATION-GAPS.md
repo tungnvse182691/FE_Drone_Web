@@ -232,3 +232,14 @@ Lần thử lại xác nhận endpoint truy cập được sau lần ghi nhận 
 - `GET /api/v1/projects/{projectId}/defects/{defectId}` trả HTTP 403 `access_forbidden` khi dùng phiên Supervisor trong ca Fast Track đã kiểm. Correlation ID lần kiểm lại `f17cf2e7-a1c0-42f0-ae05-d25cfa2640ef`. Mẫu trước có ID `3689bce3-51fe-4d07-bc33-9d13c07f3c70`. API-071 vẫn ghi quyền `NOT_VERIFIED`.
 - `GET /api/v1/projects/{projectId}/repair-packages/{packageId}/items/{itemId}/source-defect` trả HTTP 200 bằng cùng phiên Supervisor. Correlation ID `ad219224-3e3c-479f-9735-8c69b0c2be5f`. Handoff quy định guard ReadItem theo item, package, nghĩa vụ, dự án và trách nhiệm chuyển giao. Response quan sát có đúng Defect ID, `CURRENT_SOURCE`, nguồn và bằng chứng. Hai trường phiên bản tuyến và phân đoạn vắng mặt trong mẫu.
 - Cần xác nhận 403 có phải kết quả phân quyền dự kiến cho hồ sơ này và endpoint được phép dùng để đọc các trường tuyến/phân đoạn nếu nghiệp vụ Supervisor cần chúng. Dữ kiện nguồn có quyền đọc tiếp tục dùng DTO theo hạng mục. [Handoff Backend](<C:/Users/Admin/Downloads/RoadGuard_FE_Handoff_Full_4934103.md:189>) · [Bằng chứng Network](<C:/Users/Admin/.codex/visualizations/2026/12/03/01a23b7b-072a-7001-8bd5-ebfb29f747f6/fast-track-final-defect-live/network-and-views.json>)
+
+
+### FASTTRACK-COVERAGE-002 — Nguồn bảo trì và các mapping đồng hiệu lực
+
+LIVE_READ_VERIFIED (10/12/2026): Kênh Đông Report PRJ-KENHDONG, project 6c7a841c-c57d-4270-90f2-42ab7b25d74e. GET coverage Sup 200, sources chỉ HANDOVER/WARRANTY, không MAINTENANCE_BASIS. Metadata PDF RG-DEMO-KENH-DONG-handover-DEMO.pdf không chứng minh đó là căn cứ bảo trì. Không đủ response để phân biệt chưa upload/chưa VERIFIED/sai purpose. Bổ sung nguồn qua workflow hiện hữu, không yêu cầu API mới.
+
+Hai mapping 17a4d80c/a60b343d chưa bị thay thế cùng nghĩa vụ 93b364b1 có giao thời hạn: resolver có nguy cơ COVERAGE_AMBIGUOUS khi đồng hiệu lực và bao toàn scope. FE thêm cảnh báo advisory; không tự xóa/supersede mapping nghĩa vụ khác. Cần BE/nghiệp vụ xác minh đường xử lý khi dữ liệu đã mâu thuẫn; chưa kết luận thiếu API trên toàn hệ thống.
+
+### FIELD-CHAINAGE-002 — So vị trí khai báo với phạm vi nghĩa vụ
+
+NEEDS_BE_VERIFICATION. Đọc tập trung Backend SHA 5180ab9: FieldInspectionWorkflowRepository.Intake.cs ReadinessAsync kiểm POSITION_CHECKLIST trong route/segment; RepairWorkflowRepository.Execution.cs resolve coverage theo obligation.Scope. Chưa thấy so trực tiếp observedChainageMeters với 10–20 m ở hai đoạn này. Chưa theo hết mọi guard, chưa mutation live với 8/22 m, nên không kết luận BE thiếu validation toàn luồng hoặc chấp nhận sai. Cần xác minh riêng MEASURE_ONLY, Normal, FastTrack bằng fixture được phép. Không chuyển GPS thành lý trình hoặc thêm guard FE thiếu căn cứ.

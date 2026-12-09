@@ -1,5 +1,17 @@
 import type { RoadCoverageFact, RoadCoverageInputDto } from './types'
 export interface CoverageChoice { scopeId:string; handoverId:string; sourceId:string; sourceKind:'WARRANTY'|'MAINTENANCE_BASIS'; from:string; through:string; reason:string; supersedesId?:string }
+// Advisory only: resolver authority remains on the server. Missing frame/bounds cannot establish a conflict.
+export function coverageConflicts(data:RoadCoverageFact, form:CoverageChoice) {
+  const scope=data.scopes?.find(s=>s.obligationId===form.scopeId)
+  const start=Date.parse(form.from+'T00:00:00+07:00'), end=Date.parse(form.through+'T00:00:00+07:00')+86400000
+  if(!scope?.roadSectionId || !scope.locationVersion || !Number.isFinite(start) || !Number.isFinite(end) || start>=end ||
+    ![scope.from,scope.to,scope.offsetFrom,scope.offsetTo].every(Number.isFinite))return []
+  return (data.history ?? []).filter(h=>h.id!==form.supersedesId && !data.history?.some(next=>next.supersedesId===h.id) &&
+    h.roadSectionId===scope.roadSectionId && h.locationVersion===scope.locationVersion &&
+    [h.from,h.to,h.offsetFrom,h.offsetTo].every(Number.isFinite) &&
+    h.from<=scope.from && h.to>=scope.to && h.offsetFrom<=scope.offsetFrom && h.offsetTo>=scope.offsetTo &&
+    Date.parse(h.applicableFromUtc)<end && Date.parse(h.applicableToUtc)>start)
+}
 // Runtime RoadCoverageRepository compares calendar dates in Asia/Ho_Chi_Minh and an exclusive end.
 export function coverageDate(utc:string, exclusiveEnd=false) {
   const time=Date.parse(utc)
