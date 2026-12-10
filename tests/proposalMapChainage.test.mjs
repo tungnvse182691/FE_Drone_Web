@@ -77,3 +77,34 @@ test('display geometry remains available when station conversion metadata is una
   }
   assert.throws(()=>metricMapCoordinates({...geometry(),engineeringSrid:4326}))
 })
+
+const { validateChainagePick, chainageAtStation, selectedMetricLine, stationKmLabel } = module.exports
+
+test('map click rejects reverse/equal endpoints immediately without imposing a minimum distance', () => {
+  assert.equal(typeof validateChainagePick, 'function')
+  const start = {stationMeters:500}, end = {stationMeters:700}
+  assert.throws(() => validateChainagePick('end', {stationMeters:200}, start, end), /lớn hơn 500 m/)
+  assert.throws(() => validateChainagePick('start', {stationMeters:800}, start, end), /nhỏ hơn 700 m/)
+  assert.throws(() => validateChainagePick('end', start, start, end), /lớn hơn/)
+  assert.doesNotThrow(() => validateChainagePick('end', {stationMeters:500.00000001}, start, end))
+  assert.deepEqual(start, {stationMeters:500}); assert.deepEqual(end, {stationMeters:700})
+})
+test('station inverse uses calibration or actual origin and never extrapolates Crew observations', () => {
+  assert.equal(typeof chainageAtStation, 'function')
+  assert.deepEqual(chainageAtStation(chainageReference(geometry()),1050).metricPoint,[500025,1200000])
+  const ref=chainageReference({...geometry(),chainageCalibration:null,stationOriginMeters:1})
+  assert.equal(chainageAtStation(ref,26).geometricOffsetMeters,25)
+  for(const value of [0,102,NaN]) assert.throws(()=>chainageAtStation(ref,value))
+})
+test('selected highlight follows intermediate metric vertices instead of a straight endpoint chord', () => {
+  assert.equal(typeof selectedMetricLine, 'function')
+  const g={...geometry(),chainageCalibration:null,stationOriginMeters:1,metricCenterline:{type:'LineString',coordinates:[[0,0],[50,0],[50,50]]}}
+  const ref=chainageReference(g)
+  assert.deepEqual(selectedMetricLine(ref,chainageAtStation(ref,26),chainageAtStation(ref,76)),[[25,0],[50,0],[50,25]])
+})
+test('station map labels format display only without rounding meters or altering selected precision', () => {
+  assert.equal(typeof stationKmLabel, 'function')
+  assert.equal(stationKmLabel(1),'Km 0+001')
+  assert.equal(stationKmLabel(200),'Km 0+200')
+  assert.equal(stationKmLabel(1271.999),'Km 1+271')
+})

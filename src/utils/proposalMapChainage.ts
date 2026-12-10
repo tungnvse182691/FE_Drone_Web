@@ -70,3 +70,34 @@ export function confirmedProposalRange(start: Pick<ChainageSelection, 'stationMe
   }
   return { fromMeters: String(start.stationMeters), toMeters: String(end.stationMeters) }
 }
+
+// Display-only: retain full station precision in selections and payloads.
+export function stationKmLabel(station: number) {
+  const whole = Math.floor(station)
+  const km = Math.floor(whole / 1000)
+  return `Km ${km}+${String(whole - km * 1000).padStart(3, '0')}`
+}
+export function validateChainagePick(target: 'start' | 'end', selected: Pick<ChainageSelection, 'stationMeters'>, start: Pick<ChainageSelection, 'stationMeters'> | null, end: Pick<ChainageSelection, 'stationMeters'> | null) {
+  if (!Number.isFinite(selected.stationMeters)) throw new Error('Điểm chọn không hợp lệ.')
+  if (target === 'end' && start && selected.stationMeters <= start.stationMeters) throw new Error(`Điểm cuối phải có lý trình lớn hơn ${start.stationMeters} m.`)
+  if (target === 'start' && end && selected.stationMeters >= end.stationMeters) throw new Error(`Điểm đầu phải có lý trình nhỏ hơn ${end.stationMeters} m.`)
+}
+export function chainageAtStation(reference: ReturnType<typeof chainageReference>, stationMeters: number): ChainageSelection {
+  let offset: number
+  if (reference.stationOriginMeters !== undefined) offset = stationMeters - reference.stationOriginMeters
+  else {
+    const { controls } = reference
+    const i = controls.findIndex((c,i) => i > 0 && c.stationMeters >= stationMeters)
+    if (i < 1 || stationMeters < controls[0].stationMeters) throw new Error('Lý trình ngoài mốc hiệu chỉnh; không ngoại suy.')
+    const a = controls[i-1], b = controls[i]
+    offset = a.geometricOffsetMeters + (stationMeters-a.stationMeters)*(b.geometricOffsetMeters-a.geometricOffsetMeters)/(b.stationMeters-a.stationMeters)
+  }
+  if (!Number.isFinite(offset) || offset < 0 || offset > reference.offsets.at(-1)!) throw new Error('Lý trình ngoài phạm vi tuyến.')
+  const i = reference.offsets.findIndex((value,i) => i > 0 && value >= offset)
+  const a = reference.coords[i-1], b = reference.coords[i]
+  const t = (offset-reference.offsets[i-1])/(reference.offsets[i]-reference.offsets[i-1])
+  return {stationMeters, geometricOffsetMeters: offset, metricPoint: [a[0]+t*(b[0]-a[0]), a[1]+t*(b[1]-a[1])]}
+}
+export function selectedMetricLine(reference: ReturnType<typeof chainageReference>, start: ChainageSelection, end: ChainageSelection): Point[] {
+  return [start.metricPoint, ...reference.coords.filter((_,i) => reference.offsets[i] > start.geometricOffsetMeters && reference.offsets[i] < end.geometricOffsetMeters), end.metricPoint]
+}
