@@ -96,7 +96,8 @@ let failTaskOnce = false
 let planStatus = 'PLANNED'
 
 const scope = [{ routeVersionId: 'rv-1', segmentSetId: 'ss-1', segmentIds: ['seg-1'], targetBand: 'SURFACE' }]
-const plannedAt = '2026-12-10T02:00:00.000Z'
+// Keep payload/recovery fixtures in the future; production rejects past schedules.
+const plannedAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
 
 globalThis.surveyAccessPointCommandFixture = {
   RoleCode: { PROJECT_MANAGER: 'PROJECT_MANAGER' },

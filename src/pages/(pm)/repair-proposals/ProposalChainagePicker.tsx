@@ -22,7 +22,7 @@ export function ProposalChainagePicker(props: ProposalChainagePickerProps) {
     <Button type="button" variant="secondary" size="sm" disabled={props.disabled || !props.projectId || !props.defectId} onClick={() => setOpenedScope(scope)}>
       <MapPin size={16} /> Chọn phạm vi trên bản đồ
     </Button>
-    {open && <AppDialog open onOpenChange={() => setOpenedScope(undefined)} title="Chọn phạm vi trên tuyến" size="xl" description="Chọn điểm đầu và điểm cuối trên tim tuyến; kiểm tra lý trình hiệu chỉnh rồi xác nhận.">
+    {open && <AppDialog open onOpenChange={() => setOpenedScope(undefined)} title="Chọn phạm vi trên tuyến" size="xl" description="Chọn điểm đầu và điểm cuối trên tim tuyến; kiểm tra lý trình rồi xác nhận.">
       <Suspense fallback={<p role="status">Đang mở bản đồ…</p>}>
         <MapPicker key={scope} {...props} onConfirm={range => {
           if (props.disabled || useAuthStore.getState().authEpoch !== epoch || useAuthStore.getState().user?.role !== 'PROJECT_MANAGER') return
