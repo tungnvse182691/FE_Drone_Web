@@ -6,13 +6,27 @@ import {
   buildSegmentsSurfaceGeoJSON,
   buildSegmentsGeoJSON,
   buildPlanningCorridorGeoJSON,
-  buildSlabsAndJointsGeoJSON,
   buildBranchesSurfaceGeoJSON,
   buildBranchesGeoJSON,
-  SlabsCustomConfig
 } from './data'
-import { setupSlabsAndJointsLayers } from './alignmentSlabLayers'
-import type { PavementPreview } from './alignmentPavementDisplay'
+
+export type RoadSurfaceInput = readonly [SegmentItem[], [number, number][], number[]]
+const renderedRoadSurfaces = new WeakMap<maplibregl.GeoJSONSource, RoadSurfaceInput>()
+const renderedBranchSurfaces = new WeakMap<maplibregl.GeoJSONSource, unknown[]>()
+
+export function syncRoadSurface(map: maplibregl.Map, input: RoadSurfaceInput) {
+  const source = map.getSource<maplibregl.GeoJSONSource>('segments-surface-source')
+  if (!source || renderedRoadSurfaces.get(source)?.every((value, index) => value === input[index])) return
+  source.setData(buildSegmentsSurfaceGeoJSON(...input, 'ALL'))
+  renderedRoadSurfaces.set(source, input)
+}
+
+export function syncBranchSurface(map: maplibregl.Map, branches: unknown[]) {
+  const source = map.getSource<maplibregl.GeoJSONSource>('branches-surface-source')
+  if (!source || renderedBranchSurfaces.get(source) === branches) return
+  source.setData(buildBranchesSurfaceGeoJSON(branches, [], []))
+  renderedBranchSurfaces.set(source, branches)
+}
 
 export function setupAlignmentSourcesAndLayers(
   map: maplibregl.Map,
@@ -21,8 +35,7 @@ export function setupAlignmentSourcesAndLayers(
   currentKmPoints: number[],
   selectedSegmentId: string | null,
   branches: any[] = [],
-  customCfg?: SlabsCustomConfig,
-  pavementPreview?: PavementPreview
+  roadSurface: RoadSurfaceInput = [segments, currentCoords, currentKmPoints]
 ) {
   if (!hasMapBaseStyle(map)) return
 
@@ -40,9 +53,10 @@ export function setupAlignmentSourcesAndLayers(
       maxzoom: 24,
       tolerance: 0,
       buffer: 128,
-      data: buildSegmentsSurfaceGeoJSON(segments, currentCoords, currentKmPoints, selectedSegmentId)
+      data: { type: 'FeatureCollection', features: [] }
     })
   }
+  syncRoadSurface(map, roadSurface)
 
   // 1. Thêm GeoJSON Source cho tim tuyến các phân đoạn (LineString)
   if (!map.getSource('segments-source')) {
@@ -66,48 +80,6 @@ export function setupAlignmentSourcesAndLayers(
     })
   }
 
-  // 2b. Thêm GeoJSON Sources cho Lưới tấm bê tông (Slabs), Khe co giãn, Khe giãn nở & Nhãn 2 mép đường (Cả chính lẫn nhánh)
-  const { slabsGeoJSON, slabLabelsGeoJSON, jointsGeoJSON, jointLabelsGeoJSON, edgesGeoJSON } = pavementPreview || buildSlabsAndJointsGeoJSON(
-    segments,
-    currentCoords,
-    currentKmPoints,
-    customCfg,
-    branches
-  )
-
-  if (!map.getSource('slabs-source')) {
-    map.addSource('slabs-source', {
-      type: 'geojson',
-      maxzoom: 24,
-      tolerance: 0,
-      buffer: 128,
-      data: slabsGeoJSON
-    })
-  }
-
-  if (!map.getSource('joints-source')) {
-    map.addSource('joints-source', {
-      type: 'geojson',
-      maxzoom: 24,
-      tolerance: 0,
-      buffer: 128,
-      data: jointsGeoJSON
-    })
-  }
-
-  if (!map.getSource('slabs-labels-source')) map.addSource('slabs-labels-source', { type: 'geojson', data: slabLabelsGeoJSON, maxzoom: 24, tolerance: 0 })
-  if (!map.getSource('joints-labels-source')) map.addSource('joints-labels-source', { type: 'geojson', data: jointLabelsGeoJSON, maxzoom: 24, tolerance: 0 })
-
-  if (!map.getSource('edges-source')) {
-    map.addSource('edges-source', {
-      type: 'geojson',
-      maxzoom: 24,
-      tolerance: 0,
-      buffer: 128,
-      data: edgesGeoJSON
-    })
-  }
-
   // 3. Layers: Hành lang quy hoạch
   if (!map.getLayer('planning-corridor-layer')) {
     map.addLayer({
@@ -123,37 +95,53 @@ export function setupAlignmentSourcesAndLayers(
     })
   }
 
-  // 4a. Bề mặt mặt đường bê tông nhựa
+  // 4a. Bề mặt mặt đường thống nhất toàn tuyến (xám xanh bán trong suốt)
   if (!map.getLayer('segments-surface-layer')) {
     map.addLayer({
       id: 'segments-surface-layer',
       type: 'fill',
       source: 'segments-surface-source',
+      filter: ['==', ['get', 'role'], 'surface'],
       paint: {
-        'fill-color': ['coalesce', ['get', 'color'], '#0284C7'],
+        'fill-color': '#64748B',
         'fill-opacity': [
           'case',
           ['boolean', ['get', 'isSelected'], false],
-          0.32,
-          0.18
+          0.48,
+          0.36
         ]
       }
     })
   }
 
-  // 4b. Viền 2 mép dải mặt đường
-  if (!map.getLayer('segments-surface-outline')) {
+  // 4a1. Viền nền tối mảnh dưới 2 mép đường giúp nét xanh ngọc nổi rõ trên ảnh vệ tinh
+  if (!map.getLayer('segments-surface-edge-halo')) {
     map.addLayer({
-      id: 'segments-surface-outline',
+      id: 'segments-surface-edge-halo',
       type: 'line',
-      source: 'edges-source',
-      filter: ['==', ['get', 'isDimensionLine'], true],
-      minzoom: 13,
+      source: 'segments-surface-source',
+      filter: ['==', ['get', 'role'], 'outer-edge'],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': '#0F172A',
-        'line-width': ['interpolate', ['linear'], ['zoom'], 13, 3, 16, 4.5, 20, 6],
-        'line-opacity': 0.95
+        'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2.5, 16, 3.6, 20, 4.6],
+        'line-opacity': 0.45
+      }
+    })
+  }
+
+  // 4a2. Hai mép đường liền mạch toàn tuyến cùng màu xanh ngọc sáng (#5EEAD4), đồng nguồn hình học với vùng tô
+  if (!map.getLayer('segments-surface-polygon-outline')) {
+    map.addLayer({
+      id: 'segments-surface-polygon-outline',
+      type: 'line',
+      source: 'segments-surface-source',
+      filter: ['==', ['get', 'role'], 'outer-edge'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#5EEAD4',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.4, 16, 2.1, 20, 2.8],
+        'line-opacity': 0.96
       }
     })
   }
@@ -198,30 +186,31 @@ export function setupAlignmentSourcesAndLayers(
     })
   }
 
-  // 6. Nhãn phân đoạn: Đặt ở mép ngoài lề đường (không bị che khuất bởi tấm BTXM)
+  // 6. Nhãn bề rộng/phân đoạn: ngắn gọn ("4 m", "6 m", "8 m"), kiểm soát mật độ theo zoom tránh chồng chữ
   if (!map.getLayer('segments-label-layer')) {
     map.addLayer({
       id: 'segments-label-layer',
       type: 'symbol',
       source: 'segments-source',
       filter: ['==', ['get', 'isLabelPoint'], true],
+      minzoom: 11,
       layout: {
-        'text-field': ['get', 'code'],
-        'text-size': 11.5,
+        'text-field': ['coalesce', ['get', 'labelText'], ['get', 'code']],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10.5, 18, 12],
         'text-anchor': 'bottom',
-        'text-allow-overlap': true,
-        'text-ignore-placement': true
+        'text-padding': 6,
+        'symbol-sort-key': ['case', ['boolean', ['get', 'focused'], false], 0, 1],
+        'text-optional': true,
+        'text-allow-overlap': false,
+        'text-ignore-placement': false
       },
       paint: {
-        'text-color': '#FEF08A',
+        'text-color': '#F8FAFC',
         'text-halo-color': '#0F172A',
-        'text-halo-width': 3.0
+        'text-halo-width': 2.0
       }
     })
   }
-
-  // 7. Lớp tấm bê tông, khe co, khe giãn, mép đường
-  setupSlabsAndJointsLayers(map)
 
   // 8a. Bề mặt dải mặt đường Polygon của Tuyến nhánh (Đồng nhất kích cỡ với tuyến chính)
   if (!map.getSource('branches-surface-source')) {
@@ -230,9 +219,10 @@ export function setupAlignmentSourcesAndLayers(
       maxzoom: 24,
       tolerance: 0,
       buffer: 128,
-      data: buildBranchesSurfaceGeoJSON(branches, currentCoords, currentKmPoints, selectedSegmentId)
+      data: { type: 'FeatureCollection', features: [] }
     })
   }
+  syncBranchSurface(map, branches)
 
   if (!map.getLayer('branches-surface-layer')) {
     map.addLayer({
@@ -377,6 +367,65 @@ export function setupAlignmentSourcesAndLayers(
         'text-halo-width': 2
       }
     })
+  }
+}
+
+export function enforceUnifiedRoadStyles(map: maplibregl.Map) {
+  if (!hasMapBaseStyle(map)) return
+  // Loại bỏ hoàn toàn các lớp viền xanh/hồng cũ và nhãn Mép trái/Mép phải nếu còn tồn tại (kể cả sau HMR hoặc chuyển trạng thái)
+  for (const legacyId of ['segments-surface-outline', 'edges-dimension-line-layer', 'edges-label-layer']) {
+    if (map.getLayer(legacyId)) {
+      try { map.removeLayer(legacyId) } catch { /* ignore */ }
+    }
+  }
+  if (map.getLayer('segments-surface-layer')) {
+    map.setFilter('segments-surface-layer', ['==', ['get', 'role'], 'surface'])
+    map.setPaintProperty('segments-surface-layer', 'fill-color', '#64748B')
+    map.setPaintProperty('segments-surface-layer', 'fill-opacity', [
+      'case',
+      ['boolean', ['get', 'isSelected'], false],
+      0.48,
+      0.36
+    ])
+  }
+  if (map.getSource('segments-surface-source')) {
+    if (!map.getLayer('segments-surface-edge-halo')) {
+      map.addLayer({
+        id: 'segments-surface-edge-halo',
+        type: 'line',
+        source: 'segments-surface-source',
+        filter: ['==', ['get', 'role'], 'outer-edge'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#0F172A',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2.5, 16, 3.6, 20, 4.6],
+          'line-opacity': 0.45
+        }
+      })
+    }
+    if (!map.getLayer('segments-surface-polygon-outline')) {
+      map.addLayer({
+        id: 'segments-surface-polygon-outline',
+        type: 'line',
+        source: 'segments-surface-source',
+        filter: ['==', ['get', 'role'], 'outer-edge'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#5EEAD4',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.4, 16, 2.1, 20, 2.8],
+          'line-opacity': 0.96
+        }
+      })
+    } else {
+      map.setFilter('segments-surface-polygon-outline', ['==', ['get', 'role'], 'outer-edge'])
+      map.setPaintProperty('segments-surface-polygon-outline', 'line-color', '#5EEAD4')
+      map.setPaintProperty('segments-surface-polygon-outline', 'line-opacity', 0.96)
+    }
+  }
+  if (map.getLayer('segments-label-layer')) {
+    map.setLayoutProperty('segments-label-layer', 'text-field', ['coalesce', ['get', 'labelText'], ['get', 'code']])
+    map.setLayoutProperty('segments-label-layer', 'text-allow-overlap', false)
+    map.setLayoutProperty('segments-label-layer', 'text-ignore-placement', false)
   }
 }
 

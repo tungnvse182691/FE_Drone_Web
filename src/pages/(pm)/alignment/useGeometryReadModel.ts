@@ -78,7 +78,7 @@ export function useGeometryReadModel(projectId: string) {
   useEffect(()=>{
     if(!activeSubmission || historicalLayout || activeSubmission.status === 'CONFIRMED' || explicitGeometry)return
     const next=new URLSearchParams(params);next.set('draftId',activeSubmission.draftId)
-    if (params.get('draftId') !== activeSubmission.draftId || params.get('roadSectionId') !== roadReference || params.get('routeVersionId') !== versionReference) { next.delete('segmentSetId'); next.delete('layoutId') }
+    if (params.get('draftId') !== activeSubmission.draftId || params.get('roadSectionId') !== roadReference || params.get('routeVersionId') !== versionReference) { next.delete('segmentSetId'); next.delete('layoutId'); next.delete('publicationId') }
     next.delete('roadSectionId'); next.delete('routeVersionId')
     if(next.toString()!==params.toString())setParams(next,{replace:true})
   },[activeSubmission,params,historicalLayout])
@@ -157,11 +157,11 @@ export function useGeometryReadModel(projectId: string) {
     const next = new URLSearchParams(params)
     next.delete('newDraftSectionId');next.delete('newDraftVersionId')
     if (id) next.set('draftId', id); else next.delete('draftId')
-    next.delete('roadSectionId'); next.delete('routeVersionId'); next.delete('segmentSetId'); next.delete('layoutId'); setParams(next)
+    next.delete('roadSectionId'); next.delete('routeVersionId'); next.delete('segmentSetId'); next.delete('layoutId'); next.delete('publicationId'); setParams(next)
   }
   const openGeometry = (roadId: string, versionId: string) => {
     const next = new URLSearchParams(params)
-    if (roadId !== roadReference || versionId !== versionReference) { next.delete('segmentSetId'); next.delete('layoutId') }
+    if (roadId !== roadReference || versionId !== versionReference) { next.delete('segmentSetId'); next.delete('layoutId'); next.delete('publicationId') }
     next.delete('newDraftSectionId');next.delete('newDraftVersionId')
     next.delete('draftId')
     if (activeSubmission?.status === 'CONFIRMED' && activeSubmission.roadSectionId === roadId && activeSubmission.confirmedRouteVersionId === versionId) next.set('draftId', activeSubmission.draftId)
@@ -170,11 +170,11 @@ export function useGeometryReadModel(projectId: string) {
   const openConfirmed = (id: string, geometry: RoadGeometryVersionView) => {
     const next = new URLSearchParams(params)
     next.delete('newDraftSectionId');next.delete('newDraftVersionId')
-    if (id !== draftId || geometry.roadSectionId !== roadReference || geometry.routeVersionId !== versionReference) { next.delete('segmentSetId'); next.delete('layoutId') }
+    if (id !== draftId || geometry.roadSectionId !== roadReference || geometry.routeVersionId !== versionReference) { next.delete('segmentSetId'); next.delete('layoutId'); next.delete('publicationId') }
     next.set('draftId', id); next.set('roadSectionId', geometry.roadSectionId!); next.set('routeVersionId', geometry.routeVersionId)
     setParams(next)
   }
-  const newDraftAllowed=useAuthStore(s=>s.user?.role)===RoleCode.PROJECT_MANAGER && activeContext?.accessRole==='PM' && activeContext.status!=='CLOSED' && !contextLoading && !contextError && !submissionLoading && !submissionError && submissionScope===scope && !activeSubmission && !draftId
+  const newDraftAllowed=useAuthStore(s=>s.user?.role)===RoleCode.PROJECT_MANAGER && activeContext?.accessRole==='PM' && activeContext.status!=='CLOSED' && !contextLoading && !contextError && !submissionLoading && !submissionError && submissionScope===scope && (!activeSubmission || activeSubmission.status === 'CONFIRMED') && (!draftId || draft?.data.status === 'CONFIRMED' && draft.data.id === draftId)
   const newDraftTargetValid=!newSectionDraft || !!newDraftVersion && !!activeContext?.roadSections.some(r=>r.roadSectionId===newSectionDraft&&r.currentVersionId===newDraftVersion)
   const openNewSectionDraft=async(sectionId:string)=>{
     if(!newDraftAllowed||opening.current)return
@@ -185,7 +185,7 @@ export function useGeometryReadModel(projectId: string) {
       const [fresh,lookup]=await Promise.all([alignmentService.readProjectContext(projectId),geometrySubmissionService.read(projectId, { fresh: true })])
       if(!current())return
       const section=fresh.roadSections.find(r=>r.roadSectionId===sectionId&&r.currentVersionId)
-      if(fresh.projectId!==projectId||fresh.accessRole!=='PM'||fresh.status==='CLOSED'||lookup||!section||sectionId!==selectedRoad||section.currentVersionId!==selectedVersion)throw new Error('Quyền, hồ sơ trình hoặc phiên bản tuyến đã thay đổi. Hãy đọc lại trước khi lập nháp.')
+      if(fresh.projectId!==projectId||fresh.accessRole!=='PM'||fresh.status==='CLOSED'||lookup && lookup.status!=='CONFIRMED'||!section||sectionId!==selectedRoad||section.currentVersionId!==selectedVersion)throw new Error('Quyền, hồ sơ trình hoặc phiên bản tuyến đã thay đổi. Hãy đọc lại trước khi lập nháp.')
       invalidate();setContext(fresh);setContextScope(scope)
       const next=new URLSearchParams();next.set('newDraftSectionId',sectionId);next.set('newDraftVersionId',section.currentVersionId);setParams(next)
     }catch(e:any){if(current())setNewDraftError(e?.response?`Không kiểm tra được điều kiện lập nháp: HTTP ${e.response.status} ${e.response.data?.code||''}`:e.message)}

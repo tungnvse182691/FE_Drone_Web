@@ -181,13 +181,61 @@ test('resolveSegmentWidthInfo detects uniform width vs variable width ("Bề r�
   assert.equal(Number.isNaN(empty.uniformWidthM), true)
 })
 
-test('source lock guards prevent width editing on SUBMITTED, CONFIRMED, and Supervisor roles', async () => {
-  const [segmentsSrc, hookSrc, mapSrc, sidebarTabSrc, segCardSrc] = await Promise.all([
+test('consecutive multi-interval edits (0-200:4m, 200-400:8m, 400-800:6m, 800-1000:4m) preserve all intervals cleanly', async () => {
+  const { applyWidthRangeEdit, validateWidthProfile } = await loadWidthHelpers()
+  let profile = [{ fromOffsetMeters: 0, toOffsetMeters: 1000, widthMeters: 4 }]
+
+  const step1 = applyWidthRangeEdit(profile, 1000, 200, 400, 8, 20)
+  assert.equal(step1.ok, true)
+  profile = step1.intervals
+
+  const step2 = applyWidthRangeEdit(profile, 1000, 400, 800, 6, 20)
+  assert.equal(step2.ok, true)
+  profile = step2.intervals
+
+  assert.deepEqual(profile, [
+    { fromOffsetMeters: 0, toOffsetMeters: 200, widthMeters: 4 },
+    { fromOffsetMeters: 200, toOffsetMeters: 400, widthMeters: 8 },
+    { fromOffsetMeters: 400, toOffsetMeters: 800, widthMeters: 6 },
+    { fromOffsetMeters: 800, toOffsetMeters: 1000, widthMeters: 4 },
+  ])
+  assert.equal(validateWidthProfile(profile, 1000, 20).valid, true)
+
+  // Overlapping edit on [300, 600] -> 10m splits both [200,400] and [400,800] while preserving outer intervals
+  const step3 = applyWidthRangeEdit(profile, 1000, 300, 600, 10, 20)
+  assert.equal(step3.ok, true)
+  assert.deepEqual(step3.intervals, [
+    { fromOffsetMeters: 0, toOffsetMeters: 200, widthMeters: 4 },
+    { fromOffsetMeters: 200, toOffsetMeters: 300, widthMeters: 8 },
+    { fromOffsetMeters: 300, toOffsetMeters: 600, widthMeters: 10 },
+    { fromOffsetMeters: 600, toOffsetMeters: 800, widthMeters: 6 },
+    { fromOffsetMeters: 800, toOffsetMeters: 1000, widthMeters: 4 },
+  ])
+  assert.equal(validateWidthProfile(step3.intervals, 1000, 20).valid, true)
+  // Exact 1313m scenario: 0-1313 @ 4m -> [200,400]@8m -> [600,900]@6m => 5 exact intervals
+  let road1313 = [{ fromOffsetMeters: 0, toOffsetMeters: 1313, widthMeters: 4 }]
+  const r1 = applyWidthRangeEdit(road1313, 1313, 200, 400, 8, 20)
+  assert.equal(r1.ok, true)
+  const r2 = applyWidthRangeEdit(r1.intervals, 1313, 600, 900, 6, 20)
+  assert.equal(r2.ok, true)
+  assert.deepEqual(r2.intervals, [
+    { fromOffsetMeters: 0, toOffsetMeters: 200, widthMeters: 4 },
+    { fromOffsetMeters: 200, toOffsetMeters: 400, widthMeters: 8 },
+    { fromOffsetMeters: 400, toOffsetMeters: 600, widthMeters: 4 },
+    { fromOffsetMeters: 600, toOffsetMeters: 900, widthMeters: 6 },
+    { fromOffsetMeters: 900, toOffsetMeters: 1313, widthMeters: 4 },
+  ])
+  assert.equal(validateWidthProfile(r2.intervals, 1313, 20).valid, true)
+})
+
+test('source lock guards, pointer-drag stability, compact bottom bar, and unified surveyWidth validation', async () => {
+  const [segmentsSrc, hookSrc, mapSrc, sidebarTabSrc, draftWfSrc, mapInterSrc] = await Promise.all([
     readFile(new URL('../src/pages/(pm)/AlignmentSegments.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/pages/(pm)/alignment/useInteractiveWidthEdit.ts', import.meta.url), 'utf8'),
     readFile(new URL('../src/pages/(pm)/alignment/AlignmentMap.tsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/pages/(pm)/alignment/SidebarWidthProfileTab.tsx', import.meta.url), 'utf8'),
-    readFile(new URL('../src/pages/(pm)/alignment/SidebarSegmentCard.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(pm)/alignment/useGeometryDraftWorkflow.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/pages/(pm)/alignment/alignmentMapInteractions.ts', import.meta.url), 'utf8'),
   ])
 
   // AlignmentSegments restricts canEditWidth to PM + DRAFT/REJECTED + unlocked
@@ -196,17 +244,116 @@ test('source lock guards prevent width editing on SUBMITTED, CONFIRMED, and Supe
 
   // Hook exits and cleans up whenever canEditWidth becomes false
   assert.match(hookSrc, /if\s*\(!canEditWidth\s*&&\s*active\)/)
-  assert.match(hookSrc, /if\s*\(!cur\.active\s*\|\|\s*!cur\.canEditWidth\)\s*return/)
+  assert.match(hookSrc, /if\s*\(!cur\.active\s*\|\|\s*!cur\.canEditWidth\s*\|\|\s*isDraggingRef\.current\)\s*return/)
+  // Pointer drag disables map.dragPan during drag and re-enables on finish
+  assert.match(hookSrc, /map\.dragPan\.disable\(\)/)
+  assert.match(hookSrc, /map\.dragPan\.enable\(\)/)
+  assert.match(hookSrc, /addEventListener\('pointerdown'/)
+  assert.match(hookSrc, /undoLastWidthChange/)
+  assert.match(hookSrc, /selectIntervalForEdit/)
 
-  // Map tool & HUD only shown when allowed and expose Xác nhận / Hủy + m/Km
+  // Compact bottom bar with Áp dụng / Hủy / Hoàn tác / Xong + unapplied confirmation
   assert.match(mapSrc, /data-testid="toggle-interactive-width-btn"/)
-  assert.match(mapSrc, /data-testid="interactive-width-hud"/)
+  assert.match(mapSrc, /data-testid="interactive-width-hud"[\s\S]*?bottom-3/)
   assert.match(mapSrc, /data-testid="confirm-interactive-width-btn"/)
+  assert.match(mapSrc, /data-testid="cancel-interactive-width-btn"/)
+  assert.match(mapSrc, /data-testid="finish-interactive-width-btn"/)
+  assert.match(mapSrc, /data-testid="confirm-exit-width-bar"/)
 
-  // Sidebar width profile tab exposes batch edit & interactive button only when editable
+  // Draft save payload uses edited form.widths rather than stale fileDraft.widthProfile
+  assert.match(draftWfSrc, /form\.widths\.trim\(\)\s*\?\s*rows\(form\.widths,\s*3\)/)
+
+  // Map segment-select interactions are suppressed during active width editing
+  assert.match(mapInterSrc, /dataset\?\.widthEditActive === '1'/)
+
+  // Confirmed geometry widthProfile is decoupled from SegmentSet business rows for road surface rendering
+  const alignStateSrc = await readFile(new URL('../src/pages/(pm)/alignment/useAlignmentState.ts', import.meta.url), 'utf8')
+  assert.match(alignStateSrc, /const widthProfileSurfaceSegments = useMemo/)
+  assert.match(alignStateSrc, /surfaceSegments:\s*widthProfileSurfaceSegments/)
+
+  // Sidebar width profile tab exposes surveyWidth input, batch edit, and disables quick buttons exceeding surveyWidth
+  assert.match(sidebarTabSrc, /data-testid="survey-width-input"/)
   assert.match(sidebarTabSrc, /data-testid="sidebar-interactive-width-btn"/)
   assert.match(sidebarTabSrc, /data-testid="width-batch-edit-bar"/)
+  assert.match(sidebarTabSrc, /const exceeds = hasSurveyLimit && wVal > surveyWidthMeters! \+ 1e-6/)
 
-  // Segment card displays "Bề rộng thay đổi" for multi-width segments
-  assert.match(segCardSrc, /Bề rộng thay đổi/)
+  // AlignmentSegments validates lowering surveyWidthMeters below maxRoadWidth without auto-shrinking
+  assert.match(segmentsSrc, /không được nhỏ hơn bề rộng mặt đường lớn nhất hiện tại/)
+
+})
+
+test('segment widths are clipped by geometric offsets even when stationing differs', async () => {
+  const { outputFiles } = await build({
+    entryPoints: [fileURLToPath(new URL('../src/pages/(pm)/alignment/segmentWidthDisplay.ts', import.meta.url))],
+    bundle: true, write: false, format: 'esm',
+  })
+  const { segmentWidthRanges } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+  const profile = [
+    { fromOffsetMeters: 0, toOffsetMeters: 150, widthMeters: 1.5 },
+    { fromOffsetMeters: 150, toOffsetMeters: 500, widthMeters: 4 },
+    { fromOffsetMeters: 500, toOffsetMeters: 900, widthMeters: 8 },
+  ]
+  const segment = Object.freeze({ fromOffsetMeters: 100, toOffsetMeters: 500, startKm: 42, endKm: 42.6 })
+  assert.deepEqual(segmentWidthRanges(segment, profile), [
+    { from: 100, to: 150, width: 1.5 },
+    { from: 150, to: 500, width: 4 },
+  ])
+  assert.deepEqual(segmentWidthRanges({ ...segment, toOffsetMeters: 150 }, profile), [{ from: 100, to: 150, width: 1.5 }])
+  assert.deepEqual(segmentWidthRanges({ ...segment, fromOffsetMeters: null }, profile), [])
+  assert.deepEqual(segmentWidthRanges({ ...segment, roadWidthM: 4 }), [{ from: 42000, to: 42600, width: 4 }])
+})
+
+test('render taper keeps both edges symmetric and uses exactly the fill vertices', async () => {
+  const { outputFiles } = await build({
+    entryPoints: [fileURLToPath(new URL('../src/pages/(pm)/alignment/data.ts', import.meta.url))],
+    bundle: true, write: false, format: 'esm',
+    define: { 'import.meta.env': '{}' },
+  })
+  const { buildSegmentsSurfaceGeoJSON } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+  const coords = [[106, 16], [106.0034441, 16.0019237]]
+  const stations = [0, 0.4]
+  const segments = [
+    { id: 'narrow', startKm: 0, endKm: 0.15, roadWidthM: 1.5 },
+    { id: 'wide', startKm: 0.15, endKm: 0.4, roadWidthM: 4 },
+  ]
+  const original = structuredClone({ coords, stations, segments })
+  const { features } = buildSegmentsSurfaceGeoJSON(segments, coords, stations, 'ALL')
+  const [left, right] = features.filter(f => f.properties.role === 'outer-edge').map(f => f.geometry.coordinates)
+  assert.ok(left.length > 10)
+  const dx = coords[1][0] - coords[0][0]
+  const dy = coords[1][1] - coords[0][1]
+  for (let i = 0; i < left.length; i++) {
+    const [x, y] = left[i].map((value, j) => (value + right[i][j]) / 2 - coords[0][j])
+    assert.ok(Math.abs(x * dy - y * dx) < 1e-14)
+    if (i > 0) {
+      assert.ok(left[i][0] > left[i - 1][0])
+      assert.ok(right[i][0] > right[i - 1][0])
+    }
+  }
+  const rings = features.filter(f => f.properties.role === 'surface').map(f => f.geometry.coordinates[0])
+  const half = (rings[0].length - 1) / 2
+  assert.deepEqual(rings[0][half - 1], rings[1][0])
+  assert.deepEqual(rings[0][half], rings[1].at(-2))
+  for (const ring of rings) {
+    for (const point of ring) assert.ok([...left, ...right].some(edge => edge[0] === point[0] && edge[1] === point[1]))
+  }
+  assert.deepEqual({ coords, stations, segments }, original)
+
+  const bend = [[106, 16], [106.00047, 16], [106.00047, 16.00045]]
+  const turnSegments = [
+    { id: 'before-turn', startKm: 0, endKm: 0.05, roadWidthM: 1.5 },
+    { id: 'after-turn', startKm: 0.05, endKm: 0.1, roadWidthM: 20 },
+  ]
+  const turn = buildSegmentsSurfaceGeoJSON(turnSegments, bend, [0, 0.05, 0.1], 'ALL')
+  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+  for (const { geometry } of turn.features.filter(f => f.properties.role === 'surface')) {
+    const ring = geometry.coordinates[0]
+    for (let i = 1; i < ring.length; i++) {
+      const [a, b] = [ring[i - 1], ring[i]]
+      for (let j = i + 2; j < ring.length; j++) {
+        const [c, d] = [ring[j - 1], ring[j]]
+        assert.ok(cross(a, b, c) * cross(a, b, d) >= 0 || cross(c, d, a) * cross(c, d, b) >= 0)
+      }
+    }
+  }
 })

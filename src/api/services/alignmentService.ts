@@ -166,10 +166,10 @@ export interface SegmentSetView {
 }
 
 export interface GeometryPackageView {
-  schemaVersion?: string | null
+  schemaVersion: string
   projectId: string
-  route?: RoadGeometryVersionView
-  segmentSet?: SegmentSetView
+  route: RoadGeometryVersionView
+  segmentSet: import('./segmentSetService').ServerSegmentSet
 }
 
 

@@ -1,4 +1,3 @@
-import { displayStatus } from './alignmentLabels'
 import { formatQuantity } from '../../../utils/formatQuantity'
 import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
 import React, { useState } from 'react'
@@ -19,9 +18,8 @@ import { SidebarSegmentCard } from './SidebarSegmentCard'
 
 export interface SidebarSegmentsTabProps {
   routeLabel?: string
-  draftContentSaved?: boolean
+  widthProfile?: import('./widthProfileEditorHelpers').WidthInterval[]
   segmentPlanning?: boolean
-  segmentSetStatus?: string
   segments: SegmentItem[]
   selectedSegmentId: string | null
   onSelectSegment: (seg: SegmentItem) => void
@@ -35,8 +33,6 @@ export interface SidebarSegmentsTabProps {
   currentCoords?: [number, number][]
   currentKmPoints: number[]
   importedLengthKm: number
-  slabLengthM: number | string
-  onOpenSplitModal: (seg: SegmentItem) => void
   onEditSegment: (seg: SegmentItem) => void
   onDeleteSegment: (id: string) => void
   onSnapSegment: (id: string) => void
@@ -57,8 +53,8 @@ export interface SidebarSegmentsTabProps {
 export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
   segments,
   routeLabel,
-  draftContentSaved = false,
-  segmentPlanning = false, segmentSetStatus,
+  widthProfile,
+  segmentPlanning,
   selectedSegmentId,
   onSelectSegment,
   splitDistance,
@@ -71,8 +67,6 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
   currentCoords = [],
   currentKmPoints,
   importedLengthKm,
-  slabLengthM,
-  onOpenSplitModal,
   onEditSegment,
   onDeleteSegment,
   onSnapSegment,
@@ -195,18 +189,18 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
               <SplitSquareVertical className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
               <span>Chia đoạn theo cự ly Km</span>
             </span>
-            <span className="text-[11px] font-mono text-[var(--text-muted)] font-semibold whitespace-nowrap">
+            <span className="text-[11px] tabular-nums text-[var(--text-muted)] font-semibold whitespace-nowrap">
               Dài: {displayRouteDistance(importedLengthKm)}
             </span>
           </div>
 
-          {isLocked && !segmentPlanning ? (
+          {isMain && !segmentPlanning && !isSupervisor || isLocked && !segmentPlanning ? (
             <div className="px-2.5 py-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
               <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span>
                 {isConfirmed
-                  ? 'Hình học tuyến đã được xác nhận.'
-                  : 'Hồ sơ tim tuyến đang chờ Giám sát xác nhận.'}
+                  ? 'Chọn tuyến đã xác nhận đang có hiệu lực để chia phân đoạn.'
+                  : 'Cần Giám sát xác nhận hình học trước khi chia phân đoạn.'}
               </span>
             </div>
           ) : isSupervisor ? (
@@ -229,7 +223,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                   max="50"
                   value={Number.isFinite(splitDistance) ? splitDistance : ''}
                   onChange={(e) => onSetSplitDistance(parseFloat(e.target.value))}
-                  className="w-full h-8.5 pl-3 pr-14 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg font-mono text-xs font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                  className="w-full h-8.5 pl-3 pr-14 bg-[var(--surface-raised)] border border-[var(--border)] rounded-lg tabular-nums text-xs font-bold text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                   placeholder="Nhập km..."
                 />
                 <span className="absolute right-2.5 text-[11px] text-[var(--text-muted)] font-medium pointer-events-none">
@@ -258,7 +252,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                     onSetSplitDistance(kmVal)
                     setTimeout(() => onApplyAutoSplit(), 50)
                   }}
-                  className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition-all cursor-pointer shrink-0 border ${
+                  className={`px-2 py-0.5 rounded text-[10px] tabular-nums font-bold transition-all cursor-pointer shrink-0 border ${
                     splitDistance === kmVal
                       ? '[background:var(--cta-bg)] text-[var(--cta-fg)] border-transparent shadow-2xs'
                       : 'bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--accent)]'
@@ -297,22 +291,6 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
               ? `Toàn tuyến chính: ${routeLabel || 'Chưa có tên tuyến'} (${mainlineLenText})`
               : `Toàn tuyến chính (Chưa có tim tuyến)`
             : `Toàn tuyến nhánh: ${curBranch?.name || 'Tuyến nhánh'}`
-          const subTitle = isMain
-            ? !hasCoords
-              ? `Chưa có dữ liệu tim đường • Bấm "Nhập Tuyến / Tọa độ" để nạp`
-              : segmentSetStatus
-              ? segmentSetStatus === 'PREVIEW' ? 'Chưa lưu bản xem trước phân đoạn' : isConfirmed ? '' : `Bộ phân đoạn ${displayStatus(segmentSetStatus)}`
-              : isConfirmed
-              ? 'Hình học đã xác nhận • Các khoảng bề rộng chỉ là dữ liệu kỹ thuật'
-              : alignmentStatus === 'SUBMITTED'
-              ? 'Hồ sơ đã trình • Nội dung chỉ đọc; chờ Giám sát xác nhận'
-              : draftContentSaved
-              ? 'Tọa độ và thông số đã lưu; chưa được Giám sát xác nhận'
-              : segments.length > 0
-              ? `Bản chỉnh ${segments.length} phân đoạn • Chờ xác minh máy chủ`
-              : `Chưa phân đoạn • Vui lòng chọn cự ly và bấm "Áp dụng chia đoạn tự động"`
-            : `Tổng chiều dài ${displayRouteDistance(curBranch?.lengthKm ?? NaN)} • ${formatQuantity(segments.length)} phân đoạn • Rẽ tại ${curBranch?.branchStationText || ''}`
-
           return (
             <div
               onClick={onSelectAllRoute}
@@ -334,23 +312,6 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  {isMain && !hasCoords ? (
-                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 leading-none">
-                      CHƯA CÓ TIM TUYẾN
-                    </span>
-                  ) : isMain && isConfirmed ? (
-                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 leading-none">
-                      {segmentSetStatus ? `Bộ phân đoạn ${displayStatus(segmentSetStatus)}` : 'HÌNH HỌC ĐÃ XÁC NHẬN'}
-                    </span>
-                  ) : segments.length > 0 ? (
-                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 leading-none">
-                      {alignmentStatus === 'SUBMITTED' ? 'HỒ SƠ ĐÃ TRÌNH' : draftContentSaved ? 'BẢN NHÁP ĐÃ LƯU' : 'BẢN CHỈNH'}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center h-5 text-[10px] font-bold px-2 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 leading-none">
-                      CHƯA CHIA ĐOẠN
-                    </span>
-                  )}
                   {!isMain && curBranch && onDeleteBranch && canEdit && (
                     <button
                       type="button"
@@ -371,11 +332,10 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                 </div>
               </div>
 
-              {subTitle && <div className="text-[11px] text-[var(--text-secondary)] leading-relaxed">{subTitle}</div>}
 
               <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
                 <span className="truncate">Nhấn để chọn toàn bộ tuyến trên bản đồ</span>
-                <span className="font-mono font-bold text-[var(--accent-ink)] whitespace-nowrap shrink-0">
+                <span className="tabular-nums font-bold text-[var(--accent-ink)] whitespace-nowrap shrink-0">
                   {isAllSelected ? '● Đang chọn toàn tuyến' : 'Xem toàn tuyến'}
                 </span>
               </div>
@@ -402,18 +362,18 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
             </button>
           ) : (
             <span className="text-[10px] lowercase text-slate-400 font-normal">
-              {segments.length > 0 ? (segmentPlanning ? 'Chỉnh mốc phân đoạn; hình học đã khóa' : isLocked ? 'Chỉ đọc' : 'Bấm chọn để xem từng đoạn') : 'Trống'}
+              {segments.length > 0 ? (isLocked && !segmentPlanning ? 'Chỉ đọc' : 'Bấm chọn để xem từng đoạn') : 'Trống'}
             </span>
           )}
         </div>
 
         {/* DANH SÁCH CÁC PHÂN ĐOẠN CON BÊN DƯỚI */}
         {isMain && currentCoords.length === 0 ? (
-          <div className="p-4 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 text-center flex flex-col items-center gap-2 my-2">
-            <span className="text-xs font-bold text-amber-900">
+          <div className="p-4 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-subtle)] text-center flex flex-col items-center gap-2 my-2">
+            <span className="text-xs font-bold text-[var(--foreground)]">
               Dự án mới chưa có tim tuyến &amp; phân đoạn
             </span>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
               {isSupervisor
                 ? 'Dự án này chưa được PM nạp dữ liệu tim tuyến. Khi PM nạp tọa độ và bấm "Trình duyệt tim tuyến", hồ sơ sẽ xuất hiện để Giám sát thẩm duyệt.'
                 : 'Dự án này chưa được thiết lập tim tuyến đường. Bạn có thể bấm nút "Nhập Tuyến / Tọa độ" để tải lên tệp KML / GeoJSON / CSV hoặc dán chuỗi tọa độ.'}
@@ -430,26 +390,25 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
             )}
           </div>
         ) : segments.length === 0 ? (
-          <div className="p-4 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 text-center flex flex-col items-center gap-2 my-2">
-            <span className="text-xs font-bold text-amber-900">
+          <div className="p-4 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-subtle)] text-center flex flex-col items-center gap-2 my-2">
+            <span className="text-xs font-bold text-[var(--foreground)]">
               Tuyến đường chưa có phân đoạn nào
             </span>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              Dự án mới cần được thiết lập phân đoạn. Vui lòng chọn cự ly (ví dụ: 1km, 2.5km, 5km) ở trên và bấm <strong className="text-amber-800">"Áp dụng chia đoạn tự động"</strong> để hệ thống tự động sinh các phân đoạn phủ kín chiều dài tuyến ({mainlineLenText}).
+            <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+              {isSupervisor ? 'Chờ PM chia và công bố phân đoạn.' : isMain && !segmentPlanning ? 'Mở tuyến đủ điều kiện để chia phân đoạn.' : 'Nhập cự ly và áp dụng chia đoạn tự động.'}
             </p>
           </div>
         ) : (
           segments.map((seg) => (
             <SidebarSegmentCard
+              widthProfile={widthProfile}
               key={seg.id}
               segment={seg}
               isSelected={selectedSegmentId === seg.id}
               onSelect={() => onSelectSegment(seg)}
               onSnap={() => onSnapSegment(seg.id)}
               onEdit={() => onEditSegment(seg)}
-              onOpenSplit={() => onOpenSplitModal(seg)}
               onDelete={() => onDeleteSegment(seg.id)}
-              allowSplit={segmentPlanning}
               isReadOnly={isLocked || isSupervisor}
             />
           ))

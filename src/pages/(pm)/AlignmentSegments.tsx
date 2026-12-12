@@ -17,6 +17,7 @@ import { RouteSystemsRead } from './alignment/RouteSystemsRead'
 import { AlignmentMap } from './alignment/AlignmentMap'
 import { confirmedRouteCoordinates, fitServerCoordinates } from './alignment/alignmentSelection'
 import { segmentSetLabel } from './alignment/alignmentLabels'
+import { LegacyPavementPanel } from './alignment/LegacyPavementPanel'
 import { AlignmentSidebar } from './alignment/AlignmentSidebar'
 import { AlignmentModals } from './alignment/AlignmentModals'
 import { useAlignmentState } from './alignment/useAlignmentState'
@@ -26,8 +27,9 @@ import { useGeometrySubmission } from './alignment/useGeometrySubmission'
 import { AlignmentAddBranchModal } from './alignment/AlignmentAddBranchModal'
 import { useInteractiveWidthEdit } from './alignment/useInteractiveWidthEdit'
 import type { WidthInterval } from './alignment/widthProfileEditorHelpers'
+import { formatQuantity } from '../../utils/formatQuantity'
 
-export type { SegmentItem, SlabItem, AssignedProjectOption } from './alignment/types'
+export type { SegmentItem, AssignedProjectOption } from './alignment/types'
 
 // Retain references required by invariants
 void maplibregl
@@ -55,8 +57,6 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
     assignedProjects,
     activeProject,
     geometryRead,
-    pavementWorkflow,
-    stripWidthHint,
     draftWorkflow,
     markLocalDraft, markWidthDraft,
     draftContentSaved,
@@ -67,12 +67,6 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
     showToast,
     rightTab,
     setRightTab,
-    stripWidthMeters,
-    setStripWidthMeters,
-    slabLengthM,
-    setSlabLengthM,
-    slabThicknessCm,
-    setSlabThicknessCm,
     branches,
     branchesTotalLengthKm,
     totalProjectLengthKm,
@@ -91,7 +85,6 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
     segmentRows,
     handleSetSplitDistance,
     handleApplyAutoSplit,
-    handleSplitSegmentSubmit,
     handleUpdateSegmentWidth,
     handleUpdateAllWidths,
     handleSnapSegment,
@@ -118,8 +111,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
       : null,
   )
   const submitted = geometryRead.submission?.status === 'SUBMITTED' || geometryRead.draft?.data.status === 'SUBMITTED'
-  const contentLocked = !!geometryRead.geometry || submissionWorkflow.busy || !!submissionWorkflow.held || submitted || !!geometryRead.submission && geometryRead.submission.status !== 'REJECTED' || geometryRead.submissionLoading || !!geometryRead.submissionError || !geometryRead.submissionReady
-  const viewingPublishedSet = !segmentWorkflow.preview && segmentWorkflow.snapshot?.data.status === 'PUBLISHED'
+  const contentLocked = !!geometryRead.geometry || submissionWorkflow.busy || !!submissionWorkflow.held || submitted || !!geometryRead.submission && !['CONFIRMED', 'REJECTED'].includes(geometryRead.submission.status) || geometryRead.submissionLoading || !!geometryRead.submissionError || !geometryRead.submissionReady
 
   const effectiveAlignmentStatus = submitted ? 'SUBMITTED' : alignmentStatus
   const parsedOrigin = Number(draftWorkflow.form.origin)
@@ -146,23 +138,28 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
   const handleApplyInteractiveWidthProfile = (intervals: WidthInterval[], formattedText: string) => {
     if (!canEditWidth) return
     draftWorkflow.setForm((old) => ({ ...old, widths: formattedText }))
-    segmentsState.setSegments(
-      intervals.map((interval, idx) => ({
-        id: `width-interval-${idx}-${interval.fromOffsetMeters}-${interval.toOffsetMeters}`,
-        code: `Khoảng bề rộng ${idx + 1}`,
-        startKm: (stationOriginMeters + interval.fromOffsetMeters) / 1000,
-        endKm: (stationOriginMeters + interval.toOffsetMeters) / 1000,
-        lengthKm: (interval.toOffsetMeters - interval.fromOffsetMeters) / 1000,
-        roadWidthM: interval.widthMeters,
-        laneCount: Number.NaN,
-        surfaceMaterial: '',
-        status: 'VALID',
-        statusText: 'BẢN CHỈNH CHƯA LƯU',
-        color: SEGMENT_COLORS[idx % SEGMENT_COLORS.length],
-      }))
-    )
+    const nextSegments = intervals.map((interval, idx) => ({
+      id: `width-interval-${idx}-${interval.fromOffsetMeters}-${interval.toOffsetMeters}`,
+      code: `Khoảng bề rộng ${idx + 1}`,
+      startKm: (stationOriginMeters + interval.fromOffsetMeters) / 1000,
+      endKm: (stationOriginMeters + interval.toOffsetMeters) / 1000,
+      lengthKm: (interval.toOffsetMeters - interval.fromOffsetMeters) / 1000,
+      fromOffsetMeters: interval.fromOffsetMeters,
+      toOffsetMeters: interval.toOffsetMeters,
+      roadWidthM: interval.widthMeters,
+      laneCount: Number.NaN,
+      surfaceMaterial: '',
+      status: 'VALID' as const,
+      statusText: 'BẢN CHỈNH CHƯA LƯU',
+      color: SEGMENT_COLORS[idx % SEGMENT_COLORS.length],
+    }))
+    segmentsState.setSelectedSegmentId(null)
+    segmentsState.setSegments(nextSegments)
+    mapState.syncMap(nextSegments, null)
     markWidthDraft()
   }
+
+  const [surveyWidthError, setSurveyWidthError] = React.useState('')
 
   const widthEdit = useInteractiveWidthEdit({
     mapRef: mapState.mapRef,
@@ -176,11 +173,35 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
     onApplyWidthProfile: handleApplyInteractiveWidthProfile,
     showToast,
   })
+
+  const handleUpdateSurveyWidth = (rawValue: string) => {
+    if (!canEditWidth) return
+    draftWorkflow.setForm((old) => ({ ...old, surveyWidth: rawValue }))
+    const trimmed = rawValue.trim()
+    if (!trimmed) {
+      setSurveyWidthError('Vui lòng nhập bề rộng khảo sát (> 0 m).')
+      return
+    }
+    const val = Number(trimmed)
+    if (!Number.isFinite(val) || val <= 0) {
+      setSurveyWidthError('Bề rộng khảo sát phải là số lớn hơn 0 m.')
+      return
+    }
+    const maxRoadWidth = widthEdit.currentIntervals.reduce(
+      (max, item) => (Number.isFinite(item.widthMeters) && item.widthMeters > max ? item.widthMeters : max),
+      0,
+    )
+    if (maxRoadWidth > 0 && val < maxRoadWidth - 1e-6) {
+      setSurveyWidthError(
+        `Bề rộng khảo sát (${formatQuantity(val)} m) không được nhỏ hơn bề rộng mặt đường lớn nhất hiện tại (${formatQuantity(maxRoadWidth)} m).`,
+      )
+      return
+    }
+    setSurveyWidthError('')
+    markLocalDraft()
+  }
   const missingSegmentCoordinates = segmentRows?.some(row => row.serverCoordinates && row.serverCoordinates.length < 2)
-  const displayedSegments = segmentRows || (draftContentSaved && isMainline ? activeSegments.map(segment => ({ ...segment, statusText: 'BẢN NHÁP ĐÃ LƯU' })) : activeSegments)
-  const segmentCount = !isMainline ? activeSegments.length : segmentWorkflow.loading || segmentWorkflow.error ? null
-    : segmentWorkflow.preview?.value.segments.length ?? segmentWorkflow.snapshot?.data.segments.length ?? null
-  const segmentCountMessage = segmentWorkflow.loading ? 'Đang đọc…' : segmentWorkflow.error ? 'Lỗi đọc set' : 'Chưa chọn set'
+  const displayedSegments = isMainline ? segmentRows ?? [] : activeSegments
 
   const missingDraftInput = [
     !geometryRead.context ? 'phạm vi tuyến từ máy chủ' : '',
@@ -207,7 +228,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
     {submissionWorkflow.held && <button type="button" disabled={submissionWorkflow.busy || submissionWorkflow.held.rejected} onClick={()=>{void submissionWorkflow.submit(true)}} className={alignmentControl}>{submissionWorkflow.held.received?'Đọc lại hồ sơ trình':'Gửi lại đúng yêu cầu trình'}</button>}
     {submissionWorkflow.held?.rejected && <button type="button" disabled={submissionWorkflow.busy} onClick={submissionWorkflow.revise} className={alignmentControl}>Đọc lại, sửa yêu cầu trình bị từ chối</button>}
 
-    {(geometryRead.submissionError || geometryRead.error || geometryRead.geometryError || geometryRead.draftError || geometryRead.profileError || segmentWorkflow.error) && <button type="button" disabled={geometryRead.loading || draftWorkflow.busy} onClick={() => { geometryRead.retry(); pavementWorkflow.retry(); segmentWorkflow.reload() }} className={alignmentControl}>Tải lại</button>}
+    {(geometryRead.submissionError || geometryRead.error || geometryRead.geometryError || geometryRead.draftError || geometryRead.profileError || segmentWorkflow.error) && <button type="button" disabled={geometryRead.loading || draftWorkflow.busy} onClick={() => { geometryRead.retry(); segmentWorkflow.reload() }} className={alignmentControl}>Tải lại</button>}
     {isSupervisor && draftWorkflow.reviewNeedsRetry && geometryRead.draft?.data.status === 'SUBMITTED' && <button type="button" disabled={draftWorkflow.busy || !!draftWorkflow.pending || draftWorkflow.conflict} onClick={draftWorkflow.retryPreview} className={alignmentControl}>Thử lại xem xét hồ sơ</button>}
     {draftWorkflow.hydrateReadError && <button type="button" disabled={draftWorkflow.busy || geometryRead.draftLoading} onClick={draftWorkflow.retryHydrate} className={alignmentControl}>Đọc lại bản đã lưu</button>}
     {draftWorkflow.pending && <button type="button" disabled={draftWorkflow.busy || draftWorkflow.conflict} onClick={() => { void draftWorkflow.retryCommand() }} className={alignmentControl}>{draftWorkflow.pending.receipt ? 'Đọc lại kết quả' : 'Gửi lại đúng yêu cầu'}</button>}
@@ -393,11 +414,6 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
         onCreateNewSegment={event => { segmentsState.handleCreateNewSegment(event); markWidthDraft() }}
         segmentsCount={activeSegments.length}
 
-        splitModalSegment={segmentsState.splitModalSegment}
-        onCloseSplitModal={() => segmentsState.setSplitModalSegment(null)}
-        customSplitKm={segmentsState.customSplitKm}
-        onChangeCustomSplitKm={segmentsState.setCustomSplitKm}
-        onSplitSegmentSubmit={event => { if (segmentWorkflow.enabled && isMainline) { event.preventDefault(); segmentWorkflow.split(segmentsState.customSplitKm); segmentsState.setSplitModalSegment(null) } else { handleSplitSegmentSubmit(event); markWidthDraft() } }}
       />
 
       {/* MODAL TẠO TUYẾN NHÁNH MỚI */}
@@ -429,8 +445,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           geometryRead.geometry && !Number.isFinite(geometryRead.geometry.stationOriginMeters) ? 'Thiếu lý trình gốc từ server để dựng phân đoạn; không tự gán bằng 0.' : '',
           geometryRead.context && geometryRead.context.engineeringUtmSrid == null ? 'Dự án chưa cấu hình CRS kỹ thuật; bản nhập được giữ.' : '',
           segmentWorkflow.enabled && (segmentWorkflow.loading ? 'Đang đọc bộ phân đoạn…' : segmentWorkflow.error || segmentWorkflow.message),
-          segmentWorkflow.enabled && !segmentWorkflow.loading && !segmentWorkflow.error && !viewingPublishedSet && segmentWorkflow.selectionLabel,
-          segmentWorkflow.enabled && !segmentWorkflow.loading && !segmentWorkflow.error && !viewingPublishedSet && segmentWorkflow.publicationLabel,
+          segmentWorkflow.enabled && !segmentWorkflow.loading && !segmentWorkflow.error && segmentWorkflow.selectionLabel,
           draftWorkflow.message, draftWorkflow.previewError,
           geometryRead.error, geometryRead.geometryError, geometryRead.draftError, geometryRead.profileError,
         ]}
@@ -453,6 +468,16 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
         saveDisabledReason={(submissionWorkflow.held ? 'Yêu cầu trước đang chờ đối chiếu. Nếu máy chủ đã từ chối rõ ràng, hãy chủ động đọc lại/sửa yêu cầu trước khi sửa tiếp.' : contentLocked ? 'Hồ sơ đã khóa hoặc chưa tải được điều kiện chỉnh sửa.' : '') || draftWorkflow.saveDisabledReason || (draftWorkflow.pending || draftWorkflow.conflict ? 'Cần đối chiếu yêu cầu/phiên bản cũ.' : '')}
         confirmDisabledReason={draftWorkflow.confirmReason || (draftWorkflow.pending || draftWorkflow.conflict ? 'Cần đối chiếu yêu cầu/phiên bản cũ.' : '')}
       />
+      {selectedProjectId && (
+        <LegacyPavementPanel
+          key={selectedProjectId}
+          projectId={selectedProjectId}
+          roadSectionId={geometryRead.roadReference}
+          routeVersionId={geometryRead.versionReference}
+          segmentSetId={segmentWorkflow.setId}
+          readOnly={isSupervisor}
+        />
+      )}
       {((segmentWorkflow.enabled && missingSegmentCoordinates) ||
         (geometryRead.newDraftAllowed && geometryRead.geometry?.isCurrent && !draftWorkflow.pending && !submissionWorkflow.held) ||
         geometryRead.newDraftError ||
@@ -487,12 +512,6 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           mapRef={mapState.mapRef}
           mapLayer={mapState.mapLayer}
           onSetMapLayer={mapState.setMapLayer}
-          showSlabsAndJoints={mapState.showSlabsAndJoints}
-          onToggleSlabsAndJoints={() => {
-            const next = !mapState.showSlabsAndJoints
-            mapState.setShowSlabsAndJoints(next)
-            showToast(next ? 'Đã BẬT lớp Tấm bê tông, Khe co giãn & 2 Mép đường' : 'Đã TẮT lớp Tấm & Khe BTXM')
-          }}
           cursorPos={mapState.cursorPos}
           rulerActive={mapState.rulerActive}
           onToggleRuler={() => {
@@ -503,12 +522,8 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           }}
           onSelectAllRoute={handleSelectAllRoute}
           selectedSegmentId={segmentsState.selectedSegmentId}
-          segments={segmentRows || pavementWorkflow.previewBase?.segments || segmentsState.segments}
+          segments={rightTab === 'SEGMENTS' ? displayedSegments : activeSegments}
           importedLengthKm={importedLengthKm}
-          slabLengthM={slabLengthM}
-          slabThicknessCm={slabThicknessCm}
-          pavementPreview={mapState.pavementPreview}
-          pavementStatus={pavementWorkflow.display?.label}
           branches={branches}
           selectedTargetType={selectedTargetType}
           currentBranch={currentBranch}
@@ -529,13 +544,11 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
 
         {inspectorOpen && <AlignmentSidebar
           routeLabel={geometryRead.context?.roadSections.find(r=>r.roadSectionId===geometryRead.roadReference)?.name || 'Chưa có thông tin tên'}
-          segmentCount={segmentCount}
-          segmentCountMessage={segmentCountMessage}
-          stripWidthMeters={stripWidthMeters}
-          onSetStripWidthMeters={setStripWidthMeters}
           rightTab={rightTab}
           onSetRightTab={setRightTab}
-          segments={rightTab === 'SLABS' ? pavementWorkflow.display?.segments || activeSegments : displayedSegments}
+          segments={displayedSegments}
+          widthSegments={activeSegments}
+          segmentWidthProfile={segmentRows ? geometryRead.geometry?.widthProfile ?? [] : undefined}
           selectedSegmentId={segmentsState.selectedSegmentId}
           onSelectSegment={segment => segmentsState.handleSelectSegment(segment,
             currentBranch ? getBranchLineCoords(segment.startKm, segment.endKm, currentBranch.coords, currentBranch.lengthKm)
@@ -544,27 +557,33 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           onSetSplitDistance={handleSetSplitDistance}
           splitSortOrder={segmentsState.splitSortOrder}
           onSetSplitSortOrder={segmentsState.setSplitSortOrder}
-          onApplyAutoSplit={() => { if (segmentWorkflow.enabled && isMainline) void segmentWorkflow.loadPreview(); else { handleApplyAutoSplit(); markWidthDraft() } }}
+          onApplyAutoSplit={() => { if (isMainline) void segmentWorkflow.loadPreview(); else { handleApplyAutoSplit(); markWidthDraft() } }}
           onOpenAddSegmentModal={() => segmentsState.setIsAddSegmentModalOpen(true)}
           onSelectAllRoute={handleSelectAllRoute}
           currentCoords={currentCoords}
           currentKmPoints={currentKmPoints}
           importedLengthKm={activeLengthKm}
-          slabLengthM={slabLengthM}
-          onSetSlabLengthM={value => { setSlabLengthM(value); markLocalDraft() }}
-          slabThicknessCm={slabThicknessCm}
-          onSetSlabThicknessCm={value => { setSlabThicknessCm(value); markLocalDraft() }}
-          onOpenSplitModal={(seg) => {
-            segmentsState.setSplitModalSegment(seg)
-            segmentsState.setCustomSplitKm((seg.startKm + seg.endKm) / 2)
-          }}
           onEditSegment={(seg) => segmentsState.setEditingSegment({ ...seg })}
           onDeleteSegment={id => { handleDeleteSegment(id); markWidthDraft() }}
           onSnapSegment={id => { handleSnapSegment(id); markWidthDraft() }}
-          onUpdateSegmentWidth={(id, width) => { if (!canEditWidth) return; handleUpdateSegmentWidth(id, width); markWidthDraft() }}
-          onUpdateAllWidths={width => { if (!canEditWidth) return; handleUpdateAllWidths(width); markWidthDraft() }}
-          slabs={segmentsState.slabs}
-          showToast={message => showToast(`${message} — bản chỉnh cục bộ, chưa lưu máy chủ.`)}
+          onUpdateSegmentWidth={(id, width) => {
+            if (!canEditWidth) return
+            if (surveyWidthMeters && width > surveyWidthMeters + 1e-6) {
+              showToast(`Bề rộng (${formatQuantity(width)} m) vượt bề rộng khảo sát (${formatQuantity(surveyWidthMeters)} m).`)
+              return
+            }
+            handleUpdateSegmentWidth(id, width)
+            markWidthDraft()
+          }}
+          onUpdateAllWidths={width => {
+            if (!canEditWidth) return
+            if (surveyWidthMeters && width > surveyWidthMeters + 1e-6) {
+              showToast(`Bề rộng (${formatQuantity(width)} m) vượt bề rộng khảo sát (${formatQuantity(surveyWidthMeters)} m).`)
+              return
+            }
+            handleUpdateAllWidths(width)
+            markWidthDraft()
+          }}
           branches={branches}
           selectedTargetType={selectedTargetType}
           onSelectTargetType={setSelectedTargetType}
@@ -577,12 +596,11 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           alignmentStatus={submitted ? 'SUBMITTED' : alignmentStatus}
           isSupervisor={isSupervisor}
           segmentPlanning={segmentWorkflow.enabled && isMainline && segmentWorkflow.editable}
-          draftContentSaved={draftContentSaved && isMainline}
-          segmentSetStatus={isMainline ? segmentWorkflow.preview ? 'PREVIEW' : segmentWorkflow.snapshot?.data.status : undefined}
-          pavementWorkflow={pavementWorkflow}
-          stripWidthHint={stripWidthHint}
-          editingDisabled={submitted || (contentLocked && alignmentStatus !== 'CONFIRMED') || pavementWorkflow.busy || draftWorkflow.busy || !!draftWorkflow.pending || draftWorkflow.conflict}
+          editingDisabled={submitted || (contentLocked && alignmentStatus !== 'CONFIRMED') || draftWorkflow.busy || !!draftWorkflow.pending || draftWorkflow.conflict}
           surveyWidthMeters={surveyWidthMeters}
+          surveyWidthInput={draftWorkflow.form.surveyWidth}
+          surveyWidthError={surveyWidthError}
+          onUpdateSurveyWidth={handleUpdateSurveyWidth}
           widthEdit={widthEdit}
         />}
       </section>

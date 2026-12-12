@@ -1,8 +1,18 @@
 import type { PavementLayoutInput, PavementLayoutView, PavementSegmentRange } from '../../../api/services/pavementService'
 import type { RoadGeometryVersionView } from '../../../api/services/alignmentService'
 import { utm48NToWgs84 } from '../../../api/services/alignmentService'
-import type { PavementPreview } from './alignmentPavementDisplay'
-import type { SegmentItem, SlabItem } from './types'
+import type { SegmentItem } from './types'
+
+interface SavedSlab {
+  id: string
+  segmentId: string
+  segmentCode: string
+  stationing: string
+  lengthM: number
+  widthM: number
+  thicknessCm: number
+  status: 'GOOD'
+}
 
 export function buildSavedPavement(snapshot: PavementLayoutView, layout: PavementLayoutInput | null, srid: number, origin?: number | null, route?: RoadGeometryVersionView & { crsProfileRevisionId?: string | null; routeSystemId?: string | null; pavementSegmentRanges?: PavementSegmentRange[] | null }) {
   if (srid !== 32648) throw new Error(`engineeringSrid ${srid}: chưa có adapter footprint được hỗ trợ; không tự đoán CRS.`)
@@ -28,9 +38,9 @@ export function buildSavedPavement(snapshot: PavementLayoutView, layout: Pavemen
   const backgroundSegments = [...segments]
   if (!planned) segments.splice(0, segments.length, { id: `layout-${snapshot.id}-asbuilt`, code: 'Hoàn công', startKm: Number.NaN, endKm: Number.NaN, lengthKm: Number.NaN, roadWidthM: Number.NaN, laneCount: Number.NaN, surfaceMaterial: '', status: 'VALID', statusText: 'ĐÃ LƯU TRÊN MÁY CHỦ', color: '#F97316' })
   const empty = (): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features: [] })
-  const preview: PavementPreview = { slabsGeoJSON: empty(), slabLabelsGeoJSON: empty(), jointsGeoJSON: empty(), jointLabelsGeoJSON: empty(), edgesGeoJSON: empty(), missing: [],
+  const preview = { slabsGeoJSON: empty(), slabLabelsGeoJSON: empty(), jointsGeoJSON: empty(), jointLabelsGeoJSON: empty(), edgesGeoJSON: empty(), missing: [],
     issues: [{ kind: 'contraction', message: 'Server chưa xác nhận geometry khe vật lý.' }, { kind: 'expansion', message: 'Server chưa xác nhận geometry khe vật lý.' }] }
-  const slabs: (SlabItem & { segmentId: string })[] = []
+  const slabs: SavedSlab[] = []
   snapshot.geometry.slabs.forEach((slab, i) => {
     const cell = planned ? cells![i] : cells?.find(c => slab.plannedSequence != null && c.sequence === slab.plannedSequence)
     const index = planned ? profile!.findIndex((w, index) => cell!.fromOffsetMeters >= w.fromOffsetMeters &&

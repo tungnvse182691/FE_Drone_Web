@@ -1,5 +1,4 @@
 import { branchLineRange, validateBranchCoordinates } from './alignmentBranchHelpers'
-import { pavementNumber, buildMainlinePavementGeoJSON } from './alignmentPavementHelpers'
 import { AssignedProjectOption, SegmentItem } from './types'
 import {
   calculateCoordsLengthKm,
@@ -36,7 +35,8 @@ export function getAlignmentNormalAtKm(
   coords: [number, number][],
   kmPts: number[],
   metersPerDegLng: number,
-  metersPerDegLat: number
+  metersPerDegLat: number,
+  preservePrecision = false
 ): { normX: number; normY: number } {
   if (!coords || coords.length < 2 || !kmPts || kmPts.length < 2) {
     return { normX: 0, normY: 1 }
@@ -44,8 +44,8 @@ export function getAlignmentNormalAtKm(
   const minKm = kmPts[0]
   const maxKm = kmPts[kmPts.length - 1]
   const stepKm = 0.002 // cự ly mẫu ±2m dọc theo tim tuyến
-  const pBack = interpolateCoordAtKm(Math.max(minKm, km - stepKm), coords, kmPts)
-  const pFwd = interpolateCoordAtKm(Math.min(maxKm, km + stepKm), coords, kmPts)
+  const pBack = interpolateCoordAtKm(Math.max(minKm, km - stepKm), coords, kmPts, preservePrecision)
+  const pFwd = interpolateCoordAtKm(Math.min(maxKm, km + stepKm), coords, kmPts, preservePrecision)
   const dx = (pFwd[0] - pBack[0]) * metersPerDegLng
   const dy = (pFwd[1] - pBack[1]) * metersPerDegLat
   const len = Math.sqrt(dx * dx + dy * dy) || 1
@@ -292,7 +292,8 @@ export function buildSegmentsGeoJSON(
   segList: SegmentItem[],
   coords: [number, number][],
   kmPts: number[],
-  activeSegId: string | null
+  activeSegId: string | null,
+  widthLabels = false
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = []
 
@@ -322,11 +323,15 @@ export function buildSegmentsGeoJSON(
     })
 
     // 2. Điểm nhãn nằm bên ngoài mép đường (tránh bị che bởi tấm BTXM hay tim đường)
-    if (hasVertexStations(coords, kmPts)) {
+    if (hasVertexStations(coords, kmPts) || seg.serverCoordinates) {
       const midKm = (seg.startKm + seg.endKm) / 2
-      const centerPt = interpolateCoordAtKm(midKm, coords, kmPts)
-      const pPrev = interpolateCoordAtKm(Math.max(kmPts[0], midKm - 0.02), coords, kmPts)
-      const pNext = interpolateCoordAtKm(Math.min(kmPts[kmPts.length - 1], midKm + 0.02), coords, kmPts)
+      const labelLine = seg.serverCoordinates
+      const midIdx = Math.floor((lineCoords.length - 1) / 2)
+      const pPrev = labelLine ? lineCoords[midIdx] : interpolateCoordAtKm(Math.max(kmPts[0], midKm - 0.02), coords, kmPts)
+      const pNext = labelLine ? lineCoords[midIdx + 1] : interpolateCoordAtKm(Math.min(kmPts[kmPts.length - 1], midKm + 0.02), coords, kmPts)
+      const centerPt = labelLine
+        ? [(pPrev[0] + pNext[0]) / 2, (pPrev[1] + pNext[1]) / 2]
+        : interpolateCoordAtKm(midKm, coords, kmPts)
 
       const latMid = centerPt[1]
       const mPerDegLat = 111320
@@ -342,12 +347,16 @@ export function buildSegmentsGeoJSON(
       const labelLng = Number((centerPt[0] + (normX * offsetM) / mPerDegLng).toFixed(7))
       const labelLat = Number((centerPt[1] + (normY * offsetM) / mPerDegLat).toFixed(7))
 
+      if (widthLabels && !(Number.isFinite(seg.roadWidthM) && seg.roadWidthM > 0)) return
+      const labelText = widthLabels ? `${seg.roadWidthM.toLocaleString('vi-VN')} m` : seg.code
       features.push({
         type: 'Feature',
         properties: {
           id: `label-${seg.id}`,
           segmentId: seg.id,
           code: seg.code,
+          labelText,
+          focused: seg.id === activeSegId,
           isLine: false,
           isLabelPoint: true
         },
@@ -371,44 +380,30 @@ export function buildSegmentsSurfaceGeoJSON(
   kmPts: number[],
   activeSegId: string | null
 ): GeoJSON.FeatureCollection {
-  const minKm = kmPts[0] || 1020
-  const maxKm = kmPts[kmPts.length - 1] || 1045
-
   const features: GeoJSON.Feature[] = []
+  const orderedSegs = [...segList]
+    .filter((seg) => !(seg.serverCoordinates && !seg.isVariableWidth && (!Number.isFinite(seg.roadWidthM) || seg.roadWidthM <= 0)))
+    .sort((a, b) => a.startKm - b.startKm)
+  if (!orderedSegs.length) return { type: 'FeatureCollection', features }
 
-  segList.forEach((seg, idx) => {
-    if (seg.serverCoordinates && (!Number.isFinite(seg.roadWidthM) || seg.roadWidthM <= 0)) return
-    const lineCoords = segmentLine(seg, coords, kmPts)
-    if (!lineCoords || lineCoords.length < 2) return
+  const paired = hasVertexStations(coords, kmPts)
+  const latMid = coords[0] ? coords[0][1] : 16.0
+  const metersPerDegLat = 111320
+  const metersPerDegLng = Math.max(1000, 111320 * Math.cos((latMid * Math.PI) / 180))
+  const addEdges = (left: [number, number][], right: [number, number][]) => {
+    for (const [side, coordinates] of [['LEFT', left], ['RIGHT', right]] as const) {
+      if (coordinates.length >= 2) {
+        features.push({ type: 'Feature', properties: { role: 'outer-edge', side }, geometry: { type: 'LineString', coordinates } })
+      }
+    }
+  }
 
-    const prevSeg = segList.find((s) => s.id !== seg.id && Math.abs(s.endKm - seg.startKm) < 0.005)
-    const nextSeg = segList.find((s) => s.id !== seg.id && Math.abs(s.startKm - seg.endKm) < 0.005)
-
-    const paired = hasVertexStations(coords, kmPts)
-    const prevPt = paired && seg.startKm > minKm ? interpolateCoordAtKm(Math.max(minKm, seg.startKm - 0.02), coords, kmPts) : undefined
-    const nextPt = paired && seg.endKm < maxKm ? interpolateCoordAtKm(Math.min(maxKm, seg.endKm + 0.02), coords, kmPts) : undefined
-
-    const latMid = coords[0] ? coords[0][1] : 16.0
-    const metersPerDegLat = 111320
-    const metersPerDegLng = Math.max(1000, 111320 * Math.cos((latMid * Math.PI) / 180))
-
-    const startNorm = paired ? getAlignmentNormalAtKm(seg.startKm, coords, kmPts, metersPerDegLng, metersPerDegLat) : undefined
-    const endNorm = paired ? getAlignmentNormalAtKm(seg.endKm, coords, kmPts, metersPerDegLng, metersPerDegLat) : undefined
-
-    let ribbonPolygon = generateRoadRibbonPolygon(
-      lineCoords,
-      seg.roadWidthM || 8.0,
-      prevSeg ? (prevSeg.roadWidthM || 8.0) : undefined,
-      nextSeg ? (nextSeg.roadWidthM || 8.0) : undefined,
-      prevPt,
-      nextPt,
-      startNorm,
-      endNorm
-    )
-
-    // Fallback: nếu thuật toán trả về < 4 điểm, tự tạo dải dải phẳng chuẩn trực tiếp từ lineCoords
-    if (!ribbonPolygon || ribbonPolygon.length < 4) {
-      const halfW = (seg.roadWidthM || 8.0) / 2.0
+  // Fallback when route has no paired vertex stations (e.g. standalone serverCoordinates per segment)
+  if (!paired) {
+    orderedSegs.forEach((seg, idx) => {
+      const lineCoords = segmentLine(seg, coords, kmPts)
+      if (!lineCoords || lineCoords.length < 2) return
+      const halfW = Math.max(0.25, Math.min(30.0, (seg.roadWidthM || 8.0) / 2.0))
       const left: [number, number][] = []
       const right: [number, number][] = []
       for (let k = 0; k < lineCoords.length; k++) {
@@ -417,45 +412,193 @@ export function buildSegmentsSurfaceGeoJSON(
         const prevK = lineCoords[Math.max(0, k - 1)]
         const dLng = (nextK[0] - prevK[0]) * metersPerDegLng
         const dLat = (nextK[1] - prevK[1]) * metersPerDegLat
-        const dLen = Math.sqrt(dLng * dLng + dLat * dLat) || 1
+        const dLen = Math.hypot(dLng, dLat) || 1
         const nX = -dLat / dLen
         const nY = dLng / dLen
-        left.push([
+        const lPt: [number, number] = [
           Number((pt[0] + (nX * halfW) / metersPerDegLng).toFixed(7)),
           Number((pt[1] + (nY * halfW) / metersPerDegLat).toFixed(7))
-        ])
-        right.push([
+        ]
+        const rPt: [number, number] = [
           Number((pt[0] - (nX * halfW) / metersPerDegLng).toFixed(7)),
           Number((pt[1] - (nY * halfW) / metersPerDegLat).toFixed(7))
-        ])
+        ]
+        left.push(lPt)
+        right.push(rPt)
       }
-      ribbonPolygon = [...left, ...right.reverse(), left[0]]
+      const ring: [number, number][] = [...left, ...right.slice().reverse(), left[0]]
+      if (ring.length >= 4) {
+        features.push({
+          type: 'Feature',
+          properties: {
+            role: 'surface',
+            id: seg.id,
+            code: seg.code,
+            startKm: seg.startKm,
+            endKm: seg.endKm,
+            lengthKm: seg.lengthKm,
+            roadWidthM: seg.roadWidthM || 8.0,
+            color: seg.color || SEGMENT_COLORS[idx % SEGMENT_COLORS.length] || '#64748B',
+            isSelected: activeSegId === 'ALL' ? true : seg.id === activeSegId
+          },
+          geometry: { type: 'Polygon', coordinates: [ring] }
+        })
+      }
+      addEdges(left, right)
+    })
+    return { type: 'FeatureCollection', features }
+  }
+
+  // Display-only smooth S-curve transitions at width boundaries (never mutates official widthProfile)
+  interface WidthTransition {
+    boundaryKm: number
+    fromKm: number
+    toKm: number
+    halfWidthBefore: number
+    halfWidthAfter: number
+  }
+  const transitions: WidthTransition[] = []
+  for (let i = 0; i < orderedSegs.length - 1; i++) {
+    const a = orderedSegs[i]
+    const b = orderedSegs[i + 1]
+    if (a.endKm !== b.startKm) continue
+    const wA = Math.max(0.5, Math.min(60.0, a.roadWidthM || 8.0))
+    const wB = Math.max(0.5, Math.min(60.0, b.roadWidthM || 8.0))
+    if (wB === wA) continue
+    const lenAM = Math.max(0, (a.endKm - a.startKm) * 1000)
+    const lenBM = Math.max(0, (b.endKm - b.startKm) * 1000)
+    const halfTaperM = Math.min(10, lenAM * 0.22, lenBM * 0.22)
+    if (halfTaperM < 0.5) continue
+    const halfTaperKm = halfTaperM / 1000
+    transitions.push({
+      boundaryKm: a.endKm,
+      fromKm: a.endKm - halfTaperKm,
+      toKm: a.endKm + halfTaperKm,
+      halfWidthBefore: wA / 2,
+      halfWidthAfter: wB / 2,
+    })
+  }
+
+  const displayHalfWidthAtKm = (km: number, fallbackHalfW: number): number => {
+    for (const tr of transitions) {
+      if (km >= tr.fromKm && km <= tr.toKm) {
+        const span = tr.toKm - tr.fromKm
+        const t = span > 1e-9 ? Math.max(0, Math.min(1, (km - tr.fromKm) / span)) : 0.5
+        // C1 cosine S-curve for smooth, clean display taper
+        const s = 0.5 - 0.5 * Math.cos(Math.PI * t)
+        return tr.halfWidthBefore + s * (tr.halfWidthAfter - tr.halfWidthBefore)
+      }
+    }
+    return fallbackHalfW
+  }
+
+  // Densify only the taper. Close to a sharp turn, extra offset samples can fold the inner edge back.
+  const sharpTurns = kmPts.filter((_, i) => {
+    if (i === 0 || i === coords.length - 1) return false
+    const [prev, at, next] = coords.slice(i - 1, i + 2)
+    const ax = (at[0] - prev[0]) * metersPerDegLng, ay = (at[1] - prev[1]) * metersPerDegLat
+    const bx = (next[0] - at[0]) * metersPerDegLng, by = (next[1] - at[1]) * metersPerDegLat
+    return ax * bx + ay * by < Math.cos(Math.PI / 6) * Math.hypot(ax, ay) * Math.hypot(bx, by)
+  })
+
+  // Unified sampling of (km, leftPt, rightPt) across all segments so fill & both edges share exact vertices
+  let continuousLeft: [number, number][] = []
+  let continuousRight: [number, number][] = []
+  let previousEnd: number | undefined
+  const pushUnique = (arr: [number, number][], pt: [number, number]) => {
+    const prev = arr[arr.length - 1]
+    if (!prev || prev[0] !== pt[0] || prev[1] !== pt[1]) {
+      arr.push(pt)
+    }
+  }
+
+  orderedSegs.forEach((seg, idx) => {
+    const startKm = seg.startKm
+    const endKm = seg.endKm
+    if (!(endKm > startKm)) return
+    if (startKm !== previousEnd) {
+      addEdges(continuousLeft, continuousRight)
+      continuousLeft = []
+      continuousRight = []
+    }
+    previousEnd = endKm
+
+    const sampleKms: number[] = [startKm, endKm]
+    // Include original centerline vertices inside this interval
+    for (let i = 0; i < kmPts.length; i++) {
+      if (kmPts[i] > startKm && kmPts[i] < endKm) {
+        sampleKms.push(kmPts[i])
+      }
+    }
+    // Include dense S-curve sample points inside any transition overlapping this interval
+    for (const tr of transitions) {
+      const ovStart = Math.max(startKm, tr.fromKm)
+      const ovEnd = Math.min(endKm, tr.toKm)
+      if (ovEnd > ovStart + 1e-7) {
+        const steps = 10
+        const cornerClearanceKm = Math.max(tr.halfWidthBefore, tr.halfWidthAfter) / 1000
+        const nearbyTurns = sharpTurns.filter(km => km >= ovStart - cornerClearanceKm && km <= ovEnd + cornerClearanceKm)
+        for (let s = 0; s <= steps; s++) {
+          const km = s === steps ? ovEnd : ovStart + ((ovEnd - ovStart) * s) / steps
+          if (nearbyTurns.every(turn => Math.abs(turn - km) >= cornerClearanceKm)) sampleKms.push(km)
+        }
+      }
     }
 
-    if (ribbonPolygon && ribbonPolygon.length >= 4) {
+    const uniqueKms = [...new Set(sampleKms)].sort((a, b) => a - b)
+    if (uniqueKms.length < 2) return
+
+    const fallbackHalfW = Math.max(0.25, Math.min(30.0, (seg.roadWidthM || 8.0) / 2.0))
+    const left: [number, number][] = []
+    const right: [number, number][] = []
+
+    for (const km of uniqueKms) {
+      const pt = interpolateCoordAtKm(km, coords, kmPts, true)
+      const norm = getAlignmentNormalAtKm(km, coords, kmPts, metersPerDegLng, metersPerDegLat, true)
+      const halfW = displayHalfWidthAtKm(km, fallbackHalfW)
+      const lPt: [number, number] = [
+        pt[0] + (norm.normX * halfW) / metersPerDegLng,
+        pt[1] + (norm.normY * halfW) / metersPerDegLat,
+      ]
+      const rPt: [number, number] = [
+        pt[0] - (norm.normX * halfW) / metersPerDegLng,
+        pt[1] - (norm.normY * halfW) / metersPerDegLat,
+      ]
+      left.push(lPt)
+      right.push(rPt)
+      pushUnique(continuousLeft, lPt)
+      pushUnique(continuousRight, rPt)
+    }
+
+    const ring: [number, number][] = [...left, ...right.slice().reverse(), left[0]]
+    if (ring.length >= 4) {
       features.push({
         type: 'Feature',
         properties: {
+          role: 'surface',
           id: seg.id,
           code: seg.code,
           startKm: seg.startKm,
           endKm: seg.endKm,
           lengthKm: seg.lengthKm,
           roadWidthM: seg.roadWidthM || 8.0,
-          color: seg.color || SEGMENT_COLORS[idx % SEGMENT_COLORS.length] || '#0284C7',
-          isSelected: activeSegId === 'ALL' ? true : seg.id === activeSegId
+          color: seg.color || SEGMENT_COLORS[idx % SEGMENT_COLORS.length] || '#64748B',
+          isSelected: activeSegId === 'ALL' ? true : seg.id === activeSegId,
         },
         geometry: {
           type: 'Polygon',
-          coordinates: [ribbonPolygon]
-        }
+          coordinates: [ring],
+        },
       })
     }
   })
 
+  // Two seamless continuous road edges built from the exact same vertices as the surface polygons
+  addEdges(continuousLeft, continuousRight)
+
   return {
     type: 'FeatureCollection',
-    features
+    features,
   }
 }
 
@@ -490,347 +633,8 @@ export function buildPlanningCorridorGeoJSON(
 // 2. Helpers GeoJSON Slabs & Joints
 // ==========================================
 
-export interface SlabsCustomConfig {
-  stripWidthMeters?: number | string
-  slabLenM?: number | string
-  thicknessCm?: number | string
-  contractionSpacingM?: number | string
-  expansionSpacingM?: number | string
-  expansionGapMm?: number | string
-}
-
 export function getBranchLineCoords(startKm: number, endKm: number, coords: [number, number][], _totalLenKm: number): [number, number][] {
   return branchLineRange(coords, startKm, endKm)
-}
-
-export function buildSlabsAndJointsGeoJSON(
-  segList: SegmentItem[],
-  coords: [number, number][],
-  kmPts: number[],
-  inputCfg?: SlabsCustomConfig,
-  branchList: any[] = []
-): {
-  slabsGeoJSON: GeoJSON.FeatureCollection
-  slabLabelsGeoJSON: GeoJSON.FeatureCollection
-  jointsGeoJSON: GeoJSON.FeatureCollection
-  jointLabelsGeoJSON: GeoJSON.FeatureCollection
-  edgesGeoJSON: GeoJSON.FeatureCollection
-  missing: string[]
-  issues: import('./alignmentPavementHelpers').PavementInputIssue[]
-} {
-  // Mainline shares the engineering plan with the sidebar; legacy branches remain below.
-  const customCfg = inputCfg && Object.fromEntries(Object.entries(inputCfg).map(([key, value]) =>
-    [key, value === undefined ? undefined : pavementNumber(value)])) as { [K in keyof SlabsCustomConfig]?: number } | undefined
-  const mainline = buildMainlinePavementGeoJSON(segList, coords, kmPts, inputCfg)
-  const slabFeatures = mainline.slabsGeoJSON.features
-  const jointFeatures = mainline.jointsGeoJSON.features
-  const edgeFeatures = mainline.edgesGeoJSON.features
-  let globalSlabIndex = 1
-
-  // 2. SINH ĐẦY ĐỦ TẤM BÊ TÔNG, KHE CO, KHE GIÃN & THÔNG SỐ 2 MÉP CHO CÁC TUYẾN NHÁNH PHỤ
-  branchList.forEach((br) => {
-    if (br.previewOnly) return // Branch pavement is outside the local branch editing flow.
-    // Legacy branch-only configuration; mainline never uses these defaults.
-    const slabLengthM = 5.0
-    const slabThicknessCm = 26
-    const contractionSpacingM = 5.0
-    const expansionSpacingM = 50.0
-    const expansionGapMm = 20
-
-    const activeSlabLen = Math.max(1.0, customCfg?.slabLenM ?? slabLengthM)
-    const activeThick = Math.max(10, customCfg?.thicknessCm ?? slabThicknessCm)
-    const activeContraction = Math.max(1.0, customCfg?.contractionSpacingM ?? contractionSpacingM)
-    const activeExpansion = Math.max(5.0, customCfg?.expansionSpacingM ?? expansionSpacingM)
-    const activeGap = Math.max(5, customCfg?.expansionGapMm ?? expansionGapMm)
-
-
-    let branchCoords: [number, number][] = br.coords
-    const branchStation = br.branchStationKm || kmPts[0] || 1020
-
-    if (!branchCoords || branchCoords.length < 2) {
-      if (coords.length >= 2) {
-        const startPt = interpolateCoordAtKm(branchStation, coords, kmPts)
-        const stepAheadKm = Math.min(branchStation + 0.1, kmPts[kmPts.length - 1] || branchStation + 0.1)
-        const nextPt = interpolateCoordAtKm(stepAheadKm, coords, kmPts)
-
-        const dx = nextPt[0] - startPt[0]
-        const dy = nextPt[1] - startPt[1]
-        const len = Math.sqrt(dx * dx + dy * dy) || 0.001
-        const ux = dx / len
-        const uy = dy / len
-
-        const sign = br.direction === 'LEFT' ? -1 : 1
-        const perpX = uy * sign
-        const perpY = -ux * sign
-
-        const angleUx = ux * 0.707 + perpX * 0.707
-        const angleUy = uy * 0.707 + perpY * 0.707
-
-        const targetLenKm = br.lengthKm || 1.85
-        const latMid = startPt[1]
-        const metersPerDegLat = 111320
-        const metersPerDegLng = Math.max(1000, 111320 * Math.cos((latMid * Math.PI) / 180))
-
-        const totalMeters = targetLenKm * 1000
-        const deltaX = (angleUx * totalMeters) / metersPerDegLng
-        const deltaY = (angleUy * totalMeters) / metersPerDegLat
-
-        const midPt: [number, number] = [
-          Number((startPt[0] + deltaX * 0.45).toFixed(7)),
-          Number((startPt[1] + deltaY * 0.45).toFixed(7))
-        ]
-        const endPt: [number, number] = [
-          Number((startPt[0] + deltaX).toFixed(7)),
-          Number((startPt[1] + deltaY).toFixed(7))
-        ]
-        branchCoords = [startPt, midPt, endPt]
-      }
-    }
-
-    if (!branchCoords || branchCoords.length < 2) return
-    branchCoords = smoothRoadPolyline(branchCoords)
-    const actualBranchKm = calculateCoordsLengthKm(branchCoords) || br.lengthKm || 1.0
-    const maxSegKm = Math.max(actualBranchKm, ...(br.segments || []).map((s: any) => s.endKm || 0))
-    const totalBranchKm = Math.max(0.01, maxSegKm)
-
-    const brSegments: any[] = (br.segments && br.segments.length > 0)
-      ? br.segments
-      : [{
-          id: `br-seg-${br.id}-01`,
-          code: `${br.code} - Toàn tuyến`,
-          startKm: 0.0,
-          endKm: totalBranchKm,
-          lengthKm: totalBranchKm,
-          roadWidthM: br.roadWidthM || 8.0
-        }]
-
-    brSegments.forEach((seg: any, segIdx: number) => {
-      const lineCoords = getBranchLineCoords(seg.startKm, seg.endKm, branchCoords, totalBranchKm)
-      if (!lineCoords || lineCoords.length < 2) return
-
-      const latMid = lineCoords[0][1]
-      const metersPerDegLat = 111320
-      const metersPerDegLng = Math.max(1000, 111320 * Math.cos((latMid * Math.PI) / 180))
-
-      const cumDists: number[] = [0]
-      for (let i = 0; i < lineCoords.length - 1; i++) {
-        const dx = (lineCoords[i + 1][0] - lineCoords[i][0]) * metersPerDegLng
-        const dy = (lineCoords[i + 1][1] - lineCoords[i][1]) * metersPerDegLat
-        cumDists.push(cumDists[i] + (Math.sqrt(dx * dx + dy * dy) || 0.001))
-      }
-      const totalLenM = cumDists[cumDists.length - 1]
-      if (totalLenM <= 0.5) return
-
-      const interp = (targetD: number): [number, number] => {
-        if (targetD <= 0) return lineCoords[0]
-        if (targetD >= totalLenM) return lineCoords[lineCoords.length - 1]
-        for (let i = 0; i < cumDists.length - 1; i++) {
-          if (targetD >= cumDists[i] && targetD <= cumDists[i + 1]) {
-            const span = cumDists[i + 1] - cumDists[i]
-            if (span <= 1e-6) return lineCoords[i]
-            const t = (targetD - cumDists[i]) / span
-            return [
-              Number((lineCoords[i][0] + t * (lineCoords[i + 1][0] - lineCoords[i][0])).toFixed(7)),
-              Number((lineCoords[i][1] + t * (lineCoords[i + 1][1] - lineCoords[i][1])).toFixed(7))
-            ]
-          }
-        }
-        return lineCoords[lineCoords.length - 1]
-      }
-
-      const currentW = Math.max(2.0, Math.min(60.0, seg.roadWidthM || br.roadWidthM || 8.0))
-      const slabLenM = activeSlabLen
-      const maxSteps = Math.min(300, Math.floor(totalLenM / slabLenM))
-      const expRatio = Math.max(1, Math.round(activeExpansion / slabLenM))
-
-      const getNormalAtD = (d: number): [number, number] => {
-        const dFwd = Math.min(totalLenM, d + 3.0)
-        const dBack = Math.max(0, d - 3.0)
-        const pF = interp(dFwd)
-        const pB = interp(dBack)
-        const dx = (pF[0] - pB[0]) * metersPerDegLng
-        const dy = (pF[1] - pB[1]) * metersPerDegLat
-        const len = Math.sqrt(dx * dx + dy * dy) || 1
-        return [-dy / len, dx / len]
-      }
-
-      for (let i = 0; i < maxSteps; i++) {
-        const d0 = i * slabLenM
-        const d1 = Math.min(totalLenM, (i + 1) * slabLenM)
-
-        const c0 = interp(d0)
-        const c1 = interp(d1)
-
-        const norm0 = getNormalAtD(d0)
-        const norm1 = getNormalAtD(d1)
-
-        const h0 = currentW / 2.0
-        const h1 = currentW / 2.0
-
-        const left0: [number, number] = [
-          Number((c0[0] + (norm0[0] * h0) / metersPerDegLng).toFixed(7)),
-          Number((c0[1] + (norm0[1] * h0) / metersPerDegLat).toFixed(7))
-        ]
-        const left1: [number, number] = [
-          Number((c1[0] + (norm1[0] * h1) / metersPerDegLng).toFixed(7)),
-          Number((c1[1] + (norm1[1] * h1) / metersPerDegLat).toFixed(7))
-        ]
-        const right0: [number, number] = [
-          Number((c0[0] - (norm0[0] * h0) / metersPerDegLng).toFixed(7)),
-          Number((c0[1] - (norm0[1] * h0) / metersPerDegLat).toFixed(7))
-        ]
-        const right1: [number, number] = [
-          Number((c1[0] - (norm1[0] * h1) / metersPerDegLng).toFixed(7)),
-          Number((c1[1] - (norm1[1] * h1) / metersPerDegLat).toFixed(7))
-        ]
-
-        const slabNum = String(globalSlabIndex).padStart(3, '0')
-        const kmPos = seg.startKm + d0 / 1000
-        const floorKm = Math.floor(kmPos)
-        const meters = Math.round((kmPos - floorKm) * 1000)
-        const kmStation = `${br.code} Km ${floorKm}+${String(meters).padStart(3, '0')}`
-
-        slabFeatures.push({
-          type: 'Feature',
-          properties: {
-            id: `SLAB-${br.code}-${slabNum}L`,
-            code: `SLAB-${br.code}-${slabNum}L`,
-            segmentId: seg.id,
-            branchId: br.id,
-            branchCode: br.code,
-            lane: 'Làn Trái (Nhánh)',
-            segmentCode: seg.code,
-            roadWidthM: Number(currentW.toFixed(1)),
-            station: kmStation,
-            lengthM: Number(slabLenM.toFixed(1)),
-            widthM: Number(h0.toFixed(1)),
-            thicknessCm: activeThick,
-            edgeOffset: `Mép Trái: -${h0.toFixed(1)}m`,
-            status: 'GOOD'
-          },
-          geometry: {
-            type: 'Polygon',
-            coordinates: [[left0, c0, c1, left1, left0]]
-          }
-        })
-
-        slabFeatures.push({
-          type: 'Feature',
-          properties: {
-            id: `SLAB-${br.code}-${slabNum}R`,
-            code: `SLAB-${br.code}-${slabNum}R`,
-            segmentId: seg.id,
-            branchId: br.id,
-            branchCode: br.code,
-            lane: 'Làn Phải (Nhánh)',
-            segmentCode: seg.code,
-            roadWidthM: Number(currentW.toFixed(1)),
-            station: kmStation,
-            lengthM: Number(slabLenM.toFixed(1)),
-            widthM: Number(h0.toFixed(1)),
-            thicknessCm: activeThick,
-            edgeOffset: `Mép Phải: +${h0.toFixed(1)}m`,
-            status: 'GOOD'
-          },
-          geometry: {
-            type: 'Polygon',
-            coordinates: [[c0, right0, right1, c1, c0]]
-          }
-        })
-
-        globalSlabIndex++
-
-        const isExpansion = i % expRatio === 0
-        jointFeatures.push({
-          type: 'Feature',
-          properties: {
-            id: isExpansion ? `EJ-${br.code}-${segIdx + 1}-${Math.floor(i / expRatio) + 1}` : `CJ-${br.code}-${segIdx + 1}-${i + 1}`,
-            segmentId: seg.id,
-            segmentCode: seg.code,
-            branchId: br.id,
-            branchCode: br.code,
-            isExpansion,
-            name: isExpansion ? `Khe giãn nở nhiệt ${activeGap}mm (${br.code})` : `Khe co giãn ${activeContraction}m (${br.code})`,
-            label: isExpansion ? `⚡ Khe giãn ${activeGap}mm` : `Khe co ${activeContraction}m`,
-            station: kmStation,
-            roadWidthM: Number(currentW.toFixed(1)),
-            description: isExpansion
-              ? `Khe giãn nở nhiệt ${activeGap}mm tuyến nhánh ${br.code}, cự ly ${activeExpansion}m`
-              : `Khe co ngót ${activeContraction}m tuyến nhánh ${br.code}, cắt sâu 5cm`
-          },
-          geometry: {
-            type: 'LineString',
-            coordinates: [left0, right0]
-          }
-        })
-
-        if (isExpansion || i === 0 || i === 4) {
-          edgeFeatures.push({
-            type: 'Feature',
-            properties: {
-              isDimensionLine: true,
-              label: `W = ${currentW.toFixed(1)}m`
-            },
-            geometry: {
-              type: 'LineString',
-              coordinates: [left0, right0]
-            }
-          })
-
-          edgeFeatures.push({
-            type: 'Feature',
-            properties: {
-              side: 'LEFT',
-              label: `Mép Trái: -${h0.toFixed(1)}m`,
-              widthM: Number(h0.toFixed(1))
-            },
-            geometry: {
-              type: 'Point',
-              coordinates: left0
-            }
-          })
-
-          edgeFeatures.push({
-            type: 'Feature',
-            properties: {
-              side: 'RIGHT',
-              label: `Mép Phải: +${h0.toFixed(1)}m`,
-              widthM: Number(h0.toFixed(1))
-            },
-            geometry: {
-              type: 'Point',
-              coordinates: right0
-            }
-          })
-
-          if (isExpansion || i === 0) {
-            edgeFeatures.push({
-              type: 'Feature',
-              properties: {
-                side: 'CENTER',
-                label: `Bề rộng W = ${currentW.toFixed(1)}m (Trái -${h0.toFixed(1)}m | Phải +${h0.toFixed(1)}m)`,
-                widthM: Number(currentW.toFixed(1))
-              },
-              geometry: {
-                type: 'Point',
-                coordinates: c0
-              }
-            })
-          }
-        }
-      }
-    })
-  })
-
-  return {
-    slabsGeoJSON: { type: 'FeatureCollection', features: slabFeatures },
-    slabLabelsGeoJSON: mainline.slabLabelsGeoJSON,
-    jointsGeoJSON: { type: 'FeatureCollection', features: jointFeatures },
-    jointLabelsGeoJSON: mainline.jointLabelsGeoJSON,
-    missing: mainline.missing,
-    issues: mainline.issues,
-    edgesGeoJSON: { type: 'FeatureCollection', features: edgeFeatures }
-  }
 }
 
 // Xây dựng GeoJSON dải bề mặt đường Polygon cho các Tuyến nhánh (Branch Surfaces)

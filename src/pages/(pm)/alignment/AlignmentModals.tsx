@@ -3,7 +3,6 @@ import { SegmentItem, AssignedProjectOption } from './types'
 import { AlignmentImportModal } from './AlignmentImportModal'
 import { AlignmentEditModal } from './AlignmentEditModal'
 import { AlignmentAddModal } from './AlignmentAddModal'
-import { AlignmentSplitModal } from './AlignmentSplitModal'
 
 export const SEGMENT_COLORS = [
   '#0284C7', // Sky Blue
@@ -54,12 +53,6 @@ export interface AlignmentModalsProps {
   onCreateNewSegment: (e: React.FormEvent) => void
   segmentsCount: number
 
-  // Split Segment Modal
-  splitModalSegment: SegmentItem | null
-  onCloseSplitModal: () => void
-  customSplitKm: number
-  onChangeCustomSplitKm: (km: number) => void
-  onSplitSegmentSubmit: (e: React.FormEvent) => void
 }
 
 export const AlignmentModals: React.FC<AlignmentModalsProps> = ({
@@ -86,13 +79,7 @@ export const AlignmentModals: React.FC<AlignmentModalsProps> = ({
   newSegForm,
   onChangeNewSegForm,
   onCreateNewSegment,
-  segmentsCount,
-
-  splitModalSegment,
-  onCloseSplitModal,
-  customSplitKm,
-  onChangeCustomSplitKm,
-  onSplitSegmentSubmit
+  segmentsCount
 }) => {
   return (
     <>
@@ -132,14 +119,6 @@ export const AlignmentModals: React.FC<AlignmentModalsProps> = ({
         onCreateNewSegment={onCreateNewSegment}
       />
 
-      {/* 4. Modal tách phân đoạn (Split Segment Modal) */}
-      <AlignmentSplitModal
-        segment={splitModalSegment}
-        customSplitKm={customSplitKm}
-        onClose={onCloseSplitModal}
-        onChangeCustomSplitKm={onChangeCustomSplitKm}
-        onSubmit={onSplitSegmentSubmit}
-      />
     </>
   )
 }

@@ -70,10 +70,17 @@ export function coordinateDraftInput(form: GeometryDraftForm, text: string, mode
     throw new GeometryCommandUiError('Cần lý trình gốc, bề rộng khảo sát và lý do thay đổi có nguồn.')
   }
   let end = 0
-  const widthProfile = (fileDraft ? fileDraft.widthProfile.map(w => [w.fromOffsetMeters, w.toOffsetMeters, w.widthMeters]) : rows(form.widths, 3)).map(([fromOffsetMeters, toOffsetMeters, widthMeters]) => {
-    if (fromOffsetMeters !== end || !(toOffsetMeters > fromOffsetMeters) || !(widthMeters > 0) || widthMeters > Number(form.surveyWidth)) throw new GeometryCommandUiError('Các khoảng bề rộng phải liên tiếp và nằm trong bề rộng khảo sát.')
-    end = toOffsetMeters
-    return { fromOffsetMeters, toOffsetMeters, widthMeters }
+  const widthRows = form.widths.trim()
+    ? rows(form.widths, 3)
+    : fileDraft
+      ? fileDraft.widthProfile.map(w => [w.fromOffsetMeters, w.toOffsetMeters, w.widthMeters])
+      : rows(form.widths, 3)
+  const widthProfile = widthRows.map(([fromOffsetMeters, toOffsetMeters, widthMeters], idx) => {
+    const snappedFrom = Math.abs(fromOffsetMeters - end) <= 1e-6 ? end : fromOffsetMeters
+    const snappedTo = idx === widthRows.length - 1 && Math.abs(toOffsetMeters - length) <= 1e-2 ? length : toOffsetMeters
+    if (snappedFrom !== end || !(snappedTo > snappedFrom) || !(widthMeters > 0) || widthMeters > Number(form.surveyWidth)) throw new GeometryCommandUiError('Các khoảng bề rộng phải liên tiếp và nằm trong bề rộng khảo sát.')
+    end = snappedTo
+    return { fromOffsetMeters: snappedFrom, toOffsetMeters: snappedTo, widthMeters }
   })
   if (Math.abs(end - length) > 1e-7) throw new GeometryCommandUiError('Khoảng bề rộng phải phủ đúng chiều dài tim tuyến đã nhập.')
   const input: GeometryDraftInput = { sourceKind: 'COORDINATES', sourceCrs: fileDraft ? fileDraft.sourceCrs : definition!.sourceSrid, stationOriginMeters: Number(form.origin), coordinates, widthProfile, surveyWidthMeters: Number(form.surveyWidth), changeReason: fileDraft ? form.reason : form.reason.trim(), roadCode: road ? road.code : fileDraft?.roadCode, roadName: fileDraft ? fileDraft.roadName : road?.name }
@@ -184,7 +191,7 @@ export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, co
     if (awaitingDraftId) throw new GeometryCommandUiError('Đang nạp đúng bản nháp vừa lưu. Chưa gửi lệnh mới.')
     if (user?.role !== RoleCode.PROJECT_MANAGER) throw new GeometryCommandUiError('Chỉ PM được lưu hoặc sửa bản nháp.')
     if (model.draftId && (!draft || draft.id !== model.draftId || draft.projectId !== projectId)) throw new GeometryCommandUiError('Cần đọc đúng bản nháp trước khi sửa.')
-    if (model.submissionLoading || model.submissionError || !model.submissionReady || model.submission && (model.submission.status !== 'REJECTED' || model.submission.draftId !== model.draftId)) throw new GeometryCommandUiError(model.submissionError || 'Đang đọc hoặc hồ sơ dự án đã trình; không được sửa/tạo thay thế.')
+    if (model.submissionLoading || model.submissionError || !model.submissionReady || model.submission && model.submission.status !== 'CONFIRMED' && (model.submission.status !== 'REJECTED' || model.submission.draftId !== model.draftId)) throw new GeometryCommandUiError(model.submissionError || 'Đang đọc hoặc hồ sơ dự án đã trình; không được sửa/tạo thay thế.')
     if (draft && !['DRAFT','REJECTED'].includes(draft.status || '')) throw new GeometryCommandUiError('Bản nháp đã xác nhận, không được sửa.')
     if (draft && draft.sourceKind !== 'COORDINATES') throw new GeometryCommandUiError('Bản nháp dùng hình học native; hồ sơ đọc chưa đủ thông tin tuyến và hiệu chỉnh để sửa an toàn.')
     if (draft && !model.draft?.etag) throw new GeometryCommandUiError('Chưa đọc được phiên bản bản nháp.')
@@ -256,7 +263,7 @@ export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, co
     }
     const current = begin(); if (!current) return
     try {
-      if(model.newSectionDraft){const [context,lookup]=await Promise.all([alignmentService.readProjectContext(projectId),geometrySubmissionService.read(projectId, { fresh: true })]);if(!current())return;if(context.projectId!==projectId||context.accessRole!=='PM'||context.status==='CLOSED'||lookup||!context.roadSections.some(r=>r.roadSectionId===model.newSectionDraft&&r.currentVersionId===model.newDraftVersion)||form.sectionId!==model.newSectionDraft)throw new GeometryCommandUiError('Điều kiện lập nháp đã thay đổi; bản nhập được giữ, cần đọc lại trước khi lưu.')}
+      if(model.newSectionDraft){const [context,lookup]=await Promise.all([alignmentService.readProjectContext(projectId),geometrySubmissionService.read(projectId, { fresh: true })]);if(!current())return;if(context.projectId!==projectId||context.accessRole!=='PM'||context.status==='CLOSED'||lookup && lookup.status!=='CONFIRMED'||!context.roadSections.some(r=>r.roadSectionId===model.newSectionDraft&&r.currentVersionId===model.newDraftVersion)||form.sectionId!==model.newSectionDraft)throw new GeometryCommandUiError('Điều kiện lập nháp đã thay đổi; bản nhập được giữ, cần đọc lại trước khi lưu.')}
       await complete(await runDraftCommand(projectId, draft ? { kind: 'update', sectionId: draft.roadSectionId ?? null, draftId: draft.id, etag: draftVersion!, input } : { kind: 'create', sectionId: form.sectionId, input }), current) }
     catch (error) { await failure(error, current) }
     finally { if (current() && !awaitingAcknowledgement.current) { running.current = false; setBusy(false) } }

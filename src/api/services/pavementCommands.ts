@@ -2,43 +2,6 @@ import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { pavementService, type AsBuiltLayoutInput, type PavementLayoutInput, type PavementLayoutView, type PavementPins, type PavementPlanInput } from './pavementService'
 
-export interface PavementEditor {
-  stripWidthMeters: number | string; slabLengthM: number | string; slabThicknessCm: number | string
-  contractionSpacingM: number | string; expansionSpacingM: number | string; expansionGapMm: number | string
-}
-function number(value: number | string, field: string, optional = false, zero = false): number | undefined {
-  if (optional && (typeof value === 'string' && !value.trim() || typeof value === 'number' && Number.isNaN(value))) return undefined
-  if (typeof value === 'string' && !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())) throw new Error(`${field}: cần số hợp lệ.`)
-  const result = Number(value)
-  if (!Number.isFinite(result) || (zero ? result < 0 : result <= 0)) throw new Error(`${field}: cần số hữu hạn ${zero ? '≥ 0' : '> 0'}.`)
-  return result
-}
-// Decimal divisibility, without binary remainder errors or changing the supplied widths.
-function decimal(value: number): [bigint, number] {
-  const [base, exponent = '0'] = String(value).toLowerCase().split('e'), parts = base.split('.')
-  return [BigInt(parts.join('')), (parts[1]?.length || 0) - Number(exponent)]
-}
-export function pavementInput(editor: PavementEditor, widthProfile: PavementLayoutInput['widthProfile'], length: number, displayTolerance: number | string): PavementPlanInput {
-  const strip = number(editor.stripWidthMeters, 'stripWidthMeters')!, slab = number(editor.slabLengthM, 'slabLengthMeters')!
-  if (!Number.isFinite(length) || length <= 0 || !widthProfile.length || widthProfile.length > 100000) throw new Error('widthProfile: thiếu chiều dài/phạm vi engineering từ server.')
-  let end = 0
-  for (const width of widthProfile) {
-    if (![width.fromOffsetMeters, width.toOffsetMeters, width.widthMeters].every(Number.isFinite) || width.fromOffsetMeters !== end || width.toOffsetMeters <= end || width.toOffsetMeters > length + 1e-12 * Math.max(1, length) || width.widthMeters <= 0) throw new Error('widthProfile: phải liên tục và phủ đúng tuyến server.')
-    const [w, ws] = decimal(width.widthMeters), [s, ss] = decimal(strip), scale = Math.max(ws, ss)
-    if (w * 10n ** BigInt(scale - ws) % (s * 10n ** BigInt(scale - ss)) !== 0n) throw new Error('widthProfile.widthMeters phải chia hết stripWidthMeters; preview dư ngang chưa đủ điều kiện lưu.')
-    end = width.toOffsetMeters
-  }
-  if (Math.abs(end - length) > 1e-12 * Math.max(1, length)) throw new Error('widthProfile: chưa phủ đúng toàn bộ tuyến server.')
-  const layout: PavementLayoutInput = { stripWidthMeters: strip, slabLengthMeters: slab, widthProfile: widthProfile.map(width => ({ ...width })) }
-  const values = {
-    slabThicknessCentimeters: number(editor.slabThicknessCm, 'slabThicknessCentimeters', true),
-    contractionJointSpacingMeters: number(editor.contractionSpacingM, 'contractionJointSpacingMeters', true),
-    expansionJointSpacingMeters: number(editor.expansionSpacingM, 'expansionJointSpacingMeters', true),
-    expansionJointGapMillimeters: number(editor.expansionGapMm, 'expansionJointGapMillimeters', true, true)
-  }
-  for (const [key, value] of Object.entries(values)) if (value !== undefined) Object.assign(layout, { [key]: value })
-  return { layout, displayToleranceMeters: number(displayTolerance, 'displayToleranceMeters')! }
-}
 export function sameLayout(a: PavementLayoutInput, b: PavementLayoutInput): boolean {
   const keys = ['stripWidthMeters', 'slabLengthMeters', 'slabThicknessCentimeters', 'contractionJointSpacingMeters', 'expansionJointSpacingMeters', 'expansionJointGapMillimeters'] as const
   return keys.every(key => (a[key] ?? null) === (b[key] ?? null)) && a.widthProfile.length === b.widthProfile.length && a.widthProfile.every((w, i) => ['fromOffsetMeters', 'toOffsetMeters', 'widthMeters'].every(key => w[key as keyof typeof w] === b.widthProfile[i][key as keyof typeof w]))
@@ -57,19 +20,14 @@ export function pendingPavement(projectId: string): Pending | null {
   if (!value.key || value.pins?.projectId !== projectId || !value.pins.routeVersionId || !value.pins.segmentSetId || !value.input?.layout) throw new Error('Không đọc được command pavement đang chờ; cần đối chiếu trước khi ghi.')
   return value
 }
-export async function savePavement(projectId: string, intent?: { pins: PavementPins; input: PavementPlanInput }): Promise<PavementLayoutView> {
+export async function replayPavement(projectId: string): Promise<PavementLayoutView> {
   const state = useAuthStore.getState(), key = journal(projectId), actor = state.user!.id, epoch = state.authEpoch
   if (state.user?.role !== RoleCode.PROJECT_MANAGER) throw new Error('Chỉ PM được lưu cấu hình tấm/khe.')
-  if (pendingAsBuilt(projectId)) throw new Error('Đang có lệnh hoàn công chờ đối chiếu; chưa tạo PLANNED mới.')
+  if (pendingAsBuilt(projectId)) throw new Error('Đang có lệnh hoàn công chờ đối chiếu; cần đối chiếu trước.')
   const current = () => { const now = useAuthStore.getState(); if (now.authEpoch !== epoch || now.user?.id !== actor || !now.isAuthenticated) throw new Error('Phiên thay đổi; bỏ kết quả pavement cũ.') }
   if (busy.has(key)) throw new Error('Đang đối chiếu lệnh lưu tấm/khe.')
-  let held = pendingPavement(projectId)
-  if (held && intent) throw new Error('Command cũ đang chờ; chỉ retry đúng key/payload, không thay cấu hình.')
-  if (!held) {
-    if (!intent || intent.pins.projectId !== projectId) throw new Error('Thiếu command/phạm vi pavement hợp lệ.')
-    held = JSON.parse(JSON.stringify({ ...intent, key: crypto.randomUUID() })) as Pending
-    sessionStorage.setItem(key, JSON.stringify(held))
-  }
+  const held = pendingPavement(projectId)
+  if (!held || held.rejected) throw new Error('Không có lệnh lịch sử có thể đối chiếu.')
   busy.add(key)
   try {
     if (!held.receipt) {
@@ -114,18 +72,12 @@ export function verifyPavementGeometry(value: PavementLayoutView): void {
   }
 }
 
-export function revisePavement(projectId: string): void {
-  const key = journal(projectId), held = pendingPavement(projectId)
-  if (busy.has(key) || !held?.rejected || held.receipt) throw new Error('Command chưa bị từ chối rõ ràng; không được đổi key/payload.')
-  sessionStorage.removeItem(key)
-}
-
-export function validateAsBuilt(input: AsBuiltLayoutInput, source: PavementLayoutView): void {
+function validateAsBuilt(input: AsBuiltLayoutInput, source: PavementLayoutView): void {
   if (source.kind !== 'PLANNED' || input.sourcePlanId !== source.id || !/^[a-f0-9]{64}$/i.test(source.contentHash)) throw new Error('Phải chọn đúng PLANNED nguồn đã đọc từ máy chủ.')
   if (!input.reason?.trim() || input.reason.trim().length > 2000) throw new Error('Lý do hoàn công: bắt buộc, tối đa 2000 ký tự.')
   validateAsBuiltSlabs(input.slabs, source)
 }
-export function validateAsBuiltSlabs(slabs: AsBuiltLayoutInput['slabs'], source: PavementLayoutView): void {
+function validateAsBuiltSlabs(slabs: AsBuiltLayoutInput['slabs'], source: PavementLayoutView): void {
   if (!Array.isArray(slabs) || slabs.length < 1 || slabs.length > 10000) throw new Error('Cần từ 1 đến 10000 tấm thực tế.')
   const keys = new Set<string>(); let vertices = 0
   for (const [i, slab] of slabs.entries()) {
@@ -155,20 +107,13 @@ export function pendingAsBuilt(projectId: string): AsBuiltPending | null {
   if (!held.key || held.pins?.projectId !== projectId || held.input?.sourcePlanId !== held.sourcePlanId || !Array.isArray(held.input?.slabs) || !/^[a-f0-9]{64}$/i.test(held.sourceHash)) throw new Error('Journal hoàn công không hợp lệ; cần đối chiếu trước khi ghi.')
   return held
 }
-export async function saveAsBuilt(projectId: string, intent?: { pins: PavementPins; source: PavementLayoutView; input: AsBuiltLayoutInput }): Promise<PavementLayoutView> {
+export async function replayAsBuilt(projectId: string): Promise<PavementLayoutView> {
   const state = useAuthStore.getState(), key = `${journal(projectId)}_asbuilt`, actor = state.user!.id, epoch = state.authEpoch
   const current = () => { const now = useAuthStore.getState(); if (!now.isAuthenticated || now.user?.id !== actor || now.authEpoch !== epoch) throw new Error('Phiên thay đổi; bỏ kết quả hoàn công cũ.') }
   if (state.user?.role !== RoleCode.PROJECT_MANAGER) throw new Error('Chỉ PM được ghi hoàn công.')
   if (busy.has(key) || pendingPavement(projectId)) throw new Error('Có lệnh pavement đang chờ; cần đối chiếu trước.')
-  let held = pendingAsBuilt(projectId)
-  if (held?.rejected) throw new Error('Lệnh hoàn công đã bị từ chối; đọc nguồn và đối chiếu trước khi sửa lệnh.')
-  if (held && intent) throw new Error('Giữ nguyên key/body/hash của lệnh hoàn công đang chờ.')
-  if (!held) {
-    if (!intent || intent.pins.projectId !== projectId || intent.source.projectId !== projectId || intent.source.routeVersionId !== intent.pins.routeVersionId || intent.source.segmentSetId !== intent.pins.segmentSetId) throw new Error('PLANNED nguồn sai phạm vi dự án/tuyến/phân đoạn.')
-    validateAsBuilt(intent.input, intent.source)
-    held = JSON.parse(JSON.stringify({ key: crypto.randomUUID(), pins: intent.pins, sourcePlanId: intent.source.id, sourceHash: intent.source.contentHash, input: intent.input })) as AsBuiltPending
-    sessionStorage.setItem(key, JSON.stringify(held))
-  }
+  const held = pendingAsBuilt(projectId)
+  if (!held || held.rejected) throw new Error('Không có lệnh lịch sử có thể đối chiếu.')
   busy.add(key)
   try {
     if (!held.receipt) {
@@ -199,10 +144,5 @@ export async function saveAsBuilt(projectId: string, intent?: { pins: PavementPi
 export function completeAsBuilt(projectId: string, result: PavementLayoutView): void {
   const key = `${journal(projectId)}_asbuilt`, held = pendingAsBuilt(projectId)
   if (useAuthStore.getState().user?.role !== RoleCode.PROJECT_MANAGER || busy.has(key) || !held?.receipt || held.receipt.id !== result.id || held.receipt.contentHash !== result.contentHash || result.projectId !== projectId || result.sourcePlanId !== held.sourcePlanId || result.routeVersionId !== held.pins.routeVersionId || result.segmentSetId !== held.pins.segmentSetId) throw new Error('Chưa đối chiếu đúng hoàn công; giữ receipt.')
-  sessionStorage.removeItem(key)
-}
-export function reviseAsBuilt(projectId: string): void {
-  const key = `${journal(projectId)}_asbuilt`, held = pendingAsBuilt(projectId)
-  if (busy.has(key) || !held?.rejected || held.receipt) throw new Error('Chưa có từ chối rõ ràng; giữ key/body/receipt để đọc lại.')
   sessionStorage.removeItem(key)
 }

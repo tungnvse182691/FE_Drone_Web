@@ -19,14 +19,19 @@ const geometry={projectId:project,roadSectionId:'road',routeVersionId:route,crsP
 
 test('MEASURE_ONLY creates the shared origin fixture, retains Offline/retry snapshot and readback receipt',async()=>{
   const sessionStorage=storage(),posts=[]
+  const packageHash = 'a'.repeat(64)
   let lose=true,wrong=true,reads=0,lastBody
   const receipt=()=>({...lastBody,id:'task',projectId:project,version:'1'})
   const apiClient={get:async path=>{reads++;return {data:path.endsWith('/geometry')?geometry:{id:'defect',projectId:project,status:'OPEN',version:'v',roadSectionVersionId:route}}},post:async(path,body,config)=>{lastBody=JSON.parse(config.transformRequest[0](body));posts.push({body:lastBody,headers:config.headers});if(lose)throw Error('lost');return {data:receipt()}}}
-  const deps={'../../utils/taskLocationInstructions':codec,'../../utils/proposalMapChainage':chainage,'../client':{apiClient},'../../store/authStore':{useAuthStore:auth},'../../types/enums':{RoleCode:{PROJECT_MANAGER:'PROJECT_MANAGER'}},'./triageGeometryService':{triageGeometryService:{routes:async()=>[{roadSectionId:'road',currentVersionId:route}]}},'./fieldTaskReadService':{fieldTaskReadService:{detail:async()=>({...receipt(),instructions:wrong?'stale':lastBody.instructions})}},'./fieldMeasurementTypes':{isFieldMeasurementCode:v=>v===1},'../../utils/errorNormalizer':{dueAtValidationMessage:()=>null},'../../utils/fieldDueAt':time}
+  const deps={'../../utils/taskLocationInstructions':codec,'../../utils/proposalMapChainage':chainage,'../client':{apiClient},'../../store/authStore':{useAuthStore:auth},'../../types/enums':{RoleCode:{PROJECT_MANAGER:'PROJECT_MANAGER'}},'./triageGeometryService':{triageGeometryService:{routes:async()=>[{roadSectionId:'road',currentVersionId:route}],sets:async()=>[{id:set}],package:async()=>({geometryVersion:packageHash})}},'./fieldTaskReadService':{fieldTaskReadService:{detail:async()=>({...receipt(),instructions:wrong?'stale':lastBody.instructions})}},'./fieldMeasurementTypes':{isFieldMeasurementCode:v=>v===1},'../../utils/errorNormalizer':{dueAtValidationMessage:()=>null},'../../utils/fieldDueAt':time}
   const service=(await load('api/services/fieldCreateCommands.ts',deps,{sessionStorage,crypto:webcrypto})).fieldCreateCommands
   service.source=async()=>({sourceKind:'REPORTER'});service.crews=async()=>[{id:'crew'}]
-  const input={defectId:'defect',defectVersion:'v',assignedToUserId:'crew',requiredMeasurementType:1,instructions:'Đối chiếu thực địa',dueAt:'2027-01-01T12:00:00Z',routeVersionId:route,proposedLocation:{kind:'measure',stationMeters:201,geometricOffsetMeters:200,segmentSequence:null}}
+  const input={defectId:'defect',defectVersion:'v',assignedToUserId:'crew',requiredMeasurementType:1,instructions:'Đối chiếu thực địa',dueAt:'2027-01-01T12:00:00Z',routeVersionId:route,pins:{routeVersionId:route,segmentSetId:set,geometryVersion:packageHash},proposedLocation:{kind:'measure',stationMeters:201,geometricOffsetMeters:200,segmentSequence:null}}
+  await assert.rejects(service.request(project,{...input,pins:undefined}),/bộ phân đoạn/)
+  assert.equal(posts.length,0)
   await assert.rejects(service.request(project,input),/lost/)
+  assert.equal(lastBody.segmentSetId,set)
+  for (const name of ['layoutRevisionId','slabId','mapPublicationId']) assert.equal(lastBody[name],null)
   const readCount=reads,held=service.pending(project)
   assert.equal(codec.parseTaskLocation(held.body.instructions,'MEASURE_ONLY').location.geometricOffsetMeters,200)
   assert.equal(codec.locationDifference(codec.parseTaskLocation(held.body.instructions,'MEASURE_ONLY').location,215),15)

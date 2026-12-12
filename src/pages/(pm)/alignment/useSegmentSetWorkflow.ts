@@ -1,15 +1,14 @@
-import { displayStatus, segmentSetLabel } from './alignmentLabels'
+import { displayStatus } from './alignmentLabels'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore'
 import { RoleCode } from '../../../types/enums'
 import { alignmentService, type RoadGeometryVersionView } from '../../../api/services/alignmentService'
-import { publishedSetForRoute, segmentSetService, type SegmentDefinition, type SegmentPreview, type SegmentPins, type SegmentSummary } from '../../../api/services/segmentSetService'
+import { publishedSetForRoute, segmentSetService, verifySegments, type SegmentDefinition, type SegmentPreview, type SegmentPins, type SegmentSummary } from '../../../api/services/segmentSetService'
 import { pendingSegment, reviseSegment, runSegment, type SegmentIntent } from '../../../api/services/segmentSetCommands'
 import { previewCenterlineCoordinates } from './alignmentImportHelpers'
 import { resolveSegmentWidthInfo } from './widthProfileEditorHelpers'
 import type { SegmentItem } from './types'
-import type { PavementPublication } from '../../../api/services/pavementService'
 
 export function segmentDefinition(distanceKm: number, boundaries?: number[]): SegmentDefinition {
   const targetLengthMeters = distanceKm * 1000
@@ -34,6 +33,8 @@ export function segmentRows(value: { segments: SegmentPreview['segments'] }, lab
       startKm: s.startStationMeters / 1000,
       endKm: s.endStationMeters / 1000,
       lengthKm: s.lengthMeters / 1000,
+      fromOffsetMeters: s.fromOffsetMeters,
+      toOffsetMeters: s.toOffsetMeters,
       serverCoordinates: coordinates(s),
       roadWidthM: widthInfo.uniformWidthM,
       isVariableWidth: widthInfo.isVariableWidth,
@@ -45,15 +46,32 @@ export function segmentRows(value: { segments: SegmentPreview['segments'] }, lab
     }
   })
 }
+async function readDisplaySnapshot(pins: SegmentPins, setId: string) {
+  const { projectId, roadSectionId, routeVersionId } = pins
+  let value = await segmentSetService.read(pins, setId)
+  if (['PUBLISHED', 'SUPERSEDED'].includes(value.data.status)) {
+    const pkg = await alignmentService.fetchGeometryPackage(projectId, { routeVersionId, segmentSetId: setId })
+    if (pkg?.schemaVersion !== 'anh01.geometry.v1' || pkg.projectId !== projectId ||
+        pkg.route?.projectId !== projectId || pkg.route.roadSectionId !== roadSectionId ||
+        pkg.route.routeVersionId !== routeVersionId || pkg.route.sampleOnly ||
+        pkg.segmentSet?.id !== setId || pkg.segmentSet.routeVersionId !== routeVersionId ||
+        pkg.segmentSet.version !== value.data.version || pkg.segmentSet.status !== value.data.status ||
+        pkg.segmentSet.geometryHash !== value.data.geometryHash) {
+      throw new Error('Gói hình học không khớp phiên bản tuyến và bộ phân đoạn đang xem.')
+    }
+    verifySegments(pkg.segmentSet.segments, true)
+    value = { ...value, data: pkg.segmentSet }
+  }
+  return value
+}
 export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, routeVersionId: string,
-  geometry: RoadGeometryVersionView | null, mainline: boolean, distanceKm: number, restoreDistance: (n: number) => void, notify: (text: string) => void,
-  onPublished: (publication: PavementPublication) => void) {
+  geometry: RoadGeometryVersionView | null, mainline: boolean, distanceKm: number, restoreDistance: (n: number) => void, notify: (text: string) => void) {
   const [params, setParams] = useSearchParams(), authUser = useAuthStore((s) => s.user), epoch = useAuthStore((s) => s.authEpoch), auth = { user: authUser, authEpoch: epoch }, actorId = auth.user?.id
   const distanceRef = useRef(distanceKm); distanceRef.current = distanceKm
   const setId = params.get('segmentSetId') || '', pins: SegmentPins = { projectId, roadSectionId, routeVersionId }
   const routeKey = `${epoch}:${auth.user?.id}:${projectId}:${roadSectionId}:${routeVersionId}`, key = `${routeKey}:${setId}`
   const selection = useRef(key); selection.current = key
-  const refs = useRef({ restoreDistance, notify, onPublished }); refs.current = { restoreDistance, notify, onPublished }
+  const refs = useRef({ restoreDistance, notify }); refs.current = { restoreDistance, notify }
   const [loadedKey, setLoadedKey] = useState(''), [loading, setLoading] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('')
   const [sets, setSets] = useState<SegmentSummary[]>([]), [snapshot, setSnapshot] = useState<Awaited<ReturnType<typeof segmentSetService.read>> | null>(null)
   const [preview, setPreview] = useState<{ value: SegmentPreview; input: SegmentDefinition } | null>(null)
@@ -74,11 +92,10 @@ export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, 
     try { setHeld(pendingSegment(pins)) } catch (e) { setError((e as Error).message) }
     ;(async () => {
       const rows = await segmentSetService.list(pins)
-      const published = publishedSetForRoute(rows, routeVersionId)
-      const value = setId ? await segmentSetService.read(pins, setId) : null
+      publishedSetForRoute(rows, routeVersionId)
+      const value = setId ? await readDisplaySnapshot(pins, setId) : null
       if (!active || selection.current !== key || useAuthStore.getState().authEpoch !== epoch || useAuthStore.getState().user?.id !== actorId) return
       setSets(rows); setSnapshot(value); setLoadedKey(key)
-      if (!published) setMessage('PM chưa công bố phân đoạn')
       if (value?.data.definition) refs.current.restoreDistance(value.data.definition.targetLengthMeters / 1000)
     })().catch(e => { if (active) setError(`Không đọc được bộ phân đoạn: ${e?.response ? `HTTP ${e.response.status} ${e.response.data?.code || ''}` : e.message}`) }).finally(() => { if (active) setLoading(false) })
     return () => { active = false; attempt.current++ }
@@ -95,14 +112,13 @@ export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, 
     }
   }, [key, routeMatches, freshScope, loading, error, sets, held, params])
   const publishedSet = freshScope ? publishedSetForRoute(sets, routeVersionId) : null
-  const selectionLabel = currentPreview ? 'Đang xem trước — chưa lưu, chưa áp dụng.' : currentSnapshot?.data.status === 'DRAFT' ? 'Đang xem bản nháp — chưa áp dụng.' : currentSnapshot?.data.status === 'PUBLISHED' ? 'Đang xem bộ phân đoạn đã công bố.' : currentSnapshot?.data.status === 'SUPERSEDED' ? 'Đang xem bộ phân đoạn lịch sử — đã thay thế.' : 'Chưa chọn bản phân đoạn.'
-  const publicationLabel = publishedSet ? `Đang công bố: ${segmentSetLabel(publishedSet)}` : 'PM chưa công bố phân đoạn'
-  const editable = auth.user?.role === RoleCode.PROJECT_MANAGER && mainline && routeMatches && confirmationRead && freshScope && !loading && !error && (!currentSnapshot || currentSnapshot.data.status === 'DRAFT') && !busy && !held
+  const selectionLabel = currentPreview ? 'Đang xem trước — chưa lưu, chưa áp dụng.' : currentSnapshot?.data.status === 'DRAFT' ? 'Đang xem bản nháp — chưa áp dụng.' : currentSnapshot?.data.status === 'PUBLISHED' ? 'Đang xem bộ phân đoạn đã công bố.' : currentSnapshot?.data.status === 'SUPERSEDED' ? 'Đang xem bộ phân đoạn lịch sử — đã thay thế.' : ''
+  const editable = auth.user?.role === RoleCode.PROJECT_MANAGER && mainline && routeMatches && confirmationRead && freshScope && !loading && !error && (setId ? currentSnapshot?.data.status === 'DRAFT' : true) && !busy && !held
   const openSet = (id: string) => {
     if (busy || held) { refs.current.notify('Đối chiếu command đang chờ trước khi đổi segment set.'); return }
     newSetRoute.current = id ? '' : routeKey
     const next = new URLSearchParams(params); if (id) next.set('segmentSetId', id); else next.delete('segmentSetId')
-    next.delete('layoutId'); setPreview(null); setSnapshot(null); setParams(next)
+    next.delete('layoutId'); next.delete('publicationId'); setPreview(null); setSnapshot(null); setParams(next)
   }
   const begin = () => {
     if (running.current) return null
@@ -124,7 +140,7 @@ export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, 
     try {
       const input = { ...segmentDefinition(distanceRef.current, boundaries), remainderMode: currentSnapshot?.data.definition?.remainderMode || 'KEEP' }, value = await segmentSetService.preview(pins, input)
       if (value.totalLengthMeters !== geometry!.lengthMeters || value.segments.at(-1)?.toOffsetMeters !== geometry!.lengthMeters) throw new Error('Preview không khớp chiều dài route server.')
-      if (current()) { setPreview({ value, input }); setMessage(`Preview máy chủ: ${value.segments.length} phân đoạn; chưa lưu segment set.`) }
+      if (current()) { setPreview({ value, input }); setMessage('') }
     } catch (e) { fail(e, current) } finally { if (current()) { running.current = false; setBusy(false) } }
   }
   const save = async () => {
@@ -155,14 +171,13 @@ export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, 
       }
       const result = await runSegment(pins, intent)
       if (!current()) return
-      setSnapshot(result); setHeld(null); setPreview(null); setReasonOpen(false)
+      setSnapshot(result.data.status === 'PUBLISHED' ? null : result); setHeld(null); setPreview(null); setReasonOpen(false)
       if (result.data.status === 'PUBLISHED') {
-        refs.current.onPublished({ ...pins, ...result })
         if (!setId && !params.get('layoutId')) {
           const next = new URLSearchParams(params); next.set('segmentSetId', result.data.id); setParams(next)
         }
       } else {
-        const next = new URLSearchParams(params); next.set('segmentSetId', result.data.id); next.delete('layoutId'); setParams(next)
+        const next = new URLSearchParams(params); next.set('segmentSetId', result.data.id); next.delete('layoutId'); next.delete('publicationId'); setParams(next)
       }
       setReload(n => n + 1)
       const text = `Đã đọc lại bộ phân đoạn · ${displayStatus(result.data.status)} · ${result.data.segments.length} phân đoạn.`
@@ -181,7 +196,7 @@ export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, 
     try {
       const pending = pendingSegment(pins), id = pending?.intent.kind !== 'create' ? pending?.intent.setId : setId
       if (pending && setId && id !== setId) throw new Error('Mở đúng set của yêu cầu đang chờ trước khi đối chiếu.')
-      const value = id ? await segmentSetService.read(pins, id) : null, rows = await segmentSetService.list(pins)
+      const value = id ? await readDisplaySnapshot(pins, id) : null, rows = await segmentSetService.list(pins)
       if (current()) { setSnapshot(value); setSets(rows); setReviewed(true); setMessage(`Hồ sơ đối chiếu: ${value?.data.id || 'bản mới'}, ${value?.data.status || ''}, ETag ${value?.etag || ''}. Publication: ${rows.filter(s => s.status === 'PUBLISHED').map(s => s.id).join(', ') || 'chưa có'}. Chưa thay ý định cũ.`) }
     } catch (e) { fail(e, current) } finally { if (current()) { running.current = false; setBusy(false) } }
   }
@@ -191,20 +206,8 @@ export function useSegmentSetWorkflow(projectId: string, roadSectionId: string, 
   }
   const display = useMemo(() => currentPreview ? segmentRows(currentPreview.value, 'XEM TRƯỚC — CHƯA LƯU', geometry) : currentSnapshot ? segmentRows(currentSnapshot.data, `Bộ phân đoạn ${displayStatus(currentSnapshot.data.status)}`, geometry) : null,
     [currentPreview, currentSnapshot, geometry])
-  return { selectionLabel, publicationLabel, publishedSet, enabled: validRoute, editable, loading, busy, error, message, setId, sets: freshScope ? sets : [], snapshot: currentSnapshot, preview: currentPreview, display, held: journalScope === key ? held : null, reviewed,
-    openSet, openHeldSet: () => { if (busy || !held) return; const id = held.receipt?.id || (held.intent.kind !== 'create' ? held.intent.setId : ''); const next = new URLSearchParams(params); if (id) next.set('segmentSetId', id); else next.delete('segmentSetId'); next.delete('layoutId'); setParams(next) }, loadPreview, save, publish, retry: () => execute(), reload: () => setReload(n => n + 1), review, revise,
-    reasonOpen, reason, setReason, closeReason: () => { if (!busy) setReasonOpen(false) }, openPublish: () => { if (editable && currentSnapshot && !currentPreview) { setReason(''); setReasonOpen(true) } },
-    split: (stationKm: number) => {
-      const rows = currentPreview?.value.segments || currentSnapshot?.data.segments
-      if (!editable) { refs.current.notify('Chỉ PM được tách segment set DRAFT trên đúng route đã đọc.'); return }
-      if (!rows?.length || !Number.isFinite(geometry?.stationOriginMeters) || rows.some(s => ![s.startStationMeters, s.endStationMeters, s.fromOffsetMeters, s.toOffsetMeters].every(Number.isFinite) || Math.abs(s.startStationMeters - geometry!.stationOriginMeters! - s.fromOffsetMeters) > 1e-9 || Math.abs(s.endStationMeters - geometry!.stationOriginMeters! - s.toOffsetMeters) > 1e-9)) {
-        refs.current.notify('Chưa hỗ trợ ánh xạ lý trình/offset này; cần mốc server liên tục theo stationOriginMeters, không tự suy từ CRS nguồn.'); return
-      }
-      const offset = stationKm * 1000 - geometry!.stationOriginMeters!
-      if (!(offset > 0 && offset < geometry!.lengthMeters)) { refs.current.notify('Mốc tách phải nằm trong phạm vi lý trình server.'); return }
-      const bounds = [0, ...rows.map(s => s.toOffsetMeters)]
-      if (bounds.includes(offset)) { refs.current.notify('Mốc tách đã có trong phân đoạn.'); return }
-      void loadPreview([...bounds, offset].sort((a, b) => a - b))
-    }
+  return { selectionLabel, publishedSet, enabled: validRoute, editable, loading, busy, error, message, setId, sets: freshScope ? sets : [], snapshot: currentSnapshot, preview: currentPreview, display, held: journalScope === key ? held : null, reviewed,
+    openSet, openHeldSet: () => { if (busy || !held) return; const id = held.receipt?.id || (held.intent.kind !== 'create' ? held.intent.setId : ''); const next = new URLSearchParams(params); if (id) next.set('segmentSetId', id); else next.delete('segmentSetId'); next.delete('layoutId'); next.delete('publicationId'); setParams(next) }, loadPreview, save, publish, retry: () => execute(), reload: () => setReload(n => n + 1), review, revise,
+    reasonOpen, reason, setReason, closeReason: () => { if (!busy) setReasonOpen(false) }, openPublish: () => { if (editable && currentSnapshot && !currentPreview) { setReason(''); setReasonOpen(true) } }
   }
 }

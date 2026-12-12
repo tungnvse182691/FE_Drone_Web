@@ -17,7 +17,6 @@ export interface UseAlignmentImportStateParams {
   defaultManualText: string
   showToast: (msg: string) => void
   setSegments: (segs: SegmentItem[]) => void
-  setSlabs: (slabs: any[]) => void
   setSelectedSegmentId: (id: string | null) => void
   syncMap: (segs: SegmentItem[], selId: string | null, coords?: [number, number][], kmPts?: number[]) => void
   mapRef: React.RefObject<maplibregl.Map | null>
@@ -45,7 +44,6 @@ export function useAlignmentImportState({
   defaultManualText,
   showToast,
   setSegments,
-  setSlabs,
   setSelectedSegmentId,
   syncMap,
   mapRef,
