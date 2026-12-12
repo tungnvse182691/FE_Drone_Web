@@ -24,6 +24,8 @@ import { getBranchLineCoords, SEGMENT_COLORS, segmentLine } from './alignment/da
 import { AlignmentApprovalList } from './alignment/AlignmentApprovalList'
 import { useGeometrySubmission } from './alignment/useGeometrySubmission'
 import { AlignmentAddBranchModal } from './alignment/AlignmentAddBranchModal'
+import { useInteractiveWidthEdit } from './alignment/useInteractiveWidthEdit'
+import type { WidthInterval } from './alignment/widthProfileEditorHelpers'
 
 export type { SegmentItem, SlabItem, AssignedProjectOption } from './alignment/types'
 
@@ -118,6 +120,62 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
   const submitted = geometryRead.submission?.status === 'SUBMITTED' || geometryRead.draft?.data.status === 'SUBMITTED'
   const contentLocked = !!geometryRead.geometry || submissionWorkflow.busy || !!submissionWorkflow.held || submitted || !!geometryRead.submission && geometryRead.submission.status !== 'REJECTED' || geometryRead.submissionLoading || !!geometryRead.submissionError || !geometryRead.submissionReady
   const viewingPublishedSet = !segmentWorkflow.preview && segmentWorkflow.snapshot?.data.status === 'PUBLISHED'
+
+  const effectiveAlignmentStatus = submitted ? 'SUBMITTED' : alignmentStatus
+  const parsedOrigin = Number(draftWorkflow.form.origin)
+  const stationOriginMeters = Number.isFinite(parsedOrigin)
+    ? parsedOrigin
+    : (geometryRead.draft?.data.stationOriginMeters ?? geometryRead.geometry?.stationOriginMeters ?? 0)
+  const parsedSurveyWidth = Number(draftWorkflow.form.surveyWidth)
+  const surveyWidthMeters =
+    Number.isFinite(parsedSurveyWidth) && parsedSurveyWidth > 0
+      ? parsedSurveyWidth
+      : (geometryRead.draft?.data.surveyWidthMeters ?? geometryRead.geometry?.surveyWidthMeters ?? null)
+
+  const canEditWidth =
+    !isSupervisor &&
+    isMainline &&
+    !contentLocked &&
+    !draftWorkflow.busy &&
+    !draftWorkflow.pending &&
+    !draftWorkflow.conflict &&
+    ['DRAFT', 'REJECTED'].includes(effectiveAlignmentStatus) &&
+    currentCoords.length >= 2 &&
+    importedLengthKm > 0
+
+  const handleApplyInteractiveWidthProfile = (intervals: WidthInterval[], formattedText: string) => {
+    if (!canEditWidth) return
+    draftWorkflow.setForm((old) => ({ ...old, widths: formattedText }))
+    segmentsState.setSegments(
+      intervals.map((interval, idx) => ({
+        id: `width-interval-${idx}-${interval.fromOffsetMeters}-${interval.toOffsetMeters}`,
+        code: `Khoảng bề rộng ${idx + 1}`,
+        startKm: (stationOriginMeters + interval.fromOffsetMeters) / 1000,
+        endKm: (stationOriginMeters + interval.toOffsetMeters) / 1000,
+        lengthKm: (interval.toOffsetMeters - interval.fromOffsetMeters) / 1000,
+        roadWidthM: interval.widthMeters,
+        laneCount: Number.NaN,
+        surfaceMaterial: '',
+        status: 'VALID',
+        statusText: 'BẢN CHỈNH CHƯA LƯU',
+        color: SEGMENT_COLORS[idx % SEGMENT_COLORS.length],
+      }))
+    )
+    markWidthDraft()
+  }
+
+  const widthEdit = useInteractiveWidthEdit({
+    mapRef: mapState.mapRef,
+    canEditWidth,
+    coords: currentCoords,
+    kmPoints: currentKmPoints,
+    stationOriginMeters,
+    totalLengthMeters: importedLengthKm * 1000,
+    surveyWidthMeters,
+    currentWidthsText: draftWorkflow.form.widths,
+    onApplyWidthProfile: handleApplyInteractiveWidthProfile,
+    showToast,
+  })
   const missingSegmentCoordinates = segmentRows?.some(row => row.serverCoordinates && row.serverCoordinates.length < 2)
   const displayedSegments = segmentRows || (draftContentSaved && isMainline ? activeSegments.map(segment => ({ ...segment, statusText: 'BẢN NHÁP ĐÃ LƯU' })) : activeSegments)
   const segmentCount = !isMainline ? activeSegments.length : segmentWorkflow.loading || segmentWorkflow.error ? null
@@ -438,6 +496,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           cursorPos={mapState.cursorPos}
           rulerActive={mapState.rulerActive}
           onToggleRuler={() => {
+            if (widthEdit.active) widthEdit.cancelWidthEdit()
             mapState.setRulerActive(!mapState.rulerActive)
             mapState.setRulerPoints([])
             showToast(mapState.rulerActive ? 'Đã tắt thước đo.' : 'Bật thước đo: Bấm chọn 2 điểm trên bản đồ để đo cự ly.')
@@ -463,6 +522,9 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           onCancelPickingCoords={mapState.cancelPickingCoords}
           inspectorOpen={inspectorOpen}
           onToggleInspector={() => setInspectorOpen((open) => !open)}
+          widthEdit={widthEdit}
+          stationOriginMeters={stationOriginMeters}
+          surveyWidthMeters={surveyWidthMeters}
         />
 
         {inspectorOpen && <AlignmentSidebar
@@ -499,8 +561,8 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           onEditSegment={(seg) => segmentsState.setEditingSegment({ ...seg })}
           onDeleteSegment={id => { handleDeleteSegment(id); markWidthDraft() }}
           onSnapSegment={id => { handleSnapSegment(id); markWidthDraft() }}
-          onUpdateSegmentWidth={(id, width) => { handleUpdateSegmentWidth(id, width); markWidthDraft() }}
-          onUpdateAllWidths={width => { handleUpdateAllWidths(width); markWidthDraft() }}
+          onUpdateSegmentWidth={(id, width) => { if (!canEditWidth) return; handleUpdateSegmentWidth(id, width); markWidthDraft() }}
+          onUpdateAllWidths={width => { if (!canEditWidth) return; handleUpdateAllWidths(width); markWidthDraft() }}
           slabs={segmentsState.slabs}
           showToast={message => showToast(`${message} — bản chỉnh cục bộ, chưa lưu máy chủ.`)}
           branches={branches}
@@ -520,6 +582,8 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           pavementWorkflow={pavementWorkflow}
           stripWidthHint={stripWidthHint}
           editingDisabled={submitted || (contentLocked && alignmentStatus !== 'CONFIRMED') || pavementWorkflow.busy || draftWorkflow.busy || !!draftWorkflow.pending || draftWorkflow.conflict}
+          surveyWidthMeters={surveyWidthMeters}
+          widthEdit={widthEdit}
         />}
       </section>
       <RouteSystemsRead projectId={selectedProjectId} />

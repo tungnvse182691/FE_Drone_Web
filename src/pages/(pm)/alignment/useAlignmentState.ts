@@ -552,7 +552,8 @@ export function useAlignmentState() {
     if (draftWorkflow.conflict || draftWorkflow.busy || !localWidthsDirty || selectedTargetType !== 'MAINLINE') return
     const origin = Number(draftWorkflow.form.origin)
     if (!draftWorkflow.form.origin.trim() || !Number.isFinite(origin)) return
-    draftWorkflow.setForm(old => ({ ...old, widths: [...segmentsState.segments].sort((a, b) => a.startKm - b.startKm).map(segment => `${segment.startKm * 1000 - origin}, ${segment.endKm * 1000 - origin}, ${Number.isFinite(segment.roadWidthM) ? segment.roadWidthM : ''}`).join('\n') }))
+    const roundOffset = (val: number) => Math.round(val * 1000) / 1000
+    draftWorkflow.setForm(old => ({ ...old, widths: [...segmentsState.segments].sort((a, b) => a.startKm - b.startKm).map(segment => `${roundOffset(segment.startKm * 1000 - origin)}, ${roundOffset(segment.endKm * 1000 - origin)}, ${Number.isFinite(segment.roadWidthM) ? segment.roadWidthM : ''}`).join('\n') }))
   }, [segmentsState.segments, localWidthsDirty, selectedTargetType, draftWorkflow.busy, draftWorkflow.conflict])
 
   // Chuyển đổi dự án PM phụ trách

@@ -75,8 +75,13 @@ export const SidebarSegmentCard: React.FC<SidebarSegmentCardProps> = ({
         <span className="bg-slate-100 px-2 py-0.5 rounded-full font-mono font-semibold text-slate-700">
           Dài: {displayRouteDistance(segment.lengthKm)}
         </span>
-        <span className="bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded-full font-mono font-bold">
-          Rộng: {Number.isFinite(segment.roadWidthM) && segment.roadWidthM > 0 ? `${formatQuantity(segment.roadWidthM)} m (±${formatQuantity(segment.roadWidthM / 2)} m)` : 'Chưa có dữ liệu'}
+        <span className="bg-amber-50 text-amber-800 border border-amber-200/80 px-2 py-0.5 rounded-full font-mono font-bold" data-testid="segment-width-badge">
+          Rộng:{' '}
+          {segment.isVariableWidth
+            ? 'Bề rộng thay đổi'
+            : Number.isFinite(segment.roadWidthM) && segment.roadWidthM > 0
+              ? `${formatQuantity(segment.roadWidthM)} m (±${formatQuantity(segment.roadWidthM / 2)} m)`
+              : 'Chưa có dữ liệu'}
         </span>
       </div>
 

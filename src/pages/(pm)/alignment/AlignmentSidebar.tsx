@@ -11,6 +11,7 @@ import { SidebarWidthProfileTab } from './SidebarWidthProfileTab'
 import { SidebarSlabsTab } from './SidebarSlabsTab'
 import { SidebarFooterKpis } from './SidebarFooterKpis'
 import type { usePavementWorkflow } from './usePavementWorkflow'
+import type { useInteractiveWidthEdit } from './useInteractiveWidthEdit'
 import { AsBuiltPanel } from './AsBuiltPanel'
 import { MapPublicationPanel } from './MapPublicationPanel'
 
@@ -65,6 +66,8 @@ export interface AlignmentSidebarProps {
   alignmentStatus?: 'DRAFT' | 'PENDING_APPROVAL' | 'SUBMITTED' | 'REJECTED' | 'CONFIRMED'
   editingDisabled?: boolean
   isSupervisor?: boolean
+  surveyWidthMeters?: number | null
+  widthEdit?: ReturnType<typeof useInteractiveWidthEdit>
 }
 
 export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
@@ -113,7 +116,9 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
   mainlineLengthKm,
   alignmentStatus,
   isSupervisor,
-  editingDisabled = false
+  editingDisabled = false,
+  surveyWidthMeters = null,
+  widthEdit,
 }) => {
   return (
     <aside
@@ -219,6 +224,8 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
             onUpdateSegmentWidth={onUpdateSegmentWidth}
             onUpdateAllWidths={onUpdateAllWidths}
             isReadOnly={!['DRAFT','REJECTED'].includes(alignmentStatus || '') || isSupervisor || editingDisabled}
+            surveyWidthMeters={surveyWidthMeters}
+            widthEdit={widthEdit}
           />
         )}
 

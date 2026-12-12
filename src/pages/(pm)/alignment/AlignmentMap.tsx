@@ -15,9 +15,12 @@ import {
   Check,
   X,
   PanelRightClose,
-  PanelRightOpen
+  PanelRightOpen,
+  SlidersHorizontal,
+  RotateCcw
 } from 'lucide-react'
 import { SegmentItem } from './types'
+import type { useInteractiveWidthEdit } from './useInteractiveWidthEdit'
 import { AlignmentMapLegend } from './AlignmentMapLegend'
 import { calculateCoordsLengthKm } from './alignmentGeometryHelpers'
 import { summarizePavementPreview, type PavementPreview } from './alignmentPavementDisplay'
@@ -55,6 +58,9 @@ export interface AlignmentMapProps {
   onCancelPickingCoords?: () => void
   inspectorOpen?: boolean
   onToggleInspector?: () => void
+  widthEdit?: ReturnType<typeof useInteractiveWidthEdit>
+  stationOriginMeters?: number
+  surveyWidthMeters?: number | null
 }
 
 export const AlignmentMap: React.FC<AlignmentMapProps> = ({
@@ -84,7 +90,10 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
   onFinishPickingCoords,
   onCancelPickingCoords,
   inspectorOpen = true,
-  onToggleInspector
+  onToggleInspector,
+  widthEdit,
+  stationOriginMeters = 0,
+  surveyWidthMeters = null
 }) => {
   // Thu gọn mặc định Mặt cắt ngang để giải phóng tối đa không gian bản đồ
   const [isCrossSectionMinimized, setIsCrossSectionMinimized] = useState<boolean>(true)
@@ -140,6 +149,17 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
               <Grid className="w-3.5 h-3.5" />
               <span>Tấm &amp; Khe bê tông</span>
             </MapToolButton>
+            {widthEdit?.canEditWidth && (
+              <MapToolButton
+                active={widthEdit.active}
+                data-testid="toggle-interactive-width-btn"
+                onClick={() => (widthEdit.active ? widthEdit.cancelWidthEdit() : widthEdit.startWidthEdit())}
+                title="Chỉnh bề rộng mặt đường trực tiếp trên tim tuyến (chỉ khả dụng ở bản nháp / bị từ chối)"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Chỉnh bề rộng</span>
+              </MapToolButton>
+            )}
           </>
         }
         center={
@@ -200,6 +220,155 @@ export const AlignmentMap: React.FC<AlignmentMapProps> = ({
       />
 
       <div className="relative isolate flex h-[clamp(22rem,65dvh,41.25rem)] flex-col justify-end overflow-hidden bg-slate-950 select-none xl:h-auto xl:min-h-0 xl:flex-1">
+        {/* FLOATING ACTION BAR: CHẾ ĐỘ CHỈNH BỀ RỘNG TRÊN MAPLIBRE */}
+        {widthEdit?.active && widthEdit.canEditWidth && (() => {
+          const originM = Number.isFinite(stationOriginMeters) ? stationOriginMeters : 0
+          const formatRangeInput = (offsetM: number | null) => {
+            if (offsetM === null || !Number.isFinite(offsetM)) return ''
+            return widthEdit.unit === 'km'
+              ? String(Number(((originM + offsetM) / 1000).toFixed(3)))
+              : String(Number(offsetM.toFixed(2)))
+          }
+          const stepHint =
+            widthEdit.step === 'PICK_START'
+              ? 'Bước 1/3: Chấm điểm đầu trên tim tuyến (hoặc nhập lý trình)'
+              : widthEdit.step === 'PICK_END'
+                ? 'Bước 2/3: Chấm điểm cuối trên tim tuyến'
+                : 'Bước 3/3: Kéo mép đường màu cam trên bản đồ hoặc nhập bề rộng chính xác'
+          const halfW = Number.isFinite(widthEdit.previewWidthMeters) && widthEdit.previewWidthMeters > 0
+            ? formatQuantity(widthEdit.previewWidthMeters / 2)
+            : '—'
+          return (
+            <div
+              data-testid="interactive-width-hud"
+              className="absolute top-3 left-1/2 -translate-x-1/2 z-40 pointer-events-auto bg-slate-900/95 backdrop-blur-md px-4 py-3 rounded-2xl text-white shadow-2xl border border-[#f97316]/75 max-w-3xl w-[95%] space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="p-1.5 bg-[#f97316]/20 text-[#fb923c] rounded-lg shrink-0">
+                    <SlidersHorizontal className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#fb923c]">Chế độ Chỉnh bề rộng mặt đường</div>
+                    <div className="text-[11px] text-slate-300 truncate">{stepHint}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-lg p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => widthEdit.setUnit('m')}
+                    className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${widthEdit.unit === 'm' ? 'bg-[#f97316] text-white' : 'text-slate-300 hover:text-white'}`}
+                  >
+                    mét (m)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => widthEdit.setUnit('km')}
+                    className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${widthEdit.unit === 'km' ? 'bg-[#f97316] text-white' : 'text-slate-300 hover:text-white'}`}
+                  >
+                    Km
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <label className="flex flex-col gap-1">
+                  <span className="text-[10px] font-semibold text-slate-300">
+                    Điểm đầu ({widthEdit.unit === 'km' ? 'Km' : 'm từ đầu tuyến'})
+                  </span>
+                  <input
+                    type="number"
+                    step={widthEdit.unit === 'km' ? '0.001' : '1'}
+                    aria-label="Lý trình đầu chỉnh bề rộng"
+                    value={formatRangeInput(widthEdit.fromOffsetMeters)}
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value)
+                      if (Number.isFinite(v)) widthEdit.updateRangeFromInput('from', v)
+                    }}
+                    className="h-8 px-2.5 rounded-lg bg-slate-800 border border-slate-700 text-white font-mono text-xs focus:outline-none focus:border-[#f97316]"
+                    placeholder={widthEdit.unit === 'km' ? 'VD: 0.100' : 'VD: 100'}
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-[10px] font-semibold text-slate-300">
+                    Điểm cuối ({widthEdit.unit === 'km' ? 'Km' : 'm từ đầu tuyến'})
+                  </span>
+                  <input
+                    type="number"
+                    step={widthEdit.unit === 'km' ? '0.001' : '1'}
+                    aria-label="Lý trình cuối chỉnh bề rộng"
+                    value={formatRangeInput(widthEdit.toOffsetMeters)}
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value)
+                      if (Number.isFinite(v)) widthEdit.updateRangeFromInput('to', v)
+                    }}
+                    className="h-8 px-2.5 rounded-lg bg-slate-800 border border-slate-700 text-white font-mono text-xs focus:outline-none focus:border-[#f97316]"
+                    placeholder={widthEdit.unit === 'km' ? 'VD: 0.350' : 'VD: 350'}
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-[10px] font-semibold text-slate-300">
+                    Bề rộng (m) · ±{halfW} m{surveyWidthMeters ? ` · Tối đa ${surveyWidthMeters} m` : ''}
+                  </span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    max={surveyWidthMeters ?? 60}
+                    aria-label="Bề rộng mặt đường chỉnh sửa (m)"
+                    value={Number.isFinite(widthEdit.previewWidthMeters) ? widthEdit.previewWidthMeters : ''}
+                    onChange={(e) => widthEdit.updatePreviewWidth(parseFloat(e.target.value))}
+                    className="h-8 px-2.5 rounded-lg bg-slate-800 border border-slate-700 text-white font-mono text-xs font-bold focus:outline-none focus:border-[#f97316]"
+                  />
+                </label>
+              </div>
+
+              {widthEdit.validationError && (
+                <p role="alert" className="text-[11px] font-semibold text-rose-300">
+                  {widthEdit.validationError}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={widthEdit.resetRangePick}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Chọn lại phạm vi</span>
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={widthEdit.cancelWidthEdit}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Hủy</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="confirm-interactive-width-btn"
+                    disabled={
+                      widthEdit.fromOffsetMeters === null ||
+                      widthEdit.toOffsetMeters === null ||
+                      Boolean(widthEdit.validationError)
+                    }
+                    onClick={widthEdit.confirmWidthEdit}
+                    className="px-3.5 py-1.5 rounded-lg bg-[#f97316] hover:bg-[#ea580c] disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Xác nhận</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )
+        })()}
+
         {/* FLOATING ACTION BAR: CHẾ ĐỘ CHẤM ĐIỂM TIM TUYẾN TRÊN BẢN ĐỒ */}
         {isPickingOnMap && (
           <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-auto flex items-center gap-3 bg-slate-900/95 backdrop-blur-md px-4 py-2.5 rounded-2xl text-white shadow-2xl border border-amber-500/70 animate-in fade-in zoom-in-95 max-w-2xl w-[94%] sm:w-full">
