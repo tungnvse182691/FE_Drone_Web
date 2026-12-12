@@ -1,10 +1,8 @@
 import React, { useId } from 'react'
-import { Building2, Lock, Send, Trash2, Upload, Verified, AlertCircle } from 'lucide-react'
+import { Lock, Send, Trash2, Upload, Verified, AlertCircle } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { HoldToConfirm } from '@/components/arc/hold-to-confirm/hold-to-confirm'
-import { RgSelect } from '../../../components/ui/FormControls'
 import { displayRouteDistance } from '../../../utils/projectDistanceDisplay'
-import { AssignedProjectOption } from './types'
 
 const controlSize =
   'inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer'
@@ -25,15 +23,12 @@ export interface AlignmentHeaderProps {
   confirmDisabledReason?: string
   basePath: string
   alignmentStatus: 'DRAFT' | 'PENDING_APPROVAL' | 'SUBMITTED' | 'REJECTED' | 'CONFIRMED'
-  selectedProjectId: string
-  assignedProjects: AssignedProjectOption[]
   importedLengthKm: number
   branchesTotalLengthKm?: number
   totalProjectLengthKm?: number
   branchesCount?: number
   currentCoords?: [number, number][]
   isSupervisor: boolean
-  onSwitchProject: (id: string) => void
   onOpenImportModal: () => void
   onClearMainline?: () => void
   onSubmitAlignment: () => void
@@ -53,15 +48,12 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   saveDisabledReason = '',
   confirmDisabledReason = 'Chưa đọc điều kiện xác nhận.',
   alignmentStatus,
-  selectedProjectId,
-  assignedProjects,
   importedLengthKm,
   branchesTotalLengthKm = 0,
   totalProjectLengthKm,
   branchesCount = 0,
   currentCoords = [],
   isSupervisor,
-  onSwitchProject,
   onOpenImportModal,
   onClearMainline,
   onSubmitAlignment,
@@ -134,23 +126,6 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          <div className="flex items-center gap-2 min-w-0 w-full sm:w-[270px] lg:w-[310px]" data-testid="alignment-project-selector">
-            <Building2 className="w-4 h-4 text-[var(--accent-ink)] shrink-0" aria-hidden="true" />
-            <div className="flex-1 min-w-0">
-              <RgSelect
-                hideLabel
-                label="Chọn dự án phụ trách"
-                placeholder="Đang tải dự án..."
-                value={selectedProjectId}
-                disabled={assignedProjects.length === 0}
-                onValueChange={onSwitchProject}
-                options={assignedProjects.map((p) => ({
-                  value: p.id,
-                  label: p.name?.trim() ? p.name : 'Chưa có thông tin tên',
-                }))}
-              />
-            </div>
-          </div>
 
           {displayTotalKm > 0 ? (
             <div className="flex items-center gap-1.5 flex-wrap">

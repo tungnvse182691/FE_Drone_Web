@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
 import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
-import { type SurveyMissionItem as SurveyMission, type HubProject } from '../../api/services'
+import { type SurveyMissionItem as SurveyMission } from '../../api/services'
 import { surveyPlanningService, type SurveyRecord, type SurveyPresentation } from '../../api/services/surveyPlanningService'
 import { SurveyHeader } from './surveys/SurveyHeader'
 import { SurveyTable } from './surveys/SurveyTable'
@@ -21,6 +21,7 @@ import { surveyMissionQuery } from './surveys/surveyMissionQuery'
 import { surveyListView, surveyListSearch } from './surveys/surveyListNavigation'
 import { surveyTaskDisplayCodes } from './surveys/surveyTaskDisplayCodes'
 import { CaseNavigationGuard } from './ai-review/CaseNavigationGuard'
+import { useRecordProject } from '../../components/layout/OfficeProject'
 
 const emptyMissions: SurveyMission[] = []
 
@@ -60,6 +61,7 @@ const SurveyRequestsContent: React.FC = () => {
       userId: user?.id,
       role: user?.role,
       catalogProjects: catalog.data,
+      projectId: requestedProject === 'ALL' ? undefined : requestedProject,
     }),
     enabled: Boolean(user?.id && (isPM || isSupervisor) && catalog.data !== undefined),
   })
@@ -68,10 +70,7 @@ const SurveyRequestsContent: React.FC = () => {
   const taskCodes = useMemo(() => surveyTaskDisplayCodes(
     missions.filter(mission => mission.serverRecordKind === 'TASK').map(mission => mission.id),
   ), [missions])
-  const projects = useMemo(() => (list.data?.projects ?? []).map(p => ({
-    id: p.projectId, code: p.projectCode, name: p.name, status: p.status,
-  } as HubProject)), [list.data?.projects])
-  const selectedRouteFilter = projects.some(project => project.id === requestedProject) ? requestedProject : 'ALL'
+  const selectedRouteFilter = requestedProject
   const isLoading = catalog.isLoading || list.isLoading
   const readError = (catalog.isError && !catalog.data) || (list.isError && !list.data)
     ? 'Không đọc được danh sách khảo sát.'
@@ -99,7 +98,6 @@ const SurveyRequestsContent: React.FC = () => {
         const next = new URLSearchParams(params)
         next.set('flightView', 'list')
         next.delete('flightFilter')
-        next.delete('flightProject')
         next.delete('flightSearch')
         return next
       }, { replace: true, state: location.state })
@@ -133,6 +131,7 @@ const SurveyRequestsContent: React.FC = () => {
   const selectedMissionRef = useRef(selectedMission)
   selectedMissionRef.current = selectedMission
   const selectedProjectId = selectedMission?.project_id
+  useRecordProject(selectedProjectId)
 
   const clearDetail = useCallback(() => {
     detailGeneration.current++
@@ -310,7 +309,6 @@ const SurveyRequestsContent: React.FC = () => {
             <SurveyTable
               relations={relations}
               taskCodes={taskCodes}
-              projects={projects}
               missions={scopedMissions}
               filteredMissions={filteredMissions}
               activeTab={activeTab}
@@ -319,8 +317,6 @@ const SurveyRequestsContent: React.FC = () => {
                   updateFilter('flightFilter', tab === 'PENDING' ? 'TASK' : tab === 'SCHEDULED' ? 'PLAN' : '')
                 }
               }}
-              selectedRouteFilter={selectedRouteFilter}
-              setSelectedRouteFilter={project => updateFilter('flightProject', project === 'ALL' ? '' : project)}
               searchQuery={searchQuery}
               setSearchQuery={value => updateFilter('flightSearch', value)}
               highlightedCode={highlightCode}

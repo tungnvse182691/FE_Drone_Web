@@ -1,9 +1,8 @@
 import React from 'react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { RgSelect } from '../../../components/ui/FormControls'
 import { EmptyState } from '../../../components/ui/StateBlocks'
 import { Icon } from '../../../components/ui/Icon'
-import { type SurveyMissionItem as SurveyMission, type HubProject } from '../../../api/services'
+import { type SurveyMissionItem as SurveyMission } from '../../../api/services'
 import { SurveyCard } from './SurveyCard'
 import { SurveyCalendar, type SurveyCalendarView } from './SurveyCalendar'
 import type { surveyPlanRelations } from './surveyCalendarDates'
@@ -12,13 +11,10 @@ interface SurveyTableProps {
   relations: ReturnType<typeof surveyPlanRelations>
   taskCodes: ReadonlyMap<string, string>
   serverReadOnly?: boolean
-  projects?: HubProject[]
   missions: SurveyMission[]
   filteredMissions: SurveyMission[]
   activeTab: 'ALL' | 'PENDING' | 'SCHEDULED' | 'COMPLETED'
   setActiveTab: (tab: 'ALL' | 'PENDING' | 'SCHEDULED' | 'COMPLETED') => void
-  selectedRouteFilter: string
-  setSelectedRouteFilter: (route: string) => void
   searchQuery: string
   highlightedCode?: string | null
   setSearchQuery: (query: string) => void
@@ -38,13 +34,10 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
   relations,
   taskCodes,
   serverReadOnly = false,
-  projects = [],
   missions,
   filteredMissions,
   activeTab,
   setActiveTab,
-  selectedRouteFilter,
-  setSelectedRouteFilter,
   searchQuery,
   setSearchQuery,
   highlightedCode,
@@ -69,30 +62,6 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
     const plan = relations.planByTask.get(survey)
     return !plan || !visible.has(plan)
   })
-
-  // Danh mục Tuyến đường / Dự án trích xuất động theo BR-32 & DA05
-  const routeOptions = React.useMemo(() => {
-    const list = [
-      { value: 'ALL', label: 'Toàn bộ tuyến đường' }
-    ]
-    if (projects.length > 0) {
-      projects.forEach((p) => {
-        const displayName = (p.name || '').trim() || (p.code || '').trim() || 'Dự án chưa có tên'
-        list.push({ value: p.id, label: displayName })
-      })
-    } else {
-      const map = new Map<string, string>()
-      missions.forEach((m) => {
-        if (m.project_id && !map.has(m.project_id)) {
-          map.set(m.project_id, m.project_name)
-        }
-      })
-      map.forEach((label, value) => {
-        list.push({ value, label })
-      })
-    }
-    return list
-  }, [projects, missions])
 
   return (
     <div className="space-y-4">
@@ -182,20 +151,7 @@ export const SurveyTable: React.FC<SurveyTableProps> = ({
             </div>
           </div>
 
-          {/* 2. Filter Controls: Route Select Dropdown & Search Input */}
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-            {/* Route Filter Dropdown (BR-32 & DA05) */}
-            <div className="w-full sm:w-60" data-testid="survey-project-filter">
-              <RgSelect
-                hideLabel
-                aria-label="Lọc danh mục đợt bay theo tuyến đường"
-                value={selectedRouteFilter}
-                onValueChange={setSelectedRouteFilter}
-                options={routeOptions}
-              />
-            </div>
-
-            {/* Search Box */}
             <div className="relative w-full sm:w-56">
               <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]">
                 <Icon name="search" size={15} />

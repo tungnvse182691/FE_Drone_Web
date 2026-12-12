@@ -100,7 +100,6 @@ export function dispatchMockChangeEvent() {
 
 export interface AssignableRepairItem {
   projectId: string
-  projectName: string
   packageId: string
   itemId: string
   itemCode: string
@@ -573,41 +572,29 @@ export const repairService = {
   },
 
   /**
-   * Hạng mục chờ giao việc (state ReadyToAssign) của mọi dự án thuộc tài khoản:
-   * GET /projects (phân trang) → GET repair-packages → GET repair-packages/{id}/items.
+   * Hạng mục chờ giao việc (state ReadyToAssign) thuộc dự án đang làm việc.
    */
-  async fetchAssignableItems(): Promise<AssignableRepairItem[]> {
-    const projects: Array<{ projectId: string; name: string }> = []
-    let cursor: string | null | undefined
-    for (let page = 0; page < 20; page++) {
-      const res = await apiClient.get<any>('/projects', { params: cursor ? { cursor } : undefined })
-      projects.push(...(res.data?.items || []))
-      cursor = res.data?.nextCursor
-      if (!cursor) break
-    }
-    const perProject = await mapConcurrent(projects, 3, async p => {
-      const pk = await apiClient.get<any>(`/projects/${p.projectId}/repair-packages`)
-      const packageItems = await mapConcurrent(pk.data?.items || [], 3, async (pkg: RepairPackageSummaryDto) => {
-        const its = await apiClient.get<any>(`/projects/${p.projectId}/repair-packages/${pkg.id}/items`)
-        const assignable: AssignableRepairItem[] = []
-        for (const it of its.data?.items || []) {
-          if (it.state !== 'ReadyToAssign') continue
-          assignable.push({
-            projectId: p.projectId,
-            projectName: p.name,
-            packageId: pkg.id,
-            itemId: it.id,
-            itemCode: `ITEM-${String(it.id).slice(0, 8).toUpperCase()}`,
-            defectId: it.defectId,
-            obligationId: it.obligationId,
-            mode: it.mode,
-          })
-        }
-        return assignable
-      })
-      return packageItems.flat()
-    })
-    return perProject.flat()
+  async fetchAssignableItems(projectId: string, signal?: AbortSignal): Promise<AssignableRepairItem[]> {
+    const path = `/projects/${projectId}/repair-packages`
+    const pk = await apiClient.get<any>(path, { signal })
+    const packageItems = await mapConcurrent(pk.data?.items || [], 3, async (pkg: RepairPackageSummaryDto) => {
+      const its = await apiClient.get<any>(`${path}/${pkg.id}/items`, { signal })
+      const assignable: AssignableRepairItem[] = []
+      for (const it of its.data?.items || []) {
+        if (it.state !== 'ReadyToAssign') continue
+        assignable.push({
+          projectId,
+          packageId: pkg.id,
+          itemId: it.id,
+          itemCode: `ITEM-${String(it.id).slice(0, 8).toUpperCase()}`,
+          defectId: it.defectId,
+          obligationId: it.obligationId,
+          mode: it.mode,
+        })
+      }
+      return assignable
+    }, signal)
+    return packageItems.flat()
   },
 
   /** Nguồn AI của giao sửa chữa: dùng đúng detection từ source-defect, không dò lượt chạy mock. */

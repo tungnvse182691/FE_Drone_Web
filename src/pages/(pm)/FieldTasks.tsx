@@ -59,6 +59,7 @@ export const FieldTasks: React.FC = () => {
     const next = new URLSearchParams(searchParams)
     next.delete('taskId')
     next.delete('taskProjectId')
+    if (taskReference) next.set('projectId', taskReference.projectId)
     if (linkedTaskId) next.delete('highlightCode')
     setSearchParams(next, { replace: true, preventScrollReset: true })
   }
@@ -73,14 +74,13 @@ export const FieldTasks: React.FC = () => {
   // Danh mục tuyến đường / dự án lấy thật 100% từ CSDL Backend
   const catalog = useQuery({ ...projectCatalogQuery(authEpoch, user?.id, user?.role), enabled: !!user && !detailOpen })
   const availableProjects = catalog.data ?? []
-  const [selectedProjectId, setSelectedProjectId] = useState<string>(requestedProject)
+  const selectedProjectId = requestedProject
   const linkedReport = searchParams.get('reportId')
   const linkedSourceScope = isPM && requestedProject !== 'ALL' && linkedDefect && linkedReport
     ? JSON.stringify([actorScope, requestedProject, linkedDefect, linkedReport]) : ''
   const [linkedSource, setLinkedSource] = useState<{ scope: string; error: string }>()
   const linkedSourceError = linkedSource?.scope === linkedSourceScope ? linkedSource.error : ''
   const linkedSourceReady = !linkedSourceScope || linkedSource?.scope === linkedSourceScope && !linkedSourceError
-  useEffect(()=>{setSelectedProjectId(requestedProject)},[requestedProject,actorScope])
   useEffect(() => {
     if (!linkedSourceScope || !linkedReport) return
     const controller = new AbortController()
@@ -170,19 +170,6 @@ export const FieldTasks: React.FC = () => {
     })
   }
 
-  const handleSelectProject = (projId: string) => {
-    setProjectPage({ scope: '', index: 0, afterId: undefined, previous: [] })
-    setPageError('')
-    setSelectedProjectId(projId)
-    const next=new URLSearchParams(searchParams);next.set('projectId',projId);next.delete('defectId');next.delete('reportId');next.delete('decisionId');setSearchParams(next,{replace:true})
-    const p = availableProjects.find((x) => x.id === projId)
-    if (p) {
-      showToast(`Đã lọc tuyến đường: ${p.code} - ${p.name}`, 'info')
-    } else {
-      showToast('Đang hiển thị toàn bộ các tuyến đường phụ trách', 'info')
-    }
-  }
-
 
   return (
     <div className="space-y-4">
@@ -228,12 +215,8 @@ export const FieldTasks: React.FC = () => {
       {/* Header & 4 Thẻ KPI Đo Đạc Hiện Trường */}
       {!detailOpen && <FieldTasksHeader
         isSupervisor={isSupervisor}
-        isPM={isPM}
         fieldTasks={fieldTasks}
         taskPageReady={!!tasks.data}
-        projects={availableProjects}
-        selectedProjectId={selectedProjectId}
-        onSelectProject={handleSelectProject}
       />}
 
       {/* Bảng Nhật Ký Nhiệm Vụ Đo Đạc Hiện Trường */}

@@ -18,12 +18,17 @@ import { useSubmitGuard } from '../../hooks/useSubmitGuard'
 import { fieldTimeInput } from '../../utils/fieldDueAt'
 import { validateFutureDueAt } from '../../utils/taskDeadline'
 import { dueAtValidationMessage } from '../../utils/errorNormalizer'
+import { CaseNavigationGuard, useCaseNavigationState } from './ai-review/CaseNavigationGuard'
 
 type PendingAssignment = ReturnType<typeof repairService.pendingNormalAssignments>[number]
 
 const assignmentKey = ({ projectId, packageId, itemId }: PendingAssignment) => `${projectId}:${packageId}:${itemId}`
 
-export const AssignCrew: React.FC = () => {
+export const AssignCrew: React.FC = () => (
+  <CaseNavigationGuard recordParameter="itemId"><AssignCrewContent /></CaseNavigationGuard>
+)
+
+const AssignCrewContent: React.FC = () => {
   const toast = useToastStore()
   const submitGuard = useSubmitGuard()
   const authEpoch = useAuthStore(s => s.authEpoch)
@@ -44,12 +49,14 @@ export const AssignCrew: React.FC = () => {
   const [submitting, setSubmitting] = useState(false)
   // Điều hướng từ danh sách/modal gói: ?projectId=&packageId=&itemId= → chọn sẵn hạng mục, không bắt nhập tay.
   const [params] = useSearchParams()
+  const projectId = params.get('projectId') || ''
   const preselected = useRef(false)
   const mounted = useRef(true)
   const [navNote, setNavNote] = useState('')
   const [fieldError, setFieldError] = useState<{ field: string; message: string }>()
   const [confirmed, setConfirmed] = useState<{ projectId: string; itemCode: string; crewName: string; taskId: string }>()
   const [crewStatus, setCrewStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  useCaseNavigationState(!confirmed && Boolean(crewId || safetyNotes.trim()), submitting)
 
   const errText = (err: unknown): string => {
     const e = err as { response?: { status?: number; data?: { detail?: string; title?: string; code?: string } }; message?: string }
@@ -59,7 +66,7 @@ export const AssignCrew: React.FC = () => {
 
   useEffect(() => {
     try { setResults(repairService.pendingNormalAssignments()) } catch (err) { toast.error('Không đọc được lệnh giao việc đang chờ: ' + errText(err)) }
-  }, [authEpoch])
+  }, [authEpoch, projectId])
 
   const refreshPending = () => {
     try {
@@ -72,25 +79,21 @@ export const AssignCrew: React.FC = () => {
     }
   }
 
-  const loadItems = async (isCancelled?: () => boolean) => {
-    try {
-      setIsLoading(true)
-      setLoadError(null)
-      const rows = await repairService.fetchAssignableItems()
-      if (!isCancelled?.() && mounted.current) setItems(rows)
-    } catch (err) {
-      if (!isCancelled?.() && mounted.current) setLoadError(errText(err))
-    } finally {
-      if (!isCancelled?.() && mounted.current) setIsLoading(false)
-    }
-  }
-
   useEffect(() => {
     mounted.current = true
-    let cancelled = false
-    void loadItems(() => cancelled)
-    return () => { cancelled = true; mounted.current = false }
-  }, [authEpoch])
+    const controller = new AbortController()
+    const current = () => !controller.signal.aborted && useAuthStore.getState().authEpoch === authEpoch
+    setItems([])
+    setLoadError(projectId ? null : 'Liên kết chưa xác định dự án của hạng mục.')
+    setIsLoading(Boolean(projectId))
+    if (projectId) {
+      void repairService.fetchAssignableItems(projectId, controller.signal)
+        .then(rows => { if (current()) setItems(rows) })
+        .catch(err => { if (current()) setLoadError(errText(err)) })
+        .finally(() => { if (current()) setIsLoading(false) })
+    }
+    return () => { controller.abort(); mounted.current = false }
+  }, [authEpoch, projectId])
 
   useEffect(() => {
     if (isLoading || preselected.current) return
@@ -259,7 +262,7 @@ export const AssignCrew: React.FC = () => {
         </div>
       )}
 
-      {results.map(result => (
+      {results.filter(result => result.projectId === projectId).map(result => (
         <div key={assignmentKey(result)} data-testid="assign-result" className="p-4 rounded-xl border text-xs bg-amber-500/12 border-amber-500/35 text-amber-700 dark:text-amber-300">
           <p role="status" className="font-semibold">Chưa xác nhận được kết quả giao {result.itemCode} cho {result.crewName}.</p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -303,7 +306,7 @@ export const AssignCrew: React.FC = () => {
                   <option value="">{isLoading ? 'Đang tải...' : '— Chọn hạng mục chờ giao việc —'}</option>
                   {items.map((it) => (
                     <option key={`${it.projectId}:${it.itemId}`} value={`${it.projectId}:${it.itemId}`}>
-                      {it.projectName} • {it.itemCode} ({it.mode === 'Normal' ? 'Sửa chữa thường' : 'Điều phối nhanh'})
+                      {it.itemCode} ({it.mode === 'Normal' ? 'Sửa chữa thường' : 'Điều phối nhanh'})
                     </option>
                   ))}
                 </select>

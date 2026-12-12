@@ -25,6 +25,7 @@ export interface HeaderProps {
   sidebarOpen?: boolean
   onToggleSidebar?: () => void
   onOpenCommandPalette?: () => void
+  projectSelector?: React.ReactNode
 }
 
 function isAuthorizedRolePath(href: string | undefined, basePath: '/pm' | '/sup'): href is string {
@@ -52,6 +53,7 @@ function formatProjectCacheLabel(project: HubProject, compact: boolean): string 
 export const Header: React.FC<HeaderProps> = ({
   headerRef,
   onOpenCommandPalette,
+  projectSelector,
 }) => {
   const user = useAuthStore((s) => s.user)
   const authEpoch = useAuthStore((s) => s.authEpoch)
@@ -284,6 +286,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right: Header Actions (Command Palette Ctrl+K, Theme Switch, Notifications & UserMenu) */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        {projectSelector}
         {onOpenCommandPalette && (
           <Tooltip content="Tìm nhanh màn hình & lệnh (Ctrl+K)" position="bottom">
             <button

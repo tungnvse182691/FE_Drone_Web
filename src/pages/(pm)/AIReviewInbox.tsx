@@ -1,6 +1,7 @@
 // @refresh reset
 // Custom hooks in .ts are not signature-instrumented; remount this boundary after edits.
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useRecordProject } from '../../components/layout/OfficeProject'
 import { scrollMainTo } from '../../utils/mainScroll'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { Alert as ArcAlert } from '@/components/arc/alert/alert'
@@ -46,6 +47,7 @@ function InboxContent() {
       if (next === 'field-observations') {
         copy.set('tab', 'field-observations')
         copy.delete('caseId')
+        if (['ALL', 'UNASSIGNED'].includes(copy.get('projectId') ?? '')) copy.delete('projectId')
       } else {
         copy.delete('tab')
         copy.delete('observationId')
@@ -82,7 +84,7 @@ function InboxContent() {
     noDefectReason, setNoDefectReason, isPublishModalOpen, setIsPublishModalOpen, publishPublicNote,
     setPublishPublicNote,
     setSelectedCaseId, selectedCase, activeTab, setActiveTab,
-    sourceFilter, setSourceFilter, lineTypeFilter, setLineTypeFilter, projectFilter, setProjectFilter, priorityFilter, setPriorityFilter,
+    sourceFilter, setSourceFilter, lineTypeFilter, setLineTypeFilter, priorityFilter, setPriorityFilter,
     searchQuery, setSearchQuery, showToast,
     isMergeModalOpen, setIsMergeModalOpen,
     isPhotoZoomModalOpen, setIsPhotoZoomModalOpen,
@@ -111,6 +113,7 @@ function InboxContent() {
     )
   }, [setSearchParams])
 
+  useRecordProject(caseId && selectedCase?.id === caseId ? selectedCase.project_id : undefined)
   const inboxTrail = useMemo(() => {
     if (caseId) {
       const caseLabel =
@@ -171,7 +174,6 @@ function InboxContent() {
 
           {inboxTab === 'field-observations' ? (
             <FieldObservationsTab
-              projects={activeProjects}
               initialProjectId={obsProjectParam}
               initialObservationId={obsIdParam}
               onSelectObservationUrl={(pid, oid) => {
@@ -189,8 +191,7 @@ function InboxContent() {
           <div className="min-w-0 space-y-4">
             <section aria-label="Bộ lọc hồ sơ" className="min-w-0">
               <ReviewFilterBar
-                cases={cases}
-                projectsList={activeProjects}
+                totalCount={cases.length}
                 activeTab={activeTab}
                 setActiveTab={setActiveTab}
                 pendingCount={pendingCount}
@@ -200,8 +201,6 @@ function InboxContent() {
                 setSourceFilter={setSourceFilter}
                 lineTypeFilter={lineTypeFilter}
                 setLineTypeFilter={setLineTypeFilter}
-                projectFilter={projectFilter}
-                setProjectFilter={setProjectFilter}
                 priorityFilter={priorityFilter}
                 setPriorityFilter={setPriorityFilter}
                 setSearchQuery={setSearchQuery}

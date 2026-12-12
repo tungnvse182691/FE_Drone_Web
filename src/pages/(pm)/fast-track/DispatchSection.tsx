@@ -1,6 +1,6 @@
 import React from 'react'
 import { Users } from 'lucide-react'
-import { DefectItem, ProjectOption, CrewTeam } from './types'
+import { DefectItem, CrewTeam } from './types'
 import { DispatchFilters } from './DispatchFilters'
 import { DispatchTable } from './DispatchTable'
 import { DispatchActionBar } from './DispatchActionBar'
@@ -9,9 +9,6 @@ import type { RepairPolicyView } from '../../../api/services/fastTrackService'
 interface DispatchSectionProps {
   loading?: boolean
   readError?: string
-  projects: ProjectOption[]
-  selectedProjectId: string
-  onProjectChange: (id: string) => void
   crews: CrewTeam[]
   filteredDefects: DefectItem[]
   crewFilter: string
@@ -29,9 +26,6 @@ interface DispatchSectionProps {
 
 export const DispatchSection: React.FC<DispatchSectionProps> = ({
   loading, readError,
-  projects,
-  selectedProjectId,
-  onProjectChange,
   crews,
   filteredDefects,
   crewFilter,
@@ -72,9 +66,6 @@ export const DispatchSection: React.FC<DispatchSectionProps> = ({
 
       {/* Filter Bar */}
       <DispatchFilters
-        projects={projects}
-        selectedProjectId={selectedProjectId}
-        onProjectChange={onProjectChange}
         crews={crews}
         crewFilter={crewFilter}
         setCrewFilter={setCrewFilter}

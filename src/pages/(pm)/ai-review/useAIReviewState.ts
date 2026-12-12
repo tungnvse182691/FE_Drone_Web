@@ -189,8 +189,6 @@ export const useAIReviewState = () => {
     setSourceFilter: filters.setSourceFilter,
     lineTypeFilter: filters.lineTypeFilter,
     setLineTypeFilter: filters.setLineTypeFilter,
-    projectFilter: filters.projectFilter,
-    setProjectFilter: filters.setProjectFilter,
     priorityFilter: filters.priorityFilter,
     setPriorityFilter: filters.setPriorityFilter,
     searchQuery: filters.searchQuery,

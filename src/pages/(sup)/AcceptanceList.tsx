@@ -12,8 +12,8 @@ import { Icon } from '../../components/ui/Icon'
 
 const EMPTY_PACKAGES: AcceptancePackage[] = []
 
-const acceptancePackagesQuery = (authEpoch: number, userId: string | undefined, role: string | undefined, rows?: PackageRow[]) => ({
-  queryKey: ['acceptance-packages', authEpoch, userId, role, rows?.map(({ project, pkg, items }) =>
+const acceptancePackagesQuery = (authEpoch: number, userId: string | undefined, role: string | undefined, projectId: string, rows?: PackageRow[]) => ({
+  queryKey: ['acceptance-packages', authEpoch, userId, role, projectId, rows?.map(({ project, pkg, items }) =>
     [project.id, project.name, pkg.id, pkg.version, items.map(item => [item.id, item.version])])],
   queryFn: ({ signal }: { signal: AbortSignal }) => {
     const assertCurrent = () => {
@@ -56,10 +56,10 @@ export const AcceptanceList: React.FC = () => {
   }
   const catalog = useQuery(projectCatalogQuery(authEpoch, user?.id, user?.role))
   const rows = useQuery({
-    ...repairPackageRowsQuery(`${authEpoch}:${user?.id}:${user?.role}`, 'ALL', catalog.data ?? []),
+    ...repairPackageRowsQuery(`${authEpoch}:${user?.id}:${user?.role}`, selectedProject, catalog.data ?? []),
     enabled: !!catalog.data,
   })
-  const list = useQuery(acceptancePackagesQuery(authEpoch, user?.id, user?.role, rows.data))
+  const list = useQuery(acceptancePackagesQuery(authEpoch, user?.id, user?.role, selectedProject, rows.data))
   const isLoading = catalog.isLoading || rows.isLoading || list.isLoading
   const readError = catalog.error || rows.error || list.error
   const refetch = () => {
@@ -73,30 +73,6 @@ export const AcceptanceList: React.FC = () => {
     statusOf(catalog.error) === 403 ||
     statusOf(rows.error) === 403 ||
     statusOf(list.error) === 403
-
-  // Danh mục dự án được cấp quyền từ projectCatalogQuery (đọc đủ pagination, gồm cả dự án chưa có gói nghiệm thu, không gộp dự án trùng tên)
-  const projectsList = useMemo(() => {
-    const items = catalog.data ?? []
-    const nameCounts = new Map<string, number>()
-    for (const proj of items) {
-      const key = (proj.name?.trim() || proj.code || proj.id).toLowerCase()
-      nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1)
-    }
-    return items.map((proj) => {
-      const baseName = proj.name?.trim() || proj.code || `#${proj.id.slice(0, 8).toUpperCase()}`
-      const isDup = (nameCounts.get(baseName.toLowerCase()) ?? 0) > 1
-      const disambiguator = proj.code?.trim() || `#${proj.id.slice(0, 6).toUpperCase()}`
-      return {
-        id: proj.id,
-        name: isDup ? `${baseName} (${disambiguator})` : baseName,
-      }
-    })
-  }, [catalog.data])
-
-  const selectedProjectName = useMemo(
-    () => (selectedProject === 'ALL' ? '' : projectsList.find((p) => p.id === selectedProject)?.name || ''),
-    [projectsList, selectedProject],
-  )
 
   const projectScopedPackages = useMemo(
     () => (selectedProject === 'ALL' ? packages : packages.filter((pkg) => pkg.project_id === selectedProject)),
@@ -179,14 +155,6 @@ export const AcceptanceList: React.FC = () => {
 
         {list.data && (
           <div className="space-y-2 pt-1">
-            <p data-testid="acceptance-kpi-scope" className="text-[11px] text-[var(--rg-text-muted)]">
-              Phạm vi thống kê:{' '}
-              <strong className="text-[var(--rg-text-secondary)]">
-                {selectedProject === 'ALL'
-                  ? `Tất cả dự án được cấp quyền (${projectsList.length} dự án)`
-                  : selectedProjectName || 'Dự án đang chọn'}
-              </strong>
-            </p>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="rounded-xl border border-[var(--rg-border)] bg-[var(--rg-surface-subtle)] p-4 space-y-1">
                 <div className="flex items-center gap-2">
@@ -283,29 +251,6 @@ export const AcceptanceList: React.FC = () => {
               <option value="FastTrack">Xử lý nhanh</option>
             </select>
 
-            <div className="relative min-w-0">
-              <select
-                aria-label="Dự án"
-                data-testid="acceptance-project-filter"
-                disabled={catalog.isLoading || catalog.isError}
-                value={selectedProject}
-                onChange={(e) => setFilter('projectId', e.target.value)}
-                className="rg-field w-full sm:max-w-64 h-9 font-semibold cursor-pointer disabled:opacity-60"
-              >
-                <option value="ALL">
-                  {catalog.isLoading
-                    ? 'Đang tải danh mục dự án...'
-                    : catalog.isError
-                      ? 'Lỗi tải danh mục dự án'
-                      : `Tất cả dự án bảo hành (${projectsList.length})`}
-                </option>
-                {projectsList.map((prj) => (
-                  <option key={prj.id} value={prj.id}>
-                    {prj.name}
-                  </option>
-                ))}
-              </select>
-            </div>
           </div>
         </div>
       </section>

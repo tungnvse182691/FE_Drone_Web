@@ -36,14 +36,11 @@ export interface ProposalTableProps {
   onDeleteDraft: (id: string, code: string) => void
   onQuickApprove: (id: string, code: string) => void
   showToast: (msg: string) => void
-  advRoute: string
-  onRouteFilterChange: (route: string) => void
   advScale: string
   onScaleFilterChange: (scale: string) => void
   advContractor: string
   onContractorFilterChange: (contractor: string) => void
   onResetFilters: () => void
-  projects?: any[]
 }
 
 export const ProposalTable: React.FC<ProposalTableProps> = ({
@@ -70,14 +67,11 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
   onDeleteDraft,
   onQuickApprove,
   showToast,
-  advRoute,
-  onRouteFilterChange,
   advScale,
   onScaleFilterChange,
   advContractor,
   onContractorFilterChange,
   onResetFilters,
-  projects = [],
 }) => {
   return (
     <div className="rg-holo-card p-5 space-y-4">
@@ -88,14 +82,11 @@ export const ProposalTable: React.FC<ProposalTableProps> = ({
         onTabChange={onTabChange}
         stats={hasList ? stats : undefined}
         onSetPage={onSetPage}
-        advRoute={advRoute}
-        onRouteFilterChange={onRouteFilterChange}
         advScale={advScale}
         onScaleFilterChange={onScaleFilterChange}
         advContractor={advContractor}
         onContractorFilterChange={onContractorFilterChange}
         onResetFilters={onResetFilters}
-        projects={projects}
       />
 
       {readError && (

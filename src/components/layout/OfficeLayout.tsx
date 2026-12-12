@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArcProvider, type ArcLinkProps } from '@/components/arc/lib/arc-provider'
 import { useAuthStore } from '../../store/authStore'
@@ -8,6 +8,7 @@ import { NavigationIntentContext } from './navigationIntent'
 import { BreadcrumbProvider } from './BreadcrumbContext'
 import { SidebarInset, SidebarProvider } from '../ui/sidebar'
 import { Header } from './Header'
+import { OfficeProjectOutlet, OfficeProjectSelect, useOfficeProject } from './OfficeProject'
 import { Sidebar } from './Sidebar'
 const CommandPaletteDialog = lazy(() =>
   import('./CommandPaletteDialog').then((m) => ({ default: m.CommandPaletteDialog })),
@@ -62,6 +63,7 @@ function initialSidebarOpen(): boolean {
 
 export function OfficeLayout() {
   const { pathname, search } = useLocation()
+  const workspace = useOfficeProject()
   const queryClient = useQueryClient()
   const authStatus = useAuthStore((s) => s.status)
   const authEpoch = useAuthStore((s) => s.authEpoch)
@@ -169,7 +171,8 @@ export function OfficeLayout() {
           <Sidebar />
 
           <SidebarInset className="md:h-full md:min-h-0 md:overflow-hidden">
-            <Header onOpenCommandPalette={handleOpenCommandPalette} />
+            <Header onOpenCommandPalette={handleOpenCommandPalette}
+              projectSelector={<OfficeProjectSelect workspace={workspace} />} />
 
             <main
               id="main-content"
@@ -187,7 +190,7 @@ export function OfficeLayout() {
                 <div id="rg-main-content" className="min-w-0">
                   <RouteErrorBoundary resetKeys={[pathname, search]}>
                     <Suspense fallback={<RouteSuspenseFallback variant={skeletonVariant} />}>
-                      <Outlet />
+                      <OfficeProjectOutlet workspace={workspace} />
                     </Suspense>
                   </RouteErrorBoundary>
                 </div>

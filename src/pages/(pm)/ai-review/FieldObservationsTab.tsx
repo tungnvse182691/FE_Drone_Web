@@ -17,14 +17,12 @@ import { FieldObservationDetail } from './FieldObservationDetail'
 import { drawerDefectType } from './drawerPresentation'
 
 export interface FieldObservationsTabProps {
-  projects: Array<{ id: string; code: string; name: string }>
   initialProjectId?: string
   initialObservationId?: string
   onSelectObservationUrl?: (projectId: string, observationId: string) => void
 }
 
 export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
-  projects,
   initialProjectId = '',
   initialObservationId = '',
   onSelectObservationUrl,
@@ -32,22 +30,13 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
   const epoch = useAuthStore(s => s.authEpoch)
   const user = useAuthStore(s => s.user)
 
-  const [selectedProjectId, setSelectedProjectId] = useState(
-    initialProjectId || projects[0]?.id || '',
-  )
+  const selectedProjectId = initialProjectId
   const [stateFilter, setStateFilter] = useState<FieldObservationState | 'ALL'>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
   const [afterId, setAfterId] = useState<string | null>(null)
   const [accumulated, setAccumulated] = useState<FieldObservationListItemDto[]>([])
   const [selectedObservationId, setSelectedObservationId] = useState(initialObservationId)
 
-  useEffect(() => {
-    if (initialProjectId && initialProjectId !== selectedProjectId) {
-      setSelectedProjectId(initialProjectId)
-    } else if (!selectedProjectId && projects[0]?.id) {
-      setSelectedProjectId(projects[0].id)
-    }
-  }, [initialProjectId, projects, selectedProjectId])
 
   useEffect(() => {
     if (initialObservationId) {
@@ -104,6 +93,10 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
     )
   }
 
+  if (initialObservationId && !selectedProjectId) {
+    return <p className="text-sm text-[var(--text-secondary)]" role="status">Liên kết chưa xác định dự án của hồ sơ hiện trường.</p>
+  }
+
   const normalizedQuery = searchQuery.trim().toLowerCase()
   const visibleItems = normalizedQuery
     ? accumulated.filter(item => {
@@ -122,23 +115,7 @@ export const FieldObservationsTab: React.FC<FieldObservationsTabProps> = ({
 
   return (
     <section data-testid="field-observations-tab" className="space-y-4">
-      <div className="rg-holo-surface rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end">
-        <RgSelect
-          label="Dự án bảo hành"
-          aria-label="Dự án bảo hành lỗi phát sinh"
-          placeholder={projects.length ? 'Chọn dự án...' : 'Chưa có dự án'}
-          value={selectedProjectId}
-          disabled={projects.length === 0}
-          onValueChange={val => {
-            setSelectedProjectId(val)
-            setSelectedObservationId('')
-            onSelectObservationUrl?.(val, '')
-          }}
-          options={projects.map(p => ({
-            value: p.id,
-            label: p.name?.trim() || p.code || 'Dự án chưa có tên',
-          }))}
-        />
+      <div className="rg-holo-surface rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end">
         <RgSelect
           label="Trạng thái hồ sơ phát sinh"
           value={stateFilter}

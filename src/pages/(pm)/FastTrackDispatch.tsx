@@ -19,9 +19,7 @@ export const FastTrackDispatch: React.FC = () => {
 
   const {
     projectError, policyError, policyReadStatus, dispatchError, dispatchLoading,
-    projects,
     selectedProjectId,
-    handleProjectChange,
     showToast,
     // Policy states
     policyEditor, handleReadHistory,
@@ -108,9 +106,6 @@ export const FastTrackDispatch: React.FC = () => {
       <DispatchSection
         loading={dispatchLoading}
         readError={projectError || dispatchError}
-        projects={projects}
-        selectedProjectId={selectedProjectId}
-        onProjectChange={handleProjectChange}
         crews={crewTeams}
         filteredDefects={filteredDefects}
         crewFilter={crewFilter}

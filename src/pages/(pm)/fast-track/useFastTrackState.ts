@@ -17,17 +17,15 @@ export const useFastTrackState = (isSupervisor = false) => {
 
   const projectList = useQuery(projectCatalogQuery(epoch, user?.id, user?.role))
   const projects = projectList.data?.map(project => ({ id: project.id, name: project.name, projectCode: project.code })) ?? []
-  const selectedProjectId = (requestedProject ? projects.find(p => p.id === requestedProject) : projects[0])?.id || ''
+  const selectedProjectId = projects.find(p => p.id === requestedProject)?.id || ''
+  const missingLinkedProject = !requestedProject && (params.has('defectId') || params.has('itemId'))
   const projectError = projectList.isError ? exportError(projectList.error)
+    : missingLinkedProject ? 'Liên kết chưa xác định dự án của hạng mục.'
     : projectList.isSuccess && requestedProject && !selectedProjectId
       ? 'Dự án trong liên kết không thuộc danh sách được phép đọc.' : ''
   const policy = useFastTrackPolicy(selectedProjectId, showToast)
   const dispatch = useFastTrackDispatch(selectedProjectId, showToast)
 
-  const handleProjectChange = (newProjectId: string) => {
-    if (!projects.some(project => project.id === newProjectId)) return
-    const next=new URLSearchParams(params);next.set('projectId',newProjectId);if(newProjectId!==selectedProjectId){next.delete('defectId');next.delete('itemId');next.delete('open')}setParams(next,{replace:true})
-  }
   useEffect(() => {
     if (params.get('open') !== 'prepare' || !selectedProjectId ||
         selectedProjectId !== requestedProject || dispatch.dispatchLoading) return
@@ -50,9 +48,7 @@ export const useFastTrackState = (isSupervisor = false) => {
     dispatchPolicies: policy.dispatchPolicies,
     dispatchError: dispatch.dispatchError,
     dispatchLoading: projectList.isPending || dispatch.dispatchLoading,
-    projects,
     selectedProjectId,
-    handleProjectChange,
     showToast,
     // Policy states
     policyEditor: policy.policyEditor,

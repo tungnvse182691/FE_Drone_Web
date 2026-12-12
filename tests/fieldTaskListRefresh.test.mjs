@@ -15,7 +15,7 @@ function renderList(probe, client, options = {}) {
   let state = 0
   const dependencies = {
     React,
-    useState: initial => [state++ === 4 && options.page ? options.page : initial, () => {}],
+    useState: initial => [state++ === 3 && options.page ? options.page : initial, () => {}],
     useEffect: () => {},
     useLayoutEffect: () => {},
     useRef: current => ({ current }),

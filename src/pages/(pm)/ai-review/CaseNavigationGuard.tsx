@@ -32,9 +32,10 @@ export function CaseNavigationGuard({ children, recordParameter = 'caseId' }: { 
   const blockedEpochRef = useRef<number | null>(null)
 
   const pendingNavigation = (next: Location) => {
+    const currentParams = new URLSearchParams(location.search)
+    const nextParams = new URLSearchParams(next.search)
     const leavingRecord = leavesRecord(location, next, recordParameter) ||
-      (recordParameter === 'repairPackageId' &&
-        new URLSearchParams(location.search).get('projectId') !== new URLSearchParams(next.search).get('projectId'))
+      ['projectId', 'flightProject', 'project', 'taskProjectId'].some(key => currentParams.get(key) !== nextParams.get(key))
     const currentReport = new URLSearchParams(location.search).get('reportId')
     const nextReport = new URLSearchParams(next.search).get('reportId')
     return [...guards.values()].filter(guard =>

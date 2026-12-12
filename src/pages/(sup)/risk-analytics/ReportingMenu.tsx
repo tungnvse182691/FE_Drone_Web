@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { projectReportingService, type Metric, type ReportingFilters, type ReportingGeometry } from '../../../api/services/projectReportingService'
 import { projectCatalogQuery } from '../../../api/services/projectQueries'
@@ -195,7 +196,7 @@ function ProjectReport({ projectId, projectName, epoch, pageHeading }: {
 export function ReportingMenu() {
   const userId = useAuthStore(s => s.user?.id), role = useAuthStore(s => s.user?.role), epoch = useAuthStore(s => s.authEpoch)
   const isPM = role === RoleCode.PROJECT_MANAGER
-  const [selected, setSelected] = useState('')
+  const [params] = useSearchParams()
   const projects = useQuery({
     ...projectCatalogQuery(epoch, userId, role),
     enabled: Boolean(userId && (isPM || role === RoleCode.SUPERVISOR)),
@@ -203,29 +204,13 @@ export function ReportingMenu() {
   })
   const projectRows = projects.data?.map((row) => ({ projectId: row.id, name: row.name })) ?? []
   const projectId = projects.isSuccess
-    ? projectRows.find(row => row.projectId === selected)?.projectId ?? projectRows[0]?.projectId : undefined
+    ? projectRows.find(row => row.projectId === params.get('projectId'))?.projectId : undefined
 
   const heading = <>
     <div className="min-w-0 flex-[1_1_12rem]">
       <h1 className="font-sansation text-2xl font-bold text-[var(--foreground)]">
         {isPM ? 'Báo cáo KPI' : 'Báo cáo KPI & Rủi ro'}
       </h1>
-    </div>
-    <div className="flex min-w-[14rem] max-w-full items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] shadow-2xs">
-      <span className="shrink-0">Dự án</span>
-      <div className="min-w-0 flex-1">
-        <RgSelect
-          hideLabel
-          label="Dự án"
-          placeholder="Chọn dự án"
-          value={projectId ?? ''}
-          onValueChange={setSelected}
-          options={[
-            ...(!projectId ? [{ value: '', label: 'Chọn dự án' }] : []),
-            ...projectRows.map(row => ({ value: row.projectId, label: row.name })),
-          ]}
-        />
-      </div>
     </div>
   </>
 

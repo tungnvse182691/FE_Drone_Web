@@ -1,6 +1,7 @@
 import { useToastStore } from '../../store/toastStore'
 import { projectExportService } from '../../api/services/projectExportService'
 import React, { useState, useMemo, useEffect, useCallback, useLayoutEffect, useRef } from 'react'
+import { useRecordProject } from '../../components/layout/OfficeProject'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
@@ -65,6 +66,7 @@ const CloseoutDetail: React.FC<{ packageId: string; requestedProject: string | n
 
   // Package & Items State được đồng bộ từ Async Mock API Service (Zero localStorage)
   const [currentPackage, setCurrentPackage] = useState<AcceptancePackage | null>(null)
+  useRecordProject(currentPackage?.project_id)
   const [{ items: caseItems, lineageSources }, setCloseoutRead] = useState<CloseoutItemsRead>({ items: [], lineageSources: new Map() })
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [loadError, setLoadError] = useState<string | null>(null)

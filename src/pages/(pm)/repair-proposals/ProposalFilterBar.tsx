@@ -1,7 +1,6 @@
 import React from 'react'
-import { Filter, RotateCcw, Search } from 'lucide-react'
+import { RotateCcw, Search } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { HubProject } from '../../../api/services/projectService'
 
 export interface ProposalFilterBarProps {
   searchTerm: string
@@ -16,14 +15,11 @@ export interface ProposalFilterBarProps {
     dispatched: number
   }
   onSetPage: (page: number) => void
-  advRoute: string
-  onRouteFilterChange: (route: string) => void
   advScale: string
   onScaleFilterChange: (scale: string) => void
   advContractor: string
   onContractorFilterChange: (contractor: string) => void
   onResetFilters: () => void
-  projects?: HubProject[]
 }
 
 export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
@@ -33,12 +29,9 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
   onTabChange,
   stats,
   onSetPage,
-  advRoute,
-  onRouteFilterChange,
   advScale,
   advContractor,
   onResetFilters,
-  projects = [],
 }) => {
   const tabs: {
     key: ProposalFilterBarProps['activeFilterTab']
@@ -92,29 +85,7 @@ export const ProposalFilterBar: React.FC<ProposalFilterBarProps> = ({
       </div>
 
       <div className="flex items-center gap-2.5 flex-wrap text-xs">
-        <span className="text-[var(--rg-text-muted)] font-bold text-[11px] uppercase tracking-wider flex items-center gap-1.5">
-          <Filter className="w-3.5 h-3.5 text-[#f97316]" />
-          <span>Dự án:</span>
-        </span>
-
-        <select
-          aria-label="Dự án"
-          value={advRoute}
-          onChange={(e) => {
-            onRouteFilterChange(e.target.value)
-            onSetPage(1)
-          }}
-          className="rg-field min-w-[200px]"
-        >
-          <option value="ALL">Tất cả dự án</option>
-          {projects?.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-
-        {(advRoute !== 'ALL' || advScale !== 'ALL' || advContractor !== 'ALL') && (
+        {(advScale !== 'ALL' || advContractor !== 'ALL') && (
           <ArcButton variant="ghost" size="sm" onClick={onResetFilters}>
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Đặt lại</span>

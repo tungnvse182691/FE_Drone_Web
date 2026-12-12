@@ -2,12 +2,9 @@ import { fastTrackCrewName } from './defectPresentation'
 import React from 'react'
 import { RgSelect } from '../../../components/ui/FormControls'
 import { RotateCcw } from 'lucide-react'
-import { ProjectOption, CrewTeam } from './types'
+import { CrewTeam } from './types'
 
 export interface DispatchFiltersProps {
-  projects: ProjectOption[]
-  selectedProjectId: string
-  onProjectChange: (projectId: string) => void
   crews: CrewTeam[]
   crewFilter: string
   setCrewFilter: (crew: string) => void
@@ -16,9 +13,6 @@ export interface DispatchFiltersProps {
 }
 
 export const DispatchFilters: React.FC<DispatchFiltersProps> = ({
-  projects,
-  selectedProjectId,
-  onProjectChange,
   crews,
   crewFilter,
   setCrewFilter,
@@ -26,28 +20,7 @@ export const DispatchFilters: React.FC<DispatchFiltersProps> = ({
   setStatusFilter
 }) => {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5 p-4 bg-[var(--surface-raised)] rounded-[20px] border border-[var(--border)] shadow-2xs">
-      {/* Dự án bảo hành (100% CSDL thật qua GET /api/v1/projects) */}
-      <div className="space-y-1.5">
-        <span className="block text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">
-          Dự án bảo hành áp dụng
-        </span>
-        <RgSelect
-          hideLabel
-          label="Dự án bảo hành áp dụng"
-          placeholder={projects.length ? 'Chọn dự án' : 'Chưa có dự án để chọn'}
-          value={selectedProjectId}
-          disabled={projects.length === 0}
-          onValueChange={onProjectChange}
-          options={[
-            ...(!selectedProjectId ? [{ value: '', label: projects.length ? 'Chọn dự án' : 'Chưa có dự án để chọn', disabled: true }] : []),
-            ...projects.map((p) => ({
-              value: p.id,
-              label: p.name || 'Chưa có thông tin tên',
-            })),
-          ]}
-        />
-      </div>
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 p-4 bg-[var(--surface-raised)] rounded-[20px] border border-[var(--border)] shadow-2xs">
 
       {/* Nhân sự / Tổ đội phụ trách (100% CSDL thật qua GET /api/v1/projects/{id}/members) */}
       <div className="space-y-1.5">

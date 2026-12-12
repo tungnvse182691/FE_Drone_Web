@@ -7,15 +7,16 @@ interface SurveySession {
   authEpoch: number
   userId?: string
   role?: string
+  projectId?: string
   catalogProjects?: readonly HubProject[]
 }
 
 export const surveyWarrantyKey = (authEpoch: number, projectId: string) => ['survey-warranty', authEpoch, projectId] as const
 export const surveyBaselineKey = (authEpoch: number, projectId: string | undefined) => ['ai-review-baseline', authEpoch, projectId] as const
 
-export function surveyMissionQuery({ authEpoch, userId, role, catalogProjects }: SurveySession) {
+export function surveyMissionQuery({ authEpoch, userId, role, catalogProjects, projectId }: SurveySession) {
   return queryOptions({
-    queryKey: ['survey-missions', authEpoch, userId, role],
+    queryKey: ['survey-missions', authEpoch, userId, role, ...(projectId ? [projectId] : [])],
     staleTime: 30_000,
     retry: false,
     queryFn: async ({ signal }) => {
@@ -39,9 +40,10 @@ export function surveyMissionQuery({ authEpoch, userId, role, catalogProjects }:
           }))
         : await surveyPlanningService.projects(signal)
       checkScope()
-      const missions = await surveyPlanningService.missions(projects, signal)
+      const scopedProjects = projectId ? projects.filter(project => project.projectId === projectId) : projects
+      const missions = await surveyPlanningService.missions(scopedProjects, signal)
       checkScope()
-      return { projects, missions }
+      return { projects: scopedProjects, missions }
     },
   })
 }

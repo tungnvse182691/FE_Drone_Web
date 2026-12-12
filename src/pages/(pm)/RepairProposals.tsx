@@ -103,7 +103,6 @@ function RepairProposalsContent() {
     pageSize,
     totalPages,
     advRoute,
-    setAdvRoute,
     advScale,
     setAdvScale,
     advContractor,
@@ -251,15 +250,11 @@ function RepairProposalsContent() {
         onDeleteDraft={handleDeleteDraft}
         onQuickApprove={handleQuickApprove}
         showToast={showToast}
-        advRoute={advRoute}
-        onRouteFilterChange={setAdvRoute}
         advScale={advScale}
         onScaleFilterChange={setAdvScale}
         advContractor={advContractor}
         onContractorFilterChange={setAdvContractor}
-        projects={projects}
         onResetFilters={() => {
-          setAdvRoute('ALL')
           setAdvScale('ALL')
           setAdvContractor('ALL')
           setCurrentPage(1)

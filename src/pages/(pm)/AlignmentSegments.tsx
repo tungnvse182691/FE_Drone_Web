@@ -28,6 +28,7 @@ import { AlignmentAddBranchModal } from './alignment/AlignmentAddBranchModal'
 import { useInteractiveWidthEdit } from './alignment/useInteractiveWidthEdit'
 import type { WidthInterval } from './alignment/widthProfileEditorHelpers'
 import { formatQuantity } from '../../utils/formatQuantity'
+import { CaseNavigationGuard, useCaseNavigationState } from './ai-review/CaseNavigationGuard'
 
 export type { SegmentItem, AssignedProjectOption } from './alignment/types'
 
@@ -44,7 +45,7 @@ export const AlignmentSegments: React.FC = () => {
   if (user?.role === RoleCode.SUPERVISOR && !urlProjectId) {
     return <AlignmentApprovalList />
   }
-  return <AlignmentSegmentsWorkspace key={urlProjectId || 'default'} />
+  return <CaseNavigationGuard><AlignmentSegmentsWorkspace key={urlProjectId || 'default'} /></CaseNavigationGuard>
 }
 
 const AlignmentSegmentsWorkspace: React.FC = () => {
@@ -54,14 +55,13 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
     basePath,
     urlProjectId,
     selectedProjectId,
-    assignedProjects,
+    localDraftDirty,
     activeProject,
     geometryRead,
     draftWorkflow,
     markLocalDraft, markWidthDraft,
     draftContentSaved,
     alignmentStatus,
-    handleSwitchProject,
     handleSubmitAlignment,
     handleClearMainline,
     showToast,
@@ -100,6 +100,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
   } = useAlignmentState()
 
   const submissionWorkflow = useGeometrySubmission(selectedProjectId, geometryRead, draftContentSaved, showToast)
+  useCaseNavigationState(localDraftDirty || !!segmentWorkflow.preview, draftWorkflow.busy || segmentWorkflow.busy || submissionWorkflow.busy)
   const alignmentProjectLabel =
     urlProjectId && activeProject?.id === urlProjectId
       ? activeProject.code?.trim() ||
@@ -451,15 +452,12 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
         ]}
         serverDraftStatus={geometryRead.draft?.data.status}
         alignmentStatus={submitted ? 'SUBMITTED' : alignmentStatus}
-        selectedProjectId={selectedProjectId}
-        assignedProjects={assignedProjects}
         importedLengthKm={importedLengthKm}
         branchesTotalLengthKm={branchesTotalLengthKm}
         totalProjectLengthKm={totalProjectLengthKm}
         branchesCount={branchesCount}
         currentCoords={currentCoords}
         isSupervisor={isSupervisor}
-        onSwitchProject={handleSwitchProject}
         onOpenImportModal={() => { if (!contentLocked) importState.setIsImportModalOpen(true) }}
         onClearMainline={() => { if (!contentLocked) handleClearMainline() }}
         onSubmitAlignment={handleSubmitAlignment}

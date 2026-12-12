@@ -4,6 +4,7 @@ import { apiClient } from '../../api/client'
 import { scrollMainTo } from '../../utils/mainScroll'
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams, Link, useNavigate, useSearchParams, useLocation, useBlocker } from 'react-router-dom'
+import { useRecordProject } from '../../components/layout/OfficeProject'
 import { useAuthStore } from '../../store/authStore'
 import { useToastStore } from '../../store/toastStore'
 import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
@@ -60,6 +61,7 @@ export const DroneMissionAIReview: React.FC = () => {
   const [legacySurveyError, setSurveyError] = useState('')
   const [legacySurveyLoading, setIsLoadingSurvey] = useState<boolean>(true)
   const currentSurvey = datasetId ? (mission.isError ? null : mission.data ?? null) : legacySurvey
+  useRecordProject(currentSurvey?.project_id)
   const surveyError = datasetId ? (mission.isError ? 'Không tải được nhiệm vụ khảo sát.' : '') : legacySurveyError
   const isLoadingSurvey = datasetId
     ? (mission.isPending || (mission.isFetching && !mission.data))

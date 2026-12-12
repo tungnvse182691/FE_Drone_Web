@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import { useRecordProject } from '../../components/layout/OfficeProject'
 import { extractServerFieldErrors } from '../../utils/serverValidation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
@@ -494,6 +495,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     refetchOnWindowFocus: false,
     queryFn: ({ signal }) => surveyService.getDroneTelemetry(detectionItem!.projectId!, detectionItem!.workId!, signal),
   })
+  useRecordProject(defect?.project_id)
   const droneGps = workspace?.gps ?? (detectionItem && droneTelemetry.data ? gpsAtDetection(droneTelemetry.data, detectionItem) : undefined)
   const hasPendingDecision = user?.role === RoleCode.PROJECT_MANAGER && !!detectionItem?.projectId &&
     surveyService.hasPendingCandidate(detectionItem.projectId, detectionItem.id)

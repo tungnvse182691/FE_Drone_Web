@@ -1,4 +1,5 @@
 import React from 'react'
+import { useRecordProject } from '../../components/layout/OfficeProject'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { ErrorState, SkeletonLayout } from '../../components/ui/StateBlocks'
 import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
@@ -69,6 +70,7 @@ const ApprovalDetail = ({ id }: { id?: string }) => {
     activePackageId,
   } = useProposalApprovalState(id)
 
+  useRecordProject(loading || loadError ? undefined : activeProjectId)
   const cleanCode = packageCode && packageCode.trim() !== '—' && packageCode.trim() !== '-' ? packageCode.trim() : ''
   const cleanName = packageName && packageName.trim() !== '—' && packageName.trim() !== '-' ? packageName.trim() : ''
   const proposalBreadcrumbLabel =
@@ -143,7 +145,10 @@ const ApprovalDetail = ({ id }: { id?: string }) => {
         onNavigateProposals={() => navigate(`${basePath}/proposals`)}
         onOpenBatchApprove={() => setIsBatchApproveConfirmOpen(true)}
         onExportPdf={() => handleExportPackage()}
-        onOpenDispatch={() => navigate('/pm/repair-batches/assign')}
+        onOpenDispatch={() => navigate('/pm/repair-batches/assign?' + new URLSearchParams({
+          projectId: activeProjectId || '',
+          packageId: activePackageId || '',
+        }))}
       />
 
       <ApprovalStatsBar stats={stats} />

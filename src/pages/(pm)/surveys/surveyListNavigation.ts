@@ -1,6 +1,6 @@
 import type { SurveyCalendarView } from './surveyCalendarDates'
 
-const listKeys = ['flightView', 'flightFilter', 'flightProject', 'flightSearch', 'flightDate'] as const
+const listKeys = ['flightView', 'flightFilter', 'projectId', 'flightProject', 'flightSearch', 'flightDate'] as const
 
 export function surveyListSearch(params: URLSearchParams) {
   const result = new URLSearchParams()
@@ -19,5 +19,5 @@ export function surveyListView(params: URLSearchParams) {
   const date = params.get('flightDate') ?? ''
   const timestamp = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date) : NaN
   const anchor = Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === date ? timestamp : undefined
-  return { view, tab, project: params.get('flightProject') || 'ALL', search: params.get('flightSearch') ?? '', anchor } as const
+  return { view, tab, project: params.get('projectId') || params.get('flightProject') || 'ALL', search: params.get('flightSearch') ?? '', anchor } as const
 }

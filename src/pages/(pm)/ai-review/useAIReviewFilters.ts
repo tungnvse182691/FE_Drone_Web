@@ -21,17 +21,16 @@ export const useAIReviewFilters = ({ cases, citizenOnly }: UseAIReviewFiltersPro
   // Tabs & filters
   const [activeTab, setActiveTab] = useState<ActiveTabFilter>(saved?.activeTab ?? 'ALL')
   const [sourceFilter, setSourceFilter] = useState<string>(saved?.sourceFilter ?? 'ALL')
-  const [projectFilter, setProjectFilter] = useState<string>(saved?.projectFilter ?? 'ALL')
   const [priorityFilter, setPriorityFilter] = useState<string>(saved?.priorityFilter ?? 'ALL')
   const [lineTypeFilter, setLineTypeFilter] = useState<string>(saved?.lineTypeFilter ?? 'ALL')
   const [searchQuery, setSearchQuery] = useState<string>(saved?.searchQuery ?? '')
 
   useEffect(() => {
     if (!userId || searchParams.has('caseId')) return
-    const filters = { userId, activeTab, sourceFilter, projectFilter, priorityFilter, lineTypeFilter, searchQuery }
+    const filters = { userId, activeTab, sourceFilter, priorityFilter, lineTypeFilter, searchQuery }
     if (Object.entries(filters).every(([key, value]) => saved?.[key] === value)) return
     setSearchParams(searchParams, { replace: true, state: { ...state, caseInboxFilters: filters } })
-  }, [userId, activeTab, sourceFilter, projectFilter, priorityFilter, lineTypeFilter, searchQuery, searchParams, setSearchParams, saved, state])
+  }, [userId, activeTab, sourceFilter, priorityFilter, lineTypeFilter, searchQuery, searchParams, setSearchParams, saved, state])
 
   useEffect(() => {
     if (citizenOnly) return
@@ -63,8 +62,6 @@ export const useAIReviewFilters = ({ cases, citizenOnly }: UseAIReviewFiltersPro
       if (activeTab === 'NEED_SURVEY' && c.status !== 'NEED_SURVEY' && c.status !== 'AWAITING_EVIDENCE') return false
       if (activeTab === 'CRITICAL' && c.severity !== 'CRITICAL') return false
 
-      if (projectFilter === 'UNASSIGNED' && c.project_id) return false
-      if (projectFilter === 'ASSIGNED' && !c.project_id) return false
 
       // 3. Dropdown filters: Nguồn tiếp nhận
       if (!citizenOnly && sourceFilter !== 'ALL' && c.source !== sourceFilter) return false
@@ -73,8 +70,7 @@ export const useAIReviewFilters = ({ cases, citizenOnly }: UseAIReviewFiltersPro
       if (lineTypeFilter === 'MAIN_LINE' && c.stationing.includes('Nhánh')) return false
       if (lineTypeFilter === 'BRANCH_LINE' && !c.stationing.includes('Nhánh')) return false
 
-      // 5. Dự án & Ưu tiên
-      if (!['ALL', 'UNASSIGNED', 'ASSIGNED'].includes(projectFilter) && c.project_name !== projectFilter && c.project_id !== projectFilter) return false
+      // 5. Ưu tiên
       if (priorityFilter !== 'ALL' && c.severity !== priorityFilter) return false
 
       // 6. Search Query
@@ -93,7 +89,7 @@ export const useAIReviewFilters = ({ cases, citizenOnly }: UseAIReviewFiltersPro
       }
       return true
     })
-  }, [visibleCases, viewSourceMode, activeTab, sourceFilter, citizenOnly, lineTypeFilter, projectFilter, priorityFilter, searchQuery])
+  }, [visibleCases, viewSourceMode, activeTab, sourceFilter, citizenOnly, lineTypeFilter, priorityFilter, searchQuery])
 
   // Count stats
   const pendingCount = visibleCases.filter((c) => c.status === 'PENDING').length
@@ -117,8 +113,6 @@ export const useAIReviewFilters = ({ cases, citizenOnly }: UseAIReviewFiltersPro
     setSourceFilter,
     lineTypeFilter,
     setLineTypeFilter,
-    projectFilter,
-    setProjectFilter,
     priorityFilter,
     setPriorityFilter,
     searchQuery,

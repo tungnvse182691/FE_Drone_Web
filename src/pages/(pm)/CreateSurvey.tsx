@@ -16,6 +16,7 @@ import { mapConcurrent } from '../../utils/mapConcurrent'
 import { useAuthStore } from '../../store/authStore'
 import { CreateSurveyHeader } from './create-survey/CreateSurveyHeader'
 import { CreateSurveyForm } from './create-survey/CreateSurveyForm'
+import { CaseNavigationGuard, useCaseNavigationState } from './ai-review/CaseNavigationGuard'
 import { ProjectRouteConfig, AvailablePilot } from './create-survey/types'
 
 const FlightCorridorMap = React.lazy(() =>
@@ -46,7 +47,11 @@ function reportSurveyCreateError(step: string, error: unknown) {
   })
 }
 
-export const CreateSurvey: React.FC = () => {
+export const CreateSurvey: React.FC = () => (
+  <CaseNavigationGuard><CreateSurveyContent /></CaseNavigationGuard>
+)
+
+const CreateSurveyContent: React.FC = () => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [searchParams] = useSearchParams()
@@ -102,6 +107,12 @@ export const CreateSurvey: React.FC = () => {
   const authEpoch = useAuthStore((s) => s.authEpoch)
   const user = useAuthStore((s) => s.user)
   const [targetBand, setTargetBand] = useState('')
+  useCaseNavigationState(!pendingCommand && Boolean(
+    date || dueAt || surveyType || pilotId || notes || accessPoint || targetBand ||
+    warrantyChoice.id || frequency !== 'NONE' || presetAltitude || customAltitude ||
+    overlap || customOverlapForward || customOverlapSide ||
+    (startKm && startKm !== queryStartKm) || (endKm && endKm !== queryEndKm),
+  ), commandBusy)
   const catalogQuery = useQuery({
     ...projectCatalogQuery(authEpoch, user?.id, user?.role),
     retry: false,
@@ -317,6 +328,14 @@ export const CreateSurvey: React.FC = () => {
   const submitSelection=useRef('');submitSelection.current=`${authEpoch}:${queryProject}:${projectId}`
   const resultScope=`${authEpoch}:${queryProject}`
   const verifiedResult=verified?.scope===resultScope && verified.result.plan.projectId===currentProject?.parentProjectId ? verified.result : null
+  const openCreatedSurvey = (kind: 'PLAN' | 'TASK') => {
+    if (!verifiedResult) return
+    navigate('/pm/surveys?' + new URLSearchParams({
+      projectId: verifiedResult.plan.projectId,
+      surveyRecordId: kind === 'PLAN' ? verifiedResult.plan.id : verifiedResult.task.id,
+      surveyRecordKind: kind,
+    }))
+  }
   useEffect(()=>{
     let active=true
     if(!currentProject||!pendingCommand||pendingCommand.phase!=='DONE'||verifiedResult)return
@@ -494,20 +513,7 @@ export const CreateSurvey: React.FC = () => {
     )
   }
 
-  const selectedCatalogueProjectId = projectCatalogue.find(p => p.projectId === queryProject || p.projectCode === queryProject)?.projectId || ''
-  const projectSelect = (
-    <div className="max-w-md">
-      <RgSelect
-        label="Dự án"
-        aria-label="Dự án khảo sát server"
-        placeholder="Chọn dự án"
-        value={selectedCatalogueProjectId}
-        onValueChange={(val) => navigate(`/pm/surveys/create${val ? `?projectId=${encodeURIComponent(val)}` : ''}`)}
-        options={projectCatalogue.map(p => ({ value: p.projectId, label: `${p.projectCode} · ${p.name}` }))}
-      />
-    </div>
-  )
-  if (readError) return <div className="space-y-4">{projectSelect}<div role="alert" className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-6 text-sm text-[var(--foreground)]">{readError}<button type="button" onClick={() => { void catalogQuery.refetch(); void routesQuery.refetch() }} className="ml-3 underline cursor-pointer">Thử lại</button></div></div>
+  if (readError) return <div className="space-y-4"><div role="alert" className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl p-6 text-sm text-[var(--foreground)]">{readError}<button type="button" onClick={() => { void catalogQuery.refetch(); void routesQuery.refetch() }} className="ml-3 underline cursor-pointer">Thử lại</button></div></div>
 
   if (!currentProject) {
     const noConfirmedRouteInProject = Boolean(queryProject && !routesQuery.isFetching && routes.length === 0)
@@ -518,10 +524,9 @@ export const CreateSurvey: React.FC = () => {
         <p className="text-xs text-[var(--text-secondary)] max-w-md leading-relaxed">
           {noConfirmedRouteInProject
             ? 'Dự án đã chọn chưa có tuyến đường nào được xác nhận tim tuyến. Hãy hoàn tất tim tuyến trước khi tạo kế hoạch bay.'
-            : 'Chọn dự án và tuyến đường đã xác nhận tim tuyến để thiết lập lịch bay và giao nhiệm vụ khảo sát.'}
+            : 'Chọn tuyến đường đã xác nhận tim tuyến để thiết lập lịch bay và giao nhiệm vụ khảo sát.'}
         </p>
         <div className="w-full max-w-md text-left space-y-3 pt-1">
-          {projectSelect}
           <RgSelect
             label="Tuyến đường"
             aria-label="Chọn tuyến server"
@@ -567,7 +572,6 @@ export const CreateSurvey: React.FC = () => {
     <div className="w-full max-w-6xl mx-auto overflow-x-hidden space-y-6">
       {/* 1. Header */}
       <CreateSurveyHeader onBack={() => navigate('/pm/surveys')} />
-      {projectSelect}
       {skippedRoutes.length>0&&<p role="status" className="text-xs text-[var(--warning)] bg-amber-500/12 border border-amber-500/30 rounded-lg px-3 py-2">Một số tuyến chưa có đủ dữ liệu hình học để lập kế hoạch.</p>}
       {pendingCommand?.phase==='DONE'&&<button type="button" onClick={()=>{surveyCreateCommands.newRequest(pendingCommand!.projectId);setCommandReload(n=>n+1);setVerified(null);setShowResult(false);setDate('');setDueAt('');setSurveyType('');setPilotId('');setTargetBand('');setStartKm('');setEndKm('');setAccessPoint(null);setPickingAccessPoint(false);setAccessPointNotice('');setAccessPointError('')}} className="text-xs underline">Tạo yêu cầu mới</button>}
 
@@ -723,7 +727,7 @@ export const CreateSurvey: React.FC = () => {
               />
             </FormField>
           </section>}
-          {showResult&&verifiedResult&&<section aria-label="Kết quả kế hoạch và nhiệm vụ" className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2 text-xs text-[var(--foreground)] break-words"><h2 className="font-bold">Kế hoạch và nhiệm vụ đã tạo</h2><p>Kế hoạch: {surveyStatusLabel(verifiedResult.plan.status)}</p><p>Nhiệm vụ: {surveyStatusLabel(verifiedResult.task.status)}</p><p>Người điều khiển: {pilots.find(p=>p.id===verifiedResult.task.operatorId)?.name || 'Chưa có thông tin tên'}</p><p>Điểm tiếp cận đã gửi: <span className="font-mono">{formatAccessPointDisplay(pendingCommand?.input.accessPoint ?? accessPoint).text}</span></p><div className="flex flex-wrap gap-3"><button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(verifiedResult.plan.id)}&surveyRecordKind=PLAN`)}>Chi tiết kế hoạch</button><button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={()=>navigate(`/pm/surveys?surveyRecordId=${encodeURIComponent(verifiedResult.task.id)}&surveyRecordKind=TASK`)}>Chi tiết nhiệm vụ</button></div></section>}
+          {showResult&&verifiedResult&&<section aria-label="Kết quả kế hoạch và nhiệm vụ" className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 space-y-2 text-xs text-[var(--foreground)] break-words"><h2 className="font-bold">Kế hoạch và nhiệm vụ đã tạo</h2><p>Kế hoạch: {surveyStatusLabel(verifiedResult.plan.status)}</p><p>Nhiệm vụ: {surveyStatusLabel(verifiedResult.task.status)}</p><p>Người điều khiển: {pilots.find(p=>p.id===verifiedResult.task.operatorId)?.name || 'Chưa có thông tin tên'}</p><p>Điểm tiếp cận đã gửi: <span className="font-mono">{formatAccessPointDisplay(pendingCommand?.input.accessPoint ?? accessPoint).text}</span></p><div className="flex flex-wrap gap-3"><button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={()=>openCreatedSurvey('PLAN')}>Chi tiết kế hoạch</button><button type="button" className="underline text-[var(--accent-ink)] cursor-pointer" onClick={()=>openCreatedSurvey('TASK')}>Chi tiết nhiệm vụ</button></div></section>}
       </div>
     </div>
   )

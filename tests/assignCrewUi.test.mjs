@@ -51,7 +51,9 @@ const dependencies = {
   CopyButton: ({ value, label }) => React.createElement('button', { 'data-copy-value': value }, label),
   React, useState, useEffect: (...args) => { if (!workflow) React.useEffect(...args) },
   useRef: initial => workflow ? { current: initial } : React.useRef(initial), Card, Button,
-  InputField: () => null, useSearchParams: () => [new URLSearchParams()],
+  InputField: () => null, useSearchParams: () => [new URLSearchParams({ projectId: 'project' })],
+  CaseNavigationGuard: ({ children }) => children,
+  useCaseNavigationState: () => {},
   useNavigate: () => (...args) => workflow.calls.push(['navigate', ...args]),
   useToastStore: () => Object.fromEntries(['success', 'warning', 'error'].map(level => [level, message => workflow.calls.push([level, message])])),
   useSubmitGuard: () => ({ acquire: () => true, release: () => {} }), useAuthStore,
@@ -88,7 +90,8 @@ test('the assignment action is absent when a previously selected item is no long
 const ready = { projectId: 'project', projectName: 'Kênh Đông', packageId: 'package', itemId: 'item', itemCode: 'ITEM-A', mode: 'Normal' }
 test('a selected ready item shows its assignment action and no generated package code', () => {
   const html = render([ready], 'project:item')
-  assert.match(html, /Kênh Đông • ITEM-A \(Sửa chữa thường\)/)
+  assert.match(html, /ITEM-A \(Sửa chữa thường\)/)
+  assert.doesNotMatch(html, /Kênh Đông/)
   assert.match(html, /Ban Hành Lệnh Giao Việc/)
 })
 
@@ -128,7 +131,7 @@ for (const action of ['submit', 'reconcile']) {
         initialSelection = 'project:item'
         initialResults = action === 'reconcile' ? [pending] : []
         stateIndex = 0
-        const tree = module.exports.AssignCrew()
+        const tree = module.exports.AssignCrew().props.children.type()
         const run = action === 'submit'
           ? findElement(tree, element => element.type === 'form').props.onSubmit({ preventDefault() {} })
           : findElement(tree, element => element.props.children === 'Đối chiếu lại').props.onClick()
