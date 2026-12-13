@@ -131,6 +131,12 @@ export const ProjectOverview: React.FC = () => {
   }
 
   const projectWithClosure = { ...project, operationalClosure: closure.data?.data.operationalClosure }
+  const actorNames = new Map<string, string>()
+  for (const member of memberRead.data ?? []) {
+    if (member.userId && member.displayName?.trim()) actorNames.set(member.userId, member.displayName.trim())
+  }
+  if (primaryPm?.displayName?.trim()) actorNames.set(primaryPm.userId, primaryPm.displayName.trim())
+  if (user?.full_name?.trim()) actorNames.set(user.id, user.full_name.trim())
 
   return (
     <div className="space-y-4 font-body">
@@ -190,8 +196,16 @@ export const ProjectOverview: React.FC = () => {
         branchesCount={alignmentDetail.branchesCount}
       />
 
-      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <div className="min-w-0 space-y-4">
+      <div className="grid min-w-0 items-start gap-3 lg:grid-cols-2">
+        <div className="min-w-0 space-y-3">
+          {(user?.role === RoleCode.SUPERVISOR || user?.role === RoleCode.PROJECT_MANAGER) && (
+            <ProjectConstructionCard key={`${authEpoch}:${user.id}:${project.id}`} projectId={project.id} actorId={user.id} isSupervisor={isSupervisor} actorNames={actorNames} />
+          )}
+          <aside aria-label="Tài liệu, bàn giao và bảo hành" className="min-w-0">
+            <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
+          </aside>
+        </div>
+        <div className="min-w-0 space-y-3">
           <ProjectPersonnelCard
             key={`personnel:${submissionScope}`}
             members={members}
@@ -208,14 +222,6 @@ export const ProjectOverview: React.FC = () => {
             onReloadMembers={refreshMembers}
             showToast={showToast}
           />
-          <aside aria-label="Tài liệu, bàn giao và bảo hành" className="min-w-0">
-            <ProjectWarrantyCard key={`sources:${authEpoch}:${projectId}`} projectId={projectId} onOpenCoverage={()=>navigate(`${basePath}/fast-track?projectId=${encodeURIComponent(projectId)}`)}/>
-          </aside>
-        </div>
-        <div className="min-w-0 space-y-4">
-          {(user?.role === RoleCode.SUPERVISOR || user?.role === RoleCode.PROJECT_MANAGER) && (
-            <ProjectConstructionCard key={`${authEpoch}:${user.id}:${project.id}`} projectId={project.id} actorId={user.id} isSupervisor={isSupervisor} />
-          )}
           {isSupervisor && (
             <ProjectLocalityCard
               projectId={project.id}

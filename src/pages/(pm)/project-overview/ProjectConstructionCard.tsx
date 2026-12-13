@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isAxiosError } from 'axios'
-import { constructionEvidenceIds, constructionLifecycleService as api, type ConstructionAttempt, type ConstructionFile, type ConstructionView } from '../../../api/services/constructionLifecycleService'
+import { constructionEvidenceIds, constructionOptions, constructionLifecycleService as api, type ConstructionAction, type ConstructionAttempt, type ConstructionFile, type ConstructionView } from '../../../api/services/constructionLifecycleService'
 import { exportError } from '../../../api/services/projectExportService'
-import { Empty, Feedback, Field, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../../components/ui/PanelKit'
+import { Empty, Feedback, Field, Loading, PanelButton, PanelShell, Pill } from '../../../components/ui/PanelKit'
+import { readHandoverContent, readHandoverFile } from '../../../api/services/handoverUploadService'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { extractServerFieldErrors, type FieldErrorMap } from '../../../utils/serverValidation'
 
-export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { projectId: string; actorId: string; isSupervisor: boolean }) {
+function formatActionTime(value?: string | null) {
+  if (!value) return 'Chưa có thời điểm'
+  const time = new Date(value)
+  return Number.isNaN(time.getTime()) ? 'Chưa có thời điểm' : time.toLocaleString('vi-VN')
+}
+
+export function ProjectConstructionCard({ projectId, actorId, isSupervisor, actorNames }: {
+  projectId: string; actorId: string; isSupervisor: boolean; actorNames: ReadonlyMap<string, string>
+}) {
   const [view, setView] = useState<ConstructionView | null>(null)
   const [files, setFiles] = useState<ConstructionFile[]>([])
   const [selected, setSelected] = useState<string[]>([])
@@ -14,10 +23,12 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
   const [source, setSource] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [formOpen, setFormOpen] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState('')
   const [readError, setReadError] = useState('')
   const [evidenceError, setEvidenceError] = useState('')
   const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
   const [fieldErrors, setFieldErrors] = useState<FieldErrorMap<'sourceActionId' | 'reason' | 'evidenceFileIds'>>({})
   const [touched, setTouched] = useState<{ source?: boolean; reason?: boolean; files?: boolean }>({})
   const [submitAttempted, setSubmitAttempted] = useState(false)
@@ -50,16 +61,66 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
     return () => scope.abort()
   }, [load])
 
-  const declarations = view?.actions.filter(a => a.kind === 'DeclareConstruction' && constructionEvidenceIds(a).length > 0) ?? []
-  const isConfirmed = view?.constructionCompletion === 'CONFIRMED'
-  const validSource = declarations.some(a => a.id === source)
+  const options = view && constructionOptions(view)
+  const declarations = options?.declarations ?? []
+  const sources = options?.confirmationSources ?? []
+  const isConfirmed = options?.confirmed ?? false
+  const validSource = sources.some(action => action.id === source)
+  const canStart = isSupervisor ? sources.length > 0 : options?.canDeclare === true
   const locked = busy || loading || !!attempt.current
   const label = isSupervisor ? 'Xác nhận hoàn thành thi công' : 'Khai báo hoàn thành thi công'
   const statusPill = isConfirmed
-    ? { tone: 'ok' as const, text: 'Đã xác nhận hoàn thành thi công' }
+    ? { tone: 'ok' as const, text: 'Đã xác nhận' }
     : declarations.length > 0
-      ? { tone: 'warn' as const, text: 'Đã khai báo · Chờ Giám sát xác nhận' }
-      : { tone: 'neutral' as const, text: 'Chưa khai báo hoàn thành thi công' }
+      ? { tone: 'warn' as const, text: 'Chờ Giám sát xác nhận' }
+      : { tone: 'neutral' as const, text: 'Chưa khai báo' }
+  const historicalConfirmations = isConfirmed && !view?.actions.some(action => action.kind === 'ConfirmConstruction')
+    ? (view?.history ?? []).filter(entry => entry.kind === 'ConstructionCompletion' &&
+        entry.sourceDisposition === 'TARGET_CONFIRMED' && entry.authoritySourceReference?.trim())
+    : []
+
+  async function downloadEvidence(fileId: string, index: number) {
+    const signal = controller.current?.signal
+    if (!signal || signal.aborted || downloading) return
+    setDownloading(true)
+    setDownloadError('')
+    try {
+      const file = await readHandoverFile(fileId, signal)
+      const blob = await readHandoverContent(fileId, signal)
+      if (signal.aborted) return
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = file.originalName?.trim() || `Minh chứng ${index + 1}`
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 0)
+    } catch (failure) {
+      if (!signal.aborted) setDownloadError(`Không tải được minh chứng: ${exportError(failure)}`)
+    } finally {
+      if (!signal.aborted) setDownloading(false)
+    }
+  }
+
+  function actionDetails(action: ConstructionAction) {
+    const files = constructionEvidenceIds(action)
+    const entry = view?.history?.find(item => item.id === action.id)
+    const declarationIndex = declarations.findIndex(item => item.id === action.sourceActionId)
+    return (
+      <details key={action.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 text-xs">
+        <summary className="cursor-pointer font-medium text-[var(--foreground)]">
+          {action.kind === 'DeclareConstruction' ? 'Hồ sơ khai báo' : 'Hồ sơ xác nhận'} · {formatActionTime(action.at)}
+        </summary>
+        <div className="mt-2 space-y-2 text-[var(--text-secondary)]">
+          <p>{action.kind === 'DeclareConstruction' ? 'Người khai báo' : 'Người xác nhận'} · {actorNames.get(action.actorId) || 'Chưa có tên'}</p>
+          {declarationIndex >= 0 && <p>Xác nhận hồ sơ khai báo ngày {formatActionTime(declarations[declarationIndex].at)}</p>}
+          <p className="whitespace-pre-wrap break-words">{entry?.reason?.trim() || 'Chưa có nội dung trong dữ liệu vòng đời.'}</p>
+          {files.length > 0 && <div className="flex flex-wrap gap-2" aria-label="Minh chứng đã gửi">
+            {files.map((fileId, index) => <PanelButton key={fileId} disabled={downloading} onClick={() => void downloadEvidence(fileId, index)}>Tải minh chứng {index + 1}</PanelButton>)}
+          </div>}
+        </div>
+      </details>
+    )
+  }
 
   const sourceError =
     fieldErrors.sourceActionId ||
@@ -87,11 +148,11 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
     setSubmitAttempted(true)
     const signal = controller.current?.signal
     if (!signal || signal.aborted || loading) return
-    if (!attempt.current && (!reason.trim() || reason.length > 2000 || selected.length > 100 || (isSupervisor ? !validSource : selected.length === 0))) {
+    if (!attempt.current && (!formOpen || !canStart || !reason.trim() || reason.length > 2000 || selected.length > 100 || (isSupervisor ? !validSource : selected.length === 0))) {
       return
     }
     if (!acquire()) return
-    setBusy(true); setError(''); setMessage(''); setFieldErrors({})
+    setBusy(true); setError(''); setFieldErrors({})
     try {
       if (!attempt.current) {
         if (!view || (isSupervisor && !validSource)) return
@@ -100,7 +161,7 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
       const result = await api.submit(attempt.current, signal)
       if (signal.aborted) return
       setView(result.view)
-      setMessage(`Đã đối chiếu bản ghi ${result.action.id} trong vòng đời dự án.`)
+      setFormOpen(false)
       setReason(''); setSelected([]); setSource(''); setTouched({}); setSubmitAttempted(false)
       attempt.current = null; uncertain.current = false
     } catch (e) {
@@ -125,35 +186,35 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
     }
   }
 
-  return <PanelShell icon="construction" title="Hoàn thành thi công"
-    subtitle={isSupervisor
-      ? 'Đối chiếu và xác nhận bản khai báo hoàn thành thi công của Chỉ huy trưởng vào hồ sơ vòng đời dự án.'
-      : 'Gửi khai báo hoàn thành thi công kèm tệp minh chứng để Giám sát xác nhận vào hồ sơ vòng đời dự án.'}
-    className="!p-5 !rounded-[16px]"
-    actions={<div className="flex flex-wrap items-center gap-2">{view && <Pill tone={statusPill.tone}>{statusPill.text}</Pill>}<PanelButton disabled={locked} onClick={() => { if (controller.current) void load(controller.current.signal) }}>Tải lại</PanelButton></div>}>
-    <Feedback error={readError || error} message={message} />
+  return <PanelShell icon="construction" title="Hoàn thành thi công" className="min-w-0 !p-4 !rounded-[16px]"
+    actions={<>{view && <Pill tone={statusPill.tone}>{statusPill.text}</Pill>}<PanelButton disabled={locked} onClick={() => { if (controller.current) void load(controller.current.signal) }}>Tải lại</PanelButton></>}>
+    <Feedback error={readError || error || downloadError} />
     {loading && <Loading />}
-    {view && <>
-      {view.actions.length > 0 && <div className="space-y-2">
-        <SectionTitle icon="history">Bản ghi khai báo và xác nhận</SectionTitle>
-        {view.actions.map(a => {
-          const evIds = constructionEvidenceIds(a)
-          return <div key={a.id} className="rg-subcard space-y-1 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <strong className="text-[var(--foreground)]">{a.kind === 'DeclareConstruction' ? 'Khai báo hoàn thành thi công' : 'Xác nhận hoàn thành thi công'}</strong>
-              <span className="font-mono text-[11px] text-[var(--text-muted)]" title={a.id}>#{a.id.slice(0, 8)} · {new Date(a.at).toLocaleString('vi-VN')}</span>
-            </div>
-            {a.sourceActionId && <p className="text-[var(--text-secondary)]" title={a.sourceActionId}>Xác nhận cho bản khai báo <span className="font-mono">#{a.sourceActionId.slice(0, 8)}</span></p>}
-            {evIds.length > 0 && <p className="text-[var(--text-secondary)]">Đính kèm {evIds.length} tệp minh chứng ({evIds.map(id => `#${id.slice(0, 8)}`).join(', ')})</p>}
-          </div>
-        })}
-      </div>}
-      <Feedback error={evidenceError} />
-      {isConfirmed && !attempt.current ? (
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
-          Hoàn thành thi công của dự án đã được Giám sát xác nhận trong hồ sơ vòng đời.
-        </div>
-      ) : isSupervisor && declarations.length === 0 ? <Empty>Chưa có bản khai báo hoàn thành thi công kèm minh chứng từ PM để xác nhận.</Empty> : <>
+    {view && <div className="space-y-2">
+      {isConfirmed && view.actions.filter(action => action.kind === 'ConfirmConstruction').map(action => (
+        <p key={action.id} className="text-xs text-[var(--text-secondary)]">
+          {actorNames.get(action.actorId) || 'Chưa có tên người xác nhận'} · {formatActionTime(action.at)}
+        </p>
+      ))}
+      {historicalConfirmations.map(entry => <p key={entry.id} className="text-xs text-[var(--text-secondary)]">
+        {actorNames.get(entry.actorId) || 'Chưa có tên người xác nhận'} · {formatActionTime(entry.recordedAtUtc)}
+      </p>)}
+      {view.actions.map(actionDetails)}
+      {isSupervisor && !isConfirmed && !canStart && <p className="text-xs text-[var(--text-secondary)]">
+        {declarations.length ? 'Chưa có hồ sơ khai báo đủ thông tin để xác nhận.' : 'Đang chờ Chỉ huy trưởng khai báo.'}
+      </p>}
+      {canStart && !formOpen && !attempt.current && <PanelButton variant="primary" disabled={locked} onClick={() => {
+        if (isSupervisor && sources.length === 1) setSource(sources[0].id)
+        setFormOpen(true)
+      }}>
+        {label}
+      </PanelButton>}
+    </div>}
+    {attempt.current && <PanelButton loading={busy} disabled={busy || loading} onClick={() => void submit()}>
+      {busy ? 'Đang xử lý…' : 'Đối chiếu lệnh đang chờ'}
+    </PanelButton>}
+    {view && canStart && formOpen && !attempt.current && <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
+        <Feedback error={evidenceError} />
         {isSupervisor && <Field label="Bản khai báo cần xác nhận" required error={sourceError}>
           <select
             className="rg-field w-full"
@@ -168,7 +229,7 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
             }}
           >
             <option value="">Chọn bản khai báo</option>
-            {declarations.map((a, idx) => <option key={a.id} value={a.id}>Khai báo #{idx + 1} · {new Date(a.at).toLocaleString('vi-VN')} (#{a.id.slice(0, 8)})</option>)}
+            {sources.map(a => <option key={a.id} value={a.id}>{formatActionTime(a.at)} · {actorNames.get(a.actorId) || 'Chưa có tên'}</option>)}
           </select>
         </Field>}
         <Field label="Lý do" required hint="Tối đa 2.000 ký tự." error={reasonError}>
@@ -194,7 +255,7 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
           </legend>
           {!evidenceError && files.length === 0 && !loading && <Empty>Chưa có tệp dự án đã xác minh trong nguồn độ phủ tuyến.</Empty>}
           {files.length > 0 && <div className="max-h-32 space-y-2 overflow-y-auto overscroll-contain">
-          {files.map((file, idx) => <label className="flex items-start gap-2 text-xs" key={file.id} title={file.id}>
+          {files.map((file, idx) => <label className="flex items-start gap-2 text-xs" key={file.id}>
             <input type="checkbox" className="mt-0.5" checked={selected.includes(file.id)} disabled={selected.length >= 100 && !selected.includes(file.id)}
               onChange={e => {
                 setTouched(prev => ({ ...prev, files: true }))
@@ -204,7 +265,6 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
               }} />
             <span className="min-w-0">
               <strong className="font-medium text-[var(--foreground)]">{file.kind === 'HANDOVER' ? `Biên bản bàn giao #${idx + 1}` : `Tài liệu bảo trì #${idx + 1}`}</strong>
-              <span className="ml-1.5 font-mono text-[11px] text-[var(--text-muted)]">#{file.id.slice(0, 8)}</span>
               {file.provenance === 'TEST_ONLY' && <span className="ml-1.5 text-[11px] text-[var(--warning)]">· Dữ liệu kiểm thử</span>}
             </span>
           </label>)}
@@ -212,11 +272,11 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor }: { 
           {filesError && <p role="alert" className="text-xs text-[var(--danger)]">{filesError}</p>}
         </fieldset>
         <div className="rg-footer">
-          <PanelButton variant="primary" loading={busy} disabled={busy || loading} onClick={() => { void submit() }}>
-            {attempt.current ? 'Đối chiếu lệnh đang chờ' : label}
+          <PanelButton disabled={locked} onClick={() => setFormOpen(false)}>Đóng biểu mẫu</PanelButton>
+          <PanelButton variant="primary" disabled={locked} onClick={() => { void submit() }}>
+            {isSupervisor ? 'Gửi xác nhận' : 'Gửi khai báo'}
           </PanelButton>
         </div>
-      </>}
-    </>}
+    </div>}
   </PanelShell>
 }

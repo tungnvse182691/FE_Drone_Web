@@ -361,7 +361,9 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
     }
   }
   const control='mt-1 block w-full rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--foreground)] p-2 text-xs'
-  return <section className="rg-holo-card rounded-2xl p-5 space-y-3 font-body"><h2 className="font-bold text-base text-[var(--foreground)]">Tài liệu, bàn giao &amp; bảo hành</h2>
+  return <details className="rg-holo-card rounded-2xl p-4 font-body">
+    <summary className="cursor-pointer font-bold text-base text-[var(--foreground)]">Tài liệu, bàn giao &amp; bảo hành</summary>
+    <div className="mt-3 space-y-3">
     {loading && <p role="status" className="text-xs text-[var(--text-secondary)]">Đang đọc hồ sơ nguồn…</p>}
     {work && work.warranties.length > 0 && (
       <div className="space-y-2">
@@ -487,5 +489,6 @@ export function ProjectWarrantyCard({projectId,onOpenCoverage}:{projectId:string
         {busy ? 'Đang xử lý…' : !held ? 'Lập bảo hành hiệu lực' : held.receipt !== undefined ? 'Đối chiếu bảo hành đã gửi' : 'Tiếp tục yêu cầu đang chờ'}
       </button>
     </form>}
-  </section>
+    </div>
+  </details>
 }

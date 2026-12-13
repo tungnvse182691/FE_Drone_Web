@@ -23,7 +23,7 @@ globalThis.constructionTestClient = {
   async get(url) { calls.push(['GET', url]); return getResponse },
   async post(url, body, config) { calls.push(['POST', url, body, config.headers]); if (postResponse instanceof Error) throw postResponse; return postResponse },
 }
-const { constructionLifecycleService: service } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const { constructionLifecycleService: service, constructionOptions } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 
 test('PM sends verified project file IDs and exact lifecycle headers, then reads the new declaration', async () => {
   const initial = view([])
@@ -72,6 +72,33 @@ test('ambiguous POST retries use the same headers and body; known receipt retrie
   assert.equal((await service.submit(attempt)).action.id, declaration)
   assert.deepEqual(calls[1], calls[2])
   assert.equal(calls.filter(([method]) => method === 'POST').length, 2)
+})
+
+test('a saved declaration blocks a second PM command even when its evidence cannot be read', async () => {
+  reset(view([{ ...declare, factsJson: 'invalid' }]))
+  const current = await service.read(project)
+  assert.equal(constructionOptions(current).declarations.length, 1)
+  assert.deepEqual(constructionOptions(current).confirmationSources, [])
+  assert.throws(() => service.prepare(current, actor, { reason: 'Duplicate', evidenceFileIds: [evidence] }, [{ id: evidence }]), /đã có hồ sơ/)
+  assert.equal(calls.some(([method]) => method === 'POST'), false)
+})
+
+test('the saved confirmation and confirmed historical projection both disallow new commands', async () => {
+  for (const actions of [[declare, confirm], []]) {
+    reset(view(actions, 'c', 'CONFIRMED'))
+    const current = await service.read(project)
+    assert.equal(constructionOptions(current).canDeclare, false)
+    assert.deepEqual(constructionOptions(current).confirmationSources, [])
+    assert.throws(() => service.prepare(current, actor, { reason: 'Duplicate', evidenceFileIds: [], sourceActionId: declaration }, []), /khai báo/)
+    assert.equal(calls.some(([method]) => method === 'POST'), false)
+  }
+})
+
+test('a declaration from another project is excluded from confirmation choices', async () => {
+  reset(view([{ ...declare, projectId: randomUUID() }, { ...declare, id: randomUUID(), factsJson: '{"evidenceFileIds":[]}' }]))
+  const current = await service.read(project)
+  assert.equal(constructionOptions(current).declarations.length, 1)
+  assert.deepEqual(constructionOptions(current).confirmationSources, [])
 })
 
 test('coverage supplies only explicit fileId values from verified project file sources', async () => {
