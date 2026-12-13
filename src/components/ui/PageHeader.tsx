@@ -19,6 +19,7 @@ export interface PageHeaderProps {
   badge?: React.ReactNode
   onBack?: () => void
   backLabel?: string
+  backInBreadcrumb?: boolean
   actions?: React.ReactNode
   filters?: React.ReactNode
   className?: string
@@ -29,6 +30,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   badge,
   onBack,
   backLabel = 'Quay lại',
+  backInBreadcrumb = false,
   actions,
   filters,
   className = '',
@@ -36,7 +38,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   return (
     <header className={`relative pb-4 sm:pb-5 border-b border-[var(--border)] space-y-3.5 ${className}`}>
       {onBack && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className={backInBreadcrumb ? 'md:hidden' : undefined}>
           <Button variant="secondary" size="sm" onClick={onBack}>
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>{backLabel}</span>

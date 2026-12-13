@@ -45,9 +45,8 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
   wrapLayerControls,
   renderLayout
 }: RiskDeteriorationSectionProps<T>) => {
-  const map = (
+  const mapHeader = (
     <>
-      {/* Header card */}
       <div className="relative rg-holo-card rounded-[20px] overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#f97316] via-[#fb923c] to-transparent" />
         <div className={`flex flex-col justify-between gap-4 md:items-center ${wrapLayerControls ? 'p-3 sm:p-5 xl:flex-row' : 'p-5 md:flex-row'}`}>
@@ -100,9 +99,12 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
         </div>
       )}
 
-      {/* Map Container */}
+    </>
+  )
+
+  const map = (
       <div className={`relative overflow-hidden rounded-[20px] border border-[var(--rg-border)] shadow-2xs ${renderLayout
-        ? hasMapGeometry ? 'h-[clamp(16rem,42vh,26rem)] bg-slate-900' : 'h-28 bg-[var(--rg-surface-subtle)]'
+        ? `h-[clamp(24rem,65vh,40rem)] min-w-0 lg:h-full ${hasMapGeometry ? 'bg-slate-900' : 'bg-[var(--surface-subtle)]'}`
         : 'h-[420px] bg-slate-900'}`}>
         <div ref={mapContainerRef} className={`w-full h-full ${hasMapGeometry ? '' : 'invisible'}`} />
 
@@ -161,8 +163,13 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
         </div>}
       </div>
 
-      {/* Warnings / Coordinate Info */}
-      {!!warnings.length && (
+  )
+
+  const mapWarnings = !!warnings.length && (renderLayout ? (
+    <ul className="space-y-1 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 text-xs text-[var(--text-secondary)]">
+      {warnings.map((warning, index) => <li key={index} className="break-words">{warning}</li>)}
+    </ul>
+  ) : (
         <details className="text-xs text-[var(--text-secondary)] bg-[var(--accent-subtle)] border border-[var(--accent-border)] rounded-xl p-3">
           <summary className="font-bold text-[var(--accent-ink)] cursor-pointer flex items-center gap-1.5 select-none">
             <span className="material-symbols-outlined text-[16px] text-[var(--accent-ink)]">info</span>
@@ -174,12 +181,36 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
             ))}
           </div>
         </details>
-      )}
+  ))
 
-    </>
-  )
-
-  const segmentTable = (
+  const segmentTable = renderLayout ? (
+    <section aria-label="Danh sách phân đoạn kỹ thuật" className="rg-holo-card flex h-80 min-h-0 min-w-0 flex-col rounded-[20px] lg:h-full">
+      <h3 className="shrink-0 border-b border-[var(--border)] px-4 py-3 text-sm font-semibold">
+        Danh sách phân đoạn kỹ thuật{!loading && !error && ` (${segments.length})`}
+      </h3>
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain" tabIndex={0} role="region" aria-label="Phân đoạn đã công bố">
+        {loading ? <div className="p-4" role="status"><SkeletonLayout variant="table" /></div>
+          : error ? <p className="p-4 text-sm text-[var(--danger)]">Không tải được phân đoạn.</p>
+          : !segments.length ? <div className="p-4"><EmptyState title="Chưa có phân đoạn đã công bố trong phạm vi này." icon="inbox" /></div>
+          : <ol className="divide-y divide-[var(--border-subtle)]">
+            {segments.map((segment, index) => (
+              <li key={segment.id} className={`flex items-center gap-3 px-4 py-3 ${activeSegmentId === segment.id ? 'bg-[var(--accent-subtle)]' : ''}`}>
+                <span className="shrink-0 font-semibold tabular-nums text-[var(--foreground)]" aria-label={`STT ${index + 1}`}>{index + 1}</span>
+                <dl className="min-w-0 flex-1 space-y-1 text-xs tabular-nums text-[var(--text-secondary)]">
+                  <div className="break-words"><dt className="inline">Lý trình </dt><dd className="inline font-medium">{segment.chainage_display}</dd></div>
+                  <div className="break-words"><dt className="inline">Chiều dài </dt><dd className="inline">{formatQuantity(segment.length ?? (segment.end_km_num - segment.start_km_num) * 1000)} m</dd></div>
+                </dl>
+                <ArcButton type="button" size="sm" variant={activeSegmentId === segment.id ? 'primary' : 'secondary'}
+                  className="shrink-0" disabled={segment.coordinates.length < 2} onClick={() => onFocusSegment(segment)}
+                  aria-pressed={activeSegmentId === segment.id} aria-label={`Xem đoạn ${index + 1}`} title="Định vị phân đoạn">
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">my_location</span>
+                </ArcButton>
+              </li>
+            ))}
+          </ol>}
+      </div>
+    </section>
+  ) : (
       <div className="rg-holo-card min-w-0 rounded-[20px] overflow-hidden flex flex-col">
         <div className="p-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -188,17 +219,17 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
               Danh sách phân đoạn kỹ thuật {loading ? '' : `(${segments.length})`}
             </h3>
           </div>
-          {!renderLayout && <span className="text-xs opacity-70">
+          <span className="text-xs opacity-70">
             Số liệu lý trình từ gói hình học công bố
-          </span>}
+          </span>
         </div>
 
-        <div className={`rg-table-wrap overflow-auto w-full ${renderLayout ? 'max-h-[420px]' : ''}`}>
+        <div className="rg-table-wrap overflow-auto w-full">
           <table className="rg-table w-full text-left text-xs">
             <thead>
               <tr>
                 <th className="w-12 text-center">STT</th>
-                {!renderLayout && <th>Tên đoạn</th>}
+                <th>Tên đoạn</th>
                 <th>Lý trình</th>
                 <th>Chiều dài</th>
                 <th className="text-center">Định vị</th>
@@ -207,13 +238,13 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={renderLayout ? 4 : 5} className="p-4" role="status">
+                  <td colSpan={5} className="p-4" role="status">
                     <SkeletonLayout variant="table" />
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={renderLayout ? 4 : 5} className="p-8 text-center text-rose-400">
+                  <td colSpan={5} className="p-8 text-center text-rose-400">
                     <div className="inline-flex items-center gap-2">
                       <span className="material-symbols-outlined text-[18px]">error</span>
                       <span>Không tải được phân đoạn.</span>
@@ -222,7 +253,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
                 </tr>
               ) : !segments.length ? (
                 <tr>
-                  <td colSpan={renderLayout ? 4 : 5} className="py-6">
+                  <td colSpan={5} className="py-6">
                     <EmptyState title="Chưa có phân đoạn đã công bố trong phạm vi này." icon="inbox" />
                   </td>
                 </tr>
@@ -237,12 +268,12 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
                       }`}
                     >
                       <td className="text-center font-mono text-xs opacity-70">{idx + 1}</td>
-                      {!renderLayout && <td className="font-medium">
+                      <td className="font-medium">
                         <div className="flex items-center gap-2">
                           <span className={`w-2 h-2 rounded-full ${isSelected ? 'bg-orange-500 ring-2 ring-orange-500/30' : 'bg-sky-400'}`} />
                           <span>{s.section_name}</span>
                         </div>
-                      </td>}
+                      </td>
                       <td className="font-mono opacity-85">
                         {s.chainage_display}
                       </td>
@@ -264,7 +295,7 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
                           }
                         >
                           <span className="material-symbols-outlined text-[14px]">my_location</span>
-                          <span className={renderLayout ? 'sr-only' : undefined}>Xem đoạn {idx + 1}</span>
+                          <span>Xem đoạn {idx + 1}</span>
                         </ArcButton>
                       </td>
                     </tr>
@@ -277,5 +308,8 @@ export const RiskDeteriorationSection = <T extends SegmentRow,>({
       </div>
   )
 
-  return renderLayout ? renderLayout(map, segmentTable) : <section className="space-y-4">{map}{segmentTable}</section>
+  return <section className="min-w-0 space-y-4">{mapHeader}
+    {renderLayout ? renderLayout(map, segmentTable) : <>{map}{mapWarnings}{segmentTable}</>}
+    {renderLayout && mapWarnings}
+  </section>
 }

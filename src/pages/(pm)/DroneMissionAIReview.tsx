@@ -347,7 +347,7 @@ export const DroneMissionAIReview: React.FC = () => {
           <Link
             to={listHref}
             state={listState}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-ink)] hover:underline transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-ink)] hover:underline transition-colors md:hidden"
           >
             <ArrowLeft aria-hidden="true" size={14}/>
             <span>Quay lại danh sách đợt bay</span>
@@ -402,18 +402,6 @@ export const DroneMissionAIReview: React.FC = () => {
             </div>
           </div>
 
-          {/* Nút hành động */}
-          <div className="flex items-center justify-between pt-4 border-t border-[var(--border)]">
-            <button
-              type="button"
-              onClick={() => navigate(listHref, { state: listState })}
-              className="px-4 py-2 text-xs font-semibold rounded-lg border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--hover-bg)] transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <ArrowLeft aria-hidden="true" size={16}/>
-              <span>Quay lại danh sách khảo sát</span>
-            </button>
-
-          </div>
         </div>
       </div>
     )

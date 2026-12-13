@@ -254,7 +254,7 @@ export function useRouteBreadcrumb(override: RouteBreadcrumbOverride | null): vo
 /**
  * Registers an active PageSubView in the Global Header Breadcrumb without rendering a duplicate in-page breadcrumb.
  */
-export function useBreadcrumbSubview(label: string | null, onBack: () => void): void {
+export function useBreadcrumbSubview(label: string | null, onBack: () => void): boolean {
   const actions = useContext(BreadcrumbActionsContext)
   const pathname = actions?.pathname ?? ''
   const idRef = useRef<symbol | null>(null)
@@ -281,4 +281,6 @@ export function useBreadcrumbSubview(label: string | null, onBack: () => void): 
       actions.removeSubview(id)
     }
   }, [actions, pathname, label, stableBack])
+
+  return !!actions && !!label?.trim()
 }

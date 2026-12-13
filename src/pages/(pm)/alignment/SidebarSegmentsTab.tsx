@@ -4,7 +4,6 @@ import React, { useState } from 'react'
 import {
   SplitSquareVertical,
   Sparkles,
-  Plus,
   Trash2,
   Upload,
   Lock
@@ -39,7 +38,6 @@ export interface SidebarSegmentsTabProps {
   branches?: BranchItem[]
   selectedTargetType?: 'MAINLINE' | string
   onSelectTargetType?: (type: 'MAINLINE' | string) => void
-  onOpenAddBranchModal?: () => void
   onDeleteBranch?: (branchId: string) => void
   onClearAllSegments?: () => void
   onOpenImportModal?: () => void
@@ -71,7 +69,6 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
   branches = [],
   selectedTargetType = 'MAINLINE',
   onSelectTargetType,
-  onOpenAddBranchModal,
   onDeleteBranch,
   onClearAllSegments,
   onOpenImportModal,
@@ -94,7 +91,7 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
   return (
     <>
       <div className="space-y-2">
-        {(branches.length > 0 || canEdit && onOpenAddBranchModal) && <div className="space-y-2">
+        {branches.length > 0 && <div className="space-y-2">
             <div className="flex items-center gap-1.5 empty:hidden">
               {canEdit && selectedTargetType !== 'MAINLINE' && onDeleteBranch && (
                 <button
@@ -112,16 +109,6 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                 >
                   <Trash2 className="w-3 h-3" />
                   <span>Xóa nhánh này</span>
-                </button>
-              )}
-              {canEdit && onOpenAddBranchModal && (
-                <button
-                  type="button"
-                  onClick={onOpenAddBranchModal}
-                  className="text-[11px] font-bold text-[var(--accent-ink)] hover:underline flex items-center gap-1 bg-[var(--accent-subtle)] px-2 py-0.5 rounded-md border border-[var(--accent-border)] transition-colors cursor-pointer"
-                >
-                  <Plus className="w-3 h-3" />
-                  <span>Tạo tuyến nhánh</span>
                 </button>
               )}
             </div>

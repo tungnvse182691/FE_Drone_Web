@@ -1,9 +1,9 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Bell, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, UserCircle } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
-import { useThemeStore, themeOriginFromEvent, type ThemeMode } from '../../store/themeStore'
+import { useThemeStore, type ThemeMode } from '../../store/themeStore'
 import { RoleCode } from '../../types/enums'
 import type { HubProject } from '../../types/domain'
 import {
@@ -12,10 +12,9 @@ import {
 } from '../../config/navigation'
 import { Tooltip } from '../ui/Tooltip'
 import { SidebarTrigger, useSidebar } from '../ui/sidebar'
-import { Button } from '@/components/arc/button/button'
 import SegmentedControl from '@/components/arc/segmented-control/segmented-control'
 import { UserMenu, type ThemePreference } from '@/components/arc/user-menu/user-menu'
-import { MenuIcon, SunMoonIcon } from '@/components/arc/icon-morph/icon-morph'
+import { MenuIcon } from '@/components/arc/icon-morph/icon-morph'
 import { NotificationBell } from './NotificationBell'
 import { useBreadcrumbState } from './BreadcrumbContext'
 import { GlobalBreadcrumb, type GlobalBreadcrumbNode } from './GlobalBreadcrumb'
@@ -60,13 +59,11 @@ export const Header: React.FC<HeaderProps> = ({
   const logout = useAuthStore((s) => s.logout)
   const theme = useThemeStore((s) => s.theme)
   const setTheme = useThemeStore((s) => s.setTheme)
-  const toggleTheme = useThemeStore((s) => s.toggleTheme)
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { open, isMobile, openMobile } = useSidebar()
   const { routeOverride, subviews } = useBreadcrumbState()
-  const [avatarError, setAvatarError] = useState(false)
   const lastThemeOriginRef = React.useRef<{ x: number; y: number } | undefined>(undefined)
 
   const isSupervisor = user?.role === RoleCode.SUPERVISOR
@@ -314,38 +311,22 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <SegmentedControl
             label="Chế độ giao diện"
+            iconOnly
             value={theme}
             onValueChange={(value) => setTheme(value as ThemeMode, lastThemeOriginRef.current)}
             options={[
               {
                 value: 'light',
-                label: 'Sáng',
-                accessory: <Sun className="inline w-3.5 h-3.5 ml-1 transition-transform duration-200" aria-hidden="true" />,
+                label: 'Giao diện sáng',
+                accessory: <Sun className="size-4" aria-hidden="true" />,
               },
               {
                 value: 'dark',
-                label: 'Tối',
-                accessory: <Moon className="inline w-3.5 h-3.5 ml-1 transition-transform duration-200" aria-hidden="true" />,
+                label: 'Giao diện tối',
+                accessory: <Moon className="size-4" aria-hidden="true" />,
               },
             ]}
           />
-        </div>
-
-        <div className="rg-header-theme-toggle shrink-0">
-          <Tooltip
-            content={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
-            position="bottom"
-          >
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={(e) => toggleTheme(themeOriginFromEvent(e))}
-              aria-label={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
-              className="!h-9 !px-2.5"
-            >
-              <SunMoonIcon state={theme === 'dark'} size={16} />
-            </Button>
-          </Tooltip>
         </div>
 
         <NotificationBell
@@ -357,7 +338,7 @@ export const Header: React.FC<HeaderProps> = ({
           <UserMenu
             className="rg-header-account-trigger"
             align="end"
-            showName
+            triggerLabel={roleShort}
             showTheme
             theme={theme}
             onThemeChange={handleUserThemeChange}
@@ -365,7 +346,7 @@ export const Header: React.FC<HeaderProps> = ({
               name: displayName,
               email: user?.email || roleTitle,
               plan: roleShort,
-              avatarSrc: !avatarError ? user?.avatar_url || undefined : undefined,
+              avatarSrc: user?.avatar_url || undefined,
             }}
             labels={{
               theme: 'Giao diện',
@@ -402,7 +383,7 @@ export const Header: React.FC<HeaderProps> = ({
               try {
                 await logout()
               } catch {
-                setAvatarError(false)
+                // Continue to the login screen after local sign-out.
               }
               navigate('/login')
             }}

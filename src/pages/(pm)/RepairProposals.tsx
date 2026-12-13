@@ -299,7 +299,7 @@ function RepairProposalsContent() {
       />
     </div>
     {detailOpen && <div ref={detailHeading} tabIndex={-1} className="min-w-0 space-y-4">
-      <div>
+      <div className="md:hidden">
         <ArcButton type="button" variant="secondary" size="sm" onClick={closePackage}>
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Gói sửa chữa</span>

@@ -74,7 +74,7 @@ export interface RouteRegistryNode {
   /** Default / fallback display label */
   label: string
   /** Sidebar item id (direct group id or sub-item id) highlighted when active */
-  sidebarItemId: string
+  sidebarItemId: string | null
   /** Sidebar group id that owns this route */
   navGroupId: string
   /** Permission tag synchronized with ProtectedRoute and useRoleAccess */
@@ -261,15 +261,6 @@ export const PM_NAV_GROUPS: NavGroupCore[] = [
         description: 'Tổng hợp chỉ số SLA, tiến độ & rủi ro bảo hành',
       },
       {
-        id: 'pm-research',
-        label: 'Thực nghiệm AI',
-        path: '/pm/research-validation',
-        matchPrefixes: ['/pm/research-validation', '/pm/rpt-09'],
-        iconId: 'research',
-        keywords: ['thuc nghiem', 'kiem dinh', 'mo hinh', 'rpt-09'],
-        description: 'Đánh giá độ chính xác mô hình nhận diện AI',
-      },
-      {
         id: 'pm-audit',
         label: 'Nhật ký hoạt động',
         path: '/pm/audit-trail',
@@ -437,15 +428,6 @@ export const SUP_NAV_GROUPS: NavGroupCore[] = [
         iconId: 'reports',
         keywords: ['rui ro', 'kpi', 'bao cao', 'sla'],
         description: 'Phân tích điểm nóng hư hỏng & chỉ số bảo hành',
-      },
-      {
-        id: 'sup-research',
-        label: 'Kiểm định mô hình',
-        path: '/sup/research-validation',
-        matchPrefixes: ['/sup/research-validation', '/sup/rpt-09'],
-        iconId: 'research',
-        keywords: ['kiem dinh', 'mo hinh', 'ai', 'rpt-09'],
-        description: 'Kiểm định độ tin cậy mô hình đánh giá AI',
       },
       {
         id: 'sup-audit',
@@ -824,7 +806,7 @@ export const PM_ROUTE_REGISTRY: RouteRegistryNode[] = [
     pattern: '/pm/research-validation',
     parentId: 'pm-dashboard',
     label: 'Thực nghiệm AI',
-    sidebarItemId: 'pm-research',
+    sidebarItemId: null,
     navGroupId: 'reports',
     permission: 'PM_OR_SUPERVISOR',
   },
@@ -834,7 +816,7 @@ export const PM_ROUTE_REGISTRY: RouteRegistryNode[] = [
     pattern: '/pm/rpt-09',
     parentId: 'pm-research',
     label: 'Đối soát mô hình (RPT-09)',
-    sidebarItemId: 'pm-research',
+    sidebarItemId: null,
     navGroupId: 'reports',
     permission: 'PM_OR_SUPERVISOR',
   },
@@ -1176,7 +1158,7 @@ export const SUP_ROUTE_REGISTRY: RouteRegistryNode[] = [
     pattern: '/sup/research-validation',
     parentId: 'sup-dashboard',
     label: 'Kiểm định mô hình',
-    sidebarItemId: 'sup-research',
+    sidebarItemId: null,
     navGroupId: 'reports',
     permission: 'PM_OR_SUPERVISOR',
   },
@@ -1186,7 +1168,7 @@ export const SUP_ROUTE_REGISTRY: RouteRegistryNode[] = [
     pattern: '/sup/rpt-09',
     parentId: 'sup-research',
     label: 'Đối soát mô hình (RPT-09)',
-    sidebarItemId: 'sup-research',
+    sidebarItemId: null,
     navGroupId: 'reports',
     permission: 'PM_OR_SUPERVISOR',
   },

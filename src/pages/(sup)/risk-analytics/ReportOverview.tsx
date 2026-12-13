@@ -1,6 +1,6 @@
 import type { Metric } from '../../../api/services/projectReportingService'
 import { formatQuantity } from '../../../utils/formatQuantity'
-import { availabilityLabel, explainReasons, label } from './reportMenuLabels'
+import { availabilityLabel, explainReasons } from './reportMenuLabels'
 import { readAcceptanceRate, readStatusCount } from './reportOverviewMetrics'
 
 export function ReportOverview({ metrics, hasPeriod }: { metrics: Metric[]; hasPeriod: boolean }) {
@@ -33,12 +33,6 @@ export function ReportOverview({ metrics, hasPeriod }: { metrics: Metric[]; hasP
       : []),
   ]
   const cards = rawCards.filter(card => card.supported)
-  const bars = defectStatuses.filter(row => row.dimensions.status && row.value != null && row.availability !== 'UNAVAILABLE')
-  const maxCount = Math.max(1, ...bars.map(row => row.value ?? 0))
-  const hasEmptyInventory = defectStatuses.length === 1 &&
-    !defectStatuses[0].dimensions.status && defectStatuses[0].value === 0 && defectStatuses[0].availability === 'AVAILABLE'
-  const incompleteDefects = defectStatuses.find(row => row.availability !== 'AVAILABLE')
-
   return <>
     {cards.length > 0 ? (
       <dl
@@ -62,23 +56,7 @@ export function ReportOverview({ metrics, hasPeriod }: { metrics: Metric[]; hasP
         Các chỉ số KPI chính của dự án này hiện chưa có dữ liệu khả dụng từ máy chủ trong phạm vi đã chọn.
       </div>
     )}
-    <div className={`grid items-start gap-3 ${acceptanceSupported ? 'lg:grid-cols-2' : 'grid-cols-1'}`}>
-      <section className="rg-holo-card min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4">
-        <h2 className="font-sansation text-base font-bold text-[var(--foreground)]">Tình trạng khiếm khuyết</h2>
-        {bars.length ? <ul className="mt-3 space-y-3">
-          {bars.map((row, index) => <li key={index}>
-            <div className="mb-1 flex justify-between gap-2 text-sm">
-              <span className="text-[var(--text-secondary)]">{label(row.dimensions.status)}</span>
-              <span className="font-semibold tabular-nums text-[var(--foreground)]">{formatQuantity(row.value)}</span>
-            </div>
-            <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]" aria-hidden="true">
-              <div className="h-full rounded-full bg-[#f97316]" style={{ width: `${(row.value ?? 0) / maxCount * 100}%` }} />
-            </div>
-          </li>)}
-        </ul> : <p className="mt-2 text-sm text-[var(--text-secondary)]">{hasEmptyInventory ? 'Chưa có khiếm khuyết trong phạm vi này.' : 'Chưa có dữ liệu theo trạng thái.'}</p>}
-        {incompleteDefects && <p className="mt-2 text-xs text-amber-500">{explainReasons(incompleteDefects.reasonCodes) || availabilityLabel(incompleteDefects.availability)}</p>}
-      </section>
-      {acceptanceSupported && (
+    {acceptanceSupported && (
         <section className="rg-holo-card min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4">
           <h2 className="font-sansation text-base font-bold text-[var(--foreground)]">Tiến độ nghiệm thu</h2>
           {rate != null ? <>
@@ -86,7 +64,6 @@ export function ReportOverview({ metrics, hasPeriod }: { metrics: Metric[]; hasP
             <progress className="mt-2 h-2 w-full accent-[#f97316]" aria-label="Tỷ lệ nghiệm thu" max={100} value={rate} />
           </> : <p className="mt-2 text-sm text-[var(--text-secondary)]">{acceptance?.reasonCodes.length ? explainReasons(acceptance.reasonCodes) : 'Chưa có dữ liệu nghiệm thu.'}</p>}
         </section>
-      )}
-    </div>
+    )}
   </>
 }

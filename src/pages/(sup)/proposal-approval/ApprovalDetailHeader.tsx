@@ -56,6 +56,7 @@ export const ApprovalDetailHeader: React.FC<ApprovalDetailHeaderProps> = ({
     <PageHeader
       onBack={onNavigateProposals}
       backLabel="Quay lại danh sách"
+      backInBreadcrumb
       title={packageName}
       subtitle={`${routeDisplay || '—'} · ${chainageDisplay || '—'}`}
       badge={

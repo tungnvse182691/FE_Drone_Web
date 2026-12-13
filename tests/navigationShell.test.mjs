@@ -45,6 +45,17 @@ test('PM and SUP list projects under Tổng quan and keep alignment as a standal
   }
 })
 
+test('AI experimentation deep links remain available without navigation commands', () => {
+  for (const [role, base] of [['PROJECT_MANAGER', '/pm'], ['SUPERVISOR', '/sup']]) {
+    for (const path of [`${base}/research-validation`, `${base}/rpt-09`]) {
+      assert.equal(nav.matchRouteNode(path, role)?.node.permission, 'PM_OR_SUPERVISOR')
+      assert.equal(nav.resolveRouteMeta(path, role).sidebarItemId, null)
+      assert.ok(!nav.getNavGroupsData(role).some(group => group.items?.some(item => item.path === path)))
+      assert.ok(!nav.getAuthorizedCommandsData(role).some(command => command.path === path))
+    }
+  }
+})
+
 test('100% of rendered /pm and /sup routes in App.tsx map to an explicit ROUTE_REGISTRY node', async () => {
   const appSrc = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
   const pmSection = appSrc.slice(appSrc.indexOf('path="/pm"'), appSrc.indexOf('path="/sup"'))

@@ -969,7 +969,7 @@ export const MeasurementsTab: React.FC<MeasurementsTabProps> = ({
       {detailOpen && (
         <section aria-labelledby="field-task-detail-title" className="rg-holo-card p-5 sm:p-6 space-y-4 min-w-0">
           <header className="space-y-2 border-b border-[var(--border)] pb-3">
-            <ArcButton type="button" variant="secondary" size="sm" onClick={onCloseTask}>
+            <ArcButton type="button" variant="secondary" size="sm" onClick={onCloseTask} className="md:!hidden">
               <Icon name="arrow_back" size={16} />
               <span>Quay lại danh sách nhiệm vụ</span>
             </ArcButton>

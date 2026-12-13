@@ -38,7 +38,8 @@
   color: var(--accent-ink);
 }
 
-.rg-header-theme-options,
+.rg-header-theme-options { display: flex; }
+
 .rg-header-search-label,
 .rg-header-search-shortcut {
   display: none;
@@ -50,18 +51,11 @@
 
 @container office-header (min-width: 70rem) {
   .rg-header-search-label { display: inline; }
-  .rg-header-theme-options { display: flex; }
-  .rg-header-theme-toggle { display: none; }
-}
-
-@container office-header (max-width: 56rem) {
-  .rg-office-header .rg-header-account-trigger[data-name] { padding-right: 4px; }
-  .rg-header-account-trigger > :not(:first-child) { display: none; }
 }
 
 @container office-header (max-width: 28rem) {
   .rg-header-breadcrumb,
-  .rg-header-theme-toggle { display: none; }
+  .rg-header-theme-options { display: none; }
 }
 
 /* Obsidian Hybrid Command Rail (Light & Dark consistent obsidian navigation anchor) */

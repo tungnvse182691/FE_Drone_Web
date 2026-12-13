@@ -36,12 +36,12 @@ export function MissionHeader({
   return (
     <header className="rg-holo-surface flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl border border-[var(--border)] px-4 py-3">
       <div className="min-w-0 flex-1 basis-72">
-        <nav aria-label="Điều hướng thẩm định" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-[var(--accent-ink)]">
+        <nav aria-label="Điều hướng thẩm định" className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-[var(--accent-ink)] ${detailHref && basePath === '/pm' ? '' : 'md:hidden'}`}>
           <Link
             to={listHref}
             state={listState}
             onClick={event => { if (!canLeave()) event.preventDefault() }}
-            className="inline-flex items-center gap-1 hover:underline"
+            className="inline-flex items-center gap-1 hover:underline md:hidden"
           >
             <ArrowLeft aria-hidden="true" size={14}/> {basePath === '/sup' ? 'Giám sát Drone' : 'Đợt bay Drone'}
           </Link>

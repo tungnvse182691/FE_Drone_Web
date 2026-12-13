@@ -37,7 +37,6 @@ export interface AlignmentSidebarProps {
   branches?: BranchItem[]
   selectedTargetType?: 'MAINLINE' | string
   onSelectTargetType?: (type: 'MAINLINE' | string) => void
-  onOpenAddBranchModal?: () => void
   onDeleteBranch?: (branchId: string) => void
   onClearAllSegments?: () => void
   onOpenImportModal?: () => void
@@ -81,7 +80,6 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
   branches = [],
   selectedTargetType = 'MAINLINE',
   onSelectTargetType,
-  onOpenAddBranchModal,
   onDeleteBranch,
   onClearAllSegments,
   onOpenImportModal,
@@ -160,7 +158,6 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
             branches={branches}
             selectedTargetType={selectedTargetType}
             onSelectTargetType={onSelectTargetType}
-            onOpenAddBranchModal={onOpenAddBranchModal}
             onDeleteBranch={onDeleteBranch}
             onClearAllSegments={onClearAllSegments}
             onOpenImportModal={onOpenImportModal}

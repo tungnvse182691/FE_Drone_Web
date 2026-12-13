@@ -54,6 +54,7 @@ export const CloseoutHeader: React.FC<CloseoutHeaderProps> = ({
     <PageHeader
       onBack={onNavigateProposals}
       backLabel="Quay lại danh sách"
+      backInBreadcrumb
       title={
         currentPackage
           ? [currentPackage.title, currentPackage.code].filter(Boolean).join(' · ')

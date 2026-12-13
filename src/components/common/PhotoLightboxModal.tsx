@@ -112,6 +112,7 @@ export const PhotoLightboxModal: React.FC<PhotoLightboxModalProps> = ({
       subtitle={subtitle}
       badge={statusBadge}
       backLabel="Đóng ảnh"
+      keepBackButton
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {secondaryPhotoUrl && (

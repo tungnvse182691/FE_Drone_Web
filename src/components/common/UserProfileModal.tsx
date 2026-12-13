@@ -202,6 +202,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         </span>
       }
       backLabel="Đóng hồ sơ"
+      keepBackButton
     >
       <div className="rg-holo-card max-w-2xl w-full flex flex-col overflow-hidden">
         {/* Tab chuyển đổi: Hồ sơ & Bảo mật */}

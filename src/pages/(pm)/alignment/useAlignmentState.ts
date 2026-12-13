@@ -10,7 +10,7 @@ import {
   checkAndEnrichSegmentsContinuity
 } from './alignmentGeometryHelpers'
 import { computeAutoSplitSegments, checkMainlineSegmentsContinuity } from './alignmentSplitHelpers'
-import { branchLineRange, prepareBranchPreview } from './alignmentBranchHelpers'
+import { branchLineRange } from './alignmentBranchHelpers'
 import { coordinateDraftInput, useGeometryDraftWorkflow } from './useGeometryDraftWorkflow'
 import { useGeometryReadModel } from './useGeometryReadModel'
 import { useAlignmentMapState } from './useAlignmentMapState'
@@ -90,7 +90,7 @@ export function useAlignmentState() {
     segmentsState.setSelectedSegmentId(null); segmentsState.setSplitDistance(Number.NaN)
     segmentsState.setIsAddSegmentModalOpen(false)
     segmentsState.setNewSegForm(old => ({ ...old, code: '', startKm: Number.NaN, endKm: Number.NaN, roadWidthM: Number.NaN, laneCount: Number.NaN, surfaceMaterial: '' }))
-    setSelectedTargetType('MAINLINE'); setIsAddBranchModalOpen(false)
+    setSelectedTargetType('MAINLINE')
     setAlignmentStatus('DRAFT')
     segmentsState.setSplitSortOrder('asc')
   }
@@ -165,7 +165,6 @@ export function useAlignmentState() {
   // Nếu là Giám sát (Supervisor) mà trạng thái dự án là DRAFT (PM chưa trình duyệt), Giám sát xem như chưa có tuyến
   const [branches, setBranches] = useState<any[]>([])
   const [selectedTargetType, setSelectedTargetType] = useState<'MAINLINE' | string>('MAINLINE')
-  const [isAddBranchModalOpen, setIsAddBranchModalOpen] = useState<boolean>(false)
   const branchDistances = useRef(new Map<string, number>())
   const branchEditor = useRef({ branches, selectedTargetType })
   branchEditor.current = { branches, selectedTargetType }
@@ -199,16 +198,6 @@ export function useAlignmentState() {
     if (currentScope.current !== scopeKey || branchGeneration.current !== branchVersion) return
     branchEditor.current.branches = updated; setBranches(updated); markLocalDraft()
     mapState.syncMap(segmentsState.segments, selectedTargetType !== 'MAINLINE' && selection === 'ALL' ? selectedTargetType : selection, currentCoords, currentKmPoints, updated)
-  }
-  const handleAddBranch = (input: any) => {
-    if (currentScope.current !== scopeKey || branchGeneration.current !== branchVersion) return
-    try {
-      if (branchEditor.current.branches.some(branch => branch.id === input.id)) throw new Error('ID nhánh cục bộ đã tồn tại.')
-      const branch = prepareBranchPreview(input, currentCoords, currentKmPoints)
-      commitBranches([...branchEditor.current.branches, branch], branch.segments[0].id)
-      selectAlignmentTarget(branch.id)
-      showToast('Đã thêm nhánh từ hình học nguồn; lý trình nối chỉ là tham chiếu, chưa lưu/xác nhận.')
-    } catch (error) { showToast(error instanceof Error ? error.message : 'Dữ liệu nhánh không hợp lệ.') }
   }
 
   // Hook 1: Segments & Slabs State
@@ -819,9 +808,6 @@ export function useAlignmentState() {
     branchesCount: branches.length,
     selectedTargetType,
     setSelectedTargetType: selectAlignmentTarget,
-    isAddBranchModalOpen,
-    setIsAddBranchModalOpen,
-    handleAddBranch,
     isMainline,
     currentBranch,
     activeSegments,

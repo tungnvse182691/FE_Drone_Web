@@ -3,6 +3,7 @@
 /* The trigger anchors the menu, so it answers hover and press with color, never with scale. */
 .trigger { --presence-surface: var(--user-menu-surface, var(--surface)); position: relative; display: inline-flex; height: 40px; flex: none; align-items: center; gap: var(--space-2); margin: 0; padding: 4px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--foreground); font: inherit; font-family: var(--font-body); font-size: var(--text-sm); letter-spacing: var(--tracking-body); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color var(--duration-fast) var(--ease-standard); }
 .trigger[data-name] { padding-right: 10px; }
+.trigger[data-compact-label] { padding-inline: 8px; }
 @media (hover: hover) and (pointer: fine) { .trigger:hover { --presence-surface: var(--surface-muted); background: var(--surface-muted); } }
 .trigger[data-state="open"] { --presence-surface: var(--surface-muted); background: var(--surface-muted); }
 .trigger:active { --presence-surface: color-mix(in oklab, var(--surface-muted), var(--foreground) 8%); background: color-mix(in oklab, var(--surface-muted), var(--foreground) 8%); }
@@ -12,7 +13,7 @@
 .trigger[data-state="open"] .chevron { transform: rotate(180deg); }
 @media (max-width: 639px) {
   .trigger[data-name] { padding-right: 4px; }
-  .triggerName, .chevron { display: none; }
+  .trigger:not([data-compact-label]) :is(.triggerName, .chevron) { display: none; }
 }
 
 .face { position: relative; display: inline-grid; width: var(--face-size); height: var(--face-size); flex: none; }

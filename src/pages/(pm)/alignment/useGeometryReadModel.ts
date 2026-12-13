@@ -17,8 +17,6 @@ export function useGeometryReadModel(projectId: string) {
   const explicitDraft = params.get('draftId') || ''
   const newSectionDraft=params.get('newDraftSectionId')||''
   const newDraftVersion=params.get('newDraftVersionId')||''
-  const [newDraftBusy,setNewDraftBusy]=useState(false),[newDraftError,setNewDraftError]=useState('')
-  const opening=useRef(false),entryScope=useRef(scope);entryScope.current=scope
   const submissionSelected = !!activeSubmission && (!explicitGeometry || explicitDraft === activeSubmission.draftId && explicitRoad === activeSubmission.roadSectionId && explicitVersion === activeSubmission.confirmedRouteVersionId)
   const draftId = explicitDraft || (submissionSelected && activeSubmission?.status !== 'CONFIRMED' ? activeSubmission?.draftId || '' : '')
   const roadReference = explicitGeometry ? explicitRoad : ''
@@ -175,20 +173,5 @@ export function useGeometryReadModel(projectId: string) {
   }
   const newDraftAllowed=useAuthStore(s=>s.user?.role)===RoleCode.PROJECT_MANAGER && activeContext?.accessRole==='PM' && activeContext.status!=='CLOSED' && !contextLoading && !contextError && !submissionLoading && !submissionError && submissionScope===scope && (!activeSubmission || activeSubmission.status === 'CONFIRMED') && (!draftId || draft?.data.status === 'CONFIRMED' && draft.data.id === draftId)
   const newDraftTargetValid=!newSectionDraft || !!newDraftVersion && !!activeContext?.roadSections.some(r=>r.roadSectionId===newSectionDraft&&r.currentVersionId===newDraftVersion)
-  const openNewSectionDraft=async(sectionId:string)=>{
-    if(!newDraftAllowed||opening.current)return
-    const auth=useAuthStore.getState(),selectedScope=scope,selectedRoad=roadReference,selectedVersion=versionReference
-    const current=()=>entryScope.current===selectedScope&&useAuthStore.getState().authEpoch===auth.authEpoch&&useAuthStore.getState().user?.id===auth.user?.id&&selection.current.roadReference===selectedRoad&&selection.current.versionReference===selectedVersion
-    opening.current=true;setNewDraftBusy(true);setNewDraftError('')
-    try{
-      const [fresh,lookup]=await Promise.all([alignmentService.readProjectContext(projectId),geometrySubmissionService.read(projectId, { fresh: true })])
-      if(!current())return
-      const section=fresh.roadSections.find(r=>r.roadSectionId===sectionId&&r.currentVersionId)
-      if(fresh.projectId!==projectId||fresh.accessRole!=='PM'||fresh.status==='CLOSED'||lookup && lookup.status!=='CONFIRMED'||!section||sectionId!==selectedRoad||section.currentVersionId!==selectedVersion)throw new Error('Quyền, hồ sơ trình hoặc phiên bản tuyến đã thay đổi. Hãy đọc lại trước khi lập nháp.')
-      invalidate();setContext(fresh);setContextScope(scope)
-      const next=new URLSearchParams();next.set('newDraftSectionId',sectionId);next.set('newDraftVersionId',section.currentVersionId);setParams(next)
-    }catch(e:any){if(current())setNewDraftError(e?.response?`Không kiểm tra được điều kiện lập nháp: HTTP ${e.response.status} ${e.response.data?.code||''}`:e.message)}
-    finally{opening.current=false;if(entryScope.current===selectedScope)setNewDraftBusy(false)}
-  }
-  return {newSectionDraft,newDraftVersion,newDraftAllowed,newDraftTargetValid,newDraftBusy,newDraftError,openNewSectionDraft,submission:activeSubmission,submissionError,submissionLoading,submissionReady:submissionScope===scope, draftId,roadReference,versionReference,openDraft,openGeometry,openConfirmed,setReadiness,draft,readiness,draftLoading,draftError,profiles,profilesLoading,profileError,projects,loading,error,context:activeContext,currentRoutes,contextLoading,contextError,geometry,geometryLoading,geometryError,read,invalidate,retry:()=>setReload(value=>value+1)}
+  return {newSectionDraft,newDraftVersion,newDraftAllowed,newDraftTargetValid,submission:activeSubmission,submissionError,submissionLoading,submissionReady:submissionScope===scope, draftId,roadReference,versionReference,openDraft,openGeometry,openConfirmed,setReadiness,draft,readiness,draftLoading,draftError,profiles,profilesLoading,profileError,projects,loading,error,context:activeContext,currentRoutes,contextLoading,contextError,geometry,geometryLoading,geometryError,read,invalidate,retry:()=>setReload(value=>value+1)}
 }

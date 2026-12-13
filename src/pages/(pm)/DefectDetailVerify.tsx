@@ -610,6 +610,8 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
     }
     return undefined
   }, [workspace, defectFromPath])
+  const hasSourceBreadcrumb = !workspace &&
+    (defectFromPath.startsWith('/pm/ai-inbox') || Boolean(defectExtraAncestors?.length))
   const defectBreadcrumbLabel = !workspace
     ? defect?.code || (!isLoading && !defect ? 'Không tìm thấy khiếm khuyết' : undefined)
     : undefined
@@ -840,7 +842,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
           }
           onRetry={() => navigate(returnUrl)}
         />
-        <div className="flex justify-center">
+        <div className={hasSourceBreadcrumb ? 'flex justify-center md:hidden' : 'flex justify-center'}>
           <ArcButton type="button" variant="secondary" onClick={() => navigate(returnUrl)}>
             Quay lại
           </ArcButton>
@@ -891,7 +893,7 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
             <button
               type="button"
               onClick={() => navigate(returnUrl)}
-              className="p-2 bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] rounded-xl text-[var(--text-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer border border-[var(--border)] shrink-0"
+              className={`p-2 bg-[var(--surface-subtle)] hover:bg-[var(--hover-bg)] rounded-xl text-[var(--text-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer border border-[var(--border)] shrink-0${hasSourceBreadcrumb ? ' md:hidden' : ''}`}
               title="Quay lại hồ sơ nguồn"
               aria-label="Quay lại hồ sơ nguồn"
             >
@@ -922,21 +924,16 @@ export const DefectDetailVerify: React.FC<{ workspace?: WorkspaceDecision }> = (
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {user?.role === RoleCode.PROJECT_MANAGER && defect.project_id && !isClosedOrRejectedDefect && (
-              <>
-                <Link to={`/pm/field-tasks?${new URLSearchParams({ projectId: defect.project_id, defectId: defect.id })}`}>
-                  <ArcButton type="button" variant="secondary" size="sm">Lập phiếu hiện trường</ArcButton>
-                </Link>
-                <Link to={`/pm/fast-track?${new URLSearchParams({ projectId: defect.project_id, defectId: defect.id, open: 'prepare' })}`}>
-                  <ArcButton type="button" variant="primary" size="sm">Điều phối xử lý</ArcButton>
-                </Link>
-              </>
-            )}
-            <ArcButton type="button" variant="secondary" size="sm" onClick={() => navigate(returnUrl)}>
-              Quay lại
-            </ArcButton>
-          </div>
+          {user?.role === RoleCode.PROJECT_MANAGER && defect.project_id && !isClosedOrRejectedDefect && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link to={`/pm/field-tasks?${new URLSearchParams({ projectId: defect.project_id, defectId: defect.id })}`}>
+                <ArcButton type="button" variant="secondary" size="sm">Lập phiếu hiện trường</ArcButton>
+              </Link>
+              <Link to={`/pm/fast-track?${new URLSearchParams({ projectId: defect.project_id, defectId: defect.id, open: 'prepare' })}`}>
+                <ArcButton type="button" variant="primary" size="sm">Điều phối xử lý</ArcButton>
+              </Link>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">

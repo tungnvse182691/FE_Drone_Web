@@ -23,7 +23,6 @@ import { useAlignmentState } from './alignment/useAlignmentState'
 import { getBranchLineCoords, SEGMENT_COLORS, segmentLine } from './alignment/data'
 import { AlignmentApprovalList } from './alignment/AlignmentApprovalList'
 import { useGeometrySubmission } from './alignment/useGeometrySubmission'
-import { AlignmentAddBranchModal } from './alignment/AlignmentAddBranchModal'
 import { useInteractiveWidthEdit } from './alignment/useInteractiveWidthEdit'
 import type { WidthInterval } from './alignment/widthProfileEditorHelpers'
 import { formatQuantity } from '../../utils/formatQuantity'
@@ -72,9 +71,6 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
     branchesCount,
     selectedTargetType,
     setSelectedTargetType,
-    isAddBranchModalOpen,
-    setIsAddBranchModalOpen,
-    handleAddBranch,
     isMainline,
     currentBranch,
     activeSegments,
@@ -222,11 +218,6 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
 
   const submitLabel = geometryRead.submission?.status === 'REJECTED' ? 'Trình lại' : 'Trình Giám sát'
   const alignmentActions = <>
-    {geometryRead.newDraftAllowed && geometryRead.geometry?.isCurrent && !draftWorkflow.pending && !submissionWorkflow.held && (
-      <button type="button" disabled={geometryRead.newDraftBusy || draftWorkflow.busy}
-        onClick={() => { void geometryRead.openNewSectionDraft(geometryRead.roadReference) }}
-        className={alignmentControl}>Chỉnh sửa hình học</button>
-    )}
     {isSupervisor && geometryRead.submission?.status === 'SUBMITTED' && <button type="button" disabled={!submissionWorkflow.canReject || submissionWorkflow.busy || !!submissionWorkflow.held || draftWorkflow.busy || !!draftWorkflow.pending} onClick={submissionWorkflow.openReject} className={alignmentControl}>Từ chối</button>}
 
     {!isSupervisor && ['DRAFT', 'REJECTED'].includes(effectiveAlignmentStatus) && <button type="button" disabled={!!submitBlocker || submissionWorkflow.busy} aria-describedby={showSubmitBlocker ? submitBlockerId : undefined} onClick={submissionWorkflow.openSubmit} className={submitBlocker || submissionWorkflow.busy ? alignmentControl : alignmentPrimary}>{submitLabel}</button>}
@@ -438,17 +429,6 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
 
       />
 
-      {/* MODAL TẠO TUYẾN NHÁNH MỚI */}
-      <AlignmentAddBranchModal
-        isOpen={!contentLocked && isAddBranchModalOpen}
-        onClose={() => setIsAddBranchModalOpen(false)}
-        onAddBranch={input => { if (!contentLocked) handleAddBranch(input) }}
-        mainlineLengthKm={importedLengthKm}
-        stationOriginKm={activeProject.stationOriginKm}
-        currentCoords={currentCoords}
-        currentKmPoints={currentKmPoints}
-      />
-
       </fieldset>
       {/* TOP HEADER */}
       <AlignmentHeader
@@ -497,13 +477,11 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
         confirmDisabledReason={draftWorkflow.confirmReason || (draftWorkflow.pending || draftWorkflow.conflict ? 'Cần đối chiếu yêu cầu/phiên bản cũ.' : '')}
       />
       {((segmentWorkflow.enabled && missingSegmentCoordinates) ||
-        geometryRead.newDraftError ||
         (geometryRead.newSectionDraft && !geometryRead.newDraftTargetValid)) && (
         <div className="flex flex-wrap items-center gap-2">
           {segmentWorkflow.enabled && missingSegmentCoordinates && (
             <p role="status" className="text-xs text-[var(--accent-ink)]">Một số phân đoạn chưa có tọa độ phù hợp để vẽ trên bản đồ.</p>
           )}
-          {geometryRead.newDraftError && <p role="alert" className="text-xs text-rose-600">{geometryRead.newDraftError}</p>}
           {geometryRead.newSectionDraft && !geometryRead.newDraftTargetValid && (
             <p role="status" className="text-xs text-[var(--text-secondary)]">Tham chiếu tuyến đã thay đổi. Đọc lại trước khi lưu.</p>
           )}
@@ -589,7 +567,6 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           branches={branches}
           selectedTargetType={selectedTargetType}
           onSelectTargetType={setSelectedTargetType}
-          onOpenAddBranchModal={() => setIsAddBranchModalOpen(true)}
           onDeleteBranch={handleDeleteBranch}
           onClearAllSegments={() => { segmentsState.handleClearAllSegments(); markWidthDraft() }}
           mainlineLengthKm={importedLengthKm}

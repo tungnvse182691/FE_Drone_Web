@@ -267,6 +267,7 @@ export const DrawerMergedReportsList: React.FC<DrawerMergedReportsListProps> = (
         ]}
         title={zoomedImage?.title || 'Ảnh hiện trường'}
         backLabel="Đóng ảnh"
+        keepBackButton
       >
         {zoomedImage && (
           <div className="rg-holo-card p-4 bg-black/85 flex items-center justify-center min-h-[380px]">

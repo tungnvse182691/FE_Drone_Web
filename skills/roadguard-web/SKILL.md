@@ -23,7 +23,9 @@ Skill này cung cấp toàn bộ đặc tả chức năng của 18 màn hình tr
 - Dùng Project Selector trên header cho phạm vi dự án. Giữ quyền và phạm vi của danh mục toàn hệ thống, hàng đợi liên dự án, thao tác chuyển giao và hồ sơ đã ghim nguồn. Không thêm bộ chọn hoặc ngữ cảnh dự án trùng.
 - Dùng bố cục tĩnh cho thông tin nghiệp vụ. Tránh Accordion, Collapse, details/summary và card lồng nhiều cấp. Loại bỏ banner, badge và KPI trùng khi đã có vị trí hiển thị phù hợp.
 - Dùng thông báo nghiệp vụ thay cho mã kỹ thuật. Tách trạng thái đang tải, chưa có dữ liệu, lỗi và thiếu quyền. Khi tải lại hoặc gửi thao tác nhỏ, giữ dữ liệu hiện có và chỉ hiển thị trạng thái chờ ở vùng thao tác.
-- Giữ tiêu điểm, giá trị nhập và vị trí cuộn khi cập nhật form. Chỉ đọc lại khi phạm vi dữ liệu đổi hoặc cần đối chiếu kết quả từ máy chủ.
+- Dùng GlobalBreadcrumb thay cho nút Quay lại trùng chức năng khi cấp cha hiển thị đúng, kể cả trong menu thu gọn. Giữ nút Hủy, Đóng, bước wizard và các guard khi rời form. Dùng cùng callback nếu breadcrumb thay thế thao tác có khôi phục ngữ cảnh.
+- Giữ focus, caret, DOM của trường nhập và vị trí cuộn khi cập nhật form. Chỉ cuộn về đầu khi vào trang hoặc mở màn con, tách effect cuộn khỏi callback đóng thay đổi theo dữ liệu nhập. Chỉ đọc lại khi phạm vi dữ liệu đổi hoặc cần đối chiếu kết quả từ máy chủ.
+- Giữ kích thước vùng bản đồ và danh sách ổn định với dữ liệu rỗng, ít hoặc nhiều. Giới hạn chiều rộng panel, để danh sách cuộn dọc độc lập và giữ bản đồ trong chiều cao theo viewport.
 
 ## Bố cục toolbar và form
 
