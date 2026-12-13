@@ -16,6 +16,7 @@ export interface AlignmentHeaderProps {
   segmentActions?: React.ReactNode
   recoveryActions?: React.ReactNode
   notices?: (string | false | null | undefined)[]
+  submitBlocker?: { id: string; message: string }
   serverDraftStatus?: string | null
   loading?: boolean
   commandBusy?: boolean
@@ -30,7 +31,7 @@ export interface AlignmentHeaderProps {
   currentCoords?: [number, number][]
   isSupervisor: boolean
   onOpenImportModal: () => void
-  onClearMainline?: () => void
+  onDiscardImport?: () => void
   onSubmitAlignment: () => void
   onLockAlignment: () => void
 }
@@ -42,6 +43,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   segmentActions,
   recoveryActions,
   notices = [],
+  submitBlocker,
   serverDraftStatus,
   loading = false,
   commandBusy = false,
@@ -55,7 +57,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
   currentCoords = [],
   isSupervisor,
   onOpenImportModal,
-  onClearMainline,
+  onDiscardImport,
   onSubmitAlignment,
   onLockAlignment,
 }) => {
@@ -141,7 +143,7 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
             </div>
           ) : (
             <span className="text-xs font-semibold rg-badge-danger border px-2.5 py-1 rounded-lg">
-              {serverDraftStatus ? 'Chưa có chiều dài đã xác nhận' : 'Chưa có dữ liệu chiều dài'}
+              Chưa có dữ liệu chiều dài
             </span>
           )}
         </div>
@@ -164,15 +166,14 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
 
             {!isSupervisor &&
               ['DRAFT', 'REJECTED'].includes(alignmentStatus) &&
-              onClearMainline &&
-              (currentCoords.length > 0 || importedLengthKm > 0) && (
+              onDiscardImport && (
                 <HoldToConfirm
-                  label="Giữ để xóa tuyến"
-                  confirmedLabel="Đã xóa tuyến"
+                  label="Giữ để bỏ bản nhập"
+                  confirmedLabel="Đã bỏ bản nhập"
                   icon={<Trash2 className="w-3.5 h-3.5" />}
                   tone="danger"
                   duration={1000}
-                  onConfirm={onClearMainline}
+                  onConfirm={onDiscardImport}
                 />
               )}
 
@@ -243,6 +244,8 @@ export const AlignmentHeader: React.FC<AlignmentHeaderProps> = ({
           {recoveryActions}
         </div>
       </div>
+
+      {submitBlocker && <p id={submitBlocker.id} role="status" className="text-xs text-[var(--text-secondary)]">{submitBlocker.message}</p>}
 
       {/* Collapsible single-line notice summary so alerts never push the map below the fold */}
       {uniqueNotices.length > 0 && (

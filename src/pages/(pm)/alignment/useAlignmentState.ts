@@ -64,7 +64,8 @@ export function useAlignmentState() {
 
   // Hàm nạp gói tim tuyến chính thức trực tiếp từ CSDL Backend Candidate3 (API-104)
   const geometryRead = useGeometryReadModel(selectedProjectId)
-  const scopeKey = `${authEpoch}@${user?.id || ''}:${selectedProjectId}:${geometryRead.draftId}:${geometryRead.roadReference}:${geometryRead.versionReference}${geometryRead.newSectionDraft?':new:'+geometryRead.newSectionDraft:''}`
+  const editorOwner = `${authEpoch}@${user?.id || ''}:${selectedProjectId}:`
+  const scopeKey = `${editorOwner}${geometryRead.draftId}:${geometryRead.roadReference}:${geometryRead.versionReference}${geometryRead.newSectionDraft?':new:'+geometryRead.newSectionDraft:''}`
   const [editorScope, setEditorScope] = useState(scopeKey)
   const currentScope = useRef(scopeKey); currentScope.current = scopeKey
   const branchGeneration = useRef(0), branchVersion = branchGeneration.current
@@ -150,8 +151,6 @@ export function useAlignmentState() {
   const markLocalDraft = () => setLocalDraftDirty(true)
   const markWidthDraft = () => { setLocalDraftDirty(true); if (selectedTargetType === 'MAINLINE') setLocalWidthsDirty(true) }
   const [rightTab, setRightTab] = useState<'SEGMENTS' | 'WIDTH_PROFILE'>('SEGMENTS')
-
-  // Cấu hình Kích thước tấm BTXM & Khe co giãn / Khe giãn nở
 
   // Quản lý Tuyến nhánh (Branch Alignment)
   // Nếu là Giám sát (Supervisor) mà trạng thái dự án là DRAFT (PM chưa trình duyệt), Giám sát xem như chưa có tuyến
@@ -416,6 +415,12 @@ export function useAlignmentState() {
   }
 
   useEffect(() => {
+    if (!draftContentSaved || draftWorkflow.busy || draftWorkflow.conflict || branches.length) return
+    setLocalDraftDirty(false)
+    setLocalWidthsDirty(false)
+  }, [draftContentSaved, draftWorkflow.busy, draftWorkflow.conflict, branches.length])
+
+  useEffect(() => {
     if (!fileDraft || editorScope !== scopeKey) return
     if (appliedFileDraft.current === fileDraft && localDraftDirty && !['CONFIRMED','SUBMITTED'].includes(geometryRead.draft?.data.status || '')) return
     appliedFileDraft.current = fileDraft
@@ -466,9 +471,18 @@ export function useAlignmentState() {
     setEditorScope(scopeKey)
     editorDraft.current = ''
     confirmedGeometryScope.current = ''
-    resetEditor()
-    importState.setManualCoordsText('')
-    setToastMessage(null)
+    // Opening the draft just saved changes the URL, while the editor still owns the same input.
+    const openingSavedDraft = editorScope.startsWith(editorOwner) && !!draftWorkflow.awaitingDraftId &&
+      geometryRead.draftId === draftWorkflow.awaitingDraftId && !geometryRead.versionReference
+    if (!openingSavedDraft) {
+      resetEditor()
+      setFileDraft(null)
+      setFilePreviewCoords(null)
+      setLocalDraftDirty(false)
+      setLocalWidthsDirty(false)
+      importState.setManualCoordsText('')
+      setToastMessage(null)
+    }
   }
 
   useEffect(() => {
@@ -672,7 +686,21 @@ export function useAlignmentState() {
   const handleLockAlignment = draftWorkflow.confirm
 
   const basePath = isSupervisor ? '/sup' : '/pm'
-  const handleClearMainline = () => showToast('Chưa có lệnh xóa tuyến chính thức từ màn hình này. Dữ liệu máy chủ được giữ nguyên.')
+  const canDiscardImport = !isSupervisor && !geometryRead.draftId && !geometryRead.geometry &&
+    localDraftDirty && !draftWorkflow.busy && !draftWorkflow.pending && !draftWorkflow.conflict
+  const handleDiscardImport = () => {
+    if (!canDiscardImport) return
+    branchGeneration.current++
+    if (mapState.isPickingOnMap) mapState.cancelPickingCoords()
+    resetEditor()
+    setFileDraft(null)
+    setFilePreviewCoords(null)
+    setLocalDraftDirty(false)
+    setLocalWidthsDirty(false)
+    importState.discardImport()
+    draftWorkflow.setForm(old => ({ ...old, profileId: '', origin: '', surveyWidth: '', widths: '', reason: '' }))
+    showToast('Đã bỏ bản nhập chưa lưu.')
+  }
 
   return {
     geometryRead,
@@ -690,7 +718,7 @@ export function useAlignmentState() {
     handleSwitchProject,
     handleSubmitAlignment,
     handleLockAlignment,
-    handleClearMainline,
+    discardImport: canDiscardImport ? handleDiscardImport : undefined,
     toastMessage: null as string | null,
     setToastMessage,
     showToast,

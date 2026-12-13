@@ -73,6 +73,12 @@ export function useAlignmentImportState({
     readAttempt.current++ // Closing/cancelling or reopening starts a new modal session.
     setImportModalOpen(open)
   }
+  const discardImport = () => {
+    setIsImportModalOpen(false)
+    setManualCoordsText('')
+    setReadMessage('')
+    setHasUnverifiedFile(false)
+  }
   const processGeoJSONFile = (file: File) => {
     const attempt = ++readAttempt.current, selectedScope = inputScope
     const current = () => mounted.current && attempt === readAttempt.current && scope.current === selectedScope
@@ -132,7 +138,7 @@ export function useAlignmentImportState({
   }
 
   return {
-    readMessage, hasUnverifiedFile,
+    readMessage, hasUnverifiedFile, discardImport,
     isImportModalOpen,
     setIsImportModalOpen,
     importTab,

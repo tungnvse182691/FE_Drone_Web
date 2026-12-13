@@ -40,7 +40,6 @@ export interface AlignmentSidebarProps {
   onOpenAddBranchModal?: () => void
   onDeleteBranch?: (branchId: string) => void
   onClearAllSegments?: () => void
-  onClearMainline?: () => void
   onOpenImportModal?: () => void
   mainlineLengthKm?: number
   alignmentStatus?: 'DRAFT' | 'PENDING_APPROVAL' | 'SUBMITTED' | 'REJECTED' | 'CONFIRMED'
@@ -84,7 +83,6 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
   onOpenAddBranchModal,
   onDeleteBranch,
   onClearAllSegments,
-  onClearMainline,
   onOpenImportModal,
   mainlineLengthKm,
   alignmentStatus,
@@ -163,7 +161,6 @@ export const AlignmentSidebar: React.FC<AlignmentSidebarProps> = ({
             onOpenAddBranchModal={onOpenAddBranchModal}
             onDeleteBranch={onDeleteBranch}
             onClearAllSegments={onClearAllSegments}
-            onClearMainline={onClearMainline}
             onOpenImportModal={onOpenImportModal}
             mainlineLengthKm={mainlineLengthKm}
             alignmentStatus={alignmentStatus}

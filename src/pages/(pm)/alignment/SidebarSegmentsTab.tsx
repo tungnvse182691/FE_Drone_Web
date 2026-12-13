@@ -43,7 +43,6 @@ export interface SidebarSegmentsTabProps {
   onOpenAddBranchModal?: () => void
   onDeleteBranch?: (branchId: string) => void
   onClearAllSegments?: () => void
-  onClearMainline?: () => void
   onOpenImportModal?: () => void
   mainlineLengthKm?: number
   alignmentStatus?: 'DRAFT' | 'PENDING_APPROVAL' | 'SUBMITTED' | 'REJECTED' | 'CONFIRMED'
@@ -76,7 +75,6 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
   onOpenAddBranchModal,
   onDeleteBranch,
   onClearAllSegments,
-  onClearMainline,
   onOpenImportModal,
   mainlineLengthKm,
   alignmentStatus = 'DRAFT',
@@ -122,23 +120,6 @@ export const SidebarSegmentsTab: React.FC<SidebarSegmentsTabProps> = ({
                 >
                   <Trash2 className="w-3 h-3" />
                   <span>Xóa nhánh này</span>
-                </button>
-              )}
-              {canEdit && selectedTargetType === 'MAINLINE' && onClearMainline && currentCoords.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmState({
-                      title: 'Xóa toàn bộ tim tuyến chính',
-                      message: 'Bạn có chắc chắn muốn xóa toàn bộ tim tuyến trục chính và các mốc lý trình của dự án này không? Bản đồ sẽ trở về trạng thái trống để bạn nhập hoặc vẽ lại từ đầu.',
-                      onConfirm: () => onClearMainline(),
-                    })
-                  }}
-                  className="text-[11px] font-bold text-rose-600 hover:text-rose-800 flex items-center gap-1 bg-rose-500/10 hover:bg-rose-500/20 px-2 py-0.5 rounded-md border border-rose-500/30 transition-colors cursor-pointer"
-                  title="Xóa toàn bộ tim tuyến chính để nhập hoặc vẽ lại từ đầu"
-                >
-                  <Trash2 className="w-3 h-3" />
-                  <span>Xóa tuyến chính</span>
                 </button>
               )}
               {canEdit && onOpenAddBranchModal && (

@@ -17,7 +17,6 @@ import { RouteSystemsRead } from './alignment/RouteSystemsRead'
 import { AlignmentMap } from './alignment/AlignmentMap'
 import { confirmedRouteCoordinates, fitServerCoordinates } from './alignment/alignmentSelection'
 import { segmentSetLabel } from './alignment/alignmentLabels'
-import { LegacyPavementPanel } from './alignment/LegacyPavementPanel'
 import { AlignmentSidebar } from './alignment/AlignmentSidebar'
 import { AlignmentModals } from './alignment/AlignmentModals'
 import { useAlignmentState } from './alignment/useAlignmentState'
@@ -63,7 +62,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
     draftContentSaved,
     alignmentStatus,
     handleSubmitAlignment,
-    handleClearMainline,
+    discardImport,
     showToast,
     rightTab,
     setRightTab,
@@ -100,7 +99,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
   } = useAlignmentState()
 
   const submissionWorkflow = useGeometrySubmission(selectedProjectId, geometryRead, draftContentSaved, showToast)
-  useCaseNavigationState(localDraftDirty || !!segmentWorkflow.preview, draftWorkflow.busy || segmentWorkflow.busy || submissionWorkflow.busy)
+  useCaseNavigationState((localDraftDirty && (!draftContentSaved || branches.length > 0)) || !!segmentWorkflow.preview, draftWorkflow.busy || segmentWorkflow.busy || submissionWorkflow.busy)
   const alignmentProjectLabel =
     urlProjectId && activeProject?.id === urlProjectId
       ? activeProject.code?.trim() ||
@@ -219,10 +218,18 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
       {geometryRead.currentRoutes.map(route => <option key={route.roadSectionId} value={`${route.roadSectionId}:${route.currentVersionId}`}>{route.name?.trim() ? route.name : 'Chưa có thông tin tên'}</option>)}
     </select>
 
+  const submitBlockerId = React.useId()
+  const submitBlocker = submissionWorkflow.held || draftWorkflow.pending || draftWorkflow.conflict
+    ? 'Đọc lại và đối chiếu yêu cầu trước khi trình.'
+    : draftWorkflow.busy ? 'Đang lưu hoặc đọc lại bản nháp.'
+    : draftWorkflow.hydrateReadError ? 'Chọn Đọc lại bản đã lưu trước khi trình.'
+    : submissionWorkflow.reason
+  const showSubmitBlocker = !isSupervisor && ['DRAFT', 'REJECTED'].includes(effectiveAlignmentStatus) && !!submitBlocker
+
   const alignmentActions = <>
     {isSupervisor && geometryRead.submission?.status === 'SUBMITTED' && <button type="button" disabled={!submissionWorkflow.canReject || submissionWorkflow.busy || !!submissionWorkflow.held || draftWorkflow.busy || !!draftWorkflow.pending} onClick={submissionWorkflow.openReject} className={alignmentControl}>Từ chối</button>}
 
-    {!isSupervisor && <button type="button" disabled={submissionWorkflow.busy || !!submissionWorkflow.held || !!submissionWorkflow.reason || draftWorkflow.busy || !!draftWorkflow.pending} title={submissionWorkflow.reason} onClick={()=>{void submissionWorkflow.submit()}} className={submissionWorkflow.reason || submissionWorkflow.busy || submissionWorkflow.held || draftWorkflow.busy || draftWorkflow.pending ? alignmentControl : alignmentPrimary}>{geometryRead.submission?.status === 'REJECTED' ? 'Trình lại' : 'Trình Giám sát'}</button>}
+    {!isSupervisor && <button type="button" disabled={!!submitBlocker || submissionWorkflow.busy} aria-describedby={showSubmitBlocker ? submitBlockerId : undefined} onClick={()=>{void submissionWorkflow.submit()}} className={submitBlocker || submissionWorkflow.busy ? alignmentControl : alignmentPrimary}>{geometryRead.submission?.status === 'REJECTED' ? 'Trình lại' : 'Trình Giám sát'}</button>}
   </>
 
   const recoveryActions = <>
@@ -437,6 +444,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
         segmentActions={segmentActions}
         recoveryActions={recoveryActions}
         loading={geometryRead.loading || geometryRead.draftLoading || geometryRead.geometryLoading}
+        submitBlocker={showSubmitBlocker ? { id: submitBlockerId, message: submitBlocker } : undefined}
         notices={[
           geometryRead.contextError,
           !geometryRead.roadReference && (geometryRead.currentRoutes || []).length > 1 ? 'Có nhiều tuyến hiện hành; chọn rõ tuyến cần xem.' : '',
@@ -459,23 +467,13 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
         currentCoords={currentCoords}
         isSupervisor={isSupervisor}
         onOpenImportModal={() => { if (!contentLocked) importState.setIsImportModalOpen(true) }}
-        onClearMainline={() => { if (!contentLocked) handleClearMainline() }}
+        onDiscardImport={contentLocked ? undefined : discardImport}
         onSubmitAlignment={handleSubmitAlignment}
         onLockAlignment={draftWorkflow.openConfirm}
         commandBusy={draftWorkflow.busy || submissionWorkflow.busy}
         saveDisabledReason={(submissionWorkflow.held ? 'Yêu cầu trước đang chờ đối chiếu. Nếu máy chủ đã từ chối rõ ràng, hãy chủ động đọc lại/sửa yêu cầu trước khi sửa tiếp.' : contentLocked ? 'Hồ sơ đã khóa hoặc chưa tải được điều kiện chỉnh sửa.' : '') || draftWorkflow.saveDisabledReason || (draftWorkflow.pending || draftWorkflow.conflict ? 'Cần đối chiếu yêu cầu/phiên bản cũ.' : '')}
         confirmDisabledReason={draftWorkflow.confirmReason || (draftWorkflow.pending || draftWorkflow.conflict ? 'Cần đối chiếu yêu cầu/phiên bản cũ.' : '')}
       />
-      {selectedProjectId && (
-        <LegacyPavementPanel
-          key={selectedProjectId}
-          projectId={selectedProjectId}
-          roadSectionId={geometryRead.roadReference}
-          routeVersionId={geometryRead.versionReference}
-          segmentSetId={segmentWorkflow.setId}
-          readOnly={isSupervisor}
-        />
-      )}
       {((segmentWorkflow.enabled && missingSegmentCoordinates) ||
         (geometryRead.newDraftAllowed && geometryRead.geometry?.isCurrent && !draftWorkflow.pending && !submissionWorkflow.held) ||
         geometryRead.newDraftError ||
@@ -588,7 +586,6 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
           onOpenAddBranchModal={() => setIsAddBranchModalOpen(true)}
           onDeleteBranch={handleDeleteBranch}
           onClearAllSegments={() => { segmentsState.handleClearAllSegments(); markWidthDraft() }}
-          onClearMainline={() => { if (!contentLocked) handleClearMainline() }}
           onOpenImportModal={() => { if (!contentLocked) importState.setIsImportModalOpen(true) }}
           mainlineLengthKm={importedLengthKm}
           alignmentStatus={submitted ? 'SUBMITTED' : alignmentStatus}

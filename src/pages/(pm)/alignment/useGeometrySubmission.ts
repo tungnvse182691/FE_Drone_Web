@@ -19,7 +19,13 @@ export function useGeometrySubmission(projectId: string, model: ReturnType<typeo
   catch (e) {
     setError((e as Error).message);
   } }, [scope]);
-  const reason = auth.user?.role !== RoleCode.PROJECT_MANAGER ? 'Chỉ PM được trình.' : model.submissionError ? model.submissionError : model.submissionLoading || !model.submissionReady ? 'Đang đọc hồ sơ trình.' : model.submission && model.submission.status !== 'CONFIRMED' && (model.submission.status !== 'REJECTED' || model.submission.draftId !== model.draftId) ? 'Dự án đã có hồ sơ trình.' : !['DRAFT','REJECTED'].includes(model.draft?.data.status || '') || model.draft!.data.id !== model.draftId || model.draft!.data.projectId !== projectId ? 'Cần GET đúng draft DRAFT/REJECTED đã lưu.' : !saved ? 'Bản nhập có thay đổi chưa lưu; hãy lưu trước.' : '';
+  const draft = model.draft?.data
+  const reason = auth.user?.role !== RoleCode.PROJECT_MANAGER ? 'Chỉ PM được trình.'
+    : model.submissionError || model.draftError ? 'Chọn Tải lại để kiểm tra hồ sơ trước khi trình.'
+    : model.submissionLoading || !model.submissionReady || model.draftLoading ? 'Đang đọc hồ sơ tuyến.'
+    : model.submission && model.submission.status !== 'CONFIRMED' && (model.submission.status !== 'REJECTED' || model.submission.draftId !== model.draftId) ? 'Dự án đã có hồ sơ trình.'
+    : !draft || !['DRAFT', 'REJECTED'].includes(draft.status || '') || draft.id !== model.draftId || draft.projectId !== projectId ? 'Nhập tuyến và lưu bản nháp trước khi trình.'
+    : !saved ? 'Kiểm tra và lưu bản nhập trước khi trình.' : ''
   const canReject = auth.user?.role === RoleCode.SUPERVISOR && model.submissionReady && !model.submissionLoading && !model.submissionError && model.submission?.status === 'SUBMITTED' && model.submission.draftId === model.draftId && model.draft?.data.status === 'SUBMITTED' && model.draft.data.id === model.draftId && model.draft.data.projectId === projectId && model.draft.etag === `"${model.submission.version}"`
   const submit = async (retry = false, rejecting = false) => {
     const actionReject = retry ? held?.kind === 'reject' : rejecting
