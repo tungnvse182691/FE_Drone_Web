@@ -9,8 +9,8 @@ const source = await readFile(new URL('../src/pages/(pm)/repair-proposals/Repair
 const { code } = await transform(source.replace(/^import .*$/gm, ''), { loader: 'tsx', format: 'cjs' })
 const module = { exports: {} }
 const ArcButton = ({ children, ...props }) => React.createElement('button', props, children)
-new Function('module', 'React', 'useState', 'useEffect', 'useRef', 'useSubmitGuard', 'useToastStore', 'useCaseNavigationState', 'ArcButton', 'PanelButton', code)(
-  module, React, React.useState, React.useEffect, React.useRef, () => ({}), () => ({}), () => {}, ArcButton, 'button',
+new Function('module', 'React', 'useState', 'useEffect', 'useRef', 'useSubmitGuard', 'useToastStore', 'useCaseNavigationState', 'ArcButton', 'PanelButton', 'AppDialog', 'proposalModeLabel', 'proposalStateLabel', 'Field', 'Feedback', code)(
+  module, React, React.useState, React.useEffect, React.useRef, () => ({}), () => ({}), () => {}, ArcButton, 'button', () => null, String, String, () => null, () => null,
 )
 
 const render = (item, isPM = false) => renderToStaticMarkup(React.createElement(module.exports.RepairItemActionTrigger, {

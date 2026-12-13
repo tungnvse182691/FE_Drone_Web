@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, ClipboardCheck, Hammer, Truck } from 'lucide-react'
 import { invalidateRepairWorkflow } from '../../../api/services/repairQueryInvalidation'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { ActionButton } from '@/components/arc/action-button/action-button'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
@@ -60,6 +61,8 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
   const [read, setRead] = useState<{ scope: string; items: RepairItem[] } | null>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [approvalScope, setApprovalScope] = useState('')
+  const approvalOpen = isSupervisor && approvalScope === scope
   const [itemId, setItemId] = useState('')
   const [submissionItemId, setSubmissionItemId] = useState('')
   const [reason, setReason] = useState('')
@@ -147,7 +150,8 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
       !pendingApprovals.has(item.id) &&
       !approvalErrors.has(item.id),
   )
-  const selectedApproval = newApprovalItems.find((item) => item.id === itemId)
+  const dialogPending = pendingApprovals.get(itemId)
+  const dialogItem = (dialogPending ? normalItems : newApprovalItems).find(item => item.id === itemId)
 
   const approve = async (approvalItem: RepairItem) => {
     if (!isSupervisor || busy || approvalErrors.has(approvalItem.id)) return
@@ -169,6 +173,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
         scope,
         items: items.map((item) => (item.id === confirmed.id ? confirmed : item)),
       })
+      setApprovalScope('')
       setItemId('')
       setReason('')
       const ok = 'Đã phê duyệt hạng mục sửa chữa.'
@@ -240,7 +245,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
           </div>
         </header>
 
-        {error && <ErrorState title="Lỗi xử lý gói đề xuất" message={error} />}
+        {!approvalOpen && error && <ErrorState title="Lỗi xử lý gói đề xuất" message={error} />}
         {reloadFailed && (
           <ErrorState
             title="Không thể cập nhật danh sách hạng mục sửa chữa"
@@ -432,17 +437,28 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
           <aside aria-label="Xử lý hồ sơ" className="min-w-0 space-y-4">
             <SourceDefectPanel key={scope} projectId={projectId} packageId={packageId} items={items} autoLoad />
             {newApprovalItems.length > 0 && (
-              <div className="rg-holo-card p-4 space-y-3">
-                <h4 className="font-display font-bold text-sm text-[var(--rg-text)] flex items-center gap-1.5">
-                  <ClipboardCheck className="w-4 h-4 text-emerald-500" />
-                  <span>Phê duyệt hạng mục thông thường</span>
-                </h4>
+              <ArcButton type="button" variant="secondary" size="sm" disabled={busy}
+                onClick={() => { setError(''); setApprovalScope(scope) }}>
+                Phê duyệt hạng mục thông thường
+              </ArcButton>
+            )}
+            <AppDialog open={approvalOpen} onOpenChange={open => { if (!open) setApprovalScope('') }}
+              title="Phê duyệt hạng mục thông thường" size="sm" preventClose={busy}
+              footer={<>
+                <ArcButton type="button" variant="secondary" size="sm" disabled={busy} onClick={() => setApprovalScope('')}>Hủy</ArcButton>
+                <ArcButton type="button" size="sm" loading={busy}
+                  disabled={busy || !dialogItem || (!dialogPending && !reason.trim())}
+                  onClick={() => { if (dialogItem) void approve(dialogItem) }}>
+                  {dialogPending ? 'Đối chiếu quyết định đã gửi' : 'Xác nhận phê duyệt'}
+                </ArcButton>
+              </>}>
+              <div className="space-y-3">
                 <label className="block space-y-1 text-[var(--rg-text-secondary)]">
                   <span>Hạng mục thông thường cần duyệt</span>
                   <select
                     aria-label="Hạng mục thông thường cần phê duyệt"
-                    value={selectedApproval?.id ?? ''}
-                    disabled={busy}
+                    value={dialogItem?.id ?? ''}
+                    disabled={busy || !!dialogPending}
                     onChange={(event) => {
                       setItemId(event.target.value)
                       setReason('')
@@ -450,7 +466,7 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                     className="rg-field w-full"
                   >
                     <option value="">Chọn hạng mục từ hồ sơ</option>
-                    {newApprovalItems.map((item) => (
+                    {(dialogItem && dialogPending ? [dialogItem] : newApprovalItems).map((item) => (
                       <option key={item.id} value={item.id}>
                         Hạng mục {items.indexOf(item) + 1} · {proposalStateLabel(item.state)}
                       </option>
@@ -460,25 +476,18 @@ export const ProposalDetailModal: React.FC<ProposalDetailModalProps> = ({
                 <textarea
                   aria-label="Lý do phê duyệt hạng mục thông thường"
                   placeholder="Nhập căn cứ phê duyệt"
-                  value={reason}
-                  disabled={busy}
+                  value={dialogPending?.body.reason ?? reason}
+                  disabled={busy || !!dialogPending}
                   onChange={(event) => setReason(event.target.value)}
                   maxLength={2000}
                   className="rg-field w-full"
                 />
-                <ActionButton
-                  label="Phê duyệt hạng mục thông thường"
-                  pendingLabel="Đang gửi…"
-                  successLabel="Đã phê duyệt"
-                  onAction={async () => {
-                    if (selectedApproval) await approve(selectedApproval)
-                  }}
-                />
                 <p data-testid="sup-reject-limit" className="text-[11px] text-[var(--rg-text-muted)]">
                   Hiện hồ sơ đang chờ Giám sát phê duyệt. Chức năng yêu cầu sửa hoặc từ chối chưa khả dụng cho trạng thái này.
                 </p>
+                {error && <p role="alert" className="text-xs text-[var(--danger)]">{error}</p>}
               </div>
-            )}
+            </AppDialog>
 
             {isPM && (
               <NotificationSupervisorPanel

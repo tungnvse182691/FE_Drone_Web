@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react'
 import { geometryImpactService, type GeometryImpactView } from '../../../api/services/geometryImpactService'
 import { fieldTaskActions } from '../../../api/services/fieldTaskActions'
 import { exportError } from '../../../api/services/projectExportService'
-import { Feedback, Field, Loading, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
+import { Feedback, Field, Loading, PanelButton } from '../../../components/ui/PanelKit'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useFieldActionCrews } from './useFieldActionCrews'
 
@@ -43,20 +44,25 @@ export const FieldTaskImpactPanel: React.FC<{ projectId: string; taskId: string;
     setBusy(true); setError(''); setMessage('')
     try {
       await fieldTaskActions.locationImpact(projectId, taskId, { impactId, action, reason, assignedToUserId: crewId || undefined, handover: started ? { performedPortionState: portion, summary } : undefined })
-      setMessage(`Đã gửi quyết định: ${ACTION_LABEL[action]}.`); setReason(''); onDone()
+      setMessage(`Đã gửi quyết định: ${ACTION_LABEL[action]}.`); setReason(''); setExpanded(false); onDone()
     } catch (e) { setError(exportError(e)) } finally { setBusy(false); guard.release() }
   }
   const needHandover = started && (action === 'REASSIGN' || action === 'STOP')
-  const cls = 'rg-field w-full'
 
   if (impacts?.length === 0 && !error) return null
-  if (impacts?.length && !expanded) return <PanelButton onClick={() => setExpanded(true)}>Xử lý thay đổi hình học tuyến</PanelButton>
 
   return (
-    <PanelShell as="div" icon="alt_route" title="Quyết định khi hình học tuyến thay đổi" className="mt-4 max-w-3xl" data-testid="field-task-impact-panel">
+    <div className="space-y-2" data-testid="field-task-impact-panel">
       {impacts === null && !error && <Loading>Đang tải…</Loading>}
       {impacts && impacts.length > 0 && (
         <>
+          <PanelButton onClick={() => setExpanded(true)}>Xử lý thay đổi hình học tuyến</PanelButton>
+          <AppDialog open={expanded} onOpenChange={setExpanded} preventClose={busy}
+            title="Quyết định khi hình học tuyến thay đổi"
+            footer={<>
+              <PanelButton disabled={busy} onClick={() => setExpanded(false)}>Hủy</PanelButton>
+              <PanelButton variant="primary" loading={busy} disabled={busy || !impactId || !reason.trim() || (action === 'REASSIGN' && (!crews.isSuccess || !crewId)) || (needHandover && !summary.trim())} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Gửi quyết định'}</PanelButton>
+            </>}>
           <div className="rg-grid">
             <Field label="Đánh giá ảnh hưởng hình học" span="col-span-12 md:col-span-6">
               <RgSelect
@@ -129,13 +135,11 @@ export const FieldTaskImpactPanel: React.FC<{ projectId: string; taskId: string;
             )}
             <Field label="Lý do quyết định ảnh hưởng hình học"><RgTextarea hideLabel label="Lý do quyết định ảnh hưởng hình học" rows={2} maxLength={2000} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do" /></Field>
           </div>
-          <div className="rg-footer">
-            <PanelButton disabled={busy} onClick={() => setExpanded(false)}>Thu gọn</PanelButton>
-            <PanelButton variant="primary" loading={busy} disabled={busy || !impactId || !reason.trim() || (action === 'REASSIGN' && (!crews.isSuccess || !crewId)) || (needHandover && !summary.trim())} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Gửi quyết định'}</PanelButton>
-          </div>
+            <Feedback error={error} />
+          </AppDialog>
         </>
       )}
-      <Feedback error={error} message={message} />
-    </PanelShell>
+      <Feedback error={expanded ? undefined : error} message={message} />
+    </div>
   )
 }

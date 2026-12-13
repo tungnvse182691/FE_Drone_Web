@@ -4,6 +4,7 @@ import { aiApiErrorText } from '../../../api/services/aiRunDetailService'
 import { surveyActions } from '../../../api/services/surveyActions'
 import { surveyDatasetService, type DatasetListItem } from '../../../api/services/surveyDatasetService'
 import { surveyPlanningService, surveyStatusLabel, type SurveyRecord } from '../../../api/services/surveyPlanningService'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { Feedback, Field, KV, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useToastStore } from '../../../store/toastStore'
@@ -91,6 +92,7 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
       setMessage(confirmation)
       showToast('success', confirmation, 'amber')
       setReasonTouched(false)
+      setExpanded(false)
       onDone?.()
     } catch (e) {
       setFieldErrors(extractServerFieldErrors(e, { reason: ['reason'] }))
@@ -114,10 +116,17 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
     )
   }
   if (!open) return null
-  if (!expanded) return <PanelButton onClick={() => setExpanded(true)}>Hoàn tất kế hoạch</PanelButton>
 
   return (
-    <PanelShell icon="task_alt" title="Xác nhận hoàn tất kế hoạch khảo sát">
+    <>
+      <PanelButton onClick={() => setExpanded(true)}>Hoàn tất kế hoạch</PanelButton>
+      <AppDialog open={expanded} onOpenChange={setExpanded} preventClose={busy} size="sm"
+        title="Xác nhận hoàn tất kế hoạch khảo sát"
+        footer={<>
+          <PanelButton disabled={busy} onClick={() => setExpanded(false)}>Hủy</PanelButton>
+          <PanelButton className={surveyPlanPrimaryClass} loading={busy} disabled={busy || !ready} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận hoàn tất kế hoạch'}</PanelButton>
+        </>}>
+        <div className="space-y-4">
       {planTasks.length === 0 && <p className="text-xs text-[var(--warning)]">Kế hoạch chưa có nhiệm vụ nào.</p>}
       <div className="space-y-3">
         {planTasks.map((t) => (
@@ -135,10 +144,8 @@ export const SurveyPlanCompleteCard: React.FC<{ record: SurveyRecord; planTasks:
         <textarea aria-label="Lý do đóng kế hoạch" aria-invalid={Boolean(reasonError) || undefined} rows={2} maxLength={1000} className={cls} disabled={busy} value={reason} onBlur={() => setReasonTouched(true)} onChange={(e) => { setReason(e.target.value); if (error) setError(''); if (fieldErrors.reason) setFieldErrors({}) }} placeholder="Ví dụ: PM xác nhận đủ phạm vi kế hoạch qua hồ sơ đã đánh giá" />
       </Field>
       <Feedback error={error} message={message} />
-      <div className="rg-footer">
-        <PanelButton disabled={busy} onClick={() => setExpanded(false)}>Thu gọn</PanelButton>
-        <PanelButton className={surveyPlanPrimaryClass} loading={busy} disabled={busy || !ready} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận hoàn tất kế hoạch'}</PanelButton>
-      </div>
-    </PanelShell>
+        </div>
+      </AppDialog>
+    </>
   )
 }

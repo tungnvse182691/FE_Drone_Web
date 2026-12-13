@@ -1,3 +1,4 @@
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { surveyScopeProblem, type SurveyScopeIssue } from '../../../utils/surveyScope'
 import { SurveyScopeLinks } from './SurveyScopeLinks'
 import { surveyScheduleIssue } from '../../../api/services/surveyWarrantySchedule'
@@ -10,7 +11,7 @@ import { surveyPlanningService, surveyStatusLabel, type SurveyPresentation, type
 import { surveySegmentLabel } from './surveySegmentLabel'
 import { useToastStore } from '../../../store/toastStore'
 import { surveyPlanPrimaryClass } from './surveyPlanAppearance'
-import { Feedback, Field, PanelButton, PanelShell, SectionTitle } from '../../../components/ui/PanelKit'
+import { Feedback, Field, PanelButton, SectionTitle } from '../../../components/ui/PanelKit'
 import { RgCheckbox, RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
@@ -117,7 +118,6 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
   if (closed) return null
 
   const actionTitle = isTask ? 'Thao tác nhiệm vụ' : reschedule ? 'Dời lượt khảo sát' : 'Hoãn kế hoạch'
-  if (!open) return <PanelButton onClick={() => setOpen(true)}>{priorSchedule ? 'Mở yêu cầu đang chờ đối chiếu' : actionTitle}</PanelButton>
 
   const availableScope = surveySupplementScope(record.scope ?? [], selectedDataset?.scope ?? [])
   const scopeKey = (scope: SurveyScope, segmentId: string) => JSON.stringify([selectedDataset?.id, scope.routeVersionId, scope.segmentSetId, scope.targetBand, segmentId])
@@ -223,7 +223,10 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
   const cls = 'rg-field w-full'
 
   return (
-    <div ref={actionPanel}><PanelShell icon={isTask ? 'edit_note' : 'event_busy'} title={actionTitle} data-testid="survey-record-actions">
+    <>
+    <PanelButton onClick={() => setOpen(true)}>{priorSchedule ? 'Mở yêu cầu đang chờ đối chiếu' : actionTitle}</PanelButton>
+    <AppDialog open={open} onOpenChange={next => { if (!next) setOpen(false) }} title={actionTitle} preventClose={busy} size="md">
+    <div ref={actionPanel} className="space-y-4" data-testid="survey-record-actions">
       <div className="rg-grid">
         {isTask && (
           <Field label="Thao tác nhiệm vụ khảo sát" span="col-span-12 md:col-span-6">
@@ -321,12 +324,14 @@ export const SurveyRecordActions: React.FC<{ record: SurveyRecord; description: 
       <SurveyScopeLinks issue={scopeIssue} />
       <Feedback error={errorField ? undefined : error} message={message} />
       <div className="rg-footer">
-        <PanelButton disabled={busy} onClick={() => setOpen(false)}>Thu gọn</PanelButton>
+        <PanelButton disabled={busy} onClick={() => setOpen(false)}>Hủy</PanelButton>
         {openChild}
         <PanelButton variant={!isTask ? 'secondary' : act === 'cancel' ? 'danger' : 'primary'} className={isTask ? undefined : surveyPlanPrimaryClass} loading={busy} disabled={busy || (!isReplay && noOtherOperator)} onClick={() => { void submit() }}>
           {busy ? 'Đang xử lý…' : priorSchedule || priorSupplement ? 'Đối chiếu lệnh đã gửi' : reschedule ? 'Xác nhận dời lượt' : !isTask ? 'Xác nhận hoãn kế hoạch' : act === 'cancel' ? 'Xác nhận hủy nhiệm vụ' : act === 'supplement' ? 'Xác nhận tạo nhiệm vụ bổ sung' : 'Xác nhận giao lại'}
         </PanelButton>
       </div>
-    </PanelShell></div>
+    </div>
+    </AppDialog>
+    </>
   )
 }

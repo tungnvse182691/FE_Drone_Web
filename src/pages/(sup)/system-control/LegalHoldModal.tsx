@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgInput, RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
@@ -55,12 +55,12 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
     pending = retentionService.pendingLegalHold(project.project_id)
   } catch {
     return (
-      <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4">
+      <AppDialog open title="Đối chiếu yêu cầu phong tỏa" onOpenChange={open => { if (!open) onClose() }} size="sm">
         <div role="alert" className="rg-holo-card space-y-3 rounded-xl bg-[var(--surface-raised)] p-5 text-sm text-[var(--foreground)]">
           <p>Không đọc được yêu cầu phong tỏa đang chờ.</p>
           <ArcButton type="button" variant="secondary" size="sm" onClick={onClose}>Đóng</ArcButton>
         </div>
-      </div>
+      </AppDialog>
     )
   }
   const holds = project.active_holds ?? []
@@ -105,15 +105,12 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
   }
 
   return (
-    <PageModalSlot
-      isOpen={isOpen && !!project}
-      onClose={onClose}
-      breadcrumbs={[
-        { label: 'Lưu trữ & Pháp lý' },
-        { label: pending ? 'Đối chiếu yêu cầu phong tỏa' : isEnabling ? 'Thiết lập phong tỏa pháp lý' : 'Gỡ bỏ phong tỏa pháp lý' }
-      ]}
+    <AppDialog
+      open={isOpen && !!project}
+      onOpenChange={open => { if (!open) onClose() }}
       title={pending ? 'Đối chiếu yêu cầu phong tỏa' : isEnabling ? 'Thiết lập phong tỏa pháp lý' : 'Gỡ bỏ phong tỏa pháp lý'}
-      backLabel="Quay lại lưu trữ & phong tỏa"
+      size="md"
+      preventClose={isSubmitting}
     >
       <div className="rg-holo-card max-w-xl w-full overflow-hidden flex flex-col">
         {/* THÔNG TIN DỰ ÁN */}
@@ -272,6 +269,6 @@ export const LegalHoldModal: React.FC<LegalHoldModalProps> = ({
           </StickyFormFooter>
         </form>
       </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

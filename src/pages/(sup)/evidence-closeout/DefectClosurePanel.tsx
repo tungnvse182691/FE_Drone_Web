@@ -1,3 +1,5 @@
+import { AppDialog } from '../../../components/ui/OverlayKit'
+import { PanelButton } from '../../../components/ui/PanelKit'
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { defectLifecycleError, defectLifecycleService } from '../../../api/services/defectLifecycleService'
@@ -18,6 +20,7 @@ export function DefectClosurePanel({ projectId, packageId, itemId }: Props) {
   const [writeError, setWriteError] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(false)
   const [reload, setReload] = useState(0)
   const guard = useSubmitGuard()
   let pending: ReturnType<typeof defectLifecycleService.pending> = null
@@ -40,7 +43,7 @@ export function DefectClosurePanel({ projectId, packageId, itemId }: Props) {
     setBusy(true); setWriteError('')
     try {
       const result = await defectLifecycleService.close(ref, reason, view)
-      setView(result); setReason(''); setLoadError('')
+      setView(result); setReason(''); setLoadError(''); setOpen(false)
       // Đồng bộ toàn bộ cache liên quan (Repair, Acceptance, Dashboard, Case/Inbox, Defect, Project Overviews)
       if (result.closed && useAuthStore.getState().authEpoch === authEpoch) {
         invalidateRepairWorkflow(queryClient, authEpoch, user?.id, user?.role, projectId)
@@ -64,14 +67,22 @@ export function DefectClosurePanel({ projectId, packageId, itemId }: Props) {
     {loadError && <p role="alert" className="text-[var(--danger)]">Không đọc được hồ sơ: {loadError}</p>}
     {(journalError || writeError) && <p role="alert" className="text-[var(--danger)]">{journalError || writeError}</p>}
     {(loadError || view?.blocker || writeError) && <button type="button" disabled={busy} className="underline text-xs" onClick={() => setReload(n => n + 1)}>Đọc lại hồ sơ</button>}
-    {(pending || view?.canClose) && !journalError && <form className="space-y-2" onSubmit={submit}>
+    {(pending || view?.canClose) && !journalError &&
+      <PanelButton onClick={() => setOpen(true)}>{pending ? 'Mở yêu cầu đang chờ' : 'Đóng khiếm khuyết'}</PanelButton>}
+    <AppDialog open={open} onOpenChange={setOpen} title="Đóng khiếm khuyết" preventClose={busy} size="sm">
+    <form className="space-y-3" onSubmit={submit}>
+      {(loadError || journalError || writeError) && <p role="alert" className="text-[var(--danger)]">{journalError || writeError || loadError}</p>}
       <label className="grid gap-1">Lý do đóng khiếm khuyết
         <textarea className="rg-field" maxLength={2000} required disabled={busy || !!pending} value={pending?.body.reason ?? reason} onChange={e => setReason(e.target.value)} />
       </label>
       {pending && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">{pending.received ? 'Đã nhận phản hồi ghi; chỉ đối chiếu lại, không gửi lệnh mới.' : 'Kết quả lần gửi trước chưa rõ; thử lại đúng yêu cầu đã lưu.'}</p>}
-      <button type="submit" disabled={!canSubmit} className="rounded-lg bg-[#f97316] hover:bg-[#ea580c] px-3.5 py-2 text-white font-semibold disabled:opacity-50 cursor-pointer">
-        {busy ? 'Đang xử lý…' : pending?.received ? 'Đối chiếu biên nhận' : pending ? 'Thử lại yêu cầu đang chờ' : 'Xác nhận đóng khiếm khuyết'}
-      </button>
-    </form>}
+      <div className="rg-footer">
+        <PanelButton type="button" disabled={busy} onClick={() => setOpen(false)}>Hủy</PanelButton>
+        <PanelButton type="submit" variant="primary" loading={busy} disabled={!canSubmit}>
+          {busy ? 'Đang xử lý…' : pending?.received ? 'Đối chiếu biên nhận' : pending ? 'Thử lại yêu cầu đang chờ' : 'Xác nhận đóng khiếm khuyết'}
+        </PanelButton>
+      </div>
+    </form>
+    </AppDialog>
   </section>
 }

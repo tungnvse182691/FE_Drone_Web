@@ -9,6 +9,14 @@ Skill này cung cấp toàn bộ đặc tả chức năng của 18 màn hình tr
 
 ---
 
+## Modal Dialog cho thao tác ngắn của PM/SUP
+
+- Áp dụng [Design System RoadGuard V2](../../docs/ai-handover/02_DESIGN_SYSTEM.md), Be Vietnam Pro, Solar Orange/Obsidian và semantic tokens.
+- Dùng `AppDialog` từ `src/components/ui/OverlayKit.tsx` cho form lý do, xác nhận, trình Giám sát, khóa tim tuyến, từ chối, yêu cầu bổ sung, hủy nhiệm vụ và thao tác ngắn tương tự. Dialog mở sau khi người dùng chọn thao tác.
+- Dùng Portal với backdrop tối, dialog căn giữa và kích thước vừa nội dung. Đặt dialog trên header, sidebar và bản đồ. Khóa tương tác nền và giữ tiêu điểm bằng bàn phím trong dialog. Khôi phục tiêu điểm khi đóng.
+- Giữ trang, bản đồ, vị trí cuộn, bộ lọc và dự án phía sau. Tránh form inline, Accordion, Collapse, điều hướng và `PageSubView`/`PageModalSlot` toàn màn hình cho thao tác ngắn. Dành trang riêng cho nghiệp vụ cần xem nhiều dữ liệu hoặc chỉnh sửa không gian lớn.
+- Có nút đóng, Hủy và xác nhận phù hợp. Chờ API và bước đối chiếu hiện có trước khi đóng, rồi cập nhật dữ liệu tại chỗ. Khi lỗi, giữ dữ liệu nhập và hiển thị lỗi trong dialog. Trong lúc gửi, chặn gửi trùng và giữ nguyên cơ chế retry/đối chiếu đã có.
+
 ## 1. Bản Đồ 18 Màn Hình Chi Tiết
 
 ### Giai Đoạn 1: Tiếp Cận & Khởi Tạo Dự Án (Access & Initiation)

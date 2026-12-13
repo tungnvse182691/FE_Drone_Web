@@ -1,3 +1,4 @@
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { FieldTaskMapButton } from '../../../components/maps/FieldTaskMapButton'
 import { TaskLocationSummary } from './TaskLocationSummary'
 import { CopyButton } from '../../../components/arc/copy-button/copy-button'
@@ -113,7 +114,7 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
    if(useAuthStore.getState().authEpoch!==epoch)return
    queryClient.setQueryData(detailKey,value)
    if(latest.current!==start)return
-   setDecision('');setReason('');onReviewed?.(value.task)
+   setDecision('');setReason('');setOpenAction(null);onReviewed?.(value.task)
   }catch(e){
    if(latest.current!==start)return
    if(e instanceof FieldSubmissionNotReady){
@@ -228,7 +229,7 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
    })
    if (latest.current !== start) return
    onReviewed?.(updated)
-   setActReason(''); setActPortion(''); reloadDetail()
+   setActReason(''); setActPortion(''); setOpenAction(null); reloadDetail()
   } catch (error) {
    if (latest.current !== start) return
    setActFields(extractServerFieldErrors(error,{crew:['assignedToUserId'],portion:['performedPortionState','handover.performedPortionState'],reason:['reason','summary','handover.summary']}))
@@ -237,11 +238,7 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
    setActError(review ? 'Hãy đánh giá bản nộp hiện hành trước khi giao lại.'
     : error instanceof FieldTaskReadbackPending ? 'Nhiệm vụ đã thay đổi sau khi nhận biên nhận. Chưa đủ căn cứ để đối soát yêu cầu.'
     : 'Chưa xác nhận được kết quả cập nhật nhiệm vụ.')
-   if (review) {
-    setOpenAction('review')
-    setReviewTarget(start)
-    reloadDetail()
-   }
+   if (review) reloadDetail()
   } finally {
    actGuard.release()
    if (latest.current === start) setActBusy(false)
@@ -391,17 +388,19 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
       </div>
      </div>
   )}
-  {role==='PROJECT_MANAGER'&&current&&!isRepairTask&&(current.task.status?.toUpperCase()==='SUBMITTED'||held)&&(openAction!=='review'?
-   <ArcButton type="button" size="sm" variant="primary" disabled={actBusy} onClick={()=>setOpenAction('review')}>{held?'Mở yêu cầu thẩm định đang chờ':'Thẩm định kết quả đo'}</ArcButton>
-   :<div ref={reviewSection} tabIndex={-1} className="border-t border-[var(--border)] pt-3 space-y-2 max-w-3xl">
-   <p className="font-semibold text-[var(--foreground)]">PM thẩm định lần nộp hiện tại</p>
+  {role==='PROJECT_MANAGER'&&current&&!isRepairTask&&(current.task.status?.toUpperCase()==='SUBMITTED'||held)&&
+   <ArcButton type="button" size="sm" variant="primary" disabled={actBusy} onClick={()=>setOpenAction('review')}>{held?'Mở yêu cầu thẩm định đang chờ':'Thẩm định kết quả đo'}</ArcButton>}
+  {role==='PROJECT_MANAGER'&&current&&!isRepairTask&&
+   <AppDialog open={openAction==='review'} onOpenChange={open=>{if(!open)setOpenAction(null)}} preventClose={reviewing} size="sm" title="Thẩm định kết quả đo">
+   <div ref={reviewSection} tabIndex={-1} className="space-y-2">
    <select ref={reviewDecisionRef} aria-label="Quyết định review FIELD" aria-invalid={!!reviewFields.decision} aria-describedby={reviewFields.decision?'field-review-decision-error':undefined} disabled={reviewing||!!held} value={held?.body.decision||decision} onChange={e=>{setDecision(e.target.value as FieldReviewInput['decision']);setReviewFields(fields=>({...fields,decision:undefined}))}} className="rg-field w-full"><option value="">Chọn quyết định</option><option value="CONFIRM">Xác nhận kết quả đo</option><option value="NO_DEFECT">Kết quả FIELD không có lỗi</option><option value="SUPPLEMENT">Yêu cầu bổ sung</option></select>
    {reviewFields.decision&&<p id="field-review-decision-error" role="alert" className="text-[var(--danger)]">{reviewFields.decision}</p>}
    <textarea ref={reviewReasonRef} aria-label="Lý do review FIELD" aria-invalid={!!reviewFields.reason} aria-describedby={reviewFields.reason?'field-review-reason-error':undefined} rows={2} maxLength={2000} disabled={reviewing||!!held} value={held?.body.reason||reason} onChange={e=>{setReason(e.target.value);setReviewFields(fields=>({...fields,reason:undefined}))}} className="rg-field w-full" />
    {reviewFields.reason&&<p id="field-review-reason-error" role="alert" className="text-[var(--danger)]">{reviewFields.reason}</p>}
    {(reviewError||journalError)&&<p role="alert" className="text-[var(--danger)]">{reviewError||journalError}</p>}
-   <div className="flex flex-wrap gap-2"><ArcButton type="button" size="sm" variant="secondary" disabled={reviewing} onClick={()=>setOpenAction(null)}>Thu gọn</ArcButton><ArcButton type="button" size="sm" variant="primary" loading={reviewing} disabled={reviewing||!!journalError||!!held?.rejected} onClick={()=>{void review()}}>{held?.received?'Đọc lại kết quả thẩm định':held?'Đối chiếu đúng yêu cầu đang chờ':'Xác nhận thẩm định kết quả đo'}</ArcButton></div>
-  </div>)}
+   <div className="flex flex-wrap gap-2"><ArcButton type="button" size="sm" variant="secondary" disabled={reviewing} onClick={()=>setOpenAction(null)}>Hủy</ArcButton><ArcButton type="button" size="sm" variant="primary" loading={reviewing} disabled={reviewing||!!journalError||!!held?.rejected} onClick={()=>{void review()}}>{held?.received?'Đọc lại kết quả thẩm định':held?'Đối chiếu đúng yêu cầu đang chờ':'Xác nhận thẩm định kết quả đo'}</ArcButton></div>
+  </div>
+  </AppDialog>}
   {hasPendingAction&&<div className="space-y-2">
    <ArcButton type="button" size="sm" variant="primary" disabled={actBusy} onClick={()=>void doAct(true)}>Đối soát yêu cầu đang chờ</ArcButton>
    {actError&&<p role="alert" className="text-[var(--danger)]">{actError}</p>}
@@ -410,8 +409,9 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
    {canAssign&&<ArcButton type="button" size="sm" variant="secondary" disabled={reviewing||actBusy} onClick={()=>{setAct('reassign');setOpenAction('manage');setActReason('');setActPortion('');setActCrew('');setActFields({});setActError('')}}>{reassign?'Giao lại nhiệm vụ':'Giao nhiệm vụ'}</ArcButton>}
    {canCancel&&<ArcButton type="button" size="sm" variant="danger" disabled={reviewing||actBusy} onClick={()=>{setAct('cancel');setOpenAction('manage');setActReason('');setActPortion('');setActCrew('');setActFields({});setActError('')}}>Hủy nhiệm vụ</ArcButton>}
   </div>}
-  {current&&(canAssign||canCancel)&&openAction==='manage'&&selectedAction&&<div className="border-t border-[var(--border)] pt-3 space-y-2 max-w-3xl">
-   <p className="font-semibold text-[var(--foreground)]">{selectedAction==='cancel'?'Hủy nhiệm vụ':reassign?'Giao lại nhiệm vụ':'Giao nhiệm vụ'}</p>
+  {role==='PROJECT_MANAGER'&&current&&selectedAction&&
+  <AppDialog open={openAction==='manage'} onOpenChange={open=>{if(!open)setOpenAction(null)}} preventClose={actBusy} size="sm"
+   title={selectedAction==='cancel'?'Hủy nhiệm vụ':reassign?'Giao lại nhiệm vụ':'Giao nhiệm vụ'}>
    {awaitingSupplement&&<p className="text-[var(--text-secondary)]">Đang chờ đội hiện trường được phân công bổ sung bản nộp.</p>}
    {selectedAction==='reassign'&&<select ref={actCrewRef} aria-label="Crew nhận việc" aria-invalid={!!actFields.crew} aria-describedby={actFields.crew?'field-action-crew-error':undefined} disabled={actBusy||noOtherCrew} value={actCrew} onChange={e=>{setActCrew(e.target.value);setActFields(fields=>({...fields,crew:undefined}))}} className="rg-field w-full"><option value="">{crewQuery.isError?'Không tải được đội thi công':!crewsLoaded?'Đang tải Crew của dự án…':noOtherCrew?'Chưa có Crew đủ điều kiện':'Chọn Crew nhận việc'}</option>{eligibleCrews.map(c=><option key={c.id} value={c.id}>{taskAssigneeDisplayName(c.name)}</option>)}</select>}
    {selectedAction==='reassign'&&actFields.crew&&<p id="field-action-crew-error" role="alert" className="text-[var(--danger)]">{actFields.crew}</p>}
@@ -429,11 +429,13 @@ export function FieldTaskReadDetails({projectId,taskId,taskCodeLabels,onReviewed
    <textarea id="field-action-reason" ref={actReasonRef} aria-label={current.task.firstStartOriginId?'Lý do và nội dung bàn giao':selectedAction==='cancel'?'Lý do hủy nhiệm vụ':'Lý do giao lại'} aria-invalid={!!actFields.reason} aria-describedby={actFields.reason?'field-action-reason-error':undefined} rows={3} maxLength={2000} disabled={actBusy} value={actReason} onChange={e=>{setActReason(e.target.value);setActFields(fields=>({...fields,reason:undefined}))}} placeholder={current.task.firstStartOriginId?'Ghi rõ lý do và nội dung công việc bàn giao':'Nhập lý do'} className="rg-field w-full" />
    {actFields.reason&&<p id="field-action-reason-error" role="alert" className="text-[var(--danger)]">{actFields.reason}</p>}
    <div className="flex flex-wrap gap-2">
-    <ArcButton type="button" size="sm" variant="secondary" disabled={actBusy} onClick={()=>setOpenAction(null)}>Thu gọn</ArcButton>
-    {selectedAction&&<ArcButton type="button" size="sm" variant={selectedAction==='cancel'?'danger':'primary'} loading={actBusy} disabled={actBusy||(selectedAction==='reassign'&&(!crewsLoaded||noOtherCrew))} onClick={()=>{void doAct()}}>{actBusy?'Đang gửi…':selectedAction==='cancel'?'Xác nhận hủy nhiệm vụ':'Xác nhận giao việc'}</ArcButton>}
+    <ArcButton type="button" size="sm" variant="secondary" disabled={actBusy} onClick={()=>setOpenAction(null)}>Hủy</ArcButton>
+    {selectedAction&&<ArcButton type="button" size="sm" variant={selectedAction==='cancel'?'danger':'primary'} loading={actBusy} disabled={actBusy||(!hasPendingAction&&(selectedAction==='cancel'?!canCancel:!canAssign||!crewsLoaded||noOtherCrew))} onClick={()=>{void doAct(hasPendingAction)}}>{actBusy?'Đang gửi…':hasPendingAction?'Đối soát yêu cầu đang chờ':selectedAction==='cancel'?'Xác nhận hủy nhiệm vụ':'Xác nhận giao việc'}</ArcButton>}
    </div>
    {actError&&<p role="alert" className="text-[var(--danger)]">{actError}</p>}
-  </div>}
+   {actError && taskStatus === 'SUBMITTED' && !isRepairTask &&
+    <ArcButton type="button" size="sm" variant="secondary" onClick={()=>{setOpenAction('review');setReviewTarget(scope)}}>Mở thẩm định bản nộp</ArcButton>}
+  </AppDialog>}
   {role==='PROJECT_MANAGER'&&current&&taskOpen&&(!current.task.mode||current.task.mode==='MEASURE_ONLY')&&<FieldTaskImpactPanel projectId={projectId} taskId={taskId} started={!!current.task.firstStartOriginId} onDone={()=>setReload(n=>n+1)} />}
   {current && isRepairTask && isFastTrackRepair && rb && (
    <details className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-3 space-y-3" data-testid="field-task-late-claims-section">

@@ -1,7 +1,7 @@
 import { personnelBlocks } from '../../../api/services/personnelScreen'
 import React from 'react'
 import { AlertOctagon, Lock } from 'lucide-react'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { SystemUserAccount } from '../../../types/domain'
@@ -39,16 +39,13 @@ export const SuspendUserModal: React.FC<SuspendUserModalProps> = ({
   const titleText = action === 'ACTIVE' ? 'Khôi phục tài khoản nhân sự' : 'Đình chỉ tài khoản nhân sự'
 
   return (
-    <PageModalSlot
-      isOpen={showSuspendModal && !!userToSuspend}
-      onClose={onCancel || (() => setShowSuspendModal(false))}
-      breadcrumbs={[
-        { label: 'Nhân sự & Phân quyền' },
-        { label: titleText }
-      ]}
+    <AppDialog
+      open={showSuspendModal && !!userToSuspend}
+      onOpenChange={open => { if (!open) (onCancel || (() => setShowSuspendModal(false)))() }}
       title={titleText}
-      subtitle={userToSuspend ? `${userToSuspend.full_name} (${userToSuspend.email})` : undefined}
-      backLabel="Quay lại danh sách nhân sự"
+      size="md"
+      description={userToSuspend ? `${userToSuspend.full_name} (${userToSuspend.email})` : undefined}
+      preventClose={busy}
     >
       {userToSuspend && (
       <div className="rg-holo-card p-6 flex flex-col gap-4">
@@ -114,6 +111,6 @@ export const SuspendUserModal: React.FC<SuspendUserModalProps> = ({
         </StickyFormFooter>
       </div>
       )}
-    </PageModalSlot>
+    </AppDialog>
   )
 }

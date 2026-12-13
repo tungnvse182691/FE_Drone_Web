@@ -1,5 +1,5 @@
 import React from 'react'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgCheckbox, RgInput, RgSelect, StickyFormFooter } from '../../../components/ui/FormControls'
 
@@ -39,16 +39,13 @@ export const NewExportModal: React.FC<NewExportModalProps> = ({
   onSubmit
 }) => {
   return (
-    <PageModalSlot
-      isOpen={isOpen}
-      onClose={onClose}
-      breadcrumbs={[
-        { label: 'Báo cáo KPI' },
-        { label: 'Xuất hồ sơ tổng hợp' }
-      ]}
+    <AppDialog
+      open={isOpen}
+      onOpenChange={open => { if (!open) onClose() }}
       title="Khởi tạo yêu cầu xuất hồ sơ"
-      subtitle="Đóng gói hồ sơ kỹ thuật & manifest kiểm toán SHA-256"
-      backLabel="Quay lại báo cáo KPI"
+      size="md"
+      description="Đóng gói hồ sơ kỹ thuật & manifest kiểm toán SHA-256"
+      preventClose={busy}
     >
       <div className="rg-holo-card p-6 space-y-4">
         <form onSubmit={onSubmit} className="space-y-3.5 text-xs">
@@ -134,6 +131,6 @@ export const NewExportModal: React.FC<NewExportModalProps> = ({
           </StickyFormFooter>
         </form>
       </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

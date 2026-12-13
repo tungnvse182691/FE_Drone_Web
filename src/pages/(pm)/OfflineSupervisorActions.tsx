@@ -4,7 +4,8 @@ import { deviceState, grantEffect, GRANT_EFFECT_LABEL, grantReadbackMismatch, in
 import { useAuthStore } from '../../store/authStore'
 import { useSubmitGuard } from '../../hooks/useSubmitGuard'
 import { useToastStore } from '../../store/toastStore'
-import { Feedback, Field, KV, Loading, PanelButton, PanelShell } from '../../components/ui/PanelKit'
+import { Feedback, Field, KV, Loading, PanelButton } from '../../components/ui/PanelKit'
+import { AppDialog } from '../../components/ui/OverlayKit'
 
 const short = (v: unknown) => (typeof v === 'string' ? v.slice(0, 8) : '—')
 const same = (a: unknown, b: unknown) => String(a).toLowerCase() === String(b).toLowerCase()
@@ -33,6 +34,7 @@ export const OfflineSupervisorActions: React.FC<{ projectId: string; onChanged: 
   const [rec, setRec] = useState<{ status: 'idle' | 'loading' | 'ready'; checks: Record<string, RecipientCheck> }>({ status: 'idle', checks: {} })
   const [deviceId, setDeviceId] = useState('')
   const [reason, setReason] = useState('')
+  const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -117,7 +119,7 @@ export const OfflineSupervisorActions: React.FC<{ projectId: string; onChanged: 
     intentJournal.clear(jk); setEntry(null)
     const done = `Đã xác nhận cấp quyền bàn giao. ${GRANT_EFFECT_LABEL[eff]}${eff === 'ACTIVE' ? ` đến ${when(detail.data.expiresAt)}` : ''}.`
     setMessage(done); if (eff === 'ACTIVE') toast.success(done)
-    setConfirming(false); setReason(''); setDeviceId(''); onChanged()
+    setOpen(false); setConfirming(false); setReason(''); setDeviceId(''); onChanged()
   }
   const execute = async (e0: IssueEntry, replay = false) => {
     if (!guard.acquire()) return
@@ -149,7 +151,9 @@ export const OfflineSupervisorActions: React.FC<{ projectId: string; onChanged: 
 
   return (
     <div className="space-y-4" data-testid="offline-supervisor-actions">
-      <PanelShell icon="key" title="Cấp quyền bàn giao">
+      <PanelButton onClick={() => setOpen(true)}>Cấp quyền bàn giao</PanelButton>
+      {message && <Feedback message={message} />}
+      <AppDialog open={open} onOpenChange={setOpen} title="Cấp quyền bàn giao" preventClose={busy} size="md">
         {src.status === 'loading' && <Loading>Đang đọc gói và thiết bị…</Loading>}
         {src.status === 'error' && <div className="rg-alert rg-alert-error"><p role="alert" className="min-w-0 break-words">Không đọc được dữ liệu cấp quyền: {src.error}</p><PanelButton onClick={() => { void loadSources() }}>Thử lại</PanelButton></div>}
         {entry && (
@@ -199,7 +203,7 @@ export const OfflineSupervisorActions: React.FC<{ projectId: string; onChanged: 
         </div>}
         {pkg.status === 'error' && <div className="rg-alert rg-alert-error"><p role="alert" className="min-w-0 break-words">Không đọc được manifest của gói: {pkg.error}</p><PanelButton onClick={() => { void choosePackage(packageId) }}>Thử lại</PanelButton></div>}
         {lock && !entry && src.status === 'ready' && pkg.status !== 'error' && <div className="rg-alert rg-alert-warn" data-testid="grant-lock"><p className="min-w-0 break-words">{lock}</p></div>}
-        <Feedback error={error} message={message} />
+        <Feedback error={error} />
         {confirming && pkg.view && (
           <div className="rg-subcard space-y-1 text-xs" data-testid="grant-confirm">
             <p className="font-bold">Xác nhận cấp quyền bàn giao</p>
@@ -208,10 +212,11 @@ export const OfflineSupervisorActions: React.FC<{ projectId: string; onChanged: 
           </div>
         )}
         {canChoosePackage && !entry && <div className="rg-footer">
+          <PanelButton disabled={busy} onClick={() => setOpen(false)}>Hủy</PanelButton>
           {confirming && <PanelButton disabled={busy} onClick={() => setConfirming(false)}>Quay lại</PanelButton>}
           <PanelButton variant="primary" loading={busy} disabled={busy || !ready} onClick={() => { if (!confirming) setConfirming(true); else void submit() }}>{busy ? 'Đang gửi…' : confirming ? 'Xác nhận cấp quyền' : 'Cấp quyền bàn giao'}</PanelButton>
         </div>}
-      </PanelShell>
+      </AppDialog>
 
     </div>
   )

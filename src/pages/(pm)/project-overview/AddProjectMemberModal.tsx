@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Search, UserPlus, X } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { EmptyState, ErrorState } from '../../../components/ui/StateBlocks'
 import { exportError } from '../../../api/services/projectExportService'
 import { personnelService } from '../../../api/services/personnelService'
@@ -129,16 +129,13 @@ export function AddProjectMemberModal({
   }
 
   return (
-    <PageModalSlot
-      isOpen
-      onClose={submitting ? () => {} : onClose}
-      breadcrumbs={[
-        { label: projectName || 'Tổng quan dự án', onClick: submitting ? undefined : onClose },
-        { label: 'Thêm thành viên dự án' },
-      ]}
+    <AppDialog
+      open
+      onOpenChange={open => { if (!open) onClose() }}
       title="Thêm thành viên vào dự án"
-      subtitle={projectName}
-      backLabel="Quay lại dự án"
+      size="md"
+      description={projectName}
+      preventClose={submitting}
     >
       <div className="max-w-2xl rg-holo-card p-6 space-y-4 text-xs">
         <div className="grid grid-cols-2 gap-2" aria-label="Lọc theo vai trò">
@@ -304,6 +301,6 @@ export function AddProjectMemberModal({
           </div>
         </footer>
       </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

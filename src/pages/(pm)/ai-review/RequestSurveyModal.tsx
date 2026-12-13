@@ -1,6 +1,6 @@
 import type { CaseEvidenceRequestState } from './useCaseEvidenceRequest'
 import React, { useEffect, useRef, useState } from 'react'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
@@ -53,15 +53,12 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
   }
 
   return (
-    <PageModalSlot
-      isOpen
-      onClose={close}
-      breadcrumbs={[
-        { label: 'Hộp thư tiếp nhận', onClick: close },
-        { label: 'Yêu cầu bổ sung bằng chứng' },
-      ]}
+    <AppDialog
+      open
+      onOpenChange={open => { if (!open) close() }}
       title="Yêu cầu bổ sung bằng chứng khảo sát"
-      backLabel="Quay lại"
+      size="md"
+      preventClose={busy}
     >
       <div ref={modalBodyRef} className="max-w-xl rg-holo-card p-6 space-y-4">
 
@@ -155,6 +152,6 @@ export const RequestSurveyModal: React.FC<RequestSurveyModalProps> = ({
           </ArcButton>
         </StickyFormFooter>
       </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

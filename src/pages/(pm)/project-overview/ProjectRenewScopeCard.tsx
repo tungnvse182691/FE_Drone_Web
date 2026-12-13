@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { lifecycleRenewService, type LifecycleView } from '../../../api/services/lifecycleRenewService'
 import { exportError } from '../../../api/services/projectExportService'
 import { Empty, Feedback, Field, KV, Loading, PanelButton, PanelShell, Pill, SectionTitle } from '../../../components/ui/PanelKit'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { projectClosureLabel } from '../projects/projectClosureQuery'
 import { extractServerFieldErrors, type FieldErrorMap } from '../../../utils/serverValidation'
@@ -21,6 +22,7 @@ export const ProjectRenewScopeCard: React.FC<{
   readError: boolean
   onReload: () => Promise<unknown>
 }> = ({ projectId, view, readError, onReload }) => {
+  const [open, setOpen] = useState(false)
   const [closureId, setClosureId] = useState('')
   const [scope, setScope] = useState('')
   const [basis, setBasis] = useState('')
@@ -75,6 +77,7 @@ export const ProjectRenewScopeCard: React.FC<{
     try {
       await lifecycleRenewService.renew(projectId, view, { operationalClosureId: closureId, reason, handlingScope: scope, basis })
       setMessage('Đã ghi nhận gia hạn phạm vi xử lý.'); setScope(''); setBasis(''); setReason(''); setTouched({}); setSubmitAttempted(false); await onReload()
+      setOpen(false)
     } catch (e) {
       setFieldErrors(extractServerFieldErrors(e, {
         operationalClosureId: ['operationalClosureId'],
@@ -128,7 +131,7 @@ export const ProjectRenewScopeCard: React.FC<{
       className="!p-5 !rounded-[16px]"
       data-testid="project-renew-scope"
     >
-      <Feedback error={error} message={message} />
+      <Feedback error={open ? undefined : error} message={message} />
       {readError && <div role="alert" className="text-sm text-[var(--danger)]">
         Chưa tải được trạng thái đóng vận hành.
         <button type="button" className="ml-3 underline" onClick={() => { void onReload() }}>Thử lại</button>
@@ -144,6 +147,12 @@ export const ProjectRenewScopeCard: React.FC<{
       {view && closures.length === 0 && <Empty icon="event_busy">Dự án chưa có bản ghi đóng vận hành, chưa thể gia hạn phạm vi xử lý.</Empty>}
       {closures.length > 0 && (
         <>
+          <PanelButton onClick={() => setOpen(true)}>Gia hạn phạm vi xử lý</PanelButton>
+          <AppDialog open={open} onOpenChange={setOpen} preventClose={busy} size="md"
+            title="Gia hạn phạm vi xử lý" footer={<>
+              <PanelButton disabled={busy} onClick={() => setOpen(false)}>Hủy</PanelButton>
+              <PanelButton variant="primary" loading={busy} disabled={busy} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận gia hạn'}</PanelButton>
+            </>}>
           <div className="rg-grid">
             <Field label="Bản ghi đóng vận hành" required error={closureError}>
               <select
@@ -163,7 +172,7 @@ export const ProjectRenewScopeCard: React.FC<{
                 {closures.map((c) => (<option key={c.id} value={c.id}>#{c.id.slice(0, 8)} · {c.recordedAtUtc ? new Date(c.recordedAtUtc).toLocaleString('vi-VN') : '—'}</option>))}
               </select>
             </Field>
-            <Field label="Phạm vi xử lý gia hạn" required hint="Tối đa 4.000 ký tự." error={scopeError} span="col-span-12 lg:col-span-4">
+            <Field label="Phạm vi xử lý gia hạn" required hint="Tối đa 4.000 ký tự." error={scopeError}>
               <textarea
                 aria-label="Phạm vi xử lý gia hạn"
                 aria-invalid={Boolean(scopeError) || undefined}
@@ -181,7 +190,7 @@ export const ProjectRenewScopeCard: React.FC<{
                 className={cls}
               />
             </Field>
-            <Field label="Căn cứ gia hạn" required hint="Tối đa 2.000 ký tự." error={basisError} span="col-span-12 lg:col-span-4">
+            <Field label="Căn cứ gia hạn" required hint="Tối đa 2.000 ký tự." error={basisError}>
               <textarea
                 aria-label="Căn cứ gia hạn"
                 aria-invalid={Boolean(basisError) || undefined}
@@ -199,7 +208,7 @@ export const ProjectRenewScopeCard: React.FC<{
                 className={cls}
               />
             </Field>
-            <Field label="Lý do gia hạn" required hint="Tối đa 2.000 ký tự." error={reasonError} span="col-span-12 lg:col-span-4">
+            <Field label="Lý do gia hạn" required hint="Tối đa 2.000 ký tự." error={reasonError}>
               <textarea
                 aria-label="Lý do gia hạn"
                 aria-invalid={Boolean(reasonError) || undefined}
@@ -218,9 +227,8 @@ export const ProjectRenewScopeCard: React.FC<{
               />
             </Field>
           </div>
-          <div className="rg-footer">
-            <PanelButton variant="primary" loading={busy} disabled={busy} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận gia hạn'}</PanelButton>
-          </div>
+            <Feedback error={error} />
+          </AppDialog>
         </>
       )}
       {view && view.history.length > 0 && (

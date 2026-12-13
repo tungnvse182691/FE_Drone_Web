@@ -1,7 +1,7 @@
 import React from 'react'
 import { Save, Sliders } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { RgInput, RgNumberField, StickyFormFooter } from '../../../components/ui/FormControls'
 import { SegmentItem } from './types'
 
@@ -23,16 +23,12 @@ export const AlignmentEditModal: React.FC<AlignmentEditModalProps> = ({
   if (!segment) return null
 
   return (
-    <PageModalSlot
-      isOpen={Boolean(segment)}
-      onClose={onClose}
-      breadcrumbs={[
-        { label: 'Hình học tuyến', onClick: onClose },
-        { label: `Chỉnh sửa ${segment.code}` },
-      ]}
+    <AppDialog
+      open={Boolean(segment)}
+      onOpenChange={open => { if (!open) onClose() }}
       title={`Chỉnh sửa phân đoạn: ${segment.code}`}
-      subtitle={`Km ${segment.startKm.toFixed(3)} – Km ${segment.endKm.toFixed(3)}`}
-      backLabel="Quay lại"
+      size="md"
+      description={`Km ${segment.startKm.toFixed(3)} – Km ${segment.endKm.toFixed(3)}`}
     >
       <form onSubmit={onSave} className="max-w-xl rg-holo-card p-6 space-y-4 text-xs">
         <RgInput
@@ -174,6 +170,6 @@ export const AlignmentEditModal: React.FC<AlignmentEditModalProps> = ({
           </ArcButton>
         </StickyFormFooter>
       </form>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

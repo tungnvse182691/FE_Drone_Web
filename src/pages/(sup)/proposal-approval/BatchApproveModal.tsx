@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { CheckCheck } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 
 export interface BatchApproveModalProps {
   isOpen: boolean
@@ -36,16 +36,13 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
   }, [isOpen])
 
   return (
-    <PageModalSlot
-      isOpen={isOpen}
-      onClose={() => { if (!busy) onClose() }}
-      breadcrumbs={[
-        { label: `Gói ${packageCode}`, onClick: () => { if (!busy) onClose() } },
-        { label: 'Phê duyệt tất cả mục' },
-      ]}
+    <AppDialog
+      open={isOpen}
+      onOpenChange={open => { if (!open) onClose() }}
       title="Phê duyệt nhanh tất cả mục hợp lệ"
-      subtitle={`Gói đề xuất ${packageCode}`}
-      backLabel="Quay lại gói đề xuất"
+      size="md"
+      description={`Gói đề xuất ${packageCode}`}
+      preventClose={busy}
     >
       <div className="max-w-lg rg-holo-card p-6 space-y-5 text-xs">
         <div className="flex items-center gap-3">
@@ -112,7 +109,7 @@ export const BatchApproveModal: React.FC<BatchApproveModalProps> = ({
           </ArcButton>
         </StickyFormFooter>
       </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }
 export default BatchApproveModal

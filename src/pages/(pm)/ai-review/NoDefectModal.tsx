@@ -5,7 +5,7 @@ import { caseNoDefectService } from '../../../api/services/caseNoDefectService'
 import { reportError } from './useCaseReportMedia'
 import { useAuthStore } from '../../../store/authStore'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
 import { caseStationingLabel, formatCaseDate } from './drawerPresentation'
@@ -81,16 +81,13 @@ export const NoDefectModal: React.FC<NoDefectModalProps> = ({
   if (!isOpen || !targetTriageCase) return null
 
   return (
-    <PageModalSlot
-      isOpen={isOpen && Boolean(targetTriageCase)}
-      onClose={busy ? () => {} : onClose}
-      breadcrumbs={[
-        { label: 'Hộp thư tiếp nhận', onClick: busy ? undefined : onClose },
-        { label: 'Kết luận không có khiếm khuyết' },
-      ]}
+    <AppDialog
+      open={isOpen && Boolean(targetTriageCase)}
+      onOpenChange={open => { if (!open) onClose() }}
       title="Kết luận: Không có khiếm khuyết"
-      subtitle="Yêu cầu bắt buộc giải trình kỹ thuật và chọn bằng chứng."
-      backLabel="Quay lại"
+      size="md"
+      description="Yêu cầu bắt buộc giải trình kỹ thuật và chọn bằng chứng."
+      preventClose={busy}
     >
       <div ref={modalBodyRef} className="max-w-xl rg-holo-card p-6 space-y-4">
 
@@ -183,6 +180,6 @@ export const NoDefectModal: React.FC<NoDefectModalProps> = ({
           </ArcButton>
         </StickyFormFooter>
       </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

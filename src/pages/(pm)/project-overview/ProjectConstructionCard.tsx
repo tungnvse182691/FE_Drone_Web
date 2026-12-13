@@ -1,3 +1,4 @@
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { constructionEvidenceIds, constructionOptions, constructionLifecycleService as api, type ConstructionAction, type ConstructionAttempt, type ConstructionFile, type ConstructionView } from '../../../api/services/constructionLifecycleService'
@@ -203,18 +204,23 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor, acto
       {isSupervisor && !isConfirmed && !canStart && <p className="text-xs text-[var(--text-secondary)]">
         {declarations.length ? 'Chưa có hồ sơ khai báo đủ thông tin để xác nhận.' : 'Đang chờ Chỉ huy trưởng khai báo.'}
       </p>}
-      {canStart && !formOpen && !attempt.current && <PanelButton variant="primary" disabled={locked} onClick={() => {
+      {canStart && !attempt.current && <PanelButton variant="primary" disabled={locked} onClick={() => {
         if (isSupervisor && sources.length === 1) setSource(sources[0].id)
         setFormOpen(true)
       }}>
         {label}
       </PanelButton>}
     </div>}
-    {attempt.current && <PanelButton loading={busy} disabled={busy || loading} onClick={() => void submit()}>
-      {busy ? 'Đang xử lý…' : 'Đối chiếu lệnh đang chờ'}
-    </PanelButton>}
-    {view && canStart && formOpen && !attempt.current && <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
-        <Feedback error={evidenceError} />
+    {attempt.current && <PanelButton disabled={busy || loading} onClick={() => setFormOpen(true)}>Mở lệnh đang chờ</PanelButton>}
+    <AppDialog open={formOpen} onOpenChange={open => { if (!open) setFormOpen(false) }}
+      title={label} size="md" preventClose={busy}
+      footer={<>
+        <PanelButton disabled={busy} onClick={() => setFormOpen(false)}>Hủy</PanelButton>
+        <PanelButton variant="primary" loading={busy} disabled={busy || loading || (!attempt.current && !canStart)} onClick={() => { void submit() }}>
+          {busy ? 'Đang xử lý…' : attempt.current ? 'Đối chiếu lệnh đang chờ' : isSupervisor ? 'Gửi xác nhận' : 'Gửi khai báo'}
+        </PanelButton>
+      </>}>
+        <Feedback error={readError || error || evidenceError} />
         {isSupervisor && <Field label="Bản khai báo cần xác nhận" required error={sourceError}>
           <select
             className="rg-field w-full"
@@ -271,12 +277,6 @@ export function ProjectConstructionCard({ projectId, actorId, isSupervisor, acto
           </div>}
           {filesError && <p role="alert" className="text-xs text-[var(--danger)]">{filesError}</p>}
         </fieldset>
-        <div className="rg-footer">
-          <PanelButton disabled={locked} onClick={() => setFormOpen(false)}>Đóng biểu mẫu</PanelButton>
-          <PanelButton variant="primary" disabled={locked} onClick={() => { void submit() }}>
-            {isSupervisor ? 'Gửi xác nhận' : 'Gửi khai báo'}
-          </PanelButton>
-        </div>
-    </div>}
+    </AppDialog>
   </PanelShell>
 }

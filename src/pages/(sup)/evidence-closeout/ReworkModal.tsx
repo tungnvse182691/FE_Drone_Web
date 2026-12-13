@@ -2,7 +2,7 @@ import React from 'react'
 import { Info, Send } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgCheckbox, RgInput, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { ErrorState } from '../../../components/ui/StateBlocks'
 import { CaseItem } from './types'
 
@@ -69,16 +69,13 @@ export const ReworkModal: React.FC<ReworkModalProps> = ({
   ]
 
   return (
-    <PageModalSlot
-      isOpen={isOpen}
-      onClose={busy ? () => {} : onClose}
-      breadcrumbs={[
-        { label: 'Hồ sơ nghiệm thu', onClick: busy ? undefined : onClose },
-        { label: 'Yêu cầu bổ sung hồ sơ' },
-      ]}
+    <AppDialog
+      open={isOpen}
+      onOpenChange={open => { if (!open) onClose() }}
       title="Yêu cầu bổ sung hồ sơ"
-      subtitle={`${currentItem.title} · Lý trình ${currentItem.chainage}`}
-      backLabel="Quay lại hồ sơ"
+      size="md"
+      description={`${currentItem.title} · Lý trình ${currentItem.chainage}`}
+      preventClose={busy}
     >
       <div className="max-w-xl rg-holo-card p-6 space-y-4 text-xs">
         <div className="space-y-2">
@@ -151,7 +148,7 @@ export const ReworkModal: React.FC<ReworkModalProps> = ({
           </ArcButton>
         </StickyFormFooter>
       </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }
 export default ReworkModal

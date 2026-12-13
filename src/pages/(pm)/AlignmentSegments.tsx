@@ -7,7 +7,7 @@ import { useAuthStore } from '../../store/authStore'
 import { RoleCode } from '../../types/enums'
 import { alignmentService } from '../../api/services'
 import { Icon } from '../../components/ui/Icon'
-import { PageModalSlot } from '../../components/ui/PageSubView'
+import { AppDialog } from '../../components/ui/OverlayKit'
 import { useRouteBreadcrumb } from '../../components/layout/BreadcrumbContext'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { FormField, RgTextarea, StickyFormFooter } from '../../components/ui/FormControls'
@@ -226,10 +226,11 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
     : submissionWorkflow.reason
   const showSubmitBlocker = !isSupervisor && ['DRAFT', 'REJECTED'].includes(effectiveAlignmentStatus) && !!submitBlocker
 
+  const submitLabel = geometryRead.submission?.status === 'REJECTED' ? 'Trình lại' : 'Trình Giám sát'
   const alignmentActions = <>
     {isSupervisor && geometryRead.submission?.status === 'SUBMITTED' && <button type="button" disabled={!submissionWorkflow.canReject || submissionWorkflow.busy || !!submissionWorkflow.held || draftWorkflow.busy || !!draftWorkflow.pending} onClick={submissionWorkflow.openReject} className={alignmentControl}>Từ chối</button>}
 
-    {!isSupervisor && <button type="button" disabled={!!submitBlocker || submissionWorkflow.busy} aria-describedby={showSubmitBlocker ? submitBlockerId : undefined} onClick={()=>{void submissionWorkflow.submit()}} className={submitBlocker || submissionWorkflow.busy ? alignmentControl : alignmentPrimary}>{geometryRead.submission?.status === 'REJECTED' ? 'Trình lại' : 'Trình Giám sát'}</button>}
+    {!isSupervisor && <button type="button" disabled={!!submitBlocker || submissionWorkflow.busy} aria-describedby={showSubmitBlocker ? submitBlockerId : undefined} onClick={submissionWorkflow.openSubmit} className={submitBlocker || submissionWorkflow.busy ? alignmentControl : alignmentPrimary}>{submitLabel}</button>}
   </>
 
   const recoveryActions = <>
@@ -280,19 +281,34 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <PageModalSlot
-        isOpen={draftWorkflow.reasonModalOpen}
-        onClose={draftWorkflow.cancelReason}
-        breadcrumbs={[
-          { label: 'Tim tuyến & Phân đoạn' },
-          { label: 'Lý do cập nhật' }
-        ]}
-        title="Lý do cập nhật"
-        backLabel="Quay lại tim tuyến"
+      <AppDialog
+        open={!isSupervisor && submissionWorkflow.submitOpen}
+        onOpenChange={open => { if (!open) submissionWorkflow.closeSubmit() }}
+        title={submitLabel}
+        description="Gửi bản nháp tim tuyến đã lưu cho Giám sát thẩm duyệt."
+        size="sm"
+        preventClose={submissionWorkflow.busy}
+        footer={<>
+          <ArcButton type="button" variant="secondary" size="sm" disabled={submissionWorkflow.busy} onClick={submissionWorkflow.closeSubmit}>Hủy</ArcButton>
+          <ArcButton type="button" size="sm" loading={submissionWorkflow.busy}
+            disabled={submissionWorkflow.busy || !!submissionWorkflow.held?.rejected || (!submissionWorkflow.held && !!submitBlocker)}
+            onClick={() => { void submissionWorkflow.submit(!!submissionWorkflow.held) }}>
+            {submissionWorkflow.held?.received ? 'Đọc lại kết quả' : submissionWorkflow.held ? 'Gửi lại đúng yêu cầu' : 'Xác nhận trình'}
+          </ArcButton>
+        </>}
       >
-        <form onSubmit={event => { event.preventDefault(); void (draftWorkflow.pending ? draftWorkflow.retryCommand() : draftWorkflow.save(true)) }} className="rg-holo-card max-w-lg w-full p-6 flex flex-col gap-4">
+        {(submissionWorkflow.error || (!submissionWorkflow.held && submitBlocker)) &&
+          <p role="alert" className="text-xs text-[var(--danger)]">{submissionWorkflow.error || submitBlocker}</p>}
+      </AppDialog>
+      <AppDialog
+        open={draftWorkflow.reasonModalOpen}
+        onOpenChange={open => { if (!open) draftWorkflow.cancelReason() }}
+        title="Lý do cập nhật"
+        size="sm"
+        preventClose={draftWorkflow.busy}
+      >
+        <form onSubmit={event => { event.preventDefault(); void (draftWorkflow.pending ? draftWorkflow.retryCommand() : draftWorkflow.save(true)) }} className="space-y-4">
           <RgTextarea
-            autoFocus
             label="Lý do cập nhật"
             rows={3}
             disabled={draftWorkflow.busy || !!draftWorkflow.pending}
@@ -308,21 +324,18 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
             </ArcButton>
           </StickyFormFooter>
         </form>
-      </PageModalSlot>
+      </AppDialog>
 
-      <PageModalSlot
-        isOpen={isSupervisor && draftWorkflow.confirmModalOpen}
-        onClose={draftWorkflow.cancelConfirm}
-        breadcrumbs={[
-          { label: 'Tim tuyến & Phân đoạn' },
-          { label: 'Xác nhận tim tuyến' }
-        ]}
+      <AppDialog
+        open={isSupervisor && draftWorkflow.confirmModalOpen}
+        onOpenChange={open => { if (!open) draftWorkflow.cancelConfirm() }}
         title="Xác nhận tim tuyến"
-        backLabel="Quay lại tim tuyến"
+        size="sm"
+        preventClose={draftWorkflow.busy}
       >
-        <form onSubmit={event => { event.preventDefault(); void draftWorkflow.confirm() }} className="rg-holo-card max-w-lg w-full p-6 flex flex-col gap-4">
+        <form onSubmit={event => { event.preventDefault(); void draftWorkflow.confirm() }} className="space-y-4">
           <FormField label="Ngày giờ hiệu lực" hint="Múi giờ Asia/Ho_Chi_Minh (+07:00)">
-            <input autoFocus type="datetime-local" disabled={draftWorkflow.busy || !!draftWorkflow.pending} value={draftWorkflow.effectiveFrom} onChange={event => { draftWorkflow.setEffectiveFrom(event.target.value); draftWorkflow.setConfirmInputError('') }} className="rg-input w-full rounded-lg p-2.5" />
+            <input type="datetime-local" disabled={draftWorkflow.busy || !!draftWorkflow.pending} value={draftWorkflow.effectiveFrom} onChange={event => { draftWorkflow.setEffectiveFrom(event.target.value); draftWorkflow.setConfirmInputError('') }} className="rg-input w-full rounded-lg p-2.5" />
           </FormField>
           <RgTextarea
             label="Lý do xác nhận"
@@ -339,22 +352,18 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
             </ArcButton>
           </StickyFormFooter>
         </form>
-      </PageModalSlot>
+      </AppDialog>
 
-      <PageModalSlot
-        isOpen={segmentWorkflow.reasonOpen && !isSupervisor}
-        onClose={segmentWorkflow.closeReason}
-        breadcrumbs={[
-          { label: 'Tim tuyến & Phân đoạn' },
-          { label: 'Công bố bộ phân đoạn' }
-        ]}
+      <AppDialog
+        open={segmentWorkflow.reasonOpen && !isSupervisor}
+        onOpenChange={open => { if (!open) segmentWorkflow.closeReason() }}
         title="Công bố bộ phân đoạn"
-        backLabel="Quay lại tim tuyến"
+        size="sm"
+        preventClose={segmentWorkflow.busy}
       >
-        <form onSubmit={event => { event.preventDefault(); void segmentWorkflow.publish() }} className="rg-holo-card max-w-lg w-full p-6 flex flex-col gap-4">
+        <form onSubmit={event => { event.preventDefault(); void segmentWorkflow.publish() }} className="space-y-4">
           <RgTextarea
-            autoFocus
-            label="Lý do publish"
+            label="Lý do công bố"
             rows={3}
             disabled={segmentWorkflow.busy}
             value={segmentWorkflow.reason}
@@ -366,19 +375,16 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
             <ArcButton type="submit" size="sm" loading={segmentWorkflow.busy} disabled={segmentWorkflow.busy || !!segmentWorkflow.held}>Công bố</ArcButton>
           </StickyFormFooter>
         </form>
-      </PageModalSlot>
+      </AppDialog>
 
-      <PageModalSlot
-        isOpen={submissionWorkflow.rejectOpen}
-        onClose={submissionWorkflow.closeReject}
-        breadcrumbs={[
-          { label: 'Tim tuyến & Phân đoạn' },
-          { label: 'Từ chối hồ sơ tuyến' }
-        ]}
+      <AppDialog
+        open={submissionWorkflow.rejectOpen}
+        onOpenChange={open => { if (!open) submissionWorkflow.closeReject() }}
         title="Từ chối hồ sơ tuyến"
-        backLabel="Quay lại tim tuyến"
+        size="sm"
+        preventClose={submissionWorkflow.busy}
       >
-        <form onSubmit={event => { event.preventDefault(); void submissionWorkflow.reject() }} className="rg-holo-card max-w-lg w-full p-6 flex flex-col gap-4">
+        <form onSubmit={event => { event.preventDefault(); void submissionWorkflow.reject() }} className="space-y-4">
           <RgTextarea
             label="Lý do từ chối (tối đa 2.000 ký tự)"
             required
@@ -393,7 +399,7 @@ const AlignmentSegmentsWorkspace: React.FC = () => {
             <ArcButton type="submit" variant="danger" size="sm" loading={submissionWorkflow.busy} disabled={submissionWorkflow.busy || !!submissionWorkflow.held || !submissionWorkflow.canReject}>Từ chối</ArcButton>
           </StickyFormFooter>
         </form>
-      </PageModalSlot>
+      </AppDialog>
       {/* MODALS */}
       <fieldset disabled={contentLocked && alignmentStatus !== 'CONFIRMED'} className="border-0 p-0 m-0 min-w-0">
       <AlignmentModals

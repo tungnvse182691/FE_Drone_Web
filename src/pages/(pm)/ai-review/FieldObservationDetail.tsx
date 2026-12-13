@@ -3,6 +3,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { CopyButton } from '@/components/arc/copy-button/copy-button'
 import { RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
@@ -134,6 +135,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
     retry: false,
   })
 
+  const [decisionOpen, setDecisionOpen] = useState(false)
   const [decision, setDecision] = useState<FieldObservationDecisionKind | ''>('')
   const [reason, setReason] = useState('')
   const [linkDefectId, setLinkDefectId] = useState('')
@@ -144,6 +146,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
   const [pendingTick, setPendingTick] = useState(0)
 
   useEffect(() => {
+    setDecisionOpen(false)
     setDecision('')
     setReason('')
     setLinkDefectId('')
@@ -242,6 +245,7 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
       const msg = result.replayed
         ? 'Đã đối chiếu kết quả thao tác trước (replay) và cập nhật trạng thái hiện hành.'
         : 'Đã ghi quyết định xử lý lỗi phát sinh hiện trường.'
+      setDecisionOpen(false)
       setSubmitNotice(msg)
       useToastStore.getState().show('success', msg, 'amber')
       setDecision('')
@@ -458,121 +462,120 @@ export const FieldObservationDetail: React.FC<FieldObservationDetailProps> = ({
             )}
           </div>
 
-          {/* Form PM Quyết định */}
+          {submitNotice && <p role="status" className="text-xs text-[var(--success)]">{submitNotice}</p>}
           {canDecide && (
-            <section
-              ref={formSectionRef}
-              data-testid="observation-decision-form"
-              className="rounded-xl border border-[var(--accent-border)] bg-[var(--surface-subtle)] p-4 space-y-3"
-            >
-              <h6 className="text-xs font-bold text-[var(--foreground)]">Quyết định của Chỉ huy trưởng (PM)</h6>
+            <>
+              <ArcButton type="button" size="sm" onClick={() => setDecisionOpen(true)}>Quyết định xử lý lỗi phát sinh</ArcButton>
+              <AppDialog open={decisionOpen} onOpenChange={setDecisionOpen} preventClose={busy} size="sm"
+                title="Quyết định xử lý lỗi phát sinh"
+                footer={<>
+                  <ArcButton type="button" size="sm" variant="secondary" disabled={busy} onClick={() => setDecisionOpen(false)}>Hủy</ArcButton>
+                  <ArcButton
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    loading={busy}
+                    disabled={busy || (!!pending && !pending.conflict)}
+                    onClick={() => void handleSubmit(false)}
+                    data-testid="observation-decision-submit"
+                  >
+                    Xác nhận quyết định PM
+                  </ArcButton>
+                </>}>
+                <section ref={formSectionRef} data-testid="observation-decision-form" className="space-y-3">
+                  {pending && (
+                    <div role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/12 p-2.5 space-y-2">
+                      <p className="text-[11px] text-amber-900 dark:text-amber-200">
+                        {pending.conflict
+                          ? 'Hồ sơ đã thay đổi trên máy chủ (409). Hãy đọc lại rồi xác nhận ý định mới.'
+                          : 'Lệnh quyết định trước chưa rõ kết quả. Có thể thử lại nguyên vẹn yêu cầu đã gửi.'}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {!pending.conflict && (
+                          <ArcButton type="button" size="sm" variant="primary" disabled={busy} onClick={() => void handleSubmit(true)}>
+                            Thử lại đúng lệnh
+                          </ArcButton>
+                        )}
+                        <ArcButton
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            fieldObservationService.discardPendingDecision(projectId, observationId)
+                            setPendingTick(n => n + 1)
+                            void detailQuery.refetch()
+                          }}
+                        >
+                          Bỏ lệnh chờ & đọc lại
+                        </ArcButton>
+                      </div>
+                    </div>
+                  )}
 
-              {pending && (
-                <div role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/12 p-2.5 space-y-2">
-                  <p className="text-[11px] text-amber-900 dark:text-amber-200">
-                    {pending.conflict
-                      ? 'Hồ sơ đã thay đổi trên máy chủ (409). Hãy đọc lại rồi xác nhận ý định mới.'
-                      : 'Lệnh quyết định trước chưa rõ kết quả. Có thể thử lại nguyên vẹn yêu cầu đã gửi.'}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {!pending.conflict && (
-                      <ArcButton type="button" size="sm" variant="primary" disabled={busy} onClick={() => void handleSubmit(true)}>
-                        Thử lại đúng lệnh
-                      </ArcButton>
-                    )}
-                    <ArcButton
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        fieldObservationService.discardPendingDecision(projectId, observationId)
-                        setPendingTick(n => n + 1)
-                        void detailQuery.refetch()
-                      }}
-                    >
-                      Bỏ lệnh chờ & đọc lại
-                    </ArcButton>
-                  </div>
-                </div>
-              )}
+                  <RgSelect
+                    label="Hướng xử lý lỗi phát sinh"
+                    required
+                    placeholder="Chọn quyết định..."
+                    value={decision}
+                    error={decisionError || undefined}
+                    disabled={busy}
+                    onValueChange={v => {
+                      const nextDecision = v as FieldObservationDecisionKind
+                      setDecision(nextDecision)
+                      if (nextDecision !== 'LINK_EXISTING') setLinkDefectId('')
+                      setBeforePhotoError(false)
+                      setSubmitError('')
+                    }}
+                    options={[
+                      { value: 'REQUEST_SUPPLEMENT', label: 'Yêu cầu đội hiện trường bổ sung hồ sơ' },
+                      { value: 'KEEP_NEW', label: 'Tạo khiếm khuyết mới' },
+                      { value: 'LINK_EXISTING', label: 'Liên kết khiếm khuyết hiện có' },
+                      { value: 'REJECT', label: 'Từ chối hồ sơ phát sinh' },
+                    ]}
+                  />
 
-              <RgSelect
-                label="Hướng xử lý lỗi phát sinh"
-                required
-                placeholder="Chọn quyết định..."
-                value={decision}
-                error={decisionError || undefined}
-                disabled={busy}
-                onValueChange={v => {
-                  const nextDecision = v as FieldObservationDecisionKind
-                  setDecision(nextDecision)
-                  if (nextDecision !== 'LINK_EXISTING') setLinkDefectId('')
-                  setBeforePhotoError(false)
-                  setSubmitError('')
-                }}
-                options={[
-                  { value: 'REQUEST_SUPPLEMENT', label: 'Yêu cầu đội hiện trường bổ sung hồ sơ' },
-                  { value: 'KEEP_NEW', label: 'Tạo khiếm khuyết mới' },
-                  { value: 'LINK_EXISTING', label: 'Liên kết khiếm khuyết hiện có' },
-                  { value: 'REJECT', label: 'Từ chối hồ sơ phát sinh' },
-                ]}
-              />
+                  {decision === 'LINK_EXISTING' && (
+                    <RgSelect
+                      label="Khiếm khuyết hiện có trong dự án"
+                      required
+                      error={linkDefectError || undefined}
+                      placeholder={
+                        defectsQuery.isPending
+                          ? 'Đang tải danh sách khiếm khuyết dự án...'
+                          : defectsQuery.data?.length
+                            ? 'Chọn khiếm khuyết đích...'
+                            : 'Dự án chưa có khiếm khuyết hợp lệ để liên kết'
+                      }
+                      value={linkDefectId}
+                      disabled={busy || !defectsQuery.data?.length}
+                      onValueChange={setLinkDefectId}
+                      options={(defectsQuery.data ?? []).map(d => ({
+                        value: d.id,
+                        label: `${d.defectCode || `DEF-${d.id.slice(0, 8).toUpperCase()}`} · ${d.defectTypeCode ? drawerDefectType(d.defectTypeCode, d.defectTypeCode) : 'Khiếm khuyết'}`,
+                      }))}
+                    />
+                  )}
 
-              {decision === 'LINK_EXISTING' && (
-                <RgSelect
-                  label="Khiếm khuyết hiện có trong dự án"
-                  required
-                  error={linkDefectError || undefined}
-                  placeholder={
-                    defectsQuery.isPending
-                      ? 'Đang tải danh sách khiếm khuyết dự án...'
-                      : defectsQuery.data?.length
-                        ? 'Chọn khiếm khuyết đích...'
-                        : 'Dự án chưa có khiếm khuyết hợp lệ để liên kết'
-                  }
-                  value={linkDefectId}
-                  disabled={busy || !defectsQuery.data?.length}
-                  onValueChange={setLinkDefectId}
-                  options={(defectsQuery.data ?? []).map(d => ({
-                    value: d.id,
-                    label: `${d.defectCode || `DEF-${d.id.slice(0, 8).toUpperCase()}`} · ${d.defectTypeCode ? drawerDefectType(d.defectTypeCode, d.defectTypeCode) : 'Khiếm khuyết'}`,
-                  }))}
-                />
-              )}
+                  <RgTextarea
+                    label="Lý do quyết định"
+                    required
+                    description="Tối đa 2.000 ký tự."
+                    error={reasonError || undefined}
+                    rows={3}
+                    maxLength={2000}
+                    value={reason}
+                    disabled={busy}
+                    onValueChange={setReason}
+                    placeholder="Nêu căn cứ quyết định xử lý lỗi phát sinh..."
+                  />
 
-              <RgTextarea
-                label="Lý do quyết định"
-                required
-                description="Tối đa 2.000 ký tự."
-                error={reasonError || undefined}
-                rows={3}
-                maxLength={2000}
-                value={reason}
-                disabled={busy}
-                onValueChange={setReason}
-                placeholder="Nêu căn cứ quyết định xử lý lỗi phát sinh..."
-              />
-
-              {(beforePhotoError || missingBeforePhotoForKeepNew) && <p role="alert" data-testid="observation-before-photo-error" className="text-xs text-[var(--danger)] font-medium">
-                Cần ảnh hiện trạng trước sửa chữa đã được xác minh để tạo khiếm khuyết mới. Hãy chọn &ldquo;Yêu cầu đội hiện trường bổ sung hồ sơ&rdquo; để nhận ảnh ở lần nộp mới.
-              </p>}
-              {submitError && <p role="alert" className="text-xs text-[var(--danger)]">{submitError}</p>}
-              {submitNotice && <p role="status" className="text-xs text-[var(--success)]">{submitNotice}</p>}
-
-              <div className="flex justify-end">
-                <ArcButton
-                  type="button"
-                  size="sm"
-                  variant="primary"
-                  loading={busy}
-                  disabled={busy || (!!pending && !pending.conflict)}
-                  onClick={() => void handleSubmit(false)}
-                  data-testid="observation-decision-submit"
-                >
-                  Xác nhận quyết định PM
-                </ArcButton>
-              </div>
-            </section>
+                  {(beforePhotoError || missingBeforePhotoForKeepNew) && <p role="alert" data-testid="observation-before-photo-error" className="text-xs text-[var(--danger)] font-medium">
+                    Cần ảnh hiện trạng trước sửa chữa đã được xác minh để tạo khiếm khuyết mới. Hãy chọn &ldquo;Yêu cầu đội hiện trường bổ sung hồ sơ&rdquo; để nhận ảnh ở lần nộp mới.
+                  </p>}
+                  {submitError && <p role="alert" className="text-xs text-[var(--danger)]">{submitError}</p>}
+                </section>
+              </AppDialog>
+            </>
           )}
 
           {/* Lịch sử */}

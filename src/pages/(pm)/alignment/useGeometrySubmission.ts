@@ -11,8 +11,9 @@ export function useGeometrySubmission(projectId: string, model: ReturnType<typeo
   selected.current = scope;
   const [held, setHeld] = useState<ReturnType<typeof pendingSubmission>>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [rejectOpen, setRejectOpen] = useState(false), [rejectReason, setRejectReason] = useState(''), [rejectError, setRejectError] = useState('')
+  const [submitOpen, setSubmitOpen] = useState(false)
   const running = useRef(false);
-  useEffect(() => { setHeld(null); setBusy(false); setError(''); setRejectOpen(false); setRejectReason(''); setRejectError(''); running.current = false; try {
+  useEffect(() => { setHeld(null); setBusy(false); setError(''); setSubmitOpen(false); setRejectOpen(false); setRejectReason(''); setRejectError(''); running.current = false; try {
     if (projectId)
       setHeld(pendingSubmission(projectId));
   }
@@ -43,7 +44,7 @@ export function useGeometrySubmission(projectId: string, model: ReturnType<typeo
         refreshProjectFacts(queryClient, auth.authEpoch, auth.user?.id, auth.user?.role, projectId);
       }
       if (current()) {
-        setHeld(null); setRejectOpen(false);
+        setHeld(null); setSubmitOpen(false); setRejectOpen(false);
         model.retry();
         notify('Đã GET hồ sơ trình và draft từ máy chủ.');
       }
@@ -68,5 +69,5 @@ export function useGeometrySubmission(projectId: string, model: ReturnType<typeo
       }
     }
   };
-  return { rejectOpen, rejectReason, setRejectReason, rejectError, canReject, openReject: () => { if (canReject && !held && !busy) { setRejectError(''); setRejectReason(''); setRejectOpen(true) } }, closeReject: () => { if (!busy) setRejectOpen(false) }, reject: () => submit(false, true), held, busy, error, reason, submit, revise: () => { reviseSubmission(projectId); setHeld(null); model.retry(); setError('Đọc lại hồ sơ trước khi trình ý định mới.'); } };
+  return { submitOpen, openSubmit: () => { if (!reason && !held && !running.current) { setError(''); setSubmitOpen(true) } }, closeSubmit: () => { if (!running.current) setSubmitOpen(false) }, rejectOpen, rejectReason, setRejectReason, rejectError, canReject, openReject: () => { if (canReject && !held && !busy) { setRejectError(''); setRejectReason(''); setRejectOpen(true) } }, closeReject: () => { if (!busy) setRejectOpen(false) }, reject: () => submit(false, true), held, busy, error, reason, submit, revise: () => { reviseSubmission(projectId); setHeld(null); model.retry(); setError('Đọc lại hồ sơ trước khi trình ý định mới.'); } };
 }

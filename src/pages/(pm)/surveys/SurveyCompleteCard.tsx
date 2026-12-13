@@ -7,7 +7,8 @@ import { surveyDatasetService, type DatasetCoverage, type DatasetListItem } from
 import { surveyPlanningService, surveyStatusLabel, type SurveyRecord } from '../../../api/services/surveyPlanningService'
 import { useToastStore } from '../../../store/toastStore'
 import { surveyDetailLabel } from './surveyPlanAppearance'
-import { Feedback, Field, KV, PanelButton, PanelShell } from '../../../components/ui/PanelKit'
+import { AppDialog } from '../../../components/ui/OverlayKit'
+import { Feedback, Field, KV, PanelButton } from '../../../components/ui/PanelKit'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { extractServerFieldErrors, type FieldErrorMap } from '../../../utils/serverValidation'
 
@@ -56,7 +57,6 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
   }, [datasetId])
 
   if (record.status !== 'SUBMITTED') return null
-  if (!open) return <PanelButton onClick={() => setOpen(true)}>Hoàn tất nhiệm vụ</PanelButton>
 
   const hasAssessment = !!coverage?.assessmentId && coverage.methodVersion === METHOD
   const summary = coverage?.items?.map((i, idx) => ({ idx, band: i.scope.targetBand, overall: i.overallCoverage || i.coverageStatus || 'UNKNOWN' })) || []
@@ -75,6 +75,7 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
       setMessage(notice)
       showToast('success', notice, 'amber')
       setReason(''); setTouched({})
+      setOpen(false)
       onDone?.()
     } catch (e) {
       setFieldErrors(extractServerFieldErrors(e, { datasetId: ['datasetId'], reason: ['reason'] }))
@@ -90,7 +91,15 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
   }
 
   return (
-    <PanelShell icon="task_alt" title="Xác nhận hoàn tất nhiệm vụ khảo sát">
+    <>
+      <PanelButton onClick={() => setOpen(true)}>Hoàn tất nhiệm vụ</PanelButton>
+      <AppDialog open={open} onOpenChange={setOpen} preventClose={busy} size="sm"
+        title="Xác nhận hoàn tất nhiệm vụ khảo sát"
+        footer={<>
+          <PanelButton disabled={busy} onClick={() => setOpen(false)}>Hủy</PanelButton>
+          <PanelButton variant="primary" loading={busy} disabled={busy || !datasetId || !hasAssessment || !reason.trim()} onClick={() => { void submit() }}>{busy ? 'Đang gửi…' : 'Xác nhận hoàn tất nhiệm vụ'}</PanelButton>
+        </>}>
+        <div className="space-y-4">
       <div className="rg-grid">
         <Field label="Bản nộp bộ dữ liệu dùng để xác nhận" required error={datasetError} span="col-span-12 md:col-span-8">
           <select aria-label="Bản nộp xác nhận hoàn tất" aria-invalid={Boolean(datasetError) || undefined} className={cls} disabled={busy || !loaded} value={datasetId} onBlur={() => setTouched(p => ({ ...p, datasetId: true }))} onChange={(e) => { setDatasetId(e.target.value); if (error) setError(''); if (fieldErrors.datasetId) setFieldErrors(p => ({ ...p, datasetId: undefined })) }}>
@@ -113,12 +122,8 @@ export const SurveyCompleteCard: React.FC<{ record: SurveyRecord; onDone?: () =>
         <textarea aria-label="Lý do xác nhận hoàn tất nhiệm vụ" aria-invalid={Boolean(reasonError) || undefined} rows={2} maxLength={2000} className={cls} disabled={busy} value={reason} onBlur={() => setTouched(p => ({ ...p, reason: true }))} onChange={(e) => { setReason(e.target.value); if (error) setError(''); if (fieldErrors.reason) setFieldErrors(p => ({ ...p, reason: undefined })) }} placeholder="Ví dụ: hồ sơ đáp ứng đủ phạm vi nhiệm vụ" />
       </Field>
       <Feedback error={error} message={message} />
-      <div className="rg-footer">
-        <PanelButton disabled={busy} onClick={() => setOpen(false)}>Thu gọn</PanelButton>
-        <PanelButton variant="primary" loading={busy} disabled={busy || !datasetId || !hasAssessment || !reason.trim()} onClick={() => { void submit() }}>
-          {busy ? 'Đang gửi…' : 'Xác nhận hoàn tất nhiệm vụ'}
-        </PanelButton>
-      </div>
-    </PanelShell>
+        </div>
+      </AppDialog>
+    </>
   )
 }

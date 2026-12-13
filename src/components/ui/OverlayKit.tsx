@@ -44,6 +44,7 @@ export const AppDialog: React.FC<AppDialogProps> = ({
   className = '',
   children,
 }) => {
+  const returnFocus = React.useRef<HTMLElement | null>(null)
   const handleOpenChange = (next: boolean) => {
     if (preventClose && !next) return
     onOpenChange(next)
@@ -54,6 +55,17 @@ export const AppDialog: React.FC<AppDialogProps> = ({
       <DialogContent
         title={title}
         description={description}
+        closeDisabled={preventClose}
+        onOpenAutoFocus={() => {
+          const active = document.activeElement
+          returnFocus.current = active instanceof HTMLElement ? active : null
+        }}
+        onCloseAutoFocus={event => {
+          if (returnFocus.current?.isConnected) {
+            event.preventDefault()
+            returnFocus.current.focus({ preventScroll: true })
+          }
+        }}
         className={className}
         style={{ width: `min(calc(100vw - var(--space-8)), ${dialogWidths[size]})` }}
         onEscapeKeyDown={(event) => {

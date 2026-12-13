@@ -10,7 +10,7 @@ import {
 } from '../../../api/services/projectService'
 import { Lock, RefreshCw } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { useSubmitGuard } from '../../../hooks/useSubmitGuard'
 import { useAuthStore } from '../../../store/authStore'
@@ -186,32 +186,15 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({ project, o
   const close = () => { if (!isSubmitting) onClose() }
 
   return (
-    <PageModalSlot
-      isOpen
-      onClose={close}
-      breadcrumbs={[
-        { label: 'Danh mục dự án', onClick: close },
-        { label: `Đóng vận hành ${project.code}` },
-      ]}
+    <AppDialog
+      open
+      onOpenChange={open => { if (!open) close() }}
       title="Đóng vận hành dự án"
-      subtitle="Kiểm tra thông tin dự án và ghi lý do đóng vận hành."
-      backLabel="Quay lại"
+      size="md"
+      description="Kiểm tra thông tin dự án và ghi lý do đóng vận hành."
+      preventClose={isSubmitting}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="close-project-heading"
-        aria-describedby="close-project-description"
-        className="max-w-2xl rg-holo-card p-5 sm:p-6 space-y-4 font-body"
-      >
-        <div className="border-b border-[var(--border-subtle)] pb-3">
-          <h3 id="close-project-heading" className="font-headline text-base font-bold text-[var(--foreground)]">
-            Đóng vận hành dự án
-          </h3>
-          <p id="close-project-description" className="mt-1 text-xs text-[var(--text-secondary)]">
-            Kiểm tra thông tin dự án và ghi lý do đóng vận hành.
-          </p>
-        </div>
+      <div className="space-y-4 font-body">
 
         <form noValidate onSubmit={handleSubmit} className="space-y-4">
           <section
@@ -298,6 +281,6 @@ export const CloseProjectModal: React.FC<CloseProjectModalProps> = ({ project, o
           </StickyFormFooter>
         </form>
       </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

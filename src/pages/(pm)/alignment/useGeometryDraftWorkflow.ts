@@ -230,6 +230,8 @@ export function useGeometryDraftWorkflow(projectId: string, model: ReadModel, co
     setPending(held)
     const status = error?.response?.status
     const text = geometryCommandErrorMessage(error, useAuthStore.getState().isAuthenticated, held)
+    if (confirmModalOpen) setConfirmInputError(text)
+    if (reasonModalOpen) setReasonError(text)
     if ([409, 412, 428].includes(status)) {
       setConflict(true); setFreshVersion(false); setPreview(null); setPreviewVersion('')
       try {

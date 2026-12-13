@@ -18,7 +18,8 @@ async function loadComponent(name, dependencies) {
 const NO_DATA = 'Chưa có dữ liệu'
 const BeforeViewer = await loadComponent('BeforeViewer', { EvidencePhoto: () => null, NO_DATA })
 const DeclareConstructionModal = await loadComponent('DeclareConstructionModal', {
-  ClipboardCheck: () => null, Send: () => null, X: () => null, offlineReviewOptions: () => [],
+  AppDialog: ({ open, children }) => open ? children : null,
+  PanelButton: () => null, offlineReviewOptions: () => [],
   NO_DATA, fmtTime: () => NO_DATA, missingReasonText: reason => reason, repairStateLabel: () => 'Đã nộp',
 })
 const PackageThumbs = await loadComponent('PackageThumbs', {

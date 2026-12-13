@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button as ArcButton } from '@/components/arc/button/button'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { RgInput, RgSelect, RgTextarea } from '../../../components/ui/FormControls'
 import { ErrorState, SkeletonLayout } from '../../../components/ui/StateBlocks'
 import { useAuthStore } from '../../../store/authStore'
@@ -962,20 +963,9 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
                 )}
 
                 {isRevoking && (
-                  <div className="rounded-lg border border-rose-500/30 bg-rose-500/8 p-2.5 space-y-2" data-testid="revoke-grant-form">
-                    <RgTextarea
-                      label="Lý do thu hồi quyền sửa nhanh"
-                      description="Bắt buộc, tối đa 1.000 ký tự."
-                      required
-                      rows={2}
-                      maxLength={1000}
-                      value={revokeReason}
-                      disabled={revokeBusy}
-                      onValueChange={setRevokeReason}
-                      placeholder="Nêu rõ lý do thu hồi quyền…"
-                    />
-                    {revokeError && <p role="alert" className="text-[11px] text-[var(--danger)]">{revokeError}</p>}
-                    <div className="flex justify-end gap-2">
+                  <AppDialog open onOpenChange={open => { if (!open) setRevokingGrantId(null) }}
+                    title="Thu hồi quyền sửa nhanh" size="sm" preventClose={revokeBusy}
+                    footer={<>
                       <ArcButton type="button" size="sm" variant="secondary" disabled={revokeBusy} onClick={() => setRevokingGrantId(null)}>
                         Hủy
                       </ArcButton>
@@ -990,8 +980,22 @@ export const FieldObservationGrantsPanel: React.FC<FieldObservationGrantsPanelPr
                       >
                         Xác nhận thu hồi
                       </ArcButton>
+                    </>}>
+                    <div data-testid="revoke-grant-form" className="space-y-2">
+                      <RgTextarea
+                        label="Lý do thu hồi quyền sửa nhanh"
+                        description="Bắt buộc, tối đa 1.000 ký tự."
+                        required
+                        rows={2}
+                        maxLength={1000}
+                        value={revokeReason}
+                        disabled={revokeBusy}
+                        onValueChange={setRevokeReason}
+                        placeholder="Nêu rõ lý do thu hồi quyền…"
+                      />
+                      {revokeError && <p role="alert" className="text-[11px] text-[var(--danger)]">{revokeError}</p>}
                     </div>
-                  </div>
+                  </AppDialog>
                 )}
               </article>
             )

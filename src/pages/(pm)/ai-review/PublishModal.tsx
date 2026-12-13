@@ -5,7 +5,7 @@ import { useAuthStore } from '../../../store/authStore'
 import { useCaseNavigationState } from './CaseNavigationGuard'
 import { triageService, type RepairProgressStatus } from '../../../api/services/triageService'
 import { repairWorkflowService, type DefectRepairProfile } from '../../../api/services/repairWorkflowService'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { Button as ArcButton } from '@/components/arc/button/button'
 import { RgCheckbox, RgSelect, RgTextarea, StickyFormFooter } from '../../../components/ui/FormControls'
 import { Icon } from '../../../components/ui/Icon'
@@ -175,16 +175,13 @@ export const PublishModal: React.FC<PublishModalProps> = ({
   const fieldError = (k: string) => showErrors && problems[k] ? <p role="alert" data-testid={`publish-err-${k}`} className="text-[var(--danger)] font-semibold">{problems[k]}</p> : null
 
   return (
-    <PageModalSlot
-      isOpen={isOpen && Boolean(targetTriageCase)}
-      onClose={busy ? () => {} : onClose}
-      breadcrumbs={[
-        { label: 'Hộp thư tiếp nhận', onClick: busy ? undefined : onClose },
-        { label: 'Công bố tiến độ' },
-      ]}
+    <AppDialog
+      open={isOpen && Boolean(targetTriageCase)}
+      onOpenChange={open => { if (!open) onClose() }}
       title="Công bố tiến độ xử lý cho người dân"
-      subtitle="Đồng bộ thông báo công khai xuống ứng dụng người dân."
-      backLabel="Quay lại"
+      size="md"
+      description="Đồng bộ thông báo công khai xuống ứng dụng người dân."
+      preventClose={busy}
     >
       <div ref={modalBodyRef} className="max-w-2xl rg-holo-card p-6 space-y-4">
         <div className="space-y-3.5 text-xs">
@@ -299,6 +296,6 @@ export const PublishModal: React.FC<PublishModalProps> = ({
           </ArcButton>
         </StickyFormFooter>
       </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }

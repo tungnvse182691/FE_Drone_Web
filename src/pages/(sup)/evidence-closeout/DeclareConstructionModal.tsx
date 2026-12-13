@@ -1,5 +1,5 @@
-import { ClipboardCheck, Send, X } from 'lucide-react'
-import { createPortal } from 'react-dom'
+import { AppDialog } from '../../../components/ui/OverlayKit'
+import { PanelButton } from '../../../components/ui/PanelKit'
 import React, { useId, useRef, useState } from 'react'
 import { CaseItem } from './types'
 import { offlineReviewOptions, type AcceptancePackage, type OfflineReviewBasis, type OfflineReviewInput } from '../../../api/services/acceptanceService'
@@ -93,33 +93,16 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
   }
   const canConfirm = !busy && (basis ? !!selected && labels.every((_, index) => acknowledgements[index] === true) : checked)
 
-  const content = (
-    <div role="dialog" aria-modal="true" aria-label={TITLE[variant]} className="fixed inset-0 z-[10060] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs">
-      <div className="rg-holo-card bg-[var(--rg-surface-strong)] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-[var(--rg-border)] space-y-4 relative overflow-hidden max-h-[92vh] overflow-y-auto text-[var(--rg-text)]">
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#f97316] via-amber-500 to-orange-400" />
-
-        {/* Modal Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--rg-border)]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#f97316]/12 border border-[#f97316]/30 flex items-center justify-center text-[#f97316]">
-              <ClipboardCheck size={20} aria-hidden="true" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-[var(--rg-text)]">{TITLE[variant]}</h3>
-              <p className="text-[11px] text-[var(--rg-text-muted)]">{SUBTITLE[variant]}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            aria-label="Đóng"
-            className="p-1.5 text-[var(--rg-text-muted)] hover:text-[var(--rg-text)] rounded-lg cursor-pointer transition-colors disabled:opacity-50"
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
-        </div>
-
+  return (
+    <AppDialog open={isOpen} onOpenChange={open => { if (!open) onClose() }}
+      title={TITLE[variant]} description={SUBTITLE[variant]} preventClose={busy} size="md"
+      footer={<>
+        <PanelButton disabled={busy} onClick={onClose}>Hủy</PanelButton>
+        <PanelButton variant="primary" loading={busy} disabled={!canConfirm} onClick={submit}>
+          {busy ? 'Đang gửi…' : variant === 'normal' ? 'Chấp nhận và trình Giám sát' : variant === 'fast-track-review' ? 'Chấp nhận hồ sơ' : 'Xác nhận nghiệm thu'}
+        </PanelButton>
+      </>}>
+      <div className="space-y-4 text-xs">
         {/* Thông tin gói, hạng mục, bản nộp hiện hành */}
         <div className="bg-[var(--rg-surface-subtle)] p-3.5 rounded-xl border border-[var(--rg-border)] text-xs space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1 text-[var(--rg-text-secondary)] font-medium">
@@ -257,28 +240,7 @@ export const DeclareConstructionModal: React.FC<DeclareConstructionModalProps> =
           <div role="alert" className="text-xs text-rose-500 bg-rose-500/12 border border-rose-500/35 rounded-xl px-3.5 py-2 break-words">{error}</div>
         )}
 
-        {/* Footer Actions */}
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--rg-border)]">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--rg-surface-subtle)] border border-[var(--rg-border)] text-[var(--rg-text)] hover:border-[#f97316]/60 cursor-pointer transition-colors disabled:opacity-50"
-          >
-            Hủy bỏ
-          </button>
-          <button
-            type="button"
-            disabled={!canConfirm}
-            onClick={submit}
-            className="px-4 py-2 bg-[#f97316] hover:bg-[#ea580c] disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5 shadow-xs transition-colors"
-          >
-            <Send size={16} aria-hidden="true" />
-            <span>{busy ? 'Đang gửi…' : variant === 'normal' ? 'Chấp nhận và trình Giám sát' : variant === 'fast-track-review' ? 'Chấp nhận hồ sơ' : 'Xác nhận nghiệm thu'}</span>
-          </button>
-        </div>
       </div>
-    </div>
+    </AppDialog>
   )
-  return typeof document === 'undefined' ? content : createPortal(content, document.body)
 }

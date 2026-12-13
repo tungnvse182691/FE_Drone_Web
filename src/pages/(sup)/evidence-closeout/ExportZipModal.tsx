@@ -1,7 +1,7 @@
 import React from 'react'
 import { Download } from 'lucide-react'
 import { Button as ArcButton } from '@/components/arc/button/button'
-import { PageModalSlot } from '../../../components/ui/PageSubView'
+import { AppDialog } from '../../../components/ui/OverlayKit'
 import { CaseItem } from './types'
 
 export interface ExportZipModalProps {
@@ -27,16 +27,13 @@ export const ExportZipModal: React.FC<ExportZipModalProps> = ({
   onExport,
 }) => {
   return (
-    <PageModalSlot
-      isOpen={isOpen}
-      onClose={isExporting ? () => {} : onClose}
-      breadcrumbs={[
-        { label: 'Hồ sơ nghiệm thu', onClick: isExporting ? undefined : onClose },
-        { label: 'Xuất hồ sơ (ZIP)' },
-      ]}
+    <AppDialog
+      open={isOpen}
+      onOpenChange={open => { if (!open) onClose() }}
       title="Xuất hồ sơ bằng chứng số (RPT-07)"
-      subtitle="Gói ZIP chứa repair-dossier.json và ảnh hiện trường kèm mã băm manifest."
-      backLabel="Quay lại hồ sơ"
+      size="md"
+      description="Gói ZIP chứa repair-dossier.json và ảnh hiện trường kèm mã băm manifest."
+      preventClose={isExporting}
     >
       <div className="max-w-lg rg-holo-card p-6 space-y-4 text-xs">
         <p className="text-[var(--rg-text-secondary)] leading-relaxed">
@@ -116,7 +113,7 @@ export const ExportZipModal: React.FC<ExportZipModalProps> = ({
           </ArcButton>
         </div>
       </div>
-    </PageModalSlot>
+    </AppDialog>
   )
 }
 export default ExportZipModal
